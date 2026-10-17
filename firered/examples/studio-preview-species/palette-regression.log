@@ -1,0 +1,15 @@
+test_ai_layout_operation (firered.tools.test_studio_ui_tiles.UiTileTests.test_ai_layout_operation) ... ok
+test_card_packed_source_and_thirty_column_layout (firered.tools.test_studio_ui_tiles.UiTileTests.test_card_packed_source_and_thirty_column_layout) ... ok
+test_ferry_palette_bank_translation_and_far_corner (firered.tools.test_studio_ui_tiles.UiTileTests.test_ferry_palette_bank_translation_and_far_corner) ... ok
+test_field_banner_copy_layout_bounds_and_transparency (firered.tools.test_studio_ui_tiles.UiTileTests.test_field_banner_copy_layout_bounds_and_transparency) ... ok
+test_layout_paint_bounds_and_restore (firered.tools.test_studio_ui_tiles.UiTileTests.test_layout_paint_bounds_and_restore) ... ok
+test_native_indices_and_palettes_are_lossless (firered.tools.test_studio_ui_tiles.UiTileTests.test_native_indices_and_palettes_are_lossless) ... ok
+test_party_zero_color_is_editable_but_summary_stays_transparent (firered.tools.test_studio_ui_tiles.UiTileTests.test_party_zero_color_is_editable_but_summary_stays_transparent) ... ok
+test_tool_binding_delete_guards_and_restore (firered.tools.test_studio_ui_tiles.UiTileTests.test_tool_binding_delete_guards_and_restore) ... ok
+test_trade_layout_screen_blocks_and_full_width_edit (firered.tools.test_studio_ui_tiles.UiTileTests.test_trade_layout_screen_blocks_and_full_width_edit) ... ok
+test_unique_owner_migration_and_rollback (firered.tools.test_studio_ui_tiles.UiTileTests.test_unique_owner_migration_and_rollback) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 11.499s
+
+OK

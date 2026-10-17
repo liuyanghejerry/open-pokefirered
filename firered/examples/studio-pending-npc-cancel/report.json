@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 10,
+  "actual_codex": "actual-ai/report.json",
+  "latest_revalidation": "revalidated-ai/report.json",
+  "browser": "browser/report.json",
+  "runtime": "runtime-final/report.json",
+  "main": "main-readonly.json",
+  "scope": "Guarded manual/AI cancellation of an uncommitted NPC on saved or pending maps. Preserve sibling identity/geometry and unrelated resource drafts, omit retirement for cancelled unsaved identities, retain saved retirement behavior. Pending/saved references checked before cancellation and final proposal; new actors in same plan reserve cancelled IDs transiently. New saved actors may retain monotonic ID gaps.",
+  "evidence": [
+    "backend-delivered.log",
+    "actual-ai/result.json",
+    "actual-ai/report.json",
+    "revalidated-ai/report.json",
+    "browser/report.json",
+    "browser/cancelled-editor.png",
+    "runtime-final/report.json",
+    "runtime-final/actors.png",
+    "runtime-final/dialogue-0.png",
+    "main-readonly.json",
+    "main-pending-cancel.png",
+    "build-delivered.log",
+    "current-smoke/report.json",
+    "restart.json"
+  ],
+  "limits": [
+    "Handle existing references earlier in the ordered proposal; cancellation does not automatically rewrite scripts, remove shared art/text or migrate dynamic handles.",
+    "Variable object references reachable from the map conservatively block cancellation unless they use the current-object/player exception.",
+    "Raw dynamic engine logic cannot be generally inferred; named/script-linked engine references continue to block.",
+    "No production game-content save, player-save modification, commit, push or deployment."
+  ],
+  "verification_notes": [
+    "Initial new-map unit fixture attempted to refine art before creating it; corrected fixture initialization. backend-delivered.log is authoritative.",
+    "Native check resolves sparse numeric handle2 and LOCALID_LIVE_1 to the same surviving object and confirms handle1 absent, pixels/location and actual A-button dialogue.",
+    "Captured live model plan revalidated/saved unchanged under final backend; revalidation does not invoke a new model call."
+  ]
+}

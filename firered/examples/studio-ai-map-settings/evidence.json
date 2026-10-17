@@ -1,0 +1,8 @@
+{
+  "actual_codex_result_sha256": "e498568882f3cae6a6e1f338408aaacc5b71da5e49cfc0414fa6037bb26da94d",
+  "unmodified_plan": true,
+  "operations": 8,
+  "targets": 7,
+  "first_run": "The initial fixture lacked a party member and reached the empty-party item guard; the fixture was corrected to a post-starter player. No AI plan edits.",
+  "runtime_scope": "Unmodified actual Codex plan saved in isolation: native material pixels/palettes, map type/battle-scene header selection, actual music dispatch, running and bicycle permissions, NPC dialogue/release and save/load in the engine. Battle-scene artwork is not visually exercised."
+}

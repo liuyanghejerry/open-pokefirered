@@ -1,0 +1,83 @@
+EE.E.EE..
+======================================================================
+ERROR: test_batch_late_failure_restores_replaced_audio (test_studio_audio_edit.AudioEditTests.test_batch_late_failure_restores_replaced_audio)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_edit.py", line 42, in test_batch_late_failure_restores_replaced_audio
+    name=self.seed();p=content.preview(dict(operations=[op('audio.edit',name,start_frame=40,end_frame=400),op('text.create','Audio_Edit_Failure',value='test$')]));paths=[audio.path(self.root),audio.wav_path(self.root,name),self.root/'assets/text/lines.json'];before={p:p.read_bytes() for p in paths};save=studio.save_record
+                       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 823, in preview
+    info=studio.read_map(source,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 625, in read_map
+    info=map_info(name)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 568, in map_info
+    if name not in map_registry(): raise ValueError('未知地图')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 未知地图
+
+======================================================================
+ERROR: test_crop_excluding_old_loop_requires_explicit_new_loop (test_studio_audio_edit.AudioEditTests.test_crop_excluding_old_loop_requires_explicit_new_loop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_edit.py", line 23, in test_crop_excluding_old_loop_requires_explicit_new_loop
+    p=content.preview(dict(operations=[op('audio.edit',name,start_frame=100,end_frame=400,loop_start_frame=10)]));content.save_batch(p['drafts']);self.assertEqual(audio.read(self.root,name)['value']['loop_start_frame'],10)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 823, in preview
+    info=studio.read_map(source,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 625, in read_map
+    info=map_info(name)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 568, in map_info
+    if name not in map_registry(): raise ValueError('未知地图')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 未知地图
+
+======================================================================
+ERROR: test_import_edit_replace_chain_uses_unsaved_context (test_studio_audio_edit.AudioEditTests.test_import_edit_replace_chain_uses_unsaved_context)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_edit.py", line 25, in test_import_edit_replace_chain_uses_unsaved_context
+    name='MUS_STUDIO_CHAIN';p=content.preview(dict(operations=[op('audio.import',name,**args()),op('audio.edit',name,start_frame=40,end_frame=400),op('audio.replace',name,loop_start_frame=80)]));self.assertEqual(len(p['drafts']),1);content.save_batch(p['drafts']);self.assertEqual(audio.read(self.root,name)['value']['frames'],360)
+                              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 823, in preview
+    info=studio.read_map(source,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 625, in read_map
+    info=map_info(name)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 568, in map_info
+    if name not in map_registry(): raise ValueError('未知地图')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 未知地图
+
+======================================================================
+ERROR: test_replace_and_loop_edit_preserve_ids_and_other_resources (test_studio_audio_edit.AudioEditTests.test_replace_and_loop_edit_preserve_ids_and_other_resources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_edit.py", line 14, in test_replace_and_loop_edit_preserve_ids_and_other_resources
+    p=content.preview(dict(operations=[op('audio.replace',name,loop_start_frame=160,revision=before['revision'])]));self.assertEqual(audio.read(self.root,name),before);content.save_batch(p['drafts']);after=audio.read(self.root,name);self.assertEqual(after['value']['id'],before['value']['id']);self.assertEqual(after['value']['loop_start_frame'],160);self.assertEqual(after['value']['wav_base64'],before['value']['wav_base64']);self.assertEqual(audio.read(self.root,other),second)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 823, in preview
+    info=studio.read_map(source,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 625, in read_map
+    info=map_info(name)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 568, in map_info
+    if name not in map_registry(): raise ValueError('未知地图')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 未知地图
+
+======================================================================
+ERROR: test_trim_preserves_interleaved_pcm_and_moves_loop_relative_to_clip (test_studio_audio_edit.AudioEditTests.test_trim_preserves_interleaved_pcm_and_moves_loop_relative_to_clip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_edit.py", line 18, in test_trim_preserves_interleaved_pcm_and_moves_loop_relative_to_clip
+    name=self.seed();p=content.preview(dict(operations=[op('audio.edit',name,start_frame=40,end_frame=400)]));content.save_batch(p['drafts']);value=audio.read(self.root,name)['value'];self.assertEqual((value['frames'],value['loop_start_frame'],value['id']),(360,40,32768))
+                       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 823, in preview
+    info=studio.read_map(source,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 625, in read_map
+    info=map_info(name)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 568, in map_info
+    if name not in map_registry(): raise ValueError('未知地图')
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 未知地图
+
+----------------------------------------------------------------------
+Ran 9 tests in 7.133s
+
+FAILED (errors=5)

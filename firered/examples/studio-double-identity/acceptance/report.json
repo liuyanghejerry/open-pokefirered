@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Prior nineteen healing/state/UI checks plus five double replacement/native-level-up checks; actor identity, maximum HP and outgoing live-state synchronization. Full combat parity is not claimed."
+}

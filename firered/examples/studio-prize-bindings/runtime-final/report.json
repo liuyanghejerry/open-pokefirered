@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-prize-bindings/ai/result.json",
+  "scope": "Actual saved AI custom map and three bound NPCs: A-button interactions, menu kind, coin payment and mon/item/TM reward, case gate/cancel/reentry and scene render."
+}

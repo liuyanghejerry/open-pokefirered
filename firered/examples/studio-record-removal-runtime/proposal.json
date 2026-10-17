@@ -1,0 +1,4516 @@
+{
+  "summary": "Isolated runtime dialogue proof",
+  "drafts": [
+    {
+      "table": "texts",
+      "id": "Custom_Studio_Runtime_Text",
+      "value": "Studio runtime proof.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "scripts",
+      "id": "Custom_Studio_Runtime_Script",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Studio_Runtime_Script": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Custom_Studio_Runtime_Text",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "script_commands": {
+        "addcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "500"
+          ],
+          "forms": {
+            "1": [
+              "500"
+            ]
+          }
+        },
+        "additem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ],
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "addobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS"
+            ]
+          }
+        },
+        "addvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_TEMP_1",
+              "1"
+            ]
+          }
+        },
+        "applymovement": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS",
+            "Movement_DeoxysApproach"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS",
+              "Movement_DeoxysApproach"
+            ]
+          }
+        },
+        "braillemessage": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_ABC"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_ABC"
+            ]
+          }
+        },
+        "bufferboxname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferitemname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8008"
+            ]
+          }
+        },
+        "bufferitemnameplural": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "STR_VAR_2",
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "3": [
+              "STR_VAR_2",
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "bufferleadmonspeciesname": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "STR_VAR_1"
+          ],
+          "forms": {
+            "1": [
+              "STR_VAR_1"
+            ]
+          }
+        },
+        "buffermovename": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_2",
+            "MOVE_ICE_BEAM"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_2",
+              "MOVE_ICE_BEAM"
+            ]
+          }
+        },
+        "buffernumberstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferpartymonnick": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferspeciesname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8004"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8004"
+            ]
+          }
+        },
+        "bufferstdstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "STDSTRING_BERRY_POUCH"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "STDSTRING_BERRY_POUCH"
+            ]
+          }
+        },
+        "call": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_BufferPocketNameTryFanfare"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_BufferPocketNameTryFanfare"
+            ]
+          }
+        },
+        "call_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_16",
+            "RocketHideout_B4F_EventScript_CountGruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_16",
+              "RocketHideout_B4F_EventScript_CountGruntDefeated"
+            ]
+          }
+        },
+        "call_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8007",
+            "TRUE",
+            "EventScript_PlayFanfareObtainedItem"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8007",
+              "TRUE",
+              "EventScript_PlayFanfareObtainedItem"
+            ]
+          }
+        },
+        "call_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+            "4",
+            "MtEmber_Exterior_EventScript_OpenCave"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+              "4",
+              "MtEmber_Exterior_EventScript_OpenCave"
+            ]
+          }
+        },
+        "call_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "24",
+            "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "24",
+              "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+            ]
+          }
+        },
+        "call_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+            "2",
+            "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+              "2",
+              "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+            ]
+          }
+        },
+        "call_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_FACING",
+            "DIR_WEST",
+            "CeladonCity_GameCorner_Text_GruntExit"
+          ],
+          "forms": {
+            "3": [
+              "VAR_FACING",
+              "DIR_WEST",
+              "CeladonCity_GameCorner_Text_GruntExit"
+            ]
+          }
+        },
+        "call_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_12",
+            "RocketHideout_B1F_EventScript_SetBarrier"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_12",
+              "RocketHideout_B1F_EventScript_SetBarrier"
+            ]
+          }
+        },
+        "call_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredBillsPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredBillsPC"
+            ]
+          }
+        },
+        "call_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredSomeonesPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredSomeonesPC"
+            ]
+          }
+        },
+        "checkcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_1"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_1"
+            ]
+          }
+        },
+        "checkitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_FRESH_WATER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_FRESH_WATER"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "checkitemspace": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ],
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "checkitemtype": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8000"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8000"
+            ]
+          }
+        },
+        "checkmoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "checkpartymove": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MOVE_CUT"
+          ],
+          "forms": {
+            "1": [
+              "MOVE_CUT"
+            ]
+          }
+        },
+        "checkplayergender": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "clearflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_SYS_SPECIAL_WILD_BATTLE"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_SYS_SPECIAL_WILD_BATTLE"
+            ]
+          }
+        },
+        "cleartrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+            ]
+          }
+        },
+        "closedoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "closemessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "copyobjectxytoperm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+            ]
+          }
+        },
+        "copyvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "delay": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "40"
+          ],
+          "forms": {
+            "1": [
+              "40"
+            ]
+          }
+        },
+        "dofieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "doweather": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "dowildbattle": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "end": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "erasebox": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "0",
+            "0",
+            "29",
+            "19"
+          ],
+          "forms": {
+            "4": [
+              "0",
+              "0",
+              "29",
+              "19"
+            ]
+          }
+        },
+        "faceplayer": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadedefaultbgm": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadeinbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadenewbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_SURF"
+          ],
+          "forms": {
+            "1": [
+              "MUS_SURF"
+            ]
+          }
+        },
+        "fadeoutbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadescreen": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FADE_TO_BLACK"
+          ],
+          "forms": {
+            "1": [
+              "FADE_TO_BLACK"
+            ]
+          }
+        },
+        "fadescreenspeed": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FADE_TO_BLACK",
+            "24"
+          ],
+          "forms": {
+            "2": [
+              "FADE_TO_BLACK",
+              "24"
+            ]
+          }
+        },
+        "finditem": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "ITEM_ETHER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_ETHER"
+            ]
+          }
+        },
+        "getbraillestringwidth": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_Everything"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_Everything"
+            ]
+          }
+        },
+        "getpartysize": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "getplayerxy": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "VAR_0x8005"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "VAR_0x8005"
+            ]
+          }
+        },
+        "giveitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_TEA"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_TEA"
+            ],
+            "2": [
+              "VAR_0x8008",
+              "4"
+            ]
+          }
+        },
+        "giveitem_msg": {
+          "arities": [
+            2,
+            3,
+            4
+          ],
+          "example": [
+            "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+            "ITEM_TM19"
+          ],
+          "forms": {
+            "2": [
+              "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+              "ITEM_TM19"
+            ],
+            "4": [
+              "LavenderTown_VolunteerPokemonHouse_Text_ReceivedPokeFluteFromMrFuji",
+              "ITEM_POKE_FLUTE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "3": [
+              "PalletTown_ProfessorOaksLab_Text_ReceivedFivePokeBalls",
+              "ITEM_POKE_BALL",
+              "5"
+            ]
+          }
+        },
+        "givemon": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_EEVEE",
+            "25"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_EEVEE",
+              "25"
+            ]
+          }
+        },
+        "goto": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_MonFlewAway"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_MonFlewAway"
+            ]
+          }
+        },
+        "goto_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_EventScript_GruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_EventScript_GruntDefeated"
+            ]
+          }
+        },
+        "goto_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "B_OUTCOME_WON",
+            "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "B_OUTCOME_WON",
+              "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+            ]
+          }
+        },
+        "goto_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "9500",
+            "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_1",
+              "9500",
+              "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+            ]
+          }
+        },
+        "goto_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8005",
+            "99",
+            "FourIsland_House2_EventScript_BragEggsLowest"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8005",
+              "99",
+              "FourIsland_House2_EventScript_BragEggsLowest"
+            ]
+          }
+        },
+        "goto_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "VAR_TEMP_2",
+            "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "VAR_TEMP_2",
+              "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+            ]
+          }
+        },
+        "goto_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SEAGALLOP_VERMILION_CITY",
+            "EventScript_DepartingNotVermilion"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "SEAGALLOP_VERMILION_CITY",
+              "EventScript_DepartingNotVermilion"
+            ]
+          }
+        },
+        "goto_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_SUPER_NERD_AVERY",
+            "CinnabarIsland_Gym_EventScript_BattleAvery"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_SUPER_NERD_AVERY",
+              "CinnabarIsland_Gym_EventScript_BattleAvery"
+            ]
+          }
+        },
+        "goto_if_questlog": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_ReleaseEnd"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_ReleaseEnd"
+            ]
+          }
+        },
+        "goto_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+            "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+              "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+            ]
+          }
+        },
+        "goto_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_GOT_COIN_CASE",
+            "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_GOT_COIN_CASE",
+              "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+            ]
+          }
+        },
+        "hidecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "hidemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hidemonpic": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hideobjectat": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_PLAYER",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_PLAYER",
+              "0"
+            ]
+          }
+        },
+        "incrementgamestat": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "GAME_STAT_USED_POKECENTER"
+          ],
+          "forms": {
+            "1": [
+              "GAME_STAT_USED_POKECENTER"
+            ]
+          }
+        },
+        "lock": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "lockall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "message": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Text_WhereDoYouWantToSail"
+          ],
+          "forms": {
+            "1": [
+              "Text_WhereDoYouWantToSail"
+            ]
+          }
+        },
+        "messageautoscroll": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CableClub_Text_PleaseEnter"
+          ],
+          "forms": {
+            "1": [
+              "CableClub_Text_PleaseEnter"
+            ]
+          }
+        },
+        "msgbox": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "Text_TakeSeatStartBattle"
+          ],
+          "forms": {
+            "1": [
+              "Text_TakeSeatStartBattle"
+            ],
+            "2": [
+              "Text_ThankYouForAccessingMysteryGift",
+              "MSGBOX_NPC"
+            ]
+          }
+        },
+        "msgreceiveditem": {
+          "arities": [
+            2,
+            4
+          ],
+          "example": [
+            "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+            "ITEM_BICYCLE",
+            "1",
+            "MUS_OBTAIN_KEY_ITEM"
+          ],
+          "forms": {
+            "4": [
+              "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+              "ITEM_BICYCLE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "2": [
+              "Route12_FishingHouse_Text_ReceivedSuperRod",
+              "ITEM_SUPER_ROD"
+            ]
+          }
+        },
+        "multichoice": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "20",
+            "8",
+            "MULTICHOICE_SEAGALLOP_VERMILION",
+            "FALSE"
+          ],
+          "forms": {
+            "4": [
+              "20",
+              "8",
+              "MULTICHOICE_SEAGALLOP_VERMILION",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicedefault": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "0",
+            "0",
+            "MULTICHOICE_DEPT_STORE_ELEVATOR",
+            "4",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "0",
+              "0",
+              "MULTICHOICE_DEPT_STORE_ELEVATOR",
+              "4",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicegrid": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "7",
+            "1",
+            "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+            "3",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "7",
+              "1",
+              "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+              "3",
+              "FALSE"
+            ]
+          }
+        },
+        "normalmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "opendoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "playbgm": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "MUS_ENCOUNTER_DEOXYS",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "MUS_ENCOUNTER_DEOXYS",
+              "0"
+            ]
+          }
+        },
+        "playfanfare": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_LEVEL_UP"
+          ],
+          "forms": {
+            "1": [
+              "MUS_LEVEL_UP"
+            ]
+          }
+        },
+        "playmoncry": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_DEOXYS",
+            "CRY_MODE_ENCOUNTER"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_DEOXYS",
+              "CRY_MODE_ENCOUNTER"
+            ]
+          }
+        },
+        "playse": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "SE_SHOP"
+          ],
+          "forms": {
+            "1": [
+              "SE_SHOP"
+            ]
+          }
+        },
+        "playslotmachine": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "1": [
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "pokemart": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CeladonCity_DepartmentStore_2F_Items"
+          ],
+          "forms": {
+            "1": [
+              "CeladonCity_DepartmentStore_2F_Items"
+            ]
+          }
+        },
+        "putitemaway": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "random": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "3"
+          ],
+          "forms": {
+            "1": [
+              "3"
+            ]
+          }
+        },
+        "release": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "releaseall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "removecoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_2"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_2"
+            ]
+          }
+        },
+        "removeitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8008"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "removemoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "removeobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_LAST_TALKED"
+          ],
+          "forms": {
+            "1": [
+              "VAR_LAST_TALKED"
+            ]
+          }
+        },
+        "return": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "savebgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_FOLLOW_ME"
+          ],
+          "forms": {
+            "1": [
+              "MUS_FOLLOW_ME"
+            ]
+          }
+        },
+        "setdynamicwarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+            "255",
+            "6",
+            "1"
+          ],
+          "forms": {
+            "4": [
+              "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+              "255",
+              "6",
+              "1"
+            ],
+            "3": [
+              "MAP_TRAINER_TOWER_LOBBY",
+              "17",
+              "8"
+            ]
+          }
+        },
+        "setescapewarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_SIX_ISLAND_GREEN_PATH",
+            "255",
+            "45",
+            "10"
+          ],
+          "forms": {
+            "4": [
+              "MAP_SIX_ISLAND_GREEN_PATH",
+              "255",
+              "45",
+              "10"
+            ],
+            "3": [
+              "MAP_THREE_ISLAND_BOND_BRIDGE",
+              "12",
+              "6"
+            ]
+          }
+        },
+        "setfieldeffectargument": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+            ]
+          }
+        },
+        "setflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_DEOXYS_FLEW_AWAY"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_DEOXYS_FLEW_AWAY"
+            ]
+          }
+        },
+        "setmaplayoutindex": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+          ],
+          "forms": {
+            "1": [
+              "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+            ]
+          }
+        },
+        "setmetatile": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "17",
+            "8",
+            "711",
+            "0"
+          ],
+          "forms": {
+            "4": [
+              "17",
+              "8",
+              "711",
+              "0"
+            ]
+          }
+        },
+        "setobjectmovementtype": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_CINNABAR_BILL",
+            "MOVEMENT_TYPE_FACE_UP"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_CINNABAR_BILL",
+              "MOVEMENT_TYPE_FACE_UP"
+            ]
+          }
+        },
+        "setobjectxyperm": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "LOCALID_OAKS_LAB_RIVAL",
+            "6",
+            "10"
+          ],
+          "forms": {
+            "3": [
+              "LOCALID_OAKS_LAB_RIVAL",
+              "6",
+              "10"
+            ]
+          }
+        },
+        "setrespawn": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "HEAL_LOCATION_CERULEAN_CITY"
+          ],
+          "forms": {
+            "1": [
+              "HEAL_LOCATION_CERULEAN_CITY"
+            ]
+          }
+        },
+        "settrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_LASS_KAY"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_LASS_KAY"
+            ]
+          }
+        },
+        "setvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SPECIES_DEOXYS"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "SPECIES_DEOXYS"
+            ]
+          }
+        },
+        "setweather": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "WEATHER_SHADE"
+          ],
+          "forms": {
+            "1": [
+              "WEATHER_SHADE"
+            ]
+          }
+        },
+        "setwildbattle": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_MEWTWO",
+            "70"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_MEWTWO",
+              "70"
+            ]
+          }
+        },
+        "setworldmapflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+            ]
+          }
+        },
+        "showcoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "showmoneybox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "0"
+            ]
+          }
+        },
+        "showmonpic": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_2",
+            "10",
+            "3"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_2",
+              "10",
+              "3"
+            ]
+          }
+        },
+        "signmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "special": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Script_FacePlayer"
+          ],
+          "forms": {
+            "1": [
+              "Script_FacePlayer"
+            ]
+          }
+        },
+        "specialvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "GetBattleOutcome"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "GetBattleOutcome"
+            ]
+          }
+        },
+        "subvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "1"
+            ]
+          }
+        },
+        "textcolor": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "NPC_TEXT_COLOR_NEUTRAL"
+          ],
+          "forms": {
+            "1": [
+              "NPC_TEXT_COLOR_NEUTRAL"
+            ]
+          }
+        },
+        "trainerbattle_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_earlyrival": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+            "RIVAL_BATTLE_TUTORIAL",
+            "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+            "Text_RivalVictory"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+              "RIVAL_BATTLE_TUTORIAL",
+              "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+              "Text_RivalVictory"
+            ]
+          }
+        },
+        "trainerbattle_no_intro": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_Text_GruntDefeat"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_Text_GruntDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "TRAINER_BIRD_KEEPER_CHAZ",
+            "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+            "FiveIsland_MemorialPillar_Text_ChazDefeat"
+          ],
+          "forms": {
+            "3": [
+              "TRAINER_BIRD_KEEPER_CHAZ",
+              "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+              "FiveIsland_MemorialPillar_Text_ChazDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaRematchIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaRematchIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_single": {
+          "arities": [
+            3,
+            4,
+            5
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_7",
+            "CeladonCity_GameCorner_Text_GruntIntro",
+            "CeladonCity_GameCorner_Text_GruntDefeat",
+            "CeladonCity_GameCorner_Text_DefeatedGrunt"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_TEAM_ROCKET_GRUNT_7",
+              "CeladonCity_GameCorner_Text_GruntIntro",
+              "CeladonCity_GameCorner_Text_GruntDefeat",
+              "CeladonCity_GameCorner_Text_DefeatedGrunt"
+            ],
+            "3": [
+              "TRAINER_BEAUTY_BRIDGET",
+              "CeladonCity_Gym_Text_BridgetIntro",
+              "CeladonCity_Gym_Text_BridgetDefeat"
+            ],
+            "5": [
+              "TRAINER_LEADER_ERIKA",
+              "CeladonCity_Gym_Text_ErikaIntro",
+              "CeladonCity_Gym_Text_ErikaDefeat",
+              "CeladonCity_Gym_EventScript_DefeatedErika",
+              "NO_MUSIC"
+            ]
+          }
+        },
+        "turnobject": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8007",
+            "DIR_WEST"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8007",
+              "DIR_WEST"
+            ]
+          }
+        },
+        "updatecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "updatemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitbuttonpress": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitdooranim": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfanfare": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "waitmessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmoncry": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmovement": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "waitse": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitstate": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "warp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CINNABAR_ISLAND",
+            "14",
+            "11"
+          ],
+          "forms": {
+            "3": [
+              "MAP_CINNABAR_ISLAND",
+              "14",
+              "11"
+            ],
+            "4": [
+              "MAP_SAFARI_ZONE_CENTER",
+              "255",
+              "26",
+              "30"
+            ]
+          }
+        }
+      },
+      "before": null
+    },
+    {
+      "table": "events",
+      "id": "PalletTown",
+      "value": {
+        "warps": [
+          {
+            "x": 6,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_PlayersHouse_1F",
+            "dest_warp_id": 1
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_RivalsHouse",
+            "dest_warp_id": 0
+          },
+          {
+            "x": 16,
+            "y": 13,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_ProfessorOaksLab",
+            "dest_warp_id": 0
+          }
+        ],
+        "objects": [
+          {
+            "local_id": "LOCALID_PALLET_SIGN_LADY",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+            "x": 3,
+            "y": 10,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 1,
+            "movement_range_y": 4,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "Custom_Studio_Runtime_Script",
+            "flag": "0",
+            "text": "Hmm…\\nIs that right…"
+          },
+          {
+            "local_id": "LOCALID_PALLET_FAT_MAN",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+            "x": 13,
+            "y": 17,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 6,
+            "movement_range_y": 2,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "PalletTown_EventScript_FatMan",
+            "flag": "0",
+            "text": "Technology is incredible!\\pYou can now store and recall items\\nand POKéMON as data via PC."
+          },
+          {
+            "local_id": "LOCALID_PALLET_PROF_OAK",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_PROF_OAK",
+            "x": 10,
+            "y": 8,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_UP",
+            "movement_range_x": 1,
+            "movement_range_y": 1,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "0x0",
+            "flag": "FLAG_HIDE_OAK_IN_PALLET_TOWN"
+          }
+        ],
+        "coord_events": [
+          {
+            "type": "trigger",
+            "x": 12,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerLeft"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerRight"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 2,
+            "elevation": 3,
+            "var": "VAR_TEMP_2",
+            "var_value": "1",
+            "script": "PalletTown_EventScript_SignLadyTrigger"
+          }
+        ],
+        "bg_events": [
+          {
+            "type": "sign",
+            "x": 16,
+            "y": 16,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_OaksLabSign",
+            "text": "OAK POKéMON RESEARCH LAB"
+          },
+          {
+            "type": "sign",
+            "x": 4,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_PlayersHouseSign",
+            "text": "{PLAYER}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 13,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_RivalsHouseSign",
+            "text": "{RIVAL}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 9,
+            "y": 11,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TownSign",
+            "text": "PALLET TOWN\\nShades of your journey await!"
+          },
+          {
+            "type": "sign",
+            "x": 5,
+            "y": 14,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TrainerTips",
+            "text": "TRAINER TIPS\\pPress START to open the MENU!"
+          }
+        ],
+        "connections": [
+          {
+            "direction": "up",
+            "offset": 0,
+            "map_name": "Route1"
+          },
+          {
+            "direction": "down",
+            "offset": 0,
+            "map_name": "Route21_North"
+          }
+        ]
+      },
+      "revision": "0a3f597717f9a2f97b22c947846f982b081fe362705e80823d2294f64294478e",
+      "before": {
+        "warps": [
+          {
+            "x": 6,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_PlayersHouse_1F",
+            "dest_warp_id": 1
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_RivalsHouse",
+            "dest_warp_id": 0
+          },
+          {
+            "x": 16,
+            "y": 13,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_ProfessorOaksLab",
+            "dest_warp_id": 0
+          }
+        ],
+        "objects": [
+          {
+            "local_id": "LOCALID_PALLET_SIGN_LADY",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+            "x": 3,
+            "y": 10,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 1,
+            "movement_range_y": 4,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "PalletTown_EventScript_SignLady",
+            "flag": "0",
+            "text": "Hmm…\\nIs that right…"
+          },
+          {
+            "local_id": "LOCALID_PALLET_FAT_MAN",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+            "x": 13,
+            "y": 17,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 6,
+            "movement_range_y": 2,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "PalletTown_EventScript_FatMan",
+            "flag": "0",
+            "text": "Technology is incredible!\\pYou can now store and recall items\\nand POKéMON as data via PC."
+          },
+          {
+            "local_id": "LOCALID_PALLET_PROF_OAK",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_PROF_OAK",
+            "x": 10,
+            "y": 8,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_UP",
+            "movement_range_x": 1,
+            "movement_range_y": 1,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "0x0",
+            "flag": "FLAG_HIDE_OAK_IN_PALLET_TOWN"
+          }
+        ],
+        "coord_events": [
+          {
+            "type": "trigger",
+            "x": 12,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerLeft"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerRight"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 2,
+            "elevation": 3,
+            "var": "VAR_TEMP_2",
+            "var_value": "1",
+            "script": "PalletTown_EventScript_SignLadyTrigger"
+          }
+        ],
+        "bg_events": [
+          {
+            "type": "sign",
+            "x": 16,
+            "y": 16,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_OaksLabSign",
+            "text": "OAK POKéMON RESEARCH LAB"
+          },
+          {
+            "type": "sign",
+            "x": 4,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_PlayersHouseSign",
+            "text": "{PLAYER}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 13,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_RivalsHouseSign",
+            "text": "{RIVAL}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 9,
+            "y": 11,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TownSign",
+            "text": "PALLET TOWN\\nShades of your journey await!"
+          },
+          {
+            "type": "sign",
+            "x": 5,
+            "y": 14,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TrainerTips",
+            "text": "TRAINER TIPS\\pPress START to open the MENU!"
+          }
+        ],
+        "connections": [
+          {
+            "direction": "up",
+            "offset": 0,
+            "map_name": "Route1"
+          },
+          {
+            "direction": "down",
+            "offset": 0,
+            "map_name": "Route21_North"
+          }
+        ]
+      },
+      "before_image": "data:image/png;base64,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",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYAAAAFACAYAAAC1L6sLAABkjUlEQVR4nO29L3gjx7I+/K4fA+9F8kHWh3bCtEEy8/yQHaZc5A2SgrJBsZn3ICsoEjorZl+UDVoLnTU6GRYb3TE6FsqKnVkmo1jortl+YFStmp6e/38l9fs8fixNT3X1jHqqpqqrq56d/fv9l/vZDPvNJu5nMzyNhxhcnQMA+pdjdA7bsG4nGJx0wdG/HItj9Nn+OIX5shVI2+8NsdN1+yZ+8n/NX/Mvkr95doE6wx6drvX91/zrxf/Z4b/+8YU6nc4dAIAxv0PnsO3pjBgAgPmy5WEmf7ZuJ+gctj3nWrcTOI0DAECrYUAFzV/zL5K/eXCm5JsHWk3vNU1nTuI+SBDYd6O1vP+af/34Pzv81z++EGMAMKyx0EDUIQBYtxNxjA+OgxjROTQAQr83BEyXudM4EAPR/DX/svibZxfY223i4XHmo+cIE+hyWxwEKQQS+vSZvwEC63f/Nf968d8WWscaB3bYOWwLM0K8TS00CzHpX449jPmgPYO1FxfbOfBduOav+RfN3x6duscCXEFBwj2N0FfRy4qAm/4y1vH+a/714v9s7/1PX2gAnfNjl3B4jc75MazhtUcb0QB45wTOmJso/d5Q9MX7h2kIk0Tz1/zL5q9SAEmF/OPjk/i8u7ujbJOPA2prwB6dbtT91/zrwX+LiJxO19OpdTvxMecMiClnLDO3P04xuDr39UtmCIfmr/mXxT/JQvDj45NH0PNj+8098UfH5La4MM8uNub+a/714b9FfijDWq4awzSEqUCmBeBdbBicdGG+bMF82RLmicxcmB62A5jGcnHCdoQPSvPX/MvmT26gKHBBHiXcuTLgbbLyCII9Ot2Y+6/514e/iAJ6+rRkJAayYEQD4aFInIHMVA5RkvsEgJ0X3rAmzV/zL5O/HBEku39I0OeB+9mDzxUku4Hsu5H4vAn3X/OvB/+lAhi7K8SqRQSCHIsaBK61iLmnT9sR8ajiBmj+mn+J/GU3ECmAPAW/DK4IfApgdLpR91/zrwf/LcFccSL5mOg4dSwzULVxWn4h1BePetD8Nf+y+cd1A5UBGssm3X/Nvx78t6Zz1z/UOT8WJwpfkQL93nD5EH2cilXpzmHbjTNVgA/Cup24q9Gmgencgeav+VfFn8DdP7u7O7ifPfj6aO++VPYNANO5/3wZshvI43La0Puv+VfP340Csh1hGshmB30XA1osJhBjGohYvGDnKvtivJYdaP6af4X8Y2Dy+DGwrdXwuoxUCiQUVV+/5r+x/Lcggw1M1kT0mTQK/+Nt/HzPIOI8dJq/5l8l/5gIswgyrSFUff2a/0bx3wLgLgjYztI0XmgJ2QxRDSiUIT9mL00d2A6cznJBQ/PX/MvmnzUpXJhFkBTm2cXG3X/Nvx78xSIw90EBcAcxvHZ3jcFvToSBzhX0slY7P/Zsfdb8Nf+y+fNFYB6RkzYKKMrtQ3sJVDxpF/Am3X/Nvx78n+29/+mLYY2Vu9NoIAA8IUqkiYgRfebtnC6oX9JCmr/mXwV/bgUkCQNt775MZQEEhYFSCGjQOAGs5f3X/KvnH7oGEHVcNkHS9KH5a/514h8UBcSRVfh7j0tZSTf8/mv+5fIX6aCFSUIaY+EzCh0ATy4kQ6bl/cLNfcHToWr+mn+Z/IM2ggHFbAaTFYByIxiwMfdf868Hf7ETWAxisQgRaDoEDMbHVEWz6JtfPKEK/pSKV/PfLP473XORg58jSAlM5w++UE8ZYW6hKOEvhkiuoDW//5p/PfgDwDYNotUw8BTWOR+UpE18jIMuYHE+MeeFMFLxj7rYEP5yKTbNf3P4q4R/GFRx/rKFkFtU0Abcf80/J/45yN8tXpHI6XSDCWWTwnYwuDp3U5YuvguQFpNhGmLhg2u/VPwDLi4uf37dmv/m8c+COO6hsH0CQdik+6/5e+sBJ+afk/zdog/TuQNjfuftIOxC+YBkjSSfzy7AmN9hOnd8pfAS81chAX+ugDT/zeJ/NbWD+0A+awDcIpBDQFW4mtobc/81fweyBVCV/N3yMQ9iKHUub0CIQ0Pgg0jL3/M9qC2EPwkBzX+z+ROiqoElTu8QApmXR/jLWPP7r/lXK3+3eF1KXwcqmAZgGstiA9LxQCj6FMmQ4vK3Hew4wTx2nADTR/PX/MPmNEPQ238Si0Dl/oljBQhsyP3X/BPyB3KXv9sAgrUP7xzLfNQ8ERGhc7isVN/HOJApwZjfiZqYkfzl4ey44U+2fe35fo9J7D40/83mXyTyTBOhwjrcf80/Af8C5e923AF3DtveMmMK8NSkSbYupwXd+Kqg+W82/6pR9fVr/uXxL0r+bgHwVKcHoDQlqP5k0CD4MeUgpT6JZ6thxOJPeDIc3E/9F3c/neDJiDCdJP5Uk1Pz3zz+HJXXA5CxAfdf8z8Q4ZhVyt9ne+9/+kIHVaYImRakXcI0EIHXqFRpIn7BvZYJIGAhLMSEkX1xSW8+8SVo/pvFn2KxgfzrAav2CYTVBQ5cCFzj+6/5L+UeoQr569kJLA9CTjiUhHlQMWL+5g94N+UERkPEXMDzQaFJVT++5r9Z/LnwB9IpgKQJ4aIKw4dGg6zZ/df8l/z5TmCgfPn77PBf//jCY1EBNzvd4MotGty/HCdmTtrKup0sq9P3hmITgkr4E0gjZvohAm48gMAfX/PfDP6y8AfytwBUiFIA7jkzpSAQWIP7r/l7+ct7AYBy5e+zs3+//xK4IQFezRO1CCGfI5sg3O8l74KTEWUaxYHK1RQXmv968VcJfo4k6aBVULl9VOeo0kH7z5t5wgPX4f5r/sH8q5S/HgsAWBYnECFFl2MMTrrifxzmKhr74xTW8Fok4goT/vLNSfIwJHno40DzX23+QLzcP1XWAwg+3+seAFbv/mv+4fy58AfKl78+C+BpPPSZH9yUIPDO6TPXPirafm+YuRSfhkYRyGoBxEFSBaCxebBHp4XK352u27fHAqBOuf/Rs7GAMQDgC0dSmR20PZmvRpsHZ3nfr9iQ/bxJH0BNv770vM3YaSTqNymcp7lyDFGo8/3T9PmAXsTtu1Eh8ldeAAZYQRgCX4CgDgFvTcqgRQnuc+IDIJAFsLfbxMPjzEfPEfeBjdseBU2/2fRA8Nt/1noAHEGVwaq+fk2fH30SyEkxuQcGyF/+0gI1rQeIfQC8SDENgGsTWcPIGomHHRFk2n5vKNqCXEFpH14NjSxI4vqJs+AbRa9SAhqrjzSKgAQ/oQz5SxFBHgXAS4x1zo9hDa892ogGQJ1zcMbcROn3hqIv3r9KASQV/o+PT6EPEk++JZ9HbZp+s+mBZIne4iKORRClCFbh/mn6cGsuLuzRaanyF6bhzQXkdLqwbu88leVl5pyBrwq9grn9cYrB1bnQTnRukoVg1Y2mY/vNPbFtP6idIG/vpzZNv9n0RSGOO0jP39Wn52s6cRAU/WieXcC6HZUif/k+BU9R+M758bIz2xHEPJQoKA6VM5UXKbjvqXPYjm0BcLOc/wCqhzeqPQqafrPp4/RfpNKo+vo1fTr6uBv8uJ9f9ZksgLLkr68o/NOnpZbg24flUCOZoYq5HKIk9wnAFxFUxm5MDY0ykHafgMZqIqkSUH2370bicxnyd+fFYg1AKICxqyXkRQSOqI0IBG5yEHNPn7bjswDKiMPW0NDQKApZ9nnYo9NS5S/tB9gCIFagVSvI9Mc7lhmo2jitHMIkLlhDQ0Njw0GysEz5SzLfLQlpGh7/E19g8DHqDZdC/OPUU4SAhxlx8EFYtxN3NZotRGTNxx7VHidfu6bfXPqqx1d0/5q+ePpE9R5kVCR/p3PHDQM1rPGyEj1bLJAHo9IkBFWbkpZ4MDdQ2f7/POK4Nf360lc9vqL71/T508dZBwgCuX/Klr9Op+u6gLyjWQ5a1kT0mTQK/+Nt/HyPHyttXm0FsrxRxfnxNf3m0lc9vqL71/TF06dGyfL32d77n760GobIQkeLBPKChDygOJ85He9TDgPVEUAaGhqrjCwWACCFgZYgf2knsFgE9sSgAoDtwBpeu7vG4F+RDoPwNxG9rNXOjz2LwPxGFSX8VesKml7Tl9V/VlQ9Pk0fTr/f3PPsHE4t/MXBYuUvpf7ZkokAuD4i+lt0BPh9S9z8kJMQEY3cV9KLUSGN+ZxEqWj6zaOvenxF96/py6NPg6rkb+gaQNRxHqKUtg8ZQVFAHFGbbLJuwtH0m01fdP96/q4ffdoEf1QIRqBk+etJBQFgqSnYinTgAHhyIRkyLe8X/mygfB1ArwFoaGisEmQFkGojGFCa/KVUEFuAWyCAFgWUzKlD2ZRgPqqgc8RxdgG0C42D3zDZCqh7HLem1/SafnPpswp/QHohLlj+kvAHsCwJCcCTk9rXiWpQ1GmSc+WLZYhrBdQ9jlvTa3pNvzn0eSgAQMqOUKD85WUht3hSIqfT9ROqOrQdka1ucHUuvnsGr/JDmZKlkRJ1j+PW9Jpe028ufVqUKX+pJvAWfZjOnWXFe+pA1YlK60j+Jd/57AKM+R2upnbQPQBQzhrAKi40aXpNr+nrRy+HgIbBt+i7wNXULk3+TueOyEa65RP+QQylzlU71KJoCColEJU7o+5x3Jpe02v6zaXnkGVZkNCn4x7hL6Mg+UtKYIsXhPd1oMJikcFXmEC1+BC3T4agt/+6x3Frek2v6TebPsgKIC8LfQaCK4MBKE3+LpPBydpHPnnRcVBlGl6cGGDpSgP6Adyq9L2WKb5vQj2Am5EiXGsNcXR2XPUQ1hJ6/tQbaesB+CyAEuQvAG9N4Ch0DtuhJcn4QHxJiDYc9OC+fnTQeLlb8WiKg3MzhXPvYDBx33b6708qHtF6QM8fjaLk7xbgagIPFKaE+bLlqzUpt6s+h/VJWNd6ADeja9yMrjE43sHgOPkuwVXF251PeLvzCYPvLzH4/rLyOO1VpdfzZ3XmT6Z6ADJKkL8k85/tvf/pCx1ULUR0DtuCcWDnEniNSmt4rWSucv8QVr0eAH9jM14v75fzbroRb3DGPnP13Tu4fHkIYPlGt2px3mXT6/mzevMnazbQoIXgzPJXYQnwF/5t2hE2nTtwGgeeQcgJh5IwF6XJzo89SsBpHKDVMMIXQWIgqvB2WHvcON+k9PTg0tua8y64f+dmGjmGVYJxFDw33u58AgC8+f4SQDzTvorfr2p6PX/UWMX5kxS9lomrKfKXv5I7iIQ/yf1tYLkyLZSANXY3GACpmNsfp4Kx+bIFLJSA0+mi1zIDw6KSoE4JtYLe2KKwu7eei91BeLvzyfXxfu9+D3uQ6xTnXTS9nj/xsErzJw2EEshZ/povW+j3hmITGAn//WYT2xSixJUATMOjQYh51CKEykclVqRNQ7h95Df/6cwpPAqoKLORfLRA+BubjLA3nnUHf6OLu9BXR7M/D3o9f5KjjvNnv7mXOgrI7d+Vwb2WCbRM9C9HAPKVv4BX+N/PZstUEPRWblhjdA7bGJx0MTjpCvOhfzmO1EKy+WHdTjA46Yq0pfboFG3m709rCdQ9n7pGNlT9+1VNr5ENq/j70UuxPTpFY+cmV/lLMpgyPvOX/i3ZAgC88aSdwzb6l2MRg0oQmkX6DLjxqpyWzBAAmDDNqFoDWId6ABrZUPXvVzW9RjasUj0AFfKWv7xPd6zLl/5tegunlBDoLImJKWkhvhKt2orMV57p2OCkK44FZQFdBXClpN/mNJJCzx+NKNzPZjDPLtC/HBUif51OF5g7IggHWCwC83QQfAGCmHJNQlDFnQaFHS0XIk5hnl1gb7eJh0ev+4evA5AVQA/KdP6AViPbQyNbFaowLlU7HefanY7pBzk/RP0+YYgzP6KixqKg50+9UeX8yZIOWva+2KPTAuXvEDANPM3vRDTmNgl/URGMgWsTvg2ZVpe5RuKLxgQajGfb8iLndRJrQP5x4i7o8Ekhm2fyhAlqV5l1dCxLAql1CuPLsiAZdJ+TvDHHmR9pzXqCnj/FYV3nTxyQK8ZTi2WBIuSvSA/ROcB07nhTQVCJsX5vKOL3uTYS50kaiZscxND+OHV9Ub2hCAMNLWGWAFE/KGnkMJ9clL8ujj9vd3cH88izQujXIIzv8SG9EAOC7zM/7jzNE0WHZY3z1vOnPKzj/EmK/WYTNsqVv8bCChAKwOl0Yd3eeSrPq5gTA86Umx08FMn+OMXg6tw32Ki3/yyhoHkuxnBwsy7TNu8F1iWMr6ydqbJbMCvimvN5Qc8fNdZh/sghoGEI2gBrnl3Auh2VIn95ZobtVsMAFYXvnB8vT7Ad4ASeFWgeY8pXpWWmvnjURUECGrQ1PA0tCq++cfF+vCBfnNy/7KeLag9qy19UbBboXobdf742FIS8Hm49f1YLdZs/xI/zDxL6/Lg9Oi1R/l77i8LTCcDCj7TYDEaM5DhU8j/xgfE4VE9qUtPwaquQxHBp6wG4N3RpTsoP4HTmeP5kRLVrFIuw++99mNQug6xx3nLfev6sFqqeP5nrAZQsfz2pINxeHM+JtJVYXn0W41WsQit3oAG+PmE7gJSAVEOjLOg4fY0sSDN/ZAvAZxGULX9fuG1bAMQKtLyCTDt46Th1qhqU3MZpuY+K+qJoIA0NDY1NBsnCMuUvyfwtyv0j/E/wryp7GPWGSyH+ceopQtDv+UOZqM3T9/mxxw2URz2AXPNxa9QKWedH6fncNWqF2s+fiuTvMgzUdmDx/wxcE5H/SN5sIDYgLIQ69zf54lIZryRuoHUz23Ucd74Imx9p95HUGXr+5ItK509V8rejKgm58EWpOqBBqEqO8bbAYzELw8dBnnG4VUHHcReHsvO5VwE9f4pDZfOnZPm7DQA73XM8jYdLM2ShJWQzRMWAjkcNgi9yWMPrzHmBihL+WQvVxEUd3nryQF0rVFX1cqDnTzLo+ePuAfCEgZYgf6k2gFgE5j4oAO4ghtdi126SIu/C30T0TPOQD4ovAvMwrbSbwOQwrKT5OJIc1ygXecyPqLQLev6sL+o+fzzCXxwsVv5S6p8tmQiAa4LQH5apG2TfEi9X5olhZTRyX0kvRoWoBeGkiBWnq7EyKDufu54/64Uq6gFUJX+FAhAI8tMrjvMQpbR9yEhbDyDrFv7IOF2NWiCPehEq6PmzGajb/PFZiSXLXzcVRKe7zAZKmoIWI9h3nsTNsh1fcjeLM+C7fXlfi3NWrTaAKoW1hkZc6PmjocJ+swks1gAAlCZ/fakgaFHAQ8ChMiWYjyroHHGcDW6n609yxH1mspaOisPNko87DHu76re4oOMaxSHL/ADC3YZ6/qw/6j5/PC/EBctfEv4AlkXhWw0DT8RcBT4orqX497ALYOcnNY+riuN+eJyJNzd6e8vrTU7HceeHKvO5h0HPn3jQ84ehBPnLC8Nv8/qQTqcLY37nH4Tc4aKd0pWKHWh8gAFazGkcwFRfYmyUGcctP6x5mvE6jrsYlJ3PPQx6/oRDz58lypK/LSwDF4QFMJ07LnPeAe9UYu45TuermErnG/M7XE2BXitYDSQN1cojH3fZqPqtJy9UEcedpV4EIe987mVDz5/0qOP8uZrapclfsh33m01s+YS/DOpA0kqqDQlRNARXCdieY3HqAcSF3JeO01595Dk/kvLS82f1Uef54xH+MgqSv9O5g/vZbJEMLoipCotFBk+dSXY8EDHTQKStB5A5H7fGSiBLvQhCIfncNVYCKzF/SpK/IhlcoPbhnQOeyjQyOoftZRECjAOZVoWi4rQdZw4gfPJ8ePUbrs0OgF3ADj11tbHTAswWZvPPAIC3O5+qHU8ACsnnnhJ6/jDo+aNGAfLXVxM4Cp3DtrfMmAI8NWnW3b7rgP58Fxg94BjAsS3n+Vt/vHl5CLx8gbf4VPVQVhJ6/uj5QyhK/m4DgNM48FoBUtwosKw2EzQIKklGn30DCDFPVPm6ZZMsatVdlY+7qtJ8vZHrT+QP7eXLw0rGUhVOPt7i5OMtgMWDjPRvdFnnx3T+4Av1k6HnT72w0fOnBPnrNNxc/Nv8gE8JYGla8M5VzOVBDk66sA+n7kYFBfOwKCAVViH1s3hjUzy4Znuz/MWXcK/b9yAX9Ea3DvUA9PxZYpPmT69l4mqKYuSvwhIg4Q8sUkEA7oKArATkhENh5geBFyYG4Ga5Y0rAaRyg1TAyL6LVqR5A2Bvbpj24BLruwAe5YKxSPQA9f/zYtPmjUgK5yF/JHUTCn+T+FuAuSNABp3EA2A4GJ13BMClz++NUhCaZL1tuzgrbSfXmH4S6CH/AfXDp4b18eYjLl4cb++CqYLab4r4A3odZRl6hlXWaH1HQ8yccmzJ/ei2zEPk7OOkK+QtIO4EpRInexqlGMNcgUf4nAjFXVqc3DSH85Tf/6cwRfros9QC4H65s/23QG1uzpcjWt0mYuA+k6o2OEGQN0vE85keU2a7nT02xIfOHxtprmUDLRP9yBCBf+Qt4hf/9bOZuBONxqoY1RuewjcFJF4OTrjAf+pfjSC0kmx/W7QSDk65IW2qPTtFmCzJptXXe9QCyYDb/vPHmehKIB5mZ8XnH2VeRzz0t9PxJhnWdPzRWe3SKxs5NrvKXZDBlfOYv/R4LgG6iiCe9dJVB/3IsYlAJ/JjcPjjpKmktABOmGVU/UNAqPUcR9QDSYv8XEzvXDuzJDOfnfUwfHkVb07ZxYEa7vN6c9gsZ29uLQSn9R4Hfg+t3lwCWDzJtnYkbJ512fkRBzx8/9PyJjzznTxHy13zZEgXnubzfJqFPKSHQWRILwb3QQnwlWrUVmUwQXpdycNIVx1atBkCZMLpvIs9xxm8Tn1tW/xrVQs+f1cf9bAbz7AL9y1Eh8tfpdIG5I4JwgEUYKE8HYVhjkWWOmJIm4eDmCPdRqcKOzJct1zTpncI8u1CmxOV+OllLR8XhFpXPPQ84TnVjKZp3mdeWZX4A4VEdev5Uw1vPH7+ryh6dFih/h4Bp4GmxC7jVMLBNwl9UBGPg2oRvQ7ZuJ77YVL5oTKDB8MFS5Zsk1sCqxHGrYBjhSagIuzGuh6ZV3HM576L7D8JDCQnTapXPPWfo+bPe84dcMU/joa+tCPkrNph1Dpa5gAhUYqzfG4r4fa6NxHmSRuImBzGkzQj93hBY9CWXMEuLVRH+GtWgTvUANFYPZc+f/WYTNsqVv75cQE6nC+v2zlN5XsWcGHCm3OzgoUj2xykGV+e+wUa9/W9CPQAZrb3nkefcpzi3rP7LRB3zuVcNPX/io47zxzy7gHU7KkX+8swMblH4ueOGf54fL0+wHeDEu8LMY0z5qrPM1BePuihUQIO2hqc+JRAnX3fcH03OwxEVJ1wktA83H+Q5P+Lw0vNHz58svJLOH3t0WqL8vRZ1gbcBd3PA0+IEYLF9GOGhRpyBzFSmg2l4tjWHJYbLUg8gSAvzUNey87nH9eG2nZPIc64Snst5F91/EPL24eaVz1023/X88Z+r548ahcyfkuWvKAq/7NERJ4pB3E58q89ivIpVaOUONMDXJ2wHWOYjKgVF5XPPC2/+p5hzy+p/lVCnegB5Qc+f8lDI/Clb/r5w27YBiBVoeQVZ/k6aJWxjQtBqtGcQtgN75HcDbSp+/+dlIf3SpqKi+9eoFnr+rDYoMrJM+fs0HmKne+6GgRrMROD/VaAVasC/MYHiTGX4+iZf1wJ1rAdw/7O39NL+L+mS2MXxc66Tr7UIrFw+d+j5UyfUfv5UJH+XYaC2424Tpv8MRCjMB+arIogNCCyHNaflfXFeSdxAZYXs3f9sw2w3fW89w+EA9mSW+kHWKBZ1qQeg589qotL5U5X87Ry46aDlwcjMCbIvif/xNn6+Z7A51gguIiHc/c82XnU7OH7tX8Q6fn2CV92O781Oo54Imx9FCn89f9YDVcwfAKXL320A2Ome42k8XLpmFlpCNkOCBuRZvVacIxYeyNQZXmf2/xdhEZjtZmjyrQPTxGw6EQmo4mBys3m1XDmSpjPOK7qmik1eev7kj02YP+bZhTcMtAT563TcNQSxCCz75WE7sBYaw9cWAR5vqmw7P/bsBahDPQB6e4tC+6iDy5/fxTblVW+Dm4Q7O/qNdy3yuev5Uwg2Yf54hL84WLT8HcPpdJdhoB4GfCHBdkRJR9m3pNI8wjwh5opFiSQXo8I6bePPmmo3bkrdOiPvOPugOO11hJ4/6zF/qpK/277WhamgPC6ZJEEr1YG+/qC+GVatHkAeSFsIxJ7E2yRTdT73OFinfO5lQ8+f1Z0/vqJYJctfNxVEp7vMBkon0MnsOzcpLNvxJXezOGNJi4m+FufoPQBeOM480fmG0Uh2vs7nvtbQ82c1sd9sAos1AAClyV9fKgiPElBpIblDxlh5jnyc9bnT9Sc5qls9gN+uf/d8j1OZSYU4MdRHszu8QwuOEc/faziXOJrdwcaLtc4Vw1HXfO5B0PMnGnr+LGFyJVCw/CXhD2BZErLVMNzohDjmA9dSKsZhZgySb6MvK457r9nE9btLNFtt7EljvLNtzKYTtI+iF/o44uZyAYBWzLeyJwc4ODoAxrPa5IsPwrrnc+fQ8yfZuXr+KFCC/OWF4bf4YonT6QYTyhrIdjC4OndTli6+CzBTwwPTEOFHWVDUgszkxlI+vID7cDdb7Y0Py1sFxM3nnjf0/FkPVDV/ypS/oiYwfZjOHRjzO38HKu0iH6fzVZpHOt+Y3+FqCvRawSZxVfUA6OGd3Fi+BTKz3Vy+vcVcPEsKsx1vEenmJnnfOp+7F0XUA9DzJ/m5VaCO8+dqapcmf6di3E23KLxH+MugDqTOfZsNuMbhNAqolEAd6gH8cPwtrLt7HL8+wbGi3zQ+y3XO06Lzuev5syq86zx/PMJfRkHyl5TANi8I7+tAhcUgPHUm2fFAxAgBBepRDyDPiZnEh3sz+rmw/nU+9yWKrgeg54+eP962hPsUSpK/IhlcoPaROueVaWR0DttiUH2waKKaIEk+987BvvK4dVeM4fruyb1vv3YahfQP6HzuHEXXA9Dzp7Bh1AKl15MoQP76agJHoXPY9pYZU4AG5ktCpBGKX399i7uJgx8vLzFof869f53Pfb2h58/6oyj5uw0ATuPAawUoVpHl8mMyqCQZffYNIMREqVM9gIfZzBfDHRfTh0eP+T+bTuDE0PR3kyWNM/2UgGO8OO4q/bxx70EYap/PnUHPn3yxafMHQCny12m4ufi3+QGfEsDStOCdq5jLgxycdGEfTkUeC5l5WBSQCmXE4X77XTWJt95dum9Yr3f8pp0G4Iz6uLGX9+b41yvfOXWoB6Dnz+qiyvnTa5m4mqIY+auwBEj4A4tUEIC7ICArAZ53mvuYwsALEwOLTHZMCTiNA7QaRua0rXknhNv/xcTO9VLr2pMZXnU7mE0nsCczX76VJCl9o6AfXC/sU28qgSOzhYuz5Qaq0x972P/9j9A+wuZHEcJfz5/1QtnzR6UEcpG/kjuIhL+nKDwJYqEErLG7wQBIxdz+OBWMzZctYKEEnE4XvZbpT4CUAnXMBnr9zu8rjbPxZ/DwIjXPVdhYFHeMJPiPzBaOD9Quw+s7V8j2v/0GgxAlUMf5EQU9f9RIMsZVrAdAEEogZ/lrvmyh3xuKTWB8J/Czs3+//0I3TbUngDOPWoSQzxGlyhYwD84C6bLm6wa8frg0/jf+BgcssyWqsi0+HS8F1M61EzuzogpFZ3OsI+ian45da/BpOAIAz5t+EK7vHNzY01AFICOO2a7nz+pAnj+q8Er+ueh6AHRO6noSkuKy79znIU/5S94XgO0E5sIfcLVP5/x4GVJ0ORYmhVyJPog5nWvdTlxf1MJ/ZQ1PcfL2d0wWNyetti6qHsDTseF5iIMeLP7wRp1bJKrgWQT2m03YcN/8oxBH+FdVD0DPn2qwDvUAaKxUHIZkbR7yl9qs4Rjonnvu1zb/QkqAC//OYVvJnB+T2wcnXSWtBQjhzy+ao6h83XGhejjzoMnDwolC1jfYdUGV7h89f6pBpjh7CVXXkyhC/povW6LgPJf3zw7/9Y8vREi7go35nXdjwaITvhItmxqy2UFblelc63YSywUEZJvkztNcfOaTWN4KnnSCR9GHtfM2Y6eRiG9SVHX9Went0zfCAojy/yd1/ySBnj/zyDHIbXGw7vcvj5TQJJjtu1Eh8ldeAAbgKgCeDoIvQFCHgLeMWNCiBPc58QEQ+r0hzLML7O028fDo9z8GKYE4cbiEtJo4bLLnhSDFljUfOUdV15+F/sf/7//hPxdneOfE2yn72tjHV6cj/PHXny7vNbh/caDnTzYUdf+yCH95zeJpPCxU/srRmCIXkCgGo+iwc9j2+pIWq8tcI/GwIwINhg+Cih4kqQiWJA43SWY+D4+CJh0hzKrJMx95Vddf9P0L5b0G9y8Kev5kQ1n3LynIFfM0HvraipC/YoNZ5wDTuYNne+9/+gIsF38Bt9IMxe9zbUQD4J0TOGNuovR7Q9EX71+lAPJyAxHuZw/iszyhHx+flMdV54TRx2kvwmcb542ujOvP6/79/etvAADnZ4eB/QHAcHQLAOLtPy3qcv/itOv5U+/7l4f7hxZ/gXLkL0zDmwvI6XRh3d55Ks/LzDkD7mfyhHoy5vbHKQZX50I70blRb/95LXTxPvhk5m10nP+ANHni0Mdtzxtx3kjKuP687t8//vwDf//6G7HjV44I4juBswp/oD73L2573qjL9a/D/cujHoB5dgHrdlSK/OWZGcQaAFkAorNFxRm+whwWh8qZyosU3PfUOWwrLYCot/+itu/z/gllhAyq+FfBl/MnpI2TzkL/zd++xpcvX/Ds2TMAwMGBt4+7O7d/OkdWAqt+//Lgv8rXv+r3L8wKiLNPgSyAsuQv1QUWUUBPn5Zagm8fDgo1Uq1Cy3GoRCf3Cfg3hZUR5rYuKGofRFUYfT/E+fk5TNMts/f27SVM0+sKsu1bvHlzsvj8EcPhEGfv1W9IUVi3+5cUm379WRF0/8LCaOU3/6CNX0A58nfnhdu+TAe9KBhAZgURcPOBg2siORkRZ0x9eQZhO8AyH5FGQqzjw9uc/AYbP2A4dJWBbd962k3zEN9+28P5+Tmak98y8VrH+5cEm379WVFIPYCy5e8Lt20LgFiBlleQO4dt8cc7VQ1KbuO0cggTsIwG0tBof3ZDgknom+ZLvHlz4vkj64DOIRoNjVUHycIy5S/J/K3pfKF5mP+JLzD4GPWGSyH+ceopQtDv+UOZqM3T9/mxZyFCla9bRnv3pbLvOO3Tub8/TV8f+qMPF3j34R63tzYOD4PThB8emri9tfHuwz2OPnjXkFb5+jX96tOr6gHERkXydzp3XAsAtiNMAzm8SN5YANOAdTvxlCUTGxDYQgOn9fTFeCVBlNmVNJ+3pq8XPQl00zyEbfv7su2PYl2gcdHPnb+m1/RZ6DOhQvm7pRoMJ5Crz9N/ylPN81V7Bgr/wkOeNYKzWARxFpk1ffn0ljWG1XfNYdv+6PkDAKt/Cssa13b8ml7TZ0bJ8vfZ3vufvrQaBp7Gw6UZIi1IqAYU5zOn433KYaCyuaQjgTYT3/zta7ERbDi6RWeRv9yyxp7jeewD0NDIE6p9AEk2hHnCQEuQv1QbQCwCe2JQAddUGF67u8bgNyfCIPxNRC9rtfNjzyIwv1FFCf+sZpumL57+j7/+xHB0K4T82ftznL0/9x0vir+m1/Rp6febe57dx6mFvzhYrPyl1D/P9t7/9MWwxsFF24mYaSTSMtw/5duZxuiC+lVZAXEUQFQcc9Y4Z02v6TW9pk+KtOm07dFpJfLX6XTD1wCijvMQpbR9yAiKAuLIsiAcB5pe02t6TZ8EabOo+srjlix/PakgACw1xsJnFDoAnlxIhkzL+4U/G2jeieA0NDQ0ykLWhHDCJV6S/KVUEFuAWyCAFgWUzKlD+luA+6iCzhHH2QXsdP1b+PkNk62AqDjcVYgT1vSaXtOvJ30e2UA9L8QFy18S/gCWReEBeHNSy52oBhXkZwo7V75YhrhWQFTipjwSO2l6Ta/pNX3c87MqAEDKjlCg/KUX8P1mE1s8KZHT6aoXDVTmyCJb3eDqXHz3DF7lhzIlSyMlon6cVYgT1vSaXtOvJ31alCl/qRDNFn2Yzh0Y8ztvB6pOVFpH8i/5zmcXYMzvcDW1g+4BgHLWAFZxoUnTa3pNXz96OQQ0DL5F3wWupnZp8nc6d0Q20i2f8A9iKHWu2qEWRUNQKYGo3BlRkUF1jxPW9Jpe068vPYcsy4KEPh33CH8ZBclfUgJbvCC8rwMVFosMvsIEqsWHuH0yBL395+H2IajMN02v6TW9ps9CH2QFkJeFPgPBlcEAlCZ/p3PHrQcQqH1454CnMo0MXqm+j3Eg0zqgTuajpl99+sH3l5n606gG/fcnqegKqQcQhgLkrzG/89YEjkLnsB1akowPzJeESENjTTH4/hJmu4nXJ2fRJ2v4sNd4Xmj/D/PPyuPvLkcYfH+ZWgmUjaLk7zYAOI0DrxWgWEWWy4/JoJJk9Nk3gBDzRFUPQDbJsqR/mM4ffCldNb2mz4v+9ckZbuwIK1ojFq5++5CKrvfDq0TnG20T9mTJK+v8UdUDSBsOWob8dRpuScZne+9/+kIHVa4gMi1451HgNSqt4bWSea+1LPxRdjbQVYsz1vT1pR98f4l3v74VCuDm2krd76ZjNv+Mt4fJwyunk494NweaMayJo+OO+Hz124dUFoBq/mTNBhq0EJxZ/iosARL+ALDVahhiVxhvIOa8LmUS5v3L8bL6DN+F1jhAq2EErozHRVQc7jd/+9rzx1F1nLCmX096Lfzrj7i/Udn1AHotsxj5K0UIEQ+S+9vAckFiOndcd5A1djcYYJl5LqnmocGbL1vA+bHIQd1rmZmFPxC8EEPC/v0vL3A9Aa6vP+H9Ly/E8bjphOu20KjpV4teIxturJtY5x11jgrhX8Xv32uZuJoid/lrvmyh3xuKTWD0wr/fbGKbQpS4EoBpeIoLR/mfCMRcWZ3eNITbR14Bn86cROmgZfA3/OPjFzhuQwj/42NXEZBC4OcmyS1fJ7eDpl89eo3VRtTvv9/cS50O2u3flcG9lgm0TPQvRwDylb+AV/jfz2bYJsb0Vm5YY3TOj5chRZdjYVJQGFIQuPkxOOnCup1gcNIV/itreIqTt79jsrg5obGwIeALNt/87Wu8/+UFACb0264SAF4ICwBYKoTjhVX0zd++VioB1YJQ0jhhTb+Z9IbRCG13nHnoOZvWbk+yewMIMxbxY7bVcsVx5pH9ZJ0/aUBykIrDkKzNQ/5SmzUcA91z8Jd+jwVASoAL/85hW8mcH5PbByddJa0FCOHPL5ojKAqII8o8u54Ax236eyGOxUXV7gNNv9r0RtsMbHMcS7ezdnvyQSz8vrnNdt9V/XBeziQ8BQ2hzHoAKhQhf82XLdDqB5f32yT0KSUEOktiIbgXK8l8JVq1FZmvPNMxsgCs20lgFtCsIOF+/zj3HZNx/zgHJo1CxqGhQTBCUpuEtW1i+3TyEa22d9HVeh7vjVteAZhOvMKb84qrAKrC/WwG8+wC/ctRIfLX6XSBueMJwtkCXL8/pYQwrKXGIKakSagCvexn4ueqwo7Mly13IIt0p3u7/jf/tPUA/vjrT1xff8L94xzNzhwvDhuB5744bKDZmeP+cY7r60/C/VN1PnFNXy19HNzPHjx/GvlCFtxV9aHsN2J+ZUkHLQfE2KPTwuSvYY1hzO/w9Gks5P02F/wyuDbx+JIWq8tcI/FFYwINhg+WlEASa0DehCG7iI5fHOLtq30cfXiH/d0G3p+8wbX9Fr1jl8fV9SmOzTf4/vIt7i3g5tVrvHHuY/cPhJuFmn616YPABb1s3qdVAlFrBJveXjbiLO7HmV9pQa4YTy2WBYqQvyIkv3OA6dxZbgSjxV/ArTTTWYRuUjgSHxTvnMAZ89Xofm8o+uL9qxRAlrKQFN3zn4sz7LUMPN974Wn//PAJD1MHX526q+t/ffmykoWnNX3x9En8uVc/XomNYFEx5lz4qRYjN7F9Nv+M14vD7+ZqP34Y3h6+FBvBeD+0CMzHYRgNOM5cbAa7+u0Der/2AGTbfJpHQRha/AXKkb8wDW8uIKfThXV756ksLzPnDHxV6BXM7Y9TDK7Ol6FIi3Oj3v7T/BjHLw7x9s2++P7s6//G//3h8vmvb07F5/9cnOHN2/vKFwo1fT3psy7mGUYDRtsM9IPfWFc46vQC6TetfTB8G3huHnh9stzpe2NdBZ4XJ/gkCHIIaBiCIh/NswtYt6NS5C/PzLBFcaGGNV4mEWK5KDgx9z2Rn4r8SyrmwvRYFCSgQXtKny2QtR7Awe99vHnrunUepg7ODw9F2/nhIR6m7vW8eXuPk3u/Aqo6n7imr5aeIL/J0Z+MoONRiApD3PT2siGvPQYhyfxKWg8AWFgAJclf2I7IyCCKwtMJwMKcWGwGk+NR+WDkgfE4VB7KBNPwaquQxHBZ6gFcf7rFV6cjvPtwj9ev9vEwdfAwdfD61T7efbjHV6cjXH+6rW0+cU1fHT3gfchl4c6VQeokXxqx8fbwZay/PMB/zyBBH0f+ZKoHULL8pRf/ZTrohZagE+U8FDJUq9DKHWiAr0/YDuBNe5Ebzg8P0Xp+hK9Of/Ycf9/5BeeHwPD2trbuB02/GvQaGkkRWQ+gbPn7wm3bBiBWoOUVZPk7aaSwjQlBq9GeQdgO7NFprvsCvvnb18LPPxx8wPvOL+j9w+V59fcJpp9vcN5/hfP+K/xXwA5gDQ2NahE3B5APMfcN1BHkEi9T/j6Nh9jpni9KQpqGu1K8MEFUWeQEo95QtNkfp54iBP2eP5RJMOV9nx973ECqegAy4sRxk8sHAMyOiau/T3D19wnMjulrT9J/1XHqmr54elU+d43NQB7yJ9P8qUj+TueOuwYA2xGmgRxe5PFLLQZLmxEIYgPCQqirVqfFd8YrCaLM9j/++hNfnY5gWw28ftV3h9oxhfB//aoP22rgq9MR/vHnH4n6V8UBa/r1oi8LVcfZ1729rijUbVih/PWXhFz4oohA3nJMx1RxqGHni75zgiqO+4+//sQ3f/saxx8P8fZN39P25u0A159uY7t+wuLE4+aT1/SrS58WjjOH46j3A5Dwu7GuQuPkN7W9CLy7XNZrzlP5ZN2HEoiS5e82AOx0z/E0Hi7NENuBBfjMEBUDOh41CL7IEbQRLAnCbv7s5Ba9z7e4+7v7/eAfAE4A/D2f/jX9+tOnhd4HsJr7AJIiz/llnl2IjWBlyV+qDbAFwCv8CbYDa3jt7hqD35wIg/A3ET3TPOSD4nsBeBhW1nKQf/z1J+7+Dtz93f0sf0+LquPUNX2x9HIYX1GhnlXH2de9vQrkIX+yzB+P8BcHi5W/lPpnWyYC4I3TXwxEjiXlZgjXPPSZBq6K+U9yMSpEmV9ymoekgn+V89Fr+mryuWvkg7hZQKtEEe6fquRv6BqA77hkkgStVAf6+oP6ZsijHkDV7oNNon+cuG89l6N3nuMnZ68934Pad9v+3ZdVXH+e+dw10qPzOZ2ll5fiSCt/0s4f3y7hkuXvdqthYNrpLrOB0gl0MvsutAoAy3a8yYUWxwQkLSb6WpxTVG0AjXLBBfurrptk68PY8gn8oPb++xPfeRqbh3fz9MIfcGnfYU8khFsV7DebwGINAEBp8tfpdJdF4X1KQKWF5A4ZY+U58nHW507Xn+SI1wWWtfB0/uAL5fPQRrQD2c022YcsvyHcjLz34ujseGPaf//npafth+NvEQZq//a7pfCPur9hyPr755HNUWO1kUX+5DF/TK4ECpa/JPwBLEtCthoGnljnPvBBcS2lYhxmxkBdCjIMUfm4q84HPx/baB910Dlws5Fad/e4GV2j0TU3oj0L6D6G3d888rXXJf1D1XH2dWzP+vZPICsgbxRZD8CHEuQvLwzvKQrvdLow5nf+QcgdLtopXanYgcYHGKDFnMYBsoqNOImZohDnjTDMp8fb5oAQjlh8ntxY4px1b7fulsV1kiLoHvPjztM8UXRG1t8/C/Q+gHTtRS3+FrEPoCjhX5b8bWGZoE5YANO54zLnHfBOJeae43S+iql0vjG/w9UU6LWC1UDWUNA4yDsf/PThEXe2W3P0wPRf27q3G5fe5HvOyS+J2qOQJV+7Cvz3zyOfO0HvA0jWnmdsvgpp9gEklT95zJ+rqV2a/KU9xMIC8Ah/GdSB1LlvswHXWpxGAZUSiFMPIOxHyUs4BPny5PFR2861A8eZC+EIAHe27b7hXLqJrda9HXAFunH5s0+w73+4xP2rE3FcPofuY9D95W1R+drzUg6tpiGlCFY/tEF53sNQdZx93dqPOr3ClUAcZJU/cl9x589+s+kV/jIKkr+kBERNYCVTFRaD8NSZZMcDESMEFMhWDyAugsx/rsVV+eBVOD/v48cf3wS2AVjrdlrI3f9wicfFcRLyxuXPvmN07v0rb/RP2MIZX6ALehDz2CcQ9BZHVvJ+s+nL534PvWCcFdwieHd56Xlrl5G1PQpZ5E+a+aNESfJ3OnfcKKBA7SN1zgsTy+gctpdFCMCiiWqIPH2/w+EgVdu6td+/OsH+h0s4AHb39uDAtQrkY7t7ez7hXzbS/P6R+dwBHB13cHNtBa4BELhfWreX2071gMtGnPkTiALkrzG/89YEjkLnsO0tM6YAT02adbfvqiDM5K2buV10Owl2LuDlY1UL/6JRlYDRWG8UJX+3AMBpSOW5FOYE1Z8MGoSqQk1Un4Q88nFXlQ++eRawG2/Rtu7tADC5sTC5sfAwm4k/Osb/5Pa4yDo/iq4HcGNHWNAatYMzWa5pVV4PQEYJ8pdk/jY/4HEFsdzSxDioc7kkmf1xisFJF/bhVOSxkJmHRQGpkCX9Q6lxvBuI9pH/rXcvwsTdazZhT/y7hdOi6t+fCxSN9UOR+0h6LRNXUxQjfxWWAH/h36ZNAdO541MCIrHQItFQmPlB4IWJAbhZ7pgSoGr0UeF0UYiK4y47H7xt3W5suyrtQ9Woqh6AxmYg730kKiWQi/yV3EEk/D1F4UkQCyVgjcUmgzTM7Y9Twdh82QIWSsDpdNFrmanC52QUnRAuCQI3mFw7eDo21rrdbLtzx57M8KrbwYexJY7JUJ3zpDwzO+qy81djPVHE/BJKIGf5a75sod8bihoAfCfws7N/v//CdwPLewI486hFCPkcUapsAfPgLJCOfGZFbQKLY/aHhYHGwc61n+bp2FjrdoI9WSr1MAUgn8P7D0PW+VHU73//s43eD6+0C2gFYU9m2P/FdUXnIX+yyA/ZI2LfjQDkK3/J+wKwncBc+AOu9umcHy9Dii7HwqSQK9EHMadzrduJ64ta+K+s4SlO3v6OyeLmpHUDpXH/lGH2kzALEpTr3B4k9JOekwfK/P3NdhNXv30opG+NYmG2m6ks0CLSiJAcpOIwJGvzkL/UZg3HQPfcsy9hm38hJcCFf+ewrWTOj8ntg5OuktYChPDnF81RVT2APPPBR73Vrnt7kchjfqiQ9fcvS7lp5ANujXKUXQ9AhSLkr/myBYq74/J+m4Q+uX/QWRILwb0wI/hKtKo2JfmfeF1KsgCs28nG1AA4/nG5KHr96+uQM9eTXoW93SYeHrOv/dQVRjt7ZlSNclBXd939bAbz7AL9y1Eh8tfpdIG5I4JwAODZ4b/+8YWng+ALEJwp9yUFLUpwnxMfFKHfG8I8uwgUBjx2lvviiq4HkFc+eC44W8fudU+vp7GF6KrTy+C/c9DnJEg7P4Difv+dawf2ZIbf3/fgTJY5bYx2D/O5IgTPsmB0OmjseTfEzR8uRVsYstA3Gm3lmJKck7W9iutvNNqe32Z804Q9mbkuIGbNpp1fWeYPd4Pfz2Z4Gg8Llb9yNKbIBSSKwSg65NpIvM1Lsak87IhAg+GDoKIHSayBquoBJMHxj+88QnPT6FV4eJwJYZ9V+IehDr8/dkzsGu58bzTanv9iDOMh2j/8DsBNo0FuCLPdxPl5H+0fTjD57Vu0FQWT8qBXjSnNOWnbq7x+UsiPTvJ5UOQ+EnLFPI2HvrYi5K9ID9E5WOYCIlCJsX5vKOL3uTYS5y18S5wRZ0yDG5x0Xa2z6EsuYZYWRdcDyILdo+cwj/Zhny5z5B//+A7Xv74Wb9hhb9SrTi9DFvZluIGq/P1VeHAsfJ4/irfTb787wVP7DbB4ZG4A2N+d4Pd/XsLodOBMrvC8sYs9o5MbvQpltld5/Xkj74CC/WYTNsqVv5QLaIuInE7XY2ZYtxMlc2JAA5ELE/PtyvbHKQZX575+o97+y64HsN/cw+NjvHgA1R4GEoz8zZneplvHLbSOW+INmz6vE33ZyGN+5Pn7i3E5H/HofPS4Gwjz6Sc09k4wHA5gHA/QMhqeP+N4gOFwgMbeCebTT7nTV42qr9+ZXMV++09TDyDr/DHPLkqTvzwzwxbFhRrWeLlrjBUk4JqGx5jSyrL5siXME5m5MD0WqUhJU4nalwxx8nFnaU8CeSxBPxo/TsLRPr3H481n37nmxT52j56Lc2Uhuur0RSPr/MjCK87vHxdB0SdRbXnRV426Xn+e8yvN/LFHp6XJX9jOcg0AcHeGPS1OABbbhxEeaiRvOOBMZTqYhmdbc1hiuKrqAeSazxvLt2n6bx7te75HYdXpi0La+cGR7++/XPDbNdyEYbIPfM/oYHbHNkS21eGCDvOMcvdFHvRhKKO9yusH4q8BVFYPoGT560kF4fbiiBPFIG4nHg3Eoco+51lxZnRyn7AdQEpAWibyzgfP/eNvWhO8ZRORXCmPN58xvZ4qF1pXnX7VUFQ9ABmqaBiz3UTr7jtMD/7pOd66+w5me/lQBEXSZKGvQxRQFdcfZ+G7aETOn7Ll7wu3bRuAWIGWV5Dl76RZwjYmBK1GewZhO7BHp2u1L+BNa+L57HS6MKwx3l4vheg602tAvF0+4iOMtrcubqP1AvOHS1FFbYDvPO196wV+/2cf84dLNFovfH1npa8aVV+/al2mLiCXeJny92k8xE73HFvT+ULznB8LE0Rm7mHUG4o2++PUU4RAVKeXwDPSWbcTdzWauYFWuR4AAKHMnE5XJFwyrDGcThdvWhNMr6eYXk89n3kkzarTF4261wOIg13jJRzLjZb5/Z+XsGYH6Fsv0LdewJod4Pd/ulWsHMsSrqQ86atGna+/8noAFcnf6dzBs733P30xrPFy4YHloZYHI29G4FC1KWmJh+0IC0C+WUVHAanieFX+u7gbOuzRqch0ejW1fXsq6G2afwcgaiKsOn3RyHt+5Pn7i41g/7zE/MEVQmEuh8l4GLqRKSyGPw/6qlHl9dMagLwRLI/5lVV+VCF/nU5XoQAAz6KBipGq5Fis81n/WRVAlnoAKmT5AQH4IpvMswtcTd0t56pNdiohvMr0RaKI+SGjSAUgx8l/nj/6QhUbrRd43tj1HAuKs89KX3V72ddPyFMByPMrNwUAlCZ/nU7XXQPY6Z7jaTxcmiG2AwtqLaPKQeFZvVacI5jThQ2vM/v/61QPAIDHdULCk96oeTuwEJqLt+51oc8LWQsFEaqoBxC2BsDxvLGL5wfRG7WKoq8aVVx/3msAec4v8+xCZAEtS/7SsysWgbkPCoA7iIXG8LVFQGgdxY5f8kFZw+Ui8HTmVF4PQA7jSpoPSLxJW2OP8CRfOv0Xx+F9e151+iwIEvp0PI/5UfTvnxbffh8mmKKEVnT77++DFVEZWIXry2N+ZZk/HuEvDhYtf8cKF5BydF6zxMMgQPP4zI2AfrkVkOQHyNv9Q8hLAHB3Cn9L5q6UMAto1enTQFYC8vc850fwGJL//knXAGR8+/0V+u0mZs4MTSOflNLU12CRpC6KfxbE6b/K6+MIcgEB+cyvLAqgCvkrXEA+hioi2wEkkyRopVowj9s3wzrUA+DC0fOOHPONedXp0yBunH1d6wGokDYWv6gxBPFOW8vAnsx8/VV5fUH8kyjksusB+HYJlyx/t1sNA1Me5UEn0MnsOzcpLNvxJXezOGPOiPe1OGed9gDIqDoff9X0m4q4awAyZs7M8z8PZOnLcebK44G1oWOOpcrrq+s+gP1mE1isAQAoTf46na43FYRHCai0kNwhY6w8Rz7O+txRhGpxP5yshVe5HgBl0twE+iKRZX4A5fz+afFuXio7H67aDvYNN9XHzsjBzpE6lNK5GeLpjD3jMXPvVH19cZBlfuUxf0yuBAqWvyT8ASxLQrYahlsfM475wLWUinGYGYN42+g5dD2A+tNz5BXJExd1+P0Bfy6gINcDP/77+za+/f7KTW8cgZ3JWwCIfa7KP+4f0/K+hAl/AG7byKsEVNdY5fUFjamu9QB8KEH+8sLwnqLwTqcLY37nH4Tc4aKd0pWKHWh8gAFazGkcIKsnWdcDqB99VCRPmahjPQAVeJx6K4Z7xZkkPzcu/yxY9+uTUZTwL0v+trBMULdFH6Zzx2XOO1BpI5XWkTWSfD4bjDG/E7HlQdD1AFaLHlhOKPpM96oI4b+K9QA0qkXd6wFcTe3S5O907ohnc9sn/IMYShrFt9mAM+c0CrhKwBtHHicfd9iPkqdZ1moaHj9enLdbEpj26b0yeZp54fpYH28+CyHK36RXnR5IlzEzLrLOj6S84v7+ecVFBaU45qB0x0nOzXscNzfF9AuUc31ByHN+JZUfHuEvoyD5S69627wgvK8DFRaD8BUljgjvjBMCCuh6AOtCXxRWtR5AlYjL/+nMwM3oZxyd/aJsvxn97F0ETth/UYjDv/b1ADhKkr+iJnCg9pE654WJZfBK9X2waKIaQtcD0PUAkiKvegBBcfKtu+98x/x4kejcuDH65vUuAAdPZ4ZQAiqohH9cHmVcXxD/lagHEIYC5C/VBPZvBAtA57DtLTOmAE9NmmTr8jqg6nz8VdPHQbtpYFJyiGWZSLsPAHDz2Rdxbhz8+utb3E0cvBtdCiWQN6q8PqC++wDioij5uw0ATuPAawXwzHR0SCo/JoNKktFn3wBCTBRVPm7Z5MqS/iFOnLgqn3eSbH5y9kyRTx9j8UbN365V+fhXlT4MQUI/iTLIOj+K/v2zgnLZ5w1KTRGFuwnzVzv3IWd6YSDezteqry8KecifXOdPCfLXabjV057tvf/pCx1UuYLItOCdR4HXqLSG10rmYQvAuh7AatFHQRb2SS2BVakHwAXpqmAwfItm4zkAwD5+TERr/LaD/nl0zH7dcGNd1aoeAIDAheDM8ldhCZDwB4Bnh//6xxfAXRAAvEpATjiUhDkvTcaVAFWjB5Z+MF0PYPXpi8Sq1ANYVQXg/BAvhFHGJiuAPOsBEGQlkJv8ZUqAhL+nKDwJ4unccd1B1lhsMqAsc0k1DzE2X7aA82ORg7rXMkNjqeNC1wOoF31eWOV6AKsK47d8k+BtAoqYX+7zhtzlr/myhX5vKJ5X/gL+7Ozf77/w3cDyngDOPGoRQj5HNkHMg7NAuqrrAdA5WdNBq9wpynz6C0G7bvRpwIV+0Oei6wHQOWnSQQNuZsxVRZZsoKsKuuY06aCDkEV+yC8+9t0IQL7yV/a+3M9mrguI7+Kk4jAipCikEn0Qc5mG/FfW8Bonb38X/t+0D7iuB1Bv+jRY5XoAGquLOtQD4KDiMHnKX2qzhtfY6Z579iX4LICn8XCZY+JyLEwJmTnvnAt6PnCZtt8bBgoO7ocrIxWEjCIyQs5O3dj65kX12TRXHWXMjyoqgpWFoi1sYLXvXx4WZh7ywx6dFip/KROzxwIQg2YLwZ6NBdKbPPmZVKYJmR20VZmvRsdxAQGrqQBI2HNc/DoAAJz+2Pe1la0U9nabeHiszmTPyr+s+eE8zcVnPgfkhcKk86No+rB23mbsNBLxTYpVvH953J88FAC9iNt3o0Lkr7wADCyigHg6CL4AQR0C8PiSghYluM+JD4BAFkCQMAh6yOteD2Dn5zHO/uFNozu5tdE+NH2fCac/9gtXAvw+B31eJf5p5wcQ3y2UtrJTmLArgz4OghSnvn8uwl4sipIf8poX98AA+ctfORpT5AJShfpxbeLxJS1Wl7lG4mFHBBoMHwT5l5P4kFehHoCM9qGJya0tPleBh8eZELZlC/8y+ef5+4fldAkdQ0ahXZTQJ4QJN33/oq3KouQHd73LKEL+ig1mnYNlLiAClRjr94aLyvHXHm0kzjtsC4bEiDOmwQ1Ouq7WWfQllzBLizrWAyBhn7StaMjCtmw3UBX8s/7+RH8/exDHZIFG6X/DBB1PEVwUfZz2/eYektRj37T7l/T+APnKj/1mEzbKlb++XEBOpwvr9s5TWV7FnBj4qtBLzMUgrs59g416+6+iHkDct5awOHUjZjidEyN8ropCKnXiH4a86wEEgfPgwoy30XE+d0i4lEEftz1vrNv9S4q85Yd5dgHrdlSK/OWZGbZoQcCwlqvGPBcFJ+aLDYOTrthkQOaJzFyYHotUpDRoedcpEC8fd5b2JJDHErRxTT7+bjj2/I/blpRPUaiafxiyzo+s2G/uef7k44+PT+JPPqdI+rjtUdj0+5cn0sgPe3RamvyF7Yg1gC1gsSq8OAFY+JFMwxdq5PHls5SkMlN+bv9yDJiGV1uFJIYrqx6Aij6oqk+SalfvhmO8Pu/i3XAMZzKDM5l5joVfQ3lVterIPw7yqgeQN7IKl7KEUxj/uNj0+1eI/ChZ/tKLvwgDfRoPPSeKkxmiNiIQuNYSF8T7tB2fG6iMOOUopI1j3vl5jKPOYSIX0LsrS+8PSIA6zA8NjTBk2Qdhj05Llb+0H2ALgFiBlk/sHLbFH+9YZqBq47RyCJO44DUEvfXTZ34sju9fQ0Njs0CysEz5SzJ/azp3/UOd82Nxoryq7GHUGy6F+MeppwiBqE4vgQ/Cup24q9HMDaTKxy0jyuwMa5/Oo/2bqnzeaWC0m8IS4P/5cY1kyDo/4vz+ml7TZ6HPJD8qkr/TuePWAzCs8XLhYSGYuc9ItdosD1DVpqQlHswNtOr1AAD1TuAwaPdPfJRRD0DTa/os9FnriVQhf51O13UBeUezHLSsiegzaRT+x9v4+R4/Vo41grNYBEUol+bFazQvXsM4OnL/dp/jda+D1z23YDUdp/M0ikXW31/Ta/os9KlRsvzdAuAuCNjO0jVjO0ozRDWgUIb8mL10NakWgZOibvUAAH9mSNUOYJ09Mhx5hZxm/f01vaYvC+bZRenyl7L8ikVg7oMC4A5ieC127SYp8i78TUQva7XzY88iMDeVisz0GAY5jCtzNsP2AU5/7OPdlQXj6ChbX2uOqDjpPOZH1jh3Ta/pw5BFflAK6DLlL6X+2ZKJALhaiP6wTN0g+5a4+SEnIRLpHqS+kl6MCmncP2WEDlJucQK5fcLO0ch//0HW31/Ta/os9GlQlfz15AIC4FmI8B2XTJKglepAX39Q3wwU5RF2w+vo/iFoAZ8OsrDPsvmsavNf028efdosqD7rt2T5K9JBi2ygdIJ8sqLT0ORuMi3vF/5soFXXAyCsYj7zdaCvSz77osBdCFldWJq+fhsBs6aUFy7xkuSv0+mi1TCWO4GFEpDCkdSjDbi4KJpF31SWTEZV9QA4VjWf+arTx0EZ+eyDkDYZW9XJzjadPg6qridCUIWDqk/MJn9J+ANYloQE4M1JLXemGhQNJMm5CK4FENcKiHIR5RHnm0YJaBSHJFZh1t+f90NIm4656nTHm04PJLcYks6fXBUAoUD5y8tCeorCT+cOjPmd2vxQmCOidiXtQIuiMQ04jQP0WuoCKWW6geK8Ea5CPvNVp4/TXsQ8SPJGp7H6yFue8PmTlwK4mtqlyN9WwxCBF9s+4U8dhWkX+TidH0NLGfM7XE0RqASA8usBBGEVTNxVp4/bnjfKFv5Vu9g2nT5OcEkS5F0PQAh/oHD5S3lEhQXgEf4yIQcbWOf82FuImIcdBdEyyJZA1Nt/0W6frKh6kWvV6bMir98/bRBA3RfZN5k+ThBB3m5jzl+u+yt/9gh/Qgnyt9Uw3FxAALwDiLHIwFOT8mLEcemDFEAZb/95l4PUWC0E/f5Z0vlq1Bt5ypc080d+8+fffQqgJPkLLPYB+LRPACEvTCyDV6rvYxw+kIqhhf9mQ//+GlmQZv5k2udSgPylmsD+ZHAB6By2lYw5KD1p4AYFDQ0NDY3EKEr+bgFLc0BAEU9K9Sc9tSaldtXnsD4JdagHoOk3mz6vehAa9UMZ9SRynT8lyF+S+WINAFC7gsi0IO2j7FwCr1FpDa8TLQAD1dQD0PSbTZ+1HoRGfVFGPYms80e5EIwc5K8i7xp/4d9qNZYFgmVLgJIMUZmxJMz7l+Nl9Rnmi6LV56xpf4uuB6DpN5teY7NR9vzptcxi5K/kDiIeJPe3AHdBwqMEbAeDk65gyBcY4jDnfijzZWuZgzpkE1hSFJ0QTtNvNn1aZH2x0fT1qJtdxfwRSiBn+Ts46Qr5C0DI+v1mE1u0EYwrAZgG+pdj9C/HHuZRixDcR2W+bLl1KheaCKYhhP9+s+lZBa9DPQBNv9n0WfK5R9Uz0PTF0kehjHoSWeuJ0LX2WibMs4tc5W//cizc8Fz4389m2CLhTwMwLJfp4KSLwUlX+JD6l+NILcTND8DNOz046YrKNfboFG3mj0v7AxddD0DTbzZ9UmStZ6Dp860HkRVV1AOga7VHp2js3OQqf0kGU8Zn/tLvsQAIIp50oYH6l2PPxgNqU30G3HhVTksaCQAmTDOqfuCgVXoO7f7R9EXSp0HWegZV0R/MWziYt4D/cXD/sy3+Tp4fibaDecvTdv+zvaSrePxFoMx6ACrkLX95n+5Yly/9Ih004KaEBtxoIM/GgsUA+Eo0D0eSP/PFB74abR6cBV50XeoBaGwuit4J3G4anhegOtDf/2yLz6+6HQDAh7GlpFe17/8Sf02vyusvOtNAHgnhSDDbd6NC5K+8BgCwgjAEwxqLLHPUIeAtIxa0KMHDjvgACP3eEObZBfZ2m3h49Lt/qqoHoOk3mx7IHsa3c+09lyrDkdCS21snRx5hVhX9/c82fv/nZezr5Pj2uxOhAKq+/jBEhYFWWQ9Azg30NB4WKn9pLYCiMbfFW781hgyuTfg2ZOt24otNJVODhx3RYPggKOd1UE0AFeQfR47DjWoHws06Tb/Z9Fmxc+2gfdRB52AfAGDd3WNybeHpeCm8fO2XFrAQclXTr/r1Z0WV84dcMZ5aLAsUIX9FSH7nANO5460JTCXG+r2hW6V+eO3RRuI85lsiRpwxDW5w0nW1zqKv0BJmCRBlwsWNEw/6UTX9ZtOnAQkn+jy5sVam3bq7D76wmKj6+vJE2fNnv9mEjXLlL+UCEgrA6XRh3d55Ks+rmBMDzpSbJ9w/ZX+cYnB17hts1Nt/XeoBaHpNHxfTh0fc2a4//cD0+8Xr3m5c/uz57pz8kqi96vGXjbzrAZhnF7BuR6XIX56ZYYsWBCj8U5ywMBU4MV9soI0KYqOBgrkwPRaFCmjQntJnC0TlzoiKDKp7nLmmrzd92jjunWsHjjMXwgkA7mwbjjPHzrVT+3YCCXTn5BePcN//cOk7ztvrMv4wxNkHkHX+cMiyLM4+B3t0Wpr8pU1hYidwq2GIE4CFH2mxGYw6l+NQ+aYEmSk/lzYheLRVSGK4oB8oD7cPoeo4c01fP/q0OD/vh7bVvZ1Agh5Yvu0blz/j8eHBc0w+ty7jz4o85p9c5nTZFmOfQ8nyl178l2sACy1BJ8p5KGSoss95VpwZndwnbAeQEpCWiardB5p+tek5hsNBqra6td+/OsH+h0s4AHb39uDAfdOXj+3u7eH+1UksHqWMP6eF4CQopB5A2fL3hdu2BUCsQMsryLSDl45Tp6pByW2cVg5hAqB0A2loVAlPZJlkxreahueP4DjzwP4cZ177dg4S7FzAy8d4m6qPvMcXd/xBvw+1Eeq4v4hkYZnyl2T+1nS+0Dznx+JEVRY5wag3XArxRQEC6lhUp5fAByEyhDI3kK4HoOmrpidwMz5IoPC2o7fHgX0dvT2ufTsATG4sTG4sPMxm4o+O8T+5nfdR1fijfh95b1EQKq0HUJH8XYaB2g4s/p+BayLyH8k5psUGhIVQ5/4mX1wq45XEDZQl/UPVceaavv70hCQRHUG4uvwRAPDu1ZU45lxeoXfya+o+i0T7qOM7theRimGv2YQ9eVfUkHJHVGRhXvMnFaqSv50D7z4AGgx1JHdAg5DNCrkt8FiONYKj4nDrHGeu6etNT+3cEpUVAr1N0nHbuoXjuAL/yFQn7SLFYBg90Qenl8HfWIPas9IDwOUouyCvcvxA8O8DuL+nkTC1UNb5lxoly99ne+9/+tJqGHgaD5dmiLQgQZBjT6M+czrepzW89uwFKLsimIZGUshuSa4k5mMbNzduZMzFWQfXd+oXneMDA6ejhevkyPWlN7om5mNbeT4AHJ0d42YUvHEyKz3BnszwqtvBh7EFs62Wlqpzqh7/0ZnrIgr6fcpC1lQi9ui0VPnrdNzoIrEIzH1Q7ogcWMNrsWtXVVosCMLfRPRM85APii8C63oAmr7u9PvNPc8fP05C6Mhs4frOwfGBgeOD5UsNfb++c3zWAdE3usGbm47OjgUP1biy0HMEJYELO6cu4w/6ffJCkfUAPMJfHCxW/lLqn2d773/6Yljj4Nh8IpZiSbkZIpsaQuMs6IL6VVkBcRRAFvdPHGj6zaZPg/633wjhfmNPcWS2cGO7C3T02dO+sABUgo2/8RbdnhVVjz+OYkuKtPMnbTZZe3Raifx1Ot3wNQDfccm0CFqpDvT1B/XNsLu7A+dpHqoIdD2AYLz79u8wmjs4OjrAzc0dmnt7mH36BABovngBAOI7R/PFC7Reur/NyPo7nMfPAACz3aqU3mju4ujoAO+uXB/wYNCF0w6YdwuULfy/+dvX+L8/LvBNf4CjnRbsXxeLvT+wk34A+qcj3DxN8cegj//65hR//PWnsr8ooVZ0e1as+vjLrAfg2yVcsvwV6aBFNlA6QT5Z0WlocjeZlvcLdTbQItcCuAmXtSRcLenHFt5d3cJoupPQmT25n5/8oW/O42cYu899n+k7gR+vit55hLgmcc7sKZYiKAvf/O1r/OfiDL2rK/wx6OP53gvleZ8fPuGb/gBXvR6+Oh0FKgCN1UPWegDCJV6S/HU6XbQaxrIgjFAClIci7E09SMNE0Sz63umeKxMiqWJnjZ0GgOhFnrBFOsAbJUC+Ot7HKtMbkwn6/eXmEI/AfHpavk0zoSsjXAhXSN/c9Z1LOPrVzUlTdT2B6fwBp199g/9cnGGvZeC/vnEf5i9//gsA8Ozr/wYA/N8fF3iYOj7hX4fxa/r09HkUgwGYK6hg+UvCHwCenf37/RcyQzw5qeXOVIMK8jOFnYvgWgAqBSCH28nHCVFheirECSNbBfr923vhIgG8CsCZPfrojN3nsPZ+AgA0ms8xn31GazrytKuEdBX0QQogzArIGqedhp6sgL2WO4dlK+DzwycAUCqAPPhr+uroc1UAhALl707XzTK632y6FgAlK5rOHRjzO7X5oTBHKF2p2IEWRWMacBoH6LWCV/wT7aDTwNHUwbvLazgzr0Kctn6KRU8COC3Kou/MfxOfDcOdI47jCCsgKfJcaP7mb1/jy5//Qv90hNev9oUSkPEwdfDuwz0GF2d49vV/Z3IBVb1QrumX9HkpgKupXYr8bTUMkaBu2yf8qaMw7SIfp/NjaCljfoerKQKVAN28vBUB/1HS9F1Xemc6Sy38CaugBKzGD+jMfxPC3zD2RJRNGuS5UH9+eAgAQrD/58KtfW1duSGTnZ670/ar05FwCxFNHvw1fbX0edQDEMIfKFz+0lOz32xi2yf8ZVAHUue+HWfcL8VpFIhSAoBfi8pCM2l7VNuq0js33t8tqfCfzz6j0XyeWoiXSW81fsBbw52+jvOA172lEK3KbXDz6hSvX+3j88MnDAcf8L//+ye++n9fe0+6c8f8v//7J/qnpzjvv8LrV/t49+oURx8uKh2/ps+HnqPVNDzPaJDQp+Me4S+jIPlLSmCbF4T3daDCYhC+osQR4Z1xQkDDEGVWpTW7Vp3+9ckxnOkMNzd3PktgnWEYezBaTdBdS5rPXX4DzErP8b//m9y1U/X4NX12+iArgLws+81mcD0AjpLkr0gGF6h9pM55YWIZvFJ9H+MlU41CYX2wYU/c38PYfQ75l2k2YxQ/WczD500A6uJFldHPZt4H7d2Vhde9DoyAdAVxUIT7YDj4gM7AfZs3TfU9t+2P6AwuMOy7VkOe/DV9vekj6wGEoQD566sJHIXOYdtbZkwBnpo0ydZljfQg4Q+44ZONdjZ/PNIK8RLppx/ZxG5Vuxfg6MMFvvqb6/Lx59RUY3h7i+Htrd4HoBEbRcnfLQBwGlJeZoU5QfUngwahqlAT1adGdgRttlpX0M7iGyk7ZJX1BP74608cN4DJm+8AuG/6MujY5M13OG7AJ/yrroeg6SusByCjBPlLMv/Z3vufvtBBlSuITAvSLmEaiMBrVFrDayXzsAVgjfjo3M0w/ejAnkwxO1rWSCUrIIkLyIMkb/EF0ssuoM7D/4jdw80XL9AanCiIw1HEguHlV1/jqLV8Ntpv/+lpJ+UAADfTKU7+k/7tv+oFT03vp8+aDTRoITiz/FVYAvyF37MTGPAqATnhUBLmvDQZVwIUhwok9INpKLHzs3ufmy9e+JQAADxHzDeRoJ8iriAviH5271UArelICP9Oz4QT4AKqIk5cVgIqxBX+dYpz1/TRyKoAAL8SyE3+MiVAwp9k8BbgCmI64DQOANvB4KQrGCZlbn+cijAl82XLzVlhO6W8+fuSK605PU+wpnQHNREsnGMxqJaeQkSTooqFvus5MDP3MDP3cHo39fzR8et5cfw1fX3o06DXMguRv4OTrpC/ADwv4Ns8RAlYWAKm4dEgxDxqEULloxIFjE1DCP+83/yj4mzXmZ4yaKoybHpA3QTplxnCBXXF9EIJTJdKz5nMYi8Cl+E2+OOvP/HNYkFY9vEHHc+Tv6avjl4OA0369k/Peq9lAi0T/Us3NUqe8hfwCv/72QxbxJjePA1rjM5hG4OTLgYnXWE+9C/HkVpINj+s2wkGJ11R09IenaLNFkeyvi0T+PhjxdmuGT0Jf+fxM+azz+FRQGFv5DP2V1N6cnGR4lNBtaCXNM47Lf0ff/2Jv758UR6PK/yrHL+mz06fBvSs26NTNHZucpW/JIMp4zN/6d+SLQBgudDQv3SVQf9yLGJQCUKzSJ8BN16V09IKNgBMmGbM0xLIFGe7wvQ31i2cx8++5GtCEXChygVrVPcyXUX0dB1csZHw94SDMlRt/mv6zaK/nz3AeZqnqgegQt7yl/fpjnf50r9Nb56UEgKdJTExJS3EV6Llrch0nFae6djgpCuOBWUBjYO93SYeHtNbDFnps6Io/mFZN5WgIdCbeNIhVUzfvBkAvQ6mH51QK0BG7es5aPqVpE+y+NtuGp4XYD+PGcyzC/QvR4XIX6fTBeYOWg1DeBy2gWUEEOC6gCjLHDHlmoSgijsNCjsiC6DfO4V5dhFbGAadVxZ9VpTBPyzHfiiifPY1pTfbLbEHgCuAJPUU6FjaegyaXtPTOVFv/UFCn47L3hd7dFqg/B0CpoGnxS7gVsNY7gMQFcGwTDPKtYnMhDQLMeCLxgSZVqQtRXBNABmysEwqPLPSZ0XR/Dt3MyEQncfPmLbOPO2R+wBqvvNXtQ+A8Pq8iw8N9+FZ5XoOmn516VXtsgUgKwH5+/1s5qnFUob8dTqudeFRALzEWOf8GNbw2qONaADUOQdnzFej+72h6Iv3n8UdpLGE8c72pIPYFAVw1DnE9KODnX4vA3MNjXyRpRhMmfKXagNsEZHT6Xo6tW4nPuacATGVCxNz5vbHKQZX575+V0H45xWhVDT/wPj/JMi6Fl8ivfP4Gc0XLwIXgIMwnTniLw00vaYPo8/SN+B6RMqSvzwzg6cofOf8eHmy7WBwde5ZgQ6LQ+VM5XhU8j3RoOtqAXB/XNDnuvHnLiAqs8iRKBVEWp1XIL3KAqB9AK2XBqwDlzhJPQUVNL2mz0KfFWQBlCV/fUXhnz4t1wD49mFiLocicQYyU35u0JZk88DrqqgLZGFblvBPy3/n57HIjQP4lcC6KgBaACYFoKGxyrDvljWxy5C/Oy8WawBCAYxdLSEvInDIsahBkFesfX3aTi0tgFUEXwPgxdYJiZPBZcjnXwS9rABa05GnHsBlPqHXGhqVwh6dlip/qTD8FgCxAq1aQeZ+JupYZqBq47T8Qqgve3Qa62I0wuGrB5Aib44HK7AeMP3owJnM3FQQGhorDpKFZcpfkvlblPuH+5/4RgIfo95wKcQ/Tj1FCHiYEQcfhHU7cVejdX2AXKDrAWhorDgqkr/TubOIArIdYRrIZgdPR0qDtW4nnrJkYgMCW2jgtJ6+GC+N7DjqHMJsu75AypOzzlbA7NMnsektaSSQhkYtUaH83YIMJphlTUSfSaPwP97Gz/cMQgv93HFj3WL26RPMdstNk7BAojTKKk9KWNK2Cul5MZhOTxcV0lgzlCx/twC4CwK2s3TNLLSEbIaoBhTKkB+zl64mvQicH3Q9AC9WrZ6Dpl8v+jT9m2cXpctf2gksFoE9MaiAO4jhtbtrDH5zIgzC30T0slY7P9aLwDmh9dIQSiAUUYI4at5XTM8VgaceAIIf2rgPs6bX9Fnos/bv2wMAFC5/KfXPs733P30xrHHwoiwRsxAl0kTcP8W1k8fHH9KvtgKyIygXEAnL50HFqeMI7DCURP9ZsSHn1eMH3z6ArPs3NL2mL3L/T1j/FAKqRIHy1+l03WygPoYqItsBJJMkaKU60Ncf1LdGalA9ABmUO9/nPGmy/2FCOKitZHq5uE2j+dxbD2ChAFa1noOmXw/6tP37rIOS5a8nFQSA5QnyyYpOPcmFZMi0vF+os4EWues2ThbOqvmnwez0ned77GRwNd79yxG0EYzqAcTdCbyu9SDWiX/Vz1+V/IVLvCT5S6kgtgC3TiQtCiiZU4f0twD3UQWdI46zC6BdaECx/re9XfWPyY9XzT8rjN3n6fYCZL28iuipHkBkDWSUc/81/2z8q37+quZP8LwQFyx/SfgDcEtCAstiwaHmg8wo6HtEH1zLZqmHa49OQxeTHx5n4maT9pU1cdX8VUgy+Y46hwBSbghbwaIwXPBTOogglHH/Nf9s/Kt+/qrm7++0ePnLC8Nv8Yt1Ot1g/5PMYJGtbnB1Lr57BqQahClZGguk8b9R5ZzB1XnkjxD2vQ78gfRvItOPjrIm8LrjqHMI68qOPK/o+6/5Z+df9fNXNX9CmfKXFJ8oCj+dOzDmd94OVJ2oVpfNEOuB+lmcY8zvcDWNfnCDIMwnFf8SUBT/tG8iuh5APsjyJqj5l4d1ff6vpnZp8nc6X5ai3PIJ/yCGUueqHWpRNISkSkD2mdmjUx//IvcVlMU/zZsIdwHJC8CxQC8kaZ/zkum5sktSFD4Oio4E0fzTYd2ff4/wl1GQ/CUlsM0Lwvs6UGGhSXyFCaK0YIYQUPKlXVtvBC8Vf8qpnXetgar5h4HCQI3d5+g8/I+yKMw6Im/hr1FfVP38lc6/JPk7nTvuPoBA7SN1zivTyPAUH8Z4yTQH0I2Nzf8y34lQNf8wNF+8gPM49RSFSd8Zal0fGHBdQEcdI3IBWGN9UPXzVzX/IuSvMb/z1gSOQuewrWTMQelJAzcoZMCm8weAtmJXr64HUB5U91/zLwdVP3/ryn8LAJzGgfeowpwwX7Z8tSbldtXnsD6TIDP/jKiKf9BDR8d1PYBiEXX/Nf9ysFHPfwnyl2T+s733P32hgypXEJkWpH3iXByvUWkNr5XMe63wVL5kdmXmv8iXkdQcq5o/R7tpYMJy4vDvnbsZph8d2JOpqAcALFMoJC4JSUjycl0gvaomME8J7bwuPiV02P0vA5vIv+rnr2z+QQvBefHn4C/8W62GITYGyJYAJRmiMmNJmPcvx8vqM3wXWuMArYYRK744F/4ZzLGq+RPkh41/1/UAikfY/df8i0PVz1+Z/Hstsxj5K/EnHiT3twA33MujBGwHg5OuYMgXGOIw534o82VrmYM6xps/sNhkkSP/wUk3UZhW1fyTQNcD0Fg3VP38VcVfKIGc5e/gpCvkL+DdCfzs7N/vv9CmANWeAM48yP+kGgR95iZIEjNMNsGy8s9qApbNPy7IBUQpEuy2l48vHXSY4RVHUJdML6eDbt4MRAnMJMngNFYLVT9/ZfOXN93lzR9Yel8AthOYC38AMKwxOodtDE66GJx0RQf9y3Fs5mSyWLcTDE66onKNPTr1LB6p3ED26BSNnZtc+Q9Oumjs3MTSwlXzTwMS/s7jZ8xnn30plD0IeyOfsb+a0tM6h94HsJ6o+vmrij+vDVAE/85hW2R8Jnm/32zi/wcK09r7Xqd+CQAAAABJRU5ErkJggg=="
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Delete_Unused_Text",
+      "value": "Unused record.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Delete_Unused_Script",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Studio_Delete_Unused_Script": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Studio_Delete_Unused_Text",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "script_commands": {
+        "addcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "500"
+          ],
+          "forms": {
+            "1": [
+              "500"
+            ]
+          }
+        },
+        "additem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ],
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "addobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS"
+            ]
+          }
+        },
+        "addvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_TEMP_1",
+              "1"
+            ]
+          }
+        },
+        "applymovement": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS",
+            "Movement_DeoxysApproach"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS",
+              "Movement_DeoxysApproach"
+            ]
+          }
+        },
+        "braillemessage": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_ABC"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_ABC"
+            ]
+          }
+        },
+        "bufferboxname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferitemname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8008"
+            ]
+          }
+        },
+        "bufferitemnameplural": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "STR_VAR_2",
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "3": [
+              "STR_VAR_2",
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "bufferleadmonspeciesname": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "STR_VAR_1"
+          ],
+          "forms": {
+            "1": [
+              "STR_VAR_1"
+            ]
+          }
+        },
+        "buffermovename": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_2",
+            "MOVE_ICE_BEAM"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_2",
+              "MOVE_ICE_BEAM"
+            ]
+          }
+        },
+        "buffernumberstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferpartymonnick": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferspeciesname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8004"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8004"
+            ]
+          }
+        },
+        "bufferstdstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "STDSTRING_BERRY_POUCH"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "STDSTRING_BERRY_POUCH"
+            ]
+          }
+        },
+        "call": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_BufferPocketNameTryFanfare"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_BufferPocketNameTryFanfare"
+            ]
+          }
+        },
+        "call_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_16",
+            "RocketHideout_B4F_EventScript_CountGruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_16",
+              "RocketHideout_B4F_EventScript_CountGruntDefeated"
+            ]
+          }
+        },
+        "call_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8007",
+            "TRUE",
+            "EventScript_PlayFanfareObtainedItem"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8007",
+              "TRUE",
+              "EventScript_PlayFanfareObtainedItem"
+            ]
+          }
+        },
+        "call_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+            "4",
+            "MtEmber_Exterior_EventScript_OpenCave"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+              "4",
+              "MtEmber_Exterior_EventScript_OpenCave"
+            ]
+          }
+        },
+        "call_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "24",
+            "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "24",
+              "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+            ]
+          }
+        },
+        "call_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+            "2",
+            "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+              "2",
+              "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+            ]
+          }
+        },
+        "call_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_FACING",
+            "DIR_WEST",
+            "CeladonCity_GameCorner_Text_GruntExit"
+          ],
+          "forms": {
+            "3": [
+              "VAR_FACING",
+              "DIR_WEST",
+              "CeladonCity_GameCorner_Text_GruntExit"
+            ]
+          }
+        },
+        "call_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_12",
+            "RocketHideout_B1F_EventScript_SetBarrier"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_12",
+              "RocketHideout_B1F_EventScript_SetBarrier"
+            ]
+          }
+        },
+        "call_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredBillsPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredBillsPC"
+            ]
+          }
+        },
+        "call_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredSomeonesPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredSomeonesPC"
+            ]
+          }
+        },
+        "checkcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_1"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_1"
+            ]
+          }
+        },
+        "checkitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_FRESH_WATER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_FRESH_WATER"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "checkitemspace": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ],
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "checkitemtype": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8000"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8000"
+            ]
+          }
+        },
+        "checkmoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "checkpartymove": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MOVE_CUT"
+          ],
+          "forms": {
+            "1": [
+              "MOVE_CUT"
+            ]
+          }
+        },
+        "checkplayergender": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "clearflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_SYS_SPECIAL_WILD_BATTLE"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_SYS_SPECIAL_WILD_BATTLE"
+            ]
+          }
+        },
+        "cleartrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+            ]
+          }
+        },
+        "closedoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "closemessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "copyobjectxytoperm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+            ]
+          }
+        },
+        "copyvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "delay": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "40"
+          ],
+          "forms": {
+            "1": [
+              "40"
+            ]
+          }
+        },
+        "dofieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "doweather": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "dowildbattle": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "end": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "erasebox": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "0",
+            "0",
+            "29",
+            "19"
+          ],
+          "forms": {
+            "4": [
+              "0",
+              "0",
+              "29",
+              "19"
+            ]
+          }
+        },
+        "faceplayer": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadedefaultbgm": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadeinbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadenewbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_SURF"
+          ],
+          "forms": {
+            "1": [
+              "MUS_SURF"
+            ]
+          }
+        },
+        "fadeoutbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadescreen": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FADE_TO_BLACK"
+          ],
+          "forms": {
+            "1": [
+              "FADE_TO_BLACK"
+            ]
+          }
+        },
+        "fadescreenspeed": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FADE_TO_BLACK",
+            "24"
+          ],
+          "forms": {
+            "2": [
+              "FADE_TO_BLACK",
+              "24"
+            ]
+          }
+        },
+        "finditem": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "ITEM_ETHER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_ETHER"
+            ]
+          }
+        },
+        "getbraillestringwidth": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_Everything"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_Everything"
+            ]
+          }
+        },
+        "getpartysize": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "getplayerxy": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "VAR_0x8005"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "VAR_0x8005"
+            ]
+          }
+        },
+        "giveitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_TEA"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_TEA"
+            ],
+            "2": [
+              "VAR_0x8008",
+              "4"
+            ]
+          }
+        },
+        "giveitem_msg": {
+          "arities": [
+            2,
+            3,
+            4
+          ],
+          "example": [
+            "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+            "ITEM_TM19"
+          ],
+          "forms": {
+            "2": [
+              "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+              "ITEM_TM19"
+            ],
+            "4": [
+              "LavenderTown_VolunteerPokemonHouse_Text_ReceivedPokeFluteFromMrFuji",
+              "ITEM_POKE_FLUTE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "3": [
+              "PalletTown_ProfessorOaksLab_Text_ReceivedFivePokeBalls",
+              "ITEM_POKE_BALL",
+              "5"
+            ]
+          }
+        },
+        "givemon": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_EEVEE",
+            "25"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_EEVEE",
+              "25"
+            ]
+          }
+        },
+        "goto": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_MonFlewAway"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_MonFlewAway"
+            ]
+          }
+        },
+        "goto_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_EventScript_GruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_EventScript_GruntDefeated"
+            ]
+          }
+        },
+        "goto_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "B_OUTCOME_WON",
+            "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "B_OUTCOME_WON",
+              "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+            ]
+          }
+        },
+        "goto_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "9500",
+            "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_1",
+              "9500",
+              "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+            ]
+          }
+        },
+        "goto_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8005",
+            "99",
+            "FourIsland_House2_EventScript_BragEggsLowest"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8005",
+              "99",
+              "FourIsland_House2_EventScript_BragEggsLowest"
+            ]
+          }
+        },
+        "goto_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "VAR_TEMP_2",
+            "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "VAR_TEMP_2",
+              "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+            ]
+          }
+        },
+        "goto_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SEAGALLOP_VERMILION_CITY",
+            "EventScript_DepartingNotVermilion"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "SEAGALLOP_VERMILION_CITY",
+              "EventScript_DepartingNotVermilion"
+            ]
+          }
+        },
+        "goto_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_SUPER_NERD_AVERY",
+            "CinnabarIsland_Gym_EventScript_BattleAvery"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_SUPER_NERD_AVERY",
+              "CinnabarIsland_Gym_EventScript_BattleAvery"
+            ]
+          }
+        },
+        "goto_if_questlog": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_ReleaseEnd"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_ReleaseEnd"
+            ]
+          }
+        },
+        "goto_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+            "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+              "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+            ]
+          }
+        },
+        "goto_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_GOT_COIN_CASE",
+            "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_GOT_COIN_CASE",
+              "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+            ]
+          }
+        },
+        "hidecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "hidemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hidemonpic": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hideobjectat": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_PLAYER",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_PLAYER",
+              "0"
+            ]
+          }
+        },
+        "incrementgamestat": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "GAME_STAT_USED_POKECENTER"
+          ],
+          "forms": {
+            "1": [
+              "GAME_STAT_USED_POKECENTER"
+            ]
+          }
+        },
+        "lock": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "lockall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "message": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Text_WhereDoYouWantToSail"
+          ],
+          "forms": {
+            "1": [
+              "Text_WhereDoYouWantToSail"
+            ]
+          }
+        },
+        "messageautoscroll": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CableClub_Text_PleaseEnter"
+          ],
+          "forms": {
+            "1": [
+              "CableClub_Text_PleaseEnter"
+            ]
+          }
+        },
+        "msgbox": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "Text_TakeSeatStartBattle"
+          ],
+          "forms": {
+            "1": [
+              "Text_TakeSeatStartBattle"
+            ],
+            "2": [
+              "Text_ThankYouForAccessingMysteryGift",
+              "MSGBOX_NPC"
+            ]
+          }
+        },
+        "msgreceiveditem": {
+          "arities": [
+            2,
+            4
+          ],
+          "example": [
+            "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+            "ITEM_BICYCLE",
+            "1",
+            "MUS_OBTAIN_KEY_ITEM"
+          ],
+          "forms": {
+            "4": [
+              "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+              "ITEM_BICYCLE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "2": [
+              "Route12_FishingHouse_Text_ReceivedSuperRod",
+              "ITEM_SUPER_ROD"
+            ]
+          }
+        },
+        "multichoice": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "20",
+            "8",
+            "MULTICHOICE_SEAGALLOP_VERMILION",
+            "FALSE"
+          ],
+          "forms": {
+            "4": [
+              "20",
+              "8",
+              "MULTICHOICE_SEAGALLOP_VERMILION",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicedefault": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "0",
+            "0",
+            "MULTICHOICE_DEPT_STORE_ELEVATOR",
+            "4",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "0",
+              "0",
+              "MULTICHOICE_DEPT_STORE_ELEVATOR",
+              "4",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicegrid": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "7",
+            "1",
+            "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+            "3",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "7",
+              "1",
+              "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+              "3",
+              "FALSE"
+            ]
+          }
+        },
+        "normalmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "opendoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "playbgm": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "MUS_ENCOUNTER_DEOXYS",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "MUS_ENCOUNTER_DEOXYS",
+              "0"
+            ]
+          }
+        },
+        "playfanfare": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_LEVEL_UP"
+          ],
+          "forms": {
+            "1": [
+              "MUS_LEVEL_UP"
+            ]
+          }
+        },
+        "playmoncry": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_DEOXYS",
+            "CRY_MODE_ENCOUNTER"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_DEOXYS",
+              "CRY_MODE_ENCOUNTER"
+            ]
+          }
+        },
+        "playse": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "SE_SHOP"
+          ],
+          "forms": {
+            "1": [
+              "SE_SHOP"
+            ]
+          }
+        },
+        "playslotmachine": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "1": [
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "pokemart": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CeladonCity_DepartmentStore_2F_Items"
+          ],
+          "forms": {
+            "1": [
+              "CeladonCity_DepartmentStore_2F_Items"
+            ]
+          }
+        },
+        "putitemaway": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "random": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "3"
+          ],
+          "forms": {
+            "1": [
+              "3"
+            ]
+          }
+        },
+        "release": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "releaseall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "removecoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_2"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_2"
+            ]
+          }
+        },
+        "removeitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8008"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "removemoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "removeobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_LAST_TALKED"
+          ],
+          "forms": {
+            "1": [
+              "VAR_LAST_TALKED"
+            ]
+          }
+        },
+        "return": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "savebgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_FOLLOW_ME"
+          ],
+          "forms": {
+            "1": [
+              "MUS_FOLLOW_ME"
+            ]
+          }
+        },
+        "setdynamicwarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+            "255",
+            "6",
+            "1"
+          ],
+          "forms": {
+            "4": [
+              "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+              "255",
+              "6",
+              "1"
+            ],
+            "3": [
+              "MAP_TRAINER_TOWER_LOBBY",
+              "17",
+              "8"
+            ]
+          }
+        },
+        "setescapewarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_SIX_ISLAND_GREEN_PATH",
+            "255",
+            "45",
+            "10"
+          ],
+          "forms": {
+            "4": [
+              "MAP_SIX_ISLAND_GREEN_PATH",
+              "255",
+              "45",
+              "10"
+            ],
+            "3": [
+              "MAP_THREE_ISLAND_BOND_BRIDGE",
+              "12",
+              "6"
+            ]
+          }
+        },
+        "setfieldeffectargument": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+            ]
+          }
+        },
+        "setflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_DEOXYS_FLEW_AWAY"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_DEOXYS_FLEW_AWAY"
+            ]
+          }
+        },
+        "setmaplayoutindex": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+          ],
+          "forms": {
+            "1": [
+              "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+            ]
+          }
+        },
+        "setmetatile": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "17",
+            "8",
+            "711",
+            "0"
+          ],
+          "forms": {
+            "4": [
+              "17",
+              "8",
+              "711",
+              "0"
+            ]
+          }
+        },
+        "setobjectmovementtype": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_CINNABAR_BILL",
+            "MOVEMENT_TYPE_FACE_UP"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_CINNABAR_BILL",
+              "MOVEMENT_TYPE_FACE_UP"
+            ]
+          }
+        },
+        "setobjectxyperm": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "LOCALID_OAKS_LAB_RIVAL",
+            "6",
+            "10"
+          ],
+          "forms": {
+            "3": [
+              "LOCALID_OAKS_LAB_RIVAL",
+              "6",
+              "10"
+            ]
+          }
+        },
+        "setrespawn": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "HEAL_LOCATION_CERULEAN_CITY"
+          ],
+          "forms": {
+            "1": [
+              "HEAL_LOCATION_CERULEAN_CITY"
+            ]
+          }
+        },
+        "settrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_LASS_KAY"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_LASS_KAY"
+            ]
+          }
+        },
+        "setvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SPECIES_DEOXYS"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "SPECIES_DEOXYS"
+            ]
+          }
+        },
+        "setweather": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "WEATHER_SHADE"
+          ],
+          "forms": {
+            "1": [
+              "WEATHER_SHADE"
+            ]
+          }
+        },
+        "setwildbattle": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_MEWTWO",
+            "70"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_MEWTWO",
+              "70"
+            ]
+          }
+        },
+        "setworldmapflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+            ]
+          }
+        },
+        "showcoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "showmoneybox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "0"
+            ]
+          }
+        },
+        "showmonpic": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_2",
+            "10",
+            "3"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_2",
+              "10",
+              "3"
+            ]
+          }
+        },
+        "signmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "special": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Script_FacePlayer"
+          ],
+          "forms": {
+            "1": [
+              "Script_FacePlayer"
+            ]
+          }
+        },
+        "specialvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "GetBattleOutcome"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "GetBattleOutcome"
+            ]
+          }
+        },
+        "subvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "1"
+            ]
+          }
+        },
+        "textcolor": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "NPC_TEXT_COLOR_NEUTRAL"
+          ],
+          "forms": {
+            "1": [
+              "NPC_TEXT_COLOR_NEUTRAL"
+            ]
+          }
+        },
+        "trainerbattle_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_earlyrival": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+            "RIVAL_BATTLE_TUTORIAL",
+            "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+            "Text_RivalVictory"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+              "RIVAL_BATTLE_TUTORIAL",
+              "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+              "Text_RivalVictory"
+            ]
+          }
+        },
+        "trainerbattle_no_intro": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_Text_GruntDefeat"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_Text_GruntDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "TRAINER_BIRD_KEEPER_CHAZ",
+            "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+            "FiveIsland_MemorialPillar_Text_ChazDefeat"
+          ],
+          "forms": {
+            "3": [
+              "TRAINER_BIRD_KEEPER_CHAZ",
+              "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+              "FiveIsland_MemorialPillar_Text_ChazDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaRematchIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaRematchIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_single": {
+          "arities": [
+            3,
+            4,
+            5
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_7",
+            "CeladonCity_GameCorner_Text_GruntIntro",
+            "CeladonCity_GameCorner_Text_GruntDefeat",
+            "CeladonCity_GameCorner_Text_DefeatedGrunt"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_TEAM_ROCKET_GRUNT_7",
+              "CeladonCity_GameCorner_Text_GruntIntro",
+              "CeladonCity_GameCorner_Text_GruntDefeat",
+              "CeladonCity_GameCorner_Text_DefeatedGrunt"
+            ],
+            "3": [
+              "TRAINER_BEAUTY_BRIDGET",
+              "CeladonCity_Gym_Text_BridgetIntro",
+              "CeladonCity_Gym_Text_BridgetDefeat"
+            ],
+            "5": [
+              "TRAINER_LEADER_ERIKA",
+              "CeladonCity_Gym_Text_ErikaIntro",
+              "CeladonCity_Gym_Text_ErikaDefeat",
+              "CeladonCity_Gym_EventScript_DefeatedErika",
+              "NO_MUSIC"
+            ]
+          }
+        },
+        "turnobject": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8007",
+            "DIR_WEST"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8007",
+              "DIR_WEST"
+            ]
+          }
+        },
+        "updatecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "updatemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitbuttonpress": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitdooranim": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfanfare": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "waitmessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmoncry": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmovement": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "waitse": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitstate": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "warp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CINNABAR_ISLAND",
+            "14",
+            "11"
+          ],
+          "forms": {
+            "3": [
+              "MAP_CINNABAR_ISLAND",
+              "14",
+              "11"
+            ],
+            "4": [
+              "MAP_SAFARI_ZONE_CENTER",
+              "255",
+              "26",
+              "30"
+            ]
+          }
+        }
+      },
+      "before": null
+    }
+  ],
+  "images": [],
+  "notes": [
+    "PalletTown / LOCALID_PALLET_SIGN_LADY 的原交互将替换为 Custom_Studio_Runtime_Script；原脚本保留。"
+  ]
+}

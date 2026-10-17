@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-easy-chat/ai/result.json",
+  "scope": "Actual Codex Easy Chat groups through picker visibility/hidden words, legacy mail aliases, species identity filtering, battle name isolation and visible bag mail write/read/Mon serialization."
+}

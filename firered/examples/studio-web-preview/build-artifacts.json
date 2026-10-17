@@ -1,0 +1,18 @@
+{
+  "firered_web.js": {
+    "bytes": 136138,
+    "sha256": "69406939cf920aa99fec19cd576268a72774f2f8626e729d544218f80f67252f"
+  },
+  "navigation-pointer.js": {
+    "bytes": 2703,
+    "sha256": "3f14c5871a950025124316a43e97c3634efff4d478a0ec0d25c53d7a80376aad"
+  },
+  "index.html": {
+    "bytes": 7880,
+    "sha256": "162f76150db77eb97248b97add98071ec2e96fcdeb9147e194f0bc4e9b4ff806"
+  },
+  "firered_web_bg.wasm": {
+    "bytes": 87637834,
+    "sha256": "703fc281e2a12a9da62129b213131f6db26787043250d1a93ae2522c2b7685ae"
+  }
+}

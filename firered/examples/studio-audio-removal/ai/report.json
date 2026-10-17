@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "remaining_resource_unchanged": true,
+  "scope": "Actual Codex migrates map music and species cry, retires both audio resources and removes WAVs using its exact unchanged four-operation proposal. Remaining audio is byte-for-byte unchanged; original project assets untouched."
+}

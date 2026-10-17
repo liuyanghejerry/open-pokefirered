@@ -1,0 +1,11 @@
+{
+  "complete": true,
+  "backend_tests": 10,
+  "native_intro_filter_tests": 19,
+  "scope": "Three opening portraits copied losslessly and edited through ordered prefab bindings. Real Codex copy/recolor/bind plan saved unchanged in isolation; renderer selection, transparency and black/white fades at 0/8/16 verified. Interactive whole-intro flow not driven by this fixture.",
+  "remaining": [],
+  "browser": "browser/report.json",
+  "actual_ai": "ai/report.json",
+  "runtime": "runtime-v2/report.json",
+  "current_build": "current-build/report.json"
+}

@@ -1,0 +1,1 @@
+请看附上的真实引擎出场预览：PREVIEW_AI_MOUSE 是同组尚未保存的新宝可梦，使用独立换色图片。请保留图片绑定、颜色、身份、模板及其余数值，只把该宝可梦 base_hp 从80改为90。使用一个 record.patch，target=species:PREVIEW_AI_MOUSE，path=["base_hp"]，value=90。不要改秘传技参数，不写文件，只给可审阅方案。notes确认附图中的角色与场景。

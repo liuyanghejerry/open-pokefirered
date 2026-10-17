@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "scope": "Actual model cave mount/stamp plus pending asset apply/undo/save; manual pixel-library prefab mount, source canvas placement/erase/undo/redo, retained semantic brush, validated save/reload. Owned johto sources only.",
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,6 @@
+const {chromium}=require('/tmp/firered-studio-browser/node_modules/playwright'),fs=require('fs');
+(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1440,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:8081/studio/');const routeReady=p.waitForResponse(r=>r.url().includes('/api/studio/map-thumbnail?id=Route17'),{timeout:60000});await p.locator('#activities button[data-id="regions"]').click();await p.locator('#region-search').waitFor();await p.locator('#region-search').fill('Route17');
+for(let i=0;i<25;i++)await p.locator('#region-canvas').dispatchEvent('wheel',{deltaY:-1});
+await p.waitForFunction(()=>Number(document.querySelector('#region-canvas').dataset.previewCount)>0,{},{timeout:60000});
+const routeResponse=await routeReady;if(routeResponse.status()!==200)throw Error('Route17 preview failed');await routeResponse.finished();await p.waitForTimeout(500);await p.screenshot({path:'firered/target/studio-region-route17.png'});
+fs.writeFileSync('firered/target/studio-region-live.json',JSON.stringify({errors,scope:'Read-only live region Route17 zoomed preview; screenshot review required.'},null,2));await b.close();if(errors.length)throw Error(errors.join('\n'));})().catch(e=>{console.error(e);process.exit(1)});

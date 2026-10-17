@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real backend: actual Codex apply/undo/save, manual requirement edits and reload, row removal/undo/redo, clearing conditions, new directed route with item condition, invalid count rejected before save, reverse independent."
+}

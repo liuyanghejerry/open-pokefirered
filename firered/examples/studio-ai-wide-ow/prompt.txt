@@ -1,0 +1,1 @@
+读取 PalletTown 的事件及素材集 wide_ow。把 LOCALID_PALLET_SIGN_LADY 的外观改为 wide_ow / walker（32×48 九帧），使用 npc.bind-ow。保留所有像素、调色板、NPC 位置、行为和脚本及其他事件，只生成方案，不写文件。

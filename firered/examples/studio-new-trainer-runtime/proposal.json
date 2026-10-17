@@ -1,0 +1,41 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "trainers",
+      "id": "Custom_Runtime_Trainer",
+      "value": {
+        "id": "Custom_Runtime_Trainer",
+        "name": "ALEX",
+        "class": "TRAINER_CLASS_LEADER",
+        "class_display": "LEADER",
+        "pic": "TRAINER_PIC_LEADER_BROCK",
+        "money_mult": 25,
+        "party": [
+          {
+            "species": "PIKACHU",
+            "level": 25,
+            "iv": 255,
+            "moves": [
+              "THUNDER_SHOCK"
+            ]
+          },
+          {
+            "species": "BULBASAUR",
+            "level": 12,
+            "iv": 0,
+            "moves": []
+          }
+        ],
+        "items": [],
+        "ai_flags": 7,
+        "double_battle": false,
+        "female": false
+      },
+      "revision": "new",
+      "before": null
+    }
+  ],
+  "images": [],
+  "notes": []
+}

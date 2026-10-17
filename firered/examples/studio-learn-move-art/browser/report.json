@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real native copy backend for three move-relearner banks; manual binding, palette preview selection, tile deletion guard, undo, validated mocked save and reload. User assets unchanged."
+}

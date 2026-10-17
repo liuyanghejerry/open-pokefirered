@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "unsaved_world_draft_preserved": true,
+  "isolated_save_verified": true,
+  "source_editor_resources_unchanged": true,
+  "scope": "Actual Studio worker proposes map.create + world.location. Existing atlas content and manual name/cell changes preserved exactly; returned proposal saved unchanged to isolated project. Runtime atlas rendering not tested here."
+}

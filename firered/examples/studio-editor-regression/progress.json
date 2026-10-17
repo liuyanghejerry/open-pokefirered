@@ -1,0 +1,55 @@
+{
+  "complete": false,
+  "initial_full_suite": {
+    "status": "running",
+    "pid": 127282,
+    "session_id": 81571,
+    "owned_root": "firered/target/editor-regression-owned/repo/firered",
+    "log": "run.log",
+    "inventory": "run/inventory.json",
+    "note": "Frozen baseline predates dependency fixes; inspect all failures, then validate updated source.",
+    "completed_ok_lines": 318,
+    "latest_test_line": "test_tutor_last_write_rollback_and_new_species_template (test_studio_growth.GrowthTests.test_tutor_last_write_rollback_and_new_species_template) ... "
+  },
+  "related_scope_suite": {
+    "pid": 155374,
+    "session_id": 33251,
+    "log": "scope-fix.log",
+    "note": "Started before move-animation scope guard; ability-text error resolved by separately recorded current run.",
+    "status": "finished",
+    "resolved_error": "test_studio_ability_text.AbilityTextTests.test_patch_saved_to_runtime_resource_and_stale_rejected",
+    "resolved_evidence": "ability-text-fixed.log"
+  },
+  "current_dependency_tests": {
+    "passed": true,
+    "count": 11,
+    "evidence": "dependency-tests.log"
+  },
+  "javascript": {
+    "passed": true,
+    "files": 8,
+    "evidence": "javascript-report.json"
+  },
+  "changed_source": {
+    "studio_prizes.py": "c48b890233c9b7ab4efe9c7718ebf6e23255b416b0549d252a592572942eca77",
+    "studio_ferry_ports.py": "0c6dd79a08e8c6be9ccb528898c885718dc681a1491fc6d399fb86700b81a4c6",
+    "studio_heal_locations.py": "b88cb93c765834e879eb742119d6879c29a5cfdaa3a823ca880af894e823875b",
+    "studio_audio_bindings.py": "cc47a2aa2ff7fe93f257ffa94f091549ee4cf0e5ebf92833e3c9568a09606ffb",
+    "studio_move_animations.py": "dd61cf42a98ef4edde29821eb289776d134635cff820de3354d803da678caaf6",
+    "test_studio_scope_dependencies.py": "0e7465c5c13eedd93e8e533205f59875192831cb2f66519c4e3af108cf74e26b",
+    "test_studio_authoring.py": "2168461f8628013d74e4d138e4a6f75f62333dd4a8510e71d46bd31d16cb21b6"
+  },
+  "current_rechecks": [
+    "runtime-binding-recheck.log",
+    "battle-binding-recheck.log"
+  ],
+  "current_repair_evidence": "scope-repair-report.json",
+  "resolved_initial_cases": {
+    "test_studio_ability_text.AbilityTextTests.test_patch_saved_to_runtime_resource_and_stale_rejected": "ability-text-fixed.log",
+    "test_studio_asset_removal.AssetRemovalTests.test_runtime_bindings_are_visible_and_protect_bundle": "runtime-binding-recheck.log",
+    "test_studio_battle_art.BindingTests.test_saved_binding_migration_and_rollback": "battle-binding-recheck.log",
+    "test_studio_authoring.AuthoringTests.test_quadrants_use_inner_corner_and_runtime_metatiles": "authoring-current.log",
+    "test_studio_authoring.AuthoringTests.test_resize_roundtrip_crop_and_conflict": "authoring-current.log"
+  },
+  "fixture_repair": "AuthoringTests now uses the maintained full isolated game fixture; assertions and production landing guards retained."
+}

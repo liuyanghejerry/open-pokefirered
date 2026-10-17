@@ -1,0 +1,14 @@
+{
+  "summary": "仅将秘传技出场停留时间从9帧改为17帧。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"hold_frames\"],\"value\":17}"
+    }
+  ],
+  "notes": [
+    "已查看室内 PIDGEY 出场预览拼图，包含第0、29、59、89帧，选中第59帧。采样静帧不能证明完整动作或音效。",
+    "保留其他参数与素材；此方案尚未应用，未写入文件。"
+  ]
+}

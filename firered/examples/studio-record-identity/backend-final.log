@@ -1,0 +1,163 @@
+.127.0.0.1 - - [16/Oct/2026 09:19:32] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 09:19:32] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [16/Oct/2026 09:19:32] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 09:19:32] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [16/Oct/2026 09:19:32] "GET /studio/ HTTP/1.1" 200 -
+......EE.E....EEE.............................
+======================================================================
+ERROR: test_asset_mount_roundtrip_and_limits (test_studio_content.ContentTests.test_asset_mount_roundtrip_and_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 40, in test_asset_mount_roundtrip_and_limits
+    studio.save_map('PalletTown',v['blocks'],d['revision'],v['width'],v['height'],v['extra'],v['border_fill'],custom_tilesets=v['custom_tilesets'])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 748, in save_map
+    studio_heal_locations.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):value})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp7_ftc7m3/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_batch_preview_stale_conflict_and_atomic_rollback (test_studio_content.ContentTests.test_batch_preview_stale_conflict_and_atomic_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 48, in test_batch_preview_stale_conflict_and_atomic_rollback
+    p=content.preview(dict(summary='测试',operations=[op('1',46),op('2',61)],notes=[]))
+      ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpgegvq_dq/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_create_mount_stamp_in_one_proposal (test_studio_content.ContentTests.test_create_mount_stamp_in_one_proposal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 61, in test_create_mount_stamp_in_one_proposal
+    p=content.preview(dict(operations=operations,notes=[]));self.assertEqual(len(p['drafts']),2)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp_qsa8rn8/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_terrain_proposal_uses_shared_rules (test_studio_content.ContentTests.test_terrain_proposal_uses_shared_rules)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 56, in test_terrain_proposal_uses_shared_rules
+    p=content.preview(dict(operations=[dict(tool='map.paint',target='PalletTown',args_json=json.dumps(dict(brush='pond',rect=[0,0,3,3])))],notes=[]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpfa8kp4g0/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_text_batch_creation_rolls_back_with_invalid_second_record (test_studio_content.ContentTests.test_text_batch_creation_rolls_back_with_invalid_second_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 154, in test_text_batch_creation_rolls_back_with_invalid_second_record
+    with self.assertRaises(ValueError):content.save_batch(drafts)
+                                       ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1075, in save_batch
+    studio.studio_heal_locations.validate_scopes(studio,scope_overrides)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp56mqk4z3/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_text_creation_preview_save_collision_and_root_patch (test_studio_content.ContentTests.test_text_creation_preview_save_collision_and_root_patch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 134, in test_text_creation_preview_save_collision_and_root_patch
+    plan=content.preview(dict(operations=[op],notes=[]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 101, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp1wc26tc0/assets/heal_locations.json'
+
+----------------------------------------------------------------------
+Ran 47 tests in 30.184s
+
+FAILED (errors=6)

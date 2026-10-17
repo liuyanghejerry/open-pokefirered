@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "custom_art": true,
+  "scope": "Isolated saved assets + new trainer batch, real TrainerDb and battle_bg portrait lookup, 64x64 visible pixel/alpha comparison against native source. No full battle screenshot in this check.",
+  "additional_checks": {
+    "backend": "test_studio_trainer_art.py: 2 passed; preview read-only, batch save, resource preview, deletion protection, incompatible size rejection",
+    "browser": "test_studio_trainer_art_browser.cjs: passed; custom option selection, preview refresh, party preserved; resource fixture mocked",
+    "rust": "studio_species_art::portrait_tests: passed; transparency, dimensions, native fallback",
+    "batch_composition": "4 trainer-art backend tests passed: pending portrait binding followed by record.patch now saves; incompatible late assets.replace rejected during preview. 5 trainer party regression tests passed."
+  },
+  "battle_evidence": "battle/report.json"
+}

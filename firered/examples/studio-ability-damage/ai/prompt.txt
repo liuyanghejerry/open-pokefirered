@@ -1,0 +1,1 @@
+创建特性 AI_DAMAGE_GUARD，显示名称 GUARD，说明 Boosts Normal and guards low HP.，on_entry为空，不设置登场、回合结束能力变化或回血。damage_rules依次两项：outgoing、TYPE_NORMAL、physical、hp_at_most_percent=100、multiplier_percent=150；incoming、TYPE_NORMAL、physical、hp_at_most_percent=50、multiplier_percent=50。随后将 RATTATA 的两个特性槽设置为 AI_DAMAGE_GUARD 和 NONE。恰好 ability.create 和 record.patch 两个操作，不写文件。

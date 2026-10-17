@@ -1,0 +1,14 @@
+{
+  "summary": "仅将 PICHU 的遗传招式改为 SPLASH，完整保留其他成长数据。",
+  "operations": [
+    {
+      "tool": "growth.replace",
+      "target": "PICHU",
+      "args_json": "{\"value\":{\"rate\":\"GROWTH_MEDIUM_FAST\",\"learnset\":[{\"level\":1,\"move\":\"THUNDER_SHOCK\"},{\"level\":1,\"move\":\"CHARM\"},{\"level\":6,\"move\":\"TAIL_WHIP\"},{\"level\":8,\"move\":\"THUNDER_WAVE\"},{\"level\":11,\"move\":\"SWEET_KISS\"}],\"evolutions\":[{\"kind\":\"EVO_FRIENDSHIP\",\"param\":\"0\",\"to\":\"PIKACHU\"}],\"machines\":[6,10,16,17,18,21,23,24,25,27,32,34,42,43,44,45,55],\"egg_moves\":[\"SPLASH\"]}}"
+    }
+  ],
+  "notes": [
+    "已读取 growth:PICHU；经验曲线、等级招式、进化和技能机列表均按原值保留。",
+    "方案仅涉及 PICHU；未写入文件。"
+  ]
+}

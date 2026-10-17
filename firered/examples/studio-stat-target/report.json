@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "regression_reproduced": "before.log",
+  "focused": "after.log",
+  "broader": "stat-regression.log",
+  "protect": "protect-regression.log",
+  "counts": {
+    "focused": 3,
+    "broader_stat_filter": 58,
+    "protect": 1
+  },
+  "scope": "Single-battle StatStage now respects target_user. Sword Dance user/enemy cases, hostile Growl, own cap and opponent substitute/Mist, broader single/double stat/status tests and Protect regression. No claim of authored custom mechanism support."
+}

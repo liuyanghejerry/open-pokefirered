@@ -1,0 +1,528 @@
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:20] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:21] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:22] "GET /api/studio/records?table=species HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:22] "GET /api/studio/record?table=species&id=25 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:22] "POST /api/studio/species-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:22] "GET /api/studio/audio-catalog?kind=sfx HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:22] "GET /api/studio/audio-catalog?kind=sfx HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:23] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:23] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:23] "GET /api/studio/audio-catalog?kind=sfx HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:10:23] "POST /api/studio/species-preview HTTP/1.1" 200 -
+
+☰ 导航
+▥ 列表
+FireRed Studio
+游戏内容工作台
+未保存 · 草稿留在本机
+撤销
+重做
+保存当前内容
+保存全部草稿
+构建试玩
+Codex 助手
+打开试玩
+地图制作
+区域编辑
+像素素材
+开局配置
+简易聊天词库
+宝可梦
+渡轮航线
+渡轮菜单文案
+渡轮港口
+治疗与重生点
+自定义特性
+特性说明
+片尾时间线
+片尾场景
+职员表
+多选菜单
+交换邮件
+NPC 交换
+属性相克
+招式
+训练师
+道具
+游戏厅奖品
+野生遭遇
+事件脚本
+地图属性
+地图剧情绑定
+地图入场脚本
+地图触发脚本
+动作序列
+对话文本
+NPC 与出口
+宝可梦
+＋ 新建宝可梦
+PIKACHU
+PIKACHU
+
+assets/pokedex.json
+
+导出草稿
+导入草稿
+重新载入
+
+修改先保存在本机草稿。保存内容后，构建试玩查看效果。
+
+基础数值
+图片与声音
+未保存
+成长与进化
+图鉴说明
+资源预览
+正面
+assets/battle_fronts.bin
+复制到像素编辑器
+背面
+assets/battle_backs.bin
+复制到像素编辑器
+菜单图标
+assets/pokemon_icons.bin
+复制到像素编辑器
+图鉴足迹
+assets/dex_footprints.json
+复制到像素编辑器
+
+叫声 · SE_STUDIO_NEW_CRY
+
+叫声资源
+SE_STUDIO_NEW_CRY
+BULBASAUR
+IVYSAUR
+VENUSAUR
+CHARMANDER
+CHARMELEON
+CHARIZARD
+SQUIRTLE
+WARTORTLE
+BLASTOISE
+CATERPIE
+METAPOD
+BUTTERFREE
+WEEDLE
+KAKUNA
+BEEDRILL
+PIDGEY
+PIDGEOTTO
+PIDGEOT
+RATTATA
+RATICATE
+SPEAROW
+FEAROW
+EKANS
+ARBOK
+PIKACHU
+RAICHU
+SANDSHREW
+SANDSLASH
+NIDORAN_F
+NIDORINA
+NIDOQUEEN
+NIDORAN_M
+NIDORINO
+NIDOKING
+CLEFAIRY
+CLEFABLE
+VULPIX
+NINETALES
+JIGGLYPUFF
+WIGGLYTUFF
+ZUBAT
+GOLBAT
+ODDISH
+GLOOM
+VILEPLUME
+PARAS
+PARASECT
+VENONAT
+VENOMOTH
+DIGLETT
+DUGTRIO
+MEOWTH
+PERSIAN
+PSYDUCK
+GOLDUCK
+MANKEY
+PRIMEAPE
+GROWLITHE
+ARCANINE
+POLIWAG
+POLIWHIRL
+POLIWRATH
+ABRA
+KADABRA
+ALAKAZAM
+MACHOP
+MACHOKE
+MACHAMP
+BELLSPROUT
+WEEPINBELL
+VICTREEBEL
+TENTACOOL
+TENTACRUEL
+GEODUDE
+GRAVELER
+GOLEM
+PONYTA
+RAPIDASH
+SLOWPOKE
+SLOWBRO
+MAGNEMITE
+MAGNETON
+FARFETCHD
+DODUO
+DODRIO
+SEEL
+DEWGONG
+GRIMER
+MUK
+SHELLDER
+CLOYSTER
+GASTLY
+HAUNTER
+GENGAR
+ONIX
+DROWZEE
+HYPNO
+KRABBY
+KINGLER
+VOLTORB
+ELECTRODE
+EXEGGCUTE
+EXEGGUTOR
+CUBONE
+MAROWAK
+HITMONLEE
+HITMONCHAN
+LICKITUNG
+KOFFING
+WEEZING
+RHYHORN
+RHYDON
+CHANSEY
+TANGELA
+KANGASKHAN
+HORSEA
+SEADRA
+GOLDEEN
+SEAKING
+STARYU
+STARMIE
+MR_MIME
+SCYTHER
+JYNX
+ELECTABUZZ
+MAGMAR
+PINSIR
+TAUROS
+MAGIKARP
+GYARADOS
+LAPRAS
+DITTO
+EEVEE
+VAPOREON
+JOLTEON
+FLAREON
+PORYGON
+OMANYTE
+OMASTAR
+KABUTO
+KABUTOPS
+AERODACTYL
+SNORLAX
+ARTICUNO
+ZAPDOS
+MOLTRES
+DRATINI
+DRAGONAIR
+DRAGONITE
+MEWTWO
+MEW
+CHIKORITA
+BAYLEEF
+MEGANIUM
+CYNDAQUIL
+QUILAVA
+TYPHLOSION
+TOTODILE
+CROCONAW
+FERALIGATR
+SENTRET
+FURRET
+HOOTHOOT
+NOCTOWL
+LEDYBA
+LEDIAN
+SPINARAK
+ARIADOS
+CROBAT
+CHINCHOU
+LANTURN
+PICHU
+CLEFFA
+IGGLYBUFF
+TOGEPI
+TOGETIC
+NATU
+XATU
+MAREEP
+FLAAFFY
+AMPHAROS
+BELLOSSOM
+MARILL
+AZUMARILL
+SUDOWOODO
+POLITOED
+HOPPIP
+SKIPLOOM
+JUMPLUFF
+AIPOM
+SUNKERN
+SUNFLORA
+YANMA
+WOOPER
+QUAGSIRE
+ESPEON
+UMBREON
+MURKROW
+SLOWKING
+MISDREAVUS
+UNOWN
+WOBBUFFET
+GIRAFARIG
+PINECO
+FORRETRESS
+DUNSPARCE
+GLIGAR
+STEELIX
+SNUBBULL
+GRANBULL
+QWILFISH
+SCIZOR
+SHUCKLE
+HERACROSS
+SNEASEL
+TEDDIURSA
+URSARING
+SLUGMA
+MAGCARGO
+SWINUB
+PILOSWINE
+CORSOLA
+REMORAID
+OCTILLERY
+DELIBIRD
+MANTINE
+SKARMORY
+HOUNDOUR
+HOUNDOOM
+KINGDRA
+PHANPY
+DONPHAN
+PORYGON2
+STANTLER
+SMEARGLE
+TYROGUE
+HITMONTOP
+SMOOCHUM
+ELEKID
+MAGBY
+MILTANK
+BLISSEY
+RAIKOU
+ENTEI
+SUICUNE
+LARVITAR
+PUPITAR
+TYRANITAR
+LUGIA
+HO_OH
+CELEBI
+TREECKO
+GROVYLE
+SCEPTILE
+TORCHIC
+COMBUSKEN
+BLAZIKEN
+MUDKIP
+MARSHTOMP
+SWAMPERT
+POOCHYENA
+MIGHTYENA
+ZIGZAGOON
+LINOONE
+WURMPLE
+SILCOON
+BEAUTIFLY
+CASCOON
+DUSTOX
+LOTAD
+LOMBRE
+LUDICOLO
+SEEDOT
+NUZLEAF
+SHIFTRY
+NINCADA
+NINJASK
+SHEDINJA
+TAILLOW
+SWELLOW
+SHROOMISH
+BRELOOM
+SPINDA
+WINGULL
+PELIPPER
+SURSKIT
+MASQUERAIN
+WAILMER
+WAILORD
+SKITTY
+DELCATTY
+KECLEON
+BALTOY
+CLAYDOL
+NOSEPASS
+TORKOAL
+SABLEYE
+BARBOACH
+WHISCASH
+LUVDISC
+CORPHISH
+CRAWDAUNT
+FEEBAS
+MILOTIC
+CARVANHA
+SHARPEDO
+TRAPINCH
+VIBRAVA
+FLYGON
+MAKUHITA
+HARIYAMA
+ELECTRIKE
+MANECTRIC
+NUMEL
+CAMERUPT
+SPHEAL
+SEALEO
+WALREIN
+CACNEA
+CACTURNE
+SNORUNT
+GLALIE
+LUNATONE
+SOLROCK
+AZURILL
+SPOINK
+GRUMPIG
+PLUSLE
+MINUN
+MAWILE
+MEDITITE
+MEDICHAM
+SWABLU
+ALTARIA
+WYNAUT
+DUSKULL
+DUSCLOPS
+ROSELIA
+SLAKOTH
+VIGOROTH
+SLAKING
+GULPIN
+SWALOT
+TROPIUS
+WHISMUR
+LOUDRED
+EXPLOUD
+CLAMPERL
+HUNTAIL
+GOREBYSS
+ABSOL
+SHUPPET
+BANETTE
+SEVIPER
+ZANGOOSE
+RELICANTH
+ARON
+LAIRON
+AGGRON
+CASTFORM
+VOLBEAT
+ILLUMISE
+LILEEP
+CRADILY
+ANORITH
+ARMALDO
+RALTS
+KIRLIA
+GARDEVOIR
+BAGON
+SHELGON
+SALAMENCE
+BELDUM
+METANG
+METAGROSS
+REGIROCK
+REGICE
+REGISTEEL
+KYOGRE
+GROUDON
+RAYQUAZA
+LATIAS
+LATIOS
+JIRACHI
+DEOXYS
+CHIMECHO
+UNUSED_265
+UNUSED_268
+SE_STUDIO_BROWSER_CRY
+选择或导入叫声…
+内容已载入
+locator.elementHandle: Error: strict mode violation: locator('#form audio') resolved to 2 elements:
+    1) <audio controls="" preload="none" aria-label="试听 叫声 · SE_STUDIO_NEW_CRY" title="assets/editor/audio/SE_STUDIO_NEW_CRY.wav" src="/api/studio/audio?kind=sfx&id=SE_STUDIO_NEW_CRY&v=1792134623333608473"></audio> aka getByLabel('试听 叫声 · SE_STUDIO_NEW_CRY')
+    2) <audio controls="" preload="none" aria-label="试听 叫声 · PIKACHU" title="assets/cries/PIKACHU.wav" src="data:audio/wav;base64,UklGRk4gAABXQVZFZm10IBAAAAABAAEAECkAABApAAABAAgAZGF0YSogAACAgIBAMGE9YWWWjZ2txoZ9hm2eool5eHyt3p5ebi5fT4BnmKFhkpGhonGiu3t6k1N3e6yImKGiYoZtdpqRgXFxgKS0dFBgV4hXiG+g0cjYz9O6lse3d5uLZ3eAscrOz7aFnnqKmopxbWl5ko5OUkJbazoJGUomL1NXe1dnmHRDdFpqUUFKS2R9ZFR4X5CQh3d4fJW5lVWGlsejs6O8zIycoKCphZW5eWmaaXJzl4eIkZppcnZml4d+bm9zjKVlQWVJemGFbJ2NXICBkZBskKBgeYlldXmSgouUk2J7cnaaioFxotPX25uCgn6Xc4x8rXxshY…></audio> aka getByLabel('试听 叫声 · PIKACHU')
+
+Call log:
+[2m  - waiting for locator('#form audio')[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_cries_browser.cjs:47:28 {
+  log: [ "  - waiting for locator('#form audio')" ]
+}

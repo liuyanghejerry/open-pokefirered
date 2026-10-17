@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "unchanged_supplied_plan": true,
+  "plan_operations": 1,
+  "source_assets_unchanged": true,
+  "scope": "Actual saved credits renderer compared pixel-by-pixel with editor frames, task progression, wait/skip, no shot-map world mutation and field return.",
+  "samples": 39
+}

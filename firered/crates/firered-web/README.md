@@ -201,3 +201,11 @@ FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速
 不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
 
 修改后按上面的本地预览流程验证。
+
+### 游戏声音
+
+网页使用 `firered-app/web-audio` 的共享 Rust 混音器，通过 `audio_samples` 向 `game-audio.js` 提供 48 kHz 双声道 PCM；浏览器按短块调度，缓冲约 60 ms。原生设备后端仍使用独立的 `audio` feature。首次用户交互后启动 Web Audio；静音偏好使用 `firered.audio.muted.v1`，不写游戏存档。页面隐藏及编辑器关闭试玩窗口时暂停，返回后恢复。构建包必须包含 `game-audio.js`。
+
+验证入口：`tools/test_web_audio_browser.cjs` 检查实际 WASM 音乐到音频分析节点的非零输出、静音、首次手势和页面生命周期；`tools/check_studio_audio_web_runtime.py --output target/新的目录` 在隔离项目中导入带已知左右声道采样的音乐，保存地图绑定、构建 WASM 并检查实际浏览器输出。后者使用 `PLAYWRIGHT_MODULE` 指定已安装 Playwright 模块，原始项目资源保持不变。
+
+混音采样按 `i16 / 32768` 归一化后施加音量与声像；立体声插值只在同一声道的相邻帧之间进行。`MUS_NONE` 被解析为静音标识，停止前一首背景音乐。短音乐（如治疗提示）通过一次播放路径读取音乐库资源。调度采用 [Web Audio 定时启动](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start)，而不是依赖每个游戏帧直接播放声音。

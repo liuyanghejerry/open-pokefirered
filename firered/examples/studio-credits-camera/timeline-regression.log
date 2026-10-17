@@ -1,0 +1,16 @@
+test_atomic_rollback_after_both_files_written (firered.tools.test_studio_credits_timeline.TimelineTests.test_atomic_rollback_after_both_files_written) ... ok
+test_bad_shapes_ranges_and_references (firered.tools.test_studio_credits_timeline.TimelineTests.test_bad_shapes_ranges_and_references) ... ok
+test_layers_affine_schema_and_legacy_defaults (firered.tools.test_studio_credits_timeline.TimelineTests.test_layers_affine_schema_and_legacy_defaults) ... ok
+test_map_resize_and_removal_require_camera_migration (firered.tools.test_studio_credits_timeline.TimelineTests.test_map_resize_and_removal_require_camera_migration) ... ok
+test_new_page_and_timeline_can_save_in_either_order (firered.tools.test_studio_credits_timeline.TimelineTests.test_new_page_and_timeline_can_save_in_either_order) ... ok
+test_page_delete_blocked_until_stable_reference_migrated (firered.tools.test_studio_credits_timeline.TimelineTests.test_page_delete_blocked_until_stable_reference_migrated) ... ok
+test_preview_scaled_pixel_centres_do_not_shift_at_fractional_zoom (firered.tools.test_studio_credits_timeline.TimelineTests.test_preview_scaled_pixel_centres_do_not_shift_at_fractional_zoom) ... ok
+test_preview_snapshot_reuses_atlas_and_refreshes_after_saved_page_change (firered.tools.test_studio_credits_timeline.TimelineTests.test_preview_snapshot_reuses_atlas_and_refreshes_after_saved_page_change) ... ok
+test_roundtrip_typed_commands_and_stale_revisions (firered.tools.test_studio_credits_timeline.TimelineTests.test_roundtrip_typed_commands_and_stale_revisions) ... ok
+test_species_fronts_cry_fields_and_legacy_command_migration (firered.tools.test_studio_credits_timeline.TimelineTests.test_species_fronts_cry_fields_and_legacy_command_migration) ... ok
+test_window_replacement_clears_previous_foreground_while_over_keeps_it (firered.tools.test_studio_credits_timeline.TimelineTests.test_window_replacement_clears_previous_foreground_while_over_keeps_it) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 69.169s
+
+OK

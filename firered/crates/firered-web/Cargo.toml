@@ -13,7 +13,7 @@ optimize = ["log/release_max_level_warn"]
 default = ["optimize"]
 
 [dependencies]
-firered-app = { path = "../firered-app" }
+firered-app = { path = "../firered-app", features = ["web-audio"] }
 firered-data = { path = "../firered-data" }
 dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }

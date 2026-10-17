@@ -1,0 +1,121 @@
+{
+  "anim": true,
+  "bag": [
+    "GOOD_RODx1"
+  ],
+  "bike": false,
+  "boxed": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "coins": 200,
+  "dex": [
+    1,
+    0
+  ],
+  "dir": "down",
+  "evo": null,
+  "flags": [],
+  "flash": false,
+  "hof": 0,
+  "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+  "ledges": 0,
+  "locked": false,
+  "locked_all": false,
+  "map": "VermilionCity",
+  "mid": "MAP_VERMILION_CITY",
+  "mode": "overworld",
+  "money": 3000,
+  "moving": false,
+  "npcs": [
+    {
+      "d": "left",
+      "x": 336.0,
+      "y": 176.0
+    },
+    {
+      "d": "down",
+      "x": 272.0,
+      "y": 144.0
+    },
+    {
+      "d": "down",
+      "x": 576.0,
+      "y": 160.0
+    },
+    {
+      "d": "right",
+      "x": 576.0,
+      "y": 176.0
+    },
+    {
+      "d": "left",
+      "x": 480.0,
+      "y": 480.0
+    },
+    {
+      "d": "up",
+      "x": 384.0,
+      "y": 528.0
+    },
+    {
+      "d": "down",
+      "x": 304.0,
+      "y": 384.0
+    }
+  ],
+  "party": [
+    {
+      "hp": 268,
+      "id": 9,
+      "item": null,
+      "lv": 100,
+      "max": 268,
+      "moves": [
+        "TACKLE",
+        "SURF",
+        "ROCK_SMASH"
+      ],
+      "sp": "BLASTOISE"
+    }
+  ],
+  "pc": [
+    14,
+    0,
+    0
+  ],
+  "picked": 0,
+  "px": 16.0,
+  "py": 16.0,
+  "rematches": 0,
+  "repel": 0,
+  "riding": false,
+  "rng": 851335008,
+  "rng_calls": 86,
+  "safari": [
+    0,
+    0
+  ],
+  "script": null,
+  "script_pos": null,
+  "shoes": false,
+  "steps": 0,
+  "tid": 3932295394,
+  "trainers": 0,
+  "tspeed": 1,
+  "vss": 0,
+  "x": 1,
+  "y": 1
+}

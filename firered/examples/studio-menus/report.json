@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "backend_tests": 4,
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "real_codex": "ai/report.json",
+  "limits": "Existing option counts remain fixed to preserve branch indices. Branch authoring uses script editor/program; no dedicated visual multi-option NPC binding wizard or menu deletion yet."
+}

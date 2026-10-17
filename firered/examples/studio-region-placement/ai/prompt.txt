@@ -1,0 +1,4 @@
+先读取实际工具及 regions:overview，生成恰好两个操作，不写文件、不保存、不修改存档：
+1 map.create Custom_AI_Placed，PalletTown模板，12x10，fill=12289。
+2 region.place，target=Custom_AI_Placed，args={region:kanto,x:4000,y:-20}。
+只在区域总览放置地图，不创建连接或入口；保留全部原生地图位置、区域、连接和其他内容。

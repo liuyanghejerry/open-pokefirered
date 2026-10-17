@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual unchanged Codex gain/fade plan compiled into isolated game: all 360 stereo music frames and all 800 stereo SFX frames compared against independent integer envelope oracles; stable map music, SFX and species cry IDs, loop80, one-shot completion and actual cry mixer playback verified. No hardware output claim.",
+  "supplied_plan": "firered/examples/studio-audio-processing/ai/result.json"
+}

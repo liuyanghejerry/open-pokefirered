@@ -1,0 +1,10 @@
+test_add_remove_reorder_patch_and_optimistic_version (test_studio_credits.CreditsTests.test_add_remove_reorder_patch_and_optimistic_version) ... ok
+test_atomic_rollback_after_credit_write (test_studio_credits.CreditsTests.test_atomic_rollback_after_credit_write) ... ok
+test_empty_roll_and_reject_bad_layouts (test_studio_credits.CreditsTests.test_empty_roll_and_reject_bad_layouts) ... ok
+test_native_pages_and_identity (test_studio_credits.CreditsTests.test_native_pages_and_identity) ... ok
+test_unsaved_context_preserved_and_conflicts (test_studio_credits.CreditsTests.test_unsaved_context_preserved_and_conflicts) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.136s
+
+OK

@@ -1,0 +1,1 @@
+使用 record.patch 修改 trades:8 的 ot_gender 为 FEMALE、conditions 为 [11,180,33,44,55]、sheen 为 66。只生成这三个字段的修改，保留其他字段，不写文件。

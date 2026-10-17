@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Live isolated backend: map music picker exposes authored audio editing; PCM-preserving trim and loop migration, silent preview before actual save, browser WAV decode, replacement rate/frame layout, numeric identity preserved and concurrent-save conflict rejected. Also replays the actual Codex proposal with before/after audition, applied unsaved audio target editing, grouped undo/apply/save. No API mocks.",
+  "large_replacement_save_bytes": 4267506,
+  "large_pcm_frames": 800000
+}

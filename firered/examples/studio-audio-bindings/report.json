@@ -1,0 +1,50 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native music/effect sample replacement and restore through manual editor and actual Codex, with stable native identities and authored source lifecycle.",
+  "native_catalog_targets": 346,
+  "excluded_native_identity": {
+    "MUS_DUMMY": "Native silent sentinel with no rendered samples; MUS_NONE remains an unbound no-music choice."
+  },
+  "tools": [
+    "audio.bind"
+  ],
+  "data": "assets/editor/audio-bindings.json",
+  "backend_tests": 8,
+  "native_fallback_tests": 11,
+  "bus_regression_tests": 17,
+  "audio_removal_regressions": 11,
+  "compiled_bound_runtime_tests": 3,
+  "evidence": [
+    "backend-final.log",
+    "native-fallback.log",
+    "bus-regression.log",
+    "removal-regression.log",
+    "ai/report.json",
+    "runtime-ai/report.json",
+    "browser-delivery/report.json",
+    "browser-ai/report.json",
+    "current-build/report.json"
+  ],
+  "verified": [
+    "Imports and bindings can save together; restore removes binding without changing native audio files. Kind mismatches, missing sources, binding cycles and stale revisions rejected.",
+    "Native catalog resolves effective PCM and retains explicit original audition; preview and save use the same samples and music loop metadata.",
+    "Original IDs, names, player, priority and volume retained; ordinary cue and fanfare waits follow replacement duration. Low-health cue retains looping-until-stop semantics.",
+    "Actual unchanged four-operation Codex proposal preserves unrelated unsaved binding, saves in isolation, and compiles into actual mixer and native Pallet map consumer without rewriting map references.",
+    "Live browser previews original/replacement sound, saves and restores bindings, reloads, binds a new unsaved source and protects concurrent local source changes. Actual assistant apply/undo/reapply/save and open binding target pass without API mocks.",
+    "Deleting still-bound authored sources is rejected; same-batch unbind/retire supported. Later save failures roll back imported source and bindings.",
+    "Fresh local build verifies FireRed title/FPS, Johto keyboard movement and refresh checkpoint without deployment."
+  ],
+  "visual_review": [
+    "browser-delivery/preview.png",
+    "browser-ai/assistant.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "limits": [
+    "Bindings support catalog music/effect identities; native species cries remain authored through species cry bindings.",
+    "WAV import limits remain 2 MiB per sound and 32 MiB total; waveform/gain/fade composition not implemented.",
+    "Compiled mixer PCM and browser decoding verified; physical speaker output not asserted.",
+    "The full game-authoring objective remains incomplete; scoped audio delivery does not prove exhaustive game mechanic or presentation editing."
+  ]
+}

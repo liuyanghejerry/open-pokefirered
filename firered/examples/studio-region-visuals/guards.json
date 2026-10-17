@@ -1,0 +1,10 @@
+{
+  "complete": true,
+  "waits_for_thumbnails": true,
+  "exact_diagnostic_pixels": 3084,
+  "viewport_change_rejected": true,
+  "linked_event_change_rejected": true,
+  "failed_thumbnail_rejected": true,
+  "world_selected_location": true,
+  "errors": []
+}

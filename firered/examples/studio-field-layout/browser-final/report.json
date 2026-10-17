@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual Codex group apply/undo/save; both 32x10 layouts, manual pixel refinement/undo/redo, flipped far-corner paint, restore/undo, validated real saves/reload and native-bank unbind/undo. Owned project only.",
+  "source_assets_unchanged": true
+}

@@ -32,9 +32,7 @@ const WINDOW_NEWGAME_ONLY: usize = 0;
 const WINDOW_CONTINUE: usize = 1;
 const WINDOW_NEWGAME: usize = 2;
 const WINDOW_MYSTERYGIFT: usize = 3;
-/// `MAIN_MENU_WINDOW_ERROR`（:34）—— 错误支路用的窗口，port 还没接
-/// （`PrintMessageOnWindow4`，:599-608），模板照样留着。
-#[allow(dead_code)]
+/// Invalid-save notice; acknowledging it never writes or deletes save data.
 const WINDOW_ERROR: usize = 4;
 
 /// `PALETTES_ALL`（include/palette.h）：主菜单的两次 `BeginNormalPaletteFade`
@@ -125,6 +123,8 @@ enum Stage {
     CheckSaveFile,
     /// `Task_SetWin0BldRegsNoSaveFileCheck`。
     NoSaveFileCheck,
+    SaveErrorFadeIn,
+    SaveErrorInput,
     /// `Task_WaitFadeAndPrintMainMenuText`（它当场调用 `Task_PrintMainMenuText`）。
     WaitFadeAndPrint,
     /// `Task_WaitDma3AndFadeIn`。
@@ -213,8 +213,7 @@ pub enum SaveFileStatus {
 pub struct MainMenu {
     /// `LoadGameSave(SAVE_NORMAL)` 的结果（CRY 场景 case 2 读过）。
     save: Option<SaveState>,
-    /// 存档在但读不出来 —— 原作 `SAVE_STATUS_INVALID` / `_ERROR` 那三条支路要
-    /// `SetStdFrame0OnBg` 换 std 框并弹错误窗，port 还没做（见 notes）。
+    /// 存档在但读不出来；先显示提示，等待用户选择新游戏或返回标题。
     save_broken: bool,
     /// `tMenuType`。
     menu_type: u8,
@@ -311,14 +310,14 @@ impl MainMenu {
     /// `LoadUserFrameToBg(0)`（:678-683）：把玩家挑的 user frame 的九个 tile
     /// 装到 0x1B1、调色板装进 BG 槽 2，再 `MainMenu_EraseWindow(ERROR)`。
     fn load_user_frame_to_bg(&mut self) {
-        let sheet = &firered_data::text_window_gen::USER_FRAME_TILES[..];
         let ty = self.frame_type();
+        let (sheet, _) = firered_data::studio_window_art::user(ty);
         for t in 0..9 {
             let (tx, tyy) = (t % 3, t / 3);
             let mut tile = [0u8; 32];
             for dy in 0..8 {
                 for dx in 0..8 {
-                    let b = sheet[ty * 288 + (tyy * 8 + dy) * 12 + tx * 4 + dx / 2];
+                    let b = sheet[(tyy * 8 + dy) * 12 + tx * 4 + dx / 2];
                     // port 的 user-frame 素材是 PNG 的原始 4bpp（高位是左
                     // 像素，`blit_user_frame_tile` 就是这么读的），而 BG 的
                     // char 数据里**低位是左像素** —— 装进来的时候倒一下。
@@ -338,12 +337,22 @@ impl MainMenu {
         self.dirty = true;
     }
 
-    /// `SetStdFrame0OnBg(0)`（:685-689）—— 原作给错误支路换 std 框；port 还没
-    /// 把 std 框做进 BG0 的 char 数据（notes 的"还欠的"），这里只把窗口框的
-    /// 那一格留在 0。
-    fn set_std_frame0_on_bg(&mut self) {
-        self.fill_tilemap_rect(2, 14, 28, 20, 2 << 12);
+    fn show_save_error(&mut self) {
+        self.load_user_frame_to_bg();
+        self.windows[WINDOW_ERROR].fill(WINDOW_FILL);
+        self.add_text(WINDOW_ERROR, 2, 2, TEXT_COLOR1, "Save file cannot be read.");
+        self.add_text(WINDOW_ERROR, 2, 18, TEXT_COLOR1, "A: NEW GAME  B: TITLE");
+        self.draw_window(WINDOW_ERROR);
+        self.put_window_tilemap(WINDOW_ERROR);
+        self.copy_window_to_vram(WINDOW_ERROR, COPYWIN_FULL);
+        self.live.bg0_on = true;
+        self.live.pal_live = true;
+        self.live.win0_on = false;
+        self.live.winout = 1;
+        self.live.bldcnt = 0;
+        self.fade.arm(PALETTES_ALL, 0, 16, 0, RGB_WHITE);
         self.dirty = true;
+        self.stage = Stage::SaveErrorFadeIn;
     }
 
     /// `FillBgTilemapBufferRect`（src/bg.c）的 port 版：写一块 tilemap，越界按
@@ -686,11 +695,8 @@ impl MainMenu {
                             if mg { MAIN_MENU_MYSTERYGIFT } else { MAIN_MENU_CONTINUE };
                         self.stage = Stage::NoSaveFileCheck;
                     } else if self.save_broken {
-                        // `SAVE_STATUS_INVALID`：`SetStdFrame0OnBg(0)` +
-                        // `PrintSaveErrorStatus`（:246-250，port 未做错误窗）。
-                        self.set_std_frame0_on_bg();
                         self.menu_type = MAIN_MENU_NEWGAME;
-                        self.stage = Stage::NoSaveFileCheck;
+                        self.show_save_error();
                     } else {
                         // `SAVE_STATUS_EMPTY`（default，:264-269）。
                         self.load_user_frame_to_bg();
@@ -698,6 +704,12 @@ impl MainMenu {
                         self.stage = Stage::NoSaveFileCheck;
                     }
                 }
+            }
+            Stage::SaveErrorFadeIn => {
+                if !self.fade.active { self.stage = Stage::SaveErrorInput; }
+            }
+            Stage::SaveErrorInput => {
+                if !self.fade.active { self.handle_menu_input(input); }
             }
             Stage::NoSaveFileCheck => {
                 if !self.fade.active {
@@ -816,7 +828,7 @@ impl MainMenu {
 /// `<<3 | >>2` 的展开互逆）。
 fn frame_palette(ty: usize) -> [u16; 16] {
     let mut out = [0u16; 16];
-    let src = &firered_data::text_window_gen::USER_FRAME_PALETTES[ty % 10];
+    let (_, src) = firered_data::studio_window_art::user(ty);
     for i in 0..16 {
         let v = |k: usize| (src[i][k] >> 3) as u16;
         out[i] = v(0) | (v(1) << 5) | (v(2) << 10);
@@ -1072,5 +1084,34 @@ mod tests {
             }
         }
         assert!(matches!(exit, Some(MenuExit::BackToTitle)), "CB2_InitTitleScreen");
+    }
+}
+
+#[cfg(test)]
+mod invalid_save_notice_tests {
+    use super::*;
+    #[test]
+    fn invalid_save_waits_for_confirmation_and_can_return_to_title() {
+        for button in [GbButton::A, GbButton::B] {
+            let mut menu=MainMenu::new(SaveFileStatus::Invalid);
+            for _ in 0..180 { assert!(menu.tick(&InputState::new()).is_none()); }
+            assert_eq!(menu.stage,Stage::SaveErrorInput);
+            assert!(menu.save.is_none() && menu.save_broken);
+            let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
+            menu.draw(&mut fb);
+            assert!(fb.data.chunks_exact(4).any(|pixel|pixel[..3]!=fb.data[..3]),"notice must be visible");
+            if let Ok(out)=std::env::var("STUDIO_SAVE_NOTICE_OUTPUT") {
+                fb.save_png(&std::path::PathBuf::from(out).join("invalid-save.png")).unwrap();
+            }
+            let mut input=InputState::new();input.press(button);assert!(menu.tick(&input).is_none());
+            let mut exit=None;
+            for _ in 0..100 { exit=menu.tick(&InputState::new());if exit.is_some(){break;} }
+            match button {
+                GbButton::A=>assert!(matches!(exit,Some(MenuExit::NewGame))),
+                GbButton::B=>assert!(matches!(exit,Some(MenuExit::BackToTitle))),
+                _=>unreachable!(),
+            }
+            assert!(menu.save.is_none() && menu.save_broken);
+        }
     }
 }

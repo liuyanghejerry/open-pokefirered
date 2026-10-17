@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Ordered authored frame and warp-entry condition tables run first matching standalone scripts in the real engine. Frame condition state changes prevent retrigger over 160 frames and after save/load; actual reciprocal warp travel runs the entry condition once per arrival. Source assets unchanged.",
+  "map_conditions": true
+}

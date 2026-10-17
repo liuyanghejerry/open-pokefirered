@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "house": true,
+  "source_unchanged": true,
+  "scope": "Copy complete multi-palette native house; save assets and stamped map, reload all 25 cell attributes and composite/foreground pixels exactly; real engine renders house, blocks wall and permits adjacent walking. No interior warp authored.",
+  "screenshots_reviewed": [
+    "blocked.png",
+    "walked.png"
+  ]
+}

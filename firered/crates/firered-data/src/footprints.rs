@@ -17,8 +17,15 @@ pub struct Footprints {
 
 impl Footprints {
     pub fn load() -> Self {
-        let map: BTreeMap<String, Vec<u8>> =
+        let mut map: BTreeMap<String, Vec<u8>> =
             serde_json::from_str(FOOTPRINTS_JSON).expect("dex footprints parse");
+        for species in crate::Pokedex::shared().species_names() {
+            let Some(key) = crate::Pokedex::shared().species(&species)
+                .and_then(|s| s.footprint_sprite.as_deref()) else {continue};
+            if let Some(pixels) = crate::studio_species_art::frame(key, 16, 0) {
+                map.insert(species, pack_footprint(pixels));
+            }
+        }
         Self { map }
     }
 
@@ -27,6 +34,15 @@ impl Footprints {
     pub fn get(&self, species: &str) -> Option<&[u8]> {
         self.map.get(species).map(|v| v.as_slice())
     }
+}
+
+// Only opacity defines the 1-bit native footprint; palette colors do not.
+fn pack_footprint(pixels: &[u8]) -> Vec<u8> {
+    let mut result = vec![0; FOOTPRINT_BYTES];
+    for (i, pixel) in pixels.chunks_exact(4).take(256).enumerate() {
+        if pixel[3] != 0 { result[i / 8] |= 128 >> (i % 8); }
+    }
+    result
 }
 
 #[cfg(test)]

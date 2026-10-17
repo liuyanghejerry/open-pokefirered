@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual worker copies native item icon, creates independent item, binds art, patches price and saves unchanged proposal in isolation; no separate bag rendering for model output"
+}

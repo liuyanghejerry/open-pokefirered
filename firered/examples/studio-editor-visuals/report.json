@@ -1,0 +1,60 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "User-directed image feedback for static map draft crops and selected tile/metatile/prefab/sprite frames, preserving animation feedback and pending map NPCs in proposals.",
+  "live_codex": {
+    "map": "browser/map-job.json",
+    "pixels": "browser-accepted/pixels-job.json",
+    "map_observation": "Yellow16x32 actor, x80..95/y48..79, foot tile5,4.",
+    "pixel_observation": "Solid red square portrait; uses assets.recolor to change palette1 to #ff8800.",
+    "review_apply_undo": "browser-accepted/report.json",
+    "note": "Final map UI run replays the earlier real map response; pixel request is a new real model call. No second live map request claimed."
+  },
+  "verification": {
+    "bridge_tests": {
+      "count": 11,
+      "evidence": "bridge-final.log"
+    },
+    "content_tests": {
+      "count": 11,
+      "evidence": "content-regression-verified.log"
+    },
+    "map_picture_tests": {
+      "count": 4,
+      "evidence": "map-picture-context-passed.log"
+    },
+    "workbench": "workbench-regression.log",
+    "palette": "palette-regression.log",
+    "all_component_capture": "capture-verified/report.json",
+    "captured_payload_validation": "capture-verified/validated-receipts.json",
+    "animation_actual_plan_replay": "animation-regression-verified/report.json",
+    "main_animation": "main-preview/report.json",
+    "main_capture": "main-capture/report.json",
+    "main_pending_npc_images": "main-map-context.json"
+  },
+  "fixed": [
+    "Current map crops remain at16px per map tile; bounded64x64 tiles, with explicit crop coordinates.",
+    "Current pixel component uses integer nearest enlargement and checkerboard transparency.",
+    "Map rendering uses current pending events and NPC sprites.",
+    "Before/after proposal images preserve pending NPCs for new/saved/cave maps; proposed movement has distinct before/after positions.",
+    "Image capture rejects an incompletely loaded map and an asynchronous draft change.",
+    "Old image preview is cleared while refreshing; late image callback cannot replace newer capture.",
+    "Assistant prefers assets.recolor for palette-only changes instead of rewriting pixel arrays.",
+    "Legacy regression fixtures load recordIdentity and move animation validation dependencies."
+  ],
+  "diagnostics": {
+    "initial_pixel_full_replacement": "browser/pixels-job.json: rejected for mismatched pixel count; never applied. Retried with targeted assets.recolor and passed.",
+    "initial_preview_npc_loss": "diagnostic-map-image.png: discovered by visual inspection; fixed and verified in map-image.png and current main API.",
+    "ui_harness_retries": "Earlier capture/replay runs preserved; final evidence explicitly names passing artifacts."
+  },
+  "content_writes": [],
+  "source_assets_unchanged": true,
+  "limits": [
+    "Static map editor composition is not runtime collision, occlusion, movement, hidden flag, or animation verification.",
+    "Only the visible map crop is attached; no full-world screenshot or Region overview capture in this stage.",
+    "Pixel input is the selected component/frame, not every animation frame or the full image draft source.",
+    "One image<=1.5MB and existing assistant context<=2MB limits still apply.",
+    "Image inputs support user review/apply/undo/re-preview; autonomous model-driven visual iteration remains unsupported.",
+    "Diagnostic colors are isolated fixtures, not finished game artwork."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Region arrangement previews browser-local maps/events/pixel resources, including unsaved new maps, NPC movement/appearance and source cave layers; correct dimensions/cropping and stale response protection.",
+  "verification": {
+    "backend_tests": 6,
+    "browser": "browser-verified/report.json",
+    "native_pixels": "native-pixels.log",
+    "stale_requests": "cache-verified.log",
+    "actual_codex_drafts": "../studio-script-money/ai/result.json",
+    "current_build": "current-build/report.json"
+  },
+  "no_new_model_request": true,
+  "test_content_not_saved": true,
+  "limits": [
+    "Controlled region module with a real isolated backend; this is not a full-region visual approval of every original map.",
+    "NPC preview shows editor objects and does not simulate arbitrary runtime story visibility or movement.",
+    "Whole-game content editing remains under audit."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "backend_tests": 5,
+  "browser": "browser.log",
+  "runtime": "runtime/report.json",
+  "build": "build-report.json",
+  "limits": "Cave checks validate semantic source collision before export; full cave regeneration visuals not exercised by these tests. No new flight-unlock mechanics introduced.",
+  "relocation_tests": 7,
+  "relocation_log": "relocation-tests.log",
+  "real_codex": "ai/report.json",
+  "real_codex_runtime": "ai-runtime/report.json"
+}

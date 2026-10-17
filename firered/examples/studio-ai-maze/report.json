@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "tool_live": true,
+  "real_codex_generation": false,
+  "checks": [
+    "Shared mazeRegion used by UI and AI",
+    "Three isolated Python tests: seeded preview/save, invalid inputs, wall selection",
+    "Node terrain tests: actual forest collision corridor reachability, seed reproducibility, odd-origin outside preservation, protected events and full root margin",
+    "Actual authoring browser passed; maze screenshot viewed"
+  ],
+  "limits": [
+    "Hand-authored AI tool plans tested; fresh Codex-generated maze proposal not yet exercised",
+    "Game playthrough of saved maze not covered",
+    "User chooses suitable floor and 3x3 wall graphics from current map resources"
+  ]
+}

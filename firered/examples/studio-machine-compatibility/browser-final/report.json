@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Native template default; unchanged real Codex move/species/machine group apply/undo/save/reload; manual list add/remove/undo/redo; saved empty and template reset; invalid duplicate list rejected with source unchanged; final list restored."
+}

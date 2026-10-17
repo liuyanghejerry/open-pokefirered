@@ -1,0 +1,28 @@
+{
+  "summary": "创建训练师 Custom_AI_Portrait（ALEX），复制并绑定模板立绘，最后将 money_mult 设为 9。",
+  "operations": [
+    {
+      "tool": "assets.copy-resource",
+      "target": "battle_portrait",
+      "args_json": "{\"table\":\"trainers\",\"id\":\"YOUNGSTER_BEN\",\"card\":0,\"sprite\":\"hiker\"}"
+    },
+    {
+      "tool": "trainer.create",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"template\":\"YOUNGSTER_BEN\",\"name\":\"ALEX\",\"party\":[{\"species\":\"PIKACHU\",\"level\":12,\"iv\":0,\"moves\":[\"THUNDER_SHOCK\"]}]}"
+    },
+    {
+      "tool": "trainer.bind-art",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"asset\":\"battle_portrait\",\"sprite\":\"hiker\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trainers:Custom_AI_Portrait",
+      "args_json": "{\"path\":[\"money_mult\"],\"value\":9}"
+    }
+  ],
+  "notes": [
+    "已确认 resources.cards[0] 为 64×64 训练师立绘，四项操作已通过只读预览。未写入文件；原素材及其他训练师保持不变。"
+  ]
+}

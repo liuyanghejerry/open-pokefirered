@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Recolored pixel-editor item icon rendered in field bag with every visible pixel verified; bag closes and player walks. Saved item.create batch in real engine; field/single handlers and doubles bag menu flow; independent consumption/refusals; custom HM direct/replacement reuse and TM consumption, authored teach move, already-known/incompatible/HM-forget refusal; custom single-battle evasion and Scope Lens/Lucky Punch/Stick critical effects: paired 120 seeds each plus wrong-species controls; custom Bright Powder/Lax Incense double-battle accuracy: 120 paired seeds per template and unchanged held identities; custom evolution stone identity-first dispatch and pending evolution, custom Metal Coat trade gate/consumption and prefixed native identities, custom Everstone level/friendship/trade prevention, either-parent Lax/Sea Incense breeding, Soothe Bell friendship/cap, test reward-helper Macho Brace EVs; custom Choice Band physical damage and unchanged special damage, EXP Share/Lucky Egg experience allocation with fainted/level-100/traded/trainer cases, custom Charcoal/Light Ball damage, Leftovers in singles/doubles, custom Oran consumption/threshold and last-consumed identity, custom Chesto sleep/nightmare cure. Other special templates and full field/single menu flows remain unverified.",
+  "custom_item": true,
+  "custom_item_art": {
+    "bag_closed": true,
+    "recolored_pixels": 65,
+    "visible_pixels": 239,
+    "walked": true
+  },
+  "additional_verified": {
+    "backend_tests": 15,
+    "runtime_tests": 14,
+    "description": "Authored two-line description saved through item.create and verified against rendered framebuffer pixels; native and custom four-line edits rejected without writes; three-line description roundtrips.",
+    "browser": "Live Studio description uses textarea and displays line-limit/effect-sync guidance; read-only browser verification.",
+    "visual_review": "long-bag.png"
+  }
+}

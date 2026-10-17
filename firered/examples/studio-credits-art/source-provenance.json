@@ -1,0 +1,19 @@
+{
+  "source": "https://github.com/pret/pokefirered",
+  "source_code": "https://github.com/pret/pokefirered/blob/master/src/credits.c",
+  "resources": [
+    {
+      "file": "firered/assets/credits_the_end_map.bin",
+      "source": "https://raw.githubusercontent.com/pret/pokefirered/master/graphics/credits/the_end.bin",
+      "sha256": "177187a5f56bb07d42e9bb72a0268e665f35e4edbd02653c307d63bbdf3ea742",
+      "bytes": 2048
+    },
+    {
+      "file": "firered/assets/credits_copyright_map.bin",
+      "source": "https://raw.githubusercontent.com/pret/pokefirered/master/graphics/credits/copyright.bin",
+      "sha256": "949bbce87679fbc75523b4e154685ba5c5502b4f29ee2b8c7cee4d439dfc5453",
+      "bytes": 2048
+    }
+  ],
+  "method": "Original atlas RGBA kept unchanged. Two native tilemaps added and composed at the 240x160 viewport. Native reference copyright map resolves only blank atlas tiles; no invented text/layout substituted."
+}

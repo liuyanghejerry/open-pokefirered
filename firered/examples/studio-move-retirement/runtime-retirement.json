@@ -1,0 +1,35 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "moves",
+      "id": "CUSTOM_LEGACY_STRIKE",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "a37f34acd69dcc02dc419f44c8ff08d630d1f9348c91853f5e19beb609e83bac",
+      "before": {
+        "name": "CUSTOM_LEGACY_STRIKE",
+        "power": 35,
+        "move_type": "TYPE_NORMAL",
+        "type_id": 0,
+        "accuracy": 95,
+        "pp": 35,
+        "effect": "EFFECT_HIT",
+        "secondary_effect_chance": 0,
+        "priority": 0,
+        "protect_affected": true,
+        "makes_contact": true,
+        "target_user": false,
+        "magic_coat": false,
+        "snatch": false,
+        "mirror_move": true,
+        "kings_rock": true,
+        "target": 0,
+        "animation": "TACKLE"
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

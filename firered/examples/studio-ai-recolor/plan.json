@@ -1,0 +1,34 @@
+{
+  "summary": "创建训练师 Custom_AI_Portrait（ALEX），复制并换色独立立绘，绑定后将 money_mult 设置为 9。",
+  "operations": [
+    {
+      "tool": "assets.copy-resource",
+      "target": "battle_portrait",
+      "args_json": "{\"table\":\"trainers\",\"id\":\"88\",\"card\":0,\"name\":\"ALEX 战斗立绘\",\"sprite\":\"hiker\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "battle_portrait",
+      "args_json": "{\"colors\":{\"1\":\"#245070\",\"3\":\"#88c8d0\"}}"
+    },
+    {
+      "tool": "trainer.create",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"template\":\"88\",\"name\":\"ALEX\",\"party\":[{\"species\":\"PIKACHU\",\"level\":12,\"iv\":0,\"moves\":[\"THUNDER_SHOCK\"]}]}"
+    },
+    {
+      "tool": "trainer.bind-art",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"asset\":\"battle_portrait\",\"sprite\":\"hiker\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trainers:Custom_AI_Portrait",
+      "args_json": "{\"path\":[\"money_mult\"],\"value\":9}"
+    }
+  ],
+  "notes": [
+    "已确认 YOUNGSTER_BEN 为记录 88，resources.cards[0] 是 64×64 训练师立绘。",
+    "整组只读预览通过，未写文件。仅改变副本调色板索引 1、3，其他颜色及像素结构保持不变；原素材和其他训练师不变。"
+  ]
+}

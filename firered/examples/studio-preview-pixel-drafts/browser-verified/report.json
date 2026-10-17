@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "errors": [],
+  "species_preview_statuses": [
+    200,
+    200,
+    200,
+    200
+  ],
+  "content_writes": [],
+  "scope": "Pending species front/back and battle-background pixels rendered; manual pixel palette edit refreshes picture; clearing draft bindings restores native pictures; stale asset rejected without writes.",
+  "source_assets_unchanged": true
+}

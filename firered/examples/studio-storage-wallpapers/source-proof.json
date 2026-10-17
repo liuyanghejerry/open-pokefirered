@@ -1,0 +1,51 @@
+{
+  "source": "https://github.com/pret/pokefirered/tree/master/graphics/pokemon_storage/wallpapers",
+  "source_revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_existing_outputs_unchanged": [
+    "markings.bin",
+    "waveform.bin",
+    "pkmn_data_display.bin",
+    "scroll_pattern.bin",
+    "screen.bin",
+    "screen_base.bin"
+  ],
+  "wallpapers": 16,
+  "plane_dimensions": [
+    160,
+    144
+  ],
+  "source_sha256": {
+    "graphics/pokemon_storage/wallpapers/volcano/tiles.png": "54b73e16cb6c207c2b8827a676f71e5376137f5f740ac0d179fb6575592b56e8",
+    "graphics/pokemon_storage/wallpapers/volcano/tilemap.bin": "be96801319c5f3b8e9b7857c3d2185c8fba2104a372f69ac5af784970d56f5e3",
+    "graphics/pokemon_storage/wallpapers/tiles/tiles.png": "aae2f524175990b74d8ef418757c22d7e60b30b88db0c246936b3d29fb8b78ae",
+    "graphics/pokemon_storage/wallpapers/tiles/tilemap.bin": "a066b70f4501f2d3502d5edb29d48481894e1b13fadbf4ddc4cfb2bed0c8637a",
+    "graphics/pokemon_storage/wallpapers/stars/tiles.png": "e59d41220378ff4622fc2096e7437428cafe58ea4d4efa73652d3101c24b78d7",
+    "graphics/pokemon_storage/wallpapers/stars/tilemap.bin": "536dbb2db08b5d5e43c562c4268644b68aa041d0188f10a4558fa7f0825f8dae",
+    "graphics/pokemon_storage/wallpapers/snow/tiles.png": "c18f05a8fee6e0e095f155817372604facc4244fcce8968e8ed51c46bc5b0d45",
+    "graphics/pokemon_storage/wallpapers/snow/tilemap.bin": "398a6a487fc98c479ed92775cea8aa202ddf2cf0c67a29cbafae4cf1517ec4ef",
+    "graphics/pokemon_storage/wallpapers/sky/tiles.png": "7581d89d6698810d9e3a4587f037a23d0dbaf2c72ca2aecbad82d752574c6861",
+    "graphics/pokemon_storage/wallpapers/sky/tilemap.bin": "e78574802f5a36862da3e46336ec46432dbb37a2bcffe52afbda0e0a964f2571",
+    "graphics/pokemon_storage/wallpapers/simple/tiles.png": "c2108a675de9c66b8a0c98c1b4bb724febab0adcdbb3d9d3665072a8b68699d6",
+    "graphics/pokemon_storage/wallpapers/simple/tilemap.bin": "d207e6ed493f489c0ae958da4c2e9f146ece4979c0fa86790ab0f88aba75ae5f",
+    "graphics/pokemon_storage/wallpapers/seafloor/tiles.png": "031b268f24d6e260cfc77c203b30d11a81f2c5aae8a5a3adb2851c2fc7f5fe57",
+    "graphics/pokemon_storage/wallpapers/seafloor/tilemap.bin": "77cdd461eea78578f59848df98b1baf4b98d7bd590f34e4e5060703c247f49f4",
+    "graphics/pokemon_storage/wallpapers/savanna/tiles.png": "474917bc63159f782afc9f735fefea0ba0a76fe48ad0fa2a71f5207e383da98c",
+    "graphics/pokemon_storage/wallpapers/savanna/tilemap.bin": "2495427bd5d6da077e4d8efa0cfd2ba512c6ff7b5f3bc3b9b19bbea0cba213a5",
+    "graphics/pokemon_storage/wallpapers/river/tiles.png": "dc2641e39f0ab69117a1b020b393e203c99260e54309e8f11090fba2807ebba3",
+    "graphics/pokemon_storage/wallpapers/river/tilemap.bin": "e2aa140fd50ec05ca824e8cb2aa7ffef9833617732fa28669ab0a5ae5c529671",
+    "graphics/pokemon_storage/wallpapers/pokecenter/tiles.png": "19d61010c429c6f8741440fd587d960f70aa550461d990e45dec0be211c44608",
+    "graphics/pokemon_storage/wallpapers/pokecenter/tilemap.bin": "b02a61791fcbbda882435895c9e4318d112bec5c74be6d9187e4a419b7af1031",
+    "graphics/pokemon_storage/wallpapers/forest/tiles.png": "fc8f20243a1dd2fbcbd86647e77395c84a428689c2c25918152d6c9525969aed",
+    "graphics/pokemon_storage/wallpapers/forest/tilemap.bin": "88683558e797ea721978fba2b7c528ad33b2b44e0b53f2dcaec4307fc7f91616",
+    "graphics/pokemon_storage/wallpapers/desert/tiles.png": "ae76269f9ceeaa1360079a3f87f3f1855aa56d502c778efc9d9de30865238e8c",
+    "graphics/pokemon_storage/wallpapers/desert/tilemap.bin": "b27e7d09c7ca8bc9b9848a91c8cba7da670e750993f67e173aa10bb08369cda6",
+    "graphics/pokemon_storage/wallpapers/crag/tiles.png": "f94445eddec91d68fca1859ff91117cd9912e125d8394ccba8058d86386066ab",
+    "graphics/pokemon_storage/wallpapers/crag/tilemap.bin": "52b0da406791c803c193b0f4889b4722ce6f3264b9a7024eebb501a82e9064b2",
+    "graphics/pokemon_storage/wallpapers/city/tiles.png": "f83eaeea908deddb1479579f33f307200fd390f2fd0668b2143c1d008b925d39",
+    "graphics/pokemon_storage/wallpapers/city/tilemap.bin": "76d7db99941acb2b2a0884ac6236db79024022f37305a9c184a6d7c6e6f3f99a",
+    "graphics/pokemon_storage/wallpapers/cave/tiles.png": "53577909ada971fe293f440c0cdcc47b9856c97a44405bea3f4e98977558892c",
+    "graphics/pokemon_storage/wallpapers/cave/tilemap.bin": "8ac44c36c550b0aba7f3486b8d2bf9be65f2d30029e6e91e0d44363d299e8ef2",
+    "graphics/pokemon_storage/wallpapers/beach/tiles.png": "64badb4c2f1a226d6bb78081ff1778486546c5408ec1f7dbcc48f958b299357d",
+    "graphics/pokemon_storage/wallpapers/beach/tilemap.bin": "1d1439e38d70769139b9a8cdda28eebf7d31e168ef8447ff5865f750247c08d4"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 2,
+  "native_runtime_cases": 2,
+  "actual_codex": "actual-ai/report.json",
+  "browser": "browser-v4/report.json",
+  "runtime": [
+    "runtime/report.json",
+    "runtime-manual/report.json"
+  ],
+  "scope": "Direct pending OW/script NPC creation, referenced new/refined resources promoted as one group, current map-inspector object movement/appearance/removal/undo and race guards. Creation options/preview and context graphics choices include pending OWs; current event geometry drives navigation, protected cells and selected-event Codex context.",
+  "evidence": [
+    "backend-final.log",
+    "dependency-regression.log",
+    "actual-ai/result.json",
+    "actual-ai/report.json",
+    "browser-v4/report.json",
+    "browser-v4/captured-context.json",
+    "browser-v4/live-inspector.png",
+    "runtime/report.json",
+    "runtime/actors.png",
+    "runtime-manual/report.json",
+    "runtime-manual/dialogue-0.png",
+    "main-readonly.json",
+    "main-pending-ow.png",
+    "build-final.log",
+    "current-smoke/report.json",
+    "restart.json"
+  ],
+  "limits": [
+    "Map preview shows initial/static poses; no live script/movement simulation.",
+    "Selected-event assistant capture is a request-only browser interception; the actual model invocation is the separate two-operation creation artifact.",
+    "Deletion/undo preview test applies to the already saved NPC after grouped creation/manual save. Unsaved new NPCs still require save before individual removal under existing identity rules; whole-group undo remains available.",
+    "Diagnostic art and content saves only in owned disposable projects; no formal content/player saves, commit, push or deployment."
+  ],
+  "verification_notes": [
+    "First browser attempt clicked through an open assistant sidebar; test now closes it before inspector work.",
+    "Deletion test initially hit the existing save-before-delete rule for newly added NPCs; final browser checks removal and undo after explicit grouped save.",
+    "Final browser manual event document equals the independently tested native manual-followup fixture."
+  ],
+  "dependency_regression_tests": 5
+}

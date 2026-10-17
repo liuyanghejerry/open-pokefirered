@@ -1,0 +1,1 @@
+查看附上的真实双打动画预览及未保存内容。严格做两个 record.patch：1、move-animations:TACKLE，path=["labels", "Move_TACKLE", 4, 1]，把当前delay8改为12；2、species:PREVIEW_AI_MOUSE，path=["base_hp"]，当前80改为90。保留其它动画指令、已启用状态、角色身份、模板和图片绑定与颜色，不改训练师或预览等级。只返回审阅方案，不写文件。notes确认图中攻击者/目标站位、两个新角色及等级。

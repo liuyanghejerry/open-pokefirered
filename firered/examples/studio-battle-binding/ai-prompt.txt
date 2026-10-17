@@ -1,0 +1,1 @@
+创建可编辑的洞穴战斗背景副本并绑定：使用 assets.copy-battle-background，target 为 ai_cave_background，terrain 为 cave；然后 assets.bind-battle-background 将同一素材集的 background 预制件绑定到 cave。只生成这两个操作，不写文件。

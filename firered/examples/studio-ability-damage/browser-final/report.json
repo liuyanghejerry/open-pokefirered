@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real isolated backend. Manual pure damage ability creation, filter/threshold/multiplier fields, ordering, undo/redo, invalid range rejection, persistent save/reload. Actual Codex proposal open, grouped apply/undo/reapply/save and species binding. No API mocks."
+}

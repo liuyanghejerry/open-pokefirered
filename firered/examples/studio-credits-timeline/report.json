@@ -1,0 +1,50 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Typed linear credits timeline authoring and AI integration, with saved-command playback; original-ROM scene parity remains incomplete.",
+  "default_enabled": true,
+  "default_commands": 86,
+  "command_kinds": [
+    "closing",
+    "legacy",
+    "map",
+    "mon",
+    "staff",
+    "wait"
+  ],
+  "backend_tests": 24,
+  "backend": "backend-all.log",
+  "native_default_tests": 7,
+  "native": "native-default-final.log",
+  "evidence": [
+    "studio-credits-timeline/ai/report.json",
+    "studio-credits-timeline/runtime-ai-v2/report.json",
+    "studio-credits-timeline/browser-final/report.json",
+    "studio-credits-timeline/legacy-browser/report.json",
+    "studio-credits-timeline/current-build/report.json"
+  ],
+  "compiled_pixel_cases": 553,
+  "source_sequence": "reference-source.json",
+  "fixes": [
+    "Integer pixel-centre nearest sampling removes float-resize texel shifts at fractional zoom.",
+    "Timed non-skippable waits retain their duration; champion regression budgets them explicitly.",
+    "Timeline fields stack captions above controls rather than squeezing text vertically."
+  ],
+  "limits": [
+    "Native MON first 64x64 species stage, cry, exact affine/window transitions and frame timing remain incomplete.",
+    "Map shots render saved static terrain, not NPCs, map scripts or tileset animation.",
+    "Preview uses saved page/map/art resources and configured prior stage durations; manual skipping changes the animation clock.",
+    "Browser persistent saves are mocked and Python validated; actual atomic persistence and compiled runtime are verified in isolated project copies."
+  ],
+  "manual_visual_review": [
+    "browser-final/editor.png",
+    "runtime-ai-v2/contact.png",
+    "current-build/contact.png"
+  ],
+  "map_reference_regression": {
+    "passed": true,
+    "tests": 4,
+    "log": "map-reference-regression.log"
+  },
+  "followup": "../studio-credits-pokemon/report.json"
+}

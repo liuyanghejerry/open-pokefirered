@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "errors": [],
+  "actual_codex_plan_replayed": true,
+  "source_not_saved_until_workspace": true,
+  "stale_response_ignored": true,
+  "scope": "Owned seed and pending pixel/script drafts; creation selector/preview, actual model apply; live inspector movement/navigation and two undos, reversed response order, selected-event assistant context captured without second model call, grouped workspace save/reload.",
+  "source_assets_unchanged": true
+}

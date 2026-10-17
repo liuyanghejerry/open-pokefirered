@@ -1,0 +1,1 @@
+创建道具 CUSTOM_AI_EVOSTONE，模板 THUNDER_STONE，显示名称 Studio Spark。然后读取 growth:PIKACHU，在保留经验曲线、招式、机器、遗传招式、教学列表的前提下，将进化分支改为唯一 EVO_ITEM 条件 ITEM_CUSTOM_AI_EVOSTONE，目标 RAICHU。恰好生成 item.create 和 growth.replace 两个操作，按这个顺序放在一个方案中；不要直接写文件。

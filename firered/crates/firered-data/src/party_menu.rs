@@ -5,14 +5,14 @@
 /// The background sheet: 64 8x8 4bpp tiles, row-major (`bg.png`, built with
 /// `-num_tiles 62`; the last two tiles are padding).
 pub fn bg_tiles() -> &'static [u8] {
-    include_bytes!("../../../assets/party_menu/bg_tiles.bin")
+    crate::studio_ui_tiles::tiles("party").unwrap_or(include_bytes!("../../../assets/party_menu/bg_tiles.bin"))
 }
 
 /// The sheet's palette (`gPartyMenuBg_Pal`, 11 banks of 16 colours) as RGBA —
 /// a tile pixel's visible colour is `pal[bank * 16 + nibble]`, with the bank
 /// coming from the layer's own tilemap entry.
 pub fn bg_pal() -> &'static [u8] {
-    include_bytes!("../../../assets/party_menu/bg_pal.bin")
+    crate::studio_ui_tiles::palette("party").unwrap_or(include_bytes!("../../../assets/party_menu/bg_pal.bin"))
 }
 
 /// Bank count the ROM loads (BG_PLTT slots 0..10).
@@ -28,7 +28,7 @@ pub fn colour(index: usize) -> [u8; 3] {
 /// The party background's 32x32 u16 tilemap (`bg.bin`, little-endian entries:
 /// tile index, h/v flip bits, palette bank).
 pub fn bg_map() -> &'static [u8] {
-    include_bytes!("../../../assets/party_menu/bg_map.bin")
+    crate::studio_ui_tiles::layout("party","bg_map").unwrap_or(include_bytes!("../../../assets/party_menu/bg_map.bin"))
 }
 
 /// The tilemap one box blits, `sSlotTilemap_*` (u8 tile indices into
@@ -254,6 +254,7 @@ impl BoxState {
 /// The ball mark: two 32x32 frames (`sSpriteAnimTable_MenuPokeball` — closed
 /// then open; the cursor's slot shows the open one).
 pub fn pokeball() -> &'static [u8] {
+    if let Some(art)=crate::studio_ui_art::sheet("party_ball"){return art}
     include_bytes!("../../../assets/party_menu/pokeball.bin")
 }
 
@@ -262,6 +263,7 @@ pub const POKEBALL_H: i32 = 32;
 
 /// The held-item mark: two 8x8 frames.
 pub fn hold_icons() -> &'static [u8] {
+    if let Some(art)=crate::studio_ui_art::sheet("held_item"){return art}
     include_bytes!("../../../assets/party_menu/hold_icons.bin")
 }
 
@@ -272,6 +274,7 @@ pub const HOLD_ICON_H: i32 = 8;
 /// order — poison, paralysis, sleep, freeze, burn, pokerus, faint, blank.
 /// `UpdatePartyMonAilmentGfx` starts frame `status - 1`.
 pub fn status_icons() -> &'static [u8] {
+    if let Some(art)=crate::studio_ui_art::sheet("status"){return art}
     include_bytes!("../../../assets/party_menu/status_icons.bin")
 }
 

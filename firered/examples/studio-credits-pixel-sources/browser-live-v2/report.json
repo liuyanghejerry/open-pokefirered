@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "persistent_saves": true,
+  "scope": "Isolated live backend, no mocks: arbitrary three-frame sprite choice, animated/fixed preview pixels, layer frame, undo/redo, actual timeline save/reload, precise pixel-editor jump, referenced-frame pencil edit/save, reverse reference link and refreshed cutaway pixels."
+}

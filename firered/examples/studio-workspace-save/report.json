@@ -1,0 +1,22 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Explicit whole-workspace atomic save, pending region/event topology reconciliation, conflict baselines retained through undo/redo and AI follow-up, rollback/retry, initialization readiness and saved assistant state.",
+  "verification": {
+    "workspace_backend_tests": 6,
+    "common_content_tests": 11,
+    "region_regression_tests": 2,
+    "compiled_runtime_tests": 3,
+    "browser": "browser-accepted/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json",
+    "equivalent_final_submitted_payload_sha256": "e8f8488fc2a05b974c4790e4545a53be835fc1dd742b86aecd9a5281b3b07392"
+  },
+  "test_content_not_added_to_source": true,
+  "actual_codex_origin": "../studio-script-money/ai/result.json",
+  "limits": [
+    "Actual Codex base scene extended by explicit manual and typed AI-tool edits; no additional model request in this stage.",
+    "Workspace save validates references/membership; it does not invent missing authored relationships.",
+    "Whole-game content editing remains incomplete."
+  ]
+}

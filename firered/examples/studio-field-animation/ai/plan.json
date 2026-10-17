@@ -1,0 +1,83 @@
+{
+  "summary": "逐项修改秘传技动画的15个配置字段，保留其它数据。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"toss_frames\"],\"value\":8}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"hold_frames\"],\"value\":12}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"mon_speed\"],\"value\":13}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"scroll_speed\"],\"value\":7}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"mon_stop_x\"],\"value\":100}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"mon_y\"],\"value\":64}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"outdoor_top\"],\"value\":24}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"outdoor_bottom\"],\"value\":112}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"outdoor_center\"],\"value\":68}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"open_x_speed\"],\"value\":19}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"open_y_speed\"],\"value\":3}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"close_y_speed\"],\"value\":5}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"indoor_top\"],\"value\":32}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"indoor_bottom\"],\"value\":104}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "field-animation:overview",
+      "args_json": "{\"path\":[\"banner_speed\"],\"value\":5}"
+    }
+  ],
+  "notes": [
+    "已读取当前配置；本方案未写入文件。"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "errors": [],
+  "currency_operands_verified": true,
+  "omitted_commands": [
+    "addmoney",
+    "call_if_gt",
+    "checkflag",
+    "delayvar",
+    "fadeout",
+    "getgamestat",
+    "goto_if_gt",
+    "setmonmove",
+    "setorcopyvar"
+  ],
+  "scope": "Manual script creation/structural editing/reference guards plus all nine omitted choices and checkflag save/reload against isolated backend."
+}

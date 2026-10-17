@@ -1,0 +1,79 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Typed non-consuming authored ferry availability through manual forms and actual Codex, persisted to the compiled game with menu filtering and departure guards.",
+  "behavior": {
+    "requirements": "Optional conjunction of at most16 rows; omitted or empty means unrestricted.",
+    "flag": "Exact symbolic FLAG_ name and true/false required state.",
+    "var": "Exact VAR_ name, eq/ne/lt/le/gt/ge and unsigned16-bit value.",
+    "item": "Active ITEM_ identity and minimum1..999 count; not consumed.",
+    "return": "Each directed edge independent.",
+    "native": "Original ticket-menu rows remain native; configured route conditions are also checked at departure."
+  },
+  "evidence": {
+    "backend": {
+      "file": "backend.log",
+      "passed": 5
+    },
+    "native_data": {
+      "file": "native-data.log",
+      "passed": 4
+    },
+    "native_game": {
+      "file": "native-game.log",
+      "passed": 2
+    },
+    "network_regression": {
+      "file": "network-regression.log",
+      "passed": 5
+    },
+    "item_regression": {
+      "file": "item-regression.log",
+      "passed": 13
+    },
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": "runtime-fixed/report.json",
+    "real_browser": "browser/report.json",
+    "current_local_build": "current-build/report.json",
+    "retirement_regression": {
+      "file": "removal-regression.log",
+      "passed": 8
+    }
+  },
+  "verified": [
+    "Invalid types/operators/counts/retired items rejected; original omitted-field routes remain unrestricted.",
+    "Pending custom ticket dependency promoted to grouped save; referenced ticket cannot retire until requirements migrate; injected late save failure restores item data and icons.",
+    "Actual Codex reads existing two routes and proposes outgoing four conditions and unrestricted return; unchanged proposal saved in isolation.",
+    "Browser applies/undoes/saves actual AI proposal, edits and reloads conditions, removes/undoes/redoes rows, clears requirements, creates directed conditional route and rejects invalid count before save.",
+    "Compiled saved plan: each missing requirement hides destination and refuses direct script crossing with cancellation127, no overlay/fade/music change or retained lock.",
+    "Actual game save/reload retains quest flags/progress/ticket; actual captains sail and return; ticket is not consumed, unrestricted return works after outgoing conditions disappear.",
+    "Removing ticket while destination menu is open rechecks current conditions and cancels."
+  ],
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser/conditions-editor.png",
+      "browser/new-route.png",
+      "runtime-fixed/open-menu.png",
+      "runtime-fixed/closed-0.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ],
+    "finding": "Conditions and validation feedback visible; open and EXIT-only game menus match state; current local title/Johto preview render with FPS. Plain grass network is a routing fixture, not finished harbor art."
+  },
+  "limits": [
+    "Conditions check ownership without consuming items or charging fares.",
+    "Original ticket-menu rows and full native ticket/story branch replay are not rewritten or exhaustively validated.",
+    "Custom scripts must handle127 cancellation and release locks; temporary state keeps existing lifecycle.",
+    "OTHER/EXIT menu labels remain outside the editor. Whole-game editing/native scene and arbitrary mechanism parity remain incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "source_fixture_assets_unchanged": true,
+    "user_saves_changed": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
+  "source_text_sha256": "3bb35e4a7c350409d57cf553a3918b2199af33109e85636b9497c6c200ac5708"
+}

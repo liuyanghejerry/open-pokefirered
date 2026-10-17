@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "changed_during_capture_blocked": [
+    "frame",
+    "selection",
+    "pixels",
+    "related_draft",
+    "navigation"
+  ],
+  "stable_retry_starts_once": true,
+  "prompt_and_edit_draft_preserved": true,
+  "errors": []
+}

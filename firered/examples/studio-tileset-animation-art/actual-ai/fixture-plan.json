@@ -1,0 +1,1 @@
+{"operations": [{"tool": "assets.copy-tileset-animation", "target": "ai_flower_animation", "args_json": "{\"slot\": \"general/Flower\"}"}]}

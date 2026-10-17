@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "live_model_call": false,
+  "proposal_revalidated_unchanged": true,
+  "proposal_saved_unchanged": true,
+  "manual_static_pixels_preserved": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual Codex creates custom tile frames/timing in pending asset, preserves manual static pixels and full prefab; exact proposal saved only in owned fixture. Field mounting/runtime separately verified."
+}

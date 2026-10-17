@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "replay_of_actual_codex": true,
+  "source": "studio-new-move-animation/browser-final/actual-codex.json",
+  "errors": [],
+  "content_writes": [],
+  "scope": "Previously captured real Codex new move/animation remains unsaved and renders current independent draft through actual engine.",
+  "source_assets_unchanged": true
+}

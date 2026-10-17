@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Manual encounters on unsaved ordinary and independent cave maps, plus current editor AI context and typed-tool follow-up preview.",
+  "browser": "browser-current/report.json",
+  "real_model_calls": 0,
+  "source_assets_unchanged": true,
+  "checks": [
+    "Empty encounter view does not write a draft or inherit template encounters",
+    "Land/water/fishing/rock-smash groups; species and level edits",
+    "Undo/redo, refresh and encounter list navigation",
+    "Direct save gives group-save guidance; no incomplete map writes",
+    "Current assistant request includes exact pending encounters and map",
+    "encounters.replace preview promotes dependent new map",
+    "Workspace group save persists map and exact encounters",
+    "Screenshot inspected; JS syntax and changed-file whitespace checks pass",
+    "Local 8081 serves current source"
+  ],
+  "limits": [
+    "Controlled assistant-start capture; no model invocation in this test",
+    "Actual random encounters or map terrain triggering not replayed in this batch",
+    "Pending-map entry-script manual entry point remains gated"
+  ],
+  "source_sha256": "907c1ed434f4801fe61058381ba3d935fe8103923dcbf3ebb6af0981c7a45072"
+}

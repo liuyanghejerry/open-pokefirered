@@ -1,0 +1,8 @@
+先读取工具及当前未保存上下文。用户已创建 Custom_Lifecycle 地图与 Studio_Lifecycle_Text 文本。现在生成恰好六个操作，不重建地图或文本、不写文件或保存：
+1 script.program map-scripts:Studio_Lifecycle_Load，根标签 Studio_Lifecycle_Load：addvar VAR_STUDIO_LOAD_COUNT 1；msgbox Studio_Lifecycle_Text MSGBOX_DEFAULT；end。
+2 script.program map-scripts:Studio_Lifecycle_Resume，根标签 Studio_Lifecycle_Resume：copyvar VAR_STUDIO_RESUME_ORDER VAR_STUDIO_LOAD_COUNT；addvar VAR_STUDIO_RESUME_COUNT 1；setvar VAR_STUDIO_WARP_READY 1；end。
+3 script.program Studio_Lifecycle_Warp，根标签 Studio_Lifecycle_Warp：copyvar VAR_STUDIO_WARP_ORDER VAR_STUDIO_RESUME_COUNT；addvar VAR_STUDIO_WARP_COUNT 1；end。
+4 map.bind-script 给 Custom_Lifecycle 的 on_load 绑定 Studio_Lifecycle_Load。
+5 map.bind-script 给 Custom_Lifecycle 的 on_resume 绑定 Studio_Lifecycle_Resume。
+6 map.set-conditions 给 Custom_Lifecycle 的 on_warp_into_map 设置一行：var VAR_STUDIO_WARP_READY，value 字符串1，script Studio_Lifecycle_Warp。
+所有指令参数写字符串，输出可应用方案，保留其他内容。

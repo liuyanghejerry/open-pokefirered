@@ -14,11 +14,11 @@ def fly_ids():
     source=studio.ROOT/'crates/firered-data/src/region_map.rs'
     return re.findall(r'sec!\("([A-Z0-9_]+)"[^\n]+Some\(',source.read_text())
 
-def validate(value):
+def validate(value,extra_maps=()):
     if not isinstance(value,dict) or value.get('version')!=1:raise ValueError('地区大地图版本无效')
     worlds=value.get('regions')
     if not isinstance(worlds,list) or not 1<=len(worlds)<=64:raise ValueError('地区数量需要 1–64')
-    registry=studio.map_registry();ids=set();sections=set();bindings=set()
+    registry=set(studio.map_registry())|set(extra_maps);ids=set();sections=set();bindings=set()
     for world in worlds:
         id=world.get('id');name=world.get('name')
         if not isinstance(id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',id) or id in ids:raise ValueError('地区标识无效或重复')
@@ -41,7 +41,16 @@ def validate(value):
             for m in loc['maps']:
                 if m not in registry or m in bindings:raise ValueError('绑定的地图不存在或重复：'+str(m))
                 bindings.add(m)
-    # Native fly identifiers retain their gates and landing points in Rust.
+            fly=loc.get('fly')
+            if fly is not None:
+                if not isinstance(fly,dict) or set(fly)!={'map','x','y'}:raise ValueError('飞行落点需要 map、x、y')
+                target=fly['map']
+                if target not in registry or target not in loc['maps']:raise ValueError('飞行落点必须属于此地点绑定的地图')
+                layout=extra_maps.get(target) if isinstance(extra_maps,dict) else None
+                if layout is None:
+                    info=studio.map_info(target);layout=studio.studio_layouts.effective(studio.ROOT,target,info)
+                validate_landing(fly,landing_layout(layout))
+    # Native fly identifiers remain stable; omitted overrides retain Rust landings.
     if not set(fly_ids())<=sections:raise ValueError('已有飞行地点需要保留；可以移动或改名，不能删除')
     return value
 
@@ -50,3 +59,36 @@ def save(value,expected):
     validate(value)
     tmp=path().with_suffix('.tmp');tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n');tmp.replace(path())
     return read()
+
+
+def validate_landing(fly,layout):
+    x,y=fly.get('x'),fly.get('y')
+    if type(x) is not int or type(y) is not int or not (0<=x<layout['width'] and 0<=y<layout['height']):raise ValueError('飞行落点超出地图范围')
+    if layout['blocks'][y*layout['width']+x]&0xC00:raise ValueError('飞行落点不能位于阻挡图块上')
+
+
+def landing_layout(layout):
+    if layout.get('source_document'):
+        import johto_editor_model as model
+        model.validate(layout['source_document'])
+        return model.source_layout(layout,layout['source_document'])
+    return layout
+
+
+def validate_map_landings(name,layout,world_value=None):
+    if world_value is None:
+        if not path().exists():return
+        world_value=read()['value']
+    layout=landing_layout(layout)
+    for region in world_value['regions']:
+        for location in region['locations']:
+            fly=location.get('fly')
+            if fly and fly['map']==name:validate_landing(fly,layout)
+
+
+def validate_scopes(overrides):
+    maps={id:landing_layout(value) for (table,id),value in overrides.items() if table=='maps' and isinstance(value,dict) and not studio.studio_record_removal.pending(value)}
+    world=overrides.get(('world-maps','overview'))
+    if world is not None:validate(world,maps)
+    else:
+        for name,layout in maps.items():validate_map_landings(name,layout)

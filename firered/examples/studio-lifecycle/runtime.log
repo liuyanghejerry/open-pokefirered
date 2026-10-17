@@ -1,0 +1,1 @@
+{"passed": true, "source_assets_unchanged": true, "actual_codex": false, "scope": "Load dialogue followed by resume and conditional warp hooks, normal entry and stale-map cancellation."}

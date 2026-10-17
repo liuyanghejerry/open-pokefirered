@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Canonical browser draft identity for native trainers/species/moves/items while preserving numeric runtime indices.",
+  "real_codex": true,
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_tests": 47,
+    "ai": "ai/report.json",
+    "browser": "browser-final/report.json",
+    "trainer_regression": "trainer-regression/report.json",
+    "retirement": "retirement.log",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "One proposal still uses consistent selectors; backend rejects mixed numeric/name aliases.",
+    "This verifies draft identity workflows, not every gameplay mechanic or every authoring feature."
+  ]
+}

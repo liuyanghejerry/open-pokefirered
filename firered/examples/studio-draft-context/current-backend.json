@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "records": [
+    {
+      "table": "events",
+      "id": "Custom_Mon_Gift"
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Mon_Gift"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_After"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Boxed"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Full"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Received"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_editor_resources_unchanged": true,
+  "scope": "Actual worker creates map, stretches compatible house, generates seeded forest maze; checks outside preservation, single door, actual block-collision entrance/exit reachability and isolated save. No game input playthrough."
+}

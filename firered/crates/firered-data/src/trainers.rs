@@ -20,10 +20,15 @@ pub struct TrainerMon {
     pub moves: Vec<String>,
     #[serde(default)]
     pub iv: u8,
+    #[serde(default)]
+    pub held_item:Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct TrainerData {
+    /// Retired Studio records retain their source slot and identity.
+    #[serde(default)]
+    pub studio_retired: bool,
     pub id: String,
     pub name: String,
     pub class: String,
@@ -80,7 +85,7 @@ impl TrainerDb {
     }
 
     pub fn get(&self, id: &str) -> Option<&TrainerData> {
-        self.trainers.iter().find(|t| t.id == id)
+        self.trainers.iter().find(|t| t.id == id && !t.studio_retired)
     }
 
     /// Lead mons for a trainer (the battle runs the party one at a time),
@@ -138,6 +143,7 @@ impl TrainerDb {
                             m.moves.iter().map(String::as_str).collect()
                         };
                         let mut mon = Mon::new_with_ivs(dex, &m.species, m.level, &moves, [iv; 6]);
+                        mon.held_item=m.held_item.clone().filter(|name|name!="NONE");
                         mon.apply_personality(
                             lean.wrapping_add(name_hash.wrapping_shl(8)),
                             dex,
@@ -166,6 +172,27 @@ pub fn class_uses_rival_name(class: &str) -> bool {
 mod tests {
     use super::*;
     use crate::pokedex::Pokedex;
+    #[test]
+    fn retired_trainer_keeps_slot_and_cannot_build_party() {
+        let mut db = TrainerDb::load();
+        let index = db.trainers.iter().position(|t| t.id == "LEADER_BROCK").unwrap();
+        let next = db.trainers[index + 1].clone();
+        let count = db.trainers.len();
+        let dex = Pokedex::load();
+        let before = db.build_party(&dex, &next.id);
+        assert!(!before.is_empty());
+        // Exercise the JSON default/retirement flag as the Studio writer emits it.
+        let mut row: serde_json::Value = serde_json::from_str::<serde_json::Value>(TRAINERS_JSON).unwrap()[index].clone();
+        row["studio_retired"] = true.into();
+        db.trainers[index] = serde_json::from_value(row).unwrap();
+        assert_eq!(db.trainers.len(), count);
+        assert_eq!(db.trainers[index].id, "LEADER_BROCK");
+        assert!(db.get("LEADER_BROCK").is_none());
+        assert!(db.build_party(&dex, "LEADER_BROCK").is_empty());
+        assert_eq!(db.trainers[index + 1].id, next.id);
+        let after = db.build_party(&dex, &next.id);
+        assert_eq!(format!("{before:?}"), format!("{after:?}"));
+    }
     #[test]
     fn roster_loads_with_brock() {
         let db = TrainerDb::load();
@@ -438,4 +465,13 @@ mod tests {
         assert!(!class_uses_rival_name("TRAINER_CLASS_LEADER"));
         assert!(!class_uses_rival_name("TRAINER_CLASS_YOUNGSTER"));
     }
+}
+
+#[cfg(test)] mod studio_held_items {
+ use super::*;
+ #[test]fn legacy_members_default_empty_and_factory_equips_and_clears_held_item(){
+  let legacy:TrainerMon=serde_json::from_str(r#"{"species":"RATTATA","level":5,"iv":0,"moves":[]}"#).unwrap();assert!(legacy.held_item.is_none());
+  let d=crate::Pokedex::load();let mut trainer=TrainerDb::load().get("MAGMA_GRUNT_M").unwrap().clone();trainer.id="HELD_ITEM_TEST".into();trainer.party[0].held_item=Some("FOCUS_BAND".into());let mut db=TrainerDb{trainers:vec![trainer]};let p=db.build_party(&d,"HELD_ITEM_TEST");assert_eq!(p[0].held_item.as_deref(),Some("FOCUS_BAND"));let identity=(p[0].species.clone(),p[0].level,p[0].moves.clone());
+  for empty in [None,Some("NONE".into())]{db.trainers[0].party[0].held_item=empty;let p=db.build_party(&d,"HELD_ITEM_TEST");assert!(p[0].held_item.is_none());assert_eq!((p[0].species.clone(),p[0].level,p[0].moves.clone()),identity);}
+ }
 }

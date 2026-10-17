@@ -1,0 +1,118 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "growth",
+      "id": "CUSTOM_RUNTIME_MOUSE",
+      "value": {
+        "rate": "GROWTH_FAST",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "TACKLE"
+          },
+          {
+            "level": 10,
+            "move": "THUNDERBOLT"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_LEVEL",
+            "param": "25",
+            "to": "RAICHU"
+          }
+        ],
+        "machines": [
+          1,
+          32,
+          33,
+          58
+        ]
+      },
+      "revision": "8933039c002880853cf0fb5a273de854620d14171f4494aed50ebfde5bbdc74b",
+      "before": {
+        "rate": "GROWTH_MEDIUM_FAST",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "THUNDER_SHOCK"
+          },
+          {
+            "level": 1,
+            "move": "GROWL"
+          },
+          {
+            "level": 6,
+            "move": "TAIL_WHIP"
+          },
+          {
+            "level": 8,
+            "move": "THUNDER_WAVE"
+          },
+          {
+            "level": 11,
+            "move": "QUICK_ATTACK"
+          },
+          {
+            "level": 15,
+            "move": "DOUBLE_TEAM"
+          },
+          {
+            "level": 20,
+            "move": "SLAM"
+          },
+          {
+            "level": 26,
+            "move": "THUNDERBOLT"
+          },
+          {
+            "level": 33,
+            "move": "AGILITY"
+          },
+          {
+            "level": 41,
+            "move": "THUNDER"
+          },
+          {
+            "level": 50,
+            "move": "LIGHT_SCREEN"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_ITEM",
+            "param": "ITEM_THUNDER_STONE",
+            "to": "RAICHU"
+          }
+        ],
+        "machines": [
+          1,
+          6,
+          10,
+          16,
+          17,
+          18,
+          21,
+          23,
+          24,
+          25,
+          27,
+          28,
+          31,
+          32,
+          34,
+          42,
+          43,
+          44,
+          45,
+          54,
+          55,
+          56
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

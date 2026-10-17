@@ -1,0 +1,13 @@
+page.waitForFunction: Timeout 30000ms exceeded.
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_custom_tile_animation_browser.cjs:11:575 {
+  log: [],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 28, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 25, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools'/a.browser_script)],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FOCUS_OUTPUT':str(out),**({'STUDIO_FOCUS_REPLAY':str(a.replay.resolve())} if a.replay else {})});assert result.returncode==0
+                                                                                                                                                                                                                                                                                               ^^^^^^^^^^^^^^^^^^^^
+AssertionError

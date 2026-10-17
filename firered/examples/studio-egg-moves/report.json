@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "backend_tests": 11,
+  "browser_runtime": "browser-runtime/report.json",
+  "real_codex": "ai/report.json",
+  "real_codex_runtime": "ai-runtime/report.json",
+  "new_species_browser": "new-species-browser.log",
+  "scope": "Egg pool editing in species progression, optional backwards-compatible AI field, template cloning, same-batch new move references, conflict/rollback, browser edit/undo/reload and actual make_egg inheritance.",
+  "limits": "Overworld daycare conversation and hatch animation were not exercised in this feature verification. Existing non-pool inheritance rules remain unchanged."
+}

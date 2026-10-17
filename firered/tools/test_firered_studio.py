@@ -19,8 +19,16 @@ class StudioTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.root=Path(self.temp.name)
         (self.root/'assets').mkdir()
-        for file in ['pokedex.json','trainers.json','items.json']:
+        for file in ['pokedex.json','trainers.json','items.json','move_anims.json','movements.json']:
             shutil.copy(studio.ROOT/'assets'/file,self.root/'assets'/file)
+        # This adapter fixture patches every map lookup to one Pallet map.
+        # Heal-point integration has a separate real multi-map fixture.
+        (self.root/'assets/heal_locations.json').write_text('{"locations":{}}\n')
+        # Ferry destination integration also has its own real multi-map fixture.
+        (self.root/'assets/seagallop').mkdir()
+        (self.root/'assets/seagallop/ports.json').write_text('{"ports":{}}\n')
+        (self.root/'assets/seagallop/routes.json').write_text('{"routes":{}}\n')
+        shutil.copytree(studio.ROOT/'assets/scripts',self.root/'assets/scripts')
         self.real_root=studio.ROOT
         self.override=patch.object(studio,'ROOT',self.root)
         self.override.start()
@@ -88,7 +96,7 @@ class StudioTests(unittest.TestCase):
 
     def test_event_positions_must_remain_inside_map(self):
         info=self.map_fixture()
-        with patch.object(studio,'map_info',return_value=info):
+        with patch.object(studio,'map_info',return_value=info),patch.object(studio,'map_registry',return_value={'PalletTown':info}):
             raw=info['events'].read_bytes();value=json.loads(raw)
             value['objects'][0]['x']=999
             with self.assertRaises(ValueError):studio.save_record('events','PalletTown',value,studio.revision(raw))

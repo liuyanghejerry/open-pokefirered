@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "generation_result": "firered/examples/studio-art-sources/ai/result.json",
+  "replayed_saved_proposal": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual Codex selects correct copy tools and source IDs from task labels; four-operation copy/recolor plan saved unchanged in isolated assets. Does not assert command trace or skill selection."
+}

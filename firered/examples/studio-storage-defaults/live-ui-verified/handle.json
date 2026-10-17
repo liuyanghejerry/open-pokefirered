@@ -1,0 +1,10 @@
+{
+  "base": "http://127.0.0.1:38433",
+  "id": "beb3566c29db4a8b8a633bf36d3dd081",
+  "kind": "codex",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1792147697,
+  "error": null
+}

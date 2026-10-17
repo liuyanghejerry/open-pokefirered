@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Shared workspace/assistant content save acknowledgement and main/related-form in-flight editing.",
+  "verification": {
+    "component": "component-final/report.json",
+    "polling_regression": "recovery.log",
+    "browser": "browser-final/report.json",
+    "prior_runtime_equivalence": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Success acknowledgement received; lost-acknowledgement/cross-tab recovery not established.",
+    "Not every specialized editor independent save path or sequential partial proposal save is covered.",
+    "No new model call; actual prior selected-NPC proposal replayed unchanged."
+  ],
+  "test_content_not_added_to_source": true
+}

@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_linked_runtime.py", line 35, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_linked_runtime.py", line 25, in main
+    extra=content.preview(dict(operations=[
+     op('trigger-scripts:Studio_Link_Callee',{'Studio_Link_Callee':[['addvar',['VAR_STUDIO_EXTERNAL','1']],['return',[]]]}),
+     op('map-scripts:Studio_Link_Jump',{'Studio_Link_Jump':[['addvar',['VAR_STUDIO_EXTERNAL','2']],['return',[]]]}),
+     op('Studio_Link_Caller',{'Studio_Link_Caller':[['setvar',['VAR_STUDIO_EXTERNAL','0']],['call',['Studio_Link_Callee']],['call_if_eq',['VAR_STUDIO_EXTERNAL','1','Studio_Link_Callee']],['call',['Studio_Link_Bridge']],['setvar',['VAR_STUDIO_RETURNED','1']],['end',[]]],'Studio_Link_Bridge':[['goto',['Studio_Link_Jump']]]}),
+     op('Studio_Link_Find',{'Studio_Link_Find':[['finditem',['ITEM_POTION','1']],['setvar',['VAR_STUDIO_FOUND','1']],['end',[]]]})]));content.save_batch(extra['drafts']);(out/'extra-fixtures.json').write_text(json.dumps(extra,indent=2))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1084, in preview
+    studio.studio_script_flow.validate_program(studio.ROOT,d['value'],d.get('before'),texts,proposed_labels,id,programs=[v['value'] for k,v in {**local,**drafts}.items() if k!=(table,id) and v.get('value')],movement_extra=proposed_movements)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_flow.py", line 208, in validate_program
+    if not isinstance(args,list) or len(args) not in vocabulary[op]['arities'] or any(not isinstance(a,str) or not a or len(a)>512 for a in args):raise ValueError(f'{label} 第 {i+1} 条 {op} 参数格式不正确')
+                                                                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Studio_Link_Find 第 1 条 finditem 参数格式不正确

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved supplied scene configuration compiled into real game; full scene composites across staff pages, sequence repeats, walk-pose boundaries and u32 clock wrap match editor preview except independent font mask. Actual configured staff/copyright timers, skip, ending and field return verified.",
+  "credits_scenes": true,
+  "supplied_plan": "firered/examples/studio-credits-scenes/still-plan.json"
+}

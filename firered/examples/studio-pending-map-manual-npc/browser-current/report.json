@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "scenes": [
+    {
+      "kind": "tiles",
+      "map": "Custom_ManualPending_tiles",
+      "pending_npc_created": true,
+      "group_undo_preserves_map": true,
+      "linked_text_inspector": true,
+      "reload_and_group_save": true
+    },
+    {
+      "kind": "cave",
+      "map": "Custom_ManualPending_cave",
+      "pending_npc_created": true,
+      "group_undo_preserves_map": true,
+      "linked_text_inspector": true,
+      "reload_and_group_save": true
+    }
+  ],
+  "errors": [],
+  "source_assets_unchanged": true
+}

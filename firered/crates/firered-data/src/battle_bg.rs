@@ -109,7 +109,7 @@ impl BattleTerrain {
 
 /// A composed battle background by asset name.
 pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
-    BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name)
+    crate::studio_battle_art::image(name).or_else(|| BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name))
 }
 
 /// The battle screen's width: the view inside a terrain asset.
@@ -170,12 +170,12 @@ impl BattleTerrainImage {
 /// 240-px asset never reaches. Composed by scripts/verify_battle_art.py's
 /// `compose(..., hofs=256)` and verified against the decomp byte for byte.
 pub fn evolution_terrain() -> &'static [u8] {
-    include_bytes!("../../../assets/battle_terrain/plain_evolution.bin")
+    crate::studio_screen_art::layer("evolution_bg").unwrap_or(include_bytes!("../../../assets/battle_terrain/plain_evolution.bin"))
 }
 
 /// A trainer battle portrait by `TRAINER_PIC_*` name.
 pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
-    TRAINER_PIC_IMAGES.iter().find(|p| p.name == name)
+    crate::studio_species_art::trainer_pic(name).or_else(||TRAINER_PIC_IMAGES.iter().find(|p| p.name == name))
 }
 
 // ── battler sprite placement ──
@@ -392,11 +392,11 @@ pub fn menu_descs() -> &'static [String] {
 /// The backpack artwork for the ITEMS pocket (64x64 RGBA, `bag_male.png`'s
 /// frame 2 + `bag.pal`).
 pub fn bag_male() -> &'static [u8] {
-    crate::battle_gen::BAG_MALE
+    crate::studio_screen_art::layer("bag_sprite").unwrap_or(crate::battle_gen::BAG_MALE)
 }
 
 pub fn bag_bg() -> &'static [u8] {
-    crate::battle_gen::BAG_BG
+    crate::studio_screen_art::layer("bag_bg").unwrap_or(crate::battle_gen::BAG_BG)
 }
 
 /// The item PC's own background (M883): `graphics/item_pc/bg.png` + `bg.bin`
@@ -406,7 +406,7 @@ pub fn bag_bg() -> &'static [u8] {
 /// (`FillWindowPixelBuffer(i, 0x00)`, transparent), so this *is* the screen the
 /// ROM shows under the item rows and the description text.
 pub fn item_pc_bg() -> &'static [u8] {
-    crate::battle_gen::ITEM_PC_BG
+    crate::studio_screen_art::layer("item_pc_bg").unwrap_or(crate::battle_gen::ITEM_PC_BG)
 }
 
 /// The storage screen's own backdrop (M885/M886): everything the ROM shows
@@ -422,6 +422,12 @@ pub fn pokemon_storage_screen() -> &'static [u8] {
     crate::battle_gen::POKEMON_STORAGE_SCREEN
 }
 
+/// Editable static storage plane, with waveform poses kept as sprites.
+/// The legacy `pokemon_storage_screen` remains the native composed reference.
+pub fn pokemon_storage_background() -> &'static [u8] {
+    crate::studio_screen_art::layer("storage_bg").unwrap_or(include_bytes!("../../../assets/pokemon_storage/screen_base.bin"))
+}
+
 /// The storage screen's drifting plane (BG3, `scrolling_bg`): the 32x32-pixel
 /// patch the ROM's tilemap repeats.  `CB2_PokeStorage` calls
 /// `ScrollBackground()` every frame — `ChangeBgX(3, 128, 1)` and
@@ -429,7 +435,7 @@ pub fn pokemon_storage_screen() -> &'static [u8] {
 /// pixel of drift every second frame, +x and -y — and the port tiles this patch
 /// at that offset (see `PcMenu`'s storage page).
 pub fn pokemon_storage_scroll_pattern() -> &'static [u8] {
-    crate::battle_gen::POKEMON_STORAGE_SCROLL_PATTERN
+    crate::studio_screen_art::layer("storage_pattern").unwrap_or(crate::battle_gen::POKEMON_STORAGE_SCROLL_PATTERN)
 }
 
 /// The PKMN DATA panel's **display-mon half** (M888): `pkmn_data.bin`'s rows
@@ -439,7 +445,7 @@ pub fn pokemon_storage_scroll_pattern() -> &'static [u8] {
 /// (`TilemapUtil_SetRect(…, 0, 0, 8, 2)` while a mon is displayed,
 /// pokemon_storage_system_tasks.c:2319-2333).
 pub fn pokemon_storage_display_panel() -> &'static [u8] {
-    crate::battle_gen::POKEMON_STORAGE_DISPLAY_PANEL
+    crate::studio_screen_art::layer("storage_panel").unwrap_or(crate::battle_gen::POKEMON_STORAGE_DISPLAY_PANEL)
 }
 
 /// The seven 16x8 waveform frames (`waveform.png`, tiles 0..13, `misc2.pal`),
@@ -450,7 +456,7 @@ pub fn pokemon_storage_display_panel() -> &'static [u8] {
 /// step, looping (`UpdateWaveformAnimation`, pokemon_storage_system_tasks.c:
 /// 2319-2333 and :356-380).
 pub fn pokemon_storage_waveform(frame: usize) -> &'static [u8] {
-    let blob = crate::battle_gen::POKEMON_STORAGE_WAVEFORM;
+    let blob = crate::studio_ui_art::sheet("storage_waveform").unwrap_or(crate::battle_gen::POKEMON_STORAGE_WAVEFORM);
     let frame = frame.min(6);
     &blob[frame * 16 * 8 * 4..(frame + 1) * 16 * 8 * 4]
 }
@@ -463,7 +469,7 @@ pub fn pokemon_storage_waveform(frame: usize) -> &'static [u8] {
 /// screen draws it centered at (40, 150) (`CreateMarkingComboSprite`,
 /// pokemon_storage_system_tasks.c:2185).
 pub fn mon_markings(markings: u8) -> &'static [u8] {
-    let blob = crate::battle_gen::MON_MARKINGS;
+    let blob = crate::studio_ui_art::sheet("storage_markings").unwrap_or(crate::battle_gen::MON_MARKINGS);
     let image = (markings & 0xF) as usize;
     &blob[image * 32 * 8 * 4..(image + 1) * 32 * 8 * 4]
 }
@@ -473,7 +479,7 @@ pub fn mon_markings(markings: u8) -> &'static [u8] {
 /// `sAnim_Cursor_Bouncing` alternates (30 frames each) while the hand sits
 /// still, 2 the open hand and 3 the fist the grab/place paths use.
 pub fn pokemon_storage_cursor(frame: usize) -> &'static [u8] {
-    let blob = crate::battle_gen::POKEMON_STORAGE_CURSOR;
+    let blob = crate::studio_ui_art::sheet("storage_cursor").unwrap_or(crate::battle_gen::POKEMON_STORAGE_CURSOR);
     let frame = frame.min(3);
     &blob[frame * 32 * 32 * 4..(frame + 1) * 32 * 32 * 4]
 }
@@ -482,7 +488,7 @@ pub fn pokemon_storage_cursor(frame: usize) -> &'static [u8] {
 /// `(cursor.x, cursor.y + 20)` (`SpriteCB_CursorShadow`,
 /// pokemon_storage_system_data.c:1855-1858).
 pub fn pokemon_storage_cursor_shadow() -> &'static [u8] {
-    crate::battle_gen::POKEMON_STORAGE_CURSOR_SHADOW
+    crate::studio_ui_art::sheet("storage_shadow").unwrap_or(crate::battle_gen::POKEMON_STORAGE_CURSOR_SHADOW)
 }
 
 /// One of the list menus' four 16x16 scroll-arrow frames (`red_arrow_other.png`
@@ -495,28 +501,28 @@ pub fn pokemon_storage_cursor_shadow() -> &'static [u8] {
 /// plain middle segment (`ANIM_SWAP_LINE_MID`), each 16x16 RGBA.
 pub fn bag_swap(cell: usize) -> &'static [u8] {
     let cell = cell.min(1);
-    &crate::battle_gen::BAG_SWAP[cell * 16 * 16 * 4..(cell + 1) * 16 * 16 * 4]
+    &crate::studio_ui_art::sheet("bag_swap").unwrap_or(crate::battle_gen::BAG_SWAP)[cell * 16 * 16 * 4..(cell + 1) * 16 * 16 * 4]
 }
 
 /// The list menus' red-arrow cursor (`red_arrow.png` + `red_arrow.pal`, one
 /// 16x16 RGBA frame): the `LISTFIELD_CURSORKIND` 1 cursor the item PC's move
 /// mode draws on its row (`ListMenuAddRedArrowCursorObject`).
 pub fn red_arrow() -> &'static [u8] {
-    crate::battle_gen::RED_ARROW
+    crate::studio_ui_art::sheet("red_arrow").unwrap_or(crate::battle_gen::RED_ARROW)
 }
 
 pub fn scroll_arrow(anim: usize) -> &'static [u8] {
     let anim = anim.min(3);
-    &crate::battle_gen::SCROLL_ARROWS[anim * 16 * 16 * 4..(anim + 1) * 16 * 16 * 4]
+    &crate::studio_ui_art::sheet("scroll_arrow").unwrap_or(crate::battle_gen::SCROLL_ARROWS)[anim * 16 * 16 * 4..(anim + 1) * 16 * 16 * 4]
 }
 
 pub fn textbox_frame() -> &'static [u8] {
-    crate::battle_gen::TEXTBOX_FRAME
+    crate::studio_screen_art::layer("battle_textbox").unwrap_or(crate::battle_gen::TEXTBOX_FRAME)
 }
 
 /// The enemy mon's ground shadow (32x8 RGBA, `enemy_mon_shadow.png`).
 pub fn enemy_mon_shadow() -> &'static [u8] {
-    crate::battle_gen::ENEMY_MON_SHADOW
+    crate::studio_ui_art::sheet("enemy_mon_shadow").unwrap_or(crate::battle_gen::ENEMY_MON_SHADOW)
 }
 
 /// One healthbox element strip (HP bars in nine fill levels, EXP bar, status
@@ -544,32 +550,32 @@ pub fn element(name: &str) -> Option<BattleIfaceElement> {
     let e = crate::battle_gen::BATTLE_IFACE_ELEMENTS.iter().find(|e| e.name == name)?;
     Some(BattleIfaceElement {
         name: e.name,
-        pixels: &crate::battle_gen::BATTLE_IFACE_ELEMENTS_BIN
-            [e.offset..e.offset + e.tiles * 256],
+        pixels: crate::studio_ui_art::sheet(name).unwrap_or(&crate::battle_gen::BATTLE_IFACE_ELEMENTS_BIN
+            [e.offset..e.offset + e.tiles * 256]),
     })
 }
 
 /// The opponent's single-battle healthbox art (128x32 RGBA,
 /// `healthbox_singles_opponent.png` drawn with `healthbox.pal`).
 pub fn healthbox_opponent() -> &'static [u8] {
-    crate::battle_gen::HEALTHBOX_OPPONENT
+    crate::studio_ui_art::sheet("healthbox_opponent").unwrap_or(crate::battle_gen::HEALTHBOX_OPPONENT)
 }
 
 /// The player's single-battle healthbox art (128x64 RGBA,
 /// `healthbox_singles_player.png`: the name/level box plus the HP-number strip
 /// and the EXP bar row).
 pub fn healthbox_player() -> &'static [u8] {
-    crate::battle_gen::HEALTHBOX_PLAYER
+    crate::studio_ui_art::sheet("healthbox_player").unwrap_or(crate::battle_gen::HEALTHBOX_PLAYER)
 }
 
-/// A double battle's boxes: both sides use the 64x32 two-sprite layout
+/// A double battle's boxes: both sides use a 128x32 sheet made of two 64x32 sprites
 /// (healthbox_doubles_{player,opponent}.png).
 pub fn healthbox_doubles_player() -> &'static [u8] {
-    crate::battle_gen::HEALTHBOX_DOUBLES_PLAYER
+    crate::studio_ui_art::sheet("healthbox_doubles_player").unwrap_or(crate::battle_gen::HEALTHBOX_DOUBLES_PLAYER)
 }
 
 pub fn healthbox_doubles_opponent() -> &'static [u8] {
-    crate::battle_gen::HEALTHBOX_DOUBLES_OPPONENT
+    crate::studio_ui_art::sheet("healthbox_doubles_opponent").unwrap_or(crate::battle_gen::HEALTHBOX_DOUBLES_OPPONENT)
 }
 
 /// Where `InitBattlerHealthboxCoords` (battle_interface.c:726) puts each box:
@@ -605,8 +611,8 @@ pub const TRAINER_PIC_Y: i32 = 8;
 /// the save's gender like `PlayerHandleDrawTrainerPic`.
 pub fn trainer_back_pic_frame(name: &str, frame: usize) -> Option<&'static [u8]> {
     let sheet = match name {
-        "red" => crate::battle_gen::TRAINER_BACK_PIC_RED,
-        "leaf" => crate::battle_gen::TRAINER_BACK_PIC_LEAF,
+        "red" => crate::studio_ui_art::sheet("battle_back_red").unwrap_or(crate::battle_gen::TRAINER_BACK_PIC_RED),
+        "leaf" => crate::studio_ui_art::sheet("battle_back_leaf").unwrap_or(crate::battle_gen::TRAINER_BACK_PIC_LEAF),
         _ => return None,
     };
     sheet.get(frame * 64 * 64 * 4..(frame + 1) * 64 * 64 * 4)
@@ -650,7 +656,7 @@ pub const TRAINER_BACK_PIC_Y: i32 = 48;
 /// builds it from two 64x64 sprites at the player's healthbox centre, so the
 /// art's top-left is (126, 56). Its two runtime texts are drawn by the port.
 pub fn healthbox_safari() -> &'static [u8] {
-    crate::battle_gen::HEALTHBOX_SAFARI
+    crate::studio_ui_art::sheet("healthbox_safari").unwrap_or(crate::battle_gen::HEALTHBOX_SAFARI)
 }
 
 /// The party-summary tray art (128x8 RGBA, `party_summary_bar.png` drawn with
@@ -658,7 +664,7 @@ pub fn healthbox_safari() -> &'static [u8] {
 /// tray shows it as-is; the opponent's is h-flipped (`CreatePartyStatusSummarySprites`
 /// sets `oam.matrixNum = ST_OAM_HFLIP`).
 pub fn party_summary_bar() -> &'static [u8] {
-    crate::battle_gen::PARTY_SUMMARY_BAR
+    crate::studio_ui_art::sheet("party_summary_bar").unwrap_or(crate::battle_gen::PARTY_SUMMARY_BAR)
 }
 
 pub const PARTY_SUMMARY_BAR_W: usize = 128;
@@ -667,7 +673,7 @@ pub const PARTY_SUMMARY_BAR_H: usize = 8;
 /// The healthbox sprite palette (`healthbox.pal`) as RGBA: the battle panels'
 /// cream fill and dark-green border come from here.
 pub fn healthbox_color(index: usize) -> [u8; 3] {
-    let p = crate::battle_gen::HEALTHBOX_PALETTE;
+    let p = crate::studio_ui_tiles::palette("battle_healthbox_colors").unwrap_or(crate::battle_gen::HEALTHBOX_PALETTE);
     [p[index * 4], p[index * 4 + 1], p[index * 4 + 2]]
 }
 
@@ -689,7 +695,7 @@ pub const TEXTBOX_INK_SHADOW: usize = 6;
 
 /// A `textbox1.pal` + `textbox2.pal` colour (BG_PLT_ID(0) of the message box).
 pub fn textbox_color(index: usize) -> [u8; 3] {
-    let p = crate::battle_gen::TEXTBOX_PALETTE;
+    let p = crate::studio_ui_tiles::palette("battle_message_colors").unwrap_or(crate::battle_gen::TEXTBOX_PALETTE);
     [p[index * 4], p[index * 4 + 1], p[index * 4 + 2]]
 }
 
@@ -1249,7 +1255,7 @@ pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
     });
     let e = entries.iter().find(|e| e.id == id)?;
     Some(MoveAnimBg {
-        pixels: &MOVE_ANIM_BGS_BIN[e.offset..e.offset + e.len],
+        pixels: crate::studio_screen_art::layer(&format!("move_bg_{id}")).unwrap_or(&MOVE_ANIM_BGS_BIN[e.offset..e.offset + e.len]),
         width: 240,
         height: 112,
     })

@@ -1,0 +1,76 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Single-strike substitute damage and target/contact rider boundaries, with actual battle turns and replay of existing real Codex authored damage rules.",
+  "found": "A15-damage hit on a1HP substitute reduced real HP1000 to986; substitute damage also fed real-HP counters and contact/target riders. Existing substitute test did not assert the hit outcome.",
+  "change": [
+    "The substitute absorbs the complete current strike; no leftover damage is transferred to real HP.",
+    "Preserve pre-hit substitute presence through breaking: contact abilities, target status/trap/flinch/stat/item effects, fire thaw, Color Change, damage counters/rage and SmellingSalt cure respect the doll.",
+    "Strengthen permanent native test to observe actual oversized hit and next real-HP hit; add both-direction native hit/rider/counter regression."
+  ],
+  "evidence": {
+    "before": {
+      "file": "before/report.json",
+      "passed": false,
+      "tests_passed": 2,
+      "tests_failed": 4
+    },
+    "after": {
+      "file": "after/report.json",
+      "tests_passed": 6
+    },
+    "native_targeted": {
+      "file": "native-targeted.log",
+      "passed": 2
+    },
+    "battle_modules": {
+      "file": "battle-regression.log",
+      "passed": 604,
+      "failed": 0,
+      "existing_ignored": 3
+    },
+    "existing_real_codex_plan": "../studio-ability-damage/ai/result.json",
+    "authored_damage_regression": {
+      "file": "ability-regression/report.json",
+      "passed": 7
+    },
+    "current_local_build": "current-build/report.json"
+  },
+  "ai_fidelity": "Replayed an existing unchanged actual Codex ability/species proposal in isolated assets; no new model invocation or new authoring tool claimed in this stage.",
+  "references": [
+    {
+      "url": "https://github.com/pret/pokefirered/blob/master/src/battle_script_commands.c",
+      "symbols": [
+        "Cmd_datahpupdate",
+        "SetMoveEffect"
+      ],
+      "finding": "Substitute damage stays in its branch; target secondary effects check substitute status."
+    },
+    {
+      "url": "https://github.com/pret/pokefirered/blob/master/src/battle_util.c",
+      "symbol": "ABILITYEFFECT_ON_DAMAGE",
+      "finding": "Contact abilities and Color Change require real target damage."
+    }
+  ],
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ],
+    "finding": "Current title and Johto preview render with active FPS; keyboard movement and review-checkpoint refresh pass. Combat correctness is asserted from actual HP, counters, status, held items and PP rather than screenshot appearance."
+  },
+  "limits": [
+    "Single-strike path fixed; existing single multi-hit sampling/per-strike approximation remains a separate incomplete parity item.",
+    "No claim of complete HP animation timeline, RNG/task scheduling parity, all item/drain interactions, or arbitrary new ability callbacks.",
+    "Whole-game content editing and original native parity remain incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "test_plans_applied_to_source_assets": false,
+    "user_saves_changed": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

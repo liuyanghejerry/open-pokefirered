@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved 12-option script.menu and NPC. Actual input selects all twelve outcomes and cancels; window stays within screen, screenshots of first/last selection, branch text/result/control release verified.",
+  "menu": true,
+  "long_menu": true
+}

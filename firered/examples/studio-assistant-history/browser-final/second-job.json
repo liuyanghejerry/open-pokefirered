@@ -1,0 +1,82 @@
+{
+  "id": "aca10db3836e400785bec6d35871c52f",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792242054,
+  "error": null,
+  "attempts": [
+    {
+      "number": 1,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 94201,
+        "cached_input_tokens": 12928,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 72,
+        "reasoning_output_tokens": 0
+      },
+      "summary": "将当前 POTION 道具价格改为654。",
+      "operation_count": 1
+    }
+  ],
+  "usage": {
+    "input_tokens": 94201,
+    "cached_input_tokens": 12928,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 72,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "将当前 POTION 道具价格改为654。",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "items:POTION",
+        "args_json": "{\"path\":[\"price\"],\"value\":654}"
+      }
+    ],
+    "notes": [
+      "仅修改价格；不写文件、不保存。"
+    ]
+  },
+  "proposal": {
+    "summary": "将当前 POTION 道具价格改为654。",
+    "drafts": [
+      {
+        "table": "items",
+        "id": "POTION",
+        "value": {
+          "name": "POTION",
+          "display": "POTION",
+          "price": 654,
+          "battle_usage": 1,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_Medicine",
+          "pocket": "ITEMS",
+          "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+          "heal": 20,
+          "icon": "potion"
+        },
+        "revision": "8dc81269d3c8e96b4d115ef14757f78614c05548f308263eca3b78ec880befaa",
+        "before": {
+          "name": "POTION",
+          "display": "POTION",
+          "price": 321,
+          "battle_usage": 1,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_Medicine",
+          "pocket": "ITEMS",
+          "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+          "heal": 20,
+          "icon": "potion"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "仅修改价格；不写文件、不保存。"
+    ]
+  }
+}

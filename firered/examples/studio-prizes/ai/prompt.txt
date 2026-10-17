@@ -1,0 +1,1 @@
+读取 prizes:CeladonCity_GameCorner_PrizeRoom。返回恰好一项 prizes.replace：将原宝可梦柜台第一项ABRA替换为RATTATA，价格123代币，等级17；保留其他宝可梦及顺序；SMOKE_BALL改为321代币、TM13改为777代币；保持其他道具与技能机的顺序和价格。包含三类完整名单和order，不写文件。

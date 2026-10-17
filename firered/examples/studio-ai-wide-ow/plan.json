@@ -1,0 +1,14 @@
+{
+  "summary": "将真新镇告示牌女士的外观绑定为 wide_ow / walker（32×48，九帧）。",
+  "operations": [
+    {
+      "tool": "npc.bind-ow",
+      "target": "PalletTown",
+      "args_json": "{\"local_id\":\"LOCALID_PALLET_SIGN_LADY\",\"asset\":\"wide_ow\",\"sprite\":\"walker\"}"
+    }
+  ],
+  "notes": [
+    "已读取事件和素材并通过只读预览校验，未写入文件。",
+    "保留全部像素、调色板、NPC 位置、行为、脚本及其他事件。"
+  ]
+}

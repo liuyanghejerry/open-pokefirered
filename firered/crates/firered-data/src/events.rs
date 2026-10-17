@@ -37,6 +37,9 @@ where
 pub struct ObjectEvent {
     #[serde(default)]
     pub local_id: Option<String>,
+    /// Stable Studio identity; native assets retain their one-based template index.
+    #[serde(default)]
+    pub object_id: Option<u16>,
     pub graphics_id: String,
     pub x: i32,
     pub y: i32,
@@ -73,6 +76,8 @@ pub struct ObjectEvent {
     /// `pokemart <label>` of this clerk's own script, if any.
     #[serde(default)]
     pub mart_label: Option<String>,
+    #[serde(default)]
+    pub prize_counter: Option<String>,
     /// FLAG_HIDE_* mirror from map.json (string, or 0 when unset).
     #[serde(default, deserialize_with = "de_flag")]
     pub flag: Option<String>,

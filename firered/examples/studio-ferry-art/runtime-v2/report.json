@@ -1,0 +1,17 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged actual Codex ferry-art save: native indices/palettes, both full layouts, full pixel comparisons for 13 times in each direction, whole-sprite mirrors, all source wake frames, actual harbor script menu/crossing/arrival/release. NPC dialogue smoke retained.",
+  "ferry_art": true,
+  "supplied_plan": "firered/examples/studio-ferry-art/ai-v2/result.json"
+}

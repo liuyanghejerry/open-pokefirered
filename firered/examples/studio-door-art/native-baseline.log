@@ -1,0 +1,16 @@
+   Compiling firered-data v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/crates/firered-data)
+error[E0308]: mismatched types
+   --> crates/firered-data/src/johto_map_tests.rs:132:9
+    |
+131 |     assert!(std::ptr::eq(
+    |             ------------ arguments to this function are incorrect
+132 |         pallet.door_anim(0x2A3).unwrap(),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `*const DoorAnim`, found `DoorAnim`
+    |
+    = note: expected raw pointer `*const DoorAnim`
+                    found struct `DoorAnim`
+note: function defined here
+   --> /rustc/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/library/core/src/ptr/mod.rs:2507:7
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `firered-data` (lib test) due to 1 previous error

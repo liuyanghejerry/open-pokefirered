@@ -1,0 +1,1 @@
+编辑职员表，基于上下文中未保存的用户草稿，保留 USER DRAFT 修改及所有未要求修改的文本和空行。只返回一个 credits.replace 操作，完整 pages 列表。把原第1页的 Director 改为 Game Director、Junichi Masuda 改为 ALICE（保留空行）；交换原第1、2页；删除原来的最后一页；开头新增 title="Studio Team", names="\nBOB" 的页面，结尾新增 title="Special Thanks", names="\nCAROL" 的页面。新开头页的 id 用 studio_team，结尾页的 id 用 special_thanks；原有页面的 id 全部保留，不因改名或换序改变。不要写文件。

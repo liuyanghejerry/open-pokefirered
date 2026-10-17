@@ -1,0 +1,6 @@
+First real Codex request 1792241457507
+Follow-up after refresh 1792241524158
+page.screenshot: Target page, context or browser has been closed
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_assistant_history_browser.cjs:19:20 {
+  log: []
+}

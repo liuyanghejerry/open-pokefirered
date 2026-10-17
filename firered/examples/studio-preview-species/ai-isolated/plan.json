@@ -1,0 +1,29 @@
+{
+  "summary": "以 RATTATA 为模板创建 PREVIEW_AI_MOUSE，并绑定独立换色正面图片。",
+  "operations": [
+    {
+      "tool": "assets.copy-resource",
+      "target": "preview_ai_mouse_art",
+      "args_json": "{\"table\":\"species\",\"id\":\"RATTATA\",\"card\":0,\"sprite\":\"art\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "preview_ai_mouse_art",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#e521bc\"}}"
+    },
+    {
+      "tool": "species.create",
+      "target": "PREVIEW_AI_MOUSE",
+      "args_json": "{\"template\":\"RATTATA\",\"changes\":{\"display\":\"AI MOUSE\",\"base_hp\":80}}"
+    },
+    {
+      "tool": "species.bind-art",
+      "target": "PREVIEW_AI_MOUSE",
+      "args_json": "{\"slot\":\"front\",\"asset\":\"preview_ai_mouse_art\",\"sprite\":\"art\"}"
+    }
+  ],
+  "notes": [
+    "已读取 RATTATA 记录及图片资源；原种族与原素材保持不变。",
+    "仅提交可审阅方案，未写入文件。"
+  ]
+}

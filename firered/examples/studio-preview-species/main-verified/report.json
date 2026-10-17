@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "readonly": true,
+  "errors": [],
+  "actor": {
+    "display": "PIKACHU",
+    "level": 25,
+    "max_hp": 52,
+    "species": "PIKACHU"
+  },
+  "options": 386,
+  "scope": "Current main server loads all saved native choices, PIKACHU native engine preview/contact sheet and completion; no diagnostic species in main, content saves blocked."
+}

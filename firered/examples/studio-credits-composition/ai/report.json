@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "commands": 95,
+  "scope": "Real Codex keeps unsaved camera Y, edits map X and mon zoom, renames a stable staff page, deletes a referenced page with matching timeline migration, adds a page/staff stage and legacy stage, and configures final indefinite wait. Exact unchanged two-operation proposal saved atomically in isolation; runtime separate. Includes species-bound front art and a non-ducking delayed cry cue.",
+  "species_front": "PIKACHU",
+  "cry_species": "PIKACHU",
+  "cry_frame": 12
+}

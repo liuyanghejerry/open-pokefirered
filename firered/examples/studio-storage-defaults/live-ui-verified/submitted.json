@@ -1,0 +1,175 @@
+{
+  "drafts": [
+    {
+      "table": "new-game",
+      "id": "overview",
+      "value": {
+        "enabled": true,
+        "intro": "skip",
+        "identity": {
+          "name": "RED",
+          "rival": "BLUE",
+          "female": false
+        },
+        "spawn": {
+          "map": "PalletTown_PlayersHouse_2F",
+          "x": 6,
+          "y": 6,
+          "facing": "down"
+        },
+        "money": 3000,
+        "coins": 200,
+        "party": [],
+        "bag": [],
+        "pc_items": [
+          {
+            "item": "POTION",
+            "quantity": 1
+          }
+        ],
+        "storage_boxes": [
+          {
+            "name": "MANUAL",
+            "wallpaper": 6
+          },
+          {
+            "name": "SKY",
+            "wallpaper": 11
+          },
+          {
+            "name": "BOX3",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX4",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX5",
+            "wallpaper": 0
+          },
+          {
+            "name": "BOX6",
+            "wallpaper": 1
+          },
+          {
+            "name": "BOX7",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX8",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX9",
+            "wallpaper": 0
+          },
+          {
+            "name": "BOX10",
+            "wallpaper": 1
+          },
+          {
+            "name": "BOX11",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX12",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX13",
+            "wallpaper": 0
+          },
+          {
+            "name": "RESERVE",
+            "wallpaper": 15
+          }
+        ]
+      },
+      "revision": "def7419f134a7f27b9dc01c85da899c4fc08580231b9e6b312592d8e0b64dfcb",
+      "before": {
+        "enabled": true,
+        "intro": "skip",
+        "identity": {
+          "name": "RED",
+          "rival": "BLUE",
+          "female": false
+        },
+        "spawn": {
+          "map": "PalletTown_PlayersHouse_2F",
+          "x": 6,
+          "y": 6,
+          "facing": "down"
+        },
+        "money": 3000,
+        "coins": 200,
+        "party": [],
+        "bag": [],
+        "pc_items": [
+          {
+            "item": "POTION",
+            "quantity": 1
+          }
+        ],
+        "storage_boxes": [
+          {
+            "name": "MANUAL",
+            "wallpaper": 6
+          },
+          {
+            "name": "BOX2",
+            "wallpaper": 1
+          },
+          {
+            "name": "BOX3",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX4",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX5",
+            "wallpaper": 0
+          },
+          {
+            "name": "BOX6",
+            "wallpaper": 1
+          },
+          {
+            "name": "BOX7",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX8",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX9",
+            "wallpaper": 0
+          },
+          {
+            "name": "BOX10",
+            "wallpaper": 1
+          },
+          {
+            "name": "BOX11",
+            "wallpaper": 2
+          },
+          {
+            "name": "BOX12",
+            "wallpaper": 3
+          },
+          {
+            "name": "BOX13",
+            "wallpaper": 0
+          },
+          {
+            "name": "BOX14",
+            "wallpaper": 1
+          }
+        ]
+      }
+    }
+  ]
+}

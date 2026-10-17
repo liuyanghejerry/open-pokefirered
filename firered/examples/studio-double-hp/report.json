@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Double battle page-bound four-box HP snapshots and rolling; separate damage/recovery beats with move-animation/input gates.",
+  "evidence": {
+    "actual_codex_plan": "../studio-trigger-healing/ai/result.json",
+    "acceptance": "acceptance/report.json",
+    "regressions": "regression.log",
+    "local_build": "build.log",
+    "smoke": "smoke/report.json",
+    "visible_frames": "verified-frames"
+  },
+  "checks": {
+    "combined_acceptance": 19,
+    "doubles_ui_cases": 5,
+    "native_regressions": 682,
+    "existing_ignored": 3,
+    "visible_frame_pngs": 74
+  },
+  "tested": [
+    "Left/right/ally fixed hits; unrelated actor bars stay fixed.",
+    "Two body hits each followed by defender and attacker recovery.",
+    "Spread attack does not rewind later target HP into earlier recovery pages.",
+    "Future Sight landing has damage and separate living-bearer recovery.",
+    "Capped end-turn recovery followed by burn; substitute exclusion.",
+    "Move animations on/off, no input skip during HP scroll, all four visible 48x8 bar strips."
+  ],
+  "limitations": [
+    "Switch identity, changing max HP and forced replacement presentation unverified.",
+    "All native recoil/drain/held-item/residual combinations and original frame parity not exhaustively covered.",
+    "No arbitrary move/ability callback model added."
+  ],
+  "source_game_assets_unchanged": true
+}

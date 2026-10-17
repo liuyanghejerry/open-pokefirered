@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "backend_tests": 10,
+  "rust_tests": 1,
+  "runtime": "runtime-report.json",
+  "real_codex": "ai-report.json",
+  "browser": "Real content-preview; browser copy/bind/unbind, protect bound sprite dimensions and frames, undo/redo, reload. Save response mocked after real Python validation; real save covered by backend and AI isolation.",
+  "screenshots": [
+    "editor.png",
+    "walking.png"
+  ],
+  "limits": [
+    "Bindings are global player sheets; no separate male/female selection."
+  ],
+  "full_scene_evidence": "../studio-player-scenes/report.json"
+}

@@ -1,0 +1,1 @@
+读取 species:RATTATA、moves:TACKLE、items:POTION。只将 RATTATA 的 base_speed 改为73，TACKLE 的 power 改为36，POTION 的 price 改为301。使用名称标识作为 target，返回恰好三个 record.patch 操作，保留其他字段，不写文件。

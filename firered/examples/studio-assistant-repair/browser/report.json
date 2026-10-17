@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "actual_codex_repair": true,
+  "initial_candidate_replayed": true,
+  "attempts": [
+    {
+      "number": 1,
+      "status": "rejected",
+      "usage": {},
+      "error": "像素需要 0–15 的调色板索引，且尺寸一致"
+    },
+    {
+      "number": 2,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 138718,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 135,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ],
+  "usage": {
+    "input_tokens": 138718,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 135,
+    "reasoning_output_tokens": 0
+  },
+  "repairSeen": true,
+  "errors": [],
+  "content_writes": [],
+  "scope": "Captured earlier real invalid full replacement is rejected; one live Codex repair preserves identical image/context and hand-edited palette5, applies only palette1 via recolor, undo restores exact draft. No formal save.",
+  "source_assets_unchanged": true,
+  "provider_trace": "browser-provider/trace.jsonl",
+  "one_replayed_rejection_then_one_live_model": true
+}

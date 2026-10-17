@@ -45,10 +45,6 @@ class CaveWaterBrush:
             self.components[name] = entries
 
     def water(self, x, y, cell):
-        # This cave family closes the south edge with the neighbouring raised
-        # rock cap. Reject flat southern banks until that family is supplied.
-        assert cell(x, y + 1) not in GROUND_NAMES | {'VOID'}, \
-            f'water at {x},{y} needs a southern rock cap or a flat-bank family'
         north = cell(x, y - 1) != 'WATER'
         west = cell(x - 1, y) != 'WATER'
         east = cell(x + 1, y) != 'WATER'
@@ -64,4 +60,15 @@ class CaveWaterBrush:
         ]
         ground = [self.components[name][q] for q, name in enumerate(names)]
         bank = [self.components[name][q + 4] for q, name in enumerate(names)]
+        # Raised rock provides its own southern cap. Flat land needs a bank
+        # inside this water cell; mirror only the foreground, leaving animated
+        # water at its original orientation and native hardware destination.
+        south = cell(x, y + 1) in GROUND_NAMES | {'VOID'}
+        for q, side, corner, tip, dx in ((2, west, 'northwest', 'northwest_tip', -1),
+                                         (3, east, 'northeast', 'northeast_tip', 1)):
+            diagonal = cell(x + dx, y + 1) in GROUND_NAMES | {'VOID'}
+            name = (corner if side else 'north') if south else tip if not side and diagonal else None
+            if name:
+                ground[q] = self.components['water'][q]
+                bank[q] = self.components[name][q - 2 + 4] ^ 2048
         return self.ts.add_metatile(ground + bank, 1 << 29)

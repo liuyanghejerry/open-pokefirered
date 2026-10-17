@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real model binds saved 32x48 nine-frame art; exact original pixels/palette and all NPC/event fields except selected graphics ID preserved. No pre-save writes. Preview retains full dimensions; runtime verified separately.",
+  "revalidated_result": true,
+  "validation_note": "Original worker finished successfully; verifier failed on a module import after isolated save. Fixed verifier revalidated the exact existing model plan in a fresh isolated copy without regeneration."
+}

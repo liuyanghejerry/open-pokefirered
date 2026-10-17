@@ -1,0 +1,27 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),{execFileSync}=require('node:child_process');
+(async()=>{const browser=await chromium.launch();let saved=null;const errors=[];try{
+const page=await browser.newPage({viewport:{width:1500,height:1000}});page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/api/studio/assets',r=>r.fulfill({json:{tilesets:saved?[{id:saved.id,name:saved.name}]:[]}}));
+await page.route('**/api/studio/asset?*',r=>saved?r.fulfill({json:{value:saved,revision:'fixture'}}):r.fulfill({status:404,json:{error:'not saved'}}));
+await page.route('**/api/studio/save-asset',r=>{saved=r.request().postDataJSON().value;execFileSync('python3',['-c',"import sys,json;sys.path.insert(0,'firered/tools');import studio_assets;studio_assets.validate(json.load(sys.stdin))"],{input:JSON.stringify(saved)});return r.fulfill({json:{revision:'fixture'}});});
+const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.pixel.v1.'+document.querySelector('#px-bundles').value))?.value);
+await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8081')+'/studio/');await page.getByRole('button',{name:'像素素材',exact:true}).click();
+await page.locator('#px-title summary').click();await page.locator('#px-title-slot').selectOption('logo');await page.locator('#px-copy-title').click();
+await page.waitForFunction(()=>document.querySelector('#px-info').textContent.includes('title_layer_0'));
+const layers=(await draft()).source_resource.prefab_layers;assert(layers.length>1);
+await page.locator('#px-title-original-stack').click();assert.deepEqual((await draft()).title_layers.logo,layers);
+const preview=await page.locator('#px-title-preview').evaluate(c=>c.toDataURL());
+await page.locator('#px-title-stack li').first().getByRole('button',{name:'上移',exact:true}).click();
+const swapped=[...layers];[swapped[0],swapped[1]]=[swapped[1],swapped[0]];assert.deepEqual((await draft()).title_layers.logo,swapped);
+await page.locator('#px-undo').click();assert.deepEqual((await draft()).title_layers.logo,layers);assert.equal(await page.locator('#px-title-preview').evaluate(c=>c.toDataURL()),preview);
+await page.locator('#px-remove-item').click();assert.equal((await draft()).prefabs.length,layers.length);
+await page.locator('#px-width').fill('15');await page.locator('#px-resize').click();assert.equal((await draft()).prefabs[0].width,16);
+await page.locator('#px-title-stack li').first().getByRole('button',{name:'移除',exact:true}).click();assert.equal((await draft()).title_layers.logo.length,layers.length-1);
+await page.locator('#px-undo').click();assert.deepEqual((await draft()).title_layers.logo,layers);
+await page.locator('#px-save').click();await page.waitForFunction(()=>document.querySelector('#px-dirty').textContent==='已保存');assert.deepEqual(saved.title_layers.logo,layers);
+await page.reload();await page.getByRole('button',{name:'像素素材',exact:true}).click();await page.locator('#px-title summary').click();await page.locator('#px-title-slot').selectOption('logo');await page.waitForFunction(()=>document.querySelectorAll('#px-title-stack li').length>1);
+assert.equal(await page.locator('#px-title-preview').evaluate(c=>c.toDataURL()),preview);
+await page.locator('#px-unbind-title').click();assert.deepEqual((await draft()).title_layers,{});await page.locator('#px-undo').click();assert.equal(await draft(),undefined);assert.equal(await page.locator('#px-title-stack li').count(),layers.length);assert.equal(await page.locator('#px-dirty').textContent(),'已保存');
+await page.locator('#px-title-preview').scrollIntoViewIfNeeded();const out='firered/examples/studio-title-art/browser';fs.mkdirSync(out,{recursive:true});await page.screenshot({path:out+'/editor.png'});
+assert.deepEqual(errors,[]);fs.writeFileSync(out+'/report.json',JSON.stringify({passed:true,layers:layers.length,errors,scope:'Real backend native copy preview; manual ordered binding, composite preview, deletion/resize protection, undo, validated mocked save, reload, unbind. User assets unchanged.'},null,2));console.log('Title art browser passed.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "real_codex_generation": false,
+  "codex_connected": true,
+  "tool_live": true,
+  "checks": [
+    "Three isolated building tests: create/preview/save, single door/source attributes/outside preservation, invalid regions and pending event protection",
+    "Ten existing content tests passed after fixture added read-only crate registry",
+    "Viewed native-pixel preview from shared editor building function"
+  ],
+  "limitations": [
+    "Tool is callable by Codex; this case uses a hand-authored tool plan, not a fresh model-generated proposal",
+    "No automatic indoor map or warp creation; explicit warp.connect still required",
+    "No claim of finished architectural art quality"
+  ]
+}

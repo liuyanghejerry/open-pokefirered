@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "model_called": false,
+  "scope": "Real API partial native item save rebases unchanged pending sibling without committing it; reload resumes only sibling and saves it without revision conflict.",
+  "source_assets_unchanged": true
+}

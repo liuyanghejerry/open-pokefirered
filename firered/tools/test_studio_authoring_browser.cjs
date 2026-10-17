@@ -7,7 +7,7 @@ const fs=require('node:fs');
  const openMap=async()=>{await page.getByRole('button',{name:'地图制作',exact:true}).click();await page.locator('#search').fill('PalletTown');await page.getByRole('button',{name:'PalletTown',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#map').width===384);await page.locator('#zoom').selectOption('1');};
  const rect=async(x0,y0,x1,y1)=>{const b=await page.locator('#map').boundingBox();await page.mouse.move(b.x+x0*16+8,b.y+y0*16+8);await page.mouse.down();await page.mouse.move(b.x+x1*16+8,b.y+y1*16+8,{steps:5});await page.mouse.up();};
  try{
-  await page.goto('http://127.0.0.1:8080/studio/');await openMap();
+  await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8080')+'/studio/');await openMap();
   const expanded=await page.locator('.map-scroll').boundingBox();assert(expanded.y<220,'canvas remains near top');
   await page.locator('#toggle-nav').click();assert.equal(await page.locator('#activities').isVisible(),false);await page.locator('#toggle-browser').click();assert.equal(await page.locator('#browser').isVisible(),false);
   const collapsed=await page.locator('.map-scroll').boundingBox();assert(collapsed.width>expanded.width+300);

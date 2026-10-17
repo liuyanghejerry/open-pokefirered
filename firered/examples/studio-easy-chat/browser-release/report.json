@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Native and actual Codex four-group draft apply/undo/save/reload; phrase editing/undo/redo/append/hide and visibility; invalid width preserves source; manual group creation with recoverable draft and saved reload."
+}

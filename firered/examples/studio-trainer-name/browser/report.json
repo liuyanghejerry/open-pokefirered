@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "scope": "Real isolated HTTP service: trainer display name save/reload with ID disabled and all other fields preserved; no response mocks"
+}

@@ -1,0 +1,24 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Twelve native mail stationery art slots: manual and AI copy/refine/bind, validated save and actual mail renderer",
+  "templates": 12,
+  "actual_codex_operations": 36,
+  "ai_evidence": "actual-ai/report.json",
+  "runtime_evidence": "runtime/report.json",
+  "manual_ui_evidence": "manual-ui/report.json",
+  "catalog_ui_evidence": "catalog-ui/report.json",
+  "main_readonly_evidence": "main-smoke.json",
+  "current_build_evidence": "current-build/report.json",
+  "backend_tests": 11,
+  "native_mail_regression_tests": 14,
+  "full_frame_comparisons": 72,
+  "source_assets_unchanged": true,
+  "wasm_sha256": "306051d526b6f231e5d7e112ae4982e81014eebd10fda156e20941e091cb042e",
+  "limits": [
+    "Existing twelve MAIL identities only; no new stationery item type in this stage",
+    "Mail words, ink colors, sender/icon positions and gender backdrop keep their existing behavior; not authorable through these picture slots",
+    "Runtime proof uses saved actual Codex recolor/bind output and actual MailScreen drawing; not exhaustive bag/party/PC interactive story replay",
+    "Current main preview uses original game assets; diagnostic recolors were saved only in owned disposable projects"
+  ]
+}

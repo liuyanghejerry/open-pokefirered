@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Live isolated backend, no API mocks. Actual Codex full scene apply/open/undo/reapply/save with pending NPC choices; persisted point edit and undo/redo; map-to-heal navigation; manual new heal point and entry activation grouped save; refresh restores authored fields."
+}

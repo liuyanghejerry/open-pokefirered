@@ -1,0 +1,13 @@
+{"red":3084,"green":0,"calls":1}
+AssertionError [ERR_ASSERTION]: late old request must not replace current preview
+
+3084 !== 0
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_region_preview_cache.cjs:25:44 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 3084,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

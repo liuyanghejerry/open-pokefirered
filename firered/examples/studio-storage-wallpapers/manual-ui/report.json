@@ -1,0 +1,12 @@
+{
+  "complete": true,
+  "templates": 16,
+  "real_http_save": true,
+  "all_templates_save_reload_preview_exact": true,
+  "manual_palette_undo_redo": true,
+  "bound_layer_delete_protected": true,
+  "transparent_borders": true,
+  "unbind_save_reload_rebind": true,
+  "errors": [],
+  "source_assets_unchanged": true
+}

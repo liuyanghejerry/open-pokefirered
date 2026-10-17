@@ -1,0 +1,28 @@
+{
+  "complete": true,
+  "implemented": [
+    "learn_move 32-tile background and 32x32 layout",
+    "learn_move_sprites 12-tile arrow sheet",
+    "menu_info 256-tile two-palette labels",
+    "shared manual/AI copy and binding",
+    "runtime native fallback and scroll indicator override",
+    "opaque background index zero, transparent arrows and labels"
+  ],
+  "verified": [
+    "7 UI bank backend tests passed across all slots",
+    "366 firered-data tests passed",
+    "pixel-tools JavaScript syntax check passed",
+    "Actual Codex nine-operation proposal saved unchanged in isolation",
+    "Browser copy/bind/palette-zero/edit protection/undo/validated mock save/reload; contextual controls inspected",
+    "Actual renderer full background, both arrow frames and full info sheet with both palettes compared pixelwise; full screen inspected",
+    "Latest local WASM startup, movement, checkpoint refresh and no browser errors"
+  ],
+  "pending": [],
+  "scope": "Move-relearner background, scroll-indicator and shared menu-info art editing; native dynamic positioning and menu behavior retained.",
+  "evidence": {
+    "ai": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json"
+  }
+}

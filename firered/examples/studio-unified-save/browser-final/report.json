@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "model_called": false,
+  "errors": [],
+  "scope": "AI proposal transport fixture: manual pixel save acknowledges partial group, reload retains only remaining world map, manual region save clears proposal/job; in-flight pixel changes/reload/save preserve final color.",
+  "source_assets_unchanged": true
+}

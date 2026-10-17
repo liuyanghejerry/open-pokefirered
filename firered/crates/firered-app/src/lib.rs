@@ -36,7 +36,7 @@ pub mod sprite_anim;
 pub mod storage;
 pub mod summary;
 pub mod title;
-#[cfg(feature = "audio")]
+#[cfg(any(feature = "audio", feature = "web-audio"))]
 pub mod audio;
 
 #[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]

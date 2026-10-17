@@ -1,0 +1,10 @@
+{
+  "complete": true,
+  "backend_tests": 4,
+  "scope": "Native party/summary tile banks, palettes, real AI unchanged save, actual background rendering, browser full-layout previews and click-to-select. Native layout positions retained.",
+  "remaining": [],
+  "browser": "browser/report.json",
+  "actual_ai": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "current_build": "current-build/report.json"
+}

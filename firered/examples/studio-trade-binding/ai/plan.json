@@ -1,0 +1,14 @@
+{
+  "summary": "新建一次性交换脚本 Studio_AI_Trade，使用交换编号 8。",
+  "operations": [
+    {
+      "tool": "script.trade",
+      "target": "Studio_AI_Trade",
+      "args_json": "{\"trade\":8,\"question\":\"Trade_Text_DoYouHaveMonWouldYouTradeForMon\",\"thanks\":\"Trade_Text_Thanks\",\"after\":\"Trade_Text_HasTradedMonGrownStronger\",\"declined\":\"Trade_Text_WellIfYouDontWantTo\",\"wrong\":\"Trade_Text_ThisIsntMon\"}"
+    }
+  ],
+  "notes": [
+    "已读取确认交换记录 8 和五条文本均存在，Studio_AI_Trade 尚不存在。",
+    "仅提出此脚本操作，不修改 NPC 或交换数据，未写入文件。"
+  ]
+}

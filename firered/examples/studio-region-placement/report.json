@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Unplaced-map UI and independent region.place, native-preserving membership edits, current-draft dependency promotion, clear cross-region focus including hidden interiors, and workspace save.",
+  "verification": {
+    "backend_placement_tests": 5,
+    "connect_regression_tests": 1,
+    "content_regression_tests": 11,
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "stale_requests": "cache.log",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Placement does not create runtime connections, warps, flight destinations or player atlas bindings.",
+    "Pending new map/NPC/simple dialogue dependencies verified; arbitrary story and custom mechanism dependency graphs remain outside this scope.",
+    "Whole-game authoring remains incomplete."
+  ]
+}

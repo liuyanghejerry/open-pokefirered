@@ -144,19 +144,7 @@ impl EasyChat {
     /// / MOVE 1 / MOVE 2 after the league, POKéMON2 with the National Dex.
     pub fn new(seen: &[String], game_clear: bool, national_dex: bool) -> Self {
         let db = ec::WordDb::shared();
-        let mut groups = Vec::new();
-        if !seen.is_empty() {
-            groups.push(0);
-        }
-        groups.extend(1..=16);
-        if game_clear {
-            for id in ["EVENTS", "MOVE_1", "MOVE_2"] {
-                groups.push(db.groups().iter().position(|g| g.id == id).expect(id));
-            }
-        }
-        if national_dex {
-            groups.push(db.groups().iter().position(|g| g.id == "POKEMON2").expect("POKEMON2"));
-        }
+        let groups = db.groups().iter().enumerate().filter(|(_,g)| g.visible(!seen.is_empty(),game_clear,national_dex)).map(|(i,_)|i).collect();
         Self {
             count: 9,
             fields: [None; 9],
@@ -201,11 +189,7 @@ impl EasyChat {
     }
 
     fn find_word(&self, word: &str) -> Option<(usize, usize)> {
-        ec::WordDb::shared()
-            .groups()
-            .iter()
-            .enumerate()
-            .find_map(|(gi, g)| g.words.iter().position(|w| w == word).map(|wi| (gi, wi)))
+        ec::WordDb::shared().find_word(word)
     }
 
     /// The main grid's row count for this screen's field count — the ROM's
@@ -240,11 +224,9 @@ impl EasyChat {
     /// has been seen (`EasyChat_GetNumWordsInGroup`).
     fn group_words(&self, gi: usize) -> Vec<String> {
         let group = &ec::WordDb::shared().groups()[gi];
-        let mut words = group.words.clone();
-        if group.id == "POKEMON" || group.id == "POKEMON2" {
-            words.retain(|w| self.seen.contains(w));
-        }
-        words
+        group.words.iter().enumerate().filter(|(i,w)| {
+            !group.hidden_words.contains(i) && (!(group.id=="POKEMON"||group.id=="POKEMON2") || self.seen.contains(group.native_words.get(*i).unwrap_or(w)))
+        }).map(|(_,w)|w.clone()).collect()
     }
 
     /// The words as the screen stores them (`CommitECWords`): one entry per
@@ -694,6 +676,19 @@ fn blit(fb: &mut FrameBuffer, sheet: &[u8], sheet_w: usize, w: usize, h: usize,
     }
 }
 
+// PrintECFields / ECInterfaceCmd_02 advance by glyph widths plus CLEAR 17 pixels.
+fn field_x(chat: &EasyChat, col: i32, row: i32) -> i32 {
+    let mut x=FRAME_LEFT*8+17;
+    for c in 0..col {
+        let width=match chat.field_text((row*COLUMNS+c) as usize) {
+            Some(text)=>text_width(text),
+            None=>7*firered_data::LatinFont::width(0x09) as i32,
+        };
+        x+=width+17;
+    }
+    x
+}
+
 /// The screen: chrome, windows, frame, menus and the bottom box.
 pub fn draw(fb: &mut FrameBuffer, chat: &EasyChat) {
     let db = ec::WordDb::shared();
@@ -720,10 +715,10 @@ pub fn draw(fb: &mut FrameBuffer, chat: &EasyChat) {
                     break;
                 }
                 let word = chat.field_text(index);
-                // `PrintECFields` prints a row at the window's (0, row * 16 + 2);
-                // `sText_Clear17` = {CLEAR 17} puts the second word at x 17*8.
-                let x = rect.0 + col * 17 * 8;
-                let y = rect.1 + row * 16 + 2;
+                // PrintECFields starts each row with a 17-pixel clear, then
+                // appends each word and another 17-pixel clear.
+                let x = field_x(chat,col,row);
+                let y = rect.1 + row * 16;
                 match word {
                     Some(word) => {
                         battle::draw_text_shadow_ls(fb, x, y, word, ink, shadow, 0);
@@ -738,11 +733,11 @@ pub fn draw(fb: &mut FrameBuffer, chat: &EasyChat) {
                 }
             }
         }
-        // The ▶ on the current field: `sSpriteTemplate_TriangleCursor` at
-        // (left * 8 + 13, (top + 1 + row) * 8 + 1), one row per field row.
+        // ECInterfaceCmd_02 puts the 8x8 cursor centre four pixels before
+        // the word, with a 16-pixel row pitch.
         if chat.stage == Stage::Field {
-            let (cx, cy) = (FRAME_LEFT * 8 + 13, (FRAME_TOP + 1 + chat.main_row) * 8 + 1);
-            blit(fb, ec::cursor_triangle(), 8, 8, 8, (0, 0), (cx, cy));
+            let (cx, cy) = (field_x(chat,chat.main_col,chat.main_row)-4, (FRAME_TOP + 1 + chat.main_row*2) * 8 + 1);
+            blit(fb, ec::cursor_triangle(), 8, 8, 8, (0, 0), (cx-4, cy-4));
         }
         // The footer window (4, 11) with "DEL. ALL / CANCEL / OK".
         fill(fb, FOOTER_RECT, white);
@@ -1051,13 +1046,13 @@ mod tests {
         draw(&mut fb, &chat);
         // The field window (24, 0) 192x80 is palette 11's white; the chrome
         // outside it is the pale grid (`window.png`'s own colours).
-        assert_eq!(at(&fb, 120, 40), [255, 255, 255], "the field box");
+        assert_eq!(at(&fb, 190, 40), [255, 255, 255], "the field box beyond the word slots");
         assert_ne!(at(&fb, 120, 100), [255, 255, 255], "the chrome below it");
         // The frame's ring: the left edge tile at x = (left - 1) * 8 = 16 is
         // the orange frame art, the middle tile (index 0) is transparent.
         let ring = at(&fb, 17, 4);
         assert!(ring[0] > 200 && ring[1] > 90 && ring[1] < 200, "the orange frame: {ring:?}");
-        assert_eq!(at(&fb, 100, 4), [255, 255, 255], "the frame's middle is clear");
+        assert_eq!(at(&fb, 190, 4), [255, 255, 255], "the frame stays clear after both underscore fields");
         // The footer (32, 88) 192x16 with its three labels at the ROM's tabs.
         assert_eq!(at(&fb, 40, 92), [255, 255, 255], "the footer window");
         // The instruction box (4, 15) 22x4 = (32, 120): the user frame's own

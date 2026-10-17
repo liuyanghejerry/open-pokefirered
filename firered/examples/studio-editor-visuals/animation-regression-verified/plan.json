@@ -1,0 +1,15 @@
+{
+  "summary": "将当前未保存 TACKLE 动画的首个 delay 从 11 增至 14 帧。",
+  "operations": [
+    {
+      "tool": "animation.program",
+      "target": "TACKLE",
+      "args_json": "{\"enabled\":true,\"entry\":\"Move_TACKLE\",\"labels\":{\"Move_TACKLE\":[[\"loadspritegfx\",10135],[\"monbg\",1],[\"setalpha\",12,8],[\"createsprite\",\"gHorizontalLungeSpriteTemplate\",0,2,4,4],[\"delay\",14],[\"createsprite\",\"gBasicHitSplatSpriteTemplate\",0,2,0,0,1,2],[\"createvisualtask\",\"AnimTask_ShakeMon\",2,1,3,0,6,1],[\"playsewithpan\",132,63],[\"waitforvisualfinish\"],[\"clearmonbg\",1],[\"blendoff\"],[\"end\"]]}}"
+    }
+  ],
+  "notes": [
+    "拼图左侧宝可梦呈亮青色实心方块，右侧呈亮洋红色实心方块，没有可辨识的身体轮廓或五官；它们是当前草稿占位图，并非完成的美术。",
+    "第 17 帧右侧方块上可见浅色星状命中特效。采样静帧不能证明完整运动或音效表现。",
+    "仅修改首个 delay，保留其余脚本及所有素材草稿；方案尚未应用，未保存、构建或生成修改后预览。"
+  ]
+}

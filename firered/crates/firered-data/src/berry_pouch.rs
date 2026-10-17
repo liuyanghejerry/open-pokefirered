@@ -11,13 +11,13 @@ const POUCH: &[u8] = include_bytes!("../../../assets/berry_pouch/pouch.bin");
 /// The screen's 240x160 background as RGBA (the ROM's own tilemap composed
 /// through its palette).
 pub fn bg() -> &'static [u8] {
-    BG
+    crate::studio_screen_art::layer("berry_pouch_bg").unwrap_or(BG)
 }
 
 /// The pouch sprite (`CreateBerryPouchSprite`: a 64x64 4bpp sprite created at
 /// (40, 76)) as RGBA, index 0 transparent.
 pub fn pouch() -> &'static [u8] {
-    POUCH
+    crate::studio_screen_art::layer("berry_pouch_sprite").unwrap_or(POUCH)
 }
 
 #[cfg(test)]

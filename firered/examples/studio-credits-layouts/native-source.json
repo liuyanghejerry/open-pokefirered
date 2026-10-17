@@ -1,0 +1,34 @@
+{
+  "source": "https://github.com/pret/pokefirered/blob/master/src/credits.c",
+  "affine_map": {
+    "width": 32,
+    "height": 32,
+    "entry_bytes": 1
+  },
+  "logical_circle": {
+    "width": 160,
+    "height": 160,
+    "crop": [
+      48,
+      48,
+      208,
+      208
+    ]
+  },
+  "ground": {
+    "frame_width": 64,
+    "frame_height": 32,
+    "frames": 8,
+    "native_frame_ticks": 8,
+    "character_center_to_ground_center_y": 38
+  },
+  "source_sha256": {
+    "ground_grass.png": "ebbdf4d54e127ba95692575e2b4f135c698768256b58e2b4b0fd8b6e5d5361ad",
+    "ground_dirt.png": "6cd87be20ba17136f738d3fbb7c9a1ce3ce42bbbffb51e44b8e8eb87b3107494",
+    "ground_city.png": "389cdb3126c53a1f4a0ea8a96d682550630d2e81009f1d18678e7eb1d7db0fd3",
+    "circle.png": "b232866ed3fe73305992541e39e552771218b587e0d05197434adfa946ad3ee9",
+    "credits.c": "96690b500af63cc588b2ca8060f4af5b1a69a99797870099831d77a32027af25",
+    "white_circle.png": "df36323fe8d30e7b30ad1eb5f7a2f6fe1cd135d875ad08d9d1c30b2bc29e9ddf",
+    "white_circle.bin": "f26c740879c588d603826c73cc503d3bba3d1171303df7aeca2c9f143d60ceb9"
+  }
+}

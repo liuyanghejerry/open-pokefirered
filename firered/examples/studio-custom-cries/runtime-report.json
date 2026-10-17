@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual saved imports compiled into engine: map music and sound bus identity; native mixer PCM channel samples, sample rate, one-shot completion and music intro loop; imported cry binding for native and new species and actual cry mixer playback. Browser game audio output is not covered."
+}

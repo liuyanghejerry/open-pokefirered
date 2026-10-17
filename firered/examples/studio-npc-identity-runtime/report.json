@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Stable explicit IDs load from isolated authored assets and survive runtime list deletion/reordering; name, numeric and variable references agree; dialogue and save/reload work; native guard numbering remains compatible. Editor deletion is not covered.",
+  "npc_identity": true
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker creates one shop stock and script and binds existing NPC; no pre-save writes; unchanged batch saves, other NPCs/warps/default stock unchanged. Runtime purchase verified separately."
+}

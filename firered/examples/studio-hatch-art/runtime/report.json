@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged actual Codex hatch-art save: native indices/palettes/full layout, both scene background renderers with flips, independent egg/shard frames and palettes, actual egg-step hatch through prompt/decline/return. NPC dialogue smoke retained.",
+  "hatch_art": true,
+  "supplied_plan": "firered/examples/studio-hatch-art/ai/result.json"
+}

@@ -1,0 +1,91 @@
+{
+  "complete": true,
+  "scope": "17 dynamic battle source groups: 13 element strips, two avatar back sheets, two indexed color banks. Manual editing and actual Codex integration verified; not whole-game completion.",
+  "evidence": [
+    "ai/report.json",
+    "browser/report.json",
+    "runtime-v3/report.json",
+    "current-build-v3/report.json"
+  ],
+  "real_codex": {
+    "operations": 52,
+    "original_proposal_saved": true,
+    "both_message_color_banks_edited": true
+  },
+  "backend": {
+    "icon_tests": 4,
+    "tile_palette_tests": 7,
+    "catalog_tests": 5,
+    "catalog_entries": 80,
+    "rust_decoders": 2
+  },
+  "native_regression": {
+    "battle_passed": 595,
+    "battle_ignored": 3,
+    "log": "../../target/dynamic-art-native-v3.log",
+    "additional_status_tests_passed": 20,
+    "additional_status_log": "../../target/dynamic-art-status.log"
+  },
+  "saved_art_runtime": {
+    "passed": 8,
+    "checks": [
+      "All 13 element strips and native frame positions",
+      "Both five-frame avatar sheets",
+      "All 16 healthbox and 32 message color indices",
+      "Nine HP threshold/fill cases and all 65 EXP pixel fills",
+      "Single/double actual HP and status pixels, saved text ink",
+      "All five avatar throw poses through real single-battle renderer",
+      "Wild/Safari/trainer entry copies saved avatar gender",
+      "Caught marker shown in healthy wild encounter, suppressed for trainer/status",
+      "Dialogue smoke retained"
+    ]
+  },
+  "fixes": [
+    {
+      "problem": "Battle back renderer always selected Red",
+      "change": "Single battle carries player_female from field entry and selects Red/Leaf sheet."
+    },
+    {
+      "problem": "HP text overwrote final status tile",
+      "change": "Opponent single and both double healthboxes use left-border element while status is active. Native tests now check all three status tiles, including all four double slots."
+    },
+    {
+      "problem": "Copied caught-marker art had no normal battle consumer",
+      "change": "Healthy already-caught wild opponents display it at native healthbar subsprite position. Trainer encounters and status badges suppress it."
+    }
+  ],
+  "native_reference": "https://github.com/pret/pokefirered/blob/master/src/battle_interface.c#L1483",
+  "visual_review": [
+    "browser/editor.png",
+    "runtime-v2/single-hp-20.png",
+    "runtime-v2/double.png",
+    "runtime-v2/back-red-0.png",
+    "runtime-v2/back-red-4.png",
+    "runtime-v2/back-leaf-0.png",
+    "runtime-v2/back-leaf-4.png",
+    "runtime-v3/back-red-1.png",
+    "runtime-v3/back-red-2.png",
+    "runtime-v3/back-red-3.png",
+    "runtime-v3/back-leaf-1.png",
+    "runtime-v3/back-leaf-2.png",
+    "runtime-v3/back-leaf-3.png",
+    "runtime-v3/single-caught.png",
+    "current-build-v3/firered-boot.png",
+    "current-build-v3/johto-preview.png"
+  ],
+  "failed_attempts": [
+    {
+      "file": "runtime/report.json",
+      "finding": "Exact status strip checks exposed pre-existing HP-label overlap in single/double renderers. Fixed original behavior; unchanged actual Codex proposal passes runtime-v2 and runtime-v3."
+    }
+  ],
+  "limits": [
+    "Palette color cards are reference tiles; only their indexed palettes are consumed by game.",
+    "Indexed text palettes do not automatically recolor independently copied RGBA frame/background/bar artwork.",
+    "Double-battle avatar back intro flow not verified.",
+    "Move-animation background resources still lack authoring; 27 source views inventoried separately.",
+    "Controlled-state engine rendering, not exhaustive interactive whole-game playthrough.",
+    "Browser asset saves mocked with real schema validation; actual AI proposal saved/compiled in disposable project.",
+    "No deployment."
+  ]
+}

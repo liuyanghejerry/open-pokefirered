@@ -1,0 +1,21 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Initial persistent story flags and variables in NEW GAME configuration: manual and actual Codex authoring, guarded identity/lifetime/value/legacy handling, pre-entry application, native dex/starter mirrors, saved progress preservation.",
+  "verification": {
+    "backend_tests": 10,
+    "common_content_tests": 11,
+    "native_intro_tests": 1,
+    "isolated_runtime_tests": 7,
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime-verified/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Native variable choices cover references in packaged scripts, not every unused ROM constant.",
+    "Temporary/special initial variables are rejected; story state does not synthesize every prerequisite or gift sequence.",
+    "Full game content authoring and arbitrary script parity remain unproven."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "runtime": "runtime/report.json",
+  "native_regression": "native-regression.log",
+  "build": "build-report.json",
+  "scope": "Existing record.patch changes native starter gift to Pikachu Lv9; actual choice/gift/nickname-decline/rival-release run. GetStarterSpecies returns original Pikachu after save/load and evolution. Native choice branch identity preserved and original Bulbasaur choice test passes.",
+  "limits": "No dedicated starter UI added. Existing script editor and AI record.patch remain the authoring path; confirmation text and rival parties require separate edits. Legacy saves without captured identity use native choice fallback."
+}

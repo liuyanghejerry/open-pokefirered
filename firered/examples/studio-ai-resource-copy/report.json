@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "copy_native_resource": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual Codex reads a native trainer portrait, copies it into an independent pixel bundle, creates/binds a trainer and patches reward in one unchanged isolated save. Source project unchanged. Separate backend test compares visible pixels exactly; this model output has no additional battle run."
+}

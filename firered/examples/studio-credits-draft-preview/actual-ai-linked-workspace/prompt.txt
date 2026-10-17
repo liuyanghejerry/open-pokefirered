@@ -1,0 +1,1 @@
+请看附上的片尾预览图（第3条指令，第5帧）。这是尚未保存的新地图、新宝可梦、独立换色图片和职员页组成的草稿组。仅提出两个 record.patch：1、target=credits-timeline:overview，path=["commands",2,"x"]，value=100，把图中角色向左移动；2、target=credits:overview，path=["pages",42,"names"]，value="\nBOB"。保留其余分镜、图片颜色绑定、地图和宝可梦全部数据。不要写文件，只给可审阅方案。notes简述附图的角色颜色和背景。

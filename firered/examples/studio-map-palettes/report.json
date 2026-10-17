@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 9,
+  "actual_codex": "actual-ai-v2/report.json",
+  "browser": "browser-v2/report.json",
+  "runtime": [
+    "runtime-v2/report.json",
+    "runtime-manual/report.json"
+  ],
+  "main": "main-readonly.json",
+  "scope": "Per-map native palette authoring, partial AI patch/restore, manual13-bank16-index palette dialog with transparent0 protected, ordinary/source preview and save/export; native banks reserved during custom snapshot compilation, material signatures and other maps unchanged. Effective pending map colors copied into independent pixel assets.",
+  "evidence": [
+    "backend-final.log",
+    "new-map.log",
+    "actual-ai-v2/result.json",
+    "actual-ai-v2/report.json",
+    "browser-v2/report.json",
+    "browser-v2/normal-manual-palette.png",
+    "browser-v2/source-manual-palette.png",
+    "runtime-v2/report.json",
+    "runtime-manual/report.json",
+    "main-readonly.json",
+    "main-local-palette.png",
+    "build-final.log",
+    "current-smoke/report.json",
+    "restart.json"
+  ],
+  "limits": [
+    "Map-local native colors only; no new palette-animation slot or color keyframe choreography.",
+    "RGB edits retain indexed pixels/alpha/native cadence; NPC sprite palettes remain separate.",
+    "Mounted assets retain owned snapshots and normal hardware/palette budget/remapping rules.",
+    "Native verification uses full static map pixels plus80 index-animation ticks per map, not complete original story/night/transition parity.",
+    "No formal content save, player-save changes, commit, push or deployment."
+  ],
+  "verification_notes": [
+    "Initial ordinary diagnostic patched unused grass colors1/2; retained as metadata/runtime control only. Actual-ai-v2 patches visibly used grass13/14 and source rock1/2; browser-v2 and runtime-v2 are authoritative for visible changes.",
+    "The initial cave unit bank0 was unused in its rock pixels; corrected fixture to native rock bank8.",
+    "Final manual follow-up keeps manual grass color13 and restores source cave original palette; separately compiled to check stale derived override removal."
+  ]
+}

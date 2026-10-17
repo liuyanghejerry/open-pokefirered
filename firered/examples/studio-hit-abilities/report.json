@@ -1,0 +1,47 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Editor, AI and saved single/double runtime for immediate damage taken/dealt self-stat ability triggers.",
+  "evidence": {
+    "backend": {
+      "log": "backend.log",
+      "tests": 13
+    },
+    "data": {
+      "log": "data.log",
+      "tests": 5
+    },
+    "actual_codex": "ai-final/report.json",
+    "browser": "browser-final/report.json",
+    "compiled_actual_plan": {
+      "report": "runtime-delivery/report.json",
+      "tests": 9,
+      "source_assets_unchanged": true
+    },
+    "expanded_regression": {
+      "log": "battle-regression.log",
+      "passed": 672,
+      "failed": 0,
+      "ignored": 3
+    },
+    "fresh_local_build": "current-build/report.json"
+  },
+  "fixes": [
+    "New on_damage_taken/on_damage_dealt schema, manual optional lists, live AI tools and single/double per-hit dispatch.",
+    "Double FALSE_SWIPE clamps body HP at 1 while substitute still absorbs full hit; permanent native regression.",
+    "Duplicate no-op ability field changes no longer create extra undo entries."
+  ],
+  "visual_review": [
+    "browser-final/saved-hit-ability.png: both hook lists and parameters visible and readable.",
+    "current-build/johto-preview.png: editor iframe map, character and active FPS.",
+    "current-build/firered-boot.png: FireRed title screen and active FPS."
+  ],
+  "remaining": [
+    "No arbitrary callbacks, probabilistic/contact/type-filtered hit actions.",
+    "Delayed attacks and separate HP pathways (residual, confusion, hazards, recoil, Pain Split) do not dispatch these hooks.",
+    "Complete battle timing/animation parity and whole-game content audit remain incomplete."
+  ],
+  "test_content_isolated": true,
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

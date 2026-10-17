@@ -1,0 +1,1 @@
+取消尚未保存的 LOCALID_LIVE_0。只使用一项 npc.remove，target=Custom_Live_Npc，args={"local_id":"LOCALID_LIVE_0"}。保留 LOCALID_LIVE_1 的 object_id=2、手工位置(10,6)、外观与对话；保留素材和脚本草稿。不要保存文件，只给可审阅方案。

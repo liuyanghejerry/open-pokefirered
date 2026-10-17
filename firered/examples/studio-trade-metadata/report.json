@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "backend_tests": 10,
+  "runtime": "runtime/report.json",
+  "browser": "browser/report.json",
+  "real_codex": "ai/report.json",
+  "summary": "summary/test.log",
+  "build": "build-report.json",
+  "scope": "Trade OT gender, five contest conditions and sheen reach received Mon. Save/load, old-save defaults, beauty evolution eligibility and identity/condition retention after evolution tested. Browser gender/sheen save+reload; actual Codex patches all three fields; summary OT red/blue screenshots reviewed.",
+  "limits": "Mail index remains read-only. Contest data preservation does not implement contests. Runtime invokes trade handlers, not complete NPC animation. Summary screenshot uses renderer fixture."
+}

@@ -45,6 +45,21 @@ pub struct Group {
     /// The selectable words, in the ROM's order (`EasyChat_GetNumWordsInGroup`
     /// caps them at `enabled_words`).
     pub words: Vec<String>,
+    #[serde(default)]
+    pub availability: Option<String>,
+    #[serde(default)]
+    pub hidden_words: Vec<usize>,
+    #[serde(skip)]
+    pub native_words: Vec<String>,
+    #[serde(skip)]
+    aliases: std::collections::BTreeMap<String, usize>,
+}
+
+impl Group {
+    pub fn visible(&self, seen: bool, league: bool, national: bool) -> bool {
+        let default = match self.id.as_str() { "POKEMON"=>"seen", "POKEMON2"=>"national", "EVENTS"|"MOVE_1"|"MOVE_2"=>"league", "TRENDY_SAYING"=>"hidden", _=>"always" };
+        match self.availability.as_deref().unwrap_or(default) { "always"=>true, "seen"=>seen, "league"=>league, "national"=>national, _=>false }
+    }
 }
 
 /// The word DB: every group of `sEasyChatGroups`, in its own order.
@@ -54,13 +69,35 @@ pub struct WordDb {
 
 impl WordDb {
     pub fn load() -> Self {
-        Self { groups: serde_json::from_str(WORDS).expect("easy_chat words parse") }
+        #[derive(serde::Deserialize)]
+        struct Edit { name: String, words: Vec<String>, availability: String, hidden_words: Vec<usize> }
+        #[derive(serde::Deserialize)]
+        struct Edits { groups: std::collections::BTreeMap<String, Edit>, aliases: std::collections::BTreeMap<String, std::collections::BTreeMap<String,usize>> }
+        let mut groups: Vec<Group> = serde_json::from_str(WORDS).expect("easy_chat words parse");
+        for g in &mut groups { g.native_words = g.words.clone(); }
+        let edits: Edits = serde_json::from_str(include_str!("../../../assets/editor/easy-chat.json")).expect("Studio Easy Chat edits");
+        for (id, edit) in edits.groups {
+            if let Some(g) = groups.iter_mut().find(|g| g.id == id) {
+                g.name=edit.name; g.words=edit.words; g.availability=Some(edit.availability); g.hidden_words=edit.hidden_words;
+                g.num_words=g.words.len(); g.enabled_words=g.words.len().saturating_sub(g.hidden_words.len());
+            } else {
+                let n=edit.words.len(); groups.push(Group { id, name:edit.name, num_words:n, enabled_words:n.saturating_sub(edit.hidden_words.len()), words:edit.words, availability:Some(edit.availability), hidden_words:edit.hidden_words, native_words:Vec::new(), aliases:Default::default() });
+            }
+        }
+        for g in &mut groups { g.aliases=edits.aliases.get(&g.id).cloned().unwrap_or_default(); }
+        Self { groups }
     }
 
     /// Process-wide instance (the screen has no other source).
     pub fn shared() -> &'static WordDb {
         static SHARED: std::sync::OnceLock<WordDb> = std::sync::OnceLock::new();
         SHARED.get_or_init(WordDb::load)
+    }
+
+    /// Old mail stores printed strings, so changed labels retain their original slot.
+    pub fn find_word(&self, word: &str) -> Option<(usize, usize)> {
+        self.groups.iter().enumerate().find_map(|(gi,g)| g.words.iter().position(|w| w==word).map(|wi|(gi,wi)))
+            .or_else(|| self.groups.iter().enumerate().find_map(|(gi,g)| g.aliases.get(word).copied().filter(|wi| *wi<g.words.len()).map(|wi|(gi,wi))))
     }
 
     pub fn groups(&self) -> &[Group] {
@@ -86,12 +123,15 @@ pub fn window() -> &'static [u8] {
 /// The port has the table's contents in the easy-chat MOVE groups
 /// (`sEasyChatGroup_Move_1/_2` are generated from the same names), so the
 /// lookup strips the separators from both sides and hands back the ROM's own
-/// spelling; an unknown identifier comes back unchanged.
+/// spelling; an unknown identifier comes back unchanged. A nonempty authored
+/// display override is checked first, without renaming identifiers or the word bank.
 pub fn move_display_name(identifier: &str) -> &str {
+    if let Some(display)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display.as_deref()).filter(|s|!s.is_empty()){return display;}
     static MAP: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let map = MAP.get_or_init(|| {
-        let db = WordDb::load();
+        // Printed phrase edits must not change native move identifier lookup.
+        let db = WordDb { groups:serde_json::from_str(WORDS).expect("native move names") };
         let mut map = std::collections::HashMap::new();
         for group in ["MOVE_1", "MOVE_2"] {
             for word in db.group(group).map(|g| g.words.as_slice()).unwrap_or(&[]) {

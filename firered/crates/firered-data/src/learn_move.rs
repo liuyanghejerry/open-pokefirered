@@ -11,17 +11,17 @@ const BG_MAP: &[u8] = include_bytes!("../../../assets/learn_move/bg_map.bin");
 
 /// The screen's 8x8 tile sheet as nibble bytes, row-major.
 pub fn tiles() -> &'static [u8] {
-    BG_TILES
+    crate::studio_ui_tiles::tiles("learn_move").unwrap_or(BG_TILES)
 }
 
 /// Its palette as RGBA (16 colours).
 pub fn palette() -> &'static [u8] {
-    BG_PAL
+    crate::studio_ui_tiles::palette("learn_move").unwrap_or(BG_PAL)
 }
 
 /// The screen's 32x32 u16 tilemap (little-endian entries).
 pub fn map() -> &'static [u8] {
-    BG_MAP
+    crate::studio_ui_tiles::layout("learn_move", "bg_map").unwrap_or(BG_MAP)
 }
 
 const SPRITE_TILES: &[u8] = include_bytes!("../../../assets/learn_move/sprite_tiles.bin");
@@ -31,19 +31,21 @@ const SPRITE_PAL: &[u8] = include_bytes!("../../../assets/learn_move/sprite_pal.
 /// graphics/learn_move/interface_sprites.png): 12 8x8 tiles, row-major
 /// nibbles.
 pub fn sprite_tiles() -> &'static [u8] {
-    SPRITE_TILES
+    crate::studio_ui_tiles::tiles("learn_move_sprites").unwrap_or(SPRITE_TILES)
 }
 
 /// Its palette as RGBA (`sLearnMoveInterfaceSpritesPalette`; the checkout has
 /// no `.gbapal`, so the picture's own palette stands in).
 pub fn sprite_palette() -> &'static [u8] {
-    SPRITE_PAL
+    crate::studio_ui_tiles::palette("learn_move_sprites").unwrap_or(SPRITE_PAL)
 }
 
 /// One of the list's two 16x8 scroll indicators as RGBA pixels
 /// (`sSpriteAnimTable_MoveRelearnerListMenuScrollIndicators`: the down arrow
 /// is the sheet's tiles 4-5, the up arrow its tiles 6-7).
 pub fn scroll_indicator(up: bool) -> Vec<u8> {
+    let tiles = sprite_tiles();
+    let palette = sprite_palette();
     let first = if up { 6 } else { 4 };
     let mut out = vec![0u8; 16 * 8 * 4];
     for row in 0..8usize {
@@ -51,16 +53,16 @@ pub fn scroll_indicator(up: bool) -> Vec<u8> {
             // A 16x8 sprite is two 8x8 tiles side by side.
             let tile = first + col / 8;
             let at = tile * 64 + row * 8 + col % 8;
-            let nibble = SPRITE_TILES[at] as usize;
+            let nibble = tiles[at] as usize;
             if nibble == 0 {
                 continue;
             }
             let o = (row * 16 + col) * 4;
             let p = nibble * 4;
             out[o..o + 4].copy_from_slice(&[
-                SPRITE_PAL[p],
-                SPRITE_PAL[p + 1],
-                SPRITE_PAL[p + 2],
+                palette[p],
+                palette[p + 1],
+                palette[p + 2],
                 255,
             ]);
         }
@@ -76,17 +78,17 @@ pub mod menu_info {
 
     /// menu_info.png's 8x8 tiles as nibble bytes (row-major, 4 tiles a row).
     pub fn tiles() -> &'static [u8] {
-        TILES
+        crate::studio_ui_tiles::tiles("menu_info").unwrap_or(TILES)
     }
 
     /// `gMenuInfoElements1_Pal` (the labels, RGBA).
     pub fn pal1() -> &'static [u8] {
-        PAL1
+        crate::studio_ui_tiles::palette("menu_info").map(|p| &p[..64]).unwrap_or(PAL1)
     }
 
     /// `gMenuInfoElements2_Pal` (the type chips, RGBA).
     pub fn pal2() -> &'static [u8] {
-        PAL2
+        crate::studio_ui_tiles::palette("menu_info").map(|p| &p[64..]).unwrap_or(PAL2)
     }
 }
 

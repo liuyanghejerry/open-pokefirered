@@ -1,0 +1,312 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "maps",
+      "id": "Custom_ShiftA",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 8,
+        "height": 8,
+        "blocks": [
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          27649,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12457,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12289,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new",
+      "before": null,
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADLUlEQVR4nO2coXLbQBgG/3QKDBsWMRsmrGY1a2EeoYWlZX2E0sDSsuYV+ggJqsNsKLELE4xZCzJSp21snyLPSMnuMs/c+jSjz/bd6Rsfff75/VcIlhe5A0+Oi14T6Y/T3xmAbVLuxeiP3z/a9xNwclzEbZ22vs65CP3x+nsDIM+b7DWAPE8MABwDAMcAwDEAcAwAnAcDsEz5+0z9p+23Adgm5b6Z/tP0/zoIWqYU8+LPMeG/r3MuQv9p+Z4EwnERCMcAwLEPAPftA8B9+wBw310AHBeBcAwAHAMAxwDAMQBwDAAc+wBw3z4A3LcPAPc9CYTjIhCOAYBjHwDu2weA+/YB4L67ADguAuEYADgGAI4BgGMA4BgAOPYB4L59ALhvHwDuexIIx0UgHAMAxz4A3LcPAPftA8B9dwFwXATCMQBwDAAcAwDHAMAxAHDsA8B9+wBw3z4A3PckEI6LQDgvh74AOufX97/R61UZERGpquIy1Q+O/VAcRzGdxunZLNarMk7PZvHjTb/HxPYBRuCvV2WkqoqL65utNz8i4jLVkaqqHd+Eps/89gFG4pf1XdZ7lvVdpKqKd+dvI1VV7/l3BuC2Tu3g5hlyl+fR+vv95tPclfWq3BuanPndBQzM7NtVRERcXN9kjV9MJrF4fdqGZvPlfa/53QUMTHMjF5PJIPMbgJFwtdkcdFwuBmAk+A0ApZhOOy0CF5NJpKqKYjo9yPwGYGAeczO7hmYXBmAEdL2Zzfjcs4Nd2AcY2D/ETewzv32AEfhdQ3CZ6v+cx87fBmBeFO3g5hlyl+fR+v38vjx2fk8CByZ9+hZXm839NnA2z5PKZesUXz/2mt/HwSOgufmz2aus8WXMY1EuDzK33wBw7APAffsAcN//B4D7rgHgeBQMxwDAMQBwDAAcAwDHAMCxDwD37QPAff8fAO57EgjHRSAcAwDHPgDctw8A9+0DwH13AXBcBMIxAHAMABwDAMcAwDEAcOwDwH37AHDfPgDc9yQQjotAOAYAjn0AuG8fAO7bB4D77gLguAiEYwDgGAA4BgCOAYBjAODYB4D79gHgvn0AuO9JIBwXgXB+A5RoAQJbFCMWAAAAAElFTkSuQmCC"
+    },
+    {
+      "table": "maps",
+      "id": "Custom_ShiftB",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 8,
+        "height": 8,
+        "blocks": [
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12457,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12289,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new",
+      "before": null,
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADTElEQVR4nO2cr3ITURxGf2UQkdR1XSJbRxxxIPsIILE4HgFbicXRV+ARWkXqErnrbt3KxoHo7DJA0+6Shrvbc47LzD3Jndmv6f3zTQ4+fv/6IwTLs64Djw6LnT5If5j+vQHYJnWdjP7w/YOH/gUcHRZxXaetr7tMQn+4/oMBkKdN5zWAPE0MABwDAMcAwDEAcAwAnDsDsEzd95n64/bbAGyTur6Z/jj93w6ClinFvPh1TPjn6y6T0B+X70kgHBeBcAwAHPsAcN8+ANy3DwD33QXAcREIxwDAMQBwDAAcAwDHAMCxDwD37QPAffsAcN+TQDguAuE8zz2B08vb/1HrVRkREamq4jzVd459VxxGMZ3G8cks1qsyjk9m8e3VbtekdAbRB1ivykhVFWeXV1sffkTEeaojVVU7vgnNrp9P9gfTByjrm07vWdY3kaoq3py+jlRVj/b5VP/eAFzXqR3c3CH3uY/u4jd/zX1Zr8oHQ/M/5j92P/suYPblIiIizi6vOo1fTCaxeHnchmbz6e2+poYg+y6geZCLySTvRKBkD0DDxWbzqOOkG4MJgN8AecgegGI67bUIXEwmkaoqiul0b3MikT0A//Iw+4ZGtpM9ABHR+2E247ueHch2svcB9vEQx3Qfn9sfRB+gbwjOU/2XM9b7+Nx+G4B5UbSDmzvkPvfRu/q7knv+Y/WznwSmD1/iYrO53QbO5t2kctk6xef3+53gEyf7dXBEtA9/NnvRaXwZ81iUy/1OCkL2bwDJyyD6APr5/MH0AfTz+P4+ANx3DQBnEEfBkg8DAMcAwDEAcAwAHAMAJ3sfQD+vP4g+gL6/D6CfyfckEI6LQDgGAI59ALhvHwDu2weA++4C4LgIhGMA4BgAOAYAjgGAYwDg2AeA+/YB4L59ALjvSSAcF4FwDAAc+wBw3z4A3LcPAPfdBcBxEQjHAMAxAHAMABwDAMcAwLEPAPftA8B9+wBw35NAOC4C4RgAOPYB4L59ALhvHwDuuwuA4yIQjgGAYwDgGAA4BgCOAYBjHwDu2weA+/YB4L4ngXBcBMIxAHDsA8B9+wBw3z4A3HcXAMdFIBwDAMcAwDEAcAwAHAMAxz4A3LcPAPftA8B9TwLhuAiE8xO4cgECUJfn5wAAAABJRU5ErkJggg=="
+    },
+    {
+      "table": "texts",
+      "id": "Shift_Runtime_Text",
+      "value": "Shifted.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "scripts",
+      "id": "Shift_Runtime_Script",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Shift_Runtime_Script": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Shift_Runtime_Text",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "events",
+      "id": "Custom_ShiftA",
+      "value": {
+        "objects": [
+          {
+            "local_id": "LOCALID_SHIFT_RUNTIME",
+            "object_id": 1,
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_BOY",
+            "x": 3,
+            "y": 3,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "Shift_Runtime_Script",
+            "flag": "0"
+          }
+        ],
+        "warps": [
+          {
+            "x": 6,
+            "y": 4,
+            "elevation": 0,
+            "dest_map_name": "Custom_ShiftB",
+            "dest_warp_id": 0
+          }
+        ],
+        "coord_events": [
+          {
+            "type": "studio_trigger",
+            "x": 1,
+            "y": 2,
+            "elevation": 3,
+            "var": "",
+            "var_value": "0",
+            "script": "Shift_Runtime_Script"
+          }
+        ],
+        "bg_events": [
+          {
+            "type": "studio_sign",
+            "x": 2,
+            "y": 2,
+            "script": "Shift_Runtime_Script",
+            "text": ""
+          },
+          {
+            "type": "hidden_item",
+            "id": "SHIFT_LOOT",
+            "x": 6,
+            "y": 6,
+            "item": "ITEM_POTION",
+            "quantity": 2,
+            "underfoot": false,
+            "flag": "FLAG_STUDIO_HIDDEN_9A1919E29DAA1A41184B6AE2"
+          }
+        ],
+        "connections": []
+      },
+      "revision": "new",
+      "before": null,
+      "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADLUlEQVR4nO2coXLbQBgG/3QKDBsWMRsmrGY1a2EeoYWlZX2E0sDSsuYV+ggJqsNsKLELE4xZCzJSp21snyLPSMnuMs/c+jSjz/bd6Rsfff75/VcIlhe5A0+Oi14T6Y/T3xmAbVLuxeiP3z/a9xNwclzEbZ22vs65CP3x+nsDIM+b7DWAPE8MABwDAMcAwDEAcAwAnAcDsEz5+0z9p+23Adgm5b6Z/tP0/zoIWqYU8+LPMeG/r3MuQv9p+Z4EwnERCMcAwLEPAPftA8B9+wBw310AHBeBcAwAHAMAxwDAMQBwDAAc+wBw3z4A3LcPAPc9CYTjIhCOAYBjHwDu2weA+/YB4L67ADguAuEYADgGAI4BgGMA4BgAOPYB4L59ALhvHwDuexIIx0UgHAMAxz4A3LcPAPftA8B9dwFwXATCMQBwDAAcAwDHAMAxAHDsA8B9+wBw3z4A3PckEI6LQDgvh74AOufX97/R61UZERGpquIy1Q+O/VAcRzGdxunZLNarMk7PZvHjTb/HxPYBRuCvV2WkqoqL65utNz8i4jLVkaqqHd+Eps/89gFG4pf1XdZ7lvVdpKqKd+dvI1VV7/l3BuC2Tu3g5hlyl+fR+vv95tPclfWq3BuanPndBQzM7NtVRERcXN9kjV9MJrF4fdqGZvPlfa/53QUMTHMjF5PJIPMbgJFwtdkcdFwuBmAk+A0ApZhOOy0CF5NJpKqKYjo9yPwGYGAeczO7hmYXBmAEdL2Zzfjcs4Nd2AcY2D/ETewzv32AEfhdQ3CZ6v+cx87fBmBeFO3g5hlyl+fR+v38vjx2fk8CByZ9+hZXm839NnA2z5PKZesUXz/2mt/HwSOgufmz2aus8WXMY1EuDzK33wBw7APAffsAcN//B4D7rgHgeBQMxwDAMQBwDAAcAwDHAMCxDwD37QPAff8fAO57EgjHRSAcAwDHPgDctw8A9+0DwH13AXBcBMIxAHAMABwDAMcAwDEAcOwDwH37AHDfPgDc9yQQjotAOAYAjn0AuG8fAO7bB4D77gLguAiEYwDgGAA4BgCOAYBjAODYB4D79gHgvn0AuO9JIBwXgXB+A5RoAQJbFCMWAAAAAElFTkSuQmCC",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAFOElEQVR4nO2cL3TiWBjFb/eMYB11ExfGdUZBFbh0Xc+o4HZwlcWVUbSqiyo4KllVJFF7cFMcqIIrbhIXHKumuB2RTUq2BZKGs4T33d85PYX0XV447/L+3nJw8XD3D4hYfola8P2hlqgi6tOpX2uAVaKoN0N9+vUHm4aA94caZnN35fMoN0F9evUbDUDUJvIcgKgJDSAcGkA4NIBwaADh0ADCedUAYzf6OpP6/dYHBlglivpi1O+nPrQRNHZdFLTnbcL/Po9yE9Tvl547gcLhJFA4NIBwmAcQrmceQLieeQDheq4ChMNJoHBoAOHQAMKhAYRDAwiHBhAO8wDC9cwDCNczDyBcz51A4XASKBwaQDjMAwjXMw8gXM88gHA9VwHC4SRQODSAcGgA4dAAwqEBhEMDCId5AOF6ZfMAduMy9PN/178veuXyAId/3gIAzLx3zZp4j62J9zxX/yPV9888QALsxmXQ8MBz4y9jTdabQBrKTALtxiWa57nQteVPvk/zPBdpSJDCu13fwLYplTwTDIc2gOcewL9OwiiRB/C7fr/R/d/W5LkHWP6bmUfsXiDN7z+JXok8gGU5QUPXbp8b38yHh4Hlv1mWs7X691mvRB6gdVzB9/YFave94Frvuh0qU76qBo+bJ2V8qLZw8XCXivvfpV6ZVUDruIK6YeCsXMBw3sMXM2yArlVF6bCMTm+MxmAQqfEloMwqAADOygUAgFmq4eDT5+D6wafPMEu1UBnioYwBLh7u0OmNAQCzqY26YeBp5uBp5qBuGJhNvfG/0xvz07+EUkNA8QYYfUUwFCzjd/1+GZrAQ4l9gEytgx/f2vhtXEXxBpjeAh+qrVAZUzdQvPEe//jWRqPWwaJ5toO7TRdKGADwuv3urxc46XWA8wGKANx+FgCgnf4NFwO4/Szuy2fBcEAUGgIytQ4agwEAoHgDnJ6EDwH69xOMvnqP64bBT/+/vNoDxD2FSoN+0TyD2fB2+awR0Ef4EEAb6bi79jaBFvX1jb+P7/+teqXyAJbloHLlwMwD5wsdbj8Lt5/F+UKHmQcqV87KHcA03P8u9ErlAVrHFZimDsDb6jX+ukFB015cX7UC2PX9Mw+wBVrHFQAvl3mrrktHOQOQeCizDNxXTkfeGD199JamruOg685fLftFO4Sm6zj6mMP00cbRxxz6xWTHxErkAfZdP3204ToOmqPJysYHgK47h+s4QXnfNEnqVyIPoILenj9Fek17/gTXcXByasB1nMT1rzXAbO4Ghf0z5Djn0dRv1vuf5rhMH+2NpolSPyeBOybXGQIAmqPJhpIepUwGpfxRYJrF9e+J6lfmOHhf8RuylMnspH4aICUMF4utlosKDZAS2AMIRdP1WJPAUiYD13Gg6fpW6qcBdsxbGjOuadZBA6SAuI3pl4+6d7AOfj/AjvXbaMQk9SuVB9hXfVwTdN35C81b6w8MUNC0oLB/hhznPJr6ZPqkvLV+7gTuGLfawXCx8JaBuYj/tGKPA43WTpZt5HFwCvAbP5fLRipvo4CSPd5K3ewBhMM8gHA98wDC9Up8PwD1b9dzDiAcbgULhwYQDg0gHBpAODSAcGgA4TAPIFzPPIBwvVLfD0A9vx+AxISTQOHQAMJhHkC4nnkA4XrmAYTruQoQDieBwqEBhEMDCIcGEA4NIBwaQDjMAwjXMw8gXM88gHA9dwKFw0mgcGgA4TAPIFzPPIBwPfMAwvVcBQiHk0Dh0ADCoQGEQwMIhwYQDg0gHOYBhOuZBxCuZx5AuJ47gcLhJFA4PwHHONDOEWOyAAAAAABJRU5ErkJggg=="
+    },
+    {
+      "table": "events",
+      "id": "Custom_ShiftB",
+      "value": {
+        "objects": [],
+        "warps": [
+          {
+            "x": 2,
+            "y": 2,
+            "elevation": 0,
+            "dest_map_name": "Custom_ShiftA",
+            "dest_warp_id": 0
+          }
+        ],
+        "coord_events": [],
+        "bg_events": [],
+        "connections": []
+      },
+      "revision": "new",
+      "before": null,
+      "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADTElEQVR4nO2cr3ITURxGf2UQkdR1XSJbRxxxIPsIILE4HgFbicXRV+ARWkXqErnrbt3KxoHo7DJA0+6Shrvbc47LzD3Jndmv6f3zTQ4+fv/6IwTLs64Djw6LnT5If5j+vQHYJnWdjP7w/YOH/gUcHRZxXaetr7tMQn+4/oMBkKdN5zWAPE0MABwDAMcAwDEAcAwAnDsDsEzd95n64/bbAGyTur6Z/jj93w6ClinFvPh1TPjn6y6T0B+X70kgHBeBcAwAHPsAcN8+ANy3DwD33QXAcREIxwDAMQBwDAAcAwDHAMCxDwD37QPAffsAcN+TQDguAuE8zz2B08vb/1HrVRkREamq4jzVd459VxxGMZ3G8cks1qsyjk9m8e3VbtekdAbRB1ivykhVFWeXV1sffkTEeaojVVU7vgnNrp9P9gfTByjrm07vWdY3kaoq3py+jlRVj/b5VP/eAFzXqR3c3CH3uY/u4jd/zX1Zr8oHQ/M/5j92P/suYPblIiIizi6vOo1fTCaxeHnchmbz6e2+poYg+y6geZCLySTvRKBkD0DDxWbzqOOkG4MJgN8AecgegGI67bUIXEwmkaoqiul0b3MikT0A//Iw+4ZGtpM9ABHR+2E247ueHch2svcB9vEQx3Qfn9sfRB+gbwjOU/2XM9b7+Nx+G4B5UbSDmzvkPvfRu/q7knv+Y/WznwSmD1/iYrO53QbO5t2kctk6xef3+53gEyf7dXBEtA9/NnvRaXwZ81iUy/1OCkL2bwDJyyD6APr5/MH0AfTz+P4+ANx3DQBnEEfBkg8DAMcAwDEAcAwAHAMAJ3sfQD+vP4g+gL6/D6CfyfckEI6LQDgGAI59ALhvHwDu2weA++4C4LgIhGMA4BgAOAYAjgGAYwDg2AeA+/YB4L59ALjvSSAcF4FwDAAc+wBw3z4A3LcPAPfdBcBxEQjHAMAxAHAMABwDAMcAwLEPAPftA8B9+wBw35NAOC4C4RgAOPYB4L59ALhvHwDuuwuA4yIQjgGAYwDgGAA4BgCOAYBjHwDu2weA+/YB4L4ngXBcBMIxAHDsA8B9+wBw3z4A3HcXAMdFIBwDAMcAwDEAcAwAHAMAxz4A3LcPAPftA8B9TwLhuAiE8xO4cgECUJfn5wAAAABJRU5ErkJggg==",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAADTElEQVR4nO2cr3ITURxGf2UQkdR1XSJbRxxxIPsIILE4HgFbicXRV+ARWkXqErnrbt3KxoHo7DJA0+6Shrvbc47LzD3Jndmv6f3zTQ4+fv/6IwTLs64Djw6LnT5If5j+vQHYJnWdjP7w/YOH/gUcHRZxXaetr7tMQn+4/oMBkKdN5zWAPE0MABwDAMcAwDEAcAwAnDsDsEzd95n64/bbAGyTur6Z/jj93w6ClinFvPh1TPjn6y6T0B+X70kgHBeBcAwAHPsAcN8+ANy3DwD33QXAcREIxwDAMQBwDAAcAwDHAMCxDwD37QPAffsAcN+TQDguAuE8zz2B08vb/1HrVRkREamq4jzVd459VxxGMZ3G8cks1qsyjk9m8e3VbtekdAbRB1ivykhVFWeXV1sffkTEeaojVVU7vgnNrp9P9gfTByjrm07vWdY3kaoq3py+jlRVj/b5VP/eAFzXqR3c3CH3uY/u4jd/zX1Zr8oHQ/M/5j92P/suYPblIiIizi6vOo1fTCaxeHnchmbz6e2+poYg+y6geZCLySTvRKBkD0DDxWbzqOOkG4MJgN8AecgegGI67bUIXEwmkaoqiul0b3MikT0A//Iw+4ZGtpM9ABHR+2E247ueHch2svcB9vEQx3Qfn9sfRB+gbwjOU/2XM9b7+Nx+G4B5UbSDmzvkPvfRu/q7knv+Y/WznwSmD1/iYrO53QbO5t2kctk6xef3+53gEyf7dXBEtA9/NnvRaXwZ81iUy/1OCkL2bwDJyyD6APr5/MH0AfTz+P4+ANx3DQBnEEfBkg8DAMcAwDEAcAwAHAMAJ3sfQD+vP4g+gL6/D6CfyfckEI6LQDgGAI59ALhvHwDu2weA++4C4LgIhGMA4BgAOAYAjgGAYwDg2AeA+/YB4L59ALjvSSAcF4FwDAAc+wBw3z4A3LcPAPfdBcBxEQjHAMAxAHAMABwDAMcAwLEPAPftA8B9+wBw35NAOC4C4RgAOPYB4L59ALhvHwDuuwuA4yIQjgGAYwDgGAA4BgCOAYBjHwDu2weA+/YB4L4ngXBcBMIxAHDsA8B9+wBw3z4A3HcXAMdFIBwDAMcAwDEAcAwAHAMAxz4A3LcPAPftA8B9TwLhuAiE8xO4cgECUJfn5wAAAABJRU5ErkJggg=="
+    }
+  ],
+  "images": [],
+  "notes": [
+    "出口事件已双向连接；两端需绘制对应的门、梯子或传送地形才能在游戏中触发。"
+  ]
+}

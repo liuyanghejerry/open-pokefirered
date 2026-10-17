@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "real_model_or_image_calls": 0,
+  "shared_text_image_start_guard": true,
+  "delayed_context_and_start_response": true,
+  "programmatic_duplicate_guard": true,
+  "start_failure_unlocks": true,
+  "transient_poll_failure_keeps_task": true,
+  "cancel_targets_tracked_task": true,
+  "new_task_after_cancel": true,
+  "edit_draft_unchanged": true,
+  "errors": []
+}

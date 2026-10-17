@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real catalog and preview APIs; categories/search, frame-sheet preview, no draft mutation while browsing, native window and summary copies, correct editor controls, previous draft preserved. No saves or game assets modified."
+}

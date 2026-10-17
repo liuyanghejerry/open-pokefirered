@@ -1,0 +1,13 @@
+{
+  "complete": true,
+  "verified": [
+    "2 backend tests: preview/save/stale revision, single-line length validation, fixed identities",
+    "test_studio_ability_text_browser.cjs: real isolated service, species-linked edit/undo/save, reload, dedicated list",
+    "live API reads native OVERGROW unchanged",
+    "Real Codex record.patch proposal saved unchanged in isolated assets",
+    "Normal game menu opens skills page; 603 authored description glyph pixels match expected render",
+    "skills.png visually inspected: text fits, species and stats intact; source assets unchanged"
+  ],
+  "remaining": [],
+  "scope": "Existing ability description text, not ability mechanics"
+}

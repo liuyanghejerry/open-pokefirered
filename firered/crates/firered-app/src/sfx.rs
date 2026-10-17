@@ -260,7 +260,7 @@ pub struct SfxBus {
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
     /// itself works identically either way.
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "web-audio"))]
     audio: Option<crate::audio::AudioOut>,
 }
 
@@ -270,7 +270,11 @@ pub struct SfxBus {
 #[cfg_attr(not(test), allow(dead_code))]
 impl SfxBus {
     pub fn new() -> Self {
-        Self::default()
+        let bus = Self::default();
+        #[cfg(all(feature="web-audio",target_arch="wasm32"))]
+        { let mut bus=bus;bus.enable_audio();return bus; }
+        #[cfg(not(all(feature="web-audio",target_arch="wasm32")))]
+        bus
     }
 
     /// Frames of play so far — one per `update`.
@@ -372,11 +376,11 @@ impl SfxBus {
             self.players[player].current = None;
             self.players[player].free_at = self.frame;
         }
-        #[cfg(feature = "audio")]
+        #[cfg(any(feature = "audio", feature = "web-audio"))]
         if let Some(audio) = &self.audio {
             audio.stop_id(id);
         }
-        #[cfg(not(feature = "audio"))]
+        #[cfg(not(any(feature = "audio", feature = "web-audio")))]
         let _ = player;
         let event = SfxEvent {
             frame: self.frame,
@@ -444,6 +448,8 @@ impl SfxBus {
         }
         let (id, _) = self.players[0].current?;
         self.music_paused = true;
+        #[cfg(any(feature="audio",feature="web-audio"))]
+        if let Some(audio)=&self.audio {audio.pause_music(true);}
         Some(self.log_bgm_control(SfxSource::BgmPause, id))
     }
 
@@ -454,6 +460,8 @@ impl SfxBus {
             return None;
         }
         self.music_paused = false;
+        #[cfg(any(feature="audio",feature="web-audio"))]
+        if let Some(audio)=&self.audio {audio.pause_music(false);}
         let id = self.players[0].current.map(|(id, _)| id).unwrap_or(sfx::MUS_NONE);
         Some(self.log_bgm_control(SfxSource::BgmResume, id))
     }
@@ -501,7 +509,7 @@ impl SfxBus {
     ///
     /// Only the windowed run calls this — tests, the regression harness and
     /// the `--screenshot`/`--script` paths never open a device.
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "web-audio"))]
     pub fn enable_audio(&mut self) -> String {
         let out = crate::audio::AudioOut::open();
         let status = out.status().to_string();
@@ -511,7 +519,7 @@ impl SfxBus {
 
     /// What the backend is doing, or `None` when audio was never enabled
     /// (the default build always answers `None`).
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "web-audio"))]
     pub fn audio_status(&self) -> Option<&str> {
         self.audio.as_ref().map(|a| a.status())
     }
@@ -526,18 +534,18 @@ impl SfxBus {
     /// calls (M511's schema). The call site is the same in both builds (the
     /// default one just has no backend to forward to).
     pub fn fade_music(&mut self, speed: u8, up: bool) {
-        #[cfg(feature = "audio")]
+        #[cfg(any(feature = "audio", feature = "web-audio"))]
         if let Some(audio) = &self.audio {
             audio.fade_music(speed, up);
         }
-        #[cfg(not(feature = "audio"))]
+        #[cfg(not(any(feature = "audio", feature = "web-audio")))]
         {
             let _ = (speed, up);
         }
     }
 
     /// Whether a rendered BGM loop is playing (the backend's own view).
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "web-audio"))]
     pub fn music_playing(&self) -> bool {
         self.audio.as_ref().is_some_and(|a| a.music_playing())
     }
@@ -565,10 +573,10 @@ impl SfxBus {
         // A fanfare holds its player for `sFanfares`' own frame count
         // (src/sound.c:49-64); everything else for its sequence's length.
         let hold = if req.source == SfxSource::PlayFanfare {
-            sfx::fanfares()
+            sfx::bound_audio_frames(req.id).or_else(||sfx::fanfares()
                 .iter()
                 .find(|f| f.song_id == req.id)
-                .map(|f| f.frames as u32)
+                .map(|f| f.frames as u32))
                 .unwrap_or(song.map(|s| s.frames).unwrap_or(0))
         } else {
             song.map(|s| s.frames).unwrap_or(0)
@@ -585,7 +593,7 @@ impl SfxBus {
             // Ids without a rendered WAV stay silent; `PlayBGM` requests
             // whose id has a rendered loop (M528) start it on the BGM player,
             // replacing whatever was playing (`MPlayStart`).
-            #[cfg(feature = "audio")]
+            #[cfg(any(feature = "audio", feature = "web-audio"))]
             if let Some(audio) = &self.audio {
                 match req.source {
                     SfxSource::PlayBgm if audio.play_music_id(req.id) => {}
@@ -621,12 +629,18 @@ impl SfxBus {
     /// A cry's own path through the funnel: the species' id, the mode's
     /// parameters, and (with the backend) the sample.
     fn log_cry(&mut self, req: SfxRequest) -> SfxEvent {
+        self.log_cry_options(req,true,None)
+    }
+
+    fn log_cry_options(&mut self,req:SfxRequest,duck:bool,volume:Option<u8>)->SfxEvent{
         let mode = req.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal);
-        let params = mode.params();
+        let mut params = mode.params();
+        if let Some(volume)=volume{params.volume=volume;}
         let pan = req.pan.unwrap_or(0);
-        #[cfg(feature = "audio")]
+        #[cfg(not(any(feature = "audio", feature = "web-audio")))]let _=duck;
+        #[cfg(any(feature = "audio", feature = "web-audio"))]
         if let Some(audio) = &self.audio {
-            audio.play_cry_id(req.id, mode, pan);
+            audio.play_cry_id_options(req.id, mode, pan, duck, volume);
         }
         let event = SfxEvent {
             frame: self.frame,
@@ -654,6 +668,13 @@ impl SfxBus {
             self.recent.pop_front();
         }
         event
+    }
+
+    /// Credits use PlayCry_NormalNoDucking with CRY_VOLUME_RS (125).
+    /// They share species aliases and the cry player, while leaving BGM gain alone.
+    pub fn cry_no_duck(&mut self,species:&str,pan:i8)->SfxEvent{
+        let id=firered_data::cries::cry(species).map(|c|c.cry_id).unwrap_or(NO_CRY);
+        self.log_cry_options(SfxRequest::cry(id,firered_data::cries::CryMode::Normal,pan),false,Some(125))
     }
 
     /// `PlayCry_Normal` / `PlayCry_ByMode` (src/sound.c:319-338): the call

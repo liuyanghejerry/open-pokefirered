@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "mode": "bound",
+  "supplied_plan_unchanged": true,
+  "source_assets_unchanged": true,
+  "samples": 12,
+  "scope": "Independent serialized oracle and actual show-mon draw; both directions and six scrolls, palette/transparency and native/legacy/full-bank precedence.",
+  "oracles": {
+    "field_streaks_outdoors": {
+      "bound_bank": true,
+      "legacy_present": true,
+      "flipped_pixels_differ": 960,
+      "transparent_pixels": 30520
+    },
+    "field_streaks_indoors": {
+      "bound_bank": true,
+      "legacy_present": true,
+      "flipped_pixels_differ": 12288,
+      "transparent_pixels": 768
+    }
+  },
+  "plan_applied": true,
+  "restoration_after_save": false,
+  "controlled_legacy_bindings": true
+}

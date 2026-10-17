@@ -41,13 +41,21 @@ pub fn cries() -> &'static [Cry] {
     unsafe { std::mem::transmute::<&'static [crate::cries_gen::CryFile], &'static [Cry]>(CRY_FILES) }
 }
 
+fn authored_cries()->&'static [Cry]{
+    static CRIES:std::sync::OnceLock<Vec<Cry>>=std::sync::OnceLock::new();
+    CRIES.get_or_init(||crate::sfx::authored_effects().iter().filter_map(|sound|{
+        Some(Cry{species:sound.name.as_str(),cry_id:sound.id,rate:sound.rate,frames:sound.samples,bytes:sound.bytes,wav:crate::sfx::wav(&sound.label)?})
+    }).collect())
+}
+
 /// One species' cry by name (the dex name, e.g. `"CHARMANDER"`).
 pub fn cry(species: &str) -> Option<&'static Cry> {
-    cries().iter().find(|c| c.species == species)
+    let species = crate::Pokedex::shared().species(species).and_then(|s| s.cry.as_deref()).unwrap_or(species);
+    cries().iter().chain(authored_cries()).find(|c| c.species == species)
 }
 
 pub fn cry_of_id(id: u16) -> Option<&'static Cry> {
-    cries().iter().find(|c| c.cry_id == id)
+    cries().iter().chain(authored_cries()).find(|c| c.cry_id == id)
 }
 
 /// The species' name for a `gCryTable` index, for the event log's `name`

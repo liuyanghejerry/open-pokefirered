@@ -24,6 +24,18 @@ pub struct PrizeEntry {
     pub tms: BTreeMap<String, u32>,
     #[serde(default)]
     pub items: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub order: BTreeMap<String,Vec<String>>,
+}
+
+impl PrizeEntry {
+    pub fn rows(&self, kind:&str)->Vec<(String,u32)> {
+        let values:BTreeMap<String,u32>=match kind {"mons"=>self.mons.iter().map(|(k,v)|(k.clone(),v.coins)).collect(),"tms"=>self.tms.clone(),_=>self.items.clone()};
+        let native:&[&str]=match kind {"mons"=>&["ABRA","CLEFAIRY","DRATINI","SCYTHER","PORYGON"],"tms"=>&["TM13","TM23","TM24","TM30","TM35"],_=>&["SMOKE_BALL","MIRACLE_SEED","CHARCOAL","MYSTIC_WATER","YELLOW_FLUTE"]};
+        let order=self.order.get(kind).cloned().unwrap_or_else(||native.iter().map(|s|s.to_string()).collect());
+        let mut seen=std::collections::HashSet::new();
+        order.into_iter().chain(values.keys().cloned()).filter_map(|key|{if !seen.insert(key.clone()){return None} values.get(&key).map(|coins|(key.clone(),*coins))}).collect()
+    }
 }
 
 pub struct PrizeTables {
@@ -45,6 +57,11 @@ impl PrizeTables {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test] fn authored_order_prices_and_empty_counters_are_data_driven(){
+        let p:PrizeEntry=serde_json::from_value(serde_json::json!({"mons":{"RATTATA":{"coins":123,"level":17},"ABRA":{"coins":456,"level":8}},"items":{},"tms":{},"order":{"mons":["RATTATA","ABRA"]}})).unwrap();
+        assert_eq!(p.rows("mons"),vec![("RATTATA".into(),123),("ABRA".into(),456)]);assert!(p.rows("items").is_empty());
+    }
 
     /// The room's three counters carry the FireRed values: five monsters with
     /// their own level (the LeafGreen-only PINSIR is not among them), the five

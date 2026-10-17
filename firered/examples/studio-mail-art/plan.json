@@ -1,0 +1,186 @@
+{
+  "summary": "为十二种信纸分别复制原图，将主调色板索引1改为#2468ac，并绑定完整图层，共36个操作。",
+  "operations": [
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_orange",
+      "args_json": "{\"slot\":\"mail_orange\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_orange",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_orange",
+      "args_json": "{\"slot\":\"mail_orange\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_harbor",
+      "args_json": "{\"slot\":\"mail_harbor\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_harbor",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_harbor",
+      "args_json": "{\"slot\":\"mail_harbor\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_glitter",
+      "args_json": "{\"slot\":\"mail_glitter\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_glitter",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_glitter",
+      "args_json": "{\"slot\":\"mail_glitter\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_mech",
+      "args_json": "{\"slot\":\"mail_mech\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_mech",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_mech",
+      "args_json": "{\"slot\":\"mail_mech\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_wood",
+      "args_json": "{\"slot\":\"mail_wood\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_wood",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_wood",
+      "args_json": "{\"slot\":\"mail_wood\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_wave",
+      "args_json": "{\"slot\":\"mail_wave\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_wave",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_wave",
+      "args_json": "{\"slot\":\"mail_wave\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_bead",
+      "args_json": "{\"slot\":\"mail_bead\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_bead",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_bead",
+      "args_json": "{\"slot\":\"mail_bead\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_shadow",
+      "args_json": "{\"slot\":\"mail_shadow\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_shadow",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_shadow",
+      "args_json": "{\"slot\":\"mail_shadow\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_tropic",
+      "args_json": "{\"slot\":\"mail_tropic\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_tropic",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_tropic",
+      "args_json": "{\"slot\":\"mail_tropic\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_dream",
+      "args_json": "{\"slot\":\"mail_dream\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_dream",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_dream",
+      "args_json": "{\"slot\":\"mail_dream\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_fab",
+      "args_json": "{\"slot\":\"mail_fab\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_fab",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_fab",
+      "args_json": "{\"slot\":\"mail_fab\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_mail_retro",
+      "args_json": "{\"slot\":\"mail_retro\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_mail_retro",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_mail_retro",
+      "args_json": "{\"slot\":\"mail_retro\",\"prefabs\":[\"screen_layer_0\"]}"
+    }
+  ],
+  "notes": []
+}

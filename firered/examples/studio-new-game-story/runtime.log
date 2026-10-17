@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_new_game_runtime.py", line 42, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_new_game_runtime.py", line 27, in main
+    content.save_batch(content.preview(dict(operations=[dict(tool='script.program',target='map-scripts:AI_Story_Entry',args_json=json.dumps(hook)),dict(tool='map.bind-script',target='Custom_AI_Start',args_json=json.dumps(dict(tag='on_resume',script='AI_Story_Entry')))]))['drafts'])
+                       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1059, in preview
+    studio.studio_script_flow.validate_program(studio.ROOT,d['value'],d.get('before'),texts,proposed_labels,id,programs=[v['value'] for k,v in {**local,**drafts}.items() if k!=(table,id) and v.get('value')],movement_extra=proposed_movements)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_flow.py", line 167, in validate_program
+    if not isinstance(row,list) or len(row)!=2 or not isinstance(row[0],str) or row[0] not in vocabulary:raise ValueError(f'{label} 第 {i+1} 条不是可用指令')
+                                                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: AI_Story_Entry 第 2 条不是可用指令

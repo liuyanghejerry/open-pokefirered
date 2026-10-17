@@ -1,0 +1,160 @@
+{
+  "id": "c0a8aea5f7a342bf890965cd6cf85d65",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792114215,
+  "error": null,
+  "usage": {
+    "input_tokens": 287794,
+    "cached_input_tokens": 212224,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 702,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建三个自定义能力变化招式，能力变化数组保持指定顺序，其他字段沿用模板。",
+    "operations": [
+      {
+        "tool": "move.create",
+        "target": "AI_MULTI_SELF",
+        "args_json": "{\"template\":\"SWORDS_DANCE\",\"changes\":{\"effect\":\"EFFECT_STUDIO_STAT\",\"stat_change\":[{\"stat\":\"attack\",\"stages\":2},{\"stat\":\"defense\",\"stages\":-1},{\"stat\":\"speed\",\"stages\":1}],\"pp\":10,\"accuracy\":100,\"power\":0,\"secondary_effect_chance\":0}}"
+      },
+      {
+        "tool": "move.create",
+        "target": "AI_MULTI_SELECTED",
+        "args_json": "{\"template\":\"TAIL_WHIP\",\"changes\":{\"effect\":\"EFFECT_STUDIO_STAT\",\"stat_change\":[{\"stat\":\"attack\",\"stages\":-2},{\"stat\":\"speed\",\"stages\":-1}],\"target\":0,\"target_user\":false,\"pp\":15,\"accuracy\":100,\"power\":0,\"secondary_effect_chance\":0}}"
+      },
+      {
+        "tool": "move.create",
+        "target": "AI_MULTI_SPREAD",
+        "args_json": "{\"template\":\"GROWL\",\"changes\":{\"effect\":\"EFFECT_STUDIO_STAT\",\"stat_change\":[{\"stat\":\"sp_atk\",\"stages\":-1},{\"stat\":\"sp_def\",\"stages\":-2}],\"pp\":20,\"accuracy\":100,\"power\":0,\"secondary_effect_chance\":0}}"
+      }
+    ],
+    "notes": [
+      "已读取三个模板；自身目标沿用16，全体对手目标沿用8。仅返回提案，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建三个自定义能力变化招式，能力变化数组保持指定顺序，其他字段沿用模板。",
+    "drafts": [
+      {
+        "table": "moves",
+        "id": "AI_MULTI_SELF",
+        "value": {
+          "name": "AI_MULTI_SELF",
+          "power": 0,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 100,
+          "pp": 10,
+          "effect": "EFFECT_STUDIO_STAT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": false,
+          "makes_contact": false,
+          "target_user": true,
+          "magic_coat": false,
+          "snatch": true,
+          "mirror_move": false,
+          "kings_rock": false,
+          "target": 16,
+          "animation": "SWORDS_DANCE",
+          "stat_change": [
+            {
+              "stat": "attack",
+              "stages": 2
+            },
+            {
+              "stat": "defense",
+              "stages": -1
+            },
+            {
+              "stat": "speed",
+              "stages": 1
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "moves",
+        "id": "AI_MULTI_SELECTED",
+        "value": {
+          "name": "AI_MULTI_SELECTED",
+          "power": 0,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 100,
+          "pp": 15,
+          "effect": "EFFECT_STUDIO_STAT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": true,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": false,
+          "target": 0,
+          "animation": "TAIL_WHIP",
+          "stat_change": [
+            {
+              "stat": "attack",
+              "stages": -2
+            },
+            {
+              "stat": "speed",
+              "stages": -1
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "moves",
+        "id": "AI_MULTI_SPREAD",
+        "value": {
+          "name": "AI_MULTI_SPREAD",
+          "power": 0,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 100,
+          "pp": 20,
+          "effect": "EFFECT_STUDIO_STAT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": true,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": false,
+          "target": 8,
+          "animation": "GROWL",
+          "stat_change": [
+            {
+              "stat": "sp_atk",
+              "stages": -1
+            },
+            {
+              "stat": "sp_def",
+              "stages": -2
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已读取三个模板；自身目标沿用16，全体对手目标沿用8。仅返回提案，未写入文件。"
+    ]
+  }
+}

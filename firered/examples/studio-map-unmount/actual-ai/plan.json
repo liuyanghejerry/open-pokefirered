@@ -1,0 +1,18 @@
+{
+  "summary": "清除当前洞穴三格自制测试地砖，并卸载对应素材快照。",
+  "operations": [
+    {
+      "tool": "cave.paint",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"material\":\"clear-custom\",\"rect\":[2,2,4,2]}"
+    },
+    {
+      "tool": "map.unmount",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"asset\":\"custom_tile_lights\"}"
+    }
+  ],
+  "notes": [
+    "按顺序整组审阅：先清除自制放置，再卸载快照。保留地形、岩台、出口、NPC及素材库原件；不写文件，不删除像素素材。"
+  ]
+}

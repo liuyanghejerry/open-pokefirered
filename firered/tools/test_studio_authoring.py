@@ -1,6 +1,5 @@
 import copy
 import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -8,19 +7,18 @@ import firered_studio as studio
 import studio_layouts
 import studio_terrain
 import studio_links
+import test_studio_new_game as fixtures
 
 
 class AuthoringTests(unittest.TestCase):
     def setUp(self):
         self.real_root=studio.ROOT
+        # Map resizing also checks dependent landing catalogs. Use the maintained
+        # isolated game fixture instead of an empty root with only map_info mocked.
+        fixtures.NewGameTests.setUp(self)
         self.info=studio.map_info('PalletTown')
-        self.temp=tempfile.TemporaryDirectory()
-        self.root=Path(self.temp.name)
-        self.patches=[patch.object(studio,'ROOT',self.root),patch.object(studio,'map_info',return_value=self.info)]
-        for p in self.patches:p.start()
     def tearDown(self):
-        for p in reversed(self.patches):p.stop()
-        self.temp.cleanup()
+        fixtures.NewGameTests.tearDown(self)
 
     def test_resize_roundtrip_crop_and_conflict(self):
         before=studio.read_map('PalletTown');w,h=before['width'],before['height']

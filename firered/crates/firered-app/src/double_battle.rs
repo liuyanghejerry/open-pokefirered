@@ -9,12 +9,16 @@
 //! full power in battler-id order. HELPING_HAND multiplies the ally's
 //! damage ×15/10 for the turn (battle_script_commands.c:1219).
 //!
-//! Skeleton scope: damaging moves resolve through the shared Gen3 damage
-//! core (calc_damage_ctx + accuracy), a small status/boost move subset
-//! applies directly, and every other effect fizzles with a message.
-//! Crits, hold effects, abilities and mid-battle level-ups stay unwired —
-//! the singles engine keeps the full 1v1 machinery and is untouched.
+//! Effects resolve through the shared Gen3 damage helpers and this module's
+//! double-battle effect chains. Typed animation cues follow their resolution
+//! pages; the shared interpreter uses all four physical battler anchors.
+//! Effect/callback coverage is defined by the implementation and regression
+//! fixtures; this is not a claim of complete frame parity with the original.
 
+mod animation;
+mod hp;
+
+use firered_data::authored_abilities::Trigger as AbilityTrigger;
 use crate::battle::BattleOutcome;
 use firered_data::abilities;
 use firered_data::battle::{
@@ -262,6 +266,12 @@ pub struct DoubleBattler {
 }
 
 impl DoubleBattler {
+    fn replacement(mon: Mon) -> Self {
+        let mut battler = Self::new(mon);
+        battler.truant_slack = battler.mon.ability.as_deref() == Some("TRUANT");
+        battler
+    }
+
     fn new(mon: Mon) -> Self {
         Self {
             mon,
@@ -399,7 +409,28 @@ pub enum DPhase {
     Done,
 }
 
+#[derive(Clone)]
+struct DoubleFutureShot {
+    attacker_side:Side,
+    attacker_slot:usize,
+    turns:u8,
+    damage:u16,
+    move_name:String,
+}
+
 pub struct DoubleBattle {
+    pub(crate) anim_on: bool,
+    hp_cues: Vec<hp::HpCue>,
+    hp_actors: Option<[Mon; 4]>,
+    hp_actor_recorded: Option<[Mon; 4]>,
+    actor_revision: [u64; 4],
+    hp_owner_recorded: [u64; 4],
+    hp_shown: Option<[u16; 4]>,
+    hp_recorded: [u16; 4],
+    hp_target: Option<[u16; 4]>,
+    animation_cues: Vec<animation::AnimationCue>,
+    active_animation: Option<animation::ActiveAnimation>,
+    animation_started: bool,
     pub player: [DoubleBattler; 2],
     pub enemy: [DoubleBattler; 2],
     pub enemy_bench: Vec<Mon>,
@@ -571,6 +602,8 @@ pub struct DoubleBattle {
     /// (`gWishFutureKnock.wishCounter/wishMonId`, Cmd_trywish :8899-8930):
     /// two turns later the active battler heals half its max HP.
     pub wish: [Option<(u8, usize)>; 2],
+    /// Pending attacks belong to battler positions and survive replacements.
+    future_shots:[Option<DoubleFutureShot>;4],
     /// Side conditions, 5 turns each, indexed by side (`gSideTimers[side]`
     /// .reflectTimer/.lightscreenTimer/.mistTimer/.safeguardTimer — set at
     /// battle_script_commands.c:6426/7092/7375/8276, ticked by the field
@@ -612,8 +645,11 @@ impl DoubleBattle {
         }
         let bench = enemy_party.split_off(2);
         let fallback = Mon::new(dex, "CHARMANDER", 5, &["SCRATCH"]);
-        let p0 = player_party.first().unwrap_or(&fallback).clone();
-        let p1 = player_party.get(1).unwrap_or(&fallback).clone();
+        let mut healthy = player_party.iter().enumerate()
+            .filter_map(|(i, m)| (m.hp > 0 && !m.is_egg).then_some(i));
+        let active = [healthy.next().unwrap_or(0), healthy.next().unwrap_or(1)];
+        let p0 = player_party.get(active[0]).unwrap_or(&fallback).clone();
+        let p1 = player_party.get(active[1]).unwrap_or(&fallback).clone();
         let mut messages = vec![
             // `sText_Trainer1WantsToBattle` = "{CLASS} {NAME}\nwould like to
             // battle!" (src/battle_message.c:388) — the same line the singles
@@ -641,14 +677,11 @@ impl DoubleBattle {
             ],
             enemy_bench: bench,
             player_party: player_party.to_vec(),
-            slot_party_index: [0, 1],
+            slot_party_index: active,
             sent_in: {
                 let mut sent = vec![false; player_party.len()];
-                if !sent.is_empty() {
-                    sent[0] = true;
-                }
-                if sent.len() > 1 {
-                    sent[1] = true;
+                for index in active {
+                    if let Some(value) = sent.get_mut(index) { *value = true; }
                 }
                 sent
             },
@@ -664,6 +697,18 @@ impl DoubleBattle {
                 .map(|t| crate::battle::TrainerItems::from_list(&t.items))
                 .unwrap_or_default(),
             money_mult,
+            anim_on: true,
+            hp_cues: Vec::new(),
+            hp_actors: None,
+            hp_actor_recorded: None,
+            actor_revision: [0; 4],
+            hp_owner_recorded: [0; 4],
+            hp_shown: None,
+            hp_recorded: [0; 4],
+            hp_target: None,
+            animation_cues: Vec::new(),
+            active_animation: None,
+            animation_started: false,
             player_name: String::new(),
             badge_count: 0,
             player_money: 0,
@@ -714,6 +759,7 @@ impl DoubleBattle {
             safeguard: [0, 0],
             spikes: [0, 0],
             wish: [None, None],
+            future_shots:std::array::from_fn(|_|None),
             turn_pos: 0,
             turn_last: false,
             last_order: [0, 1, 2, 3],
@@ -781,6 +827,7 @@ impl DoubleBattle {
     /// when a bench mon steps in. Doubles twist for TRACE: either living foe
     /// may be the source, chosen by `Random() & 1` when both are eligible.
     fn entry_abilities(&mut self, side: Side, slot: usize) {
+        if !self.battler(side, slot).alive() { return; }
         let (ability, name) = {
             let b = self.battler(side, slot);
             (b.mon.ability.clone(), b.mon.display_name().to_string())
@@ -820,6 +867,42 @@ impl DoubleBattle {
                 let traced = candidates[i].clone().unwrap_or_default();
                 self.battler_mut(side, slot).mon.ability = Some(traced.clone());
                 self.messages.push(format!("{name} traced the foe's {traced}!"));
+            }
+        }
+        self.authored_stat_effects(side, slot, AbilityTrigger::Entry);
+    }
+
+    fn authored_hit_effects(&mut self, side:Side, slot:usize, trigger:AbilityTrigger, mv:&MoveData, physical:bool) {
+        let mon=&self.battler(side,slot).mon;
+        let chance=mon.ability.as_deref().and_then(firered_data::authored_abilities::get)
+            .and_then(|a|a.hit_chance(trigger,mv,physical,mon.hp,mon.max_hp));
+        let Some(chance)=chance else{return};
+        if chance<100 && self.rng.next(100)>=chance as u32{return;}
+        self.authored_stat_effects(side,slot,trigger);
+    }
+
+    fn authored_stat_effects(&mut self, side: Side, slot: usize, trigger: AbilityTrigger) {
+        let bearer=self.battler(side,slot);
+        if !bearer.alive() { return; }
+        let name=bearer.mon.display_name().to_string();
+        let current=bearer.mon.ability.clone();
+        if let Some(custom)=current.as_deref().and_then(firered_data::authored_abilities::get) {
+            for change in custom.changes(trigger) {
+                let (stat,delta)=change.change();
+                if self.battler_mut(side,slot).stages.modify(stat,delta) {
+                    self.messages.push(format!("{name}'s {}: {} {}!",custom.display,stat_label(stat),if delta>0 {"rose"} else {"fell"}));
+                }
+            }
+            {
+                let mon=&self.battler(side,slot).mon;
+                let heal=custom.heal_amount_for(trigger,mon.hp,mon.max_hp);
+                if heal>0 {
+                    self.record_hp_at(self.messages.len().saturating_sub(1));
+                    self.battler_mut(side,slot).mon.hp+=heal;
+                    let page=self.messages.len();
+                    self.messages.push(format!("{name}'s {} restored HP!",custom.display));
+                    self.record_hp_at(page);
+                }
             }
         }
     }
@@ -1148,10 +1231,17 @@ impl DoubleBattle {
         }
         if !self.messages.is_empty() {
             self.messages.remove(0);
+            self.advance_hp_page();
+            self.advance_animation_page();
         }
         if !self.messages.is_empty() {
             return true;
         }
+        self.hp_shown = None;
+        self.hp_actors = None;
+        self.hp_actor_recorded = None;
+        self.hp_target = None;
+        self.hp_cues.clear();
         if self.outcome.is_some() {
             self.phase = DPhase::Done;
         } else {
@@ -1641,9 +1731,9 @@ impl DoubleBattle {
                 .push(format!("{name} can't be switched out!"));
             return;
         }
-        let bench_ok = party_index >= 2
-            && party_index < self.player_party.len()
+        let bench_ok = party_index < self.player_party.len()
             && self.player_party[party_index].hp > 0
+            && !self.player_party[party_index].is_egg
             && self.slot_party_index.iter().all(|&i| i != party_index);
         if !bench_ok {
             return;
@@ -1703,6 +1793,7 @@ impl DoubleBattle {
         let Some(item) = item_db.get(name).cloned() else {
             return;
         };
+        let effect_name = item_db.behavior_name(name);
         // The ROM's own lines name the battler that took it
         // (`gPotentialItemEffectBattler = gBattlerInMenuId`, pokemon.c:4986).
         let who = self.player[slot].mon.display_name().to_string();
@@ -1714,7 +1805,7 @@ impl DoubleBattle {
             self.set_bag_msg("The TRAINER blocked\nthe BALL!");
             return;
         }
-        if name == "POKE_DOLL" || name == "FLUFFY_TAIL" {
+        if effect_name == "POKE_DOLL" || effect_name == "FLUFFY_TAIL" {
             // BattleUseFunc_PokeDoll: PrintNotTheTimeToUseThat in a trainer
             // battle (item_use.c:821-831).
             self.set_bag_msg("It won't have any\neffect.");
@@ -1737,7 +1828,7 @@ impl DoubleBattle {
             self.finish_item_use(slot, name, &format!("{}'s {}\nrose!", who, Self::stat_label(stat)));
             return;
         }
-        if name == "DIRE_HIT" {
+        if effect_name == "DIRE_HIT" {
             if self.player[slot].focus_energy {
                 self.set_bag_msg("It won't have any\neffect.");
                 return;
@@ -1751,7 +1842,7 @@ impl DoubleBattle {
             self.finish_item_use(slot, name, &format!("{who} is getting\npumped!"));
             return;
         }
-        if name == "GUARD_SPEC" {
+        if effect_name == "GUARD_SPEC" {
             if self.mist[side_index(Side::Player)] > 0 {
                 self.set_bag_msg("It won't have any\neffect.");
                 return;
@@ -1765,7 +1856,7 @@ impl DoubleBattle {
             self.finish_item_use(slot, name, &format!("{who} became\nshrouded in MIST!"));
             return;
         }
-        if name == "POKE_FLUTE" {
+        if effect_name == "POKE_FLUTE" {
             // VARIOUS_CHECK_POKEFLUTE (battle_script_commands.c:6157-6200):
             // every battler on the field without SOUNDPROOF wakes up, and the
             // player's whole party loses its sleep too.
@@ -1985,6 +2076,10 @@ impl DoubleBattle {
     // ── turn resolution ──────────────────────────────────────────────────
 
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
+        self.begin_hp_presentation();
+        self.animation_cues.clear();
+        self.active_animation=None;
+        self.animation_started=false;
         // AI_TrySwitchOrUseItem runs first at action selection for each of
         // the foe's battlers (battle_ai_switch_items.c:358-400): a battler
         // that changes out spends the turn on `B_ACTION_SWITCH`, one that
@@ -2066,7 +2161,7 @@ impl DoubleBattle {
         // per holder per turn, taken in battler order.
         let quick: [bool; 4] = [0, 1, 2, 3].map(|i| {
             let (side, slot) = battler_at(i);
-            self.battler(side, slot).mon.held_item.as_deref() == Some("QUICK_CLAW")
+            self.battler(side, slot).mon.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("QUICK_CLAW")
                 && self.rng.next(100) < 20
         });
         let mut order: [usize; 4] = [0, 1, 2, 3];
@@ -2114,16 +2209,6 @@ impl DoubleBattle {
             b.endured = false;
             // HITMARKER_UNABLE_TO_USE_MOVE is per turn.
             b.couldnt_move = false;
-        }
-
-        // TRUANT flips its counter as the turn opens (battle_util.c:1868-1870);
-        // a battler that switched in this battle started at 1
-        // (battle_script_commands.c:5002-5005), so it loafs on its first turn
-        // and every other one after.
-        for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
-            if b.mon.ability.as_deref() == Some("TRUANT") {
-                b.truant_slack = !b.truant_slack;
-            }
         }
 
         // gCurrentTurnActionNumber == gBattlersCount - 1: the battler that
@@ -2181,7 +2266,7 @@ impl DoubleBattle {
                     let d = self.battler_mut(action.side.other(), t);
                     d.mon.hp = d.mon.hp.saturating_sub(dmg.min(u16::MAX as u32) as u16);
                 }
-                self.faint_pass(dex);
+                self.faint_pass(dex, false);
                 if self.outcome.is_some() {
                     return;
                 }
@@ -2202,7 +2287,7 @@ impl DoubleBattle {
                         .map(|it| crate::battle::ai_item_type_of(&name, &it))
                         .unwrap_or(crate::battle::AiItemType::NotRecognizable);
                     self.apply_enemy_item(action.slot, &name, kind, flags);
-                    self.faint_pass(dex);
+                    self.faint_pass(dex, false);
                     if self.outcome.is_some() {
                         return;
                     }
@@ -2223,12 +2308,13 @@ impl DoubleBattle {
                     let idx = action.target;
                     let mon = self.player_party[idx].clone();
                     let name = mon.display_name().to_string();
-                    self.player[action.slot] = DoubleBattler::new(mon);
+                    self.player[action.slot] = DoubleBattler::replacement(mon);
                     self.slot_party_index[action.slot] = idx;
                     self.mark_sent_in(idx);
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
                     self.spikes_bill_chain(Side::Player, action.slot, dex);
+                    self.entry_abilities(Side::Player, action.slot);
                     self.entry_intimidate(Side::Player, action.slot);
                     self.show_switch_tray(Side::Player);
                 } else if action.side == Side::Enemy && !self.enemy[action.slot].fainted {
@@ -2248,7 +2334,7 @@ impl DoubleBattle {
                     self.enemy_bench[idx] = outgoing;
                     let mon = self.enemy[slot].mon.clone();
                     let name = mon.display_name().to_string();
-                    self.enemy[slot] = DoubleBattler::new(mon);
+                    self.enemy[slot] = DoubleBattler::replacement(mon);
                     // sText_Trainer1WithdrewPkmn / sText_Trainer1SentOutPkmn
                     // (battle_message.c:410/391 — STRINGID_RETURNMON and
                     // STRINGID_SWITCHINMON's opponent-side rows).
@@ -2343,7 +2429,7 @@ impl DoubleBattle {
                 self.messages.push(format!("{name} is loafing around!"));
                 // HITMARKER_UNABLE_TO_USE_MOVE: ENDTURN_UPROAR / THRASH read it.
                 self.battler_mut(action.side, action.slot).couldnt_move = true;
-                self.faint_pass(dex);
+                self.faint_pass(dex, false);
                 continue;
             }
             if self.immobile(&action) {
@@ -2352,14 +2438,14 @@ impl DoubleBattle {
             } else {
                 self.execute_action(dex, chart, &action);
             }
-            self.faint_pass(dex);
+            self.faint_pass(dex, false);
             if self.outcome.is_some() {
                 break;
             }
         }
         if self.outcome.is_none() {
             self.residual(dex);
-            self.faint_pass(dex);
+            self.faint_pass(dex, true);
             self.turn += 1;
             if !self.any_player_alive() {
                 self.outcome = Some(BattleOutcome::Lost);
@@ -2375,6 +2461,7 @@ impl DoubleBattle {
         // TurnValuesCleanUp(FALSE): the FOLLOW_ME lure lasts one turn
         // (battle_main.c:3653-3654).
         self.followme = [None, None];
+        self.record_hp_at(self.messages.len().saturating_sub(1));
     }
 
     /// Full-turn immobility: sleep counts down, paralysis skips 25%,
@@ -2444,7 +2531,8 @@ impl DoubleBattle {
     }
 
     fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
-        self.execute_action_inner(dex, chart, action, false)
+        self.execute_action_inner(dex, chart, action, false);
+        self.record_hp_at(self.messages.len().saturating_sub(1));
     }
 
     /// `rebound` = the bounce/steal re-execution channel (M352): the move
@@ -2682,11 +2770,25 @@ impl DoubleBattle {
         };
         let mv = &mv;
         if !rebound {
+            self.queue_move_animation(action,&action.move_name);
             self.messages
                 .push(format!(
                     "{actor_name} used {}!",
                     crate::battle::move_label(&action.move_name)
                 ));
+        }
+        if matches!(move_effect(mv),MoveEffect::FutureSight) {
+            let Some((target_side,target_slot))=self.pick_target(action,mv) else {self.messages.push("But it failed!".into());return;};
+            let index=battler_index(target_side,target_slot);
+            if self.future_shots[index].is_some() {
+                self.animation_hit_result(action,false);
+                self.messages.push("But it failed!".into());return;
+            }
+            let atk=self.battler(action.side,action.slot);let def=self.battler(target_side,target_slot);
+            let damage=crate::battle::future_attack_damage(dex,chart,&atk.mon,&atk.stages,atk.status,&def.mon,&def.stages,def.status,mv,atk.helping_hand,
+                if is_physical_type(mv){self.reflect[side_index(target_side)]>0}else{self.light_screen[side_index(target_side)]>0});
+            self.future_shots[index]=Some(DoubleFutureShot{attacker_side:action.side,attacker_slot:action.slot,turns:3,damage,move_name:action.move_name.clone()});
+            self.messages.push("The future sight shot into view!".into());return;
         }
         // NATURE_POWER: the move becomes the terrain's attack (decomp
         // sNaturePowerMoves + Cmd_callterrainattack) — the called move
@@ -3510,6 +3612,7 @@ impl DoubleBattle {
                 self.messages.push("But it failed!".into());
                 return;
             };
+            self.queue_move_animation(action,&last);
             self.messages.push(format!("{actor_name} used {last}!"));
             let echoed = Action {
                 side: action.side,
@@ -3632,10 +3735,8 @@ impl DoubleBattle {
         if let MoveEffect::BatonPass = move_effect(mv) {
             let stages = self.battler(action.side, action.slot).stages.clone();
             let side = action.side;
-            let passed = self.baton_pass_switch(side, action.slot, dex);
+            let passed = self.baton_pass_switch(side, action.slot, dex, stages);
             if passed {
-                let b = self.battler_mut(side, action.slot);
-                b.stages = stages;
                 self.messages.push("The baton was passed!".into());
             } else {
                 self.messages.push("But it failed!".into());
@@ -3768,6 +3869,7 @@ impl DoubleBattle {
                     continue;
                 }
                 let called = candidate.name.clone();
+                self.queue_move_animation(action,&called);
                 self.messages.push(format!("{actor_name} used {called}!"));
                 let echoed = Action {
                     side: action.side,
@@ -3882,6 +3984,7 @@ impl DoubleBattle {
                 slot = (self.rng.next(4) & 3) as usize;
             }
             let called = own[slot].0.clone();
+            self.queue_move_animation(action,&called);
             self.messages.push(format!("{actor_name} used {called}!"));
             let echoed = Action {
                 side: action.side,
@@ -3952,6 +4055,7 @@ impl DoubleBattle {
             let n = pool.len() as u32;
             let idx = ((self.rng.next(0x100) * n) >> 8) as usize;
             let called = pool[idx.min(pool.len() - 1)].clone();
+            self.queue_move_animation(action,&called);
             self.messages.push(format!("{actor_name} used {called}!"));
             let echoed = Action {
                 side: action.side,
@@ -4109,7 +4213,7 @@ impl DoubleBattle {
                     self.messages
                         .push("Rested and regained health!".into());
                 }
-                _ => match parse_stat_effects(&mv.effect) {
+                _ => match move_stat_effects(mv) {
                     Some(changes) => {
                         for (kind, delta) in changes {
                             self.apply_stage(action.side, action.slot, kind, delta);
@@ -4596,7 +4700,7 @@ impl DoubleBattle {
         // target via MOVEEND_NEXT_TARGET). Each hit still passes the side's
         // MIST and the target's SUBSTITUTE gate (Cmd_statbuffchange,
         // battle_script_commands.c:6680-6690).
-        if let Some(changes) = parse_stat_effects(&mv.effect) {
+        if let Some(changes) = move_stat_effects(mv) {
             if changes.iter().all(|(_, delta)| *delta < 0) {
                 let targets: Vec<(Side, usize)> =
                     if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
@@ -4613,6 +4717,26 @@ impl DoubleBattle {
                     return;
                 }
                 for (t_side, target) in targets {
+                    // Each spread target owns its shield and accuracy roll.
+                    // Stat moves never enter `strike`, which handles these for damage.
+                    let defender = self.battler(t_side, target);
+                    if defender.protected && mv.protect_affected {
+                        let name = defender.mon.display_name().to_string();
+                        self.messages.push(format!("{name} protected itself!"));
+                        continue;
+                    }
+                    if self.has_sub(t_side, target) {
+                        let name = self.battler(t_side, target).mon.display_name().to_string();
+                        self.messages.push(format!("{name}'s SUBSTITUTE blocked the stat drop!"));
+                        continue;
+                    }
+                    let attacker = self.battler(action.side, action.slot);
+                    let defender = self.battler(t_side, target);
+                    let accuracy = accuracy_eff(mv.accuracy, attacker.stages.accuracy, defender.stages.evasion);
+                    if !move_hits(accuracy, self.rng.next(100)) {
+                        self.messages.push(format!("{actor_name}'s attack missed!"));
+                        continue;
+                    }
                     for (kind, delta) in &changes {
                         self.lower_stage(t_side, target, *kind, *delta);
                     }
@@ -4690,8 +4814,8 @@ impl DoubleBattle {
         }
         *stage_mut = next;
         let word = match delta {
-            2 => "sharply rose!",
-            -2 => "sharply fell!",
+            2..=6 => "sharply rose!",
+            -6..=-2 => "sharply fell!",
             1 => "rose!",
             _ => "fell!",
         };
@@ -4760,13 +4884,15 @@ impl DoubleBattle {
                     return;
                 }
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
+                self.store_battler(slot);
                 let mon = self.player_party[pick].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = pick;
                 self.mark_sent_in(pick);
-                self.player[slot] = DoubleBattler::new(mon);
+                self.player[slot] = DoubleBattler::replacement(mon);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill_chain(Side::Player, slot, dex);
+                self.entry_abilities(side, slot);
                 self.entry_intimidate(Side::Player, slot);
                 self.show_switch_tray(Side::Player);
             }
@@ -4781,11 +4907,12 @@ impl DoubleBattle {
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
                 let mon = self.enemy_bench.remove(pick);
                 let name = mon.display_name().to_string();
-                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
+                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::replacement(mon));
                 self.enemy_bench.push(out.mon);
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
                 self.spikes_bill_chain(Side::Enemy, slot, dex);
+                self.entry_abilities(side, slot);
                 self.entry_intimidate(Side::Enemy, slot);
                 self.show_switch_tray(Side::Enemy);
             }
@@ -4827,7 +4954,7 @@ impl DoubleBattle {
     /// next battler that can still fight on its side — the caller copies the
     /// stat stages over, which is the whole point of the move (the ROM lets
     /// the player pick the receiver; the skeleton takes the first one).
-    fn baton_pass_switch(&mut self, side: Side, slot: usize, dex: &Pokedex) -> bool {
+    fn baton_pass_switch(&mut self, side: Side, slot: usize, dex: &Pokedex, stages: StatStages) -> bool {
         match side {
             Side::Player => {
                 let taken = self.slot_party_index;
@@ -4836,11 +4963,13 @@ impl DoubleBattle {
                 else {
                     return false;
                 };
+                self.store_battler(slot);
                 let mon = self.player_party[i].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
                 self.mark_sent_in(i);
-                self.player[slot] = DoubleBattler::new(mon);
+                self.player[slot] = DoubleBattler::replacement(mon);
+                self.player[slot].stages = stages;
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
@@ -4854,8 +4983,9 @@ impl DoubleBattle {
                 };
                 let mon = self.enemy_bench.remove(i);
                 let name = mon.display_name().to_string();
-                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
+                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::replacement(mon));
                 self.enemy_bench.push(out.mon);
+                self.enemy[slot].stages = stages;
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
                 self.spikes_bill_chain(Side::Enemy, slot, dex);
@@ -4884,8 +5014,10 @@ impl DoubleBattle {
     /// keeps for a slot it finds down, instead of being left standing on the
     /// field at 0 HP.
     fn spikes_bill_chain(&mut self, side: Side, slot: usize, dex: &Pokedex) {
+        self.record_actor_at(side, slot, self.messages.len().saturating_sub(1));
         loop {
             self.spikes_bill(side, slot, dex);
+            self.record_hp_at(self.messages.len().saturating_sub(1));
             if self.battler(side, slot).mon.hp > 0 {
                 break;
             }
@@ -4926,7 +5058,7 @@ impl DoubleBattle {
                     let name = mon.display_name().to_string();
                     self.slot_party_index[slot] = i;
                     self.mark_sent_in(i);
-                    self.player[slot] = DoubleBattler::new(mon);
+                    self.player[slot] = DoubleBattler::replacement(mon);
                     self.messages.push(format!("Go, {name}!"));
                 }
                 Side::Enemy => {
@@ -4941,12 +5073,13 @@ impl DoubleBattle {
                     // traded back onto the bench (`faint_pass` leaves a downed
                     // battler out of the party the same way) — a 0 HP row would
                     // only ever be skipped again.
-                    self.enemy[slot] = DoubleBattler::new(mon);
+                    self.enemy[slot] = DoubleBattler::replacement(mon);
                     // STRINGID_SWITCHINMON's opponent-side row.
                     self.messages
                         .push(format!("{} sent out {name}!", self.trainer_name));
                 }
             }
+            self.record_actor_at(side, slot, self.messages.len().saturating_sub(1));
         }
     }
 
@@ -5169,6 +5302,12 @@ impl DoubleBattle {
     /// move aimed at the *other* side's business — `gBattlerTarget` stands
     /// as the controller emitted it (battle_controller_player.c:339-346).
     fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
+        let target=self.pick_animation_target(action,mv);
+        self.retarget_animation(action,target);
+        target
+    }
+
+    fn pick_animation_target(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
         use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY, TARGET_RANDOM, TARGET_SELECTED};
         let t_side = action.target_side;
         if t_side == action.side {
@@ -5405,6 +5544,40 @@ impl DoubleBattle {
         mv: &MoveData,
         spread_half: bool,
     ) -> bool {
+        let Some(spec)=firered_data::battle::MultiHitSpec::from_move(mv) else {
+            let hit=self.strike_with_effects(dex,chart,action,def_side,target_slot,mv,spread_half,None);
+            self.animation_hit_result(action,hit);return hit;
+        };
+        let mut sequence=crate::battle::MultiHitSequence{spec,index:0,total:1,stop:false};let mut landed=0;
+        let asleep_at_start=matches!(self.battler(action.side,action.slot).status,StatusCondition::Sleep(_));
+        while sequence.index<sequence.total {
+            if !self.battler(action.side,action.slot).alive()||!self.battler(def_side,target_slot).alive(){break;}
+            let page_start=self.messages.len();let cue_start=self.animation_cues.len();
+            if sequence.index>0 {self.messages.push(String::new());self.queue_move_animation(action,&action.move_name);}
+            let mut strike=mv.clone();if spec.power_step>0{strike.power=spec.power_step*(sequence.index+1);}
+            if spec.power_step>0 {if let Some(cue)=self.animation_cues.last_mut(){cue.power=Some(strike.power);}}
+            let hit=self.strike_with_effects(dex,chart,action,def_side,target_slot,&strike,spread_half,Some(&mut sequence));
+            self.animation_hit_result(action,hit);if !hit{
+                if landed>0{self.messages.truncate(page_start);self.animation_cues.truncate(cue_start);}break;
+            }landed+=1;sequence.index+=1;
+            if !asleep_at_start&&matches!(self.battler(action.side,action.slot).status,StatusCondition::Sleep(_)){break;}
+            if sequence.stop{break;}
+        }
+        if landed>0{self.messages.push(format!("Hit {landed} times!"));}landed>0
+    }
+
+    fn strike_with_effects(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        action: &Action,
+        def_side: Side,
+        target_slot: usize,
+        mv: &MoveData,
+        spread_half: bool,
+        mut sequence: Option<&mut crate::battle::MultiHitSequence>,
+    ) -> bool {
+        self.first_animation_target(action,def_side,target_slot);
         use firered_data::battle::{MoveEffect, move_effect};
         let effect = move_effect(mv);
         let foe_side = def_side;
@@ -5647,7 +5820,7 @@ impl DoubleBattle {
                 // The *defender's* EVASION_UP hold item — BRIGHT_POWDER
                 // (param 10) / LAX_INCENSE (param 5) — the last step of
                 // `Cmd_accuracycheck` (battle_script_commands.c:1085-1090).
-                match d.mon.held_item.as_deref() {
+                match d.mon.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) {
                     Some("BRIGHT_POWDER") => (base * 90 / 100).max(1),
                     Some("LAX_INCENSE") => (base * 95 / 100).max(1),
                     _ => base,
@@ -5718,7 +5891,8 @@ impl DoubleBattle {
         // itself is never spent here — ENDTURN_LOCK_ON runs it down.
         let always = mv.effect == "EFFECT_ALWAYS_HIT"
             || self.battler(action.side, action.slot).always_hit > 0;
-        if !always && !move_hits(acc, self.rng.next(100)) {
+        let check_accuracy=sequence.as_deref().is_none_or(|h|h.index==0||h.spec.power_step>0);
+        if !always && check_accuracy && !move_hits(acc, self.rng.next(100)) {
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
             if matches!(effect, MoveEffect::Rollout | MoveEffect::FuryCutter) {
@@ -5728,12 +5902,22 @@ impl DoubleBattle {
             }
             return false;
         }
+        if let Some(hit)=sequence.as_deref_mut(){if hit.index==0{hit.total=hit.spec.count(||self.rng.next(65536));}}
+        // Fixed/level/half-HP scripts set damage directly, bypassing the
+        // ordinary formula, custom multipliers, screens, crits and spread.
+        let fixed_damage=match effect {
+            MoveEffect::FixedDamage(amount)=>Some(amount as u32),
+            MoveEffect::LevelDamage=>Some(self.battler(action.side,action.slot).mon.level as u32),
+            MoveEffect::HalfTargetHp=>Some((self.battler(foe_side,target_slot).mon.hp as u32/2).max(1)),
+            MoveEffect::Psywave=>{let mut roll=self.rng.next(16);while roll>10{roll=self.rng.next(16);}Some((self.battler(action.side,action.slot).mon.level as u32*(roll*10+50)/100).max(1))},
+            _=>None,
+        };
         let mut dmg = dmg as u32;
         // Damage spread (battle_script_commands.c Cmd_damagecalc: the
         // 85..=100% roll) — the singles engine applies it in the same place,
         // right after the accuracy roll and before crits. An OHKO never runs
         // `Cmd_damagecalc` at all, so it takes no spread roll.
-        if ohko_hp.is_none() {
+        if ohko_hp.is_none() && fixed_damage.is_none() {
             dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
         }
         // CHARGE (Cmd_damagecalc:1217): an electric strike doubles while the
@@ -5752,7 +5936,7 @@ impl DoubleBattle {
         );
         // BATTLE_ARMOR/SHELL_ARMOR: gCritMultiplier stays 1
         // (battle_script_commands.c:1196).
-        let crit = !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
+        let crit = fixed_damage.is_none() && ohko_hp.is_none() && !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
             && crit_rolls(stage, self.rng.next(65536));
         if crit {
             dmg *= 2;
@@ -5788,10 +5972,7 @@ impl DoubleBattle {
         // The OHKO's number replaces everything the ordinary pipeline built:
         // `Cmd_tryKO` lands the target's whole HP, untouched by screens, the
         // crit grade, weather or Helping Hand.
-        let dmg = match ohko_hp {
-            Some(hp) => hp as u32,
-            None => dmg,
-        };
+        let dmg = fixed_damage.or(ohko_hp.map(u32::from)).unwrap_or(dmg);
         let dmg = dmg * rollout_mult;
         let dmg = dmg.max(1);
         // A SUBSTITUTE doll soaks the entire hit — the doll loses the HP and
@@ -5816,6 +5997,12 @@ impl DoubleBattle {
             }
             return true;
         }
+        let target_hp_before = self.battler(foe_side, target_slot).mon.hp;
+        // FALSE_SWIPE cannot take the body below 1 HP; the substitute branch
+        // above absorbs a full ordinary hit. A 1-HP target loses no body HP.
+        let dmg = if mv.effect == "EFFECT_FALSE_SWIPE" {
+            dmg.min(target_hp_before.saturating_sub(1) as u32)
+        } else { dmg };
         let mut ko;
         // `Cmd_datahpupdate`'s physical/special buckets
         // (battle_script_commands.c:1751-1756/:1827/:1841) read the dynamic
@@ -5854,6 +6041,7 @@ impl DoubleBattle {
             self.messages
                 .push(format!("{def_name} endured the hit!"));
             ko = false;
+            if let Some(hit)=sequence.as_deref_mut(){hit.stop=true;}
         }
         // FOCUS BAND (`Cmd_adjustnormaldamage`'s `focusBanded` arm,
         // battle_script_commands.c:1587-1612): the defender's 10%
@@ -5863,7 +6051,7 @@ impl DoubleBattle {
         // here (after ENDURE, before the faint branch); the doll's branch
         // returned above, so a substitute never reaches this.
         if ko
-            && self.battler(foe_side, target_slot).mon.held_item.as_deref() == Some("FOCUS_BAND")
+            && self.battler(foe_side, target_slot).mon.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("FOCUS_BAND")
             && self.rng.next(100) < 10
         {
             self.battler_mut(foe_side, target_slot).mon.hp = 1;
@@ -5912,6 +6100,12 @@ impl DoubleBattle {
         // way as singles here — the ability belongs to the battler that was
         // struck, whoever it is, and a sweep runs the hook once per target.
         self.move_end_other_hook(action, foe_side, target_slot, &mv_use, dmg, &actor_name, &def_name);
+        if self.battler(foe_side, target_slot).mon.hp < target_hp_before {
+            let page = self.animation_cues.last().map(|cue| cue.page).unwrap_or_else(|| self.messages.len().saturating_sub(1));
+            self.record_hp_at(page);
+            self.authored_hit_effects(foe_side, target_slot, AbilityTrigger::DamageTaken, &mv_use, class_phys);
+            self.authored_hit_effects(action.side, action.slot, AbilityTrigger::DamageDealt, &mv_use, class_phys);
+        }
         // SHIELD_DUST refuses every secondary rider of an incoming move and
         // SERENE_GRACE doubles the attacker's listed chance
         // (battle_script_commands.c:2132 and :2778).
@@ -5976,26 +6170,13 @@ impl DoubleBattle {
                     }
                 }
             }
-            MoveEffect::MultiHitStatus { status, chance, min_hits, .. } => {
-                // TWINEEDLE: two strikes — the generic path landed the
-                // first, the second repeats its damage; poison rolls
-                // after every strike (decomp sMULTIHIT_EFFECT in the
-                // multihit loop).
-                {
+            MoveEffect::MultiHitStatus { status, chance, .. } => {
+                if secondary(self, chance) {
                     let d = self.battler_mut(foe_side, target_slot);
-                    if d.alive() {
-                        d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
-                    }
-                }
-                for _ in 0..min_hits {
-                    if secondary(self, chance) {
-                        let d = self.battler_mut(foe_side, target_slot);
-                        if matches!(d.status, StatusCondition::None) && d.alive() {
-                            d.status = status.clone();
-                            let dname = d.mon.display_name().to_string();
-                            self.messages
-                                .push(format!("{dname} {}", status_verb(&status)));
-                        }
+                    if matches!(d.status, StatusCondition::None) && d.alive() {
+                        d.status = status.clone();
+                        let dname = d.mon.display_name().to_string();
+                        self.messages.push(format!("{dname} {}", status_verb(&status)));
                     }
                 }
             }
@@ -6114,7 +6295,7 @@ impl DoubleBattle {
         );
         for award in awards {
             let idx = award.slot;
-            let macho = self.player_party[idx].held_item.as_deref() == Some("MACHO_BRACE");
+            let macho = self.player_party[idx].held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("MACHO_BRACE");
             let ev_yield = sp.ev_yield;
             firered_data::growth::gain_evs(
                 &mut self.player_party[idx].evs,
@@ -6151,6 +6332,7 @@ impl DoubleBattle {
                     .push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));
                 self.messages
                     .push(format!("{name} grew to level {}!", result.level));
+                self.record_hp_at(self.messages.len().saturating_sub(1));
             }
             for mv in result.asks {
                 self.exp_learns.push((idx, mv));
@@ -6206,7 +6388,7 @@ impl DoubleBattle {
 
     /// After each action: mark fainted actives, pull replacements from the
     /// benches, and end the battle when a side is exhausted.
-    fn faint_pass(&mut self, dex: &Pokedex) {
+    fn faint_pass(&mut self, dex: &Pokedex, after_endturn: bool) {
         for slot in 0..2 {
             let down = !self.enemy[slot].alive() && !self.enemy[slot].fainted;
             if !down {
@@ -6239,7 +6421,8 @@ impl DoubleBattle {
             match bench {
                 Some(m) => {
                     let name = m.display_name().to_string();
-                    self.enemy[slot] = DoubleBattler::new(m);
+                    self.enemy[slot] = DoubleBattler::replacement(m);
+                    if after_endturn { self.enemy[slot].truant_slack = false; }
                     self.messages
                         .push(format!("{} sent out {}!", self.trainer_name, name));
                     self.spikes_bill_chain(Side::Enemy, slot, dex);
@@ -6268,14 +6451,16 @@ impl DoubleBattle {
             // the session writes `player_party` back, so a stale row would
             // resurrect it at the battle's end.
             self.store_battler(slot);
-            let bench = (2..self.player_party.len())
-                .find(|&i| self.player_party[i].hp > 0);
+            let bench = (0..self.player_party.len())
+                .find(|&i| self.player_party[i].hp > 0 && !self.player_party[i].is_egg
+                    && !self.slot_party_index.contains(&i));
             if let Some(i) = bench {
                 let mon = self.player_party[i].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
                 self.mark_sent_in(i);
-                self.player[slot] = DoubleBattler::new(mon);
+                self.player[slot] = DoubleBattler::replacement(mon);
+                if after_endturn { self.player[slot].truant_slack = false; }
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
@@ -6324,6 +6509,9 @@ impl DoubleBattle {
         for (side, slot) in order {
             self.ent_battler_chain(side, slot);
         }
+        // Future attacks are processed for all positions before Perish Song.
+        self.ent_future_attacks(dex);
+        if self.outcome.is_some(){return;}
         // ── HandleWishPerishSongOnTurnEnd (:1063): battler index order ──
         for (side, slot) in [
             (Side::Player, 0),
@@ -6530,7 +6718,12 @@ impl DoubleBattle {
         self.ent_ingrain(side, slot); // ENDTURN_INGRAIN
         self.ent_rain_dish(side, slot); // ENDTURN_ABILITIES
         self.ent_shed_skin(side, slot); // ENDTURN_ABILITIES
+        let battler = self.battler_mut(side, slot);
+        if battler.mon.ability.as_deref() == Some("TRUANT") {
+            battler.truant_slack = !battler.truant_slack;
+        }
         self.ent_speed_boost(side, slot); // ENDTURN_ABILITIES
+        self.authored_stat_effects(side, slot, AbilityTrigger::TurnEnd);
         self.ent_leftovers(side, slot); // ENDTURN_ITEMS1
         self.ent_items(side, slot, false); // ENDTURN_ITEMS1
         self.ent_leech_seed(side, slot); // ENDTURN_LEECH_SEED
@@ -6624,7 +6817,7 @@ impl DoubleBattle {
     /// ENDTURN_ITEMS1 — LEFTOVERS.
     fn ent_leftovers(&mut self, side: Side, slot: usize) {
         let b = self.battler_mut(side, slot);
-        if b.mon.held_item.as_deref() != Some("LEFTOVERS") || b.mon.hp >= b.mon.max_hp {
+        if b.mon.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) != Some("LEFTOVERS") || b.mon.hp >= b.mon.max_hp {
             return;
         }
         let heal = (b.mon.max_hp / 16).max(1);
@@ -6663,7 +6856,8 @@ impl DoubleBattle {
             )
         };
         let Some(item) = item else { return };
-        let status_cure = match item.as_str() {
+let effect_name = firered_data::ItemDb::shared().behavior_name(&item);
+        let status_cure = match effect_name {
             "CHERI_BERRY" => matches!(status, StatusCondition::Paralysis),
             "CHESTO_BERRY" => matches!(status, StatusCondition::Sleep(_)),
             "PECHA_BERRY" => matches!(status, StatusCondition::Poison),
@@ -6676,7 +6870,7 @@ impl DoubleBattle {
         let heal = if crisis && !move_turn {
             // `HOLD_EFFECT_RESTORE_HP`'s own param (battle_util.c:2562-2572):
             // ORAN 10, SITRUS 30, BERRY_JUICE 20 (`src/data/items.json`).
-            match item.as_str() {
+            match effect_name {
                 "ORAN_BERRY" => 10,
                 "SITRUS_BERRY" => 30,
                 "BERRY_JUICE" => 20,
@@ -6689,7 +6883,7 @@ impl DoubleBattle {
         // confuse the eater when its nature dislikes the flavor
         // (`BattleScript_BerryConfuseHealEnd2`, data/battle_scripts_1.s:
         // 4346-4358; `GetFlavorRelationByPersonality`, pokemon.c:5959).
-        let flavor = firered_data::battle::flavor_berry_flavor(&item);
+        let flavor = firered_data::battle::flavor_berry_flavor(effect_name);
         let flavor_heal = if crisis && !move_turn && flavor.is_some() {
             (max_hp / 8).max(1)
         } else {
@@ -6701,12 +6895,12 @@ impl DoubleBattle {
                 .unwrap_or(false);
         // Pinch stat berries: ≤ maxHP/4 (param 4), one stage, below +6.
         let pinch = if !move_turn && hp > 0 && (hp as u32) * 4 <= max_hp as u32 {
-            firered_data::battle::pinch_stat_berry(&item).filter(|k| stage_of(&stages, *k) < 6)
+            firered_data::battle::pinch_stat_berry(effect_name).filter(|k| stage_of(&stages, *k) < 6)
         } else {
             None
         };
         // STARF: the same trigger, +2 on a random atk..spDef that isn't maxed.
-        let starf = item == "STARF_BERRY"
+        let starf = effect_name == "STARF_BERRY"
             && !move_turn
             && hp > 0
             && (hp as u32) * 4 <= max_hp as u32
@@ -6720,13 +6914,13 @@ impl DoubleBattle {
             .iter()
             .any(|k| stage_of(&stages, *k) < 6);
         // LANSAT: grants FOCUS_ENERGY at the same blood line.
-        let focus_up = item == "LANSAT_BERRY"
+        let focus_up = effect_name == "LANSAT_BERRY"
             && !move_turn
             && hp > 0
             && (hp as u32) * 4 <= max_hp as u32
             && !focus;
         // WHITE_HERB: every lowered stage snaps back to neutral.
-        let restore_stats = item == "WHITE_HERB"
+        let restore_stats = effect_name == "WHITE_HERB"
             && [
                 StatKind::Attack,
                 StatKind::Defense,
@@ -6739,9 +6933,9 @@ impl DoubleBattle {
             .iter()
             .any(|k| stage_of(&stages, *k) < 0);
         // MENTAL_HERB: `HOLD_EFFECT_CURE_ATTRACT` — infatuation only.
-        let cure_attract = item == "MENTAL_HERB" && love;
+        let cure_attract = effect_name == "MENTAL_HERB" && love;
         // LEPPA_BERRY: 10 PP on the first exhausted move.
-        let pp_restored = item == "LEPPA_BERRY"
+        let pp_restored = effect_name == "LEPPA_BERRY"
             && !move_turn
             && self
                 .battler(side, slot)
@@ -6792,7 +6986,7 @@ impl DoubleBattle {
         };
         let name = self.battler(side, slot).mon.display_name().to_string();
         let was_asleep = matches!(status, StatusCondition::Sleep(_));
-        let clears_nightmare = was_asleep && matches!(item.as_str(), "CHESTO_BERRY" | "LUM_BERRY");
+        let clears_nightmare = was_asleep && matches!(effect_name, "CHESTO_BERRY" | "LUM_BERRY");
         let healed = heal > 0 || flavor_heal > 0;
         {
             let b = self.battler_mut(side, slot);
@@ -7175,6 +7369,54 @@ impl DoubleBattle {
 
     /// HandleWishPerishSongOnTurnEnd (battle_util.c:1063-1140): the PERISH
     /// fuse burns down, and walking out means a knockout.
+    fn ent_future_attacks(&mut self,dex:&Pokedex) {
+        for index in 0..4 {
+            let Some(mut shot)=self.future_shots[index].take() else{continue};
+            shot.turns=shot.turns.saturating_sub(1);
+            if shot.turns>0{self.future_shots[index]=Some(shot);continue;}
+            let (target_side,target_slot)=battler_at(index);
+            if !self.battler(target_side,target_slot).alive(){continue;}
+            let Some(mv)=dex.move_(&shot.move_name)else{continue};
+            let target_name=self.battler(target_side,target_slot).mon.display_name().to_string();
+            self.messages.push(format!("{target_name} took the {} attack!",crate::battle::move_label(&shot.move_name)));
+            let acc=accuracy_eff(mv.accuracy,self.battler(shot.attacker_side,shot.attacker_slot).stages.accuracy,self.battler(target_side,target_slot).stages.evasion);
+            if !move_hits(acc,self.rng.next(100)){self.messages.push("The future attack missed!".into());continue;}
+            let action=Action{side:shot.attacker_side,slot:shot.attacker_slot,move_name:shot.move_name.clone(),target:target_slot,target_side,is_switch:false,is_item:false,item:None};
+            self.queue_move_animation(&action,&shot.move_name);
+            if let Some(cue)=self.animation_cues.last_mut(){cue.label=Some(crate::battle::future_attack_label(&shot.move_name));cue.target_resolved=true;cue.hit_result=Some(true);cue.power=Some(0);}
+            self.messages.push(String::new());
+            let damage=firered_data::damage_spread(shot.damage as u32,self.rng.next(16) as u8).min(u16::MAX as u32)as u16;
+            let bearer=self.battler(target_side,target_slot);let items=firered_data::ItemDb::shared();
+            let band=bearer.mon.held_item.as_deref().is_some_and(|name|items.behavior_name(name)=="FOCUS_BAND");
+            let item_name=bearer.mon.held_item.as_deref().map(|name|items.display_name(name)).unwrap_or_default();
+            let (damage,survival)=firered_data::battle::delayed_survival_damage(damage,bearer.mon.hp,bearer.sub_hp>0,bearer.endured,band,||self.rng.next(100));
+            let target=self.battler_mut(target_side,target_slot);
+            if target.sub_hp>0 {
+                target.sub_hp=target.sub_hp.saturating_sub(damage);
+                let broke=target.sub_hp==0;
+                self.messages.push("The SUBSTITUTE took the future attack!".into());
+                if broke{self.messages.push("The SUBSTITUTE faded!".into());}
+            } else {
+                let hp_before=target.mon.hp;target.mon.hp=target.mon.hp.saturating_sub(damage);
+                if target.bide_phase>0{target.bide_stored=target.bide_stored.saturating_add(damage as u32);}
+                let body_lost=target.mon.hp<hp_before;
+                match survival {
+                    firered_data::battle::DelayedSurvival::Endure=>self.messages.push(format!("{target_name} endured the hit!")),
+                    firered_data::battle::DelayedSurvival::FocusBand=>self.messages.push(format!("{target_name} hung on using its {item_name}!")),
+                    firered_data::battle::DelayedSurvival::None=>{},
+                }
+                if body_lost {
+                    let page = self.animation_cues.last().map(|cue| cue.page).unwrap_or_else(|| self.messages.len().saturating_sub(1));
+                    self.record_hp_at(page);
+                    self.authored_hit_effects(target_side,target_slot,AbilityTrigger::DamageTaken,mv,is_physical_type(mv));
+                    self.authored_hit_effects(shot.attacker_side,shot.attacker_slot,AbilityTrigger::DamageDealt,mv,is_physical_type(mv));
+                }
+            }
+            self.faint_pass(dex,true);
+            if self.outcome.is_some(){return;}
+        }
+    }
+
     fn ent_perish(&mut self, side: Side, slot: usize) {
         // `HandleWishPerishSongOnTurnEnd` skips a battler whose absent flag is
         // set (src/battle_util.c:1087-1092, both passes) — a mon that is
@@ -7216,7 +7458,7 @@ impl DoubleBattle {
     /// takes the field, battle_util.c:2535-2537). Read off the active battlers
     /// plus every party row that has been sent in.
     pub fn money_multiplier(&self) -> u32 {
-        let holder = |m: &Mon| m.held_item.as_deref() == Some("AMULET_COIN");
+        let holder = |m: &Mon| m.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("AMULET_COIN");
         let mut doubled = self.player.iter().any(|b| holder(&b.mon));
         for (i, m) in self.player_party.iter().enumerate() {
             if self.sent_in.get(i).copied().unwrap_or(false) && holder(m) {
@@ -8424,6 +8666,8 @@ impl DoubleBattle {
                 true
             }
             DPhase::Resolve => {
+                if self.tick_move_animation() {return true;}
+                if self.tick_hp_presentation() {return true;}
                 if a || b {
                     self.page();
                 }
@@ -9027,15 +9271,22 @@ impl DoubleBattle {
                 }
             }
         }
+        // Once an action animation owns the field it supersedes any intro
+        // burst still pending after fast-forwarding the send-out messages.
+        self.draw_animation_background(fb);
+        if self.active_animation.is_some() {
+            self.draw_animated_battlers(fb);
+        } else {
         let icons = firered_data::icons::IconDb::shared();
         // Player's two backs (bottom-left pair), then the foes' two fronts.
         // The send-out: each side's two balls fly together and their mons
         // stay inside until the burst (`sendout_blend`).
         let mut player_origins = [(0, 0); 2];
-        for (i, b) in self.player.iter().enumerate() {
+        for (i, _) in self.player.iter().enumerate() {
+            let mon = self.displayed_actor(Side::Player, i);
             let right = i == 1;
             let (ox, oy) =
-                firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
+                firered_data::battle_bg::player_pic_origin_doubles(&mon.species, right);
             player_origins[i] = (ox, oy);
             // The commanded battler's own sprite rides the same bounce as its
             // box (`DoBounceEffect(gActiveBattler, BOUNCE_MON, …)`), half a
@@ -9055,7 +9306,7 @@ impl DoubleBattle {
             if self.target_blink_off(Side::Player, i) {
                 continue;
             }
-            let art = icons.back_for(&b.mon.species, b.mon.personality);
+            let art = icons.back_for(&mon.species, mon.personality);
             let Some(blend) = self.sendout_blend(0, right) else { continue };
             if let Some(art) = art {
                 let release = SendOutPath::Throw.release() + mon_shift(right);
@@ -9064,26 +9315,27 @@ impl DoubleBattle {
                     .and_then(|t| crate::battle::sendout_emergence(t, release))
                     .unwrap_or((1.0, 0));
                 blit_mon_emerging(fb, art, 64, scale, rise, ox, oy, Some(blend).filter(|b| *b < 16));
-            } else if let Some(icon) = icons.icon_for(&b.mon.species, b.mon.personality) {
+            } else if let Some(icon) = icons.icon_for(&mon.species, mon.personality) {
                 blit_mon(fb, icon, 32, ox + 8, oy);
             }
         }
         self.draw_sendout_balls(fb, 0, player_origins);
         let mut foe_origins = [(0, 0); 2];
-        for (i, b) in self.enemy.iter().enumerate() {
+        for (i, _) in self.enemy.iter().enumerate() {
             // The target cursor blinks the chosen battler off (the ROM hides
             // the sprite every other 8 frames while a target is picked).
             if self.target_blink_off(Side::Enemy, i) {
                 continue;
             }
+            let mon = self.displayed_actor(Side::Enemy, i);
             let right = i == 1;
             let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(
-                &b.mon.species,
+                &mon.species,
                 right,
             );
             foe_origins[i] = (ox, oy);
             let Some(blend) = self.sendout_blend(1, right) else { continue };
-            if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
+            if let Some(art) = icons.front_for(&mon.species, mon.personality) {
                 let release = SendOutPath::Static.release() + mon_shift(right);
                 let (scale, rise) = self
                     .sendout[1]
@@ -9093,6 +9345,7 @@ impl DoubleBattle {
             }
         }
         self.draw_sendout_balls(fb, 1, foe_origins);
+        }
         // Both sides' party trays sit under the battlers and behind the boxes
         // (OAM priority: balls 9 / bar 10 against the boxes' 1), each six
         // balls sliding on from ±120 px — `CreatePartyStatusSummarySprites`
@@ -9129,29 +9382,29 @@ impl DoubleBattle {
                 firered_data::battle_bg::healthbox_doubles_player(),
                 centers[0],
                 false,
-                &self.player[0].mon,
-                box_status(&self.player[0]),
+                self.displayed_actor(Side::Player, 0),
+                self.displayed_status(Side::Player, 0),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_opponent(),
                 centers[1],
                 true,
-                &self.enemy[0].mon,
-                box_status(&self.enemy[0]),
+                self.displayed_actor(Side::Enemy, 0),
+                self.displayed_status(Side::Enemy, 0),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_player(),
                 centers[2],
                 false,
-                &self.player[1].mon,
-                box_status(&self.player[1]),
+                self.displayed_actor(Side::Player, 1),
+                self.displayed_status(Side::Player, 1),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_opponent(),
                 centers[3],
                 true,
-                &self.enemy[1].mon,
-                box_status(&self.enemy[1]),
+                self.displayed_actor(Side::Enemy, 1),
+                self.displayed_status(Side::Enemy, 1),
             ),
         ]
         .into_iter()
@@ -9241,8 +9494,14 @@ impl DoubleBattle {
             if let Some(status) = &status {
                 crate::battle::draw_status_badge(fb, ox + stat_x, oy + 16, status);
             }
-            crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp, None, |c| c);
-            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16, None);
+            crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, self.displayed_hp(box_side, box_slot), mon.max_hp, None, |c| c);
+            if status.is_none() {
+                crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16, None);
+            } else {
+                // Status badges replace the overlapping HP label in both
+                // doubles layouts; retain only the bar's left border.
+                crate::battle::blit_element(fb, "hp_bar_left_border", ox + hp_label_x + 8, oy + 16, None);
+            }
         }
     }
 
@@ -10847,6 +11106,13 @@ fn assert_within_spread(got: u32, expected: u32, what: &str) {
 /// (SPECIAL_ATTACK/SPECIAL_DEFENSE), plus the multi-stat effects the decomp
 /// gives their own ids (BULK_UP / CALM_MIND / DRAGON_DANCE).
 /// Returns the stat kinds with signed deltas.
+fn move_stat_effects(mv: &MoveData) -> Option<Vec<(StatKind,i8)>> {
+    if mv.effect == "EFFECT_STUDIO_STAT" {
+        return mv.stat_change.as_ref().map(|s|s.changes());
+    }
+    parse_stat_effects(&mv.effect)
+}
+
 fn parse_stat_effects(effect: &str) -> Option<Vec<(StatKind, i8)>> {
     match effect {
         "EFFECT_BULK_UP" => return Some(vec![(StatKind::Attack, 1), (StatKind::Defense, 1)]),
@@ -14675,43 +14941,82 @@ mod tests527 {
         );
     }
 
-    /// TRUANT loafs on the switch-in turn and every other one after
-    /// (battle_script_commands.c:5002-5005 + battle_util.c:1868-1870,
-    /// gated at 1338-1345).
+    /// Initial battlers act, loaf, act; the loaf consumes neither HP nor PP.
     #[test]
-    fn truant_loafs_every_other_turn() {
-        let d = dex();
-        let c = chart();
-        let mut b = session(3, &["SPLASH"], &["SPLASH"]);
-        // The ROM sets truantCounter = 1 on switch-in (battle_script_commands.c
-        // :5002-5005) and toggles it at each turn's end (battle_util.c:1868),
-        // so the battler loafs on its first turn and every other one after.
-        b.player[0].mon.ability = Some("TRUANT".to_string());
-        b.choose_action(&d, &c, 0, "SPLASH", 0);
-        b.choose_action(&d, &c, 1, "SPLASH", 0);
-        assert!(
-            b.messages.iter().any(|m| m.contains("loafing around")),
-            "the loafing line shows: {:?}",
-            b.messages
-        );
-        assert!(
-            !b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
-            "and the turn is spent"
-        );
-        // Next turn it acts again (the counter toggled back).
-        b.phase = DPhase::Choose { slot: 0 };
-        while matches!(b.phase, DPhase::Resolve) {
-            b.page();
+    fn truant_acts_every_other_turn() {
+        let (d, c) = (dex(), chart());
+        for side in [Side::Player, Side::Enemy] {
+            let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+            b.battler_mut(side, 0).mon.ability = Some("TRUANT".into());
+            b.battler_mut(side, 0).mon.moves = vec![("TACKLE".into(), 20)];
+            for acts in [true, false, true] {
+                b.phase = DPhase::Choose { slot: 0 };
+                b.messages.clear();
+                let pp = b.battler(side, 0).mon.moves[0].1;
+                let hp: u32 = (0..2).map(|slot| b.battler(side.other(), slot).mon.hp as u32).sum();
+                b.choose_action(&d, &c, 0, if side == Side::Player { "TACKLE" } else { "SPLASH" }, 0);
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+                let after_hp: u32 = (0..2).map(|slot| b.battler(side.other(), slot).mon.hp as u32).sum();
+                assert_eq!(after_hp < hp, acts, "side={side:?}: {:?}", b.messages);
+                assert_eq!(pp - b.battler(side, 0).mon.moves[0].1, u8::from(acts));
+                assert_eq!(b.messages.iter().any(|m| m.contains("loafing around")), !acts);
+            }
         }
-        b.messages.clear();
-        set_moves(&mut b, 1, &["SPLASH"]);
-        b.choose_action(&d, &c, 0, "SPLASH", 0);
+    }
+
+    #[test]
+    fn truant_clock_advances_when_asleep() {
+        let (d, c) = (dex(), chart());
+        let mut b = session(3, &["SEISMIC_TOSS"], &["SPLASH"]);
+        b.player[0].mon.ability = Some("TRUANT".into());
+        b.player[0].status = StatusCondition::Sleep(3);
+        b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
         b.choose_action(&d, &c, 1, "SPLASH", 0);
-        assert!(
-            b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
-            "the next turn is free: {:?}",
-            b.messages
-        );
+        b.player[0].status = StatusCondition::None;
+        b.phase = DPhase::Choose { slot: 0 };
+        let hp = b.enemy[0].mon.hp;
+        let pp = b.player[0].mon.moves[0].1;
+        b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.enemy[0].mon.hp, hp);
+        assert_eq!(b.player[0].mon.moves[0].1, pp);
+        b.phase = DPhase::Choose { slot: 0 };
+        b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(b.enemy[0].mon.hp < hp);
+    }
+
+    #[test]
+    fn truant_switch_and_faint_replacements_start_with_an_action() {
+        let (d, c) = (dex(), chart());
+        for after_endturn in [false, true] {
+            let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+            b.player_party.push(strong("SLAKING", &["SEISMIC_TOSS"], 200));
+            b.player[0].mon.hp = 0;
+            b.faint_pass(&d, after_endturn);
+            assert_eq!(b.player[0].mon.species, "SLAKING");
+            if !after_endturn { b.residual(&d); }
+            b.phase = DPhase::Choose { slot: 0 };
+            let hp = b.enemy[0].mon.hp;
+            b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert!(b.enemy[0].mon.hp < hp, "replacement after endturn={after_endturn}");
+        }
+        let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+        b.player_party.push(strong("SLAKING", &["SEISMIC_TOSS"], 200));
+        b.choose_switch(&d, &c, 0, 2);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].mon.species, "SLAKING");
+        b.phase = DPhase::Choose { slot: 0 };
+        let hp = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(b.enemy[0].mon.hp < hp);
+        b.phase = DPhase::Choose { slot: 0 };
+        let hp = b.enemy[0].mon.hp;
+        b.choose_action(&d, &c, 0, "SEISMIC_TOSS", 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.enemy[0].mon.hp, hp);
     }
 
     /// SHED_SKIN cures the holder's status a third of the time at the turn's
@@ -19037,4 +19342,86 @@ mod tests1076 {
             "nothing to cure"
         );
     }
+}
+
+#[cfg(test)]
+mod status_label_visibility {
+    use super::*;
+
+    #[test]
+    fn all_four_status_badges_keep_their_complete_three_tiles() {
+        let dex = Pokedex::load();
+        let chart = TypeChart::load();
+        let party = vec![
+            Mon::new(&dex, "CHARMANDER", 20, &["SCRATCH"]),
+            Mon::new(&dex, "SQUIRTLE", 20, &["TACKLE"]),
+        ];
+        let mut battle = DoubleBattle::new_trainer(
+            &dex, &party, "YOUNG_COUPLE_GIA_JES", "GIA & JES", 20,
+            vec![Mon::new(&dex, "MEOWTH", 20, &["SCRATCH"]),
+                 Mon::new(&dex, "RATTATA", 20, &["TACKLE"])], 17,
+        );
+        settle_intro(&mut battle, &dex, &chart);
+        for _ in 0..60 {
+            battle.update_ui(&dex, &chart, &InputState::new());
+        }
+        battle.player[0].status = StatusCondition::Paralysis;
+        battle.enemy[0].status = StatusCondition::Poison;
+        battle.player[1].status = StatusCondition::Sleep(2);
+        battle.enemy[1].status = StatusCondition::Burn;
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK,
+        );
+        battle.draw(&mut fb);
+        for (slot, status) in [StatusCondition::Paralysis, StatusCondition::Poison,
+                              StatusCondition::Sleep(2), StatusCondition::Burn].iter().enumerate() {
+            let (x, y) = firered_data::battle_bg::healthbox_origin(
+                firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[slot],
+            );
+            let x = x + if slot % 2 == 0 { 16 } else { 8 };
+            let y = y + 16 + if slot == 0 { battle.bounce_off(false) } else { 0 };
+            let badge = firered_data::battle_bg::status_badge(status).unwrap();
+            for ty in 0..8usize {
+                for tx in 0..24usize {
+                    let src = (tx / 8 * 64 + ty * 8 + tx % 8) * 4;
+                    let dst = ((y as usize + ty) * 240 + x as usize + tx) * 4;
+                    assert_eq!(&fb.data[dst..dst + 4], &badge.pixels[src..src + 4],
+                        "slot {slot} badge ({tx},{ty})");
+                }
+            }
+        }
+    }
+}
+#[cfg(test)] mod tests_studio_multi_hit {
+ use super::*;
+ fn ready(b:&mut DoubleBattle){for _ in 0..100{if !matches!(b.phase,DPhase::Resolve){return;}b.page();}panic!("resolution stalled");}
+ fn setup(d:&Pokedex,c:&TypeChart,seed:u32,mv:&str,custom:bool)->DoubleBattle{
+  let party=vec![Mon::new(d,"RATTATA",30,&[mv]),Mon::new(d,"MAGIKARP",30,&["SPLASH","TACKLE"])];let mut b=DoubleBattle::new_trainer(d,&party,"YOUNG_COUPLE_GIA_JES","GIA & JES",20,vec![Mon::new(d,"MAGIKARP",30,&["SPLASH"]),Mon::new(d,"MAGIKARP",30,&["SPLASH"])],seed);settle_intro(&mut b,d,c);
+  for mon in b.player.iter_mut().chain(b.enemy.iter_mut()){mon.mon.hp=1000;mon.mon.max_hp=1000;mon.mon.ability=None;mon.mon.speed=1;}
+  b.player[0].mon.ability=if custom{Some("AI_DAMAGE_GUARD".into())}else{None};b.player[0].mon.speed=1000;b
+ }
+ #[test]fn two_hits_have_separate_cues_and_one_pp_charge(){let d=Pokedex::load();let c=TypeChart::load();let mut b=setup(&d,&c,7,"DOUBLE_KICK",false);b.player[0].mon.attack=50;b.enemy[0].mon.defense=50;b.enemy[0].mon.ability=Some("BATTLE_ARMOR".into());let pp=b.player[0].mon.moves[0].1;b.choose_action(&d,&c,0,"DOUBLE_KICK",0);b.choose_action(&d,&c,1,"SPLASH",0);assert!((16..=20).contains(&(1000-b.enemy[0].mon.hp)));assert_eq!(b.player[0].mon.moves[0].1,pp-1);let cues:Vec<_>=b.animation_cues.iter().filter(|q|q.move_name=="DOUBLE_KICK").collect();assert_eq!(cues.len(),2);assert!(cues[0].page<cues[1].page);assert!(cues.iter().all(|q|q.hit_result==Some(true)));}
+ #[test]fn false_swipe_preserves_one_body_hp_but_can_break_a_substitute(){
+  let d=Pokedex::load();let c=TypeChart::load();
+  for substitute in [false,true]{let mut b=setup(&d,&c,7,"FALSE_SWIPE",false);b.enemy[0].mon.hp=1;if substitute{b.enemy[0].sub_hp=1;}
+   b.choose_action(&d,&c,0,"FALSE_SWIPE",0);b.choose_action(&d,&c,1,"SPLASH",0);ready(&mut b);
+   assert_eq!(b.enemy[0].mon.hp,1);assert!(b.enemy[0].alive());if substitute{assert_eq!(b.enemy[0].sub_hp,0);}
+  }
+ }
+ #[test]fn triple_kick_animation_receives_each_dynamic_power(){let d=Pokedex::load();let c=TypeChart::load();let mut full=0;for seed in 1..20{let mut b=setup(&d,&c,seed,"TRIPLE_KICK",false);b.choose_action(&d,&c,0,"TRIPLE_KICK",0);b.choose_action(&d,&c,1,"SPLASH",0);let cues:Vec<_>=b.animation_cues.iter().filter(|q|q.move_name=="TRIPLE_KICK"&&q.hit_result==Some(true)).collect();if cues.len()==3{full+=1;assert_eq!(cues.iter().map(|q|q.power).collect::<Vec<_>>(),vec![Some(10),Some(20),Some(30)]);assert!(cues[0].page<cues[1].page&&cues[1].page<cues[2].page);}}assert!(full>5);}
+}
+
+#[cfg(test)] mod tests_studio_delayed_attacks {
+ use super::*;
+ fn setup(d:&Pokedex,c:&TypeChart,seed:u32,mv:&str)->DoubleBattle{
+  let party=vec![Mon::new(d,"RATTATA",30,&[mv,"SPLASH"]),Mon::new(d,"MAGIKARP",30,&[mv,"SPLASH"])];let mut b=DoubleBattle::new_trainer(d,&party,"YOUNG_COUPLE_GIA_JES","GIA & JES",20,vec![Mon::new(d,"MAGIKARP",30,&["SPLASH"]),Mon::new(d,"MAGIKARP",30,&["SPLASH"])],seed);settle_intro(&mut b,d,c);
+  for mon in b.player.iter_mut().chain(b.enemy.iter_mut()){mon.mon.hp=1000;mon.mon.max_hp=1000;mon.mon.ability=None;mon.mon.speed=1;}
+  b.player[0].mon.speed=1000;b.player[1].mon.speed=900;b.enemy[0].mon.speed=2;b.enemy[1].mon.speed=3;b
+ }
+ fn ready(b:&mut DoubleBattle){for _ in 0..100{if !matches!(b.phase,DPhase::Resolve){return;}b.page();}panic!("resolution stalled");}
+ fn turn(b:&mut DoubleBattle,d:&Pokedex,c:&TypeChart,mv:&str){b.choose_action(d,c,0,mv,0);b.choose_action(d,c,1,"SPLASH",0);ready(b);}
+ #[test]fn future_attacks_store_damage_charge_once_and_land_at_third_end(){let d=Pokedex::load();let c=TypeChart::load();for mv in ["FUTURE_SIGHT","DOOM_DESIRE"]{let mut landed=0;for seed in 1..20{let mut b=setup(&d,&c,seed,mv);let pp=b.player[0].mon.moves[0].1;turn(&mut b,&d,&c,mv);assert_eq!(b.enemy[0].mon.hp,1000);assert_eq!(b.player[0].mon.moves[0].1,pp-1);let damage=b.future_shots[1].as_ref().unwrap().damage;b.player[0].mon.sp_atk=1;b.player[0].mon.attack=1;b.enemy[0].mon.defense=600;b.enemy[0].mon.sp_def=600;turn(&mut b,&d,&c,"SPLASH");assert_eq!(b.enemy[0].mon.hp,1000);assert_eq!(b.future_shots[1].as_ref().unwrap().turns,1);turn(&mut b,&d,&c,"SPLASH");assert!(b.future_shots[1].is_none());let actual=1000-b.enemy[0].mon.hp;if actual>0{landed+=1;assert!(actual>=damage*85/100&&actual<=damage,"{mv}:{actual}/{damage}");}assert_eq!(b.player[0].mon.moves[0].1,pp-1);}assert!(landed>10);}}
+ #[test]fn native_future_landing_respects_endure_at_one_hp(){let d=Pokedex::load();let c=TypeChart::load();let mut endured=0;for seed in 1..20{let mut b=setup(&d,&c,seed,"FUTURE_SIGHT");turn(&mut b,&d,&c,"FUTURE_SIGHT");turn(&mut b,&d,&c,"SPLASH");b.enemy[0].mon.hp=1;b.enemy[0].mon.moves=vec![("ENDURE".into(),10)];b.choose_action(&d,&c,0,"SPLASH",0);b.choose_action(&d,&c,1,"SPLASH",0);assert!(b.enemy[0].endured);assert_eq!(b.enemy[0].mon.hp,1);if b.messages.iter().any(|t|t.contains("endured the hit")){endured+=1;}}assert!(endured>10);}
+ #[test]fn target_positions_are_independent_and_duplicate_cast_keeps_original(){let d=Pokedex::load();let c=TypeChart::load();let mut b=setup(&d,&c,5,"FUTURE_SIGHT");b.choose_action(&d,&c,0,"FUTURE_SIGHT",0);b.choose_action(&d,&c,1,"FUTURE_SIGHT",1);ready(&mut b);assert!(b.future_shots[1].is_some()&&b.future_shots[3].is_some());let damage=b.future_shots[1].as_ref().unwrap().damage;turn(&mut b,&d,&c,"FUTURE_SIGHT");assert_eq!(b.future_shots[1].as_ref().unwrap().damage,damage);assert_eq!(b.future_shots[1].as_ref().unwrap().turns,1);}
+ #[test]fn delayed_attack_respects_doll_and_queues_landing_label_only_on_hit(){let d=Pokedex::load();let c=TypeChart::load();let mut hit=0;let mut miss=0;for seed in 1..50{let mut b=setup(&d,&c,seed,"FUTURE_SIGHT");turn(&mut b,&d,&c,"FUTURE_SIGHT");turn(&mut b,&d,&c,"SPLASH");b.enemy[0].sub_hp=1;b.choose_action(&d,&c,0,"SPLASH",0);b.choose_action(&d,&c,1,"SPLASH",0);let cues:Vec<_>=b.animation_cues.iter().filter(|x|x.label.is_some()).collect();if b.enemy[0].sub_hp==0{hit+=1;assert_eq!(cues.len(),1);assert_eq!(cues[0].label,Some("General_FutureSightHit"));assert_eq!(cues[0].target,1);assert_eq!(cues[0].mons[1].hp,1000);}else{miss+=1;assert!(cues.is_empty());}assert_eq!(b.enemy[0].mon.hp,1000);}assert!(hit>25&&miss>0);}
 }

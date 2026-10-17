@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "readonly": true,
+  "errors": [],
+  "actors": [
+    {
+      "display": "PIKACHU",
+      "level": 15,
+      "max_hp": 35,
+      "species": "PIKACHU"
+    },
+    {
+      "display": "DEOXYS",
+      "level": 100,
+      "max_hp": 210,
+      "species": "DEOXYS"
+    }
+  ],
+  "total_frames": 38,
+  "scope": "Current main native single preview with PIKACHU15/DEOXYS100, actual engine completion and party contact sheet; program remains unchanged and content saves blocked."
+}

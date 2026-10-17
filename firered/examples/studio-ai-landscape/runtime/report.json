@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_editor_resources_unchanged": true,
+  "route_steps": 37,
+  "scope": "Actual engine directional inputs traverse every route cell in saved real Codex maze; game screenshots include exit and separately positioned building viewpoint."
+}

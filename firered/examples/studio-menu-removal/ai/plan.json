@@ -1,0 +1,13 @@
+{
+  "summary": "删除未使用的自制多选菜单 menus:65，保留全部原作菜单和编号。",
+  "operations": [
+    {
+      "tool": "record.remove",
+      "target": "menus:65",
+      "args_json": "{}"
+    }
+  ],
+  "notes": [
+    "仅生成提案，未写入文件；应用前由编辑器校验引用。"
+  ]
+}

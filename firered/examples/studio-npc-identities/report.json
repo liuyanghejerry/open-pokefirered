@@ -1,0 +1,48 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Explicit stable identity authoring for legacy unnamed NPCs and consistent current map event/art drafts.",
+  "implementation": {
+    "tool": "npc.identify",
+    "manual": "Map toolbar and NPC/event page: 补齐 NPC 标识; proposal review/apply/undo.",
+    "identity_policy": "Missing names use deterministic collision-safe LOCALID_STUDIO_NATIVE_<effective object ID>; missing numeric IDs retain original one-based template number. Existing names/numbers and retired identities preserved.",
+    "save_guard": "Only exact deterministic additions accepted; arbitrary name/number changes, ambiguous IDs, and same-group removal of formerly unnamed NPCs rejected.",
+    "map_preview": "Version-matched pending events and pixel assets affect current map actors and protected event cells. Unpaired map shifts and stale event drafts warn and block image attachment. No extra NPC-render request without relevant drafts."
+  },
+  "evidence": {
+    "backend": {
+      "count": 13,
+      "path": "backend-final.log"
+    },
+    "workbench": "workbench-final.log",
+    "real_codex_proposal": "browser/job.json",
+    "browser_save_reload": "browser-verified/report.json",
+    "compiled_game": "runtime-verified/report.json",
+    "compiled_game_frame": "runtime-verified/saved-npc.png",
+    "current_main_no_writes": "main/report.json",
+    "main_animation_regression": "main-animation/report.json"
+  },
+  "actual_codex": "One real model request returned npc.identify, npc.update and npc.bind-ow. Full final browser flow replays that response; current main checks also replay it, without new model requests.",
+  "verified": [
+    "Manual identity apply and undo.",
+    "Real AI targets first formerly unnamed native Johto actor by new stable name.",
+    "Pending actor moves from7,4 to walkable7,5 and receives pending 16x32 OW.",
+    "Owned save/reload preserves every original object number, script, text and warp.",
+    "Actual compiled FireRedGame retains numeric identities and renders saved custom actor.",
+    "Existing native map load has zero redundant events-preview requests without drafts.",
+    "Stale event draft is kept, shows warning, and cannot be presented to AI as current map picture."
+  ],
+  "source_assets_unchanged": true,
+  "main_content_writes": [],
+  "diagnostics": [
+    "First full browser run completed real AI/save checks, then timed out because final reload search ran before navigation initialization. Fixed readiness and replayed captured response.",
+    "Initial compiled test used the wrong RenderConfig module and omitted a Path borrow; corrected isolated test harness, then compiled/rendered successfully."
+  ],
+  "limits": [
+    "Identity migration is explicit per map, not an automatic rewrite of all original generated data.",
+    "Formerly unnamed NPCs must have identities saved before guarded deletion; existing script/engine references can still require migration.",
+    "Editor actor pictures are initial static state, not proof of all runtime movement/visibility story conditions.",
+    "Compiled runtime evidence covers the Slowpoke Well scene; it is not an exhaustive replay of every native map or story branch.",
+    "Yellow rectangles are isolated diagnostic artwork, not finished game art."
+  ]
+}

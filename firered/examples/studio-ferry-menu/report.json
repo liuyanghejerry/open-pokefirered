@@ -1,0 +1,75 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Shared static ferry OTHER/EXIT captions through manual Studio and actual Codex, preserving native navigation/cancel meanings and legacy source metadata.",
+  "behavior": {
+    "table": "ferry-menu:overview",
+    "tool": "record.patch",
+    "fields": [
+      "other",
+      "exit"
+    ],
+    "limits": "1..14 supported English characters, at most80 game-font pixels",
+    "shared": "OTHER in both native pages; EXIT in native and custom route menus",
+    "protected": "No record creation/removal; native destination array and source metadata retained; page and destination IDs unchanged."
+  },
+  "verified": [
+    "Catalog/form exposes one fixed record with versioned read/save; source metadata and port bytes preserved.",
+    "Invalid shape/identity/control codes/unsupported characters/over-wide labels and record deletion rejected.",
+    "Pending edits merge into one proposal; stale saves reject; later route failure restores full original menu source bytes.",
+    "Actual Codex reads menu and proposes only caption edits; original unmodified proposal saves in isolation.",
+    "Live browser group apply/undo/save, manual undo/redo/save/reload, deletion unavailable, width rejection without write and corrected save pass.",
+    "Compiled unchanged actual AI plan: both native pages render labels, OTHER navigates forward/back, EXIT and B cancel with original destination result and released control.",
+    "Native second-page destination crosses to original port; custom captain uses shared EXIT, cancels and crosses with stable destination IDs and control release.",
+    "Current local title/FPS, Johto iframe keyboard movement and checkpoint refresh verified."
+  ],
+  "evidence": {
+    "backend": {
+      "file": "backend.log",
+      "passed": 4
+    },
+    "studio_regression": {
+      "file": "studio-regression.log",
+      "passed": 7
+    },
+    "condition_regression": {
+      "file": "conditions-regression.log",
+      "passed": 5
+    },
+    "native_data": {
+      "file": "native-data.log",
+      "passed": 4
+    },
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": "runtime-final/report.json",
+    "real_browser": "browser/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser/menu-editor.png",
+      "browser/width-rejected.png",
+      "runtime-final/native-page-two.png",
+      "runtime-final/custom-menu.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ],
+    "finding": "Caption fields and width rejection legible; native/custom labels fit panels; current local title and Johto preview visible. Custom grass ports are routing fixtures."
+  },
+  "verification_repair": "Original cancel script reuses VAR_RESULT for IsPlayerLeftOfVermilionSailor; corrected native cancellation oracle checks preserved VAR_0x8006=127, no travel, unchanged position and released control. Earlier runtime/ report remains failed; runtime-final is authoritative.",
+  "limits": [
+    "English static captions; not a new font/localization system.",
+    "Does not rewrite menu row count, ticket eligibility branches or original result-number mappings.",
+    "Not exhaustive original ticket/story branch replay; whole-game authoring/native parity remains incomplete."
+  ],
+  "source_menu_sha256": "46404b83d1a7df75a83b84ea9e165a46e9b6dfed98c32a315756bfe3164a8691",
+  "delivery": {
+    "local_only": true,
+    "source_fixture_assets_unchanged": true,
+    "user_saves_changed": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

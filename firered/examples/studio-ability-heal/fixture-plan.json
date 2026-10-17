@@ -1,0 +1,14 @@
+{
+  "operations": [
+    {
+      "tool": "ability.create",
+      "target": "AI_FOCUS_GUARD",
+      "args_json": "{\"value\": {\"display\": \"FOCUS\", \"description\": \"Raises special defense on entry.\", \"on_entry\": [{\"stat\": \"sp_def\", \"stages\": 3}], \"turn_end_heal_percent\": 25}}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "species:RATTATA",
+      "args_json": "{\"path\": [\"abilities\"], \"value\": [\"AI_FOCUS_GUARD\", \"NONE\"]}"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+test_create_edit_group_save_reload_events_region_and_delete (test_studio_independent_cave.IndependentCaveTests.test_create_edit_group_save_reload_events_region_and_delete) ... FAIL
+test_direct_create_and_stale_revision_and_identity_guards (test_studio_independent_cave.IndependentCaveTests.test_direct_create_and_stale_revision_and_identity_guards) ... ok
+test_late_failure_rolls_back_source_derived_tiles_and_related_records (test_studio_independent_cave.IndependentCaveTests.test_late_failure_rolls_back_source_derived_tiles_and_related_records) ... ok
+
+======================================================================
+FAIL: test_create_edit_group_save_reload_events_region_and_delete (test_studio_independent_cave.IndependentCaveTests.test_create_edit_group_save_reload_events_region_and_delete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_independent_cave.py", line 45, in test_create_edit_group_save_reload_events_region_and_delete
+    self.assertEqual(regions.draft_thumbnail(MAP,fresh['value'])['image'],regions.thumbnail(MAP))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'data[60 chars]Z6AAAiY0lEQVR4nO3dP2wbV7728ceGC+tW0gu8gNiJ7pgF[11724 chars]gg==' != 'data[60 chars]Z6AAAfeUlEQVR4nO3dP0wjaZ7G8adbHTQXwUkn4czezHPS[10728 chars]YII='
+Diff is 22687 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 3 tests in 98.459s
+
+FAILED (failures=1)

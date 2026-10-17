@@ -1,0 +1,20 @@
+{
+  "summary": "将撞击动画的 delay 从8改为12，并将未保存种族 PREVIEW_AI_MOUSE 的基础HP从80改为90。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "move-animations:TACKLE",
+      "args_json": "{\"path\":[\"labels\",\"Move_TACKLE\",4,1],\"value\":12}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "species:PREVIEW_AI_MOUSE",
+      "args_json": "{\"path\":[\"base_hp\"],\"value\":90}"
+    }
+  ],
+  "notes": [
+    "附图为真实双打预览：攻击者为我方第二站位（attacker=2）的 PREVIEW_AI_MOUSE，40级；目标为对方第二站位（target=3）的 PREVIEW_AI_MOUSE，60级。两个新角色均显示为 AI MOUSE；其余站位为我方皮卡丘15级、对方小拉达25级。",
+    "保留其他动画指令、enabled=true、种族身份、模板、图片绑定和颜色；不修改训练师或预览等级。",
+    "仅提交审阅方案，未写文件或生成修改后预览；采样静帧不能证明完整动作及音效。"
+  ]
+}

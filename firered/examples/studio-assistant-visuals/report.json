@@ -1,0 +1,36 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "User-directed Codex image feedback for current animation draft, followed by review/apply/native rerender/undo.",
+  "actual_codex": true,
+  "evidence": {
+    "backend": "backend.log",
+    "assistant_regression": "assistant-regression.log",
+    "live_model_browser": "browser/report.json",
+    "live_model_plan": "browser/plan.json",
+    "main_preview": "main-preview/report.json"
+  },
+  "verification": {
+    "backend_tests": 4,
+    "assistant_tests": 3,
+    "live_image_observation": "Model notes identify left cyan and right magenta blocks plus light star impact at frame17.",
+    "manual_draft_preserved": true,
+    "delay_before": 11,
+    "delay_proposed": 14,
+    "native_frames_before": 43,
+    "native_frames_after": 46,
+    "undo_delay": 11,
+    "pending_asset_drafts_preserved": true,
+    "stale_visual_blocked_before_job": true,
+    "javascript_errors": [],
+    "formal_content_writes": [],
+    "source_assets_unchanged": true
+  },
+  "limits": [
+    "Contact sheets sample at most six frames; they do not prove continuous motion or audio fidelity.",
+    "Currently animation previews only; no arbitrary map/game screenshot capture or model-controlled runtime loop.",
+    "User generates a proposal, applies or undoes it, and regenerates preview; no autonomous visual iteration claimed.",
+    "Fixed preview actor species and prior native animation interpreter limitations remain."
+  ],
+  "official_reference": "https://learn.chatgpt.com/docs/developer-commands?surface=cli"
+}

@@ -1,0 +1,21 @@
+   Compiling firered-data v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-cave-source-runtime-cd164uxt/firered/crates/firered-data)
+error[E0308]: mismatched types
+    --> crates/firered-data/src/maps.rs:1266:175
+     |
+1266 | ...tes.push((i,*p)));for(i,p)in writes{map.set_tile(i as u16,&p);changes+=1;}}
+     |                                            -------- ^^^^^^^^ expected `usize`, found `u16`
+     |                                            |
+     |                                            arguments to this method are incorrect
+     |
+note: method defined here
+    --> crates/firered-data/src/maps.rs:603:12
+     |
+ 603 |     pub fn set_tile(&mut self, index: usize, pixels: &[u8; 64]) {
+     |            ^^^^^^^^            ------------
+help: you can convert a `u16` to a `usize`
+     |
+1266 |   for counter in 1..=80 {let counter=counter%12;let mut writes=Vec::new();map.apply_custom_animation(key,counter,&mut|i,p|writes.push((i,*p)));for(i,p)in writes{map.set_tile((i as u16).into(),&p);changes+=1;}}
+     |                                                                                                                                                                               +        ++++++++
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `firered-data` (lib test) due to 1 previous error

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Region module with real read-only backend renders actual Codex new map/event drafts, native-resolution dimensions, moved NPC, resize, exact snapshot restoration and pending custom OW palette changes while region arrangement stays dirty. No save endpoint called.",
+  "source_assets_unchanged": true,
+  "isolated_backend_assets_unchanged": true
+}

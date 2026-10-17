@@ -1,0 +1,24 @@
+{
+  "summary": "在 PalletTown 创建仅依次出售 POTION、ANTIDOTE 的商店，并将现有女士 NPC 绑定为店员。",
+  "operations": [
+    {
+      "tool": "shop.stock",
+      "target": "PalletTown",
+      "args_json": "{\"label\":\"AI_Shop_Items\",\"items\":[\"POTION\",\"ANTIDOTE\"]}"
+    },
+    {
+      "tool": "script.program",
+      "target": "AI_Shop_Clerk",
+      "args_json": "{\"stmts\":{\"AI_Shop_Clerk\":[[\"lock\",[]],[\"faceplayer\",[]],[\"pokemart\",[\"AI_Shop_Items\"]],[\"release\",[]],[\"end\",[]]]}}"
+    },
+    {
+      "tool": "npc.bind-script",
+      "target": "PalletTown",
+      "args_json": "{\"local_id\":\"LOCALID_PALLET_SIGN_LADY\",\"script\":\"AI_Shop_Clerk\"}"
+    }
+  ],
+  "notes": [
+    "已读取工具定义及 PalletTown 事件，并通过只读预览校验；未写文件。",
+    "女士原交互替换为商店，原脚本保留；位置、外观、移动行为及其他 NPC 和事件保持不变。"
+  ]
+}

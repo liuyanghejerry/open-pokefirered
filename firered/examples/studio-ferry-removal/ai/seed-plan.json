@@ -1,0 +1,69 @@
+{
+  "operations": [
+    {
+      "tool": "map.create",
+      "target": "Studio_AI_FerryNorth",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 12, \"height\": 10, \"fill\": 12289}"
+    },
+    {
+      "tool": "map.create",
+      "target": "Studio_AI_FerrySouth",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 12, \"height\": 10, \"fill\": 12289}"
+    },
+    {
+      "tool": "ferry.port",
+      "target": "11",
+      "args_json": "{\"changes\": {\"name\": \"NORTH DOCK\", \"map\": \"Studio_AI_FerryNorth\", \"x\": 4, \"y\": 6}}"
+    },
+    {
+      "tool": "ferry.port",
+      "target": "12",
+      "args_json": "{\"changes\": {\"name\": \"SOUTH DOCK\", \"map\": \"Studio_AI_FerrySouth\", \"x\": 7, \"y\": 6}}"
+    },
+    {
+      "tool": "ferry.route",
+      "target": "11:12",
+      "args_json": "{\"eastbound\": false, \"number\": 42}"
+    },
+    {
+      "tool": "ferry.route",
+      "target": "12:11",
+      "args_json": "{\"eastbound\": true, \"number\": 42}"
+    },
+    {
+      "tool": "text.create",
+      "target": "Studio_Ferry_Question",
+      "args_json": "{\"value\": \"Where would you like to sail?$\"}"
+    },
+    {
+      "tool": "text.create",
+      "target": "Studio_Ferry_Cancel",
+      "args_json": "{\"value\": \"Come back any time!$\"}"
+    },
+    {
+      "tool": "script.ferry",
+      "target": "Studio_Ferry_North",
+      "args_json": "{\"origin\": 11, \"question\": \"Studio_Ferry_Question\", \"cancel\": \"Studio_Ferry_Cancel\"}"
+    },
+    {
+      "tool": "script.ferry",
+      "target": "Studio_Ferry_South",
+      "args_json": "{\"origin\": 12, \"question\": \"Studio_Ferry_Question\", \"cancel\": \"Studio_Ferry_Cancel\"}"
+    },
+    {
+      "tool": "npc.create",
+      "target": "Studio_AI_FerryNorth",
+      "args_json": "{\"local_id\": \"LOCALID_STUDIO_CAPTAIN\", \"graphics_id\": \"OBJ_EVENT_GFX_SAILOR\", \"x\": 4, \"y\": 5, \"script\": \"Studio_Ferry_North\"}"
+    },
+    {
+      "tool": "npc.create",
+      "target": "Studio_AI_FerrySouth",
+      "args_json": "{\"local_id\": \"LOCALID_STUDIO_CAPTAIN\", \"graphics_id\": \"OBJ_EVENT_GFX_SAILOR\", \"x\": 7, \"y\": 5, \"script\": \"Studio_Ferry_South\"}"
+    },
+    {
+      "tool": "script.program",
+      "target": "Studio_Ferry_LegacyDynamic",
+      "args_json": "{\"stmts\": {\"Studio_Ferry_LegacyDynamic\": [[\"setvar\", [\"VAR_0x8004\", \"12\"]], [\"copyvar\", [\"VAR_0x8006\", \"VAR_TEMP_1\"]], [\"special\", [\"DoSeagallopFerryScene\"]], [\"waitstate\", []], [\"release\", []], [\"end\", []]]}}"
+    }
+  ]
+}

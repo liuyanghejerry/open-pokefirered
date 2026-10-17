@@ -1,0 +1,10 @@
+{
+  "build": {
+    "running": false,
+    "phase": "\u8bd5\u73a9\u5df2\u66f4\u65b0",
+    "error": null
+  },
+  "codex": true,
+  "asset_removal_registered": true,
+  "service_pid": 2462956
+}

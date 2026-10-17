@@ -27,6 +27,13 @@ pub const MAIL_ITEMS: [&str; 12] = [
 pub const SCREEN_W: usize = 240;
 pub const SCREEN_H: usize = 160;
 
+/// Stable global art slots; MAIL item identities and layouts stay unchanged.
+pub const ART_SLOTS: [&str; 12] = [
+    "mail_orange", "mail_harbor", "mail_glitter", "mail_mech",
+    "mail_wood", "mail_wave", "mail_bead", "mail_shadow",
+    "mail_tropic", "mail_dream", "mail_fab", "mail_retro",
+];
+
 const ART: [&[u8]; 12] = [
     include_bytes!("../../../assets/mail/orange.bin"),
     include_bytes!("../../../assets/mail/harbor.bin"),
@@ -53,7 +60,7 @@ pub fn index_of(item: &str) -> Option<usize> {
 /// ROM's border band, which the backdrop shows through (the port draws the
 /// pattern underneath, see [`pattern`]).
 pub fn art(item: &str) -> Option<&'static [u8]> {
-    index_of(item).map(|i| ART[i])
+    index_of(item).map(|i| crate::studio_screen_art::layer(ART_SLOTS[i]).unwrap_or(ART[i]))
 }
 
 /// The backdrop: `sBgTemplates` fills BG2 with the art sheet's tile 1

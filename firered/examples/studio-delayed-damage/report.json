@@ -1,0 +1,49 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Cast-time authored damage-rule scaling for native/custom delayed attacks, with typeless stored base separated from ordinary immunity.",
+  "actual_codex": "ai/report.json",
+  "baseline": {
+    "report": "before-final/report.json",
+    "passed": 4,
+    "failed": 5,
+    "expected_failure": true
+  },
+  "compiled_unchanged_plan": {
+    "report": "after/report.json",
+    "passed": 9,
+    "failed": 0,
+    "source_assets_unchanged": true
+  },
+  "data_regression": {
+    "log": "data-regression.log",
+    "passed": 70
+  },
+  "app_regression": {
+    "log": "battle-regression.log",
+    "passed": 678,
+    "failed": 0,
+    "ignored": 3
+  },
+  "browser": "browser-verified/report.json",
+  "local_build": "current-build/report.json",
+  "fixes": [
+    "Shared ordered outgoing/incoming authored damage-rule dispatcher.",
+    "Unmodified ordinary immunity with a separate typeless base formula for future attacks.",
+    "Cast-only HP/type/category filtering and exact rounding before screen/Helping Hand; no landing reapply or RNG changes.",
+    "No-op damage-rule value changes no longer add duplicate undo records."
+  ],
+  "visual_review": [
+    "browser-verified/saved-delayed-damage-ability.png: two typed rules and snapshot instructions readable.",
+    "current-build/johto-preview.png: map/character/FPS visible.",
+    "current-build/firered-boot.png: title/FPS visible."
+  ],
+  "remaining": [
+    "Native delayed item/Endure/absent-position and full draw-order parity.",
+    "Complete double-battle presentation timeline.",
+    "Other independent HP paths and arbitrary callbacks; whole-game audit incomplete."
+  ],
+  "test_content_isolated": true,
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

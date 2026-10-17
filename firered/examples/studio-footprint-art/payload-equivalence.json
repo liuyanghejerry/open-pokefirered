@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "records": 3,
+  "scope": "Actual browser final values exactly match saved compiled runtime inputs."
+}

@@ -1,0 +1,61 @@
+E..E..
+======================================================================
+ERROR: test_create_ability_and_species_in_one_batch (test_studio_ability_batch.AbilityBatchTests.test_create_ability_and_species_in_one_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_batch.py", line 36, in test_create_ability_and_species_in_one_batch
+    proposal=self.new_species_plan()
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_batch.py", line 34, in new_species_plan
+    return content.preview(dict(operations=[op('ability.create','CUSTOM_FOCUS',value=value),op('species.create','CUSTOM_FOCUS_MOUSE',template='RATTATA',changes=dict(abilities=[ability,'NONE']))]))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 413, in preview
+    data['value']=studio.studio_species.create(studio,id,args.get('template'),args.get('changes'),[d['value'] for (t,i),d in drafts.items() if t=='assets' and d['value'] and not studio.studio_record_removal.pending(d['value'])],[i for (t,i),d in {**local,**drafts}.items() if t=='audio' and d['value']['kind']=='sfx'])
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_species.py", line 53, in create
+    validate(studio,value,asset_overrides,audio_extra)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_species.py", line 37, in validate
+    studio.validate_record_value('species',shape,value)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 325, in validate_record_value
+    validate_references(value,extra_moves,extra_species,extra_abilities)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 356, in validate_references
+    visit(value)
+    ~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 343, in visit
+    raise ValueError('未知选项: '+key)
+ValueError: 未知选项: abilities
+
+======================================================================
+ERROR: test_new_species_partial_save_rolls_back_ability_and_linked_resources (test_studio_ability_batch.AbilityBatchTests.test_new_species_partial_save_rolls_back_ability_and_linked_resources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_batch.py", line 45, in test_new_species_partial_save_rolls_back_ability_and_linked_resources
+    proposal=self.new_species_plan();write=studio.write_checked
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_batch.py", line 34, in new_species_plan
+    return content.preview(dict(operations=[op('ability.create','CUSTOM_FOCUS',value=value),op('species.create','CUSTOM_FOCUS_MOUSE',template='RATTATA',changes=dict(abilities=[ability,'NONE']))]))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 413, in preview
+    data['value']=studio.studio_species.create(studio,id,args.get('template'),args.get('changes'),[d['value'] for (t,i),d in drafts.items() if t=='assets' and d['value'] and not studio.studio_record_removal.pending(d['value'])],[i for (t,i),d in {**local,**drafts}.items() if t=='audio' and d['value']['kind']=='sfx'])
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_species.py", line 53, in create
+    validate(studio,value,asset_overrides,audio_extra)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_species.py", line 37, in validate
+    studio.validate_record_value('species',shape,value)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 325, in validate_record_value
+    validate_references(value,extra_moves,extra_species,extra_abilities)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 356, in validate_references
+    visit(value)
+    ~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 343, in visit
+    raise ValueError('未知选项: '+key)
+ValueError: 未知选项: abilities
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.983s
+
+FAILED (errors=2)

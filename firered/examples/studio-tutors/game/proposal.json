@@ -1,0 +1,197 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "growth",
+      "id": "BULBASAUR",
+      "value": {
+        "rate": "GROWTH_MEDIUM_SLOW",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "TACKLE"
+          },
+          {
+            "level": 4,
+            "move": "GROWL"
+          },
+          {
+            "level": 7,
+            "move": "LEECH_SEED"
+          },
+          {
+            "level": 10,
+            "move": "VINE_WHIP"
+          },
+          {
+            "level": 15,
+            "move": "POISON_POWDER"
+          },
+          {
+            "level": 15,
+            "move": "SLEEP_POWDER"
+          },
+          {
+            "level": 20,
+            "move": "RAZOR_LEAF"
+          },
+          {
+            "level": 25,
+            "move": "SWEET_SCENT"
+          },
+          {
+            "level": 32,
+            "move": "GROWTH"
+          },
+          {
+            "level": 39,
+            "move": "SYNTHESIS"
+          },
+          {
+            "level": 46,
+            "move": "SOLAR_BEAM"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_LEVEL",
+            "param": "16",
+            "to": "IVYSAUR"
+          }
+        ],
+        "machines": [
+          6,
+          9,
+          10,
+          11,
+          17,
+          19,
+          21,
+          22,
+          27,
+          32,
+          36,
+          42,
+          43,
+          44,
+          45,
+          51,
+          54,
+          55,
+          56
+        ],
+        "egg_moves": [
+          "LIGHT_SCREEN",
+          "SKULL_BASH",
+          "SAFEGUARD",
+          "CHARM",
+          "PETAL_DANCE",
+          "MAGICAL_LEAF",
+          "GRASS_WHISTLE",
+          "CURSE"
+        ],
+        "tutors": [
+          0,
+          15
+        ]
+      },
+      "revision": "cc9dfa7a9c80e52249fe0a3b62cb08c65e8e110370ec58666327c673ba50cfe4",
+      "before": {
+        "rate": "GROWTH_MEDIUM_SLOW",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "TACKLE"
+          },
+          {
+            "level": 4,
+            "move": "GROWL"
+          },
+          {
+            "level": 7,
+            "move": "LEECH_SEED"
+          },
+          {
+            "level": 10,
+            "move": "VINE_WHIP"
+          },
+          {
+            "level": 15,
+            "move": "POISON_POWDER"
+          },
+          {
+            "level": 15,
+            "move": "SLEEP_POWDER"
+          },
+          {
+            "level": 20,
+            "move": "RAZOR_LEAF"
+          },
+          {
+            "level": 25,
+            "move": "SWEET_SCENT"
+          },
+          {
+            "level": 32,
+            "move": "GROWTH"
+          },
+          {
+            "level": 39,
+            "move": "SYNTHESIS"
+          },
+          {
+            "level": 46,
+            "move": "SOLAR_BEAM"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_LEVEL",
+            "param": "16",
+            "to": "IVYSAUR"
+          }
+        ],
+        "machines": [
+          6,
+          9,
+          10,
+          11,
+          17,
+          19,
+          21,
+          22,
+          27,
+          32,
+          36,
+          42,
+          43,
+          44,
+          45,
+          51,
+          54,
+          55,
+          56
+        ],
+        "egg_moves": [
+          "LIGHT_SCREEN",
+          "SKULL_BASH",
+          "SAFEGUARD",
+          "CHARM",
+          "PETAL_DANCE",
+          "MAGICAL_LEAF",
+          "GRASS_WHISTLE",
+          "CURSE"
+        ],
+        "tutors": [
+          1,
+          3,
+          4,
+          7,
+          14
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

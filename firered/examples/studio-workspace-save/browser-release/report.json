@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Full Studio UI: actual Codex money-scene drafts extended with manual second map/warp/region; pending warp displayed, edited with undo/redo, NPC changed on event page; save-all late failure rolls back and retains drafts, retry saves every linked record and clears drafts, reload preserves final topology.",
+  "source_assets_unchanged": true
+}
