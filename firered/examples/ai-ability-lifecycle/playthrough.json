@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 8,
+    "y": 9,
+    "party": [
+      {
+        "species": "STUDIO_AI_LIFECYCLE_BIRD",
+        "level": 15,
+        "moves": [
+          "TACKLE"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "assert",
+      "expect": {
+        "party": [
+          "STUDIO_AI_LIFECYCLE_BIRD"
+        ],
+        "party_abilities": [
+          "STUDIO_AI_LIFECYCLE_KEEP"
+        ]
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "party": [
+          "STUDIO_AI_LIFECYCLE_BIRD"
+        ],
+        "party_abilities": [
+          "STUDIO_AI_LIFECYCLE_KEEP"
+        ]
+      }
+    }
+  ]
+}

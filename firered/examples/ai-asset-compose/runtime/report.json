@@ -1,0 +1,44 @@
+{
+  "status": "failed",
+  "proposal_sha256": "087a205f90eae04f539df7d054720499eb383d0b9b7cc3def668c6827e491aac",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "99727baa3c8b07ea777b881f36e1bed6206d212187e82317d06f8f4770412f2b",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "4ef090aec1cf2183ff5f75d2596319cda048cccd42b9dc0dd4a62970df0b78ee"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "两项AI操作原样保留；前后地图、颜色和标记为人工测试设置"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "error": "Command '['cargo', 'test', '-p', 'firered-app', '--lib', '--no-default-features', '--features', 'audio', 'studio_proposal_', '--', '--test-threads=1']' returned non-zero exit status 101.",
+  "source_assets_unchanged": true
+}

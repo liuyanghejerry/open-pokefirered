@@ -26,11 +26,18 @@ use firered_data::sfx;
 /// How loud the mix can get (`volume` 0..127, the song's own `VOL` scale).
 const MASTER: f32 = 0.55;
 
+#[derive(Debug,Clone)]
+enum VoiceSamples { Static(&'static [i16]), Owned(Arc<[i16]>) }
+impl std::ops::Deref for VoiceSamples {
+    type Target=[i16];
+    fn deref(&self)->&[i16]{match self{Self::Static(v)=>v,Self::Owned(v)=>v}}
+}
+
 /// One sounding SE: the decoded PCM, a read cursor and its gains.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct Voice {
     /// The WAV's 16-bit mono samples.
-    samples: &'static [i16],
+    samples: VoiceSamples,
     /// Playback position in source samples (fractional: the device rate is
     /// rarely 13379 Hz).
     pos: f32,
@@ -89,11 +96,11 @@ impl Voice {
         let ch = self.channels.max(1) as usize;
         let base = self.pos as usize * ch;
         let read = |i: usize| -> f32 {
-            if i + 1 < self.samples.len() {
+            if i + ch < self.samples.len() {
                 let t = self.pos - self.pos.floor();
-                self.samples[i] as f32 * (1.0 - t) + self.samples[i + 1] as f32 * t
+                (self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t) / 32768.0
             } else {
-                self.samples.get(i).copied().unwrap_or(0) as f32
+                self.samples.get(i).copied().unwrap_or(0) as f32 / 32768.0
             }
         };
         let l = read(base);
@@ -195,6 +202,11 @@ impl Mixer {
         release: u32,
     ) {
         let Some(samples) = decode(pcm) else { return };
+        self.play_voice_samples(VoiceSamples::Static(samples),volume,pan,player,device_rate,source_rate,channels,pitch_rate,reverse,hold,release);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn play_voice_samples(&mut self,samples:VoiceSamples,volume:u8,pan:i8,player:u8,device_rate:u32,source_rate:u32,channels:u16,pitch_rate:f32,reverse:bool,hold:u32,release:u32){
         let (gain_l, gain_r) = gains(volume, pan);
         self.voices.retain(|v| v.player != player);
         let channels = channels.max(1);
@@ -287,6 +299,20 @@ impl Mixer {
         device_rate: u32,
         source_rate: u32,
     ) {
+        let Some(samples)=decode(pcm) else{return};
+        self.play_cry_samples(VoiceSamples::Static(samples),channels_of(pcm),params,pan,semis,device_rate,source_rate);
+    }
+
+    fn play_cry_view(&mut self,clip:firered_data::cries::CryView<'_>,mode:firered_data::cries::CryMode,pan:i8,device_rate:u32)->bool{
+        let Some(wav)=firered_data::sfx::parse_wav(clip.wav) else{return false};
+        if wav.bits!=16||wav.channels!=1||wav.pcm.len()%2!=0{return false;}
+        let samples:Arc<[i16]>=wav.pcm.chunks_exact(2).map(|b|i16::from_le_bytes([b[0],b[1]])).collect();
+        let params=mode.params();
+        self.play_cry_samples(VoiceSamples::Owned(samples),1,params,pan,params.pitch_semitones(),device_rate,clip.rate);true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn play_cry_samples(&mut self,samples:VoiceSamples,channels:u16,params:firered_data::cries::CryParams,pan:i8,semis:f32,device_rate:u32,source_rate:u32){
         // The cry players are a two-voice pool: the oldest is the one
         // `SetPokemonCryTone` steals.
         let cries = self.voices.iter().filter(|v| v.player == CRY_PLAYER).count();
@@ -313,14 +339,14 @@ impl Mixer {
         let pitch = 2.0f32.powf(semis / 12.0);
         for chorus in 0..if params.chorus > 0 { 2 } else { 1 } {
             let extra = if chorus == 1 { 2.0f32.powf(params.chorus_semitones() / 12.0) } else { 1.0 };
-            self.play_voice(
-                pcm,
+            self.play_voice_samples(
+                samples.clone(),
                 params.volume,
                 pan,
                 CRY_PLAYER,
                 device_rate,
                 source_rate,
-                channels_of(pcm),
+                channels,
                 pitch * extra,
                 params.reverse,
                 hold,
@@ -640,11 +666,21 @@ impl AudioOut {
     ///
     /// Non-blocking: the mixer push is O(1) and the sample data is the
     /// embedded asset (no allocation, no I/O).
+    pub fn play_preview_music(&self,music:&firered_data::studio_audio::PreviewMusic){
+        let mut mixer=self.mixer.lock().unwrap_or_else(|e|e.into_inner());
+        mixer.play_voice_samples(VoiceSamples::Owned(music.samples.clone()),music.volume,0,BGM_PLAYER,self.device_rate,music.rate,music.channels,1.0,false,0,0);
+        if let Some(voice)=mixer.voices.last_mut(){voice.looping=true;voice.loop_start=music.loop_start;}
+    }
+
+    pub fn play_preview_sound(&self,sound:&firered_data::studio_audio::PreviewSound,volume:u8,pan:i8){
+        self.mixer.lock().unwrap_or_else(|e|e.into_inner()).play_voice_samples(VoiceSamples::Owned(sound.samples.clone()),volume,pan,1,self.device_rate,sound.rate,1,1.0,false,0,0);
+    }
+
     pub fn play_id(&self, id: u16, volume: u8, pan: i8) -> bool {
         let Some(name) = sfx::lookup(id) else { return false };
         let Some(pcm) = sfx::wav(name.label) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1);
+        m.play(pcm, volume, pan, name.player, self.device_rate, firered_data::studio_audio::sound_rate(id).unwrap_or(sfx::WAV_RATE), 1);
         true
     }
 
@@ -655,7 +691,7 @@ impl AudioOut {
         let Some(name) = sfx::lookup(id) else { return false };
         let Some(pcm) = sfx::wav(name.label) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play_loop(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1, id);
+        m.play_loop(pcm, volume, pan, name.player, self.device_rate, firered_data::studio_audio::sound_rate(id).unwrap_or(sfx::WAV_RATE), 1, id);
         true
     }
 
@@ -691,6 +727,11 @@ impl AudioOut {
     /// run longest (src/m4a.c:1660-1700) — so at most two cries sound at
     /// once and the oldest is cut when a third arrives. Cries never touch the
     /// BGM or the SE voices: they live on their own players.
+    pub fn play_cry_view(&self,clip:firered_data::cries::CryView<'_>,mode:firered_data::cries::CryMode,pan:i8)->bool{
+        if clip.cache_key.is_none(){return self.play_cry_id(clip.cry_id,mode,pan);}
+        self.mixer.lock().unwrap_or_else(|e|e.into_inner()).play_cry_view(clip,mode,pan,self.device_rate)
+    }
+
     pub fn play_cry_id(&self, cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> bool {
         let Some(cry) = firered_data::cries::cry_of_id(cry_id) else { return false };
         let params = mode.params();
@@ -736,6 +777,35 @@ impl AudioOut {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn owned_stereo_music_loops_at_frame_boundary_after_catalog_drop(){
+        let catalog=firered_data::studio_audio::PreviewMusicCatalog::from_json(&serde_json::json!({"AUDIO_OUTPUT_THEME":{"name":"Theme","kind":"bgm","rate":8000,"channels":2,"volume":127,"loop_start":1,"loop_end":3,"samples":[1000,-1000,2000,-2000,3000,-3000,4000,-4000]}}).to_string()).unwrap();
+        let music=catalog.get("AUDIO_OUTPUT_THEME").unwrap();let weak=Arc::downgrade(&music.samples);
+        let out=AudioOut{mixer:Arc::new(Mutex::new(Mixer::default())),device_rate:8000,status:"silent: test".into(),_stream:None};
+        out.play_preview_music(music);drop(catalog);assert!(weak.upgrade().is_some());
+        let mut mixer=out.mixer.lock().unwrap();let frames:Vec<_>=(0..7).map(|_|mixer.next_frame()).collect();
+        assert!(frames[0].0>0.0&&frames[0].1<0.0);assert!(frames[1].0>frames[0].0);assert!(frames[2].0>frames[1].0);
+        assert_eq!(frames[3],frames[1]);assert_eq!(frames[4],frames[2]);assert_eq!(frames[5],frames[1]);assert_eq!(mixer.active(),1);
+        mixer.voices.clear();assert!(weak.upgrade().is_none());
+    }
+    #[test]
+    fn owned_cry_samples_mix_after_catalog_drop_and_release_with_voice(){
+        use super::*;use firered_data::cries::CryMode;
+        for mode in [CryMode::Normal,CryMode::Faint,CryMode::EchoStart]{
+            let catalog=Arc::new(firered_data::studio_audio::PreviewCries::from_json(&serde_json::json!({"AUDIO_OUTPUT_DRAFT":{"name":"Output","kind":"cry","rate":8000,"samples":(0..8000).map(|i|i*4-16000).collect::<Vec<_>>()}}).to_string()).unwrap());
+            let catalog_weak=Arc::downgrade(&catalog);
+            let out=AudioOut{mixer:Arc::new(Mutex::new(Mixer::default())),device_rate:8000,status:"silent: test".into(),_stream:None};
+            assert!(out.play_cry_view(catalog.clip("AUDIO_OUTPUT_DRAFT").unwrap(),mode,25));
+            drop(catalog);assert!(catalog_weak.upgrade().is_none());
+            let mut mixer=out.mixer.lock().unwrap();
+            let samples_weak=match &mixer.voices[0].samples{VoiceSamples::Owned(s)=>Arc::downgrade(s),_=>panic!("draft audio must own its samples")};
+            let first=mixer.next_frame();
+            assert!(first.0.abs()>0.01&&first.1.abs()>0.01);assert!(first.1.abs()>first.0.abs(),"pan right");
+            assert_eq!(first.0>0.0,mode.params().reverse,"reverse mode starts at opposite sample end");
+            let mut frames=1;while mixer.active()>0&&frames<30000{mixer.next_frame();frames+=1;}
+            assert_eq!(mixer.active(),0);assert!(frames>100);assert!(samples_weak.upgrade().is_none());
+        }
+    }
     use super::*;
 
     /// M747's 8-bit rungs gave way to M800's BFP codec, and M1056 put the whole
@@ -779,6 +849,18 @@ mod tests {
     /// The pan/volume math the bus fields feed: centred is equal, a target
     /// pan (63) leans right, an attacker pan (−64) leans left, and the song's
     /// `VOL` scale rides on both channels.
+    #[test]
+    fn pcm_normalization_and_stereo_resampling_preserve_amplitude_and_channels() {
+        let raw:Vec<u8>=[8000i16,-16000,16000,-8000].iter().flat_map(|n|n.to_le_bytes()).collect();
+        let mut mixer=Mixer::default();
+        mixer.play(Box::leak(raw.into_boxed_slice()),127,0,0,16000,8000,2);
+        let first=mixer.next_frame();let middle=mixer.next_frame();
+        assert!((first.0-8000.0/32768.0*MASTER).abs()<1e-6);
+        assert!((first.1+16000.0/32768.0*MASTER).abs()<1e-6);
+        assert!((middle.0-12000.0/32768.0*MASTER).abs()<1e-6);
+        assert!((middle.1+12000.0/32768.0*MASTER).abs()<1e-6);
+    }
+
     #[test]
     fn gains_follow_volume_and_pan() {
         let (l, r) = gains(127, 0);
@@ -975,7 +1057,7 @@ mod tests {
         for _ in 0..40 {
             heard.push(m.next_frame().0);
         }
-        // The gain clamps i16 to ±1, so the sign is what tells the regions apart.
+        // The sign distinguishes the intro and loop, at normalized PCM amplitude.
         assert!(heard[..8].iter().all(|v| *v > 0.0), "the intro plays first");
         assert!(
             heard[8..].iter().all(|v| *v < 0.0),

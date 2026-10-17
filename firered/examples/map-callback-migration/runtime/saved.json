@@ -1,0 +1,18 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "da750cfab0da6da86e24373ab0816d044fc7bbc79ce21b284041d72e373b2b63"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "从模板图块中选择填充值12289：metatile 1、碰撞0、高度3，用于64格普通可通行地面。",
+    "已读取 map_callback_contract，并通过当前未保存编辑上下文的共享 preview 校验；未保存、构建或试玩。"
+  ]
+}

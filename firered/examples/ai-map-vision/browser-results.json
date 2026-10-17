@@ -1,0 +1,1 @@
+{"checks":["exact full map canvas PNG","overlay metadata","no localStorage mutation","leaving map removes image","unsaved project cave canvas","pending cave rejects stale screenshot","recomputed cave exact PNG","failed recompute omits image and later edit recovers"],"saves":0,"errors":[]}

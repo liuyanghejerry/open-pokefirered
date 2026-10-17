@@ -1070,8 +1070,8 @@ fn profile_matches_passphrase(words: &[String]) -> bool {
 /// order (NONE 0, MASTER_BALL 1, …), so a name's index is its item id. The std
 /// item scripts hand `VAR_0x8000` to `additem`/`checkitemspace`/
 /// `bufferitemnameplural`, all of which read it through `VarGet` (M745).
-fn item_id_of(name: &str) -> u16 {
-    firered_data::ItemDb::shared()
+fn item_id_of(items: &firered_data::ItemDb, name: &str) -> u16 {
+    items
         .iter()
         .position(|d| d.name == name)
         .unwrap_or(0) as u16
@@ -1087,8 +1087,7 @@ const BERRY_LAST_ITEM_ID: usize = 175;
 /// with an "S" after a POKé BALL stack of two or more and the last letter of a
 /// berry's name swapped for "IES" — no count is printed. Everything else keeps
 /// its name whatever the count.
-fn item_name_plural(name: &str, qty: u16) -> String {
-    let db = firered_data::ItemDb::shared();
+fn item_name_plural(db: &firered_data::ItemDb, name: &str, qty: u16) -> String {
     let display = db.display_name(name);
     if qty < 2 {
         return display;
@@ -1239,6 +1238,9 @@ fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
 /// + `DrawDialogueFrame`).  `pub(crate)` since M927: the battle's own box
 /// swaps to it when the ROM has erased the battle message window.
 pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
+    draw_field_message_frame_at(fb,signpost,112,None);
+}
+fn draw_field_message_frame_at(fb:&mut FrameBuffer,signpost:bool,origin_y:i32,colors:Option<&[[u8;3];16]>) {
     let (sheet, sheet_w, palette): (&[u8], usize, &[[u8; 3]; 16]) = if signpost {
         (
             firered_data::text_window_gen::SIGNPOST_TILES,
@@ -1253,6 +1255,7 @@ pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
             &firered_data::text_codes::WINDOW_PALETTE,
         )
     };
+    let palette=colors.unwrap_or(palette);
     let tiles_per_row = sheet_w / 8;
     let mut put = |tile: usize, vflip: bool, col: i32, row: i32| {
         for y in 0..8usize {
@@ -1266,7 +1269,7 @@ pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
                 let c = palette[v as usize];
                 fb.set_pixel(
                     (col * 8 + x as i32) as u32,
-                    (row * 8 + y as i32) as u32,
+                    (row * 8 + y as i32 + origin_y-112) as u32,
                     Rgba::rgb(c[0], c[1], c[2]),
                 );
             }
@@ -1358,6 +1361,9 @@ fn draw_pc_field_box(fb: &mut FrameBuffer, text: &str) {
 /// (:35 — 0, 16, 32, 16, one step every `CURSOR_DELAY` = 8 frames, :11),
 /// blitted at the printer's pen with index 0 transparent.
 fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u32) {
+    draw_down_arrow_palette(fb,pen_x,pen_y,wait_frames,&firered_data::text_codes::WINDOW_PALETTE);
+}
+fn draw_down_arrow_palette(fb:&mut FrameBuffer,pen_x:i32,pen_y:i32,wait_frames:u32,palette:&[[u8;3];16]) {
     const SHEET: &[u8] = firered_data::text_window_gen::DOWN_ARROW_TILES;
     // `down_arrows.png` is 128 px across.
     const SHEET_W: usize = 128;
@@ -1368,7 +1374,7 @@ fn draw_down_arrow(fb: &mut FrameBuffer, pen_x: i32, pen_y: i32, wait_frames: u3
             if v == 0 {
                 continue;
             }
-            let c = firered_data::text_codes::WINDOW_PALETTE[v as usize];
+            let c = palette[v as usize];
             fb.set_pixel(
                 (pen_x + dx as i32) as u32,
                 (pen_y + dy as i32) as u32,
@@ -1719,7 +1725,10 @@ fn apply_fade(fb: &mut FrameBuffer, y: i32, color: crate::fade::FadeColor) {
 /// at the window's (0, 2), 14 px per row. Every number here is off the ROM's
 /// own starter-confirm frame (docs/regression-m626).
 fn draw_yes_no_window(fb: &mut FrameBuffer, labels: &[&str], cursor: usize) {
-    let (wx, wy) = (168i32, 72i32);
+    draw_yes_no_window_at(fb,labels,cursor,72);
+}
+fn draw_yes_no_window_at(fb:&mut FrameBuffer,labels:&[&str],cursor:usize,wy:i32) {
+    let wx=168i32;
     crate::battle::draw_user_window(fb, wx, wy, 48, 32);
     // The window's palette: FONT_NORMAL's foreground/shadow — the dark grey
     // ink and the light grey drop shadow the frame's own tiles carry.
@@ -1966,7 +1975,7 @@ fn hatch_fade(fb: &mut FrameBuffer, fade: u8, white: bool) {
 
 impl FireRedGame {
     /// The exploration shell shares the overworld while keeping its own menu.
-    pub fn current_map_name(&self) -> &'static str {
+    pub fn current_map_name(&self) -> &str {
         self.map.name()
     }
 
@@ -1975,8 +1984,9 @@ impl FireRedGame {
     }
 
     pub(crate) fn enter_review_map(&mut self, name: &str, x: i32, y: i32, facing: Direction) {
+        let expected=self.map_entry_epoch.wrapping_add(1);
         self.enter_map(name, x, y);
-        self.actor.place(x, y, facing);
+        if self.map_entry_epoch==expected {self.actor.place(x, y, facing);}
     }
 
     pub(crate) fn exploration_menu_available(&self) -> bool {
@@ -2135,6 +2145,14 @@ impl FireRedGame {
         let Some(mut fade) = self.screen_fade.take() else {
             return;
         };
+        if fade.mode == 4 {
+            // Photo flash: BeginNormalPaletteFade delay -1 advances two
+            // blend coefficients per frame, from 15 toward the scene.
+            fade.y=fade.y.saturating_sub(2);
+            self.fade_level=fade.y as f32/16.0;
+            if fade.y>0 {self.screen_fade=Some(fade);}
+            return;
+        }
         if fade.frames > 0 {
             fade.frames -= 1;
             self.screen_fade = Some(fade);
@@ -2533,6 +2551,8 @@ fn step_egg_shards(sc: &mut EggHatchScene) {
 }
 
 struct Npc {
+    /// Authored sight scripts run once per continuous sight contact.
+    sight_contact: bool,
     sprite_name: String,
     px: f32,
     py: f32,
@@ -4568,7 +4588,7 @@ impl PcMenu {
                         b.mons.get(self.cursor - party.len())
                     };
                     if let Some(m) = target {
-                        crate::battle::draw_text(fb, 16, 16, &m.species, ink);
+                        crate::battle::draw_text(fb, 16, 16, m.display_name(), ink);
                         crate::battle::draw_text(fb, 16, 30, &format!("Lv{}", m.level), ink);
                         crate::battle::draw_hp_bar(fb, 60, 34, 90, m.hp, m.max_hp, None, |c| c);
                         crate::battle::draw_text(
@@ -4623,8 +4643,9 @@ impl PcMenu {
                 // asymmetric: on an even frame the shift is `(k, -k)`, on an odd
                 // one `(k, -(k+1))` — the ROM's own frame is on either.
                 let pattern = firered_data::battle_bg::pokemon_storage_scroll_pattern();
-                let k = (self.storage_frame / 2) as i32;
-                let back = if self.storage_frame % 2 == 0 { k } else { k + 1 };
+                let frame=if crate::studio_ui::pc_storage().is_some_and(|s|!s.scroll_background){0}else{self.storage_frame};
+                let k = (frame / 2) as i32;
+                let back = if frame % 2 == 0 { k } else { k + 1 };
                 let (pox, poy) = (k.rem_euclid(32), (-back).rem_euclid(32));
                 for yy in 0..SCREEN_H as i32 {
                     for xx in 0..SCREEN_W as i32 {
@@ -4633,7 +4654,7 @@ impl PcMenu {
                         fb.set_pixel(
                             xx as u32,
                             yy as u32,
-                            Rgba::new(pattern[i], pattern[i + 1], pattern[i + 2], 255),
+                            crate::studio_ui::pc_colour([pattern[i], pattern[i + 1], pattern[i + 2]]),
                         );
                     }
                 }
@@ -4651,7 +4672,7 @@ impl PcMenu {
                             fb.set_pixel(
                                 xx as u32,
                                 yy as u32,
-                                Rgba::new(screen[i], screen[i + 1], screen[i + 2], 255),
+                                crate::studio_ui::pc_colour([screen[i], screen[i + 1], screen[i + 2]]),
                             );
                         }
                     }
@@ -4681,7 +4702,7 @@ impl PcMenu {
                                 fb.set_pixel(
                                     (8 + x) as u32,
                                     y as u32,
-                                    Rgba::new(panel[i], panel[i + 1], panel[i + 2], 255),
+                                    crate::studio_ui::pc_colour([panel[i], panel[i + 1], panel[i + 2]]),
                                 );
                             }
                         }
@@ -4794,13 +4815,14 @@ impl PcMenu {
                     // reaches that (the M887 box fixture is a CHARMANDER).
                     if !m.is_egg {
                         if let Some(front) = icons.front_for(&m.species, m.personality) {
+                            let (ox,oy)=crate::studio_ui::pc_storage().map(|s|(s.portrait.x as usize,s.portrait.y as usize)).unwrap_or((8,16));
                             for y in 0..64usize {
                                 for x in 0..64usize {
                                     let i = (y * 64 + x) * 4;
                                     if front[i + 3] != 0 {
                                         fb.set_pixel(
-                                            (8 + x) as u32,
-                                            (16 + y) as u32,
+                                            (ox + x) as u32,
+                                            (oy + y) as u32,
                                             Rgba::new(front[i], front[i + 1], front[i + 2], 255),
                                         );
                                     }
@@ -4876,10 +4898,7 @@ impl PcMenu {
                 // still — `sAnim_Cursor_Bouncing` holds tile 0 for 30 frames
                 // then tile 16 — so the pose rides `storage_frame`.
                 let (cx, cy) = if box_slot {
-                    (
-                        100 + 24 * ((self.cursor - party.len()) % 6) as i32,
-                        32 + 24 * ((self.cursor - party.len()) / 6) as i32,
-                    )
+                    {let (x,y)=crate::studio_ui::pc_slot(self.cursor-party.len());(x+16,y+4)}
                 } else {
                     let (gx, gy) = Self::party_slot_pos(self.cursor);
                     (gx + 8, gy + 8)
@@ -4943,7 +4962,7 @@ impl PcMenu {
                         icons.icon_for(&m.species, m.personality)
                     };
                     let Some(icon) = art else { continue };
-                    let (gx, gy) = (84 + 24 * (i % 6) as i32, 28 + 24 * (i / 6) as i32);
+                    let (gx, gy) = crate::studio_ui::pc_slot(i);
                     for y in 0..32i32 {
                         for x in 0..32i32 {
                             let i = ((y as usize) * 32 + x as usize) * 4;
@@ -5576,16 +5595,17 @@ impl DiplomaScreen {
         // Certificate body (gText_Diploma_ThisDocument), centered lines.
         let dex = if self.national { "NATIONAL" } else { "KANTO" };
         let body = [
-            "This document is issued in",
-            "recognition of your magnificent",
-            "achievement - the completion of",
-            &format!("the {} POKéDEX.", dex),
+            "This document is issued",
+            "in recognition of your",
+            "magnificent achievement -",
+            "the completion of the",
+            &format!("{} POKéDEX.", dex),
         ];
         for (i, line) in body.iter().enumerate() {
             crate::battle::draw_text(
                 fb,
                 (SCREEN_W - CreditsScreen::line_px(line)) / 2,
-                56 + i as i32 * 16,
+                50 + i as i32 * 14,
                 line,
                 ink,
             );
@@ -9633,7 +9653,7 @@ impl ShopMenu {
     fn scroll_window(&self, list_len: usize) -> (usize, usize, usize) {
         // `BuyMenuBuildListMenuTemplate`'s v: five rows for a TM/HM mart, six
         // otherwise.
-        let shop_rows = if self.tm_mart { 5 } else { 6 };
+        let shop_rows = crate::studio_ui::shop_rows(self.tm_mart);
         let start = self.cursor.saturating_sub(shop_rows - 1);
         let items_showed = (list_len + 1).min(shop_rows);
         // `(itemCount - itemsShowed) + 1` in the ROM's signed arithmetic: a
@@ -9889,6 +9909,13 @@ impl ShopMenu {
         let border = Rgba::rgb(0x40, 0x40, 0x40);
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         let red = Rgba::rgb(0xC0, 0x30, 0x30);
+        let (panel,border,ink,red)=crate::studio_ui::shop().map(|s|(s.color("panel"),s.color("border"),s.color("ink"),s.color("accent"))).unwrap_or((panel,border,ink,red));
+        let pos=crate::studio_ui::shop_position;
+        let (mx,my)=pos("money",8,8);let (tx,ty)=pos("tabs",13,40);
+        let (lx,ly)=pos(if self.tm_mart{"tm_list"}else{"list"},88,8);
+        let (qx,qy)=pos("quantity",136,72);let (bx,by)=pos("bag_count",8,88);
+        let (dx,dy)=pos("message",16,120);let (nx,ny)=pos("tm_name",8,112);
+
         // The ROM's buy menu (`sShopBuyMenuWindowTemplatesNormal` +
         // src/shop.c): the item list is window 4 (17x12 tiles at (11,1) =
         // (88,8) 136x96, seven 14-px rows), the money box window 0 (8x3 at
@@ -9909,16 +9936,16 @@ impl ShopMenu {
                 .collect::<Vec<_>>()
         };
         // Money box (window 0).
-        crate::battle::draw_panel(fb, 8, 8, 64, 24, panel, border);
-        crate::battle::draw_text(fb, 13, 14, &format!("¥{}", money), ink);
+        crate::battle::draw_panel(fb, mx, my, 64, 24, panel, border);
+        crate::battle::draw_text(fb, mx+5, my+6, &format!("¥{}", money), ink);
         // The BUY/SELL flag rides under the box (the ROM's tabs are BG art
         // the engine has not extracted yet).
         if self.sell {
-            crate::battle::draw_text(fb, 13, 40, "SELL", red);
-            crate::battle::draw_text(fb, 13, 52, "BUY", ink);
+            crate::battle::draw_text(fb, tx, ty, "SELL", red);
+            crate::battle::draw_text(fb, tx, ty+12, "BUY", ink);
         } else {
-            crate::battle::draw_text(fb, 13, 40, "BUY", red);
-            crate::battle::draw_text(fb, 13, 52, "SELL", ink);
+            crate::battle::draw_text(fb, tx, ty, "BUY", red);
+            crate::battle::draw_text(fb, tx, ty+12, "SELL", ink);
         }
         // The list (window 4): `maxShowed` rows — six for a normal mart, five
         // for a TM/HM one (whose window is only 17x10 tiles, `(88,8) 136x80`) —
@@ -9926,18 +9953,18 @@ impl ShopMenu {
         // (2) = 16 px apart from the window's `upText_Y` (2) — the name at
         // `item_X` 9 (letterSpacing 0, `ListMenuPrintEntries`) and the price in
         // the small font at the window's x 0x69 (`BuyMenuPrintPriceInList`).
-        let shop_rows: usize = if self.tm_mart { 5 } else { 6 };
-        let list_h = if self.tm_mart { 80 } else { 96 };
-        crate::battle::draw_panel(fb, 88, 8, 136, list_h, panel, border);
+        let shop_rows: usize = crate::studio_ui::shop_rows(self.tm_mart);
+        let list_h = shop_rows as i32 * 16;
+        crate::battle::draw_panel(fb, lx, ly, 136, list_h, panel, border);
         let start = self.cursor.saturating_sub(shop_rows - 1);
         for (j, (name, price)) in list.iter().enumerate().skip(start).take(shop_rows) {
-            let y = 10 + (j - start) as i32 * 16;
+            let y = ly+2 + (j - start) as i32 * 16;
             if j == self.cursor {
-                crate::battle::draw_cursor(fb, 89, y);
+                crate::battle::draw_cursor(fb, lx+1, y);
             }
             crate::battle::draw_text_shadow_ls(
                 fb,
-                97,
+                lx+9,
                 y,
                 &self.items.display_name(name),
                 ink,
@@ -9947,15 +9974,15 @@ impl ShopMenu {
             // The price prints in the small font at the window's x 0x69, the
             // four digits right-aligned after the ¥ (`BuyMenuPrintPriceInList`).
             let price_str = format!("¥{:>4}", price);
-            crate::battle::draw_text_small(fb, 193, y, &price_str, ink, ink);
+            crate::battle::draw_text_small(fb, lx+105, y, &price_str, ink, ink);
         }
         // …and the trailing CANCEL row the ROM's build appends (no price).
-        let cancel_y = 10 + (list.len().saturating_sub(start)) as i32 * 16;
+        let cancel_y = ly+2 + (list.len().saturating_sub(start)) as i32 * 16;
         if list.len() >= start && list.len() < start + shop_rows {
             if self.cursor == list.len() {
-                crate::battle::draw_cursor(fb, 89, cancel_y);
+                crate::battle::draw_cursor(fb, lx+1, cancel_y);
             }
-            crate::battle::draw_text_shadow_ls(fb, 97, cancel_y, "CANCEL", ink, ink, 0);
+            crate::battle::draw_text_shadow_ls(fb, lx+9, cancel_y, "CANCEL", ink, ink, 0);
         }
         // The scroll arrows (`BuyMenuAddScrollIndicatorArrows`: a 16x16 pair
         // whose centre rides x 160 at y 8 / 104 — the art at (152, 0) and
@@ -9968,13 +9995,13 @@ impl ShopMenu {
         let (_, _, fully_down) = self.scroll_window(list.len());
         let arrows = self.prompt.is_none();
         if arrows && start > 0 {
-            crate::battle::draw_scroll_arrow(fb, 152, 0, 2, self.frame, 1);
+            crate::battle::draw_scroll_arrow(fb, lx+64, ly-8, 2, self.frame, 1);
         }
         if arrows && start < fully_down {
             // The pair's own second anchor: y 104 for a mart, 88 for the TM/HM
             // one (`BuyMenuAddScrollIndicatorArrows`) — the art 8 px lower.
-            let down_y = if self.tm_mart { 80 } else { 96 };
-            crate::battle::draw_scroll_arrow(fb, 152, down_y, 3, self.frame, -1);
+            let down_y = ly+list_h-8;
+            crate::battle::draw_scroll_arrow(fb, lx+64, down_y, 3, self.frame, -1);
         }
         // The TM/HM mart's name box (window 6 at (1,14) 10x4 = (8,112) 80x32,
         // `LoadTmHmNameInMart`): "No.{NN}" in the small font on its first line
@@ -9982,7 +10009,7 @@ impl ShopMenu {
         // (the CANCEL row shows `gText_ThreeHyphens` / `gText_SevenHyphens`).
         if self.tm_mart {
             use crate::battle::{draw_panel as panel_at, draw_text, draw_text_small};
-            panel_at(fb, 8, 112, 80, 32, panel, border);
+            panel_at(fb, nx, ny, 80, 32, panel, border);
             let (number, name) = match list.get(self.cursor).map(|(n, _)| n) {
                 Some(n) => {
                     let no = self
@@ -10007,8 +10034,8 @@ impl ShopMenu {
                 }
                 None => ("---".to_string(), "-------".to_string()),
             };
-            draw_text_small(fb, 8, 112, &number, ink, ink);
-            draw_text(fb, 8, 128, &name, ink);
+            draw_text_small(fb, nx, ny, &number, ink, ink);
+            draw_text(fb, nx, ny+16, &name, ink);
         }
         // The flow's own line takes the screen while it is up
         // (`BuyMenuDisplayMessage`): the ROM clears the description window's
@@ -10052,13 +10079,13 @@ impl ShopMenu {
             // (`Task_InitSaleQuantitySelectInterface`).
             let total = p.price * p.qty as u32;
             if !p.sell {
-                crate::battle::draw_panel(fb, 8, 88, 104, 16, panel, border);
-                crate::battle::draw_text(fb, 8, 90, "IN BAG:", ink);
+                crate::battle::draw_panel(fb, bx, by, 104, 16, panel, border);
+                crate::battle::draw_text(fb, bx, by+2, "IN BAG:", ink);
                 // "IN BAG:{FONT_SMALL} {STR_VAR_1}" on the field printer's own
                 // 1-px letter spacing, the amount right-aligned over three
                 // digits (`STR_CONV_MODE_RIGHT_ALIGN`, so small stacks lead
                 // with blanks).
-                let mut pen = 8;
+                let mut pen = bx;
                 for code in firered_data::font::LatinFont::expand_codes("IN BAG:") {
                     pen += firered_data::font::LatinFont::width(code) as i32 + 1;
                 }
@@ -10066,7 +10093,7 @@ impl ShopMenu {
                 crate::battle::draw_text_small(
                     fb,
                     pen,
-                    90,
+                    by+2,
                     &format!("{:>3}", bag.count(&p.item)),
                     ink,
                     ink,
@@ -10077,17 +10104,17 @@ impl ShopMenu {
             // ceiling is not 1): a pair centred x 152 at y 72 / 104, i.e. the
             // art at (144, 64) and (144, 96), both riding the same bob.
             if p.max != 1 {
-                crate::battle::draw_scroll_arrow(fb, 144, 64, 2, p.frame, 1);
-                crate::battle::draw_scroll_arrow(fb, 144, 96, 3, p.frame, -1);
+                crate::battle::draw_scroll_arrow(fb, qx+8, qy-8, 2, p.frame, 1);
+                crate::battle::draw_scroll_arrow(fb, qx+8, qy+24, 3, p.frame, -1);
             }
-            crate::battle::draw_panel(fb, 136, 72, 96, 32, panel, border);
+            crate::battle::draw_panel(fb, qx, qy, 96, 32, panel, border);
             let money_x = if p.sell { 56 } else { 54 };
-            crate::battle::draw_text(fb, 136 + money_x, 82, &format!("¥{}", total), ink);
+            crate::battle::draw_text(fb, qx + money_x, qy+10, &format!("¥{}", total), ink);
             let qty_x = if p.sell { 4 } else { 2 };
             crate::battle::draw_text_small(
                 fb,
-                136 + qty_x,
-                82,
+                qx + qty_x,
+                qy+10,
                 &format!("×{:02}", p.qty),
                 ink,
                 ink,
@@ -10097,16 +10124,21 @@ impl ShopMenu {
             // The message window sits on top of the description window
             // (`DisplayMessageAndContinueTask` draws its own frame): two 14-px
             // lines at the box's left margin.
-            crate::battle::draw_panel(fb, 16, 120, 208, 32, panel, border);
+            crate::battle::draw_panel(fb, dx, dy, 208, 32, panel, border);
             for (i, line) in dialog.split('\n').take(2).enumerate() {
-                crate::battle::draw_text(fb, 20, 122 + i as i32 * 14, line, ink);
+                crate::battle::draw_text(fb, dx+4, dy+2 + i as i32 * 14, line, ink);
             }
             // The YES/NO row rides its own window ((21,9) 6x4 = (168,72) 48x32,
             // `sShopBuyMenuYesNoWindowTemplate` / `sWindowTemplates[4]`).
             let prompt_confirm = self.prompt.as_ref().is_some_and(|p| p.confirm);
             if prompt_confirm {
                 let cursor = usize::from(!self.prompt.as_ref().is_some_and(|p| p.yes));
-                draw_yes_no_window(fb, &["YES", "NO"], cursor);
+                if crate::studio_ui::shop().is_some(){
+                    let (x,y)=pos("confirm",168,72);
+                    crate::battle::draw_panel(fb,x,y,48,32,panel,border);
+                    for (i,label) in ["YES","NO"].iter().enumerate(){crate::battle::draw_text(fb,x+8,y+2+i as i32*14,label,ink);}
+                    crate::battle::draw_cursor(fb,x,y+2+cursor as i32*14);
+                }else{draw_yes_no_window(fb, &["YES", "NO"], cursor);}
             }
             return;
         }
@@ -10115,11 +10147,8 @@ impl ShopMenu {
         // icon to the left) — or, for a TM/HM mart, the smaller (12,12) 18x8 =
         // (96,96) 144x64 with the text at its (2,3) on 14-px lines and no icon
         // (`sShopBuyMenuWindowTemplatesTM` + `BuyMenuPrintItemDescriptionAndShowItemIcon`).
-        if self.tm_mart {
-            crate::battle::draw_panel(fb, 96, 96, 144, 64, panel, border);
-        } else {
-            crate::battle::draw_panel(fb, 40, 112, 200, 48, panel, border);
-        }
+        let (desc_x,desc_y,desc_w,desc_h)=if self.tm_mart {let (x,y)=pos("tm_description",96,96);(x,y,144,64)}else{let (x,y)=pos("description",40,112);(x,y,200,48)};
+        crate::battle::draw_panel(fb,desc_x,desc_y,desc_w,desc_h,panel,border);
         let highlighted = list.get(self.cursor).map(|(n, _)| n.clone());
         let desc = highlighted
             .as_deref()
@@ -10127,9 +10156,9 @@ impl ShopMenu {
             .unwrap_or("Quit shopping.")
             .to_string();
         let (desc_x, desc_y, desc_step) = if self.tm_mart {
-            (98, 99, 14)
+            (desc_x+2, desc_y+3, 14)
         } else {
-            (40, 115, 15)
+            (desc_x, desc_y+3, 15)
         };
         for (i, line) in desc.split('\n').take(if self.tm_mart { 4 } else { 3 }).enumerate() {
             crate::battle::draw_text(fb, desc_x, desc_y + i as i32 * desc_step, line, ink);
@@ -10145,12 +10174,8 @@ impl ShopMenu {
                 .or_else(|| self.items.cancel_icon())
         };
         if let Some(icon) = icon {
-            crate::battle::draw_item_icon(
-                fb,
-                &icon,
-                crate::battle::ITEM_MENU_ICON.0,
-                crate::battle::ITEM_MENU_ICON.1,
-            );
+            let (x,y)=pos("icon",crate::battle::ITEM_MENU_ICON.0,crate::battle::ITEM_MENU_ICON.1);
+            crate::battle::draw_item_icon(fb,&icon,x,y);
         }
     }
 }
@@ -11401,7 +11426,7 @@ impl PrizeMenu {
                 // so the mon arrives through `ScriptGiveMon`'s own `CreateMon`
                 // — the level's initial moveset (TELEPORT for the L9 ABRA),
                 // not a placeholder TACKLE.
-                let growth = firered_data::Growth::load();
+                let growth = game.pokedex.growth();
                 let moves = growth.initial_moveset_at_level(&key, level);
                 let mut mon =
                     firered_data::Mon::new(&game.pokedex, &key, level, &moves);
@@ -12114,7 +12139,7 @@ impl MovementTask {
             Instruction::SetVisible(v) => {
                 if let Some(i) = self.target {
                     game.npcs[i].hidden = !v;
-                }
+                } else if !self.camera {game.player_script_hidden = !v;}
             }
             Instruction::Walk { dir, speed } => {
                 Self::set_facing(game, self.target, facing(dir));
@@ -12490,6 +12515,7 @@ enum ChoiceAction {
     ManiacDelete,
     /// …and its "Stop learning {MOVE}?" (`gText_StopLearningMove`).
     ManiacStop,
+    ManiacGiveUp,
     /// Mt. Moon's fossil pair: `true` when the DOME FOSSIL was asked about
     /// (`MtMoon_B2F_EventScript_DomeFossil` / `…HelixFossil`).
     MtMoonFossil(bool),
@@ -13412,6 +13438,11 @@ pub struct FireRedGame {
     /// Safari Zone visit state (paid entry + remaining steps).
     pub safari_active: bool,
     pub safari_steps: u32,
+    ice_step: Option<IceStep>,
+    // Task_WingFlapSound keeps elapsed/repeated counters; parameters remain
+    // the live VAR_0x8004/8005 values, like the native field task.
+    wing_flaps: Vec<(u16,u16)>,
+    player_script_hidden: bool,
     /// Game Corner coins.
     pub coins: u32,
     /// Route 5 Day-Care slot.
@@ -13428,6 +13459,7 @@ pub struct FireRedGame {
     pub egg_step_counter: u8,
     /// Last heal point (map, x, y) — the whiteout respawn target.
     pub last_heal: Option<(String, i32, i32)>,
+    pub last_heal_id: Option<String>,
     /// Lifetime step counter (renewable hidden-item sampling).
     pub total_steps: u32,
     /// Lifetime frame counter — the ROM's play clock (play_time.c), read as
@@ -13435,6 +13467,7 @@ pub struct FireRedGame {
     pub play_frames: u64,
     /// Hall of Fame records.
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
+    pub trainer_card_photo: Option<Vec<(String, u32, bool)>>,
     /// Pokédex: seen / caught species ids.
     pub dex_seen: Vec<String>,
     pub dex_caught: Vec<String>,
@@ -13451,7 +13484,7 @@ pub struct FireRedGame {
     /// The `VAR_*` store (`setvar` / `compare` / `goto_if_eq` state — see
     /// `firered-data/src/vars.rs`): save-block vars (the whole
     /// `VAR_MAP_SCENE_*` family) persist across maps and saves, the temp block
-    /// is wiped by every map load (`ClearTempFieldEventData`,
+    /// is saved for continue and wiped by map transitions (`ClearTempFieldEventData`,
     /// `src/event_data.c:49-56`).
     pub vars: firered_data::vars::VarStore,
     /// Repel steps remaining (decomp VAR_REPEL_STEP_COUNT).
@@ -13624,6 +13657,7 @@ pub struct FireRedGame {
     pending_deleter_summary: Option<usize>,
     /// The MOVE MANIAC's party pick and relearnable list (`GetMoveRelearner
     /// Moves`): the mon being tutored and the list the chooser shows.
+    scripted_relearner: bool,
     maniac_pick: Option<usize>,
     maniac_list: Vec<String>,
     /// The move the MOVE MANIAC is about to teach (`TeachMoveRelearnerMove`),
@@ -13724,6 +13758,17 @@ pub struct FireRedGame {
     pub keep_music_on_map_load: bool,
     /// The object script running right now (M565).
     pub script_run: Option<ScriptRun>,
+    studio_scene_draft: Option<std::sync::Arc<studio_scene_preview::DraftScene>>,
+    studio_scene_error: Option<String>,
+    script_trace: Option<std::collections::VecDeque<serde_json::Value>>,
+    script_trace_watch: Vec<String>,
+    script_trace_sequence: u64,
+    script_trace_branch: Option<bool>,
+    script_debug_paused: bool,
+    script_debug_step: bool,
+    script_debug_advance: Option<(&'static str, usize)>,
+    script_debug_skip_breakpoint: bool,
+    script_breakpoints: Vec<(String, String, usize)>,
     /// The script string buffers `gStringVar1..3` (`src/scrcmd.c:1588-1596`):
     /// the `buffer*` commands fill them and a message's `{STR_VAR_n}` prints
     /// them (M574). Scratch, like the reference's own: not saved.
@@ -13741,6 +13786,7 @@ pub struct FireRedGame {
     frame_buttons: Vec<GbButton>,
     /// The script's `multichoice` menu while it is up (M575).
     pub multichoice: Option<ScriptMultichoice>,
+    studio_interface: Option<crate::studio_ui::InterfaceState>,
     /// `showmonpic SPECIES, x, y`'s pic box (M577): the mon's 64x64 front pic
     /// over an 8x8-tile window at (x, y), until `hidemonpic`.
     pub field_mon_pic: Option<(String, i32, i32)>,
@@ -13861,6 +13907,13 @@ pub struct FireRedGame {
     /// save it for). Cleared on every map load, the way
     /// `Overworld_ClearSavedMusic` does.
     pub saved_bgm: Option<u16>,
+    studio_map_music: std::collections::BTreeMap<String,Option<String>>,
+    deoxys_shatter: Option<crate::deoxys_puzzle::Shatter>,
+    deoxys_slide: Option<(usize, crate::deoxys_puzzle::Slide)>,
+    studio_card_layout: Option<std::sync::Arc<crate::studio_ui::CardLayout>>,
+    studio_card_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
+    studio_npc_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
+    studio_map_events: std::collections::BTreeMap<String,MapEvents>,
     /// `setweather`'s saved value (`gSaveBlock1Ptr->weather`, M587) and the
     /// weather the field is running now (`doweather`'s `DoCurrentWeather`
     /// writes both through `SetSavedWeather`/the map header's default).
@@ -14010,7 +14063,17 @@ pub struct FireRedGame {
     pub pending_encounter: Option<(String, u8)>,
     /// `setwildbattle SPECIES, LEVEL` (species, level) waiting for the script's
     /// `dowildbattle` — the ROM's `gScriptedWildBattle*` globals.
-    scripted_wild: Option<(String, u8)>,
+    scripted_wild: Option<(String, u8, Option<String>)>,
+    pending_wild_held: Option<String>,
+    field_callback_continuation: Option<(ScriptRun, bool)>,
+    map_callback_active: bool,
+    pending_map_callbacks: std::collections::VecDeque<String>,
+    pending_map_spawn: Option<(i32,i32,bool)>,
+    script_execution_depth: usize,
+    map_entry_epoch: u64,
+    map_warp_continuations: Vec<(ScriptRun,bool,bool,bool)>,
+    scripted_wild_event: bool,
+    pending_wild_event: bool,
     /// The pending encounter is the roaming beast (bypasses the species
     /// roll; battle end syncs HP/status back and relocates it).
     pub pending_roamer: bool,
@@ -14031,6 +14094,7 @@ pub struct FireRedGame {
     pub rematch_wins: Vec<(String, u32)>,
     /// Trainer ids marked READY by the last VS SEEKER use (this visit).
     pub rematch_ready: Vec<String>,
+    active_rematch_base: Option<String>,
     /// Escape warp (gSaveBlock1Ptr->escapeWarp): recorded on an outdoor ->
     /// indoor warp, consumed by DIG / ESCAPE ROPE (Overworld_ResetStateAfterDigEscRope).
     pub escape_warp: Option<(String, i32, i32)>,
@@ -14049,6 +14113,7 @@ pub struct FireRedGame {
     /// `StartLegendaryBattle` set this before the encounter: the wild battle
     /// takes the legendary BGM (`GetBattleBGM` keyed on the species, M577).
     legendary_battle: bool,
+    pending_marowak: bool,
     /// `StartOldManTutorialBattle` set this: the encounter is the catching
     /// lesson's own battle (`BATTLE_TYPE_OLD_MAN_TUTORIAL`, M587).
     pub tutorial_battle: bool,
@@ -14202,6 +14267,7 @@ impl FireRedGame {
             flags.clear("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
         }
         let state = SpawnState {
+            vars: None,
             defeated: &[],
             picked: &[],
             flags: &flags,
@@ -14211,14 +14277,15 @@ impl FireRedGame {
             entry: spawn,
             from_connection: false,
             map_size: (mw, mh),
-            outdoor: Self::map_type_is_outdoor(GameMap::map_type(map_name)),
+            outdoor: Self::map_type_is_outdoor(map.instance_map_type()),
             template_writes: &[],
         };
-        let (sprites, npcs, parked) = Self::spawn_npcs(map_name, &events, &state);
+        let (sprites, npcs, parked) = Self::spawn_npcs(map_name, &events, &state, None);
         for flag in parked {
             flags.set(&flag);
         }
 
+        let initial_weather = GameMap::weather(map.name());
         let mut game = Self {
             pending_learns: Vec::new(),
             registry,
@@ -14257,16 +14324,21 @@ impl FireRedGame {
 money: 3000,
             safari_active: false,
             safari_steps: 0,
+            ice_step: None,
+            wing_flaps: Vec::new(),
+            player_script_hidden: false,
             coins: 200,
             blocked_gates: Vec::new(),
             daycare: None,
             daycare2: None,
             daycare_egg: None,
             egg_step_counter: 0,
+            last_heal_id: None,
             last_heal: Some(("PalletTown_PlayersHouse_1F".into(), 4, 6)),
             total_steps: 0,
             play_frames: 0,
             hall_of_fame: Vec::new(),
+            trainer_card_photo: None,
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: Vec::new(),
@@ -14276,6 +14348,7 @@ money: 3000,
             frame_button_pressed: false,
             frame_buttons: Vec::new(),
             multichoice: None,
+            studio_interface: None,
             field_mon_pic: None,
             pending_defeat_text: None,
             pending_victory_text: None,
@@ -14293,8 +14366,15 @@ money: 3000,
             camera_shake: None,
             elevator_floor_window: None,
             saved_bgm: None,
+            studio_map_music: Default::default(),
+            studio_npc_assets: None,
+            deoxys_shatter: None,
+            deoxys_slide: None,
+            studio_card_layout: None,
+            studio_card_assets: None,
+            studio_map_events: Default::default(),
             saved_weather: None,
-            field_weather: 0,
+            field_weather: initial_weather,
             object_template_writes: Vec::new(),
             early_rival_battle: None,
             #[cfg(test)]
@@ -14348,6 +14428,7 @@ money: 3000,
             pending_deleter_move: None,
             deleter_script_driven: false,
             pending_deleter_summary: None,
+            scripted_relearner: false,
             maniac_pick: None,
             maniac_list: Vec::new(),
             pending_maniac: None,
@@ -14397,6 +14478,17 @@ money: 3000,
             keep_music_on_map_load: false,
             ledges_hopped: 0,
             script_run: None,
+            studio_scene_draft: None,
+            studio_scene_error: None,
+            script_trace: None,
+            script_trace_watch: Vec::new(),
+            script_trace_sequence: 0,
+            script_trace_branch: None,
+            script_debug_paused: false,
+            script_debug_step: false,
+            script_debug_advance: None,
+            script_debug_skip_breakpoint: false,
+            script_breakpoints: Vec::new(),
             player_jump_z: 0,
             npc_emote: None,
             thirsty_girl: None,
@@ -14440,8 +14532,19 @@ money: 3000,
             new_game: None,
             sight_anim: None,
             legendary_battle: false,
+            pending_marowak: false,
             pending_encounter: None,
             scripted_wild: None,
+            pending_wild_held: None,
+            field_callback_continuation: None,
+            map_callback_active: false,
+            pending_map_callbacks: std::collections::VecDeque::new(),
+            pending_map_spawn: None,
+            script_execution_depth: 0,
+            map_entry_epoch: 0,
+            map_warp_continuations: Vec::new(),
+            scripted_wild_event: false,
+            pending_wild_event: false,
             pending_roamer: false,
             roamer_battle: false,
             roamer_via_connection: false,
@@ -14450,6 +14553,7 @@ money: 3000,
             vs_seeker_steps: 0,
             rematch_wins: Vec::new(),
             rematch_ready: Vec::new(),
+            active_rematch_base: None,
             escape_warp: None,
             friendship_walk_steps: 0,
             pending_cerulean_rival: None,
@@ -14491,9 +14595,10 @@ money: 3000,
         // `InitMapFromSavedGame` (src/fieldmap.c:97-101) runs the OnLoad one
         // for a loaded save, and everything else follows the field callback.
         let initial = game.map.name().to_string();
+        let initial_epoch=game.map_entry_epoch;
         game.run_map_script_now(&initial, "on_load");
-        game.run_map_script_now(&initial, "on_resume");
-        game.run_map_warp_into_table(&initial);
+        if game.map_entry_epoch==initial_epoch {game.run_map_script_now(&initial, "on_resume");}
+        if game.map_entry_epoch==initial_epoch {game.run_map_warp_into_table(&initial);}
         // The objects' own first docks, drawn where the ROM draws them: on the
         // frame each one's movement callback first runs (after the map's entry
         // scripts, before anything has ticked).
@@ -14544,6 +14649,53 @@ money: 3000,
         // `StartNewGameScene`（:686-692）：`CreateTask(Task_NewGameScene, 0)` +
         // `SetMainCallback2(CB2_NewGameScene)` —— 屏幕从下一帧起是那 11 格。
         self.new_game = Some(NewGameScene::new(backdrop));
+    }
+
+    /// Apply an authored fresh-game entry; never called by save restoration.
+    pub(crate) fn apply_start_point(&mut self, profile: &str) -> bool {
+        let Some(point) = firered_data::start_points::get(profile) else { return false; };
+        let Some(map) = firered_data::maps::GameMap::load(&point.map) else { return false; };
+        if point.x < 0 || point.y < 0 || point.x >= map.map_width() as i32 || point.y >= map.map_height() as i32 || map.is_blocked(point.x, point.y) {
+            return false;
+        }
+        // Prepare fresh-game inventory before map scripts inspect it.
+        if let Some(stock) = &point.bag {
+            let mut bag = firered_data::items::Bag::default();
+            // Explicit cases first: automatic case insertion must not add to their configured quantity.
+            let is_case = |row: &&firered_data::start_points::StartItem| matches!(row.item.as_str(), "TM_CASE" | "BERRY_POUCH");
+            for row in stock.iter().filter(is_case).chain(stock.iter().filter(|row| !is_case(row))) {
+                if !bag.add(&row.item, row.quantity) { return false; }
+            }
+            self.bag = bag;
+        }
+        if let Some(money) = point.money { self.money = money; }
+        if let Some(party) = &point.party {
+            let growth = self.pokedex.growth();
+            let mut mons = Vec::new();
+            for entry in party {
+                let moves = entry.moves.clone().unwrap_or_else(|| growth.initial_moveset_at_level(&entry.species, entry.level).into_iter().map(str::to_owned).collect());
+                let names: Vec<&str> = moves.iter().map(String::as_str).collect();
+                let mut mon = firered_data::Mon::new(&self.pokedex, &entry.species, entry.level, &names);
+                self.roll_gift_personality(&mut mon);
+                mon.met_place = firered_data::region_map::section_of_map(&point.map).map(|s| s.name.to_string()).unwrap_or_default();
+                mon.held_item = entry.held_item.clone();
+                self.dex_catch(&entry.species);
+                mons.push(mon);
+            }
+            self.party = mons;
+        }
+        self.enter_map(&point.map, point.x, point.y);
+        self.actor.set_facing(match point.facing.as_str() {
+            "up" => Direction::Up, "left" => Direction::Left,
+            "right" => Direction::Right, _ => Direction::Down,
+        });
+        if let Some(id) = &point.heal_location {
+            if let Some(position) = self.heal_location_spawn(id) {
+                self.last_heal = Some(position);
+                self.last_heal_id = Some(id.clone());
+            }
+        }
+        true
     }
 
     /// Place the player on a metatile (debug/testing helper).
@@ -14643,6 +14795,8 @@ money: 3000,
             // own "name" mode, and both answer to B/A on the keyboard, so a
             // driver can treat them the same way.
             "name"
+        } else if self.studio_interface.is_some() {
+            "studio_interface"
         } else if self.dialogue.is_some() || self.multichoice.is_some() {
             // A `multichoice` ask (the nurses' YES/NO and friends) is the same
             // kind of window to a driver: A/B answers it, the field stays
@@ -15565,7 +15719,7 @@ money: 3000,
                 // The same rule a freshly created mon follows: the level's
                 // *initial* moveset (`GiveBoxMonInitialMoveset`,
                 // src/pokemon.c:2265), not the learnset's last four raw rows.
-                let growth = firered_data::Growth::load();
+                let growth = self.pokedex.growth();
                 growth
                     .initial_moveset_at_level(species, level)
                     .into_iter()
@@ -15713,9 +15867,11 @@ money: 3000,
             daycare_egg: self.daycare_egg.clone(),
             tower_records: self.tower_records.clone(),
             last_heal: self.last_heal.clone(),
+            last_heal_id: self.last_heal_id.clone(),
             total_steps: self.total_steps,
             play_frames: self.play_frames,
             hall_of_fame: self.hall_of_fame.clone(),
+            trainer_card_photo: self.trainer_card_photo.clone(),
             dex_seen: self.dex_seen.clone(),
             dex_caught: self.dex_caught.clone(),
             story_flags: self.story_flags.clone(),
@@ -15749,6 +15905,11 @@ money: 3000,
 
     /// Restore from a save snapshot (map switch + party/bag replacement).
     pub fn load_save(&mut self, s: &SaveState) {
+        self.scripted_relearner=false;
+        self.field_callback_continuation=None;
+        self.map_warp_continuations.clear();
+        let migrated = s.migrated_content();
+        let s = migrated.as_ref();
         // Restore persistent flags first: NPC spawn filtering uses them.
         self.defeated_trainers = s.defeated_trainers.clone();
         self.picked_items = s.picked_items.clone();
@@ -15762,13 +15923,15 @@ money: 3000,
         self.daycare_egg = s.daycare_egg.clone();
         self.tower_records = s.tower_records.clone();
         self.last_heal = s.last_heal.clone();
+        self.last_heal_id = s.last_heal_id.clone();
         self.total_steps = s.total_steps;
         self.play_frames = s.play_frames;
         self.hall_of_fame = s.hall_of_fame.clone();
+        self.trainer_card_photo = s.trainer_card_photo.clone();
         self.dex_seen = s.dex_seen.clone();
         self.dex_caught = s.dex_caught.clone();
-        self.story_flags = s.story_flags.clone();
-        self.flags = firered_data::flags::FlagSet::from_names(&s.flags);
+        self.story_flags = firered_data::studio_states::flags(&s.story_flags);
+        self.flags = firered_data::flags::FlagSet::from_names(&firered_data::studio_states::flags(&s.flags));
         self.game_stats = firered_data::game_stats::GameStats::from_saved_pairs(&s.game_stats);
         // Old saves counted the ledges in their own field (M563): fold it into
         // the stat table, once.
@@ -15776,7 +15939,8 @@ money: 3000,
             self.game_stats
                 .set("GAME_STAT_JUMPED_DOWN_LEDGES", s.ledges_hopped);
         }
-        self.vars = firered_data::vars::VarStore::from_saved_pairs(&s.vars);
+        self.vars = firered_data::vars::VarStore::from_saved_pairs(&firered_data::studio_states::vars(&s.vars));
+        self.migrate_selphy_request();
         self.repel_steps = s.repel_steps;
         self.running_shoes = s.running_shoes;
         self.start_menu_opened = s.start_menu_opened;
@@ -15821,11 +15985,16 @@ money: 3000,
         self.roamer = s.roamer.clone();
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
+        self.active_rematch_base = None;
         self.escape_warp = s.escape_warp.clone();
         self.ledges_hopped = s.ledges_hopped;
         self.trainer_id = s.trainer_id;
         self.rematch_ready.clear();
-        self.enter_map(&s.map, s.x, s.y);
+        self.enter_map_with_state(&s.map, s.x, s.y, true);
+        if s.last_heal_id.is_some() {
+            self.last_heal = s.last_heal.clone();
+            self.last_heal_id = s.last_heal_id.clone();
+        }
         // Overworld_ResetStateOnContinue semantics come free: enter_map's
         // roamer hook shifts the history and jumps the location set.
         self.actor.set_facing(match s.facing {
@@ -15861,8 +16030,8 @@ money: 3000,
     fn battle_terrain(&self, trainer_class: Option<&str>) -> firered_data::BattleTerrain {
         let (x, y) = self.actor.tile();
         firered_data::terrain_for(&firered_data::TerrainContext {
-            map_type: GameMap::map_type(self.map.name()),
-            battle_scene: GameMap::battle_scene(self.map.name()),
+            map_type: self.map.instance_map_type(),
+            battle_scene: self.map.instance_battle_scene(),
             tile_behavior: self.map.behavior_at(x, y),
             trainer_class,
         })
@@ -15956,6 +16125,59 @@ money: 3000,
         self.notice = Some("The captain taught your lead mon CUT!".into());
     }
 
+    fn restore_cracked_ice(&mut self) {
+        for (i,&(x,y)) in ICEFALL_COORDS.iter().enumerate() {
+            if self.has_flag(&format!("FLAG_TEMP_{}",i+1)) {
+                let block=(self.map.block_at(x,y)&0xF000)|0x35A;
+                self.map.set_block(x,y,block);
+            }
+        }
+    }
+    fn start_wing_flaps(&mut self) {
+        self.wing_flaps.push((0,0));
+        if let Some(id)=firered_data::sfx::id_of("SE_M_WING_ATTACK") {self.sfx.request(crate::sfx::SfxRequest::se(id));}
+    }
+
+    fn tick_wing_flaps(&mut self) {
+        if self.battle.is_some() || self.double_battle.is_some() {self.wing_flaps.clear();return;}
+        let count=self.vars.get("VAR_0x8004");
+        let delay=self.vars.get("VAR_0x8005");
+        let mut plays=0;
+        self.wing_flaps.retain_mut(|(elapsed,repeated)| {
+            *elapsed=elapsed.wrapping_add(1);
+            if *elapsed==delay {*elapsed=0;*repeated=repeated.wrapping_add(1);plays+=1;}
+            *repeated!=count.wrapping_sub(1)
+        });
+        if let Some(id)=firered_data::sfx::id_of("SE_M_WING_ATTACK") {for _ in 0..plays {self.sfx.request(crate::sfx::SfxRequest::se(id));}}
+    }
+
+    fn tick_ice_step(&mut self) {
+        if self.battle.is_some()||self.double_battle.is_some()||self.menu.is_some()||self.warp_anim.is_some(){return;}
+        let Some(mut ice)=self.ice_step.take() else{return;};
+        if let Some((x,y,broken,delay))=ice.pending {
+            if delay>0 {ice.pending=Some((x,y,broken,delay-1));}
+            else {
+                self.map.set_block(x,y,(self.map.block_at(x,y)&0xF000)|if broken{0x35B}else{0x35A});
+                if let Some(id)=firered_data::sfx::id_of(if broken{"SE_ICE_BREAK"}else{"SE_ICE_CRACK"}){self.sfx.play(id);}
+                if broken {self.vars.set("VAR_TEMP_1",1);}
+                ice.pending=None;
+            }
+        } else {
+            let (x,y)=self.actor.tile();
+            if ice.previous!=(x,y) {
+                ice.previous=(x,y);
+                match self.map.behavior_at(x,y) {
+                    0x26|0x27=>{
+                        let broken=self.map.behavior_at(x,y)==0x27;
+                        if !broken {if let Some(i)=ICEFALL_COORDS.iter().position(|p|*p==(x,y)){self.set_flag(&format!("FLAG_TEMP_{}",i+1));}}
+                        ice.pending=Some((x,y,broken,4));
+                    },_=>{}
+                }
+            }
+        }
+        self.ice_step=Some(ice);
+    }
+
     /// Safari Zone entrance: pay 500 and get 30 SAFARI_BALL + 600 steps
     /// (safari_zone.c EnterSafariMode).
     /// Returns false when the player can't afford it (the warp is refused).
@@ -15968,11 +16190,17 @@ money: 3000,
             return false;
         }
         self.money -= 500;
-        self.bag.add("SAFARI_BALL", 30);
-        self.safari_active = true;
-        self.safari_steps = 600;
+        self.enter_safari_mode();
         self.notice = Some("Safari Zone! 600 steps, 30 SAFARI_BALLs!".into());
         true
+    }
+
+    /// Script callers charge the fee themselves before entering Safari mode.
+    fn enter_safari_mode(&mut self) {
+        self.bag.slots.retain(|(name,_)|name!="SAFARI_BALL");
+        self.bag.add("SAFARI_BALL",30);
+        self.safari_active=true;
+        self.safari_steps=600;
     }
 
     /// `ExitSafariMode` (src/safari_zone.c:34-39): `ResetSafariZoneFlag` +
@@ -16056,14 +16284,37 @@ money: 3000,
         }
     }
 
+    fn bg_event_matches(&self, event: &firered_data::events::BgEvent) -> bool {
+        let (x, y) = self.actor.tile();
+        if event.elevation != 0 && event.elevation != i32::from(self.map.elevation_at(x, y)) {
+            return false;
+        }
+        match event.player_facing_dir.as_str() {
+            "" | "BG_EVENT_PLAYER_FACING_ANY" => true,
+            "BG_EVENT_PLAYER_FACING_NORTH" => self.actor.facing() == Direction::Up,
+            "BG_EVENT_PLAYER_FACING_SOUTH" => self.actor.facing() == Direction::Down,
+            "BG_EVENT_PLAYER_FACING_WEST" => self.actor.facing() == Direction::Left,
+            "BG_EVENT_PLAYER_FACING_EAST" => self.actor.facing() == Direction::Right,
+            _ => false,
+        }
+    }
+
+    fn interactable_bg_at(&self, x: i32, y: i32) -> Option<&firered_data::events::BgEvent> {
+        self.events.bg_events.iter().find(|event| {
+            event.x == x && event.y == y && self.bg_event_matches(event)
+        })
+    }
+
     /// The hidden-item bg spot at a tile, if not already collected.
     fn uncollected_hidden_item_at(
         &self,
         x: i32,
         y: i32,
+        underfoot_only: bool,
     ) -> Option<(String, String, u32)> {
         let spot = self.events.bg_events.iter().find(|b| {
             b.kind == "hidden_item" && (b.x, b.y) == (x, y)
+                && (!underfoot_only || b.underfoot) && self.bg_event_matches(b)
         })?;
         let flag = spot.flag.clone()?;
         if self.has_flag(&flag) {
@@ -16220,6 +16471,9 @@ money: 3000,
     /// fainted player cannot leave the house's OnFrame reading "still on a
     /// visit" (M1054; the flag was already cleared here, the var is new).
     fn do_whiteout(&mut self) {
+        self.scripted_relearner=false;
+        self.field_callback_continuation=None;
+        self.map_warp_continuations.clear();
         // `DoWhiteOut`'s own first act (src/overworld.c:251-252):
         // `RunScriptImmediately(EventScript_ResetEliteFourEnd)` — the four
         // League rooms' entry scenes are one-shot, each armed by the *next*
@@ -16248,13 +16502,20 @@ money: 3000,
         // the wake-up tile is the centre's own fixed coordinate, and the
         // healer there becomes `gSpecialVar_LastTalked` — the wake-up scene
         // talks to them (their local id names the object).
-        let row = firered_data::heal_locations::table()
-            .values()
-            .find(|l| l.center.as_deref() == Some(map.as_str()));
+        let locations = firered_data::heal_locations::table();
+        let row = self.last_heal_id.as_ref().and_then(|id| locations.get(id))
+            .or_else(|| locations.values().find(|l| l.center.as_deref() == Some(map.as_str())));
+        let map = row.and_then(|l| l.center.clone()).unwrap_or(map);
         let (x, y) = row.and_then(|l| l.respawn).unwrap_or((x, y));
         self.last_talked_object = row.and_then(|l| l.healer.clone());
         self.whiteouts += 1;
+        let selected_heal_id = self.last_heal_id.clone();
+        let authored_recovery = row.is_some_and(|l| l.recovery_script.is_some());
         self.enter_map(&map, x, y);
+        if selected_heal_id.is_some() {
+            self.last_heal_id = selected_heal_id;
+            self.last_heal = Some((map.clone(), x, y));
+        }
         // `Task_RushInjuredPokemonToCenter` prints its recovery message on
         // arrival (src/field_screen_effect.c:402-426): the Pokémon Center
         // wording, or the at-home one when the heal point is the player's own
@@ -16263,7 +16524,9 @@ money: 3000,
         // heal scene (`EventScript_AfterWhiteOutHeal`, data/scripts/
         // white_out.inc:1-12) — the port still heals silently behind it
         // (docs/regression-m703).
-        let text = if map == "PalletTown_PlayersHouse_1F" {
+        let text = if authored_recovery {
+            format!("{} returned to safety with the exhausted POKéMON.", self.player_name)
+        } else if map == "PalletTown_PlayersHouse_1F" {
             format!(
                 "{} scurried back home, protecting\nthe exhausted and fainted POKéMON from\nfurther harm‥",
                 self.player_name
@@ -16293,6 +16556,17 @@ money: 3000,
     /// owner is the healer, so `applymovement VAR_LAST_TALKED` reaches them
     /// (M706/M708).
     fn start_whiteout_heal_scene(&mut self) {
+        if let Some(script) = self.last_heal_id.as_ref()
+            .and_then(|id| firered_data::heal_locations::table().get(id))
+            .and_then(|row| row.recovery_script.clone())
+        {
+            let owner = self.last_talked_object.as_deref().and_then(|id| self.scene_object(id));
+            if script.is_empty() || !self.start_script(&script, owner) {
+                self.script_lock = false;
+            }
+            return;
+        }
+
         // The ROM branches on the heal location; the player is standing on it.
         let label = if self.map.name() == "PalletTown_PlayersHouse_1F" {
             "EventScript_AfterWhiteOutMomHeal"
@@ -16354,7 +16628,7 @@ money: 3000,
                     // lit already → PARTY_MSG_ALREADY_IN_USE.
                     return Some(firered_data::party_menu::ALREADY_IN_USE.into());
                 }
-                if !firered_data::maps::GameMap::map_requires_flash(self.map.name()) {
+                if !self.map.instance_requires_flash() {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 }
                 self.flash_active = true;
@@ -16368,7 +16642,7 @@ money: 3000,
             // first, naming the place (`GetMapNameGeneric(gStringVar1,
             // mapHeader->regionMapSectionId)`).
             "TELEPORT" => {
-                if !Self::map_allows_teleport_and_fly(self.map.name()) {
+                if !self.map_allows_teleport_and_fly(self.map.name()) {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 }
                 let Some((map, x, y)) = self.last_heal.clone() else {
@@ -16384,7 +16658,7 @@ money: 3000,
             // (`CanUseEscapeRopeOnCurrMap` — the port's own escape warp, set
             // when an indoor map is entered) and its own ask.
             "DIG" => {
-                let Some((map, x, y)) = self.escape_warp.clone() else {
+                let Some((map, x, y)) = self.escape_destination() else {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 };
                 self.menu = None;
@@ -16431,7 +16705,7 @@ money: 3000,
             // takes over. The port's fly page is its own TOWN MAP screen; B
             // there comes back to this page (`CB2_ReturnToPartyMenuFromFlyMap`).
             "FLY" => {
-                if !Self::map_allows_teleport_and_fly(self.map.name()) {
+                if !self.map_allows_teleport_and_fly(self.map.name()) {
                     return Some(firered_data::party_menu::CANT_USE_HERE.into());
                 }
                 let current =
@@ -16535,9 +16809,9 @@ money: 3000,
 
     /// `Overworld_MapTypeAllowsTeleportAndFly` (src/overworld.c:1240-1249):
     /// the four map types TELEPORT and FLY work from.
-    fn map_allows_teleport_and_fly(name: &str) -> bool {
+    fn map_allows_teleport_and_fly(&self, name: &str) -> bool {
         matches!(
-            firered_data::maps::GameMap::map_type(name),
+            self.registry.get(name).instance_map_type(),
             "MAP_TYPE_ROUTE" | "MAP_TYPE_TOWN" | "MAP_TYPE_OCEAN_ROUTE" | "MAP_TYPE_CITY"
         )
     }
@@ -16582,7 +16856,7 @@ money: 3000,
     /// when it is off, and the avatar drops to on-foot (`src/item_use.c:267`,
     /// `src/overworld.c:887-889`).
     fn biking_allowed_here(&self) -> bool {
-        firered_data::maps::GameMap::allow_cycling(self.map.name())
+        self.map.instance_allow_cycling()
     }
 
     /// The object one tile in front of the player
@@ -16698,19 +16972,7 @@ money: 3000,
     /// closes the whole screen once the mon page is up — there is no START-menu
     /// ladder to walk, and B does not back out to the table of contents.
     fn open_dex_entry(&mut self, species: &str) {
-        use firered_data::dex_categories_gen as cats;
-        let Some((category, page, slot)) = cats::DEX_CATEGORY_PAGES
-            .iter()
-            .enumerate()
-            .find_map(|(c, pages)| {
-                pages
-                    .iter()
-                    .enumerate()
-                    .find_map(|(p, mons)| mons.iter().position(|m| *m == species).map(|s| (c, p, s)))
-            })
-        else {
-            return; // a species the category table does not carry
-        };
+        let Some((category,page,slot))=self.pokedex.habitats().locate(species) else{return;};
         if self.menu.is_none() {
             self.menu = Some(crate::battle::StartMenu::new(self.text_speed, self.battle_anim));
         }
@@ -16954,8 +17216,7 @@ money: 3000,
 
     fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
-        let db = firered_data::ItemDb::load();
-        let Some(item) = db.get(&name).cloned() else {
+        let Some(item) = self.items.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
         };
         // BICYCLE (`FieldUseFunc_Bike`, src/item_use.c:276-283): every bike row
@@ -17055,7 +17316,7 @@ money: 3000,
                     firered_data::rematches::VS_SEEKER_CHARGE_STEPS - self.vs_seeker_steps;
                 return format!("The VS SEEKER isn't charged yet.\nNeed {} more steps!", left);
             }
-            let table = firered_data::rematches::RematchTable::load();
+            let table = self.rematch_table();
             let here = self.map.name().to_ascii_uppercase().replace('_', "");
             self.rematch_ready.clear();
             let (px, py) = self.actor.tile();
@@ -17095,11 +17356,16 @@ money: 3000,
         // (`SetWarpDestinationToEscapeWarp`; `CanUseEscapeRopeOnCurrMap` is the
         // header's `allowEscaping`, which the port reads as having an escape
         // warp). The *move* DIG is the party page's own row since M811.
-        if name == "ESCAPE_ROPE" {
-            let Some((map, x, y)) = self.escape_warp.clone() else {
+        let authored_escape=match self.pokedex.item_effect(&name) {
+            Some(firered_data::studio_items::Effect::Escape{all_maps,maps,consume})=>Some((*all_maps || maps.iter().any(|m|m==self.map.name()),*consume)),
+            _=>None,
+        };
+        if authored_escape.is_some() || (name == "ESCAPE_ROPE" && self.pokedex.item_effect(&name).is_none()) {
+            if matches!(authored_escape,Some((false,_))) {return "Can't use that here!".into();}
+            let Some((map, x, y)) = self.escape_destination() else {
                 return "Can't use that here!".into();
             };
-            if !self.bag.take(&name) {
+            if self.bag.count(&name)==0 || (authored_escape.map(|(_,consume)|consume).unwrap_or(true) && !self.bag.take(&name)) {
                 return String::new();
             }
             self.flash_active = false; // Overworld_ResetStateAfterDigEscRope
@@ -17122,13 +17388,13 @@ money: 3000,
             }
             return String::new();
         }
-        // TOWN MAP (never consumed): opens the region map; FLY: the same
-        // page with the fly cursor when the lead knows FLY (decomp
-        // ShowRegionMap + SelectFlyTarget on the start-menu map).
+        // TOWN MAP is a read-only region view. Only the party field-move
+        // flow opens the destination picker, after checking FLY requirements.
         if name == "TOWN_MAP" {
             let region = firered_data::region_map::region_of_map(self.map.name());
             if let Some(m) = self.menu.as_mut() {
                 m.fly_cursor = 0;
+                m.fly_map_from_party = false;
                 m.world_region = region.into();
                 m.state = crate::battle::MenuState::TownMap;
             }
@@ -17141,16 +17407,19 @@ money: 3000,
         // Repel (decomp FieldUseFunc_Repel): an active repel refuses a new
         // one ("The effects of a repel lingered!"); otherwise consume and
         // set the step counter (REPEL 100 / SUPER 200 / MAX 250 steps).
-        if let Some(steps) = match name.as_str() {
-            "REPEL" => Some(100),
-            "SUPER_REPEL" => Some(200),
-            "MAX_REPEL" => Some(250),
+        if let Some((steps,consume)) = match self.pokedex.item_effect(&name) {
+            Some(firered_data::studio_items::Effect::Repel{steps,consume})=>Some((*steps,*consume)),
+            Some(_)=>None,
+            None=>match name.as_str() {
+            "REPEL" => Some((100,true)),
+            "SUPER_REPEL" => Some((200,true)),
+            "MAX_REPEL" => Some((250,true)),
             _ => None,
-        } {
+        }} {
             if self.repel_steps > 0 {
                 return "The effects of a REPEL\nlingered!".to_string();
             }
-            if !self.bag.take(&name) {
+            if self.bag.count(&name)==0 || (consume && !self.bag.take(&name)) {
                 return String::new();
             }
             self.repel_steps = steps;
@@ -17169,7 +17438,7 @@ money: 3000,
                     let outcome = crate::bag_use::apply_sacred_ash(&mut self.party);
                     return self.handle_apply_outcome(&name, mon, outcome);
                 }
-                let growth = firered_data::Growth::load();
+                let growth = self.pokedex.growth();
                 let mut target = self.party[mon].clone();
                 let outcome = crate::bag_use::apply_item_to_pokemon(
                     &name,
@@ -17530,7 +17799,7 @@ money: 3000,
     /// scene's learn step (`MonTryLearningNewMove(mon, TRUE)`, :781-831).
     fn finish_evolution_swap(&mut self, ev: &mut EvolutionScene) {
         let (idx, to) = (ev.idx, ev.to.clone());
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         // The page names the mon by the nickname it had *before* the swap:
         // `StringCopy_Nickname(gStringVar1, name)` is read when the scene opens
         // (:255), and `EvolutionRenameMon` (:781) may rewrite the nickname
@@ -17591,7 +17860,7 @@ money: 3000,
             // wash the ROM's own scene never shows.
             let white = Rgba::rgb(0xF8, 0xF8, 0xF8);
             fb.clear(white);
-            let icons = firered_data::icons::IconDb::shared();
+            let icons = self.pokedex.preview_icons_ref().unwrap_or(&self.icons);
             if let Some(icon) = icons.front_for(&ev.from, 0) {
                 crate::evolution::draw_silhouette(fb, icon, 88, 40, 0x100);
             }
@@ -17619,7 +17888,7 @@ money: 3000,
         }
         // The mon sprites: the old form during the intro, both during the
         // cycle (white silhouettes), the new form from the restore on.
-        let icons = firered_data::icons::IconDb::shared();
+        let icons = self.pokedex.preview_icons_ref().unwrap_or(&self.icons);
         match ev.phase {
             EVO_FADE_IN | EVO_INTRO_MSG | EVO_INTRO_MON_ANIM | EVO_INTRO_SOUND | EVO_START_MUSIC => {
                 if let Some(icon) = icons.front_for(&ev.from, 0) {
@@ -17886,7 +18155,7 @@ money: 3000,
                 if sc.t == 1 {
                     self.sfx.cry(&sc.species, firered_data::cries::CryMode::Normal, 0);
                 }
-                let wait = firered_data::cries::cry(&sc.species)
+                let wait = self.pokedex.cry_clip(&sc.species)
                     .map(|c| (c.seconds() * 60.0).ceil() as u32)
                     .unwrap_or(EGG_HATCH_CRY_FRAMES);
                 if sc.t > wait {
@@ -18663,7 +18932,7 @@ money: 3000,
             let pid = m.personality;
             let species = m.species.clone();
             let shift = if frame < 60 { -(60 - frame as i32) * 3 } else { 0 };
-            if let Some(art) = firered_data::icons::IconDb::shared().front_for(&species, pid) {
+            if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons).front_for(&species, pid) {
                 blit_hatch_mon(fb, art, 60 + shift, 92, 256);
             }
         }
@@ -18671,7 +18940,7 @@ money: 3000,
         // due.
         if frame >= TRADE_PARTNER_AT {
             if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() {
-                if let Some(art) = firered_data::icons::IconDb::shared()
+                if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons)
                     .front_for(&trade.species, trade.personality)
                 {
                     let rise = (frame - TRADE_PARTNER_AT).min(12) as i32 * 2;
@@ -18803,7 +19072,7 @@ money: 3000,
         // the emerge affine anim.
         if sc.mon_visible {
             let pid = self.party.get(sc.idx).map(|m| m.personality).unwrap_or(0);
-            if let Some(art) = firered_data::icons::IconDb::shared().front_for(&sc.species, pid) {
+            if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons).front_for(&sc.species, pid) {
                 let rise = sc.mon_t.min(9) as i32 + 1;
                 let scale = 40 + 18 * sc.mon_t.min(12) as i32;
                 blit_hatch_mon(fb, art, 120, 70 - rise + sc.mon_y2, scale);
@@ -19438,11 +19707,21 @@ money: 3000,
             .unwrap_or(6)
     }
 
+    fn escape_destination(&self)->Option<(String,i32,i32)> {
+        if self.map.instance_allow_escaping()==Some(false){return None;}
+        if let Some(target)=self.map.instance_escape_target(){
+            let map=self.registry.find(&target.map)?;
+            if target.x<0||target.y<0||target.x>=map.map_width() as i32||target.y>=map.map_height() as i32||map.is_blocked(target.x,target.y){return None;}
+            return Some((target.map.clone(),target.x,target.y));
+        }
+        self.escape_warp.clone()
+    }
+
     /// SetDefaultFlashLevel (overworld.c:956): a requires_flash map
     /// renders dark (flash level 4, radius-24 light circle) unless
     /// FLAG_SYS_FLASH_ACTIVE was set by the FLASH field move.
     fn darkness_active(&self) -> bool {
-        !self.flash_active && firered_data::maps::GameMap::map_requires_flash(self.map.name())
+        !self.flash_active && self.map.instance_requires_flash()
     }
 
     /// POKéMON CENTER heal: full HP / status cure / PP restore for the whole
@@ -19451,8 +19730,10 @@ money: 3000,
         for m in &mut self.party {
             m.hp = m.max_hp;
             m.status = None;
-            for (name, pp) in &mut m.moves {
-                *pp = self.pokedex.move_(name).map(|d| d.pp).unwrap_or(*pp);
+            for (slot, (name, pp)) in m.moves.iter_mut().enumerate() {
+                *pp = self.pokedex.move_(name)
+                    .map(|d| crate::bag_use::max_pp_with_bonus(d.pp, m.pp_ups.get(slot).copied().unwrap_or(0)))
+                    .unwrap_or(*pp);
             }
         }
         self.notice = Some("Your POKéMON are fully healed!".into());
@@ -19609,6 +19890,7 @@ money: 3000,
             Some(ChoiceAction::ManiacTeach) => self.maniac_teach(yes),
             Some(ChoiceAction::ManiacDelete) => self.maniac_delete(yes),
             Some(ChoiceAction::ManiacStop) => self.maniac_stop(yes),
+            Some(ChoiceAction::ManiacGiveUp) => {if yes {self.finish_script_relearner(false,None);}else{self.maniac_back_to_list();}},
             Some(ChoiceAction::MtMoonFossil(dome)) => self.mtmoon_fossil_answer(dome, yes),
             Some(ChoiceAction::OaksAide(idx)) => self.oaks_aide_answer(idx, yes),
             Some(ChoiceAction::MuseumTicket) => self.museum_ticket_answer(yes),
@@ -20175,7 +20457,7 @@ money: 3000,
     /// hand-written line: a half-executed scene would be worse than the one
     /// line the port shows today.
     fn start_object_script(&mut self, label: &str, owner: Option<usize>) -> bool {
-        if !firered_data::object_scripts::is_runnable(label) {
+        if !firered_data::object_scripts::is_runnable(label) && !self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label)) {
             return false;
         }
         self.start_script(label, owner)
@@ -20201,8 +20483,9 @@ money: 3000,
     /// (`script_for`), so the tower's entry trigger and battle rows run the
     /// same way an object's script does.
     fn start_script(&mut self, label: &str, owner: Option<usize>) -> bool {
+        let draft_entry=self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label));
         if self.script_run.is_some()
-            || (firered_data::object_scripts::get(label).is_none()
+            || (!draft_entry && firered_data::object_scripts::get(label).is_none()
                 && firered_data::object_scripts::get_trigger(label).is_none())
         {
             return false;
@@ -20211,8 +20494,13 @@ money: 3000,
         // walk-away state with every new script: both belong to one box.
         self.msgbox_cancelable = false;
         self.msgbox_walkaway_disabled = false;
+        self.reset_script_debug_progress();
+        if let Some(npc) = owner.and_then(|i|self.npcs.get(i)) {
+            self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()} else {npc.script.clone()});
+            self.vars.set("VAR_LAST_TALKED",npc.local_id_num);
+        }
         self.script_run = Some(ScriptRun {
-            label: label.to_string(),
+            label: if draft_entry{studio_scene_preview::DRAFT_LABEL.to_string()}else{label.to_string()},
             owner,
             frames: vec![(label.to_string(), 0)],
             last_trainer: None,
@@ -20244,6 +20532,11 @@ money: 3000,
         // `ScriptContext_SetupScript`'s own reset (src/script.c:347-351).
         self.msgbox_cancelable = false;
         self.msgbox_walkaway_disabled = false;
+        self.reset_script_debug_progress();
+        if let Some(npc) = owner.and_then(|i|self.npcs.get(i)) {
+            self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()} else {npc.script.clone()});
+            self.vars.set("VAR_LAST_TALKED",npc.local_id_num);
+        }
         self.script_run = Some(ScriptRun {
             label: root.to_string(),
             owner,
@@ -20328,6 +20621,8 @@ money: 3000,
     /// Whether `map`'s `tag` script may run from data (see
     /// [`Self::MAP_SCRIPTS_HAND_WRITTEN`]).
     fn map_script_wired(map: &str, tag: &str) -> bool {
+        if map=="FourIsland_IcefallCave_1F" {return true;}
+
         // The tower's own scripts are shared by a whole family of maps
         // (`TrainerTower_OnResume` / `_OnFrame` live in the floors' data), so
         // an entry also covers every map whose name starts with it.
@@ -20355,13 +20650,7 @@ money: 3000,
         let table = firered_data::heal_locations::table();
         let entry = table.get(id)?;
         let center = entry.center.clone()?;
-        let (x, y) = match center.as_str() {
-            "PalletTown_PlayersHouse_1F" => (8, 5),
-            "IndigoPlateau_PokemonCenter_1F" => (13, 12),
-            "OneIsland_PokemonCenter_1F" => (5, 4),
-            "TrainerTower_Lobby" => (4, 11),
-            _ => (7, 4),
-        };
+        let (x, y) = entry.respawn.unwrap_or((entry.x, entry.y));
         Some((center, x, y))
     }
 
@@ -20370,9 +20659,10 @@ money: 3000,
     /// read off the token itself.
     fn template_target(&self, token: &str, owner: Option<usize>) -> Option<String> {
         if token == "VAR_LAST_TALKED" || token.is_empty() {
-            return owner
-                .and_then(|i| self.npcs.get(i))
-                .and_then(|n| n.local_id.clone());
+            return match self.script_object_arg(token,owner) {
+                ScriptObject::Npc(i)=>self.npcs.get(i).and_then(|n|n.local_id.clone()),
+                _=>None,
+            };
         }
         Some(token.to_string())
     }
@@ -20480,25 +20770,101 @@ money: 3000,
     /// the same executor as everything else. Returns true when the script was
     /// taken over (the caller's hand-written path then stands down).
     fn run_map_script_now(&mut self, map: &str, tag: &str) -> bool {
-        if !Self::map_script_wired(map, tag) {
-            return false;
-        }
-        let Some(label) = firered_data::object_scripts::map_script_label(map, tag) else {
-            return false;
+        let label = match self.map.instance_callback(tag) {
+            Some(Some(firered_data::maps::MapCallback::Script(label)))=>label,
+            Some(_)=>return true, // Explicitly disabled: suppress handwritten fallback too.
+            None=>{
+                if !Self::map_script_wired(map,tag){return false;}
+                let Some(label)=firered_data::object_scripts::map_script_label(map,tag) else{return false;};
+                if !firered_data::object_scripts::is_map_label_runnable(label){return false;}
+                label.to_string()
+            }
         };
-        if !firered_data::object_scripts::is_map_label_runnable(label) {
-            return false;
+        if self.script_execution_depth>0 || (self.map_callback_active && self.script_run.as_ref().is_some_and(|run|!matches!(run.wait,ScriptWait::Battle(_)))) {
+            self.pending_map_callbacks.push_back(tag.to_string());
+            return true;
         }
-        let label = label.to_string();
-        self.start_script(&label, None)
+        // Return-to-field callbacks precede the object script waiting on battle.
+        // Keep its owner and lock across callbacks, including ones that yield.
+        if matches!(tag,"on_resume"|"on_return_to_field")
+            && self.field_callback_continuation.is_none()
+            && self.script_run.as_ref().is_some_and(|run|matches!(run.wait,ScriptWait::Battle(_))) {
+            let waiting=self.script_run.take().unwrap();
+            let owner=waiting.owner;
+            self.field_callback_continuation=Some((waiting,self.script_lock));
+            let started=self.start_map_callback(&label,owner);
+            self.resume_field_callback_continuation();
+            return started;
+        }
+        self.start_map_callback(&label, None)
+    }
+
+    fn start_map_callback(&mut self,label:&str,owner:Option<usize>)->bool {
+        if self.script_run.is_some(){return false;}
+        self.map_callback_active=true;
+        let started=self.start_script(label,owner);
+        if self.script_run.is_none(){self.map_callback_active=false;}
+        started
+    }
+
+    fn drain_map_callbacks(&mut self) {
+        // Initialization has finitely many phases; bound reentrant map changes.
+        for _ in 0..16 {
+            if self.script_run.is_some(){return;}
+            self.map_callback_active=false;
+            let Some(tag)=self.pending_map_callbacks.pop_front() else{return;};
+            let map=self.map.name().to_string();
+            if tag=="__spawn_npcs" {
+                if let Some((x,y,via))=self.pending_map_spawn.take(){self.spawn_current_map_npcs(x,y,via);}
+            } else if tag=="on_warp_into_map"{self.run_map_warp_into_table(&map);}
+            else {self.run_map_script_now(&map,&tag);}
+        }
+    }
+
+    fn resume_map_warp_continuation(&mut self) {
+        if self.script_run.is_none() && self.pending_map_callbacks.is_empty() {
+            if let Some((run,locked,lock_all,callback))=self.map_warp_continuations.pop(){
+                self.script_run=Some(run);self.script_lock=locked;self.script_lock_all=lock_all;
+                self.map_callback_active=callback;
+            }
+        }
+    }
+
+    fn resume_field_callback_continuation(&mut self) {
+        if self.script_run.is_none() && self.pending_map_callbacks.is_empty() && self.map_warp_continuations.is_empty() {
+            if let Some((run,locked))=self.field_callback_continuation.take() {
+                self.script_run=Some(run);self.script_lock=locked;
+            }
+        }
     }
 
     /// `TryRunOnWarpIntoMapScript` (src/script.c:479-490 →
     /// `MapHeaderCheckScriptTable(MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE)`): the
     /// same variable comparison as the frame table, run once when the objects
     /// have just been spawned.
+    fn run_configured_map_conditions(&mut self,tag:&str)->Option<bool> {
+        let binding=self.map.instance_callback(tag)?;
+        let Some(firered_data::maps::MapCallback::Conditions(rows))=binding else{return Some(false);};
+        for row in rows {
+            let value=match row.value {
+                firered_data::maps::MapCallbackValue::Number(n)=>n,
+                firered_data::maps::MapCallbackValue::Variable(name)=>self.var_value(&name),
+            };
+            if self.var_value(&row.var)==value{return Some(if tag=="on_warp_into_map"{self.start_map_callback(&row.script,None)}else{self.start_script(&row.script,None)});}
+        }
+        Some(false)
+    }
+
     fn run_map_warp_into_table(&mut self, map: &str) -> bool {
-        if self.script_run.is_some() || !Self::map_script_wired(map, "on_warp_into_map") {
+        if self.script_execution_depth>0 {
+            self.pending_map_callbacks.push_back("on_warp_into_map".into());return true;
+        }
+        if self.script_run.is_some(){
+            if self.map_callback_active {self.pending_map_callbacks.push_back("on_warp_into_map".into());return true;}
+            return false;
+        }
+        if let Some(result)=self.run_configured_map_conditions("on_warp_into_map"){return result;}
+        if !Self::map_script_wired(map, "on_warp_into_map") {
             return false;
         }
         let Some(label) = firered_data::object_scripts::map_script_label(map, "on_warp_into_map")
@@ -20512,7 +20878,10 @@ money: 3000,
             if self.var_value(var) == self.token_value(value) {
                 let dest = dest.to_string();
                 let root = label.to_string();
-                return self.start_script_at(&root, &dest, None);
+                self.map_callback_active=true;
+                let started=self.start_script_at(&root,&dest,None);
+                if self.script_run.is_none(){self.map_callback_active=false;}
+                return started;
             }
         }
         false
@@ -20539,6 +20908,7 @@ money: 3000,
         if self.script_run.is_some() || self.warp_anim.is_some() {
             return false;
         }
+        if let Some(result)=self.run_configured_map_conditions("on_frame"){return result;}
         let map = self.map.name().to_string();
         if !Self::map_script_wired(&map, "on_frame") {
             return false;
@@ -20563,11 +20933,17 @@ money: 3000,
     /// (`ScriptContext_RunScript`'s own loop) or the sanity cap is reached.
     fn tick_script_run(&mut self) {
         self.tick_script_run_budget(SCRIPT_SANITY_CMDS);
+        self.drain_map_callbacks();
+        self.resume_map_warp_continuation();
+        self.resume_field_callback_continuation();
     }
 
     /// Run statements until the script wants to wait (or `budget` is spent —
     /// the port's safety valve, see [`SCRIPT_SANITY_CMDS`]).
     fn tick_script_run_budget(&mut self, budget: usize) {
+        if self.script_debug_paused && !self.script_debug_step {
+            return;
+        }
         let Some(mut run) = self.script_run.take() else {
             return;
         };
@@ -20619,6 +20995,11 @@ money: 3000,
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::StudioInterface => {
+                let answer=self.studio_interface.as_mut().and_then(|menu|menu.update(&self.frame_buttons));
+                let Some(answer)=answer else {self.script_run=Some(run);return;};
+                self.studio_interface=None;self.vars.set("VAR_RESULT",answer);run.wait=ScriptWait::None;
+            }
             ScriptWait::Multichoice => {
                 let pressed = self.frame_buttons.clone();
                 let Some(menu) = self.multichoice.as_mut() else {
@@ -20662,6 +21043,7 @@ money: 3000,
                     || self.double_battle.is_some()
                     || self.sight_anim.is_some()
                     || self.encounter_intro.is_some()
+                    || self.pending_encounter.is_some()
                 {
                     self.script_run = Some(run);
                     return;
@@ -20685,6 +21067,7 @@ money: 3000,
                     // battle never runs its next statement. The two exceptions
                     // set `battle_loss_keeps_script`.
                     self.battle_loss_keeps_script = false;
+                    self.reset_script_debug_progress();
                     self.script_run = None;
                     return;
                 }
@@ -20696,7 +21079,7 @@ money: 3000,
                             .or_else(|| {
                                 firered_data::object_scripts::get_trigger(&run.label)
                             });
-                        if root.map(|s| s.stmts.contains_key(label.as_str()))
+                        if (run.label==studio_scene_preview::DRAFT_LABEL && self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&label))) || root.map(|s| s.stmts.contains_key(label.as_str()))
                             == Some(true)
                         {
                             // the same shape as `goto`: move this frame's
@@ -20704,6 +21087,15 @@ money: 3000,
                             if let Some(f) = run.frames.last_mut() {
                                 *f = (label, 0);
                             }
+                        } else if firered_data::object_scripts::get(&label)
+                            .or_else(|| firered_data::object_scripts::get_trigger(&label))
+                            .is_some_and(|s| s.runnable && s.stmts.contains_key(label.as_str()))
+                        {
+                            // Studio can author the continuation as a separate
+                            // script. This is a transfer, not a subroutine:
+                            // resolve its local labels against its own root.
+                            run.label = label.clone();
+                            run.frames = vec![(label, 0)];
                         }
                     }
                 }
@@ -20713,7 +21105,7 @@ money: 3000,
                 run.wait = ScriptWait::None;
             }
             ScriptWait::FieldEffect => {
-                if self.poke_heal.is_some_and(|h| h.effect_active()) {
+                if self.poke_heal.is_some_and(|h| h.effect_active()) || self.deoxys_shatter.is_some() {
                     self.script_run = Some(run);
                     return;
                 }
@@ -20745,10 +21137,15 @@ money: 3000,
                 }
                 run.wait = ScriptWait::None;
             }
+            ScriptWait::DeoxysSlide => {
+                if self.deoxys_slide.is_some() {self.script_run=Some(run);return;}
+                run.wait=ScriptWait::None;
+            }
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script
                 // (`ScriptContext_Enable`, M576).
                 if self.script_overlay.is_some()
+                    || self.diploma.is_some()
                     || self.menu.is_some()
                     || self.pc_menu.is_some()
                     || self.berry_rankings
@@ -20767,10 +21164,37 @@ money: 3000,
             }
         }
         for _ in 0..budget {
-            match self.step_script(&mut run) {
+            let at_breakpoint = run.frames.last().is_some_and(|(label, pc)| {
+                self.script_breakpoints.iter().any(|(entry, target, index)|
+                    entry == &run.label && target == label && index == pc)
+            });
+            if !self.script_debug_skip_breakpoint && at_breakpoint {
+                self.script_debug_paused = true;
+                self.script_debug_advance = None;
+                break;
+            }
+            self.script_debug_skip_breakpoint = false;
+            let single_step = self.script_debug_step;
+            self.script_debug_step = false;
+            self.script_execution_depth+=1;
+            let result = self.step_script(&mut run);
+            self.script_execution_depth-=1;
+            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.frames.len() <= depth) {
+                self.script_debug_paused = true;
+                self.script_debug_advance = None;
+            }
+            match result {
                 ScriptFlow::Wait => break,
+                ScriptFlow::MapWarp{locked,lock_all,callback}=>{
+                    self.map_warp_continuations.push((run,locked,lock_all,callback));
+                    return;
+                }
                 ScriptFlow::Continue => {}
                 ScriptFlow::Done => {
+                    self.script_debug_paused = false;
+                    self.script_debug_step = false;
+                    self.script_debug_advance = None;
+                    self.script_debug_skip_breakpoint = false;
                     self.script_run = None;
                     // The ROM keeps a lock nobody released (its scripts always
                     // pair them) — but this runner can fall off the end on a
@@ -20782,7 +21206,7 @@ money: 3000,
                     return;
                 }
             }
-            if run.delay > 0 || run.wait != ScriptWait::None {
+            if self.script_debug_paused || run.delay > 0 || run.wait != ScriptWait::None {
                 break;
             }
         }
@@ -20803,10 +21227,220 @@ money: 3000,
         from_asset
     }
 
+    /// Opt-in execution history shared by native and browser editor adapters.
+    /// Reconfiguration clears history; debugger state is never saved with the game.
+    pub fn configure_script_trace(&mut self, enabled: bool, watch: Vec<String>) {
+        self.script_trace = enabled.then(std::collections::VecDeque::new);
+        self.script_trace_sequence = 0;
+        self.script_trace_watch = watch.into_iter()
+            .filter(|s| s.len() <= 128 && (s.starts_with("VAR_") || s.starts_with("FLAG_")))
+            .take(64).collect();
+        self.script_trace_watch.sort();
+        self.script_trace_watch.dedup();
+    }
+
+    /// Breakpoints are scoped to an entry and label, before the zero-based instruction.
+    /// Validate the entire list before replacing existing breakpoints.
+    pub fn configure_script_breakpoints(
+        &mut self, points: Vec<(String, String, usize)>,
+    ) -> Result<(), String> {
+        if points.len() > 128 { return Err("At most 128 script breakpoints".into()); }
+        for (entry, label, pc) in &points {
+            let valid = firered_data::object_scripts::get(entry)
+                .or_else(|| firered_data::object_scripts::get_trigger(entry))
+                .and_then(|s| s.stmts.get(label.as_str()))
+                .is_some_and(|s| *pc < s.len());
+            if !valid { return Err(format!("Invalid script breakpoint: {entry}/{label}:{pc}")); }
+        }
+        self.script_breakpoints = points;
+        Ok(())
+    }
+
+    fn reset_script_debug_progress(&mut self) {
+        self.script_debug_paused = false;
+        self.script_debug_step = false;
+        self.script_debug_advance = None;
+        self.script_debug_skip_breakpoint = false;
+    }
+
+    /// Controls script instructions only. Field animation and dialogue input
+    /// remain live; a pending step waits for the original game's wait condition.
+    pub fn control_script_debugger(&mut self, action: &str) -> Result<(), String> {
+        match action {
+            "pause" | "step" | "step_over" | "step_out" if self.script_run.is_none() =>
+                return Err("No active script".into()),
+            "pause" => {
+                self.script_debug_paused = true;
+                self.script_debug_step = false;
+                self.script_debug_advance = None;
+                self.script_debug_skip_breakpoint = false;
+            }
+            "step" => {
+                self.script_debug_paused = true;
+                self.script_debug_step = true;
+                self.script_debug_advance = None;
+                self.script_debug_skip_breakpoint = true;
+            }
+            "step_over" | "step_out" => {
+                let depth = self.script_run.as_ref().unwrap().frames.len();
+                self.script_debug_advance = Some(if action == "step_over" {
+                    ("over", depth)
+                } else {
+                    ("out", depth.saturating_sub(1))
+                });
+                self.script_debug_skip_breakpoint = self.script_debug_paused;
+                self.script_debug_paused = false;
+                self.script_debug_step = false;
+            }
+            "continue" => {
+                self.script_debug_skip_breakpoint = self.script_debug_paused;
+                self.script_debug_paused = false;
+                self.script_debug_step = false;
+                self.script_debug_advance = None;
+            }
+            "detach" => {
+                self.script_debug_paused = false;
+                self.script_debug_step = false;
+                self.script_debug_advance = None;
+                self.script_debug_skip_breakpoint = false;
+                self.script_breakpoints.clear();
+                self.configure_script_trace(false, vec![]);
+            }
+            _ => return Err("Unknown script debugger action".into()),
+        }
+        Ok(())
+    }
+
+    /// Shared, narrowly scoped browser debug protocol; no save or content writes.
+    pub fn studio_script_debug(&mut self, request: &serde_json::Value) -> Result<serde_json::Value, String> {
+        let parse_error = |e: serde_json::Error| e.to_string();
+        match request["cmd"].as_str().unwrap_or("") {
+            "get_battle_state" => return Ok(serde_json::json!({
+                "map":self.map.name(),
+                "double_battle":self.double_battle.as_ref().map(|battle| battle.studio_snapshot())
+            })),
+            "get_script_source" => {
+                let entry = request["entry"].as_str().ok_or("entry must be a string")?;
+                let script = firered_data::object_scripts::get(entry)
+                    .or_else(|| firered_data::object_scripts::get_trigger(entry))
+                    .ok_or("Script not present in this game build")?;
+                let stmts: std::collections::BTreeMap<_, _> = script.stmts.iter()
+                    .map(|(label, rows)| (*label, rows.iter()
+                        .map(|row| serde_json::json!([row.cmd, row.args]))
+                        .collect::<Vec<_>>())).collect();
+                return Ok(serde_json::json!({"entry":entry, "stmts":stmts}));
+            }
+            "get_script_trace" => {}
+            "script_trace" => {
+                let enabled = request["enabled"].as_bool().ok_or("enabled must be boolean")?;
+                let watch: Vec<String> = serde_json::from_value(
+                    request.get("watch").cloned().unwrap_or(serde_json::json!([]))).map_err(parse_error)?;
+                self.configure_script_trace(enabled, watch);
+            }
+            "script_breakpoints" => {
+                let points = serde_json::from_value(request["points"].clone()).map_err(parse_error)?;
+                self.configure_script_breakpoints(points)?;
+            }
+            "script_control" => self.control_script_debugger(
+                request["action"].as_str().ok_or("action must be a string")?)?,
+            _ => return Err("Unknown script debug command".into()),
+        }
+        Ok(self.script_trace_snapshot())
+    }
+
+    fn script_watch_values(&self) -> serde_json::Value {
+        let mut values = serde_json::Map::new();
+        for key in &self.script_trace_watch {
+            let value = if key.starts_with("FLAG_") {
+                serde_json::json!(self.has_flag(key))
+            } else {
+                serde_json::json!(self.var_value(key))
+            };
+            values.insert(key.clone(), value);
+        }
+        serde_json::Value::Object(values)
+    }
+
+    pub fn script_trace_snapshot(&self) -> serde_json::Value {
+        serde_json::json!({
+            "enabled": self.script_trace.is_some(),
+            "sequence": self.script_trace_sequence,
+            "capacity": 256,
+            "paused": self.script_debug_paused,
+            "step_pending": self.script_debug_step,
+            "advance_pending": self.script_debug_advance.map(|(mode, _)| mode),
+            "breakpoints": self.script_breakpoints,
+            "entries": self.script_trace,
+            "watch": self.script_watch_values(),
+            "active": self.script_run.as_ref().map(|r| serde_json::json!({
+                "entry": r.label, "stack": r.frames,
+                "delay": r.delay, "waiting": r.wait != ScriptWait::None
+            }))
+        })
+    }
+
     fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {
+        if self.script_trace.is_none() {
+            return self.step_script_inner(run);
+        }
+        let statement = run.frames.last().and_then(|(label, pc)| {
+            firered_data::object_scripts::get(&run.label)
+                .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
+                .and_then(|s| s.stmts.get(label.as_str()))
+                .and_then(|s| s.get(*pc)).cloned()
+        });
+        #[cfg(test)]
+        let statement = self.stub_stmt.clone().or(statement);
+        let before_stack = run.frames.clone();
+        let before = self.script_watch_values();
+        let entry = run.label.clone();
+        let map = self.map.name().to_owned();
+        self.script_trace_branch = None;
+        let result = self.step_script_inner(run);
+        self.script_trace_sequence += 1;
+        let event = serde_json::json!({
+            "sequence": self.script_trace_sequence, "map": map, "entry": entry,
+            "before_stack": before_stack, "after_stack": run.frames,
+            "command": statement.as_ref().map(|s| s.cmd),
+            "args": statement.as_ref().map(|s| &s.args),
+            "branch_taken": self.script_trace_branch,
+            "before": before, "after": self.script_watch_values(),
+            "result": match result {
+                ScriptFlow::Continue => "continue",
+                ScriptFlow::Wait => "wait",
+                ScriptFlow::MapWarp{..} => "map_warp",
+                ScriptFlow::Done => "done",
+            },
+            "delay": run.delay, "waiting": run.wait != ScriptWait::None,
+        });
+        let trace = self.script_trace.as_mut().unwrap();
+        if trace.len() == 256 { trace.pop_front(); }
+        trace.push_back(event);
+        result
+    }
+
+    fn step_script_inner(&mut self, run: &mut ScriptRun) -> ScriptFlow {
         let Some((label, pc)) = run.frames.last().cloned() else {
             return ScriptFlow::Done;
         };
+        if run.label==studio_scene_preview::DRAFT_LABEL {
+            if let Some(draft)=self.studio_scene_draft.clone(){
+                let Some(rows)=draft.branches.get(&label) else{return ScriptFlow::Done;};
+                let Some((cmd,values))=rows.get(pc) else{run.frames.pop();return if run.frames.is_empty(){ScriptFlow::Done}else{ScriptFlow::Continue};};
+                let legendary=cmd=="special"&&values.first().is_some_and(|v|matches!(v.as_str(),"StartLegendaryBattle"|"StartMarowakBattle"));
+                if legendary||matches!(cmd.as_str(),"trainerbattle_single"|"trainerbattle_no_intro"|"dowildbattle") {
+                    let required=self.trainer_db().get(values.first().map_or("",String::as_str).trim_start_matches("TRAINER_")).map_or(1,|t|if t.double_battle{2}else{1});
+                    if self.party.iter().filter(|m|m.hp>0).count()<required{self.studio_scene_error=Some(format!("此战斗需要至少{required}只可战斗宝可梦，请设置初始队伍"));return ScriptFlow::Done;}
+                }
+                if (cmd=="dowildbattle"||legendary) && self.scripted_wild.is_none(){self.studio_scene_error=Some("野生战斗前需要执行 setwildbattle 或 seteventmon".into());return ScriptFlow::Done;}
+                if cmd=="applymovement" && (values.len()!=2||self.movement_sequence(&values[1]).is_none()||!matches!(self.script_object_arg(&values[0],run.owner),ScriptObject::Player|ScriptObject::Camera|ScriptObject::Npc(_))){
+                    self.studio_scene_error=Some(format!("当前地图缺少移动对象或序列：{values:?}"));return ScriptFlow::Done;
+                }
+                let args:Vec<&str>=values.iter().map(String::as_str).collect();
+                run.frames.last_mut().unwrap().1+=1;
+                return self.execute_script_statement(run,cmd,&args,&|target|draft.branches.contains_key(target));
+            }
+        }
         let Some(script) = firered_data::object_scripts::get(&run.label)
             .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
         else {
@@ -20826,6 +21460,12 @@ money: 3000,
         }
         let stmt = self.stmt_override(stmts[pc].clone());
         run.frames.last_mut().unwrap().1 += 1;
+        self.execute_script_statement(run, stmt.cmd, &stmt.args, &|target|script.stmts.contains_key(target))
+    }
+
+    fn execute_script_statement(&mut self, run:&mut ScriptRun, command:&str, arguments:&[&str], has_label:&dyn Fn(&str)->bool)->ScriptFlow {
+        struct Command<'a>{cmd:&'a str,args:&'a [&'a str]}
+        let stmt=Command{cmd:command,args:arguments};
         let arg = |i: usize| stmt.args.get(i).copied().unwrap_or("");
         // Conditional macros: the target label is the last argument.
         let taken = |game: &FireRedGame, cmd: &str| -> bool {
@@ -20908,8 +21548,9 @@ money: 3000,
             "msgbox" | "message" | "messageautoscroll" => {
                 // `gStringVar4` (M579) is the buffer the tower's `special`s
                 // fill; the rest of the labels come from the corpus.
+                let draft_text=self.studio_scene_draft.as_ref().and_then(|draft|draft.texts.get(arg(0))).cloned();
                 let owned;
-                let raw = if arg(0) == "gStringVar4" {
+                let raw = if let Some(text)=draft_text.as_deref(){Some(text)}else if arg(0) == "gStringVar4" {
                     owned = self.string_var4.clone();
                     Some(owned.as_str())
                 } else {
@@ -21007,6 +21648,7 @@ money: 3000,
             "signmsg" => self.msg_signpost = true,
             "normalmsg" => self.msg_signpost = false,
             "waitstate" => {
+                if self.deoxys_slide.is_some() { run.wait=ScriptWait::DeoxysSlide;return ScriptFlow::Wait; }
                 // `ScrCmd_waitstate` stops the script context (src/scrcmd.c:
                 // 127-131); the overlay's exit callback starts it again. With
                 // no overlay pending the wait is a no-op, exactly like the
@@ -21047,13 +21689,13 @@ money: 3000,
                 // A target the compiled table does not carry would be a silent
                 // skip — the extractor marks such scripts unrunnable (M566),
                 // and the runtime refuses to half-run one that slips through.
-                if !script.stmts.contains_key(arg(0)) {
+                if !has_label(arg(0)) {
                     return ScriptFlow::Done;
                 }
                 run.frames.push((arg(0).to_string(), 0));
             }
             "goto" => {
-                if !script.stmts.contains_key(arg(0)) {
+                if !has_label(arg(0)) {
                     return ScriptFlow::Done;
                 }
                 if let Some(f) = run.frames.last_mut() {
@@ -21061,9 +21703,13 @@ money: 3000,
                 }
             }
             cmd if cmd.starts_with("goto_if_") || cmd.starts_with("call_if_") => {
-                if taken(self, cmd) {
+                let branch_taken = taken(self, cmd);
+                if self.script_trace.is_some() {
+                    self.script_trace_branch = Some(branch_taken);
+                }
+                if branch_taken {
                     let target = arg(stmt.args.len().saturating_sub(1)).to_string();
-                    if !script.stmts.contains_key(target.as_str()) {
+                    if !has_label(target.as_str()) {
                         return ScriptFlow::Done;
                     }
                     if cmd.starts_with("call_") {
@@ -21185,18 +21831,14 @@ money: 3000,
                 match who {
                     ScriptObject::Player => self.start_movement(None, &label),
                     ScriptObject::Camera => {
-                        let seq = firered_data::movement::MovementSet::shared()
-                            .sequence(&self.map.name().to_string(), &label)
-                            .map(|s| s.to_vec());
+                        let seq = self.movement_sequence(&label);
                         match seq {
                             Some(seq) => self.movements.push(MovementTask::camera(seq)),
                             None => self.note_script_gap(&label),
                         }
                     }
                     ScriptObject::Npc(i) => {
-                        let seq = firered_data::movement::MovementSet::shared()
-                            .sequence(&self.map.name().to_string(), &label)
-                            .map(|s| s.to_vec());
+                        let seq = self.movement_sequence(&label);
                         match seq {
                             Some(seq) => self.movements.push(MovementTask::new(Some(i), seq)),
                             // A sequence the asset does not carry: the scene
@@ -21227,6 +21869,14 @@ money: 3000,
             "getgamestat" => {
                 let v = self.game_stats.get(arg(1)).min(u16::MAX as u32) as u16;
                 self.vars.set(arg(0), v);
+            }
+            "showinterface" => {
+                let menu=self.studio_scene_draft.as_ref().and_then(|d|d.interfaces.get(arg(0))).cloned()
+                    .or_else(||crate::studio_ui::InterfaceState::new(arg(0)));
+                let Some(mut menu)=menu else{return ScriptFlow::Done;};
+                menu.resolve_conditions(|id|self.has_flag(id),|id|self.vars.get(id));
+                self.studio_interface=Some(menu);self.vars.set("VAR_RESULT",u16::MAX);
+                run.wait=ScriptWait::StudioInterface;return ScriptFlow::Wait;
             }
             "multichoice" => {
                 // `ScrCmd_multichoice` (src/scrcmd.c): left, top, a
@@ -21336,7 +21986,7 @@ money: 3000,
                 // task is over — for the heal that is the fanfare's own end
                 // (`PokeballGlowEffect_WaitForSound`), and for the Hall of
                 // Fame's record the same wait without a fanfare to hold it.
-                if self.poke_heal.is_some_and(|h| h.effect_active()) {
+                if self.poke_heal.is_some_and(|h| h.effect_active()) || self.deoxys_shatter.is_some() {
                     run.wait = ScriptWait::FieldEffect;
                     return ScriptFlow::Wait;
                 }
@@ -21365,7 +22015,7 @@ money: 3000,
                 }
             }
             "playse" => {
-                if let Some(id) = firered_data::sfx::id_of(arg(0)) {
+                if let Some(id) = self.sfx.sound_id(arg(0)) {
                     self.sfx.play(id);
                 }
             }
@@ -21377,7 +22027,7 @@ money: 3000,
                 }
             }
             "playbgm" => {
-                if let Some(id) = firered_data::sfx::id_of(arg(0)) {
+                if let Some(id) = self.sfx.music_id(arg(0)) {
                     self.sfx.bgm(id);
                 }
             }
@@ -21389,8 +22039,9 @@ money: 3000,
                 // `GetSelectedMonNicknameAndSpecies` answered with a species id
                 // (M768) — so the token goes through `species_token`.
                 let species = self.species_token(arg(0));
-                if firered_data::cries::cry(&species).is_some() {
+                if self.pokedex.cry_clip(&species).is_some() {
                     let mode = match arg(1) {
+                        "CRY_MODE_ENCOUNTER" => firered_data::cries::CryMode::Encounter,
                         "CRY_MODE_WEAK" => firered_data::cries::CryMode::Weak,
                         "CRY_MODE_FAINT" => firered_data::cries::CryMode::Faint,
                         _ => firered_data::cries::CryMode::Normal,
@@ -21399,6 +22050,13 @@ money: 3000,
                 }
             }
             "special" => match arg(0) {
+                "LoopWingFlapSound" => self.start_wing_flaps(),
+                "ShowDiploma" => {
+                    self.diploma_shown = true;
+                    self.diploma = Some(DiplomaScreen::new(self.has_all_mons(), self.player_name.clone()));
+                    run.wait = ScriptWait::Overlay;
+                    return ScriptFlow::Wait;
+                }
                 // The specials the extractor counts as implemented.
                 "Script_FacePlayer" => {
                     if let Some(i) = run.owner {
@@ -21584,6 +22242,7 @@ money: 3000,
             "HealPlayerParty" => {
                     self.heal_party();
                     let (tx, ty) = self.actor.tile();
+                    self.last_heal_id = None;
                     self.last_heal = Some((self.map.name().to_string(), tx, ty));
                 }
                 // The reference asks whether the player is away from the
@@ -21821,6 +22480,25 @@ money: 3000,
                 // recording it is the whole effect here — the pick-state update
                 // that follows is screen chrome and the port shows the page
                 // itself instead.
+                "DoDeoxysTriangleInteraction" => self.interact_deoxys_triangle(),
+                "SetDeoxysTrianglePalette" => {
+                    // The native rock renderer reads VAR_DEOXYS_INTERACTION_NUM
+                    // each frame, including returns from battle and load.
+                    // No shared sprite palette is mutated.
+                }
+                "UpdateTrainerCardPhotoIcons" => {
+                    let photo:Vec<_>=self.party.iter().take(6).map(|m|(m.species.clone(),m.personality,m.is_egg)).collect();
+                    for slot in 0..6 {
+                        let value=photo.get(slot).map(|(species,personality,egg)| {
+                            if *egg {self.pokedex.species_names().len() as u16}
+                            else if species=="UNOWN" {30000+firered_data::unown::unown_letter(*personality) as u16}
+                            else {self.pokedex.national_no(species).unwrap_or(0)}
+                        }).unwrap_or(0);
+                        self.vars.set(&format!("VAR_TRAINER_CARD_MON_ICON_{}",slot+1),value);
+                    }
+                    self.vars.set("VAR_TRAINER_CARD_MON_ICON_TINT_IDX",self.vars.get("VAR_0x8004"));
+                    self.trainer_card_photo=Some(photo);
+                }
                 "SetFlavorTextFlagFromSpecialVars" => {
                     let person = self.vars.get("VAR_0x8004") as usize;
                     let page = self.vars.get("VAR_0x8005") as usize;
@@ -21959,6 +22637,20 @@ money: 3000,
                 }
                 // `src/party_menu.c:5793-5812` with `VAR_0x8005` = the tutor
                 // id: the same page tells the chosen mon the move.
+                "SampleResortGorgeousMonAndReward" => self.sample_resort_gorgeous_request(),
+                "ChooseMonForMoveRelearner" => {
+                    self.open_party_pick(crate::battle::PartyPick::ScriptMoveRelearner,"Which POKéMON needs tutoring?");
+                    self.script_overlay=Some(ScriptOverlay::PartyPick);
+                    if self.fade_level>0.0 {self.start_screen_fade("FADE_FROM_BLACK",0);}
+                }
+                "TeachMoveRelearnerMove" => {
+                    let slot=self.vars.get("VAR_0x8004") as usize;
+                    self.scripted_relearner=true;
+                    self.script_overlay=Some(ScriptOverlay::PartyPick);
+                    if self.relearner_count(slot)==0 {self.finish_script_relearner(false,None);}
+                    else {self.maniac_picked(slot);}
+                    if self.fade_level>0.0 {self.start_screen_fade("FADE_FROM_BLACK",0);}
+                }
                 "ChooseMonForMoveTutor" => {
                     let tutor = self.vars.get("VAR_0x8005") as u8;
                     self.open_party_pick(
@@ -21966,6 +22658,14 @@ money: 3000,
                         "Teach which POKéMON?",
                     );
                     self.script_overlay = Some(ScriptOverlay::PartyPick);
+                    // The script may have faded the field before the party callback.
+                    // The menu/field handoff must restore its palette even when
+                    // the lead learns immediately and no selection page remains.
+                    if self.fade_level>0.0 {self.start_screen_fade("FADE_FROM_BLACK",0);}
+                    if tutor >= firered_data::tutor_learnsets::TutorDb::load().regular_count() as u8 {
+                        // Starter lessons target the validated lead slot directly.
+                        self.script_tutor_pick(self.vars.get("VAR_0x8007") as usize,tutor);
+                    }
                 }
                 // `src/trade_scene.c:2522-2525`: build the partner's mon from
                 // the trade table (the level follows the mon you offer).
@@ -22070,12 +22770,15 @@ money: 3000,
                 // scripted wild battle with the legendary flags — the mon
                 // comes from `setwildbattle`, the transition and the battle
                 // BGM are keyed on the species.
-                "StartLegendaryBattle" => {
-                    let Some((species, level)) = self.scripted_wild.clone() else {
+                "StartLegendaryBattle" | "StartMarowakBattle" => {
+                    let Some((species, level, held)) = self.scripted_wild.clone() else {
                         return ScriptFlow::Done;
                     };
                     self.pending_encounter = Some((species, level));
-                    self.legendary_battle = true;
+                    self.pending_wild_held = held;
+                    self.pending_wild_event = self.scripted_wild_event;
+                    self.legendary_battle = arg(0) == "StartLegendaryBattle";
+                    self.pending_marowak = arg(0) == "StartMarowakBattle";
                     run.wait = ScriptWait::Battle(String::new());
                     return ScriptFlow::Wait;
                 }
@@ -22237,6 +22940,8 @@ money: 3000,
                 // `SafariZone_EventScript_Exit`, which is what the step
                 // counter's `TimesUp` line goes through
                 // (data/scripts/safari_zone.inc:7-12, :24-29).
+                "SetIcefallCaveCrackedIceMetatiles" => self.restore_cracked_ice(),
+                "EnterSafariMode" => self.enter_safari_mode(),
                 "ExitSafariMode" => self.exit_safari(),
                 // The names that only answer a value (M576): `special X` runs
                 // them too. The ROM's own function is what stores the answer,
@@ -22292,10 +22997,6 @@ money: 3000,
                     }
                     // vs_seeker.c:1013-1020: the VS SEEKER marked the trainer,
                     // or its rematch was already fought.
-                    // `HasAllMons` (src/pokedex.c:123-133): every Kanto +
-                    // national slot caught (`GetSetPokedexFlag(…, FLAG_GET_
-                    // CAUGHT)`), MEW included — the rating's completeness test.
-                    "HasAllMons" => u16::from(self.has_all_mons()),
                     // `Script_HasEnoughBerryPowder` (src/berry_powder.c:
                     // 40-46): is the powder at least `VAR_0x8004`?
                     "Script_HasEnoughBerryPowder" => {
@@ -22371,7 +23072,7 @@ money: 3000,
                     }
                     "ShouldTryRematchBattle" => {
                         let base = run.last_trainer.clone().unwrap_or_default();
-                        let table = firered_data::rematches::RematchTable::load();
+                        let table = self.rematch_table();
                         let ready =
                             self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base);
                         let fought = self.rematch_wins.iter().any(|(b, _)| *b == base);
@@ -22409,7 +23110,7 @@ money: 3000,
                 if !item.is_empty() && !self.push_std_script(run, "Std_ObtainItem") {
                     return ScriptFlow::Done;
                 }
-                self.vars.set("VAR_0x8000", item_id_of(&item));
+                self.vars.set("VAR_0x8000", item_id_of(&self.items, &item));
                 self.vars.set("VAR_0x8001", amount);
             }
             "giveitem_msg" => {
@@ -22424,7 +23125,7 @@ money: 3000,
                     .unwrap_or(1)
                     .max(1);
                 if let Some(item) = item {
-                    let added = self.bag.add(&item, amount);
+                    let added = self.bag.add_with_items(&self.items, &item, amount);
                     self.vars.set("VAR_RESULT", u16::from(added));
                     self.vars.set("VAR_0x8007", u16::from(added));
                 }
@@ -22443,7 +23144,7 @@ money: 3000,
                 // compares (`POCKET_ITEMS` 1 … `POCKET_BERRY_POUCH` 5,
                 // include/constants/global.h:50-54).
                 let item = self.item_token(arg(0));
-                let pocket = firered_data::ItemDb::shared()
+                let pocket = self.items
                     .get(&item)
                     .and_then(|d| d.pocket.clone())
                     .unwrap_or_else(|| "ITEMS".to_string());
@@ -22469,7 +23170,7 @@ money: 3000,
                 if !item.is_empty() && !self.push_std_script(run, "Std_FindItem") {
                     return ScriptFlow::Done;
                 }
-                self.vars.set("VAR_0x8000", item_id_of(&item));
+                self.vars.set("VAR_0x8000", item_id_of(&self.items, &item));
                 self.vars.set("VAR_0x8001", amount);
             }
             "checkitemspace" => {
@@ -22481,10 +23182,11 @@ money: 3000,
                 // `VAR_*` is dereferenced — `item_token` does both.
                 let item = self.item_token(arg(0));
                 let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
-                self.vars.set("VAR_RESULT", u16::from(self.bag.can_add(&item, qty)));
+                self.vars.set("VAR_RESULT", u16::from(self.bag.can_add_with_items(&self.items, &item, qty)));
             }
             // ── M577: the command long tail ──
-            "givemon" => self.run_givemon(&stmt.args),
+            "givemon" => self.run_gift_mon(&stmt.args, false),
+            "giveegg" => self.run_gift_mon(&stmt.args, true),
             "getpartysize" => {
                 // `ScrCmd_getpartysize` (src/scrcmd.c:877-881).
                 self.vars.set("VAR_RESULT", self.party.len() as u16);
@@ -22496,7 +23198,7 @@ money: 3000,
                 // The macro's `quantity` defaults to 1 when the script omits
                 // it (asm/macros/event.inc:522-534).
                 let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
-                let added = self.bag.add(&item, qty);
+                let added = self.bag.add_with_items(&self.items, &item, qty);
                 self.vars.set("VAR_RESULT", u16::from(added));
             }
             "removeitem" => {
@@ -22535,6 +23237,9 @@ money: 3000,
                         }
                     }
                 }
+            }
+            "setstepcallback" => {
+                self.ice_step=match arg(0) {"STEP_CB_ICE"|"4"=>Some(IceStep{previous:self.actor.tile(),pending:None}),_=>None};
             }
             "setmetatile" => {
                 // `ScrCmd_setmetatile` (:2103-2115): the id replaces the
@@ -22605,7 +23310,7 @@ money: 3000,
                 // song actually changes, it fades out (speed 8) and the new one
                 // starts — the same path the map loads' own music uses. The
                 // command does not block.
-                let id = firered_data::sfx::id_of(arg(0)).unwrap_or(0);
+                let id = self.sfx.music_id(arg(0)).unwrap_or(0);
                 if self.sfx.current_bgm() != Some(id) {
                     self.sfx.fade_music(32, false);
                     self.sfx.bgm(id);
@@ -22718,16 +23423,36 @@ money: 3000,
                 // `ScrCmd_updatecoinsbox` (:1878-1885) → `PrintCoinsString`;
                 // the port's box shows the live count (see `updatemoneybox`).
             }
-            "warp" | "warpsilent" => {
+            "warp" | "warpsilent" | "warphole" => {
                 // `ScrCmd_warp` (:719-732): `SetWarpDestination` + `DoWarp`.
                 // The extractor keeps `formatwarp`'s map id, so the port looks
                 // the map up by `MAP_*` and enters it at (x, y).
                 let map_id = arg(0);
-                let x = self.token_value(arg(1)) as i32;
-                let y = self.token_value(arg(2)) as i32;
-                match firered_data::maps::GameMap::name_of_map_id(map_id) {
+                // Native formatwarp may keep the explicit WARP_ID_NONE (255).
+                let offset=if stmt.args.len()==4 && self.token_value(arg(1))==255 {2}else{1};
+                let (x,y)=if stmt.cmd=="warphole" {self.actor.tile()} else {(self.token_value(arg(offset)) as i32,self.token_value(arg(offset+1)) as i32)};
+                match self.registry.resolve_name(map_id).map(str::to_owned) {
                     Some(name) => {
-                        self.enter_map(name, x, y);
+                        if run.label==studio_scene_preview::DRAFT_LABEL && (!self.movements.is_empty()||self.camera_locked){
+                            self.studio_scene_error=Some("传送前请等待移动结束并恢复跟随镜头".into());return ScriptFlow::Done;
+                        }
+                        let (locked,lock_all,callback)=(self.script_lock,self.script_lock_all,self.map_callback_active);
+                        if stmt.cmd=="warphole" && self.registry.find(&name).is_none_or(|map|x<0||y<0||x as usize>=map.map_width()||y as usize>=map.map_height()) {
+                            self.studio_scene_error=Some("落洞目标地图不能容纳当前坐标".into());return ScriptFlow::Done;
+                        }
+                        self.enter_map(&name, x, y);
+                        if stmt.cmd=="warphole" {
+                            // The script already performed its hide/sound/delay sequence.
+                            // Start at the arrival fade, without repeating the 80-frame fall.
+                            self.fade_level=1.0;
+                            self.warp_anim=Some(WarpAnim{kind:WarpKind::Fall,stage:2,frame:0,door:(x,y),dest:(name.clone(),x,y),offset:(0,0)});
+                        }
+                        // A source NPC index cannot refer to an object on another map.
+                        run.owner=None;self.script_lock_owner=None;self.last_talked_object=None;
+                        if run.label==studio_scene_preview::DRAFT_LABEL {
+                            if self.map.is_blocked(x,y){self.studio_scene_error=Some("传送落点在当前剧情状态下不可通行".into());return ScriptFlow::Done;}
+                        }
+                        return ScriptFlow::MapWarp{locked,lock_all,callback};
                     }
                     None => return ScriptFlow::Done,
                 }
@@ -22770,18 +23495,16 @@ money: 3000,
             // the weather the map's own header asked for gives way to this
             // one. `doweather` (:699-703) then starts it
             // (`DoCurrentWeather`). The port models the state and the
-            // per-frame *current weather* faithfully; the ROM's particle and
-            // palette layers are not drawn yet (the battle weather's art is
-            // separate) — the scripts' own reads are unaffected (M587).
+            // per-frame current weather; supported visual effects use the
+            // deterministic Studio field renderer. Battle weather is separate.
             "setweather" => {
                 self.saved_weather = Some(self.token_value(arg(0)) as u8);
             }
             "doweather" => {
                 // `DoCurrentWeather` starts the saved weather; with none saved
-                // it falls back to the map header's own — which the port's map
-                // asset does not carry yet, so the fallback is `WEATHER_NONE`
-                // (documented in the notes).
-                self.field_weather = self.saved_weather.unwrap_or(0);
+                // it falls back to the Studio map setting. Native extracted
+                // headers without weather metadata still default to none.
+                self.field_weather = self.saved_weather.unwrap_or_else(|| self.map.instance_weather());
             }
             // `ScrCmd_turnobject` (src/scrcmd.c:1153-1160) →
             // `ObjectEventTurnByLocalIdAndMap`: the object faces `DIR_*`.
@@ -22827,7 +23550,7 @@ money: 3000,
             // A map load clears it (`Overworld_ClearSavedMusic`, :1053-1056,
             // called from the loaders at :769/:806) (M587).
             "savebgm" => {
-                self.saved_bgm = firered_data::sfx::id_of(arg(0));
+                self.saved_bgm = self.sfx.music_id(arg(0));
             }
             // `ScrCmd_fadeoutbgm` (src/scrcmd.c:956-968): the BGM fades to
             // silence and the command *blocks* until the player pauses
@@ -22863,6 +23586,7 @@ money: 3000,
             "setrespawn" => {
                 if let Some((map, x, y)) = self.heal_location_spawn(arg(0)) {
                     self.last_heal = Some((map, x, y));
+                    self.last_heal_id = Some(arg(0).trim_start_matches("HEAL_LOCATION_").to_string());
                 }
             }
             // `ScrCmd_setescapewarp` (src/scrcmd.c:855-865) —
@@ -22990,15 +23714,25 @@ money: 3000,
                 let v = lo + self.rng.next(span.max(1)) as u16;
                 self.vars.set("VAR_RESULT", v);
             }
-            "setwildbattle" => {
+            "setwildbattle" | "seteventmon" => {
+                // seteventmon is the native CreateEnemyEventMon macro.
+                // Reset on ordinary setup so event metadata cannot leak.
+                self.scripted_wild_event = stmt.cmd == "seteventmon";
+                if self.scripted_wild_event {
+                    for (var, token) in [("VAR_0x8004",arg(0)),("VAR_0x8005",arg(1)),("VAR_0x8006",arg(2))] {
+                        let value = if let Some(item)=token.strip_prefix("ITEM_") { self.items.iter().position(|row|row.name==item).unwrap_or(0) as u16 } else { self.token_value(token) };
+                        self.vars.set(var,value);
+                    }
+                }
                 // `ScrCmd_setwildbattle` (src/scrcmd.c): stash what the next
                 // `dowildbattle` builds its mon from. The macro's optional
                 // third argument is the held item (asm/macros/event.inc:1433-
-                // 1438, ITEM_NONE unless given) — no script in the corpus uses
-                // it and the port's wild mons carry no item.
+                // 1438, ITEM_NONE unless given). Keep it until the encounter
+                // transition constructs the actual battle.
                 self.scripted_wild = Some((
                     arg(0).trim_start_matches("SPECIES_").to_string(),
                     arg(1).parse().unwrap_or(5),
+                    match arg(2).trim_start_matches("ITEM_") { ""|"NONE"|"0"=>None, id=>Some(id.to_string()) },
                 ));
             }
             "dowildbattle" => {
@@ -23007,10 +23741,12 @@ money: 3000,
                 // battle runs on its own and the field re-enables the script
                 // when it is over, so the run waits the same way it does for a
                 // `trainerbattle*` (the statement after it runs next).
-                let Some((species, level)) = self.scripted_wild.clone() else {
+                let Some((species, level, held)) = self.scripted_wild.clone() else {
                     return ScriptFlow::Done;
                 };
                 self.pending_encounter = Some((species, level));
+                self.pending_wild_held = held;
+                    self.pending_wild_event = self.scripted_wild_event;
                 run.wait = ScriptWait::Battle(String::new());
                 return ScriptFlow::Wait;
             }
@@ -23038,9 +23774,10 @@ money: 3000,
                 // The ROM expands the placeholders when it *prints* (src/text.c
                 // StringExpandPlaceholders); the port expands at hand-off, so
                 // the battle's pages read "BLUE: …" rather than "{RIVAL}: …".
-                self.pending_defeat_text =
-                    firered_data::text_lines::line(&lose).map(|t| self.expand_text(t));
-                if let Some(text) = firered_data::text_lines::line(&intro) {
+                let lose_text=self.studio_scene_draft.as_ref().and_then(|draft|draft.texts.get(&lose)).map(String::as_str).or_else(||firered_data::text_lines::line(&lose));
+                self.pending_defeat_text = lose_text.map(|t|self.expand_text(t));
+                let intro_text=self.studio_scene_draft.as_ref().and_then(|draft|draft.texts.get(&intro)).map(String::as_str).or_else(||firered_data::text_lines::line(&intro));
+                if let Some(text) = intro_text.filter(|_|stmt.cmd!="trainerbattle_no_intro") {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
                     self.dialogue = Some(Dialogue::with_names(text, &p, &r));
@@ -23070,7 +23807,7 @@ money: 3000,
                 // `EventScript_NoRematchBattle`, which is
                 // `gotopostbattlescript` — **no battle at all**. The port has no
                 // post-battle-script hook, so the run simply ends there.
-                let table = firered_data::rematches::RematchTable::load();
+                let table = self.rematch_table();
                 if !self.rematch_ready.iter().any(|r| Self::base_trainer_id(r) == base) {
                     // `EventScript_NoRematchBattle` = `gotopostbattlescript`:
                     // skip the battle and run on (the script's own post-battle
@@ -23086,7 +23823,7 @@ money: 3000,
                     if healthy < 2 {
                         // `EventScript_NotEnoughMonsForDoubleRematchBattle`
                         // shows the macro's fourth argument and stops.
-                        if let Some(text) = firered_data::text_lines::line(arg(3)) {
+                        if let Some(text) = self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(3))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(3))) {
                             let p = self.player_name.clone();
                             let r = self.rival_name.clone();
                             self.dialogue = Some(Dialogue::with_names(text, &p, &r));
@@ -23096,7 +23833,7 @@ money: 3000,
                         return ScriptFlow::Done;
                     }
                 }
-                if let Some(text) = firered_data::text_lines::line(arg(1)) {
+                if let Some(text) = self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(1))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(1))) {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
                     self.dialogue = Some(Dialogue::with_names(text, &p, &r));
@@ -23109,7 +23846,11 @@ money: 3000,
                     .unwrap_or(0);
                 let stage = table.next_stage(&base, wins).unwrap_or_else(|| tid.clone());
                 self.rematch_ready.retain(|r| Self::base_trainer_id(r) != base);
+                let lose=self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(2))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(2)));
+                self.pending_defeat_text=lose.map(|t|self.expand_text(t));
+                self.battle_end_script=None;
                 self.start_trainer_battle(&stage);
+                if self.battle.is_some() || self.double_battle.is_some() { self.active_rematch_base = Some(base.clone()); }
                 run.last_trainer = Some(base);
                 run.wait = ScriptWait::Battle(stage);
                 return ScriptFlow::Wait;
@@ -23153,15 +23894,23 @@ money: 3000,
     /// script calls the macro that reaches it, so a missing one means the
     /// caller must not half-run the macro.
     fn push_std_script(&mut self, run: &mut ScriptRun, label: &str) -> bool {
+        if run.label==studio_scene_preview::DRAFT_LABEL {
+            let target=format!("{}{label}",studio_scene_preview::ITEM_STD_PREFIX);
+            if self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&target)) {run.frames.push((target,0));return true;}
+            return false;
+        }
         let Some(script) = firered_data::object_scripts::get(&run.label)
             .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
         else {
             return false;
         };
-        if !script.stmts.contains_key(label) {
+        let scoped = run.frames.last().and_then(|(current, _)| current.split_once("::"))
+            .map(|(scope, _)| format!("{scope}::{label}"));
+        let target = scoped.as_deref().unwrap_or(label);
+        if !script.stmts.contains_key(target) {
             return false;
         }
-        run.frames.push((label.to_string(), 0));
+        run.frames.push((target.to_string(), 0));
         true
     }
 
@@ -23170,7 +23919,7 @@ money: 3000,
             return name.to_string();
         }
         let id = self.token_value(token) as usize;
-        firered_data::ItemDb::shared()
+        self.items
             .iter()
             .nth(id)
             .map(|d| d.name.clone())
@@ -23200,8 +23949,12 @@ money: 3000,
     /// Restart the map's own song (`Overworld_ChangeMusicToDefault`,
     /// `src/overworld.c` — what `fadedefaultbgm` asks for, M577).
     fn play_map_music(&mut self) {
-        let name = firered_data::maps::GameMap::music(self.map.name());
-        if let Some(id) = firered_data::sfx::id_of(name) {
+        let name = match self.studio_map_music.get(self.map.name()) {
+            Some(Some(name)) => name.as_str(),
+            Some(None) => self.map.instance_default_music(),
+            None => self.map.instance_music(),
+        };
+        if let Some(id) = self.sfx.music_id(name) {
             self.sfx.bgm(id);
         }
     }
@@ -23281,13 +24034,13 @@ money: 3000,
     /// to the PC box (`SendMonToPC`, :3708-3741); the answer is
     /// `MON_GIVEN_TO_PARTY`(0) / `MON_GIVEN_TO_PC`(1) / `MON_CANT_GIVE`(2),
     /// and a given mon is registered as seen + caught.
-    fn run_givemon(&mut self, args: &[&str]) {
+    fn run_gift_mon(&mut self, args: &[&str], egg: bool) {
         let species = self.species_token(args.first().copied().unwrap_or(""));
-        if species.is_empty() || species == "NONE" {
+        if species.is_empty() || species == "NONE" || self.pokedex.species(&species).is_none() {
             self.vars.set("VAR_RESULT", 2);
             return;
         }
-        let level: u8 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(5);
+        let level: u8 = if egg { 5 } else { args.get(1).and_then(|a| a.parse().ok()).unwrap_or(5) };
         let item = args.get(2).map(|a| self.item_token(a)).unwrap_or_default();
         // `ScriptGiveMon` (`src/script_pokemon_util.c:48-50`) is a plain
         // `CreateMon(mon, species, level, 32, 0, 0, OT_ID_PLAYER_ID, 0)`, so a
@@ -23297,11 +24050,17 @@ money: 3000,
         // first four learnset rows in its battle slots (what the EEVEE ball's
         // L25 gift used to get: TACKLE/TAIL WHIP/HELPING HAND/SAND ATTACK,
         // where the ROM has HELPING HAND/SAND ATTACK/GROWL/QUICK ATTACK).
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let moves = growth.initial_moveset_at_level(&species, level);
         let mut mon = firered_data::Mon::new(&self.pokedex, &species, level, &moves);
         self.stamp_mon_origin(&mut mon);
-        if item != "NONE" && !item.is_empty() {
+        if egg {
+            mon.is_egg = true;
+            mon.egg_steps = self.pokedex.species(&species).unwrap().egg_cycles;
+            mon.met_level = 0;
+            mon.met_place = "a nice place".into();
+        }
+        if !egg && item != "NONE" && !item.is_empty() {
             mon.held_item = Some(item);
         }
         let result = if self.party.len() < 6 {
@@ -23318,7 +24077,7 @@ money: 3000,
                 None => 2,
             }
         };
-        if result != 2 {
+        if result != 2 && !egg {
             self.dex_catch(&species);
         }
         self.vars.set("VAR_RESULT", result);
@@ -23356,6 +24115,19 @@ money: 3000,
     /// (M719).
     fn set_var(&mut self, name: &str, value: u16) {
         self.vars.set(name, value);
+        if name == "VAR_LAST_TALKED" { self.last_talked_object = Some(value.to_string()); }
+        if let Some(slot)=name.strip_prefix("VAR_OBJ_GFX_ID_") {
+            if let Some(graphics)=firered_data::events::graphics_name(value) {
+                if !self.sprites.iter().any(|(n,_)|n==&graphics) {
+                    let sheet=self.studio_npc_assets.as_ref().map_or_else(||SpriteSheet::npc(&graphics),|a|a.npc(&graphics)).unwrap_or_else(SpriteSheet::blank);
+                    self.sprites.push((graphics.clone(),sheet));
+                }
+                let source=format!("OBJ_EVENT_GFX_VAR_{slot}");
+                for npc in &mut self.npcs {
+                    if self.events.objects.iter().any(|o|o.graphics_id==source&&o.local_id==npc.local_id) {npc.sprite_name=graphics.clone();}
+                }
+            }
+        }
         // The lab's map var at 4 is the ROM's "the rival has been beaten"
         // (`…_EndRivalBattle`'s own `setvar … , 4`,
         // data/maps/PalletTown_ProfessorOaksLab/scripts.inc:335) — the port's
@@ -23452,6 +24224,13 @@ money: 3000,
     }
 
     fn token_value(&self, token: &str) -> u16 {
+        for (prefix, group) in [("MAP_GROUP(", true), ("MAP_NUM(", false)] {
+            if let Some(name) = token.strip_prefix(prefix).and_then(|s| s.strip_suffix(')')) {
+                return firered_data::maps::script_map_number(name.trim())
+                    .map(|(g, n)| if group { g } else { n }).unwrap_or(0);
+            }
+        }
+        if token.starts_with("OBJ_EVENT_GFX_") {return firered_data::events::graphics_number(token).unwrap_or(0);}
         match token {
             // The decomp's constants the scripts compare against
             // (`include/constants/global.h` — the DIR_* pair, MALE/FEMALE,
@@ -23470,6 +24249,10 @@ money: 3000,
             "POCKET_POKE_BALLS" => 3,
             "POCKET_TM_CASE" => 4,
             "POCKET_BERRY_POUCH" => 5,
+            "MON_ICON_TINT_NORMAL" => 0,
+            "MON_ICON_TINT_BLACK" => 1,
+            "MON_ICON_TINT_PINK" => 2,
+            "MON_ICON_TINT_SEPIA" => 3,
             "SCR_MENU_UNSET" => firered_data::multichoice::SCR_MENU_UNSET,
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).
@@ -23656,6 +24439,7 @@ money: 3000,
             }
             // A `VAR_*` or a number; anything else reads as the var's value
             // (0 when the port does not model it).
+            other if other.starts_with("0x") || other.starts_with("0X") => u16::from_str_radix(&other[2..],16).unwrap_or(0),
             other => other.parse().unwrap_or_else(|_| self.vars.get(other)),
         }
     }
@@ -23675,6 +24459,10 @@ money: 3000,
     /// * `FLAG_<X>` → the port's lowercase flag `<x>` (`FLAG_GOT_BICYCLE` →
     ///   `got_bicycle`), which is how most of the story state is spelled here.
     fn has_flag(&self, flag: &str) -> bool {
+        if flag == "FLAG_FOUGHT_LUGIA" && self.story_flags.iter().any(|f|f=="lugia_fought") { return true; }
+        // Old eight-touch event used a single completion marker for both
+        // victory and capture. Preserve its one-time completion on upgrade.
+        if flag == "FLAG_FOUGHT_DEOXYS" && self.story_flags.iter().any(|f|f=="deoxys_fought") { return true; }
         if let Some(inner) = flag.strip_prefix("hidden:") {
             return self.has_flag(inner);
         }
@@ -23949,11 +24737,12 @@ money: 3000,
                 let names = self.pokedex.species_names();
                 args.get(1)
                     .and_then(|token| self.table_id(token, "SPECIES_", &names))
-                    .and_then(|id| names.get(id as usize).cloned())
+                    .and_then(|id| names.get(id as usize))
+                    .map(|name|firered_data::pokedex::species_display_name(name).to_string())
                     .unwrap_or_default()
             }
             "bufferleadmonspeciesname" => {
-                self.party.first().map(|m| m.species.clone()).unwrap_or_default()
+                self.party.first().map(|m| firered_data::pokedex::species_display_name(&m.species).to_string()).unwrap_or_default()
             }
             "bufferpartymonnick" => {
                 let idx = args.get(1).map(|t| self.token_value(t) as usize).unwrap_or(0);
@@ -23977,7 +24766,7 @@ money: 3000,
             "bufferitemnameplural" => {
                 let name = self.item_token(args.get(1).copied().unwrap_or(""));
                 let qty = args.get(2).map(|t| self.token_value(t)).unwrap_or(1);
-                item_name_plural(&name, qty)
+                item_name_plural(&self.items, &name, qty)
             }
             "buffermovename" => {
                 let names: Vec<String> =
@@ -24022,6 +24811,21 @@ money: 3000,
     /// `dofieldeffect` for the effects the port actually plays. False = this
     /// one is not implemented, and the caller ends the run (no half-effect).
     fn run_field_effect(&mut self, effect: &str) -> bool {
+        if effect=="FLDEFF_DESTROY_DEOXYS_ROCK" {
+            let target_map = self.field_effect_args.get(&2).zip(self.field_effect_args.get(&1)).map(|(&g,&n)|(g,n));
+            if self.map.name()=="BirthIsland_Exterior" && target_map==firered_data::maps::script_map_number("MAP_BIRTH_ISLAND_EXTERIOR") {
+                if let Some(object)=self.field_effect_args.get(&0).and_then(|id|self.npc_by_local_id_number(*id)).filter(|&i|!self.npcs[i].hidden&&self.npcs[i].local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")) {
+                    let npc=&self.npcs[object];
+                    self.deoxys_shatter=Some(crate::deoxys_puzzle::Shatter{frame:0,object,origin:(npc.px as i32,npc.py as i32)});
+                }
+            }
+            return true;
+        }
+        if effect=="FLDEFF_PHOTO_FLASH" {
+            self.fade_color=(1.0,1.0,1.0);self.fade_level=15.0/16.0;
+            self.screen_fade=Some(ScreenFade{mode:4,y:15,frames:0,speed:0});
+            return true;
+        }
         if effect == "FLDEFF_POKECENTER_HEAL" || effect == "FLDEFF_HALL_OF_FAME_RECORD" {
             // `FldEff_PokecenterHeal` (:756-769) and
             // `FldEff_HallOfFameRecord` (:809-820): `CalculatePlayerPartyCount`
@@ -24089,7 +24893,7 @@ money: 3000,
         // `FldEff_FieldMoveShowMon` (src/field_effect.c:2577-2586) picks the
         // task by the map type: outdoors the window opens from a dot, indoors
         // a banner slides through a fixed band.
-        let indoor = !Self::map_type_is_outdoor(GameMap::map_type(self.map.name()));
+        let indoor = !Self::map_type_is_outdoor(self.map.instance_map_type());
         self.show_mon = Some(ShowMonEffect {
             mon,
             toss: 24, // `sAnim_FieldMove`: 4+4+4+4+8
@@ -24297,6 +25101,9 @@ money: 3000,
             return ScriptObject::Camera;
         }
         if token == "VAR_LAST_TALKED" || token.is_empty() {
+            if let Some(handle) = self.last_talked_object.as_deref() {
+                return self.scene_object(handle).map(ScriptObject::Npc).unwrap_or(ScriptObject::None);
+            }
             return match owner {
                 Some(i) => ScriptObject::Npc(i),
                 // An engine-set `gSpecialVar_LastTalked` (the whiteout's healer
@@ -24854,25 +25661,13 @@ money: 3000,
         // Pokémon Tower 6F: the ghost Marowak bars the stairway until the
         // SILPH SCOPE unveils it (`PokemonTower_6F/scripts.inc:4-30`); the
         // fight sets VAR_MAP_SCENE_POKEMON_TOWER_6F = 1 (`:29`).
-        if script == "PokemonTower_6F_EventScript_MarowakGhost" {
-            if !self.story_flags.iter().any(|f| f == "marowak_calmed") {
-                if self.bag.count("SILPH_SCOPE") >= 1 {
-                    self.dex_see("MAROWAK");
-                    self.dialogue =
-                        Some(Dialogue::new("The restless spirit of a\nPOKéMON appeared!"));
-                    self.pending_encounter = Some(("MAROWAK".to_string(), 30));
-                    self.story_battle = Some("marowak_calmed");
-                    self.vars.set("VAR_MAP_SCENE_POKEMON_TOWER_6F", 1);
-                } else {
-                    self.dialogue = Some(Dialogue::new(
-                        "A ghostly figure blocks the way!\\pThe SILPH SCOPE would reveal it...",
-                    ));
-                    // `…_Movement_ForcePlayerUp`: the stairway is entered from
-                    // above, so the block walks the player back up.
-                    self.push_player_back(Direction::Down);
-                }
-            }
-            return true;
+        if script == "NavelRock_Summit_EventScript_HoOh"
+            && firered_data::object_scripts::is_trigger_runnable(script) {
+            return self.start_script(script, None);
+        }
+        if script == "PokemonTower_6F_EventScript_MarowakGhost"
+            && firered_data::object_scripts::is_trigger_runnable(script) {
+            return self.start_script(script, None);
         }
         // Vermilion's four rows run from the compiled table now (M785): the
         // gangway ticket check (`CheckTicket{Left,Right}` → `…_CheckTicket`: the
@@ -25038,6 +25833,9 @@ money: 3000,
         // and no-ops while a visit is already paid for, so the fee is asked
         // here — where the decomp asks it.
         if script.starts_with("FuchsiaCity_SafariZone_Entrance_EventScript_EntryTrigger") {
+            if firered_data::object_scripts::is_trigger_runnable(script) {
+                return self.start_script(script, None);
+            }
             if self.safari_active {
                 return false;
             }
@@ -25135,6 +25933,11 @@ money: 3000,
         if matches!(self.map.name(), "ThreeIsland" | "OneIsland_PokemonCenter_1F")
             && firered_data::object_scripts::is_trigger_runnable(script)
         {
+            return self.start_script(script, None);
+        }
+        // Authored event scripts share the object-script table with NPCs and
+        // signs. Map-specific native handlers above retain their precedence.
+        if firered_data::object_scripts::is_runnable(script) || self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(script)) {
             return self.start_script(script, None);
         }
         false
@@ -25284,11 +26087,21 @@ money: 3000,
     /// `applymovement` (M560): the object's script label or the player, plus
     /// the extracted `*_Movement_*` label. Unknown labels leave the field
     /// alone (the port never plays a half sequence).
+    fn movement_sequence(&self,label:&str)->Option<Vec<firered_data::movement::Instruction>>{
+        let native=firered_data::movement::MovementSet::shared();
+        let draft=self.studio_scene_draft.as_ref();
+        // A map draft is a complete replacement, including deleted labels.
+        let local=match draft.and_then(|d|d.map_movements.get(self.map.name())){
+            Some(sequences)=>sequences.get(label).map(Vec::as_slice),
+            None=>native.local_sequence(self.map.name(),label),
+        };
+        local.map(|s|s.to_vec())
+            .or_else(||draft.and_then(|d|d.movements.get(label).cloned()))
+            .or_else(||native.common_sequence(label).map(|s|s.to_vec()))
+    }
+
     fn start_movement(&mut self, who: Option<&str>, label: &str) {
-        let map = self.map.name().to_string();
-        let Some(seq) = firered_data::movement::MovementSet::shared()
-            .sequence(&map, label)
-            .map(|s| s.to_vec())
+        let Some(seq) = self.movement_sequence(label)
         else {
             self.note_script_gap(label);
             return;
@@ -25331,6 +26144,7 @@ money: 3000,
     /// falls back to its script label.
     fn script_handle(&self, token: &str, owner: Option<usize>) -> String {
         if token == "VAR_LAST_TALKED" {
+            if let Some(handle) = self.last_talked_object.as_ref() { return handle.clone(); }
             return owner
                 .and_then(|i| self.npcs.get(i))
                 .map(|n| {
@@ -25505,7 +26319,7 @@ money: 3000,
     /// in every scene that clears such a flag mid-scene.
     fn respawn_objects(&mut self) {
         let state = self.spawn_state(self.actor.tile(), false);
-        let (sprites, npcs, parked) = Self::spawn_npcs(self.map.name(), &self.events, &state);
+        let (sprites, npcs, parked) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref());
         for flag in parked {
             self.set_flag(&flag);
         }
@@ -25713,6 +26527,7 @@ money: 3000,
         }
         // `SetContinueGameWarpStatus` + `SetContinueGameWarpToHealLocation`
         // (:31-32): a continued save restarts at Pallet Town's heal point.
+        self.last_heal_id = None;
         self.last_heal = Some(("PalletTown".to_string(), 4, 8));
         // The Champion Ribbon (:33-52): every healthy, non-egg party mon gets
         // one; the first ribbon also counts the stat and raises
@@ -26486,7 +27301,7 @@ money: 3000,
         // GetMoveRelearnerMoves: the species' level-up moves up to the mon's
         // level that it does not currently know — not just what it forgot.
         let known: Vec<String> = m.moves.iter().map(|(n, _)| n.clone()).collect();
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let list: Vec<String> = growth
             .relearner_moves(&m.species, m.level, &known)
             .into_iter()
@@ -26528,6 +27343,129 @@ money: 3000,
     /// `HandleChooseMonCancel`'s `SLOT_CANCEL` — `SLOT_CANCEL` is
     /// `PARTY_SIZE`, `include/constants/party_menu.h:42`). Closing the menu
     /// ends the overlay, which is what resumes the script.
+    fn migrate_selphy_request(&mut self) {
+        let old=self.story_flags.iter().find_map(|flag|flag.strip_prefix("selphy_wants_").and_then(|name|self.pokedex.species_names().iter().position(|n|n==name)).filter(|id|*id>0));
+        if let Some(id)=old {
+            if self.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON")==0 {
+                self.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",id as u16);
+                let reward=if self.rng.next(100)>=30 {"LUXURY_BALL"}else{["BIG_PEARL","PEARL","STARDUST","STAR_PIECE","NUGGET","RARE_CANDY"][self.rng.next(6) as usize]};
+                self.vars.set("VAR_RESORT_GORGEOUS_REWARD",item_id_of(&self.items,reward));
+                self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",0);
+            }
+            self.story_flags.retain(|flag|!flag.starts_with("selphy_wants_"));
+        }
+    }
+
+    fn sample_resort_gorgeous_request(&mut self) {
+        let requested=self.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON");
+        if requested==0||requested==u16::MAX {
+            let names=self.pokedex.species_names();
+            let available:Vec<bool>=names.iter().map(|name|name!="NONE"&&self.dex_seen.contains(name)&&self.pokedex.species(name).is_some()).collect();
+            if !available.iter().skip(1).any(|v|*v) {
+                // Empty/custom rehearsal dex must not reproduce the original's infinite scan.
+                self.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",0);
+                self.vars.set("VAR_RESORT_GORGEOUS_REWARD",0);
+                self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",0);
+                self.script_strings[0]=String::new();
+                return;
+            }
+            let mut chosen=1;
+            for _ in 0..100 {chosen=self.rng.next((names.len()-1) as u32) as usize+1;if available[chosen]{break;}}
+            while !available[chosen]{chosen=if chosen==1{names.len()-1}else{chosen-1};}
+            let reward=if self.rng.next(100)>=30 {"LUXURY_BALL"}else{["BIG_PEARL","PEARL","STARDUST","STAR_PIECE","NUGGET","RARE_CANDY"][self.rng.next(6) as usize]};
+            self.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",chosen as u16);
+            self.vars.set("VAR_RESORT_GORGEOUS_REWARD",item_id_of(&self.items,reward));
+            self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",0);
+        }
+        let name=self.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON");
+        self.script_strings[0]=name;
+    }
+
+    fn interact_deoxys_triangle(&mut self) {
+        use crate::deoxys_puzzle::{interact,Outcome,Slide};
+        let stage=self.vars.get("VAR_DEOXYS_INTERACTION_NUM");
+        let outcome=interact(stage,self.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),self.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));
+        self.vars.set("VAR_RESULT",outcome.result());
+        if outcome==Outcome::AlreadyAwake {return;}
+        self.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",0);
+        match outcome {
+            Outcome::Reset=>self.vars.set("VAR_DEOXYS_INTERACTION_NUM",0),
+            Outcome::Move(n)=>self.vars.set("VAR_DEOXYS_INTERACTION_NUM",n),
+            Outcome::Awaken=>self.set_flag("FLAG_SYS_DEOXYS_AWAKENED"),
+            Outcome::AlreadyAwake=>{},
+        }
+        if let Some((tile,frames))=outcome.movement() {
+            const ROCK:&str="LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK";
+            if let Some(index)=self.npcs.iter().position(|n|n.local_id.as_deref()==Some(ROCK)) {
+                let npc=&mut self.npcs[index];let from=(npc.px.round() as i32,npc.py.round() as i32);
+                npc.home=tile;
+                self.deoxys_slide=Some((index,Slide::new(from,(tile.0*16,tile.1*16),frames)));
+                self.record_template_write(ROCK,ObjectTemplateWrite::Position(tile.0,tile.1));
+                if let Some(sound)=self.sfx.sound_id(if outcome==Outcome::Reset {"SE_M_CONFUSE_RAY"} else {"SE_DEOXYS_MOVE"}) {self.sfx.play(sound);}
+            }
+        }
+    }
+
+    fn tick_deoxys_shatter(&mut self) {
+        use crate::deoxys_puzzle::Shatter;
+        let Some(effect)=self.deoxys_shatter.as_mut() else{return;};
+        if self.map.name()!="BirthIsland_Exterior" || self.npcs.get(effect.object).and_then(|n|n.local_id.as_deref())!=Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK") {self.deoxys_shatter=None;return;}
+        effect.tick();
+        let cue=if effect.frame==1 {Some("SE_THUNDER2")} else if effect.frame==Shatter::BURST {
+            if let Some(npc)=self.npcs.get_mut(effect.object){npc.hidden=true;}
+            Some("SE_THUNDER")
+        } else {None};
+        let done=effect.frame>=Shatter::END;
+        if let Some(cue)=cue {if let Some(id)=self.sfx.sound_id(cue){self.sfx.play(id);}}
+        if done {self.deoxys_shatter=None;}
+    }
+
+    fn draw_deoxys_fragments(&self,fb:&mut FrameBuffer,cam_x:i32,cam_y:i32) {
+        let Some(positions)=self.deoxys_shatter.as_ref().and_then(|s|s.fragment_positions()) else{return;};
+        const RAW:&[u8]=include_bytes!("../../../assets/deoxys_rock/fragments.bin");
+        for (i,(x,y)) in positions.into_iter().enumerate() {
+            let (x,y)=(x-cam_x,y-cam_y);
+            if x < -4 || x > SCREEN_W+4 || y < -4 || y > SCREEN_H+4 {continue;}
+            for dy in 0..8 {for dx in 0..8 {
+                let n=i*256+(dy*8+dx)*4;let (px,py)=(x-4+dx as i32,y-4+dy as i32);
+                if RAW[n+3]!=0 && px>=0 && py>=0 && px<SCREEN_W && py<SCREEN_H {fb.set_pixel(px as u32,py as u32,Rgba::rgb(RAW[n],RAW[n+1],RAW[n+2]));}
+            }}
+        }
+    }
+
+    fn tick_deoxys_slide(&mut self) {
+        let Some((index,slide))=self.deoxys_slide.as_mut() else{return;};
+        if self.map.name()!="BirthIsland_Exterior" {self.deoxys_slide=None;return;}
+        let Some(npc)=self.npcs.get_mut(*index).filter(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")) else {self.deoxys_slide=None;return;};
+        let ((x,y),done)=slide.tick();npc.px=x as f32;npc.py=y as f32;
+        if done {self.deoxys_slide=None;}
+    }
+
+    fn resort_gorgeous_step_tick(&mut self) {
+        if self.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON")==0{return;}
+        let steps=self.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER").saturating_add(1);
+        if steps>=250 {self.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",u16::MAX);self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",0);}
+        else {self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",steps);}
+    }
+
+    fn relearner_count(&self, slot:usize)->u16 {
+        let Some(mon)=self.party.get(slot).filter(|m|!m.is_egg) else{return 0;};
+        let known:Vec<String>=mon.moves.iter().map(|(name,_)|name.clone()).collect();
+        self.pokedex.growth().relearner_moves(&mon.species,mon.level,&known).len() as u16
+    }
+
+    fn script_relearner_pick(&mut self, slot:usize)->Option<String> {
+        if slot!=usize::MAX {self.vars.set("VAR_0x8005",self.relearner_count(slot));}
+        self.script_choose_mon(slot)
+    }
+
+    fn finish_script_relearner(&mut self,learned:bool,text:Option<String>) {
+        self.scripted_relearner=false;self.maniac_pick=None;self.pending_maniac=None;
+        self.maniac_list.clear();self.menu=None;self.script_overlay=None;
+        self.vars.set("VAR_0x8004",u16::from(learned));
+        if let Some(text)=text {self.dialogue=Some(Dialogue::new(&text));if let Some(run)=self.script_run.as_mut(){run.wait=ScriptWait::Box;}}
+    }
+
     fn script_choose_mon(&mut self, mon: usize) -> Option<String> {
         self.menu = None;
         self.script_overlay = None;
@@ -26607,7 +27545,7 @@ money: 3000,
         self.pending_learns.push((mon, move_name.clone()));
         self.pending_tutor_learn = true;
         self.menu = None;
-        self.open_select_move_summary(mon, move_name);
+        self.announce_learn_ask(mon, move_name);
         None
     }
 
@@ -26626,7 +27564,7 @@ money: 3000,
             return;
         };
         let level = self.party.get(slot).map(|m| m.level).unwrap_or(5);
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let moves = growth.initial_moveset_at_level(&trade.species, level);
         let mut mon =
             firered_data::Mon::new(&self.pokedex, &trade.species, level, &moves);
@@ -26648,7 +27586,7 @@ money: 3000,
         // Another trainer's OT: `IsTradedMon` true, so its exp gains carry
         // the ×1.5 traded boost (src/pokemon.c).
         mon.traded = true;
-        firered_data::Growth::load().recalc_stats(&mut mon, &self.pokedex);
+        self.pokedex.growth().recalc_stats(&mut mon, &self.pokedex);
         self.trade_mon = Some(mon);
     }
 
@@ -26658,7 +27596,41 @@ money: 3000,
     /// (the caller stops the run rather than half-run it).
     fn value_special(&mut self, name: &str) -> Option<u16> {
         Some(match name {
+            // Both invocation forms execute these queries. Only specialvar
+            // stores their returned value; the native functions do not assign
+            // gSpecialVar_Result themselves.
+            "StickerManGetBragFlags" => {
+                let hof=self.game_stats.get("GAME_STAT_ENTERED_HOF") as u16;
+                let eggs=self.game_stats.get("GAME_STAT_HATCHED_EGGS").min(u16::MAX as u32) as u16;
+                let wins=self.game_stats.get("GAME_STAT_LINK_BATTLE_WINS") as u16;
+                self.vars.set("VAR_0x8004",hof);self.vars.set("VAR_0x8005",eggs);self.vars.set("VAR_0x8006",wins);
+                u16::from(hof!=0)|(u16::from(eggs!=0)<<1)|(u16::from(wins!=0)<<2)
+            }
+            "CapeBrinkGetMoveToTeachLeadPokemon" => {
+                // GetLeadMonIndex skips eggs, not fainted party members.
+                let slot=self.party.iter().position(|m|!m.is_egg&&m.species!="NONE").unwrap_or(0);
+                self.vars.set("VAR_0x8007",slot as u16);
+                let Some(mon)=self.party.get(slot).filter(|m|!m.is_egg&&m.friendship==255) else{return Some(0);};
+                let tutor=match mon.species.as_str(){"VENUSAUR"=>15,"CHARIZARD"=>16,"BLASTOISE"=>17,_=>return Some(0)};
+                let count=mon.moves.iter().filter(|(name,_)|name!="NONE").count() as u16;
+                let db=firered_data::tutor_learnsets::TutorDb::load();
+                let move_name=db.move_for(tutor).unwrap();
+                self.script_strings[1]=crate::battle::move_label(move_name).to_string();
+                self.vars.set("VAR_0x8005",tutor as u16);
+                if self.has_flag(&format!("FLAG_TUTOR_{move_name}")){return Some(0);}
+                self.vars.set("VAR_0x8006",count);
+                1
+            }
+            "HasLearnedAllMovesFromCapeBrinkTutor" => {
+                // Despite its name, the native function first marks THIS lesson.
+                let move_name=match self.vars.get("VAR_0x8005"){15=>"FRENZY_PLANT",16=>"BLAST_BURN",_=>"HYDRO_CANNON"};
+                self.set_flag(&format!("FLAG_TUTOR_{move_name}"));
+                u16::from(["FRENZY_PLANT","BLAST_BURN","HYDRO_CANNON"].iter().all(|name|self.has_flag(&format!("FLAG_TUTOR_{name}"))))
+            }
+            "HasAllKantoMons" => u16::from(self.has_all_kanto_mons()),
+            "HasAllMons" => u16::from(self.has_all_mons()),
             // `src/field_specials.c:153-156`: `gBattleOutcome`.
+            "IsThereRoomInAnyBoxForMorePokemon" => u16::from(self.pc_boxes.iter().any(|b|b.mons.len()<firered_data::save::PC_BOX_CAPACITY)),
             "GetBattleOutcome" => self.battle_outcome as u16,
             // `GetPlayerFacingDirection` (src/field_player_avatar.c:1082-1085):
             // the player object's own facing, as `DIR_*` (down 1, up 2, left 3,
@@ -26740,6 +27712,19 @@ money: 3000,
                 let want = self.vars.get("VAR_0x8004");
                 u16::from(self.party.iter().any(|m| {
                     self.pokedex.national_no(&m.species).map(|no| no == want).unwrap_or(false)
+                }))
+            }
+            // field_specials.c: PlayerPartyContainsSpeciesWithPlayerID uses
+            // SPECIES_OR_EGG and the full OT id, not the visible 16-bit id.
+            "PlayerPartyContainsSpeciesWithPlayerID" => {
+                let want = self.vars.get("VAR_0x8004");
+                u16::from(self.party.iter().any(|m| {
+                    let species = if m.is_egg {
+                        self.pokedex.species_names().len() as u16
+                    } else {
+                        self.pokedex.national_no(&m.species).unwrap_or(0)
+                    };
+                    species == want && m.ot_id == self.trainer_id
                 }))
             }
             // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
@@ -26839,7 +27824,7 @@ money: 3000,
             "TakePokemonFromRoute5Daycare" => match self.daycare.take() {
                 Some(slot) => {
                     let species = self.pokedex.national_no(&slot.mon.species).unwrap_or(0);
-                    let growth = firered_data::Growth::load();
+                    let growth = self.pokedex.growth();
                     let before = slot.mon.level;
                     let mut mon = slot.mon;
                     mon.exp = mon.exp.saturating_add(slot.steps);
@@ -27029,7 +28014,7 @@ money: 3000,
                 match taken {
                     Some(slot) => {
                         let species = self.pokedex.national_no(&slot.mon.species).unwrap_or(0);
-                        let growth = firered_data::Growth::load();
+                        let growth = self.pokedex.growth();
                         let before = slot.mon.level;
                         let mut mon = slot.mon;
                         mon.exp = mon.exp.saturating_add(slot.steps);
@@ -27374,10 +28359,10 @@ money: 3000,
     /// plural name (`bufferitemnameplural`) and `{STR_VAR_3}` the pocket it
     /// goes into (`bufferstdstring`, the `STDSTRING_*_POCKET` rows).
     fn fill_put_away_buffers(&mut self, item: &str, qty: u16) {
-        let db = firered_data::ItemDb::shared();
+        let db = &self.items;
         // `Std_PutItemAway` is `bufferitemnameplural STR_VAR_2, …` — the ROM's
         // own pluralisation, not a count-prefixed one (M745).
-        self.script_strings[1] = item_name_plural(item, qty);
+        self.script_strings[1] = item_name_plural(&self.items, item, qty);
         let pocket = db
             .get(item)
             .and_then(|d| d.pocket.clone())
@@ -27463,6 +28448,7 @@ money: 3000,
         // (`gText_GiveUpTryingToTeachNewMove`) and the maniac asks which
         // POKéMON again.
         if row >= self.maniac_list.len() {
+            if self.scripted_relearner {self.maniac_give_up_ask();return None;}
             let name = self
                 .party
                 .get(mon)
@@ -27488,6 +28474,11 @@ money: 3000,
 
     /// "Teach {MOVE}?" (`gText_TeachMoveQues`): the box rides over the list
     /// (the dialogue owns input while it is up, so the list just waits).
+    fn maniac_give_up_ask(&mut self) {
+        self.pending_choice=Some(ChoiceAction::ManiacGiveUp);
+        self.dialogue=Some(Dialogue::with_choice("Give up trying to teach a new move?", &["YES","NO"]));
+    }
+
     fn maniac_teach_ask(&mut self) {
         let Some((_, mv)) = self.pending_maniac.clone() else {
             return;
@@ -27631,6 +28622,7 @@ money: 3000,
 
     /// The learn's own tail: the message, then the script's mushroom payment.
     fn maniac_finish(&mut self, mon: usize, mv: String, text: String) {
+        if self.scripted_relearner {self.finish_script_relearner(true,Some(text));return;}
         self.maniac_learned = Some((mon, mv));
         self.pending_maniac = None;
         self.menu = None;
@@ -27670,13 +28662,12 @@ money: 3000,
             return;
         };
         let Some(slot) = slot else {
-            // The summary's CANCEL row (`selectedMoveSlot == 4`): back to the
-            // "Which move should be forgotten?" box, which re-opens the page
-            // (`MENU_STATE_TRY_OVERWRITE_MOVE` -> `MENU_STATE_PRINT_WHICH_MOVE_PROMPT`).
+            // Native MENU_STATE_TRY_OVERWRITE_MOVE sends slot 4 to
+            // MENU_STATE_PRINT_STOP_TEACHING, allowing the player to leave.
             self.pending_maniac = Some((mon, mv));
             self.menu = None;
-            self.pending_maniac_summary = true;
-            self.dialogue = Some(Dialogue::new("Which move should be forgotten?"));
+            self.pending_maniac_summary = false;
+            self.maniac_delete(false);
             return;
         };
         let pp = self.pokedex.move_(&mv).map(|m| m.pp).unwrap_or(10);
@@ -27697,35 +28688,8 @@ money: 3000,
         let text = format!(
             "1, 2, and ‥ ‥ ‥ Poof!\\p{name} forgot {old}.\\pAnd…\\p{name}\\nlearned {mv}."
         );
-        self.maniac_learned = Some((mon, mv));
         let _ = menu;
-        self.menu = None;
-        // The script pays after the learn: with both mushrooms held it asks
-        // which to hand over (`ChooseMushroom`), otherwise it just takes
-        // what the player has.
-        let both = self.bag.count("BIG_MUSHROOM") >= 1
-            && self.bag.count("TINY_MUSHROOM") >= 2;
-        if both {
-            self.pending_choice = Some(ChoiceAction::MoveManiacPay);
-            self.dialogue = Some(Dialogue::with_choice(
-                &format!(
-                    "{text}\\pThen, I'll need a MUSHROOM or two.\\nWhat are you going to give me?"
-                ),
-                &["2 TINYMUSHROOMS", "1 BIG MUSHROOM"],
-            ));
-        } else {
-            let follow = if self.bag.count("BIG_MUSHROOM") >= 1 {
-                self.bag.take("BIG_MUSHROOM");
-                "\\p{PLAYER} handed over one\\nBIG MUSHROOM in exchange."
-            } else {
-                self.bag.take("TINY_MUSHROOM");
-                self.bag.take("TINY_MUSHROOM");
-                "\\p{PLAYER} handed over two\\nTINYMUSHROOMS in exchange."
-            };
-            let name = self.player_name.clone();
-            let full = format!("{text}{follow}").replace("{PLAYER}", &name);
-            self.dialogue = Some(Dialogue::new(&full));
-        }
+        self.maniac_finish(mon, mv, text);
     }
 
     /// The mushroom payment (`HAS_BOTH_MUSHROOMS` → the multichoice, else
@@ -27946,7 +28910,7 @@ money: 3000,
     /// `exp + daycareMon->steps`, :520), and the answer is the level that exp
     /// buys. `None` when nothing is boarded.
     fn daycare_levels_gained(&self, slot: &firered_data::DaycareSlot) -> u32 {
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let before = slot.mon.level;
         let exp = slot.mon.exp.saturating_add(slot.steps);
         let mut target = before;
@@ -27964,7 +28928,7 @@ money: 3000,
         &mut self,
         mut slot: firered_data::DaycareSlot,
     ) -> Result<(firered_data::Mon, u32, u32), firered_data::DaycareSlot> {
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let before = slot.mon.level;
         slot.mon.exp = slot.mon.exp.saturating_add(slot.steps);
         let mut target = before;
@@ -28014,7 +28978,7 @@ money: 3000,
             let b = self.daycare2.as_ref().unwrap().mon.clone();
             let score = firered_data::daycare::compatibility(&a, &b, &self.pokedex);
             if score > 0 && score as u32 > self.rng.next(65536) * 100 / 65536 {
-                let growth = firered_data::Growth::load();
+                let growth = self.pokedex.growth();
                 if let Some(egg) = firered_data::daycare::make_egg(
                     &self.pokedex,
                     &growth,
@@ -28857,7 +29821,7 @@ money: 3000,
         // DOUBLE floors fight in the doubles engine (M319): the two picked
         // mons are the opponents' actives, the settle path is shared.
         if set.challenge == "DOUBLE" && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
-            let mut db = DoubleBattle::new_trainer(
+            let mut db = DoubleBattle::new_trainer_with_weather(
                 &self.pokedex,
                 &self.party,
                 &marker,
@@ -28865,6 +29829,7 @@ money: 3000,
                 0,
                 mons,
                 seed,
+                self.map.instance_battle_weather(self.field_weather),
             );
             db.badges = self.badge_boosts();
             // Trainer Tower rides BATTLE_TERRAIN_LINK (battle_bg.c:26).
@@ -28888,6 +29853,7 @@ money: 3000,
         // building (battle_bg.c:26 reads the battle type before the map).
         b.terrain = firered_data::BattleTerrain::Link.id();
         self.stamp_battle_loss_context(&mut b);
+        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
         self.battle = Some(b);
     }
 
@@ -28935,7 +29901,19 @@ money: 3000,
         }
     }
 
+    fn rematch_table(&self)->firered_data::rematches::RematchTable {
+        self.studio_scene_draft.as_ref().map(|d|d.rematches.clone()).unwrap_or_else(firered_data::rematches::RematchTable::load)
+    }
+
+    fn trainer_db(&self)->firered_data::TrainerDb {
+        match &self.studio_scene_draft {
+            Some(draft)=>firered_data::TrainerDb::with_overrides(draft.trainers.clone()),
+            None=>firered_data::TrainerDb::load(),
+        }
+    }
+
     fn start_trainer_battle(&mut self, trainer_id: &str) {
+        self.active_rematch_base = None;
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
         // The stashed speech texts go with the battle that never started —
         // they belong to *this* macro, not to the next one.
@@ -28944,7 +29922,7 @@ money: 3000,
             self.pending_victory_text = None;
             return;
         }
-        let db = firered_data::TrainerDb::load();
+        let db = self.trainer_db();
         let mons = db.build_party(&self.pokedex, trainer_id);
         if mons.is_empty() {
             return; // not in the roster — stay a plain NPC
@@ -28979,7 +29957,7 @@ money: 3000,
         } else {
             let (px, py) = self.actor.tile();
             let kind = firered_data::battle_transition::kind_for_map(
-                firered_data::maps::GameMap::map_type(self.map.name()),
+                self.map.instance_map_type(),
                 self.flash_active as u8,
                 firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
             );
@@ -29049,7 +30027,7 @@ money: 3000,
             for m in &mons {
                 self.dex_see(&m.species);
             }
-            let mut db = DoubleBattle::new_trainer(
+            let mut db = DoubleBattle::new_trainer_with_weather(
                 &self.pokedex,
                 &self.party,
                 trainer_id,
@@ -29057,7 +30035,13 @@ money: 3000,
                 money_mult,
                 mons,
                 seed,
+                self.map.instance_battle_weather(self.field_weather),
             );
+            if let Some(draft)=&self.studio_scene_draft{
+                db.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();
+                db.studio_animations=draft.animations.clone();
+                if let Some(trainer)=draft.trainers.iter().find(|t|t.id==trainer_id){db.trainer_items=crate::battle::TrainerItems::from_list(&trainer.items);}
+            }
             db.badges = self.badge_boosts();
             db.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
             db.bag = self.bag.clone();
@@ -29089,6 +30073,7 @@ money: 3000,
             display,
             self.rng.next(0xFFFF_FFFF),
         );
+        if let Some(draft)=&self.studio_scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;
         b.badges = self.badge_boosts();
@@ -29123,6 +30108,7 @@ money: 3000,
         b.trainer_items = crate::battle::TrainerItems::from_list(&trainer_items);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
+        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
         self.battle = Some(b);
     }
 
@@ -29565,20 +30551,23 @@ money: 3000,
     /// Eye-contact battle check (decomp `TryStartTrainerBattle` spirit): a
     /// sight trainer that faces the player — no wall between — challenges the
     /// player. Returns the trainer id if a battle should start.
-    fn check_sight_trainer(&self) -> Option<(usize, String, u32)> {
+    fn check_sight_trainer(&mut self) -> Option<(usize, String, u32)> {
         if self.party.is_empty() {
+            for npc in &mut self.npcs { npc.sight_contact = false; }
             return None; // no POKéMON: trainers don't challenge yet
         }
         let (px, py) = self.actor.tile();
-        for (i, npc) in self.npcs.iter().enumerate() {
-            let Some(tid) = npc.trainer_id.clone() else { continue };
+        for (i, npc) in self.npcs.iter_mut().enumerate() {
+            let Some(tid) = npc.trainer_id.clone() else { npc.sight_contact=false;continue };
             if npc.hidden {
+                npc.sight_contact=false;
                 continue; // off the field: nothing to see with
             }
             if npc.trainer_type != "TRAINER_TYPE_NORMAL" || npc.sight == 0 {
-                continue;
+                npc.sight_contact=false;continue;
             }
             if self.defeated_trainers.contains(&tid) {
+                npc.sight_contact=false;
                 // A beaten trainer never makes eye contact again — the VS
                 // SEEKER's rematches are **talk-only** on the cartridge.
                 // `CheckTrainer` (src/trainer_see.c:105-116) opens with
@@ -29607,7 +30596,7 @@ money: 3000,
             // Player must be on the ray within sight range.
             let spotted = (1..=npc.sight as i32)
                 .find(|k| (nx + dx * k, ny + dy * k) == (px, py));
-            let Some(k) = spotted else { continue };
+            let Some(k) = spotted else { npc.sight_contact=false;continue };
             // No wall between the trainer and the player.
             let mut clear = true;
             for kk in 1..k {
@@ -29616,7 +30605,8 @@ money: 3000,
                     break;
                 }
             }
-            if clear {
+            if !clear {npc.sight_contact=false;}
+            if clear && !npc.sight_contact {
                 // The trainer walks to the tile adjacent to the player.
                 return Some((i, tid, (k - 1) as u32));
             }
@@ -29671,7 +30661,7 @@ money: 3000,
         shell: Option<usize>,
         won: bool,
     ) {
-        let g = firered_data::Growth::load();
+        let g = self.pokedex.growth();
         if let Some(i) = shell.filter(|_| won) {
             if self.party.len() < 6 {
                 let mut shed = self.party[i].clone();
@@ -29719,7 +30709,7 @@ money: 3000,
         if self.party.is_empty() {
             return;
         }
-        let g = firered_data::Growth::load();
+        let g = self.pokedex.growth();
         let dex = &self.pokedex;
         let mut notice = None;
         let mut pending: Vec<(usize, String)> = Vec::new();
@@ -30639,7 +31629,7 @@ money: 3000,
 
     /// Scriptless legendaries (object script `0x0`): keyed by map + tile.
     const STORY_WILD_BATTLES_TILE: &[(&str, i32, i32, &str, u8, &str)] = &[
-        ("NavelRock_Summit", 9, 6, "HO_OH", 70, "hooh_fought"),
+
     ];
 
     /// `UpdateLoreleiDollCollection` (`src/field_specials.c`): the doll flags
@@ -30685,6 +31675,7 @@ money: 3000,
     /// the new-game path can call before the struct exists.
     fn spawn_state<'a>(&'a self, entry: (i32, i32), from_connection: bool) -> SpawnState<'a> {
         SpawnState {
+            vars: Some(&self.vars),
             defeated: &self.defeated_trainers,
             picked: &self.picked_items,
             flags: &self.flags,
@@ -30694,7 +31685,7 @@ money: 3000,
             entry,
             from_connection,
             map_size: (self.map.map_width() as i32, self.map.map_height() as i32),
-            outdoor: Self::map_type_is_outdoor(GameMap::map_type(self.map.name())),
+            outdoor: Self::map_type_is_outdoor(self.map.instance_map_type()),
             template_writes: &self.object_template_writes,
         }
     }
@@ -30711,8 +31702,10 @@ money: 3000,
         map_name: &str,
         events: &MapEvents,
         state: &SpawnState<'_>,
+        assets: Option<&firered_data::studio_graphics::PreviewSprites>,
     ) -> (Vec<(String, SpriteSheet)>, Vec<Npc>, Vec<String>) {
         let SpawnState {
+            vars,
             defeated,
             picked,
             flags,
@@ -30813,11 +31806,9 @@ money: 3000,
             // sets/clears where the ROM does (see `set_flag` call sites and
             // `update_lorelei_dolls`). One rule, no per-scene branches.
             let mut name = o.sprite_name();
-            // Trainer Tower floor trainers (M324): variable-resolved
-            // graphics — the class is chosen by the challenge. Spawn the
-            // slot with the youngster stand-in sheet.
-            if o.graphics_id.starts_with("OBJ_EVENT_GFX_VAR_") {
-                name = "youngster".to_string();
+            if let Some(slot)=o.graphics_id.strip_prefix("OBJ_EVENT_GFX_VAR_") {
+                let value=vars.map(|v|v.get(&format!("VAR_OBJ_GFX_ID_{slot}"))).unwrap_or(0);
+                name=firered_data::events::graphics_name(value).unwrap_or_else(||"red_normal".into());
             }
             if !sprites.iter().any(|(n, _)| *n == name) {
                 // An object whose sheet the port does not carry still *exists*
@@ -30825,7 +31816,7 @@ money: 3000,
                 // `MOVEMENT_TYPE_INVISIBLE`) is an object event with no
                 // picture — talkable, flagged, on its tile (M821). Draw it
                 // with a sheet that draws nothing rather than dropping it.
-                sprites.push((name.clone(), SpriteSheet::npc(&name).unwrap_or_else(SpriteSheet::blank)));
+                sprites.push((name.clone(), assets.map_or_else(||SpriteSheet::npc(&name),|assets|assets.npc(&name)).unwrap_or_else(SpriteSheet::blank)));
             }
             // `setobjectmovementtype` wrote this object's template during the
             // map's `OnTransition`: the spawn reads the rewritten row, not the
@@ -30922,6 +31913,7 @@ money: 3000,
                 None => ((ox * MT) as f32, (oy * MT) as f32, ox, oy),
             };
             npcs.push(Npc {
+                sight_contact: false,
                 sprite_name: name,
                 px: bpx,
                 py: bpy,
@@ -30981,12 +31973,72 @@ money: 3000,
         (sprites, npcs, parked_flags)
     }
 
+    fn spawn_current_map_npcs(&mut self,tx:i32,ty:i32,from_connection:bool) {
+        // Respawn NPCs for the new map.
+        // The doll collection follows the Hall-of-Fame count
+        // (`UpdateLoreleiDollCollection`), so it is re-derived before the
+        // visibility rule reads those flags.
+        self.update_lorelei_dolls();
+        let (sprites, npcs, parked) = {
+            let state = self.spawn_state((tx, ty), from_connection);
+            Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref())
+        };
+        for flag in parked {
+            self.set_flag(&flag);
+        }
+        self.sprites = sprites;
+        self.deoxys_slide = None;
+        self.deoxys_shatter = None;
+        self.npcs = npcs;
+        // …and the same `DoGroundEffects_OnSpawn` reaches every NPC the map
+        // spawns: each object event is created with `triggerGroundEffectsOnMove`
+        // set and runs its ground effects on its first update (:1359, :1938), so
+        // one standing on tall grass rustles its tile with the shortened variant
+        // (M995 only wired the player's half; docs/regression-m995 §4). ROM-
+        // measured at the Viridian → Route 1 crossing: the wandering boy's
+        // object event comes up on f0162 and his own rustle — `data[3]` = his
+        // `localId << 8 | mapNum`, `animCmdIndex` 4 — on f0163, still up 68
+        // frames later while he stands there (`/tmp/m1001/probe/npc_spawn.log`).
+        for (i, tile) in self
+            .npcs
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| !n.hidden)
+            .map(|(i, n)| (i, n.tile()))
+            .collect::<Vec<_>>()
+        {
+            self.spawn_grass_rustle(tile.0, tile.1, tile, RustleOwner::Npc(i), true);
+        }
+        self.seed_first_docks();
+        // The sign lady's own `setobjectxyperm` / `setobjectmovementtype`
+        // writes ride the template (`PalletTown_EventScript_SetSignLadyPos` /
+        // `…_MoveSignLadyToRouteEntrance`, scripts.inc:24-35): the spawn reads
+        // whatever this load's OnTransition wrote, the way the ROM's does
+        // (M758 — the port used to move her here by hand).
+        self.apply_tower_floor_npcs();
+    }
+
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
     /// Placement is not a "step", so arrival-tile warps don't fire from it.
     pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
+        self.enter_map_with_state(map_name,tx,ty,false);
+    }
+
+    fn enter_map_with_state(&mut self, map_name: &str, tx: i32, ty: i32, continuing: bool) {
+        self.map_entry_epoch=self.map_entry_epoch.wrapping_add(1);
+        let entry_epoch=self.map_entry_epoch;
+        // A new entry invalidates any unfinished phase list from the old map.
+        self.pending_map_callbacks.clear();
+        self.pending_map_spawn=None;
+        self.map_callback_active=false;
+        // Discard the old map's box before callbacks can open a new one.
+        // Arrival scripts may legitimately yield on dialogue or movement.
+        self.dialogue = None;
         // Where the player came from: a few OnTransition scripts branch on it
         // (the Seafoam ride below is one).
         let from_map = self.map.name().to_string();
+        self.saved_weather = None;
+        self.field_weather = self.registry.get(map_name).instance_weather();
         self.bike_riding = false;
         // A map load re-initialises the object events (`InitObjectEventStates`),
         // so a bumped player arrives with no held movement left.
@@ -31055,14 +32107,18 @@ money: 3000,
                     .retain(|b| !b.map.starts_with("SeafoamIslands_B3F"));
             }
         }
-        // Every map loader wipes the temp block (`ClearTempFieldEventData`,
+        // Normal map transitions wipe the temp block (`ClearTempFieldEventData`,
         // src/event_data.c:49-56, called from src/overworld.c:762 and :797);
         // the save-block vars are untouched. That is the var block *and* the
         // temp flags (cut trees / smashed rocks live there, which is why the
         // ROM grows them back when the map reloads) plus the five `FLAG_SYS_*`
         // the reference clears with them.
-        self.vars.clear_temp();
-        self.clear_temp_flags();
+        // ContinueSavedGame retains the saved temporary puzzle state; normal
+        // map transitions use ClearTempFieldEventData before callbacks.
+        if !continuing {self.vars.clear_temp();self.clear_temp_flags();}
+        self.ice_step=None;
+        self.wing_flaps.clear();
+        self.player_script_hidden=false;
         // `Overworld_ClearSavedMusic` (src/overworld.c:770): the `savebgm`
         // slot does not survive a map load (M587).
         self.saved_bgm = None;
@@ -31082,7 +32138,7 @@ money: 3000,
         // src/overworld.c:757-772); the script's `setobjectxyperm` /
         // `setobjectmovementtype` need that order to find their templates
         // (M587).
-        self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
+        self.events = self.studio_map_events.get(map.name()).cloned().unwrap_or_else(||MapEvents::parse(map.events_json()).expect("embedded events parse"));
         self.map = map;
         // `RunOnTransitionMapScript` (src/overworld.c:770/:807 →
         // src/script.c:400-405): the map's OnTransition runs **before** the
@@ -31090,6 +32146,9 @@ money: 3000,
         // decide where they stand), and after the temp block is cleared, the
         // way the ROM's loader orders it (M586).
         let data_transition = self.run_map_script_now(map_name, "on_transition");
+        // A transition may immediately redirect to another map (or this map).
+        // Its nested entry owns all remaining placement and spawn work.
+        if self.map_entry_epoch!=entry_epoch{return;}
         // `SeafoamIslands_B3F_EventScript_EnterByFalling` washes the player into
         // B4F and sets VAR_MAP_SCENE_SEAFOAM_ISLANDS_B4F = 1; B4F's OnFrame
         // rides the current out and clears it (`SeafoamIslands_B4F/scripts.inc:
@@ -31149,7 +32208,7 @@ money: 3000,
             .iter()
             .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP");
         self.map_banner = if self.map.show_map_name() && !banner_off {
-            Some((banner_text(self.map.name()), 0))
+            Some((match self.map.preview_display_name(){Some(Some(name))=>name.to_owned(),Some(None)=>default_banner_text(self.map.name()),None=>banner_text(self.map.name())}, 0))
         } else {
             None
         };
@@ -31164,47 +32223,11 @@ money: 3000,
         // from Pallet Town into Route 1's southern grass is the case that shows.
         self.spawn_grass_rustle(tx, ty, (tx, ty), RustleOwner::Player, true);
 
-        // Respawn NPCs for the new map.
-        // The doll collection follows the Hall-of-Fame count
-        // (`UpdateLoreleiDollCollection`), so it is re-derived before the
-        // visibility rule reads those flags.
-        self.update_lorelei_dolls();
-        let from_connection = self.roamer_via_connection;
-        let (sprites, npcs, parked) = {
-            let state = self.spawn_state((tx, ty), from_connection);
-            Self::spawn_npcs(self.map.name(), &self.events, &state)
-        };
-        for flag in parked {
-            self.set_flag(&flag);
-        }
-        self.sprites = sprites;
-        self.npcs = npcs;
-        // …and the same `DoGroundEffects_OnSpawn` reaches every NPC the map
-        // spawns: each object event is created with `triggerGroundEffectsOnMove`
-        // set and runs its ground effects on its first update (:1359, :1938), so
-        // one standing on tall grass rustles its tile with the shortened variant
-        // (M995 only wired the player's half; docs/regression-m995 §4). ROM-
-        // measured at the Viridian → Route 1 crossing: the wandering boy's
-        // object event comes up on f0162 and his own rustle — `data[3]` = his
-        // `localId << 8 | mapNum`, `animCmdIndex` 4 — on f0163, still up 68
-        // frames later while he stands there (`/tmp/m1001/probe/npc_spawn.log`).
-        for (i, tile) in self
-            .npcs
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| !n.hidden)
-            .map(|(i, n)| (i, n.tile()))
-            .collect::<Vec<_>>()
-        {
-            self.spawn_grass_rustle(tile.0, tile.1, tile, RustleOwner::Npc(i), true);
-        }
-        self.seed_first_docks();
-        // The sign lady's own `setobjectxyperm` / `setobjectmovementtype`
-        // writes ride the template (`PalletTown_EventScript_SetSignLadyPos` /
-        // `…_MoveSignLadyToRouteEntrance`, scripts.inc:24-35): the spawn reads
-        // whatever this load's OnTransition wrote, the way the ROM's does
-        // (M758 — the port used to move her here by hand).
-        self.apply_tower_floor_npcs();
+        if !self.pending_map_callbacks.is_empty() || (self.map_callback_active && self.script_run.is_some()) {
+            self.npcs.clear();
+            self.pending_map_spawn=Some((tx,ty,self.roamer_via_connection));
+            self.pending_map_callbacks.push_back("__spawn_npcs".into());
+        } else {self.spawn_current_map_npcs(tx,ty,self.roamer_via_connection);}
         // `RunOnLoadMapScript` (src/fieldmap.c:93/:100) and
         // `RunOnResumeMapScript` (src/overworld.c:783/:2122/:2447): both run
         // after the map and its objects are up; the warp-into-map table sits
@@ -31214,9 +32237,11 @@ money: 3000,
             // The hand-written OnLoad equivalents stay the fallback; the map
             // script runs when the whole closure is supported.
         }
+        if self.map_entry_epoch!=entry_epoch{return;}
         self.run_map_script_now(map_name, "on_resume");
+        if self.map_entry_epoch!=entry_epoch{return;}
         self.run_map_warp_into_table(map_name);
-        self.dialogue = None;
+        if self.map_entry_epoch!=entry_epoch{return;}
         // The fan club's own map scripts
         // (`SaffronCity_PokemonTrainerFanClub/scripts.inc:1-84`):
         // OnTransition runs `special Script_TryLoseFansFromPlayTime` (a fan is
@@ -31315,7 +32340,7 @@ money: 3000,
         self.roamer_via_connection = false;
         // Map load (overworld.c:803): arriving OUTDOORS clears
         // FLAG_SYS_FLASH_ACTIVE — the lit cave chain ends on exit.
-        if Self::map_type_is_outdoor(GameMap::map_type(map_name)) {
+        if Self::map_type_is_outdoor(self.registry.get(map_name).instance_map_type()) {
             self.flash_active = false;
         }
         self.center_camera();
@@ -31407,14 +32432,14 @@ money: 3000,
             }
         }
         let dest_map = self.registry.get(&dest);
-        let dest_events = MapEvents::parse(dest_map.events_json()).ok();
+        let dest_events = self.studio_map_events.get(dest_map.name()).cloned().or_else(||MapEvents::parse(dest_map.events_json()).ok());
         let (tx, ty) = dest_events.and_then(|ev| ev.warp_tile(warp.dest_warp_id))?;
         // UpdateEscapeWarp (overworld.c:642): an OUTDOOR -> INDOOR warp
         // records the outdoor position the player came from (DIG / ESCAPE
         // ROPE / Teleport return here). Interior flags aren't modelled, so
         // the indoor test is "the destination has no wild encounters".
-        let outdoor_now = Self::map_type_is_outdoor(GameMap::map_type(self.map.name()));
-        let outdoor_dest = Self::map_type_is_outdoor(GameMap::map_type(&dest));
+        let outdoor_now = Self::map_type_is_outdoor(self.map.instance_map_type());
+        let outdoor_dest = Self::map_type_is_outdoor(self.registry.get(&dest).instance_map_type());
         if outdoor_now && !outdoor_dest {
             self.escape_warp =
                 Some((self.map.name().to_string(), self.actor.tile().0, self.actor.tile().1));
@@ -31447,12 +32472,16 @@ money: 3000,
             firered_data::sfx::MUS_VS_WILD
         });
         self.fade_level = 0.0;
-        self.dex_see(species);
+        let marowak_event = std::mem::take(&mut self.pending_marowak);
+        let ghost_concealed = self.bag.count("SILPH_SCOPE") == 0
+            && (marowak_event || matches!(self.map.name(), "PokemonTower_1F" | "PokemonTower_2F" | "PokemonTower_3F" | "PokemonTower_4F" | "PokemonTower_5F" | "PokemonTower_6F" | "PokemonTower_7F"));
+        if !ghost_concealed { self.dex_see(species); }
         let seed = self.rng.next(0xFFFF_FFFF);
-        let ivs = firered_data::roll_ivs([
+        let revealed_spirit = marowak_event && !ghost_concealed;
+        let ivs = if revealed_spirit { [31; 6] } else { firered_data::roll_ivs([
             self.rng.next(32), self.rng.next(32), self.rng.next(32),
             self.rng.next(32), self.rng.next(32), self.rng.next(32),
-        ]);
+        ]) };
         let mut b = if self.safari_active {
             let mut s =
                 Battle::new_safari(&self.pokedex, self.party.clone(), species, level, seed, ivs);
@@ -31468,6 +32497,14 @@ money: 3000,
         // party is full — the line `givecaughtmon` prints for the PC box the
         // mon will land in (`SendMonToPC`'s own search, done here so the
         // sentence and the placement name the same box).
+        if let Some(draft)=&self.studio_scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
+        b.marowak_event = marowak_event;
+        b.ghost_concealed = ghost_concealed;
+        b.ghost_battle = marowak_event || ghost_concealed || self.story_battle == Some("marowak_calmed");
+        if ghost_concealed { b.message = vec!["A GHOST appeared!".into()]; }
+        if revealed_spirit { b.begin_ghost_reveal(); }
+        b.enemy.held_item = self.pending_wild_held.take();
+        b.enemy.modern_fateful_encounter = std::mem::take(&mut self.pending_wild_event);
         b.caught_new_dex = !self.dex_caught.iter().any(|d| d == species);
         self.pending_catch_box = None;
         if self.party.len() >= 6 {
@@ -31499,7 +32536,7 @@ money: 3000,
         // knew). M1011 measured the rule on the ROM's own KAKUNA L9 (wild,
         // Pattern Bush: a single HARDEN) — the raw learnset tail this used to
         // take handed out two.
-        let growth = firered_data::Growth::load();
+        let growth = self.pokedex.growth();
         let learned = growth.initial_moveset_at_level(species, level);
         let tail: Vec<String> = learned.iter().map(|m| (*m).to_string()).collect();
         if !tail.is_empty() {
@@ -31516,7 +32553,7 @@ money: 3000,
         // chamber's letter pool (GenerateUnownPersonalityByLetter).
         b.badges = self.badge_boosts();
         b.terrain = self.battle_terrain(None).id();
-        if species == "UNOWN" {
+        if species == "UNOWN" && !revealed_spirit {
             if let Some(chamber) = firered_data::unown::chamber_of_map(self.map.name()) {
                 let personality =
                     firered_data::unown::roll_unown_personality(chamber, &mut self.rng);
@@ -31527,6 +32564,7 @@ money: 3000,
                 b.anim_on = self.battle_anim;
                 b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
                 self.stamp_battle_loss_context(&mut b);
+                b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
                 self.battle = Some(b);
                 return;
             }
@@ -31538,10 +32576,12 @@ money: 3000,
         // Random32 — because the Wurmple split reads the upper half.
         // Wild mons are OT_ID_PLAYER_ID, so the shiny check
         // (GET_SHINY_VALUE < SHINY_ODDS) is live against the trainer id.
-        let want_nature = self.rng.next(25);
+        let want_nature = if revealed_spirit { 12 } else { self.rng.next(25) }; // Serious
+        let ratio = self.pokedex.species(species).map_or(255, |s| s.gender_ratio);
+        let require_female = revealed_spirit && ratio > 0 && ratio < 255;
         let personality = loop {
             let p = (self.rng.next(0x1_0000) << 16) | self.rng.next(0x1_0000);
-            if p % 25 == want_nature {
+            if p % 25 == want_nature && (!require_female || (p as u8) < ratio) {
                 break p;
             }
         };
@@ -31552,6 +32592,7 @@ money: 3000,
         b.anim_on = self.battle_anim;
         b.enemy_already_caught = self.dex_caught.iter().any(|s| *s == species);
         self.stamp_battle_loss_context(&mut b);
+        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
         self.battle = Some(b);
     }
 
@@ -31601,7 +32642,7 @@ money: 3000,
         status: Option<firered_data::StatusCondition>,
         personality: Option<u32>,
     ) -> firered_data::Mon {
-        let growth = firered_data::Growth::load();
+        let growth = dex.growth();
         let learned: Vec<&str> =
             growth.initial_moveset_at_level(species, firered_data::roamer::ROAMER_LEVEL);
         let mut mon = firered_data::Mon::new_with_ivs(
@@ -31654,6 +32695,7 @@ money: 3000,
         b.terrain = self.battle_terrain(None).id();
         self.roamer_battle = true;
         self.stamp_battle_loss_context(&mut b);
+        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
         self.battle = Some(b);
     }
 
@@ -31825,6 +32867,14 @@ money: 3000,
                     .get(sa.npc)
                     .map(|n| n.script.clone())
                     .unwrap_or_default();
+                let authored = firered_data::object_scripts::is_authored(&root)
+                    || self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&root));
+                if authored {
+                    // Set before execution: the script may remove its owner.
+                    if let Some(npc)=self.npcs.get_mut(sa.npc){npc.sight_contact=true;}
+                    if self.start_object_script(&root,Some(sa.npc)){return true;}
+                    if let Some(npc)=self.npcs.get_mut(sa.npc){npc.sight_contact=false;}
+                }
                 self.sight_battle_end =
                     Self::object_event_script(&root).map(|e| (root.clone(), e, Some(sa.npc)));
                 self.start_trainer_battle(&tid);
@@ -32128,7 +33178,8 @@ money: 3000,
             .events
             .coord_events
             .iter()
-            .filter(|c| c.x == x && c.y == y)
+            .filter(|c| c.x == x && c.y == y
+                && (c.elevation == 0 || c.elevation == i32::from(self.map.elevation_at(x, y))))
             .cloned()
             .collect();
         let coord_active = self.script_run.is_none() && !self.script_lock;
@@ -32247,7 +33298,10 @@ money: 3000,
             self.enter_map(&d, *dx, *dy);
             return;
         }
-        if let Some(warp) = self.events.warp_at(x, y).cloned() {
+        // Scripted movement may cross a warp tile before its explicit warp
+        // command (e.g. Safari entry charges first, then walks to the gate).
+        // Automatic tile warps belong to unlocked player field input.
+        if let Some(warp) = self.events.warp_at(x, y).filter(|_| coord_active).cloned() {
             let beh = self.map.behavior_at(x, y);
             // Walk-into doors: cabin doors etc. are walkable tiles (col 0),
             // so stepping onto them fires the warp. Blocked door tiles fire
@@ -32388,6 +33442,11 @@ money: 3000,
         // Day-Care per-step chain (daycare.c ShouldEggHatch): steps, egg
         // production, party-egg hatching.
         self.daycare_step_tick();
+        self.resort_gorgeous_step_tick();
+        if self.map.name() == "BirthIsland_Exterior" {
+            let steps = self.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER");
+            self.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER", crate::deoxys_puzzle::completed_step(steps));
+        }
 
         // Lifetime steps: the renewable hidden-item counter fires every
         // 1500 steps (renewable_hidden_items.c), re-rolling the cleared
@@ -33623,7 +34682,7 @@ money: 3000,
     /// pad-driven is dead — the box walkaway is the one thing *before* the gate
     /// (`FieldInput_HandleCancelSignpost`).
     fn field_controls_locked(&self) -> bool {
-        self.script_lock || self.boulder_push.is_some()
+        self.script_lock || self.map_callback_active || !self.pending_map_callbacks.is_empty() || self.boulder_push.is_some()
     }
 
     /// The player's own scripted walk, if one is in flight: the executor's lerp
@@ -33776,7 +34835,11 @@ money: 3000,
                     if px < 0 || px >= SCREEN_W {
                         continue;
                     }
-                    let c = pal[ci as usize];
+                    let mut c = pal[ci as usize];
+                    if let Some(effect)=self.deoxys_shatter.as_ref().filter(|s|s.frame>=crate::deoxys_puzzle::Shatter::BURST) {
+                        let coeff=16u8.saturating_sub(((effect.frame-crate::deoxys_puzzle::Shatter::BURST)/2) as u8);
+                        c.r=crate::fade::blend5(c.r,31,coeff);c.g=crate::fade::blend5(c.g,31,coeff);c.b=crate::fade::blend5(c.b,31,coeff);
+                    }
                     if c.a == 0 {
                         continue;
                     }
@@ -34321,7 +35384,7 @@ money: 3000,
     /// (`player_hidden`), exactly as before.
     fn draw_field_sprites(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32) {
         let cam_y_rank = cam_y;
-        let player_hidden = self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
+        let player_hidden = self.player_script_hidden || self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
         for sprite in self.field_sprite_order(cam_y_rank).into_iter().rev() {
             match sprite {
                 FieldSprite::Player => {
@@ -34409,7 +35472,7 @@ money: 3000,
         }
     }
 
-    /// Draw an NPC's sprite with the same 16x32 frame layout as the player.
+    /// Bottom-align the NPC frame and center it on its 16px event tile.
     fn draw_actor(
         &self,
         fb: &mut FrameBuffer,
@@ -34422,7 +35485,7 @@ money: 3000,
         cam_y: i32,
     ) {
         let (fw, fh) = sheet.frame_size();
-        let screen_x = wx.round() as i32 - cam_x;
+        let screen_x = wx.round() as i32 - cam_x + (MT - fw as i32) / 2;
         let screen_y = wy.round() as i32 - cam_y - sheet.lift();
         for fy in 0..fh {
             let py = screen_y + fy as i32;
@@ -34559,7 +35622,7 @@ money: 3000,
         // The mon (`SpriteCB_FieldMoveMon*`'s sprite->x, screen coordinates):
         // its 64x64 front picture, from the party member's species.
         if let Some(mon) = self.party.get(e.mon) {
-            if let Some(art) = firered_data::icons::IconDb::shared().front_for(
+            if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons).front_for(
                 &mon.species,
                 mon.personality,
             ) {
@@ -34598,6 +35661,14 @@ money: 3000,
         if npc.hidden {
             return;
         }
+        let custom=self.studio_npc_assets.as_ref().map_or_else(
+            ||firered_data::studio_graphics::has_npc(&npc.sprite_name),
+            |assets|assets.npc_is_custom(&npc.sprite_name));
+        if self.map.name()=="BirthIsland_Exterior" && npc.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK") && npc.sprite_name=="meteorite" && !custom {
+            let sheet=crate::deoxys_puzzle::sheet(self.vars.get("VAR_DEOXYS_INTERACTION_NUM"));
+            self.draw_actor(fb,sheet,0,false,npc.px,npc.py+npc.jump_z as f32,cam_x,cam_y);
+            return;
+        }
         let Some((_, sheet)) = self.sprites.iter().find(|(name, _)| *name == npc.sprite_name) else {
             return;
         };
@@ -34615,6 +35686,11 @@ money: 3000,
     /// ([`Self::npc_frame`]), the still-only sheets, and the bow's own beats.
     fn npc_sheet_frame(&self, npc: &Npc, sheet: &firered_data::SpriteSheet) -> (usize, bool) {
         let (mut frame, mut hflip) = self.npc_frame(npc);
+        if npc.sprite_name=="deoxys_n" && sheet.frames()==2 && !self.studio_npc_assets.as_ref().map_or_else(||firered_data::studio_graphics::has_npc("deoxys_n"),|a|a.npc_is_custom("deoxys_n")) {
+            // Original nine-picture table reuses the two source images.
+            return (usize::from(matches!(frame,4|6|8)),false);
+        }
+
         // Sheets that only carry facing stills (three or four images: the
         // nurse, the leaders) play those for a step too. The ROM's own pic
         // tables send every walk picture to the still the sheet holds
@@ -34763,7 +35839,7 @@ money: 3000,
             &self.pc_boxes,
             self.pc_box_cursor,
             &self.pc_items,
-            &self.icons,
+            self.pokedex.preview_icons_ref().unwrap_or(&self.icons),
             &pc_selector(self),
         );
         // Its own turn-on sits over what it drew (M654): the fade dims the
@@ -34815,7 +35891,12 @@ money: 3000,
         // (2,15) — 208x32 px at (16,120) — and `DrawDialogueFrame` builds the
         // 6-tile-tall frame around it (`draw_field_message_frame`), as a grey
         // signpost plaque when the message came off a sign.
-        draw_field_message_frame(fb, self.msg_signpost);
+        let style=crate::studio_ui::dialogue(self.msg_signpost);
+        let palette=style.map(|s|s.palette()).unwrap_or(firered_data::text_codes::WINDOW_PALETTE);
+        let origin_y=style.map_or(112,|s|s.y);
+        if !style.is_some_and(|s|s.draw_frame(fb)) {
+            draw_field_message_frame_at(fb,self.msg_signpost,origin_y,style.map(|_|&palette));
+        }
 
         // The colours an NPC line opens with (`AddTextPrinterDiffStyle`,
         // new_menu_helpers.c:422-437): the speaker's colour, a WHITE
@@ -34825,7 +35906,7 @@ money: 3000,
             firered_data::text_codes::color::WHITE,
             firered_data::text_codes::color::LIGHT_GRAY,
         );
-        let (win_x, win_y) = (16i32, 120i32);
+        let (win_x, win_y) = (16i32, origin_y+8);
         let win_w = 26 * 8;
         let win_h = 4 * 8;
         let mut win = TextWindow::new(win_w, win_h, base_bg);
@@ -34971,7 +36052,7 @@ money: 3000,
         // window's own palette (`stdpal_0.pal`, `WINDOW_PALETTE`).
         for wy in 0..win_h {
             for wx in 0..win_w {
-                let v = firered_data::text_codes::text_color_rgb(win.at(wx, wy));
+                let v = palette[(win.at(wx, wy)&15) as usize];
                 fb.set_pixel(
                     (wx as i32 + win_x) as u32,
                     (wy as i32 + win_y) as u32,
@@ -34985,7 +36066,7 @@ money: 3000,
         // stopped on.
         if d.printer_waits_with_arrow() && !d.cursor_hidden {
             let (px, py) = arrow_pen.unwrap_or((0, 1));
-            draw_down_arrow(fb, px + win_x, py + win_y, d.wait_frames);
+            draw_down_arrow_palette(fb, px + win_x, py + win_y, d.wait_frames,&palette);
         }
 
         // YES/NO prompt (decomp DisplayYesNoMenuDefaultYes): the option row
@@ -34993,7 +36074,7 @@ money: 3000,
         if let Some(choice) = &d.choice {
             if d.awaiting_choice() {
                 let labels: Vec<&str> = choice.iter().map(|s| s.as_str()).collect();
-                draw_yes_no_window(fb, &labels, d.cursor);
+                draw_yes_no_window_at(fb, &labels, d.cursor,style.map_or(72,|s|s.choice_y()));
             }
         }
     }
@@ -35107,6 +36188,47 @@ mod tests {
         g.bag = firered_data::Bag::starter();
         g.teleport(x, y);
         g
+    }
+
+    #[test]
+    fn wide_biker_frames_render_complete_and_centered() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g = game_on("Route16", 10, 10);
+        let sheet = SpriteSheet::native_npc("biker").unwrap();
+        assert_eq!(sheet.frame_size(), (32, 32));
+        assert_eq!(sheet.frames(), 10);
+        let raw = include_bytes!("../../../assets/sprites/biker.bin");
+        let background = Rgba::rgb(1, 2, 3);
+        // All native poses, both facing transforms, and camera offsets. The
+        // expected pixels come directly from the unsliced 320px source strip.
+        for frame in 0..10 {
+            for flip in [false, true] {
+                let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), background);
+                g.draw_actor(&mut fb, &sheet, frame, flip, 96.0, 80.0, 16, 8);
+                for y in 0..160 {
+                    for x in 0..240 {
+                        let expected = if (72..104).contains(&x) && (56..88).contains(&y) {
+                            let fx = if flip { 31 - (x - 72) } else { x - 72 };
+                            let offset = ((y - 56) * 320 + frame * 32 + fx) * 4;
+                            if raw[offset + 3] == 0 { background }
+                            else { Rgba::rgb(raw[offset], raw[offset + 1], raw[offset + 2]) }
+                        } else { background };
+                        let got = fb.get_pixel(x as u32, y as u32).unwrap();
+                        assert_eq!((got.r, got.g, got.b), (expected.r, expected.g, expected.b),
+                            "frame {frame}, flip {flip}, pixel {x},{y}");
+                    }
+                }
+            }
+        }
+        assert_eq!(SpriteSheet::native_npc("woman_1").unwrap().frame_size(), (16, 32));
+        if let Ok(path) = std::env::var("FIRERED_BIKER_CAPTURE") {
+            let npc = g.npcs.iter().find(|n| n.sprite_name == "biker").unwrap();
+            g.teleport(npc.px as i32 / MT, npc.py as i32 / MT + 2);
+            let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), background);
+            g.draw(&mut fb);
+            fb.save_png(std::path::Path::new(&path)).unwrap();
+        }
+
     }
 
     /// A pristine new game at `(x, y)` — no intro flags, empty names — for
@@ -35388,6 +36510,206 @@ mod tests {
     /// `tools/mgba/card_probe.lua`), whose save carries AAAAAAA / 11291 /
     /// 3000 yen / 0:01 — the same fixture the harness uses, so the screen is
     /// 0-diff against it.
+    #[test]
+    fn native_photo_printer_charges_once_and_preserves_photo_when_declined_or_poor() {
+        for choice in 0..6 {
+            let mut g=game_on("CeladonCity_GameCorner",16,13);g.money=if choice==5 {49}else{100};
+            g.party=vec![Mon::new(&g.pokedex,"PIKACHU",20,&["THUNDER_SHOCK"])];
+            let previous=Some(vec![("BULBASAUR".into(),42,false)]);g.trainer_card_photo=previous.clone();
+            g.actor.set_facing(Direction::Right);press(&mut g,GbButton::A);assert!(g.script_run.is_some(),"printer native trigger");
+            let mut picked=false;let mut declined=false;let mut flashed=false;
+            for _ in 0..2400 {
+                if g.fade_color==(1.0,1.0,1.0)&&g.fade_level>0.0 {flashed=true;}
+                if g.script_run.is_none()&&g.dialogue.is_none(){break;}
+                if choice==4&&!declined&&g.dialogue.as_ref().is_some_and(|d|d.awaiting_choice()) {
+                    press(&mut g,GbButton::B);declined=true;
+                } else if g.multichoice.is_some()&&!picked {
+                    assert!(choice<4);
+                    for _ in 0..choice {press(&mut g,GbButton::Down);}
+                    press(&mut g,GbButton::B);assert!(g.multichoice.is_some(),"printer tint menu ignores B");
+                    press(&mut g,GbButton::A);picked=true;
+                } else if g.dialogue.is_some() {press(&mut g,GbButton::A);}
+                else {g.update(&InputState::new());}
+            }
+            assert!(g.script_run.is_none());assert!(!g.script_lock);assert!(g.screen_fade.is_none());assert_eq!(g.fade_level,0.0);
+            if choice<4 {
+                assert!(picked);assert!(flashed);assert_eq!(g.money,50);
+                assert_eq!(g.vars.get("VAR_TRAINER_CARD_MON_ICON_TINT_IDX"),choice);
+                assert_eq!(g.trainer_card_photo.as_ref().unwrap()[0].0,"PIKACHU");
+            }else{
+                assert!(!picked);assert!(!flashed);assert_eq!(g.money,if choice==5 {49}else{100});
+                assert_eq!(g.trainer_card_photo,previous);
+            }
+        }
+    }
+
+    #[test]
+    fn photo_flash_uses_fast_white_fade_and_cleans_up() {
+        let mut g=game_on("CeladonCity_GameCorner",16,13);assert!(g.run_field_effect("FLDEFF_PHOTO_FLASH"));
+        assert_eq!(g.fade_color,(1.0,1.0,1.0));assert_eq!(g.fade_level,15.0/16.0);
+        for y in [13,11,9,7,5,3,1,0] {g.tick_screen_fade();assert_eq!(g.fade_level,y as f32/16.0);}
+        assert!(g.screen_fade.is_none());
+    }
+
+    #[test]
+    fn trainer_card_photo_preserves_printed_party_forms_eggs_and_tint() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g=game_on("FourIsland_House2",4,5);
+        let mut unown=Mon::new(&g.pokedex,"UNOWN",20,&["HIDDEN_POWER"]);unown.personality=0x03000000;
+        let mut egg=Mon::new(&g.pokedex,"PIKACHU",5,&["GROWL"]);egg.is_egg=true;
+        g.party=vec![Mon::new(&g.pokedex,"BULBASAUR",5,&["TACKLE"]),unown,egg];
+        let mut images=Vec::new();
+        for tint in 0..4 {
+            g.vars.set("VAR_0x8004",tint);g.vars.set("VAR_RESULT",73);
+            g.run_stmt_stub("special",vec!["UpdateTrainerCardPhotoIcons"]);
+            assert_eq!(g.vars.get("VAR_RESULT"),73);assert_eq!(g.vars.get("VAR_TRAINER_CARD_MON_ICON_2"),30024);
+            assert_eq!(g.vars.get("VAR_TRAINER_CARD_MON_ICON_4"),0);
+            let saved=g.to_save();g.party.clear();g.load_save(&saved);let photo=g.trainer_card_photo.clone().unwrap();
+            assert_eq!(photo.len(),3);assert!(photo[2].2);assert_eq!(photo[1].1,0x03000000);
+            let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));
+            crate::battle::draw_trainer_card_back(&mut fb,"RED",false,[1,2,4],&g.game_stats);
+            crate::battle::draw_trainer_card_photo(&mut fb,&photo,tint,&g.icons);
+            if let Ok(dir)=std::env::var("FIRERED_CARD_CAPTURE"){std::fs::create_dir_all(&dir).unwrap();fb.save_png(&std::path::Path::new(&dir).join(format!("photo-{tint}.png"))).unwrap();}
+            images.push(fb.data);
+        }
+        for i in 0..4 {for j in i+1..4 {assert_ne!(images[i],images[j]);}}
+        g.party.clear();g.run_stmt_stub("special",vec!["UpdateTrainerCardPhotoIcons"]);
+        assert_eq!(g.trainer_card_photo,Some(vec![]));assert_eq!(g.vars.get("VAR_TRAINER_CARD_MON_ICON_1"),0);
+        let mut legacy=serde_json::to_value(g.to_save()).unwrap();legacy.as_object_mut().unwrap().remove("trainer_card_photo");
+        let legacy:SaveState=serde_json::from_value(legacy).unwrap();assert!(legacy.trainer_card_photo.is_none());
+    }
+
+    #[test]
+    fn trainer_card_control_positions_move_only_selected_components() {
+        use firered_data::trainer_card_gen as card;
+        let unpack=|raw:&[u8]|raw.chunks_exact(2).map(|b|u16::from_le_bytes([b[0],b[1]])).collect::<Vec<_>>();
+        let mut value=serde_json::json!({"enabled":true,"card_maps":{"background":unpack(card::CARD_BG),"front":unpack(card::CARD_FRONT),"back":unpack(card::CARD_BACK)},"card_positions":{"front_name":{"x":10,"y":20},"front_portrait":{"x":140,"y":50}}});
+        let layout=crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap();
+        let frame=||FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));let mut old=frame();let mut new=frame();
+        crate::battle::draw_trainer_card(&mut old,"RED",123,3000,1,2,5,true,false,0,&[],0);
+        crate::battle::draw_trainer_card_with_layout(&mut new,"RED",123,3000,1,2,5,true,false,0,&[],0,None,Some(&layout));
+        let mut changed=0;
+        for y in 0..160 {for x in 0..240 {if old.get_pixel(x,y)!=new.get_pixel(x,y){changed+=1;assert!([(28,37,120,16),(10,20,120,16),(165,44,64,64),(140,50,64,64)].iter().any(|&(xx,yy,w,h)|x>=xx&&x<xx+w&&y>=yy&&y<yy+h),"unrelated card pixel {x},{y}");}}}
+        assert!(changed>100);
+        for point in [serde_json::json!({"x":177,"y":0}),serde_json::json!({"x":0,"y":97}),serde_json::json!({"x":true,"y":0})]{value["card_positions"]["front_portrait"]=point;assert!(crate::studio_ui::CardLayout::from_json(&value.to_string()).is_err());}
+    }
+
+    #[test]
+    fn trainer_card_layout_draft_changes_only_local_game_and_can_disable() {
+        use firered_data::trainer_card_gen as card;
+        let unpack=|raw:&[u8]|raw.chunks_exact(2).map(|b|u16::from_le_bytes([b[0],b[1]])).collect::<Vec<_>>();
+        let mut value=serde_json::json!({"enabled":true,"card_maps":{"background":unpack(card::CARD_BG),"front":unpack(card::CARD_FRONT),"back":unpack(card::CARD_BACK)}});
+        value["card_maps"]["front"][0]=serde_json::json!(1028);
+        let mut g=game_on("PalletTown",8,9);g.menu=Some(crate::battle::StartMenu::new(1,true));g.menu.as_mut().unwrap().state=crate::battle::MenuState::Player;
+        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));g.draw(&mut fb);let original=fb.data.clone();
+        g.studio_card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_ne!(fb.data,original);
+        value["enabled"]=serde_json::json!(false);
+        g.studio_card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_eq!(fb.data,original);
+        g.studio_card_layout=None;g.draw(&mut fb);assert_eq!(fb.data,original);
+        for entry in [serde_json::json!(192),serde_json::json!(20480),serde_json::json!(-1),serde_json::json!(true)] {
+            value["card_maps"]["front"][0]=entry;assert!(crate::studio_ui::CardLayout::from_json(&value.to_string()).is_err());
+        }
+    }
+
+    #[test]
+    fn trainer_card_tiles_preserve_native_palettes_and_flips() {
+        use firered_data::trainer_card_gen as card;
+        let pixels:Vec<u8>=(0..128*96).map(|i|{let x=i%128;let y=i/128;let tile=y/8*16+x/8;let byte=card::CARD_TILES[tile*32+y%8*4+x%8/2];if x%2==0 {byte>>4}else{byte&15}}).collect();
+        let mut bundles=Vec::new();
+        for (variant,name) in ["BLUE","GREEN","BRONZE","SILVER","GOLD","FEMALE"].iter().enumerate() {
+            for bank in 0..3 {
+                if variant==5&&bank!=1 {continue;}
+                let offset=if variant==5 {240}else{variant*48+bank*16};
+                let palette:Vec<String>=card::CARD_PALETTES[offset..offset+16].iter().map(|c|format!("#{:02X}{:02X}{:02X}",c[0],c[1],c[2])).collect();
+                bundles.push(serde_json::json!({"id":format!("card_{variant}_{bank}"),"palette":palette,"sprites":[{"id":"tiles","width":128,"height":96,"frames":[pixels],"resource":{"kind":"trainer_card_tiles","target":format!("{name}_{bank}")}}]}));
+            }
+        }
+        let library=serde_json::json!({"tilesets":bundles});
+        let assets=firered_data::studio_graphics::PreviewSprites::from_json(&library.to_string()).unwrap();
+        let frame=||FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(23,34,45));
+        for female in [false,true] {for stars in 0..5 {
+            let mut original=frame();let mut edited=frame();
+            crate::battle::draw_trainer_card(&mut original,"RED",123,500,1,2,5,true,female,stars,&[],0);
+            crate::battle::draw_trainer_card_with_assets(&mut edited,"RED",123,500,1,2,5,true,female,stars,&[],0,Some(&assets));
+            assert_eq!(original.data,edited.data,"native sheet copy {female} {stars}");
+        }}
+        for female in [false,true] {
+            let mut original=frame();let mut edited=frame();let stats=firered_data::game_stats::GameStats::default();
+            crate::battle::draw_trainer_card_back(&mut original,"RED",female,[0;3],&stats);
+            crate::battle::draw_trainer_card_back_with_assets(&mut edited,"RED",female,[0;3],&stats,Some(&assets));
+            assert_eq!(original.data,edited.data,"native back sheet copy");
+        }
+        let mut changed=library.clone();changed["tilesets"][0]["palette"]=serde_json::json!(["#000000","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF","#FF00FF"]);
+        let changed=firered_data::studio_graphics::PreviewSprites::from_json(&changed.to_string()).unwrap();
+        let mut original=frame();let mut edited=frame();
+        crate::battle::draw_trainer_card(&mut original,"RED",123,500,1,2,5,true,false,0,&[],0);
+        crate::battle::draw_trainer_card_with_assets(&mut edited,"RED",123,500,1,2,5,true,false,0,&[],0,Some(&changed));
+        assert_ne!(original.data,edited.data,"bound palette edits change real card chrome");
+    }
+
+    #[test]
+    fn trainer_card_sticker_draft_replaces_only_earned_slot_and_removal_restores_original() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g=game_on("FourIsland_House2",4,5);g.vars.set("VAR_HOF_BRAG_STATE",1);g.vars.set("VAR_EGG_BRAG_STATE",2);
+        press(&mut g,GbButton::Start);menu_cursor_to(&mut g,"PLAYER");press(&mut g,GbButton::A);press(&mut g,GbButton::A);
+        let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));g.draw(&mut fb);let original=fb.data.clone();
+        let value=serde_json::json!({"tilesets":[{"id":"card","palette":["#000000","#FF00FF","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000"],"sprites":[{"id":"sticker","width":16,"height":16,"resource":{"kind":"trainer_card_sticker","target":"HOF_1"},"frames":[vec![1;256]]}]}]});
+        let make=|v:&serde_json::Value|std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&v.to_string()).unwrap());
+        g.studio_card_assets=Some(make(&value));g.draw(&mut fb);assert_eq!(fb.get_pixel(16,16),Some(Rgba::rgb(255,0,255)));
+        for y in 0..160 {for x in 0..240 {if !(16..32).contains(&x)||!(16..32).contains(&y){let o=(y*240+x)*4;assert_eq!(&fb.data[o..o+4],&original[o..o+4]);}}}
+        g.studio_card_assets=Some(make(&serde_json::json!({"tilesets":[]})));g.draw(&mut fb);assert_eq!(fb.data,original);
+        let mut invalid=value.clone();invalid["tilesets"][0]["sprites"][0]["resource"]["target"]=serde_json::json!("HOF_5");assert!(firered_data::studio_graphics::PreviewSprites::from_json(&invalid.to_string()).is_err());
+        assert!(firered_data::studio_graphics::image("trainer_card_sticker","HOF_1",0).is_none());
+    }
+
+    #[test]
+    fn trainer_card_preview_empty_name_matches_front_default() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let stats=firered_data::game_stats::GameStats::new();
+        let render=|name:&str| {
+            let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));
+            crate::battle::draw_trainer_card_back(&mut fb,name,false,[1,2,4],&stats);fb.data
+        };
+        assert_eq!(render(""),render("RED"));assert_ne!(render("BLUE"),render("RED"));
+    }
+
+    #[test]
+    fn trainer_card_back_flips_and_renders_saved_sticker_tiers() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut g=game_on("FourIsland_House2",4,5);g.player_name="RED".into();
+        g.game_stats.set("GAME_STAT_FIRST_HOF_PLAY_TIME",(23<<16)|(45<<8)|12);
+        g.game_stats.set("GAME_STAT_LINK_BATTLE_WINS",12);g.game_stats.set("GAME_STAT_LINK_BATTLE_LOSSES",3);
+        g.game_stats.set("GAME_STAT_POKEMON_TRADES",25);g.game_stats.set("GAME_STAT_BERRY_CRUSH_POINTS",120);
+        g.game_stats.set("GAME_STAT_NUM_UNION_ROOM_BATTLES",7);
+        for tier in 0..=4 {
+            for id in ["VAR_HOF_BRAG_STATE","VAR_EGG_BRAG_STATE","VAR_LINK_WIN_BRAG_STATE"] {g.vars.set(id,tier);}
+            let saved=g.to_save();g.load_save(&saved);
+            press(&mut g,GbButton::Start);menu_cursor_to(&mut g,"PLAYER");press(&mut g,GbButton::A);
+            assert!(!g.menu.as_ref().unwrap().trainer_card_back);
+            press(&mut g,GbButton::A);assert!(g.menu.as_ref().unwrap().trainer_card_back);
+            let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));g.draw(&mut fb);
+            if tier>0 {
+                let palette=firered_data::trainer_card_gen::CARD_STICKER_PALETTES[(tier-1) as usize];
+                // All three original motifs must contribute opaque palette pixels.
+                for kind in 0..3 {
+                    let mut found=0;
+                    for y in 0..16 {for x in 0..16 {
+                        let tile=kind*4+(y/8)*2+x/8;let b=firered_data::trainer_card_gen::CARD_STICKERS[tile*32+(y%8)*4+(x%8)/2];
+                        let color=if x%2==0 {b>>4}else{b&15};if color==0 {continue;}
+                        let c=fb.get_pixel((16+kind*24+x) as u32,(16+y) as u32).unwrap();let o=color as usize*3;
+                        assert_eq!((c.r,c.g,c.b),(palette[o],palette[o+1],palette[o+2]));found+=1;
+                    }}
+                    assert!(found>0);
+                }
+            }
+            if let Ok(dir)=std::env::var("FIRERED_CARD_CAPTURE"){std::fs::create_dir_all(&dir).unwrap();fb.save_png(&std::path::Path::new(&dir).join(format!("back-{tier}.png"))).unwrap();}
+            press(&mut g,GbButton::B);assert!(!g.menu.as_ref().unwrap().trainer_card_back);
+            press(&mut g,GbButton::A);press(&mut g,GbButton::A);
+            assert!(matches!(g.menu.as_ref().unwrap().state,crate::battle::MenuState::Root));assert!(!g.menu.as_ref().unwrap().trainer_card_back);
+            press(&mut g,GbButton::B);
+        }
+    }
+
     #[test]
     fn the_trainer_card_draws_the_rom_chrome() {
         use dotzuki_engine::render_config::RenderConfig;
@@ -37263,6 +38585,9 @@ mod tests {
             .iter()
             .position(|i| *i == item)
             .unwrap_or_else(|| panic!("start menu has no {item} row"));
+        let idx = crate::studio_ui::start_menu().map_or(idx, |s| s.entries()
+            .position(|e| e.action_index() == idx)
+            .unwrap_or_else(|| panic!("start menu hides {item}")));
         // Absolute, not relative: walk to the top first (the cursor
         // saturates), so a leftover press can't shift the target row.
         for _ in 0..crate::battle::StartMenu::ROOT_ITEMS.len() {
@@ -37970,7 +39295,7 @@ mod tests {
             doubles.len(),
             4,
             "both pairs cry as they are released: {:?}",
-            g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+            g.sfx.recent().iter().map(|e| (e.name.as_ref(), e.cry_mode)).collect::<Vec<_>>()
         );
         // The player's pair pans −25, the foes' +25 (the singles send-out's
         // own signs).
@@ -37995,7 +39320,7 @@ mod tests {
             second.len(),
             4,
             "each released mon's own cry follows: {:?}",
-            g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+            g.sfx.recent().iter().map(|e| (e.name.as_ref(), e.cry_mode)).collect::<Vec<_>>()
         );
         assert!(second.iter().all(|(n, _)| n == "CHARMANDER" || n == "RATTATA"
             || n == "NIDORAN_M" || n == "NIDORAN_F"));
@@ -40301,7 +41626,7 @@ mod tests {
                         .iter()
                         .any(|e| e.name == "RATTATA" && e.cry_mode == Some("normal")),
                     "the mon page's own cry: {:?}",
-                    g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+                    g.sfx.recent().iter().map(|e| (e.name.as_ref(), e.cry_mode)).collect::<Vec<_>>()
                 );
                 // The registration variant's control band: `{A}NEXT` alone —
                 // no `{START}CRY` label at the left.
@@ -42863,7 +44188,7 @@ mod tests {
                 .iter()
                 .rev()
                 .take((sfx.total() - before) as usize)
-                .map(|e| e.name)
+                .map(|e| e.name.as_ref())
                 .collect();
             if new.contains(&"SE_BALL_OPEN") {
                 open_cues.push(i + 1);
@@ -42990,20 +44315,20 @@ mod tests {
             input: &InputState,
             pname: &mut String,
             rname: &mut String,
-            fired: &mut Vec<(&'static str, u32)>,
+            fired: &mut Vec<(String, u32)>,
         ) {
             sfx.frame_tick();
             scene.update(input, 1, sfx, pname, rname);
             let frame = sfx.frame();
             for n in sfx.names_on(frame) {
-                fired.push((n, frame));
+                fired.push((n.to_string(), frame));
             }
         }
         let mut scene = IntroScene::new();
         let mut sfx = crate::sfx::SfxBus::new();
         let mut sfx = crate::sfx::SfxBus::new();
         let (mut pname, mut rname) = (String::new(), String::new());
-        let mut fired: Vec<(&'static str, u32)> = Vec::new();
+        let mut fired: Vec<(String, u32)> = Vec::new();
         let mut idle = InputState::new();
         let mut press = InputState::new();
         press.begin_frame();
@@ -43023,7 +44348,7 @@ mod tests {
                 step(&mut scene, &mut sfx, &mut idle, &mut pname, &mut rname, &mut fired);
             }
         }
-        let names: Vec<&'static str> = fired.iter().map(|(n, _)| *n).collect();
+        let names: Vec<&str> = fired.iter().map(|(n, _)| n.as_str()).collect();
         let at = |n: &str| fired.iter().find(|(name, _)| *name == n).map(|(_, f)| *f);
         assert_eq!(
             names.iter().filter(|n| **n == "SE_SELECT").count(),
@@ -44556,7 +45881,7 @@ mod tests {
 {MUS_OBTAIN_BADGE}{PAUSE 0xFE}{PAUSE 0x56}{RESUME_MUSIC}",
         ));
         press(&mut g, GbButton::A); // print the page: the codes run with it
-        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name).collect();
+        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name.as_ref()).collect();
         assert!(
             fired.contains(&"MUS_OBTAIN_BADGE"),
             "the badge fanfare comes off the text: {fired:?}"
@@ -48152,6 +49477,46 @@ mod tests {
     /// （`MapHeaderCheckScriptTable`，src/script.c:407-432），命中就跑、跑完
     /// 才把野外交回来；没命中（值不等/表尾）就不动。
     #[test]
+    fn studio_map_callback_overrides_dispatch_and_disable() {
+        fn configure(g:&mut FireRedGame,callbacks:serde_json::Value) {
+            let w=g.map.map_width();let h=g.map.map_height();
+            let blocks=(0..h).flat_map(|y|(0..w).map(move|x|(x,y))).map(|(x,y)|g.map.block_at(x as i32,y as i32)).collect::<Vec<_>>();
+            let layout:firered_data::maps::PreviewLayout=serde_json::from_value(serde_json::json!({
+                "width":w,"height":h,"blocks":blocks,"settings":{
+                    "callbacks":callbacks,"map_type":"MAP_TYPE_TOWN","battle_scene":"MAP_BATTLE_SCENE_NORMAL",
+                    "music":"MUS_NONE","default_music":"MUS_NONE","allow_running":true,"allow_cycling":true,"weather":0,"battle_weather":"none"
+                }
+            })).unwrap();
+            g.map=g.map.with_preview_layout(&layout).unwrap();
+        }
+        let mut g=game_on("PalletTown",8,8);
+        let script="Route16_NorthEntrance_1F_OnTransition";
+        g.set_flag("FLAG_GOT_BICYCLE");
+        for tag in ["on_transition","on_load","on_resume","on_return_to_field"] {
+            configure(&mut g,serde_json::json!({tag:script}));
+            g.vars.set("VAR_TEMP_1",0);g.set_flag("FLAG_SYS_ON_CYCLING_ROAD");
+            assert!(g.run_map_script_now("PalletTown",tag));
+            assert_eq!(g.var_value("VAR_TEMP_1"),1);assert!(!g.has_flag("FLAG_SYS_ON_CYCLING_ROAD"));
+            configure(&mut g,serde_json::json!({tag:null}));
+            g.vars.set("VAR_TEMP_1",0);
+            assert!(g.run_map_script_now("PalletTown",tag));assert_eq!(g.var_value("VAR_TEMP_1"),0);
+        }
+        for tag in ["on_frame","on_warp_into_map"] {
+            configure(&mut g,serde_json::json!({tag:[{"var":"VAR_TEMP_3","value":5,"script":script}]}));
+            g.vars.set("VAR_TEMP_3",4);g.vars.set("VAR_TEMP_1",0);
+            assert_eq!(g.run_configured_map_conditions(tag),Some(false));
+            g.vars.set("VAR_TEMP_3",5);
+            let result=if tag=="on_frame"{g.try_run_on_frame_map_script()}else{g.run_map_warp_into_table("PalletTown")};
+            assert!(result);assert_eq!(g.var_value("VAR_TEMP_1"),1);
+            configure(&mut g,serde_json::json!({tag:[]}));
+            assert_eq!(g.run_configured_map_conditions(tag),Some(false));
+        }
+        configure(&mut g,serde_json::json!({}));
+        assert!(g.map.instance_callback("on_transition").is_none());
+        assert_eq!(g.run_configured_map_conditions("on_frame"),None);
+    }
+
+    #[test]
     fn on_frame_table_rows_fire_on_the_var_match() {
         // One Island's own row: `VAR_MAP_SCENE_ONE_ISLAND_HARBOR == 2` is
         // "Bill just stepped off the ferry" — the scene walks the pair to the
@@ -48320,6 +49685,7 @@ mod tests {
         let spawned = |entry: (i32, i32), from_connection: bool| {
             let g = game_on("CeladonCity", entry.0, entry.1);
             let state = SpawnState {
+            vars: None,
                 defeated: &[],
                 picked: &[],
                 flags: &firered_data::flags::FlagSet::new(),
@@ -48332,7 +49698,7 @@ mod tests {
                 outdoor: true,
                 template_writes: &[],
             };
-            let (_, npcs, parked) = FireRedGame::spawn_npcs("CeladonCity", &g.events, &state);
+            let (_, npcs, parked) = FireRedGame::spawn_npcs("CeladonCity", &g.events, &state, None);
             let tree = npcs
                 .iter()
                 .any(|n| !n.hidden && n.is_cut_tree && n.tile() == (40, 35));
@@ -48624,7 +49990,7 @@ mod tests {
             .recent()
             .iter()
             .filter(|e| e.source == crate::sfx::SfxSource::PlayBgm)
-            .map(|e| e.name)
+            .map(|e| e.name.as_ref())
             .collect();
         assert!(
             played.contains(&"MUS_JIGGLYPUFF"),
@@ -49590,6 +50956,8 @@ mod tests {
             // `specialvar VAR_RESULT, HasAllMons` — handled in the
             // `specialvar` arm, listed here for the same audit.
             "HasAllMons",
+            "HasAllKantoMons",
+            "ShowDiploma",
             // M721: the signpost reading's own pair — real state now (the
             // walk-away cancel), not no-ops.
             "SetWalkingIntoSignVars",
@@ -49616,6 +50984,9 @@ mod tests {
             // inline (`exit_safari`, the flag/balls/steps triple), and both
             // the house's OnFrame rows and the engine's `TimesUp` chain
             // (`SafariZone_EventScript_Exit`) name it.
+            "SetIcefallCaveCrackedIceMetatiles",
+            "EnterSafariMode",
+            "IsThereRoomInAnyBoxForMorePokemon",
             "ExitSafariMode",
             // M1079: the Joyful Game Corner's whole tail — the Lostelle chain's
             // own two specials plus the link club five the Daddy's fourth-var
@@ -50042,6 +51413,51 @@ mod tests {
 
     /// M577：`StartLegendaryBattle` —— 超梦那条脚本真的开战，而且用的是传说战
     /// 的 BGM。
+    #[test]
+    fn marowak_service_native_script_returns_boolean_and_only_calms_on_win() {
+        for (scope, outcome) in [(false, crate::battle::BattleOutcome::Ran), (true, crate::battle::BattleOutcome::Ran), (true, crate::battle::BattleOutcome::Won), (true, crate::battle::BattleOutcome::Lost)] {
+            let mut g = game_on("PokemonTower_6F", 12, 16);
+            if scope { g.bag.add("SILPH_SCOPE", 1); }
+            let label = "PokemonTower_6F_EventScript_MarowakGhost";
+            g.script_run = Some(ScriptRun { label: label.into(), owner: None,
+                frames: vec![(label.into(), 0)], last_trainer: None,
+                wait: ScriptWait::None, delay: 0 });
+            for _ in 0..500 {
+                press(&mut g, GbButton::A);
+                if g.battle.is_some() { break; }
+            }
+            assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_TOWER_6F"), 0, "opening battle must not disable the event");
+            let b = g.battle.as_mut().expect("native special opens the ghost battle");
+            assert!(b.marowak_event && b.ghost_battle);
+            assert_eq!(b.ghost_concealed, !scope);
+            assert_eq!(b.enemy.species, "MAROWAK");
+            assert_eq!(b.enemy.level, 30);
+            if scope {
+                assert_eq!(b.enemy.ivs, [31;6]);
+                assert_eq!(b.enemy.personality % 25, 12);
+                assert!((b.enemy.personality as u8) < 127);
+            }
+            assert_eq!(g.dex_seen.iter().any(|name| name == "MAROWAK"), scope);
+            // Inject only the battle result to isolate script continuation;
+            // actual move/capture mechanics have separate battle tests.
+            if outcome == crate::battle::BattleOutcome::Lost {
+                b.player.hp = 0;
+            }
+            b.outcome = Some(outcome);
+            for _ in 0..800 {
+                press(&mut g, GbButton::A);
+                if g.battle.is_none() && g.script_run.is_none() && g.dialogue.is_none() && g.whiteout_blackout.is_none() && g.whiteout_text.is_none() { break; }
+            }
+            assert!(g.battle.is_none() && g.script_run.is_none());
+            let won = outcome == crate::battle::BattleOutcome::Won;
+            assert_eq!(g.vars.get("VAR_RESULT"), u16::from(!won));
+            assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_TOWER_6F"), u16::from(won));
+            if outcome == crate::battle::BattleOutcome::Ran { assert_eq!(g.actor.tile(), (12, 15), "native retreat movement"); }
+            if outcome == crate::battle::BattleOutcome::Lost { assert_ne!(g.map.name(), "PokemonTower_6F", "defeat whites out instead of resuming the event"); }
+            assert!(!g.script_lock);
+        }
+    }
+
     #[test]
     fn start_legendary_battle_really_starts_the_battle() {
         let mut g = game_on("CeruleanCave_B1F", 5, 6);
@@ -51078,7 +52494,7 @@ mod tests {
         assert!(
             g.sfx.recent().iter().any(|e| e.name == "SE_DING_DONG"),
             "the PA's chime (`playse SE_DING_DONG`): {:?}",
-            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+            g.sfx.recent().iter().map(|e| e.name.as_ref()).collect::<Vec<_>>()
         );
 
         // Page the PA out: the script warps the player into the house, whose
@@ -51322,9 +52738,11 @@ mod tests {
             coins: 200,
             daycare: None,
             last_heal: None,
+            last_heal_id: None,
             total_steps: 0,
             play_frames: 0,
             hall_of_fame: Vec::new(),
+            trainer_card_photo: None,
             dex_seen: Vec::new(),
             dex_caught: Vec::new(),
             story_flags: vec![],
@@ -51805,25 +53223,23 @@ mod tests {
     /// and gives the one-time POKé FLUTE.
     #[test]
     fn tower_ghost_scope_and_flute() {
-        // Without the scope: blocked, no battle, hint shown.
+        // Without the Scope the real ghost battle opens, and escape keeps
+        // the trigger armed and executes the native retreat movement.
         let mut g = game_on("PokemonTower_6F", 12, 15);
         step(&mut g, GbButton::Down, STEP);
-        assert!(g.battle.is_none(), "no battle without the Silph Scope");
-        // The block is the (now coord-trigger-driven) ghost's own box
-        // (`PokemonTower_6F_Text_BeGoneIntruders` scene, scripts.inc:4-30).
-        let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("SILPH SCOPE"), "hint about the scope: {text:?}");
-        assert_eq!(g.actor.tile(), (12, 15), "the ghost pushes the player back");
-        assert!(!g.story_flags.iter().any(|f| f == "marowak_calmed"));
+        for _ in 0..500 { press(&mut g, GbButton::A); if g.battle.is_some() { break; } }
+        assert!(g.battle.as_ref().unwrap().ghost_concealed);
+        g.battle.as_mut().unwrap().outcome = Some(crate::battle::BattleOutcome::Ran);
+        page_out(&mut g, 500);
+        assert_eq!(g.actor.tile(), (12, 15));
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_TOWER_6F"), 0);
         // With the scope: scripted wild battle vs Marowak Lv30.
         let mut g2 = game_on("PokemonTower_6F", 12, 15);
         g2.bag.add("SILPH_SCOPE", 1);
         step(&mut g2, GbButton::Down, STEP);
-        // The pending scripted battle is consumed at the next update's start.
-        let mut input = InputState::new();
-        input.begin_frame();
-        g2.update(&input);
+        for _ in 0..500 { press(&mut g2, GbButton::A); if g2.battle.is_some() { break; } }
         let b = g2.battle.as_ref().expect("ghost battle engages");
+        assert!(b.ghost_battle, "the revealed spirit still cannot be captured");
         assert_eq!(b.enemy.species, "MAROWAK");
         assert_eq!(b.enemy.level, 30);
         if let Some(b) = g2.battle.as_mut() {
@@ -51847,7 +53263,10 @@ mod tests {
             }
         }
         assert!(g2.battle.is_none(), "ghost battle must finish");
-        assert!(g2.story_flags.iter().any(|f| f == "marowak_calmed"));
+        assert_eq!(g2.battle_outcome, 1, "the real battle was won");
+        for _ in 0..800 { press(&mut g2, GbButton::A); if g2.script_run.is_none() && g2.dialogue.is_none() { break; } }
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_POKEMON_TOWER_6F"), 1);
+        assert!(!g2.script_lock);
         // 7F Mr. Fuji escorts you to the Volunteer Pokemon House: his own row
         // runs (M1042) — the thank-you box first, then the escort `warp`
         // (save/load persistence is asserted at the end).
@@ -53185,7 +54604,7 @@ mod tests {
         assert!(
             g.sfx.recent().iter().any(|e| e.name == "SE_LEDGE"),
             "PlayerJumpLedge plays it: {:?}",
-            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+            g.sfx.recent().iter().map(|e| e.name.as_ref()).collect::<Vec<_>>()
         );
         assert_eq!(g.actor.tile(), start, "no arrival yet");
         // Airborne: the buttons are dead, no legs, and the arc is up.
@@ -53829,8 +55248,8 @@ mod tests {
             ("GROWL".to_string(), 40),
         ];
         g.bag.add("BIG_MUSHROOM", 1);
-        press(&mut g, GbButton::Up); // face the MANIAC (7,5)
-        press(&mut g, GbButton::A);
+        // Exercise the legacy fallback directly; native NPC flow is tested below.
+        g.move_maniac_interact();
         assert!(g.dialogue.is_some(), "the intro box");
         until_choice(&mut g);
         // YES asks which member; the box closes onto the party page.
@@ -53896,7 +55315,7 @@ mod tests {
         g.menu = None;
         g.dialogue = None;
         let before = g.party[0].moves.clone();
-        press(&mut g, GbButton::A);
+        g.move_maniac_interact();
         assert_eq!(g.party[0].moves, before, "no mushroom, no relearn");
         let text = g
             .dialogue
@@ -53919,8 +55338,8 @@ mod tests {
             ("GROWL".to_string(), 40),
         ];
         g.bag.add("BIG_MUSHROOM", 1);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        // Exercise the legacy fallback directly; native NPC flow is tested below.
+        g.move_maniac_interact();
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
         for _ in 0..8 {
@@ -53977,8 +55396,8 @@ mod tests {
             ("RAGE".to_string(), 20),
         ];
         g.bag.add("BIG_MUSHROOM", 1);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        // Exercise the legacy fallback directly; native NPC flow is tested below.
+        g.move_maniac_interact();
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
         for _ in 0..8 {
@@ -55618,7 +57037,7 @@ mod tests {
                 .iter()
                 .any(|e| e.name.starts_with("MUS_ENCOUNTER_")),
             "an encounter theme played: {:?}",
-            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+            g.sfx.recent().iter().map(|e| e.name.as_ref()).collect::<Vec<_>>()
         );
     }
 
@@ -56013,7 +57432,7 @@ mod tests {
         // The itemfinder's box scan skips a spot whose flag is up (its own
         // `uncollected_hidden_item_at`), so the dig is silent now.
         assert!(
-            g.uncollected_hidden_item_at(10, 19).is_none(),
+            g.uncollected_hidden_item_at(10, 19, false).is_none(),
             "the spot is taken"
         );
 
@@ -56369,7 +57788,7 @@ mod tests {
     fn place_boulders_by_chain(g: &mut FireRedGame) {
         let npcs = {
             let state = g.spawn_state(g.actor.tile(), false);
-            FireRedGame::spawn_npcs(g.map.name(), &g.events, &state).1
+            FireRedGame::spawn_npcs(g.map.name(), &g.events, &state, None).1
         };
         g.npcs = npcs;
     }
@@ -59031,8 +60450,74 @@ mod tests {
         assert!(g2.bag.count("POKE_FLUTE") == 1, "flute not consumed");
     }
 
+    #[test]
+    fn native_lugia_capture_escape_and_legacy_save() {
+        for capture in [true,false] {
+            let mut g=game_on("NavelRock_Base",10,16);
+            g.party=vec![Mon::new(&g.pokedex,"CHARIZARD",100,&["GROWL"])];
+            g.bag=firered_data::Bag::default();g.bag.add("MASTER_BALL",1);
+            press(&mut g,GbButton::Up);press(&mut g,GbButton::A);
+            for _ in 0..2000 {idle_frames(&mut g,1);if g.battle.as_ref().is_some_and(|b|b.debug_phase()=="menu"){break;}if g.battle.is_some(){press(&mut g,GbButton::A);}}
+            assert_eq!(g.battle.as_ref().unwrap().debug_phase(),"menu");
+            assert!(g.battle.as_ref().unwrap().enemy.modern_fateful_encounter);
+            if capture {
+                press(&mut g,GbButton::Right);press(&mut g,GbButton::A);
+                assert_eq!(g.battle.as_ref().unwrap().debug_phase(),"bag");
+                press(&mut g,GbButton::Right);press(&mut g,GbButton::A);press(&mut g,GbButton::A);
+            } else {press(&mut g,GbButton::Right);press(&mut g,GbButton::Down);press(&mut g,GbButton::A);}
+            for _ in 0..6000 {idle_frames(&mut g,2);if g.battle.is_none()&&g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,if capture{GbButton::B}else{GbButton::A});}
+            assert_eq!(g.battle_outcome,if capture{7}else{4},"{:?}",g.battle.as_ref().map(|b|b.debug_phase()));
+            assert!(!g.script_lock);assert!(g.script_run.is_none());
+            assert!(!g.has_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"));
+            assert_eq!(g.has_flag("FLAG_FOUGHT_LUGIA"),capture);
+            assert!(!on_field(&g).any(|n|n.sprite_name=="lugia"));
+            let save=SaveState::from_json(&g.to_save().to_json()).unwrap();g.load_save(&save);
+            if capture {assert!(g.party.iter().find(|m|m.species=="LUGIA").unwrap().modern_fateful_encounter);assert!(!on_field(&g).any(|n|n.sprite_name=="lugia"));}
+        }
+        let mut g=game_on("NavelRock_Base",10,16);g.story_flags.push("lugia_fought".into());
+        let save=SaveState::from_json(&g.to_save().to_json()).unwrap();g.load_save(&save);
+        assert!(g.has_flag("FLAG_FOUGHT_LUGIA"));
+        assert!(!on_field(&g).any(|n|n.sprite_name=="lugia"));
+    }
+
     /// Navel Rock: one-time Lv70 Lugia (scripted object) and Ho-Oh
     /// (scriptless object keyed by tile).
+    #[test]
+    fn last_talked_script_write_retargets_object_and_next_interaction_resets_it() {
+        let mut g=game_on("PalletTown",8,8);
+        let owner=g.npcs.iter().position(|n|n.script=="PalletTown_EventScript_FatMan").unwrap();
+        let other=g.npcs.iter().enumerate().find(|(i,n)|*i!=owner&&n.local_id_num!=0).map(|(i,_)|i).unwrap();
+        let id=g.npcs[other].local_id_num;
+        assert!(g.start_object_script("PalletTown_EventScript_FatMan",Some(owner)));
+        assert_eq!(g.vars.get("VAR_LAST_TALKED"),g.npcs[owner].local_id_num);
+        g.set_var("VAR_LAST_TALKED",id);
+        assert_eq!(g.script_handle("VAR_LAST_TALKED",Some(owner)),id.to_string());
+        assert!(matches!(g.script_object_arg("VAR_LAST_TALKED",Some(owner)),ScriptObject::Npc(i) if i==other));
+        assert_eq!(g.template_target("VAR_LAST_TALKED",Some(owner)),g.npcs[other].local_id);
+        g.set_var("VAR_LAST_TALKED",0);
+        assert!(matches!(g.script_object_arg("VAR_LAST_TALKED",Some(owner)),ScriptObject::None));
+        g.script_run=None;g.dialogue=None;
+        assert!(g.start_object_script("PalletTown_EventScript_FatMan",Some(owner)));
+        assert!(matches!(g.script_object_arg("VAR_LAST_TALKED",Some(owner)),ScriptObject::Npc(i) if i==owner));
+    }
+
+    #[test]
+    fn wing_flaps_run_with_field_frames_and_live_script_parameters() {
+        let mut g=game_on("PalletTown",8,8);
+        g.sfx.clear();g.vars.set("VAR_0x8004",3);g.vars.set("VAR_0x8005",35);
+        let start=g.sfx.frame();g.start_wing_flaps();
+        g.dialogue=Some(Dialogue::new("A long scene keeps the field task running."));
+        idle_frames(&mut g,100);
+        let times:Vec<_>=g.sfx.recent().iter().filter(|e|e.name=="SE_M_WING_ATTACK").map(|e|e.frame-start).collect();
+        assert_eq!(times,[0,35,70]);assert!(g.wing_flaps.is_empty());
+        g.sfx.clear();g.vars.set("VAR_0x8004",4);g.vars.set("VAR_0x8005",20);g.start_wing_flaps();
+        idle_frames(&mut g,10);g.vars.set("VAR_0x8005",15);g.vars.set("VAR_0x8004",2);idle_frames(&mut g,20);
+        assert_eq!(g.sfx.recent().iter().filter(|e|e.name=="SE_M_WING_ATTACK").count(),2);
+        assert!(g.wing_flaps.is_empty());
+        g.vars.set("VAR_0x8004",1);g.start_wing_flaps();idle_frames(&mut g,1);assert!(g.wing_flaps.is_empty());
+        g.vars.set("VAR_0x8004",3);g.start_wing_flaps();g.enter_map("ViridianCity",10,10);assert!(g.wing_flaps.is_empty());
+    }
+
     #[test]
     fn navel_rock_lugia_and_ho_oh() {
         let mut g = game_on("NavelRock_Base", 10, 16);
@@ -59041,7 +60526,10 @@ mod tests {
         let mut input = InputState::new();
         input.begin_frame();
         g.update(&input);
+        for _ in 0..1200 { if g.battle.is_some(){break;} idle_frames(&mut g,1); }
         let b = g.battle.as_ref().expect("Lugia battle");
+        assert!(b.enemy.modern_fateful_encounter);
+        assert!(g.script_run.is_some());
         assert_eq!(b.enemy.species, "LUGIA");
         assert_eq!(b.enemy.level, 70);
         if let Some(b) = g.battle.as_mut() {
@@ -59067,15 +60555,19 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "Lugia battle must finish");
-        assert!(g.story_flags.iter().any(|f| f == "lugia_fought"));
+        for _ in 0..1500 { if g.script_run.is_none()&&g.dialogue.is_none(){break;} press(&mut g,GbButton::A);idle_frames(&mut g,2); }
+        assert!(g.has_flag("FLAG_LUGIA_FLEW_AWAY"));
+        assert!(!g.has_flag("FLAG_FOUGHT_LUGIA"));
+        assert!(!g.script_lock);
         assert!(!on_field(&g).any(|n| n.sprite_name == "lugia"), "Lugia gone");
-        // Ho-Oh on the summit (script 0x0, tile-keyed).
-        let mut g2 = game_on("NavelRock_Summit", 9, 7);
-        press(&mut g2, GbButton::Up); // face Ho-Oh (9,6)
-        press(&mut g2, GbButton::A);
+        // Ho-Oh uses its approach coordinate event, including the camera
+        // pan and wing sounds before the native legendary battle special.
+        let mut g2 = game_on("NavelRock_Summit", 9, 13);
+        step(&mut g2, GbButton::Up, STEP);
         let mut input2 = InputState::new();
         input2.begin_frame();
         g2.update(&input2);
+        for _ in 0..2000 {if g2.battle.is_some(){break;} idle_frames(&mut g2,1);}
         let b = g2.battle.as_ref().expect("Ho-Oh battle");
         assert_eq!(b.enemy.species, "HO_OH");
         assert_eq!(b.enemy.level, 70);
@@ -59101,7 +60593,9 @@ mod tests {
             }
         }
         assert!(g2.battle.is_none(), "Ho-Oh battle must finish");
-        assert!(g2.story_flags.iter().any(|f| f == "hooh_fought"));
+        for _ in 0..1600 {press(&mut g2,GbButton::A);if g2.script_run.is_none()&&g2.dialogue.is_none(){break;}}
+        assert!(g2.has_flag("FLAG_HO_OH_FLEW_AWAY"));
+        assert!(!g2.has_flag("FLAG_FOUGHT_HO_OH"));
         assert!(!on_field(&g2).any(|n| n.sprite_name == "ho_oh"), "Ho-Oh gone");
     }
 
@@ -60260,69 +61754,249 @@ mod tests {
         assert_eq!(g3.map.name(), "FiveIsland_RocketWarehouse", "door opens");
     }
 
+    #[test]
+    fn deoxys_shatter_waits_hides_rock_flashes_only_background_and_cleans_up() {
+        use crate::deoxys_puzzle::Shatter;
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        let rock=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")).unwrap();
+        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
+        g.draw_player(&mut fb,200,160);let player=fb.data.clone();
+        g.field_effect_args.insert(1,g.token_value("MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR)"));
+        g.field_effect_args.insert(2,g.token_value("MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR)"));
+        g.field_effect_args.insert(0,g.local_id_number("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK").unwrap());
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));g.script_lock=true;
+        g.script_run=Some(ScriptRun {label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:Some(rock),frames:vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None,wait:ScriptWait::None,delay:0});
+        g.stub_stmt=Some(firered_data::object_scripts::Stmt{cmd:"waitfieldeffect",args:vec!["FLDEFF_DESTROY_DEOXYS_ROCK"]});g.tick_script_run_budget(1);
+        assert!(matches!(g.script_run.as_ref().unwrap().wait,ScriptWait::FieldEffect));
+        for frame in 1..Shatter::END {
+            g.tick_deoxys_shatter();g.tick_script_run();assert!(g.script_run.is_some());
+            assert_eq!(g.npcs[rock].hidden,frame>=Shatter::BURST);
+            if frame==Shatter::BURST {
+                fb.clear(Rgba::BLACK);g.draw_player(&mut fb,200,160);assert_eq!(fb.data,player,"OBJ palette must not flash");
+                fb.clear(Rgba::BLACK);g.draw_metatile(&mut fb,15,13,240,208,false);
+                assert!(fb.data.chunks_exact(4).any(|p|p==[255,255,255,255]));
+                assert!(fb.data.chunks_exact(4).all(|p|p==[255,255,255,255]||p==[0,0,0,255]));
+                fb.clear(Rgba::BLACK);g.draw_deoxys_fragments(&mut fb,200,160);assert!(fb.data.chunks_exact(4).any(|p|p[0]!=0||p[1]!=0||p[2]!=0));
+            }
+        }
+        g.tick_deoxys_shatter();g.tick_script_run();assert!(g.deoxys_shatter.is_none());assert!(g.script_run.is_none());assert!(!g.script_lock);assert_eq!(g.fade_level,0.0);
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));assert!(g.deoxys_shatter.is_none(),"hidden rock must not restart effect");
+    }
+
+    #[test]
+    fn script_map_operands_preserve_native_group_and_number() {
+        let g=game_on("PalletTown",10,10);
+        assert_eq!(g.token_value("MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR)"),2);
+        assert_eq!(g.token_value("MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR)"),56);
+        assert_eq!(g.token_value("MAP_GROUP(MAP_PALLET_TOWN)"),3);
+        assert_eq!(g.token_value("MAP_NUM(MAP_PALLET_TOWN)"),0);
+        assert_eq!(firered_data::maps::script_map_number("MAP_UNKNOWN"),None);
+    }
+
+    #[test]
+    fn deoxys_shatter_requires_target_and_cancels_if_target_is_replaced() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));
+        assert!(g.deoxys_shatter.is_none(),"missing argument must not select the rock");
+        g.field_effect_args.insert(0,0);
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));
+        assert!(g.deoxys_shatter.is_none(),"player is not the rock");
+        g.field_effect_args.insert(1,g.token_value("MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR)"));
+        g.field_effect_args.insert(2,g.token_value("MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR)"));
+        g.field_effect_args.insert(0,g.local_id_number("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK").unwrap());
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));
+        g.deoxys_shatter=None;
+        g.field_effect_args.insert(2,999);
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));
+        assert!(g.deoxys_shatter.is_none(),"another map must not target current objects");
+        g.field_effect_args.insert(2,g.token_value("MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR)"));
+        assert!(g.run_field_effect("FLDEFF_DESTROY_DEOXYS_ROCK"));
+        let object=g.deoxys_shatter.as_ref().unwrap().object;
+        g.npcs[object].local_id=Some("LOCALID_BIRTH_ISLAND_DEOXYS".into());
+        g.tick_deoxys_shatter();
+        assert!(g.deoxys_shatter.is_none());
+        assert!(!g.npcs[object].hidden,"replacement object must not be destroyed");
+    }
+
+    #[test]
+    fn deoxys_native_stage_palettes_render_and_custom_art_takes_priority() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        let i=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")).unwrap();
+        let (cx,cy)=(g.npcs[i].px as i32-8,g.npcs[i].py as i32-16);
+        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(32,32),Rgba::BLACK);
+        for stage in 0..=10 {
+            g.vars.set("VAR_DEOXYS_INTERACTION_NUM",stage);fb.clear(Rgba::BLACK);g.draw_npc(&mut fb,i,cx,cy);
+            let sheet=crate::deoxys_puzzle::sheet(stage);
+            for y in 0..32 {for x in 0..32 {let p=sheet.pixel(0,x,y);assert_eq!(fb.get_pixel(x as u32,y as u32),Some(if p.a==0 {Rgba::BLACK}else{p}));}}
+        }
+        let custom=serde_json::json!({"tilesets":[{"id":"rock","palette":vec!["#FF00FF";16],"sprites":[{"id":"rock","width":32,"height":32,"npc_graphics":"OBJ_EVENT_GFX_METEORITE","frames":[vec![1;1024],vec![1;1024],vec![1;1024]]}]}]});
+        let assets=firered_data::studio_graphics::PreviewSprites::from_json(&custom.to_string()).unwrap();
+        let index=g.sprites.iter().position(|(name,_)|name=="meteorite").unwrap();g.sprites[index].1=assets.npc("meteorite").unwrap();
+        g.studio_npc_assets=Some(std::sync::Arc::new(assets));fb.clear(Rgba::BLACK);g.draw_npc(&mut fb,i,cx,cy);
+        assert_eq!(fb.get_pixel(16,16),Some(Rgba::rgb(255,0,255)));
+    }
+
+    #[test]
+    fn deoxys_service_moves_resets_and_waits_for_final_snap() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        let rock=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")).unwrap();
+        g.vars.set("VAR_DEOXYS_INTERACTION_NUM",0);g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",40);
+        g.interact_deoxys_triangle();
+        assert_eq!(g.vars.get("VAR_RESULT"),1);assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_NUM"),1);
+        assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),0);assert_eq!(g.npcs[rock].home,(11,14));
+        g.script_lock=true;
+        g.script_run=Some(ScriptRun {label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:Some(rock),frames:vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None,wait:ScriptWait::None,delay:0});
+        g.stub_stmt=Some(firered_data::object_scripts::Stmt {cmd:"waitstate",args:vec![]});
+        g.tick_script_run_budget(1);
+        assert!(matches!(g.script_run.as_ref().unwrap().wait,ScriptWait::DeoxysSlide));
+        for _ in 0..5 {g.tick_deoxys_slide();g.tick_script_run();assert!(g.script_run.is_some());}
+        g.tick_deoxys_slide();g.tick_script_run();
+        assert!(g.deoxys_slide.is_none());assert!(g.script_run.is_none());assert!(!g.script_lock);
+        assert_eq!((g.npcs[rock].px,g.npcs[rock].py),(176.0,224.0));
+        g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",5);g.interact_deoxys_triangle();
+        assert_eq!(g.vars.get("VAR_RESULT"),0);assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_NUM"),0);
+        for _ in 0..60 {g.tick_deoxys_slide();assert!(g.deoxys_slide.is_some());}
+        g.tick_deoxys_slide();assert!(g.deoxys_slide.is_none());assert_eq!((g.npcs[rock].px,g.npcs[rock].py),(240.0,192.0));
+        g.vars.set("VAR_DEOXYS_INTERACTION_NUM",10);g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",3);g.interact_deoxys_triangle();
+        assert!(g.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));assert_eq!(g.vars.get("VAR_RESULT"),2);assert!(g.deoxys_slide.is_none());
+        g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",17);g.interact_deoxys_triangle();
+        assert_eq!(g.vars.get("VAR_RESULT"),3);assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),17);
+    }
+
+    #[test]
+    fn deoxys_step_budget_counts_only_completed_island_steps() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",98);
+        idle_frames(&mut g,60);
+        assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),98);
+        step(&mut g,GbButton::Right,STEP);
+        assert_eq!(g.actor.tile(),(16,13));
+        assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),99);
+        step(&mut g,GbButton::Left,STEP);
+        assert_eq!(g.actor.tile(),(15,13));
+        assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),0);
+        let mut other=game_on("PalletTown",8,8);
+        other.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",12);
+        step(&mut other,GbButton::Right,STEP);
+        assert_eq!(other.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),12);
+    }
+
     /// Birth Island: the triangle shifts away on each touch (FRLG
     /// DoDeoxysTriangleInteraction simplified to a counter); the eighth
     /// touch shatters it and DEOXYS descends for a Lv50 legendary battle
     /// with the ATTACK forme stats.
     #[test]
-    fn birth_island_deoxys_triangle() {
-        let mut g = game_on("BirthIsland_Exterior", 15, 13);
-        press(&mut g, GbButton::Up); // face the triangle (15,12)
-        g.dialogue = None;
-        // Touch the triangle until it shatters (the walk-up may bump-open
-        // the object's default line, so clear the dialogue before each try).
-        let mut touches = 0;
-        for _ in 0..40 {
-            if g.story_flags.iter().any(|f| f == "deoxys_summoned") {
-                break;
+    fn deoxys_legacy_completed_save_does_not_respawn_encounter() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        g.story_flags.push("deoxys_fought".into());
+        let save=SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut loaded=game_on("PalletTown",10,10);loaded.load_save(&save);
+        loaded.enter_map("BirthIsland_Harbor",8,8);loaded.enter_map("BirthIsland_Exterior",15,13);
+        idle_frames(&mut loaded,120);
+        assert!(loaded.has_flag("FLAG_FOUGHT_DEOXYS"));
+        assert!(!on_field(&loaded).any(|n|matches!(n.sprite_name.as_str(),"meteorite"|"deoxys_n")));
+        assert!(!loaded.party.iter().any(|m|m.species=="DEOXYS"),"migration must not award a captured mon");
+    }
+
+    #[test]
+    fn deoxys_native_capture_escape_and_save_revisit() {
+        for capture in [true,false] {
+            let mut g=game_on("BirthIsland_Exterior",15,13);
+            g.party=vec![Mon::new(&g.pokedex,"CHARIZARD",100,&["GROWL"])];
+            g.bag=firered_data::Bag::default();g.bag.add("MASTER_BALL",1);
+            let rock=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")).unwrap();
+            g.vars.set("VAR_DEOXYS_INTERACTION_NUM",10);
+            assert!(g.start_object_script("BirthIsland_Exterior_EventScript_Triangle",Some(rock)));
+            for _ in 0..2400 {
+                idle_frames(&mut g,1);
+                if g.battle.as_ref().is_some_and(|b|b.debug_phase()=="menu"){break;}
+                if g.battle.is_some(){press(&mut g,GbButton::A);}
             }
-            g.dialogue = None;
-            press(&mut g, GbButton::A);
-            touches = g
-                .story_flags
-                .iter()
-                .filter(|f| f.starts_with("birth_triangle_"))
-                .count();
+            assert_eq!(g.battle.as_ref().unwrap().debug_phase(),"menu");
+            assert!(g.battle.as_ref().unwrap().enemy.modern_fateful_encounter);
+            if capture {
+                press(&mut g,GbButton::Right);press(&mut g,GbButton::A);
+                assert_eq!(g.battle.as_ref().unwrap().debug_phase(),"bag");
+                press(&mut g,GbButton::Right);press(&mut g,GbButton::A);press(&mut g,GbButton::A);
+            } else {press(&mut g,GbButton::Right);press(&mut g,GbButton::Down);press(&mut g,GbButton::A);}
+            for _ in 0..6000 {
+                idle_frames(&mut g,2);
+                if g.battle.is_none()&&g.script_run.is_none()&&g.dialogue.is_none(){break;}
+                press(&mut g,if capture{GbButton::B}else{GbButton::A});
+            }
+            assert_eq!(g.battle_outcome,if capture{7}else{4});
+            assert!(!g.script_lock);assert!(g.script_run.is_none());
+            assert!(!g.has_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"));
+            assert_eq!(g.has_flag("FLAG_FOUGHT_DEOXYS"),capture);
+            assert!(!g.has_flag("FLAG_DEOXYS_FLEW_AWAY"),"escape and capture are distinct from defeat");
+            assert!(!on_field(&g).any(|n|n.sprite_name=="deoxys_n"));
+            let save=SaveState::from_json(&g.to_save().to_json()).unwrap();
+            let mut loaded=game_on("PalletTown",10,10);loaded.load_save(&save);
+            if capture {assert!(loaded.party.iter().find(|m|m.species=="DEOXYS").unwrap().modern_fateful_encounter);}
+            loaded.enter_map("BirthIsland_Harbor",8,8);loaded.enter_map("BirthIsland_Exterior",15,13);
+            idle_frames(&mut loaded,120);
+            assert_eq!(loaded.vars.get("VAR_DEOXYS_INTERACTION_NUM"),0);
+            assert_eq!(loaded.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),0);
+            assert_eq!(on_field(&loaded).any(|n|n.sprite_name=="meteorite"),!capture);
+            assert!(!on_field(&loaded).any(|n|n.sprite_name=="deoxys_n"));
+            if !capture {assert!(!loaded.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));}
         }
-        assert_eq!(touches, 8, "eight touches shatter the triangle");
-        assert!(g.story_flags.iter().any(|f| f == "deoxys_summoned"));
-        g.dialogue = None;
-        // Next touch: the legendary battle (FRLG StartLegendaryBattle).
-        press(&mut g, GbButton::A);
-        let b = g.battle.as_ref().expect("deoxys battle");
-        assert_eq!(b.enemy.species, "DEOXYS");
-        assert_eq!(b.enemy.level, 50);
-        // ATTACK forme base 180 with this battle's seeded IV draw (29):
-        // (2*180+29)*50/100+5 = 199. The NORMAL forme tops out at
-        // (2*150+31)*50/100+5 = 170.
-        assert_eq!(b.enemy.attack, 199);
-        // Win it: the flag lands and the triangle is gone from the map.
-        if let Some(b) = g.battle.as_mut() {
-            b.player.level = 60;
-            b.player.max_hp = 200;
-            b.player.hp = 200;
-            b.player.attack = 200;
-            b.player.defense = 160;
-            b.player.speed = 160;
-            b.player.sp_atk = 200;
+    }
+
+    #[test]
+    fn deoxys_dynamic_graphics_follow_script_variables() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        let i=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_DEOXYS")).unwrap();
+        assert_eq!(g.token_value("OBJ_EVENT_GFX_DEOXYS_N"),150);
+        g.set_var("VAR_OBJ_GFX_ID_0",150);
+        assert_eq!(g.npcs[i].sprite_name,"deoxys_n");
+        let sheet=&g.sprites.iter().find(|(n,_)|n=="deoxys_n").unwrap().1;
+        assert_eq!(sheet.frame_size(),(32,32));
+        assert_eq!(sheet.frames(),2);
+        g.set_var("VAR_OBJ_GFX_ID_0",g.token_value("OBJ_EVENT_GFX_YOUNGSTER"));
+        assert_eq!(g.npcs[i].sprite_name,"youngster");
+        g.set_var("VAR_OBJ_GFX_ID_0",150);
+        let (sprites,npcs,_)=FireRedGame::spawn_npcs(g.map.name(),&g.events,&g.spawn_state((15,13),false),None);
+        assert!(npcs.iter().any(|n|n.sprite_name=="deoxys_n"));
+        assert!(sprites.iter().any(|(name,_)|name=="deoxys_n"));
+    }
+
+    #[test]
+    fn birth_island_deoxys_triangle() {
+        let mut g=game_on("BirthIsland_Exterior",15,13);
+        let rock=g.npcs.iter().position(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")).unwrap();
+        for stage in 1..=10 {
+            assert!(g.start_object_script("BirthIsland_Exterior_EventScript_Triangle",Some(rock)));
+            for _ in 0..120 {g.update(&InputState::new());if g.script_run.is_none(){break;}}
+            assert!(g.script_run.is_none(),"stage {stage} must release");
+            assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_NUM"),stage);
+            assert_eq!(g.npcs[rock].home,crate::deoxys_puzzle::POSITIONS[stage as usize]);
+            assert!(g.battle.is_none());
+        }
+        assert!(g.start_object_script("BirthIsland_Exterior_EventScript_Triangle",Some(rock)));
+        for _ in 0..2400 {g.update(&InputState::new());if g.battle.is_some(){break;}}
+        let b=g.battle.as_ref().expect("native cutscene starts battle");
+        assert_eq!(b.enemy.species,"DEOXYS");
+        assert_eq!(b.enemy.level,30);
+        assert!(g.npcs[rock].hidden);
+        assert!(g.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));
+        assert!(!g.story_flags.iter().any(|f|f.starts_with("birth_triangle_")||f=="deoxys_summoned"));
+        if let Some(b)=g.battle.as_mut() {
+            b.player.level=60;b.player.max_hp=200;b.player.hp=200;
+            b.player.attack=200;b.player.defense=160;b.player.speed=160;b.player.sp_atk=200;
             b.debug_weaken_enemies(1);
         }
-        let mut input = InputState::new();
+        let mut input=InputState::new();
         for _ in 0..12000 {
-            input.begin_frame();
-            input.press(GbButton::A);
-            g.update(&input);
-            input.release(GbButton::A);
-            if g.battle.is_none() {
-                break;
-            }
+            input.begin_frame();input.press(GbButton::A);g.update(&input);input.release(GbButton::A);
+            if g.battle.is_none()&&g.script_run.is_none(){break;}
         }
-        assert!(g.battle.is_none(), "deoxys battle finishes");
-        assert!(g.story_flags.iter().any(|f| f == "deoxys_fought"));
-        assert!(
-            !on_field(&g).any(|n| n.script == "BirthIsland_Exterior_EventScript_Triangle"),
-            "triangle removed"
-        );
+        assert!(g.battle.is_none(),"native battle ends");
+        assert!(g.script_run.is_none(),"native defeat branch releases");
+        assert!(g.has_flag("FLAG_DEOXYS_FLEW_AWAY"));
+        assert!(!g.has_flag("FLAG_FOUGHT_DEOXYS"),"defeat must not claim capture");
+        assert!(!g.script_lock);
+
     }
 
     /// Lostelle rescue chain (FRLG §4.2), **from the compiled script** (M1079):
@@ -61130,36 +62804,65 @@ mod tests {
         assert_eq!(g.actor.tile(), (8, 5), "at `sSeag`'s own dock tile");
     }
 
+    #[test]
+    fn scripted_gift_egg_storage_and_failure() {
+        let mut g=game_on("PalletTown",8,8);
+        while g.party.len()<6 {g.party.push(g.party[0].clone());}
+        g.run_gift_mon(&["SPECIES_TOGEPI"],true);
+        assert_eq!(g.vars.get("VAR_RESULT"),1);
+        let egg=g.pc_boxes.iter().flat_map(|b|&b.mons).find(|m|m.species=="TOGEPI").unwrap().clone();
+        assert!(egg.is_egg);assert!(!g.dex_caught.iter().any(|s|s=="TOGEPI"));
+        let save:SaveState=serde_json::from_str(&serde_json::to_string(&g.to_save()).unwrap()).unwrap();
+        g.load_save(&save);
+        assert!(g.pc_boxes.iter().flat_map(|b|&b.mons).any(|m|m.species=="TOGEPI"&&m.is_egg&&m.ot_id==g.trainer_id));
+        for b in &mut g.pc_boxes {while b.mons.len()<firered_data::save::PC_BOX_CAPACITY {b.mons.push(egg.clone());}}
+        let before=serde_json::to_string(&g.party).unwrap();
+        g.run_gift_mon(&["SPECIES_TOGEPI"],true);
+        assert_eq!(g.vars.get("VAR_RESULT"),2);assert_eq!(serde_json::to_string(&g.party).unwrap(),before);
+        assert!(!g.dex_caught.iter().any(|s|s=="TOGEPI"));
+    }
+
     /// Sevii side quests (§4.8c/§4.8a): the egg gentleman's TOGEPI (full
     /// party refuses), and the Memorial Pillar elder's two-visit TM42.
     #[test]
     fn togepi_egg_and_memorial_tm42() {
-        // Full party: no room for the egg (FRLG FLAG_NO_ROOM_FOR_TOGEPI_EGG).
-        let mut g = game_on("FiveIsland_WaterLabyrinth", 14, 12);
-        while g.party.len() < 6 {
-            g.party
-                .push(firered_data::Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]));
+        fn finish(g: &mut FireRedGame) {
+            for _ in 0..5000 {
+                if g.script_run.is_none() && g.dialogue.is_none() { return; }
+                if g.dialogue.is_some() { press(g, GbButton::A); }
+                else { idle_frames(g, 1); }
+            }
+            panic!("egg script did not finish: {:?}", g.script_trace_snapshot());
         }
-        press(&mut g, GbButton::Up); // face the gentleman (14,11)
-        press(&mut g, GbButton::A);
-        assert!(g
-            .dialogue
-            .as_ref()
-            .expect("full-party refusal")
-            .text()
-            .contains("full"));
-        // Make room: the egg (hatched Lv5 TOGEPI) joins and is dex-caught.
+        let mut g = game_on("FiveIsland_WaterLabyrinth", 14, 12);
+        let count=g.party.len();g.party[0].friendship=0;
+        press(&mut g,GbButton::Up);press(&mut g,GbButton::A);finish(&mut g);
+        assert_eq!(g.party.len(),count,"low friendship does not earn an egg");
+        g.party[0].friendship=255;
+        while g.party.len()<6 {g.party.push(firered_data::Mon::new(&g.pokedex,"RATTATA",5,&["TACKLE"]));}
+        press(&mut g,GbButton::A);finish(&mut g);
+        assert!(g.has_flag("FLAG_NO_ROOM_FOR_TOGEPI_EGG"));
+        assert!(!g.has_flag("FLAG_GOT_TOGEPI_EGG"));
         g.party.truncate(1);
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert!(g.party.iter().any(|m| m.species == "TOGEPI"));
-        assert_eq!(g.party.iter().find(|m| m.species == "TOGEPI").unwrap().level, 5);
-        assert!(g.dex_caught.iter().any(|s| s == "TOGEPI"));
-        assert!(g.story_flags.iter().any(|f| f == "got_togepi_egg"));
-        // One per customer.
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert_eq!(g.party.iter().filter(|m| m.species == "TOGEPI").count(), 1);
+        press(&mut g,GbButton::A);finish(&mut g);
+        let egg=g.party.iter().find(|m|m.species=="TOGEPI").expect("gift egg");
+        assert!(egg.is_egg);assert_eq!(egg.level,5);assert!(egg.egg_steps>0);
+        assert_eq!(egg.ot_id,g.trainer_id);assert_eq!(egg.met_level,0);
+        assert!(!g.dex_caught.iter().any(|s|s=="TOGEPI"));
+        assert!(g.has_flag("FLAG_GOT_TOGEPI_EGG"));
+        let saved:SaveState=serde_json::from_str(&serde_json::to_string(&g.to_save()).unwrap()).unwrap();
+        g.load_save(&saved);
+        press(&mut g,GbButton::A);finish(&mut g);
+        assert_eq!(g.party.iter().filter(|m|m.species=="TOGEPI").count(),1);
+        assert!(g.party.iter().find(|m|m.species=="TOGEPI").unwrap().is_egg);
+        // An old save can have only the lowercase flag and no Togepi in party.
+        let mut legacy=game_on("FiveIsland_WaterLabyrinth",14,12);
+        legacy.story_flags.push("got_togepi_egg".into());
+        let save:SaveState=serde_json::from_str(&serde_json::to_string(&legacy.to_save()).unwrap()).unwrap();
+        legacy.load_save(&save);let count=legacy.party.len();
+        press(&mut legacy,GbButton::Up);press(&mut legacy,GbButton::A);finish(&mut legacy);
+        assert_eq!(legacy.party.len(),count,"legacy receipt prevents duplicate gift");
+        assert!(!legacy.script_lock);
 
         // Memorial Pillar: first visit rates the party, the next grants TM42.
         let mut g2 = game_on("FiveIsland_MemorialPillar", 8, 45);
@@ -61181,73 +62884,120 @@ mod tests {
     /// Cape Brink starter tutor (§4.9): fully grown Kanto starters with
     /// enough friendship learn their family's ultimate move.
     #[test]
+    fn native_relearner_charges_only_after_success_and_uses_selected_mushroom() {
+        const ENTRY:&str="TwoIsland_House_EventScript_MoveManiac";
+        for (big,tiny,cancel,pay_big) in [(1,0,false,true),(0,2,false,false),(1,2,false,true),(1,2,false,false),(1,2,true,false),(0,0,false,false)] {
+            let mut g=game_on("TwoIsland_House",7,6);
+            g.party=vec![Mon::new(&g.pokedex,"CHARMANDER",20,&["GROWL"])];g.bag=firered_data::Bag::default();
+            if big>0{g.bag.add("BIG_MUSHROOM",big);}if tiny>0{g.bag.add("TINY_MUSHROOM",tiny);}
+            press(&mut g,GbButton::Up);press(&mut g,GbButton::A);assert_eq!(g.script_run.as_ref().unwrap().label,ENTRY);
+            let mut picked=false;let mut charged_choice=false;let mut learned=false;
+            for _ in 0..2500 {
+                idle_frames(&mut g,2);
+                if g.party[0].moves.len()>1&&!learned {learned=true;assert_eq!(g.bag.count("BIG_MUSHROOM"),big);assert_eq!(g.bag.count("TINY_MUSHROOM"),tiny);}
+                if g.script_run.is_none()&&g.dialogue.is_none()&&g.menu.is_none(){break;}
+                if g.menu.as_ref().is_some_and(|m|m.party_pick==Some(crate::battle::PartyPick::ScriptMoveRelearner))&&!picked {
+                    picked=true;pump_menu_entry(&mut g);press(&mut g,if cancel{GbButton::B}else{GbButton::A});continue;
+                }
+                if g.multichoice.is_some()&&!charged_choice {
+                    assert!(learned);assert_eq!((g.bag.count("BIG_MUSHROOM"),g.bag.count("TINY_MUSHROOM")),(big,tiny));
+                    if pay_big{press(&mut g,GbButton::Down);}charged_choice=true;
+                }
+                press(&mut g,GbButton::A);
+            }
+            let success=!cancel&&(big>0||tiny>=2);
+            assert_eq!(learned,success,"big={big},tiny={tiny},cancel={cancel},pay_big={pay_big}");assert_eq!(g.bag.count("BIG_MUSHROOM"),big-u16::from(success&&pay_big));assert_eq!(g.bag.count("TINY_MUSHROOM"),tiny-if success&&!pay_big{2}else{0});
+            assert!(g.script_run.is_none());assert!(!g.script_lock);assert!(g.script_overlay.is_none());
+            let save=SaveState::from_json(&g.to_save().to_json()).unwrap();g.load_save(&save);assert_eq!(g.party[0].moves.len(),if success{2}else{1});
+        }
+    }
+
+    #[test]
+    fn resort_gorgeous_service_preserves_requests_and_expires_at_250_steps() {
+        let mut g=game_on("PalletTown",8,8);g.dex_seen=vec!["PIKACHU".into()];
+        g.vars.set("VAR_RESULT",73);
+        g.run_stmt_stub("special",vec!["SampleResortGorgeousMonAndReward"]);
+        assert_eq!(g.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON"),"PIKACHU");
+        assert_eq!(g.script_strings[0],"PIKACHU");assert_eq!(g.vars.get("VAR_RESULT"),73);
+        let reward=g.vars.get("VAR_RESORT_GORGEOUS_REWARD");
+        assert!(["LUXURY_BALL","BIG_PEARL","PEARL","STARDUST","STAR_PIECE","NUGGET","RARE_CANDY"].iter().any(|name|item_id_of(&g.items,name)==reward));
+        for _ in 0..249 {g.resort_gorgeous_step_tick();}
+        g.run_stmt_stub("special",vec!["SampleResortGorgeousMonAndReward"]);
+        assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),249);assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REWARD"),reward);
+        let save=g.to_save();let restored=firered_data::save::SaveState::from_json(&save.to_json()).unwrap();
+        g.load_save(&restored);assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),249);
+        let tile=g.actor.tile();step(&mut g,GbButton::Right,STEP);assert_ne!(g.actor.tile(),tile);
+        assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),u16::MAX);assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),0);
+        g.run_stmt_stub("special",vec!["SampleResortGorgeousMonAndReward"]);assert_eq!(g.script_strings[0],"PIKACHU");
+        g.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",0);g.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",17);g.resort_gorgeous_step_tick();assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),17);
+        g.dex_seen.clear();g.run_stmt_stub("special",vec!["SampleResortGorgeousMonAndReward"]);assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),0);assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REWARD"),0);assert!(g.script_strings[0].is_empty());assert_eq!(g.vars.get("VAR_RESULT"),73);
+    }
+
+    #[test]
+    fn script_relearner_returns_selection_and_teaching_without_charging() {
+        let mut g=game_on("TwoIsland_House",4,5);
+        g.party=vec![Mon::new(&g.pokedex,"CHARMANDER",20,&["GROWL"])];
+        g.vars.set("VAR_RESULT",73);g.vars.set("VAR_0x8005",99);
+        g.run_stmt_stub("special",vec!["ChooseMonForMoveRelearner"]);
+        assert!(g.menu.is_some());g.script_relearner_pick(usize::MAX);
+        assert_eq!(g.vars.get("VAR_0x8004"),6);assert_eq!(g.vars.get("VAR_0x8005"),99);assert_eq!(g.vars.get("VAR_RESULT"),73);
+        g.script_relearner_pick(0);let expected=g.relearner_count(0);
+        assert!(expected>0);assert_eq!(g.vars.get("VAR_0x8005"),expected);
+        g.party[0].is_egg=true;g.script_relearner_pick(0);assert_eq!(g.vars.get("VAR_0x8005"),0);g.party[0].is_egg=false;
+        g.bag.add("BIG_MUSHROOM",1);let count=g.bag.count("BIG_MUSHROOM");
+        g.run_stmt_stub("special",vec!["TeachMoveRelearnerMove"]);
+        let before=g.party[0].moves.clone();let end=g.maniac_list.len();g.maniac_choose(0,end);
+        assert!(g.scripted_relearner);assert!(g.pending_choice.is_some());
+        g.resolve_choice(Some(1));assert!(g.scripted_relearner);assert_eq!(g.party[0].moves,before);
+        g.maniac_choose(0,end);g.resolve_choice(Some(0));
+        assert_eq!(g.vars.get("VAR_0x8004"),0);assert_eq!(g.party[0].moves,before);assert!(!g.scripted_relearner);assert!(g.script_overlay.is_none());
+        g.vars.set("VAR_0x8004",0);g.run_stmt_stub("special",vec!["TeachMoveRelearnerMove"]);
+        let selected=g.maniac_list[0].clone();g.maniac_choose(0,0);g.resolve_choice(Some(0));
+        assert_eq!(g.vars.get("VAR_0x8004"),1);assert_eq!(g.vars.get("VAR_RESULT"),73);
+        assert!(g.party[0].moves.iter().any(|(name,_)|name==&selected));assert_eq!(g.bag.count("BIG_MUSHROOM"),count,"payment belongs to the caller script");
+        assert!(!g.scripted_relearner);assert!(g.script_overlay.is_none());assert!(g.pending_choice.is_none());
+    }
+
+    #[test]
+    fn cape_brink_native_services_preserve_gates_and_choose_lead() {
+        for (species,tutor,move_name) in [("VENUSAUR",15,"FRENZY_PLANT"),("CHARIZARD",16,"BLAST_BURN"),("BLASTOISE",17,"HYDRO_CANNON")] {
+            let mut g=game_on("TwoIsland_CapeBrink_House",4,5);
+            let mut egg=Mon::new(&g.pokedex,"TOGEPI",5,&["GROWL"]);egg.is_egg=true;
+            let mut lead=Mon::new(&g.pokedex,species,50,&["GROWL"]);lead.friendship=254;lead.hp=0;
+            g.party=vec![egg,lead];g.vars.set("VAR_0x8005",99);g.vars.set("VAR_0x8006",99);g.vars.set("VAR_RESULT",73);
+            assert_eq!(g.value_special("CapeBrinkGetMoveToTeachLeadPokemon"),Some(0));
+            assert_eq!(g.vars.get("VAR_0x8007"),1);assert_eq!(g.vars.get("VAR_0x8005"),99);
+            g.party[1].friendship=255;
+            assert_eq!(g.value_special("CapeBrinkGetMoveToTeachLeadPokemon"),Some(1));
+            assert_eq!(g.vars.get("VAR_0x8005"),tutor);assert_eq!(g.vars.get("VAR_0x8006"),1);
+            assert_eq!(g.script_strings[1],crate::battle::move_label(move_name));assert_eq!(g.vars.get("VAR_RESULT"),73);
+            g.run_stmt_stub("special",vec!["ChooseMonForMoveTutor"]);
+            assert!(g.party[1].moves.iter().any(|(name,_)|name==move_name));assert_eq!(g.party[0].moves.len(),1);
+            assert_eq!(g.value_special("HasLearnedAllMovesFromCapeBrinkTutor"),Some(0));
+            assert!(g.has_flag(&format!("FLAG_TUTOR_{move_name}")));
+            g.vars.set("VAR_0x8006",99);assert_eq!(g.value_special("CapeBrinkGetMoveToTeachLeadPokemon"),Some(0));assert_eq!(g.vars.get("VAR_0x8006"),99);
+        }
+        let mut g=game_on("TwoIsland_CapeBrink_House",4,5);
+        for (tutor,done) in [(15,0),(16,0),(17,1)] {g.vars.set("VAR_0x8005",tutor);assert_eq!(g.value_special("HasLearnedAllMovesFromCapeBrinkTutor"),Some(done));}
+        g.party=vec![Mon::new(&g.pokedex,"CHARIZARD",50,&["GROWL","EMBER","SCRATCH","SMOKESCREEN"])];
+        g.vars.set("VAR_0x8005",16);g.vars.set("VAR_0x8007",0);let before=g.party[0].moves.clone();
+        g.run_stmt_stub("special",vec!["ChooseMonForMoveTutor"]);
+        assert_eq!(g.party[0].moves,before,"full moves remain intact until player chooses");
+        assert!(g.pending_tutor_learn);assert!(g.menu.is_some());
+    }
+
+    #[test]
     fn cape_brink_starter_tutor() {
-        let mut g = game_on("TwoIsland_CapeBrink_House", 4, 5);
-        press(&mut g, GbButton::Up); // face the tutor (4,4)
-        press(&mut g, GbButton::A);
-        assert!(g
-            .dialogue
-            .as_ref()
-            .expect("not fully grown")
-            .text()
-            .contains("child"));
-        // A grown starter without the bond: refused.
-        g.dialogue = None;
-        g.party[0] = firered_data::Mon::new(&g.pokedex, "CHARIZARD", 50, &["FLAMETHROWER"]);
-        g.party[0].friendship = 100;
-        press(&mut g, GbButton::A);
-        assert!(g
-            .dialogue
-            .as_ref()
-            .expect("friendship gate")
-            .text()
-            .contains("trust"));
-        // Bonded: he hops on the spot facing the player and makes his offer
-        // (M562: `Movement_JumpInPlaceUp` — we face him from the south —
-        // then the YES/NO box; move_tutors.inc:406-425).
-        g.dialogue = None;
-        g.party[0].friendship = 200;
-        press(&mut g, GbButton::A);
-        assert!(g.cutscene.is_some(), "the hop + ask are queued");
-        idle_frames(&mut g, 2); // the hop begins the frame after it is started
-        let tutor = g
-            .npcs
-            .iter()
-            .position(|n| n.script.ends_with("EventScript_StarterTutor"))
-            .expect("the tutor");
-        assert!(g.npcs[tutor].jump_z < 0, "he hops on the spot");
-        assert!(!g.npcs[tutor].script_step, "a jump is in the air, not a step");
-        assert_eq!(g.npcs[tutor].facing, Direction::Down, "facing the player");
-        until_choice(&mut g);
-        let ask = g.dialogue.as_ref().unwrap().text();
-        assert!(ask.contains("CHARIZARD") && ask.contains("BLAST BURN"), "{ask}");
-        press(&mut g, GbButton::A); // YES
-        assert!(g.party[0].moves.iter().any(|(n, _)| n == "BLAST_BURN"));
-        let taught = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(taught.contains("I didn't think I could teach"), "{taught}");
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.party[0]
-                .moves
-                .iter()
-                .filter(|(n, _)| n == "BLAST_BURN")
-                .count(),
-            1,
-            "taught once"
-        );
-        // …and a NO leaves the move out (`Text_YouRejectIt`).
-        let mut g3 = game_on("TwoIsland_CapeBrink_House", 4, 5);
-        g3.party[0] = firered_data::Mon::new(&g3.pokedex, "CHARIZARD", 50, &["FLAMETHROWER"]);
-        g3.party[0].friendship = 200;
-        press(&mut g3, GbButton::Up);
-        press(&mut g3, GbButton::A);
-        until_choice(&mut g3);
-        press(&mut g3, GbButton::Down);
-        press(&mut g3, GbButton::A); // NO
-        assert!(!g3.party[0].moves.iter().any(|(n, _)| n == "BLAST_BURN"));
-        let no = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(no.contains("You reject it"), "{no}");
+        for friendship in [0,150,200,254,255] {
+            let mut g=game_on("TwoIsland_CapeBrink_House",4,5);
+            g.party=vec![Mon::new(&g.pokedex,"CHARIZARD",50,&["FLAMETHROWER"])];g.party[0].friendship=friendship;
+            press(&mut g,GbButton::Up);press(&mut g,GbButton::A);
+            assert!(g.script_run.is_some(),"the original script runs");
+            for _ in 0..2500 {idle_frames(&mut g,2);if g.script_run.is_none()&&g.dialogue.is_none()&&g.menu.is_none(){break;}press(&mut g,GbButton::A);}
+            assert_eq!(g.party[0].moves.iter().any(|(name,_)|name=="BLAST_BURN"),friendship==255);
+            assert_eq!(g.has_flag("FLAG_TUTOR_BLAST_BURN"),friendship==255);
+            assert!(g.script_run.is_none());assert!(!g.script_lock);idle_frames(&mut g,32);assert_eq!(g.fade_level,0.0,"field visible after tutor callback");
+        }
     }
 
     /// Ticket routes (期4; M1074 moved the hand-out): the MYSTIC/AURORA
@@ -62911,6 +64661,31 @@ mod tests {
         );
     }
 
+    /// Export only when explicitly requested by the isolated browser harness.
+    /// Never reads or overwrites the player's normal save.
+    #[test]
+    fn studio_double_browser_save_fixture() {
+        let mut g = game_on("Route12", 19, 65);
+        g.party = vec![
+            firered_data::Mon::new(&g.pokedex, "CHARMANDER", 30, &["SCRATCH", "GROWL"]),
+            firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 30, &["TACKLE", "TAIL_WHIP"]),
+        ];
+        let mut save = g.to_save();
+        save.facing = firered_data::FACING_UP;
+        if let Ok(path) = std::env::var("STUDIO_DOUBLE_TEST_SAVE") {
+            let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path).unwrap();
+            serde_json::to_writer(&mut file, &save).unwrap();
+        }
+        let before = serde_json::to_value(g.to_save()).unwrap();
+        let empty = g.studio_script_debug(&serde_json::json!({"cmd":"get_battle_state"})).unwrap();
+        assert!(empty["double_battle"].is_null());
+        assert_eq!(before, serde_json::to_value(g.to_save()).unwrap());
+        g.start_trainer_battle("YOUNG_COUPLE_GIA_JES");
+        let first = g.studio_script_debug(&serde_json::json!({"cmd":"get_battle_state"})).unwrap();
+        assert_eq!(first["double_battle"]["battlers"][2]["species"], "SQUIRTLE");
+        assert_eq!(first, g.studio_script_debug(&serde_json::json!({"cmd":"get_battle_state"})).unwrap());
+    }
+
     /// M825: the doubles session settles exp at each foe's faint, like the
     /// singles battle — the row is credited while the other foe still stands,
     /// and the ROM's own line rides the session's page queue.
@@ -63938,41 +65713,127 @@ mod tests {
     /// species; showing it in the party earns a reward and re-rolls.
     #[test]
     fn selphy_request_chain() {
-        let mut g = game_on("FiveIsland_ResortGorgeous_House", 4, 5);
-        g.dex_seen.push("PIKACHU".into());
-        press(&mut g, GbButton::Up); // face Selphy (4,4)
-        press(&mut g, GbButton::A);
-        assert!(g
-            .story_flags
-            .iter()
-            .any(|f| f == "selphy_wants_PIKACHU"),
-            "requests a seen species");
-        assert!(g
-            .dialogue
-            .as_ref()
-            .expect("request")
-            .text()
-            .contains("PIKACHU"));
-        // Show her the mon: a reward lands and the request clears.
-        g.party
-            .push(firered_data::Mon::new(&g.pokedex, "PIKACHU", 20, &["THUNDERSHOCK"]));
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert!(
-            !g.story_flags.iter().any(|f| f.starts_with("selphy_wants_")),
-            "request fulfilled"
-        );
-        let rewarded = ["LUXURY_BALL", "STARDUST", "STAR_PIECE", "NUGGET", "RARE_CANDY"]
-            .iter()
-            .any(|r| g.bag.count(r) > 0);
-        assert!(rewarded, "a reward was granted");
-        // And she asks for something new.
-        g.dialogue = None;
-        press(&mut g, GbButton::A);
-        assert!(
-            g.story_flags.iter().any(|f| f.starts_with("selphy_wants_")),
-            "new request"
-        );
+        for full in [false,true] {
+            let mut g=game_on("FiveIsland_ResortGorgeous_House",4,5);
+            g.dex_seen=vec!["PIKACHU".into()];g.party=vec![Mon::new(&g.pokedex,"PIKACHU",20,&["THUNDER_SHOCK"])];
+            g.bag.slots.clear();if full {assert!(g.bag.add("NUGGET",999));}
+            g.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",g.token_value("SPECIES_PIKACHU"));g.vars.set("VAR_RESORT_GORGEOUS_REWARD",item_id_of(&g.items,"NUGGET"));
+            press(&mut g,GbButton::Up);press(&mut g,GbButton::A);
+            assert!(g.script_run.is_some());
+            for _ in 0..1800 {g.update(&InputState::new());if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,GbButton::A);}
+            assert!(g.script_run.is_none());assert!(!g.script_lock);assert!(g.has_flag("FLAG_TEMP_2"));assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),0);
+            assert_eq!(g.bag.count("NUGGET"),if full{999}else{1});
+            assert!(g.movements.is_empty());
+            press(&mut g,GbButton::A);
+            for _ in 0..600 {g.update(&InputState::new());if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,GbButton::A);}
+            assert_eq!(g.bag.count("NUGGET"),if full{999}else{1});assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),0);assert!(!g.script_lock);
+        }
+    }
+
+    #[test]
+    fn sticker_service_returns_brag_mask_and_original_counter_widths() {
+        let mut g=game_on("FourIsland_House2",4,5);
+        for mask in 0..8u16 {
+            for (name,bit) in [("GAME_STAT_ENTERED_HOF",0),("GAME_STAT_HATCHED_EGGS",1),("GAME_STAT_LINK_BATTLE_WINS",2)]{g.game_stats.set(name,u32::from(mask&(1<<bit)!=0));}
+            g.vars.set("VAR_RESULT",73);g.run_stmt_stub("special",vec!["StickerManGetBragFlags"]);assert_eq!(g.vars.get("VAR_RESULT"),73);
+            g.run_stmt_stub("specialvar",vec!["VAR_STUDIO_BRAG","StickerManGetBragFlags"]);assert_eq!(g.vars.get("VAR_STUDIO_BRAG"),mask);
+        }
+        for name in ["GAME_STAT_ENTERED_HOF","GAME_STAT_HATCHED_EGGS","GAME_STAT_LINK_BATTLE_WINS"]{g.game_stats.set(name,65536);}
+        assert_eq!(g.value_special("StickerManGetBragFlags"),Some(2));assert_eq!(g.vars.get("VAR_0x8004"),0);assert_eq!(g.vars.get("VAR_0x8005"),65535);assert_eq!(g.vars.get("VAR_0x8006"),0);
+    }
+
+    #[test]
+    fn native_sticker_man_awards_hall_of_fame_tiers_and_releases_control() {
+        for (count,tier) in [(0,0),(1,1),(39,1),(40,2),(99,2),(100,3),(199,3),(200,4)] {
+            let mut g=game_on("FourIsland_House2",4,5);g.game_stats.set("GAME_STAT_ENTERED_HOF",count);
+            press(&mut g,GbButton::Up);press(&mut g,GbButton::A);assert!(g.script_run.is_some());
+            for _ in 0..1800 {g.update(&InputState::new());if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,GbButton::A);}
+            assert_eq!(g.vars.get("VAR_HOF_BRAG_STATE"),tier);assert!(g.has_flag("FLAG_MET_STICKER_MAN"));assert!(g.script_run.is_none());assert!(!g.script_lock);
+            let saved=g.to_save();g.load_save(&saved);assert_eq!(g.vars.get("VAR_HOF_BRAG_STATE"),tier);
+        }
+    }
+
+    #[test]
+    fn native_sticker_man_egg_and_link_win_tiers() {
+        for (stat,var,levels) in [
+            ("GAME_STAT_HATCHED_EGGS","VAR_EGG_BRAG_STATE",[(1,1),(99,1),(100,2),(199,2),(200,3),(299,3),(300,4)]),
+            ("GAME_STAT_LINK_BATTLE_WINS","VAR_LINK_WIN_BRAG_STATE",[(1,1),(19,1),(20,2),(49,2),(50,3),(99,3),(100,4)]),
+        ] {
+            for (count,tier) in levels {
+                let mut g=game_on("FourIsland_House2",4,5);g.game_stats.set(stat,count);
+                for _ in 0..2 {
+                    g.actor.set_facing(Direction::Up);press(&mut g,GbButton::A);assert!(g.script_run.is_some());
+                    for _ in 0..1800 {g.update(&InputState::new());if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,GbButton::A);}
+                    assert_eq!(g.vars.get(var),tier);assert!(g.script_run.is_none());assert!(!g.script_lock);
+                }
+                let saved=g.to_save();g.load_save(&saved);assert_eq!(g.vars.get(var),tier);
+            }
+        }
+    }
+
+    #[test]
+    fn native_sticker_man_combination_menus_award_only_selected_category_and_cancel_cleanly() {
+        let stats=["GAME_STAT_ENTERED_HOF","GAME_STAT_HATCHED_EGGS","GAME_STAT_LINK_BATTLE_WINS"];
+        let vars=["VAR_HOF_BRAG_STATE","VAR_EGG_BRAG_STATE","VAR_LINK_WIN_BRAG_STATE"];
+        for mask in 1u16..8 {
+            let available:Vec<usize>=(0..3).filter(|i|mask&(1<<i)!=0).collect();
+            // Every category, explicit QUIT, and B cancellation.
+            for selection in 0..available.len()+2 {
+                let mut g=game_on("FourIsland_House2",4,5);
+                for i in &available {g.game_stats.set(stats[*i],1);}
+                g.actor.set_facing(Direction::Up);press(&mut g,GbButton::A);
+                for _ in 0..1800 {
+                    if g.multichoice.is_some(){break;}
+                    g.update(&InputState::new());if g.multichoice.is_none(){press(&mut g,GbButton::A);}
+                }
+                assert_eq!(g.multichoice.as_ref().expect("native brag menu").row_labels().len(),available.len()+1);
+                if selection>available.len(){press(&mut g,GbButton::B);}else{
+                    for _ in 0..selection {press(&mut g,GbButton::Down);}
+                    assert_eq!(g.multichoice.as_ref().unwrap().row_cursor(),selection,"cursor before A: {:?}",g.script_trace_snapshot());
+                    press(&mut g,GbButton::A);
+                }
+                for _ in 0..1800 {g.update(&InputState::new());if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(&mut g,GbButton::A);}
+                for (i,var) in vars.iter().enumerate(){assert_eq!(g.vars.get(var),u16::from(available.get(selection)==Some(&i)),"mask {mask}, selection {selection}, {var}");}
+                assert!(g.script_run.is_none());assert!(!g.script_lock);assert!(g.multichoice.is_none());
+                let before=g.actor.tile();g.actor.set_facing(Direction::Down);
+                for _ in 0..32 {press(&mut g,GbButton::Down);if g.actor.tile()!=before{break;}}
+                assert_ne!(g.actor.tile(),before,"player must move after closing the menu");
+            }
+        }
+    }
+
+    #[test]
+    fn script_hex_constants_preserve_unsigned_word_values() {
+        let mut g=game_on("PalletTown",8,8);
+        for (token,value) in [("0xFFFF",65535),("0Xabcd",43981),("0x0001",1),("65535",65535),("0x10000",0)] {assert_eq!(g.token_value(token),value);}
+        g.run_stmt_stub("setvar",vec!["VAR_STUDIO_HEX","0xFFFF"]);assert_eq!(g.vars.get("VAR_STUDIO_HEX"),65535);
+    }
+
+    #[test]
+    fn selphy_native_first_missing_and_expired_requests_use_dialogue_and_preserve_bag() {
+        let mut g=game_on("FiveIsland_ResortGorgeous_House",4,5);
+        g.dex_seen=vec!["PIKACHU".into()];g.party=vec![Mon::new(&g.pokedex,"CHARMANDER",20,&["GROWL"])];
+        let bag=g.bag.slots.clone();
+        fn talk(g:&mut FireRedGame)->String {
+            g.actor.set_facing(Direction::Up);press(g,GbButton::A);assert!(g.script_run.is_some());let mut text=String::new();
+            for _ in 0..1800 {g.update(&InputState::new());if let Some(d)=&g.dialogue{text.push_str(&d.text().split_whitespace().collect::<Vec<_>>().join(" "));text.push('\n');}if g.script_run.is_none()&&g.dialogue.is_none(){break;}press(g,GbButton::A);}
+            assert!(g.script_run.is_none());assert!(!g.script_lock);text
+        }
+        let first=talk(&mut g);assert!(first.contains("hear my wish"),"{first}");assert!(first.contains("PIKACHU"));
+        assert_eq!(g.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON"),"PIKACHU");let reward=g.vars.get("VAR_RESORT_GORGEOUS_REWARD");assert!(reward>0);assert_eq!(g.bag.slots,bag);
+        g.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",111);
+        let missing=talk(&mut g);assert!(missing.contains("PIKACHU"));assert!(!missing.contains("tired of waiting"));assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REWARD"),reward);assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),111);assert_eq!(g.bag.slots,bag);
+        g.vars.set("VAR_RESORT_GORGEOUS_REQUESTED_MON",u16::MAX);g.dex_seen=vec!["BULBASAUR".into()];
+        let expired=talk(&mut g);assert!(expired.contains("tired of waiting"));assert!(expired.contains("BULBASAUR"));assert_eq!(g.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON"),"BULBASAUR");assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),0);assert_eq!(g.bag.slots,bag);
+    }
+
+    #[test]
+    fn selphy_old_request_migrates_once_without_overwriting_native_request() {
+        let mut g=game_on("FiveIsland_ResortGorgeous_House",4,5);g.story_flags.push("selphy_wants_PIKACHU".into());
+        let save=g.to_save();g.load_save(&save);assert_eq!(g.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON"),"PIKACHU");
+        assert!(!g.story_flags.iter().any(|f|f.starts_with("selphy_wants_")));let reward=g.vars.get("VAR_RESORT_GORGEOUS_REWARD");
+        g.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER",17);let save=g.to_save();g.load_save(&save);assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REWARD"),reward);assert_eq!(g.vars.get("VAR_RESORT_GOREGEOUS_STEP_COUNTER"),17);
+        g.story_flags.push("selphy_wants_BULBASAUR".into());g.migrate_selphy_request();assert_eq!(g.species_token("VAR_RESORT_GORGEOUS_REQUESTED_MON"),"PIKACHU");assert_eq!(g.vars.get("VAR_RESORT_GORGEOUS_REWARD"),reward);
     }
 
     /// Two Island shop tiers (§4.2): stock grows with the story —
@@ -65424,12 +67285,219 @@ mod tests {
         assert_eq!(g.npcs[i].home, tile, "home moved to the current tile");
     }
 
+    #[test]
+    fn script_debugger_steps_over_nested_calls_and_out_with_waits_and_breakpoints() {
+        use firered_data::object_scripts::Stmt;
+        const LABEL: &str = "ViridianCity_PokemonCenter_1F_EventScript_Nurse";
+        let mut g = game_on("Route1", 10, 6);
+        assert!(g.control_script_debugger("step_over").is_err());
+        assert!(g.control_script_debugger("step_out").is_err());
+        g.configure_script_trace(true, vec!["VAR_RESULT".into()]);
+        g.script_run = Some(ScriptRun { label: LABEL.into(), owner: None,
+            frames: vec![(LABEL.into(), 0)], last_trainer: None, wait: ScriptWait::None, delay: 0 });
+        g.control_script_debugger("pause").unwrap();
+        g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
+        g.control_script_debugger("step_over").unwrap();
+        g.tick_script_run_budget(1);
+        assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 2);
+        assert!(!g.script_debug_paused);
+        assert_eq!(g.script_trace_snapshot()["advance_pending"], "over");
+        g.script_run.as_mut().unwrap().delay = 2;
+        g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "41"] });
+        for _ in 0..2 { g.tick_script_run_budget(100); }
+        assert_eq!(g.script_trace_sequence, 1, "step-over respects field delays");
+        g.tick_script_run_budget(1);
+        assert_eq!(g.vars.get("VAR_RESULT"), 41);
+        g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
+        g.tick_script_run_budget(1);
+        assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 3);
+        g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
+        g.tick_script_run_budget(1);
+        assert!(!g.script_debug_paused, "inner return does not finish outer step-over");
+        g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
+        g.tick_script_run_budget(100);
+        assert!(g.script_debug_paused);
+        assert_eq!(g.script_run.as_ref().unwrap().frames, vec![(LABEL.into(), 1)]);
+        assert_eq!(g.script_trace_sequence, 5, "caller next statement has not run");
+        g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), 0)]).unwrap();
+        g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
+        g.control_script_debugger("step_over").unwrap();
+        g.tick_script_run_budget(100);
+        assert!(g.script_debug_paused, "nested explicit breakpoint interrupts step-over");
+        assert!(g.script_debug_advance.is_none());
+        assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 2);
+        g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
+        g.control_script_debugger("step_out").unwrap();
+        g.tick_script_run_budget(100);
+        assert!(g.script_debug_paused);
+        assert_eq!(g.script_run.as_ref().unwrap().frames, vec![(LABEL.into(), 2)]);
+        g.control_script_debugger("step_out").unwrap();
+        g.control_script_debugger("pause").unwrap();
+        assert!(g.script_debug_advance.is_none(), "pause cancels a pending advance");
+        g.control_script_debugger("step_out").unwrap();
+        g.stub_stmt = Some(Stmt { cmd: "end", args: vec![] });
+        g.tick_script_run_budget(100);
+        assert!(g.script_run.is_none());
+        assert!(!g.script_debug_paused);
+        assert!(g.script_debug_advance.is_none(), "top-level step-out completes normally");
+        g.control_script_debugger("detach").unwrap();
+        g.script_debug_advance = Some(("out", 0));
+        g.script_debug_paused = true;
+        assert!(g.start_script(LABEL, None));
+        assert!(g.script_debug_advance.is_none());
+        assert!(!g.script_debug_paused, "new script clears stale execution controls");
+        g.script_run.as_mut().unwrap().wait = ScriptWait::Battle(String::new());
+        g.battle_outcome = 2;
+        g.battle_loss_keeps_script = false;
+        g.control_script_debugger("step_out").unwrap();
+        g.tick_script_run_budget(100);
+        assert!(g.script_run.is_none(), "whiteout abandons the suspended call");
+        assert!(g.script_debug_advance.is_none());
+        assert!(!g.script_debug_paused);
+    }
+
+    #[test]
+    fn script_debugger_breaks_steps_waits_and_detaches() {
+        use firered_data::object_scripts::Stmt;
+        const LABEL: &str = "EventScript_CutTree";
+        let mut g = game_on("Route1", 10, 6);
+        assert!(g.control_script_debugger("step").is_err());
+        let source = g.studio_script_debug(&serde_json::json!({
+            "cmd":"get_script_source", "entry":LABEL
+        })).unwrap();
+        let expected = firered_data::object_scripts::get(LABEL).unwrap();
+        assert_eq!(source["entry"], LABEL);
+        for (label, rows) in &expected.stmts {
+            assert_eq!(source["stmts"][*label].as_array().unwrap().len(), rows.len());
+            for (i, row) in rows.iter().enumerate() {
+                assert_eq!(source["stmts"][*label][i], serde_json::json!([row.cmd, row.args]));
+            }
+        }
+        assert!(g.studio_script_debug(&serde_json::json!({"cmd":"get_script_source","entry":"Missing_Debug_Script"})).is_err());
+        assert!(g.script_run.is_none(), "source reads do not start a script");
+        g.configure_script_trace(true, vec!["VAR_RESULT".into()]);
+        g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), 0)]).unwrap();
+        assert!(g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), usize::MAX)]).is_err());
+        assert_eq!(g.script_breakpoints.len(), 1, "invalid replacement is atomic");
+        g.script_run = Some(ScriptRun {
+            label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), 0)],
+            last_trainer: None, wait: ScriptWait::None, delay: 0,
+        });
+        g.tick_script_run_budget(100);
+        assert!(g.script_debug_paused);
+        assert_eq!(g.script_trace_sequence, 0, "breaks before executing");
+        g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "17"] });
+        g.control_script_debugger("step").unwrap();
+        g.tick_script_run_budget(100);
+        assert_eq!(g.vars.get("VAR_RESULT"), 17);
+        assert_eq!(g.script_trace_sequence, 1, "large budget still executes once");
+        g.tick_script_run_budget(100);
+        assert_eq!(g.script_trace_sequence, 1, "pause survives another tick");
+        g.stub_stmt = Some(Stmt { cmd: "goto", args: vec![LABEL] });
+        g.control_script_debugger("continue").unwrap();
+        g.tick_script_run_budget(100);
+        assert!(g.script_debug_paused, "loop re-hits the same breakpoint");
+        assert_eq!(g.script_trace_sequence, 2);
+        g.script_run.as_mut().unwrap().delay = 2;
+        g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "23"] });
+        g.control_script_debugger("step").unwrap();
+        for _ in 0..2 { g.tick_script_run_budget(100); }
+        assert!(g.script_debug_step, "step stays pending through delay");
+        assert_eq!(g.vars.get("VAR_RESULT"), 17);
+        g.tick_script_run_budget(100);
+        assert_eq!(g.vars.get("VAR_RESULT"), 23);
+        assert!(!g.script_debug_step);
+        g.stub_stmt = Some(Stmt { cmd: "end", args: vec![] });
+        g.control_script_debugger("step").unwrap();
+        g.tick_script_run_budget(100);
+        assert!(g.script_run.is_none());
+        assert!(!g.script_debug_paused, "completed run cannot strand later scripts");
+        g.control_script_debugger("detach").unwrap();
+        assert!(g.script_breakpoints.is_empty());
+        assert!(g.script_trace.is_none());
+        assert_eq!(g.vars.get("VAR_RESULT"), 23);
+    }
+
+    #[test]
+    fn script_debugger_stops_actual_npc_before_first_instruction() {
+        const ENTRY: &str = "PewterCity_House1_EventScript_LittleBoy";
+        let mut g = game_on("PewterCity_House1", 5, 4);
+        g.configure_script_trace(true, vec![]);
+        g.configure_script_breakpoints(vec![(ENTRY.into(), ENTRY.into(), 0)]).unwrap();
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        assert!(g.script_debug_paused);
+        assert_eq!(g.script_trace_sequence, 0);
+        assert!(g.dialogue.is_none(), "opening dialogue has not executed");
+        idle_frames(&mut g, 3);
+        assert_eq!(g.script_trace_sequence, 0);
+        g.control_script_debugger("continue").unwrap();
+        idle_frames(&mut g, 1);
+        assert!(g.dialogue.as_ref().unwrap().text().contains("NIDORAN"));
+        assert!(g.script_trace_sequence > 0);
+        g.control_script_debugger("detach").unwrap();
+        close_box(&mut g);
+        for _ in 0..600 {
+            if g.script_run.is_none() { break; }
+            if g.dialogue.is_some() { close_box(&mut g); }
+            else { idle_frames(&mut g, 1); }
+        }
+        assert!(g.script_run.is_none());
+    }
+
+    #[test]
+    fn script_trace_records_real_changes_and_bounds_history() {
+        use firered_data::object_scripts::Stmt;
+        const LABEL: &str = "EventScript_CutTree";
+        let mut g = game_on("Route1", 10, 6);
+        assert_eq!(g.script_trace_snapshot()["enabled"], false);
+        g.configure_script_trace(true, vec!["VAR_RESULT".into(),
+            "FLAG_BADGE02_GET".into(), "invalid".into()]);
+        let mut run = ScriptRun {
+            label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), 0)],
+            last_trainer: None, wait: ScriptWait::None, delay: 0,
+        };
+        for (cmd, args) in [
+            ("setvar", vec!["VAR_RESULT", "17"]),
+            ("setflag", vec!["FLAG_BADGE02_GET"]),
+            ("goto_if_eq", vec!["VAR_RESULT", "17", LABEL]),
+            ("goto_if_eq", vec!["VAR_RESULT", "18", LABEL]),
+        ] {
+            g.stub_stmt = Some(Stmt { cmd, args });
+            g.step_script(&mut run);
+        }
+        let snapshot = g.script_trace_snapshot();
+        let entries = snapshot["entries"].as_array().unwrap();
+        assert_eq!(entries[0]["before"]["VAR_RESULT"], 0);
+        assert_eq!(entries[0]["after"]["VAR_RESULT"], 17);
+        assert_eq!(entries[1]["before"]["FLAG_BADGE02_GET"], false);
+        assert_eq!(entries[1]["after"]["FLAG_BADGE02_GET"], true);
+        assert_eq!(entries[2]["branch_taken"], true);
+        assert_eq!(entries[3]["branch_taken"], false);
+        assert!(entries[0]["branch_taken"].is_null());
+        assert_eq!(entries[2]["after_stack"][0][1], 0);
+        assert_eq!(entries[3]["after_stack"][0][1], 1);
+        assert!(snapshot["watch"].get("invalid").is_none());
+        for _ in 0..260 {
+            run.frames = vec![(LABEL.into(), 0)];
+            g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "19"] });
+            g.step_script(&mut run);
+        }
+        let snapshot = g.script_trace_snapshot();
+        assert_eq!(snapshot["entries"].as_array().unwrap().len(), 256);
+        assert_eq!(snapshot["entries"][0]["sequence"], 9);
+        g.configure_script_trace(false, vec![]);
+        assert!(g.script_trace_snapshot()["entries"].is_null());
+        assert_eq!(g.vars.get("VAR_RESULT"), 19, "debug control does not reset game state");
+    }
+
     /// M565：可跑完的对象脚本由执行器接管——`call` 到共享脚本（小男孩的
     /// "DoNidoranCry" 再 `call EventScript_RestorePrevTextColor`）也照走。
     #[test]
     fn an_object_script_runs_its_calls() {
         // The little boy stands at (5,3); stand south of him and talk.
         let mut g = game_on("PewterCity_House1", 5, 4);
+        g.configure_script_trace(true, vec!["VAR_RESULT".into()]);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         let run = g.script_run.as_ref().map(|r| r.label.clone());
@@ -65453,26 +67521,27 @@ mod tests {
             frames += 1;
         }
         assert!(g.script_run.is_none(), "the script finished");
+        let trace = g.script_trace_snapshot();
+        let entries = trace["entries"].as_array().unwrap();
+        assert!(entries.iter().any(|e| e["command"] == "call"));
+        assert!(entries.iter().any(|e| e["command"] == "return"));
+        assert_eq!(entries.last().unwrap()["result"], "done");
+        assert!(entries.iter().any(|e| e["result"] == "wait"));
+        assert!(trace["active"].is_null());
     }
 
-    /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
-    /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
-    /// M575 起支持），再是御三家的球（`givemon`）与富士老人（`warp`，M577/M578
-    /// 起支持），`ttower_*`（M579 起支持），连线房那一片（`hideobjectat` /
-    /// `messageautoscroll`，M1079 起支持）——现在是 **`seteventmon`**：它只剩
-    /// Birth Island 的三角与 Navel Rock 的洛奇亚两处（两幕都还没接），是当前
-    /// 最挡路的那条命令。
+    /// Refuse a scene whose service is still unsupported.
     #[test]
     fn an_unsupported_command_falls_back_whole() {
         let mut g = game_on("BirthIsland_Exterior", 10, 10);
         assert!(
-            !g.start_object_script("BirthIsland_Exterior_EventScript_Triangle", None),
+            !g.start_object_script("SevenIsland_House_Room1_EventScript_OldWoman", None),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(
-            !firered_data::object_scripts::supported().contains(&"seteventmon"),
-            "the standing blocker is still unsupported"
+            firered_data::object_scripts::supported().contains(&"seteventmon"),
+            "event encounter setup remains supported"
         );
 
         // The fat man, taken over since M566: the script's own line, and the
@@ -65723,7 +67792,7 @@ mod tests {
         let msg = g.use_bag_item_on(idx, 0);
         assert!(msg.is_empty(), "mounting prints nothing: {msg:?}");
         assert!(g.bike_riding, "mounted");
-        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name).collect();
+        let fired: Vec<&str> = g.sfx.recent().iter().map(|e| e.name.as_ref()).collect();
         assert!(fired.contains(&"SE_BIKE_BELL"), "the bell: {fired:?}");
         assert!(fired.contains(&"MUS_CYCLING"), "the bike's song: {fired:?}");
         assert_eq!(g.saved_bgm, Some(firered_data::sfx::MUS_CYCLING), "the savebgm slot");
@@ -65734,7 +67803,7 @@ mod tests {
         assert!(!g.bike_riding, "off the bike");
         assert_eq!(g.saved_bgm, None, "the slot is cleared");
         assert_eq!(
-            g.sfx.last().map(|e| e.name),
+            g.sfx.last().as_ref().map(|e| e.name.as_ref()),
             Some(firered_data::maps::GameMap::music("Route16")),
             "the map's own song comes back"
         );
@@ -66263,7 +68332,7 @@ mod tests {
             "the ride is its own cutscene"
         );
         assert_eq!(
-            g.sfx.last().map(|e| e.name),
+            g.sfx.last().as_ref().map(|e| e.name.as_ref()),
             Some("SE_ESCALATOR"),
             "the ride announces itself"
         );
@@ -66335,7 +68404,7 @@ mod tests {
         assert!(w.player_hidden(), "the sprite hides after delay 20");
         assert_eq!(w.stage, 1, "the 60-frame wait");
         assert_eq!(
-            g.sfx.last().map(|e| e.name),
+            g.sfx.last().as_ref().map(|e| e.name.as_ref()),
             Some("SE_FALL"),
             "SE_FALL rides the hide (data/scripts/hole.inc:28)"
         );
@@ -67218,50 +69287,83 @@ mod tests {
     /// scripts.inc:82-130`): ¥500 + 30 SAFARI BALLs + 600 steps, asked on the
     /// counter tiles; a NO (or an empty wallet) walks the player back out.
     #[test]
-    fn safari_counter_row_asks_for_the_fee() {
-        let mut g = game_on("FuchsiaCity_SafariZone_Entrance", 4, 4);
-        step(&mut g, GbButton::Up, STEP); // onto the counter row (4,3)
-        until_choice(&mut g);
-        let money = g.money;
-        press(&mut g, GbButton::A); // YES
-        assert_eq!(g.money, money - 500, "the fee is paid");
-        assert_eq!(g.bag.count("SAFARI_BALL"), 30);
-        assert!(g.safari_active && g.safari_steps == 600);
-        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "the row's arm is untouched");
-        // Walking up through the doorway no longer charges a second time.
-        let money = g.money;
-        g.dialogue = None; // the receipt box holds the floor otherwise
-        g.teleport(4, 2);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "SafariZone_Center", "the doorway still works");
-        assert_eq!(g.money, money, "no double charge");
-        // Too poor: the script's "Oops! Not enough money!" and a push back.
-        let mut g2 = game_on("FuchsiaCity_SafariZone_Entrance", 5, 4);
-        g2.money = 100;
-        step(&mut g2, GbButton::Up, STEP);
-        until_choice(&mut g2);
-        press(&mut g2, GbButton::A); // YES
-        assert_eq!(g2.money, 100);
-        assert!(!g2.safari_active);
-        assert_eq!(g2.actor.tile(), (5, 4), "pushed back off the counter");
-        let text = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Not enough money!"), "{text}");
-        // A NO is the script's "Okay.\nPlease come again!".
-        let mut g3 = game_on("FuchsiaCity_SafariZone_Entrance", 3, 4);
-        step(&mut g3, GbButton::Up, STEP);
-        until_choice(&mut g3);
-        press(&mut g3, GbButton::Down);
-        press(&mut g3, GbButton::A); // NO
-        assert_eq!(g3.actor.tile(), (3, 4), "pushed back out");
-        let text = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
-        assert!(text.contains("Please come again!"), "{text}");
+    fn icefall_saved_cracks_restore_before_load_callback_and_break_after_continue() {
+        let mut g=game_on("FourIsland_IcefallCave_1F",8,4);
+        step(&mut g,GbButton::Up,STEP);for _ in 0..12 {g.update(&InputState::new());}
+        assert!(g.has_flag("FLAG_TEMP_1"));assert_eq!(g.map.block_at(8,3)&1023,0x35A);
+        g.vars.set("VAR_TEMP_2",17);
+        let saved=SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut loaded=FireRedGame::new("PalletTown").unwrap();loaded.load_save(&saved);
+        assert_eq!(loaded.map.name(),"FourIsland_IcefallCave_1F");
+        assert!(loaded.has_flag("FLAG_TEMP_1"));assert_eq!(loaded.vars.get("VAR_TEMP_2"),17);
+        assert_eq!(loaded.map.block_at(8,3)&1023,0x35A,"on-load restores cracked tile from saved flag");
+        for _ in 0..12 {loaded.update(&InputState::new());}
+        assert_eq!(loaded.map.block_at(8,3)&1023,0x35A,"loading onto a crack is not another step");
+        step(&mut loaded,GbButton::Down,STEP);step(&mut loaded,GbButton::Up,STEP);
+        for _ in 0..180 {loaded.update(&InputState::new());}
+        assert_eq!(loaded.map.name(),"FourIsland_IcefallCave_B1F");assert_eq!(loaded.actor.tile(),(8,3));
+        assert!(!loaded.has_flag("FLAG_TEMP_1"));assert_eq!(loaded.vars.get("VAR_TEMP_2"),0,"actual warp clears temporary state");
     }
 
+    #[test]
+    fn icefall_delay_restore_and_disabled_callback_are_exact() {
+        let mut g=game_on("FourIsland_IcefallCave_1F",8,4);
+        g.ice_step=Some(IceStep{previous:(8,4),pending:None});
+        g.actor.place(8,3,Direction::Up);g.tick_ice_step();
+        assert!(g.has_flag("FLAG_TEMP_1"));
+        for _ in 0..4 {g.tick_ice_step();assert_eq!(g.map.block_at(8,3)&1023,0x359);}
+        g.tick_ice_step();assert_eq!(g.map.block_at(8,3)&1023,0x35A);
+        let cracked=g.map.block_at(8,3);assert_eq!(cracked&0xF000,0x3000);
+        for _ in 0..20 {g.tick_ice_step();}assert_eq!(g.map.block_at(8,3),cracked,"standing still cannot break ice");
+        g.ice_step=None;g.actor.place(8,4,Direction::Down);g.tick_ice_step();g.actor.place(8,3,Direction::Up);
+        for _ in 0..10 {g.tick_ice_step();}assert_eq!(g.map.block_at(8,3),cracked);
+        g.map.set_block(8,3,0x3359);g.restore_cracked_ice();assert_eq!(g.map.block_at(8,3),cracked);
+        assert_eq!(g.map.block_at(10,5)&1023,0x359,"unvisited ice stays intact");
+    }
 
+    #[test]
+    fn icefall_native_crack_break_fall_and_restore() {
+        let mut g=game_on("FourIsland_IcefallCave_1F",8,4);
+        assert!(g.ice_step.is_some(),"native resume enables ice callback");
+        assert_eq!(g.map.block_at(8,3)&1023,0x359);
+        step(&mut g,GbButton::Up,STEP);for _ in 0..12 {g.update(&InputState::new());}
+        assert_eq!(g.map.block_at(8,3)&1023,0x35A);assert!(g.has_flag("FLAG_TEMP_1"));
+        assert_eq!(g.vars.get("VAR_TEMP_1"),0,"first crossing only cracks");
+        step(&mut g,GbButton::Down,STEP);assert_eq!(g.actor.tile(),(8,4),"leave ice");step(&mut g,GbButton::Up,STEP);assert_eq!(g.actor.tile(),(8,3),"return to ice");
+        for _ in 0..12 {g.update(&InputState::new());}assert_eq!(g.map.block_at(8,3)&1023,0x35B);
+        for _ in 0..30 {g.update(&InputState::new());}assert!(g.player_script_hidden,"native movement hides the falling player");
+        for _ in 0..120 {g.update(&InputState::new());}
+        assert_eq!(g.map.name(),"FourIsland_IcefallCave_B1F");assert_eq!(g.actor.tile(),(8,3));
+        assert!(!g.player_script_hidden);assert!(g.ice_step.is_none());assert!(g.exploration_menu_available());
+        g.enter_map("FourIsland_IcefallCave_1F",8,4);
+        assert_eq!(g.map.block_at(8,3)&1023,0x359,"leaving map resets temporary puzzle flags");
+        g.set_flag("FLAG_TEMP_2");g.restore_cracked_ice();
+        assert_eq!(g.map.block_at(10,5)&1023,0x35A);assert_eq!(g.map.block_at(8,3)&1023,0x359);
+    }
 
-
-
-
+    #[test]
+    fn safari_counter_row_asks_for_the_fee() {
+        for x in [3,4,5] {
+            for (money,yes) in [(1000,true),(499,true),(1000,false)] {
+                let mut g=game_on("FuchsiaCity_SafariZone_Entrance",x,4);
+                g.money=money;
+                step(&mut g,GbButton::Up,STEP);
+                until_choice(&mut g);
+                assert!(g.script_run.is_some(),"native entrance script owns the choice");
+                assert!(!matches!(g.pending_choice,Some(ChoiceAction::SafariEntry)),"no handwritten entry handler");
+                if !yes {press(&mut g,GbButton::Down);}
+                press(&mut g,GbButton::A);
+                page_until(&mut g,"Safari entrance completes",|g|g.script_run.is_none()&&g.dialogue.is_none()&&g.exploration_menu_available());
+                let entered=yes&&money>=500;
+                assert_eq!(g.money,if entered{money-500}else{money});
+                assert_eq!(g.safari_active,entered);
+                assert_eq!(g.bag.count("SAFARI_BALL"),if entered{30}else{0});
+                assert_eq!(g.map.name(),if entered{"SafariZone_Center"}else{"FuchsiaCity_SafariZone_Entrance"});
+                assert_eq!(g.actor.tile(),if entered{(26,30)}else{(x,4)});
+                if entered {assert_eq!(g.safari_steps,600);}
+            }
+        }
+    }
 
     /// Hidden items (bg_events "hidden_item"): A-press facing the spot
     /// picks it up once; picked_items persists it across save/load.
@@ -67363,7 +69465,7 @@ mod tests {
             .unwrap_or_else(|| {
                 panic!(
                     "the poison step's cue: {:?}",
-                    g.sfx.recent().iter().map(|e| (e.frame, e.name)).collect::<Vec<_>>()
+                    g.sfx.recent().iter().map(|e| (e.frame, e.name.as_ref())).collect::<Vec<_>>()
                 )
             });
         assert!(firered_data::sfx::se_for(cue.id).is_some(), "it has a sample");
@@ -72715,9 +74817,7 @@ mod tests {
         assert_eq!(shed.hp, 1);
     }
 
-    /// TOWN MAP: using the KEY_ITEM opens the region map with the player
-    /// marker; the fly list holds all 20 destinations; FLY warps to the
-    /// landing point (region_map.c sMapFlyDestinations coordinates).
+    /// The key item's region view must not offer or execute party FLY.
     #[test]
     fn town_map_uses_johto_artwork_and_does_not_offer_kanto_flights() {
         let mut g = game_on("Johto_NewBarkTown", 10, 6);
@@ -72734,8 +74834,10 @@ mod tests {
     }
 
     #[test]
-    fn town_map_opens_and_fly_warps() {
+    fn town_map_is_read_only_even_with_fly_and_badge() {
         let mut g = game_on("Route1", 10, 6);
+        g.party[0].moves.push(("FLY".into(), 15));
+        g.set_flag("FLAG_BADGE03_GET");
         g.bag.add("TOWN_MAP", 1);
         press(&mut g, GbButton::Start);
         pump_menu(&mut g);
@@ -72752,23 +74854,20 @@ mod tests {
             crate::battle::MenuState::TownMap
         ), "TOWN_MAP use opens the region map");
         assert_eq!(g.bag.count("TOWN_MAP"), 1, "never consumed");
-        // Walk the fly cursor onto PEWTER CITY and confirm.
-        let idx = firered_data::region_map::fly_sections()
-            .position(|sec| sec.id == "PEWTER_CITY")
-            .unwrap();
-        for _ in 0..idx {
-            press(&mut g, GbButton::Down);
-        }
+        assert!(!g.menu.as_ref().unwrap().fly_map_from_party);
+        for _ in 0..3 { press(&mut g, GbButton::Down); }
         press(&mut g, GbButton::A);
-        assert!(g.menu.is_none(), "fly closes the menu");
-        assert_eq!(g.map.name(), "PewterCity", "landed at the Pewter heal point");
-        assert_eq!((g.actor.tile().0, g.actor.tile().1), (17, 26));
-        assert!(g.notice.as_deref().map(|n| n.contains("PEWTER")).unwrap_or(false), "{:?}", g.notice);
-        // The section marker tracks the new map.
-        assert_eq!(
-            firered_data::region_map::section_of_map(g.map.name()).map(|s| s.id),
-            Some("PEWTER_CITY")
-        );
+        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::TownMap));
+        assert_eq!(g.map.name(), "Route1");
+        assert_eq!(g.actor.tile(), (10, 6));
+        press(&mut g, GbButton::B);
+        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Root));
+        // Reusing a menu after a party flight must not retain flight permission.
+        g.menu.as_mut().unwrap().fly_map_from_party = true;
+        g.use_bag_item_on(idx, 0);
+        assert!(!g.menu.as_ref().unwrap().fly_map_from_party);
+        press(&mut g, GbButton::A);
+        assert_eq!(g.map.name(), "Route1");
     }
 
     /// The Game Freak designer (Celadon Condominiums 3F): an incomplete
@@ -72810,9 +74909,15 @@ mod tests {
             press(&mut g, GbButton::A);
         }
         press(&mut g, GbButton::A);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.text().contains("Congratulations")), "native congratulations precedes the diploma");
+        for _ in 0..600 {
+            if g.diploma.is_some() { break; }
+            if g.dialogue.is_some() { press(&mut g, GbButton::A); }
+            else { g.update(&InputState::new()); }
+        }
         // The complete dex opens the full-screen certificate (decomp
         // special ShowDiploma).
-        assert!(g.diploma.is_some(), "complete dex: diploma screen opens");
+        assert!(g.diploma.is_some(), "complete dex: diploma screen opens; trace={:?} dialogue={:?}",g.script_trace_snapshot(),g.dialogue.as_ref().map(|d|d.text()));
         assert!(
             !g.diploma.as_ref().unwrap().national,
             "KANTO title (150 caught)"
@@ -72835,6 +74940,9 @@ mod tests {
         press(&mut g, GbButton::A);
         assert!(g.diploma.is_none());
         assert!(g.diploma_shown, "flag set");
+        for _ in 0..10 { g.update(&InputState::new()); }
+        assert!(!g.script_lock, "native script releases the player after dismissal");
+        assert!(g.script_run.is_none());
     }
 
     /// The diploma upgrades to the NATIONAL title when the full National
@@ -72891,8 +74999,8 @@ mod tests {
             run_battle_to_completion(&mut g);
         }
         assert!(g.defeated_trainers.contains(&"YOUNGSTER_CALVIN".to_string()));
-        // The base row IS rematchable: the win recorded stage 1.
-        assert!(g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 1));
+        // The initial win qualifies the base row without counting a rematch.
+        assert!(g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 0));
         // 2. Uncharged seeker reports the missing steps and marks nobody.
         g.bag.add("VS_SEEKER", 1);
         let idx = g.bag.slots.iter().position(|(n, _)| n == "VS_SEEKER").unwrap();
@@ -72912,7 +75020,7 @@ mod tests {
         press(&mut g, GbButton::A);
         let b = g.battle.as_ref().expect("rematch battle");
         assert_eq!(b.trainer_id.as_deref(), Some("YOUNGSTER_CALVIN"));
-        // 5. Win it: the stage advances to 2.
+        // 5. Win the first rematch: the count advances to 1.
         if let Some(b) = g.battle.as_mut() {
             b.debug_weaken_enemies(1);
         }
@@ -72922,10 +75030,31 @@ mod tests {
             run_battle_to_completion(&mut g);
         }
         assert!(
-            g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 2),
+            g.rematch_wins.iter().any(|(b, w)| b == "YOUNGSTER_CALVIN" && *w == 1),
             "rematch stage advanced"
         );
         assert!(!g.rematch_ready.contains(&"YOUNGSTER_CALVIN".to_string()));
+    }
+
+    #[test]
+    fn initial_win_keeps_first_rematch_and_preserves_saved_progress() {
+        let mut g=game_on("Route3",17,5);
+        g.party=vec![firered_data::Mon::new(&g.pokedex,"CHARIZARD",80,&["FLAMETHROWER"])];
+        press(&mut g,GbButton::Up);press(&mut g,GbButton::A);
+        assert_eq!(g.battle.as_ref().expect("Ben initial NPC battle").trainer_id.as_deref(),Some("YOUNGSTER_BEN"));
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.rematch_wins.iter().find(|(id,_)|id=="YOUNGSTER_BEN").map(|(_,n)|*n),Some(0));
+        let saved=g.to_save();let mut resumed=game_on("Route3",17,5);resumed.load_save(&firered_data::SaveState::from_json(&saved.to_json()).unwrap());
+        assert_eq!(resumed.rematch_wins,g.rematch_wins);g=resumed;
+        g.bag.add("VS_SEEKER",1);g.vs_seeker_steps=100;
+        let index=g.bag.slots.iter().position(|(id,_)|id=="VS_SEEKER").unwrap();assert!(g.use_bag_item_on(index,0).contains("responding"));
+        press(&mut g,GbButton::Up);press(&mut g,GbButton::A);
+        assert_eq!(g.battle.as_ref().unwrap().trainer_id.as_deref(),Some("YOUNGSTER_BEN_2"));
+        run_battle_to_completion(&mut g);
+        assert_eq!(g.rematch_wins.iter().find(|(id,_)|id=="YOUNGSTER_BEN").map(|(_,n)|*n),Some(1));
+        let mut legacy=g.to_save();legacy.rematch_wins=vec![("YOUNGSTER_BEN".into(),3)];g.load_save(&legacy);
+        assert_eq!(g.rematch_wins,legacy.rematch_wins);
+        assert_eq!(g.rematch_table().next_stage("YOUNGSTER_BEN",3).as_deref(),Some("YOUNGSTER_BEN_4"));
     }
 
     /// BEN's chain climbs: after two rematches the next stage is _3.
@@ -76170,12 +78299,12 @@ mod tests {
         tap_frame(&mut g, GbButton::Down);
         tap_frame(&mut g, GbButton::A);
         tap_frame(&mut g, GbButton::Right); // pocket change (SE_BAG_POCKET)
-        let mut played: Vec<(u16, &'static str)> = g
+        let mut played: Vec<(u16, String)> = g
             .sfx
             .recent()
             .iter()
             .filter(|e| matches!(e.source, crate::sfx::SfxSource::PlaySe | crate::sfx::SfxSource::PannedSe))
-            .map(|e| (e.id, e.name))
+            .map(|e| (e.id, e.name.to_string()))
             .collect();
         // A door: SE_DOOR (src/field_door.c:510).
         let mut g2 = game_on("PalletTown", 6, 8);
@@ -76192,7 +78321,7 @@ mod tests {
                 .recent()
                 .iter()
                 .filter(|e| matches!(e.source, crate::sfx::SfxSource::PlaySe | crate::sfx::SfxSource::PannedSe))
-                .map(|e| (e.id, e.name)),
+                .map(|e| (e.id, e.name.to_string())),
         );
         assert!(!played.is_empty(), "the actions played something");
         played.sort();
@@ -76294,7 +78423,7 @@ mod tests {
                         g.sfx
                             .recent()
                             .iter()
-                            .map(|e| (e.name, e.pan, e.started))
+                            .map(|e| (e.name.as_ref(), e.pan, e.started))
                             .collect::<Vec<_>>()
                     )
                 });
@@ -76317,7 +78446,7 @@ mod tests {
             g.sfx
                 .recent()
                 .iter()
-                .map(|e| (e.name, e.pan))
+                .map(|e| (e.name.as_ref(), e.pan))
                 .collect::<Vec<_>>()
         );
     }
@@ -76350,7 +78479,7 @@ mod tests {
             .recent()
             .iter()
             .filter(|e| e.source == crate::sfx::SfxSource::BallAnim)
-            .map(|e| e.name)
+            .map(|e| e.name.as_ref())
             .collect();
         assert!(ball.contains(&"SE_BALL_THROW"), "the throw's own cue: {ball:?}");
         assert!(ball.contains(&"SE_BALL_OPEN"), "{ball:?}");
@@ -76391,7 +78520,7 @@ mod tests {
             .unwrap_or_else(|| {
                 panic!(
                     "the animation's cue should be in the log: {:?}",
-                    g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+                    g.sfx.recent().iter().map(|e| e.name.as_ref()).collect::<Vec<_>>()
                 )
             });
         assert_eq!(cue.id, 148);
@@ -76953,11 +79082,11 @@ mod tests {
                 .recent()
                 .iter()
                 .find(|e| e.source == crate::sfx::SfxSource::Cry && e.name == name)
-                .copied()
+                .cloned()
                 .unwrap_or_else(|| {
                     panic!(
                         "{name} cried: {:?}",
-                        g.sfx.recent().iter().map(|e| (e.name, e.source.name())).collect::<Vec<_>>()
+                        g.sfx.recent().iter().map(|e| (e.name.as_ref(), e.source.name())).collect::<Vec<_>>()
                     )
                 })
         };
@@ -76985,7 +79114,7 @@ mod tests {
             .unwrap_or_else(|| {
                 panic!(
                     "the fainting foe cries: {:?}",
-                    g.sfx.recent().iter().map(|e| (e.name, e.cry_mode)).collect::<Vec<_>>()
+                    g.sfx.recent().iter().map(|e| (e.name.as_ref(), e.cry_mode)).collect::<Vec<_>>()
                 )
             });
         assert_eq!(faint.name, "PIDGEY");
@@ -77206,7 +79335,7 @@ mod tests {
         g.sfx.clear();
         g.play_special_map_music();
         assert_eq!(
-            g.sfx.recent().back().map(|e| e.name),
+            g.sfx.recent().back().map(|e| e.name.as_ref()),
             Some("MUS_FOLLOW_ME"),
             "the saved song is the one the field comes back to"
         );
@@ -78125,6 +80254,8 @@ impl FireRedGame {
     /// then read `input` again inside the engine (`update` processes input
     /// before returning, per the GameLoop contract).
     pub fn update(&mut self, input: &InputState) {
+        self.sfx.set_cry_sources(self.pokedex.cry_sources());
+        self.sfx.set_preview_cries(self.pokedex.preview_cries());
         // `ReadKeys` runs ahead of everything else the game does each frame
         // (src/main.c:294, off the VBlank), so the repeat state the menus read
         // is this frame's.
@@ -78135,6 +80266,7 @@ impl FireRedGame {
         // Sound events are stamped with this frame — the same clock the debug
         // protocol's traces number their records with (M510).
         self.sfx.frame_tick();
+        self.tick_wing_flaps();
         // The turn beat's own clock (M994) ticks here, top of the frame: its
         // frames are a *held movement*'s, so a box or a script does not pause
         // them (`AnimateSprites` runs the object events' movement every frame,
@@ -78196,7 +80328,18 @@ impl FireRedGame {
         if self.script_overlay.is_some() && self.tick_script_overlay(input) {
             return;
         }
+        self.tick_ice_step();
+        self.tick_deoxys_shatter();
+        self.tick_deoxys_slide();
+        let interface_was_open=self.studio_interface.is_some();
+        let multichoice_was_open=self.multichoice.is_some();
+        let script_was_running=self.script_run.is_some();
         self.tick_script_run();
+        if interface_was_open||self.studio_interface.is_some(){return;}
+        // A menu owns its answer frame, and a script owns its final frame.
+        // Otherwise the same A press immediately talks to the NPC again,
+        // and a navigation press can leak into field movement.
+        let input=if multichoice_was_open || (script_was_running && self.script_run.is_none()) { &idle } else { input };
         // `SetCB2WhiteOut` (M710): the field-poison script handed the screen
         // to `CB2_WhiteOut`, which resets the script context (src/overworld.c:
         // 1552-1556) — the run goes with it and the whiteout follows.
@@ -78404,7 +80547,9 @@ impl FireRedGame {
                 // CB2_NewGame: enter the player's bedroom for free play.
                 self.story_flags.push("oak_intro_seen".into());
                 self.story_flags.push("pika_intro_seen".into());
-                self.enter_map("PalletTown_PlayersHouse_2F", 6, 6);
+                if !self.apply_start_point("firered") {
+                    self.enter_map("PalletTown_PlayersHouse_2F", 6, 6);
+                }
                 return; // this frame fades in; movement resumes next frame
             }
             self.intro = Some(intro);
@@ -78551,7 +80696,7 @@ impl FireRedGame {
                 // map's own state picks the type, the level rule the body.
                 let (px, py) = self.actor.tile();
                 let kind = firered_data::battle_transition::kind_for_map(
-                    firered_data::maps::GameMap::map_type(self.map.name()),
+                    self.map.instance_map_type(),
                     self.flash_active as u8,
                     // `MetatileBehavior_IsSurfable(MapGridGetMetatileBehaviorAt(x, y))`
                     // — the tile the player stands on.
@@ -78869,7 +81014,23 @@ impl FireRedGame {
             // 同步给这一场 —— 玩家在 OPTION 里改了速度，下一场（以及本场）的
             // 每个字都按它走。
             b.set_text_speed(self.text_speed);
+            let already_won = matches!(b.outcome, Some(crate::battle::BattleOutcome::Won));
             b.update(&self.pokedex, &self.chart, input);
+            // Victory belongs to the battle, before its exit fade. Starting it
+            // after play_special_map_music would overwrite the restored field
+            // song. Captures already queue their own MUS_CAUGHT choreography.
+            if !already_won && matches!(b.outcome, Some(crate::battle::BattleOutcome::Won))
+                && b.caught.is_none()
+            {
+                let song = if let Some(id) = b.trainer_id.as_deref() {
+                    let class = self.studio_scene_draft.as_ref().and_then(|d|d.trainers.iter().find(|t|t.id==id)).map(|t|t.class.clone())
+                        .unwrap_or_else(||firered_data::TrainerDb::load().get(id).map(|t|t.class.clone()).unwrap_or_default());
+                    if class.contains("LEADER") || class.contains("ELITE_FOUR") {
+                        firered_data::sfx::MUS_VICTORY_GYM_LEADER
+                    } else { firered_data::sfx::MUS_VICTORY_TRAINER }
+                } else { firered_data::sfx::MUS_VICTORY_WILD };
+                self.sfx.bgm(song);
+            }
             // The battle's own sound requests (ball choreography, move-anim
             // `playsound`s, effectiveness/faint/exp cues, BGM changes) go to
             // the game's bus with this frame — the same clock, so a cue the
@@ -78913,7 +81074,6 @@ impl FireRedGame {
                 // species first (wild catches skip exp entirely in Gen 3 —
                 // the ball scripts never run Cmd_getexp).
                 let caught_species = b.caught.as_ref().map(|c| c.species.clone());
-                let is_trainer = b.trainer_id.is_some();
                 // `gBattleOutcome` (battle_main.c: `gBattleOutcome = B_OUTCOME_*`
                 // when the battle resolves): the scripts' `GetBattleOutcome`
                 // reads it back, so a catch counts as `B_OUTCOME_CAUGHT` and a
@@ -78934,7 +81094,7 @@ impl FireRedGame {
                 // 0x800D out of `gSpecialVars`) — so a script that switches on
                 // VAR_RESULT right after a battle sees the outcome (M579's
                 // tower scripts do).
-                self.vars.set("VAR_RESULT", self.battle_outcome as u16);
+                self.vars.set("VAR_RESULT", if b.marowak_event { u16::from(self.battle_outcome != 1) } else { self.battle_outcome as u16 });
                 let before = self.party.len();
                 b.finish(&mut self.party, &mut self.bag);
                 // A caught mon joins the party with the same bookkeeping as
@@ -79103,31 +81263,6 @@ impl FireRedGame {
                     // field takes up the learns, the evolutions and the shell.
                     self.take_battle_exp(&mut b, self.battle_outcome == 1);
                 }
-                // The victory theme: `PlayBGM(MUS_VICTORY_WILD)` on the wild
-                // win (src/battle_script_commands.c:3219) and
-                // `PlayBGM(MUS_VICTORY_TRAINER)` / `MUS_VICTORY_GYM_LEADER`
-                // for trainers (src/battle_main.c:3739-3758, the leader
-                // branch keyed on the class the same way GetBattleBGM is).
-                if matches!(b.outcome, Some(crate::battle::BattleOutcome::Won)) {
-                    self.sfx.bgm(if caught_species.is_some() {
-                        // The catch jingle (MUS_CAUGHT) already played with
-                        // the ball's rest.
-                        firered_data::sfx::MUS_CAUGHT
-                    } else if !is_trainer {
-                        firered_data::sfx::MUS_VICTORY_WILD
-                    } else {
-                        let class = b
-                            .trainer_id
-                            .as_deref()
-                            .and_then(|id| firered_data::TrainerDb::load().get(id).map(|t| t.class.clone()))
-                            .unwrap_or_default();
-                        if class.contains("LEADER") || class.contains("ELITE_FOUR") {
-                            firered_data::sfx::MUS_VICTORY_GYM_LEADER
-                        } else {
-                            firered_data::sfx::MUS_VICTORY_TRAINER
-                        }
-                    });
-                }
                 // A woken SNORLAX that was beaten or fled from heads back to
                 // the mountains (EventScript_FoughtSnorlax; a capture or a
                 // loss leaves the text unplayed, exactly as the script's
@@ -79217,6 +81352,7 @@ impl FireRedGame {
                 if self.safari_active && self.bag.count("SAFARI_BALL") == 0 {
                     self.safari_out_of_balls_scene(b.safari_no_balls);
                 }
+                let rematch_base = self.active_rematch_base.take();
                 if let Some(tid) = defeated {
                     // Trainer Tower floors settle their own prizes.
                     if tid.starts_with("TOWER_") {
@@ -79230,21 +81366,21 @@ impl FireRedGame {
                     // Cinnabar Gym: beating a room's trainer opens its quiz
                     // door (decomp Defeated… → call_if_unset QUIZ_N → Complete).
                     self.cinnabar_door_after_battle(&tid);
-                    // Rematch bookkeeping: a stage-_N win or a rematch win
-                    // counts toward the chain (vs_seeker.c rematch states).
-                    if firered_data::rematches::RematchTable::load()
-                        .is_rematchable(&Self::base_trainer_id(&tid))
+                    // The initial win establishes eligibility; only an actual rematch
+                    // advances the zero-based count used to select stages[1 + wins].
+                    let advance = rematch_base.is_some();
+                    let base = rematch_base.unwrap_or_else(|| Self::base_trainer_id(&tid));
+                    if self.rematch_table().is_rematchable(&base)
                     {
-                        let base = Self::base_trainer_id(&tid);
                         if let Some(entry) =
                             self.rematch_wins.iter_mut().find(|(b, _)| *b == base)
                         {
-                            entry.1 += 1;
+                            if advance { entry.1 = entry.1.saturating_add(1); }
                         } else {
-                            self.rematch_wins.push((base, 1));
+                            self.rematch_wins.push((base.clone(), u32::from(advance)));
                         }
                         self.rematch_ready.retain(|r| {
-                            Self::base_trainer_id(r) != Self::base_trainer_id(&tid)
+                            Self::base_trainer_id(r) != base
                         });
                     }
                     // M1079: the Three Island bike gang's own "the last of the
@@ -79461,7 +81597,7 @@ impl FireRedGame {
                         // leaving and re-entering the map.
                         let (sprites, npcs, parked) = {
                             let state = self.spawn_state(self.actor.tile(), false);
-                            Self::spawn_npcs(self.map.name(), &self.events, &state)
+                            Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref())
                         };
                         for flag in parked {
                             self.set_flag(&flag);
@@ -79701,11 +81837,17 @@ impl FireRedGame {
         // Start menu takes input while open (below battle priority) — and only
         // while no message box is up: the ROM's boxes block menu input.
         if self.battle.is_none() && self.dialogue.is_none() {
+            let unlocked_fly: Vec<String> = firered_data::region_map::fly_sections()
+                .filter(|s| firered_data::region_map::fly_unlocked(s.id, |flag| self.has_flag(flag)))
+                .map(|s| s.id.to_string()).collect();
             let party_refs: Vec<&firered_data::pokedex::Mon> = self.party.iter().collect();
             if let Some(menu) = self.menu.as_mut() {
+                menu.fly_unlocked = unlocked_fly;
                 let party_held: Vec<bool> =
                     self.party.iter().map(|m| m.held_item.is_some()).collect();
-                let keep = menu.update(
+                let keep = menu.update_with_catalog(
+                    &self.pokedex,
+                    self.pokedex.preview_dex_entries().as_deref().unwrap_or(&self.dex_entries),
                     input,
                     &self.bag,
                     &self.items,
@@ -79802,7 +81944,9 @@ impl FireRedGame {
                             crate::battle::MenuAction::MoveChoiceCancelled => {
                                 // The flow that opened the chooser decides:
                                 // the MOVE MANIAC goes back to its party page.
-                                if self.maniac_pick.is_some() {
+                                if self.scripted_relearner {
+                                    self.maniac_give_up_ask();
+                                } else if self.maniac_pick.is_some() {
                                     self.menu = None;
                                     self.pending_party_pick =
                                         Some(crate::battle::PartyPick::MoveManiac);
@@ -79927,6 +82071,7 @@ impl FireRedGame {
                                 crate::battle::PartyPick::MoveManiac => {
                                     self.maniac_picked(mon)
                                 }
+                                crate::battle::PartyPick::ScriptMoveRelearner => self.script_relearner_pick(mon),
                                 crate::battle::PartyPick::ScriptChooseMon => {
                                     self.script_choose_mon(mon)
                                 }
@@ -80063,6 +82208,7 @@ impl FireRedGame {
                                         self.pending_tutor_learn = false;
                                         self.script_overlay = None;
                                         self.vars.set("VAR_RESULT", 1);
+                                        self.notice=msg.clone();
                                     }
                                 }
                                 msg
@@ -80083,14 +82229,17 @@ impl FireRedGame {
                                         self.pending_tutor_learn = false;
                                         self.script_overlay = None;
                                         self.vars.set("VAR_RESULT", 0);
+                                        self.notice=None;
                                     }
                                 }
                                 None
                             }
                         }
                         Some(crate::battle::MenuAction::MoveChoiceCancelled) => {
+                            // Scripted relearning must return through its result contract.
+                            if self.scripted_relearner {self.maniac_give_up_ask();}
                             // An Ether/PP-Up backing out returns to the bag.
-                            if self.maniac_pick.is_none() {
+                            else if self.maniac_pick.is_none() {
                                 if let Some(menu) = self.menu.as_mut() {
                                     menu.move_ctx = None;
                                     menu.state = crate::battle::MenuState::Bag;
@@ -80138,7 +82287,7 @@ impl FireRedGame {
                             // heal-location coordinates).
                             let dest = firered_data::region_map::sections()
                                 .iter()
-                                .find(|sec| sec.id == id)
+                                .find(|sec| menu.fly_map_from_party && sec.id == id && menu.fly_unlocked.iter().any(|allowed| allowed==id))
                                 .and_then(|sec| sec.fly);
                             if let Some((map, x, y)) = dest {
                                 self.menu = None;
@@ -80454,8 +82603,7 @@ impl FireRedGame {
                     Direction::Right => (tx + 1, ty),
                 };
                 let scripted = self
-                    .events
-                    .bg_at(fx, fy)
+                    .interactable_bg_at(fx, fy)
                     .is_some_and(|b| firered_data::object_scripts::is_trigger_runnable(&b.script));
                 if !scripted {
                     self.elevator_menu = Some(menu);
@@ -80571,6 +82719,12 @@ impl FireRedGame {
                         Direction::Right => 4,
                     },
                 );
+                // Explicit editor scripts own the interaction, including
+                // clerks/obstacles and other sprites with legacy services.
+                let label = self.npcs[i].script.clone();
+                let authored = firered_data::object_scripts::is_authored(&label)
+                    || self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&label));
+                if authored && self.start_object_script(&label,Some(i)) { return; }
                 // FAME CHECKER grants (fame_checker FAMECHECKER_X, N in the
                 // decomp scripts): meeting/talking a notable records pages.
                 for (key, page) in
@@ -80706,6 +82860,7 @@ impl FireRedGame {
                             .map(|e| (e.3, e.4, e.5))
                     });
                 if let Some((species, level, flag)) = found {
+                    if species == "LUGIA" && self.start_object_script(&self.npcs[i].script.clone(), Some(i)) { return; }
                     if !self.story_flags.iter().any(|f| f == flag) {
                         self.dex_see(species);
                         self.pending_encounter = Some((species.to_string(), level));
@@ -80715,6 +82870,17 @@ impl FireRedGame {
                 }
                 // Trainer: battle (gym leaders too, even with TRAINER_TYPE_NONE).
                 if let Some(tid) = self.npcs[i].trainer_id.clone() {
+                    // A runnable rematch script owns its initial battle,
+                    // readiness checks, speech and post-battle continuation.
+                    // The legacy direct-battle shortcut loses those authored
+                    // effects, especially the rematch defeat text.
+                    let label = self.npcs[i].script.clone();
+                    let scripted_rematch = firered_data::object_scripts::get(&label)
+                        .is_some_and(|script| script.runnable && script.stmts.values().flatten()
+                            .any(|stmt| matches!(stmt.cmd, "trainerbattle_rematch" | "trainerbattle_rematch_double")));
+                    if scripted_rematch && self.start_object_script(&label, Some(i)) {
+                        return;
+                    }
                     let battles = self.npcs[i].trainer_type == "TRAINER_TYPE_NORMAL"
                         || self.npcs[i].is_gym_leader
                         // Talk-battle trainers (decomp trainerbattle_no_intro
@@ -80766,10 +82932,11 @@ impl FireRedGame {
                             .find(|(b, _)| *b == base)
                             .map(|(_, w)| *w)
                             .unwrap_or(0);
-                        let table = firered_data::rematches::RematchTable::load();
+                        let table = self.rematch_table();
                         let stage = table.next_stage(&base, wins).unwrap_or_else(|| tid.clone());
                         self.rematch_ready.retain(|r| r != &tid);
                         self.start_trainer_battle(&stage);
+                        if self.battle.is_some() || self.double_battle.is_some() { self.active_rematch_base = Some(base); }
                         return;
                     }
                 }
@@ -81111,11 +83278,13 @@ impl FireRedGame {
                 // Resort Gorgeous Selphy (FRLG): she requests a species
                 // from the player's seen dex; showing it in the party earns
                 // a reward — 70% LUXURY BALL, else one of the deluxe prizes
-                // (SampleResortGorgeousMonAndReward). The 250-step timeout
-                // is not modelled; requests re-roll after fulfilling.
+                // (SampleResortGorgeousMonAndReward). Prefer the original script;
+                // the code below remains a compatibility fallback.
                 if self.npcs[i].script
                     == "FiveIsland_ResortGorgeous_House_EventScript_Selphy"
                 {
+                    self.migrate_selphy_request();
+                    if self.start_object_script(&self.npcs[i].script.clone(),Some(i)){return;}
                     let wanted = self.story_flags.iter().find_map(|f| {
                         f.strip_prefix("selphy_wants_").map(|s| s.to_string())
                     });
@@ -81222,39 +83391,10 @@ impl FireRedGame {
                 // ones start (the same shape M1067 removed from the League's
                 // champion room).  What is left of them is the generic
                 // `start_object_script` stop below.
-                // Water Labyrinth egg gentleman (FRLG giveegg): the egg is
-                // modelled as its hatched Lv5 TOGEPI (gen 3 eggs hatch into
-                // level-5 mons); a full party refuses it
-                // (FLAG_NO_ROOM_FOR_TOGEPI_EGG semantics).
-                if self.npcs[i].script
-                    == "FiveIsland_WaterLabyrinth_EventScript_EggGentleman"
-                {
-                    if self.story_flags.iter().any(|f| f == "got_togepi_egg") {
-                        self.dialogue = Some(Dialogue::new(
-                            "How is my TOGEPI doing?\\nRaise it with love!",
-                        ));
-                    } else if self.party.len() >= 6 {
-                        self.dialogue = Some(Dialogue::new(
-                            "Oh, dear. Your party is full.\\nMake some room and come back!",
-                        ));
-                    } else {
-                        // `…_EventScript_EggGentleman`'s `giveegg
-                        // SPECIES_TOGEPI` (FiveIsland_WaterLabyrinth/
-                        // scripts.inc:33) → `ScriptGiveEgg` → `CreateEgg` →
-                        // `CreateMon(…, EGG_HATCH_LEVEL=5, …)`: the initial
-                        // moveset for L5 (identical to the tail-of-table for
-                        // TOGEPI — three rows by L5).
-                        let growth = firered_data::Growth::load();
-                        let moves = growth.initial_moveset_at_level("TOGEPI", 5);
-                        self.party
-                            .push(firered_data::Mon::new(&self.pokedex, "TOGEPI", 5, &moves));
-                        self.dex_catch("TOGEPI");
-                        self.story_flags.push("got_togepi_egg".into());
-                        self.dialogue = Some(Dialogue::new(&format!(
-                            "I found this EGG, but I can't raise it.\\pYou take it! ...Oh! It hatched!\\p{P} received TOGEPI!",
-                            P = self.player_name,
-                        )));
-                    }
+                // The native gift script checks friendship and party capacity;
+                // has_flag also recognizes legacy lowercase got_togepi_egg saves.
+                if self.npcs[i].script == "FiveIsland_WaterLabyrinth_EventScript_EggGentleman"
+                    && self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
                     return;
                 }
                 // Memorial Pillar elder (FRLG): the first visit he rates
@@ -81292,37 +83432,6 @@ impl FireRedGame {
                     }
                     return;
                 }
-                // Birth Island triangle (FRLG DoDeoxysTriangleInteraction,
-                // simplified to an interaction counter): it teleports away
-                // on each touch; after eight touches it shatters and DEOXYS
-                // descends for the legendary battle.
-                if self.npcs[i].script == "BirthIsland_Exterior_EventScript_Triangle" {
-                    if self.story_flags.iter().any(|f| f == "deoxys_summoned") {
-                        self.dex_see("DEOXYS");
-                        self.pending_encounter = Some(("DEOXYS".to_string(), 50));
-                        self.story_battle = Some("deoxys_fought");
-                    } else {
-                        let touches = self
-                            .story_flags
-                            .iter()
-                            .filter(|f| f.starts_with("birth_triangle_"))
-                            .count();
-                        self.story_flags.push(format!("birth_triangle_{}", touches + 1));
-                        if touches + 1 >= 8 {
-                            self.story_flags.push("deoxys_summoned".into());
-                            self.dialogue = Some(Dialogue::new(
-                                "The triangle shattered!\\pThe air trembles...\\nDEOXYS descended!",
-                            ));
-                        } else {
-                            self.notice = Some(format!(
-                                "The triangle shifted away! ({}/{})",
-                                touches + 1,
-                                8
-                            ));
-                        }
-                    }
-                    return;
-                }
                 // Pallet lab Prof. Oak: after the champion run he upgrades the
                 // POKéDEX to the National Mode; once upgraded he rates it
                 // (FRLG PokedexRating: seen/caught counts vs Kanto tiers).
@@ -81343,6 +83452,7 @@ impl FireRedGame {
                     if self.story_flags.iter().any(|f| f == "beat_rival_in_oaks_lab") {
                         self.heal_party();
                         // Home is the default heal location.
+                        self.last_heal_id = None;
                         self.last_heal =
                             Some((self.map.name().to_string(), tx, ty));
                         self.dialogue = Some(Dialogue::new(&format!(
@@ -81507,6 +83617,9 @@ impl FireRedGame {
                 // EventScript_Designer): with every Kanto dex entry caught
                 // (HasAllKantoMons — Mew excluded) he shows the DIPLOMA.
                 if self.npcs[i].script == "CeladonCity_Condominiums_3F_EventScript_Designer" {
+                    if self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                        return;
+                    }
                     if self.has_all_kanto_mons() {
                         self.diploma_shown = true;
                         // special ShowDiploma: the full-screen certificate
@@ -81617,6 +83730,7 @@ impl FireRedGame {
                 if self.npcs[i].script
                     == "TwoIsland_CapeBrink_House_EventScript_StarterTutor"
                 {
+                    if self.start_object_script(&self.npcs[i].script.clone(),Some(i)){return;}
                     if self.party.is_empty() {
                         self.notice = Some("You have no POKéMON!".into());
                         return;
@@ -81920,6 +84034,7 @@ impl FireRedGame {
                 // MoveManiac` — the mushroom check, the YES/NO ask, the
                 // party page and the relearnable list).
                 if self.npcs[i].script == "TwoIsland_House_EventScript_MoveManiac" {
+                    if self.start_object_script(&self.npcs[i].script.clone(),Some(i)){return;}
                     if self.party.is_empty() {
                         self.notice = Some("You have no POKéMON!".into());
                         return;
@@ -82408,6 +84523,7 @@ impl FireRedGame {
                     return;
                 }
                 self.heal_party();
+                self.last_heal_id = None;
                 self.last_heal = Some((self.map.name().to_string(), tx, ty));
                 return;
             }
@@ -82461,15 +84577,9 @@ impl FireRedGame {
             // spot — or standing on it for `underfoot` spots (decomp
             // HiddenItem scripts give the item and set the flag; renewable
             // spots may reappear after the 1500-step sampling).
-            let faced = self.uncollected_hidden_item_at(fx, fy);
+            let faced = self.uncollected_hidden_item_at(fx, fy, false);
             let underfoot = if faced.is_none() {
-                self.uncollected_hidden_item_at(tx, ty)
-                    .filter(|_| {
-                        self.events
-                            .bg_at(tx, ty)
-                            .map(|b| b.underfoot)
-                            .unwrap_or(false)
-                    })
+                self.uncollected_hidden_item_at(tx, ty, true)
             } else {
                 None
             };
@@ -82491,7 +84601,7 @@ impl FireRedGame {
             // (setmetatile stairs at 15..17, 2..3; metatile labels from
             // metatile_labels.h, collision bits preserved per the script's
             // fourth argument).
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy) {
                 if sign.script == "CeladonCity_GameCorner_EventScript_Poster"
                     && !self.story_flags.iter().any(|f| f == "opened_rocket_hideout")
                 {
@@ -82520,7 +84630,7 @@ impl FireRedGame {
             // `…_SetBeamsOn`) and re-rolls with `special SetVermilionTrashCans`
             // on a wrong can. The hand-written branch that used to live here was
             // a second copy of exactly those scripts.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy) {
                 if sign.script.starts_with("VermilionCity_Gym_EventScript_TrashCan")
                     && self.start_script(&sign.script.clone(), None)
                 {
@@ -82531,7 +84641,7 @@ impl FireRedGame {
             // Quiz6Left/Right): the door asks its question; a right answer
             // opens it, a wrong one hands the room's trainer the battle. An
             // opened door just ends (EventScript_DoorAlreadyOpen).
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy) {
                 if let Some(quiz) = Self::cinnabar_quiz_of(&sign.script) {
                     if !self
                         .story_flags
@@ -82545,7 +84655,7 @@ impl FireRedGame {
             }
             // Player's house TV (FRLG EventScript_TV): facing north reads the
             // movie; any other side gets the wrong-side line.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy) {
                 if sign.script == "PalletTown_PlayersHouse_1F_EventScript_TV" {
                     if facing == Direction::Up {
                         self.dialogue = Some(Dialogue::new(
@@ -82596,12 +84706,19 @@ impl FireRedGame {
                     return;
                 }
             }
+            // An authored background interaction owns the trigger before any
+            // legacy sign/PC/berry service can mutate game state.
+            if let Some(label)=self.interactable_bg_at(fx,fy).map(|s|s.script.clone()) {
+                let authored=firered_data::object_scripts::is_authored(&label)
+                    || self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&label));
+                if authored && self.start_script(&label,None) {return;}
+            }
             // BILL's PC (Route25_SeaCottage_EventScript_Computer): the Cell
             // Separation System frees the POKéMON-shaped BILL. The row is a
             // compiled script of its own since M757 — the camera object, the
             // teleporter task and Bill's walk-out are all in it; the
             // hand-written scene stays for a corpus that does not carry it.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy) {
                 if sign.script == "Route25_SeaCottage_EventScript_Computer" {
                     if self.start_script("Route25_SeaCottage_EventScript_Computer", None) {
                         return;
@@ -82619,8 +84736,7 @@ impl FireRedGame {
             // used to sit here is gone, so there is only one path.
             // Route signs / trainer tips (bg events): read the text.
             let sign = self
-                .events
-                .bg_at(fx, fy)
+                .interactable_bg_at(fx, fy)
                 .map(|s| (s.script.clone(), s.text.clone()));
             if let Some((script, text)) = sign {
                 if script == "Johto_Berry" {
@@ -82786,7 +84902,7 @@ impl FireRedGame {
         self.actor.set_running(
             (self.running_shoes
                 && input.is_held(GbButton::B)
-                && firered_data::maps::GameMap::allow_running(self.map.name())
+                && self.map.instance_allow_running()
                 && !self.running_disallowed_tile())
                 || self.bike_riding
                 // A scripted `player_run_*` (`StartRunningAnim`).
@@ -83317,6 +85433,7 @@ impl FireRedGame {
 
     /// Draw the current screen into the framebuffer.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        if let Some(menu)=&self.studio_interface{menu.draw(fb);return;}
         // Egg-hatch cutscene replaces the world screen.
         if let Some(sc) = &self.egg_hatch {
             self.draw_egg_hatch(fb, sc);
@@ -83365,14 +85482,15 @@ impl FireRedGame {
             // the close rebuilds is this same battle. The page's own beats,
             // white-out blend and clear are the overlay's (battle.rs).
             if let Some(info) = self.battle.as_ref().and_then(|b| b.dex_info.as_ref()) {
-                crate::battle::draw_dex_info_overlay(
+                crate::battle::draw_dex_info_overlay_with_catalog(
+                    &self.pokedex,
                     fb,
                     info,
                     &self.dex_seen,
                     &self.dex_caught,
-                    &self.dex_entries,
+                    self.pokedex.preview_dex_entries().as_deref().unwrap_or(&self.dex_entries),
                     &self.footprints,
-                    &self.icons,
+                    self.pokedex.preview_icons_ref().unwrap_or(&self.icons),
                 );
             }
             self.apply_palette_fade(fb);
@@ -83381,11 +85499,6 @@ impl FireRedGame {
         // Name-entry overlay covers the screen.
         if let Some(entry) = &self.name_entry {
             entry.draw(fb);
-            return;
-        }
-        // Mart shop overlays the world.
-        if let Some(shop) = &self.shop {
-            shop.draw(fb, self.money, &self.bag);
             return;
         }
         // Pokémon Center PC overlays the world.
@@ -83433,7 +85546,7 @@ impl FireRedGame {
             .map(|s| s.pan)
             .unwrap_or((0, 0));
         let cam_x = self.camera.position.x.round() as i32 + shake_x;
-        let cam_y = self.camera.position.y.round() as i32 + shake_y;
+        let cam_y = self.camera.position.y.round() as i32 + shake_y + self.deoxys_shatter.as_ref().map_or(0,|s|s.shake());
 
         // Door-warp overlay: (tile, image, sheet) while an open-door frame is
         // showing. Doors whose metatile has no anim sheet (cave doors, e.g.)
@@ -83520,6 +85633,9 @@ impl FireRedGame {
                 }
             }
         }
+
+        self.draw_deoxys_fragments(fb,cam_x,cam_y);
+        crate::field_weather::draw(fb, self.field_weather, self.play_frames);
 
         // Cave darkness (SetDefaultFlashLevel + sFlashLevelToRadius): on a
         // requires_flash map without FLASH the view shrinks to a radius-24
@@ -83666,6 +85782,13 @@ impl FireRedGame {
             return;
         }
 
+        // Repaint the world before each shop frame so closing quantity and
+        // confirmation windows cannot leave pixels from the previous frame.
+        if let Some(shop) = &self.shop {
+            shop.draw(fb, self.money, &self.bag);
+            return;
+        }
+
         // The storage system's root menu over the field (M889): the ROM's
         // `Task_PCMainMenu` opens its two windows on the running map (and
         // locks the field's own controls), so like the start menu below it
@@ -83705,7 +85828,9 @@ impl FireRedGame {
                 .dialogue
                 .as_ref()
                 .and_then(|d| d.choice.clone().map(|c| (c, d.cursor)));
-            menu.draw(
+            let card_underlay = (matches!(menu.state,crate::battle::MenuState::Player) && (self.studio_card_assets.is_some()||self.studio_card_layout.is_some())).then(||fb.data.clone());
+            menu.draw_with_catalog(
+                &self.pokedex,
                 fb,
                 &party,
                 self.money,
@@ -83713,10 +85838,10 @@ impl FireRedGame {
                 &self.items,
                 &self.dex_seen,
                 &self.dex_caught,
-                &self.dex_entries,
+                self.pokedex.preview_dex_entries().as_deref().unwrap_or(&self.dex_entries),
                 &self.footprints,
                 &dex_area_markers,
-                &self.icons,
+                self.pokedex.preview_icons_ref().unwrap_or(&self.icons),
                 &self.player_name,
                 self.trainer_id,
                 self.play_hours(),
@@ -83728,6 +85853,18 @@ impl FireRedGame {
                 overlay.as_deref(),
                 overlay_choice.as_ref(),
             );
+            if matches!(menu.state,crate::battle::MenuState::Player) && (self.studio_card_assets.is_some()||self.studio_card_layout.is_some()) {
+                if let Some(underlay)=card_underlay {fb.data=underlay;}
+                let card_name=if self.player_name.is_empty() {"RED"} else {&self.player_name};
+                crate::battle::draw_trainer_card_with_layout(fb,card_name,self.trainer_id,self.money,self.play_hours(),self.play_minutes(),self.dex_caught.len(),self.story_flags.iter().any(|f|f=="got_pokedex"),self.player_female,0,&self.defeated_trainers,menu.frame,self.studio_card_assets.as_deref(),self.studio_card_layout.as_deref());
+            }
+            if matches!(menu.state,crate::battle::MenuState::Player) && menu.trainer_card_back {
+                crate::battle::draw_trainer_card_back_with_layout(fb,&self.player_name,self.player_female,
+                    ["VAR_HOF_BRAG_STATE","VAR_EGG_BRAG_STATE","VAR_LINK_WIN_BRAG_STATE"].map(|id|self.vars.get(id)),&self.game_stats,self.studio_card_assets.as_deref(),self.studio_card_layout.as_deref());
+                if let Some(photo)=&self.trainer_card_photo {
+                    crate::battle::draw_trainer_card_photo(fb,photo,self.vars.get("VAR_TRAINER_CARD_MON_ICON_TINT_IDX"),self.pokedex.preview_icons_ref().unwrap_or(&self.icons));
+                }
+            }
             self.party = party;
             return;
         }
@@ -84120,7 +86257,7 @@ impl FireRedGame {
             let (px, py) = (x * 8, y * 8);
             crate::battle::draw_user_window(fb, px + 8, py + 8, 64, 64);
             if let Some(art) =
-                firered_data::icons::IconDb::shared().front_for(species, 0)
+                self.pokedex.preview_icons_ref().unwrap_or(&self.icons).front_for(species, 0)
             {
                 blit_hatch_mon(fb, art, px + 40, py + 40, 256);
             }
@@ -84286,6 +86423,10 @@ enum WarpKind {
     Stairs { dx: f32, dy: f32 },
 }
 
+// Native Icefall puzzle flag ordering (field_tasks.c); coordinates are map tiles.
+const ICEFALL_COORDS:[(i32,i32);9]=[(8,3),(10,5),(15,5),(8,9),(9,9),(16,9),(8,10),(9,10),(8,14)];
+struct IceStep {previous:(i32,i32),pending:Option<(i32,i32,bool,u8)>}
+
 struct WarpAnim {
     kind: WarpKind,
     stage: u8,
@@ -84395,6 +86536,7 @@ fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
 /// plus the flag layer, the entry tile and whether the player walked in over a
 /// map connection (the south-edge obstacle rule).
 struct SpawnState<'a> {
+    vars: Option<&'a firered_data::vars::VarStore>,
     defeated: &'a [String],
     picked: &'a [String],
     flags: &'a firered_data::flags::FlagSet,
@@ -84431,6 +86573,7 @@ pub enum ObjectTemplateWrite {
 
 /// What the script tick should do after a statement.
 enum ScriptFlow {
+    MapWarp {locked:bool,lock_all:bool,callback:bool},
     Continue,
     Wait,
     Done,
@@ -84497,6 +86640,8 @@ enum ScriptWait {
     Shop,
     /// `multichoice`: the script's list menu owns the field (M575).
     Multichoice,
+    StudioInterface,
+    DeoxysSlide,
     /// `waitstate`: a `special`'s overlay owns the field (M576).
     Overlay,
     /// `waitdooranim`: the script's own door animation (M578).
@@ -84792,6 +86937,13 @@ fn apply_map_onload(
 /// Prettify an asset map name for the region banner: "PalletTown" ->
 /// "PALLET TOWN", "Route1" -> "ROUTE 1" (FRLG region-name style).
 fn banner_text(name: &str) -> String {
+    if let Some(label) = GameMap::display_name(name) {
+        return label.to_owned();
+    }
+    default_banner_text(name)
+}
+
+fn default_banner_text(name:&str)->String {
     let name = name.strip_prefix("Johto_").unwrap_or(name);
     let clean = name.replace('_', " ");
     let cs: Vec<char> = clean.chars().collect();
@@ -84809,3 +86961,6 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
+#[path = "studio_scene_preview.rs"]
+pub mod studio_scene_preview;

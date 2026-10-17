@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "proposal_sha256": "86f92efa447d535fc57852c1343abb6931aa5081b9d7c7f76b1c48bc074d6066",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "0b61f59519cd32e82a5cfbb6e1cdd1eda2b93a6c7aef124ef9bd4b3cfa0d0b70",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "c0170abd4ec8a3e46c3fd4a01a80e800bb983d4946900f9d61d7c25dac510baa"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "基于保留的真实 Codex 春泉提案，现以共享内容事务整理。",
+    "园丁 OW、鸟的战斗图片和药剂图标仍为原版占位；本包不是最终美术验收。",
+    "音乐和叫声为本样例原创合成草稿，可在音频编辑器试听和替换。",
+    "导入与校验不写游戏内容；应用进入草稿，保存构建后生效。",
+    "Menu integration is a human-authored example using shared Studio tools, not a new model output. Import instead of the base chapter; art remains draft."
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

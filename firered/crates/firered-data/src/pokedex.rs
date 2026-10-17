@@ -9,6 +9,8 @@ const POKEDEX_JSON: &str = include_str!("../../../assets/pokedex.json");
 #[derive(Deserialize, Debug, Clone)]
 pub struct SpeciesData {
     pub name: String,
+    #[serde(default)]
+    pub studio_retired: bool,
     pub base_hp: u16,
     pub base_atk: u16,
     pub base_def: u16,
@@ -70,13 +72,24 @@ fn default_base_friendship() -> u8 {
     70
 }
 
+fn default_capture_ball() -> String { "POKE_BALL".into() }
+
 fn default_mon_friendship() -> u8 {
     70
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct MoveData {
     pub name: String,
+    /// Player-facing label; the identifier remains the move and save key.
+    #[serde(default)]
+    pub display_name: Option<String>,
+    /// Optional authored summary text; absent preserves the native description.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Reserved numeric slot for a deleted custom move.
+    #[serde(default)]
+    pub studio_retired: bool,
     pub power: u8,
     /// `TYPE_*` constant name.
     pub move_type: String,
@@ -150,6 +163,17 @@ fn default_true() -> bool {
 
 /// Full imported dataset (species by name, moves by name, type name -> id).
 pub struct Pokedex {
+    preview_held_items:std::sync::Arc<crate::studio_items::PreviewHeldItems>,
+    preview_items:Option<std::sync::Arc<crate::ItemDb>>,
+    preview_item_effects:std::sync::Arc<crate::studio_items::PreviewEffects>,
+    preview_cries:std::sync::Arc<crate::studio_audio::PreviewCries>,
+    preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
+    habitats:std::sync::Arc<crate::dex_habitats::DexHabitats>,
+    preview_entries:Option<std::sync::Arc<crate::DexEntries>>,
+    preview_icons:Option<std::sync::Arc<crate::IconDb>>,
+    cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
+    presentations:std::collections::BTreeMap<String,std::sync::Arc<SpeciesPresentation>>,
+    growth: std::sync::Arc<crate::growth::Growth>,
     species: Vec<SpeciesData>,
     moves: Vec<MoveData>,
     types: std::collections::BTreeMap<String, u8>,
@@ -167,6 +191,17 @@ impl Pokedex {
     pub fn load() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
         Self {
+            habitats:crate::dex_habitats::DexHabitats::shared(),
+            preview_entries:None,
+            preview_cries:Default::default(),
+            preview_abilities:None,
+            preview_item_effects:Default::default(),
+            preview_held_items:Default::default(),
+            preview_items:None,
+            preview_icons:None,
+            cry_sources:Default::default(),
+            presentations:Default::default(),
+            growth: crate::growth::Growth::shared(),
             species: raw.species,
             moves: raw.moves,
             types: raw.types,
@@ -175,11 +210,39 @@ impl Pokedex {
     }
 
     pub fn species(&self, name: &str) -> Option<&SpeciesData> {
-        self.species.iter().find(|s| s.name == name)
+        self.species.iter().find(|s| !s.studio_retired && s.name == name)
     }
 
     /// National index (position in the species table; the NONE dummy sits
     /// at 0, so BULBASAUR is 1 — matching the official numbering).
+    pub fn habitats(&self)->&crate::dex_habitats::DexHabitats{&self.habitats}
+    pub fn habitat_snapshot(&self)->std::sync::Arc<crate::dex_habitats::DexHabitats>{self.habitats.clone()}
+    pub fn set_species_habitat(&mut self,name:&str,category:usize)->Result<(),String>{
+        if self.species(name).is_none(){return Err(format!("Unknown species: {name}"));}
+        if category>=9{return Err("Unknown habitat".into());}
+        std::sync::Arc::make_mut(&mut self.habitats).assign(name,category)
+    }
+    pub fn preview_items(&self)->Option<std::sync::Arc<crate::ItemDb>>{self.preview_items.clone()}
+    pub fn preview_item_effects(&self)->std::sync::Arc<crate::studio_items::PreviewEffects>{self.preview_item_effects.clone()}
+    pub fn set_preview_items(&mut self, items:crate::ItemDb){self.preview_items=Some(std::sync::Arc::new(items));}
+    pub fn items(&self)->&crate::ItemDb{self.preview_items.as_deref().unwrap_or_else(||crate::ItemDb::shared())}
+    pub fn set_preview_held_items(&mut self,raw:&str)->Result<(),String>{
+        self.preview_held_items=std::sync::Arc::new(crate::studio_items::parse_preview_held(raw,self)?);Ok(())
+    }
+    pub fn set_preview_item_effects(&mut self, raw:&str)->Result<(),String>{
+        self.preview_item_effects=std::sync::Arc::new(crate::studio_items::parse_preview_effects(raw,self)?);Ok(())
+    }
+    pub fn item_effect(&self,name:&str)->Option<&crate::studio_items::Effect>{
+        match self.preview_item_effects.get(name){Some(rule)=>rule.as_ref(),None=>crate::studio_items::effect(name)}
+    }
+    pub fn set_preview_abilities(&mut self,raw:&str)->Result<(),String>{
+        let catalog=crate::studio_abilities::parse_overrides(raw,self)?;
+        self.preview_abilities=Some(std::sync::Arc::new(catalog));Ok(())
+    }
+    pub fn has_preview_ability(&self,id:&str)->bool{self.preview_abilities.as_ref().is_some_and(|a|a.contains_key(id))}
+    pub fn preview_species_names(&self)->Vec<String>{self.presentations.keys().cloned().collect()}
+    pub fn species_label<'a>(&'a self,name:&'a str)->&'a str{self.presentations.get(name).and_then(|p|p.display_name.as_deref()).unwrap_or_else(||species_display_name(name))}
+
     pub fn national_no(&self, name: &str) -> Option<u16> {
         self.species.iter().position(|s| s.name == name).map(|i| i as u16)
     }
@@ -207,8 +270,68 @@ impl Pokedex {
         self.species.iter().map(|s| s.name.clone()).collect()
     }
 
+    /// Apply owned preview records without changing shared data or existing ids.
+    pub fn apply_move_overrides(&mut self, records: impl IntoIterator<Item=MoveData>) {
+        for record in records {
+            if let Some(slot)=self.moves.iter_mut().find(|m|m.name==record.name){*slot=record;}
+            else{self.moves.push(record);}
+        }
+    }
+
+    pub fn set_preview_graphics(&mut self,sources:std::collections::BTreeMap<String,String>,images:std::sync::Arc<crate::studio_graphics::PreviewSprites>){
+        self.preview_icons=Some(std::sync::Arc::new(crate::IconDb::with_preview(self,sources,images)));
+    }
+    /// Owned cry aliases leave the shared rendered audio table unchanged.
+    pub fn set_species_cry_source(&mut self,name:&str,source:&str)->Result<(),String>{
+        if self.species(name).is_none(){return Err(format!("Unknown species: {name}"));}
+        if self.preview_cries.clip(source).is_none(){return Err(format!("Unknown cry source: {source}"));}
+        std::sync::Arc::make_mut(&mut self.cry_sources).insert(name.into(),source.into());Ok(())
+    }
+    pub fn set_preview_cries(&mut self,raw:&str)->Result<(),String>{
+        let catalog=crate::studio_audio::PreviewCries::from_json(raw)?;
+        for source in self.cry_sources.values(){if catalog.clip(source).is_none(){return Err(format!("Missing bound cry source: {source}"));}}
+        self.preview_cries=std::sync::Arc::new(catalog);Ok(())
+    }
+    pub fn preview_cries(&self)->std::sync::Arc<crate::studio_audio::PreviewCries>{self.preview_cries.clone()}
+    pub fn cry_clip(&self,name:&str)->Option<crate::cries::CryView<'_>>{self.preview_cries.clip(self.cry_source(name))}
+    pub fn cry_sources(&self)->std::sync::Arc<std::collections::BTreeMap<String,String>>{self.cry_sources.clone()}
+    pub fn cry_source<'a>(&'a self,name:&'a str)->&'a str{self.cry_sources.get(name).map(String::as_str).unwrap_or(name)}
+    pub fn preview_icons(&self)->Option<std::sync::Arc<crate::IconDb>>{self.preview_icons.clone()}
+    pub fn set_preview_dex_entries(&mut self,entries:Vec<(String,crate::DexEntryText)>)->Result<(),String>{
+        for (name,_) in &entries{if self.species(name).is_none(){return Err(format!("Unknown species: {name}"));}}
+        let owned=self.preview_entries.get_or_insert_with(||std::sync::Arc::new(crate::DexEntries::load()));
+        std::sync::Arc::make_mut(owned).apply_overrides(entries);Ok(())
+    }
+    pub fn preview_dex_entries(&self)->Option<std::sync::Arc<crate::DexEntries>>{self.preview_entries.clone()}
+    pub fn preview_icons_ref(&self)->Option<&crate::IconDb>{self.preview_icons.as_deref()}
+
+    /// Runtime presentation belongs to this catalog and is never serialized into a save.
+    pub fn set_species_display_name(&mut self,name:&str,label:Option<String>)->Result<(),String>{
+        let species=self.species(name).ok_or_else(||format!("Unknown species: {name}"))?;
+        if label.as_ref().is_some_and(|s|s.is_empty()||s.chars().count()>10||s.trim()!=s){return Err("Invalid species display name".into());}
+        self.presentations.insert(name.into(),std::sync::Arc::new(SpeciesPresentation{species:name.into(),display_name:label,gender_ratio:species.gender_ratio}));Ok(())
+    }
+
+    /// Growth follows this catalog's species; native instances share immutable defaults.
+    pub fn growth(&self) -> std::sync::Arc<crate::growth::Growth> { self.growth.clone() }
+
+    /// Install validated, owned species definitions without renumbering existing entries.
+    /// Detach growth on first modification so other games and previews keep their data.
+    pub fn apply_species_overrides(&mut self, records: impl IntoIterator<Item=(SpeciesData,crate::growth::SpeciesGrowth)>) {
+        for (mut species,growth) in records {
+            let mut bits=[0u32;2];
+            for &machine in &growth.machines {if (1..=58).contains(&machine){let bit=usize::from(machine-1);bits[bit/32]|=1u32<<(bit%32);}}
+            species.tmhm=Some(bits);
+            let display_name=self.presentations.get(&species.name).map(|p|p.display_name.clone()).unwrap_or_else(||crate::studio_species::display_name(&species.name).map(str::to_string));
+            self.presentations.insert(species.name.clone(),std::sync::Arc::new(SpeciesPresentation{species:species.name.clone(),display_name,gender_ratio:species.gender_ratio}));
+            std::sync::Arc::make_mut(&mut self.growth).apply_species(species.name.clone(),growth);
+            if let Some(slot)=self.species.iter_mut().find(|s|s.name==species.name){*slot=species;}
+            else{self.species.push(species);}
+        }
+    }
+
     pub fn move_(&self, name: &str) -> Option<&MoveData> {
-        self.moves.iter().find(|m| m.name == name)
+        self.moves.iter().find(|m| !m.studio_retired && m.name == name)
     }
 
     /// All known moves (METRONOME picker).
@@ -224,7 +347,7 @@ impl Pokedex {
 
     /// A move by its numeric id, which is the table index (`MOVE_POUND` = 1).
     pub fn move_by_id(&self, id: u32) -> Option<&MoveData> {
-        self.moves.get(id as usize)
+        self.moves.get(id as usize).filter(|m| !m.studio_retired)
     }
 
     /// Numeric id of a `TYPE_*` name (None if unknown).
@@ -250,6 +373,7 @@ impl Pokedex {
 /// when the nickname is one of these two names (battle_interface.c:1503), so a
 /// box prints the glyph exactly once.
 pub fn species_display_name(species: &str) -> &str {
+    if let Some(label)=crate::studio_species::display_name(species) { return label; }
     match species {
         "NIDORAN_M" => "NIDORAN♂",
         "NIDORAN_F" => "NIDORAN♀",
@@ -314,8 +438,23 @@ pub struct MonMeta {
     pub hp: Option<u16>,
 }
 
+#[derive(Debug,Clone,PartialEq)]
+pub struct SpeciesPresentation {
+    pub species:String,
+    pub display_name:Option<String>,
+    pub gender_ratio:u8,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mon {
+    #[serde(skip)]
+    pub preview_held_items:std::sync::Arc<crate::studio_items::PreviewHeldItems>,
+    #[serde(skip)]
+    pub preview_item_effects:std::sync::Arc<crate::studio_items::PreviewEffects>,
+    #[serde(skip)]
+    pub preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
+    #[serde(skip)]
+    pub presentation:Option<std::sync::Arc<SpeciesPresentation>>,
     pub species: String,
     pub level: u8,
     pub max_hp: u16,
@@ -405,6 +544,12 @@ pub struct Mon {
     pub met_place: String,
     #[serde(default)]
     pub met_level: u8,
+    /// Native MON_DATA_MODERN_FATEFUL_ENCOUNTER; absent in older saves.
+    #[serde(default)]
+    pub modern_fateful_encounter: bool,
+    /// Item identity of the capture ball. Old saves default to a Poke Ball.
+    #[serde(default = "default_capture_ball")]
+    pub capture_ball: String,
     /// Contest BEAUTY 0..255 (decomp MON_DATA_BEAUTY). FRLG has no contests
     /// so nothing raises it — Feebas needs 170 to become Milotic, kept for
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
@@ -469,6 +614,9 @@ impl Mon {
     /// (MON_MALE 0 / MON_FEMALE 254 / MON_GENDERLESS 255) and otherwise the
     /// personality's low byte decides.
     pub fn gender(&self) -> Gender {
+        if let Some(p)=self.presentation.as_ref().filter(|p|p.species==self.species){
+            return match p.gender_ratio{0=>Gender::Male,254=>Gender::Female,255=>Gender::Genderless,r if r>(self.personality&0xff) as u8=>Gender::Female,_=>Gender::Male};
+        }
         gender_of(&self.species, self.personality)
     }
 
@@ -478,6 +626,9 @@ impl Mon {
     /// this.
     pub fn display_name(&self) -> &str {
         if self.nickname.is_empty() {
+            if let Some(p)=self.presentation.as_ref().filter(|p|p.species==self.species){
+                return p.display_name.as_deref().unwrap_or(match self.species.as_str(){"NIDORAN_M"=>"NIDORAN♂","NIDORAN_F"=>"NIDORAN♀",other=>other});
+            }
             species_display_name(&self.species)
         } else {
             &self.nickname
@@ -539,10 +690,16 @@ impl Mon {
             crate::growth::stat_hp_full(bs_hp, level, iv_hp, 0)
         };
         Self {
+            presentation:dex.presentations.get(species).cloned(),
+            preview_abilities:dex.preview_abilities.clone(),
+            preview_item_effects:dex.preview_item_effects.clone(),
+            preview_held_items:dex.preview_held_items.clone(),
             ot_name: String::new(),
             nickname: String::new(),
+            modern_fateful_encounter: false,
             met_place: String::new(),
             met_level: 0,
+            capture_ball: default_capture_ball(),
             champion_ribbon: false,
             species: s.name.clone(),
             level,
@@ -560,7 +717,7 @@ impl Mon {
                 .collect(),
             status: None,
             pp_ups: [0; 4],
-            exp: crate::growth::Growth::load()
+            exp: dex.growth()
                 .exp_for_level(&s.name, level),
             known_moves: moves.iter().map(|n| n.to_string()).collect(),
             shiny: false,
@@ -605,6 +762,10 @@ impl Mon {
     /// `genderRatio > personality & 0xFF` → female; 0x00 all-male, 0xFE
     /// all-female, 0xFF genderless) and the stats (nature-scaled).
     pub fn apply_personality(&mut self, personality: u32, dex: &Pokedex) {
+        self.presentation=dex.presentations.get(&self.species).cloned();
+        self.preview_abilities=dex.preview_abilities.clone();
+        self.preview_item_effects=dex.preview_item_effects.clone();
+        self.preview_held_items=dex.preview_held_items.clone();
         self.personality = personality;
         self.nature = (personality % 25) as u8;
         if let Some(s) = dex.species(&self.species) {
@@ -626,7 +787,7 @@ impl Mon {
                 r => Some((personality & 0xFF) < r as u32),
             };
         }
-        crate::growth::Growth::load().recalc_stats(self, dex);
+        dex.growth().recalc_stats(self, dex);
     }
 
     /// GET_SHINY_VALUE(otId, personality): XOR-fold the OT word against
@@ -660,6 +821,28 @@ pub fn mode_icon(name: &str) -> Option<(&'static [u8], &'static [[u8; 3]; 16])> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retired_species_hide_lookup_without_shifting_national_numbers() {
+        let mut dex=Pokedex::load();let index=dex.national_no("BULBASAUR").unwrap();
+        let following=dex.national_no("IVYSAUR").unwrap();let count=dex.species.len();
+        dex.species[index as usize].studio_retired=true;
+        assert!(dex.species("BULBASAUR").is_none());
+        assert!(dex.species("IVYSAUR").is_some());
+        assert_eq!(dex.national_no("IVYSAUR"),Some(following));
+        assert_eq!(dex.national_no("BULBASAUR"),Some(index));
+        assert_eq!(dex.species.len(),count);
+    }
+
+    #[test]
+    fn retired_moves_keep_numeric_slots_without_exposing_executable_moves() {
+        let mut dex=Pokedex::load();let count=dex.moves_count();
+        let index=dex.moves.iter().position(|m|m.name=="EMBER").unwrap();
+        let next=dex.moves[index+1].name.clone();dex.moves[index].studio_retired=true;
+        assert!(dex.move_("EMBER").is_none());assert!(dex.move_by_id(index as u32).is_none());
+        assert_eq!(dex.move_by_id(index as u32+1).unwrap().name,next);assert_eq!(dex.moves_count(),count);
+        assert_eq!(dex.all_moves().nth(index+1).unwrap().name,next);
+    }
+
 
     /// The mode-select top menu's category icons: [`mode_icon`] slices the
     /// `sTopMenuIconTiles_*` blob by name, and each slice is a whole 64x48
@@ -915,5 +1098,51 @@ mod rating_tests {
         assert_eq!(oaks_rating(150, false), ("PokedexRating_Text_Complete", true));
         assert_eq!(oaks_rating(150, true).0, "PokedexRating_Text_LessThan150");
         assert_eq!(oaks_rating(151, true), ("PokedexRating_Text_Complete", true));
+    }
+}
+
+
+#[cfg(test)]
+mod owned_species_catalog_tests {
+    use super::*;
+    use crate::growth::{EvolutionEntry,SpeciesGrowth};
+
+    #[test]
+    fn species_catalog_keeps_ids_and_isolates_growth_learning_and_trainers() {
+        let mut dex=Pokedex::load();let original=Pokedex::load();
+        let before=dex.national_no("BULBASAUR");let count=dex.species_names().len();
+        let mut species=dex.species("BULBASAUR").unwrap().clone();species.name="STUDIO_GROWTH_SEED".into();species.base_hp=110;
+        let profile=SpeciesGrowth{growth_rate:"GROWTH_FAST".into(),learnset:vec![(1,"TACKLE".into()),(6,"EMBER".into()),(8,"SCRATCH".into())],evolutions:vec![EvolutionEntry{kind:"EVO_LEVEL".into(),param:"8".into(),to:"IVYSAUR".into()}],machines:vec![1,51]};
+        dex.apply_species_overrides([(species.clone(),profile.clone())]);
+        assert_eq!(dex.national_no(&species.name),Some(count as u16));assert_eq!(dex.national_no("BULBASAUR"),before);
+        assert_eq!(dex.species(&species.name).unwrap().tmhm,Some([1,1<<18]));assert!(dex.growth().can_learn_machine(&species.name,51));assert!(!dex.growth().can_learn_machine(&species.name,2));
+        let mut mon=Mon::new(&dex,&species.name,5,&["TACKLE"]);assert_eq!(mon.exp,100);assert_eq!(mon.max_hp,26);
+        let result=dex.growth().grant_exp(&mut mon,309,&dex);assert_eq!(mon.level,8);assert_eq!(result.learned,vec!["EMBER","SCRATCH"]);assert_eq!(result.evolves_to.as_deref(),Some("IVYSAUR"));assert_eq!(mon.max_hp,35);
+        let trainer:crate::trainers::TrainerData=serde_json::from_value(serde_json::json!({"id":"STUDIO_GROWTH_COACH","name":"COACH","class":"TRAINER_CLASS_YOUNGSTER","class_display":"YOUNGSTER","money_mult":1,"party":[{"species":species.name,"level":8,"iv":0,"moves":[]}],"items":[],"ai_flags":1})).unwrap();
+        let party=crate::TrainerDb::with_overrides([trainer]).build_party(&dex,"STUDIO_GROWTH_COACH");assert_eq!(party[0].exp,409);assert_eq!(party[0].moves.iter().map(|m|m.0.as_str()).collect::<Vec<_>>(),vec!["TACKLE","EMBER","SCRATCH"]);
+        let first_growth=dex.growth();species.base_hp=120;let mut slower=profile.clone();slower.growth_rate="GROWTH_SLOW".into();dex.apply_species_overrides([(species.clone(),slower)]);
+        assert_eq!(dex.national_no(&species.name),Some(count as u16));assert_eq!(dex.species_names().len(),count+1);assert_eq!(first_growth.exp_for_level(&species.name,8),409);assert_eq!(dex.growth().exp_for_level(&species.name,8),640);
+        let mut native=dex.species("BULBASAUR").unwrap().clone();native.base_hp=120;dex.apply_species_overrides([(native,profile)]);assert_eq!(dex.national_no("BULBASAUR"),before);assert_eq!(Mon::new(&dex,"BULBASAUR",5,&["TACKLE"]).exp,100);
+        assert_eq!(original.species("BULBASAUR").unwrap().base_hp,45);assert_eq!(Mon::new(&original,"BULBASAUR",5,&["TACKLE"]).exp,135);assert!(Pokedex::shared().species(&species.name).is_none());assert!(!original.growth().can_learn_machine(&species.name,1));
+    }
+}
+
+
+#[cfg(test)]
+mod owned_presentation_tests {
+    use super::*;
+    #[test]
+    fn labels_and_gender_are_instance_owned_nicknames_win_and_saves_exclude_overrides(){
+        let mut dex=Pokedex::load();let mut species=dex.species("CHARMANDER").unwrap().clone();species.gender_ratio=254;
+        dex.apply_species_overrides([(species,crate::growth::SpeciesGrowth{growth_rate:"GROWTH_FAST".into(),learnset:vec![(1,"EMBER".into())],evolutions:vec![],machines:vec![]})]);
+        dex.set_species_display_name("CHARMANDER",Some("DRAFT".into())).unwrap();
+        let mut mon=Mon::new(&dex,"CHARMANDER",8,&["EMBER"]);mon.apply_personality(255,&dex);assert_eq!(mon.gender(),Gender::Female);assert_eq!(mon.display_name(),"DRAFT");
+        let mut other=Pokedex::load();other.set_species_display_name("CHARMANDER",Some("OTHER".into())).unwrap();assert_eq!(Mon::new(&other,"CHARMANDER",8,&["EMBER"]).display_name(),"OTHER");assert_eq!(mon.display_name(),"DRAFT");
+        mon.nickname="NICK".into();assert_eq!(mon.display_name(),"NICK");mon.nickname.clear();
+        let encoded=serde_json::to_value(&mon).unwrap();assert!(encoded.get("presentation").is_none());let restored:Mon=serde_json::from_value(encoded).unwrap();assert!(restored.presentation.is_none());assert_eq!(restored.display_name(),"CHARMANDER");
+        dex.set_species_display_name("CHARMANDER",None).unwrap();let reset=Mon::new(&dex,"CHARMANDER",8,&["EMBER"]);assert_eq!(reset.display_name(),"CHARMANDER");assert_eq!(mon.display_name(),"DRAFT");
+        assert!(dex.set_species_display_name("MISSING",Some("NO".into())).is_err());assert!(dex.set_species_display_name("CHARMANDER",Some(" TOO LONG LABEL ".into())).is_err());
+        let weak=std::sync::Arc::downgrade(mon.presentation.as_ref().unwrap());drop(dex);assert_eq!(mon.display_name(),"DRAFT");drop(mon);assert!(weak.upgrade().is_none());
+        assert_eq!(Mon::new(Pokedex::shared(),"CHARMANDER",8,&["EMBER"]).display_name(),"CHARMANDER");
     }
 }

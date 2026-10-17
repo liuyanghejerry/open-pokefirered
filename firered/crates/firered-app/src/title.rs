@@ -1512,6 +1512,10 @@ const BGM_FADE_STEPS: u32 = 64 / 4;
 const MAP_MUSIC_STATE_DELAY: u32 = 1;
 
 impl TitleScreen {
+    pub fn studio_script_debug(&mut self, request: &serde_json::Value) -> Result<serde_json::Value, String> {
+        self.game.studio_script_debug(request)
+    }
+
     pub fn new(game: FireRedGame) -> Self {
         // `MUS_TITLE` 是启动那一拍自己的曲子（`m4aSongNumStart(MUS_TITLE)`，
         // src/title_screen.c:389）。喷火龙的叫喊**不在这里**：原作是在
@@ -1910,6 +1914,15 @@ impl TitleScreen {
             // 交棒之后的那一两帧也走这里 —— 回调换了，画面还没换。
             menu.draw(fb);
             return;
+        }
+        if self.startup.run {
+            let v=&self.startup.visible;
+            let fade=match (v.cry_y,v.restart_y) {
+                (Some(y),_) => ([255,255,255],y.max(0) as u32),
+                (_,Some(y)) => ([0,0,0],y.max(0) as u32),
+                _ => ([0,0,0],0),
+            };
+            if crate::studio_ui::draw("title",fb,self.frame,fade){return;}
         }
         let embers = self.ember_layer();
         self.startup.draw(fb, &embers, &self.drawn_slash);
@@ -2313,14 +2326,14 @@ mod tests {
         assert_eq!((s.x, s.state, s.timer), (-32, 0, 540), "past the right edge, park again");
     }
     /// 最近的喷火龙叫喊事件（`SfxEvent::name` 对 cry 就是种族名）。
-    fn cries(t: &TitleScreen) -> Vec<&'static str> {
+    fn cries(t: &TitleScreen) -> Vec<&str> {
         t.game
             .sfx
             .recent()
             .iter()
             .filter(|e| e.source == crate::sfx::SfxSource::Cry)
             .filter(|e| e.name == "CHARIZARD")
-            .map(|e| e.name)
+            .map(|e| e.name.as_ref())
             .collect()
     }
 

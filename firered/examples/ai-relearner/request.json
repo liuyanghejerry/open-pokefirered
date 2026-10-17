@@ -1,0 +1,13 @@
+{
+  "prompt": "创建可审阅的招式回忆师NPC样例，不保存。读取当前schema及服务契约和TwoIsland_House_EventScript_MoveManiac作为行为参考。在PalletTown(8,8)放置面向下的OBJ_EVENT_GFX_FAT_MAN，保留其他地图和事件。新脚本与文本用STUDIO_AI_RELEARN前缀。玩家选择队伍成员并回忆该宝可梦可学习的招式；蛋或无可学招式提示后返回选人；选人取消可退出。成功学习后才扣一枚BIG_MUSHROOM；事先检查材料，不足则告知并退出，未学成功不收费。已经四个招式时允许玩家决定替换哪一个，不强制覆盖。退出恢复玩家操作。通过真实服务ChooseMonForMoveRelearner和TeachMoveRelearnerMove及结果变量实现，不用硬编码招式。对话用可显示的英文。只返回此次增量content.batch，并用preview真实校验；不要改玩家背包/队伍/存档或已有NPC。",
+  "context": {
+    "table": "project",
+    "id": "content",
+    "value": {
+      "operations": []
+    },
+    "revision": "3f6425b5ba34f6c904441ac6b986523dee88614be08b4c0f69ca49bc1ffae61e"
+  },
+  "history": [],
+  "request_id": "0b03530c66814ea3b21cd049761b6b18"
+}

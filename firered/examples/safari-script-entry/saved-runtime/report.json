@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "proposal_sha256": "5226399b9f0a93106340f488328c6e0625e12d86b9e28f52b857921d96aacd71",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "5f9b24989a1885edd4019815cc45e48a960ea6c84977a45d2654ce286271319f",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "1a981f435389b78de981ac9074f054e12df5bffec67be1f44f99d6a3cf833d92"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "1753a7c2ef9eaa0402f383acebef4a74a67e6ff3d8b347405e57f717d6598e29",
+  "source_assets_unchanged": true
+}

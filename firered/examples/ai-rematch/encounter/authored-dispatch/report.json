@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "proposal_sha256": "78cb86d4db435540346c71180be1060b267f23f8fc8fab7d53ba1b9529f8b6b5",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "trusted AI rematch sample: three actual wins, stages and final repetition, independent progress, JSON save reload"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "c6361fb1e6869baabb69fe4c6ec209febe475b7b3772bc264e52824bee00544e"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "game::tests::studio_proposal_rematch_encounter_and_reloads"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "基于已有真实AI提案，由开发者补充入口脚本与Route3测试NPC绑定；不是新模型输出。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

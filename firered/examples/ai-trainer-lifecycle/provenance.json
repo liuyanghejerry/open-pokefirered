@@ -1,0 +1,17 @@
+{
+  "job": "d7738b2fddca496a815e4c1f4b5008ab",
+  "exit_code": 0,
+  "prompt": "请使用 firered-content-editor 技能和正式工具，只返回一个 content.batch 提案，按顺序恰好6项：1 trainers clone，id TRAINER_STUDIO_AI_COACH_OLD，template TRAINER_YOUNGSTER_BEN；2 trainers clone，id TRAINER_STUDIO_AI_COACH_SPARE，template TRAINER_STUDIO_AI_COACH_OLD；3 texts create，id Studio_AI_Coach_Text，value Ready for practice!$；4 scripts create，id Studio_AI_Coach_Battle，runnable true、gap null，入口先 lock，再 trainerbattle_single TRAINER_STUDIO_AI_COACH_OLD Studio_AI_Coach_Text Studio_AI_Coach_Text，再 release，再 end；5 trainers rename TRAINER_STUDIO_AI_COACH_OLD 到 TRAINER_STUDIO_AI_COACH_FINAL；6 trainers delete TRAINER_STUDIO_AI_COACH_SPARE，save_policy forget。我明确授权为这一个同组新建的测试副本使用forget策略，不删除任何现存训练师。读 trainer_lifecycle schema、必要工具说明和模板，用正式preview验证同组改名的脚本引用和删除保护。不要改写脚本中的初始OLD引用来绕过迁移。仅输出提案，不写文件、不保存、不构建、不联网。",
+  "usage": {
+    "input_tokens": 463542,
+    "cached_input_tokens": 414080,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1846,
+    "reasoning_output_tokens": 105
+  },
+  "proposal_sha256": "4a22ccce86c9fbf328444d5b7b2205ed604270fb37ca525d91284f34b4c68f90",
+  "original_plan_unchanged": true,
+  "browser_verified": true,
+  "isolated_runtime_verified": true,
+  "source_assets_unchanged": true
+}

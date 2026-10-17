@@ -1,0 +1,16 @@
+{
+  "provider": "built-in image_gen",
+  "status": "draft",
+  "prompt": "Asset: one tiny menu icon of the original leaf-crested green finch in the reference image. Keep its olive wings, cream chest, small orange beak and feet, and two leaf-shaped head feathers. Full-body side view facing left, simplified plump silhouette, readable dark eye. Designed for a 32x32 logical pixel RPG party icon, shown enlarged with crisp uniform square pixel blocks. A few flat color clusters, at most 15 colors, dark brown outline. Center with transparent margin, actual transparent background. No text, labels, frame, scenery, shadow or glow. A single editable icon draft, not a sprite sheet.",
+  "reference": "finch-front-v2.png",
+  "file": "finch-icon-v1.png",
+  "inspection": "Same leaf crest, cream chest and olive wings; source still contains soft shading. Intended for indexed 32x32 refinement.",
+  "back_attempt": {
+    "prompt": "Create a matching BACK battle sprite of this exact Spring Finch creature. Reference image supplies identity and palette, not the viewing angle. Seen from behind and slightly above, body facing upper-right toward an opponent: back of olive-green head and wings dominant, two leaf crest feathers, short fan tail, small terracotta feet. Only a tiny right-side cheek/beak glimpse, never the full front chest. Preserve cream/olive/terracotta palette, dark brown outline and cute round proportions. Entire creature within a square with transparent margin. Intended as a 64x64 logical Gen-3 handheld pixel sprite enlarged with uniform square nearest-neighbor blocks. At most 15 flat colors and transparent background, connected flat shading clusters, no gradients, soft glow, antialiasing, ground shadow, text, border, grid or other subjects. Actual transparent background. Editable art draft for user refinement.",
+    "status": "failed",
+    "reason": "Image service output moderation rejection (other); no image returned",
+    "request_id": "d536fcb4-7b07-43ee-8a37-3848ba09f597"
+  },
+  "studio_draft_id": "dcf3d0e1b8fb43faaa52100004f5f4a8",
+  "sha256": "6b9a314d442be2b5b44fe9c0bb85bea0e5c52085bd64cd43060998dd5579274d"
+}

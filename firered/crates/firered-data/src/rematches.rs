@@ -19,16 +19,18 @@ struct RematchFile {
     entries: std::collections::BTreeMap<String, RematchEntry>,
 }
 
-#[derive(Deserialize)]
-struct RematchEntry {
-    map: String,
-    stages: Vec<String>,
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RematchEntry {
+    pub map: String,
+    pub stages: Vec<String>,
 }
 
 /// base trainer id -> (map, stage chain). The chain's slot 0 is the
 /// original trainer; the stage to fight next is `stages[rematch_state]`
 /// where rematch_state counts completed rematches (0 = the base row is
 /// beaten, fight stages[1]).
+#[derive(Clone)]
 pub struct RematchTable {
     entries: std::collections::BTreeMap<String, (String, Vec<String>)>,
 }
@@ -45,6 +47,21 @@ impl RematchTable {
         }
     }
 
+    /// Apply an isolated Studio patch. None disables a saved chain in this instance.
+    pub fn with_overrides(records: &std::collections::BTreeMap<String, Option<RematchEntry>>, trainers: &crate::TrainerDb) -> Result<Self, String> {
+        if records.len() > 256 { return Err("再战草稿最多256项".into()); }
+        let mut table = Self::load();
+        for (id, record) in records {
+            if let Some(record) = record {
+                if trainers.get(id).is_none() || record.map.is_empty() || record.map.len()>128 || !(2..=64).contains(&record.stages.len()) || record.stages.first()!=Some(id) || record.stages.iter().any(|s| trainers.get(s).is_none()) {
+                    return Err(format!("再战草稿阶段或训练师无效：{id}"));
+                }
+                table.entries.insert(id.clone(), (record.map.clone(), record.stages.clone()));
+            } else { table.entries.remove(id); }
+        }
+        Ok(table)
+    }
+
     /// Is this trainer rematchable at all?
     pub fn is_rematchable(&self, trainer_id: &str) -> bool {
         self.entries.contains_key(trainer_id)
@@ -56,7 +73,7 @@ impl RematchTable {
     pub fn next_stage(&self, trainer_id: &str, rematches_won: u32) -> Option<String> {
         let (_, stages) = self.entries.get(trainer_id)?;
         stages
-            .get(1 + rematches_won as usize)
+            .get((rematches_won as usize).saturating_add(1))
             .cloned()
             .or_else(|| stages.last().cloned())
     }
@@ -105,6 +122,7 @@ mod tests {
         assert_eq!(t.next_stage("YOUNGSTER_BEN", 1).unwrap(), "YOUNGSTER_BEN_3");
         assert_eq!(t.next_stage("YOUNGSTER_BEN", 2).unwrap(), "YOUNGSTER_BEN_4");
         assert_eq!(t.next_stage("YOUNGSTER_BEN", 3).unwrap(), "YOUNGSTER_BEN_4");
+        assert_eq!(t.next_stage("YOUNGSTER_BEN", u32::MAX).unwrap(), "YOUNGSTER_BEN_4");
         // CALVIN's chain is three copies of the same id (no stronger team
         // was added): every stage replays the base row.
         assert_eq!(t.next_stage("YOUNGSTER_CALVIN", 0).unwrap(), "YOUNGSTER_CALVIN");

@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 192,
+ "runnable": 196,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -709,8 +709,8 @@
    }
   },
   "BirthIsland_Exterior_OnReturnToField": {
-   "gap": "special SetDeoxysTrianglePalette",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BirthIsland_Exterior_OnReturnToField": [
      [
@@ -4557,8 +4557,8 @@
    }
   },
   "FourIsland_IcefallCave_1F_OnFrame": {
-   "gap": "command warphole",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "FourIsland_IcefallCave_1F_EventScript_FallDownHole": [
      [
@@ -4681,8 +4681,8 @@
    }
   },
   "FourIsland_IcefallCave_1F_OnLoad": {
-   "gap": "special SetIcefallCaveCrackedIceMetatiles",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "FourIsland_IcefallCave_1F_OnLoad": [
      [
@@ -4699,8 +4699,8 @@
    }
   },
   "FourIsland_IcefallCave_1F_OnResume": {
-   "gap": "command setstepcallback",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "FourIsland_IcefallCave_1F_OnResume": [
      [

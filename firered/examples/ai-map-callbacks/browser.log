@@ -1,0 +1,1 @@
+Unmodified real AI operations: actual WASM initial transition/load/resume execute, explicit transition preview adds one, conditional frame executes once; no saves.

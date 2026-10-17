@@ -1,0 +1,166 @@
+[
+  {
+    "frame": 31,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 31 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 62,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 62 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 93,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 93 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 124,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 124 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 155,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 155 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 186,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 186 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 217,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 217 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 248,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 248 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 279,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 279 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 310,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 310 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 341,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 341 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 372,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 372 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 403,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 403 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 434,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 434 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 465,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 465 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"intro\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 496,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 496 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"menu\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 527,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 527 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":15,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",35]],\"phase\":\"moves\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":45,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 558,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 558 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 589,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 589 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 620,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 620 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 651,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 651 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 682,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 682 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 713,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 713 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 744,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 744 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 775,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 775 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 806,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 806 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 837,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 837 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 868,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 868 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 899,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 899 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 930,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 930 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 961,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 961 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 992,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 992 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 1023,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1023 帧\n战斗中 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringQuest\\\",\\\"Spring_Start\\\"]\",2]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":0,\"VAR_0x8001\":0,\"VAR_0x8007\":0,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3}\n队伍：[{\"hp\":45,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n{\"enemy\":\"STUDIO_SPRING_FINCH\",\"enemy_ability\":\"KEEN_EYE\",\"enemy_hp\":0,\"move_cursor\":0,\"moves\":[[\"STUDIO_SPRING_GUST\",34]],\"phase\":\"resolving\",\"player\":\"CHARMANDER\",\"player_ability\":\"BLAZE\",\"player_hp\":42,\"trainer\":\"YOUNGSTER GARDENER\",\"weather\":0}\n"
+  },
+  {
+    "frame": 1054,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1054 帧\n等待对话输入 · 镜头跟随\n{\"delay\":69,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",1],[\"__STUDIO_ITEM_STD__::Std_ObtainItem\",5],[\"__STUDIO_ITEM_STD__::EventScript_ObtainItemMessage\",4],[\"__STUDIO_ITEM_STD__::EventScript_ObtainedItem\",2]],\"waiting\":false}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1085,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1085 帧\n等待对话输入 · 镜头跟随\n{\"delay\":38,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",1],[\"__STUDIO_ITEM_STD__::Std_ObtainItem\",5],[\"__STUDIO_ITEM_STD__::EventScript_ObtainItemMessage\",4],[\"__STUDIO_ITEM_STD__::EventScript_ObtainedItem\",2]],\"waiting\":false}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1116,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1116 帧\n脚本执行中 · 镜头跟随\n{\"delay\":7,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",1],[\"__STUDIO_ITEM_STD__::Std_ObtainItem\",5],[\"__STUDIO_ITEM_STD__::EventScript_ObtainItemMessage\",4],[\"__STUDIO_ITEM_STD__::EventScript_ObtainedItem\",2]],\"waiting\":false}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1147,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1147 帧\n等待对话输入 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",1],[\"__STUDIO_ITEM_STD__::Std_ObtainItem\",5],[\"__STUDIO_ITEM_STD__::EventScript_ObtainItemMessage\",4],[\"__STUDIO_ITEM_STD__::EventScript_ObtainedItem\",4]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1178,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1178 帧\n等待对话输入 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",1],[\"__STUDIO_ITEM_STD__::Std_ObtainItem\",5],[\"__STUDIO_ITEM_STD__::EventScript_ObtainItemMessage\",4],[\"__STUDIO_ITEM_STD__::EventScript_ObtainedItem\",4]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":false,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1209,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1209 帧\n等待对话输入 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",4]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":true,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1240,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1240 帧\n等待对话输入 · 镜头跟随\n{\"delay\":0,\"entry\":\"__STUDIO_SCENE_DRAFT__\",\"stack\":[[\"[\\\"Studio_AI_SpringReward\\\",\\\"Studio_AI_SpringReward\\\"]\",4]],\"waiting\":true}\n{\"FLAG_STUDIO_SPRING_DONE\":true,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  },
+  {
+    "frame": 1271,
+    "status": "未保存演出草稿 · Studio_AI_SpringGarden · 第 1271 帧\n脚本已结束 · 镜头跟随\n\n{\"FLAG_STUDIO_SPRING_DONE\":true,\"VAR_0x8000\":1,\"VAR_0x8001\":2,\"VAR_0x8007\":1,\"VAR_PREV_TEXT_COLOR\":0,\"VAR_RESULT\":1,\"VAR_TEXT_COLOR\":0}\n背包：{\"POTION\":3,\"STUDIO_SPRING_TONIC\":2}\n队伍：[{\"hp\":42,\"level\":20,\"max_hp\":45,\"species\":\"CHARMANDER\"}]\n\n"
+  }
+]

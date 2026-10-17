@@ -1,0 +1,6 @@
+{
+  "job_id": "c05ad386b9a64b0d9e375c0b23d1307f",
+  "exit_code": 0,
+  "browser_passed": true,
+  "notes": "proposal.json is the unmodified model plan. runtime-proposal.json appends a harness-only NPC binding. No ImageGen call."
+}

@@ -1,0 +1,34 @@
+{
+  "bag": {},
+  "battle": null,
+  "camera_locked": false,
+  "choices": null,
+  "dialogue": false,
+  "diploma_open": false,
+  "finished": true,
+  "frame": 181,
+  "interface": null,
+  "map": "Studio_AI_CallbackRoom",
+  "menu": null,
+  "money": 3000,
+  "moving": 0,
+  "notice": null,
+  "outcome": 0,
+  "party": [],
+  "player": [
+    48,
+    48
+  ],
+  "rematch_ready": [],
+  "script": null,
+  "script_locked": false,
+  "source": "draft",
+  "trainer_progress": {},
+  "watch": {
+    "VAR_STUDIO_CB_ENTER": 2,
+    "VAR_STUDIO_CB_FRAME": 1,
+    "VAR_STUDIO_CB_LOAD": 1,
+    "VAR_STUDIO_CB_ONCE": 1,
+    "VAR_STUDIO_CB_RESUME": 1
+  }
+}

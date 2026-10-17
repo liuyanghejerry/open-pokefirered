@@ -1,0 +1,19 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "22bbd0a4a1f35541d6007be41faac207088f0c03d8b9fd8d1d302dfe50a3253f"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取当前服务契约和原版 MoveManiac 脚本；选人、可学招式及替换选择由真实服务处理，无硬编码招式。",
+    "已使用配置的未保存上下文运行共享 CLI preview，校验通过；未保存、构建或试玩。",
+    "保留已有 NPC 和其他事件；未修改玩家背包、队伍或存档。"
+  ]
+}

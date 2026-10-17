@@ -1,0 +1,13 @@
+{
+  "id": "cfe0d799bffe4d7aab4b4e1d1a266d7a",
+  "running": false,
+  "exit_code": 0,
+  "error": null,
+  "usage": {
+    "input_tokens": 174477,
+    "cached_input_tokens": 113792,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 352,
+    "reasoning_output_tokens": 0
+  }
+}

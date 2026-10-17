@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "start": {
+    "map": "Studio_ComposeWalk",
+    "x": 2,
+    "y": 4
+  },
+  "steps": [
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          2,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          3,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          3,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          3,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "walk",
+      "direction": "down",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          3,
+          5
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          4,
+          5
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          4,
+          5
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          5,
+          5
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 8
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          5,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_ComposeWalk",
+        "tile": [
+          5,
+          4
+        ],
+        "idle": true
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

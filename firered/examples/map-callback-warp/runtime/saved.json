@@ -1,0 +1,17 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "f6924042dac687205e6aaea9221edc815067986c57175fb28b803cb3b9865b51"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "人工扩充历史AI提案，不是新AI输出"
+  ]
+}

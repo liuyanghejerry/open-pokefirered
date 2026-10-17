@@ -105,6 +105,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/captain.bin"),
     },
     NpcSprite {
+        name: "celebi",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/celebi.bin"),
+    },
+    NpcSprite {
         name: "celio",
         width: 144,
         height: 32,
@@ -183,10 +189,34 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/daisy.bin"),
     },
     NpcSprite {
+        name: "deoxys_a",
+        width: 64,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/deoxys_a.bin"),
+    },
+    NpcSprite {
+        name: "deoxys_d",
+        width: 64,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/deoxys_d.bin"),
+    },
+    NpcSprite {
+        name: "deoxys_n",
+        width: 64,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/deoxys_n.bin"),
+    },
+    NpcSprite {
         name: "doduo",
         width: 48,
         height: 16,
         pixels: include_bytes!("../../../assets/sprites/doduo.bin"),
+    },
+    NpcSprite {
+        name: "entei",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/entei.bin"),
     },
     NpcSprite {
         name: "erika",
@@ -237,10 +267,46 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/giovanni.bin"),
     },
     NpcSprite {
+        name: "green_bike",
+        width: 288,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/green_bike.bin"),
+    },
+    NpcSprite {
+        name: "green_fish",
+        width: 384,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/green_fish.bin"),
+    },
+    NpcSprite {
+        name: "green_normal",
+        width: 144,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/green_normal.bin"),
+    },
+    NpcSprite {
+        name: "green_surf",
+        width: 288,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/green_surf.bin"),
+    },
+    NpcSprite {
+        name: "green_vs_seeker_bike",
+        width: 192,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/green_vs_seeker_bike.bin"),
+    },
+    NpcSprite {
         name: "gym_guy",
         width: 144,
         height: 32,
         pixels: include_bytes!("../../../assets/sprites/gym_guy.bin"),
+    },
+    NpcSprite {
+        name: "gym_sign",
+        width: 16,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/gym_sign.bin"),
     },
     NpcSprite {
         name: "hiker",
@@ -265,6 +331,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         width: 48,
         height: 16,
         pixels: include_bytes!("../../../assets/sprites/jigglypuff.bin"),
+    },
+    NpcSprite {
+        name: "kabuto",
+        width: 48,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/kabuto.bin"),
     },
     NpcSprite {
         name: "kangaskhan",
@@ -357,6 +429,18 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/meowth.bin"),
     },
     NpcSprite {
+        name: "meteorite",
+        width: 32,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/meteorite.bin"),
+    },
+    NpcSprite {
+        name: "mew",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/mew.bin"),
+    },
+    NpcSprite {
         name: "mewtwo",
         width: 16,
         height: 16,
@@ -435,10 +519,22 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/old_man_2.bin"),
     },
     NpcSprite {
+        name: "old_man_lying_down",
+        width: 32,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/old_man_lying_down.bin"),
+    },
+    NpcSprite {
         name: "old_woman",
         width: 144,
         height: 32,
         pixels: include_bytes!("../../../assets/sprites/old_woman.bin"),
+    },
+    NpcSprite {
+        name: "omanyte",
+        width: 48,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/omanyte.bin"),
     },
     NpcSprite {
         name: "picnicker",
@@ -507,6 +603,42 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/pushable_boulder.bin"),
     },
     NpcSprite {
+        name: "raikou",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/raikou.bin"),
+    },
+    NpcSprite {
+        name: "red_bike",
+        width: 288,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/red_bike.bin"),
+    },
+    NpcSprite {
+        name: "red_fish",
+        width: 384,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/red_fish.bin"),
+    },
+    NpcSprite {
+        name: "red_normal",
+        width: 144,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/red_normal.bin"),
+    },
+    NpcSprite {
+        name: "red_surf",
+        width: 288,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/red_surf.bin"),
+    },
+    NpcSprite {
+        name: "red_vs_seeker_bike",
+        width: 192,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/red_vs_seeker_bike.bin"),
+    },
+    NpcSprite {
         name: "rock_smash_rock",
         width: 64,
         height: 16,
@@ -529,6 +661,18 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         width: 144,
         height: 32,
         pixels: include_bytes!("../../../assets/sprites/rocket_m.bin"),
+    },
+    NpcSprite {
+        name: "rs_brendan",
+        width: 144,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/rs_brendan.bin"),
+    },
+    NpcSprite {
+        name: "rs_may",
+        width: 144,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/rs_may.bin"),
     },
     NpcSprite {
         name: "ruby",
@@ -573,6 +717,18 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/seel.bin"),
     },
     NpcSprite {
+        name: "sign",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/sign.bin"),
+    },
+    NpcSprite {
+        name: "sitting_boy",
+        width: 48,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/sitting_boy.bin"),
+    },
+    NpcSprite {
         name: "slowbro",
         width: 48,
         height: 16,
@@ -603,6 +759,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/ss_anne.bin"),
     },
     NpcSprite {
+        name: "suicune",
+        width: 16,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/suicune.bin"),
+    },
+    NpcSprite {
         name: "swimmer_f_land",
         width: 160,
         height: 32,
@@ -627,6 +789,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/swimmer_m_water.bin"),
     },
     NpcSprite {
+        name: "teachy_tv_host",
+        width: 144,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/teachy_tv_host.bin"),
+    },
+    NpcSprite {
         name: "town_map",
         width: 32,
         height: 16,
@@ -645,6 +813,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/tuber_f.bin"),
     },
     NpcSprite {
+        name: "tuber_m_land",
+        width: 160,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/tuber_m_land.bin"),
+    },
+    NpcSprite {
         name: "tuber_m_water",
         width: 160,
         height: 16,
@@ -655,6 +829,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         width: 48,
         height: 32,
         pixels: include_bytes!("../../../assets/sprites/union_room_receptionist.bin"),
+    },
+    NpcSprite {
+        name: "unused_male_receptionist",
+        width: 48,
+        height: 32,
+        pixels: include_bytes!("../../../assets/sprites/unused_male_receptionist.bin"),
     },
     NpcSprite {
         name: "voltorb",

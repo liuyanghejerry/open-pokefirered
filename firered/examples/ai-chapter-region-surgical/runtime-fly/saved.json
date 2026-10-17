@@ -1,0 +1,20 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "697a9c8ad313fd5c3e97669203cf1a723fceb9b1ccb15b4194a425b2a1c1f01d"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已基于当前未保存上下文通过同组 preview 校验，包括飞行落点与旗标引用；未保存、构建或试玩。",
+    "保留其他地区、地点、原生飞行点、地图连接及章节现有内容。"
+  ]
+}

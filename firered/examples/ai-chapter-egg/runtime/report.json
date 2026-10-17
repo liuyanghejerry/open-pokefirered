@@ -1,0 +1,17 @@
+{
+  "status": "failed",
+  "proposal_sha256": "61395dccfa08d0f6e5bbd42f40e3bbdb98c06fcc2a82df05c0da032e5f56fb7d",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "87dd77466fb6447ae13ec2af09ddf4ef98aaacb62aa394d0236093d9d4c459fd",
+  "scenario_sha256": "8c3dec7f319081fa35e20d91482388c19d0f768b71c327c99ecdcd98395d0142",
+  "error": "Command '['/usr/bin/python3', '/home/jerry/develop/.studio-proposal-4ach0b2u/firered/tools/check_studio_proposal_runtime.py', '--worker', '--proposal', '/home/jerry/develop/.studio-proposal-4ach0b2u/firered/proposal.json', '--output', '/home/jerry/develop/open-pokefirered/firered/examples/ai-chapter-egg/runtime', '--context', '/home/jerry/develop/.studio-proposal-4ach0b2u/firered/context.json', '--scenario', '/home/jerry/develop/.studio-proposal-4ach0b2u/firered/scenario.json']' returned non-zero exit status 1.",
+  "source_assets_unchanged": true
+}

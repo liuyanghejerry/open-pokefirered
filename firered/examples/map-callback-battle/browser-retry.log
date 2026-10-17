@@ -1,0 +1,14 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ '{}'
+- '{"firered.studio.authoring-form.v1":"{\\"snapshot\\":{\\"mode\\":\\"scripts\\",\\"id\\":\\"PalletTown_EventScript_FatMan\\",\\"action\\":\\"put\\",\\"value\\":{\\"gap\\":null,\\"runnable\\":true,\\"stmts\\":{\\"Studio_Script_New\\":[[\\"lock\\",[]],[\\"faceplayer\\",[]],[\\"end\\",[]]]}}},\\"baseline\\":{\\"mode\\":\\"scripts\\",\\"id\\":\\"Studio_Script_New\\",\\"action\\":\\"create\\",\\"value\\":{\\"gap\\":null,\\"runnable\\":true,\\"stmts\\":{\\"Studio_Script_New\\":[[\\"lock\\",[]],[\\"faceplayer\\",[]],[\\"end\\",[]]]}}},\\"revision\\":\\"7e1770fef998cf4a1564924d249a76f96a85c50d3bdfaf2e0195fd7fbfea244d\\",\\"operations\\":[],\\"recordEntry\\":\\"PalletTown_EventScript_FatMan\\",\\"view\\":{\\"eventGroup\\":\\"objects\\",\\"editingPath\\":null}}"}'
+
+    at /home/jerry/develop/open-pokefirered/firered/tools/test_studio_scene_preview_browser.cjs:13:168 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: '{}',
+  expected: '249a76f96a85c50d3bdfaf2e0195fd7fbfea244d\\",\\"operations\\":[],\\"recordEntry\\":\\"PalletTown_EventScript_FatMan\\",\\"view\\":{\\"eventGroup\\":\\"objects\\",\\"editingPath\\":null}}"}...',
+  operator: 'strictEqual',
+  diff: 'simple'
+}

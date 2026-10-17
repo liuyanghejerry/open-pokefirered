@@ -1,0 +1,35 @@
+{
+  "bag": {},
+  "battle": null,
+  "camera_locked": false,
+  "choices": null,
+  "dialogue": false,
+  "diploma_open": false,
+  "finished": true,
+  "frame": 181,
+  "interface": null,
+  "map": "LavenderTown_VolunteerPokemonHouse",
+  "menu": null,
+  "money": 3000,
+  "moving": 0,
+  "notice": null,
+  "outcome": 0,
+  "party": [],
+  "player": [
+    64,
+    112
+  ],
+  "rematch_ready": [],
+  "script": null,
+  "script_locked": false,
+  "source": "draft",
+  "trainer_progress": {},
+  "watch": {
+    "VAR_STUDIO_CB_FRAME": 1,
+    "VAR_STUDIO_CB_LOAD": 0,
+    "VAR_STUDIO_CB_ONCE": 1,
+    "VAR_STUDIO_CB_RESUME": 0,
+    "VAR_STUDIO_DEST_PHASE": 2,
+    "VAR_STUDIO_ORIGIN_SAW": 2
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "summary": "仅新增 VENOM FOCUS 特性和 TOXIC GUARD 道具的完整提案；共享 preview 校验通过。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"abilities\",\"id\":\"STUDIO_VENOM_FOCUS\",\"value\":{\"name\":\"VENOM FOCUS\",\"description\":\"Healthy: 1.5x vs poisoned target.\",\"rules\":[{\"kind\":\"damage_dealt\",\"move_type\":null,\"category\":\"any\",\"hp_at_most\":100,\"percent\":150,\"weather\":\"any\",\"self_status\":\"healthy\",\"opponent_status\":\"poison\"}]}},{\"action\":\"create\",\"table\":\"items\",\"id\":\"STUDIO_TOXIC_GUARD\",\"template\":\"POTION\",\"value\":{\"name\":\"STUDIO_TOXIC_GUARD\",\"display\":\"TOXIC GUARD\",\"price\":300,\"battle_usage\":1,\"item_type\":\"PARTY_MENU\",\"field_use_func\":\"FieldUseFunc_Medicine\",\"pocket\":\"ITEMS\",\"description\":\"Use: restores 20 HP.\\nHeld: burned holder takes half\\ndamage from poisoned attacker.\",\"heal\":20,\"icon_source\":\"POTION\",\"studio_effect\":{\"kind\":\"heal\",\"amount\":20,\"full\":false,\"cure_all\":false},\"studio_held\":[{\"kind\":\"damage_taken\",\"move_type\":null,\"category\":\"any\",\"hp_at_most\":100,\"percent\":50,\"weather\":\"any\",\"self_status\":\"burn\",\"opponent_status\":\"poison\"}],\"studio_held_consume\":false}}]}"
+    }
+  ],
+  "notes": [
+    "VENOM FOCUS：造成伤害时，自身无主要异常状态且本次受击者中毒，伤害倍率为150%。",
+    "TOXIC GUARD：受到伤害时，自身灼伤且本次攻击者中毒，伤害倍率为50%；携带效果不消耗道具。普通使用保留 POTION 的回复20 HP行为。",
+    "两条规则均不限制天气、招式属性或类别，HP阈值为100%；poison包含剧毒，healthy不排除混乱等暂时状态。",
+    "共享 preview 返回恰好两项 create，基于当前空草稿及 revision e321a402530ad1b09d22cfe3fa2796f6314898ef31dc5f4829fe66d61df4309d；未保存、构建、试玩或生成图片。"
+  ]
+}

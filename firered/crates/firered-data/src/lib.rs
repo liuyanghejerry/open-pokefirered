@@ -7,6 +7,7 @@
 //! sprites, and UI elements.
 
 pub mod abilities;
+pub mod studio_abilities;
 pub mod battle;
 pub mod battle_bg;
 pub mod berry_pouch;
@@ -146,6 +147,8 @@ mod sfx_gen;
 mod maps_gen;
 mod font_gen;
 mod sprites_gen;
+pub mod studio_graphics;
+pub mod studio_species;
 mod doors_gen;
 pub use maps_gen::MAP_ASSETS;
 pub use sprites_gen::NPC_SPRITES;
@@ -273,3 +276,13 @@ pub const GBA_SCREEN_HEIGHT: u32 = 160;
 pub const GBA_TILE_SIZE: u32 = 8;
 pub const GBA_SCREEN_TILES_X: u32 = GBA_SCREEN_WIDTH / GBA_TILE_SIZE; // 30
 pub const GBA_SCREEN_TILES_Y: u32 = GBA_SCREEN_HEIGHT / GBA_TILE_SIZE; // 20
+
+pub mod studio_items;
+
+pub mod start_points;
+
+pub mod studio_audio;
+
+pub mod studio_states;
+
+pub mod dex_habitats;

@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "proposal_sha256": "8bea2eb7bafca0f152a19daa7b60f750f5836b0256c98099764fc36d04ee56e4",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "2d5ca28c7d4178139616a947c1371a6c68eecacbb96ac55c820e29e64429a5a2",
+  "scenario_sha256": "d9b8df4455d509f34f3983d4c8436fcd3ac800b7c1ada737f5481cc32d94292a",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b23bab4a5502c052031e43a13bb25921a45266072f2eb68e05bb2ea409214004"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已通过当前未保存上下文的共享 preview 校验；未保存、未构建、未试玩。",
+    "保留编号位置(148,18)、其余控件位置、图块布局和启用状态。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

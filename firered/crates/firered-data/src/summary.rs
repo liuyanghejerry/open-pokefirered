@@ -18,6 +18,11 @@ pub fn page_info_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_info_map.bin")
 }
 
+/// The egg's dedicated INFO background, without ordinary species/OT rows.
+pub fn page_egg_map() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_egg_map.bin")
+}
+
 /// The SKILLS page's 32x20 u16 tilemap (`gSummaryScreen_PageSkills_Tilemap`).
 pub fn page_skills_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_skills_map.bin")
@@ -59,6 +64,7 @@ pub fn move_text(name: &str) -> Option<&'static str> {
 /// the description sentence for an ability's run-together upper-case name
 /// ("BLAZE" -> "Ups FIRE moves in a pinch.").
 pub fn ability_text(name: &str) -> Option<&'static str> {
+    if let Some(a) = crate::studio_abilities::get(name) { return Some(&a.description); }
     static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {

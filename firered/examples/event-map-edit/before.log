@@ -1,0 +1,12 @@
+AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /移除/. Input:
+
+'地图已从内容草稿移除'
+
+    at /home/jerry/develop/open-pokefirered/firered/tools/test_studio_event_map_edit_browser.cjs:7:148 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: '地图已从内容草稿移除',
+  expected: /移除/,
+  operator: 'doesNotMatch',
+  diff: 'simple'
+}

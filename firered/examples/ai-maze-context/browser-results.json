@@ -1,0 +1,13 @@
+{
+  "job": "2d26a314791c4313ac38f72df0fe78e2",
+  "checks": [
+    "real model maze proposal",
+    "shared preview passed",
+    "apply preserves pending creation",
+    "undo restores exact prior draft",
+    "reload retains prior draft"
+  ],
+  "saves": 0,
+  "starts": 0,
+  "errors": []
+}

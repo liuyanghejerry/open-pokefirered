@@ -1,0 +1,308 @@
+{
+  "map": "FourIsland_IcefallCave_B1F",
+  "x": 8,
+  "y": 3,
+  "facing": 1,
+  "party": [
+    {
+      "species": "CHARMANDER",
+      "level": 5,
+      "max_hp": 18,
+      "hp": 18,
+      "attack": 10,
+      "defense": 9,
+      "speed": 11,
+      "sp_atk": 11,
+      "sp_def": 10,
+      "type_ids": [
+        10,
+        10
+      ],
+      "moves": [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ],
+      "status": null,
+      "exp": 135,
+      "known_moves": [
+        "SCRATCH",
+        "GROWL"
+      ],
+      "shiny": false,
+      "ability": "BLAZE",
+      "female": false,
+      "held_item": null,
+      "champion_ribbon": false,
+      "friendship": 70,
+      "ivs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "traded": false,
+      "personality": 0,
+      "ot_id": 0,
+      "ot_name": "",
+      "nickname": "",
+      "met_place": "",
+      "met_level": 0,
+      "modern_fateful_encounter": false,
+      "capture_ball": "POKE_BALL",
+      "beauty": 0,
+      "is_egg": false,
+      "egg_steps": 0,
+      "evs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "pp_ups": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nature": 0,
+      "mail": null
+    }
+  ],
+  "bag": {
+    "slots": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "kind": "Field"
+  },
+  "defeated_trainers": [],
+  "picked_items": [],
+  "ledges_hopped": 0,
+  "money": 3000,
+  "berry_powder": 0,
+  "berry_pressing_speeds": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "player_name": "RED",
+  "easy_chat_profile": [],
+  "player_female": false,
+  "rival_name": "BLUE",
+  "trainer_id": 3932295394,
+  "got_bike": false,
+  "safari_active": false,
+  "safari_steps": 0,
+  "coins": 200,
+  "daycare": null,
+  "daycare2": null,
+  "daycare_egg": null,
+  "hall_of_fame": [],
+  "trainer_card_photo": null,
+  "dex_seen": [],
+  "dex_caught": [],
+  "story_flags": [
+    "oak_intro_seen",
+    "pika_intro_seen",
+    "seafoam_b3f_current_stopped",
+    "seafoam_b4f_current_stopped",
+    "starter_chosen"
+  ],
+  "game_stats": [],
+  "flags": [
+    "FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE",
+    "FLAG_HIDE_CERULEAN_RIVAL",
+    "FLAG_HIDE_CINNABAR_BILL",
+    "FLAG_HIDE_CINNABAR_POKECENTER_BILL",
+    "FLAG_HIDE_CINNABAR_SEAGALLOP",
+    "FLAG_HIDE_CREDITS_OAK",
+    "FLAG_HIDE_CREDITS_RIVAL",
+    "FLAG_HIDE_DEOXYS",
+    "FLAG_HIDE_DOTTED_HOLE_SCIENTIST",
+    "FLAG_HIDE_FAME_CHECKER_ERIKA_JOURNALS",
+    "FLAG_HIDE_FAME_CHECKER_KOGA_JOURNAL",
+    "FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL",
+    "FLAG_HIDE_FOUR_ISLAND_RIVAL",
+    "FLAG_HIDE_LIFT_KEY",
+    "FLAG_HIDE_LORELEIS_HOUSE_FEAROW_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_LAPRAS_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_F_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_M_DOLL",
+    "FLAG_HIDE_LORELEIS_HOUSE_PIDGEOT_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_CHANSEY_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_JIGGLYPUFF_DOLL",
+    "FLAG_HIDE_LORELEI_HOUSE_MEOWTH_DOLL",
+    "FLAG_HIDE_LORELEI_IN_HER_HOUSE",
+    "FLAG_HIDE_LOSTELLE_IN_HER_HOME",
+    "FLAG_HIDE_OAK_IN_CHAMP_ROOM",
+    "FLAG_HIDE_OAK_IN_HIS_LAB",
+    "FLAG_HIDE_OAK_IN_PALLET_TOWN",
+    "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
+    "FLAG_HIDE_POKEHOUSE_FUJI",
+    "FLAG_HIDE_POSTGAME_GOSSIPERS",
+    "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
+    "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
+    "FLAG_HIDE_ROUTE_22_RIVAL",
+    "FLAG_HIDE_SAFFRON_CITY_POKECENTER_SABRINA_JOURNALS",
+    "FLAG_HIDE_SAFFRON_CIVILIANS",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER",
+    "FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN",
+    "FLAG_HIDE_SELPHYS_BUTLER",
+    "FLAG_HIDE_SILPH_SCOPE",
+    "FLAG_HIDE_SS_ANNE_RIVAL",
+    "FLAG_HIDE_THREE_ISLAND_LONE_BIKER",
+    "FLAG_HIDE_TWO_ISLAND_BEAUTY",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE",
+    "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
+    "FLAG_HIDE_TWO_ISLAND_WOMAN",
+    "FLAG_HIDE_VERMILION_CITY_OAKS_AIDE"
+  ],
+  "vars": [
+    [
+      "VAR_MASSAGE_COOLDOWN_STEP_COUNTER",
+      3
+    ],
+    [
+      "VAR_POISON_STEP_COUNTER",
+      3
+    ],
+    [
+      "VAR_STUDIO_ICEFALL_EDITED",
+      73
+    ]
+  ],
+  "repel_steps": 0,
+  "running_shoes": false,
+  "start_menu_opened": false,
+  "flash_active": false,
+  "text_speed": 1,
+  "battle_anim": true,
+  "frame_type": 0,
+  "dynamic_warp_origin": null,
+  "boulder_moves": [],
+  "smashed_rocks": [],
+  "cut_trees": [],
+  "pc_mons": [],
+  "pc_boxes": [
+    {
+      "name": "BOX1",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX2",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX3",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX4",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX5",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX6",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX7",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX8",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX9",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX10",
+      "wallpaper": 1,
+      "mons": []
+    },
+    {
+      "name": "BOX11",
+      "wallpaper": 2,
+      "mons": []
+    },
+    {
+      "name": "BOX12",
+      "wallpaper": 3,
+      "mons": []
+    },
+    {
+      "name": "BOX13",
+      "wallpaper": 0,
+      "mons": []
+    },
+    {
+      "name": "BOX14",
+      "wallpaper": 1,
+      "mons": []
+    }
+  ],
+  "pc_items": {
+    "slots": [
+      [
+        "POTION",
+        1
+      ]
+    ],
+    "kind": "Field"
+  },
+  "last_heal": [
+    "PalletTown_PlayersHouse_1F",
+    4,
+    6
+  ],
+  "last_heal_id": null,
+  "total_steps": 3,
+  "play_frames": 298,
+  "roamer": null,
+  "vs_seeker_steps": 0,
+  "rematch_wins": [],
+  "escape_warp": null,
+  "tower_records": []
+}

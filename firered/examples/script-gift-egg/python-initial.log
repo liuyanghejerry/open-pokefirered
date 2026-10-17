@@ -1,0 +1,18 @@
+.............................................................E.
+======================================================================
+ERROR: test_typed_references_preserve_indices_prose_and_alias_chains (firered.tools.test_studio_species_rename.SpeciesRename.test_typed_references_preserve_indices_prose_and_alias_chains)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/develop/open-pokefirered/firered/tools/test_studio_species_rename.py", line 26, in test_typed_references_preserve_indices_prose_and_alias_chains
+    before=a.read()['revision'];result=a.plan([self.rename()],with_state=True);self.assertEqual(a.read()['revision'],before)
+                                       ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/develop/open-pokefirered/firered/tools/studio_authoring.py", line 445, in plan
+    affected=studio_species_rename.apply(studio.ROOT,state,id,new)
+  File "/home/jerry/develop/open-pokefirered/firered/tools/studio_species_rename.py", line 90, in apply
+    raise ValueError('物种仍被未支持迁移的资源引用：'+str(source.relative_to(root)))
+ValueError: 物种仍被未支持迁移的资源引用：assets/editor/trainers.json
+
+----------------------------------------------------------------------
+Ran 63 tests in 569.285s
+
+FAILED (errors=1)

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PokemonTower_6F",
+    "x": 12,
+    "y": 15,
+    "party": [
+      {
+        "species": "SNORLAX",
+        "level": 100,
+        "moves": [
+          "TACKLE"
+        ]
+      }
+    ],
+    "bag": {
+      "SILPH_SCOPE": 1
+    }
+  },
+  "steps": [
+    {
+      "kind": "walk",
+      "direction": "down",
+      "tiles": 1
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 5000,
+      "expect": {
+        "battle_phase": "menu",
+        "battle_enemy": {
+          "species": "MAROWAK",
+          "level": 35,
+          "moves": [
+            "LEER",
+            "FOCUS_ENERGY",
+            "BONEMERANG",
+            "RAGE"
+          ]
+        },
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 0,
+          "VAR_STUDIO_GHOST_EDITED": 0
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 20000,
+      "expect": {
+        "idle": true,
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 1,
+          "VAR_STUDIO_GHOST_EDITED": 73
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "idle": true,
+        "map": "PokemonTower_6F",
+        "tile": [
+          12,
+          16
+        ],
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 1,
+          "VAR_STUDIO_GHOST_EDITED": 73
+        }
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "walk",
+      "direction": "down",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "battle": false,
+        "idle": true,
+        "tile": [
+          12,
+          16
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "job_id": "2274e5858cb44e359adbd2a1172ed89a",
+  "exit_code": 0,
+  "checks": [
+    "real Codex generation",
+    "shared preview",
+    "history restore",
+    "browser apply",
+    "ability and held fields",
+    "refresh",
+    "undo/redo",
+    "isolated shared save of unchanged original proposal",
+    "native engine build",
+    "single and double battle conditional damage probes",
+    "double battle neighbor exclusion",
+    "normal medicine application restores 20 HP without curing burn"
+  ],
+  "limitations": [
+    "not saved to source game content; isolated copy only",
+    "not complete chapter or visual-quality acceptance",
+    "medicine checked through normal application function, not bag menu navigation",
+    "not historical save compatibility acceptance"
+  ],
+  "runtime_report": "runtime-report.json"
+}

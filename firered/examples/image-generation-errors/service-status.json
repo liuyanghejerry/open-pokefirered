@@ -1,0 +1,6 @@
+{
+  "codex": true,
+  "imagegen": false,
+  "image_model": "gpt-image-2.5-flare",
+  "running_jobs": []
+}

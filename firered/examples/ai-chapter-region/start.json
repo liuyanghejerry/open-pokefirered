@@ -1,0 +1,10 @@
+{
+  "id": "6e1c92325b9d47a6ba7aff463dbd0132",
+  "kind": "codex",
+  "title": "为当前未保存的春泉章节补齐地区配置。先用 project-read 读取 regions/layout 与 world_maps/atlas 和章节地图。制作工具区域总览新增 spring 地区（名 SPRING），将 Studio_AI_",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791938587,
+  "error": null
+}

@@ -232,7 +232,8 @@
   "height": 16
  },
  "meteorite": {
-  "skipped": true
+  "width": 32,
+  "height": 32
  },
  "mewtwo": {
   "width": 16,
@@ -492,6 +493,122 @@
  },
  "zapdos": {
   "width": 32,
+  "height": 32
+ },
+ "red_normal": {
+  "width": 144,
+  "height": 32
+ },
+ "red_bike": {
+  "width": 288,
+  "height": 32
+ },
+ "red_surf": {
+  "width": 288,
+  "height": 32
+ },
+ "red_fish": {
+  "width": 384,
+  "height": 32
+ },
+ "red_vs_seeker_bike": {
+  "width": 192,
+  "height": 32
+ },
+ "green_normal": {
+  "width": 144,
+  "height": 32
+ },
+ "green_bike": {
+  "width": 288,
+  "height": 32
+ },
+ "green_surf": {
+  "width": 288,
+  "height": 32
+ },
+ "green_fish": {
+  "width": 384,
+  "height": 32
+ },
+ "green_vs_seeker_bike": {
+  "width": 192,
+  "height": 32
+ },
+ "rs_brendan": {
+  "width": 144,
+  "height": 32
+ },
+ "rs_may": {
+  "width": 144,
+  "height": 32
+ },
+ "sitting_boy": {
+  "width": 48,
+  "height": 32
+ },
+ "old_man_lying_down": {
+  "width": 32,
+  "height": 32
+ },
+ "tuber_m_land": {
+  "width": 160,
+  "height": 16
+ },
+ "unused_male_receptionist": {
+  "width": 48,
+  "height": 32
+ },
+ "teachy_tv_host": {
+  "width": 144,
+  "height": 32
+ },
+ "gym_sign": {
+  "width": 16,
+  "height": 32
+ },
+ "sign": {
+  "width": 16,
+  "height": 16
+ },
+ "omanyte": {
+  "width": 48,
+  "height": 16
+ },
+ "mew": {
+  "width": 16,
+  "height": 16
+ },
+ "entei": {
+  "width": 16,
+  "height": 16
+ },
+ "suicune": {
+  "width": 16,
+  "height": 16
+ },
+ "raikou": {
+  "width": 16,
+  "height": 16
+ },
+ "celebi": {
+  "width": 16,
+  "height": 16
+ },
+ "kabuto": {
+  "width": 48,
+  "height": 16
+ },
+ "deoxys_d": {
+  "width": 64,
+  "height": 32
+ },
+ "deoxys_a": {
+  "width": 64,
+  "height": 32
+ },
+ "deoxys_n": {
+  "width": 64,
   "height": 32
  }
 }

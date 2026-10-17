@@ -1,0 +1,15 @@
+{
+  "new_model_calls": 0,
+  "saves": 0,
+  "errors": [],
+  "checks": [
+    "same terrain image",
+    "four collision and height changes visible",
+    "map overlay",
+    "exact applied bits",
+    "undo restores draft",
+    "reload preserves original sparse create",
+    "real WASM movement blocked after AI proposal",
+    "real WASM movement restored after undo"
+  ]
+}

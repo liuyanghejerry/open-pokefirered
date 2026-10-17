@@ -1,0 +1,16 @@
+{
+  "summary": "未保存的三阶段再战内容包：一个 content.batch，恰好七项创建操作，复用原生 Ben 外观与字段。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_REMATCH_BASE\",\"template\":\"TRAINER_YOUNGSTER_BEN\",\"value\":{\"id\":\"STUDIO_AI_REMATCH_BASE\",\"name\":\"BEN\",\"class\":\"TRAINER_CLASS_YOUNGSTER\",\"class_display\":\"YOUNGSTER\",\"pic\":\"TRAINER_PIC_YOUNGSTER\",\"money_mult\":4,\"party\":[{\"level\":3,\"species\":\"PIDGEY\",\"moves\":[\"TACKLE\"],\"iv\":0,\"held_item\":null}],\"items\":[],\"ai_flags\":1,\"double_battle\":false,\"female\":false}},{\"action\":\"create\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_REMATCH_FIRST\",\"template\":\"TRAINER_YOUNGSTER_BEN\",\"value\":{\"id\":\"STUDIO_AI_REMATCH_FIRST\",\"name\":\"BEN\",\"class\":\"TRAINER_CLASS_YOUNGSTER\",\"class_display\":\"YOUNGSTER\",\"pic\":\"TRAINER_PIC_YOUNGSTER\",\"money_mult\":4,\"party\":[{\"level\":5,\"species\":\"PIDGEY\",\"moves\":[\"TACKLE\"],\"iv\":0,\"held_item\":null}],\"items\":[],\"ai_flags\":1,\"double_battle\":false,\"female\":false}},{\"action\":\"create\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_REMATCH_FINAL\",\"template\":\"TRAINER_YOUNGSTER_BEN\",\"value\":{\"id\":\"STUDIO_AI_REMATCH_FINAL\",\"name\":\"BEN\",\"class\":\"TRAINER_CLASS_YOUNGSTER\",\"class_display\":\"YOUNGSTER\",\"pic\":\"TRAINER_PIC_YOUNGSTER\",\"money_mult\":4,\"party\":[{\"level\":8,\"species\":\"PIDGEY\",\"moves\":[\"TACKLE\"],\"iv\":0,\"held_item\":null}],\"items\":[],\"ai_flags\":1,\"double_battle\":false,\"female\":false}},{\"action\":\"create\",\"table\":\"rematches\",\"id\":\"STUDIO_AI_REMATCH_BASE\",\"value\":{\"map\":\"Route3\",\"stages\":[\"STUDIO_AI_REMATCH_BASE\",\"STUDIO_AI_REMATCH_FIRST\",\"STUDIO_AI_REMATCH_FINAL\"]}},{\"action\":\"create\",\"table\":\"texts\",\"id\":\"Studio_AI_Rematch_Intro\",\"value\":\"READY AGAIN!$\"},{\"action\":\"create\",\"table\":\"texts\",\"id\":\"Studio_AI_Rematch_Defeat\",\"value\":\"WELL PLAYED!$\"},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_Rematch_Entry\",\"value\":{\"runnable\":true,\"gap\":null,\"stmts\":{\"Studio_AI_Rematch_Entry\":[[\"trainerbattle_rematch\",[\"TRAINER_STUDIO_AI_REMATCH_BASE\",\"Studio_AI_Rematch_Intro\",\"Studio_AI_Rematch_Defeat\"]],[\"end\",[]]]}}}]}"
+    }
+  ],
+  "notes": [
+    "已读取当前 describe、再战 guide s186–s189、authoring-schema 和 YOUNGSTER_BEN 完整模板。",
+    "原始提案通过正式共享 preview，并传入当前未保存上下文及 revision；七项创建、训练师字段与队伍、再战阶段链、地图引用、脚本格式及同批文本/训练师引用均通过校验，无警告。",
+    "未保存、构建、部署或试玩，未修改原生内容及玩家存档；尚未进行实际战斗、阶段递进与末阶段重复的运行验收。",
+    "可在独立脚本场景预览中使用初始状态 {\"trainer_progress\":{\"STUDIO_AI_REMATCH_BASE\":0},\"rematch_ready\":[\"STUDIO_AI_REMATCH_BASE\"]}，并提供存活的初始队伍；这些仅是预览实例种子。可调整再战计数验收后续阶段与末项重复。未就绪会跳过战斗并执行 end，不能据此证明获胜。"
+  ]
+}

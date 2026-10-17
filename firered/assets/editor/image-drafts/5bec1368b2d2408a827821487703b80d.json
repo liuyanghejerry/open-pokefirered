@@ -1,0 +1,16 @@
+{
+  "id": "5bec1368b2d2408a827821487703b80d",
+  "name": "城镇园丁 · ImageGen 站姿草稿",
+  "prompt": "正面站姿园丁，草帽、绿色背带裤。真实 ImageGen 草稿，尚需修正像素网格、轮廓与比例；不是游戏终稿。",
+  "kind": "ow",
+  "columns": 1,
+  "rows": 1,
+  "frame_width": 16,
+  "frame_height": 32,
+  "model": "Codex ImageGen",
+  "provider": "codex-imagegen",
+  "created": 1791742636,
+  "status": "draft",
+  "width": 887,
+  "height": 1774
+}
