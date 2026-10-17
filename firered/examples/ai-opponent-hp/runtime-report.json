@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "proposal_sha256": "218b3fbe8eefe0b5a8b77eb8d4059eb5fc119a6144e83544cc0f6ffa9aad227d",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "trusted opponent-HP example probes: saved single/double HP ranges, neighbor exclusion and medicine effect"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "8d21eb4e59d534947d6d3f0682045a6f6341e0f48e26dab8fc95ec224c553488"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "battle::tests::studio_proposal_hp_single",
+    "double_battle::tests::studio_proposal_hp_double",
+    "bag_use::tests::studio_proposal_hp_medicine"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "FINISHER：本次伤害计算前，受击者当前 HP 在 25% 至 50%（包含两端）时，造成 150% 伤害。",
+    "FULL GUARD：仅本次攻击者满血时，持有者承受 50% 伤害；携带规则不消耗道具，普通使用仍按 POTION 回复 20 HP。",
+    "两条规则均为 hp_at_most=100，不限制持有者 HP、天气、双方状态、类别或属性；固定伤害不参与倍率规则。",
+    "共享 preview 已通过；仅为提案，未写文件、保存、构建或试玩。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

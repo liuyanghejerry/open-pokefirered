@@ -18,10 +18,12 @@ pub mod debug_proto;
 #[cfg(feature = "debug-server")]
 pub mod debug_srv;
 pub mod double_battle;
+pub mod deoxys_puzzle;
 pub mod easy_chat;
 pub mod evolution;
 pub mod fade;
 pub mod game;
+pub mod field_weather;
 pub mod johto;
 pub mod learn_move;
 pub mod mail_view;
@@ -36,3 +38,10 @@ pub mod summary;
 pub mod title;
 #[cfg(feature = "audio")]
 pub mod audio;
+
+#[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+pub mod web_audio;
+
+mod studio_ui;
+
+pub mod studio_animation_preview;

@@ -1,0 +1,26 @@
+{
+  "job_id": "9d5e87d0dd624771a76256159b2ef453",
+  "exit_code": 0,
+  "usage": {
+    "input_tokens": 643500,
+    "cached_input_tokens": 578048,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2278,
+    "reasoning_output_tokens": 71
+  },
+  "checks": [
+    "real Codex unchanged proposal",
+    "shared preview",
+    "browser history apply, form values, refresh, undo/redo",
+    "isolated shared save and build",
+    "single/double actual turns with healthy, poison and burn controls",
+    "held consumption and healthy double neighbor exclusion",
+    "ordinary medicine restores 20 HP"
+  ],
+  "limitations": [
+    "No source game assets or player saves modified",
+    "Medicine tested via application function, not bag-menu navigation",
+    "Not full chapter or historical-save acceptance",
+    "Not all hit types or delayed/multi-hit timing"
+  ]
+}

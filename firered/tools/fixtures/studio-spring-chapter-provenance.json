@@ -1,0 +1,15 @@
+{
+  "source": "Real in-editor Codex task",
+  "job_id": "2de3b460c3ec4ca39375530da71c796e",
+  "initial_rejected_job_id": "26e3273fb9bc482fba45bbf22ed48559",
+  "original_plan_sha256": "3234c29297465f92fbee6c90b5a9f0aa4433f34500255c3bdd54d75403f8acae",
+  "refinement": "Open the existing PalletTown tree wall at x22..23,y4..5; all other operations unchanged. Proposal summary/notes updated to describe final state.",
+  "changed_block_indices": [
+    130,
+    131,
+    157,
+    158
+  ],
+  "runtime_report": "/tmp/studio-spring-chapter-runtime-final/report.json",
+  "scope": "Playable chapter skeleton; not final art, custom species/audio/UI or full-game acceptance"
+}

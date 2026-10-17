@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "command": "PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_spring_scene_browser.cjs",
+  "package_sha256": "fb87cc906cee3aa154b5ecdf4300013310d887ee2b30f1bc0773f832f9869a96",
+  "proposal_sha256": "ccb79a843a2bbddaf7a5bbf206a21c6d8bb54c0f577611ce14d3d0c888ae3785",
+  "operations": 29,
+  "formal_saves": 0,
+  "coverage": [
+    "actual package import",
+    "actual WASM quest UI and music",
+    "normal battle victory and one-time reward",
+    "revisit and medicine use",
+    "unchanged browser draft storage"
+  ],
+  "limitations": [
+    "back sprite visual check is the separate native runtime-back.png, not this browser route",
+    "no final art or listening acceptance"
+  ]
+}

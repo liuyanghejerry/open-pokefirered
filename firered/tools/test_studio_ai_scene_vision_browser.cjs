@@ -1,0 +1,8 @@
+// Reuse a completed real scene-vision job; never generate or save during this test.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
+const id=process.env.STUDIO_SCENE_VISION_JOB_ID;if(!id)throw Error('Set STUDIO_SCENE_VISION_JOB_ID');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];let starts=0,saves=0;
+page.on('pageerror',e=>errors.push(e.message));await page.route('**/api/studio/assistant-start',r=>{starts++;return r.abort();});await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+try{await page.goto('http://127.0.0.1:8080/studio/');await page.locator('#assistant-open').click();await page.locator('#ai-history').click();await page.locator(`.ai-job[data-job-id="${id}"]`).getByRole('button',{name:'查看任务结果',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#ai-progress').textContent.includes('实际场景 · 第 60 帧 · 240×160'));
+assert.match(await page.locator('#ai-progress').innerText(),/提交时运行画面/);assert.match(await page.locator('#ai-proposal').innerText(),/POKéDEX/);assert.match(await page.locator('#ai-proposal').innerText(),/SAVE/);assert.equal(await page.getByRole('button',{name:'应用整组到草稿',exact:true}).count(),0);await page.screenshot({path:'/tmp/studio-ai-scene-vision.png'});assert.equal(starts,0);assert.equal(saves,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({job:id,real_job:true,starts,saves,checks:['real scene review history','capture frame and dimensions','submission-time label','no mutation proposal']}));
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

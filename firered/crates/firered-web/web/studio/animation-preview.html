@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>招式动画预览</title>
+<style>body{margin:0;padding:8px;background:#142029;color:#d9e5eb;font:14px sans-serif}canvas{width:480px;max-width:100%;height:auto;image-rendering:pixelated;display:block}button,select,input{margin:6px 5px 0 0}button,select{padding:5px 8px;border:1px solid #354b57;border-radius:4px;background:#20323f;color:#d9e5eb}button:disabled{opacity:.45}button{cursor:pointer}#seek{width:240px}#status{display:block;margin-top:8px}</style>
+<canvas id="preview" width="240" height="160" aria-label="游戏动画预览"></canvas>
+<button id="play" disabled>播放</button><button id="step" disabled>下一帧</button><button id="reset" disabled>回到开头</button>
+<select id="side" aria-label="动画视角"><option value="player">我方使用</option><option value="enemy">敌方使用</option></select><br>
+<label>场景 <select id="scene" aria-label="预览场景"><option value="single">单打</option><option value="double">双打</option></select></label>
+<span id="double-roles" hidden><label>施术者 <select id="attacker" aria-label="预览施术者"><option value="0">我方左</option><option value="2">我方右</option><option value="1">敌方左</option><option value="3">敌方右</option></select></label><label>目标 <select id="target" aria-label="预览目标"><option value="1">敌方左</option><option value="3">敌方右</option><option value="0">我方左</option><option value="2">我方右</option></select></label></span><br>
+<input id="seek" type="range" min="0" max="1" value="0" aria-label="动画帧" disabled><output id="frame">0 / 0</output>
+<span id="status" role="status">加载游戏绘制器…</span><script type="module" src="./animation-preview.js"></script></html>

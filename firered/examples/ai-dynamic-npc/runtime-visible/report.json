@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "proposal_sha256": "d8e8c795cbd5772ab7a5cd12988d02b7e051c9cf8102bd2b2bc39e9bdd1d6011",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "5dfcb38957b97e5d8ed477c13a33fa9146c3dc154df042cefcde0ffd04e10682",
+  "scenario_sha256": "e762b2ab60ad31e878faccbfb0ba5adf59d2a9a2af20571625e99c8454dabbb6",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "0c7adf1d345ef89ba3f9e13b694cf1f595c99ce6093b9a2c18c0fac18af0ec56"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取共享 schema 和 project-read；仅修改目标 NPC 的 graphics_id、script，保留当前草稿其余字段。",
+    "共享 preview 基于完整未保存上下文校验通过；未保存、构建、试玩或修改玩家存档。",
+    "静态地图缩略图不执行动态外观脚本，实际外观仍需场景验证。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "62de5dba18b81084bcddfd09acb01ccc964cc0f4a2174d8a1beed16a0780ebe7",
+  "source_assets_unchanged": true
+}

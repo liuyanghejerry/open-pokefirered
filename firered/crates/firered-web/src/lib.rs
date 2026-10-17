@@ -66,10 +66,71 @@ enum WebGame {
     Johto(Box<JohtoTrial>),
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(inline_js = r#"
+const session = new URLSearchParams(location.search).get('studioDebug');
+const queue = [];
+let active = null;
+if (session && session.length <= 128 && parent !== window) {
+    addEventListener('message', e => {
+        const d = e.data;
+        if (e.origin !== location.origin || e.source !== parent ||
+            !d || d.type !== 'firered-script-debug' || d.session !== session ||
+            typeof d.id !== 'string' || d.id.length > 128) return;
+        const encoded = JSON.stringify(d.request);
+        if (!encoded || encoded.length > 65536 || queue.length >= 32) {
+            parent.postMessage({type:'firered-script-debug-result', session, id:d.id,
+                error:'Debugger request limit exceeded'}, location.origin);
+            return;
+        }
+        queue.push({id:d.id, request:d.request});
+    });
+}
+export function studioDebugTake() {
+    active = queue.shift() || null;
+    return active ? JSON.stringify(active.request) : '';
+}
+export function studioDebugReply(encoded) {
+    if (!active) return;
+    parent.postMessage({type:'firered-script-debug-result', session, id:active.id,
+        ...JSON.parse(encoded)}, location.origin);
+    active = null;
+}
+"#)]
+extern "C" {
+    #[wasm_bindgen(js_name = studioDebugTake)]
+    fn studio_debug_take() -> String;
+    #[wasm_bindgen(js_name = studioDebugReply)]
+    fn studio_debug_reply(encoded: &str);
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WebGame {
+    fn service_studio_debug(&mut self) {
+        for _ in 0..8 {
+            let raw = studio_debug_take();
+            if raw.is_empty() { break; }
+            let result = serde_json::from_str::<serde_json::Value>(&raw)
+                .map_err(|e| e.to_string()).and_then(|request| match self {
+                    Self::Johto(trial) => trial.demo.game.studio_script_debug(&request),
+                    Self::Title(title) => title.studio_script_debug(&request),
+                    Self::Boot(_) => Err("Game is booting; retry shortly".into()),
+                });
+            let response = match result {
+                Ok(data) => serde_json::json!({"data":data}),
+                Err(error) => serde_json::json!({"error":error}),
+            };
+            studio_debug_reply(&response.to_string());
+        }
+    }
+}
+
 impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
+        #[cfg(target_arch = "wasm32")]
+        self.service_studio_debug();
         match self {
             WebGame::Johto(demo) => demo.update(input),
             WebGame::Title(t) => {
@@ -94,14 +155,19 @@ impl GameLoop for WebGame {
         }
     }
 
-    // No audio backend yet (the port's `sfx` is a sound-event bus; the
-    // default native build is silent too), so there is nothing to resume on
-    // the first user gesture.
+    fn on_user_gesture(&self) {
+        #[cfg(target_arch = "wasm32")]
+        firered_app::web_audio::unlock();
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 pub async fn start() {
+    // The Studio iframe loads the renderer only, with no game or save storage.
+    if web_sys::window().and_then(|w|w.location().search().ok())
+        .is_some_and(|q|q.trim_start_matches('?').split('&').any(|v|v=="studio_animation_preview=1"||v=="studio_scene_preview=1")) {return;}
+    firered_app::web_audio::install();
     std::panic::set_hook(Box::new(console_error_panic_hook::hook));
 
     if let Err(e) = console_log::init_with_level(log::Level::Info) {
@@ -176,4 +242,57 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     run_game(config, game).await?;
     Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_animation_frame(commands:&str,frame:u32,player:bool)->Result<Vec<u8>,JsValue>{
+    firered_app::studio_animation_preview::frame(commands,frame,player).map_err(|e|JsValue::from_str(&e))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_animation_frame_with_assets(commands:&str,frame:u32,player:bool,assets:&str)->Result<Vec<u8>,JsValue>{
+    firered_app::studio_animation_preview::frame_with_assets(commands,frame,player,assets).map_err(|e|JsValue::from_str(&e))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_animation_scene_frame(commands:&str,frame:u32,player:bool,assets:&str,doubles:bool,attacker:u8,target:u8)->Result<Vec<u8>,JsValue>{
+    firered_app::studio_animation_preview::frame_in_scene(commands,frame,player,assets,
+        doubles.then_some([attacker as usize,target as usize])).map_err(|e|JsValue::from_str(&e))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_scene_frame(config:&str,frame:u32)->Result<Vec<u8>,JsValue>{studio_scene_frame_with_audio(config,frame,false)}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_scene_audio_unlock(){firered_app::web_audio::unlock();}
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_scene_audio_stop(){firered_app::web_audio::set_audible(false);}
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn studio_scene_frame_with_audio(config:&str,frame:u32,audible:bool)->Result<Vec<u8>,JsValue>{
+    use firered_app::game::studio_scene_preview::ScenePreview;
+    thread_local! { static SCENE:std::cell::RefCell<Option<(String,ScenePreview)>>=const {std::cell::RefCell::new(None)}; }
+    SCENE.with(|cache|{let mut slot=cache.borrow_mut();
+        let rebuild=slot.as_ref().is_none_or(|(key,scene)|key!=config||frame<scene.frame());
+        let sequential=!rebuild&&slot.as_ref().is_some_and(|(_,scene)|frame==scene.frame().saturating_add(1));
+        if !audible||!sequential{firered_app::web_audio::set_audible(false);}
+        let result=(||{
+            if rebuild {let scene=ScenePreview::new(config)?;*slot=Some((config.to_string(),scene));}
+            let scene=&mut slot.as_mut().unwrap().1;
+            // Rebuilt historical frames stay silent. Only the newly requested
+            // input/playback frame may emit audio, never a seek's history.
+            if audible&&frame>0{
+                if scene.frame()<frame-1{scene.render(frame-1)?;}
+                firered_app::web_audio::set_audible(true);
+            }
+            scene.render(frame)
+        })();
+        result.map_err(|e:String|{firered_app::web_audio::set_audible(false);JsValue::from_str(&e)})
+    })
 }

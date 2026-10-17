@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "map",
+    "id": "PalletTown",
+    "width": 384,
+    "height": 320,
+    "tile_size": 16,
+    "scale": 1,
+    "source": "map_editor_observation_only",
+    "scope": "whole_map_editor_canvas",
+    "overlays": {
+      "grid": true,
+      "collision": true,
+      "upper": false,
+      "events": true,
+      "cursor": false,
+      "selection": false
+    },
+    "sha256": "a7003da5a4fefeda9f09fd6352cec3cb510a8bac722010838b638ba45c2b3b08",
+    "image_index": 1
+  }
+]

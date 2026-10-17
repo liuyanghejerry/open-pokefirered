@@ -1,0 +1,18 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1500,height:1050}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+const old='STUDIO_BROWSER_RENAME_ITEM',next='STUDIO_BROWSER_NEW_ITEM';
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+ await page.locator('#authoring-kind').selectOption('items');await page.locator('#authoring-template').selectOption('POTION');await page.locator('#authoring-id').fill(old);await page.getByRole('button',{name:'载入选中内容',exact:true}).click();
+ await page.getByLabel('恢复数量',{exact:true}).fill('37');await page.getByRole('button',{name:'加入草稿',exact:true}).click();
+ await page.getByText('重命名与引用迁移',{exact:true}).click();await page.getByLabel('新内容标识',{exact:true}).fill(next);
+ await page.getByLabel('价格',{exact:true}).fill('88');await page.getByRole('button',{name:'重命名内容',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('表单有未加入草稿'));
+ await page.getByRole('button',{name:'加入草稿',exact:true}).click();await page.getByText('重命名与引用迁移',{exact:true}).click();await page.getByLabel('新内容标识',{exact:true}).fill(next);await page.getByRole('button',{name:'重命名内容',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('重命名和引用迁移已加入草稿'));
+ assert.equal(await page.locator('#authoring-id').inputValue(),next);assert.equal(await page.getByLabel('恢复数量',{exact:true}).inputValue(),'37');assert.equal(await page.locator(`#authoring-template option[value="${old}"]`).count(),0);
+ await page.getByLabel('价格',{exact:true}).fill('89');await page.getByRole('button',{name:'加入草稿',exact:true}).click();await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'),{},{timeout:60000});
+ await page.locator('#undo').click();await page.locator('#redo').click();await page.reload();await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===3);
+ await page.locator('#authoring-kind').selectOption('items');await page.locator('#authoring-action').selectOption('put');await page.locator('#authoring-template').selectOption(next);await page.getByRole('button',{name:'载入选中内容',exact:true}).click();assert.equal(await page.getByLabel('价格',{exact:true}).inputValue(),'89');assert.equal(await page.getByLabel('恢复数量',{exact:true}).inputValue(),'37');
+ await page.getByText('重命名与引用迁移',{exact:true}).click();await page.screenshot({path:'/tmp/studio-item-rename-browser.png'});
+ let saved;await page.route('**/api/studio/content-save',r=>{saved=r.request().postDataJSON();return r.fulfill({json:{saved:[{table:'project',id:'content',revision:'mock'}]}});});await page.locator('#save').click();await page.waitForFunction(()=>!localStorage.getItem('firered.studio.draft.v1.project.content'));
+ assert(saved.drafts[0].value.operations.some(o=>o.action==='rename'&&o.new_id===next));assert.deepEqual(errors,[]);console.log('Item rename browser passed: derived-field comparison, unsaved guard, continued editing, validation, undo/redo, refresh and mocked save.');
+}catch(e){await page.screenshot({path:'/tmp/studio-item-rename-failure.png'});console.error(errors);throw e;}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

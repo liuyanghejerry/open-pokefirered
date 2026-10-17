@@ -1,0 +1,39 @@
+{
+  "frame": 100,
+  "playing": false,
+  "state": {
+    "bag": {},
+    "battle": null,
+    "camera_locked": false,
+    "dialogue": false,
+    "finished": true,
+    "frame": 100,
+    "interface": null,
+    "map": "Studio_AI_House",
+    "menu": null,
+    "moving": 0,
+    "outcome": 0,
+    "party": [],
+    "player": [
+      16,
+      32
+    ],
+    "rematch_ready": [],
+    "script": null,
+    "script_locked": false,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {}
+  },
+  "error": null,
+  "inputs": [
+    {
+      "frame": 30,
+      "button": "Right"
+    },
+    {
+      "frame": 40,
+      "button": "Right"
+    }
+  ]
+}

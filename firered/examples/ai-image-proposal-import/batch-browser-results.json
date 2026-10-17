@@ -1,0 +1,1 @@
+{"checks":["per-request metadata preserved","invalid PNG rejected without files","two independent image drafts retained together","reimport keeps both original and new versions","OW imports as nine 16x32 frames","no generation or content save"],"saves":0,"generations":0,"errors":[]}

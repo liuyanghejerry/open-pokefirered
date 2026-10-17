@@ -1,0 +1,33 @@
+{
+  "checks": [
+    "custom draft contact move",
+    "attacker HP held through each animation",
+    "two rough skin HP changes",
+    "two shell bell recoveries",
+    "one PP",
+    "state and pixel replay",
+    "no content or storage write"
+  ],
+  "initialHP": 50,
+  "strikes": [
+    {
+      "damage": 13,
+      "before": 50
+    },
+    {
+      "damage": 14,
+      "before": 48
+    }
+  ],
+  "hurts": [
+    47,
+    45
+  ],
+  "heals": [
+    48,
+    46
+  ],
+  "end_frame": 2214,
+  "saves": 0,
+  "errors": []
+}

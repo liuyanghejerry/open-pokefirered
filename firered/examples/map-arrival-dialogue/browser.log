@@ -1,0 +1,1 @@
+Actual WASM arrival dialogue waits for confirmation; explicit preview starts after callback delay/release; no saves. Manual arrival fixture added to prior AI room.

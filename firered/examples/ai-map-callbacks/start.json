@@ -1,0 +1,10 @@
+{
+  "id": "5dd1576cd68f4af29b8e225218f42ebf",
+  "kind": "codex",
+  "title": "请创建一个新的8×8测试室内地图 Studio_AI_CallbackRoom，模板使用 PalletTown_PlayersHouse_1F。读取可用地图填充图块后选可通行的普通地面。保持所有已有地图和内容不变。为新地图创建并绑定生命周期",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791947904,
+  "error": null
+}

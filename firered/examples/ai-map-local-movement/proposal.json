@@ -1,0 +1,14 @@
+{
+  "summary": "守园人每次交互先面向左停顿8帧，再面向下停顿8帧，等待动作结束后继续原有剧情。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"map_movements\",\"id\":\"Studio_AI_SpringGarden\",\"value\":{\"Studio_AI_Gardener_Greeting\":[\"face_left\",\"delay_8\",\"face_down\",\"delay_8\",\"step_end\"]}},{\"action\":\"put\",\"table\":\"scripts\",\"id\":\"Studio_AI_SpringQuest\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_SpringQuest\":[[\"lock\",[]],[\"applymovement\",[\"VAR_LAST_TALKED\",\"Studio_AI_Gardener_Greeting\"]],[\"waitmovement\",[\"0\"]],[\"faceplayer\",[]],[\"goto_if_set\",[\"FLAG_STUDIO_SPRING_DONE\",\"Spring_Done\"]],[\"showinterface\",[\"STUDIO_UI_SPRING_QUEST\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"1\",\"Spring_Start\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"2\",\"Spring_Done\"]],[\"release\",[]],[\"end\",[]]],\"Spring_NoRoom\":[[\"release\",[]],[\"end\",[]]],\"Spring_Done\":[[\"goto_if_set\",[\"FLAG_STUDIO_SPRING_EGG_RECEIVED\",\"Spring_EggClaimed\"]],[\"giveegg\",[\"SPECIES_STUDIO_SPRING_FINCH\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"0\",\"Spring_EggSuccess\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"1\",\"Spring_EggSuccess\"]],[\"msgbox\",[\"Studio_AI_SpringEggNoSpace\"]],[\"release\",[]],[\"end\",[]]],\"Spring_Start\":[[\"goto_if_set\",[\"FLAG_STUDIO_SPRING_DONE\",\"Spring_Done\"]],[\"trainerbattle_single\",[\"TRAINER_STUDIO_SPRING_KEEPER\",\"Studio_AI_SpringBefore\",\"Studio_AI_SpringDefeat\",\"Studio_AI_SpringReward\"]],[\"giveitem\",[\"ITEM_STUDIO_SPRING_TONIC\",\"2\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"FALSE\",\"Spring_NoRoom\"]],[\"setflag\",[\"FLAG_STUDIO_SPRING_DONE\"]],[\"msgbox\",[\"Studio_AI_SpringThanks\"]],[\"release\",[]],[\"end\",[]]],\"Spring_EggSuccess\":[[\"setflag\",[\"FLAG_STUDIO_SPRING_EGG_RECEIVED\"]],[\"msgbox\",[\"Studio_AI_SpringEggReceived\"]],[\"release\",[]],[\"end\",[]]],\"Spring_EggClaimed\":[[\"msgbox\",[\"Studio_AI_SpringEggClaimed\"]],[\"release\",[]],[\"end\",[]]]}}}]}"
+    }
+  ],
+  "notes": [
+    "已通过当前未保存上下文的 shared preview 校验；未保存、构建或试玩。",
+    "新增的是此前不存在的地图专用移动记录；仅返回本次增量，原有战斗、菜单、奖励、赠蛋和旗标逻辑均保留。"
+  ]
+}

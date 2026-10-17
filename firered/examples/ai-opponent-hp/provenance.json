@@ -1,0 +1,29 @@
+{
+  "job_id": "94b1e592182e4ba192136eba7765c71f",
+  "exit_code": 0,
+  "usage": {
+    "input_tokens": 537751,
+    "cached_input_tokens": 471296,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2070,
+    "reasoning_output_tokens": 36
+  },
+  "checks": [
+    "real Codex original proposal",
+    "shared preview",
+    "browser history restore and apply",
+    "ability and held HP fields",
+    "shared group validation",
+    "refresh and undo/redo",
+    "isolated shared save of unchanged model proposal",
+    "native engine build",
+    "single/double actual-turn HP range gates and neighbors",
+    "held nonconsumption and medicine 20 HP restoration"
+  ],
+  "limitations": [
+    "not saved to source game content; isolated copy only",
+    "not full chapter, visual-quality or historical save compatibility acceptance",
+    "medicine checked through normal item application function, not bag menu navigation"
+  ],
+  "runtime_report": "runtime-report.json"
+}

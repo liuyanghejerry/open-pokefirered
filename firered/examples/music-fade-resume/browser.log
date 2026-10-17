@@ -1,0 +1,1 @@
+Actual WASM script fadeout survives silent seek: half-volume resumed at frame222, zero at frame450; no project storage changes.

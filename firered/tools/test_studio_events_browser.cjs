@@ -1,0 +1,21 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1500,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+ await page.locator('#authoring-kind').selectOption('events');await page.locator('#authoring-template').selectOption('PalletTown');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+ await page.getByRole('tab',{name:'踩格触发',exact:true}).click();
+ await page.getByRole('button',{name:'＋ 踩格触发',exact:true}).click();
+ const trigger=page.getByLabel(/踩格触发 \d+ 脚本/).last();const label=await trigger.getAttribute('aria-label');const prefix=label.replace(/脚本$/,'');
+ const script=await trigger.locator('option').nth(1).getAttribute('value');await trigger.selectOption(script);
+ await page.getByLabel(prefix+'X',{exact:true}).fill('8');await page.getByLabel(prefix+'Y',{exact:true}).fill('9');await page.getByLabel(prefix+'条件变量（空 = 总是触发）',{exact:true}).fill('VAR_STUDIO_BROWSER');await page.getByLabel(prefix+'条件值',{exact:true}).fill('1');
+ await page.getByRole('tab',{name:'调查 / 隐藏道具',exact:true}).click();
+ await page.getByRole('button',{name:'＋ 调查 / 隐藏道具',exact:true}).click();let type=page.getByLabel(/调查 \/ 隐藏道具 \d+ 类型/).last();let bgPrefix=(await type.getAttribute('aria-label')).replace(/类型$/,'');await page.getByLabel(bgPrefix+'脚本',{exact:true}).selectOption(script);
+ await page.getByRole('button',{name:'＋ 调查 / 隐藏道具',exact:true}).click();type=page.getByLabel(/调查 \/ 隐藏道具 \d+ 类型/).last();bgPrefix=(await type.getAttribute('aria-label')).replace(/类型$/,'');await type.selectOption('hidden_item');await page.getByLabel(bgPrefix+'玩家朝向',{exact:true}).selectOption('BG_EVENT_PLAYER_FACING_SOUTH');await page.getByLabel(bgPrefix+'高度（0 = 任意）',{exact:true}).fill('3');
+ await page.getByLabel(bgPrefix+'X',{exact:true}).fill('8');await page.getByLabel(bgPrefix+'Y',{exact:true}).fill('11');await page.getByLabel(bgPrefix+'道具',{exact:true}).selectOption('POTION');await page.getByLabel(bgPrefix+'数量',{exact:true}).fill('2');await page.getByLabel(bgPrefix+'在脚下拾取',{exact:true}).check();
+ await page.getByRole('button',{name:'加入草稿',exact:true}).click();await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'),{},{timeout:60000});
+ await page.getByLabel(bgPrefix+'数量',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/studio-events-authoring.png',fullPage:true});await page.reload();await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===1);
+ const draft=await page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.draft.v1.project.content')));const events=draft.value.operations[0].value;assert.equal(events.coord_events.at(-1).var,'VAR_STUDIO_BROWSER');assert.equal(events.bg_events.at(-2).script,script);assert.equal(events.bg_events.at(-1).quantity,2);assert.equal(events.bg_events.at(-1).elevation,3);assert.equal(events.bg_events.at(-1).player_facing_dir,'BG_EVENT_PLAYER_FACING_SOUTH');assert.equal(events.bg_events.at(-1).underfoot,true);
+ let saved;await page.route('**/api/studio/content-save',route=>{saved=route.request().postDataJSON();return route.fulfill({json:{saved:[{table:'project',id:'content',revision:'mock'}]}});});await page.locator('#save').click();await page.waitForFunction(()=>!localStorage.getItem('firered.studio.draft.v1.project.content'));assert.deepEqual(saved.drafts[0].value.operations[0].value,events);assert.deepEqual(errors,[]);
+ console.log('Map event UI passed: triggers, signs, hidden items, validation, refresh recovery and mocked save.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

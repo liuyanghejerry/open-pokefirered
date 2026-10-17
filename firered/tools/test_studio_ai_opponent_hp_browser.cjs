@@ -1,0 +1,14 @@
+// Reuse a real completed Codex proposal; generation and server writes are forbidden here.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');const id=process.env.STUDIO_HP_JOB_ID;if(!id)throw Error('Set STUDIO_HP_JOB_ID');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1500,height:1100}}),errors=[];let starts=0,saves=0;page.on('pageerror',e=>errors.push(e.message));try{
+ await page.route('**/api/studio/assistant-start',r=>{starts++;return r.abort();});await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+ const open=async()=>{await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);};
+ await page.goto('http://127.0.0.1:8080/studio/');await open();await page.locator('#assistant-open').click();await page.locator('#ai-history').click();await page.locator(`.ai-job[data-job-id="${id}"]`).getByRole('button',{name:'查看任务结果',exact:true}).click();
+ await page.getByRole('button',{name:'应用整组到草稿',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#ai-progress').textContent.includes('已应用到本机草稿'));await page.locator('#ai-close').click();
+ const inspect=async(kind,name,prefix,low,high)=>{await page.locator('#authoring-kind').selectOption(kind);await page.getByLabel('模板 / 已有内容',{exact:true}).selectOption(name);await page.getByRole('button',{name:'载入选中内容',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);assert.equal(await page.getByLabel(prefix+' 对手 HP 不低于 (%)',{exact:true}).inputValue(),low);assert.equal(await page.getByLabel(prefix+' 对手 HP 不高于 (%)',{exact:true}).inputValue(),high);};
+ await inspect('abilities','STUDIO_FINISHER_RANGE','规则 1','25','50');await inspect('items','STUDIO_FULL_GUARD','携带规则 1','100','100');
+ await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'));
+ await page.reload();await open();await inspect('items','STUDIO_FULL_GUARD','携带规则 1','100','100');await page.locator('.ability-rule').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/studio-ai-opponent-hp.png'});
+ await page.locator('#undo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===0);await page.locator('#redo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length>0);
+ assert.equal(starts,0);assert.equal(saves,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({job:id,real_proposal:true,starts,saves,checks:['history restore','apply','ability and held fields','shared validation','reload','undo redo']}));
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

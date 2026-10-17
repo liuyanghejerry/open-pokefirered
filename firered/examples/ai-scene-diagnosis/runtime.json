@@ -1,0 +1,111 @@
+{
+  "before": {
+    "frame": 60,
+    "playing": false,
+    "state": {
+      "bag": {},
+      "battle": null,
+      "camera_locked": false,
+      "dialogue": false,
+      "finished": false,
+      "frame": 60,
+      "interface": null,
+      "map": "PalletTown",
+      "menu": null,
+      "moving": 0,
+      "outcome": 0,
+      "party": [],
+      "player": [
+        128,
+        128
+      ],
+      "script": {
+        "delay": 5940,
+        "entry": "__STUDIO_SCENE_DRAFT__",
+        "stack": [
+          [
+            "[\"Studio_Context_Observation\",\"Studio_Context_Observation\"]",
+            3
+          ]
+        ],
+        "waiting": false
+      },
+      "script_locked": true,
+      "source": "draft",
+      "watch": {
+        "FLAG_STUDIO_OBSERVED": true
+      }
+    },
+    "error": null,
+    "inputs": []
+  },
+  "after": {
+    "frame": 60,
+    "playing": false,
+    "state": {
+      "bag": {},
+      "battle": null,
+      "camera_locked": false,
+      "dialogue": false,
+      "finished": true,
+      "frame": 60,
+      "interface": null,
+      "map": "PalletTown",
+      "menu": null,
+      "moving": 0,
+      "outcome": 0,
+      "party": [],
+      "player": [
+        128,
+        128
+      ],
+      "script": null,
+      "script_locked": false,
+      "source": "draft",
+      "watch": {
+        "FLAG_STUDIO_OBSERVED": true
+      }
+    },
+    "error": null,
+    "inputs": []
+  },
+  "walked": {
+    "frame": 120,
+    "playing": false,
+    "state": {
+      "bag": {},
+      "battle": null,
+      "camera_locked": false,
+      "dialogue": false,
+      "finished": true,
+      "frame": 120,
+      "interface": null,
+      "map": "PalletTown",
+      "menu": null,
+      "moving": 0,
+      "outcome": 0,
+      "party": [],
+      "player": [
+        144,
+        128
+      ],
+      "script": null,
+      "script_locked": false,
+      "source": "draft",
+      "watch": {
+        "FLAG_STUDIO_OBSERVED": true
+      }
+    },
+    "error": null,
+    "inputs": [
+      {
+        "frame": 60,
+        "button": "Right"
+      },
+      {
+        "frame": 90,
+        "button": "Right"
+      }
+    ]
+  }
+}

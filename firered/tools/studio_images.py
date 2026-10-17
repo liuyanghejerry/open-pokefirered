@@ -6,7 +6,8 @@ import os
 import time
 import uuid
 from urllib.request import Request,urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError,URLError
+from urllib.parse import quote
 from PIL import Image
 
 
@@ -36,6 +37,34 @@ def read(root,id):
     if not p.exists():raise ValueError('未知图像草稿')
     d=json.loads(p.read_text());d['image']='data:image/png;base64,'+base64.b64encode((folder(root)/(id+'.png')).read_bytes()).decode();return d
 
+MAX_IMAGE_BYTES=8*1024*1024
+
+def store_draft(root,request,raw,source_model,provider):
+    request=validate_request(request)
+    if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_IMAGE_BYTES:raise ValueError('草稿 PNG 最大 8MB')
+    try:
+        image=Image.open(io.BytesIO(raw))
+        if image.format!='PNG' or image.width*image.height>16_777_216:raise ValueError('草稿必须为 PNG，最多 1600 万像素')
+        image.load()
+    except (OSError,Image.DecompressionBombError) as e:raise ValueError('无法读取草稿 PNG') from e
+    out=io.BytesIO();image.convert('RGBA').save(out,format='PNG');id=uuid.uuid4().hex
+    meta=dict(id=id,**request,model=source_model,provider=provider,created=int(time.time()),status='draft',width=image.width,height=image.height)
+    folder(root).mkdir(parents=True,exist_ok=True)
+    png=folder(root)/(id+'.png');manifest=folder(root)/(id+'.json')
+    try:
+        png.write_bytes(out.getvalue());manifest.write_text(json.dumps(meta,ensure_ascii=False,indent=2)+'\n')
+    except Exception:
+        png.unlink(missing_ok=True);manifest.unlink(missing_ok=True);raise
+    return read(root,id)
+
+def import_draft(root,request,image,provider='upload'):
+    if provider not in ('upload','codex-imagegen'):raise ValueError('未知草稿来源')
+    prefix='data:image/png;base64,'
+    if not isinstance(image,str) or not image.startswith(prefix) or len(image)>MAX_IMAGE_BYTES*4//3+256:raise ValueError('需要不超过 8MB 的 PNG 数据')
+    try:raw=base64.b64decode(image[len(prefix):],validate=True)
+    except ValueError as e:raise ValueError('PNG 编码无效') from e
+    return store_draft(root,request,raw,'Codex ImageGen' if provider=='codex-imagegen' else '导入 PNG',provider)
+
 def generate(root,request,transport=urlopen):
     request=validate_request(request)
     key=os.environ.get('OPENAI_API_KEY')
@@ -46,13 +75,43 @@ def generate(root,request,transport=urlopen):
     payload=dict(model=model(),prompt=instruction+request['prompt'],n=1,size='1024x1024',quality='medium',background='transparent',output_format='png')
     req=Request('https://api.openai.com/v1/images/generations',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'},method='POST')
     try:
-        with transport(req,timeout=240) as response:data=json.loads(response.read(40*1024*1024))
-    except HTTPError as e:raise ValueError(f'ImageGen 请求失败（HTTP {e.code}）；请检查服务账号权限、模型及配额') from e
-    raw=base64.b64decode(data['data'][0]['b64_json'],validate=True)
-    image=Image.open(io.BytesIO(raw));image.load()
-    if image.width*image.height>16_777_216:raise ValueError('生成图像过大')
-    out=io.BytesIO();image.convert('RGBA').save(out,format='PNG');id=uuid.uuid4().hex
-    meta=dict(id=id,**request,model=payload['model'],created=int(time.time()),status='draft',width=image.width,height=image.height)
-    folder(root).mkdir(parents=True,exist_ok=True)
-    (folder(root)/(id+'.png')).write_bytes(out.getvalue());(folder(root)/(id+'.json')).write_text(json.dumps(meta,ensure_ascii=False,indent=2)+'\n')
-    return read(root,id)
+        with transport(req,timeout=240) as response:
+            body=response.read(40*1024*1024+1)
+    except HTTPError as e:
+        reason={401:'服务端认证失败',403:'账号没有生成权限',404:'所选图像模型不可访问',429:'请求限流或配额不足'}.get(e.code,'图像服务暂时不可用' if e.code>=500 else '图像服务拒绝了请求')
+        raise ValueError(f'ImageGen {reason}（HTTP {e.code}）；请检查服务端配置。未自动重试') from None
+    except (URLError,TimeoutError,OSError):
+        raise ValueError('ImageGen 连接中断或超时，无法确认服务端是否已完成生成；未自动重试，请先检查任务和账号记录') from None
+    if len(body)>40*1024*1024:raise ValueError('ImageGen 返回内容超过大小限制；未保存草稿')
+    try:
+        data=json.loads(body)
+        entries=data.get('data') if isinstance(data,dict) else None
+        encoded=entries[0].get('b64_json') if isinstance(entries,list) and len(entries)==1 and isinstance(entries[0],dict) else None
+        if not isinstance(encoded,str) or not encoded or len(encoded)>MAX_IMAGE_BYTES*4//3+4:raise ValueError()
+        raw=base64.b64decode(encoded,validate=True)
+    except (ValueError,UnicodeError):
+        raise ValueError('ImageGen 返回的图片数据缺失、损坏或超过8MB；未保存草稿') from None
+    return store_draft(root,request,raw,payload['model'],'openai-api')
+
+
+def check_connection(transport=urlopen):
+    """Read-only model access probe. Never sends a generation or returns credentials."""
+    name=model()
+    result=dict(model=name,generation_verified=False,checked=int(time.time()))
+    key=os.environ.get('OPENAI_API_KEY')
+    if not key:return dict(result,state='unconfigured',message='服务未配置 OPENAI_API_KEY。请在服务端配置并重启；也可以导入外部生成的 PNG 草稿。')
+    req=Request('https://api.openai.com/v1/models/'+quote(name,safe=''),headers={'Authorization':'Bearer '+key},method='GET')
+    try:
+        with transport(req,timeout=15) as response:
+            raw=response.read(1024*1024+1)
+            if len(raw)>1024*1024:raise ValueError('oversized')
+            data=json.loads(raw)
+        if not isinstance(data,dict) or data.get('id')!=name:raise ValueError('unexpected model')
+    except HTTPError as e:
+        state,message={401:('authentication_failed','API认证失败，请检查服务端密钥。'),403:('access_denied','账号无法访问所选模型，请检查项目权限。'),404:('model_unavailable','所选模型不可访问，请检查 FIRERED_IMAGE_MODEL 和账号模型权限。'),429:('rate_limited','API限流或配额不足，请检查账号额度并稍后重试。')}.get(e.code,('service_error','API服务暂时不可用，请稍后重试。'))
+        return dict(result,state=state,message=message,http_status=e.code)
+    except (URLError,TimeoutError,OSError):
+        return dict(result,state='network_error',message='无法连接API，请检查本地服务的网络和代理设置。')
+    except (ValueError,UnicodeError):
+        return dict(result,state='invalid_response',message='API返回了无法识别的模型信息。')
+    return dict(result,state='model_accessible',message='服务端认证和模型访问检查通过；尚未生成图片，不能据此确认生成权限或额度。')

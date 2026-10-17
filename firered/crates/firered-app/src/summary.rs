@@ -19,6 +19,10 @@ fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
     }
 }
 
+fn put_ui(fb: &mut FrameBuffer,x:i32,y:i32,c:[u8;3]) {
+    put(fb,x,y,crate::studio_ui::summary().map(|style|style.colour(c)).unwrap_or(c));
+}
+
 /// The page's tilemap screen: every cell of the 30x20 window, its 4bpp tile
 /// from the sheet and the palette bank the map's entry names. Each page ships
 /// its own map (`gSummaryScreen_Page{Info,Skills,Moves}_Tilemap`).
@@ -56,7 +60,7 @@ fn blit_map(fb: &mut FrameBuffer, map: &[u8]) {
                         continue;
                     }
                     let (r, g, b) = (pal[c], pal[c + 1], pal[c + 2]);
-                    put(fb, tx as i32 * TILE + x, ty as i32 * TILE + y, [r, g, b]);
+                    put_ui(fb, tx as i32 * TILE + x, ty as i32 * TILE + y, [r, g, b]);
                 }
             }
         }
@@ -109,7 +113,7 @@ fn draw_left_pane(fb: &mut FrameBuffer, lilac_field: bool) {
             } else {
                 SCANLINE
             };
-            put(fb, x, y, c);
+            put_ui(fb, x, y, c);
         }
     }
 }
@@ -117,10 +121,9 @@ fn draw_left_pane(fb: &mut FrameBuffer, lilac_field: bool) {
 /// The mon's front picture (`PokeSum_CreateMonPicSprite`: the 64x64 art
 /// centred on the sprite's own (60, 65), drawn h-flipped unless the species
 /// is one of the few that face the other way, `IsMonSpriteNotFlipped`).
-fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
-    let icons = firered_data::IconDb::shared();
+fn draw_mon_pic(icons: &firered_data::IconDb, fb: &mut FrameBuffer, species: &str, personality: u32) {
     let Some(art) = icons.front_for(species, personality) else { return };
-    let (cx, cy) = (60, 65);
+    let (cx, cy) = crate::studio_ui::summary().map(|s|(s.portrait.x+32,s.portrait.y+32)).unwrap_or((60,65));
     for y in 0..64i32 {
         for x in 0..64i32 {
             let sx = 63 - x; // hFlip
@@ -166,8 +169,7 @@ pub enum Page {
 /// The mon's small icon (`PokeSum_CreateMonIconSprite`: `CreateMonIcon` with
 /// its centre at (24, 32) — so the 32x32 art covers (8, 16) — h-flipped for
 /// the species that face the other way, like the big picture).
-fn draw_mon_icon(fb: &mut FrameBuffer, species: &str, personality: u32) {
-    let icons = firered_data::IconDb::shared();
+fn draw_mon_icon(icons: &firered_data::IconDb, fb: &mut FrameBuffer, species: &str, personality: u32) {
     let Some(art) = icons.icon_for(species, personality) else { return };
     for y in 0..32i32 {
         for x in 0..32i32 {
@@ -203,6 +205,7 @@ pub struct PageText<'a> {
     /// the line blank, as a mon the engine handed out itself has none.
     pub met_place: String,
     pub met_level: u8,
+    pub capture_ball: crate::ball_anim::BallKind,
     pub ot_id: u32,
     pub item: String,
     /// The SKILLS page's numbers (`PrintSkillsPage` over `BufferMonSkills`):
@@ -293,8 +296,8 @@ fn draw_type_chip(fb: &mut FrameBuffer, id: u8, ox: i32, oy: i32) {
 
 /// The mon's ball mark at the pane's bottom-right (100, 82)..(111, 93): the
 /// same 16x16 battle ball art, centred on (106, 88).
-fn draw_ball_mark(fb: &mut FrameBuffer) {
-    let art = firered_data::battle_balls::frame("poke", 0);
+fn draw_ball_mark(fb: &mut FrameBuffer, ball: crate::ball_anim::BallKind) {
+    let art = firered_data::battle_balls::frame(ball.art_name(), 0);
     for y in 0..16i32 {
         for x in 0..16i32 {
             let i = ((y * 16 + x) as usize) * 4;
@@ -321,7 +324,7 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
         for x in 0..114 {
             let _ = y.min(15 - y);
             let c = if y == 15 { EDGE } else { KHAKI };
-            put(fb, x, y, c);
+            put_ui(fb, x, y, c);
         }
     }
     let name = match page {
@@ -329,6 +332,8 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
         Page::Skills => "POKéMON SKILLS",
         Page::Moves | Page::MovesInfo => "KNOWN MOVES",
     };
+    let key=match page {Page::Info=>"info",Page::Skills=>"skills",_=>"moves"};
+    let name=crate::studio_ui::summary().and_then(|s|s.page_titles.get(key)).map(String::as_str).unwrap_or(name);
     crate::battle::draw_text_filled(
         fb,
         4,
@@ -714,7 +719,7 @@ fn draw_field(fb: &mut FrameBuffer) {
     for y in 99..160i32 {
         let c = if y % 2 == 0 { [231, 206, 255] } else { [206, 173, 239] };
         for x in 0..120 {
-            put(fb, x, y, c);
+            put_ui(fb, x, y, c);
         }
     }
 }
@@ -909,7 +914,12 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
 /// The whole page: the screen's own field, the tilemap screen, the mon's
 /// picture pane with its art, the header plate and the level/nickname line,
 /// then the page's printed values (docs/regression-m453/454/455).
-pub fn draw(
+pub fn draw(fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText,page:Page){
+    draw_with_icons(firered_data::IconDb::shared(),fb,species,personality,text,page);
+}
+
+pub fn draw_with_icons(
+    icons: &firered_data::IconDb,
     fb: &mut FrameBuffer,
     species: &str,
     personality: u32,
@@ -920,7 +930,7 @@ pub fn draw(
     // wherever no layer draws, and the summary's own backdrop is palette 0's
     // colour 0 — the magenta the sheet marks transparent.
     fb.clear(Rgba::new(255, 0, 255, 255));
-    draw_art(fb, species, personality, page);
+    draw_art(icons, fb, species, personality, page, text.capture_ball, text.is_egg);
     draw_head(fb, page, text.is_egg);
     draw_lvl_nick(fb, text, page != Page::MovesInfo);
     draw_values(fb, text, page);
@@ -930,14 +940,14 @@ pub fn draw(
 /// page flip slides around (`PokeSum_FlipPages` moves the BG layers, not the
 /// windows' text). The four pages share it, and each replaces its own parts
 /// by `page`.
-fn draw_art(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
-    draw_art_bg(fb, page);
-    draw_art_sprites(fb, species, personality, page);
+fn draw_art(icons: &firered_data::IconDb, fb: &mut FrameBuffer, species: &str, personality: u32, page: Page, ball: crate::ball_anim::BallKind, is_egg: bool) {
+    draw_art_bg(fb, page, is_egg);
+    draw_art_sprites(icons, fb, species, personality, page, ball);
 }
 
 /// The page's background layers: the screen's own field, the mon's picture
 /// pane (under it) and the tilemap screen (over it).
-fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
+fn draw_art_bg(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
     // The field is a layer *below* the page's tilemap, so it goes down first
     // and the map's opaque cells cover it. The pane's hand-drawn art goes
     // under the map too: the info/skills maps carry a handful of the pane's
@@ -945,7 +955,7 @@ fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
     // the map wins wherever it is opaque (docs/regression-m464).
     draw_field(fb);
     draw_left_pane(fb, page == Page::MovesInfo);
-    draw_background(fb, page);
+    if is_egg && page == Page::Info { blit_map(fb, sm::page_egg_map()); } else { draw_background(fb, page); }
     if page == Page::MovesInfo {
         // The picked-move page's own box (its tilemap) sits over the pane.
         blit_map(fb, firered_data::summary::page_moves_info_map());
@@ -978,17 +988,17 @@ fn draw_art_map(fb: &mut FrameBuffer, page: Page) {
 /// The page's sprites: the mon's picture (or, on the picked-move page, the
 /// smaller icon `PokeSum_ShowOrHideMonIconSprite` swaps in) and the ball mark.
 /// They are OBJs, so a page flip leaves them where they are.
-fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
+fn draw_art_sprites(icons: &firered_data::IconDb, fb: &mut FrameBuffer, species: &str, personality: u32, page: Page, ball: crate::ball_anim::BallKind) {
     match page {
         Page::MovesInfo => {
-            draw_mon_icon(fb, species, personality);
+            draw_mon_icon(icons, fb, species, personality);
         }
         _ => {
-            draw_mon_pic(fb, species, personality);
+            draw_mon_pic(icons, fb, species, personality);
         }
     }
     if page != Page::MovesInfo {
-        draw_ball_mark(fb);
+        draw_ball_mark(fb, ball);
     }
 }
 
@@ -1010,8 +1020,9 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
     match page {
         Page::Info if text.is_egg => {
             // `PrintInfoPage`'s egg branch: the hatch-time line in the right
-            // pane at its (7, 45) — screen (167, 61) — and the egg's own memo
+            // pane at its (7, 45) — screen (127, 61) — and the egg's own memo
             // (`PokeSum_PrintTrainerMemo_Egg`).
+            draw_value(fb, 1, "EGG");
             let hatch = if text.egg_cycles_left <= 5 {
                 "It's making sounds.\nIt's almost ready\nto hatch!"
             } else if text.egg_cycles_left <= 10 {
@@ -1021,7 +1032,7 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             } else {
                 "It looks like this\nEGG will take a\nlong time to hatch."
             };
-            crate::battle::draw_text_lines(fb, 167, 61, hatch, INK, SHADOW, 14);
+            crate::battle::draw_text_lines(fb, 127, 61, hatch, INK, SHADOW, 14);
             crate::battle::draw_text_lines(
                 fb,
                 8,
@@ -1148,7 +1159,12 @@ fn blit_rect(
 /// pages the flip walks between, `back` the backward (LEFT) direction and
 /// `phase` its own frame.
 #[allow(clippy::too_many_arguments)]
-pub fn draw_flip(
+pub fn draw_flip(fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText,from:Page,to:Page,back:bool,frame:u8){
+    draw_flip_with_icons(firered_data::IconDb::shared(),fb,species,personality,text,from,to,back,frame);
+}
+
+pub fn draw_flip_with_icons(
+    icons: &firered_data::IconDb,
     fb: &mut FrameBuffer,
     species: &str,
     personality: u32,
@@ -1162,7 +1178,7 @@ pub fn draw_flip(
     fb.clear(Rgba::new(255, 0, 255, 255));
     match phase {
         FlipPhase::HoldOld | FlipPhase::NewPlate | FlipPhase::NewHead => {
-            draw_art(fb, species, personality, from);
+            draw_art(icons, fb, species, personality, from, text.capture_ball, text.is_egg);
         }
         FlipPhase::Slide(k) => {
             // One page's body moves, the other's stays: a forward flip (RIGHT)
@@ -1184,7 +1200,7 @@ pub fn draw_flip(
             } else {
                 (to, from, 60 * k as i32)
             };
-            draw_art_bg(fb, base);
+            draw_art_bg(fb, base, text.is_egg);
             // The HP/EXP bars sit *under* the moving layer (M1003). They are
             // the incoming SKILLS page's own sprites, and the ROM keeps every
             // piece of both bars at its final x for the whole flip: what a
@@ -1221,7 +1237,7 @@ pub fn draw_flip(
             // that page's pane pixel over the base's — the one-pixel
             // difference at (25, 98) the ROM's f29..f31 frames showed
             // (docs/regression-m1003).
-            draw_art_sprites(fb, species, personality, to);
+            draw_art_sprites(icons, fb, species, personality, to, text.capture_ball);
         }
     }
     // A backward flip into the INFO page still shows the outgoing SKILLS
@@ -1280,6 +1296,7 @@ mod tests {
             nature: "HARDY".into(),
             met_place: "PALLET TOWN".into(),
             met_level: 5,
+            capture_ball: crate::ball_anim::BallKind::Poke,
             ot_id: 12345,
             item: "NONE".into(),
             hp: 20,
@@ -1335,6 +1352,41 @@ mod tests {
             move_cursor_row: 0,
             move_cursor_visible: true,
         }
+    }
+
+    #[test]
+    fn owned_species_art_survives_all_summary_pages_and_flip_frames() {
+        let mut palette=vec!["#000000";16];palette[1]="#112233";
+        let sprite=|id:&str,kind:&str,size:usize|{let mut pixels=vec![0u8;size*size];for y in size/2-4..size/2+4{for x in size/2-4..size/2+4{pixels[y*size+x]=1;}}serde_json::json!({"id":id,"width":size,"height":size,"resource":{"kind":kind,"target":"STUDIO_SUMMARY_ART"},"frames":[pixels]})};
+        let assets=serde_json::json!({"tilesets":[{"id":"summary-draft","palette":palette,"sprites":[sprite("front","battle_front",64),sprite("icon","species_icon",32)]}]}).to_string();
+        let images=std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&assets).unwrap());
+        let weak=std::sync::Arc::downgrade(&images);
+        let icons=firered_data::IconDb::with_preview(&firered_data::Pokedex::load(),Default::default(),images);
+        let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);let text=page_text();
+        let count=|fb:&FrameBuffer|fb.data.chunks_exact(4).filter(|p|p[..3]==[17,34,51]).count();
+        for page in [Page::Info,Page::Skills,Page::Moves,Page::MovesInfo]{
+            draw_with_icons(&icons,&mut fb,"STUDIO_SUMMARY_ART",0,&text,page);assert_eq!(count(&fb),64,"summary page {page:?}");
+        }
+        for (from,to,back) in [(Page::Info,Page::Skills,false),(Page::Skills,Page::Moves,false),(Page::Moves,Page::Skills,true),(Page::Skills,Page::Info,true)]{
+            for frame in 0..16{draw_flip_with_icons(&icons,&mut fb,"STUDIO_SUMMARY_ART",0,&text,from,to,back,frame);assert_eq!(count(&fb),64,"flip {from:?} {to:?} frame {frame}");}
+        }
+        draw(&mut fb,"STUDIO_SUMMARY_ART",0,&text,Page::Info);assert_eq!(count(&fb),0);
+        drop(icons);assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn all_egg_hatch_messages_fit_the_original_right_pane() {
+        for cycles in [0,5,6,10,11,40,41,255] {
+            let mut text=page_text();text.is_egg=true;text.egg_cycles_left=cycles;
+            let mut fb=FrameBuffer::new(RenderConfig::new(320,160),Rgba::BLACK);
+            draw_values(&mut fb,&text,Page::Info);
+            for y in 61..105 {for x in 240..320 {
+                let o=(y*320+x)*4;assert_eq!(&fb.data[o..o+3],&[0,0,0],"hatch message clipped for cycles {cycles}");
+            }}
+            assert!((61..75).any(|y|(127..160).any(|x|{let o=(y*320+x)*4;fb.data[o..o+3]!=[0,0,0]})),"hatch text starts in the egg window, not the normal value column");
+        }
+        assert_eq!(sm::page_egg_map().len(),sm::page_info_map().len());
+        assert_ne!(sm::page_egg_map(),sm::page_info_map());
     }
 
     fn render(page: Page) -> FrameBuffer {

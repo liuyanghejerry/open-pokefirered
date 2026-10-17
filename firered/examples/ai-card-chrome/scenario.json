@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 8,
+    "y": 9
+  },
+  "steps": [
+    {
+      "kind": "tap",
+      "button": "Start"
+    },
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "menu": "Player"
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "menu": "Player"
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "tap",
+      "button": "B"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "B"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "B"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "idle": true
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "tap",
+      "button": "Start"
+    },
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "Down"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "menu": "Player"
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

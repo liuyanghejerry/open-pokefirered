@@ -1,0 +1,7 @@
+running 3 tests
+test bag_use::tests::studio_proposal_opponent_medicine ... ok
+test battle::tests::studio_proposal_opponent_single ... ok
+test double_battle::tests::studio_proposal_opponent_double ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1817 filtered out; finished in 0.26s
+

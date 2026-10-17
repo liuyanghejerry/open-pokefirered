@@ -13,7 +13,7 @@ optimize = ["log/release_max_level_warn"]
 default = ["optimize"]
 
 [dependencies]
-firered-app = { path = "../firered-app" }
+firered-app = { path = "../firered-app", features = ["web-audio"] }
 firered-data = { path = "../firered-data" }
 dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
@@ -23,6 +23,7 @@ dotzuki-renderer = { workspace = true }
 # held and pending input on focus loss.
 dotzuki-web = { version = "0.9.0", features = ["game-shell"] }
 log = "0.4"
+serde_json = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"

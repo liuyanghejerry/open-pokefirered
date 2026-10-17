@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "proposal_sha256": "31062c94a2a6b1c36347f0f2501c5714ec2cf495c3340dbc7dbb80adeec4cb01",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "97cf6857b33b820bae20b92444c1a0cfcd06dd4c85ef45f83e21e81c74bb1932",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "fcb894ae1387cec8f489b65827ebfd93b6078d86ee9ed9e02e85e718036addd6"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "开发者验收变体：无条件显示证书以检查NPC触发/关闭/存读档；不是图鉴完成条件示例，不作为正式剧情。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

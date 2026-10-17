@@ -11,6 +11,18 @@ pub const CARD_BADGES: &[u8] = include_bytes!("../../../assets/trainer_card/badg
 /// `sKantoTrainerCardFront_Tilemap` — the card body's 30x20 entries.
 pub const CARD_FRONT: &[u8] = include_bytes!("../../../assets/trainer_card/front.bin");
 
+/// Original back-page tilemap; same card tiles as the front.
+pub const CARD_BACK: &[u8] = include_bytes!("../../../assets/trainer_card/back.bin");
+/// Three 16x16 sticker motifs in original 8x8 tile order.
+pub const CARD_STICKERS: &[u8] = include_bytes!("../../../assets/trainer_card/stickers.bin");
+/// Four achievement-tier palettes, RGB8 after GBA 5-bit conversion.
+pub const CARD_STICKER_PALETTES: [&[u8]; 4] = [
+    include_bytes!("../../../assets/trainer_card/stickers1_pal.bin"),
+    include_bytes!("../../../assets/trainer_card/stickers2_pal.bin"),
+    include_bytes!("../../../assets/trainer_card/stickers3_pal.bin"),
+    include_bytes!("../../../assets/trainer_card/stickers4_pal.bin"),
+];
+
 /// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.
 pub const CARD_BG: &[u8] = include_bytes!("../../../assets/trainer_card/bg.bin");
 

@@ -64,6 +64,7 @@ pub struct ExpResult {
     pub evolves_to: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct Growth {
     learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
     evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
@@ -75,7 +76,29 @@ pub struct Growth {
     tmhm: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
+/// Owned growth data for one species, shared by authoring previews and runtime catalogs.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SpeciesGrowth {
+    pub growth_rate: String,
+    pub learnset: Vec<(u8, String)>,
+    pub evolutions: Vec<EvolutionEntry>,
+    pub machines: Vec<u8>,
+}
+
 impl Growth {
+    /// Immutable default catalog; callers clone the Arc, never a process-global mutable table.
+    pub fn shared() -> std::sync::Arc<Self> {
+        static SHARED: std::sync::OnceLock<std::sync::Arc<Growth>> = std::sync::OnceLock::new();
+        SHARED.get_or_init(||std::sync::Arc::new(Self::load())).clone()
+    }
+
+    pub(crate) fn apply_species(&mut self, name: String, data: SpeciesGrowth) {
+        self.learnsets.insert(name.clone(),data.learnset);
+        self.evolutions.insert(name.clone(),data.evolutions);
+        self.growth_rate.insert(name.clone(),data.growth_rate);
+        self.tmhm.insert(name,data.machines);
+    }
+
     pub fn load() -> Self {
         let f: GrowthFile = serde_json::from_str(GROWTH_JSON).expect("growth parse");
         let tmhm: std::collections::BTreeMap<String, Vec<u8>> =

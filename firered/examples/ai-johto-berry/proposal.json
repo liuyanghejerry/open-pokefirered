@@ -1,0 +1,14 @@
+{
+  "summary": "提案：Johto_Route29 (25,6) 一次性领取两瓶 POTION，成功发放后才设置旗标，背包不足可重试。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"states\",\"id\":\"FLAG_STUDIO_AI_BERRY_CLAIMED\",\"value\":{\"kind\":\"flag\",\"label\":\"STUDIO_AI_BERRY claimed\",\"description\":\"Set only after receiving two POTIONs from the Route 29 tree.\"}},{\"action\":\"create\",\"table\":\"texts\",\"id\":\"STUDIO_AI_BERRY_ALREADY\",\"value\":\"You already took the POTIONs.\"},{\"action\":\"create\",\"table\":\"texts\",\"id\":\"STUDIO_AI_BERRY_FULL\",\"value\":\"There is no room in your BAG.\\\\nMake room and try again.\"},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Johto_Berry\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Johto_Berry\":[[\"lockall\",[]],[\"goto_if_set\",[\"FLAG_STUDIO_AI_BERRY_CLAIMED\",\"STUDIO_AI_BERRY_ALREADY\"]],[\"giveitem\",[\"ITEM_POTION\",\"2\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"FALSE\",\"STUDIO_AI_BERRY_FULL\"]],[\"setflag\",[\"FLAG_STUDIO_AI_BERRY_CLAIMED\"]],[\"releaseall\",[]],[\"end\",[]]],\"STUDIO_AI_BERRY_ALREADY\":[[\"msgbox\",[\"STUDIO_AI_BERRY_ALREADY\"]],[\"releaseall\",[]],[\"end\",[]]],\"STUDIO_AI_BERRY_FULL\":[[\"msgbox\",[\"STUDIO_AI_BERRY_FULL\"]],[\"releaseall\",[]],[\"end\",[]]]}}}]}"
+    }
+  ],
+  "notes": [
+    "已读取当前事件与工具能力；保留原有 Johto_Berry 绑定、地形及其他内容。",
+    "已通过使用当前未保存编辑器快照的共享 CLI preview 整组校验；未保存、未构建、未试玩，未修改玩家存档。"
+  ]
+}

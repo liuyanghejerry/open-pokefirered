@@ -1,0 +1,96 @@
+{
+  "frame": 107,
+  "playing": false,
+  "state": {
+    "bag": {
+      "STUDIO_SPRING_TONIC": 2
+    },
+    "battle": null,
+    "camera_locked": false,
+    "choices": null,
+    "dialogue": false,
+    "diploma_open": false,
+    "finished": true,
+    "frame": 107,
+    "interface": null,
+    "map": "Studio_AI_SpringGarden",
+    "menu": null,
+    "money": 3000,
+    "moving": 0,
+    "notice": null,
+    "outcome": 0,
+    "party": [
+      {
+        "friendship": 70,
+        "held_item": null,
+        "hp": 45,
+        "is_egg": false,
+        "level": 20,
+        "max_hp": 45,
+        "modern_fateful_encounter": false,
+        "moves": [
+          [
+            "EMBER",
+            25
+          ]
+        ],
+        "species": "CHARMANDER"
+      },
+      {
+        "friendship": 70,
+        "held_item": null,
+        "hp": 19,
+        "is_egg": true,
+        "level": 5,
+        "max_hp": 19,
+        "modern_fateful_encounter": false,
+        "moves": [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      }
+    ],
+    "player": [
+      48,
+      80
+    ],
+    "rematch_ready": [],
+    "script": null,
+    "script_locked": false,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {
+      "FLAG_STUDIO_SPRING_DONE": true,
+      "FLAG_STUDIO_SPRING_EGG_RECEIVED": true,
+      "VAR_0x8000": 0,
+      "VAR_0x8001": 0,
+      "VAR_0x8007": 0,
+      "VAR_LAST_TALKED": 0,
+      "VAR_PREV_TEXT_COLOR": 0,
+      "VAR_RESULT": 0,
+      "VAR_TEXT_COLOR": 0
+    }
+  },
+  "error": null,
+  "inputs": [
+    {
+      "frame": 14,
+      "button": "A"
+    },
+    {
+      "frame": 45,
+      "button": "A"
+    },
+    {
+      "frame": 76,
+      "button": "A"
+    }
+  ]
+}

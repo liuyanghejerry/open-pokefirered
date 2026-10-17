@@ -1,0 +1,69 @@
+{
+  "summary": "将当前对话 Route3_Text_BenIntro 改为指定文本。",
+  "drafts": [
+    {
+      "table": "project",
+      "id": "content",
+      "value": {
+        "operations": [
+          {
+            "action": "create",
+            "table": "texts",
+            "id": "Studio_Context_Keep",
+            "value": "KEEP THIS DRAFT.$"
+          },
+          {
+            "action": "put",
+            "table": "texts",
+            "id": "Route3_Text_BenIntro",
+            "value": "OLD DRAFT GREETING.$"
+          },
+          {
+            "action": "put",
+            "table": "texts",
+            "id": "Route3_Text_BenIntro",
+            "value": "READY FOR A FRIENDLY BATTLE?$"
+          }
+        ]
+      },
+      "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+      "before": {
+        "operations": [
+          {
+            "action": "create",
+            "table": "texts",
+            "id": "Studio_Context_Keep",
+            "value": "KEEP THIS DRAFT.$"
+          },
+          {
+            "action": "put",
+            "table": "texts",
+            "id": "Route3_Text_BenIntro",
+            "value": "OLD DRAFT GREETING.$"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "action": "create",
+          "table": "texts",
+          "id": "Studio_Context_Keep"
+        },
+        {
+          "action": "put",
+          "table": "texts",
+          "id": "Route3_Text_BenIntro"
+        },
+        {
+          "action": "put",
+          "table": "texts",
+          "id": "Route3_Text_BenIntro"
+        }
+      ]
+    }
+  ],
+  "images": [],
+  "notes": [
+    "已通过共享只读预览校验；仅追加当前对话修改，保留其他草稿，不修改来源脚本。未保存、构建或试玩。"
+  ]
+}

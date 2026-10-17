@@ -1,0 +1,46 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1500,height:1100}}),errors=[];let saves=0;
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+ try{
+  await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="abilities"]').click();
+  await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('entry_weather');
+  await page.getByLabel('规则 1 天气',{exact:true}).selectOption('hail');
+  await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('damage_taken');
+  assert.equal(await page.getByLabel('规则 1 天气条件',{exact:true}).inputValue(),'any');
+  await page.getByLabel('规则 1 对手状态条件',{exact:true}).selectOption('sleep');await page.getByLabel('规则 1 自身状态条件',{exact:true}).selectOption('burn');await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('damage_dealt');assert.equal(await page.getByLabel('规则 1 自身状态条件',{exact:true}).inputValue(),'burn');assert.equal(await page.getByLabel('规则 1 对手状态条件',{exact:true}).inputValue(),'sleep');
+  await page.getByLabel('规则 1 对手 HP 不低于 (%)',{exact:true}).fill('25');await page.getByLabel('规则 1 对手 HP 不高于 (%)',{exact:true}).fill('50');
+  await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('damage_taken');assert.equal(await page.getByLabel('规则 1 对手 HP 不低于 (%)',{exact:true}).inputValue(),'25');
+  await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('entry_heal');assert.equal(await page.getByLabel('规则 1 对手 HP 不高于 (%)',{exact:true}).count(),0);
+  await page.getByLabel('规则 1 作用时机',{exact:true}).selectOption('damage_dealt');assert.equal(await page.getByLabel('规则 1 对手 HP 不高于 (%)',{exact:true}).inputValue(),'100');
+  await page.locator('#authoring-id').fill('STUDIO_WEATHER_ABILITY');await page.getByRole('button',{name:'加入草稿',exact:true}).click();
+  await page.locator('#authoring-kind').selectOption('items');await page.locator('#authoring-id').fill('STUDIO_WEATHER_CHARM');
+  await page.getByLabel('模板 / 已有内容',{exact:true}).selectOption('POTION');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();
+  await page.getByRole('button',{name:'＋ 携带规则',exact:true}).click();
+  const timing=page.getByLabel('携带规则 1 时机',{exact:true}),weather=page.getByLabel('携带规则 1 天气条件',{exact:true});
+  await timing.selectOption('damage_dealt');await page.getByLabel('携带规则 1 对手状态条件',{exact:true}).selectOption('burn');await weather.selectOption('sun');await page.getByLabel('携带规则 1 自身状态条件',{exact:true}).selectOption('poison');
+  await page.getByLabel('携带规则 1 对手 HP 不低于 (%)',{exact:true}).fill('25');await page.getByLabel('携带规则 1 对手 HP 不高于 (%)',{exact:true}).fill('50');
+  await page.getByLabel('携带规则 1 伤害倍率 (%)',{exact:true}).fill('175');
+  await page.getByLabel('携带规则 1 招式属性',{exact:true}).selectOption('TYPE_FIRE');
+  await timing.selectOption('damage_taken');assert.equal(await weather.inputValue(),'sun');assert.equal(await page.getByLabel('携带规则 1 对手状态条件',{exact:true}).inputValue(),'burn');assert.equal(await page.getByLabel('携带规则 1 自身状态条件',{exact:true}).inputValue(),'poison');
+  assert.equal(await page.getByLabel('携带规则 1 伤害倍率 (%)',{exact:true}).inputValue(),'175');
+  assert.equal(await page.getByLabel('携带规则 1 招式属性',{exact:true}).inputValue(),'TYPE_FIRE');
+  await page.getByRole('button',{name:'加入草稿',exact:true}).click();
+  await page.getByRole('button',{name:'校验整组',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'),null,{timeout:60000});
+  await page.locator('#undo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===1);
+  await page.locator('#redo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===2);
+  await page.reload();await page.locator('[data-id="abilities"]').click();await page.locator('#authoring-kind').selectOption('items');
+  await page.getByLabel('模板 / 已有内容',{exact:true}).selectOption('STUDIO_WEATHER_CHARM');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();
+  assert.equal(await weather.inputValue(),'sun');assert.equal(await page.getByLabel('携带规则 1 对手状态条件',{exact:true}).inputValue(),'burn');assert.equal(await page.getByLabel('携带规则 1 自身状态条件',{exact:true}).inputValue(),'poison');assert.equal(await timing.inputValue(),'damage_taken');
+  assert.equal(await page.getByLabel('携带规则 1 对手 HP 不低于 (%)',{exact:true}).inputValue(),'25');assert.equal(await page.getByLabel('携带规则 1 对手 HP 不高于 (%)',{exact:true}).inputValue(),'50');
+  await page.locator('.ability-rule').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/studio-damage-weather-browser.png'});
+  await timing.selectOption('turn_end_heal');assert.equal(await page.getByLabel('携带规则 1 对手状态条件',{exact:true}).count(),0);assert.equal(await weather.count(),0);assert.equal(await page.getByLabel('携带规则 1 自身状态条件',{exact:true}).inputValue(),'poison');
+  await timing.selectOption('damage_dealt');assert.equal(await weather.inputValue(),'any');assert.equal(await page.getByLabel('携带规则 1 自身状态条件',{exact:true}).inputValue(),'poison');
+  assert.equal(await page.getByLabel('携带规则 1 对手 HP 不低于 (%)',{exact:true}).inputValue(),'0');assert.equal(await page.getByLabel('携带规则 1 对手 HP 不高于 (%)',{exact:true}).inputValue(),'100');
+  assert.equal(saves,0);assert.deepEqual(errors,[]);
+  console.log('Weather browser passed: both forms, safe kind switching, held conditions preserved, actual validation, undo/redo, refresh, no content saves.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

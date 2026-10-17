@@ -203,7 +203,7 @@ fn draw_background(fb: &mut FrameBuffer) {
                         fb,
                         tx * TILE + x,
                         ty * TILE + y,
-                        pm::colour(bank as usize * 16 + nibble as usize),
+                        crate::studio_ui::party_colour(pm::colour(bank as usize * 16 + nibble as usize)),
                     );
                 }
             }
@@ -238,7 +238,7 @@ fn blit_slot(
                         fb,
                         ox + tx * TILE + x,
                         oy + ty * TILE + y,
-                        pm::colour(state.bank_of(nibble) as usize * 16 + nibble as usize),
+                        crate::studio_ui::party_colour(pm::colour(state.bank_of(nibble) as usize * 16 + nibble as usize)),
                     );
                 }
             }
@@ -306,6 +306,10 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
 /// Draw the whole screen for `layout`: background, the six boxes, the CANCEL
 /// button, then the per-box content (the icons last, on the sprite layer).
 pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
+    draw_with_icons(IconDb::shared(),fb,layout,screen)
+}
+
+pub fn draw_with_icons(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen){
     // The CANCEL/confirm buttons live on BG1 *behind* the page's own BG0, whose
     // opaque tiles cover the button's edges (its tilemap leaves a hole only
     // where the button's middle shows through) — so the button goes down
@@ -313,22 +317,25 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
     blit_cancel_button(fb, screen.slot_id.is_none());
     draw_background(fb);
     let (ink, shadow) = pm::box_ink();
+    let (ink,shadow)=(crate::studio_ui::party_colour(ink),crate::studio_ui::party_colour(shadow));
     let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
     let shadow = Rgba::new(shadow[0], shadow[1], shadow[2], 255);
-    let icons = IconDb::shared();
     // The mon icons are sprites: drawn last, on top of the windows.
     let mut sprite_layer: Vec<(&str, u32, i32, i32, usize)> = Vec::new();
     for slot in 0..6 {
-        let (ox, oy) = layout.window_origin(slot);
+        let (old_x,old_y)=layout.window_origin(slot);
+        let (ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or((old_x,old_y));
         let state = screen.state_of(slot);
         let Some(&mon) = screen.party.get(slot) else {
             // An empty slot blits the wide "empty" tilemap into the box.
-            blit_slot(fb, pm::SlotTilemap::WideEmpty, ox, oy, state);
+            let kind=if crate::studio_ui::party_menu().is_some()&&layout.is_left_column(slot){pm::SlotTilemap::MainNoHp}else{pm::SlotTilemap::WideEmpty};
+            blit_slot(fb, kind, ox, oy, state);
             continue;
         };
         blit_slot(fb, layout.slot_tilemap(slot), ox, oy, state);
         let rects = layout.info_rects(slot);
-        let coords = layout.sprite_coords(slot);
+        let mut coords = layout.sprite_coords(slot);
+        for pair in coords.chunks_exact_mut(2){pair[0]+=ox-old_x;pair[1]+=oy-old_y;}
         // AnimateSelectedPartyIcon: an unselected slot's icon sits four
         // pixels in from its sprite coords (the left column's boxes ride
         // `y2 = -4`, the rows `x2 = -4`); the cursor's slot flips between the
@@ -735,7 +742,7 @@ fn blit_cancel_button(fb: &mut FrameBuffer, highlighted: bool) {
                         fb,
                         ox + tx * TILE + x,
                         oy + ty * TILE + y,
-                        pm::colour(bank as usize * 16 + nibble as usize),
+                        crate::studio_ui::party_colour(pm::colour(bank as usize * 16 + nibble as usize)),
                     );
                 }
             }

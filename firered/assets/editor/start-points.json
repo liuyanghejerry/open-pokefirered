@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "profiles": {
+    "firered": {"enabled": false, "map": "PalletTown_PlayersHouse_2F", "x": 6, "y": 6, "facing": "down", "heal_location": null},
+    "johto": {"enabled": false, "map": "Johto_NewBarkTown", "x": 8, "y": 10, "facing": "down", "heal_location": null}
+  }
+}

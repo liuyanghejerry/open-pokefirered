@@ -1,0 +1,316 @@
+{
+  "id": "3e8b2fc50ec14c909561370f49ec9b53",
+  "kind": "codex",
+  "title": "请只修改当前未保存素材集的拼装：floor元瓦片下层右下格放wood并水平镜像，上层左上格放wood并垂直镜像，碰撞改成1；house预制件左下格清空。其余格子、属性和全部像素、调色板保持。使用assets.compose局部工具，先共享p",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1791952701,
+  "error": null,
+  "usage": {
+    "input_tokens": 150659,
+    "cached_input_tokens": 107776,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 537,
+    "reasoning_output_tokens": 0
+  },
+  "exit_code": 0,
+  "plan": {
+    "summary": "局部拼装提案已通过当前未保存快照的共享 preview 校验，未保存。",
+    "operations": [
+      {
+        "tool": "assets.compose",
+        "target": "compose-test",
+        "args_json": "{\"kind\":\"metatiles\",\"item\":\"floor\",\"cells\":[[3,{\"tile\":\"wood\",\"flip_x\":true}],[4,{\"tile\":\"wood\",\"flip_y\":true}]],\"properties\":{\"collision\":1}}"
+      },
+      {
+        "tool": "assets.compose",
+        "target": "compose-test",
+        "args_json": "{\"kind\":\"prefabs\",\"item\":\"house\",\"cells\":[[2,null]]}"
+      }
+    ],
+    "notes": [
+      "其余格子、属性、全部像素和调色板保持不变。"
+    ]
+  },
+  "proposal": {
+    "summary": "局部拼装提案已通过当前未保存快照的共享 preview 校验，未保存。",
+    "drafts": [
+      {
+        "table": "assets",
+        "id": "compose-test",
+        "value": {
+          "version": 1,
+          "id": "compose-test",
+          "name": "Composite test",
+          "palette": [
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+          ],
+          "tiles": [
+            {
+              "id": "wood",
+              "name": "Wood",
+              "pixels": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          ],
+          "metatiles": [
+            {
+              "id": "floor",
+              "name": "Floor",
+              "tiles": [
+                null,
+                null,
+                null,
+                {
+                  "tile": "wood",
+                  "flip_x": true
+                },
+                {
+                  "tile": "wood",
+                  "flip_y": true
+                },
+                null,
+                null,
+                null
+              ],
+              "collision": 1,
+              "elevation": 3,
+              "behavior": 0,
+              "layer": 0
+            }
+          ],
+          "prefabs": [
+            {
+              "id": "house",
+              "name": "House",
+              "width": 2,
+              "height": 2,
+              "cells": [
+                "floor",
+                "floor",
+                null,
+                "floor"
+              ]
+            }
+          ],
+          "sprites": []
+        },
+        "revision": "new",
+        "before": {
+          "version": 1,
+          "id": "compose-test",
+          "name": "Composite test",
+          "palette": [
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+          ],
+          "tiles": [
+            {
+              "id": "wood",
+              "name": "Wood",
+              "pixels": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          ],
+          "metatiles": [
+            {
+              "id": "floor",
+              "name": "Floor",
+              "tiles": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "collision": 0,
+              "elevation": 3,
+              "behavior": 0,
+              "layer": 0
+            }
+          ],
+          "prefabs": [
+            {
+              "id": "house",
+              "name": "House",
+              "width": 2,
+              "height": 2,
+              "cells": [
+                "floor",
+                "floor",
+                "floor",
+                "floor"
+              ]
+            }
+          ],
+          "sprites": []
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "其余格子、属性、全部像素和调色板保持不变。"
+    ]
+  }
+}

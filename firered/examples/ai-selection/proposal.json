@@ -1,0 +1,13 @@
+{
+  "summary": "将当前对话 Route3_Text_BenIntro 改为指定文本。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"put\",\"table\":\"texts\",\"id\":\"Route3_Text_BenIntro\",\"value\":\"READY FOR A FRIENDLY BATTLE?$\"}]}"
+    }
+  ],
+  "notes": [
+    "已通过共享只读预览校验；仅追加当前对话修改，保留其他草稿，不修改来源脚本。未保存、构建或试玩。"
+  ]
+}

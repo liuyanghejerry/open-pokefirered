@@ -28,7 +28,24 @@ pub struct Cry {
     pub wav: &'static [u8],
 }
 
+/// Borrowed playback data from either the compiled table or an owned draft.
+/// `cache_key` identifies an owned buffer for its lifetime; native callers may
+/// continue to cache by the compiled cry id.
+#[derive(Debug,Clone,Copy)]
+pub struct CryView<'a> {
+    pub species:&'a str,
+    pub cry_id:u16,
+    pub rate:u32,
+    pub frames:u32,
+    pub wav:&'a [u8],
+    pub cache_key:Option<&'a str>,
+}
+impl CryView<'_> {
+    pub fn seconds(&self)->f32{self.frames as f32/self.rate as f32}
+}
+
 impl Cry {
+    pub fn view(&self)->CryView<'_>{CryView{species:self.species,cry_id:self.cry_id,rate:self.rate,frames:self.frames,wav:self.wav,cache_key:None}}
     pub fn seconds(&self) -> f32 {
         self.frames as f32 / self.rate as f32
     }
@@ -43,11 +60,12 @@ pub fn cries() -> &'static [Cry] {
 
 /// One species' cry by name (the dex name, e.g. `"CHARMANDER"`).
 pub fn cry(species: &str) -> Option<&'static Cry> {
-    cries().iter().find(|c| c.species == species)
+    let species=crate::studio_species::cry_source(species);
+    crate::studio_audio::cries().iter().chain(cries()).find(|c| c.species == species)
 }
 
 pub fn cry_of_id(id: u16) -> Option<&'static Cry> {
-    cries().iter().find(|c| c.cry_id == id)
+    crate::studio_audio::cries().iter().chain(cries()).find(|c| c.cry_id == id)
 }
 
 /// The species' name for a `gCryTable` index, for the event log's `name`

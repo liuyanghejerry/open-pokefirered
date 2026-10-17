@@ -1,0 +1,27 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage(),errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');
+ await page.locator('[data-id="assets"]').click();
+ await page.locator('#px-native-sticker').selectOption('LINK_WIN_3');
+ await page.locator('#px-copy-sticker').click();
+ assert.equal(await page.locator('#px-width').inputValue(),'16');
+ assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ const original=await page.locator('#px-canvas').evaluate(c=>c.toDataURL());
+ const box=await page.locator('#px-canvas').boundingBox();await page.mouse.click(box.x+4,box.y+4);
+ assert.notEqual(await page.locator('#px-canvas').evaluate(c=>c.toDataURL()),original);
+ await page.locator('#px-undo').click();assert.equal(await page.locator('#px-canvas').evaluate(c=>c.toDataURL()),original);
+ await page.locator('#px-new-bundle').click();
+ await page.locator('#px-kind').selectOption('sprites');await page.locator('#px-new').click();
+ await page.locator('#px-width').fill('16');await page.locator('#px-height').fill('16');await page.locator('#px-resize').click();
+ await page.locator('#px-resource-kind').selectOption('trainer_card_sticker');
+ assert.equal(await page.locator('#px-resource-targets option').count(),12);
+ await page.locator('#px-resource-target').fill('EGG_4');await page.locator('#px-register-resource').click();
+ assert.equal(await page.locator('#px-unregister-resource').isDisabled(),false);
+ await page.locator('#px-undo').click();assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ await page.locator('#px-redo').click();assert.equal(await page.locator('#px-resource-target').inputValue(),'EGG_4');
+ await page.locator('#px-unregister-resource').click();assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ assert.deepEqual(errors,[]);console.log('Sticker pixel UI: resize, 12 schema targets, bind, undo, redo, unbind passed; no source writes');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "start": {
+    "map": "Studio_AI_CallbackRoom",
+    "x": 3,
+    "y": 3
+  },
+  "steps": [
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "LavenderTown_VolunteerPokemonHouse",
+        "tile": [
+          4,
+          7
+        ],
+        "idle": true,
+        "vars": {
+          "VAR_STUDIO_ORIGIN_SAW": 2,
+          "VAR_STUDIO_DEST_PHASE": 2,
+          "VAR_STUDIO_DEST_VISITS": 1,
+          "VAR_STUDIO_CB_RESUME": 0,
+          "VAR_STUDIO_CB_FRAME": 0
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "LavenderTown_VolunteerPokemonHouse",
+        "tile": [
+          4,
+          7
+        ],
+        "idle": true,
+        "vars": {
+          "VAR_STUDIO_ORIGIN_SAW": 2,
+          "VAR_STUDIO_DEST_PHASE": 2,
+          "VAR_STUDIO_DEST_VISITS": 2,
+          "VAR_STUDIO_CB_RESUME": 0,
+          "VAR_STUDIO_CB_FRAME": 0
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

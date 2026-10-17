@@ -1,0 +1,10 @@
+{
+  "id": "3af12082a9a341a48c0279747e7db408",
+  "kind": "codex",
+  "title": "请只把当前选中的玩家地区大地图地点的显示名称改成 SELECTED GARDEN。当前地点尚未保存，请保留其全部属性和所有其他地区、地点及底图，不要创建第二个地点。只生成方案。 请使用 world.location.patch 增量工具，不",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791882007,
+  "error": null
+}

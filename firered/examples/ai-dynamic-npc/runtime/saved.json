@@ -1,0 +1,19 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "d81fb78f9946877130d36db093455b83675c5fa8d717166e8ec4552e3bf10f57"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取共享 schema 和 project-read；仅修改目标 NPC 的 graphics_id、script，保留当前草稿其余字段。",
+    "共享 preview 基于完整未保存上下文校验通过；未保存、构建、试玩或修改玩家存档。",
+    "静态地图缩略图不执行动态外观脚本，实际外观仍需场景验证。"
+  ]
+}

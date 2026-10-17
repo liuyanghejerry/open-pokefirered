@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 8,
+    "y": 9,
+    "party": [
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      }
+    ],
+    "bag": {}
+  },
+  "steps": [
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 3000,
+      "expect": {
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              40
+            ]
+          ]
+        ],
+        "items": {
+          "BIG_MUSHROOM": 0
+        },
+        "idle": true
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

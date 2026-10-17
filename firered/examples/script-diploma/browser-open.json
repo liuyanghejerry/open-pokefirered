@@ -1,0 +1,44 @@
+{
+  "frame": 60,
+  "playing": false,
+  "state": {
+    "bag": {},
+    "battle": null,
+    "camera_locked": false,
+    "dialogue": false,
+    "diploma_open": true,
+    "finished": false,
+    "frame": 60,
+    "interface": null,
+    "map": "PalletTown",
+    "menu": null,
+    "moving": 0,
+    "outcome": 0,
+    "party": [],
+    "player": [
+      128,
+      128
+    ],
+    "rematch_ready": [],
+    "script": {
+      "delay": 0,
+      "entry": "__STUDIO_SCENE_DRAFT__",
+      "stack": [
+        [
+          "[\"Studio_Diploma_Visual\",\"Studio_Diploma_Visual\"]",
+          3
+        ]
+      ],
+      "waiting": true
+    },
+    "script_locked": true,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {
+      "FLAG_STUDIO_CERTIFICATE_CLOSED": false,
+      "VAR_STUDIO_DEX": 0
+    }
+  },
+  "error": null,
+  "inputs": []
+}
