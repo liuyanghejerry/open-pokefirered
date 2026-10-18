@@ -940,6 +940,9 @@ pub struct DoubleBattle {
     /// GetMoveTarget has already drawn a random target for a disobedient move.
     obedience_random_target: Option<(Side, usize)>,
     current_move_obeyed: bool,
+    /// gChosenMove remains the selected move while a called move changes
+    /// gCurrentMove or Magic Coat changes the current attacker.
+    current_chosen_move: Option<String>,
     /// Called/bounced moves carry NO_PPDEDUCT. Deferred rampage billing must
     /// preserve that channel instead of charging a copied move's own slot.
     rampage_pp_allowed: bool,
@@ -1221,6 +1224,7 @@ impl DoubleBattle {
             selected_move_slots: [None;4],
             obedience_random_target: None,
             current_move_obeyed: true,
+            current_chosen_move: None,
             rampage_pp_allowed: false,
         };
         if let Some(line) = crate::battle::weather_continues_line(map_weather) { b.messages.push(line.into()); }
@@ -3582,10 +3586,15 @@ impl DoubleBattle {
     /// if unblocked, the obedience check skipped by the first target.
     fn first_soundproof_gate(&mut self, dex: &Pokedex, action: &Action,
         multi: bool, printed: bool) -> (Option<(Side, usize)>, bool) {
+        self.first_soundproof_gate_at(dex,action,multi,printed,None)
+    }
+
+    fn first_soundproof_gate_at(&mut self, dex: &Pokedex, action: &Action,
+        multi: bool, printed: bool, only_target: Option<(Side,usize)>) -> (Option<(Side, usize)>, bool) {
         let Some(mv) = dex.move_(&action.move_name) else { return (None, false); };
         if !crate::battle::is_sound_move(&action.move_name) { return (None, false); }
         let both = mv.target == firered_data::pokedex::TARGET_BOTH;
-        let targets: Vec<(Side, usize)> = if both {
+        let targets: Vec<(Side, usize)> = if let Some(target)=only_target {vec![target]} else if both {
             self.alive_foes(action.side).into_iter().map(|s| (action.side.other(), s)).collect()
         } else {
             let target = self.pick_target(action, mv);
@@ -3780,6 +3789,110 @@ impl DoubleBattle {
         true
     }
 
+    fn prepare_spread_script(&mut self,dex:&Pokedex,original:&Action,printed:&mut bool,locked_multi:bool) {
+        if *printed {return;}
+        self.record_attack_string(original);
+        self.messages.push(format!("{} used {}!",self.prefixed_battler_name(original.side,original.slot),self.move_label(&original.move_name)));
+        if !locked_multi {self.spend_move_pp(dex,original);}
+        *printed=true;
+    }
+
+    fn record_choice_move(&mut self,action:&Action,disobedient_move:bool) {
+        let holder=self.battler(action.side,action.slot);
+        if holder.mon.held_behavior()==Some("CHOICE_BAND") && !disobedient_move
+            && holder.choiced.is_none() && !matches!(action.move_name.as_str(),"STRUGGLE"|"BATON_PASS") {
+            self.battler_mut(action.side,action.slot).choiced=Some(action.move_name.clone());
+        }
+    }
+
+    /// MOVEEND_CHOICE_MOVE reads the holder from the current attacker, but
+    /// records gChosenMove, which is unchanged by calls or reflections. Its
+    /// final moveset scan also clears a choice the new attacker cannot use.
+    fn record_spread_choice_moveend(&mut self,side:Side,slot:usize,chosen_move:&str,obeyed:bool) {
+        let holder=self.battler_mut(side,slot);
+        if obeyed && holder.mon.held_behavior()==Some("CHOICE_BAND")
+            && holder.choiced.is_none() && chosen_move!="STRUGGLE" {
+            holder.choiced=Some(chosen_move.to_owned());
+        }
+        if holder.choiced.as_ref().is_some_and(|chosen| {
+            !holder.mon.moves.iter().take(4).any(|(name,_)|name==chosen)
+        }) {
+            holder.choiced=None;
+        }
+    }
+
+    /// MOVEEND_NEXT_TARGET returns to the same move script, with the target
+    /// partner and NO_ATTACKSTRING. Interception changes the current attacker
+    /// and target; the next-target decision must use those resulting ids.
+    /// The original PP/string ledger is separate from that mutable ownership.
+    fn execute_spread_script(
+        &mut self,dex:&Pokedex,chart:&TypeChart,original:&Action,replay:bool,
+        mut printed:bool,locked_multi:bool,skipped:Option<(Side,usize)>,
+        resolved_target:Option<(Side,usize)>,disobedient_move:bool,
+    ) {
+        let mut action=original.clone();
+        let chosen_move=self.current_chosen_move.clone().unwrap_or_else(||original.move_name.clone());
+        let obeyed=self.current_move_obeyed && !disobedient_move;
+        let mut no_attack_string=skipped.is_some();
+        let target=skipped.map(|(side,slot)|(side,slot^1))
+            .or(resolved_target)
+            .or_else(||self.alive_foes(original.side).first().map(|&slot|(original.side.other(),slot)));
+        let Some((side,slot))=target else {
+            self.prepare_spread_script(dex,original,&mut printed,locked_multi);
+            self.messages.push("But nothing happened!".into());return;
+        };
+        action.target_side=side;action.target=slot;
+        if !replay {
+            self.battler_mut(original.side,original.slot).last_move=Some(original.move_name.clone());
+        }
+        if skipped.is_some() {
+            // The initial Soundproof script already completed its pass
+            // before handing its partner to this owner.
+            self.record_spread_choice_moveend(original.side,original.slot,&chosen_move,obeyed);
+        }
+        loop {
+            // Each script pass re-enters the target-side canceler. Mobility,
+            // obedience and the original move's PP have already been handled.
+            loop {
+                if self.soundproof_blocks(action.target_side,action.target,&action.move_name) {
+                    self.prepare_spread_script(dex,original,&mut printed,locked_multi);
+                    self.soundproof_message(action.target_side,action.target,&action.move_name);
+                    break;
+                }
+                if self.battler(action.target_side,action.target).magic_coat {
+                    let coater=(action.target_side,action.target);
+                    let old_user=(action.side,action.slot);
+                    self.reduce_interception_pressure(old_user,coater,"MAGIC_COAT");
+                    self.battler_mut(coater.0,coater.1).magic_coat=false;
+                    self.prepare_spread_script(dex,original,&mut printed,locked_multi);
+                    self.messages.push(format!("{}'s {} was bounced back by MAGIC COAT!",
+                        self.prefixed_battler_name(old_user.0,old_user.1),action.move_name));
+                    // setmagiccoattarget does not select a target again. It
+                    // checks only the new user's opposite-side Follow Me.
+                    let lure_side=coater.0.other();
+                    let reflected=self.followme[side_index(lure_side)]
+                        .filter(|&slot|self.battler(lure_side,slot).alive())
+                        .map(|slot|(lure_side,slot)).unwrap_or(old_user);
+                    action.side=coater.0;action.slot=coater.1;
+                    action.target_side=reflected.0;action.target=reflected.1;
+                    continue;
+                }
+                self.prepare_spread_script(dex,original,&mut printed,locked_multi);
+                // A single script's effect sees precisely this target. The
+                // generic effect handlers remain shared with ordinary moves.
+                let target=(action.target_side,action.target);
+                self.execute_action_target(dex,chart,&action,true,true,Some(target),true);
+                break;
+            }
+            self.record_spread_choice_moveend(action.side,action.slot,&chosen_move,obeyed);
+            if no_attack_string {break;}
+            no_attack_string=true;
+            let partner=action.target^1;
+            if !self.battler(action.target_side,partner).alive() {break;}
+            action.target=partner;
+        }
+    }
+
     /// `rebound` = the bounce/steal re-execution channel (M352): the move
     /// was already cancelled once by SNATCH/MAGIC_COAT, so the re-run
     /// skips the mobility/obedience gates, rechecks Soundproof, spends no PP, pushes no "used"
@@ -3807,6 +3920,13 @@ impl DoubleBattle {
         &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
         rebound: bool, obedience_checked: bool, resolved_target: Option<(Side,usize)>,
     ) {
+        self.execute_action_target(dex,chart,action,rebound,obedience_checked,resolved_target,false);
+    }
+
+    fn execute_action_target(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        rebound: bool, obedience_checked: bool, resolved_target: Option<(Side,usize)>, one_target: bool,
+    ) {
         // Magic Coat's setmagiccoattarget supplies its final target directly.
         // Other called/rebound entries retain their existing target producer.
         self.obedience_random_target = resolved_target;
@@ -3824,6 +3944,9 @@ impl DoubleBattle {
         if !rebound && !obedience_checked && self.battler(action.side, action.slot).bide_phase > 0 {
             action.move_name = "BIDE".into();
         }
+        if !rebound && !obedience_checked {
+            self.current_chosen_move=Some(action.move_name.clone());
+        }
         // Preserve the preceding move before gLastMoves is updated below.
         // Protection-family streaks are effect-based, including Studio moves.
         let previous_move = self.battler(action.side, action.slot).last_move.clone();
@@ -3838,11 +3961,15 @@ impl DoubleBattle {
             Side::Player => self.battler(action.side, action.slot).mon.display_name().to_string(),
         };
         if rebound {
-            let (blocked, all_blocked) = self.first_soundproof_gate(dex, &action, true, true);
+            let only_target=if one_target {resolved_target}else{None};
+            let (blocked, all_blocked) = self.first_soundproof_gate_at(dex, &action, true, true,only_target);
             if all_blocked { return; }
             skipped_first_target = blocked;
             skipped_first_move = action.move_name.clone();
             if self.try_snatch_action(dex, chart, action, true, true, true) { return; }
+            if !one_target && dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
+                self.execute_spread_script(dex,chart,action,true,true,true,blocked,resolved_target,false);return;
+            }
         }
         if !rebound {
             if !obedience_checked {
@@ -4055,6 +4182,10 @@ impl DoubleBattle {
                 }
             }
             if self.try_snatch_action(dex, chart, action, false, first_script_printed, locked_multi) { return; }
+            if dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
+                let skipped=skipped_first_target.filter(|_|skipped_first_move==action.move_name);
+                self.execute_spread_script(dex,chart,action,false,first_script_printed,locked_multi,skipped,None,disobedient_move);return;
+            }
             // Cmd_attackcanceler checks bounceMove only on gBattlerTarget,
             // after the ordinary target redirections, on either side.
             let coat_target=dex.move_(&action.move_name).filter(|m|m.magic_coat)
@@ -4120,23 +4251,7 @@ impl DoubleBattle {
             // lapses when the move leaves the moveset or runs dry, which the
             // read side re-scans for at the next turn's action selection
             // (the ROM's own `:4155-4161` loop).
-            let holds_band = self
-                .battler(action.side, action.slot)
-                .mon
-                .held_behavior()
-                == Some("CHOICE_BAND");
-            let recorded = self
-                .battler(action.side, action.slot)
-                .choiced
-                .is_some();
-            if holds_band
-                && !disobedient_move
-                && !recorded
-                && !matches!(action.move_name.as_str(), "STRUGGLE" | "BATON_PASS")
-            {
-                self.battler_mut(action.side, action.slot).choiced =
-                    Some(action.move_name.clone());
-            }
+            self.record_choice_move(action,disobedient_move);
         }
         let mut mv_opt = dex.move_(&action.move_name).cloned();
         if mv_opt.as_ref().map(|m| m.effect.as_str()) == Some("EFFECT_SECRET_POWER") {
@@ -5553,7 +5668,9 @@ light!"),
             && mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
         if hits_both || hits_foes_and_ally {
             let mut hit_any = false;
-            let sweep = if hits_foes_and_ally {
+            let sweep = if one_target {
+                self.pick_target(action,mv).into_iter().collect()
+            } else if hits_foes_and_ally {
                 self.sweep_targets(action.side, action.slot)
             } else {
                 let foe_side = action.side.other();
@@ -5904,7 +6021,9 @@ light!"),
             // GROWL-class is MOVE_TARGET_BOTH (both foes), everything else
             // here is MOVE_TARGET_SELECTED — one pick.
             use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY};
-            let reach: Vec<(Side, usize)> = if mv.target & TARGET_FOES_AND_ALLY != 0 {
+            let reach: Vec<(Side, usize)> = if one_target {
+                self.pick_target(action,mv).into_iter().collect()
+            } else if mv.target & TARGET_FOES_AND_ALLY != 0 {
                 self.sweep_targets(action.side, action.slot)
             } else if mv.target & TARGET_BOTH != 0 {
                 let foe_side = action.side.other();
@@ -6189,7 +6308,9 @@ light!"),
         if let Some(changes) = parse_stat_effects(&mv.effect) {
             if changes.iter().all(|(_, delta)| *delta < 0) {
                 let targets: Vec<(Side, usize)> =
-                    if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
+                    if one_target {
+                        self.pick_target(action,mv).into_iter().collect()
+                    } else if mv.target & firered_data::pokedex::TARGET_BOTH != 0 {
                         let foe_side = action.side.other();
                         self.alive_foes(action.side)
                             .into_iter()
@@ -31504,6 +31625,10 @@ mod snatch_native_tests;
 #[cfg(test)]
 #[path = "double_battle/magic_coat_target_tests.rs"]
 mod magic_coat_target_native_tests;
+
+#[cfg(test)]
+#[path = "double_battle/magic_coat_spread_tests.rs"]
+mod magic_coat_spread_native_tests;
 
 #[cfg(test)]
 #[path = "double_battle/interception_setup_tests.rs"]

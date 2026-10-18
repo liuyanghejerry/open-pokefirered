@@ -5,6 +5,7 @@ pub(super) const ALLOW_NO_PP:u32=1<<23;
 pub(super) const ATTACKSTRING_PRINTED:u32=1<<10;
 pub(super) const OBEYS:u32=1<<25;
 pub(super) const DISOBEDIENT_MOVE:u32=1<<21;
+pub(super) const SWAP_ATTACKER_TARGET:u32=1<<12;
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum Canceller { Fresh, Complete }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -54,7 +55,18 @@ impl ActionContext {
     pub fn pp(&mut self,b:&mut Battle,mv:&firered_data::MoveData,ignore_pressure:bool) {
         if self.pp_executed{return;}
         if let Some(slot)=self.current_slot {
-            if let Some(r)=b.reduce_pp_at(self.player,slot,self.target,mv.target,self.marker,ignore_pressure,self.not_first_strike) {
+            // gCurrMovePos survives an interception. The new attacker can
+            // have no host Vec entry at that physical slot: native still
+            // has four slots, and its empty slot passes ppreduce with PP0.
+            let result=b.reduce_pp_at(self.player,slot,self.target,mv.target,self.marker,ignore_pressure,self.not_first_strike)
+                .or_else(||(self.entry==Entry::Replay&&slot<4).then(|| {
+                    let battlers=[native_pp::Battler {pressure:b.player.ability.as_deref()==Some("PRESSURE"),side:0},
+                        native_pp::Battler {pressure:b.enemy.ability.as_deref()==Some("PRESSURE"),side:1}];
+                    native_pp::command(native_pp::Request {battlers:&battlers,attacker:usize::from(!self.player),
+                        target:self.target,move_target:mv.target,slot:slot as u8,pp:0,permanent:false,ignore_pressure,
+                        hit_marker:self.marker,controller_exec:0,not_first_strike:self.not_first_strike})
+                }));
+            if let Some(r)=result {
                 if !ignore_pressure&&matches!(mv.target,8|32|64)&&!b.safari {
                     let actor=if self.player{&b.player}else{&b.enemy};
                     self.last_used_ability=ability_id(actor.ability.as_deref());
@@ -110,21 +122,50 @@ impl ActionContext {
         vec![Step::ShowTextPage(format!("{actor} used"),format!("{}!",b.move_label(&self.current)))]
     }
     pub fn chosen_unavailable(&mut self) {self.native_chosen=None;}
+
+    fn replay(&mut self) {
+        self.marker|=native_pp::NO_PP|ATTACKSTRING_PRINTED|ALLOW_NO_PP;
+        self.entry=Entry::Replay;self.canceller=Canceller::Complete;
+        self.pp_executed=false;self.call_pending=true;self.protected=false;
+    }
+
+    /// VARIOUS_SET_MAGIC_COAT_TARGET changes the current attacker/target,
+    /// without replacing gChosenMove, the original positions or OBEYS.
+    pub fn magic_coat_handoff(&mut self) {
+        let old_attacker=usize::from(!self.player);
+        self.player=self.target==0;self.target=old_attacker;
+        self.replay();
+    }
+
+    /// Cmd_snatchsetbattlers followed by swapattackerwithtarget. For a
+    /// self-target effect both ids become the thief; otherwise the target
+    /// becomes the dispossessed attacker. The swap marker is consumed only
+    /// at MOVEEND_UPDATE_LAST_MOVES, after Choice has read the thief.
+    pub fn snatch_handoff(&mut self,thief_player:bool) {
+        let old_attacker=usize::from(!self.player);
+        let thief=usize::from(!thief_player);
+        self.target=if self.target==old_attacker {thief}else {old_attacker};
+        self.player=thief_player;self.marker^=SWAP_ATTACKER_TARGET;
+        self.replay();
+    }
+
     pub fn finish(&self,b:&mut Battle) {
-        if self.entry==Entry::Replay{return;}
         let chosen=self.native_chosen.as_deref().unwrap_or("UNAVAILABLE");
-        if self.marker&ATTACKSTRING_PRINTED!=0 {
-            if self.player{b.player_last_printed_move=Some(chosen.to_string());}
-            else{b.enemy_last_printed_move=Some(chosen.to_string());}
-        }
-        if self.player{b.player_last_move=self.obeyed.then(||chosen.to_string());}
-        else{b.enemy_last_move=self.obeyed.then(||chosen.to_string());}
-        if !self.obeyed{return;}
+        // MOVEEND_CHOICE_MOVE runs before UPDATE_LAST_MOVES can swap the
+        // ids back. It uses the current attacker and the original chosen
+        // move, including a caller such as Sleep Talk.
         let actor=if self.player{&b.player}else{&b.enemy};
         let lock=if self.player{&mut b.player_choiced}else{&mut b.enemy_choiced};
-        if actor.held_behavior()==Some("CHOICE_BAND")&&chosen!="STRUGGLE"
+        if self.obeyed&&actor.held_behavior()==Some("CHOICE_BAND")&&chosen!="STRUGGLE"
             &&(lock.is_none()||lock.as_deref().is_some_and(|n|matches!(n,"NONE"|"UNAVAILABLE")))&&chosen!="BATON_PASS" { *lock=Some(chosen.to_string()); }
         if lock.as_ref().is_some_and(|n|!actor.moves.iter().any(|(m,_)|m==n)){*lock=None;}
+        let last_player=if self.marker&SWAP_ATTACKER_TARGET!=0 {self.target==0}else {self.player};
+        if self.marker&ATTACKSTRING_PRINTED!=0 {
+            if last_player{b.player_last_printed_move=Some(chosen.to_string());}
+            else{b.enemy_last_printed_move=Some(chosen.to_string());}
+        }
+        if last_player{b.player_last_move=self.obeyed.then(||chosen.to_string());}
+        else{b.enemy_last_move=self.obeyed.then(||chosen.to_string());}
     }
 }
 /// GetMoveTarget in the current two-battler host. SELECTED performs the same
