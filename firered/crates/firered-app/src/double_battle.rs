@@ -716,6 +716,8 @@ enum LearnEvent {
 
 pub struct DoubleBattle {
     action_finished: action_finished::Owner,
+    // Real gAbsentBattlerFlags lifecycle: empty entry, no replacement, switch-in.
+    native_absent: [bool;4],
     catalog: std::sync::Arc<Pokedex>,
     future_shots:[Option<DoubleFutureShot>;4],
     studio_cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>,
@@ -1274,10 +1276,12 @@ impl DoubleBattle {
             current_move: None,
             native_move_end: None,
             action_finished: action_finished::Owner::default(),
+            native_absent: [false;4],
             current_move_slot: None,
             lightning_rod_redirected: [false; 4],
             rampage_pp_allowed: false,
         };
+        b.native_absent = std::array::from_fn(|id| {let (side,slot)=battler_at(id);!b.battler(side,slot).alive()});
         if let Some(line) = crate::battle::weather_continues_line(map_weather) { b.messages.push(line.into()); }
         b.refresh_move_info(dex);
         if immediate_entry { b.run_entry_abilities(); }
@@ -3441,10 +3445,15 @@ impl DoubleBattle {
             self.battler_mut(action.side, action.slot).bide_phase += 1;
             self.messages.push(format!("{name} is biding its time!"));
         } else {
+            // Both original release scripts re-enter attackcanceler after
+            // CANCELLER_BIDE advanced its tracker. MULTIPLETURNS still skips
+            // a new obedience roll, but that second entry sets HITMARKER_OBEYS
+            // before clearing charging. StoringEnergy has no second entry.
+            self.native_canceller_obeyed();
             let b = self.battler_mut(action.side, action.slot);
             b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.locked_action=None;b.multiple_turns=false;
             self.messages.push(format!("{name} unleashed its energy!"));
-            if stored == 0 { self.messages.push("But it failed!".into()); }
+            if stored == 0 { self.native_but_it_failed(); }
             else {
                 let target=source.filter(|&(side,slot)|self.battler(side,slot).alive()).or_else(|| {
                     let foes=self.alive_foes(action.side);
@@ -3462,7 +3471,7 @@ impl DoubleBattle {
                         self.strike_with_fixed_damage(dex,chart,action,side,slot,mv,false,
                             Some(stored.saturating_mul(2).min(u16::MAX as u32) as u16));
                     }
-                } else {self.messages.push("But it failed!".into());}
+                } else {self.native_but_it_failed();}
             }
         }
         true
@@ -3633,6 +3642,7 @@ impl DoubleBattle {
     }
 
     fn soundproof_message(&mut self, side: Side, slot: usize, move_name: &str) {
+        self.native_move_target((side,slot));
         let mon = &self.battler(side, slot).mon;
         let name = if side == Side::Enemy { format!("Foe {}", mon.display_name()) }
             else { mon.display_name().to_string() };
@@ -3671,7 +3681,12 @@ impl DoubleBattle {
         }
         if !printed { self.record_last_move(action,None); }
         self.soundproof_message(side, slot, &action.move_name);
+        // Its script reached MoveEnd before the next target's canceler sets
+        // OBEYS. Keep that first pass unavailable rather than borrowing the
+        // eventual successful second pass's mobility result.
+        self.commit_native_move_pass();
         if let Some(&(second_side, second_slot)) = targets.get(1) {
+            self.native_target_pass(action,(second_side,second_slot),mv.type_id);
             if !self.soundproof_blocks(second_side, second_slot, &action.move_name) {
                 return (Some((side, slot)), false);
             }
@@ -3861,11 +3876,10 @@ impl DoubleBattle {
         };
         // Each handoff clears one flag, so re-entry terminates without a
         // fresh order/RNG draw or restarting mobility/obedience/PP gates.
+        // The original swapattackerwithtarget toggles the marker before
+        // returning to the stolen effect. Choice precedes its MoveEnd undo.
+        self.native_snatch_swap();
         self.execute_action_inner(dex, chart, &stolen, true);
-        // Snatch's swapattackerwithtarget is undone by MOVEEND_UPDATE_LAST_MOVES.
-        // For a self-target both ids already name the thief; a selected-target
-        // pass restores the original script attacker. Magic Coat has no swap.
-        if !user_target {self.native_action_actor(action);}
         true
     }
 
@@ -3878,23 +3892,12 @@ impl DoubleBattle {
     }
 
     fn record_choice_move(&mut self,action:&Action,disobedient_move:bool) {
-        if self.native_move_end.is_some() {
-            let chosen=self.current_chosen_move.clone().unwrap_or_else(||action.move_name.clone());
-            self.record_spread_choice_moveend(action.side,action.slot,&chosen,!disobedient_move && self.current_move_obeyed);
-            return;
-        }
+        if self.native_move_end.is_some() { return; }
         let holder=self.battler(action.side,action.slot);
         if holder.mon.held_behavior()==Some("CHOICE_BAND") && !disobedient_move
             && holder.choiced.is_none() && !matches!(action.move_name.as_str(),"STRUGGLE"|"BATON_PASS") {
             self.battler_mut(action.side,action.slot).choiced=Some(action.move_name.clone());
         }
-    }
-
-    /// MOVEEND_CHOICE_MOVE reads the holder from the current attacker, but
-    /// records gChosenMove, which is unchanged by calls or reflections. Its
-    /// final moveset scan also clears a choice the new attacker cannot use.
-    fn record_spread_choice_moveend(&mut self,side:Side,slot:usize,chosen_move:&str,obeyed:bool) {
-        self.record_choice_moveend(side,slot,chosen_move,obeyed,false);
     }
 
     fn record_choice_moveend(&mut self,side:Side,slot:usize,chosen_move:&str,obeyed:bool,failed:bool) {
@@ -3920,11 +3923,9 @@ impl DoubleBattle {
     fn execute_spread_script(
         &mut self,dex:&Pokedex,chart:&TypeChart,original:&Action,replay:bool,
         mut printed:bool,locked_multi:bool,skipped:Option<(Side,usize)>,
-        resolved_target:Option<(Side,usize)>,disobedient_move:bool,
+        resolved_target:Option<(Side,usize)>,_disobedient_move:bool,
     ) {
         let mut action=original.clone();
-        let chosen_move=self.current_chosen_move.clone().unwrap_or_else(||original.move_name.clone());
-        let obeyed=self.current_move_obeyed && !disobedient_move;
         let mut no_attack_string=skipped.is_some();
         let target=skipped.map(|(side,slot)|(side,slot^1))
             .or(resolved_target)
@@ -3937,15 +3938,13 @@ impl DoubleBattle {
         if !replay {
             self.record_last_move(original,Some(original.move_name.clone()));
         }
-        if skipped.is_some() {
-            // The initial Soundproof script already completed its pass
-            // before handing its partner to this owner.
-            self.record_spread_choice_moveend(original.side,original.slot,&chosen_move,obeyed);
-        }
         loop {
             // Each script pass re-enters the target-side canceler. Mobility,
             // obedience and the original move's PP have already been handled.
             loop {
+                if let Some(mv)=dex.move_(&action.move_name) {
+                    self.native_target_pass(&action,action.target_battler(),mv.type_id);
+                }
                 if self.soundproof_blocks(action.target_side,action.target,&action.move_name) {
                     self.prepare_spread_script(dex,original,&mut printed,locked_multi);
                     self.soundproof_message(action.target_side,action.target,&action.move_name);
@@ -3976,7 +3975,7 @@ impl DoubleBattle {
                 self.execute_action_target(dex,chart,&action,true,true,Some(target),true);
                 break;
             }
-            self.record_spread_choice_moveend(action.side,action.slot,&chosen_move,obeyed);
+            self.commit_native_move_pass();
             if no_attack_string {break;}
             no_attack_string=true;
             let partner=action.target^1;
@@ -4177,6 +4176,9 @@ impl DoubleBattle {
                 let targets = self.alive_foes(action.side);
                 let both = dex.move_(&action.move_name).is_some_and(|m| m.target == firered_data::pokedex::TARGET_BOTH);
                 if !both || targets.len() < 2 { return; }
+                self.native_move_target((action.side.other(),targets[0]));
+                self.commit_native_move_pass();
+                self.native_target_pass(action,(action.side.other(),targets[1]),dex.move_(&action.move_name).unwrap().type_id);
                 skipped_first_target = Some((action.side.other(), targets[0]));
                 skipped_first_move = action.move_name.clone();
                 first_script_printed = true;
@@ -4333,6 +4335,9 @@ impl DoubleBattle {
             if dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_PRESENT") {
                 self.start_native_present(dex,chart,action,rebound,first_script_printed||locked_multi);return;
             }
+            if dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_CONVERSION_2") {
+                self.start_native_conversion2(dex,action,rebound,first_script_printed||locked_multi);return;
+            }
             // Record the move as this battler's last used move (gLastMoves).
             self.record_last_move(action,Some(action.move_name.clone()));
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
@@ -4368,6 +4373,9 @@ impl DoubleBattle {
         if rebound && dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_PRESENT") {
             self.start_native_present(dex,chart,action,true,true);return;
         }
+        if rebound && dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_CONVERSION_2") {
+            self.start_native_conversion2(dex,action,true,true);return;
+        }
         let mut mv_opt = dex.move_(&action.move_name).cloned();
         if mv_opt.as_ref().map(|m| m.effect.as_str()) == Some("EFFECT_SECRET_POWER") {
             // SECRET_POWER: the secondary rides the battle terrain (decomp
@@ -4402,7 +4410,7 @@ impl DoubleBattle {
         if move_effect(mv) == firered_data::battle::MoveEffect::FakeOut
             && self.battler(action.side, action.slot).first_turn == 0
         {
-            self.messages.push("But it failed!".into());
+            self.native_but_it_failed();
             return;
         }
         // Cmd_callterrainattack preserves Chosen, gCurrMovePos and the
@@ -4423,7 +4431,7 @@ impl DoubleBattle {
             // is already up (battle_script_commands.c:6427-6442, :6894-6909,
             // :7202-7216, :7990-8005) — only a different weather replaces it.
             if self.weather == w {
-                self.messages.push("But it failed!".into());
+                self.native_missed_failure();
                 return;
             }
             self.queue_move_animation(action, action.side, action.slot, mv);
@@ -4491,7 +4499,7 @@ light!"),
                 self.messages
                     .push(format!("{actor_name} is helping {ally_name}!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -4542,7 +4550,7 @@ light!"),
             } else {
                 let b = self.battler_mut(action.side, action.slot);
                 b.protect_uses = 0;
-                self.messages.push("But it failed!".into());
+                self.native_missed_failure();
             }
             return;
         }
@@ -4560,7 +4568,7 @@ light!"),
                 &mut self.reflect[side]
             };
             if *timer > 0 {
-                self.messages.push("But it failed!".into());
+                self.native_missed_failure();
             } else {
                 *timer = 5;
                 self.queue_move_animation(action, action.side, action.slot, mv);
@@ -4581,7 +4589,7 @@ light!"),
         if let MoveEffect::Safeguard = move_effect(mv) {
             let side = side_index(action.side);
             if self.safeguard[side] > 0 {
-                self.messages.push("But it failed!".into());
+                self.native_missed_failure();
             } else {
                 self.queue_move_animation(action, action.side, action.slot, mv);
                 self.safeguard[side] = 5;
@@ -4596,7 +4604,7 @@ light!"),
         if let MoveEffect::Mist = move_effect(mv) {
             let side = side_index(action.side);
             if self.mist[side] > 0 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 self.queue_move_animation(action, action.side, action.slot, mv);
                 self.mist[side] = 5;
@@ -4654,7 +4662,7 @@ light!"),
                 if electric { b.mud_sport } else { b.water_sport }
             };
             if already {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 self.queue_move_animation(action, action.side, action.slot, mv);
                 let b = self.battler_mut(action.side, action.slot);
@@ -4678,7 +4686,7 @@ light!"),
         if let MoveEffect::Spikes = move_effect(mv) {
             let foe = side_index(action.side.other());
             if self.spikes[foe] >= 3 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 self.spikes[foe] += 1;
                 self.messages.push(
@@ -4698,7 +4706,7 @@ light!"),
         // party index (`gBattlerPartyIndexes[gBattlerTarget ^ 2]`, :6961).
         if let MoveEffect::Roar = move_effect(mv) {
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             // The move's own accuracy roll comes first (100/0 for these two).
@@ -4709,7 +4717,7 @@ light!"),
                 if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                     self.messages
                         .push(format!("{actor_name}'s attack missed!"));
-                    return;
+                    self.native_move_flag(1);return;
                 }
             }
             if abilities::suction_cups(self.battler(foe_side, target).mon.ability.as_deref()) {
@@ -4733,7 +4741,7 @@ light!"),
                 let roll = self.rng.next(256) as u32;
                 let pulled = (roll * (atk_lv as u32 + def_lv as u32) >> 8) + 1;
                 if pulled <= def_lv as u32 / 4 {
-                    self.messages.push("But it failed!".into());
+                    self.native_but_it_failed();
                     return;
                 }
             }
@@ -4741,7 +4749,7 @@ light!"),
             let party_alive = self.side_party_alive(foe_side);
             let needed = self.alive_on(foe_side) + party_alive;
             if needed < 3 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -4757,7 +4765,7 @@ light!"),
         if let MoveEffect::Ingrain = move_effect(mv) {
             let b = self.battler_mut(action.side, action.slot);
             if b.rooted {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 b.rooted = true;
                 self.messages
@@ -4773,7 +4781,7 @@ light!"),
         // the seeder's own HP (ENDTURN_LEECH_SEED, battle_util.c:789-804).
         if let MoveEffect::LeechSeed = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let foe_side = tgt_side;
@@ -4782,8 +4790,8 @@ light!"),
                 // attackcanceler's protected MISS flag survives the script's
                 // substitute jump and wins in Cmd_resultmessage.
                 if target_mon.protected && mv.protect_affected {
-                    let name=target_mon.mon.display_name().to_string();self.messages.push(format!("{name}\nprotected itself!"));
-                } else {self.messages.push("But it failed!".into());}
+                    let name=target_mon.mon.display_name().to_string();self.native_move_flag(1);self.messages.push(format!("{name}\nprotected itself!"));
+                } else {self.native_but_it_failed();}
                 return;
             }
             let hit=if target_mon.protected && mv.protect_affected {false}
@@ -4802,12 +4810,14 @@ light!"),
                 .iter()
                 .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
             if !hit || self.battler(foe_side, target).seeded {
+                self.native_move_flag(1);
                 let name=self.battler(foe_side,target).mon.display_name().to_string();
                 self.messages.push(format!("{name} evaded\nthe attack!"));
                 return;
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             if grass {
+                self.native_move_flag(1);
                 self.messages
                     .push(format!("It doesn't affect\n{dname}…"));
                 return;
@@ -4827,7 +4837,7 @@ light!"),
         // (ENDTURN_YAWN, battle_util.c:1032-1047).
         if let MoveEffect::Yawn = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let foe_side = tgt_side;
@@ -4840,7 +4850,7 @@ light!"),
                 )
             };
             if drowsy || statused {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 self.battler_mut(foe_side, target).yawn = 2;
                 self.messages
@@ -4850,9 +4860,9 @@ light!"),
         }
 
         if let MoveEffect::FutureSight=move_effect(mv) {
-            let Some((side,slot))=self.pick_target(action,mv) else {self.messages.push("But it failed!".into());return;};
+            let Some((side,slot))=self.pick_target(action,mv) else {self.native_but_it_failed();return;};
             let index=battler_index(side,slot);
-            if self.future_shots[index].is_some(){self.messages.push("But it failed!".into());return;}
+            if self.future_shots[index].is_some(){self.native_but_it_failed();return;}
             let a=self.battler(action.side,action.slot);let d=self.battler(side,slot);
             let mut attacker=crate::battle::badge_boosted(&a.mon,action.side==Side::Player,self.badges);attacker.status=Some(a.status);
             let mut defender=crate::battle::badge_boosted(&d.mon,side==Side::Player,self.badges);defender.status=Some(d.status);
@@ -4873,7 +4883,7 @@ light!"),
         if let MoveEffect::Wish = move_effect(mv) {
             let side = side_index(action.side);
             if self.wish[side].is_some() {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 self.wish[side] = Some((2, action.slot));
                 self.messages.push(format!("{actor_name} made a wish!"));
@@ -4891,7 +4901,7 @@ light!"),
                 (b.mon.hp, b.mon.max_hp)
             };
             if hp == max {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let amount = if self.weather == 0 {
@@ -4915,7 +4925,7 @@ light!"),
         // MOVE_TARGET_SELECTED move, so it can steal from either foe.
         if let MoveEffect::PsychUp = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let foe_side = tgt_side;
@@ -4933,7 +4943,7 @@ light!"),
         // a maxed stat fails.
         if let MoveEffect::Swagger = move_effect(mv) {
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -4949,7 +4959,7 @@ light!"),
                 if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                     self.messages
                         .push(format!("{actor_name}'s attack missed!"));
-                    return;
+                    self.native_move_flag(1);return;
                 }
             }
             let flatter = action.move_name == "FLATTER";
@@ -4967,7 +4977,7 @@ light!"),
                 stage >= 6 && b.confusion > 0
             };
             if maxed {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             self.apply_stage(foe_side, target, kind, stages);
@@ -4984,11 +4994,11 @@ light!"),
         // stages; a SUBSTITUTE blocks the drop.
         if let MoveEffect::Memento = move_effect(mv) {
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             if self.has_sub(foe_side, target) {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             self.lower_stage(foe_side, target, StatKind::Attack, -2);
@@ -5007,7 +5017,7 @@ light!"),
         // effect needs a chart override and is still open).
         if let MoveEffect::Foresight = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             self.battler_mut(tgt_side, target).foresight = true;
@@ -5027,11 +5037,11 @@ light!"),
         if let MoveEffect::RolePlay = move_effect(mv) {
             if self.live_action_callbacks && !rebound {
                 if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,false);}
-                else {self.messages.push("But it failed!".into());}
+                else {self.native_but_it_failed();}
                 return;
             }
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let ability = self.battler(foe_side, target).mon.ability.clone();
@@ -5040,7 +5050,7 @@ light!"),
                 Some("NONE") | Some("WONDER_GUARD") | None
             ) == false;
             if !copyable {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -5056,7 +5066,7 @@ light!"),
         // not on the moveset — refuses the move.
         if let MoveEffect::Spite = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let foe_side = tgt_side;
@@ -5077,7 +5087,7 @@ light!"),
                 self.messages
                     .push(format!("{dname}'s {last} lost PP!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -5086,7 +5096,7 @@ light!"),
         // the trainer-battle branch is "But it failed!" — and the doubles
         // engine only ever runs trainer battles.
         if let MoveEffect::Teleport = move_effect(mv) {
-            self.messages.push("But it failed!".into());
+            self.native_but_it_failed();
             return;
         }
 
@@ -5096,7 +5106,7 @@ light!"),
         // any other single-target status move.
         if let MoveEffect::Nightmare = move_effect(mv) {
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -5126,12 +5136,12 @@ light!"),
                 .any(|t| Some(*t) == ghost);
             if user_is_ghost {
                 let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                    self.messages.push("But it failed!".into());
+                    self.native_but_it_failed();
                     return;
                 };
                 let foe_side = tgt_side;
                 if self.battler(foe_side, target).cursed {
-                    self.messages.push("But it failed!".into());
+                    self.native_but_it_failed();
                     return;
                 }
                 let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -5147,7 +5157,7 @@ light!"),
                 (b.mon.hp, b.mon.max_hp)
             };
             if hp <= max / 2 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             self.lower_stage(action.side, action.slot, StatKind::Speed, -1);
@@ -5165,7 +5175,7 @@ light!"),
         if let MoveEffect::Grudge = move_effect(mv) {
             let b = self.battler_mut(action.side, action.slot);
             if b.grudge {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             } else {
                 b.grudge = true;
                 self.messages
@@ -5189,7 +5199,7 @@ light!"),
         // sure to land for the mark's two turns of clock (STATUS3_ALWAYS_HITS).
         if let MoveEffect::LockOn = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             if !self.normal_status_target_lands(action,mv,tgt_side,target) {return;}
@@ -5210,20 +5220,20 @@ light!"),
         // battle that shows up as "can't be switched out".
         if let MoveEffect::MeanLook = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             if self.battler(tgt_side,target).semi_move().is_some() {
-                self.messages.push("But it failed!".into());return;
+                self.native_but_it_failed();return;
             }
             // NO_ACC_CALC checks protection, never rolls ordinary accuracy.
             // Target escape-prevention and substitute guards follow it.
             if self.battler(tgt_side,target).protected && mv.protect_affected {
                 let name=self.battler(tgt_side,target).mon.display_name().to_string();
-                self.messages.push(format!("{name}\nprotected itself!"));return;
+                self.native_move_flag(1);self.messages.push(format!("{name}\nprotected itself!"));return;
             }
             if self.battler(tgt_side,target).trapped || self.battler(tgt_side,target).sub_hp>0 {
-                self.messages.push("But it failed!".into());return;
+                self.native_but_it_failed();return;
             }
             let dname = self
                 .battler(tgt_side, target)
@@ -5242,11 +5252,11 @@ light!"),
         if let MoveEffect::Conversion = move_effect(mv) {
             let first = self.battler(action.side, action.slot).mon.moves.first().cloned();
             let Some((name, _)) = first else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let Some(type_id) = dex.move_(&name).map(|m| m.type_id) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let b = self.battler_mut(action.side, action.slot);
@@ -5260,12 +5270,12 @@ light!"),
         // move — a straight re-run of the move pipeline, like NATURE_POWER.
         if let MoveEffect::MirrorMove = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let last = self.battler(tgt_side, target).last_move.clone();
             let Some(last) = last else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             self.battler_mut(action.side, action.slot).last_printed_move = Some(last.clone());
@@ -5287,12 +5297,12 @@ light!"),
         // TRICK (Cmd_tryswapitems): the two battlers trade held items.
         if let MoveEffect::Trick = move_effect(mv) {
             let Some((tgt_side,target))=self.pick_target(action,mv) else {
-                self.messages.push("But it failed!".into());return;
+                self.native_but_it_failed();return;
             };
             if !self.normal_status_target_lands(action,mv,tgt_side,target) {return;}
             // Even a tower/opponent failure occurs after accuracycheck.
             if !self.trick_allowed || action.side==Side::Enemy {
-                self.messages.push("But it failed!".into());return;
+                self.native_but_it_failed();return;
             }
             let foe_side = tgt_side;
             let (mine, theirs) = {
@@ -5303,7 +5313,7 @@ light!"),
             let check=firered_data::battle::trick_item_check(&self.battler(action.side,action.slot).mon,&self.battler(foe_side,target).mon);
             match check {
                 firered_data::battle::TrickItemCheck::Failed => {
-                    self.messages.push("But it failed!".into());return;
+                    self.native_but_it_failed();return;
                 }
                 firered_data::battle::TrickItemCheck::StickyHold => {
                     let mon=self.battler(foe_side,target).mon.display_name();
@@ -5330,7 +5340,7 @@ light!"),
                 (b.mon.hp, b.mon.max_hp)
             };
             if hp <= max / 2 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let b = self.battler_mut(action.side, action.slot);
@@ -5345,7 +5355,7 @@ light!"),
         // average of their HP.
         if let MoveEffect::PainSplit = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let foe_side = tgt_side;
@@ -5372,7 +5382,7 @@ light!"),
         if let MoveEffect::Stockpile = move_effect(mv) {
             let b = self.battler_mut(action.side, action.slot);
             if b.stockpile >= 3 {
-                self.messages.push("But it failed!".into());
+                self.native_missed_failure();
             } else {
                 b.stockpile += 1;
                 let n = b.stockpile;
@@ -5413,7 +5423,7 @@ light!"),
             if passed {
                 self.messages.push("The baton was passed!".into());
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -5441,7 +5451,7 @@ light!"),
             if sung {
                 self.messages.push("All hearing POKéMON will faint in three turns!".into());
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -5462,7 +5472,7 @@ light!"),
                 b.toxic = 0;
                 self.messages.push(format!("{actor_name} became healthy!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -5471,7 +5481,7 @@ light!"),
         // one DEFENSE stage, through the usual MIST / SUBSTITUTE gates.
         if let MoveEffect::MultiDrop { a, b } = move_effect(mv) {
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             self.lower_stage(foe_side, target, a, -1);
@@ -5485,11 +5495,11 @@ light!"),
         if let MoveEffect::SkillSwap = move_effect(mv) {
             if self.live_action_callbacks && !rebound {
                 if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,true);}
-                else {self.messages.push("But it failed!".into());}
+                else {self.native_but_it_failed();}
                 return;
             }
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let (mine, theirs) = {
@@ -5501,7 +5511,7 @@ light!"),
                 ab.as_deref() == Some("WONDER_GUARD")
             };
             if (matches!(mine.as_deref(),None|Some("NONE")) && matches!(theirs.as_deref(),None|Some("NONE"))) || blocked(&mine) || blocked(&theirs) {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
@@ -5520,7 +5530,7 @@ light!"),
                 (b.last_consumed.clone(), b.mon.held_item.clone())
             };
             if ate.is_none() || held.is_some() {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let eaten = ate.clone().unwrap_or_default();
@@ -5557,7 +5567,7 @@ light!"),
         // copied move's full base PP permanently (Cmd_copymovepermanently).
         if let MoveEffect::Mimic = move_effect(mv) {
             let Some(target) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let (t_side, t_slot) = target;
@@ -5575,7 +5585,7 @@ light!"),
                     else { !firered_data::battle::mimic_forbidden(name) }
             });
             let Some(copy) = copy else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             let base_pp = dex.move_(&copy).unwrap().pp;
@@ -5593,7 +5603,7 @@ light!"),
                 .iter()
                 .any(|(n, _)| *n == copy);
             if knows || slot.is_none() {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let slot = slot.unwrap();
@@ -5630,7 +5640,7 @@ light!"),
                 StatusCondition::Sleep(_)
             );
             if !asleep {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let own: Vec<(String, u8)> = self
@@ -5651,7 +5661,7 @@ light!"),
                 })
                 .collect();
             if usable.is_empty() {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let mut slot = (self.rng.next(4) & 3) as usize;
@@ -5684,7 +5694,7 @@ light!"),
         if let MoveEffect::Assist = move_effect(mv) {
             let pool = self.assist_pool(action.side, action.slot);
             if pool.is_empty() {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let n = pool.len() as u32;
@@ -5832,32 +5842,12 @@ light!"),
                         .unwrap_or(0);
                     let b = self.battler_mut(action.side, action.slot);
                     if b.mon.type_ids.contains(&t) {
-                        self.messages.push("But it failed!".into());
+                        self.native_but_it_failed();
                     } else {
                         b.mon.type_ids = vec![t];
                         self.messages
                             .push(format!("{actor_name} changed its type!"));
                     }
-                }
-                // EFFECT_CONVERSION_2: the user becomes a random type that
-                // resists the last type that hit it (decomp
-                // Cmd_settypetorandomresistance).
-                "EFFECT_CONVERSION_2" => {
-                    use crate::conversion2::{Input,LastLanded};
-                    let receiver=self.battler(action.side,action.slot);
-                    let last_landed=match receiver.last_hit_move.as_deref() {
-                        None|Some("NONE"|"MOVE_NONE")=>LastLanded::None,
-                        Some("UNAVAILABLE"|"MOVE_UNAVAILABLE")=>LastLanded::Unavailable,
-                        Some(name)=>LastLanded::Move {two_turn:dex.move_(name).is_some_and(|mv|crate::conversion2::is_two_turn(&mv.effect))},
-                    };
-                    let source_multiple_turns=receiver.last_hit_by.is_some_and(|(side,slot)|self.battler(side,slot).multiple_turns);
-                    let first=receiver.mon.type_ids.first().copied().unwrap_or(0);
-                    let input=Input {last_landed,last_hit_by_type:u16::from(receiver.last_hit_type.unwrap_or(0)),
-                        source_multiple_turns,types:[first,receiver.mon.type_ids.get(1).copied().unwrap_or(first)]};
-                    if let Some(t)=crate::conversion2::resolve(input,||self.rng.next(65536) as u16) {
-                        self.battler_mut(action.side,action.slot).mon.type_ids=vec![t];
-                        self.messages.push(format!("{actor_name} changed its type!"));
-                    }else {self.messages.push("But it failed!".into());}
                 }
                 "EFFECT_CHARGE" => {
                     // Cmd_setcharge: the two-turn timer is re-armed and the ROM
@@ -5876,7 +5866,7 @@ light!"),
                         self.messages
                             .push(format!("{actor_name} sealed the opponent's move(s)!"));
                     } else {
-                        self.messages.push("But it failed!".into());
+                        self.native_but_it_failed();
                     }
                 }
                 // EFFECT_REST: full heal + sleep two turns (Gen3 Rest;
@@ -5930,7 +5920,7 @@ light!"),
                         MoveEffect::FocusEnergy => {
                             let b = self.battler_mut(action.side, action.slot);
                             if b.focus_energy {
-                                self.messages.push("But it failed!".into());
+                                self.native_but_it_failed();
                             } else {
                                 b.focus_energy = true;
                                 self.messages.push(format!(
@@ -6004,7 +5994,7 @@ light!"),
             };
             let foe_side = tgt_side;
             if self.battler(foe_side, target).transformed {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let (t_mon, t_stages) = {
@@ -6031,16 +6021,16 @@ light!"),
             let foe_side = tgt_side;
             if self.battler(foe_side,target).protected && mv.protect_affected {
                 let name=self.battler(foe_side,target).mon.display_name().to_string();
-                self.messages.push(format!("{name}\nprotected itself!"));return;
+                self.native_move_flag(1);self.messages.push(format!("{name}\nprotected itself!"));return;
             }
             if !self.sure_hit(action,foe_side,target) {
                 if self.battler(foe_side,target).semi_move().is_some() {
-                    self.messages.push(format!("{actor_name}'s\nattack missed!"));return;
+                    self.native_move_flag(0x21);self.messages.push(format!("{actor_name}'s\nattack missed!"));return;
                 }
                 let actor=self.battler(action.side,action.slot);let defender=self.battler(foe_side,target);
                 let chance=firered_data::battle::normal_status_accuracy(&actor.mon,actor.stages.accuracy,
                     &defender.mon,defender.stages.evasion,defender.foresight,self.eff_weather());
-                if !move_hits(chance,self.rng.next(100)) {self.messages.push(format!("{actor_name}'s\nattack missed!"));return;}
+                if !move_hits(chance,self.rng.next(100)) {self.native_move_flag(0x21);self.messages.push(format!("{actor_name}'s\nattack missed!"));return;}
             }
             let (a_gender, t_gender) = (
                 self.battler(action.side, action.slot).mon.female,
@@ -6059,7 +6049,7 @@ light!"),
                 self.messages
                     .push(format!("{dname}\nfell in love!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -6076,11 +6066,11 @@ light!"),
             let took = if special { took.took_spec } else { took.took_phys };
             let reflects = took.saturating_mul(2);
             if reflects == 0 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             }
             let Some((tgt_side, target)) = self.counter_target(action) else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return;
             };
             self.strike_with_fixed_damage(dex, chart, action, tgt_side, target, mv, false,
@@ -6136,8 +6126,10 @@ light!"),
             }
             for (foe_side, target) in reach {
                 if skipped_first_target == Some((foe_side, target)) && skipped_first_move == action.move_name { continue; }
+                self.native_target_pass(action,(foe_side,target),mv.type_id);
                 if self.soundproof_blocks(foe_side, target, &action.move_name) {
-                    self.soundproof_message(foe_side, target, &action.move_name); continue;
+                    self.soundproof_message(foe_side, target, &action.move_name);
+                    self.commit_native_move_pass();continue;
                 }
                 let def_name = self
                     .battler(foe_side, target)
@@ -6145,22 +6137,26 @@ light!"),
                     .display_name()
                     .to_string();
                 if !self.battler(foe_side, target).alive() {
-                    continue;
+                    self.native_skip_move_pass(false);continue;
                 }
                 if self.battler(foe_side,target).protected && mv.protect_affected {
-                    self.messages.push(format!("{def_name} protected itself!"));
-                    continue;
+                    self.native_move_flag(1);self.messages.push(format!("{def_name} protected itself!"));
+                    self.commit_native_move_pass();continue;
                 }
                 // SAFEGUARD covers the whole target side (both actives).
                 if self.safeguarded(foe_side) {
                     self.messages
                         .push(format!("{def_name}'s party is protected by SAFEGUARD!"));
-                    continue;
+                    // BattleScript_SafeguardProtected ends with end2 rather
+                    // than MoveEnd; Teeter Dance loops without that page.
+                    let end2=mv.target & (TARGET_BOTH|TARGET_FOES_AND_ALLY)==0;
+                    self.native_skip_move_pass(end2);continue;
                 }
                 if self.has_sub(foe_side, target) {
+                    self.native_move_flag(0x20);
                     self.messages
                         .push(format!("{def_name}'s SUBSTITUTE blocked the status!"));
-                    continue;
+                    self.commit_native_move_pass();continue;
                 }
                 // The move's own accuracy roll, per target (the ROM re-runs
                 // the whole effect script for each one — TEETER_DANCE's
@@ -6170,12 +6166,13 @@ light!"),
                     let d = self.battler(foe_side, target);
                     let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
                     if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
+                        self.native_move_flag(0x21);
                         self.messages
                             .push(format!("{actor_name}'s attack missed!"));
-                        continue;
+                        self.commit_native_move_pass();continue;
                     }
                 }
-                let (immune, powder_block, statused) = {
+                let (immune, type_immune, powder_block, statused, same_status) = {
                     let d = self.battler(foe_side, target);
                     let powder = matches!(
                         action.move_name.as_str(),
@@ -6205,17 +6202,26 @@ light!"),
                     } else {
                         !matches!(d.status, StatusCondition::None)
                     };
-                    (immune || chart_zero, powder && is_grass, statused)
+                    let type_immune=firered_data::battle::status_immune(dex,None,&d.mon.type_ids,st) || chart_zero;
+                    let same_status=match st {
+                        StatusCondition::Poison=>matches!(d.status,StatusCondition::Poison),
+                        StatusCondition::Sleep(_)=>matches!(d.status,StatusCondition::Sleep(_)),
+                        StatusCondition::Confusion(_)=>d.confusion>0,
+                        _=>d.status==st,
+                    };
+                    (immune || chart_zero, type_immune, powder && is_grass, statused,same_status)
                 };
                 if immune || powder_block {
+                    if type_immune || powder_block {self.native_move_flag(8);}
                     self.messages
                         .push(format!("It doesn't affect {def_name}..."));
-                    continue;
+                    self.commit_native_move_pass();continue;
                 }
                 if statused {
+                    if !same_status {self.native_move_flag(0x20);}
                     self.messages
                         .push(format!("But it failed! {def_name} is already statused!"));
-                    continue;
+                    self.commit_native_move_pass();continue;
                 }
                 self.queue_move_animation(action,foe_side,target,mv);
                 let st = match st {
@@ -6234,7 +6240,7 @@ light!"),
                     b.confusion = turns;
                     self.messages
                         .push(format!("{def_name} became confused!"));
-                    continue;
+                    self.commit_native_move_pass();continue;
                 }
                 let b = self.battler_mut(foe_side, target);
                 b.status = st.clone();
@@ -6254,6 +6260,7 @@ light!"),
                         &st,
                     );
                 }
+                self.commit_native_move_pass();
             }
             return;
         }
@@ -6268,7 +6275,7 @@ light!"),
                 self.messages
                     .push(format!("{name} shrouded itself in SNATCH!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -6282,7 +6289,7 @@ light!"),
                 self.messages
                     .push(format!("{name} shrouded itself in MAGIC_COAT!"));
             } else {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
             }
             return;
         }
@@ -6421,13 +6428,16 @@ light!"),
                 }
                 for (t_side, target) in targets {
                     if skipped_first_target == Some((t_side, target)) && skipped_first_move == action.move_name { continue; }
+                    self.native_target_pass(action,(t_side,target),mv.type_id);
                     if self.soundproof_blocks(t_side, target, &action.move_name) {
-                        self.soundproof_message(t_side, target, &action.move_name); continue;
+                        self.soundproof_message(t_side, target, &action.move_name);
+                        self.commit_native_move_pass();continue;
                     }
                     let defender = self.battler(t_side, target);
                     if defender.protected && mv.protect_affected {
-                        self.messages.push(format!("{} protected itself!", defender.mon.display_name()));
-                        continue;
+                        let caption=format!("{} protected itself!", defender.mon.display_name());
+                        self.native_accuracy_missed((t_side,target),1);self.messages.push(caption);
+                        self.commit_native_move_pass();continue;
                     }
                     let actor = self.battler(action.side, action.slot);
                     let sure_hit = defender.always_hit > 0
@@ -6437,8 +6447,8 @@ light!"),
                         mv.accuracy, is_physical_type(mv));
                     let semi_hidden = defender.semi_move().is_some();
                     if !sure_hit && (!move_hits(chance, self.rng.next(100)) || semi_hidden) {
-                        self.messages.push(format!("{actor_name}'s attack missed!"));
-                        continue;
+                        self.native_accuracy_missed((t_side,target),1);self.messages.push(format!("{actor_name}'s attack missed!"));
+                        self.commit_native_move_pass();continue;
                     }
                     let checkpoint = self.animation_checkpoint();
                     let before = self.battler(t_side,target).stages;
@@ -6448,6 +6458,7 @@ light!"),
                     if self.battler(t_side,target).stages != before {
                         self.queue_move_animation_at(action,t_side,target,mv,checkpoint);
                     }
+                    self.commit_native_move_pass();
                 }
                 return;
             }
@@ -6517,6 +6528,7 @@ light!"),
         };
         let next = (*stage_mut + delta).clamp(-6, 6);
         if next == *stage_mut {
+            self.native_move_flag(1);
             self.messages.push("But it failed!".into());
             return;
         }
@@ -6588,7 +6600,7 @@ light!"),
                     .filter(|&i| self.player_bench_candidate(i))
                     .collect();
                 if candidates.is_empty() {
-                    self.messages.push("But it failed!".into());
+                    self.native_but_it_failed();
                     return;
                 }
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
@@ -6608,7 +6620,7 @@ light!"),
                     .filter(|&i| self.enemy_bench[i].hp > 0 && !self.enemy_bench[i].is_egg)
                     .collect();
                 if candidates.is_empty() {
-                    self.messages.push("But it failed!".into());
+                    self.native_but_it_failed();
                     return;
                 }
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
@@ -7087,6 +7099,12 @@ light!"),
     /// move aimed at the *other* side's business — `gBattlerTarget` stands
     /// as the controller emitted it (battle_controller_player.c:339-346).
     fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
+        let target=self.pick_target_inner(action,mv);
+        if let Some(target)=target {self.native_move_target(target);}
+        target
+    }
+
+    fn pick_target_inner(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
         if let Some((side, slot)) = self.obedience_random_target {
             return self.battler(side, slot).alive().then_some((side, slot));
         }
@@ -7378,6 +7396,7 @@ light!"),
     /// HitFromAtkAnimation applies seteffectwithchance before tryfaintmon and
     /// move-end contact/item hooks. Roll before SetMoveEffect's rejection gates.
     fn record_faint_visual(&mut self,side:Side,slot:usize) {
+        self.native_move_fainted(side,slot);
         if let Some(capture)=&mut self.faint_visual_capture {capture.push((self.messages.len().saturating_sub(1),battler_index(side,slot)));}
     }
 
@@ -7528,6 +7547,7 @@ light!"),
         reflected_damage: Option<u16>,
     ) -> bool {
         use firered_data::battle::{MoveEffect, move_effect};
+        self.native_target_pass(action,(def_side,target_slot),mv.type_id);
         if self.live_action_callbacks
             && !matches!(move_effect(mv),MoveEffect::MultiHit {..}|MoveEffect::MultiHitStatus {..}|MoveEffect::Explosion)
             && mv.target & (firered_data::pokedex::TARGET_BOTH|firered_data::pokedex::TARGET_FOES_AND_ALLY)==0 {
@@ -7549,8 +7569,10 @@ light!"),
         }
         let mut bell_record=0;
         if !matches!(move_effect(mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. }) {
-            return self.strike_once(dex, chart, action, def_side, target_slot, mv,
+            let hit=self.strike_once(dex, chart, action, def_side, target_slot, mv,
                 spread_half, reflected_damage, false, None, &mut bell_record);
+            self.commit_native_move_pass();
+            return hit;
         }
         let triple_kick = mv.effect == "EFFECT_TRIPLE_KICK";
         let started_asleep = matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_));
@@ -7609,6 +7631,7 @@ light!"),
                 }
             }
         }
+        self.commit_native_move_pass();
         landed > 0
     }
 
@@ -7694,7 +7717,7 @@ light!"),
         if effect == MoveEffect::Endeavor
             && self.battler(def_side, target_slot).mon.hp <= self.battler(action.side, action.slot).mon.hp
         {
-            self.messages.push("But it failed!".into());
+            self.native_but_it_failed();
             return None;
         }
         let mut fixed_damage = reflected_damage.or_else(|| match effect {
@@ -7713,6 +7736,7 @@ light!"),
         // unprotected partner (the ROM re-runs the whole hit script per
         // target and each one checks its own shield).
         if self.battler(foe_side, target_slot).protected && mv.protect_affected {
+            self.native_accuracy_missed((foe_side,target_slot),1);
             self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
             if matches!(effect, MoveEffect::Rollout | MoveEffect::Rampage) { self.cancel_multi_turn(action.side, action.slot); }
             let dname = self
@@ -7732,6 +7756,7 @@ light!"),
             (None,_)=>1,
         };
         if semi_mult==0 && !self.sure_hit(action,foe_side,target_slot) {
+            self.native_accuracy_missed((foe_side,target_slot),1);
             self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
             self.messages.push(format!("{}'s attack missed!",self.battler(action.side,action.slot).mon.display_name()));return None;
         }
@@ -7781,12 +7806,13 @@ light!"),
         if let MoveEffect::SpitUp = effect {
             let count = self.battler(action.side, action.slot).stockpile;
             if count == 0 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return None;
             }
             mv_use.power = (mv_use.power.saturating_mul(count)).min(255);
             self.battler_mut(action.side, action.slot).stockpile = 0;
         }
+        self.native_move_type(mv_use.type_id);
         let dynamic_power = match effect {
             MoveEffect::Rollout => {
                 let actor = self.battler(action.side, action.slot);
@@ -7833,7 +7859,7 @@ light!"),
                 StatusCondition::Sleep(_)
             );
             if !asleep || self.battler(foe_side,target_slot).sub_hp>0 {
-                self.messages.push("But it failed!".into());
+                self.native_but_it_failed();
                 return None;
             }
         }
@@ -7854,6 +7880,8 @@ light!"),
         // Psywave still rolls its number before reporting those flags.
         let typecalc_after_accuracy = fixed_damage.is_some() || multi_hit || effect == MoveEffect::Rampage;
         if wonder_guard_blocked && !typecalc_after_accuracy {
+            self.native_move_flag(1);
+            self.native_clear_incoming((foe_side,target_slot));
             let name = if foe_side == Side::Enemy { format!("Foe {}", defender.display_name()) }
                 else { defender.display_name().to_string() };
             if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
@@ -7872,6 +7900,8 @@ light!"),
                 && Some(mv_use.type_id) == ground;
             if floating && !multi_hit {
                 let dname = d.mon.display_name().to_string();
+                self.native_move_flag(9);
+                if fixed_damage.is_none() {self.native_clear_incoming((foe_side,target_slot));}
                 self.messages
                     .push(format!("It doesn't affect {dname}..."));
                 return None;
@@ -8036,6 +8066,7 @@ light!"),
             eff
         };
         if eff == 0 && !typecalc_after_accuracy {
+            self.native_move_flag(8);
             if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
             self.messages.push(format!("It doesn't affect {def_name}..."));
             return None;
@@ -8077,6 +8108,7 @@ light!"),
         let always = mv.effect == "EFFECT_ALWAYS_HIT"
             || self.sure_hit(action,foe_side,target_slot);
         if effect != MoveEffect::Ohko && !skip_accuracy && !always && !move_hits(acc, self.rng.next(100)) {
+            self.native_accuracy_missed((foe_side,target_slot),1);
             self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
@@ -8103,10 +8135,12 @@ light!"),
         }
         if (fixed_damage.is_some() && effect != MoveEffect::Psywave) || multi_hit {
             if eff == 0 {
+                self.native_move_flag(8);
                 self.messages.push(format!("It doesn't affect {def_name}..."));
                 return None;
             }
             if wonder_guard_blocked {
+                self.native_move_flag(1);
                 let name = if foe_side == Side::Enemy { format!("Foe {def_name}") }
                     else { def_name.clone() };
                 self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
@@ -8133,12 +8167,14 @@ light!"),
             // typecalc only sets flags: Psywave still rolls before the
             // script reports immunity/Wonder Guard, after successful accuracy.
             if wonder_guard_blocked {
+                self.native_move_flag(1);
                 let name = if foe_side == Side::Enemy { format!("Foe {def_name}") }
                     else { def_name.clone() };
                 self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
                 return None;
             }
             if eff == 0 {
+                self.native_move_flag(8);
                 self.messages.push(format!("It doesn't affect {def_name}..."));
                 return None;
             }
@@ -8250,6 +8286,8 @@ light!"),
             && self.battler(foe_side, target_slot).mon.held_behavior() == Some("FOCUS_BAND")
             && self.rng.next(100) < 10;
         if rampage_no_effect {
+            self.native_move_flag(if eff==0 {8}else{1});
+            if wonder_guard_blocked {self.native_clear_incoming((foe_side,target_slot));}
             self.messages.push(if wonder_guard_blocked {
                 let name = if foe_side == Side::Enemy {format!("Foe {def_name}")} else {def_name.clone()};
                 format!("{name} avoided\ndamage with WONDER GUARD!")
@@ -8341,11 +8379,6 @@ light!"),
         {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = d.mon.hp.saturating_sub(if mv.effect=="EFFECT_PRESENT" {dmg.min(u32::from(u16::MAX)) as u16}else{dmg as u16});
-            d.last_hit_type = Some(mv_use.type_id);
-            // MOVEEND_MOVEKEYS (:4261-4281): the target remembers what just
-            // landed on it and who threw it.
-            d.last_hit_move = Some(mv.name.clone());
-            d.last_hit_by = Some((action.side, action.slot));
             ko = d.mon.hp == 0;
         }
         // ENDURE (Cmd_setprotectlike's B_MSG_BRACED_ITSELF): the braced
@@ -8823,7 +8856,7 @@ light!"),
                 Side::Player => {
                     let next = (0..self.player_party.len()).find(|&i|
                         self.player_bench_candidate(i));
-                    let Some(i) = next else { continue };
+                    let Some(i) = next else { self.native_absent[battler_index(side,slot)]=true;continue };
                     let mon = self.player_party[i].clone();
                     let name = mon.display_name().to_string();
                     self.slot_party_index[slot] = i;
@@ -8834,7 +8867,7 @@ light!"),
                 },
                 Side::Enemy => {
                     let next = self.enemy_bench.iter().position(|m| m.hp > 0 && !m.is_egg);
-                    let Some(i) = next else { continue };
+                    let Some(i) = next else { self.native_absent[battler_index(side,slot)]=true;continue };
                     let mon = self.enemy_bench.remove(i);
                     let name = mon.display_name().to_string();
                     self.install_battler(Side::Enemy,slot,DoubleBattler::switch_in(mon),false);
@@ -8867,10 +8900,10 @@ light!"),
                     self.bench_t=0;self.cursor=0;self.bench_msg=None;self.required_action_cursor=None;self.required_refusal=false;self.phase=DPhase::Resolve;
                     return;
                 }
-                self.pending_replacements[id]=false;continue;
+                self.pending_replacements[id]=false;self.native_absent[id]=true;continue;
             }
             self.pending_replacements[id]=false;
-            let Some(i)=self.enemy_bench.iter().position(|m|m.hp>0 && !m.is_egg) else {continue;};
+            let Some(i)=self.enemy_bench.iter().position(|m|m.hp>0 && !m.is_egg) else {self.native_absent[id]=true;continue;};
             let mon=self.enemy_bench.remove(i);let name=mon.display_name().to_string();
             self.install_battler(side,slot,DoubleBattler::switch_in(mon),false);
             self.enemy[slot].truant_late_entry=true;
@@ -9984,22 +10017,22 @@ light!"),
     /// Normal-type, 100-accuracy calculation is shared with the singles port.
     fn normal_status_target_lands(&mut self,action:&Action,mv:&MoveData,side:Side,slot:usize)->bool {
         let defender=self.battler(side,slot);
-        if defender.sub_hp>0 {self.messages.push("But it failed!".into());return false;}
+        if defender.sub_hp>0 {self.native_but_it_failed();return false;}
         if defender.protected && mv.protect_affected {
             let name=defender.mon.display_name().to_string();
-            self.messages.push(format!("{name}\nprotected itself!"));return false;
+            self.native_accuracy_missed((side,slot),1);self.messages.push(format!("{name}\nprotected itself!"));return false;
         }
         if self.sure_hit(action,side,slot) {return true;}
         if defender.semi_move().is_some() {
             let actor=self.battler(action.side,action.slot).mon.display_name().to_string();
-            self.messages.push(format!("{actor}'s\nattack missed!"));return false;
+            self.native_accuracy_missed((side,slot),0x21);self.messages.push(format!("{actor}'s\nattack missed!"));return false;
         }
         let actor=self.battler(action.side,action.slot);
         let chance=firered_data::battle::normal_status_accuracy(&actor.mon,actor.stages.accuracy,
             &defender.mon,defender.stages.evasion,defender.foresight,self.eff_weather());
         let name=actor.mon.display_name().to_string();
         if !move_hits(chance,self.rng.next(100)) {
-            self.messages.push(format!("{name}'s\nattack missed!"));return false;
+            self.native_accuracy_missed((side,slot),0x21);self.messages.push(format!("{name}'s\nattack missed!"));return false;
         }
         true
     }
@@ -10013,6 +10046,7 @@ light!"),
     /// BATON PASS keeps incoming marks and refreshes opposing targets only.
     fn install_battler(&mut self,side:Side,slot:usize,mut incoming:DoubleBattler,baton:bool)->DoubleBattler {
         self.native_action_replaced(side,slot);
+        self.native_absent[battler_index(side,slot)]=false;
         self.faint_hidden[battler_index(side,slot)]=false;
         if baton {
             let outgoing=self.battler(side,slot);
@@ -14689,7 +14723,7 @@ impl DoubleBattle {
                             let (stat,delta)=boost.changes[0];let a=&boost.action;self.apply_stage(a.side,a.slot,stat,delta);self.messages.pop().expect("single stat caption");boost.cursor=1;
                             boost.caption=format!("{}'s {}\n{}rose!",self.prefixed_battler_name(a.side,a.slot),Self::boost_stat_label(stat),if delta==2 {"sharply "}else{""});
                         }
-                        if boost.failed {page.anim=None;if curl {page.phase=DoubleStrikePhase::BoostCaptionRegister;}else{page.utility_failed_wait=32;page.phase=DoubleStrikePhase::UtilityFailurePause;}}
+                        if boost.failed {self.native_move_flag(1);page.anim=None;if curl {page.phase=DoubleStrikePhase::BoostCaptionRegister;}else{page.utility_failed_wait=32;page.phase=DoubleStrikePhase::UtilityFailurePause;}}
                         else {let a=&boost.action;page.move_substitute=self.battler(a.side,a.slot).sub_hp>0;
                             if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
                             else {page.phase=DoubleStrikePhase::UtilityAnimation;}}
@@ -19635,7 +19669,7 @@ mod tests344 {
     }
 
     /// IMPRISON: a move shared with the imprisoner's moveset is barred
-    /// (decomp GetImprisonedMovesCount), and leaves no last_move.
+    /// (decomp GetImprisonedMovesCount). Its unobeyed MoveEnd records UNAVAILABLE.
     #[test]
     fn imprison_bars_shared_move() {
         let d = dex();
@@ -19652,8 +19686,8 @@ mod tests344 {
             .iter()
             .any(|m| m.contains("can't use the sealed TACKLE!")));
         assert_eq!(
-            b.enemy[0].last_move, None,
-            "sealed move leaves no last_move"
+            b.enemy[0].last_move.as_deref(), Some("UNAVAILABLE"),
+            "the cancelled action's MoveEnd keeps UNAVAILABLE distinct from NONE"
         );
     }
 
@@ -29462,7 +29496,8 @@ mod tests_deferred_double_faints {
         b.enemy[0].mon.moves = vec![("GROWL".into(), 40)];
         let mut growl = assist_action(Side::Enemy); growl.move_name = "GROWL".into();
         b.execute_action(&d, &c, &growl);
-        assert!(b.enemy[0].last_move.is_none(), "blocked move is not gLastMoves");
+        assert_eq!(b.enemy[0].last_move.as_deref(), Some("UNAVAILABLE"),
+            "the pre-obedience Soundproof pass records UNAVAILABLE in gLastMoves");
         assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("GROWL"));
         b.enemy[0].status = StatusCondition::Sleep(3);
         b.execute_action(&d, &c, &growl);

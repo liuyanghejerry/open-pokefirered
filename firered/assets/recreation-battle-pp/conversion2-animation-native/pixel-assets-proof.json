@@ -1,0 +1,149 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_png": "graphics/battle_anims/sprites/conversion.png",
+  "original_png_sha256": "bb49d3c12ed23e87cafec76a1104a4e581f612cba07e8b945dce04a4998555af",
+  "width": 8,
+  "height": 32,
+  "imported_tag": "ANIM_TAG_CONVERSION",
+  "tag_offset": 59648,
+  "tiles": 4,
+  "palette": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      255,
+      255,
+      255
+    ],
+    [
+      222,
+      222,
+      230
+    ],
+    [
+      189,
+      189,
+      205
+    ],
+    [
+      156,
+      156,
+      189
+    ],
+    [
+      123,
+      123,
+      164
+    ],
+    [
+      98,
+      98,
+      148
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "indexed_pixels": 256,
+  "all_indices_equal": true,
+  "all_palette_colors_equal": true,
+  "imported_tile_sha256": "065229206586447da1951b482e89dab8df776da203d2996f58fabaebf2e2e32c",
+  "template": {
+    "tag": "ANIM_TAG_CONVERSION",
+    "w": 8,
+    "h": 8,
+    "blend": true,
+    "variants": [
+      [
+        {
+          "off": 0,
+          "dur": 5,
+          "hf": false,
+          "vf": false
+        },
+        {
+          "off": 1,
+          "dur": 5,
+          "hf": false,
+          "vf": false
+        },
+        {
+          "off": 2,
+          "dur": 5,
+          "hf": false,
+          "vf": false
+        },
+        {
+          "off": 3,
+          "dur": 5,
+          "hf": false,
+          "vf": false
+        }
+      ]
+    ],
+    "loop": false,
+    "affine": {
+      "table": "sConversionAffineAnimTable",
+      "variants": [
+        [
+          {
+            "op": "frame",
+            "x": 512,
+            "y": 512,
+            "rot": 0,
+            "dur": 0
+          },
+          {
+            "op": "end"
+          }
+        ]
+      ]
+    }
+  },
+  "not_claimed": "No current runtime sprite/image/affine/callback or final framebuffer proof is inferred from equal assets."
+}

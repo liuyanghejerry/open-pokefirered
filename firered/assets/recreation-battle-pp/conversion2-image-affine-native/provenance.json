@@ -1,0 +1,345 @@
+{
+  "fixture": "conversion2-native-animation-image-affine-oracle-001",
+  "pinned_revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "independence": "Native expected states are generated solely by literal original C under declared host leaves. No Rust expectations, Cargo, repo edits, game/save/ROM writes or network.",
+  "trace": {
+    "rows": 4200,
+    "cases": 8,
+    "sha256": "a5641c67f71a9fb8b8953be151298dc23de07889793e2b374219ef721993ada0"
+  },
+  "functions": {
+    "AnimConversion2": {
+      "path": "src/battle_anim_effects_1.c",
+      "line": 4920,
+      "sha256": "b1a80a12c000715f3724e161b883266624bf146cc3d2611ba70ec037fa35e6f6"
+    },
+    "AnimConversion2_Step": {
+      "path": "src/battle_anim_effects_1.c",
+      "line": 4928,
+      "sha256": "19474418e8aa0ef04abfbbea43c27696b9822c982393fc6bff1367b96fed9d9c"
+    },
+    "AnimTask_Conversion2AlphaBlend": {
+      "path": "src/battle_anim_effects_1.c",
+      "line": 4945,
+      "sha256": "3b00ceb735f39459d185ad549560c8036e19bf313aa24fb51a74ce04600a0ca7"
+    },
+    "SetAnimSpriteInitialXOffset": {
+      "path": "src/battle_anim_mons.c",
+      "line": 735,
+      "sha256": "fcef91ebfd66103b8d9f4f5ac01cd7f4df63af5d1122c61377540640d59d3caf"
+    },
+    "InitSpritePosToAnimTarget": {
+      "path": "src/battle_anim_mons.c",
+      "line": 792,
+      "sha256": "3c78faf0d0483bb2bb46819938108c855ef2db09139b56b1b8c0da1bedf13bf7"
+    },
+    "InitAnimLinearTranslation": {
+      "path": "src/battle_anim_mons.c",
+      "line": 988,
+      "sha256": "1efe6ae4c25bb4b422f0abadc90532bad9f2c374c40c9fe33f58392664b68f40"
+    },
+    "StartAnimLinearTranslation": {
+      "path": "src/battle_anim_mons.c",
+      "line": 1016,
+      "sha256": "f0700f35da911dfd548ec4705096b6893b50cf2c3790e778d0c46132d46347c0"
+    },
+    "AnimTranslateLinear": {
+      "path": "src/battle_anim_mons.c",
+      "line": 1034,
+      "sha256": "f8d5a11536a47aedf9c53f94164a7033fe95cd3141b7087e6016619fa78db282"
+    },
+    "AnimTranslateLinear_WithFollowup": {
+      "path": "src/battle_anim_mons.c",
+      "line": 1061,
+      "sha256": "50dd07043d731e969cc88435df1fc13e18979df7f7ac81b5574fac68798fad04"
+    },
+    "StoreSpriteCallbackInData6": {
+      "path": "src/battle_anim_mons.c",
+      "line": 377,
+      "sha256": "ff65cf30c845c16b32f71a0ef89ae1520ed47e116b35d933059dcedd9f1e841b"
+    },
+    "SetCallbackToStoredInData6": {
+      "path": "src/battle_anim_mons.c",
+      "line": 383,
+      "sha256": "de049333c6fe64d252a73e75ae28750746a8d4fc899c3ab5f7ab4183dd3dfbcc"
+    },
+    "DestroyAnimSprite": {
+      "path": "src/battle_anim.c",
+      "line": 250,
+      "sha256": "dc86fb81a2a53b6353eabda3babbfce8cdae4262e467e8958f3e05425c683919"
+    },
+    "DestroyAnimVisualTask": {
+      "path": "src/battle_anim.c",
+      "line": 257,
+      "sha256": "2ef9d3ae042aa1449fa2cdf48d272975f43b391aa350f50f4e8ddbc45867ebe0"
+    },
+    "AnimateSprites": {
+      "path": "src/sprite.c",
+      "line": 304,
+      "sha256": "82fda73fd380d14bc045daa395e9f39820135b81032e7e0709e7127f6f7c45ae"
+    },
+    "AnimateSprite": {
+      "path": "src/sprite.c",
+      "line": 897,
+      "sha256": "0e55bdc932a33135ce44d5020c428eac3fadbdc543da6c914919528f91172001"
+    },
+    "BeginAnim": {
+      "path": "src/sprite.c",
+      "line": 905,
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    "ContinueAnim": {
+      "path": "src/sprite.c",
+      "line": 939,
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    "AnimCmd_frame": {
+      "path": "src/sprite.c",
+      "line": 964,
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    "AnimCmd_end": {
+      "path": "src/sprite.c",
+      "line": 990,
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    "AnimCmd_jump": {
+      "path": "src/sprite.c",
+      "line": 996,
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    "AnimCmd_loop": {
+      "path": "src/sprite.c",
+      "line": 1024,
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253"
+    },
+    "BeginAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1032,
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9"
+    },
+    "ContinueAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1039,
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8"
+    },
+    "JumpToTopOfAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1046,
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311"
+    },
+    "BeginAffineAnim": {
+      "path": "src/sprite.c",
+      "line": 1063,
+      "sha256": "27f93aff6daf87206127f00aecf7d98a5ab6b6f8129df3a9c4cc5c1d0b91c65d"
+    },
+    "ContinueAffineAnim": {
+      "path": "src/sprite.c",
+      "line": 1080,
+      "sha256": "108d6e7f363ed485a34e777863f89212c67af6c1f0a8798bfc97c210986c1ba7"
+    },
+    "AffineAnimDelay": {
+      "path": "src/sprite.c",
+      "line": 1106,
+      "sha256": "a492b77d332f9b83b4d1c0d01d7d058e562fbd090f169e53a654104b4ce3ae3e"
+    },
+    "AffineAnimCmd_loop": {
+      "path": "src/sprite.c",
+      "line": 1116,
+      "sha256": "0591c71adece185d2a3b3ea0d873df1b498e800f23fca294a88cdb5ff36c6d11"
+    },
+    "BeginAffineAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1124,
+      "sha256": "1a35ac0e82e15b8ddefd9103b2fb8f57bd5f2b1cfd714c615f0025c2787b81ed"
+    },
+    "ContinueAffineAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1131,
+      "sha256": "ab97655d0ce7afa47b6e55ff8c7f3dda69fe22ab0e9e3f45e9f720a3c671bf4c"
+    },
+    "JumpToTopOfAffineAnimLoop": {
+      "path": "src/sprite.c",
+      "line": 1138,
+      "sha256": "467e40f4936f4b67b543194aa51afa2f7289f1b130b96bd6bfc9080ab60baf7c"
+    },
+    "AffineAnimCmd_jump": {
+      "path": "src/sprite.c",
+      "line": 1155,
+      "sha256": "9a884fd59c169f7cc0dcb29eef20d823aafef19aa14cec2ff6bfb9cfb4f415a3"
+    },
+    "AffineAnimCmd_end": {
+      "path": "src/sprite.c",
+      "line": 1164,
+      "sha256": "0bebb765c30c81adf992dfd2f1adcfb6e5f7e9f5e94b8c42b6c2c1cff7d15817"
+    },
+    "AffineAnimCmd_frame": {
+      "path": "src/sprite.c",
+      "line": 1172,
+      "sha256": "11148fffc0567cd527433f20b1d9672581d1e2ceb6f987765129f2d1fe240a01"
+    },
+    "CopyOamMatrix": {
+      "path": "src/sprite.c",
+      "line": 1180,
+      "sha256": "ee36e7b77bd85e6602f951c1bf6665a9c553b06186bbf73a83eb6bce6699d2a2"
+    },
+    "GetSpriteMatrixNum": {
+      "path": "src/sprite.c",
+      "line": 1188,
+      "sha256": "e203565d5b66a62bb253d5edb347cbc65f4388f46532f0c3057997a3a18114d2"
+    },
+    "SetSpriteOamFlipBits": {
+      "path": "src/sprite.c",
+      "line": 1236,
+      "sha256": "2adda931ac8a415321531f241b56b9ac00c5663f11cbd1cdb5fce1a6b7c5886e"
+    },
+    "AffineAnimStateRestartAnim": {
+      "path": "src/sprite.c",
+      "line": 1243,
+      "sha256": "8a364ff6eab12b49aa2cc5862820759373573ce8169e406c9562d5776eec5822"
+    },
+    "AffineAnimStateStartAnim": {
+      "path": "src/sprite.c",
+      "line": 1250,
+      "sha256": "f336fba9760a932fbf11a433f7f54eb523a2e661c473bcf9a1af01c3045dcb3c"
+    },
+    "AffineAnimStateReset": {
+      "path": "src/sprite.c",
+      "line": 1261,
+      "sha256": "80363f568a6cff7e8d8e1e442cccc3f07e72477dfde2628dbd7347368235ce2c"
+    },
+    "ApplyAffineAnimFrameAbsolute": {
+      "path": "src/sprite.c",
+      "line": 1272,
+      "sha256": "b020a738ad9587ddce3071967647df5ea0789c52592aaf55ffe5b9b58ed69dfe"
+    },
+    "DecrementAnimDelayCounter": {
+      "path": "src/sprite.c",
+      "line": 1279,
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    "DecrementAffineAnimDelayCounter": {
+      "path": "src/sprite.c",
+      "line": 1285,
+      "sha256": "40ca756420a2b4db28a7d20afd1c72afb3550ecadded63048ab0390711b900a6"
+    },
+    "ApplyAffineAnimFrameRelativeAndUpdateMatrix": {
+      "path": "src/sprite.c",
+      "line": 1292,
+      "sha256": "fe6ee24bd2e8d18d25b4929eaacbebc840b52b5493147fca14acb1b41446a57e"
+    },
+    "ConvertScaleParam": {
+      "path": "src/sprite.c",
+      "line": 1306,
+      "sha256": "4a34cce590e91b9a0b2d825806c166f531bd357341e27239fd4c47107aa98a6c"
+    },
+    "GetAffineAnimFrame": {
+      "path": "src/sprite.c",
+      "line": 1312,
+      "sha256": "b9ec599674dff7f327a6c9c56fb082ef1f2f264796529b5156be80f33c7ec473"
+    },
+    "ApplyAffineAnimFrame": {
+      "path": "src/sprite.c",
+      "line": 1320,
+      "sha256": "f581239f1ea4f68df1ffe3e2d8b0655521066dad6a9a4937cfd5cdc227ded4ce"
+    }
+  },
+  "original_file_hashes": {
+    "include/gba/types.h": "d83a5cb845180b881f3de081ef9c2694b2da017a406fd3d6b0830329cc64ed93",
+    "include/global.h": "044325b90e7c79146cc0cf73d31b6be3e4840059e2e778b63d9b5448fe538429",
+    "include/sprite.h": "a77aa1c837dfb58cf60b3eac299c7cc29a23ce27735ba710b9e8eeed102bf773",
+    "src/battle_anim.c": "5883d9ee0483120ef67461952f5880499f322fb1c706cc213ca13c0c2b0e88c5",
+    "src/battle_anim_effects_1.c": "80de93553f73982ca5b1abab6af952fe96e0b4763fefddf8aa1dc5071ad20682",
+    "src/battle_anim_mons.c": "fcb002acc48b8cd6b8cf8b7eddcb3034d721ff5887eb6bdeedfe183b7b3908bb",
+    "src/data/battle_anim.h": "c4cfe40d12623423e80d72946c4554783fc06b0d8cd80b48309295c475508ec1",
+    "src/sprite.c": "2a804302eb5a89d31c3ec2f33dc645a80a0c645113d4b33b9bd571064c0286ae"
+  },
+  "observer_alias": "Only AnimateSprites call to AnimateSprite is transparently aliased to ObserveAnimateSprite, which snapshots, calls literal AnimateSprite exactly once, then snapshots. It adds no mutations/ticks/RNG. All47 body source spans are unchanged.",
+  "admitted_creation": {
+    "sprite_slot": 0,
+    "matrix_slot": 0,
+    "using_sheet": true,
+    "sheet_tile_start": 100,
+    "animation": 0,
+    "image_begin": true,
+    "affine_begin": true,
+    "anchored": false,
+    "affine_double": true,
+    "obj_blend": true,
+    "size": "8x8",
+    "attacker_equals_target": true,
+    "geometry": "declared four coordinate rows, not species picture computation"
+  },
+  "leaves": {
+    "ObjAffineSet": "BIOS bounded only count1/stride2/rotation0/128x128 converted input; exact matrix128,0,0,128; not fullBIOS",
+    "pointer_storage": "Original u32 callback storage under -fno-pie/-no-pie and actual address <=UINT32_MAX assertion; not general GBA pointer ABI",
+    "geometry": "GetBattlerSpriteCoord/2 explicit four input rows; GetBattlerSide native id&1",
+    "destruction": "FreeSpriteOamMatrix records once, DestroySprite clearsinUse; not fullallocator",
+    "not_exercised": [
+      "AlphaBlend task bodies",
+      "non-sheet image copy (aborts)",
+      "anchored sprite update (aborts)",
+      "pixel renderer",
+      "fullbattle-animationVM",
+      "actual global creation timing"
+    ]
+  },
+  "normal_runs": {
+    "flags": [
+      "-std=gnu11",
+      "-O0/-O2",
+      "-fno-pie",
+      "-no-pie",
+      "-w"
+    ],
+    "O0_compile_exit": 0,
+    "O0_run_exit": 0,
+    "O2_compile_exit": 0,
+    "O2_run_exit": 0,
+    "byte_identical": true,
+    "stderr_empty": true
+  },
+  "files": {
+    "oracle.c": "59baa7bd84fb175412752c9d00c51dcd6a8b3a6e0f30bb35bf0098941c528359",
+    "driver.c": "a4874f4c0fd0fde8b4321aa25c4f43fc41fb9e0faa42a424f94cb08235e2d0e9",
+    "compiled-original-functions.c": "afd0960de8c46c3cfdd059d194cfe627fda8767297962872ae71f50b11d9b50b",
+    "original-functions.c": "d8586d162926bdbf9cb56c611dc38e2fbaceecf7d9c7cd3ea74900618f84be7f",
+    "original-types.h": "03f7b310661ccdef9e4a45c815ee755942b25fa2703e7266aeeb5531f4bae862",
+    "original-tables.h": "afe3ae2a97ad453bf052cc2bd5249f173de56cc1a363ddc9b63a46836c4e4aff",
+    "original-prototypes.h": "4af8c0b9c1ccb1674768bdcee15d1f60916715893c5e9b5bc246664eec749cd9",
+    "original-oam-template.c": "55fcb8489f9f6fc98eeeedac84493123907029e203661dfd9181b99b24a48ae1",
+    "functions.json": "465f67088d86c6110d0920fe36c6aac739bb601108e9c3463471f05d86f92f1a",
+    "schema.json": "aeaa8ad8e409bf1c2d3d6126756d2284859d48d4f9f3f44d685d9e92f43cd7f0",
+    "observed-summary.json": "7ba6d08337f111aee490e7f9f9ef2a3fb7d42d1d03c8c2edea9b1773e2d402e2",
+    "trace.jsonl": "a5641c67f71a9fb8b8953be151298dc23de07889793e2b374219ef721993ada0",
+    "README.md": "a6ea045a11f911cad5801fe591655aa0a921ddbd65bb17558dedfccd73a1139b",
+    "reproduce.py": "d3b01cbae3f2b3e641913260f988efe8804547fb31fd3f14255190afa0db0ee8"
+  },
+  "packaging": {
+    "required_files": [
+      "oracle.c",
+      "driver.c",
+      "compiled-original-functions.c",
+      "original-functions.c",
+      "original-types.h",
+      "original-tables.h",
+      "original-prototypes.h",
+      "original-oam-template.c",
+      "functions.json",
+      "schema.json",
+      "observed-summary.json",
+      "trace.jsonl",
+      "README.md",
+      "reproduce.py",
+      "provenance.json"
+    ],
+    "not_needed": [
+      "generate.py",
+      "oracle",
+      "oracle-o2",
+      "compile*.log",
+      "run*.log"
+    ],
+    "reason": "reproducer compiles frozen self-contained files; no original checkout/ROM needed unless optional reference comparison requested"
+  }
+}

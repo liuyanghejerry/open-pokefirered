@@ -1,0 +1,21 @@
+{
+  "status": "pass",
+  "rows": 50,
+  "trace_sha256": "431f0efefb06d46ea000f39a43ecda105fad484aa8f3e453d446e4188f9bf727",
+  "literal_functions": 21,
+  "reference_checked": false,
+  "variants": [
+    {
+      "optimization": "-O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "byte_identical": true
+    },
+    {
+      "optimization": "-O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "byte_identical": true
+    }
+  ]
+}

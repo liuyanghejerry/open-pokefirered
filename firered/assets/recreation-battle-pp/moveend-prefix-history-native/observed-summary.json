@@ -1,0 +1,1108 @@
+[
+  {
+    "kind": "present-random-miss",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      }
+    }
+  },
+  {
+    "kind": "tackle-random-miss",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          46397
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          46397
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          46397
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          46397
+        ]
+      }
+    }
+  },
+  {
+    "kind": "present-ghost-damage-choice",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_typecalc": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_present": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "present-damage-script",
+        "random_values": [
+          16838,
+          44065
+        ]
+      },
+      "before_moveend": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "present-damage-script",
+        "random_values": [
+          16838,
+          44065
+        ]
+      },
+      "after_moveend": {
+        "flags": 8,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838,
+          44065
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838,
+          44065
+        ]
+      }
+    }
+  },
+  {
+    "kind": "present-ghost-full-hp-choice",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_typecalc": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_present": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "full-hp-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "before_moveend": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "full-hp-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_moveend": {
+        "flags": 8,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      }
+    }
+  },
+  {
+    "kind": "present-ghost-wounded-heal-choice",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_typecalc": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_present": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "present-heal-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "before_moveend": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "present-heal-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_moveend": {
+        "flags": 0,
+        "landed": 217,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 217,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      }
+    }
+  },
+  {
+    "kind": "tackle-ghost-typecalc",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_typecalc": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "before_moveend": {
+        "flags": 8,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_moveend": {
+        "flags": 8,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      }
+    }
+  },
+  {
+    "kind": "psybeam-wonder-guard-typecalc",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_typecalc": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      }
+    }
+  },
+  {
+    "kind": "earthquake-levitate-typecalc",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_typecalc": {
+        "flags": 9,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "before_moveend": {
+        "flags": 9,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_moveend": {
+        "flags": 9,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          16838
+        ]
+      }
+    }
+  },
+  {
+    "kind": "present-random-miss-wonder-guard",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      }
+    }
+  },
+  {
+    "kind": "bone-club-random-miss-levitate",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      }
+    }
+  },
+  {
+    "kind": "protect-attackcanceller",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "protect-accuracy-command",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "noacc-semi-failure",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_noacc": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 32,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+6",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 32,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "normal-accuracy-semi-failure",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "noacc-lockon-bypasses-semi",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 0,
+        "landed": 60,
+        "hit_type": 14,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 60,
+        "hit_type": 14,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "but-it-failed-only",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 32,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+6",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 32,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "sleep-canceller",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "asleep-script",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "self-sleep-af-clears-actor",
+    "actor": 0,
+    "target": 0,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 1,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "before_moveend": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 1,
+        "pc": "asleep-script",
+        "random_values": []
+      },
+      "after_moveend": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": []
+      }
+    }
+  },
+  {
+    "kind": "present-random-miss-ghost",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 9,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "before_moveend": {
+        "flags": 9,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "failure-pointer",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_moveend": {
+        "flags": 9,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          35494
+        ]
+      }
+    }
+  },
+  {
+    "kind": "present-wonder-guard-heal-choice",
+    "actor": 0,
+    "target": 1,
+    "stages": {
+      "before": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+0",
+        "random_values": []
+      },
+      "after_accuracy": {
+        "flags": 0,
+        "landed": 28,
+        "hit_type": 4,
+        "source": 0,
+        "pc": "selection+7",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_typecalc": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+1",
+        "random_values": [
+          52332
+        ]
+      },
+      "after_present": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "present-heal-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "before_moveend": {
+        "flags": 1,
+        "landed": 0,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "present-heal-script",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_moveend": {
+        "flags": 1,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      },
+      "after_action_finished": {
+        "flags": 0,
+        "landed": 65535,
+        "hit_type": 0,
+        "source": 0,
+        "pc": "selection+3",
+        "random_values": [
+          52332,
+          15344
+        ]
+      }
+    }
+  }
+]

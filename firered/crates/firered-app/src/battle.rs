@@ -47694,12 +47694,17 @@ fn draw_anim_sprite_blended_with_mix(
     }
     let mut acc = 0i32;
     let mut frame = &frames[frames.len() - 1];
-    for f in frames {
-        if t < acc + f.dur.max(0) {
-            frame = f;
-            break;
+    if let Some(command) = crate::move_anim::MoveAnim::sprite_image_frame(sp) {
+        let Some(native_frame) = frames.get(command) else { return false; };
+        frame = native_frame;
+    } else {
+        for f in frames {
+            if t < acc + f.dur.max(0) {
+                frame = f;
+                break;
+            }
+            acc += f.dur.max(0);
         }
-        acc += f.dur.max(0);
     }
     let Some(pal) = gfx.palette(&tg.tag) else {
         return false;
@@ -47712,7 +47717,12 @@ fn draw_anim_sprite_blended_with_mix(
     // needle frame carries the raw palette values while SCRATCH's slash, an
     // ObjBlend sheet, is visibly mixed).
     let blend = if tg.blend { blend } else { None };
-    let (left, top) = (x - w / 2, y - h / 2);
+    // Native AffineDouble expands the OAM canvas, not the source texture.
+    // Only C2 opts into this ported flag; all other templates keep their bounds.
+    let (draw_w, draw_h) = if crate::move_anim::MoveAnim::sprite_double_size(sp) {
+        (w * 2, h * 2)
+    } else { (w, h) };
+    let (left, top) = (x - draw_w / 2, y - draw_h / 2);
     // AnimTranslateStinger rotates its needle onto the flight path with
     // `TrySetSpriteRotScale`: the OAM's affine matrix makes every pixel of the
     // sprite's own box sample the sheet at `((a*dx + b*dy) >> 8) + w/2` with
@@ -47722,11 +47732,11 @@ fn draw_anim_sprite_blended_with_mix(
     // The sprite's OAM matrix: its affine animation's own per-frame scales and
     // rotation (M866), or the fixed rotation a callback set.
     let matrix = crate::move_anim::MoveAnim::sprite_matrix(sp);
-    for ry in 0..h {
-        for rx in 0..w {
+    for ry in 0..draw_h {
+        for rx in 0..draw_w {
             let (bx, by) = match matrix {
                 Some((a, b, c, d)) => {
-                    let (dx, dy) = (rx - w / 2, ry - h / 2);
+                    let (dx, dy) = (rx - draw_w / 2, ry - draw_h / 2);
                     let sx = ((a * dx + b * dy) >> 8) + w / 2;
                     let sy = ((c * dx + d * dy) >> 8) + h / 2;
                     if !(0..w).contains(&sx) || !(0..h).contains(&sy) {

@@ -45,6 +45,12 @@ pub(super) struct Owner {
 }
 
 impl DoubleBattle {
+    /// The original BattleStruct absence mask is a selection-time snapshot,
+    /// independent of a later faint's HP and the live absence mask.
+    pub(super) fn native_selected_absent(&self, actor: usize) -> bool {
+        self.action_finished.round.is_some() && self.action_finished.selected_absent[actor]
+    }
+
     pub(super) fn native_action_round(&mut self) {
         if self.action_finished.round == Some(self.turn) {
             return;

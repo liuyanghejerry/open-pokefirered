@@ -1,0 +1,24 @@
+{
+  "fixture": "moveend-prefix-history-native-oracle-001",
+  "files": {
+    "oracle.c": "8a451212ae21aa44e36c148d24cd76f86347501be78b0545bf1d9ac8869c81cd",
+    "prefix-driver.c": "6ffedb88830c87a1947975d1c9ae21ce84f7fba895b3356eb7753cc832068509",
+    "functions.json": "5c351a543bbec0a9553c3b5c5e6bc022049b173289bacb323d108199cf3f01bd",
+    "added-original-functions.c": "45af64dcdf595442462fa2fbb57823e7dbe1edee47dd48e372e242f0dfc9a180",
+    "added-constants.h": "1fdb9ed39dc83edd0656290dbd3f58ac28714ee82734ae3ba49e01f4cc8f619c",
+    "added-tables.h": "85f9a52bae036cfacbf0edf308bc2868ab00731ef42791e9037273a2d43c27ec",
+    "original-macros.h": "2bbb0746ad628eeb8ab410d002133256785d0c4eb28cc9f597ae202a074150e2",
+    "original-move-table.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "original-history-declarations.h": "aafb378f341ae050470677d49f3f34d7004ac595372439484555de77b09199b2",
+    "original-script-routes.s": "4f1eb6be41b69610e1a522dcf046471922f07dcb73ea69bafccf9f0ad461f0bf",
+    "script-routes.json": "93918e37d3787178c3b1d9ac16ff49e6047d327de9f7a2944272519807cc7e83",
+    "tables.json": "be5a42ced1bfb275b5fa44484f853196456a36ecde619a43eb43d5457bb61a7e",
+    "schema.json": "2d8c47abd07e9f1f447b9d405d133099ff61a05e343c09097851a1ec2c143cb1",
+    "observed-summary.json": "337090459bd6146323cd8fa26be966b7d81dd20233444a974a3df185cc1be3f5",
+    "trace.jsonl": "afeaf5f589694d1d4a73b0e33c356ba4a8cb9cee8abe726432ad72b98736209c",
+    "README.md": "36a9a3fe34c733fdfc8e1f0698bfcc6b781c94b4151331690cc3b7c18e8c9458",
+    "reproduce.py": "88af8ac30f814a55bef4d9516575823a2450f80a0f8acdc4e6867ca6ff295dda",
+    "provenance.json": "d92993d06a2187c7966688fea6c1a826c1d60ce0bf2b5adc9fda2ab714ddfecb"
+  },
+  "bytes": 743427
+}

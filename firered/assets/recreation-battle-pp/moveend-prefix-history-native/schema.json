@@ -1,0 +1,28 @@
+{
+  "format": "JSONL, one row per admitted command composition",
+  "rows": 80,
+  "cases": "20 named controls times native actor 0..3; target=actor^1 except self-sleep",
+  "fixed_stages": [
+    "before",
+    "before_moveend",
+    "after_moveend",
+    "after_action_finished"
+  ],
+  "optional_actual_command_stages": [
+    "after_accuracy",
+    "after_typecalc",
+    "after_present",
+    "after_noacc"
+  ],
+  "raw_banks": {
+    "landed": "u16[4]",
+    "hit_type": "u16[4]",
+    "source": "u8[4]",
+    "last": "u16[4]",
+    "resulting": "u16[4]",
+    "printed": "u16[4]"
+  },
+  "raw_damage": "s32",
+  "pointer_observation": "symbolic target or admitted selection buffer offset",
+  "rng": "literal Random values and post-state, no runtime injection"
+}

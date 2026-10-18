@@ -1,0 +1,82 @@
+[
+  {
+    "name": "BattleScript_EffectPresent",
+    "path": "data/battle_scripts_1.s",
+    "line": 1660,
+    "sha256": "37c97799c4cc59ad11ff3c8dd2bb7e113d746c3c11f4f8226a343d00d5185bf6",
+    "body": "BattleScript_EffectPresent::\n\tattackcanceler\n\taccuracycheck BattleScript_PrintMoveMissed, ACC_CURR_MOVE\n\tattackstring\n\tppreduce\n\ttypecalc\n\tpresentdamagecalculation",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_PresentHealTarget",
+    "path": "data/battle_scripts_1.s",
+    "line": 2028,
+    "sha256": "623482b6ee8a035f09beb1f07be73113c8a9ec06669fa1a31ba73ab1af2cd33f",
+    "body": "BattleScript_PresentHealTarget::\n\tattackanimation\n\twaitanimation\n\torword gHitMarker, HITMARKER_IGNORE_SUBSTITUTE\n\thealthbarupdate BS_TARGET\n\tdatahpupdate BS_TARGET\n\tprintstring STRINGID_PKMNREGAINEDHEALTH\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_AlreadyAtFullHp",
+    "path": "data/battle_scripts_1.s",
+    "line": 2038,
+    "sha256": "dae930216b06b2f0a6bf6aa4f96659cd29a5ff24ff7b7126049c6802acae6dd8",
+    "body": "BattleScript_AlreadyAtFullHp::\n\tpause B_WAIT_TIME_SHORT\n\tprintstring STRINGID_PKMNHPFULL\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_EffectHit",
+    "path": "data/battle_scripts_1.s",
+    "line": 239,
+    "sha256": "55af75176dd07342e0f64c4868f4e557679652d16d8da52c8edca52f54197aa0",
+    "body": "BattleScript_EffectHit::\n\tjumpifnotmove MOVE_SURF, BattleScript_HitFromAtkCanceler\n\tjumpifnostatus3 BS_TARGET, STATUS3_UNDERWATER, BattleScript_HitFromAtkCanceler\n\torword gHitMarker, HITMARKER_IGNORE_UNDERWATER\n\tsetbyte sDMG_MULTIPLIER, 2",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_PrintMoveMissed",
+    "path": "data/battle_scripts_1.s",
+    "line": 276,
+    "sha256": "e75dd7d1955d38a613e0a2eff6dd49fa2d6dd31dfee2f1356db64a352bab292c",
+    "body": "BattleScript_PrintMoveMissed::\n\tattackstring\n\tppreduce",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_MoveMissedPause",
+    "path": "data/battle_scripts_1.s",
+    "line": 279,
+    "sha256": "f85e08d66d6fe463243e68b0c2be7bd2d523fac7ccd7edc1d3b95477f301e6b2",
+    "body": "BattleScript_MoveMissedPause::\n\tpause B_WAIT_TIME_SHORT",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_MoveEnd",
+    "path": "data/battle_scripts_1.s",
+    "line": 270,
+    "sha256": "aa4572b34007782202efb863917f2946bcc8d063ff78122f153400d635a4cbec",
+    "body": "BattleScript_MoveEnd::\n\tmoveendall\n\tend",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_MoveUsedIsAsleep",
+    "path": "data/battle_scripts_1.s",
+    "line": 3657,
+    "sha256": "0feb328b51c75c89fdd52d4e636a1d46217c9df07684f9639947d9b804059525",
+    "body": "BattleScript_MoveUsedIsAsleep::\n\tprintstring STRINGID_PKMNFASTASLEEP\n\twaitmessage B_WAIT_TIME_LONG\n\tstatusanimation BS_ATTACKER\n\tgoto BattleScript_MoveEnd",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_ButItFailed",
+    "path": "data/battle_scripts_1.s",
+    "line": 2054,
+    "sha256": "6b85acf60ba5d0c46fee9f4cf03e0974832460b1d2dd4063c8420f4f5b23befa",
+    "body": "BattleScript_ButItFailed::\n\tpause B_WAIT_TIME_SHORT\n\torbyte gMoveResultFlags, MOVE_RESULT_FAILED\n\tresultmessage\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd",
+    "execution": "source-only route, not executed by a script VM"
+  },
+  {
+    "name": "BattleScript_EffectMimic",
+    "path": "data/battle_scripts_1.s",
+    "line": 1130,
+    "sha256": "659c1346fe107cd12f49be5ba2c12126f7675d769b1e46f22dc9c56120bc71bd",
+    "body": "BattleScript_EffectMimic::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tjumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_ButItFailed\n\taccuracycheck BattleScript_ButItFailed, NO_ACC_CALC_CHECK_LOCK_ON\n\tmimicattackcopy BattleScript_ButItFailed\n\tattackanimation\n\twaitanimation\n\tprintstring STRINGID_PKMNLEARNEDMOVE2\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd",
+    "execution": "source-only route, not executed by a script VM"
+  }
+]
