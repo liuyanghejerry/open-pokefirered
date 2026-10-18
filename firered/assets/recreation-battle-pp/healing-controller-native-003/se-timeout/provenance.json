@@ -1,0 +1,16 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "d58509f38906f5f18cc6625d84383cc8b53dfcbf7ff3ed407f9ef12f064fbbda",
+  "trace_sha256": "0b14ebbfc71e259a2a0d025c7bd0c4a4e1084429e9a73c47901c98e877ed14a5",
+  "scope": "Literal complete IsBattleSEPlaying + IsSEPlaying + m4aMPlayStop. TrackStop is the explicit host audio-channel leaf, counted once for each configured one-track SE player. Not an audible PCM/mixer oracle.",
+  "rows": 398,
+  "cases": 14,
+  "declared_entries": [
+    "Every invocation passes gActiveBattler as battlerId, exactly as the original caller contract. The original comment calls out reading gActiveBattler rather than battlerId; mismatched inputs are deliberately unclaimed.",
+    "Both actors0/1 have independent native u8 soundTimer fields initially0. Both mplay ident fields equal original ID_NUMBER and both SEs own exactly one TrackStop-counted host track.",
+    "Prepared idle/busy/pause statuses are explicit host inputs. Mid-streak release and subsequent new SE start are labelled host events, not native timer execution.",
+    "Original native function bodies execute every timer increment/29th gate/30th stop and reset. No handwritten timer rules produce the trace.",
+    "Original m4aMPlayStop sets MUSICPLAYER_STATUS_PAUSE while retaining low track bits; original IsSEPlaying returnsfalse when both player statuses are paused. Post-stop observations therefore require no forced host busy=false.",
+    "No Cargo or repository writes are required. Self-contained replay requires only these four files: reproduce.py,provenance.json,se-timeout.original.c,trace.jsonl. functions.json adds per-original-body source hashes/line provenance."
+  ]
+}

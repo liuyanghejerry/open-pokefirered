@@ -1,0 +1,23 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": [
+    {
+      "file": "src/battle_gfx_sfx_util.c",
+      "symbol": "IsBattleSEPlaying",
+      "line": 293,
+      "sha256": "a90afffa7ec971b0b4c6ae0847de9eb60ef8cb6aecbef5df94a1471b3d38c29e"
+    },
+    {
+      "file": "src/sound.c",
+      "symbol": "IsSEPlaying",
+      "line": 612,
+      "sha256": "fcb169e678082f5ff437f99220d706032c42087083158c7e4db7e3a72466d49b"
+    },
+    {
+      "file": "src/m4a.c",
+      "symbol": "m4aMPlayStop",
+      "line": 668,
+      "sha256": "c9c875d93f9e1735398a258d32854f8dba47939ce7c5fd474eb2907dd41bdc1e"
+    }
+  ]
+}

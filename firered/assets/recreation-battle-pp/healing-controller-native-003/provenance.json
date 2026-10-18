@@ -1,0 +1,28 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "1739f8a012b94789951c941fd4a17268c1f897d64399c2d76bc30e8bbbb2f504",
+  "traces": {
+    "native-controller": {
+      "sha256": "8f54104e7aaf4a4d5fba2ddf4bd480e591620de7e641ad3b97e260e0ad4cc26f",
+      "rows": 3988,
+      "cases": 26
+    },
+    "native-scheduler": {
+      "sha256": "656a3aca700ba85949a76a44ee0a58cc0a877ec7534c3097a9de09272e3d32a5",
+      "rows": 980,
+      "cases": 16
+    }
+  },
+  "literal_functions": 46,
+  "scope": [
+    "All full original function bodies are literal and individually hashed, with host-compatible global storage and forward prototypes.",
+    "Full original Pokemon GetMonData3/SetMonData HP path executes, not a simulated party-HP rule. Full original bar arithmetic and graphical tile selection execute; actual VRAM copies are captured host leaves.",
+    "Original CallCallbacks/BattleMainCB1/RunBattleScriptCommands/BattleMainCB2 execute in scheduler trace. CB2 engine leaves are no-ops; sound/movie/special/text completion events are externally admitted and individually labelled. No animation/special/text duration or full original CB2 engine implementation is claimed.",
+    "Prepared legal healing command snapshots start after actual eligibility/PP/amount/target computation. This harness does not claim the full prior action ran. Behind-substitute snapshots include native STATUS2_SUBSTITUTE and nonzero substituteHP.",
+    "Original packet emitters and nonlink PrepareBufferDataTransfer execute. WEATHER_HAS_EFFECT2 is a fixed true host leaf in movie packet emission only; this is not a new weather-ability oracle.",
+    "Only normal local battle controller command paths execute. Link, Oak first-battle, instant-drop sentinel, animations-disabled, missing/full HP eligibility and non-HP Pokemon boxed data are outside this harness. Uncovered boxed/link leaves assert.",
+    "Native command invocation trace and callback-cycle trace are distinct. Bar endpoint may be visible before its next -1 callback acknowledges; native datahp executes on the next CB1 and actual SetMonData can acknowledge within that same CB1.",
+    "Host dispatch tables contain only the four native command handlers under test, indexed by original controller enums. Original RunCommand dispatch and completion functions execute.",
+    "Compiler GNU C host behavior is used for original void-pointer increment and signed packet assembly. Fixed-width native integer types are preserved; no binary GBA ABI/absolute-address or encrypted-save claims."
+  ]
+}

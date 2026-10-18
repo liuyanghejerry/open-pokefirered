@@ -1,0 +1,390 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_symbols": [
+    {
+      "file": "include/pokemon.h",
+      "symbol": "Pokemon",
+      "line": 128,
+      "sha256": "f6c6b0d9e2f314131bc4f8cd7624cab47e0f0167f35fd21052079d9d7655c649",
+      "kind": "struct"
+    },
+    {
+      "file": "include/pokemon.h",
+      "symbol": "BattlePokemon",
+      "line": 170,
+      "sha256": "81e927a5a07add5a9b4835da80080ba628cd75b2e9e0391e49f9698b46defe2b",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "DisableStruct",
+      "line": 139,
+      "sha256": "f54ccc0751a785376f05e526dee92c8081be0653e5d7324672363a9aa9bcb5f2",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "BattleSpriteInfo",
+      "line": 526,
+      "sha256": "5f8966223413472cfe69870219e5aab3f6363415741c3929a9cc95b2530d0bee",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "BattleHealthboxInfo",
+      "line": 559,
+      "sha256": "59c18ca119c3e8bedf8f07b8ea97349caa0ad5d1794563105ca1cf695eb88eb5",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "BattleBarInfo",
+      "line": 581,
+      "sha256": "486c97dfecc8b6b9619b1954a48be80b6d5b2b342663e66f63d1447a0d2537f0",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "BattleSpriteData",
+      "line": 590,
+      "sha256": "c10757bc7d1e8b87dfb5f99769cc3f90db746423a5f9faad43adad7b676b1d7c",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle_controllers.h",
+      "symbol": "MovePpInfo",
+      "line": 121,
+      "sha256": "f85c9370b4ffd968b6c3c0f3b9041cf718c672cf7ef995aeaed0453ff35623b4",
+      "kind": "struct"
+    },
+    {
+      "file": "include/battle_message.h",
+      "symbol": "BattleMsgData",
+      "line": 196,
+      "sha256": "d5c9b7c81cb3840974b9b1b32c06e344edb7ded1b2550ed6a0889905d074869a",
+      "kind": "struct"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "GetMonData3",
+      "line": 2902,
+      "sha256": "cbf0ccc7eddb8e440667af06e115e51e8d6358e532dd9adb63853c7f65e787a2",
+      "kind": "function"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "SetMonData",
+      "line": 3338,
+      "sha256": "87c161198b047f1545325730b217a42fff13ea6654980eb98f977cb742be56b9",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_gfx_sfx_util.c",
+      "symbol": "IsMoveWithoutAnimation",
+      "line": 288,
+      "sha256": "3fa2addbbed2b6d096216db5a635176bc6affe527deedaae667170ebb4d6b9ec",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controllers.c",
+      "symbol": "PrepareBufferDataTransfer",
+      "line": 357,
+      "sha256": "691aceabf4a19b9d4b9e3275ad2a3d03b6b1b1b4cc6ed4cc04ca970bf4b3647a",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controllers.c",
+      "symbol": "BtlController_EmitSetMonData",
+      "line": 618,
+      "sha256": "0743c15023fa430a88ea912e5f124e7a429a4f8d2d4a088fc9778359df095fb2",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controllers.c",
+      "symbol": "BtlController_EmitMoveAnimation",
+      "line": 743,
+      "sha256": "f26fe45bcd89cc2fed8c96dcd71e33a239184d95153df320fc9b39d2ec781d47",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controllers.c",
+      "symbol": "BtlController_EmitPrintString",
+      "line": 773,
+      "sha256": "b6a82122d58e19bc162a00ad79d401a26ebcfddd19902dfadc8c9f1a5e754b55",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controllers.c",
+      "symbol": "BtlController_EmitHealthBarUpdate",
+      "line": 898,
+      "sha256": "f42a4119a2e86b3e9ca3e4c3a8cb7c53cd8f68f8931fa18c5bb79f19567bb421",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "SetBattleBarStruct",
+      "line": 670,
+      "sha256": "05817efba0f9443f5370bbe65a7430ac19495a9e27bd124f525e1be15f6222f2",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "CalcNewBarValue",
+      "line": 1955,
+      "sha256": "602fac6e8d9ee7b317f535c0838cf447fa7be2cdc038e7f6c50e416fd3f5f356",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "CalcBarFilledPixels",
+      "line": 2034,
+      "sha256": "0fa676882a840c91240bf9be9bd379a6ad6256f0c02ab9891735d49158e08e53",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "GetReceivedValueInPixels",
+      "line": 2135,
+      "sha256": "4e77f7c7fe2026738de26892d5a2260b74d8b864e675ab03fad6fc4df50b52e3",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "MoveBattleBarGraphically",
+      "line": 1890,
+      "sha256": "09e90ee90a336161212e47463cbe86bfee81f561090eb058e82f48af0539ac94",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_interface.c",
+      "symbol": "MoveBattleBar",
+      "line": 1849,
+      "sha256": "776fda41101703e58b805b1676d646b86537eb1fe0e4075d374b4a06c1d0c247",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_attackanimation",
+      "line": 1662,
+      "sha256": "f6d0057a2d219a6f5f2681644e92211a616a59e34426ad316aab701fb5bc96b9",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_waitanimation",
+      "line": 1702,
+      "sha256": "8d0a0f4f509319c82f1cbf2749e8dff064442e92694b8d48eb5082cd04a5f282",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_healthbarupdate",
+      "line": 1708,
+      "sha256": "bac009a1ee40cf7ebc74268a25ed303161a7f57063a35aa764733d68556da8a8",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_datahpupdate",
+      "line": 1744,
+      "sha256": "ab745395a57a7b0e83206355ea0b74fea19e648ebfa71b06e12b3880a113eb66",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_orword",
+      "line": 3728,
+      "sha256": "913d7c75a4c6347324c510cf5f06112388e4fb304a32001950ff57332604a636",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_printstring",
+      "line": 2019,
+      "sha256": "052d4686afbe452e6474d27c019bb4ab79249a8cd594da431c8c2c2be4d2c426",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "MarkBattlerForControllerExec",
+      "line": 185,
+      "sha256": "22d644d0c2f2e2b54398a8d0f3b139c2a0b586b197bd789d464d3c2e04427140",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "PrepareStringBattle",
+      "line": 232,
+      "sha256": "880f289a2e9711f6d01ffa9a345e39bc9173fa587c4d0572e3daafd17a4e1ddf",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "RunBattleScriptCommands",
+      "line": 3957,
+      "sha256": "11d7c665b69347b460f1393c2a61000e1be3719fbc0dee795b7e2d70d2ef6eeb",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "BattleMainCB1",
+      "line": 2203,
+      "sha256": "183b67f77db3432e6f220a71552a74ec3a891938eda132df04b8a177792a6a50",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "BattleMainCB2",
+      "line": 1447,
+      "sha256": "0dd23ac40efc1d425dd962ee432fbb958f8ff6bf7fbbeba42c3449ba8c6d52bd",
+      "kind": "function"
+    },
+    {
+      "file": "src/main.c",
+      "symbol": "CallCallbacks",
+      "line": 241,
+      "sha256": "df99a64a1401e960d9f086d71855f653499e0af97c63a1357fc35b69b7ff2120",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerBufferRunCommand",
+      "line": 202,
+      "sha256": "6ee348f3bf5a4dcaed755c9c89821058746b167b709555476e1e597058c651d1",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerBufferExecCompleted",
+      "line": 186,
+      "sha256": "d9a953bdc12ae2cc3582fbe588d1097747ee06d7f5e98d3815e009b1e0ae1e8c",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerHandleMoveAnimation",
+      "line": 2305,
+      "sha256": "bf2c810312a2101f8f5cc586dcce0a047d4046689fd51a5c5030dfb9d67316f9",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerDoMoveAnimation",
+      "line": 2330,
+      "sha256": "0db6759a047738ba80de298ef43f633b1d01e404b306ddab9d70bab2e94ec3df",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerHandleHealthBarUpdate",
+      "line": 2490,
+      "sha256": "e8bf9caabdef617fd70f09d940c09456f3bb48f4bd8e14747a80baa24fc4792c",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "CompleteOnHealthbarDone",
+      "line": 1000,
+      "sha256": "ac3a30841a90157dd0f70d94ce8498558407c2e07e9d4f8d3dfc913f9394f683",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerHandleSetMonData",
+      "line": 1838,
+      "sha256": "f75f2d107ae8bed554eda1c35034fe7f7bf4010307111b0cc7fbf2e19ea1d99e",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "SetPlayerMonData",
+      "line": 1860,
+      "sha256": "e21d4aefe428ab42bc924e73b4d6c946e1a08e18f37ee980df40ea3b88568b37",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "PlayerHandlePrintString",
+      "line": 2379,
+      "sha256": "22137df46fd1128450287dfa5ffa326d92756ae3aa0419731181a80ac40565a9",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_player.c",
+      "symbol": "CompleteOnInactiveTextPrinter2",
+      "line": 1291,
+      "sha256": "65e5c040cdf828d6ba88cd71a0a7f08423856c54b1da5b7fa48992a274a8e791",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentBufferRunCommand",
+      "line": 166,
+      "sha256": "f933aba23fb0f20944c5649ef6ca11a3bea93ded5eca3218ada81bd43cab8956",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentBufferExecCompleted",
+      "line": 423,
+      "sha256": "a9e09412daa872512971269cbf5f8616f5b2cfdac505481e86470c1cbb0be5a1",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentHandleMoveAnimation",
+      "line": 1233,
+      "sha256": "623e4e34a7e76bb4848f0d4e2bc30e44d4430b9ff3020c2ea951faa1500d4029",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentDoMoveAnimation",
+      "line": 1258,
+      "sha256": "1931bf3c7e347f0f1cef5f84c8180f110aec6c500b66ad5db849afdc16ca9cb8",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentHandleHealthBarUpdate",
+      "line": 1453,
+      "sha256": "d6d590ef68f9d09f0b31b046e691cd6c2a38cd7d9f45ce9fd4b5047c1281eb72",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "CompleteOnHealthbarDone",
+      "line": 293,
+      "sha256": "ac0d9d250c1f0ff591741f9fda2c0d8c798f01d551652e989bb3063ff1321288",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentHandleSetMonData",
+      "line": 772,
+      "sha256": "d1580f0db2b26a657b2b6a4d7ed316b6badb7e8c7d65203792c9c23827d3ccb9",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "SetOpponentMonData",
+      "line": 794,
+      "sha256": "fa4a3d67bae40d4c667022ee47c6c652798f561624768c9e35a8ff76bcd07dbe",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "OpponentHandlePrintString",
+      "line": 1307,
+      "sha256": "60037592b33e55a6c53fda2fbbcd64c49ec2969156992477fb853351dfcd3f75",
+      "kind": "function"
+    },
+    {
+      "file": "src/battle_controller_opponent.c",
+      "symbol": "CompleteOnInactiveTextPrinter",
+      "line": 337,
+      "sha256": "eea99ad58c40e27c29ccd3754ab1b9d841db52e853e52bad13f5f61f17337445",
+      "kind": "function"
+    }
+  ]
+}
