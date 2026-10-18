@@ -259,7 +259,7 @@ fn photo_multichoice_original_C_controlled_creation_callback_polls_once_and_owns
         game.dialogue = Some(message);
         game.vars.set("VAR_RESULT", 93);
         game.vars.set("VAR_0x8004", 3);
-        game.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        game.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: ROOT.into(),
             owner: None,
             frames: vec![(ROOT.into(), menu_pc)],

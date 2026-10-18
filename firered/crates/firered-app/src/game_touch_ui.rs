@@ -254,7 +254,7 @@ mod tests {
         let (mut g, _slot) = dialogue_game("Press to continue.");
         g.dialogue.as_mut().unwrap().advance();
         g.script_run = Some(ScriptRun {
-            engine:ScriptEngine::Legacy,text_pointer:None,
+            ram: Default::default(), engine:ScriptEngine::Legacy,text_pointer:None,
             label: "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy".into(),
             owner: None,
             frames: vec![("EventScript_AskSaveGame".into(), 0)],
@@ -298,7 +298,7 @@ mod tests {
             .unwrap();
         let at = stmts.iter().position(|s| s.cmd == "multichoice").unwrap();
         g.script_run = Some(ScriptRun {
-            engine:ScriptEngine::Legacy,text_pointer:None,
+            ram: Default::default(), engine:ScriptEngine::Legacy,text_pointer:None,
             label: root.into(),
             owner: g.npcs.iter().position(|n| n.script == root),
             frames: vec![(label.to_string(), at)],

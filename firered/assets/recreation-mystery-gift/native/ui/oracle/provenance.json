@@ -1,0 +1,18 @@
+{
+  "authority": "Frozen original BufferCardText and DrawCardWindow. Window/printer/font width leaves are host adapters, not full GBA execution.",
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "ab2339fc9b103b9c018f3f68d4798e773705c44d10f0f50f5a97006fd5ac182f",
+  "harness_sha256": "8dd5fead9559528023b7711126bef5c5c1ffb8ae0baf105fa4a972f4fae36050",
+  "results": [
+    {
+      "card": "aurora",
+      "text_calls": 8,
+      "trace_sha256": "707f5e72dd28f29302873c53d26dfc1ddf46dcf6a3a55f7166c3c38a0b70450a"
+    },
+    {
+      "card": "mystic",
+      "text_calls": 8,
+      "trace_sha256": "d1910579a41b1325fe84f479a28c52ee224433f3bdf6268f5f8dc6d566f095a0"
+    }
+  ]
+}

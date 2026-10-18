@@ -1,0 +1,44 @@
+{
+  "mode": "External host oracle using exact frozen original C function bodies and original byte-only struct definitions; narrow HostFixtureSaveBlock supplies member names, not full GBA SaveBlock1 execution.",
+  "compiler_warnings": "",
+  "source": "/home/jerry/develop/firered-mystery-gift-audit-20261018/validate_received_card.original.c",
+  "source_sha256": "91be3f8e6836ee50923546192d205afcbff7c9c7c2da0f0f04be3d58f87a44ce",
+  "frozen_functions": [
+    "CalcCRC16WithTable",
+    "CalculateRamScriptChecksum",
+    "ClearRamScript",
+    "InitRamScript",
+    "ValidateRamScript",
+    "InitRamScript_NoObjectEvent",
+    "ValidateWonderCard",
+    "ValidateSavedWonderCard"
+  ],
+  "results": [
+    {
+      "sizeof_ram_data": 999,
+      "sizeof_ram_script": 1004,
+      "sizeof_card": 332,
+      "card_crc": 53356,
+      "stored_ram_crc": 7259,
+      "calculated_ram_crc": 30043,
+      "donor_validate": 0,
+      "received_ram_crc": 30043,
+      "received_validate": 1,
+      "file": "FL - Item AuroraTicket 2004 Fall (ENG) (US).wc3",
+      "ram_binary_equal_to_python_formula": true
+    },
+    {
+      "sizeof_ram_data": 999,
+      "sizeof_ram_script": 1004,
+      "sizeof_card": 332,
+      "card_crc": 53490,
+      "stored_ram_crc": 12892,
+      "calculated_ram_crc": 2180,
+      "donor_validate": 0,
+      "received_ram_crc": 2180,
+      "received_validate": 1,
+      "file": "FL - Item MysticTicket (ENG) (US).wc3",
+      "ram_binary_equal_to_python_formula": true
+    }
+  ]
+}

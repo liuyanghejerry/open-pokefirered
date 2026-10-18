@@ -357,19 +357,22 @@ impl FireRedGame {
             strings:[literal(&self.script_strings[0])?,literal(&self.script_strings[1])?,literal(&self.script_strings[2])?],female:self.player_female})
     }
     pub(super) fn native_field_message_command(&mut self,run:&mut ScriptRun,
-        stmt:&firered_data::object_scripts::Stmt)->Option<ScriptFlow>
+        command:&str, arguments:&[&str])->Option<ScriptFlow>
     {
-        let arg=|i:usize|stmt.args.get(i).copied().unwrap_or("");
-        match stmt.cmd {
+        let arg=|i:usize|arguments.get(i).copied().unwrap_or("");
+        match command {
             "msgbox"|"callstd"=>{
-                if stmt.cmd=="msgbox" {run.text_pointer=Some(arg(0).into());}
-                let kind=if stmt.cmd=="callstd" {arg(0)}else {arg(1)};
+                if command=="msgbox" {run.text_pointer=Some(arg(0).into());}
+                let kind=if command=="callstd" {arg(0)}else {arg(1)};
                 let block=match kind {
                     "2"|"MSGBOX_NPC"=>"Std_MsgboxNPC","3"|"MSGBOX_SIGN"=>"Std_MsgboxSign",
                     ""|"4"|"MSGBOX_DEFAULT"=>"Std_MsgboxDefault","5"|"MSGBOX_YESNO"=>"Std_MsgboxYesNo",
                     _=>{self.native_script_fault(format!("unconnected native callstd {kind}"));return Some(ScriptFlow::Done);},
                 };
-                run.frames.push((block.into(),0));Some(ScriptFlow::Continue)
+                match run.call_compiled(block.into()) {
+                    Ok(())=>Some(ScriptFlow::Continue),
+                    Err(error)=>{self.native_script_fault(error);Some(ScriptFlow::Done)},
+                }
             },
             "loadword" if arg(0)=="0"=>{run.text_pointer=Some(arg(1).into());Some(ScriptFlow::Continue)},
             "message"|"messageautoscroll"=>{
@@ -387,7 +390,7 @@ impl FireRedGame {
                             .and_then(|raw|firered_data::field_text_native::expand(&raw,&ctx))
                     } else {firered_data::field_text_native::line(label,&ctx)}
                 });
-                match text.and_then(|raw|self.native_show_field_message(raw,stmt.cmd=="messageautoscroll")) {
+                match text.and_then(|raw|self.native_show_field_message(raw,command=="messageautoscroll")) {
                     Ok(_)=>Some(ScriptFlow::Continue),
                     Err(error)=>{self.native_script_fault(error);Some(ScriptFlow::Done)},
                 }

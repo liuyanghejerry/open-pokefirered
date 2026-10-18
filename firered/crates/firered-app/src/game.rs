@@ -104,9 +104,16 @@ mod script_movement_game;
 mod native_script_game;
 #[path="native_script_entry_game.rs"]
 mod native_script_entry_game;
+#[path="mystery_gift_game.rs"]
+mod mystery_gift_game;
 use native_script_entry_game::ScriptEngine;
 #[path = "field_message_game.rs"]
 mod field_message_game;
+#[path = "questionnaire_game.rs"]
+mod questionnaire_game;
+#[cfg(test)]
+#[path = "mystery_gift_field_tests.rs"]
+mod mystery_gift_field_tests;
 #[cfg(test)]
 #[path = "../../../../assets/recreation-cape-brink/tests/field_flow.rs"]
 mod cape_brink_field_flow_tests;
@@ -17020,6 +17027,8 @@ pub struct FireRedGame {
     /// Exact SaveBlock1.mail records. None retains a legacy save's missing
     /// native identity; it is not reconstructed from string-only MonMail.
     native_mail: Option<firered_data::native_mail::NativeMailBank>,
+    mystery_gift: Option<firered_data::mystery_gift_native::MysteryGiftSave876>,
+    ram_script: Option<firered_data::ram_script_native::RamScript1004>,
     /// When false, skip pass 3 (top layers over the player) — debug aid for
     /// verifying the walk-behind compositing.
     pub overlay_top: bool,
@@ -17609,6 +17618,8 @@ money: 3000,
             show_debug: false,
             registered_item: None,
             native_mail: Some(firered_data::native_mail::NativeMailBank::cleared()),
+            mystery_gift: Some(firered_data::mystery_gift_native::MysteryGiftSave876::cleared()),
+            ram_script: Some(firered_data::ram_script_native::RamScript1004::cleared()),
             overlay_top: true,
             intro: None,
             new_game_arrival: None,
@@ -18641,6 +18652,8 @@ money: 3000,
         use serde_json::json;
         let mut v = self.debug_state();
         let obj = v.as_object_mut().expect("debug_state is an object");
+        obj.insert("native_field_message".into(),self.native_field_message.debug());
+        obj.insert("native_script_ram".into(),self.script_run.as_ref().and_then(|run|run.ram_snapshot()).unwrap_or(serde_json::Value::Null));
         obj.insert("debug_last_input".into(), json!(self.debug_last_input));
         obj.insert("location_warp_id".into(),json!(self.location_warp_id));
         obj.insert("surfing".into(),json!(self.surfing));
@@ -19830,6 +19843,8 @@ money: 3000,
             bag: self.bag.clone(),
             registered_item: self.registered_item.clone(),
             native_mail: self.native_mail.clone(),
+            mystery_gift: self.mystery_gift.clone(),
+            ram_script: self.ram_script.clone(),
             defeated_trainers: self.defeated_trainers.clone(),
             picked_items: self.picked_items.clone(),
             // The cut-tree / smashed-rock lists are legacy: obstacles are the
@@ -20120,6 +20135,8 @@ money: 3000,
         self.bag = s.bag.clone();
         self.registered_item = s.registered_item.clone();
         self.native_mail = s.native_mail.clone();
+        self.mystery_gift = s.mystery_gift.clone();
+        self.ram_script = s.ram_script.clone();
         self.money = s.money;
     }
 
@@ -25684,7 +25701,7 @@ money: 3000,
             self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()} else {npc.script.clone()});
             self.vars.set("VAR_LAST_TALKED",npc.local_id_num);
         }
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: if draft_entry{studio_scene_preview::DRAFT_LABEL.to_string()}else{label.to_string()},
             owner,
             frames: vec![(label.to_string(), 0)],
@@ -25722,7 +25739,7 @@ money: 3000,
             self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()} else {npc.script.clone()});
             self.vars.set("VAR_LAST_TALKED",npc.local_id_num);
         }
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner,
             frames: vec![(entry.to_string(), 0)],
@@ -26287,7 +26304,7 @@ money: 3000,
                 self.script_debug_skip_breakpoint = true;
             }
             "step_over" | "step_out" => {
-                let depth = self.script_run.as_ref().unwrap().frames.len();
+                let depth = self.script_run.as_ref().unwrap().return_depth();
                 self.script_debug_advance = Some(if action == "step_over" {
                     ("over", depth)
                 } else {
@@ -26378,7 +26395,7 @@ money: 3000,
             "entries": self.script_trace,
             "watch": self.script_watch_values(),
             "active": self.script_run.as_ref().map(|r| serde_json::json!({
-                "entry": r.label, "stack": r.frames,
+                "entry": r.label, "stack": r.frames, "ram":r.ram_snapshot(),
                 "delay": r.delay, "waiting": r.wait != ScriptWait::None
             }))
         })
@@ -26397,6 +26414,7 @@ money: 3000,
         #[cfg(test)]
         let statement = self.stub_stmt.clone().or(statement);
         let before_stack = run.frames.clone();
+        let ram_before=run.ram_snapshot();
         let before = self.script_watch_values();
         let entry = run.label.clone();
         let map = self.map.name().to_owned();
@@ -26406,6 +26424,7 @@ money: 3000,
         let event = serde_json::json!({
             "sequence": self.script_trace_sequence, "map": map, "entry": entry,
             "before_stack": before_stack, "after_stack": run.frames,
+            "ram_before":ram_before,"ram_after":run.ram_snapshot(),
             "command": statement.as_ref().map(|s| s.cmd),
             "args": statement.as_ref().map(|s| &s.args),
             "branch_taken": self.script_trace_branch,
@@ -26425,6 +26444,9 @@ money: 3000,
     }
 
     fn step_script_inner(&mut self, run: &mut ScriptRun) -> ScriptFlow {
+        if run.ram.pc.is_some() {
+            return self.step_ram_script(run);
+        }
         let Some((label, pc)) = run.frames.last().cloned() else {
             return ScriptFlow::Done;
         };
@@ -26454,24 +26476,20 @@ money: 3000,
         let authored=firered_data::object_scripts::is_authored(&root_label);
         let Some(stmts) = script.stmts.get(label.as_str()).map(Vec::as_slice)
             .or_else(||field_message_game::standard_statements(&label).map(Vec::as_slice))
-            .or_else(||authored.then(||firered_data::object_scripts::statements(&run.label,&label)).flatten()) else {
+            .or_else(||(authored || run.ram.active).then(||firered_data::object_scripts::statements(&run.label,&label)).flatten()) else {
             return ScriptFlow::Done;
         };
         if pc >= stmts.len() {
             // Falling off the end behaves like `return`.
-            run.frames.pop();
-            return if run.frames.is_empty() {
-                ScriptFlow::Done
-            } else {
-                ScriptFlow::Continue
-            };
+            return run.script_return();
         }
         let stmt = self.stmt_override(stmts[pc].clone());
         run.frames.last_mut().unwrap().1 += 1;
-        self.execute_script_statement(run, stmt.cmd, &stmt.args, Some(&stmt), &|target|script.stmts.contains_key(target) || (authored && firered_data::object_scripts::statements(&root_label,target).is_some()))
+        let shared_standard=run.ram.active;
+        self.execute_script_statement(run, stmt.cmd, &stmt.args, Some(&stmt), &|target|script.stmts.contains_key(target) || ((authored || shared_standard) && firered_data::object_scripts::statements(&root_label,target).is_some()))
     }
 
-    fn execute_script_statement(&mut self, run:&mut ScriptRun, command:&str, arguments:&[&str], native_stmt:Option<&firered_data::object_scripts::Stmt>, has_label:&dyn Fn(&str)->bool)->ScriptFlow {
+    fn execute_script_statement(&mut self, run:&mut ScriptRun, command:&str, arguments:&[&str], _native_stmt:Option<&firered_data::object_scripts::Stmt>, has_label:&dyn Fn(&str)->bool)->ScriptFlow {
         struct Command<'a>{cmd:&'a str,args:&'a [&'a str]}
         let stmt=Command{cmd:command,args:arguments};
         let arg = |i: usize| stmt.args.get(i).copied().unwrap_or("");
@@ -26523,14 +26541,11 @@ money: 3000,
             }
         };
         if run.engine==ScriptEngine::Native {
-            // Native commands retain their decoded, static source statement;
-            // Studio draft strings use the authored command path below.
-            if let Some(native_stmt)=native_stmt {
-                if let Some(flow)=self.native_field_message_command(run,native_stmt) {return flow;}
-                if let Some(flow)=self.native_script_command(run,native_stmt) {return flow;}
-            }
+            if let Some(flow)=self.native_field_message_command(run,command,arguments) {return flow;}
+            if let Some(flow)=self.native_script_command(run,command,arguments) {return flow;}
         }
         match stmt.cmd {
+            "trywondercardscript" => return self.enter_saved_wonder_card(run),
             // `ScrCmd_lock`/`ScrCmd_lockall`/`ScrCmd_release*`
             // (src/scrcmd.c:1207-1237) → `LockPlayerFieldControls`
             // (src/overworld.c:648-660): the field's held-direction gate reads
@@ -26705,12 +26720,7 @@ money: 3000,
                 }
             }
             "end" => return ScriptFlow::Done,
-            "return" => {
-                run.frames.pop();
-                if run.frames.is_empty() {
-                    return ScriptFlow::Done;
-                }
-            }
+            "return" => return run.script_return(),
             "call" => {
                 // A target the compiled table does not carry would be a silent
                 // skip — the extractor marks such scripts unrunnable (M566),
@@ -26718,7 +26728,7 @@ money: 3000,
                 if !has_label(arg(0)) {
                     return ScriptFlow::Done;
                 }
-                run.frames.push((arg(0).to_string(), 0));
+                if let Err(error)=run.call_compiled(arg(0).into()) {self.native_script_fault(error);return ScriptFlow::Done;}
             }
             "goto" => {
                 if !has_label(arg(0)) {
@@ -26739,7 +26749,7 @@ money: 3000,
                         return ScriptFlow::Done;
                     }
                     if cmd.starts_with("call_") {
-                        run.frames.push((target, 0));
+                        if let Err(error)=run.call_compiled(target) {self.native_script_fault(error);return ScriptFlow::Done;}
                     } else if let Some(f) = run.frames.last_mut() {
                         *f = (target, 0);
                     }
@@ -27241,6 +27251,11 @@ money: 3000,
                 // hand-written nurse used to do — the script is the authority
                 // now and this is its own hook.
                 "ShowEasyChatScreen" => {
+                if self.vars.get("VAR_0x8004") == 14 {
+                    self.open_questionnaire_chat();
+                    run.wait = ScriptWait::EasyChat;
+                    return ScriptFlow::Wait;
+                }
                 // `ShowEasyChatScreen` (src/easy_chat_2.c:256): `VAR_0x8004`
                 // picks which word array the screen edits. The profile is the
                 // one the field scripts reach (`EASY_CHAT_TYPE_PROFILE`, 0) —
@@ -28988,8 +29003,7 @@ money: 3000,
         let target = if script.stmts.contains_key(target) {target}
             else if firered_data::object_scripts::is_authored(&run.label) && firered_data::object_scripts::statements(&run.label,label).is_some() {label}
             else {return false;};
-        run.frames.push((target.to_string(), 0));
-        true
+        run.call_compiled(target.to_string()).is_ok()
     }
 
     /// msgreceiveditem loads localData[0], item/amount/fanfare variables,
@@ -29407,6 +29421,7 @@ money: 3000,
         }
         if let Some(mode) = firered_data::cries::CryMode::from_script_constant(token) { return u16::from(mode.id()); }
         match token {
+            "EASY_CHAT_TYPE_QUESTIONNAIRE" => 14,
             // The decomp's constants the scripts compare against
             // (`include/constants/global.h` — the DIR_* pair, MALE/FEMALE,
             // which is what `checkplayergender` leaves in VAR_RESULT, the
@@ -34448,6 +34463,9 @@ money: 3000,
     /// (the caller stops the run rather than half-run it).
     fn value_special(&mut self, name: &str) -> Option<u16> {
         Some(match name {
+            "ValidateSavedWonderCard" => u16::from(self.saved_wonder_card_valid()),
+            // field_specials.c:sMartMaps: only Pewter's clerk is local id3.
+            "GetMartClerkObjectId" => if self.map.name() == "PewterCity_Mart" { 3 } else { 1 },
             // Both invocation forms execute these queries. Only specialvar
             // stores their returned value; the native functions do not assign
             // gSpecialVar_Result themselves.
@@ -35303,7 +35321,7 @@ money: 3000,
         let item_message=matches!(cmd,"giveitem_msg"|"msgreceiveditem");
         let root=if item_message {macro_root}else{"BirthIsland_Harbor_EventScript_Sailor"};
         let frame=if item_message {(root.to_string(),firered_data::object_scripts::get(root).unwrap().stmts[root].len()-1)}else{("EventScript_ReleaseEnd".to_string(),0)};
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![frame],
@@ -45945,7 +45963,7 @@ mod tests {
         let mut g = game_on("PowerPlant", 30, 39);
         let script = firered_data::object_scripts::get(LABEL).unwrap();
         let pc = script.stmts[LABEL].iter().position(|s| s.cmd == "setwildbattle").unwrap();
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), pc)],
             last_trainer: None, text_pointer: None, wait: ScriptWait::None, delay: 0,
         };
@@ -47261,7 +47279,7 @@ mod tests {
         }
         let before = (g.npcs[other].px, g.npcs[other].py);
         let pose = g.npc_frame(&g.npcs[other]);
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(other),
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(other),
             frames: vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd:"lock",args:vec![]});
         assert!(matches!(g.step_script(&mut run), ScriptFlow::Wait));
@@ -47297,7 +47315,7 @@ mod tests {
         pad.press(GbButton::Down); pad.begin_frame();
         g.update(&pad);
         assert!(g.actor.is_moving());
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:None,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:None,
             frames:vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.begin_object_freeze(&mut run,false);
         g.script_run = Some(run);
@@ -47336,7 +47354,7 @@ mod tests {
         use firered_data::movement::{Instruction,Dir};
         let mut g = game_on("PalletTown",10,10);
         let selected = g.live_scene_object("1").unwrap();
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:Some(selected),
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:Some(selected),
             frames:vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.begin_object_freeze(&mut run,false);
         assert!(g.npcs[selected].frozen_frame.is_some());
@@ -47446,7 +47464,7 @@ mod tests {
         assert!(g.actor.tile().0 > x0, "and the release hands the field back");
         // A *running* script without the lock does not: the field keeps the
         // player (the record signs and `ON_FRAME` checks live here).
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Test_Running".to_string(),
             owner: None,
             frames: vec![("Test_Running".to_string(), 0)],
@@ -49540,7 +49558,7 @@ mod tests {
     /// is exactly what the tower's scripts do (M579).
     fn tower_call(g: &mut FireRedGame, func: u16) {
         g.vars.set("VAR_0x8004", func);
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "TrainerTower_EventScript_Owner".to_string(),
             owner: None,
             frames: vec![("TrainerTower_EventScript_Owner".to_string(), 0)],
@@ -54819,7 +54837,7 @@ mod tests {
         // that root and *enters* the label — the M586 entry-label path.
         const ROOT: &str = "PokemonLeague_HallOfFame_OnFrame";
         fn run_label(g: &mut FireRedGame, label: &str) -> Vec<String> {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: ROOT.to_string(),
                 owner: None,
                 frames: vec![(label.to_string(), 0)],
@@ -55351,7 +55369,7 @@ mod tests {
         // four field callbacks, which can run the lobby's unrelated Enter script.
         let opcode = |g: &mut FireRedGame, cmd: &'static str, args: Vec<&'static str>| {
             g.stub_stmt = Some(firered_data::object_scripts::Stmt { cmd, args });
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: "BirthIsland_Harbor_EventScript_Sailor".into(),
                 owner: None,
                 frames: vec![("EventScript_ReleaseEnd".into(), 0)],
@@ -59682,7 +59700,7 @@ mod tests {
             args: vec!["FuchsiaCity_WardensHouse_Text_ReceivedHM04FromWarden",
                        "ITEM_HM04", "1", "MUS_OBTAIN_KEY_ITEM"],
         });
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy, label: label.into(), owner: None,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: label.into(), owner: None,
             frames: vec![(label.into(), pc)], last_trainer: None,
             text_pointer: None, wait: ScriptWait::None, delay: 0 });
         let lines = drive_scene_pressing(&mut g, 1200);
@@ -63750,7 +63768,7 @@ mod tests {
         let mut g=game_on("Route1",10,6);
         g.last_heal_warp=LastHealWarp([3,3,255,171,31,0,9,0]);
         let label="Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
-        let mut run=ScriptRun {engine:ScriptEngine::Legacy,label:label.into(),owner:None,frames:vec![(label.into(),0)],
+        let mut run=ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:label.into(),owner:None,frames:vec![(label.into(),0)],
             last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.party[0].hp=1;
         g.stub_stmt=Some(firered_data::object_scripts::Stmt {cmd:"special",args:vec!["HealPlayerParty"]});
@@ -63791,7 +63809,7 @@ mod tests {
             g.sfx = crate::sfx::SfxBus::new();
             if active { g.sfx.bgm(firered_data::sfx::MUS_EVOLUTION); }
             let label = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: label.into(), owner: None,
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: label.into(), owner: None,
                 frames: vec![(label.into(), 0)], last_trainer: None, text_pointer: None,
                 wait: ScriptWait::None, delay: 0 };
             g.stub_stmt = Some(firered_data::object_scripts::Stmt {
@@ -63923,7 +63941,7 @@ mod tests {
             Some(started + se_frames),
             "the bus holds the SE for its own length"
         );
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
             owner: None,
             frames: vec![(
@@ -63956,7 +63974,7 @@ mod tests {
             Some(started + cry_frames),
             "`waitmoncry` waits the cry out"
         );
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Route22_NorthEntrance_EventScript_BoulderBadgeGuard".to_string(),
             owner: None,
             frames: vec![(
@@ -64002,7 +64020,7 @@ mod tests {
             let script=firered_data::object_scripts::get(root)
                 .or_else(||firered_data::object_scripts::get_trigger(root)).unwrap();
             let pc=script.stmts[block].iter().position(|s|s.cmd=="playmoncry").unwrap();
-            let mut run=ScriptRun {engine:ScriptEngine::Legacy,label:root.into(),owner:None,frames:vec![(block.into(),pc)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
+            let mut run=ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:root.into(),owner:None,frames:vec![(block.into(),pc)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
             assert!(matches!(g.step_script(&mut run),ScriptFlow::Continue));
             let event=g.sfx.recent().back().unwrap();
             assert_eq!(event.name,species,"{root}");assert_eq!(event.cry_mode,Some("encounter"));
@@ -64017,7 +64035,7 @@ mod tests {
         use firered_data::cries::CryMode;
         let mut g=game_on("Route1",10,6);
         let label="Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
-        let fresh=|| ScriptRun {engine:ScriptEngine::Legacy,label:label.into(),owner:None,frames:vec![(label.into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
+        let fresh=|| ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:label.into(),owner:None,frames:vec![(label.into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.set_var("VAR_0x8005",2);
         for token in ["CRY_MODE_ENCOUNTER","2","VAR_0x8005"] {
             let mut run=fresh();
@@ -64185,7 +64203,7 @@ mod tests {
         g.party.push(firered_data::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]));
         g.party.push(firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 5, &["CUT"]));
         g.set_flag("FLAG_BADGE02_GET");
-        let run = |pc: usize| ScriptRun {engine:ScriptEngine::Legacy,
+        let run = |pc: usize| ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: CUT.into(),
             owner: None,
             frames: vec![(CUT.into(), pc)],
@@ -64276,7 +64294,7 @@ mod tests {
         let at = stmts.iter().position(|s| s.cmd == "multichoice").unwrap();
         // `run.label` is the *object*'s label (the table key), the frame is the
         // one carrying the statement.
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "ViridianCity_PokemonCenter_1F_EventScript_Nurse".to_string(),
             owner: None,
             frames: vec![(label, at)],
@@ -64337,7 +64355,7 @@ mod tests {
     #[test]
     fn choose_party_mon_hands_the_slot_to_the_script() {
         let run = |g: &mut FireRedGame, label: &str| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: label.to_string(),
                 owner: None,
                 frames: vec![(label.to_string(), 0)],
@@ -64392,7 +64410,7 @@ mod tests {
         let mut g = game_on("Route4", 5, 6);
         // Retain the original script fixture; every transition from the first
         // update onward uses physical input through the native Tutor owner.
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Route4_EventScript_MegaPunchTutor".to_string(),
             owner: None,
             frames: vec![("Route4_EventScript_MegaPunchTutor".to_string(), 0)],
@@ -64415,7 +64433,7 @@ mod tests {
         let mut g = game_on("CinnabarIsland_PokemonLab_ExperimentRoom", 5, 6);
         let dex = firered_data::Pokedex::load();
         g.party.push(firered_data::Mon::new(&dex, "PONYTA", 22, &["EMBER", "TAIL_WHIP"]));
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett".to_string(),
             owner: None,
             frames: vec![(
@@ -64524,7 +64542,7 @@ mod tests {
             // The offered mon is the lead, so the party page's slot 0 is it.
             let offered = growth.initial_moveset_at_level(asked, level);
             g.party[0] = firered_data::Mon::new(&dex, asked, level, &offered);
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: label.to_string(),
                 owner: None,
                 frames: vec![(label.to_string(), 0)],
@@ -64576,7 +64594,7 @@ mod tests {
         g.bag.add("POKE_DOLL", 1);
         g.bag.add("POKE_BALL", 5);
         let drive = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: "PowerPlant_EventScript_Electrode1".to_string(),
                 owner: None,
                 frames: vec![("PowerPlant_EventScript_Electrode1".to_string(), 0)],
@@ -64656,7 +64674,7 @@ mod tests {
         // `EventScript_CanOnlyBeLearnedOnce` (move_tutors.inc:493-500) is a
         // frame of a tutor's script: textcolor + DisableMsgBoxWalkaway +
         // signmsg + msgbox + normalmsg.
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Route4_EventScript_MegaPunchTutor".to_string(),
             owner: None,
             frames: vec![("EventScript_CanOnlyBeLearnedOnce".to_string(), 0)],
@@ -64700,7 +64718,7 @@ mod tests {
         // The Rainbow Pass path (`EventScript_SeviiDestinationsPage1`): the
         // menu the ROM's own `DrawSeagallopDestinationMenu` paints.
         g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "FiveIsland_Harbor_EventScript_Sailor".to_string(),
             owner: None,
             frames: vec![("FiveIsland_Harbor_EventScript_Sailor".to_string(), 0)],
@@ -64939,7 +64957,7 @@ mod tests {
     #[test]
     fn the_dex_count_and_goto_if_lt_route_the_aides_gift() {
         let drive = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: "Route10_PokemonCenter_1F_EventScript_Aide".to_string(),
                 owner: None,
                 frames: vec![("Route10_PokemonCenter_1F_EventScript_Aide".to_string(), 0)],
@@ -65050,7 +65068,7 @@ mod tests {
     fn givemon_fills_the_party_then_overflows_into_the_box() {
         const BALL: &str = "CeladonCity_Condominiums_RoofRoom_EventScript_EeveeBall";
         let drive = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: BALL.to_string(),
                 owner: None,
                 frames: vec![(BALL.to_string(), 0)],
@@ -65134,7 +65152,7 @@ mod tests {
         while g.party.len() < 6 {
             g.party.push(firered_data::Mon::new(&dex, "RATTATA", 3, &["TACKLE"]));
         }
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: BALL.to_string(),
             owner: None,
             frames: vec![(BALL.to_string(), 0)],
@@ -65190,7 +65208,7 @@ mod tests {
         // Route 1's mart clerk hands out a POTION (`additem ITEM_POTION`).
         let mut g = game_on("Route1", 5, 6);
         let potions_before = g.bag.count("POTION");
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "Route1_EventScript_MartClerk".to_string(),
             owner: None,
             frames: vec![("Route1_EventScript_MartClerk".to_string(), 0)],
@@ -65226,7 +65244,7 @@ mod tests {
         let mut g = game_on("FuchsiaCity_WardensHouse", 5, 6);
         g.bag.add("GOLD_TEETH", 1);
         g.set_flag("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH");
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "FuchsiaCity_WardensHouse_EventScript_Warden".to_string(),
             owner: None,
             frames: vec![("FuchsiaCity_WardensHouse_EventScript_Warden".to_string(), 0)],
@@ -65255,7 +65273,7 @@ mod tests {
         let mut g = game_on("PokemonLeague_AgathasRoom", 6, 8);
         // The door tiles start closed (blocked).
         assert!(g.map.is_blocked(6, 1), "the door starts shut");
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "PokemonLeague_AgathasRoom_EventScript_Agatha".to_string(),
             owner: None,
             frames: vec![("PokemonLeague_AgathasRoom_EventScript_DefeatedAgatha".to_string(), 0)],
@@ -65286,7 +65304,7 @@ mod tests {
     #[test]
     fn showmonpic_shows_a_pic_box_and_hidemonpic_takes_it_away() {
         let mut g = game_on("SaffronCity_Dojo", 5, 6);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "SaffronCity_Dojo_EventScript_HitmonleeBall".to_string(),
             owner: None,
             frames: vec![("SaffronCity_Dojo_EventScript_HitmonleeBall".to_string(), 0)],
@@ -65334,7 +65352,7 @@ mod tests {
     fn the_fan_club_members_read_the_ports_fan_flags() {
         const BEAUTY: &str = "SaffronCity_PokemonTrainerFanClub_EventScript_Beauty";
         let run = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: BEAUTY.to_string(),
                 owner: None,
                 frames: vec![(BEAUTY.to_string(), 0)],
@@ -65380,7 +65398,7 @@ mod tests {
             let mut g = game_on("PokemonTower_6F", 12, 16);
             if scope { g.bag.add("SILPH_SCOPE", 1); }
             let label = "PokemonTower_6F_EventScript_MarowakGhost";
-            g.script_run = Some(ScriptRun {engine: ScriptEngine::Legacy, text_pointer: None,  label: label.into(), owner: None,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine: ScriptEngine::Legacy, text_pointer: None,  label: label.into(), owner: None,
                 frames: vec![(label.into(), 0)], last_trainer: None,
                 wait: ScriptWait::None, delay: 0 });
             for _ in 0..500 {
@@ -65427,7 +65445,7 @@ mod tests {
     fn start_legendary_battle_really_starts_the_battle() {
         let mut g = game_on("CeruleanCave_B1F", 5, 6);
         g.sfx.clear();
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "CeruleanCave_B1F_EventScript_Mewtwo".to_string(),
             owner: None,
             frames: vec![("CeruleanCave_B1F_EventScript_Mewtwo".to_string(), 0)],
@@ -65458,7 +65476,7 @@ mod tests {
     fn getplayerxy_steers_the_biker_scene() {
         // Standing right of x 8: `PlayerFaceAntiBiker` turns the player up.
         let mut g = game_on("ThreeIsland", 10, 24);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "ThreeIsland_EventScript_AntiBiker2".to_string(),
             owner: None,
             frames: vec![("ThreeIsland_EventScript_PlayerFaceAntiBiker".to_string(), 0)],
@@ -65472,7 +65490,7 @@ mod tests {
         assert_eq!(g.actor.facing(), Direction::Left, "x >= 9 → face left");
         // …and from the left of the line, the other way.
         let mut g = game_on("ThreeIsland", 6, 24);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "ThreeIsland_EventScript_AntiBiker2".to_string(),
             owner: None,
             frames: vec![("ThreeIsland_EventScript_PlayerFaceAntiBiker".to_string(), 0)],
@@ -65490,7 +65508,7 @@ mod tests {
     fn the_coin_commands_guard_and_change_the_purse() {
         const FISHER: &str = "CeladonCity_GameCorner_EventScript_Fisher";
         let run = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: FISHER.to_string(),
                 owner: None,
                 frames: vec![(FISHER.to_string(), 0)],
@@ -65553,7 +65571,7 @@ mod tests {
     fn is_national_pokedex_enabled_reads_the_magic_pair() {
         const GUARD: &str = "IndigoPlateau_PokemonCenter_1F_EventScript_DoorGuard";
         let run = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: GUARD.to_string(),
                 owner: None,
                 frames: vec![(GUARD.to_string(), 0)],
@@ -65589,7 +65607,7 @@ mod tests {
         let mut g = game_on("CeladonCity_GameCorner", 14, 14);
         g.set_flag("FLAG_GOT_COIN_CASE");
         g.money = 3000;
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: CLERK.to_string(),
             owner: None,
             frames: vec![(CLERK.to_string(), 0)],
@@ -65642,7 +65660,7 @@ mod tests {
         g.set_flag("FLAG_GOT_COIN_CASE");
         g.money = 500;
         g.coins = 100;
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: CLERK.to_string(),
             owner: None,
             frames: vec![(CLERK.to_string(), 0)],
@@ -65671,7 +65689,7 @@ mod tests {
         const GURU: &str = "VermilionCity_House1_EventScript_FishingGuru";
         let mut g = game_on("VermilionCity_House1", 4, 6);
         let rods_before = g.bag.count("OLD_ROD");
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: GURU.to_string(),
             owner: None,
             frames: vec![("VermilionCity_House1_EventScript_GiveOldRod".to_string(), 0)],
@@ -65715,7 +65733,7 @@ mod tests {
         let mut g = game_on("PokemonTower_7F", 10, 8);
         let fuji = g.npcs.iter().position(|n| n.active && n.script.contains("MrFuji")).unwrap();
         g.select_object_event(fuji);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "PokemonTower_7F_EventScript_MrFuji".to_string(),
             owner: Some(fuji),
             frames: vec![("PokemonTower_7F_EventScript_MrFuji".to_string(), 0)],
@@ -65771,7 +65789,7 @@ mod tests {
     fn goto_if_defeated_reads_the_trainer_flags() {
         const GRUNT: &str = "CeruleanCity_EventScript_Grunt";
         let run = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: GRUNT.to_string(),
                 owner: None,
                 frames: vec![(GRUNT.to_string(), 0)],
@@ -65833,7 +65851,7 @@ mod tests {
     #[test]
     fn the_sevii_ferries_reach_six_and_seven_island() {
         let drive = |g: &mut FireRedGame, label: &str| {
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: label.to_string(),
                 owner: None,
                 frames: vec![(label.to_string(), 0)],
@@ -66878,6 +66896,8 @@ mod tests {
         g.load_save(&SaveState {
             registered_item: None,
             native_mail: None,
+            mystery_gift: None,
+            ram_script: None,
             berry_powder: 0,
             berry_pressing_speeds: [0; 4],
             berry_picking_best: 0,
@@ -72624,7 +72644,7 @@ mod tests {
         g.npcs[npc].movement = NpcMovement::Fixed;
         g.npcs[npc].walking_to = None;
         let apply = |g: &mut FireRedGame, id: &'static str, label: &'static str| {
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
                 frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
                 wait: ScriptWait::None, delay: 0 };
             g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd: "applymovement", args: vec![id, label]});
@@ -72681,7 +72701,7 @@ mod tests {
         g.npcs[npc].py = (y * MT) as f32;
         g.npcs[npc].walking_to = Some((x + 1, y));
         g.npcs[npc].facing = Direction::Right;
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
             frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0 };
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd: "applymovement",
@@ -72723,7 +72743,7 @@ mod tests {
             assert_eq!(g.object_held[player_slot], Some(HeldMovement::Running));
             assert!(g.queue_script_movement(MovementTask::new(Some(npc), vec![
                 Instruction::Face(Dir::Left), Instruction::StepEnd])));
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(npc),
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(npc),
                 frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
                 wait: ScriptWait::None, delay: 0 };
             g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd, args: vec![]});
@@ -72845,7 +72865,7 @@ mod tests {
         g.deactivate_object(original);
         let new_handle = g.spawn_runtime_npc(replacement).unwrap();
         assert_eq!(g.object_slot_for(ObjectSlotOwner::Npc(new_handle)), Some(slot));
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(original),
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(original),
             frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0 };
         g.actor.set_facing(Direction::Left);
@@ -72926,7 +72946,7 @@ mod tests {
         g.npcs[npc].facing = Direction::Right;
         g.actor.set_facing(Direction::Down);
         let face = |g: &mut FireRedGame| {
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(npc),
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: Some(npc),
                 frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
                 wait: ScriptWait::None, delay: 0 };
             g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd: "faceplayer", args: vec![]});
@@ -72988,7 +73008,7 @@ mod tests {
         use firered_data::movement::Instruction;
         let mut g = game_on("PalletTown", 10, 10);
         g.movements.push(MovementTask::new(Some(1), vec![Instruction::Delay(60)]));
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
             frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0 };
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd: "waitmovement", args: vec!["1"]});
@@ -73005,7 +73025,7 @@ mod tests {
         g.remove_object("1");
         g.start_movement(Some("1"), "Common_Movement_WalkInPlaceFasterDown");
         assert_eq!(g.last_movement_local_id, 1);
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
             frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0 };
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {cmd: "waitmovement", args: vec!["0"]});
@@ -73426,7 +73446,7 @@ mod tests {
         g.last_talked_object = Some("LOCALID_ROUTE4_NURSE".into());
         let nurse = g.live_scene_object("LOCALID_ROUTE4_NURSE").unwrap();
         let local_id = g.npcs[nurse].local_id_num;
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(), owner: None,
             frames: vec![("EventScript_ReleaseEnd".into(), 0)], last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0 };
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {
@@ -75515,7 +75535,7 @@ mod tests {
         // lets the test issue two writes before a movement task gets a turn.
         g.stub_stmt = Some(firered_data::object_scripts::Stmt {
             cmd: "setobjectxy", args: vec![target,"5","6"] });
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(),
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: "BirthIsland_Harbor_EventScript_Sailor".into(),
             owner: None, frames: vec![("EventScript_ReleaseEnd".into(),0)],
             last_trainer: None, text_pointer: None, wait: ScriptWait::None, delay:0 };
         assert!(matches!(g.step_script(&mut run),ScriptFlow::Continue));
@@ -75916,7 +75936,7 @@ mod tests {
                 cmd: command,
                 args: vec!["Text_TakeSeatStartBattle", "ITEM_POTION", "2", "MUS_LEVEL_UP"],
             });
-            g.script_run = Some(ScriptRun {
+            g.script_run = Some(ScriptRun {ram:Default::default(),
                 label: "FuchsiaCity_WardensHouse_EventScript_Warden".to_string(), owner: None,
                 frames: vec![("FuchsiaCity_WardensHouse_EventScript_Warden".to_string(), firered_data::object_scripts::get("FuchsiaCity_WardensHouse_EventScript_Warden").unwrap().stmts["FuchsiaCity_WardensHouse_EventScript_Warden"].len()-1)],
                 last_trainer: None, wait: ScriptWait::None, delay: 0,
@@ -81052,7 +81072,7 @@ mod tests {
             (4, vec!["VERMILION", "TWO ISLAND", "THREE ISLAND", "EXIT"]),
         ] {
             g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", ticket_var);
-            g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: "OneIsland_Harbor_EventScript_Sailor".to_string(),
                 owner: None,
                 frames: vec![("OneIsland_Harbor_EventScript_Sailor".to_string(), 0)],
@@ -81205,7 +81225,7 @@ mod tests {
         // (`step_script` looks the run's root up there) — the command itself
         // reads the map the player is on.
         let root = "ThreeIsland_BerryForest_EventScript_Lostelle";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -81256,7 +81276,7 @@ mod tests {
     #[test]
     fn the_link_clubs_own_commands_do_what_they_say() {
         let root = "ThreeIsland_BerryForest_EventScript_Lostelle";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -81332,7 +81352,7 @@ mod tests {
         // `EventScript_AskSaveGame` is a *label* in the corpus (the link
         // club's scenes `call` it), so it rides the table of one of them.
         let root = "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![("EventScript_AskSaveGame".to_string(), 0)],
@@ -82475,7 +82495,7 @@ mod tests {
         // (`msgbox …, end`): the stub takes the first, so the `end` behind it is
         // what runs right after — which is the whole point.
         let root = "PalletTown_EventScript_FatMan";
-        let run = |pc: usize| ScriptRun {engine:ScriptEngine::Legacy,
+        let run = |pc: usize| ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), pc)],
@@ -82540,7 +82560,7 @@ mod tests {
     #[test]
     fn checkitemspace_asks_the_bag() {
         let root = "PalletTown_EventScript_FatMan";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -82608,7 +82628,7 @@ mod tests {
         let root = "MtMoon_1F_EventScript_ItemTM09";
         let mut g = game_on("PalletTown", 10, 10);
         g.bag = firered_data::Bag::default();
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -82644,7 +82664,7 @@ mod tests {
         // A root whose own table carries the std closure — every script that
         // calls the macro has it compiled in (M745), so the stub can reach it.
         let root = "ViridianCity_EventScript_ItemPotion";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -82717,7 +82737,7 @@ mod tests {
     #[test]
     fn a_movement_label_the_asset_lacks_is_recorded() {
         let root = "PalletTown_EventScript_FatMan";
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -82757,7 +82777,7 @@ mod tests {
     fn a_msgbox_with_a_label_the_corpus_lacks_is_recorded() {
         let mut g = game_on("PalletTown", 10, 10);
         let root = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: root.to_string(),
             owner: None,
             frames: vec![(root.to_string(), 0)],
@@ -84283,7 +84303,7 @@ mod tests {
         // The usual helper advances four world frames. Dispatch just this
         // statement so command-time fields can be inspected before callback.
         g.stub_stmt=Some(firered_data::object_scripts::Stmt {cmd:"resetobjectsubpriority",args:vec!["1","MAP_PALLET_TOWN"]});
-        let mut run=ScriptRun {engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:None,
+        let mut run=ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:"BirthIsland_Harbor_EventScript_Sailor".into(),owner:None,
             frames:vec![("EventScript_ReleaseEnd".into(),0)],last_trainer:None, text_pointer: None,wait:ScriptWait::None,delay:0};
         g.step_script(&mut run);
         assert!(!g.npcs[n].elevation.as_ref().unwrap().fixed_priority);
@@ -88704,7 +88724,7 @@ mod tests {
     #[test]
     fn rematch_battles_need_the_vs_seeker_mark() {
         const BASE: &str = "BIRD_KEEPER_CHAZ";
-        let rematch_run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let rematch_run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
             owner: None,
             // The script's own `specialvar … ShouldTryRematchBattle` +
@@ -88728,7 +88748,7 @@ mod tests {
         assert!(g.dialogue.is_some(), "the script walked on");
         // `specialvar VAR_RESULT, ShouldTryRematchBattle` reads that state.
         let mut g = game_on("FiveIsland_MemorialPillar", 5, 5);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
             owner: None,
             frames: vec![("No_Such".into(), 0)],
@@ -88775,7 +88795,7 @@ mod tests {
     /// （`HasEnoughMonsForDoubleBattle`），不够就只说那句提示、不开战。
     #[test]
     fn a_rematch_double_needs_two_healthy_mons() {
-        let run = || ScriptRun {engine:ScriptEngine::Legacy,
+        let run = || ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "FiveIsland_MemorialPillar_EventScript_Chaz".into(),
             owner: None,
             frames: vec![(
@@ -88907,7 +88927,7 @@ mod tests {
         ] {
             let mut g = game_on("BirthIsland_Exterior", 10, 10);
             g.vars.set("VAR_RESULT", value);
-            let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+            let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
                 label: TRIANGLE.into(),
                 owner: None,
                 frames: vec![(TRIANGLE.into(), copyvar)],
@@ -88946,7 +88966,7 @@ mod tests {
         // The script is not in the runnable set yet (its `specialvar
         // GetBattleOutcome` is not implemented), so the run is driven from its
         // own label the way the executor would.
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: ELECTRODE.into(),
             owner: None,
             frames: vec![(ELECTRODE.into(), 0)],
@@ -89001,7 +89021,7 @@ mod tests {
         let home = g.npcs[i].home;
         g.npcs[i].px += MT as f32;
         let tile = g.npcs[i].tile();
-        let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+        let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: FOSSIL.into(),
             owner: Some(i),
             frames: vec![(FOSSIL.into(), stmt)],
@@ -89031,7 +89051,7 @@ mod tests {
         assert!(g.control_script_debugger("step_over").is_err());
         assert!(g.control_script_debugger("step_out").is_err());
         g.configure_script_trace(true, vec!["VAR_RESULT".into()]);
-        g.script_run = Some(ScriptRun {engine: ScriptEngine::Legacy, text_pointer: None,  label: LABEL.into(), owner: None,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine: ScriptEngine::Legacy, text_pointer: None,  label: LABEL.into(), owner: None,
             frames: vec![(LABEL.into(), 0)], last_trainer: None, wait: ScriptWait::None, delay: 0 });
         g.control_script_debugger("pause").unwrap();
         g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
@@ -89117,7 +89137,7 @@ mod tests {
         g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), 0)]).unwrap();
         assert!(g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), usize::MAX)]).is_err());
         assert_eq!(g.script_breakpoints.len(), 1, "invalid replacement is atomic");
-        g.script_run = Some(ScriptRun {engine: ScriptEngine::Legacy, text_pointer: None,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine: ScriptEngine::Legacy, text_pointer: None,
             label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), 0)],
             last_trainer: None, wait: ScriptWait::None, delay: 0,
         });
@@ -89202,7 +89222,7 @@ mod tests {
         assert_eq!(g.script_trace_snapshot()["enabled"], false);
         g.configure_script_trace(true, vec!["VAR_RESULT".into(),
             "FLAG_BADGE02_GET".into(), "invalid".into()]);
-        let mut run = ScriptRun {engine: ScriptEngine::Legacy, text_pointer: None,
+        let mut run = ScriptRun {ram: Default::default(), engine: ScriptEngine::Legacy, text_pointer: None,
             label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), 0)],
             last_trainer: None, wait: ScriptWait::None, delay: 0,
         };
@@ -89279,11 +89299,11 @@ mod tests {
         assert!(trace["active"].is_null());
     }
 
-    /// Unsupported wireless distribution scripts are declined whole.
+    /// An unsupported party-selection special declines its whole script.
     #[test]
     fn an_unsupported_command_falls_back_whole() {
         let mut g = game_on("BirthIsland_Exterior", 10, 10);
-        assert!(!g.start_object_script("CableClub_EventScript_MysteryGiftMan", None));
+        assert!(!g.start_object_script("SevenIsland_House_Room1_EventScript_OldWoman", None));
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(firered_data::object_scripts::get("BirthIsland_Exterior_EventScript_Triangle").unwrap().runnable,
             "seteventmon expands to CreateEnemyEventMon");
@@ -91706,7 +91726,7 @@ mod tests {
         assert!(g.field_fade_in.is_none());
         assert_eq!(g.vars.get("VAR_RESULT"),12345);
         // Event continuation stays parked after battle graphics are freed.
-        g.script_run=Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run=Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label:"BirthIsland_Harbor_EventScript_Sailor".into(),
             owner:None,
             frames:vec![("EventScript_ReleaseEnd".into(),0)],
@@ -92196,7 +92216,7 @@ mod tests {
 
         // `applymovement VAR_LAST_TALKED, Movement_Bow`, the nurse as owner.
         g.last_talked_object = Some("LOCALID_ROUTE4_NURSE".into());
-        let run = ScriptRun {engine:ScriptEngine::Legacy,
+        let run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: format!("{}_EventScript_Nurse", g.map.name()),
             owner: Some(nurse),
             frames: vec![("bow".to_string(), 0)],
@@ -95664,7 +95684,7 @@ mod tests {
         // its task; the script resumes only when the task is destroyed.
         g.start_ss_anne_departure();
         assert!(g.ss_anne.is_some(), "the task is up");
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "SSAnne_Exterior_OnFrame".to_string(),
             owner: None,
             frames: vec![("SSAnne_Exterior_ExitSSAnne".to_string(), 0)],
@@ -100805,7 +100825,7 @@ mod tests {
                 // before the real corpus command. start_script_at executes
                 // immediately, so restore the context directly instead of
                 // executing and then rewinding its initial greeting/lock.
-                g.script_run=Some(ScriptRun {engine:ScriptEngine::Legacy,label:root.into(),owner:None,
+                g.script_run=Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,label:root.into(),owner:None,
                     frames:vec![(entry.into(),random_pc)],last_trainer:None,
                     text_pointer:None,wait:ScriptWait::None,delay:0});
                 g.script_lock=true;
@@ -103483,7 +103503,7 @@ mod tests {
     #[test]
     fn a_won_trainer_battle_resumes_at_the_macros_event_script() {
         let mut g = game_on("PewterCity_Gym", 6, 7);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "PewterCity_Gym_EventScript_Brock".to_string(),
             owner: None,
             frames: vec![("PewterCity_Gym_EventScript_Brock".to_string(), 0)],
@@ -103933,7 +103953,7 @@ mod tests {
         let party_before=serde_json::to_value(&g.party).unwrap();
         let bag_before=g.bag.clone();
         let seen_before=g.dex_seen.clone(); let caught_before=g.dex_caught.clone();
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "ViridianCity_EventScript_TutorialTriggerLeft".to_string(),
             owner: None,
             frames: vec![("ViridianCity_EventScript_TutorialTriggerLeft".to_string(), 0)],
@@ -104009,7 +104029,7 @@ mod tests {
             g.npcs.len(),
         );
         g.vars.set("VAR_0x8005", 9);
-        g.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "BattleColosseum_2P_EventScript_PlayerSpot0".to_string(),
             owner: None,
             frames: vec![(
@@ -104916,6 +104936,10 @@ impl FireRedGame {
             let mut chat = self.profile_chat.take().unwrap();
             let keep = chat.main_callback_with_repeated_keys(input,repeated_keys());
             for sound in chat.take_sounds() { self.sfx.play(sound); }
+            if chat.native_type() == 14 {
+                self.questionnaire_chat_callback(chat, keep);
+                return;
+            }
             if chat.has_copied_words() {
                 self.easy_chat_profile=chat.committed();
                 let hints=chat.committed_native_hints();
@@ -106884,6 +106908,7 @@ impl FireRedGame {
             // `_PokemonCenter_1F && (12,7)` hard-code opened a terminal on a
             // tile the ROM answers nothing on (the Center's real terminal is
             // (11,1), reached from (11,2) facing up).
+            if self.try_questionnaire_paper(fx, fy) { return true; }
             if self.map.behavior_at(fx, fy) == MB_PC {
                 self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
                 // `EventScript_PC` (data/scripts/pc.inc:1-12): `AnimatePcTurnOn`
@@ -111716,6 +111741,7 @@ enum ScriptObject<'a> {
 /// script is waiting on. Interpreter ownership is explicit: Legacy retains
 /// its existing waits; Native runs original while/native-predicate boundaries.
 pub struct ScriptRun {
+    ram: mystery_gift_game::RamExecution,
     engine:ScriptEngine,
     /// The object's own label (the entry point).
     pub label: String,
@@ -112248,7 +112274,7 @@ impl FireRedGame {
             self.msgbox_walkaway_disabled = false;
         }
         self.reset_script_debug_progress();
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Native,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Native,
             label: label.to_string(),
             owner,
             frames: vec![(label.to_string(), 0)],
@@ -112279,7 +112305,7 @@ impl FireRedGame {
         self.msgbox_cancelable = false;
         self.msgbox_walkaway_disabled = false;
         self.reset_script_debug_progress();
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Native,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Native,
             label: root.to_string(),
             owner,
             frames: vec![(entry.to_string(), 0)],
@@ -112599,7 +112625,7 @@ impl FireRedGame {
             self.script_execution_depth+=1;
             let result = self.step_script(&mut run);
             self.script_execution_depth-=1;
-            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.frames.len() <= depth) {
+            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
                 self.script_debug_paused = true;
                 self.script_debug_advance = None;
             }
@@ -112919,7 +112945,7 @@ impl FireRedGame {
             self.script_execution_depth+=1;
             let result = self.step_script(&mut run);
             self.script_execution_depth-=1;
-            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.frames.len() <= depth) {
+            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
                 self.script_debug_paused = true;
                 self.script_debug_advance = None;
             }

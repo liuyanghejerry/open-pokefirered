@@ -1,0 +1,10 @@
+{
+  "source_original_c_sha256": "4667e1e36ed8f7b13476d3df65147b918b04996101006fd83c0c37405c870258",
+  "instrumented_c_sha256": "8f5708ce8991df14bc660ac5e04a222c7dbdfeeeeee6a87b899e4f294933edfd",
+  "original_csv_unchanged": true,
+  "observations": 315,
+  "commands": 626,
+  "palette_bank_width_words": 512,
+  "fixture_sha256": "7f32a0b4553d47313cdea4f685206679c96c63f7b910cbd246682dbce0d4ca84",
+  "scope": "Top-level palette API commands wrap unchanged original algorithm bodies; observations hash all512 u16 words in each unfaded/faded/PLTT bank. Render leaves remain stubbed."
+}

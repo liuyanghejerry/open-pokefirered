@@ -105,7 +105,7 @@ pub fn write_save(json: &str) -> Result<(), String> {
 pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        write_regular_save_at(std::path::Path::new(SAVE_FILE), json, overwrite_different_file)
+        SAVE_PATH.with(|path| write_regular_save_at(&path.borrow(), json, overwrite_different_file))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -201,6 +201,32 @@ mod tests {
         for worker in workers { worker.join().unwrap(); }
         assert_ne!(std::fs::read(root.join("0/save.json")).unwrap(), std::fs::read(root.join("1/save.json")).unwrap());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn regular_save_respects_configured_slot_and_preserves_its_hof() {
+        if let Some(directory) = std::env::var_os("FIRERED_PRIVATE_REGULAR_SLOT") {
+            let directory = std::path::PathBuf::from(directory);
+            set_save_directory(&directory).unwrap();
+            write_save(r#"{"party":["PICHU"],"hall_of_fame":[6,7,8]}"#).unwrap();
+            write_regular_save(r#"{"party":["RAICHU"],"hall_of_fame":[0]}"#, false).unwrap();
+            let saved: serde_json::Value = serde_json::from_str(&read_save().unwrap().unwrap()).unwrap();
+            assert_eq!(saved["party"], serde_json::json!(["RAICHU"]));
+            assert_eq!(saved["hall_of_fame"], serde_json::json!([6,7,8]));
+            return;
+        }
+        // Isolate BOTH the selected slot and the default CWD slot: a broken
+        // implementation must never write a user's save while proving red.
+        let directory = std::env::temp_dir().join(format!("firered-regular-slot-{}", std::process::id()));
+        let cwd = directory.join("default");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "storage::tests::regular_save_respects_configured_slot_and_preserves_its_hof", "--nocapture"])
+            .env("FIRERED_PRIVATE_REGULAR_SLOT", directory.join("selected"))
+            .current_dir(cwd).status().unwrap();
+        std::fs::remove_dir_all(directory).unwrap();
+        assert!(status.success());
     }
 
     /// Round-trip through the fixed slot's path-taking core (M879) at a

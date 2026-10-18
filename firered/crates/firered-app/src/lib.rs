@@ -68,6 +68,7 @@ mod party_mail_take;
 mod party_mail_give_text;
 mod map_preview;
 pub mod main_menu;
+pub mod mystery_gift_menu;
 pub mod move_anim;
 pub mod party_menu;
 pub mod quest_log;

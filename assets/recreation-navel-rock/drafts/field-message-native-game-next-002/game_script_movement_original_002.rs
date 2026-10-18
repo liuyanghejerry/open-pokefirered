@@ -114,7 +114,7 @@ fn actual_game_reset_tasks_retires_driver_but_keeps_issued_held_action_and_ewram
 #[test]
 fn actual_immediate_native_delay_zero_wraps_in_one_host_call_and_preserves_primary_pc() {
     let mut g=FireRedGame::new("Route1").unwrap();
-    let main=ScriptRun{engine:ScriptEngine::Native,label:"PrimaryWaitOwner".into(),owner:None,frames:vec![("UntouchedPC".into(),7)],
+    let main=ScriptRun{ram: Default::default(), engine:ScriptEngine::Native,label:"PrimaryWaitOwner".into(),owner:None,frames:vec![("UntouchedPC".into(),7)],
         last_trainer:None,text_pointer:None,wait:ScriptWait::None,delay:0};
     g.script_run=Some(main);
     g.native_script.primary=Context{mode:Mode::Native,native:Some(Predicate::Pause)};
