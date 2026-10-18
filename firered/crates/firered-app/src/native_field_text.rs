@@ -29,10 +29,14 @@ pub(crate) fn glyph(font:u8,code:u16,japanese:bool,colors:[u8;3])->Result<Normal
         if offset==usize::MAX {continue;}
         let raw=source.get(base+offset..base+offset+16).ok_or(FontError::GlyphOutOfRange(code as u16,japanese))?;
         for y in 0..8 {for x in 0..8 {
-            let packed=raw[y*2+x/4];let shade=(packed>>((3-x%4)*2))&3;
+            let packed=raw[y*2+if x<4 {1}else {0}];let shade=(packed>>((3-x%4)*2))&3;
             let color=colors[if shade==3 {0}else {usize::from(shade)}]&15;
             out.pixels[tile*32+y*4+x/2]|=color<<((x&1)*4);
         }}
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[path="native_field_text_tests.rs"]
+mod original_c_glyph_tests;
