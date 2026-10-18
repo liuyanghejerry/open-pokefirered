@@ -3677,6 +3677,10 @@ impl DoubleBattle {
     }
 
     fn queue_move_animation_at(&mut self, action: &Action, target_side: Side, target: usize, mv: &MoveData, checkpoint: AnimationCheckpoint) {
+        self.queue_move_animation_packet_at(action,target_side,target,mv,checkpoint,None);
+    }
+
+    fn queue_move_animation_packet_at(&mut self, action: &Action, target_side: Side, target: usize, mv: &MoveData, checkpoint: AnimationCheckpoint, damage: Option<i32>) {
         if self.live_action_callbacks { return; }
         let db = firered_data::move_anims::MoveAnimsDb::shared();
         let turn=u32::from(matches!(move_effect(mv),MoveEffect::ChargeUp));
@@ -3696,6 +3700,7 @@ impl DoubleBattle {
         if anim.configure_doubles(battler_index(action.side,action.slot),
             battler_index(target_side,target),species).is_err() { return; }
         anim.move_power = mv.power;
+        if let Some(damage)=damage {anim.move_damage=damage;}
         self.animation_queue.push_back(DoubleMoveAnimation {
             page: checkpoint.page, anim,
             positions: [battler_index(action.side,action.slot),battler_index(target_side,target)],
@@ -7588,8 +7593,23 @@ light!"),
             spread_half,reflected_damage,skip_accuracy,hit_count,bell_record) else {return false;};
         // The component preview consumes a visual snapshot for each landed
         // hit. Live battles keep their existing controller-owned animation.
-        self.queue_move_animation(action, def_side, target_slot, mv);
+        let damage=self.strike_animation_damage(&prepared);
+        self.queue_move_animation_packet_at(action,def_side,target_slot,mv,self.animation_checkpoint(),Some(damage));
         self.apply_prepared_strike(dex,prepared,bell_record)
+    }
+
+    /// CONTROLLER_MOVEANIMATION carries the signed gBattleMoveDamage before
+    /// datahpupdate, not the HP eventually lost. The survival adjustment is
+    /// already before attackanimation in the original script; Substitute and
+    /// ordinary overkill retain the full raw value, and survival at 1 HP is 0.
+    fn strike_animation_damage(&self, hit: &PreparedDoubleStrike) -> i32 {
+        let target=self.battler(hit.foe_side,hit.target_slot);
+        let survives=hit.mv.effect=="EFFECT_FALSE_SWIPE"
+            || (move_effect(&hit.mv)!=MoveEffect::HalfTargetHp && target.endured)
+            || hit.focus_banded;
+        if target.sub_hp==0 && survives && u32::from(target.mon.hp)<=hit.dmg {
+            i32::from(target.mon.hp.saturating_sub(1))
+        } else {hit.dmg as i32}
     }
 
     fn prepare_strike(
@@ -14609,6 +14629,8 @@ impl DoubleBattle {
                     let chart=TypeChart::load();
                     page.prepared=self.calculate_strike(dex,&chart,page.matched.take().unwrap());
                     if let Some(hit)=page.prepared.as_ref() {
+                        let damage=self.strike_animation_damage(hit);
+                        if let Some(anim)=page.anim.as_mut() {anim.move_damage=damage;}
                         page.move_substitute=self.battler(hit.action.side,hit.action.slot).sub_hp>0;
                         if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
                         else {page.phase=DoubleStrikePhase::Animation;}
@@ -31691,6 +31713,10 @@ mod encore_execution_native_tests;
 #[cfg(test)]
 #[path = "double_battle/native_action_followups_tests.rs"]
 mod native_action_followups_tests;
+
+#[cfg(test)]
+#[path = "double_battle/animation_damage_tests.rs"]
+mod animation_damage_tests;
 
 #[cfg(test)]
 mod owned_trigger_runtime_tests {

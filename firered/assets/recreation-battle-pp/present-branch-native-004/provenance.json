@@ -1,0 +1,101 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "155a3fa3488cb4a6c27082062a7a5711bebdf6cc76b2f3d297676a683f9b23d4",
+  "trace_sha256": "48d380402134a6de505631bd709eb7940c8021bd985ae91b1e5fbf034a73f54d",
+  "scope": "Prepared Present chooser command and separately marked full literal typecalc->chooser entries, never a complete Present action or turn.",
+  "rows": 16608,
+  "suites": {
+    "all-low-byte-buckets": 12288,
+    "all-result-byte-values": 4096,
+    "literal-typecalc-before-present": 224
+  },
+  "executed": [
+    "Complete original Cmd_presentdamagecalculation, Random, Cmd_typecalc, ModulateDmgByType, AttacksThisTurn and original336byte gTypeEffectiveness table.",
+    "All256 low bytes: native C seed search actually invokes original Random from seeds0..65535 and retains the first seed generating each bucket. Each trace row resets that seed then invokes the chooser through an instrumented Random wrapper that only counts and delegates to the complete original Random.",
+    "All256 buckets cross two actual single actor/foe targets, six HP profiles and four selected result-flag preconditions.",
+    "All256 result-byte values cross both actors, wounded/full HP and four damage/heal boundary buckets; these flag-bit exhaustions are command-domain input states, not claims that every byte combination is naturally reachable in a turn.",
+    "Native typecalc then chooser on both actors/full-or-wounded: Normal, Ghost, Ghost+WonderGuard, Normal+WonderGuard, Ghost+Foresight, Rock, Rock+WonderGuard. Native STAB/type changes and ability/result registers are actually executed; no Rust code produces the expected trace."
+  ],
+  "prepared_inputs": {
+    "base_registers": "gDynamicBasePower777 and gBattleMoveDamage12345 are distinctive diagnostic command-entry values to prove which registers the chooser changes or preserves. They are not asserted as a complete prior native turn output.",
+    "type_registers": "Literal typecalc subgroup enters with damage17, Normal actor/STAB, initial result0, Present power1/typeNormal/effectPresent. Damage17 is an explicit prepared diagnostic register, not a claim that accuracy/PP/previous turn produced it.",
+    "hp_profiles": [
+      {
+        "index": 0,
+        "hp": 34,
+        "max_hp": 148,
+        "label": "wounded"
+      },
+      {
+        "index": 1,
+        "hp": 148,
+        "max_hp": 148,
+        "label": "full"
+      },
+      {
+        "index": 2,
+        "hp": 147,
+        "max_hp": 148,
+        "label": "near-full; chooser computes raw quarter, does not clamp missing HP"
+      },
+      {
+        "index": 3,
+        "hp": 1,
+        "max_hp": 3,
+        "label": "small integer command-domain minimum1"
+      },
+      {
+        "index": 4,
+        "hp": 1,
+        "max_hp": 1,
+        "label": "full tiny integer command-domain minimum1"
+      },
+      {
+        "index": 5,
+        "hp": 1,
+        "max_hp": 65535,
+        "label": "u16 max arithmetic boundary only; not natural species HP/bar or whole-turn evidence"
+      }
+    ],
+    "type_profiles": {
+      "0": "Normal",
+      "1": "Ghost",
+      "2": "Ghost+WonderGuard",
+      "3": "Normal+WonderGuard",
+      "4": "Ghost+Foresight",
+      "5": "Rock",
+      "6": "Rock+WonderGuard",
+      "10..16": "same profiles with fullHP"
+    }
+  },
+  "unexecuted_boundaries": [
+    "attackcanceler and accuracycheck, including Protect/LockOn/semi-invulnerability failures and their RNG/PP consequences.",
+    "attackstring, physical PP position/payment, chosen/current action ownership, complete previous-turn/whole-action history.",
+    "Critcalc, damagecalc, normal-damage adjustment, FocusBand/survival and their RNG. Damage branches only jump to the original next label.",
+    "Actual Present animation query/tasks/sprites/audio, HP-bar and HP data controller commits, regained/fullHP text and MoveEnd.",
+    "AbilityBattleHistory persistence is an explicit host RecordAbilityBattle leaf. The actual native typecalc still writes lastAbility/flags/lastLanded/lastHitType/targetNotAffected before/around this call.",
+    "Hosted branch arrays identify exact script label choice, not ROM absolute addresses; no whole battle-script VM executes."
+  ],
+  "findings": [
+    "One native chooser Random low byte: power40 102buckets,80 76,120 26,healing52.",
+    "Healing raw negative max(1,maxHP/4) is written even before fullHP is tested; fullHP branch leaves every result bit intact.",
+    "Wounded heal clears only DOESNT_AFFECT_FOE8. Ghost native targetNotAffected remains1 after its flags8 clear; Ghost+WG9 becomesMISSED1. WonderGuard result can therefore still gate later animation/bar/data even though chooser selected heal.",
+    "Damage branch changes dynamicBasePower only; it preserves entry moveDamage and all result flags. Healing leaves prior dynamicBasePower unchanged.",
+    "The wide max65535 case produces signed32 damage-16383, without accidental u16 negation or missingHP clamping."
+  ],
+  "reproduction_files": [
+    "present-branch.original.c",
+    "trace.jsonl",
+    "functions.json",
+    "provenance.json",
+    "reproduce.py"
+  ],
+  "optional_readable_support": [
+    "native-seeds-by-low-byte.json",
+    "original-script-entries.s"
+  ],
+  "extraction_only": [
+    "extract.py",
+    "host-driver.c"
+  ]
+}

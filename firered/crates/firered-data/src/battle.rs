@@ -1014,7 +1014,7 @@ impl TypeChart {
     /// Cmd_typecalc walks the ROM's type table, not the defender's type
     /// slot order. Each entry truncates damage separately and floors a
     /// nonimmune hit at one; a combined x10 summary cannot represent 1/4.
-    fn modulate_damage(&self, dex: &crate::pokedex::Pokedex,
+    pub fn modulate_damage(&self, dex: &crate::pokedex::Pokedex,
         move_type_id: u8, defender: &Mon, mut damage: u32) -> u32
     {
         let Some(atk) = dex.type_name(move_type_id) else { return damage };

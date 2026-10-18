@@ -2787,6 +2787,9 @@ pub enum Step {
     HoldHp { enemy: bool, hp: u16 },
     ArmSingleDamage(Box<SinglePreparedDamage>),
     ArmSingleMoveHeal(Box<move_heal::MoveHeal>),
+    ArmSinglePresent(Box<present::Present>),
+    AttackStringComplete,
+    AnimationDamage(i32),
     ApplySinglePostHit,
     FinishSubstituteMove(Box<SinglePreparedDamage>),
     ArmSubstituteCost {player:bool,start:u16,cost:u16},
@@ -4076,6 +4079,10 @@ pub struct Battle {
     single_shed_skin:Option<SingleShedSkin>,
     single_endturn_heal:Option<SingleEndTurnHeal>,
     single_move_heal:Option<move_heal::MoveHeal>,
+    single_present:Option<Box<present::Present>>,
+    present_trace:Option<serde_json::Value>,
+    next_attack_printed:bool,
+    next_animation_damage:Option<i32>,
     move_heal_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
     live_endturn_execution:bool,
     faint_hidden:[bool;2],
@@ -4672,6 +4679,10 @@ impl Battle {
             single_shed_skin:None,
             single_endturn_heal:None,
             single_move_heal:None,
+            single_present:None,
+            present_trace:None,
+            next_attack_printed:false,
+            next_animation_damage:None,
             move_heal_main_tail:None,
             live_endturn_execution:false,
             faint_hidden:[false;2],
@@ -5955,6 +5966,7 @@ impl Battle {
         }
 
         if self.move_learn.is_some() {return;}
+        if self.tick_present(pokedex,chart) {return;}
         if self.tick_move_heal() {return;}
         // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
         self.steel_type_id = pokedex.type_id("TYPE_STEEL").unwrap_or(255);
@@ -8068,6 +8080,8 @@ impl Battle {
                     self.hp_show[usize::from(enemy)]=Some(after);
                     if before!=after {self.hp_anim=Some((enemy,before as i32,after));}
                 }
+                Step::AttackStringComplete=>{self.next_attack_printed=true;}
+                Step::AnimationDamage(damage)=>{self.next_animation_damage=Some(damage);}
                 _=>break,
             }
             self.script_pos+=1;
@@ -8125,7 +8139,7 @@ impl Battle {
             self.exp_bar = None;
         }
         match &step {
-            Step::EnemyDisplay{..}|Step::HoldHp{..}|Step::StrikeHp{..}|Step::ChangeHp{..}=>unreachable!("HP metadata consumed above"),
+            Step::EnemyDisplay{..}|Step::HoldHp{..}|Step::StrikeHp{..}|Step::ChangeHp{..}|Step::AttackStringComplete|Step::AnimationDamage(_)=>unreachable!("metadata consumed above"),
             Step::TrySetCaughtDexFlags { species, personality } => {
                 self.dex_registration_request = Some(DexFlagRequest::CaughtOnly {
                     species: species.clone(), personality: *personality,
@@ -8141,6 +8155,9 @@ impl Battle {
                 let target=usize::from(!prepared.target);
                 self.strike_hp_target[target]=None;self.hp_hold_recoil[target]=false;
                 self.hp_show[target]=None;self.strike_show_side=None;
+            }
+            Step::ArmSinglePresent(prepared)=> {
+                self.single_present=Some(prepared.clone());self.present_trace=None;
             }
             Step::ArmSingleDamage(prepared)=> {
                 let side=usize::from(prepared.attacker_is_player);
@@ -8243,7 +8260,9 @@ impl Battle {
                     format!("{}{}",if self.is_trainer{"Foe "}else{"Wild "},self.displayed_enemy().display_name())
                 };
                 self.last_attack_is_player = *attacker_is_player;
-                if caller_animation {
+                if std::mem::take(&mut self.next_attack_printed) {
+                    self.typing=false;self.typed_frames=self.typed_cost();
+                } else if caller_animation {
                     self.typing=false;
                 } else if matches!(step, Step::MultiAttack { first: false, .. })
                     || self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. })
@@ -12686,6 +12705,8 @@ impl Battle {
                 "swap":f.swap.as_deref().map(|a|serde_json::json!({"frame":a.frame,"offsets":[a.drawn_battler_offset(0),a.drawn_battler_offset(1)]}))}))});
         if let Some(p)=&self.single_endturn_heal {state["heal"]=serde_json::json!({"player":p.player,"start":p.start,"target":p.target,"kind":p.kind,"phase":p.phase,"wait":p.wait});}
         if let Some(p)=self.move_heal_projection() {state["heal"]=p;}
+        if let Some(p)=&self.present_trace {state["present"]=p.clone();}
+        if let Some(p)=self.present_projection() {state["present_prefix"]=p;}
         if let Some(p)=&self.single_shed_skin {state["shed_skin"]=serde_json::json!({"player":p.player,"phase":p.phase,"wait":p.wait,"old_status":format!("{:?}",p.old_status)});}
         if let Some(p)=&self.single_future_attack {state["future_attack"]=serde_json::json!({"player":!p.shot.attacker_is_player,"phase":p.phase,"wait":p.wait,"start":p.start,"sub_start":p.sub_start,"damage":p.damage,"survival":p.survival,"blink_count":p.blink_count,"blink_hidden":p.blink_hidden,"healthbox_y":self.future_healthbox_y(!p.shot.attacker_is_player)});}
         if let Some(p)=&self.single_residual {state["residual"]=serde_json::json!({"player":p.player,"start":p.start,"damage":p.damage,"phase":p.phase,"wait":p.wait});if p.kind>0 {state["residual"]["kind"]=serde_json::json!(p.kind);}}
@@ -15098,6 +15119,9 @@ for is_player in [true, false] {
                 // (battle_anim_ground.c:560-563) — the *dynamic* one when the
                 // strike has it, the table's otherwise.
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
+                anim.move_damage=self.next_animation_damage.take().unwrap_or_else(||match self.script.get(self.script_pos) {
+                    Some(Step::Attack {damage,..}|Step::MultiAttack {damage,..})=>i32::from(*damage),_=>0,
+                });
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or_else(|| {
                     self.studio_moves.get(move_name).map(|(m,_)|m.power).or_else(||firered_data::pokedex::Pokedex::shared()
                         .move_(move_name)
@@ -15930,7 +15954,7 @@ for is_player in [true, false] {
     fn message_waits_for_a(&self) -> bool {
         if self.pokedude.is_some() {return false;}
         if self.single_future_attack.as_ref().is_some_and(|p|matches!(p.phase,7|12)) {return self.message_typed();}
-        if self.single_move_heal.is_some() || self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
+        if self.single_present.is_some() || self.single_move_heal.is_some() || self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
         if let Some(page) = &self.move_selection_page { return page.printer.waiting(); }
         if let Some(page) = &self.learn_page { return page.waiting(); }
         if matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_))) {
@@ -51363,6 +51387,7 @@ fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:
     if !matches!(move_effect(&mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. }) {
         let start = steps.len();
         dispatch_effect(b, pokedex, chart, steps, attacker_is_player, mv_name, rebound, None,context);
+        if steps[start..].iter().any(|s|matches!(s,Step::ArmSinglePresent(_))) {return;}
         if !context.call_pending && !steps[start..].iter().any(|s|matches!(s,Step::ArmSingleDamage(_)|Step::FinishSubstituteMove(_)|Step::ResumeCalledAction(_))) {
             b.own_tempo_cures(steps);
             finish_explosion(b,pokedex,steps,start);
@@ -51474,6 +51499,7 @@ fn dispatch_effect(
     }
     let Some(mv0) = pokedex.move_(&mv_name).cloned() else { return };
     let mut mv = mv0;
+    if let Some(power)=context.present_power {mv.power=power as u8;}
     let followup = series.as_ref().is_some_and(|s| s.index > 0);
     if mv.effect == "EFFECT_TRIPLE_KICK" {
         if let Some(s) = series.as_ref() { mv.power = 10 * (s.index + 1) as u8; }
@@ -51736,7 +51762,7 @@ fn dispatch_effect(
 
     }
 
-    if context.entry!=native_action::Entry::Selected && !followup {
+    if context.entry!=native_action::Entry::Selected && !followup && context.present_power.is_none() {
         if native_action::called_cancel(b,context,&mv,steps){return;}
     }
     if !followup {
@@ -51826,6 +51852,11 @@ fn dispatch_effect(
             steps.push(Step::CallerAnimation{player:attacker_is_player,target:context.target,move_name:mv_name.clone()});
         } else {steps.push(Step::ShowText(format!("NATURE POWER turned into {}!",called)));}
         context.set_called(b,pokedex,called,None,false);if mv_name=="NATURE_POWER"{context.activate_called();}return;
+    }
+    if matches!(move_effect(&mv),MoveEffect::Present) && mv.move_type=="TYPE_NORMAL" && context.present_power.is_none() {
+        if b.live_strike_execution {steps.push(Step::ArmSinglePresent(Box::new(present::Present::new(b,context.clone()))));}
+        else {b.eager_present(pokedex,chart,steps,context);}
+        return;
     }
     // Called scripts now have their own actual attackcanceler/attackstring/PP
     // entry. Most portable effects return early, so run this shared ppreduce
@@ -54171,12 +54202,20 @@ fn dispatch_effect(
     // `gDynamicBasePower` for this strike (M892): the value the
     // damage and the animation share.  Declared out here so the
     // damage block below can fill it in and the step can carry it.
-    let mut dyn_power: Option<DynPower> = if mv.effect == "EFFECT_PURSUIT" && b.pending_switch.is_some() && !attacker_is_player {
+    let mut dyn_power: Option<DynPower> = if let Some(power)=context.present_power {Some(DynPower {power,magnitude:None})}
+    else if mv.effect == "EFFECT_PURSUIT" && b.pending_switch.is_some() && !attacker_is_player {
         Some(DynPower { power: mv.power as u16, magnitude: None })
     } else if mv.effect == "EFFECT_TRIPLE_KICK" && series.is_some() {
         Some(DynPower { power: mv.power as u16, magnitude: None })
     } else { None };
-    let (damage, eff_x10, missed, crit) = match move_effect(&mv) {
+    let (damage, eff_x10, missed, crit) = if let Some(p)=context.present_damage.clone() {
+        flinch_focus_band=p.band;
+        if p.crit {riders.push(Step::ShowText("A critical hit!".into()));}
+        if !b.live_strike_execution {
+            (pending_flinch,pending_confusion,flinch_focus_band)=apply_single_riders(b,pokedex,attacker_is_player,mv_name.clone(),mv.clone(),mv_use.clone(),mv_dmg_class.clone(),p.eff_x10,&mut riders,pending_flinch,pending_confusion,flinch_focus_band,false,false);
+        }
+        (p.damage,p.eff_x10,false,p.crit)
+    } else {match move_effect(&mv) {
         MoveEffect::StatStage { stat, stages: delta } => {
             if mv.effect == "EFFECT_MINIMIZE" && b.current_move_obeyed {
                 if attacker_is_player { b.player_minimized = true; } else { b.enemy_minimized = true; }
@@ -54806,7 +54845,7 @@ fn dispatch_effect(
                 mv.power = power as u8;
                 dyn_power = Some(DynPower { power, magnitude: Some(magnitude) });
             }
-            let missed = if followup && mv.effect != "EFFECT_TRIPLE_KICK" { false }
+            let missed = if context.present_power.is_some() || followup && mv.effect != "EFFECT_TRIPLE_KICK" { false }
                 else { !b.native_accuracy_hits(acc_pct) };
             if missed {
                 rampage_miss_pp(b,context,&mv, rampage_continuing && !rebound);
@@ -55208,8 +55247,9 @@ fn dispatch_effect(
                         }
                     }
                     MoveEffect::Present => {
-                        // presentdamagecalculation: 40% 40 power,
-                        // 30% 80, 10% 120, else heal 1/4 target.
+                        // Retain the existing authored non-NORMAL effect
+                        // adapter. Native NORMAL Present was already admitted
+                        // to its script owner above and never reaches here.
                         let r = b.rng.next(256);
                         if r < 204 {
                             let power = if r < 102 { 40 } else if r < 178 { 80 } else { 120 };
@@ -55310,6 +55350,7 @@ fn dispatch_effect(
                             | MoveEffect::Ohko
                     )
                     && !abilities::crit_immune(def_mon.ability.as_deref())
+                    && (context.present_power.is_none() || !b.old_man)
                     && crit_rolls(stage, b.rng.next(65536))
                     && b.pokedude.is_none();
                 let mut dmg = if crit { (d as u32 * 2).min(u16::MAX as u32) as u16 } else { d };
@@ -55379,9 +55420,10 @@ fn dispatch_effect(
                 (dmg, e, false, crit)
             }
         }
-    };
+    }};
 
     if let Some(sound_eff)=ohko_sound {steps.push(Step::PlannedAttackResult {sound_eff});}
+    if let Some(p)=&context.present_damage {steps.push(Step::AnimationDamage(p.animation_damage));}
     push_attack!(b, steps, Step::Attack {
         attacker_is_player,
         move_name: mv_name.clone(),
@@ -58495,3 +58537,12 @@ mod owned_trigger_runtime_tests {
         assert!(firered_data::authored_abilities::get("STUDIO_TRIGGER").is_none());
     }
 }
+
+#[path="battle/present.rs"]
+mod present;
+#[cfg(test)]
+#[path="battle/present_tests.rs"]
+mod present_native_tests;
+
+#[path="battle/present_damage.rs"]
+mod present_damage;

@@ -191,8 +191,64 @@ REQUEST_HP_BATTLE 的永久 HP 写入；替身命中不写本体，变身只写�
 普通 SAVE，冷读前后槽位字节相同；ROM、用户默认存档和原 checkpoint 未改。
 记录在相邻 `firered-recreation-validation-20261019/healing-controller-runtime` 与
 `healing-controller-qa`。这些证明成功回复尾部，尚不证明完整攻击取消／PP 前缀的
-逐帧交接、整个战斗 VM、全局 Main／IRQ／PPU 或完整游戏；Present 仍有独立入口、
-随机数／类型和动画分支缺口，不能因共享目标回复控制器可用而宣称已实现。
+逐帧交接、整个战斗 VM、全局 Main／IRQ／PPU 或完整游戏；该治疗批当时尚未接通
+Present 独立入口，下述续批才补入单打的随机数／类型和动画分支。
+
+Present 续批从已完成的攻击取消边界接入单打独立脚本：命中检查、原生 used-move
+打印、物理槽位 PP 控制器、类型检查之后，才抽一次原低字节选择 40／80／120 威力
+或目标最大 HP 四分之一回复。未命中、Protect、Lock-On、半无敌及 Ghost／Wonder
+Guard 的原标志与 RNG 次序分别保留；满血保留原标志并打印原生编号 76，受伤治疗
+只清 DOESNT_AFFECT_FOE，不将 Wonder Guard 的 MISSED 一并清除。成功回复继续使用
+真实目标控制器，等待影片和血条结束后才提交 HP，并输出完整原生编号 75。
+
+伤害分支使用完整原版 NORMAL 基础算式的整数顺序，保留暴击的攻防阶段旁路、
+Reflect／灼伤、徽章、能力及道具的先后取整，再执行类型与随机调整；Studio 的
+两类能力规则及持有物规则仍只应用一次。动画包保留调整后的有符号 32 位值，包括
+替身、过量伤害和保命后为零的边界；共享 HP／Bide 累加器仍有 u16 适配边界，不能
+据此称整个原生伤害 ABI 已完成。Present 的即时治疗查询、礼物飞行／停留、治疗粒子
+和爆炸／蓝星的原 image-END 生命周期已接入真实动画 VM。双打仅补实时与排队动画的
+实际伤害包绑定，双打 Present 的完整选择器、目标回复和满血脚本仍未实现。
+
+可自给重跑的原 C 证据分别为
+[选择／类型](../assets/recreation-battle-pp/present-branch-native-004/README.md) 16608 行、
+[命中／打印／PP 前缀](../assets/recreation-battle-pp/present-branch-native-004/prefix/README.md)
+6672 行、[基础伤害](../assets/recreation-battle-pp/present-damage-native/README.md) 15272 行
+与独立高伤害诊断一行，以及[动画回调](../assets/recreation-battle-pp/present-animation-native/README.md)
+3834 行，均已实际编译一致。这些分别是明确准备输入下的原命令／算式／回调证明，
+不是完整 GBA 战斗 VM、堆／OAM／VRAM、可听 PCM 或整回合的 C 重放。
+
+当前冻结源的 Present 动作专项 17 项、动画 3 项、算式 2 项、双打包 2 项及既有
+治疗／前缀／Encore 68 项均通过；广泛应用回归更新为 4051 通过、零失败、11 ignored，
+仍仅跳过上述两项本批未改的 PC 穷举。新增测试先前的即时任务存活观察器错误及
+自定义名称夹具校验失败均保留，修正后没有删除倍率、阶段或 VM 分支断言。测试、
+Linux 调试／默认功能及网页 Release 四次构建的 30765 项输入初末哈希均相同。
+Linux 默认功能在原 8 MiB 栈通过帮助、Route1 渲染与缺少 debug-server 的错误分支。
+
+实际 Linux 从合法普通 SAVE 副本出发，真实遇敌、False Swipe 降到 1 HP、换上
+Delibird 后，第 4 次自然 Present 回复目标 1→4、PP12→11。253 份 Main 影片和
+13 份血条观测保持战斗／永久队伍旧 HP，终端回调后才提交到 4，随后完整显示原 75。
+初审错误地要求没有文字任务的影片帧也具备 printer 投影；原 inconclusive 原样保留，
+新审计器通过同一 654 行真实动作重审，并在同一未改私有槽位另起实际进程补齐冷读。
+两进程均以实际 /proc/exe 哈希及原 8 MiB 栈核验，冷读回 Route1，槽位仍为原始字节。
+
+网页实际标题 CONTINUE、草丛遇敌、False Swipe、换人后，第 2 次自然 Present 回复
+目标 1→5、PP14→13；248 份 Main 与 11 份血条观测保留两类旧 HP，Q8 显示值从
+256 到 1280，数据提交后再完整显示原 75。首载与冷刷新两次实际 WASM 响应均匹配
+新产物，六项完整 HTTP 产物哈希一致，三次实测 60 FPS，零 JS／HTTP／请求错误，
+私有 SAVE 冷读前后字节相同。原浏览器驱动的入场竞态、结算时多按 A 及缺少一次
+入场确认三次失败均保留；新驱动仅确认一次原初始问候，行动结算被动等待，不自动
+再次选招。两平台影片、血条、完整文本与冷读场景及网页 FPS 已实际目视。
+
+满血独立对照也实际完成：Linux 第 13 次自然选招才抽到 FullHp，之前保留十一场
+伤害及一次命中失败；目标 15／15、PP3→2，202 份控制器观测无影片、血条及
+HealthBar／DataHp／HP 控制器阶段，完整显示原 76，再另进程冷读原私有 SAVE。
+该首审同样因合法无 printer 帧中止，原报告保留，新报告重审同一动作并独立补冷读。
+网页第 9 次抽到 FullHp，目标 14／14、PP7→6，198 份控制器观测无上述 HP 流程，
+完整原 76、冷刷新、两次实际 WASM 响应和三次 60 FPS 均通过，零加载／JS 错误。
+两平台全部实际验证保持 ROM、默认存档与原 checkpoint，记录在相邻
+`firered-recreation-validation-20261019/present-runtime-qa`。这些是声明了队伍／招式的
+合法 SAVE 实际动作验收，不是自然取得 Delibird、全新主线通关或全局 Main／IRQ／PPU
+及完整游戏已完成的证明；动态 Enigma、原生链接标志及完整双打脚本仍有独立边界。
 
 诞生之岛在同一最终 Linux 产物上从先前真正领到双票的普通 SAVE 副本继续：实际船员
 登岛、十一处三角岩交互、Deoxys Lv30 遭遇、消耗已有 Master Ball 捕获入 PC、普通
@@ -204,7 +260,8 @@ SAVE 均通过。新进程冷读档保留捕获／隐藏旗标及完整 Deoxys �
 
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；
-Present 的完整入口与动画、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
+双打 Present 的完整随机选择／目标回复／满血脚本、共享原生伤害 ABI、治疗其余失败／前缀的
+逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
 Sleep Talk／Assist／Mirror Move 等其他叫招与历史记录读取者；活动菜单其余 prompt
 分拍、新闻箭头／stamp 与原堆／主回调接入；其余活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
 平台交付。活动 RAM 的其他生产指令与新闻内容也未据此宣称完整。
