@@ -1,0 +1,4 @@
+{"move":"WISH","side":0,"seed":41,"parent_steps":65,"children":21,"rng_calls":42,"rng_state":69522499}
+{"move":"MORNING_SUN","side":0,"seed":41,"parents":15,"children":30,"rng_calls":15,"rng_state":1922107742}
+{"move":"WISH","side":1,"seed":41,"parent_steps":65,"children":21,"rng_calls":42,"rng_state":69522499}
+{"move":"MORNING_SUN","side":1,"seed":41,"parents":15,"children":30,"rng_calls":15,"rng_state":1922107742}

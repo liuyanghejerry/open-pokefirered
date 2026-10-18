@@ -1,0 +1,14 @@
+[
+  {
+    "label": "BattleScript_EffectNaturePower",
+    "start_line": 2283,
+    "source": "BattleScript_EffectNaturePower::\n\tattackcanceler\n\tattackstring\n\tpause B_WAIT_TIME_SHORT\n\tcallterrainattack\n\tprintstring STRINGID_NATUREPOWERTURNEDINTO\n\twaitmessage B_WAIT_TIME_LONG\n\treturn\n\n",
+    "sha256": "3afd05c91ccea08b873dc2c3258dff9b5eca43d2587f963b4f0878d624702a77"
+  },
+  {
+    "label": "BattleScript_EffectParalyze",
+    "start_line": 1005,
+    "source": "BattleScript_EffectParalyze::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tjumpifability BS_TARGET, ABILITY_LIMBER, BattleScript_LimberProtected\n\tjumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_ButItFailed\n\ttypecalc\n\tjumpifmovehadnoeffect BattleScript_ButItFailed\n\tjumpifstatus BS_TARGET, STATUS1_PARALYSIS, BattleScript_AlreadyParalyzed\n\tjumpifstatus BS_TARGET, STATUS1_ANY, BattleScript_ButItFailed\n\taccuracycheck BattleScript_ButItFailed, ACC_CURR_MOVE\n\tjumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD, BattleScript_SafeguardProtected\n\tattackanimation\n\twaitanimation\n\tsetmoveeffect MOVE_EFFECT_PARALYSIS\n\tseteffectprimary\n\tresultmessage\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n",
+    "sha256": "84e5c953f4b0da390bfbde60f4b4f4288a3690f8b5aa8009f3b7edc6d7465ca7"
+  }
+]

@@ -1,0 +1,966 @@
+{
+  "format_version": 1,
+  "source_repository": "https://github.com/pret/pokefirered",
+  "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "baseline_product_commit": "f6f16a1ea99e7fa3bba8fd99d82b4d99256ec011",
+  "modules": [
+    {
+      "source": "called_selection.c",
+      "source_sha256": "ce99352554d1cfa7e098fe8ebfbdde143144087263557d704730603a0731b0c8",
+      "trace": "called-selection.trace.jsonl",
+      "trace_sha256": "106edc2e92ed2f6781e21510ad6b9958867170bc8391c4a0433ee66841347cae",
+      "rows": 24,
+      "compiler": [
+        "cc",
+        "-std=gnu11",
+        "-O2",
+        "-Wall",
+        "-Wextra"
+      ]
+    },
+    {
+      "source": "command_prefix.c",
+      "source_sha256": "6fafdb9ff9fd543ca021028dae82a61044152ac350145f804fcab8247b28c32d",
+      "trace": "command-prefix.trace.jsonl",
+      "trace_sha256": "9fae37f55f7622111078d8644dc4d6db4c8bf05f88b61ca0caeeb6463ad4ad3e",
+      "rows": 234,
+      "compiler": [
+        "cc",
+        "-std=gnu11",
+        "-O2",
+        "-Wall",
+        "-Wextra"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "Random",
+      "upstream_path": "src/random.c",
+      "start_line": 9,
+      "end_line": 13,
+      "file": "source/Random.c",
+      "sha256": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetBattlerSide",
+      "upstream_path": "src/battle_anim_mons.c",
+      "start_line": 821,
+      "end_line": 824,
+      "file": "source/GetBattlerSide.c",
+      "sha256": "7ddd0db03e880a52090f4c0b98d45ebad16c504ecc2fc5b1003f5befa4fce268",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetBattlerPosition",
+      "upstream_path": "src/battle_anim_mons.c",
+      "start_line": 826,
+      "end_line": 829,
+      "file": "source/GetBattlerPosition.c",
+      "sha256": "22b697b3a49d1c4b2b512646027177f39c2b30621a715817219a8b6df76b0a5d",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetBattlerAtPosition",
+      "upstream_path": "src/battle_anim_mons.c",
+      "start_line": 831,
+      "end_line": 839,
+      "file": "source/GetBattlerAtPosition.c",
+      "sha256": "8168c98e379569d87db7ab350a23c5384f29fdab634b5faa4a2d583b74015585",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "HandleInputChooseMove",
+      "upstream_path": "src/battle_controller_player.c",
+      "start_line": 437,
+      "end_line": 579,
+      "file": "source/HandleInputChooseMove.c",
+      "sha256": "d698b21089b41f26eee0b8f406dd2a8114567614e29fef7c505c5eb680b65118",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "HandleInputChooseTarget",
+      "upstream_path": "src/battle_controller_player.c",
+      "start_line": 320,
+      "end_line": 435,
+      "file": "source/HandleInputChooseTarget.c",
+      "sha256": "e36ca86b15dbe2ac18836d4c40e4f7242cd466c2eae2eb4cca75ef8eb22b16f7",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "PreviewDeterminativeMoveTargets",
+      "upstream_path": "src/battle_controller_player.c",
+      "start_line": 2889,
+      "end_line": 2966,
+      "file": "source/PreviewDeterminativeMoveTargets.c",
+      "sha256": "c312484e4e6b7a8caee0da4775761ca6f784b8e79fa69dec526100bcfa9b4392",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "PrepareBufferDataTransfer",
+      "upstream_path": "src/battle_controllers.c",
+      "start_line": 357,
+      "end_line": 379,
+      "file": "source/PrepareBufferDataTransfer.c",
+      "sha256": "1cfc9b03cbeaea1eb77883441c2604205d021f990a0aeb8267fe1e34bd1d1b38",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BtlController_EmitTwoReturnValues",
+      "upstream_path": "src/battle_controllers.c",
+      "start_line": 1008,
+      "end_line": 1015,
+      "file": "source/BtlController_EmitTwoReturnValues.c",
+      "sha256": "763a3da6a81100bf585f099186eff2fc3515ed4dc86bacc647516f62c4548c39",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BtlController_EmitSetMonData",
+      "upstream_path": "src/battle_controllers.c",
+      "start_line": 618,
+      "end_line": 628,
+      "file": "source/BtlController_EmitSetMonData.c",
+      "sha256": "ba1d49ef7f91276fbbd2b9b9dfb56c4e8132f12192ef65a2806b939047e6c88d",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "HandleAction_UseMove",
+      "upstream_path": "src/battle_main.c",
+      "start_line": 3963,
+      "end_line": 4133,
+      "file": "source/HandleAction_UseMove.c",
+      "sha256": "184dedce5fcc25b3862f5ec0d3e3c97e6e20ddfe6bfb22db5d45f91083938cb1",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "HandleTurnActionSelectionState",
+      "upstream_path": "src/battle_main.c",
+      "start_line": 3097,
+      "end_line": 3390,
+      "file": "source/HandleTurnActionSelectionState.c",
+      "sha256": "755121bcdbbd4a77a7cd012e148f005fd428c6255ac76ff3c3efb6da40aa1a3d",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetMoveTarget",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 3054,
+      "end_line": 3131,
+      "file": "source/GetMoveTarget.c",
+      "sha256": "9b7a3e784414f016e846fc756d437f6eea73e704bf2e03703b4d3dcf5309528a",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetImprisonedMovesCount",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 427,
+      "end_line": 449,
+      "file": "source/GetImprisonedMovesCount.c",
+      "sha256": "07105499b17cb8ab47cf29fd08faeaa8a08f85840ad92f7350a62da61ba00df8",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "TrySetCantSelectMoveBattleScript",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 302,
+      "end_line": 359,
+      "file": "source/TrySetCantSelectMoveBattleScript.c",
+      "sha256": "76f80d9081c995daad76666771ce1ba510391281af111e5b6f455d73f2e50d43",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "CancelMultiTurnMoves",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 203,
+      "end_line": 214,
+      "file": "source/CancelMultiTurnMoves.c",
+      "sha256": "cd5c32bcc00f7f2b7e2c9cd841277f6e97a5530f75fec6facd29c5c7aa3812ef",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "AtkCanceller_UnableToUseMove",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 1253,
+      "end_line": 1540,
+      "file": "source/AtkCanceller_UnableToUseMove.c",
+      "sha256": "3a895e8c502437fb49e30cbcb3456b8adb6959c4e9d1a652c67c25f931206246",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetBattlerForBattleScript",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 37,
+      "end_line": 76,
+      "file": "source/GetBattlerForBattleScript.c",
+      "sha256": "7dc233ca1c6f2f4c7eb6b52eeebde20e1a43169a23c744da5c201ba760c7b6e8",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "MarkBattlerForControllerExec",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 185,
+      "end_line": 191,
+      "file": "source/MarkBattlerForControllerExec.c",
+      "sha256": "a42e37251f978f198664a1934784b0654346aae0af7e57c668ccafcf060ca57d",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPush",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 287,
+      "end_line": 290,
+      "file": "source/BattleScriptPush.c",
+      "sha256": "d8ca6ac0e98db8dc66fefbb5ce1fbd72b1043674482072bd42cdedda1be900b5",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPushCursor",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 292,
+      "end_line": 295,
+      "file": "source/BattleScriptPushCursor.c",
+      "sha256": "c88f03609ded5be44da08e070e3f07ec94e9b52ddb21893d8cd4987856677d76",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPop",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 297,
+      "end_line": 300,
+      "file": "source/BattleScriptPop.c",
+      "sha256": "ab5ac538cd85cf07aedd304c864636a3f3b79b766962c35fa64e5970e7955705",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "AbilityBattleEffects",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 1646,
+      "end_line": 2426,
+      "file": "source/AbilityBattleEffects.c",
+      "sha256": "a23decd18a52115458a6742318c2aeb840519f56a521144fd40768c0952c6d7a",
+      "complete_body_in_translation_units": []
+    },
+    {
+      "symbol": "GetBattlerTurnOrderNum",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 2092,
+      "end_line": 2101,
+      "file": "source/GetBattlerTurnOrderNum.c",
+      "sha256": "f2bdaab0d7069a64040c63944ccad5b37e2e3e3e8feffe4af270b57cd8f4d9e9",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_metronome",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7519,
+      "end_line": 7549,
+      "file": "source/Cmd_metronome.c",
+      "sha256": "8a0b78b19dc829595925267a361a71607dca1e122812e960270992afcb6623aa",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_jumptocalledmove",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 5484,
+      "end_line": 5492,
+      "file": "source/Cmd_jumptocalledmove.c",
+      "sha256": "25a692b005e004c87fab268c1aa0ee247cd4f09349dd0dd981ec7b382979db90",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_trysetencore",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7642,
+      "end_line": 7672,
+      "file": "source/Cmd_trysetencore.c",
+      "sha256": "846d7623dadeb14459b0c8812ce187be8cdc2a4f5e2d470c6d1e0933e299841b",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "UproarWakeUpCheck",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 6519,
+      "end_line": 6544,
+      "file": "source/UproarWakeUpCheck.c",
+      "sha256": "6c9cbd2ef91c4aadbf85af37d77c766a5786f410312b92afee9a7ef047e6ece8",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "IsTwoTurnsMove",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7821,
+      "end_line": 7832,
+      "file": "source/IsTwoTurnsMove.c",
+      "sha256": "731003c26027c1f9902609fba0450800bc8faab90bd822b42214a601d1c40e64",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_attackcanceler",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 819,
+      "end_line": 911,
+      "file": "source/Cmd_attackcanceler.c",
+      "sha256": "c6a883838113e50e18786a61ab515c5c1cd0ff4cdce352b440c8881dc9e9aa06",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_attackstring",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 1108,
+      "end_line": 1120,
+      "file": "source/Cmd_attackstring.c",
+      "sha256": "c46360813c2c6d2e753012c305f089c8e5cdbd8e6da6c0bb05dfc7d1eaf50430",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_ppreduce",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 1122,
+      "end_line": 1168,
+      "file": "source/Cmd_ppreduce.c",
+      "sha256": "4594807de2e59e645e40dce6266f69e8f2ff8df58e79c6b9f2208a798304c958",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_recoverbasedonsunlight",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 8478,
+      "end_line": 8501,
+      "file": "source/Cmd_recoverbasedonsunlight.c",
+      "sha256": "4bb27b87d5529ef3e15777892e43e3ce45cfa872063e49c6aa74370c7f510f24",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_jumpifstatus",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 2945,
+      "end_line": 2955,
+      "file": "source/Cmd_jumpifstatus.c",
+      "sha256": "efd26413e0859ed8e3a01b6dbead3ac9be525825fbc6c28c6ae6538cc8e7e725",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_jumpifcantmakeasleep",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 6546,
+      "end_line": 6566,
+      "file": "source/Cmd_jumpifcantmakeasleep.c",
+      "sha256": "1ddde18d5ff63ef2904ea5a25c09c8d52b04aa6e56b1e542a8df53b131346805",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_trysetrest",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 6480,
+      "end_line": 6502,
+      "file": "source/Cmd_trysetrest.c",
+      "sha256": "113bca01bc5fb4778f0adcd1c9db6d0eb22ec6cfc5a50214720cfdb9366e74b8",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_stockpile",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 6568,
+      "end_line": 6584,
+      "file": "source/Cmd_stockpile.c",
+      "sha256": "1d11dd3d08d3ad6736317b44222c1960d0f4425d308937409e3c60ff5dc95e26",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_stockpiletohpheal",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 6612,
+      "end_line": 6641,
+      "file": "source/Cmd_stockpiletohpheal.c",
+      "sha256": "ce3cda271652b1fbf8fc7f41e306e89a721963997515daf9b811c9d3f3740148",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_healpartystatus",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7995,
+      "end_line": 8091,
+      "file": "source/Cmd_healpartystatus.c",
+      "sha256": "eeddafff6369f30e964cf498ce41eefb1f4aeb77869ee6678812386a767f062f",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_trywish",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 8899,
+      "end_line": 8930,
+      "file": "source/Cmd_trywish.c",
+      "sha256": "a80033d613e03b319a1caf09c285e5f060d974fe1dbd0fc5b244ad607efb7532",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_trysetroots",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 8933,
+      "end_line": 8944,
+      "file": "source/Cmd_trysetroots.c",
+      "sha256": "af8099db309345a5b13734be28ba787014ce476d71692ede6a0e89157b570e1d",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_return",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 3793,
+      "end_line": 3796,
+      "file": "source/Cmd_return.c",
+      "sha256": "de53bb93dd745a905f8c59e17fcdcf3b9f6730278b6e817ee23d1ca11ad4880d",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_moveend",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 4056,
+      "end_line": 4344,
+      "file": "source/Cmd_moveend.c",
+      "sha256": "ee2fb109cb9e9bf7e7e569a7591be3029a1ac5e84a6f65138e197b1d17bc299a",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_copymovepermanently",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7768,
+      "end_line": 7819,
+      "file": "source/Cmd_copymovepermanently.c",
+      "sha256": "6a0fb82b0daac8f35cdb641e55b6039797e7be1e360223ae91a8aaa5df913578",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_datahpupdate",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 1744,
+      "end_line": 1868,
+      "file": "source/Cmd_datahpupdate.c",
+      "sha256": "6c879b25234429f7cae1b6446907abf62b89d77979a3995d4cae14b542c0e3ee",
+      "complete_body_in_translation_units": []
+    },
+    {
+      "symbol": "GetAbilityBySpecies",
+      "upstream_path": "src/pokemon.c",
+      "start_line": 3791,
+      "end_line": 3799,
+      "file": "source/GetAbilityBySpecies.c",
+      "sha256": "8fe20650174e577856bb1172d40e23d25274be9f88f74898469720acaf07f0ba",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "symbol": "DisableStruct",
+      "upstream_path": "include/battle.h",
+      "start_line": 139,
+      "end_line": 172,
+      "file": "source/DisableStruct.h",
+      "sha256": "aa6b3e1ddf5643adea045b16ed5edb1085976c28bcf9b60160f83caf31287acb",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "ChooseMoveStruct",
+      "upstream_path": "include/battle_controllers.h",
+      "start_line": 128,
+      "end_line": 136,
+      "file": "source/ChooseMoveStruct.h",
+      "sha256": "8de26487b7211f641aefc998845197a5196438c51410d25ae34cd588c5c81101",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "MovePpInfo",
+      "upstream_path": "include/battle_controllers.h",
+      "start_line": 121,
+      "end_line": 126,
+      "file": "source/MovePpInfo.h",
+      "sha256": "0c8793f86918b1c1fbd558a0bf1225ad58474660812043f8e6ea9879824de730",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    }
+  ],
+  "ability_fragments": [
+    {
+      "name": "prologue",
+      "file": "source/ability-prologue.inc",
+      "sha256": "5e79da60ec18d96f0e21471e6ee913db1f933207cd762a853a365eea4da2d29b",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "name": "ABILITYEFFECT_MOVES_BLOCK",
+      "file": "source/ability-abilityeffect_moves_block.inc",
+      "sha256": "1ac3599735237eab50c97bef3d89e7cf68379652ec5eeea600bdd7753ff757bf",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "name": "ABILITYEFFECT_COUNT_OTHER_SIDE",
+      "file": "source/ability-abilityeffect_count_other_side.inc",
+      "sha256": "565054bf911a6cfab49918aa2694c792ed48bb1be97a9c8f3fb891e30d510e7b",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "name": "ABILITYEFFECT_COUNT_ON_FIELD",
+      "file": "source/ability-abilityeffect_count_on_field.inc",
+      "sha256": "d61d0a12f13c9505e33881691c3982913a7dc20cad53d97824fbb83f5f777666",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "name": "ABILITYEFFECT_CHECK_ON_FIELD",
+      "file": "source/ability-abilityeffect_check_on_field.inc",
+      "sha256": "ebdedfd5b87ded31afe89bc34205138b17d2370168f9dba422b9a999dd460a48",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "name": "postlogue",
+      "file": "source/ability-postlogue.inc",
+      "sha256": "0bf2b66eb384bc6b92483f773015f530ed5063005fa9f29e7690294953e5b678",
+      "full_source": "source/AbilityBattleEffects.c",
+      "complete_fragment_in_translation_units": [
+        "command_prefix.c"
+      ]
+    }
+  ],
+  "species_data_evidence": [
+    {
+      "symbol": "SPECIES_PIKACHU",
+      "upstream_path": "src/data/pokemon/species_info.h",
+      "start_line": 734,
+      "file": "source/species-pikachu.inc",
+      "sha256": "bd0f5bd5a1f8fca03b41e0928e0c2921c5d6bb7a7f0a72ed6696727d88dc110b",
+      "scope": "Only its two native ability IDs are represented by the semantic host table; the complete native species struct/data is not compiled."
+    },
+    {
+      "symbol": "SPECIES_WHISMUR",
+      "upstream_path": "src/data/pokemon/species_info.h",
+      "start_line": 10039,
+      "file": "source/species-whismur.inc",
+      "sha256": "a8a51f67c7258a8700662c014021e78d12c13f820acad2ea1982095442768e56",
+      "scope": "Only its two native ability IDs are represented by the semantic host table; the complete native species struct/data is not compiled."
+    }
+  ],
+  "upstream_inputs_sha256": {
+    "include/AgbRfu_LinkManager.h": "afad62ac816212950906c80b39d5fbad5c83c56849438b495c6c2373bc4dfeab",
+    "include/bag.h": "f2e40782b068f8db69a65bb4180bb35f1b71e7bb64cafb173e24e0d6d21b0c75",
+    "include/battle.h": "bf64a16fb4e660f8a326eb352a511bb9e8fd54a74ebb03e328c08d5a23e5d8fa",
+    "include/battle_ai_script_commands.h": "19b7ded2c81b3c9e8da8022107e3fe5fed3a9565f1d7a95a38d2674d8c1927bc",
+    "include/battle_ai_switch_items.h": "a49c9d4074e185fd30ce8a8cf947004c1241f00f8b93d7368ca62485fae75129",
+    "include/battle_anim.h": "15d0a815fec54ed669e1cf7130d323070d799ecfba0f3a935da4b9c28d6f09a7",
+    "include/battle_bg.h": "fc4c67ab7da940bbfb6377801de1393fc6ef7c184049076bab1a2935074a1860",
+    "include/battle_controllers.h": "051ebf096d6538d1cc7ea321dacf5d3e9e54f0d4edc9ddeb29996242de618120",
+    "include/battle_gfx_sfx_util.h": "dbd95098e7085568e341bd0c58f9243b2ecf73bb130891a667e3ad835fced0aa",
+    "include/battle_interface.h": "2312c9c315908a89cd0bb255eeb08fa700893af927eff2ebb8c9a25fd270d360",
+    "include/battle_main.h": "22ee8ad8174831ae7cb0c8c1ac2946011a88e2aedb5c621901f67a37a444630c",
+    "include/battle_message.h": "61e5c7687b7d9ef63b9b8bc00dab603ece3cdb3011cdfa615e03413a63ca28d0",
+    "include/battle_records.h": "56c7e991d66305f3190103c10854972c65877f9ea87782fc9981d4478bf4d579",
+    "include/battle_script_commands.h": "d46dfcdf7467c8626bc41961080df7f9119364f19e34258015cf10318f2c6483",
+    "include/battle_scripts.h": "d278685bc0083c2625b6dd6f051a8d8b011c800536c2037c48aee29f0290cda2",
+    "include/battle_setup.h": "b4626d2bd339c410bd3b253b8d370bcf931be4bf3c67879f247744169d40136e",
+    "include/battle_tower.h": "1ed9e3bc61a29af8afafc2431772671a5152cadbdc5c7b7c04a062f6f42ac0df",
+    "include/battle_transition.h": "257b629d375edadfe3b6c4bb0b8f9cadbe2db52bc29601d432a980737402995b",
+    "include/battle_util.h": "38d93e081d1886494489c0fc44bf7d77c0753b096a29f2f327a6b2909b112370",
+    "include/battle_util2.h": "d5a0b3415990ab891fa417e54e1f74344ff9ec1ff83fc68d07e198d385a91461",
+    "include/berry.h": "18e00428c54be40493443d0ed414865260b1a55f4c5982d2ac18b3bbd41abb75",
+    "include/berry_crush.h": "72f7734c5bdf19d276d18e3f7aba06b9a81cf3c2def577739df5c4c2e244d9ba",
+    "include/berry_fix_program.h": "0697d65c661f37ba5a8accef1ca51c98496ca8a980a0b55f112682626e9cf185",
+    "include/berry_pouch.h": "97d45c69e28ca8e4669ccf2a460ed90b2a87860a916bf55d8679db1fdebba909",
+    "include/berry_powder.h": "4dc87e74a8ece8c8a7601ab292e3970c922cf5d1048fb8dc9c5b345c1966e81e",
+    "include/bg.h": "0f3123d69693ca2e6662599bac4b94927a67c9e0d99b26a08423dbb1385257ea",
+    "include/bg_regs.h": "24e6528a0e31252f2e1f7b72dd595de87e80cefd8cfcc3989d48d021a02d0ccc",
+    "include/bike.h": "1957aa3003f8260bcf25305203ee5159ab049d4c2e9918868914bc9c182bd2b5",
+    "include/blend_palette.h": "385f4ed84b4e64c3cfff1ce56c519412b04670e2ffc06a64d8c62229b1139ffd",
+    "include/blit.h": "072106471883d5d3655c2947bc4f32177413428505b725a7988303e07ead98c7",
+    "include/cable_club.h": "e86ab906ba691e56dbce097279969e689851c96aa55b3827c79b5a34b7d88fb0",
+    "include/calculate_base_damage.h": "92a4162f4edb42379e7bfbc075d4d40a0211ea115e6feb5a4c2a756b7a9f136c",
+    "include/cereader_tool.h": "3d8d5161a2c144e3fe37a60335fb63b22fae74e92da185d0301fdd9f925763a4",
+    "include/characters.h": "6787db76f83c4f8426c5adbfa7aa061c46585db9522f1fef00ad888616199b98",
+    "include/clear_save_data_screen.h": "4ca6bade37f9139f3986986f22f692b2903cc4ee920dc9b44b3363874408f305",
+    "include/coins.h": "e4771179d8a28605dbae8d89393ab62211b7f43f238c34b4c4a0cc0f5e85625b",
+    "include/config.h": "edb858ae71a5d256c2246363b22b9ba6dae9bae06e8c508a1dda7e20dfc93d1d",
+    "include/constants/abilities.h": "1c1b93de5d5ff65d8b3066e9b40229b5d30e02842e587e3851a1d708ece1292b",
+    "include/constants/battle.h": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3",
+    "include/constants/battle_ai.h": "b9493a13b76892fea0c5beb43ae4c5da3a02ef0575bbffd02e17fa93f25f5ce5",
+    "include/constants/battle_anim.h": "87437751121d8f9dbcd62e2ba67122b9c7c68ce2255b55096982c7ca8c3cf48e",
+    "include/constants/battle_move_effects.h": "fa15e285903818cc3cc7ecb2ca32c11d8317b14d261ca2d1caf44e614b53828a",
+    "include/constants/battle_script_commands.h": "2365a9d5581325edcf41bf654ebbe70df6dea89defdf4f51bb0c962637444b30",
+    "include/constants/battle_setup.h": "0b6b1ca9cc25f88a467790ad1f5af3ea0dcef51852e4c025df63b688414762d1",
+    "include/constants/battle_string_ids.h": "4766f2d31c75a31c0cc2e2dfc7be80b9887820ca3153aabdfb93cb2c3419f246",
+    "include/constants/battle_tower.h": "78a2989208fefa46a6b315ccbc92ad822e42af36c165dcf10ea8726735c6cb53",
+    "include/constants/cable_club.h": "21a354122cde5289170c13780ce1d3ff59e2c8677e2e2e6bbd5ada5b6b691b1c",
+    "include/constants/coins.h": "f11ff28d8840b347114d773fdd13d9354cce4b5ac007db24daa728daa7b4ad7a",
+    "include/constants/daycare.h": "2a64c6c4537e092890aa195b05d7d908717a239625ebf5acbaa75fd0231c4e67",
+    "include/constants/decorations.h": "71b93706564b6ede62520b134799a93af29a40ebf6aa22237222e6b12216fdd5",
+    "include/constants/easy_chat.h": "1e101455bcec956bd8243da12eb74156cef5795d7a7d5cd9753001b5bff4d91c",
+    "include/constants/event_bg.h": "80229bd57f21b411677d2487c39a4a5b435c357acf8d910fffdae2da642020f2",
+    "include/constants/event_object_movement.h": "3d12e9868383a42afef346e968031a12504dc8fc4dda12a17623af3f9df6ecba",
+    "include/constants/event_objects.h": "5f552a754182788f21ee00fe9460d5dbc73303239cc06743fbed96c93b6e6947",
+    "include/constants/fame_checker.h": "e3cf025d99dd2dc571ab1bb5c14f21d03b90913c3ff977f271a9fe78eed865c7",
+    "include/constants/field_effects.h": "ea4276af2ba5997c7639df6629ca7cebcc61f308b62c43ceabbfc7dd744473f0",
+    "include/constants/field_tasks.h": "30595888b0bd884a54fd663a461b8aa3f1c6060fee393a122003fb5ef0e0a409",
+    "include/constants/field_weather.h": "24518565778cd43ce060d190bd72d9796508d173a13ea402591f493862ce390d",
+    "include/constants/flags.h": "45f31e4dc3d42c1054463974cd31b1173bdd4cb6d9f94b2cdbf2c88b0f745493",
+    "include/constants/game_stat.h": "e98ebe4c3d4448fd95ece37f84e15c8dbcbe91f7d61bf2dd3878c8aade0facc6",
+    "include/constants/global.h": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c",
+    "include/constants/help_system.h": "01d10a298364d262a01200af867d917971e52fd8493f81247fc0078b472da364",
+    "include/constants/hoenn_cries.h": "94c7a696a3f61c88dcca6902ac186f42b0076b5bf1ce1de6548481e3f51a45f7",
+    "include/constants/hold_effects.h": "e763fdbbef19ba6999a7151094cf26734323414237ebb1afcf2f453f65c2f661",
+    "include/constants/item_effects.h": "71075ef690c612f81cb68d5fae62874e39d452208cc1e94890c3973f774fd0f9",
+    "include/constants/item_menu.h": "de5a9a61724bd890b619892654c6d71a44f0f6b109481adaa44c8b04d0b3937a",
+    "include/constants/items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "include/constants/map_scripts.h": "02f8c3a4dd660d5b11f7d4af1f5a6d4530a994df33ba8304024e2a5ba004afc8",
+    "include/constants/map_types.h": "21b9dc465effd752f859c25d22fee121da8f56e245b1f65ad022af0f9a8008fa",
+    "include/constants/maps.h": "fd72a95bb4bd8c589630826d745814beaafe7a8518ffa3fb7927bf16d670a7dd",
+    "include/constants/menu.h": "e741f81083d034b90d30ec4ea1fc1380b5304510d87d4e2ea6d0384732166ca4",
+    "include/constants/metatile_behaviors.h": "88955bf5c4b8d702d01d28161017362a2617ee37dce7ef77c0e288bda379da75",
+    "include/constants/metatile_labels.h": "a38cbe9de5b9d68ddc43d11e5e05b26f00ae6360998ab095a16a0bfd4fa9a7bc",
+    "include/constants/moves.h": "79d5b93423006c25e6ee47355b15f403b2534616fd6b638e1755e5886d378194",
+    "include/constants/mystery_gift.h": "2a8ebdc7a16c7f5e3b178e16bbbacb68099590312329da0bb3ca3a5d79a9ed2e",
+    "include/constants/opponents.h": "01ae04c7fd3837c818f1b9ef082313cfeee4c9d3907441b4e192865a626247ee",
+    "include/constants/party_menu.h": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+    "include/constants/pokedex.h": "aac527819623140d7f44ad99b72654bab59ca5679a80cca33361828cc7e7d0c6",
+    "include/constants/pokemon.h": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5",
+    "include/constants/pokemon_special_anim.h": "a4264a5723588646984b4013e9fe8da052fb6a61d6a6fdd7ee9d92ec7e739499",
+    "include/constants/quest_log.h": "90cceec5883201c3d3d2bdb420d1f7b3ebef21f4716eef0760bba507559be2dc",
+    "include/constants/rgb.h": "e4b500db58dceafbd1eaa196fad0670f485ab2283a49ab5a295e94535d0833eb",
+    "include/constants/seagallop.h": "65940c11f3062d901d74415951efd77e428eb1a08f45270a22a7aa1152fc080a",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4",
+    "include/constants/sound.h": "20db92775546c49cc2ef4fa5d1f9f068c58f469d16017d9166b98e3bd6ad02e2",
+    "include/constants/species.h": "ec3f9f9c2717dcd453aa7a27506c32e1e6ca067864534dee494695d74344c51a",
+    "include/constants/trade.h": "15b093885ccdada14b62af66cde222d8c62a451540eefe4e8d4a2a0a173b09d4",
+    "include/constants/trainer_card.h": "a68436eb06b0521bf712720457cbc9e25bdbf8c0bac74db5ce55529b6bbd8d65",
+    "include/constants/trainer_fan_club.h": "e8b4af3219eb030e09878ef73a806c32cea63a2d533c93c04c0052fba7c2008c",
+    "include/constants/trainer_tower.h": "e18de9c79b5c4a384f546e29437fe46efaf711166a7345045530afffbfc68e05",
+    "include/constants/trainer_types.h": "dd8fe17aea8f69a13c75f88e5ebe305dc39551cbe99a26f2d3e713a7bbf6f18b",
+    "include/constants/trainers.h": "5f6e6585ba511fcf11f970f60132f45db35caf6cec9f6ae56b6bc57b979366c9",
+    "include/constants/union_room.h": "cf9656c84d87b8428cdc83f9ff77748a62eb177b3d7415b94290b9bde2bf202d",
+    "include/constants/vars.h": "be26624aac5cbc9ea4d364d5cc33500b4b6c7ecd47812a50b961d948f6914b12",
+    "include/constants/weather.h": "e4261eadbb80500ff03a83d819ac9593c06a6523892d1687aa5e228ab8b4754c",
+    "include/coord_event_weather.h": "7045b5707ab5bda009207c2ae2851a5de7ed0f71c7e0f4d234ea3307f1fe7b40",
+    "include/credits.h": "b03e4eceb960bc54feb397bb8b8b0fcc467fbe517789b46480a4387c6e44b677",
+    "include/data.h": "7ce051d4d380b6bae1d49f43cf85f58f6fe73b931fbdd1715220c5dcd411f383",
+    "include/daycare.h": "753eac86bc6b3ec257fbe692eca3ca61c5a5e65dc262f6f6b2d02a529c528b08",
+    "include/decompress.h": "d47355dff83504dabe03d043c35c7f8cc0c076ddcc8a927fa4a6542d8cfefcc9",
+    "include/decoration.h": "8eac8cfe54bd0f04326401a09447b84bfb15b7cd50ac006cc39e6acc2e142e97",
+    "include/digit_obj_util.h": "7ed03d31534364ce2596d6771159e84ddaf9ac0a90a05898d53270a9ded002f2",
+    "include/diploma.h": "d4f7300292bb79e68583a77c75e8034d7d9bfde2546782d62e2eb36b1a19a547",
+    "include/dma3.h": "14186c50f563f802afe245d88b1e040203ae187869eff0f2cb5d347780776679",
+    "include/dodrio_berry_picking.h": "e1ed6320a6bc849dc34c03f206d3e7e67ed3c9328b5a89351fc6a9d5b920d99a",
+    "include/dynamic_placeholder_text_util.h": "369f5d762a93c286e51be69e141c5a148a04bc965c4e8f229e273117dc01617b",
+    "include/easy_chat.h": "a5ce930df1260579ca17e7ed93c10ef15d4673f99e2e43607c56f4b8d9d770c6",
+    "include/egg_hatch.h": "055a0821cc696667ffab32d11183b538de70d928d32931302b00d73179347256",
+    "include/ereader_helpers.h": "0272e650b43510e3de2aafb6b1d45d12d733c7c6a4aaa0ca8383d24d56d60575",
+    "include/event_data.h": "cb46a58f3d80da7a6a19c6bc512e2b9c92dea4fb537e5b375cd9829583449c34",
+    "include/event_object_lock.h": "baede37e7f30102ce284696991890362878b3583527c7c54874ab315059666a8",
+    "include/event_object_movement.h": "cbf412819bdd65b808a8667a50008795bed0bea6e3af8fe0da70354ff68eb4e7",
+    "include/event_scripts.h": "55fa6a59cc1c69b861f8d9baddf4d736d4ee8c89e4a52b495f4ab20cacffaf6d",
+    "include/evolution_graphics.h": "5785b64215829b5f7597d4af2ee497e2df6a34be8f47a9fcfed4c617ba6b7e84",
+    "include/evolution_scene.h": "d4a6426d7a668cf0305ae6de9ce9012d828fded6dc3f899482e789712a3a2a67",
+    "include/fame_checker.h": "4add7dab98aa4f2a2b6b27b688c038d33e60f4bffdfe89a0e6594c404f5a2d31",
+    "include/field_camera.h": "a1acf0c6760e48851711e214e5a41e906ac2d165e01590a0ace7717ecc46f133",
+    "include/field_control_avatar.h": "f8a2ee17962aaaeb2339ba202ce0e511859393971b1613fe335ec26addd48dfd",
+    "include/field_door.h": "d321ca65632c62951297e38008f4abc4e94ffda8db18b6edfd6c2fa08eea0358",
+    "include/field_effect.h": "bb7e3b96a7f8666aa3eff6d00d9cdcb58814ffd3d5f9fd48ba5ee79c1c177e3c",
+    "include/field_effect_helpers.h": "f1c4d45c4ea94c815df2aa60266782f8c34b0cc7c16c7cf6aeb18d61b7ca36ae",
+    "include/field_effect_scripts.h": "f04a3b0f8e4614100e6639433b63ccce30bd3eb4ccee3d0a57ff045f75482ded",
+    "include/field_fadetransition.h": "bc0734138f15193a7feb3acab1b0f2f179e0841d71bb6b97920fdb453221b4d3",
+    "include/field_message_box.h": "77986c8b16d1975d539f1ca9c4fe916ec1e8ab92fd91a2dab57d8892d8ac7abe",
+    "include/field_player_avatar.h": "2856ed38a46a145c1f75cf37dbb11f6248a00cfca7f21c0daa059616254effc1",
+    "include/field_poison.h": "40c1b1cce82c7b02dea1f936a485eb7f99c82c7dc081db36cfcee8d0165bcc85",
+    "include/field_screen.h": "536a89cac8fecd114b5826041f14faa08252758035653e3358339beb9d370b57",
+    "include/field_screen_effect.h": "289a3e08f436e6b5ff8baee4fcfce8f9d93520169412090c350334c9384131b0",
+    "include/field_specials.h": "8213aa7e70a666a803de44a8c8b042fcda9ae7779cde22023f75c357d72d603c",
+    "include/field_tasks.h": "76dbcab60b0a86a7f1f4a9cf30ba452cc5050ea5a9977925e37254192b4e0fdd",
+    "include/field_weather.h": "aa42a5396c46db9d86182a9615c12132092b03a457e532c1089a8d2cc0c0bef1",
+    "include/field_weather_effects.h": "d69f88528ab61846047cef0ac21e09fba6786b97407fbd98cbde6a08b294a211",
+    "include/field_weather_util.h": "b47fed1934135097724d0f97740ff93ddd086b9e253b089236d348d36ac85408",
+    "include/fieldmap.h": "e7d93120d2695043c7d75067f3c768344622c198503b0671d47292d6aa708a43",
+    "include/fldeff.h": "6b31ddf70dcb7f0453e408c43282a8e02f6e502bdfb915c9fa0eae43d9308789",
+    "include/gba/defines.h": "4356e895d7108dedd2c788bbbe98e0948778712a4ea6374193bdc1a851efe69b",
+    "include/gba/flash_internal.h": "5dea3d619358a4e0b416dd6f9da01127bc6a44105e66b209da55d9dd67cc12b5",
+    "include/gba/gba.h": "fe2bea5ae2c9509c9694e42ba097c986652caf98a1eb816234d6e11ef871e100",
+    "include/gba/io_reg.h": "4b1d9592c1f2fdbefaa4f7f0d2751e5cef11069432303aa46bec142af57086d0",
+    "include/gba/isagbprint.h": "7ad3a4fa52136ea817be5e01d4b4fb4f85da32866ddc6fb0359f9f345d6de752",
+    "include/gba/m4a_internal.h": "9e841d8fe72d6af9f2d5a8135f686618e20975132a6d2fc95e6c7604213505e6",
+    "include/gba/macro.h": "2a5d91f41b2bb15f72a3a4340f8c795aafb38f67348d4acaa9100faf53f001e2",
+    "include/gba/multiboot.h": "b625bd68526b30ce81572f5f1dd1677ed273f8cc737614337096799a3f2450b9",
+    "include/gba/syscall.h": "c73c64b468e6b51557aa7c3b4a0d166906b8db7fd8cc53c117b1c912844017ac",
+    "include/gba/types.h": "d83a5cb845180b881f3de081ef9c2694b2da017a406fd3d6b0830329cc64ed93",
+    "include/gflib.h": "97e9b3caccd8136c8508bdf461eb622e56777a515b3b45e87edae2f4605102ae",
+    "include/global.berry.h": "41bfc31c6b168573a91c1e479d391b15505e87c0c9cc5c79eb9f432e96ce299b",
+    "include/global.fieldmap.h": "34a8c91e10803ba48b97a2df8a721ca37fad7572b2ff951a4ab7ec15a5f050eb",
+    "include/global.h": "044325b90e7c79146cc0cf73d31b6be3e4840059e2e778b63d9b5448fe538429",
+    "include/gpu_regs.h": "337d8dfc7e6504097161995187435225fe15c8d33f4fc21b11b6747ce3cfb56b",
+    "include/graphics.h": "01ff09307e2767d56701d81823aa7e09a7be8415b77575a8e80b1f02e44b5b65",
+    "include/hall_of_fame.h": "5db8e1a8049d3bf40a3407c4e876830fb233746dff7a14c7e176f886cac4a740",
+    "include/heal_location.h": "585fdbb66cb085b8630db526f0d3604e0f2c47849839b9112ce39ae1f3ee211a",
+    "include/help_message.h": "cc30c7f9e7c9e6c5694a9068de25f432f2100fe4d59a65565f3c2c4fed3540c7",
+    "include/help_system.h": "7b51368e0a8b85be94da3c91373cf93dfe5d03575ccedca1fa57ec4bd6fffd2d",
+    "include/image_processing_effects.h": "fa35db523f46e12a5bfa752a390a84ec5349266bb170ad40bc58387b75cd532a",
+    "include/intro.h": "a737d621e9455f5fec9bfde8e87744bb68cb232c83b2af7f3ea1d09e33faac8a",
+    "include/item.h": "a2cf9f23cfcd63067550c722f4cacf72491b9a614cf1587f7898b347b6a412a4",
+    "include/item_menu.h": "4050f310cffb682b701370fe7c36fdfbe96606bcdedf298f76267287cc5eba68",
+    "include/item_menu_icons.h": "6aae437b5b29a8a04fcad7e2d90ae9fb0d9e6b48c3644bd10cda96094ebbec50",
+    "include/item_pc.h": "e04057a48d2bca90cf78e31a8679c8c09c9718c20aa18227e4bea9196eea640b",
+    "include/item_use.h": "f56746681b6ad19f701e6ceb930777850447d2d550b71a3a41ec5c4af5b44e3b",
+    "include/itemfinder.h": "33db6ecec8ceaa930c118b02cf5cad14d862e8cfc809dbcf1d1e09f4594b1500",
+    "include/keyboard_text.h": "885af7a02d447e8673cf5b27fc1894608e768e807ed63224d7e5fb030f9b10fd",
+    "include/libgcnmultiboot.h": "d2e343a205167debc4a96ea0371a00d9946fc271d360c2dc91a40e632ca696fa",
+    "include/librfu.h": "e0b4c8ad2be000a7f9a0020e8e35c841c818dbd9f4f223f8f468fff6d1c9a4bd",
+    "include/link.h": "5f5cc39e9029660b3c8fec1798e80ce346e89c68c8465afde9983d807e41628e",
+    "include/link_rfu.h": "2676cfc7d91a891f468106e06e6e7db5e768674c8cf47e9636b68b30b35261af",
+    "include/list_menu.h": "ae7ccb61b49cb84974dcca77973bc332a6e98861de566dd3264ee26363e3acdf",
+    "include/load_save.h": "7cb006b791e8e35c23d0db14b397864a0e5f9983c19c38c40925d54e005abb34",
+    "include/m4a.h": "2ca9e35f382ecb1527c9d6a342c403fb760deee74dda1e1ad1fd37edde3c114c",
+    "include/mail.h": "4ffe568cb8b163ac6729c6e5b6d9ccddb00519cccc302abc8d32557dbd6f13f7",
+    "include/mail_data.h": "6402b34b47c3dfc3d420faeb04e19e8fa798b9cadb96741dfb9024c06d1fc1ee",
+    "include/mailbox_pc.h": "47478bdbb59eb282a32d5f0414f31fa5d983764bf3827e85a680a5b1285b1cd6",
+    "include/main.h": "35f92d00306f7359e825828bb94c1860c43699cbfe108f752f35c0449a06fdd8",
+    "include/main_menu.h": "d1653733a463f5737235912beffe4fb4eefcead7de066756b769e38737c0e2bc",
+    "include/malloc.h": "75198fa7881e9b2da8905b5c5b327eb101a4bf2b0d2228c7b16af7f2049946fc",
+    "include/map_name_popup.h": "6ff5543cbbfbfd406ce2aa6a22c0353c5a66f58aeea0073f8f7282eb1d2ed590",
+    "include/map_preview_screen.h": "d3e160e2a55d3d3002e9abb0c2a8d0b3a246a2040d2dc88aa75b3b4233e03ccc",
+    "include/math_util.h": "f816beb74fbc5f5143838c9605b70dceb3b82c5c1ab36278f4bbe626b09d0afd",
+    "include/menu.h": "2a52fde974ed20eb571f15b5661a068b368fa9e97bc5fec17b5df37add8e0edd",
+    "include/menu_helpers.h": "79fc5c00b3d16fe28865e51e608f73dcb36088926118963baa07ef0f69f043ae",
+    "include/menu_indicators.h": "00fb95d69e0f039015574fec152c08fca97ed1f0977c377181d79a42f5015d24",
+    "include/metatile_behavior.h": "26b7546b93b4c771fb164acfa626bb27a87822997fa1d19a768c9f28240d16ac",
+    "include/mini_printf.h": "6ed38a64b2b5bc0df09040d690fd4ef3b1394ff3984d6fb71cd96b4c903adeed",
+    "include/minigame_countdown.h": "3c4198c96fb8918890e3c1d8723db0a4ae1bfeb629c010209915f8218f46496e",
+    "include/mon_markings.h": "f46eff51af7dcf274b1bdba9a666eab891993e6645c688bc4b7fa4b493024cf4",
+    "include/money.h": "715946b3906727df24a08f38f024d1b26a1b0e36126a17a00ef61b76717ad9e4",
+    "include/multiboot.h": "a42e32a2e8a8b6fba7bc567a7a6065c3562b8c85447c59706bd3d5b37ca3c23c",
+    "include/mystery_event_msg.h": "fa959fb7a5db270be489146f555c5b13cb0875917247d77a4679bdcb2575339d",
+    "include/mystery_event_script.h": "d280cc48f36b2ded76426fccdd407bba239ec0320f85ef4950e38dc08f7a9039",
+    "include/mystery_gift.h": "5e3c336882294e1a75fa6533212b93dc91fcd1e50335e985eb8b6c33dbeb155b",
+    "include/mystery_gift_client.h": "2d60a7f558871d3848770861afa5ec04478683ad78714b19323268b3cc73e4e7",
+    "include/mystery_gift_link.h": "d85d021f570b163bf696ba6b0d28b1c86e77eb6aa655ec54e8f4fc3752d00b2f",
+    "include/mystery_gift_menu.h": "54a4ac81710c30cd7ff4af883558f74d4d5a01644c4908ade12c8149b30ed94c",
+    "include/mystery_gift_server.h": "114bd477d3dd7d6b075e213fcfe52b9744bdbf7289686219bcf49522184e92ac",
+    "include/naming_screen.h": "928f82b368356d952761f1760f60cf79c18b42b7f356bea97066ed8292c8e33b",
+    "include/new_game.h": "f5987811a16636a7cd11360201d4cd423019d0de9ff67bd8df1e1f011cbb4577",
+    "include/new_menu_helpers.h": "a46246401eedfbc6b053f602560dfad1fbbae4a27636e7e52e93d4542e3057cd",
+    "include/oak_speech.h": "67ff3998256168aca765396fb41a4235b387620f1645d07a734223f596dc66e4",
+    "include/option_menu.h": "6ddccc1bc62c3ba5778ec07a10c5d58ad8248f0689f508a057f4bbb2a0645ea9",
+    "include/overworld.h": "9206bb6c5aa2731070ab0921432020ff3407524c53d60a7f8267cb3834ce179b",
+    "include/palette.h": "3f5ee66bab01538193629ffef3ff3cd6ad7555f7e294f52ae3ccfa36f94ac418",
+    "include/palette_util.h": "1a437040aa50471957b8c8504a488d426d46938901651b373f285625dbb5ad97",
+    "include/party_menu.h": "092ddbb884929cbaa0ef80ba367fbde335126c176c586b24a277d22dda098454",
+    "include/pc_screen_effect.h": "6beadde284d20e23aec338e0b573b62e0fe063d44f2bb73e6150ac5a9ccab047",
+    "include/play_time.h": "4c2e75a1e22efc019f1fea39a3f466a158b3d214004e9f916cd6fc45b40b3128",
+    "include/player_pc.h": "4b90964aa7fcc9ed427649f24653fab73620443405a0e71fb419d99114d574b5",
+    "include/pokeball.h": "43bdbb4dfadac45f336e67dd47a1e6215678c32f5fbe8332fc2c890a14a022c0",
+    "include/pokedex.h": "b1e28d1c626692f55a03fcd4f1013e75b3e2297ef27adfcf64ed11bf6b26753d",
+    "include/pokedex_area_markers.h": "290fe764d09ec5df3246d63cfcd719b5eede7d735433b894a3b5fcd7f95900ca",
+    "include/pokedex_screen.h": "62151ddb84111da7ae854403335fe7f2ddc7dce45e947a445713f6d70447d9d4",
+    "include/pokemon.h": "a6881fee07ae10f57ebf3ec7af1cabd2e900d8ba8d3da644313c087d16e1617e",
+    "include/pokemon_icon.h": "a25fa7e8dd25ed1807cec2bb6e633720181d8fbdc2689529eab857e16ddf1599",
+    "include/pokemon_item_effects.h": "69226a2928edd01620f9da9eab76ac9b45820d0e1b93437a2ecec500d151a4b3",
+    "include/pokemon_jump.h": "dd826c650507143c91012ce0392a2027453c440c581e951ae197467595e89ba9",
+    "include/pokemon_size_record.h": "c0ee7023082911faf6d00738bf78e3c094233ce77bd8cbd5d759191476e5ddcd",
+    "include/pokemon_special_anim.h": "e6b6313ed8f6ba8a315ce43ee01f31fdf526dacb380c05eb1062fcb6a62842e1",
+    "include/pokemon_special_anim_internal.h": "9a75610e5aa820ed914d997ab6866d7515dc3e054b761c4d579de7407bd5364e",
+    "include/pokemon_storage_system.h": "d98c839ab2eeaa0e6c16e4ffdee53d404b074c6ffffa76384f26bd00ceffd537",
+    "include/pokemon_storage_system_internal.h": "29028503a377cf3bd081b44badf58b041965464da6101a0a7200095f28155a0e",
+    "include/pokemon_summary_screen.h": "ea5e3a36569e795ac8689e1c19d8aa8bd530cb45ac1f83410aa34d48187e4c58",
+    "include/quest_log.h": "0bfe5b360ea2a888534d25c00a0084781821b975fd01475b0d1074021c89ffb5",
+    "include/quest_log_battle.h": "04e9b4325bdf15f6cbb9f5dd61465495fdb68dcd87a770ed4c972a29fab5839d",
+    "include/quest_log_objects.h": "4db895d05c5cc371cf1f9cd1b95176b81a0e24e5acb20436e876dd7947c9230a",
+    "include/quest_log_player.h": "1a3822c7fb07f6bbd98a3f85127aced2b9d5089fa1e85322af7da7d9d03cb950",
+    "include/random.h": "8a6049183598b2d865b5ff522abdb3d0e94012a127d724af46b9b7b69803f5b9",
+    "include/region_map.h": "b1b9c68ac6832ee5266c5e20b6923cf7bbb2fdd80db507188889a6210de2c57f",
+    "include/renewable_hidden_items.h": "e0b4102bff573ca810eb63e2800f42542a4a48a3ae83c934d1bb114339daaa88",
+    "include/reset_save_heap.h": "b46150c869b3e4b72cf86c3ef8ef85bfd311a83b65459ec46a582c526b4920a0",
+    "include/reshow_battle_screen.h": "767ec4c06a803461c761a83ef31e6e616fd516e5f183094148520a455d452758",
+    "include/roamer.h": "905fe2c00fabb28878c436d72ba25bcc712a30ee7052dd6212c5562c74cae344",
+    "include/safari_zone.h": "62d6731a1a8e9670701c6b42a3f26d742c88a2607c1c0384a31b8f2fccdd7d81",
+    "include/save.h": "26d7606adc982eb3e27b642bc5817b4f4f6bd3485e5f90dd07379c28e959854b",
+    "include/save_failed_screen.h": "03ff8d7587db476c51aff1f2bed454270e8bc5d5460235e1282afff8714a824b",
+    "include/save_location.h": "35c45d8b25ec6faf25729e997442dfbc73a0defabf694a0e00a1dccd3a834816",
+    "include/save_menu_util.h": "e197ee37c683f34f3e6dd2480e98eacb531a69e7350344d2719ea0c1f4eb6dc1",
+    "include/scanline_effect.h": "850abf1b2e56f9a44fb2e3ad92cb3d14db0739ffbcf2b5afca949005607f5bc5",
+    "include/script.h": "75e3554545f9d5819c8c1946b9388879aafe1c397a1c64c3435cdbdf8e769ef7",
+    "include/script_menu.h": "6f3c4597ac3811d4eb20072143169c1d2555f225f6c6a8f86517f164173d9923",
+    "include/script_movement.h": "a745fb34d3bcc113a7dad45eeeb13ae17886cfa2a622eb30da91fbe116edaa87",
+    "include/script_pokemon_util.h": "ead437dcd24c591d20a1f6f2ddd37bbbab152825551a4bd8b5e162c3d86c4e40",
+    "include/shop.h": "81798d66bbc764aaa2e23b5d175079f4febac99716d7a3613a0049327415889c",
+    "include/sloopsvc.h": "ddf5b4060e130cce30047ea5499093f8d8197ca967e1f5776735d4dc697575be",
+    "include/slot_machine.h": "c65e5c85954f9636806c2369e31381c3fcbec067f2e74b02ca53028106cbaa55",
+    "include/sound.h": "ecb613f307e10b1cb6e8dc176fbfde2dadff4f454809fd27ebaad820277f4330",
+    "include/special_field_anim.h": "0d595a8fe106030780981329ac4f902143a6f326bda8b6a2f74ce8937790e63a",
+    "include/sprite.h": "a77aa1c837dfb58cf60b3eac299c7cc29a23ce27735ba710b9e8eeed102bf773",
+    "include/start_menu.h": "1152d79493e938a137de8f280e65b4cf0574f35f82d27639ee2cfa80b7b76e97",
+    "include/string_util.h": "d5a3da2940430c58b1009f0dc6990c6cd13269d42af08709ffaafb124ae3e0f5",
+    "include/strings.h": "8ad7ff21fc57b981e9c908c6dcedab80b839bde4617adb63c07e950d620118a3",
+    "include/task.h": "4d04e9fd43d54ef551d456da14fdf2a56d9d91fc19a4fc9582b289a06c192612",
+    "include/teachy_tv.h": "02d74576a3abf07f396f930a1ed973f4080d52361b30faea6f54cff3855267fb",
+    "include/text.h": "ca0d1447747d042d92da4df693be353a5af5a26a6c9dcfdf1e3bbc0d01530299",
+    "include/text_window.h": "9bd6ad3bfb2e45775676848b0e4a692494f5eda2051abc6e5fb29b087be69853",
+    "include/text_window_graphics.h": "44f7ef577b259e724d5cf54f74b7b798eb0149df18c6c63844762e9af9d06af9",
+    "include/tilemap_util.h": "e2ce8a6e6acaaa1a0b2450acc6b77c53487f4fd3be09aa986269430057e6aae9",
+    "include/tileset_anims.h": "f9a2481894f4cd59688cb5a4d567ef0d142b85c0f502298e8e28cb8e4fea691e",
+    "include/tilesets.h": "b8fa531e5aa179a64c75de4643bc284215f7c35fb24a141df83dfaa94db1deca",
+    "include/title_screen.h": "52c6b160c2f94b67e3c89ff8a33078a602437e08ce5b9a5a2ad13826d98a2965",
+    "include/tm_case.h": "39ffec47f3a09fe3cced82753311630f51af37086b3c1cf7c493e0e17ea4c17f",
+    "include/trade.h": "c258ce7872ccdd51f4182d40ec220b208504e24ef35b770e4dae82d91e192095",
+    "include/trade_scene.h": "1d8b5aba8717d24d32071871263442db395643e7c714346269e84783d19d65b6",
+    "include/trainer_card.h": "dada7e3c137ca333e42375aa6180fe85414464747d52853ea6262af4a8703cf0",
+    "include/trainer_front_sprites.h": "33ef7dd7d4333440a21c9a0d2de92f50c6f83f215e4110834bed38cdb02595b8",
+    "include/trainer_ids.h": "4af062d2deed69a0931ef9fe92c3a4bcc90282b838a458682a56b223e4c9eac0",
+    "include/trainer_pokemon_sprites.h": "5d2ea96c18bb263cb4d7165e041fc611d6a5d40b74ef86d1b65abd7df2cfc741",
+    "include/trainer_see.h": "b68f11b8b1921943fc1cc1a73e715a3df142547a4e6e231969d13b76391ba299",
+    "include/trainer_tower.h": "6b92133442307b2c9bee01d2e59ce2e8f4b77241db4367270307fe9367172e8e",
+    "include/trig.h": "7b987e484cd9717f61b59bc8b6099744a14d4f848a52b1b96a2f3a46f084d9a0",
+    "include/union_room.h": "1e869fa887e6de5f3858dc78702a2405ed063346ea26518fab33a6ee294cf23d",
+    "include/union_room_battle.h": "4b3b534a2568d1669d4c42442a879f41a9d8c1f488796a991838d5d2b32c16cc",
+    "include/union_room_chat.h": "ad47cb6cfcf4a899e7ad7d6e33c64243bf4941e9ce9b9d86d5b7fb2fc3b0fc20",
+    "include/union_room_chat_display.h": "bd5a481be5f2a18e3102d11f3cfdd277e7c9cf0f604f6339d94673f8d5a2a10b",
+    "include/union_room_chat_objects.h": "e9988dc854272d608e2fc7ad246af464a13b085c1e05a3859a331a0547fdaecd",
+    "include/union_room_message.h": "5bcfa2352607576efdb7c7118b018caf1cdf773e722819ccd9779b7301dff817",
+    "include/union_room_player_avatar.h": "70e75a9f4d8bb4661d40ce76fe10fa84a964b600d8838d250bab64e9a10edc52",
+    "include/util.h": "55e1ba931d98440589894043b5efa93588bf6d3555776f8a73d0eb1d8f1017ae",
+    "include/vs_seeker.h": "a93adf2313b80af4a52a92433b138bcb4bbcb29304a445d616d84101a4b020c2",
+    "include/wild_encounter.h": "a6255623049a7b02d33e70f5fa2ad951c2caff7f73ac6b96f43a5112a9bda83e",
+    "include/wild_pokemon_area.h": "cb2050b5a921cacacb760ff0f55a6756b332ded48846f05eff8c37ebf5641397",
+    "include/window.h": "86539c82ace8392589a5f80c137b5c4bd5ef710b90cedcb1726ea9dc8ada9edf",
+    "include/wonder_news.h": "60ce98f39c328b81ee5502fcdb0eab12a642069131eff258733bd64093da05e8",
+    "src/random.c": "e7e90cc070d1fbf09579f5f91762cd8875d5bbe1d7a90f468bcd870df73b9de2",
+    "src/battle_anim_mons.c": "fcb002acc48b8cd6b8cf8b7eddcb3034d721ff5887eb6bdeedfe183b7b3908bb",
+    "src/battle_controller_player.c": "1fc12b9ed3e5f598eb1fc3761db3d57d44b5b68d6e432042d13d1679d76efa05",
+    "src/battle_controllers.c": "7980699ddf2836e07fc3e3a6396c7cc4d6ca1d944be112a82726e8a931e98e4e",
+    "src/battle_main.c": "c290d325761d68c059f02dc21cc6178d4bbefa0d06ffddc8879341c090d37928",
+    "src/battle_util.c": "87cf810eb2d58361d1beb1537b3bd71c9160a77c2a17d703399f6ed373bb5720",
+    "src/battle_script_commands.c": "3b7341db8cd58c54fb0b54b47e6eef89c5c05e8a60ab4e9b45bdc907845c19b3",
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "src/data/battle_moves.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "data/battle_scripts_1.s": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034",
+    "src/data/pokemon/species_info.h": "9c2da1284f7859700b315abda0499334c422f2c6776d576c788fcd1e4050f71e"
+  },
+  "upstream_adapter_seed_sha256": "3fa5ecad0cb50316060f209e095e370aeefc12220d7d1ee823f8df29c2d58433",
+  "full_battle_script_sha256": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034",
+  "scope": "Native command/selection boundary evidence, not a complete battle emulator. Function-body presence proves the original complete body was supplied to that C translation unit, not that every branch ran. Actual exercised branches and all semantic host adapters are described in README.md. Whole AbilityBattleEffects and Cmd_datahpupdate are source-only. Ability dispatcher uses exact original selected case bodies; command_prefix also uses original prologue/postlogue. HP damage outputs are raw command values; HP application/clamping and frame/video scheduling are not executed. Obedience is admitted via initial HITMARKER_OBEYS, failure pointers use host sentinels, controller handshakes are synchronous. Real LCG execution supplies all observed random values. No Rust implementation or independent restatement of rules supplies golden outputs."
+}

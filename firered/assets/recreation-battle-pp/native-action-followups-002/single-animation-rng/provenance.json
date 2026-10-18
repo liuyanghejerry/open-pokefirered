@@ -1,0 +1,20 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": [
+    "AnimWishStar",
+    "AnimWishStar_Step",
+    "AnimMiniTwinklingStar",
+    "AnimGreenStar",
+    "Random"
+  ],
+  "source": "src/battle_anim_effects_3.c:2077-2132,2405-2439; src/random.c:9-13",
+  "script": "data/battle_anim_scripts.s:8284-8299,8427-8460",
+  "sha256": "331fd396a574eb2a97dea9f7b69266b2c3d9bd1c2bc250292b326e52d6fca039",
+  "boundaries": [
+    "Full named original init/step/Random function bodies are verbatim.",
+    "Host coordinate/OAM/child alloc leaves do not draw RNG.",
+    "MiniTwinklingStep and GreenStar child/step callbacks are assigned, not run by this init/lifetime experiment.",
+    "Wish follows parent lifetime until native destroy; every CreateSpriteAndAnimate runs original MiniTwinkling initializer once.",
+    "MorningSun script call count 15 is source-derived; this does not claim full original animation VM execution."
+  ]
+}

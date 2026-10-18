@@ -1,0 +1,56 @@
+[
+  {
+    "label": "BattleScript_EffectMetronome",
+    "start_line": 1143,
+    "source": "BattleScript_EffectMetronome::\n\tattackcanceler\n\tattackstring\n\tpause B_WAIT_TIME_SHORT\n\tattackanimation\n\twaitanimation\n\tsetbyte sB_ANIM_TURN, 0\n\tsetbyte sB_ANIM_TARGETS_HIT, 0\n\tmetronome\n\n",
+    "sha256": "1d2f3ce611b4b01b66910bfa30c0dc044115096bd1f1a10d6aa58e1168b50bf4"
+  },
+  {
+    "label": "BattleScript_EffectMagicCoat",
+    "start_line": 2387,
+    "source": "BattleScript_EffectMagicCoat::\n\tattackcanceler\n\ttrysetmagiccoat BattleScript_ButItFailedAtkStringPpReduce\n\tattackstring\n\tppreduce\n\tattackanimation\n\twaitanimation\n\tprintstring STRINGID_PKMNSHROUDEDITSELF\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n",
+    "sha256": "96cdfd2370c318e38e63e3cdd6bfcce9c16321fe80084f238369b362729038ac"
+  },
+  {
+    "label": "BattleScript_EffectSnatch",
+    "start_line": 2538,
+    "source": "BattleScript_EffectSnatch::\n\tattackcanceler\n\ttrysetsnatch BattleScript_ButItFailedAtkStringPpReduce\n\tattackstring\n\tppreduce\n\tattackanimation\n\twaitanimation\n\tpause B_WAIT_TIME_SHORT\n\tprintstring STRINGID_PKMNWAITSFORTARGET\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n",
+    "sha256": "96145f77eda6e5550fb8df453081048b46d82cce9e72e60e270b2b174435687a"
+  },
+  {
+    "label": "BattleScript_MagicCoatBounce",
+    "start_line": 3607,
+    "source": "BattleScript_MagicCoatBounce::\n\tattackstring\n\tppreduce\n\tpause B_WAIT_TIME_SHORT\n\tprintstring STRINGID_PKMNMOVEBOUNCED\n\twaitmessage B_WAIT_TIME_LONG\n\torword gHitMarker, HITMARKER_ATTACKSTRING_PRINTED | HITMARKER_NO_PPDEDUCT | HITMARKER_ALLOW_NO_PP\n\tsetmagiccoattarget BS_ATTACKER\n\treturn\n\n",
+    "sha256": "10093407d21d709733d2aac5e1a9bc070689bf4d82738c5f8e86faa48a5364b4"
+  },
+  {
+    "label": "BattleScript_SnatchedMove",
+    "start_line": 3617,
+    "source": "BattleScript_SnatchedMove::\n\tattackstring\n\tppreduce\n\tsnatchsetbattlers\n\tplayanimation BS_TARGET, B_ANIM_SNATCH_MOVE\n\tprintstring STRINGID_PKMNSNATCHEDMOVE\n\twaitmessage B_WAIT_TIME_LONG\n\torword gHitMarker, HITMARKER_ATTACKSTRING_PRINTED | HITMARKER_NO_PPDEDUCT | HITMARKER_ALLOW_NO_PP\n\tswapattackerwithtarget\n\treturn\n\n",
+    "sha256": "7222682c86f4521cf8c925025ec8206d6fd80316a6879da7535db17413b9855d"
+  },
+  {
+    "label": "BattleScript_EffectAttackUp2",
+    "start_line": 925,
+    "source": "BattleScript_EffectAttackUp2::\n\tsetstatchanger STAT_ATK, 2, FALSE\n\tgoto BattleScript_EffectStatUp\n\n",
+    "sha256": "f07142de99823d0dc77d6618555b94a8b6090567bda907b40a0fa41e3f678f27"
+  },
+  {
+    "label": "BattleScript_EffectStatUp",
+    "start_line": 491,
+    "source": "BattleScript_EffectStatUp::\n\tattackcanceler\n",
+    "sha256": "85455705b7a2b9c196e5b89f1700ddca62dc78760bf0dad3c968cd99f927672d"
+  },
+  {
+    "label": "BattleScript_EffectStatUpAfterAtkCanceler",
+    "start_line": 493,
+    "source": "BattleScript_EffectStatUpAfterAtkCanceler::\n\tattackstring\n\tppreduce\n\tstatbuffchange MOVE_EFFECT_AFFECTS_USER | STAT_CHANGE_ALLOW_PTR, BattleScript_StatUpEnd\n\tjumpifbyte CMP_NOT_EQUAL, cMULTISTRING_CHOOSER, B_MSG_STAT_WONT_INCREASE, BattleScript_StatUpAttackAnim\n\tpause B_WAIT_TIME_SHORT\n\tgoto BattleScript_StatUpPrintString\n",
+    "sha256": "8041f4d897c3fb2a935c7d3a5784143e28a03caa90f7bbe428eeb6dc1d7163ec"
+  },
+  {
+    "label": "BattleScript_EffectParalyze",
+    "start_line": 1005,
+    "source": "BattleScript_EffectParalyze::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tjumpifability BS_TARGET, ABILITY_LIMBER, BattleScript_LimberProtected\n\tjumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_ButItFailed\n\ttypecalc\n\tjumpifmovehadnoeffect BattleScript_ButItFailed\n\tjumpifstatus BS_TARGET, STATUS1_PARALYSIS, BattleScript_AlreadyParalyzed\n\tjumpifstatus BS_TARGET, STATUS1_ANY, BattleScript_ButItFailed\n\taccuracycheck BattleScript_ButItFailed, ACC_CURR_MOVE\n\tjumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD, BattleScript_SafeguardProtected\n\tattackanimation\n\twaitanimation\n\tsetmoveeffect MOVE_EFFECT_PARALYSIS\n\tseteffectprimary\n\tresultmessage\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n",
+    "sha256": "84e5c953f4b0da390bfbde60f4b4f4288a3690f8b5aa8009f3b7edc6d7465ca7"
+  }
+]
