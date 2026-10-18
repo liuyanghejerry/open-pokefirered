@@ -4,7 +4,7 @@ use super::*;
 
 fn species_stmt(g: &mut FireRedGame, cmd: &'static str, args: Vec<&'static str>) {
     let label = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
-    let mut run = ScriptRun {engine:ScriptEngine::Legacy,
+    let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
         label: label.into(), owner: None, frames: vec![(label.into(), 0)],
         last_trainer: None, text_pointer: None, wait: ScriptWait::None, delay: 0,
     };

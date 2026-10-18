@@ -1,0 +1,109 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_root": "/tmp/open-pokefirered-audit-reference",
+  "sha256": {
+    "src/palette.c": "d406f56ba0a815d184753396e7e05120921c651a7bb2f5efff642816e64e7dc6",
+    "include/palette.h": "3f5ee66bab01538193629ffef3ff3cd6ad7555f7e294f52ae3ccfa36f94ac418",
+    "src/blend_palette.c": "219a02b2ed9ab3010e203e0131fa8133571dcc271e025d7f6f14bf7993a51090",
+    "src/dma3_manager.c": "1f35396c8791d73666a2bd4190826687f14ca29cccfcd2b7101ae08fb864765c",
+    "src/bg.c": "4813ff7fb1b9bcc952d3973d05a46d31c9fee57342c7957165a76a136ccd57da",
+    "src/new_menu_helpers.c": "d115f81a76f93ba1a34894acd58f266a1920215784176f94188e4bad8ba51b1c",
+    "src/mystery_gift_show_card.c": "ab2339fc9b103b9c018f3f68d4798e773705c44d10f0f50f5a97006fd5ac182f",
+    "src/mystery_gift_menu.c": "0bb89d37bbd201f4b5ec59f5cf66582bc467b01df419ddb3593b254a70a5f215",
+    "src/main.c": "0bfa6c662b1cbd49bd31020b6c2509208004611e6701ad64badce22eca371139"
+  },
+  "literal_functions": [
+    {
+      "path": "src/blend_palette.c",
+      "symbol": "BlendPalette",
+      "start_line": 5,
+      "end_line": 20
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "IsSoftwarePaletteFadeFinishing",
+      "start_line": 757,
+      "end_line": 777
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "UpdateNormalPaletteFade",
+      "start_line": 393,
+      "end_line": 469
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "UpdatePaletteFade",
+      "start_line": 113,
+      "end_line": 128
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "BeginNormalPaletteFade",
+      "start_line": 151,
+      "end_line": 190
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "TransferPlttBuffer",
+      "start_line": 100,
+      "end_line": 111
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "ResetPaletteFadeControl",
+      "start_line": 349,
+      "end_line": 367
+    },
+    {
+      "path": "src/palette.c",
+      "symbol": "LoadPalette",
+      "start_line": 88,
+      "end_line": 92
+    },
+    {
+      "path": "src/bg.c",
+      "symbol": "IsDma3ManagerBusyWithBgCopy",
+      "start_line": 493,
+      "end_line": 511
+    },
+    {
+      "path": "src/new_menu_helpers.c",
+      "symbol": "FreeTempTileDataBuffersIfPossible",
+      "start_line": 207,
+      "end_line": 227
+    },
+    {
+      "path": "src/mystery_gift_show_card.c",
+      "symbol": "WonderCard_Enter",
+      "start_line": 189,
+      "end_line": 251
+    },
+    {
+      "path": "src/mystery_gift_show_card.c",
+      "symbol": "WonderCard_Exit",
+      "start_line": 253,
+      "end_line": 300
+    },
+    {
+      "path": "src/mystery_gift_menu.c",
+      "symbol": "CB2_MysteryGiftEReader",
+      "start_line": 359,
+      "end_line": 365
+    },
+    {
+      "path": "src/mystery_gift_menu.c",
+      "symbol": "VBlankCB_MysteryGiftEReader",
+      "start_line": 352,
+      "end_line": 357
+    }
+  ],
+  "boundaries": [
+    "Normal palette functions, DMA manager and busy/free polling are unmodified original C.",
+    "Card lifecycle functions and MG callback bodies unmodified.",
+    "Tile decompression/rendering/window/sprite hardware leaves are explicit stubs; this trace claims lifecycle and palette coefficients/transfer cadence, not render pixels.",
+    "DMA queue uses original manager, 2048-byte BG maps and an explicit 512-byte decompressed tile leaf; VCOUNT=225 defers legal real queue processing.",
+    "VBlank harness retains relevant main.c ordering: MG VBlank callback then buffered GPU registers then ProcessDma3Requests; link/sound/RNG side services not executed.",
+    "Inputs are not modeled here; readiness/input separation is established from original Task_MysteryGift state switch."
+  ]
+}

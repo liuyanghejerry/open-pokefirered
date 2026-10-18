@@ -80,6 +80,8 @@ pub mod list_menu;
 pub mod local_ids;
 pub mod mail;
 pub mod native_mail;
+pub mod mystery_gift_native;
+pub mod ram_script_native;
 pub mod native_easy_chat;
 pub mod movement;
 pub mod maps;

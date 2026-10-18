@@ -6,7 +6,7 @@ fn game()->FireRedGame {FireRedGame::new("PalletTown").unwrap()}
 fn values(line:&str)->Vec<u32> {line.split(',').skip(1).map(|v|v.parse().unwrap()).collect()}
 fn icon_vars(g:&FireRedGame)->[u16;6] {std::array::from_fn(|i|g.vars.get(&format!("VAR_TRAINER_CARD_MON_ICON_{}",i+1)))}
 fn run_statement(g:&mut FireRedGame,root:&str,entry:&str,position:usize) {
-    let mut run=ScriptRun{engine:ScriptEngine::Legacy,label:root.into(),owner:None,frames:vec![(entry.into(),position)],last_trainer:None,text_pointer:None,wait:ScriptWait::None,delay:0};
+    let mut run=ScriptRun{ram: Default::default(), engine:ScriptEngine::Legacy,label:root.into(),owner:None,frames:vec![(entry.into(),position)],last_trainer:None,text_pointer:None,wait:ScriptWait::None,delay:0};
     assert!(matches!(g.step_script(&mut run),ScriptFlow::Continue));
 }
 #[test]

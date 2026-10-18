@@ -1,0 +1,145 @@
+use super::*;
+
+const AURORA: &[u8; 1420] = include_bytes!("../../../assets/recreation-mystery-gift/native/aurora-eng-us.wc3");
+const MYSTIC: &[u8; 1420] = include_bytes!("../../../assets/recreation-mystery-gift/native/mystic-eng-us.wc3");
+
+#[test]
+fn original_c_received_card_and_ram_banks_match_both_preserved_us_cards() {
+    let cases: [(&[u8; 1420], u16, u32, &[u8; 876], &[u8; 1004]); 2] = [
+        (AURORA, 0xd06c, 0x755b,
+            include_bytes!("../../../assets/recreation-mystery-gift/native/aurora-native-receive-gift-bank.bin"),
+            include_bytes!("../../../assets/recreation-mystery-gift/native/aurora-native-receive-ram.original-c.bin")),
+        (MYSTIC, 0xd0f2, 0x0884,
+            include_bytes!("../../../assets/recreation-mystery-gift/native/mystic-native-receive-gift-bank.bin"),
+            include_bytes!("../../../assets/recreation-mystery-gift/native/mystic-native-receive-ram.original-c.bin")),
+    ];
+    for (packet, card_crc, ram_crc, gift_expected, ram_expected) in cases {
+        let receipt = Wc3Receipt::parse(packet).unwrap();
+        assert_eq!(calc_crc16(receipt.card), card_crc);
+        let donor = RamScript1004(*receipt.donor_ram);
+        assert!(!donor.validate(), "donor tool CRC must not redefine original C");
+        assert_eq!(donor.calculate_checksum(), ram_crc);
+        let mut gift = MysteryGiftSave876::cleared();
+        let mut ram = RamScript1004::cleared();
+        assert!(receipt.receive(&mut gift, &mut ram));
+        assert_eq!(&gift.0, gift_expected, "native card, metadata, IDs and questionnaire byte layout");
+        assert_eq!(&ram.0, ram_expected, "frozen original C emitted these 1004 bytes");
+        assert!(gift.validate_saved_wonder_card(&ram));
+        assert_eq!(gift.saved_ram_script_if_valid(&ram).unwrap(), receipt.script);
+    }
+}
+
+#[test]
+fn original_validator_keeps_full_u32_crc_and_does_not_validate_icon_or_metadata_crc() {
+    let receipt = Wc3Receipt::parse(AURORA).unwrap();
+    assert_eq!(WonderCardRef(receipt.card).icon_species(), 0xffff);
+    assert!(WonderCardRef(receipt.card).validate());
+    let mut gift = MysteryGiftSave876::cleared();
+    let mut ram = RamScript1004::cleared();
+    assert!(receipt.receive(&mut gift, &mut ram));
+    assert_eq!(gift.card().flag_id(), 1000);
+    assert_eq!(gift.card().background(), 2);
+    gift.0[0x310..0x314].copy_from_slice(&0xdeadbeefu32.to_le_bytes());
+    assert!(gift.validate_saved_wonder_card(&ram), "C does not inspect metadata CRC here");
+    gift.0[0x1c2] = 1;
+    assert!(!gift.validate_saved_wonder_card(&ram), "cardCrc is compared as u32");
+    assert!(gift.saved_ram_script_if_valid(&ram).is_none());
+}
+
+#[test]
+fn native_field_limits_are_exact_and_invalid_save_never_clears_previous_banks() {
+    let receipt = Wc3Receipt::parse(AURORA).unwrap();
+    let mut gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 13 + 7) as u8));
+    let mut ram = RamScript1004(std::array::from_fn(|i| (i * 17 + 9) as u8));
+    for (offset, value) in [(0, 0), (8, 3), (8, 8 << 2), (8, 3 << 6), (9, 8)] {
+        let mut card = *receipt.card;
+        if offset == 0 { card[..2].fill(0); } else { card[offset] = value; }
+        let before = (gift.clone(), ram.clone());
+        assert!(!gift.save_wonder_card(&card, &mut ram));
+        assert_eq!((gift.clone(), ram.clone()), before);
+    }
+    let mut card = *receipt.card;
+    card[..2].copy_from_slice(&0xffffu16.to_le_bytes());
+    card[8] = 2 | (7 << 2) | (2 << 6);
+    card[9] = 7;
+    assert!(WonderCardRef(&card).validate(), "flag range applies to receipt lookup, not field validation");
+    assert!(gift.save_wonder_card(&card, &mut ram));
+    assert_eq!(ram, RamScript1004::cleared(), "SaveWonderCard clears the old RAM before its later receive");
+}
+
+#[test]
+fn receive_and_discard_clear_only_card_related_regions_and_keep_questionnaire_news_padding() {
+    let receipt = Wc3Receipt::parse(MYSTIC).unwrap();
+    let mut gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 19 + 23) as u8));
+    let original = gift.clone();
+    let mut ram = RamScript1004([0xaa; 1004]);
+    assert!(receipt.receive(&mut gift, &mut ram));
+    assert_eq!(&gift.0[..0x1c0], &original.0[..0x1c0]);
+    assert_eq!(&gift.0[0x338..0x344], &original.0[0x338..0x344]);
+    assert_eq!(&gift.0[0x344..], &[0; 40]);
+    assert_eq!(&gift.0[0x310..0x31a], &[0; 10]);
+    assert_eq!(&gift.0[0x31a..0x31c], &0xffffu16.to_le_bytes());
+    gift.clear_saved_wonder_card_and_related(&mut ram);
+    assert_eq!(&gift.0[0x1c0..0x338], &[0; 376]);
+    assert_eq!(&gift.0[..0x1c0], &original.0[..0x1c0]);
+    assert_eq!(&gift.0[0x338..0x344], &original.0[0x338..0x344]);
+    assert_eq!(ram, RamScript1004::cleared());
+    assert_eq!(MYSTERY_GIFT_TEMP_FLAGS, std::array::from_fn(|i| 0x3d8 + i as u16));
+    assert!(!MYSTERY_GIFT_TEMP_FLAGS.contains(&0x2a7));
+    assert_eq!(received_gift_flag(1000), Some(0x2a7));
+    assert_eq!(received_gift_flag(1019), Some(0x2ba));
+    assert_eq!(received_gift_flag(1020), None);
+    assert_eq!(received_gift_flag(999), None);
+}
+
+#[test]
+fn clear_initializes_four_ffff_words_and_word_edits_preserve_all_other_bytes() {
+    let fresh = MysteryGiftSave876::cleared();
+    assert_eq!(fresh.questionnaire_words(), [0xffff; 4]);
+    assert!(fresh.0[..0x338].iter().all(|b| *b == 0));
+    assert!(fresh.0[0x340..].iter().all(|b| *b == 0));
+    let mut opaque = MysteryGiftSave876(std::array::from_fn(|i| i as u8));
+    let before = opaque.clone();
+    opaque.set_questionnaire_words([0, 0xffff, 0xabcd, 1]);
+    assert_eq!(opaque.questionnaire_words(), [0, 0xffff, 0xabcd, 1]);
+    assert_eq!(&opaque.0[..0x338], &before.0[..0x338]);
+    assert_eq!(&opaque.0[0x340..], &before.0[0x340..]);
+    opaque.clear();
+    assert_eq!(opaque, fresh);
+}
+
+#[test]
+fn receive_envelope_rejects_wrong_width_card_crc_and_fields_before_mutation() {
+    for length in [0, 1419, 1421] { assert!(Wc3Receipt::parse(&vec![0; length]).is_err()); }
+    let mut packet = *AURORA;
+    packet[2] = 1;
+    assert!(Wc3Receipt::parse(&packet).is_err(), "u32 CRC high bits are significant");
+    packet = *AURORA;
+    packet[4 + 9] = 8;
+    let crc = u32::from(calc_crc16(&packet[4..336]));
+    packet[..4].copy_from_slice(&crc.to_le_bytes());
+    assert!(Wc3Receipt::parse(&packet).is_err());
+    packet = *AURORA;
+    packet[336..424].fill(0xa5);
+    packet[1419] = 0x73;
+    let receipt = Wc3Receipt::parse(&packet).unwrap();
+    let mut gift = MysteryGiftSave876::cleared();
+    let mut ram = RamScript1004::cleared();
+    assert!(receipt.receive(&mut gift, &mut ram), "receive uses only packet card and script, not donor header/metadata");
+    assert!(gift.validate_saved_wonder_card(&ram));
+    assert_eq!(ram.0[1003], 0);
+}
+
+#[test]
+fn raw_banks_serialize_every_byte_without_repair_and_enforce_exact_width() {
+    let gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 37) as u8));
+    let ram = RamScript1004(std::array::from_fn(|i| (i * 43) as u8));
+    let gift_json = serde_json::to_string(&gift).unwrap();
+    let ram_json = serde_json::to_string(&ram).unwrap();
+    assert_eq!(serde_json::from_str::<MysteryGiftSave876>(&gift_json).unwrap(), gift);
+    assert_eq!(serde_json::from_str::<RamScript1004>(&ram_json).unwrap(), ram);
+    for length in [875, 877] { assert!(serde_json::from_value::<MysteryGiftSave876>(serde_json::json!(vec![0; length])).is_err()); }
+    for length in [1003, 1005] { assert!(serde_json::from_value::<RamScript1004>(serde_json::json!(vec![0; length])).is_err()); }
+    let mut bytes = serde_json::to_value(&gift).unwrap(); bytes[3] = serde_json::json!(256);
+    assert!(serde_json::from_value::<MysteryGiftSave876>(bytes).is_err());
+}

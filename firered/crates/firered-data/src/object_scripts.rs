@@ -734,28 +734,17 @@ mod tests {
         );
     }
 
-    /// An unsupported command anywhere in the closure takes the whole script
-    /// out. M579 expanded the Trainer Tower's `ttower_*` macros into their
-    /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`; M1079 wired the
-    /// Cable Club's `hideobjectat` family (the Joyful Game Corner's Daddy
-    /// reaches the minigame tree through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER
-    /// == 4`). The distribution man's Wonder Card command remains unsupported.
+    /// The distribution man's dynamic entry is now supported. Its saved RAM
+    /// closure is admitted by the field owner, while the static caller remains
+    /// the original Cable Club script. Island scripts retain expanded native
+    /// commands rather than authored seteventmon shorthands.
     #[test]
-    fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
-        let mut found = false;
-        for (label, script) in tables().scripts.iter() {
-            if script.runnable {
-                continue;
-            }
-            for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "trywondercardscript") {
-                    found = true;
-                    assert!(!is_runnable(label), "{label}");
-                }
-            }
-        }
-        assert!(found, "the distribution script is in the table");
-        assert!(!supported().contains(&"trywondercardscript"));
+    fn distribution_and_event_island_script_closures_are_runnable() {
+        let label="CableClub_EventScript_MysteryGiftMan";
+        let script=get(label).expect("original distribution script");
+        assert!(is_runnable(label));
+        assert!(script.stmts.values().flatten().any(|row|row.cmd=="trywondercardscript"));
+        assert!(supported().contains(&"trywondercardscript"));
         assert!(is_runnable("BirthIsland_Exterior_EventScript_Triangle"));
         assert!(is_runnable("NavelRock_Base_EventScript_Lugia"));
         // Authored scripts retain main's direct seteventmon compatibility,

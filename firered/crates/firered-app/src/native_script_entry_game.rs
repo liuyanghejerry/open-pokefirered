@@ -9,7 +9,7 @@ pub(super) enum ScriptEngine {Legacy,Native}
 pub(super) enum FieldPlan {Native,Legacy(Vec<String>)}
 impl FieldPlan {pub(super) fn native(&self)->bool {matches!(self,Self::Native)}}
 
-fn supports_raw(raw:&[u8])->Result<(),String> {
+pub(super) fn supports_raw(raw:&[u8])->Result<(),String> {
     let mut fonts=[2u8,4,5];let mut japanese=false;
     let glyph=|fonts:[u8;3],code:u16,japanese:bool|->Result<(),String> {
         for font in fonts {crate::native_field_text::glyph(font,code,japanese,[1,2,3])
@@ -60,6 +60,9 @@ impl FireRedGame {
         let Some(script)=self.native_script_source(label) else {
             return FieldPlan::Legacy(vec!["missing compiled closure".into()]);
         };
+        if script.stmts.values().flatten().any(|row|row.cmd=="trywondercardscript") {
+            return self.native_wonder_card_interaction_plan(script);
+        }
         let mut missing=Vec::new();let mut has_text=false;
         if !script.runnable {missing.push("compiled closure is not runnable".into());}
         if self.quest_log_state()==2 {missing.push("Quest Log field/avoid-display owner not migrated".into());}
