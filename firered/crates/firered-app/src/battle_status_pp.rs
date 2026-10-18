@@ -42,6 +42,17 @@ impl Battle {
         let result=native_pp::command(native_pp::Request{battlers:&battlers,attacker:usize::from(!player),target,move_target,slot:slot as u8,pp,permanent,ignore_pressure,hit_marker:marker,controller_exec:0,not_first_strike});
         self.apply_pp_value(player,slot,&name,result.pp,result.write_party);Some(result)
     }
+    /// PressurePPLose is separate from the original move's ppreduce:
+    /// the dispossessed user's Pressure charges the holder's armed move.
+    pub(super) fn reduce_interception_pressure(&mut self,source_player:bool,holder_player:bool,armed_move:&str) {
+        let source=if source_player{&self.player}else{&self.enemy};
+        if source.ability.as_deref()!=Some("PRESSURE"){return;}
+        let holder=if holder_player{&self.player}else{&self.enemy};
+        let Some(slot)=holder.moves.iter().position(|(name,_)|name==armed_move)else{return;};
+        let remaining=holder.moves[slot].1.saturating_sub(1);
+        let permanent=self.pp_slot_permanent(holder_player,slot,armed_move);
+        self.apply_pp_value(holder_player,slot,armed_move,remaining,permanent);
+    }
     pub(super) fn reduce_perish_pressure(&mut self,player:bool) {
         let actor=usize::from(!player);let battlers=self.pp_battlers();
         let active=if player{&self.player}else{&self.enemy};

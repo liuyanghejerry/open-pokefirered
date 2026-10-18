@@ -3493,8 +3493,11 @@ impl DoubleBattle {
     }
 
     fn spend_move_pp(&mut self, dex: &Pokedex, action: &Action) {
-        let mv_target = dex.move_(&action.move_name).map(|m| m.target).unwrap_or(0);
-        let pp_cost = {
+        let mv = dex.move_(&action.move_name);
+        let mv_target = mv.map(|m| m.target).unwrap_or(0);
+        // trysetsnatch/trysetmagiccoat set ppNotAffectedByPressure before
+        // their ppreduce, even when they fail as the turn's last action.
+        let pp_cost = if mv.is_some_and(|m|matches!(move_effect(m),MoveEffect::Snatch|MoveEffect::MagicCoat)) { 1 } else {
             let foes = action.side.other();
             let counted: Vec<&DoubleBattler> = match abilities::pressure_scope(mv_target) {
                 abilities::PressureScope::Field => (0..4)
@@ -3537,6 +3540,22 @@ impl DoubleBattle {
             if !b.transformed {
                 if let Some(entry) = b.party_moves.get_mut(index) {
                     if entry.0 == action.move_name { entry.1 = b.mon.moves[index].1; }
+                }
+            }
+        }
+    }
+
+    /// Original PressurePPLose: charge the armed move held by the actual
+    /// interceptor when the current user has Pressure, without RNG or a
+    /// side restriction. Permanent controller data receives the new byte.
+    fn reduce_interception_pressure(&mut self, source: (Side,usize), holder: (Side,usize), armed_move: &str) {
+        if self.battler(source.0,source.1).mon.ability.as_deref()!=Some("PRESSURE") {return;}
+        let holder=self.battler_mut(holder.0,holder.1);
+        if let Some(index)=holder.mon.moves.iter().position(|(name,_)|name==armed_move) {
+            holder.mon.moves[index].1=holder.mon.moves[index].1.saturating_sub(1);
+            if !holder.transformed {
+                if let Some(entry)=holder.party_moves.get_mut(index) {
+                    if entry.0==armed_move {entry.1=holder.mon.moves[index].1;}
                 }
             }
         }
@@ -3714,10 +3733,57 @@ impl DoubleBattle {
         (&self.player, &self.enemy)
     }
 
+    /// Cmd_attackcanceler searches all battlers in gBattlerByTurnOrder,
+    /// including the user's partner. BattleScript_SnatchedMove returns to
+    /// that same canceler, so another armed battler can steal it again.
+    fn try_snatch_action(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        rebound: bool, first_script_printed: bool, locked_multi: bool,
+    ) -> bool {
+        let Some(mv) = dex.move_(&action.move_name).filter(|mv| mv.snatch) else { return false; };
+        let Some(thief_id) = self.last_order.iter().copied().find(|&id| {
+            let (side, slot) = battler_at(id);
+            self.battler(side, slot).snatch
+        }) else { return false; };
+        let (thief_side, thief_slot) = battler_at(thief_id);
+        let victim = self.battler(action.side, action.slot);
+        let victim_name = if action.side == Side::Enemy { format!("Foe {}", victim.mon.display_name()) }
+            else { victim.mon.display_name().to_string() };
+        self.reduce_interception_pressure((action.side,action.slot),(thief_side,thief_slot),"SNATCH");
+        let thief = self.battler_mut(thief_side, thief_slot);
+        thief.snatch = false;
+        let thief_name = if thief_side == Side::Enemy { format!("Foe {}", thief.mon.display_name()) }
+            else { thief.mon.display_name().to_string() };
+        // The original script prints/pays before switching battlers. Later
+        // interceptions carry ATTACKSTRING_PRINTED and NO_PPDEDUCT.
+        if !rebound {
+            if !first_script_printed {
+                self.record_attack_string(action);
+                self.messages.push(format!("{victim_name} used {}!", self.move_label(&action.move_name)));
+                if !locked_multi { self.spend_move_pp(dex, action); }
+            }
+            self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
+        }
+        self.messages.push(format!("{thief_name} SNATCHED\n{victim_name}'s move!"));
+        // Cmd_snatchsetbattlers moves both ids for a self-targeting move;
+        // otherwise the post-swap target is the dispossessed user.
+        let user_target = mv.target_user || (action.target_side == action.side && action.target == action.slot);
+        let stolen = Action {
+            side: thief_side, slot: thief_slot, move_name: action.move_name.clone(),
+            target: if user_target { thief_slot } else { action.slot },
+            target_side: if user_target { thief_side } else { action.side },
+            is_switch: false, is_item: false, item: None,
+        };
+        // Each handoff clears one flag, so re-entry terminates without a
+        // fresh order/RNG draw or restarting mobility/obedience/PP gates.
+        self.execute_action_inner(dex, chart, &stolen, true);
+        true
+    }
+
     /// `rebound` = the bounce/steal re-execution channel (M352): the move
     /// was already cancelled once by SNATCH/MAGIC_COAT, so the re-run
     /// skips the mobility/obedience gates, rechecks Soundproof, spends no PP, pushes no "used"
-    /// line and touches no last_move (decomp
+    /// line and touches no last_move, but still checks other armed Snatches (decomp
     /// BattleScript_MagicCoatBounce / BattleScript_SnatchedMove go
     /// straight to the move effect).
     fn execute_action_inner(
@@ -3734,7 +3800,16 @@ impl DoubleBattle {
         &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
         rebound: bool, obedience_checked: bool,
     ) {
-        self.obedience_random_target = None;
+        self.execute_action_resolved(dex,chart,action,rebound,obedience_checked,None);
+    }
+
+    fn execute_action_resolved(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        rebound: bool, obedience_checked: bool, resolved_target: Option<(Side,usize)>,
+    ) {
+        // Magic Coat's setmagiccoattarget supplies its final target directly.
+        // Other called/rebound entries retain their existing target producer.
+        self.obedience_random_target = resolved_target;
         if !rebound && !obedience_checked {self.current_move_obeyed=true;}
         self.rampage_pp_allowed = !rebound;
         let mut actual_action = action.clone();
@@ -3767,6 +3842,7 @@ impl DoubleBattle {
             if all_blocked { return; }
             skipped_first_target = blocked;
             skipped_first_move = action.move_name.clone();
+            if self.try_snatch_action(dex, chart, action, true, true, true) { return; }
         }
         if !rebound {
             if !obedience_checked {
@@ -3978,74 +4054,48 @@ impl DoubleBattle {
                     first_script_printed = true;
                 }
             }
-            // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
-            // GROWL no) is stolen: the armed battler executes it in the
-            // snatcher's place (decomp BattleScript_SnatchedMove). The arming
-            // clears on the steal, so the stolen execution can't re-snatch.
-            if let Some((snatcher_slot, thief)) = (0..2).find_map(|s| {
-                let foe = self.battler(action.side.other(), s);
-                let snatchable = dex.move_(&action.move_name).map(|m| m.snatch).unwrap_or(false);
-                (foe.snatch && snatchable).then(|| {
-                    // `{B_DEF_NAME_WITH_PREFIX}` — the snatcher, prefixed
-                    // (src/battle_message.c:246).
-                    let name = match action.side.other() {
-                        Side::Enemy => format!("Foe {}", foe.mon.display_name()),
-                        Side::Player => foe.mon.display_name().to_string(),
-                    };
-                    (s, name)
-                })
-            }) {
-                self.battler_mut(action.side.other(), snatcher_slot).snatch = false;
-                // `sText_PkmnSnatchedMove` = "{snatcher} SNATCHED\n{victim}'s
-                // move!" (src/battle_message.c:246).
-                self.messages
-                    .push(format!("{thief} SNATCHED\n{actor_name}'s move!"));
-                let stolen = Action {
-                    side: action.side.other(),
-                    slot: snatcher_slot,
-                    move_name: action.move_name.clone(),
-                    target: action.slot,
-                    // The snatcher aims the stolen move at whoever used it.
-                    target_side: action.side,
-                    is_switch: false,
-                    is_item: false,
-                    item: None,
-                };
-                if !first_script_printed && !locked_multi { self.spend_move_pp(dex, action); }
-                self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
-                // Rebound channel: straight to the move effect (no gates, no
-                // PP, no last_move — gLastMoves stays the snatcher's own).
-                self.execute_action_inner(dex, chart, &stolen, true);
-                return;
+            if self.try_snatch_action(dex, chart, action, false, first_script_printed, locked_multi) { return; }
+            // Cmd_attackcanceler checks bounceMove only on gBattlerTarget,
+            // after the ordinary target redirections, on either side.
+            let coat_target=dex.move_(&action.move_name).filter(|m|m.magic_coat)
+                .and_then(|mv|self.pick_target(action,mv));
+            if let Some((side,slot))=coat_target {
+                action.target_side=side;action.target=slot;
+                self.obedience_random_target=coat_target;
             }
-            // MAGIC_COAT: a coat-affected move bounces — the armed battler
-            // executes it back against the original user (decomp
-            // BattleScript_MagicCoatBounce). The arming clears on the bounce,
-            // so a bounced move can't bounce again.
-            if let Some((coater_slot, _)) = (0..2).find_map(|s| {
-                let foe = self.battler(action.side.other(), s);
-                let bouncable = dex.move_(&action.move_name).map(|m| m.magic_coat).unwrap_or(false);
-                (foe.magic_coat && bouncable).then(|| (s, foe.mon.species.clone()))
-            }) {
-                self.battler_mut(action.side.other(), coater_slot).magic_coat = false;
+            if let Some((coater_side,coater_slot))=coat_target.filter(|&(side,slot)|self.battler(side,slot).magic_coat) {
+                self.reduce_interception_pressure((action.side,action.slot),(coater_side,coater_slot),"MAGIC_COAT");
+                self.battler_mut(coater_side, coater_slot).magic_coat = false;
+                // BattleScript_MagicCoatBounce pays/prints the original
+                // action before installing the no-PP replay marker.
+                if !first_script_printed {
+                    self.record_attack_string(action);
+                    self.messages.push(format!("{actor_name} used {}!",self.move_label(&action.move_name)));
+                    if !locked_multi {self.spend_move_pp(dex,action);}
+                }
                 self.messages.push(format!(
                     "{actor_name}'s {} was bounced back by MAGIC COAT!",
                     action.move_name
                 ));
+                // VARIOUS_SET_MAGIC_COAT_TARGET checks only Follow Me on
+                // the coater's opposite side, otherwise the original user.
+                // It does not run Lightning Rod / GetMoveTarget again.
+                let lure_side=coater_side.other();
+                let reflected_target=self.followme[side_index(lure_side)]
+                    .filter(|&slot|self.battler(lure_side,slot).alive())
+                    .map(|slot|(lure_side,slot)).unwrap_or((action.side,action.slot));
                 let bounced = Action {
-                    side: action.side.other(),
+                    side: coater_side,
                     slot: coater_slot,
                     move_name: action.move_name.clone(),
-                    target: action.slot,
-                    // The coater bounces the move back at its user.
-                    target_side: action.side,
+                    target: reflected_target.1,
+                    target_side: reflected_target.0,
                     is_switch: false,
                     is_item: false,
                     item: None,
                 };
-                if !first_script_printed && !locked_multi { self.spend_move_pp(dex, action); }
                 self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
-                self.execute_action_inner(dex, chart, &bounced, true);
+                self.execute_action_resolved(dex,chart,&bounced,true,false,Some(reflected_target));
                 return;
             }
             // Record the move as this battler's last used move (gLastMoves).
@@ -5998,8 +6048,9 @@ light!"),
 
         // SNATCH: arm the steal for this turn.
         if action.move_name == "SNATCH" {
+            let last=self.turn_last;
             let b = self.battler_mut(action.side, action.slot);
-            if !b.snatch {
+            if !b.snatch && !last {
                 b.snatch = true;
                 let name = b.mon.display_name().to_string();
                 self.messages
@@ -6011,8 +6062,9 @@ light!"),
         }
         // MAGIC_COAT: arm the deflect for this turn.
         if action.move_name == "MAGIC_COAT" {
+            let last=self.turn_last;
             let b = self.battler_mut(action.side, action.slot);
-            if !b.magic_coat {
+            if !b.magic_coat && !last {
                 b.magic_coat = true;
                 let name = b.mon.display_name().to_string();
                 self.messages
@@ -31444,6 +31496,18 @@ mod held_alias_runtime_tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "double_battle/snatch_tests.rs"]
+mod snatch_native_tests;
+
+#[cfg(test)]
+#[path = "double_battle/magic_coat_target_tests.rs"]
+mod magic_coat_target_native_tests;
+
+#[cfg(test)]
+#[path = "double_battle/interception_setup_tests.rs"]
+mod interception_setup_native_tests;
 
 #[cfg(test)]
 mod owned_trigger_runtime_tests {
