@@ -1,0 +1,36 @@
+[
+  {
+    "font": 4,
+    "code": 206,
+    "glyph": "T",
+    "width": 6,
+    "height": 14,
+    "results": {
+      "old_low_byte_left": {
+        "diff_bytes": 20,
+        "visible_fg_pixels": 3
+      },
+      "high_byte_left": {
+        "diff_bytes": 0,
+        "visible_fg_pixels": 12
+      }
+    }
+  },
+  {
+    "font": 5,
+    "code": 206,
+    "glyph": "T",
+    "width": 6,
+    "height": 14,
+    "results": {
+      "old_low_byte_left": {
+        "diff_bytes": 20,
+        "visible_fg_pixels": 3
+      },
+      "high_byte_left": {
+        "diff_bytes": 0,
+        "visible_fg_pixels": 12
+      }
+    }
+  }
+]

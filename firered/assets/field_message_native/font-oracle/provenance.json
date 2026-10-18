@@ -1,0 +1,97 @@
+{
+  "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+    "src/text_printer.c": "075af562bb87de25773e9dcee93d8180c84083209aede0ed6f02343f94f5823e"
+  },
+  "functions": [
+    {
+      "path": "src/text_printer.c",
+      "symbol": "GenerateFontHalfRowLookupTable",
+      "start_line": 156,
+      "end_line": 173
+    },
+    {
+      "path": "src/text_printer.c",
+      "symbol": "DecompressGlyphTile",
+      "start_line": 187,
+      "end_line": 196
+    },
+    {
+      "path": "src/text_printer.c",
+      "symbol": "GetLastTextColor",
+      "start_line": 198,
+      "end_line": 211
+    },
+    {
+      "path": "src/text.c",
+      "symbol": "DecompressGlyph_Small",
+      "start_line": 1366,
+      "end_line": 1386
+    },
+    {
+      "path": "src/text.c",
+      "symbol": "DecompressGlyph_Normal",
+      "start_line": 1430,
+      "end_line": 1486
+    },
+    {
+      "path": "src/text.c",
+      "symbol": "DecompressGlyph_Male",
+      "start_line": 1546,
+      "end_line": 1602
+    },
+    {
+      "path": "src/text.c",
+      "symbol": "DecompressGlyph_Female",
+      "start_line": 1617,
+      "end_line": 1673
+    }
+  ],
+  "glyph_records": 3400,
+  "record_layout": "font u8, japanese u8, code u16LE, width u8,height u8,bg u8,fg u8,shadow u8,128 packed4bpp output bytes",
+  "colors": {
+    "0": [
+      0,
+      1,
+      2
+    ],
+    "2": [
+      1,
+      2,
+      3
+    ],
+    "4": [
+      1,
+      8,
+      3
+    ],
+    "5": [
+      1,
+      4,
+      3
+    ]
+  },
+  "coverage": "Every font0 Latin/Japanese code0..511 and font2/4/5 Latin0..511/Japanese0..279 available in the native width tables. C glyphInfo is zero-initialized between calls, so unused right tiles in <=8px fonts have controlled zero input. Width-cropped visible pixels are separately compared.",
+  "input_sha256": {
+    "firered/assets/field_message_native/fonts/latin_male.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+    "firered/assets/field_message_native/fonts/japanese_small.fwjpnfont": "c242b3131d866c9a6b55e81f1b1a526a25f6c7428848806c64f3428c9bc93514",
+    "firered/assets/field_message_native/fonts/japanese_tall.fwjpnfont": "5cc76c4dfc194e3abff0e56d1b997b55f1c8ad344233a53a8a897384881d70ff",
+    "firered/assets/field_message_native/fonts/japanese_female.widths": "eee23eef6d80921433f81eb25931e105508d3911a3c575a02048ef4fbaece434",
+    "firered/assets/field_message_native/fonts/japanese_female.fwjpnfont": "838798419ab5380d628a9f85ad567ba8190e2d5f7d9329520d545393f46caddb",
+    "firered/assets/field_message_native/fonts/latin_female.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+    "firered/assets/field_message_native/fonts/japanese_male.widths": "74785158819c24eb09b2ff1fc35c34f34e0833a846da6e4936b5ca3f86b2a736",
+    "firered/assets/field_message_native/fonts/latin_male.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+    "firered/assets/field_message_native/fonts/latin_small.hwlatfont": "99c434006cd29126db79ca5c90e094520b8008fc5e8c334c00a864b57b804f7d",
+    "firered/assets/field_message_native/fonts/latin_female.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+    "firered/assets/field_message_native/fonts/latin_small.widths": "05747649f437c258b680814757f22a0245701772a8b6bfec6493c8427c3f2a1d",
+    "firered/assets/field_message_native/fonts/japanese_male.fwjpnfont": "974d64545e135a1ca9f5dfd0b1ff2533ce1895ecebde34ed640be4a519db7407",
+    "firered/assets/mailbox_native/latin-normal.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+    "firered/assets/mailbox_native/japanese-normal.fwjpnfont": "84dd7a77f2804d3b1483f6a9a8c1545be4c276947ffb81c5efe9f58a0a0fb3c5",
+    "firered/assets/mailbox_native/latin-normal.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+    "firered/assets/mailbox_native/japanese-normal.widths": "4f576dfcce554476f0f45c12b44b81e208be87fdc6d8f152790fef0dbcd17ef1"
+  },
+  "oracle_sha256": "e840de9df9004d609e1181281f7a489ff683ad8ca97665c3304cb05a5fa74734",
+  "output_sha256": "9bfc2280cfa933ade9d4a44c515d62dcf1df20604fdf5a33e65efa50e9227b40",
+  "scope": "Literal original LUT/DecompressGlyphTile and original font dispatch functions; host file-loading/output adapters. No Rust glyph algorithm produces expected output; no game-save, whole ROM or mGBA frame included."
+}
