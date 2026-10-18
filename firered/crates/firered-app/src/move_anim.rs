@@ -5021,6 +5021,9 @@ impl<'a> MoveAnim<'a> {
         &self.entry_name
     }
 
+    #[cfg(test)]
+    pub(crate) fn debug_script_pc(&self) -> usize { self.pc }
+
     /// `BATTLER_COORD_Y_PIC_OFFSET` for a script side, with the party
     /// species' own picture offset (the anim callbacks' `respectMonPicOffsets`
     /// path).

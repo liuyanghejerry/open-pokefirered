@@ -1,0 +1,23 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "7423018edf0d268f807188341c84583460d6e223a274aba9ea1eb0090818694a",
+  "trace_sha256": "c99e4fa5a12d226cd16e70086cb57952a7ecb820a2f5e86262db615b971925ea",
+  "rows": 2760,
+  "scope": "Actual literal native Cmd_accuracycheck and helpers. Scan all 100 native first accuracy rolls for each of 1440 inputs, emit last success and first miss boundary when present. No Rust formula supplies expected outcomes.",
+  "executed": [
+    "All four actual actor IDs and opposing/ally targets",
+    "Native separate floors: COMPOUND_EYES or HUSTLE, SAND_VEIL sand weather, BRIGHT_POWDER or LAX_INCENSE, five accuracy stages and two evasion stages",
+    "Each emitted row is one original Random and complete Cmd_accuracycheck, with real script failure pointer/flags and RNG state"
+  ],
+  "host_leaves": [
+    "Declared admitted completed-canceller NORMAL Present accuracy entry; no prior turn or action claimed",
+    "Hold getter leaves project only native item0/179/221 effects and params from original items.json; full item getters independently covered by present-damage-native",
+    "AbilityBattleEffects admits no on-field CLOUD_NINE/AIR_LOCK; actual all-field ability dispatch is not executed",
+    "Original prefix struct projections and pointer token leaves retained; no full GBA ABI/controller/render evidence"
+  ],
+  "not_executed": [
+    "Used string, PP, typecalc, chooser, damage, whole Present action, controllers/animations",
+    "First-battle/Pokedude/Thunder/Enigma/full ability dispatch or Foresight/Lock-On/protection/semi gates in this matrix (existing prefix fixture separately covers gates)"
+  ],
+  "base_prefix_source_sha256": "89d138fe7f932d855a1ded60f2dad14ccfbe8c901b44b07478e2c046bbf36480"
+}

@@ -1,0 +1,65 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_sources": [
+    {
+      "file": "src/data/items.json",
+      "symbol": "all native holdEffect/holdEffectParam rows (direct JSON projection)",
+      "sha256": "d962ec3ea31391f9a30fa7d12bfb47f6519407bc2aad395c99baec52430c1489"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "gStatStageRatios",
+      "line": 1442,
+      "sha256": "fd5f1f5fd35088585deb145deb802bfd14d30e2a69455dacc3535f6cd131fd1b"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "sHoldEffectToType",
+      "line": 1461,
+      "sha256": "8ed3c91838ae2cd80158810b9f54ed815edeb615d0cf63b27ae45a7ed0b46426"
+    },
+    {
+      "file": "src/item.c",
+      "symbol": "SanitizeItemId",
+      "line": 603,
+      "sha256": "98c6d3624ecb9ea43afdc8930863a7964ee391c2bc8eaf17781fc295fe531035"
+    },
+    {
+      "file": "src/item.c",
+      "symbol": "ItemId_GetHoldEffect",
+      "line": 626,
+      "sha256": "b16f8dc986ca066a5d26e92b7b0c458ec6f5866063b378bbfa63b8286cced46d"
+    },
+    {
+      "file": "src/item.c",
+      "symbol": "ItemId_GetHoldEffectParam",
+      "line": 631,
+      "sha256": "3fe5d5ee6aad282110c2ecdbb6f8ba7bc9ad690ab6fbc5d78af512d89035662c"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "CalculateBaseDamage",
+      "line": 2385,
+      "sha256": "bf20a4481918bd14924a689a6fe11c42b7c4cb3dd7e77d46c7333268f6a7a4c1"
+    },
+    {
+      "file": "src/pokemon.c",
+      "symbol": "CountAliveMonsInBattle",
+      "line": 2651,
+      "sha256": "a10e21f4f27f6954d247b9289d4b57fea57ae22dab54ac82c347c4009decfab9"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_damagecalc",
+      "line": 1209,
+      "sha256": "a32c1bb37d7c901188456e2c629f50a4f982ea9181e2f45215c9952b867e863e"
+    }
+  ],
+  "original_move_record": {
+    "file": "src/data/battle_moves.h",
+    "symbol": "MOVE_PRESENT",
+    "line": 2824,
+    "sha256": "829ebdac59555d6b535e147c08aff0db0af199986da1eccb8a45553024097714",
+    "literal": "    [MOVE_PRESENT] =\n    {\n        .effect = EFFECT_PRESENT,\n        .power = 1,\n        .type = TYPE_NORMAL,\n        .accuracy = 90,\n        .pp = 15,\n        .secondaryEffectChance = 0,\n        .target = MOVE_TARGET_SELECTED,\n        .priority = 0,\n        .flags = FLAG_PROTECT_AFFECTED | FLAG_MIRROR_MOVE_AFFECTED,\n    },"
+  }
+}

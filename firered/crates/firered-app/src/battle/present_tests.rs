@@ -156,7 +156,10 @@ fn present_ghost_immunity_is_cleared_by_healing_but_wonder_guard_missed_is_retai
     let d=Pokedex::load();let c=TypeChart::load();
     for live in [false,true] {for actor in [false,true] {for ghost in [false,true] {for wonder in [false,true] {
         let mut b=board(&d,actor);
-        if ghost {mon_mut(&mut b,!actor).species="GENGAR".into();}
+        if ghost {
+            mon_mut(&mut b,!actor).species="GENGAR".into();
+            mon_mut(&mut b,!actor).type_ids=Mon::new(&d,"GENGAR",50,&["SPLASH"]).type_ids;
+        }
         if wonder {mon_mut(&mut b,!actor).ability=Some("WONDER_GUARD".into());}
         b.party[0]=b.player.clone();let seed=selected_seed(204,false);b.rng=EncounterRng::from_native_state(seed);
         let t=run(&mut b,&d,&c,actor,live);
@@ -360,6 +363,52 @@ fn present_semi_invulnerable_wonder_guard_miss_keeps_plain_miss_while_a_failed_r
         if gate==1 {assert_eq!(b.native_last_used_ability,25,"native CheckWonderGuardAndLevitate records the ability");}
         let expected=expected_rng(seed,usize::from(gate==1));assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
     }}}
+}
+
+#[test]
+fn ghost_random_accuracy_failure_keeps_native_immunity_flags_without_running_typecalc() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    let original:Vec<serde_json::Value>=include_str!("../../../../assets/recreation-battle-pp/present-branch-native-004/prefix/trace.jsonl")
+        .lines().map(|line|serde_json::from_str(line).unwrap()).collect();
+    for actor in [false,true] {for profile in [1,2,4] {for gate in [2,3,4] {for live in [false,true] {
+        let native=original.iter().find(|r|r["stage"]=="after-native-accuracy"
+            &&r["actor"]==usize::from(!actor)&&r["profile"]==profile&&r["gate"]==gate&&r["full"]==0).unwrap();
+        let mut b=board(&d,actor);mon_mut(&mut b,!actor).species="GENGAR".into();
+        mon_mut(&mut b,!actor).type_ids=Mon::new(&d,"GENGAR",50,&["SPLASH"]).type_ids;
+        if profile==2 {mon_mut(&mut b,!actor).ability=Some("WONDER_GUARD".into());}
+        if actor {
+            b.enemy_foresight=profile==4;b.enemy_protect=gate==3;
+            b.enemy_last_hit_type=Some(10);
+            if gate==4 {b.enemy_chargeup=Some("FLY".into());}
+        }else {
+            b.player_foresight=profile==4;b.player_protect=gate==3;
+            b.player_last_hit_type=Some(10);
+            if gate==4 {b.invuln_lock=Some("FLY".into());b.invuln_phase=1;}
+        }
+        b.party[0]=b.player.clone();
+        let seed=native["seed"].as_u64().unwrap() as u32;b.rng=EncounterRng::from_native_state(seed);
+        let expected_id=if gate==3 {24}else if gate==4 {23}else if profile==2 {26}else if profile==1 {27}else {23};
+        if live {
+            selected(&mut b,actor,"PRESENT");
+            single_test_tick_until(&mut b,&d,&c,|b|b.present_projection().is_some_and(|p|p["pc"]=="AttackString"));
+            let p=b.present_projection().unwrap();
+            assert_eq!(p["flags"],native["flags"]);assert_eq!(p["miss_type"],native["miss_type"]);
+            assert_eq!(p["target_not_affected"],native["target_not_affected"]==1);
+            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},Some(10),"accuracy helper must not run typecalc's history clearing");
+            let t=finish(&mut b,&d,&c);
+            assert!(t.strings.iter().any(|(id,_)|*id==expected_id),"native failure message {expected_id}: {:?}",t.strings);
+            assert!(!t.main&&!t.bar&&t.owner.is_empty());
+        }else {
+            run(&mut b,&d,&c,actor,false);
+            assert!(b.script.iter().any(|s|matches!(s,Step::NativeText {string_id,..} if *string_id==expected_id)),
+                "native failure id{expected_id}, actor{actor}/profile{profile}/gate{gate}, eager strings {:?}",
+                b.script.iter().filter_map(|s|if let Step::NativeText {string_id,..}=s {Some(*string_id)}else{None}).collect::<Vec<_>>());
+            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},Some(10));
+        }
+        assert_eq!(mon(&b,!actor).hp,34);assert_pp(&b,actor,9);assert!(b.present_trace.is_none());
+        assert_eq!(b.rng.state(),native["rng_state"].as_u64().unwrap() as u32);
+        assert_eq!(b.rng.calls(),native["rng_calls"].as_u64().unwrap());
+    }}}}
 }
 
 fn damage_seed(bucket:u32,critical:bool)->u32 {

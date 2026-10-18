@@ -22,6 +22,7 @@ impl DoubleBattle {
         self.current_move = Some(action.move_name.clone());
         self.native_move_end = Some(MoveEnd {
             deferred: action.move_name == "NATURE_POWER"
+                || dex.move_(&action.move_name).is_some_and(|mv|mv.effect=="EFFECT_PRESENT")
                 || dex.move_(&action.move_name).is_some_and(|mv| {
                     matches!(
                         move_effect(mv),

@@ -1,0 +1,34 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "rows": 18120,
+  "trace_sha256": "7f63ab371b1d6f8093f2d5a6f95e67688d0e28b6583b0214b39e68f35195701d",
+  "suites": {
+    "all-native-stages": 4056,
+    "four-native-positions": 480,
+    "native-modifiers": 13440,
+    "zero-hp-not-absent": 144
+  },
+  "executed": [
+    "Complete literal NORMAL CalculateBaseDamage in Double, including Reflect 2*(damage/3) before +2",
+    "Complete literal CountAliveMonsInBattle with all four original position IDs and absence flags; zero HP alone does not reduce defender count",
+    "Complete literal Cmd_damagecalc with external critical, script multiplier1 and Helping Hand",
+    "All 13x13 Atk/Def stages, all Present powers, both critical and Reflect states, four actor IDs, opposing and ally targets, native item/ability/status/badge modifiers"
+  ],
+  "host_leaves": [
+    "Admitted synthetic BattlePokemon fields retain accessed native integer types; no naturally reached prior turns claimed",
+    "GetBattlerSide is native position ID&1; FlagGet admits only original three badge flags; no Link/e-Reader flags",
+    "Native item getters and complete original JSON hold metadata copied from existing frozen Single oracle",
+    "AbilityBattleEffects is guarded unused and each executed row asserts no call; no dynamic Enigma override rows",
+    "Projected registers/structs preserve accessed types; no native ABI/full Main/IRQ/memory claim",
+    "-fwrapv preserves signed multiply behavior; tested inputs exclude zero-divisor/INT_MIN division"
+  ],
+  "not_executed": [
+    "Present chooser, accuracy/canceller, PP, STAB/type/random adjustment, controllers, animation, complete action",
+    "Non-NORMAL, multi-target spread move, weather, charged Electric, Enigma and actual scripting multiplier other than1"
+  ],
+  "files": {
+    "present-double-damage.original.c": "bea2aea9dc753041f00e55f0892d05546155b31edb1ae3f1512786866e93fed2",
+    "functions.json": "be2bcf9acc9a3f5f4b2fbb7d53fdcca40a895df7e787bdb24f6637c34eee0180",
+    "trace.jsonl": "7f63ab371b1d6f8093f2d5a6f95e67688d0e28b6583b0214b39e68f35195701d"
+  }
+}

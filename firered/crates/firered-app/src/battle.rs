@@ -58545,4 +58545,4 @@ mod present;
 mod present_native_tests;
 
 #[path="battle/present_damage.rs"]
-mod present_damage;
+pub(crate) mod present_damage;
