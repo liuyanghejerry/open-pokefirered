@@ -1,0 +1,5515 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32;
+#define ARRAY_COUNT(a) (sizeof(a)/sizeof(*(a)))
+#ifndef GUARD_CONSTANTS_POKEMON_H
+#define GUARD_CONSTANTS_POKEMON_H
+
+// For (Set|Get)(Box)?MonData
+#define MON_DATA_PERSONALITY               0
+#define MON_DATA_OT_ID                     1
+#define MON_DATA_NICKNAME                  2
+#define MON_DATA_LANGUAGE                  3
+#define MON_DATA_SANITY_IS_BAD_EGG         4
+#define MON_DATA_SANITY_HAS_SPECIES        5
+#define MON_DATA_SANITY_IS_EGG             6
+#define MON_DATA_OT_NAME                   7
+#define MON_DATA_MARKINGS                  8
+#define MON_DATA_CHECKSUM                  9
+#define MON_DATA_ENCRYPT_SEPARATOR        10
+#define MON_DATA_SPECIES                  11
+#define MON_DATA_HELD_ITEM                12
+#define MON_DATA_MOVE1                    13
+#define MON_DATA_MOVE2                    14
+#define MON_DATA_MOVE3                    15
+#define MON_DATA_MOVE4                    16
+#define MON_DATA_PP1                      17
+#define MON_DATA_PP2                      18
+#define MON_DATA_PP3                      19
+#define MON_DATA_PP4                      20
+#define MON_DATA_PP_BONUSES               21
+#define MON_DATA_COOL                     22
+#define MON_DATA_BEAUTY                   23
+#define MON_DATA_CUTE                     24
+#define MON_DATA_EXP                      25
+#define MON_DATA_HP_EV                    26
+#define MON_DATA_ATK_EV                   27
+#define MON_DATA_DEF_EV                   28
+#define MON_DATA_SPEED_EV                 29
+#define MON_DATA_SPATK_EV                 30
+#define MON_DATA_SPDEF_EV                 31
+#define MON_DATA_FRIENDSHIP               32
+#define MON_DATA_SMART                    33
+#define MON_DATA_POKERUS                  34
+#define MON_DATA_MET_LOCATION             35
+#define MON_DATA_MET_LEVEL                36
+#define MON_DATA_MET_GAME                 37
+#define MON_DATA_POKEBALL                 38
+#define MON_DATA_HP_IV                    39
+#define MON_DATA_ATK_IV                   40
+#define MON_DATA_DEF_IV                   41
+#define MON_DATA_SPEED_IV                 42
+#define MON_DATA_SPATK_IV                 43
+#define MON_DATA_SPDEF_IV                 44
+#define MON_DATA_IS_EGG                   45
+#define MON_DATA_ABILITY_NUM              46
+#define MON_DATA_TOUGH                    47
+#define MON_DATA_SHEEN                    48
+#define MON_DATA_OT_GENDER                49
+#define MON_DATA_COOL_RIBBON              50
+#define MON_DATA_BEAUTY_RIBBON            51
+#define MON_DATA_CUTE_RIBBON              52
+#define MON_DATA_SMART_RIBBON             53
+#define MON_DATA_TOUGH_RIBBON             54
+#define MON_DATA_STATUS                   55
+#define MON_DATA_LEVEL                    56
+#define MON_DATA_HP                       57
+#define MON_DATA_MAX_HP                   58
+#define MON_DATA_ATK                      59
+#define MON_DATA_DEF                      60
+#define MON_DATA_SPEED                    61
+#define MON_DATA_SPATK                    62
+#define MON_DATA_SPDEF                    63
+#define MON_DATA_MAIL                     64
+#define MON_DATA_SPECIES_OR_EGG           65
+#define MON_DATA_IVS                      66
+#define MON_DATA_CHAMPION_RIBBON          67
+#define MON_DATA_WINNING_RIBBON           68
+#define MON_DATA_VICTORY_RIBBON           69
+#define MON_DATA_ARTIST_RIBBON            70
+#define MON_DATA_EFFORT_RIBBON            71
+#define MON_DATA_MARINE_RIBBON            72
+#define MON_DATA_LAND_RIBBON              73
+#define MON_DATA_SKY_RIBBON               74
+#define MON_DATA_COUNTRY_RIBBON           75
+#define MON_DATA_NATIONAL_RIBBON          76
+#define MON_DATA_EARTH_RIBBON             77
+#define MON_DATA_WORLD_RIBBON             78
+#define MON_DATA_UNUSED_RIBBONS           79
+#define MON_DATA_MODERN_FATEFUL_ENCOUNTER 80
+#define MON_DATA_KNOWN_MOVES              81
+#define MON_DATA_RIBBON_COUNT             82
+#define MON_DATA_RIBBONS                  83
+#define MON_DATA_ATK2                     84
+#define MON_DATA_DEF2                     85
+#define MON_DATA_SPEED2                   86
+#define MON_DATA_SPATK2                   87
+#define MON_DATA_SPDEF2                   88
+
+// Pokemon types
+#define TYPE_NONE           255
+#define TYPE_NORMAL         0
+#define TYPE_FIGHTING       1
+#define TYPE_FLYING         2
+#define TYPE_POISON         3
+#define TYPE_GROUND         4
+#define TYPE_ROCK           5
+#define TYPE_BUG            6
+#define TYPE_GHOST          7
+#define TYPE_STEEL          8
+#define TYPE_MYSTERY        9
+#define TYPE_FIRE           10
+#define TYPE_WATER          11
+#define TYPE_GRASS          12
+#define TYPE_ELECTRIC       13
+#define TYPE_PSYCHIC        14
+#define TYPE_ICE            15
+#define TYPE_DRAGON         16
+#define TYPE_DARK           17
+#define NUMBER_OF_MON_TYPES 18
+
+// Pokemon egg groups
+#define EGG_GROUP_NONE         0
+#define EGG_GROUP_MONSTER      1
+#define EGG_GROUP_WATER_1      2
+#define EGG_GROUP_BUG          3
+#define EGG_GROUP_FLYING       4
+#define EGG_GROUP_FIELD        5
+#define EGG_GROUP_FAIRY        6
+#define EGG_GROUP_GRASS        7
+#define EGG_GROUP_HUMAN_LIKE   8
+#define EGG_GROUP_WATER_3      9
+#define EGG_GROUP_MINERAL      10
+#define EGG_GROUP_AMORPHOUS    11
+#define EGG_GROUP_WATER_2      12
+#define EGG_GROUP_DITTO        13
+#define EGG_GROUP_DRAGON       14
+#define EGG_GROUP_UNDISCOVERED 15
+
+#define EGG_GROUPS_PER_MON      2
+
+// Pokemon natures
+#define NATURE_HARDY    0
+#define NATURE_LONELY   1
+#define NATURE_BRAVE    2
+#define NATURE_ADAMANT  3
+#define NATURE_NAUGHTY  4
+#define NATURE_BOLD     5
+#define NATURE_DOCILE   6
+#define NATURE_RELAXED  7
+#define NATURE_IMPISH   8
+#define NATURE_LAX      9
+#define NATURE_TIMID    10
+#define NATURE_HASTY    11
+#define NATURE_SERIOUS  12
+#define NATURE_JOLLY    13
+#define NATURE_NAIVE    14
+#define NATURE_MODEST   15
+#define NATURE_MILD     16
+#define NATURE_QUIET    17
+#define NATURE_BASHFUL  18
+#define NATURE_RASH     19
+#define NATURE_CALM     20
+#define NATURE_GENTLE   21
+#define NATURE_SASSY    22
+#define NATURE_CAREFUL  23
+#define NATURE_QUIRKY   24
+#define NUM_NATURES     25
+
+// Pokemon Stats
+#define STAT_HP      0
+#define STAT_ATK     1
+#define STAT_DEF     2
+#define STAT_SPEED   3
+#define STAT_SPATK   4
+#define STAT_SPDEF   5
+#define NUM_STATS    6
+
+#define STAT_ACC     6 // Only in battles.
+#define STAT_EVASION 7 // Only in battles.
+
+#define NUM_NATURE_STATS (NUM_STATS - 1) // excludes HP
+#define NUM_BATTLE_STATS (NUM_STATS + 2) // includes Accuracy and Evasion
+
+#define MIN_STAT_STAGE     0
+#define DEFAULT_STAT_STAGE 6
+#define MAX_STAT_STAGE    12
+
+// Shiny odds
+#define SHINY_ODDS 8 // Actual probability is SHINY_ODDS/65536
+
+#define MAX_LEVEL 100
+
+#define OT_ID_PLAYER_ID       0
+#define OT_ID_PRESET          1
+#define OT_ID_RANDOM_NO_SHINY 2
+
+#define MON_GIVEN_TO_PARTY 0
+#define MON_GIVEN_TO_PC    1
+#define MON_CANT_GIVE      2
+
+#define PLAYER_HAS_TWO_USABLE_MONS 0
+#define PLAYER_HAS_ONE_MON         1
+#define PLAYER_HAS_ONE_USABLE_MON  2
+
+// Learning moves
+#define MON_ALREADY_KNOWS_MOVE 0xFFFE
+#define MON_HAS_MAX_MOVES      0xFFFF
+
+#define LEVEL_UP_MOVE_ID   0x01FF
+#define LEVEL_UP_MOVE_LV   0xFE00
+#define LEVEL_UP_END       0xFFFF
+
+#define MAX_LEVEL_UP_MOVES       20
+
+#define MON_MALE       0x00
+#define MON_FEMALE     0xFE
+#define MON_GENDERLESS 0xFF
+
+#define FRIENDSHIP_EVENT_GROW_LEVEL           0
+#define FRIENDSHIP_EVENT_VITAMIN              1
+#define FRIENDSHIP_EVENT_BATTLE_ITEM          2
+#define FRIENDSHIP_EVENT_LEAGUE_BATTLE        3
+#define FRIENDSHIP_EVENT_LEARN_TMHM           4
+#define FRIENDSHIP_EVENT_WALKING              5
+#define FRIENDSHIP_EVENT_MASSAGE              6
+#define FRIENDSHIP_EVENT_FAINT_SMALL          7
+#define FRIENDSHIP_EVENT_FAINT_OUTSIDE_BATTLE 8
+#define FRIENDSHIP_EVENT_FAINT_LARGE          9
+
+#define MAX_FRIENDSHIP  255
+#define MAX_SHEEN       255
+#define MAX_CONDITION   255
+
+#define MAX_PER_STAT_IVS 31
+#define MAX_IV_MASK 31
+#define USE_RANDOM_IVS (MAX_PER_STAT_IVS + 1)
+#define MAX_PER_STAT_EVS 255
+#define MAX_TOTAL_EVS 510
+#define EV_ITEM_RAISE_LIMIT 100
+
+// Battle move flags
+#define FLAG_MAKES_CONTACT          (1 << 0)
+#define FLAG_PROTECT_AFFECTED       (1 << 1)
+#define FLAG_MAGIC_COAT_AFFECTED    (1 << 2)
+#define FLAG_SNATCH_AFFECTED        (1 << 3)
+#define FLAG_MIRROR_MOVE_AFFECTED   (1 << 4)
+#define FLAG_KINGS_ROCK_AFFECTED    (1 << 5)
+
+// Growth rates
+#define GROWTH_MEDIUM_FAST  0
+#define GROWTH_ERRATIC      1
+#define GROWTH_FLUCTUATING  2
+#define GROWTH_MEDIUM_SLOW  3
+#define GROWTH_FAST         4
+#define GROWTH_SLOW         5
+
+// Body colors for pokedex search
+#define BODY_COLOR_RED      0
+#define BODY_COLOR_BLUE     1
+#define BODY_COLOR_YELLOW   2
+#define BODY_COLOR_GREEN    3
+#define BODY_COLOR_BLACK    4
+#define BODY_COLOR_BROWN    5
+#define BODY_COLOR_PURPLE   6
+#define BODY_COLOR_GRAY     7
+#define BODY_COLOR_WHITE    8
+#define BODY_COLOR_PINK     9
+
+// Evolution types
+#define EVO_FRIENDSHIP       1  // Pokémon levels up with friendship ≥ 220
+#define EVO_FRIENDSHIP_DAY   2  // Pokémon levels up during the day with friendship ≥ 220
+#define EVO_FRIENDSHIP_NIGHT 3  // Pokémon levels up at night with friendship ≥ 220
+#define EVO_LEVEL            4  // Pokémon reaches the specified level
+#define EVO_TRADE            5  // Pokémon is traded
+#define EVO_TRADE_ITEM       6  // Pokémon is traded while it's holding the specified item
+#define EVO_ITEM             7  // specified item is used on Pokémon
+#define EVO_LEVEL_ATK_GT_DEF 8  // Pokémon reaches the specified level with attack > defense
+#define EVO_LEVEL_ATK_EQ_DEF 9  // Pokémon reaches the specified level with attack = defense
+#define EVO_LEVEL_ATK_LT_DEF 10 // Pokémon reaches the specified level with attack < defense
+#define EVO_LEVEL_SILCOON    11 // Pokémon reaches the specified level with a Silcoon personality value
+#define EVO_LEVEL_CASCOON    12 // Pokémon reaches the specified level with a Cascoon personality value
+#define EVO_LEVEL_NINJASK    13 // Pokémon reaches the specified level (special value for Ninjask)
+#define EVO_LEVEL_SHEDINJA   14 // Pokémon reaches the specified level (special value for Shedinja)
+#define EVO_BEAUTY           15 // Pokémon levels up with beauty ≥ specified value
+
+#define EVOS_PER_MON 5
+
+#define EVO_MODE_NORMAL     0
+#define EVO_MODE_TRADE      1
+#define EVO_MODE_ITEM_USE   2
+#define EVO_MODE_ITEM_CHECK 3 // If an Everstone is being held, still want to show that the stone *could* be used on that Pokémon to evolve
+
+#define MON_PIC_WIDTH 64
+#define MON_PIC_HEIGHT 64
+#define MON_PIC_SIZE (MON_PIC_WIDTH * MON_PIC_HEIGHT / 2)
+
+// Most pokemon have 1 frame. There are 2 exceptions:
+// - Castform has 4 frames, 1 for each form
+// - Deoxys has 2 frames, 1 for each form
+#define MAX_MON_PIC_FRAMES 4
+
+// used by ShouldIgnoreDeoxysForm
+#define DEOXYS_CHECK_BATTLE_SPRITE      1
+#define DEOXYS_CHECK_TRADE_MAIN         3
+#define DEOXYS_CHECK_BATTLE_ANIM        5
+
+#endif // GUARD_CONSTANTS_POKEMON_H
+#ifndef GUARD_CONSTANTS_BATTLE_H
+#define GUARD_CONSTANTS_BATTLE_H
+
+/*
+ * A battler may be in one of four positions on the field. The first bit determines
+ * what side the battler is on, either the player's side or the opponent's side.
+ * The second bit determines what flank the battler is on, either the left or right.
+ * Note that the opponent's flanks are drawn corresponding to their perspective, so
+ * their right mon appears on the left, and their left mon appears on the right.
+ * The battler ID is usually the same as the position, except in the case of link battles.
+ *
+ *   + ------------------------- +
+ *   |           Opponent's side |
+ *   |            Right    Left  |
+ *   |              3       1    |
+ *   |                           |
+ *   | Player's side             |
+ *   |  Left   Right             |
+ *   |   0       2               |
+ *   ----------------------------+
+ *   |                           |
+ *   |                           |
+ *   +---------------------------+
+ */
+
+#define MAX_BATTLERS_COUNT  4
+
+#define B_POSITION_PLAYER_LEFT        0
+#define B_POSITION_OPPONENT_LEFT      1
+#define B_POSITION_PLAYER_RIGHT       2
+#define B_POSITION_OPPONENT_RIGHT     3
+
+// These macros can be used with either battler ID or positions to get the partner or the opposite mon
+#define BATTLE_OPPOSITE(id) ((id) ^ 1)
+#define BATTLE_PARTNER(id) ((id) ^ 2)
+
+#define B_SIDE_PLAYER     0
+#define B_SIDE_OPPONENT   1
+
+#define B_FLANK_LEFT 0
+#define B_FLANK_RIGHT 1
+
+#define BIT_SIDE        1
+#define BIT_FLANK       2
+
+// Battle Type Flags
+#define BATTLE_TYPE_DOUBLE             (1 << 0)
+#define BATTLE_TYPE_LINK               (1 << 1)
+#define BATTLE_TYPE_IS_MASTER          (1 << 2) // In not-link battles, it's always set.
+#define BATTLE_TYPE_TRAINER            (1 << 3)
+#define BATTLE_TYPE_FIRST_BATTLE       (1 << 4)
+#define BATTLE_TYPE_LINK_IN_BATTLE     (1 << 5) // Set on battle entry, cleared on exit. Checked rarely
+#define BATTLE_TYPE_MULTI              (1 << 6)
+#define BATTLE_TYPE_SAFARI             (1 << 7)
+#define BATTLE_TYPE_BATTLE_TOWER       (1 << 8)
+#define BATTLE_TYPE_OLD_MAN_TUTORIAL   (1 << 9) // Used in pokeemerald as BATTLE_TYPE_WALLY_TUTORIAL.
+#define BATTLE_TYPE_ROAMER             (1 << 10)
+#define BATTLE_TYPE_EREADER_TRAINER    (1 << 11)
+#define BATTLE_TYPE_KYOGRE_GROUDON     (1 << 12)
+#define BATTLE_TYPE_LEGENDARY          (1 << 13)
+#define BATTLE_TYPE_GHOST_UNVEILED     (1 << 13) // Re-use of BATTLE_TYPE_LEGENDARY, when combined with BATTLE_TYPE_GHOST
+#define BATTLE_TYPE_REGI               (1 << 14)
+#define BATTLE_TYPE_GHOST              (1 << 15) // Used in pokeemerald as BATTLE_TYPE_TWO_OPPONENTS.
+#define BATTLE_TYPE_POKEDUDE           (1 << 16) // Used in pokeemerald as BATTLE_TYPE_DOME.
+#define BATTLE_TYPE_WILD_SCRIPTED      (1 << 17) // Used in pokeemerald as BATTLE_TYPE_PALACE.
+#define BATTLE_TYPE_LEGENDARY_FRLG     (1 << 18) // Used in pokeemerald as BATTLE_TYPE_ARENA.
+#define BATTLE_TYPE_TRAINER_TOWER      (1 << 19) // Used in pokeemerald as BATTLE_TYPE_FACTORY.
+
+#define IS_BATTLE_TYPE_GHOST_WITHOUT_SCOPE(flags) ((flags) & BATTLE_TYPE_GHOST && !((flags) & BATTLE_TYPE_GHOST_UNVEILED))
+#define IS_BATTLE_TYPE_GHOST_WITH_SCOPE(flags) ((flags) & BATTLE_TYPE_GHOST && (flags) & BATTLE_TYPE_GHOST_UNVEILED)
+
+#define RIVAL_BATTLE_HEAL_AFTER  1
+#define RIVAL_BATTLE_TUTORIAL    3
+
+// Battle Outcome defines
+#define B_OUTCOME_WON                  1
+#define B_OUTCOME_LOST                 2
+#define B_OUTCOME_DREW                 3
+#define B_OUTCOME_RAN                  4
+#define B_OUTCOME_PLAYER_TELEPORTED    5
+#define B_OUTCOME_MON_FLED             6
+#define B_OUTCOME_CAUGHT               7
+#define B_OUTCOME_NO_SAFARI_BALLS      8
+#define B_OUTCOME_FORFEITED            9
+#define B_OUTCOME_MON_TELEPORTED       10
+#define B_OUTCOME_LINK_BATTLE_RAN      (1 << 7) // 128
+
+// Non-volatile status conditions
+// These persist remain outside of battle and after switching out
+#define STATUS1_NONE             0
+#define STATUS1_SLEEP            (1 << 0 | 1 << 1 | 1 << 2) // First 3 bits (Number of turns to sleep)
+#define STATUS1_SLEEP_TURN(num)  ((num) << 0) // Just for readability (or if rearranging statuses)
+#define STATUS1_POISON           (1 << 3)
+#define STATUS1_BURN             (1 << 4)
+#define STATUS1_FREEZE           (1 << 5)
+#define STATUS1_PARALYSIS        (1 << 6)
+#define STATUS1_TOXIC_POISON     (1 << 7)
+#define STATUS1_TOXIC_COUNTER    (1 << 8 | 1 << 9 | 1 << 10 | 1 << 11)
+#define STATUS1_TOXIC_TURN(num)  ((num) << 8)
+#define STATUS1_PSN_ANY          (STATUS1_POISON | STATUS1_TOXIC_POISON)
+#define STATUS1_ANY              (STATUS1_SLEEP | STATUS1_POISON | STATUS1_BURN | STATUS1_FREEZE | STATUS1_PARALYSIS | STATUS1_TOXIC_POISON)
+
+// Volatile status ailments
+// These are removed after exiting the battle or switching out
+#define STATUS2_CONFUSION             (1 << 0 | 1 << 1 | 1 << 2)
+#define STATUS2_CONFUSION_TURN(num)   ((num) << 0)
+#define STATUS2_FLINCHED              (1 << 3)
+#define STATUS2_UPROAR                (1 << 4 | 1 << 5 | 1 << 6)
+#define STATUS2_UPROAR_TURN(num)      ((num) << 4)
+#define STATUS2_UNUSED                (1 << 7)
+#define STATUS2_BIDE                  (1 << 8 | 1 << 9)
+#define STATUS2_BIDE_TURN(num)        (((num) << 8) & STATUS2_BIDE)
+#define STATUS2_LOCK_CONFUSE          (1 << 10 | 1 << 11) // e.g. Thrash
+#define STATUS2_LOCK_CONFUSE_TURN(num)((num) << 10)
+#define STATUS2_MULTIPLETURNS         (1 << 12)
+#define STATUS2_WRAPPED               (1 << 13 | 1 << 14 | 1 << 15)
+#define STATUS2_WRAPPED_TURN(num)     ((num) << 13)
+#define STATUS2_INFATUATION           (1 << 16 | 1 << 17 | 1 << 18 | 1 << 19)  // 4 bits, one for every battler
+#define STATUS2_INFATUATED_WITH(battler) (gBitTable[battler] << 16)
+#define STATUS2_FOCUS_ENERGY          (1 << 20)
+#define STATUS2_TRANSFORMED           (1 << 21)
+#define STATUS2_RECHARGE              (1 << 22)
+#define STATUS2_RAGE                  (1 << 23)
+#define STATUS2_SUBSTITUTE            (1 << 24)
+#define STATUS2_DESTINY_BOND          (1 << 25)
+#define STATUS2_ESCAPE_PREVENTION     (1 << 26)
+#define STATUS2_NIGHTMARE             (1 << 27)
+#define STATUS2_CURSED                (1 << 28)
+#define STATUS2_FORESIGHT             (1 << 29)
+#define STATUS2_DEFENSE_CURL          (1 << 30)
+#define STATUS2_TORMENT               (1 << 31)
+
+// Seems like per-battler statuses. Not quite sure how to categorize these
+#define STATUS3_LEECHSEED_BATTLER       (1 << 0 | 1 << 1) // The battler to receive HP from Leech Seed
+#define STATUS3_LEECHSEED               (1 << 2)
+#define STATUS3_ALWAYS_HITS             (1 << 3 | 1 << 4)
+#define STATUS3_ALWAYS_HITS_TURN(num)   (((num) << 3) & STATUS3_ALWAYS_HITS) // "Always Hits" is set as a 2 turn timer, i.e. next turn is the last turn when it's active
+#define STATUS3_PERISH_SONG             (1 << 5)
+#define STATUS3_ON_AIR                  (1 << 6)
+#define STATUS3_UNDERGROUND             (1 << 7)
+#define STATUS3_MINIMIZED               (1 << 8)
+#define STATUS3_CHARGED_UP              (1 << 9)
+#define STATUS3_ROOTED                  (1 << 10)
+#define STATUS3_YAWN                    (1 << 11 | 1 << 12) // Number of turns to sleep
+#define STATUS3_YAWN_TURN(num)          (((num) << 11) & STATUS3_YAWN)
+#define STATUS3_IMPRISONED_OTHERS       (1 << 13)
+#define STATUS3_GRUDGE                  (1 << 14)
+#define STATUS3_CANT_SCORE_A_CRIT       (1 << 15)
+#define STATUS3_MUDSPORT                (1 << 16)
+#define STATUS3_WATERSPORT              (1 << 17)
+#define STATUS3_UNDERWATER              (1 << 18)
+#define STATUS3_INTIMIDATE_POKES        (1 << 19)
+#define STATUS3_TRACE                   (1 << 20)
+#define STATUS3_SEMI_INVULNERABLE       (STATUS3_UNDERGROUND | STATUS3_ON_AIR | STATUS3_UNDERWATER)
+
+// Not really sure what a "hitmarker" is.
+#define HITMARKER_WAKE_UP_CLEAR         (1 << 4) // Cleared when waking up. Never set or checked.
+#define HITMARKER_SKIP_DMG_TRACK        (1 << 5)
+#define HITMARKER_DESTINYBOND           (1 << 6)
+#define HITMARKER_NO_ANIMATIONS         (1 << 7)
+#define HITMARKER_IGNORE_SUBSTITUTE     (1 << 8)
+#define HITMARKER_NO_ATTACKSTRING       (1 << 9)
+#define HITMARKER_ATTACKSTRING_PRINTED  (1 << 10)
+#define HITMARKER_NO_PPDEDUCT           (1 << 11)
+#define HITMARKER_SWAP_ATTACKER_TARGET  (1 << 12)
+#define HITMARKER_STATUS_ABILITY_EFFECT (1 << 13)
+#define HITMARKER_SYNCHRONISE_EFFECT    (1 << 14)
+#define HITMARKER_RUN                   (1 << 15)
+#define HITMARKER_IGNORE_ON_AIR         (1 << 16)
+#define HITMARKER_IGNORE_UNDERGROUND    (1 << 17)
+#define HITMARKER_IGNORE_UNDERWATER     (1 << 18)
+#define HITMARKER_UNABLE_TO_USE_MOVE    (1 << 19)
+#define HITMARKER_PASSIVE_DAMAGE        (1 << 20)
+#define HITMARKER_DISOBEDIENT_MOVE      (1 << 21)
+#define HITMARKER_PLAYER_FAINTED        (1 << 22)
+#define HITMARKER_ALLOW_NO_PP           (1 << 23)
+#define HITMARKER_GRUDGE                (1 << 24)
+#define HITMARKER_OBEYS                 (1 << 25)
+#define HITMARKER_NEVER_SET             (1 << 26) // Cleared as part of a large group. Never set or checked
+#define HITMARKER_CHARGING              (1 << 27)
+#define HITMARKER_FAINTED(battler)      (gBitTable[battler] << 28)
+#define HITMARKER_FAINTED2(battler)     ((1 << 28) << battler)
+
+// Per-side statuses that affect an entire party
+#define SIDE_STATUS_REFLECT          (1 << 0)
+#define SIDE_STATUS_LIGHTSCREEN      (1 << 1)
+#define SIDE_STATUS_X4               (1 << 2)
+#define SIDE_STATUS_SPIKES           (1 << 4)
+#define SIDE_STATUS_SAFEGUARD        (1 << 5)
+#define SIDE_STATUS_FUTUREATTACK     (1 << 6)
+#define SIDE_STATUS_MIST             (1 << 8)
+#define SIDE_STATUS_SPIKES_DAMAGED   (1 << 9)
+
+// Flags describing move's result
+#define MOVE_RESULT_MISSED             (1 << 0)
+#define MOVE_RESULT_SUPER_EFFECTIVE    (1 << 1)
+#define MOVE_RESULT_NOT_VERY_EFFECTIVE (1 << 2)
+#define MOVE_RESULT_DOESNT_AFFECT_FOE  (1 << 3)
+#define MOVE_RESULT_ONE_HIT_KO         (1 << 4)
+#define MOVE_RESULT_FAILED             (1 << 5)
+#define MOVE_RESULT_FOE_ENDURED        (1 << 6)
+#define MOVE_RESULT_FOE_HUNG_ON        (1 << 7)
+#define MOVE_RESULT_NO_EFFECT          (MOVE_RESULT_MISSED | MOVE_RESULT_DOESNT_AFFECT_FOE | MOVE_RESULT_FAILED)
+
+// Battle Weather flags
+#define B_WEATHER_RAIN_TEMPORARY      (1 << 0)
+#define B_WEATHER_RAIN_DOWNPOUR       (1 << 1)  // unused
+#define B_WEATHER_RAIN_PERMANENT      (1 << 2)
+#define B_WEATHER_RAIN                (B_WEATHER_RAIN_TEMPORARY | B_WEATHER_RAIN_DOWNPOUR | B_WEATHER_RAIN_PERMANENT)
+#define B_WEATHER_SANDSTORM_TEMPORARY (1 << 3)
+#define B_WEATHER_SANDSTORM_PERMANENT (1 << 4)
+#define B_WEATHER_SANDSTORM           (B_WEATHER_SANDSTORM_TEMPORARY | B_WEATHER_SANDSTORM_PERMANENT)
+#define B_WEATHER_SUN_TEMPORARY       (1 << 5)
+#define B_WEATHER_SUN_PERMANENT       (1 << 6)
+#define B_WEATHER_SUN                 (B_WEATHER_SUN_TEMPORARY | B_WEATHER_SUN_PERMANENT)
+#define B_WEATHER_HAIL_TEMPORARY      (1 << 7)
+#define B_WEATHER_HAIL                (B_WEATHER_HAIL_TEMPORARY)
+#define B_WEATHER_ANY                 (B_WEATHER_RAIN | B_WEATHER_SANDSTORM | B_WEATHER_SUN | B_WEATHER_HAIL)
+
+// Move Effects
+#define MOVE_EFFECT_SLEEP               1
+#define MOVE_EFFECT_POISON              2
+#define MOVE_EFFECT_BURN                3
+#define MOVE_EFFECT_FREEZE              4
+#define MOVE_EFFECT_PARALYSIS           5
+#define MOVE_EFFECT_TOXIC               6
+#define PRIMARY_STATUS_MOVE_EFFECT      MOVE_EFFECT_TOXIC // All above move effects apply primary status
+#define MOVE_EFFECT_CONFUSION           7
+#define MOVE_EFFECT_FLINCH              8
+#define MOVE_EFFECT_TRI_ATTACK          9
+#define MOVE_EFFECT_UPROAR              10
+#define MOVE_EFFECT_PAYDAY              11
+#define MOVE_EFFECT_CHARGING            12
+#define MOVE_EFFECT_WRAP                13
+#define MOVE_EFFECT_RECOIL_25           14
+#define MOVE_EFFECT_ATK_PLUS_1          15
+#define MOVE_EFFECT_DEF_PLUS_1          16
+#define MOVE_EFFECT_SPD_PLUS_1          17
+#define MOVE_EFFECT_SP_ATK_PLUS_1       18
+#define MOVE_EFFECT_SP_DEF_PLUS_1       19
+#define MOVE_EFFECT_ACC_PLUS_1          20
+#define MOVE_EFFECT_EVS_PLUS_1          21
+#define MOVE_EFFECT_ATK_MINUS_1         22
+#define MOVE_EFFECT_DEF_MINUS_1         23
+#define MOVE_EFFECT_SPD_MINUS_1         24
+#define MOVE_EFFECT_SP_ATK_MINUS_1      25
+#define MOVE_EFFECT_SP_DEF_MINUS_1      26
+#define MOVE_EFFECT_ACC_MINUS_1         27
+#define MOVE_EFFECT_EVS_MINUS_1         28
+#define MOVE_EFFECT_RECHARGE            29
+#define MOVE_EFFECT_RAGE                30
+#define MOVE_EFFECT_STEAL_ITEM          31
+#define MOVE_EFFECT_PREVENT_ESCAPE      32
+#define MOVE_EFFECT_NIGHTMARE           33
+#define MOVE_EFFECT_ALL_STATS_UP        34
+#define MOVE_EFFECT_RAPIDSPIN           35
+#define MOVE_EFFECT_REMOVE_PARALYSIS    36
+#define MOVE_EFFECT_ATK_DEF_DOWN        37
+#define MOVE_EFFECT_RECOIL_33           38
+#define MOVE_EFFECT_ATK_PLUS_2          39
+#define MOVE_EFFECT_DEF_PLUS_2          40
+#define MOVE_EFFECT_SPD_PLUS_2          41
+#define MOVE_EFFECT_SP_ATK_PLUS_2       42
+#define MOVE_EFFECT_SP_DEF_PLUS_2       43
+#define MOVE_EFFECT_ACC_PLUS_2          44
+#define MOVE_EFFECT_EVS_PLUS_2          45
+#define MOVE_EFFECT_ATK_MINUS_2         46
+#define MOVE_EFFECT_DEF_MINUS_2         47
+#define MOVE_EFFECT_SPD_MINUS_2         48
+#define MOVE_EFFECT_SP_ATK_MINUS_2      49
+#define MOVE_EFFECT_SP_DEF_MINUS_2      50
+#define MOVE_EFFECT_ACC_MINUS_2         51
+#define MOVE_EFFECT_EVS_MINUS_2         52
+#define MOVE_EFFECT_THRASH              53
+#define MOVE_EFFECT_KNOCK_OFF           54
+#define MOVE_EFFECT_NOTHING_37          55
+#define MOVE_EFFECT_NOTHING_38          56
+#define MOVE_EFFECT_NOTHING_39          57
+#define MOVE_EFFECT_NOTHING_3A          58
+#define MOVE_EFFECT_SP_ATK_TWO_DOWN     59
+#define NUM_MOVE_EFFECTS                60
+
+#define MOVE_EFFECT_AFFECTS_USER        (1 << 6) // 64
+#define MOVE_EFFECT_CERTAIN             (1 << 7) // 128
+
+// Battle terrain defines for gBattleTerrain.
+#define BATTLE_TERRAIN_GRASS        0
+#define BATTLE_TERRAIN_LONG_GRASS   1
+#define BATTLE_TERRAIN_SAND         2
+#define BATTLE_TERRAIN_UNDERWATER   3
+#define BATTLE_TERRAIN_WATER        4
+#define BATTLE_TERRAIN_POND         5
+#define BATTLE_TERRAIN_MOUNTAIN     6
+#define BATTLE_TERRAIN_CAVE         7
+#define BATTLE_TERRAIN_BUILDING     8
+#define BATTLE_TERRAIN_PLAIN        9
+#define BATTLE_TERRAIN_LINK        10
+#define BATTLE_TERRAIN_GYM         11
+#define BATTLE_TERRAIN_LEADER      12
+#define BATTLE_TERRAIN_INDOOR_2    13
+#define BATTLE_TERRAIN_INDOOR_1    14
+#define BATTLE_TERRAIN_LORELEI     15
+#define BATTLE_TERRAIN_BRUNO       16
+#define BATTLE_TERRAIN_AGATHA      17
+#define BATTLE_TERRAIN_LANCE       18
+#define BATTLE_TERRAIN_CHAMPION    19
+
+#define B_WAIT_TIME_LONG  64
+#define B_WAIT_TIME_MED   48
+#define B_WAIT_TIME_SHORT 32
+
+#define CASTFORM_NORMAL     0
+#define CASTFORM_FIRE       1
+#define CASTFORM_WATER      2
+#define CASTFORM_ICE        3
+#define NUM_CASTFORM_FORMS  4
+#define CASTFORM_SUBSTITUTE (1 << 7)
+
+#define FLEE_ITEM    1
+#define FLEE_ABILITY 2
+
+// Return value for IsRunningFromBattleImpossible.
+#define BATTLE_RUN_SUCCESS        0
+#define BATTLE_RUN_FORBIDDEN      1
+#define BATTLE_RUN_FAILURE        2
+
+// Window Ids for sTextOnWindowsInfo_Normal
+#define B_WIN_MSG                 0
+#define B_WIN_ACTION_PROMPT       1 // "What will {x} do?"
+#define B_WIN_ACTION_MENU         2 // "Fight/Pokémon/Bag/Run" menu
+#define B_WIN_MOVE_NAME_1         3 // Top left
+#define B_WIN_MOVE_NAME_2         4 // Top right
+#define B_WIN_MOVE_NAME_3         5 // Bottom left
+#define B_WIN_MOVE_NAME_4         6 // Bottom right
+#define B_WIN_PP                  7
+#define B_WIN_MOVE_TYPE           8
+#define B_WIN_PP_REMAINING        9
+#define B_WIN_DUMMY              10
+#define B_WIN_SWITCH_PROMPT      11 // "Switch which?"
+#define B_WIN_LEVEL_UP_BOX       12
+#define B_WIN_LEVEL_UP_BANNER    13
+#define B_WIN_YESNO              14
+#define B_WIN_VS_PLAYER          15
+#define B_WIN_VS_OPPONENT        16
+#define B_WIN_VS_MULTI_PLAYER_1  17
+#define B_WIN_VS_MULTI_PLAYER_2  18
+#define B_WIN_VS_MULTI_PLAYER_3  19
+#define B_WIN_VS_MULTI_PLAYER_4  20
+#define B_WIN_VS_OUTCOME_DRAW    21
+#define B_WIN_VS_OUTCOME_LEFT    22
+#define B_WIN_VS_OUTCOME_RIGHT   23
+#define B_WIN_OAK_OLD_MAN        24
+
+#define B_TEXT_FLAG_NPC_CONTEXT_FONT    (1 << 6)
+#define B_TEXT_FLAG_WINDOW_CLEAR        (1 << 7)
+
+// Indicator for the party summary bar to display an empty slot.
+#define HP_EMPTY_SLOT 0xFFFF
+
+#endif // GUARD_CONSTANTS_BATTLE_H
+#ifndef GUARD_CONSTANTS_OPPONENTS_H
+#define GUARD_CONSTANTS_OPPONENTS_H
+
+#define TRAINER_NONE                               0
+// Dummy trainers for all the RS trainer classes
+#define TRAINER_AQUA_LEADER                        1
+#define TRAINER_AQUA_GRUNT_M                       2
+#define TRAINER_AQUA_GRUNT_F                       3
+#define TRAINER_RS_AROMA_LADY                      4
+#define TRAINER_RS_RUIN_MANIAC                     5
+#define TRAINER_INTERVIEWER                        6
+#define TRAINER_RS_TUBER_F                         7
+#define TRAINER_RS_TUBER_M                         8
+#define TRAINER_RS_COOLTRAINER_M                   9
+#define TRAINER_RS_COOLTRAINER_F                  10
+#define TRAINER_HEX_MANIAC                        11
+#define TRAINER_RS_LADY                           12
+#define TRAINER_RS_BEAUTY                         13
+#define TRAINER_RICH_BOY                          14
+#define TRAINER_RS_POKEMANIAC                     15
+#define TRAINER_RS_SWIMMER_M                      16
+#define TRAINER_RS_BLACK_BELT                     17
+#define TRAINER_GUITARIST                         18
+#define TRAINER_KINDLER                           19
+#define TRAINER_RS_CAMPER                         20
+#define TRAINER_BUG_MANIAC                        21
+#define TRAINER_RS_PSYCHIC_M                      22
+#define TRAINER_RS_PSYCHIC_F                      23
+#define TRAINER_RS_GENTLEMAN                      24
+#define TRAINER_ELITE_FOUR_SIDNEY                 25
+#define TRAINER_ELITE_FOUR_PHOEBE                 26
+#define TRAINER_LEADER_ROXANNE                    27
+#define TRAINER_LEADER_BRAWLY                     28
+#define TRAINER_LEADER_TATE_LIZA                  29
+#define TRAINER_SCHOOL_KID_M                      30
+#define TRAINER_SCHOOL_KID_F                      31
+#define TRAINER_SR_AND_JR                         32
+#define TRAINER_POKEFAN_M                         33
+#define TRAINER_POKEFAN_F                         34
+#define TRAINER_EXPERT_M                          35
+#define TRAINER_EXPERT_F                          36
+#define TRAINER_RS_YOUNGSTER                      37
+#define TRAINER_RS_CHAMPION                       38
+#define TRAINER_RS_FISHERMAN                      39
+#define TRAINER_CYCLING_TRIATHLETE_M              40
+#define TRAINER_CYCLING_TRIATHLETE_F              41
+#define TRAINER_RUNNING_TRIATHLETE_M              42
+#define TRAINER_RUNNING_TRIATHLETE_F              43
+#define TRAINER_SWIMMING_TRIATHLETE_M             44
+#define TRAINER_SWIMMING_TRIATHLETE_F             45
+#define TRAINER_DRAGON_TAMER                      46
+#define TRAINER_RS_BIRD_KEEPER                    47
+#define TRAINER_NINJA_BOY                         48
+#define TRAINER_BATTLE_GIRL                       49
+#define TRAINER_PARASOL_LADY                      50
+#define TRAINER_RS_SWIMMER_F                      51
+#define TRAINER_RS_PICNICKER                      52
+#define TRAINER_RS_TWINS                          53
+#define TRAINER_RS_SAILOR                         54
+#define TRAINER_BOARDER_M                         55
+#define TRAINER_BOARDER_F                         56
+#define TRAINER_COLLECTOR                         57
+#define TRAINER_WALLY                             58
+#define TRAINER_BRENDAN                           59
+#define TRAINER_BRENDAN_2                         60
+#define TRAINER_BRENDAN_3                         61
+#define TRAINER_MAY                               62
+#define TRAINER_MAY_2                             63
+#define TRAINER_MAY_3                             64
+#define TRAINER_RS_PKMN_BREEDER_M                 65
+#define TRAINER_RS_PKMN_BREEDER_F                 66
+#define TRAINER_RS_PKMN_RANGER_M                  67
+#define TRAINER_RS_PKMN_RANGER_F                  68
+#define TRAINER_MAGMA_LEADER                      69
+#define TRAINER_MAGMA_GRUNT_M                     70
+#define TRAINER_MAMGA_GRUNT_F                     71
+#define TRAINER_RS_LASS                           72
+#define TRAINER_RS_BUG_CATCHER                    73
+#define TRAINER_RS_HIKER                          74
+#define TRAINER_RS_YOUNG_COUPLE                   75
+#define TRAINER_OLD_COUPLE                        76
+#define TRAINER_RS_SIS_AND_BRO                    77
+#define TRAINER_AQUA_ADMIN_MATT                   78
+#define TRAINER_AQUA_ADMIN_SHELLY                 79
+#define TRAINER_MAGMA_ADMIN_TABITHA               80
+#define TRAINER_MAGMA_ADMIN_COURTNEY              81
+#define TRAINER_LEADER_WATTSON                    82
+#define TRAINER_LEADER_FLANNERY                   83
+#define TRAINER_LEADER_NORMAN                     84
+#define TRAINER_LEADER_WINONA                     85
+#define TRAINER_LEADER_WALLACE                    86
+#define TRAINER_ELITE_FOUR_GLACIA                 87
+#define TRAINER_ELITE_FOUR_DRAKE                  88
+// Actual FRLG trainers start here
+#define TRAINER_YOUNGSTER_BEN                     89
+#define TRAINER_YOUNGSTER_CALVIN                  90
+#define TRAINER_YOUNGSTER_JOSH                    91
+#define TRAINER_YOUNGSTER_TIMMY                   92
+#define TRAINER_YOUNGSTER_JOEY                    93
+#define TRAINER_YOUNGSTER_DAN                     94
+#define TRAINER_YOUNGSTER_CHAD                    95
+#define TRAINER_YOUNGSTER_TYLER                   96
+#define TRAINER_YOUNGSTER_EDDIE                   97
+#define TRAINER_YOUNGSTER_DILLON                  98
+#define TRAINER_YOUNGSTER_YASU                    99
+#define TRAINER_YOUNGSTER_DAVE                   100
+#define TRAINER_YOUNGSTER_BEN_2                  101
+#define TRAINER_BUG_CATCHER_RICK                 102
+#define TRAINER_BUG_CATCHER_DOUG                 103
+#define TRAINER_BUG_CATCHER_SAMMY                104
+#define TRAINER_BUG_CATCHER_COLTON               105
+#define TRAINER_BUG_CATCHER_GREG                 106
+#define TRAINER_BUG_CATCHER_JAMES                107
+#define TRAINER_BUG_CATCHER_KENT                 108
+#define TRAINER_BUG_CATCHER_ROBBY                109
+#define TRAINER_BUG_CATCHER_CALE                 110
+#define TRAINER_BUG_CATCHER_KEIGO                111
+#define TRAINER_BUG_CATCHER_ELIJAH               112
+#define TRAINER_BUG_CATCHER_2                    113
+#define TRAINER_BUG_CATCHER_BRENT                114
+#define TRAINER_BUG_CATCHER_CONNER               115
+#define TRAINER_LASS_JANICE                      116
+#define TRAINER_LASS_SALLY                       117
+#define TRAINER_LASS_ROBIN                       118
+#define TRAINER_LASS_CRISSY                      119
+#define TRAINER_LASS_MIRIAM                      120
+#define TRAINER_LASS_IRIS                        121
+#define TRAINER_LASS_RELI                        122
+#define TRAINER_LASS_ALI                         123
+#define TRAINER_LASS_2                           124
+#define TRAINER_LASS_HALEY                       125
+#define TRAINER_LASS_ANN                         126
+#define TRAINER_LASS_DAWN                        127
+#define TRAINER_LASS_PAIGE                       128
+#define TRAINER_LASS_ANDREA                      129
+#define TRAINER_LASS_MEGAN                       130
+#define TRAINER_LASS_JULIA                       131
+#define TRAINER_LASS_KAY                         132
+#define TRAINER_LASS_LISA                        133
+#define TRAINER_SAILOR_EDMOND                    134
+#define TRAINER_SAILOR_TREVOR                    135
+#define TRAINER_SAILOR_LEONARD                   136
+#define TRAINER_SAILOR_DUNCAN                    137
+#define TRAINER_SAILOR_HUEY                      138
+#define TRAINER_SAILOR_DYLAN                     139
+#define TRAINER_SAILOR_PHILLIP                   140
+#define TRAINER_SAILOR_DWAYNE                    141
+#define TRAINER_CAMPER_LIAM                      142
+#define TRAINER_CAMPER_SHANE                     143
+#define TRAINER_CAMPER_ETHAN                     144
+#define TRAINER_CAMPER_RICKY                     145
+#define TRAINER_CAMPER_JEFF                      146
+#define TRAINER_CAMPER_2                         147
+#define TRAINER_CAMPER_CHRIS                     148
+#define TRAINER_CAMPER_DREW                      149
+#define TRAINER_PICNICKER_DIANA                  150
+#define TRAINER_PICNICKER_NANCY                  151
+#define TRAINER_PICNICKER_ISABELLE               152
+#define TRAINER_PICNICKER_KELSEY                 153
+#define TRAINER_PICNICKER_ALICIA                 154
+#define TRAINER_PICNICKER_CAITLIN                155
+#define TRAINER_PICNICKER_HEIDI                  156
+#define TRAINER_PICNICKER_CAROL                  157
+#define TRAINER_PICNICKER_SOFIA                  158
+#define TRAINER_PICNICKER_MARTHA                 159
+#define TRAINER_PICNICKER_TINA                   160
+#define TRAINER_PICNICKER_HANNAH                 161
+#define TRAINER_POKEMANIAC_MARK                  162
+#define TRAINER_POKEMANIAC_HERMAN                163
+#define TRAINER_POKEMANIAC_COOPER                164
+#define TRAINER_POKEMANIAC_STEVE                 165
+#define TRAINER_POKEMANIAC_WINSTON               166
+#define TRAINER_POKEMANIAC_DAWSON                167
+#define TRAINER_POKEMANIAC_ASHTON                168
+#define TRAINER_SUPER_NERD_JOVAN                 169
+#define TRAINER_SUPER_NERD_MIGUEL                170
+#define TRAINER_SUPER_NERD_AIDAN                 171
+#define TRAINER_SUPER_NERD_GLENN                 172
+#define TRAINER_SUPER_NERD_LESLIE                173
+#define TRAINER_SUPER_NERD_1                     174
+#define TRAINER_SUPER_NERD_2                     175
+#define TRAINER_SUPER_NERD_3                     176
+#define TRAINER_SUPER_NERD_ERIK                  177
+#define TRAINER_SUPER_NERD_AVERY                 178
+#define TRAINER_SUPER_NERD_DEREK                 179
+#define TRAINER_SUPER_NERD_ZAC                   180
+#define TRAINER_HIKER_MARCOS                     181
+#define TRAINER_HIKER_FRANKLIN                   182
+#define TRAINER_HIKER_NOB                        183
+#define TRAINER_HIKER_WAYNE                      184
+#define TRAINER_HIKER_ALAN                       185
+#define TRAINER_HIKER_BRICE                      186
+#define TRAINER_HIKER_CLARK                      187
+#define TRAINER_HIKER_TRENT                      188
+#define TRAINER_HIKER_DUDLEY                     189
+#define TRAINER_HIKER_ALLEN                      190
+#define TRAINER_HIKER_ERIC                       191
+#define TRAINER_HIKER_LENNY                      192
+#define TRAINER_HIKER_OLIVER                     193
+#define TRAINER_HIKER_LUCAS                      194
+#define TRAINER_BIKER_JARED                      195
+#define TRAINER_BIKER_MALIK                      196
+#define TRAINER_BIKER_ERNEST                     197
+#define TRAINER_BIKER_ALEX                       198
+#define TRAINER_BIKER_LAO                        199
+#define TRAINER_BIKER_1                          200
+#define TRAINER_BIKER_HIDEO                      201
+#define TRAINER_BIKER_RUBEN                      202
+#define TRAINER_BIKER_BILLY                      203
+#define TRAINER_BIKER_NIKOLAS                    204
+#define TRAINER_BIKER_JAXON                      205
+#define TRAINER_BIKER_WILLIAM                    206
+#define TRAINER_BIKER_LUKAS                      207
+#define TRAINER_BIKER_ISAAC                      208
+#define TRAINER_BIKER_GERALD                     209
+#define TRAINER_BURGLAR_1                        210
+#define TRAINER_BURGLAR_2                        211
+#define TRAINER_BURGLAR_3                        212
+#define TRAINER_BURGLAR_QUINN                    213
+#define TRAINER_BURGLAR_RAMON                    214
+#define TRAINER_BURGLAR_DUSTY                    215
+#define TRAINER_BURGLAR_ARNIE                    216
+#define TRAINER_BURGLAR_4                        217
+#define TRAINER_BURGLAR_SIMON                    218
+#define TRAINER_BURGLAR_LEWIS                    219
+#define TRAINER_ENGINEER_BAILY                   220
+#define TRAINER_ENGINEER_BRAXTON                 221
+#define TRAINER_ENGINEER_BERNIE                  222
+#define TRAINER_FISHERMAN_DALE                   223
+#define TRAINER_FISHERMAN_BARNY                  224
+#define TRAINER_FISHERMAN_NED                    225
+#define TRAINER_FISHERMAN_CHIP                   226
+#define TRAINER_FISHERMAN_HANK                   227
+#define TRAINER_FISHERMAN_ELLIOT                 228
+#define TRAINER_FISHERMAN_RONALD                 229
+#define TRAINER_FISHERMAN_CLAUDE                 230
+#define TRAINER_FISHERMAN_WADE                   231
+#define TRAINER_FISHERMAN_NOLAN                  232
+#define TRAINER_FISHERMAN_ANDREW                 233
+#define TRAINER_SWIMMER_MALE_LUIS                234
+#define TRAINER_SWIMMER_MALE_RICHARD             235
+#define TRAINER_SWIMMER_MALE_REECE               236
+#define TRAINER_SWIMMER_MALE_MATTHEW             237
+#define TRAINER_SWIMMER_MALE_DOUGLAS             238
+#define TRAINER_SWIMMER_MALE_DAVID               239
+#define TRAINER_SWIMMER_MALE_TONY                240
+#define TRAINER_SWIMMER_MALE_AXLE                241
+#define TRAINER_SWIMMER_MALE_BARRY               242
+#define TRAINER_SWIMMER_MALE_DEAN                243
+#define TRAINER_SWIMMER_MALE_DARRIN              244
+#define TRAINER_SWIMMER_MALE_SPENCER             245
+#define TRAINER_SWIMMER_MALE_JACK                246
+#define TRAINER_SWIMMER_MALE_JEROME              247
+#define TRAINER_SWIMMER_MALE_ROLAND              248
+#define TRAINER_CUE_BALL_KOJI                    249
+#define TRAINER_CUE_BALL_LUKE                    250
+#define TRAINER_CUE_BALL_CAMRON                  251
+#define TRAINER_CUE_BALL_RAUL                    252
+#define TRAINER_CUE_BALL_ISAIAH                  253
+#define TRAINER_CUE_BALL_ZEEK                    254
+#define TRAINER_CUE_BALL_JAMAL                   255
+#define TRAINER_CUE_BALL_COREY                   256
+#define TRAINER_CUE_BALL_CHASE                   257
+#define TRAINER_GAMER_HUGO                       258
+#define TRAINER_GAMER_JASPER                     259
+#define TRAINER_GAMER_DIRK                       260
+#define TRAINER_GAMER_DARIAN                     261
+#define TRAINER_GAMER_STAN                       262
+#define TRAINER_GAMER_1                          263
+#define TRAINER_GAMER_RICH                       264
+#define TRAINER_BEAUTY_BRIDGET                   265
+#define TRAINER_BEAUTY_TAMIA                     266
+#define TRAINER_BEAUTY_LORI                      267
+#define TRAINER_BEAUTY_LOLA                      268
+#define TRAINER_BEAUTY_SHEILA                    269
+#define TRAINER_SWIMMER_FEMALE_TIFFANY           270
+#define TRAINER_SWIMMER_FEMALE_NORA              271
+#define TRAINER_SWIMMER_FEMALE_MELISSA           272
+#define TRAINER_BEAUTY_GRACE                     273
+#define TRAINER_BEAUTY_OLIVIA                    274
+#define TRAINER_BEAUTY_LAUREN                    275
+#define TRAINER_SWIMMER_FEMALE_ANYA              276
+#define TRAINER_SWIMMER_FEMALE_ALICE             277
+#define TRAINER_SWIMMER_FEMALE_CONNIE            278
+#define TRAINER_SWIMMER_FEMALE_SHIRLEY           279
+#define TRAINER_PSYCHIC_JOHAN                    280
+#define TRAINER_PSYCHIC_TYRON                    281
+#define TRAINER_PSYCHIC_CAMERON                  282
+#define TRAINER_PSYCHIC_PRESTON                  283
+#define TRAINER_ROCKER_RANDALL                   284
+#define TRAINER_ROCKER_LUCA                      285
+#define TRAINER_JUGGLER_DALTON                   286
+#define TRAINER_JUGGLER_NELSON                   287
+#define TRAINER_JUGGLER_KIRK                     288
+#define TRAINER_JUGGLER_SHAWN                    289
+#define TRAINER_JUGGLER_GREGORY                  290
+#define TRAINER_JUGGLER_EDWARD                   291
+#define TRAINER_JUGGLER_KAYDEN                   292
+#define TRAINER_JUGGLER_NATE                     293
+#define TRAINER_TAMER_PHIL                       294
+#define TRAINER_TAMER_EDGAR                      295
+#define TRAINER_TAMER_JASON                      296
+#define TRAINER_TAMER_COLE                       297
+#define TRAINER_TAMER_VINCENT                    298
+#define TRAINER_TAMER_JOHN                       299
+#define TRAINER_BIRD_KEEPER_SEBASTIAN            300
+#define TRAINER_BIRD_KEEPER_PERRY                301
+#define TRAINER_BIRD_KEEPER_ROBERT               302
+#define TRAINER_BIRD_KEEPER_DONALD               303
+#define TRAINER_BIRD_KEEPER_BENNY                304
+#define TRAINER_BIRD_KEEPER_EDWIN                305
+#define TRAINER_BIRD_KEEPER_CHESTER              306
+#define TRAINER_BIRD_KEEPER_WILTON               307
+#define TRAINER_BIRD_KEEPER_RAMIRO               308
+#define TRAINER_BIRD_KEEPER_JACOB                309
+#define TRAINER_BIRD_KEEPER_ROGER                310
+#define TRAINER_BIRD_KEEPER_REED                 311
+#define TRAINER_BIRD_KEEPER_KEITH                312
+#define TRAINER_BIRD_KEEPER_CARTER               313
+#define TRAINER_BIRD_KEEPER_MITCH                314
+#define TRAINER_BIRD_KEEPER_BECK                 315
+#define TRAINER_BIRD_KEEPER_MARLON               316
+#define TRAINER_BLACK_BELT_KOICHI                317
+#define TRAINER_BLACK_BELT_MIKE                  318
+#define TRAINER_BLACK_BELT_HIDEKI                319
+#define TRAINER_BLACK_BELT_AARON                 320
+#define TRAINER_BLACK_BELT_HITOSHI               321
+#define TRAINER_BLACK_BELT_ATSUSHI               322
+#define TRAINER_BLACK_BELT_KIYO                  323
+#define TRAINER_BLACK_BELT_TAKASHI               324
+#define TRAINER_BLACK_BELT_DAISUKE               325
+#define TRAINER_RIVAL_OAKS_LAB_SQUIRTLE          326
+#define TRAINER_RIVAL_OAKS_LAB_BULBASAUR         327
+#define TRAINER_RIVAL_OAKS_LAB_CHARMANDER        328
+#define TRAINER_RIVAL_ROUTE22_EARLY_SQUIRTLE     329
+#define TRAINER_RIVAL_ROUTE22_EARLY_BULBASAUR    330
+#define TRAINER_RIVAL_ROUTE22_EARLY_CHARMANDER   331
+#define TRAINER_RIVAL_CERULEAN_SQUIRTLE          332
+#define TRAINER_RIVAL_CERULEAN_BULBASAUR         333
+#define TRAINER_RIVAL_CERULEAN_CHARMANDER        334
+#define TRAINER_SCIENTIST_TED                    335
+#define TRAINER_SCIENTIST_CONNOR                 336
+#define TRAINER_SCIENTIST_JERRY                  337
+#define TRAINER_SCIENTIST_JOSE                   338
+#define TRAINER_SCIENTIST_RODNEY                 339
+#define TRAINER_SCIENTIST_BEAU                   340
+#define TRAINER_SCIENTIST_TAYLOR                 341
+#define TRAINER_SCIENTIST_JOSHUA                 342
+#define TRAINER_SCIENTIST_PARKER                 343
+#define TRAINER_SCIENTIST_ED                     344
+#define TRAINER_SCIENTIST_TRAVIS                 345
+#define TRAINER_SCIENTIST_BRAYDON                346
+#define TRAINER_SCIENTIST_IVAN                   347
+#define TRAINER_BOSS_GIOVANNI                    348
+#define TRAINER_BOSS_GIOVANNI_2                  349
+#define TRAINER_LEADER_GIOVANNI                  350
+#define TRAINER_TEAM_ROCKET_GRUNT                351
+#define TRAINER_TEAM_ROCKET_GRUNT_2              352
+#define TRAINER_TEAM_ROCKET_GRUNT_3              353
+#define TRAINER_TEAM_ROCKET_GRUNT_4              354
+#define TRAINER_TEAM_ROCKET_GRUNT_5              355
+#define TRAINER_TEAM_ROCKET_GRUNT_6              356
+#define TRAINER_TEAM_ROCKET_GRUNT_7              357
+#define TRAINER_TEAM_ROCKET_GRUNT_8              358
+#define TRAINER_TEAM_ROCKET_GRUNT_9              359
+#define TRAINER_TEAM_ROCKET_GRUNT_10             360
+#define TRAINER_TEAM_ROCKET_GRUNT_11             361
+#define TRAINER_TEAM_ROCKET_GRUNT_12             362
+#define TRAINER_TEAM_ROCKET_GRUNT_13             363
+#define TRAINER_TEAM_ROCKET_GRUNT_14             364
+#define TRAINER_TEAM_ROCKET_GRUNT_15             365
+#define TRAINER_TEAM_ROCKET_GRUNT_16             366
+#define TRAINER_TEAM_ROCKET_GRUNT_17             367
+#define TRAINER_TEAM_ROCKET_GRUNT_18             368
+#define TRAINER_TEAM_ROCKET_GRUNT_19             369
+#define TRAINER_TEAM_ROCKET_GRUNT_20             370
+#define TRAINER_TEAM_ROCKET_GRUNT_21             371
+#define TRAINER_TEAM_ROCKET_GRUNT_22             372
+#define TRAINER_TEAM_ROCKET_GRUNT_23             373
+#define TRAINER_TEAM_ROCKET_GRUNT_24             374
+#define TRAINER_TEAM_ROCKET_GRUNT_25             375
+#define TRAINER_TEAM_ROCKET_GRUNT_26             376
+#define TRAINER_TEAM_ROCKET_GRUNT_27             377
+#define TRAINER_TEAM_ROCKET_GRUNT_28             378
+#define TRAINER_TEAM_ROCKET_GRUNT_29             379
+#define TRAINER_TEAM_ROCKET_GRUNT_30             380
+#define TRAINER_TEAM_ROCKET_GRUNT_31             381
+#define TRAINER_TEAM_ROCKET_GRUNT_32             382
+#define TRAINER_TEAM_ROCKET_GRUNT_33             383
+#define TRAINER_TEAM_ROCKET_GRUNT_34             384
+#define TRAINER_TEAM_ROCKET_GRUNT_35             385
+#define TRAINER_TEAM_ROCKET_GRUNT_36             386
+#define TRAINER_TEAM_ROCKET_GRUNT_37             387
+#define TRAINER_TEAM_ROCKET_GRUNT_38             388
+#define TRAINER_TEAM_ROCKET_GRUNT_39             389
+#define TRAINER_TEAM_ROCKET_GRUNT_40             390
+#define TRAINER_TEAM_ROCKET_GRUNT_41             391
+#define TRAINER_COOLTRAINER_SAMUEL               392
+#define TRAINER_COOLTRAINER_GEORGE               393
+#define TRAINER_COOLTRAINER_COLBY                394
+#define TRAINER_COOLTRAINER_PAUL                 395
+#define TRAINER_COOLTRAINER_ROLANDO              396
+#define TRAINER_COOLTRAINER_GILBERT              397
+#define TRAINER_COOLTRAINER_OWEN                 398
+#define TRAINER_COOLTRAINER_BERKE                399
+#define TRAINER_COOLTRAINER_YUJI                 400
+#define TRAINER_COOLTRAINER_WARREN               401
+#define TRAINER_COOLTRAINER_MARY                 402
+#define TRAINER_COOLTRAINER_CAROLINE             403
+#define TRAINER_COOLTRAINER_ALEXA                404
+#define TRAINER_COOLTRAINER_SHANNON              405
+#define TRAINER_COOLTRAINER_NAOMI                406
+#define TRAINER_COOLTRAINER_BROOKE               407
+#define TRAINER_COOLTRAINER_AUSTINA              408
+#define TRAINER_COOLTRAINER_JULIE                409
+#define TRAINER_ELITE_FOUR_LORELEI               410
+#define TRAINER_ELITE_FOUR_BRUNO                 411
+#define TRAINER_ELITE_FOUR_AGATHA                412
+#define TRAINER_ELITE_FOUR_LANCE                 413
+#define TRAINER_LEADER_BROCK                     414
+#define TRAINER_LEADER_MISTY                     415
+#define TRAINER_LEADER_LT_SURGE                  416
+#define TRAINER_LEADER_ERIKA                     417
+#define TRAINER_LEADER_KOGA                      418
+#define TRAINER_LEADER_BLAINE                    419
+#define TRAINER_LEADER_SABRINA                   420
+#define TRAINER_GENTLEMAN_THOMAS                 421
+#define TRAINER_GENTLEMAN_ARTHUR                 422
+#define TRAINER_GENTLEMAN_TUCKER                 423
+#define TRAINER_GENTLEMAN_NORTON                 424
+#define TRAINER_GENTLEMAN_WALTER                 425
+#define TRAINER_RIVAL_SS_ANNE_SQUIRTLE           426
+#define TRAINER_RIVAL_SS_ANNE_BULBASAUR          427
+#define TRAINER_RIVAL_SS_ANNE_CHARMANDER         428
+#define TRAINER_RIVAL_POKEMON_TOWER_SQUIRTLE     429
+#define TRAINER_RIVAL_POKEMON_TOWER_BULBASAUR    430
+#define TRAINER_RIVAL_POKEMON_TOWER_CHARMANDER   431
+#define TRAINER_RIVAL_SILPH_SQUIRTLE             432
+#define TRAINER_RIVAL_SILPH_BULBASAUR            433
+#define TRAINER_RIVAL_SILPH_CHARMANDER           434
+#define TRAINER_RIVAL_ROUTE22_LATE_SQUIRTLE      435
+#define TRAINER_RIVAL_ROUTE22_LATE_BULBASAUR     436
+#define TRAINER_RIVAL_ROUTE22_LATE_CHARMANDER    437
+#define TRAINER_CHAMPION_FIRST_SQUIRTLE          438
+#define TRAINER_CHAMPION_FIRST_BULBASAUR         439
+#define TRAINER_CHAMPION_FIRST_CHARMANDER        440
+#define TRAINER_CHANNELER_PATRICIA               441
+#define TRAINER_CHANNELER_CARLY                  442
+#define TRAINER_CHANNELER_HOPE                   443
+#define TRAINER_CHANNELER_PAULA                  444
+#define TRAINER_CHANNELER_LAUREL                 445
+#define TRAINER_CHANNELER_JODY                   446
+#define TRAINER_CHANNELER_TAMMY                  447
+#define TRAINER_CHANNELER_RUTH                   448
+#define TRAINER_CHANNELER_KARINA                 449
+#define TRAINER_CHANNELER_JANAE                  450
+#define TRAINER_CHANNELER_ANGELICA               451
+#define TRAINER_CHANNELER_EMILIA                 452
+#define TRAINER_CHANNELER_JENNIFER               453
+#define TRAINER_CHANNELER_1                      454
+#define TRAINER_CHANNELER_2                      455
+#define TRAINER_CHANNELER_3                      456
+#define TRAINER_CHANNELER_4                      457
+#define TRAINER_CHANNELER_5                      458
+#define TRAINER_CHANNELER_6                      459
+#define TRAINER_CHANNELER_7                      460
+#define TRAINER_CHANNELER_8                      461
+#define TRAINER_CHANNELER_AMANDA                 462
+#define TRAINER_CHANNELER_STACY                  463
+#define TRAINER_CHANNELER_TASHA                  464
+#define TRAINER_HIKER_JEREMY                     465
+#define TRAINER_PICNICKER_ALMA                   466
+#define TRAINER_PICNICKER_SUSIE                  467
+#define TRAINER_PICNICKER_VALERIE                468
+#define TRAINER_PICNICKER_GWEN                   469
+#define TRAINER_BIKER_VIRGIL                     470
+#define TRAINER_CAMPER_FLINT                     471
+#define TRAINER_PICNICKER_MISSY                  472
+#define TRAINER_PICNICKER_IRENE                  473
+#define TRAINER_PICNICKER_DANA                   474
+#define TRAINER_PICNICKER_ARIANA                 475
+#define TRAINER_PICNICKER_LEAH                   476
+#define TRAINER_CAMPER_JUSTIN                    477
+#define TRAINER_PICNICKER_YAZMIN                 478
+#define TRAINER_PICNICKER_KINDRA                 479
+#define TRAINER_PICNICKER_BECKY                  480
+#define TRAINER_PICNICKER_CELIA                  481
+#define TRAINER_GENTLEMAN_BROOKS                 482
+#define TRAINER_GENTLEMAN_LAMAR                  483
+#define TRAINER_TWINS_ELI_ANNE                   484
+#define TRAINER_COOL_COUPLE_RAY_TYRA             485
+#define TRAINER_YOUNG_COUPLE_GIA_JES             486
+#define TRAINER_TWINS_KIRI_JAN                   487
+#define TRAINER_CRUSH_KIN_RON_MYA                488
+#define TRAINER_YOUNG_COUPLE_LEA_JED             489
+#define TRAINER_SIS_AND_BRO_LIA_LUC              490
+#define TRAINER_SIS_AND_BRO_LIL_IAN              491
+#define TRAINER_BUG_CATCHER_3                    492
+#define TRAINER_BUG_CATCHER_4                    493
+#define TRAINER_BUG_CATCHER_5                    494
+#define TRAINER_BUG_CATCHER_6                    495
+#define TRAINER_BUG_CATCHER_7                    496
+#define TRAINER_BUG_CATCHER_8                    497
+#define TRAINER_YOUNGSTER_BEN_3                  498
+#define TRAINER_YOUNGSTER_BEN_4                  499
+#define TRAINER_YOUNGSTER_CHAD_2                 500
+#define TRAINER_LASS_RELI_2                      501
+#define TRAINER_LASS_RELI_3                      502
+#define TRAINER_YOUNGSTER_TIMMY_2                503
+#define TRAINER_YOUNGSTER_TIMMY_3                504
+#define TRAINER_YOUNGSTER_TIMMY_4                505
+#define TRAINER_YOUNGSTER_CHAD_3                 506
+#define TRAINER_LASS_JANICE_2                    507
+#define TRAINER_LASS_JANICE_3                    508
+#define TRAINER_YOUNGSTER_CHAD_4                 509
+#define TRAINER_HIKER_FRANKLIN_2                 510
+#define TRAINER_PKMN_PROF_PROF_OAK               511
+#define TRAINER_PLAYER_BRENDAN                   512
+#define TRAINER_PLAYER_MAY                       513
+#define TRAINER_PLAYER_RED                       514
+#define TRAINER_PLAYER_LEAF                      515
+#define TRAINER_TEAM_ROCKET_GRUNT_42             516
+#define TRAINER_PSYCHIC_JACLYN                   517
+#define TRAINER_CRUSH_GIRL_SHARON                518
+#define TRAINER_TUBER_AMIRA                      519
+#define TRAINER_PKMN_BREEDER_ALIZE               520
+#define TRAINER_PKMN_RANGER_NICOLAS              521
+#define TRAINER_PKMN_RANGER_MADELINE             522
+#define TRAINER_AROMA_LADY_NIKKI                 523
+#define TRAINER_RUIN_MANIAC_STANLY               524
+#define TRAINER_LADY_JACKI                       525
+#define TRAINER_PAINTER_DAISY                    526
+#define TRAINER_BIKER_GOON                       527
+#define TRAINER_BIKER_GOON_2                     528
+#define TRAINER_BIKER_GOON_3                     529
+#define TRAINER_BIKER_2                          530
+#define TRAINER_BUG_CATCHER_ANTHONY              531
+#define TRAINER_BUG_CATCHER_CHARLIE              532
+#define TRAINER_TWINS_ELI_ANNE_2                 533
+#define TRAINER_YOUNGSTER_JOHNSON                534
+#define TRAINER_BIKER_RICARDO                    535
+#define TRAINER_BIKER_JAREN                      536
+#define TRAINER_TEAM_ROCKET_GRUNT_43             537
+#define TRAINER_TEAM_ROCKET_GRUNT_44             538
+#define TRAINER_TEAM_ROCKET_GRUNT_45             539
+#define TRAINER_TEAM_ROCKET_GRUNT_46             540
+#define TRAINER_TEAM_ROCKET_GRUNT_47             541
+#define TRAINER_TEAM_ROCKET_GRUNT_48             542
+#define TRAINER_TEAM_ROCKET_ADMIN                543
+#define TRAINER_TEAM_ROCKET_ADMIN_2              544
+#define TRAINER_SCIENTIST_GIDEON                 545
+#define TRAINER_SWIMMER_FEMALE_AMARA             546
+#define TRAINER_SWIMMER_FEMALE_MARIA             547
+#define TRAINER_SWIMMER_FEMALE_ABIGAIL           548
+#define TRAINER_SWIMMER_MALE_FINN                549
+#define TRAINER_SWIMMER_MALE_GARRETT             550
+#define TRAINER_FISHERMAN_TOMMY                  551
+#define TRAINER_CRUSH_GIRL_TANYA                 552
+#define TRAINER_BLACK_BELT_SHEA                  553
+#define TRAINER_BLACK_BELT_HUGH                  554
+#define TRAINER_CAMPER_BRYCE                     555
+#define TRAINER_PICNICKER_CLAIRE                 556
+#define TRAINER_CRUSH_KIN_MIK_KIA                557
+#define TRAINER_AROMA_LADY_VIOLET                558
+#define TRAINER_TUBER_ALEXIS                     559
+#define TRAINER_TWINS_JOY_MEG                    560
+#define TRAINER_SWIMMER_FEMALE_TISHA             561
+#define TRAINER_PAINTER_CELINA                   562
+#define TRAINER_PAINTER_RAYNA                    563
+#define TRAINER_LADY_GILLIAN                     564
+#define TRAINER_YOUNGSTER_DESTIN                 565
+#define TRAINER_SWIMMER_MALE_TOBY                566
+#define TRAINER_TEAM_ROCKET_GRUNT_49             567
+#define TRAINER_TEAM_ROCKET_GRUNT_50             568
+#define TRAINER_TEAM_ROCKET_GRUNT_51             569
+#define TRAINER_BIRD_KEEPER_MILO                 570
+#define TRAINER_BIRD_KEEPER_CHAZ                 571
+#define TRAINER_BIRD_KEEPER_HAROLD               572
+#define TRAINER_FISHERMAN_TYLOR                  573
+#define TRAINER_SWIMMER_MALE_MYMO                574
+#define TRAINER_SWIMMER_FEMALE_NICOLE            575
+#define TRAINER_SIS_AND_BRO_AVA_GEB              576
+#define TRAINER_AROMA_LADY_ROSE                  577
+#define TRAINER_SWIMMER_MALE_SAMIR               578
+#define TRAINER_SWIMMER_FEMALE_DENISE            579
+#define TRAINER_TWINS_MIU_MIA                    580
+#define TRAINER_HIKER_EARL                       581
+#define TRAINER_RUIN_MANIAC_FOSTER               582
+#define TRAINER_RUIN_MANIAC_LARRY                583
+#define TRAINER_HIKER_DARYL                      584
+#define TRAINER_POKEMANIAC_HECTOR                585
+#define TRAINER_PSYCHIC_DARIO                    586
+#define TRAINER_PSYCHIC_RODETTE                  587
+#define TRAINER_AROMA_LADY_MIAH                  588
+#define TRAINER_YOUNG_COUPLE_EVE_JON             589
+#define TRAINER_JUGGLER_MASON                    590
+#define TRAINER_CRUSH_GIRL_CYNDY                 591
+#define TRAINER_CRUSH_GIRL_JOCELYN               592
+#define TRAINER_TAMER_EVAN                       593
+#define TRAINER_POKEMANIAC_MARK_2                594
+#define TRAINER_PKMN_RANGER_LOGAN                595
+#define TRAINER_PKMN_RANGER_JACKSON              596
+#define TRAINER_PKMN_RANGER_BETH                 597
+#define TRAINER_PKMN_RANGER_KATELYN              598
+#define TRAINER_COOLTRAINER_LEROY                599
+#define TRAINER_COOLTRAINER_MICHELLE             600
+#define TRAINER_COOL_COUPLE_LEX_NYA              601
+#define TRAINER_RUIN_MANIAC_BRANDON              602
+#define TRAINER_RUIN_MANIAC_BENJAMIN             603
+#define TRAINER_PAINTER_EDNA                     604
+#define TRAINER_GENTLEMAN_CLIFFORD               605
+#define TRAINER_LADY_SELPHY                      606
+#define TRAINER_RUIN_MANIAC_LAWSON               607
+#define TRAINER_PSYCHIC_LAURA                    608
+#define TRAINER_PKMN_BREEDER_BETHANY             609
+#define TRAINER_PKMN_BREEDER_ALLISON             610
+#define TRAINER_BUG_CATCHER_GARRET               611
+#define TRAINER_BUG_CATCHER_JONAH                612
+#define TRAINER_BUG_CATCHER_VANCE                613
+#define TRAINER_YOUNGSTER_NASH                   614
+#define TRAINER_YOUNGSTER_CORDELL                615
+#define TRAINER_LASS_DALIA                       616
+#define TRAINER_LASS_JOANA                       617
+#define TRAINER_CAMPER_RILEY                     618
+#define TRAINER_PICNICKER_MARCY                  619
+#define TRAINER_RUIN_MANIAC_LAYTON               620
+#define TRAINER_PICNICKER_KELSEY_2               621
+#define TRAINER_PICNICKER_KELSEY_3               622
+#define TRAINER_PICNICKER_KELSEY_4               623
+#define TRAINER_CAMPER_RICKY_2                   624
+#define TRAINER_CAMPER_RICKY_3                   625
+#define TRAINER_CAMPER_RICKY_4                   626
+#define TRAINER_CAMPER_JEFF_2                    627
+#define TRAINER_CAMPER_JEFF_3                    628
+#define TRAINER_CAMPER_JEFF_4                    629
+#define TRAINER_PICNICKER_ISABELLE_2             630
+#define TRAINER_PICNICKER_ISABELLE_3             631
+#define TRAINER_PICNICKER_ISABELLE_4             632
+#define TRAINER_YOUNGSTER_YASU_2                 633
+#define TRAINER_YOUNGSTER_YASU_3                 634
+#define TRAINER_ENGINEER_BERNIE_2                635
+#define TRAINER_GAMER_DARIAN_2                   636
+#define TRAINER_CAMPER_CHRIS_2                   637
+#define TRAINER_CAMPER_CHRIS_3                   638
+#define TRAINER_CAMPER_CHRIS_4                   639
+#define TRAINER_PICNICKER_ALICIA_2               640
+#define TRAINER_PICNICKER_ALICIA_3               641
+#define TRAINER_PICNICKER_ALICIA_4               642
+#define TRAINER_HIKER_JEREMY_2                   643
+#define TRAINER_POKEMANIAC_MARK_3                644
+#define TRAINER_POKEMANIAC_HERMAN_2              645
+#define TRAINER_POKEMANIAC_HERMAN_3              646
+#define TRAINER_HIKER_TRENT_2                    647
+#define TRAINER_LASS_MEGAN_2                     648
+#define TRAINER_LASS_MEGAN_3                     649
+#define TRAINER_SUPER_NERD_GLENN_2               650
+#define TRAINER_GAMER_RICH_2                     651
+#define TRAINER_BIKER_JAREN_2                    652
+#define TRAINER_FISHERMAN_ELLIOT_2               653
+#define TRAINER_ROCKER_LUCA_2                    654
+#define TRAINER_BEAUTY_SHEILA_2                  655
+#define TRAINER_BIRD_KEEPER_ROBERT_2             656
+#define TRAINER_BIRD_KEEPER_ROBERT_3             657
+#define TRAINER_PICNICKER_SUSIE_2                658
+#define TRAINER_PICNICKER_SUSIE_3                659
+#define TRAINER_PICNICKER_SUSIE_4                660
+#define TRAINER_BIKER_LUKAS_2                    661
+#define TRAINER_BIRD_KEEPER_BENNY_2              662
+#define TRAINER_BIRD_KEEPER_BENNY_3              663
+#define TRAINER_BIRD_KEEPER_MARLON_2             664
+#define TRAINER_BIRD_KEEPER_MARLON_3             665
+#define TRAINER_BEAUTY_GRACE_2                   666
+#define TRAINER_BIRD_KEEPER_CHESTER_2            667
+#define TRAINER_BIRD_KEEPER_CHESTER_3            668
+#define TRAINER_PICNICKER_BECKY_2                669
+#define TRAINER_PICNICKER_BECKY_3                670
+#define TRAINER_PICNICKER_BECKY_4                671
+#define TRAINER_CRUSH_KIN_RON_MYA_2              672
+#define TRAINER_CRUSH_KIN_RON_MYA_3              673
+#define TRAINER_CRUSH_KIN_RON_MYA_4              674
+#define TRAINER_BIKER_RUBEN_2                    675
+#define TRAINER_CUE_BALL_CAMRON_2                676
+#define TRAINER_BIKER_JAXON_2                    677
+#define TRAINER_CUE_BALL_ISAIAH_2                678
+#define TRAINER_CUE_BALL_COREY_2                 679
+#define TRAINER_BIRD_KEEPER_JACOB_2              680
+#define TRAINER_BIRD_KEEPER_JACOB_3              681
+#define TRAINER_SWIMMER_FEMALE_ALICE_2           682
+#define TRAINER_SWIMMER_MALE_DARRIN_2            683
+#define TRAINER_PICNICKER_MISSY_2                684
+#define TRAINER_PICNICKER_MISSY_3                685
+#define TRAINER_FISHERMAN_WADE_2                 686
+#define TRAINER_SWIMMER_MALE_JACK_2              687
+#define TRAINER_SIS_AND_BRO_LIL_IAN_2            688
+#define TRAINER_SIS_AND_BRO_LIL_IAN_3            689
+#define TRAINER_SWIMMER_MALE_FINN_2              690
+#define TRAINER_CRUSH_GIRL_SHARON_2              691
+#define TRAINER_CRUSH_GIRL_SHARON_3              692
+#define TRAINER_CRUSH_GIRL_TANYA_2               693
+#define TRAINER_CRUSH_GIRL_TANYA_3               694
+#define TRAINER_BLACK_BELT_SHEA_2                695
+#define TRAINER_BLACK_BELT_SHEA_3                696
+#define TRAINER_BLACK_BELT_HUGH_2                697
+#define TRAINER_BLACK_BELT_HUGH_3                698
+#define TRAINER_CRUSH_KIN_MIK_KIA_2              699
+#define TRAINER_CRUSH_KIN_MIK_KIA_3              700
+#define TRAINER_TUBER_AMIRA_2                    701
+#define TRAINER_TWINS_JOY_MEG_2                  702
+#define TRAINER_PAINTER_RAYNA_2                  703
+#define TRAINER_YOUNGSTER_DESTIN_2               704
+#define TRAINER_PKMN_BREEDER_ALIZE_2             705
+#define TRAINER_YOUNG_COUPLE_GIA_JES_2           706
+#define TRAINER_YOUNG_COUPLE_GIA_JES_3           707
+#define TRAINER_BIRD_KEEPER_MILO_2               708
+#define TRAINER_BIRD_KEEPER_CHAZ_2               709
+#define TRAINER_BIRD_KEEPER_HAROLD_2             710
+#define TRAINER_SWIMMER_FEMALE_NICOLE_2          711
+#define TRAINER_PSYCHIC_JACLYN_2                 712
+#define TRAINER_SWIMMER_MALE_SAMIR_2             713
+#define TRAINER_HIKER_EARL_2                     714
+#define TRAINER_RUIN_MANIAC_LARRY_2              715
+#define TRAINER_POKEMANIAC_HECTOR_2              716
+#define TRAINER_PSYCHIC_DARIO_2                  717
+#define TRAINER_PSYCHIC_RODETTE_2                718
+#define TRAINER_JUGGLER_MASON_2                  719
+#define TRAINER_PKMN_RANGER_NICOLAS_2            720
+#define TRAINER_PKMN_RANGER_MADELINE_2           721
+#define TRAINER_CRUSH_GIRL_CYNDY_2               722
+#define TRAINER_TAMER_EVAN_2                     723
+#define TRAINER_PKMN_RANGER_JACKSON_2            724
+#define TRAINER_PKMN_RANGER_KATELYN_2            725
+#define TRAINER_COOLTRAINER_LEROY_2              726
+#define TRAINER_COOLTRAINER_MICHELLE_2           727
+#define TRAINER_COOL_COUPLE_LEX_NYA_2            728
+#define TRAINER_BUG_CATCHER_COLTON_2             729
+#define TRAINER_BUG_CATCHER_COLTON_3             730
+#define TRAINER_BUG_CATCHER_COLTON_4             731
+#define TRAINER_SWIMMER_MALE_MATTHEW_2           732
+#define TRAINER_SWIMMER_MALE_TONY_2              733
+#define TRAINER_SWIMMER_FEMALE_MELISSA_2         734
+#define TRAINER_ELITE_FOUR_LORELEI_2             735
+#define TRAINER_ELITE_FOUR_BRUNO_2               736
+#define TRAINER_ELITE_FOUR_AGATHA_2              737
+#define TRAINER_ELITE_FOUR_LANCE_2               738
+#define TRAINER_CHAMPION_REMATCH_SQUIRTLE        739
+#define TRAINER_CHAMPION_REMATCH_BULBASAUR       740
+#define TRAINER_CHAMPION_REMATCH_CHARMANDER      741
+#define TRAINER_CUE_BALL_PAXTON                  742
+
+// NOTE: Because each Trainer uses a flag to determine when they are defeated, there is 
+//       only space for 25 additional trainers before trainer flag space overflows.
+//       MAX_TRAINERS_COUNT can be increased but will take up additional saveblock space
+
+#define NUM_TRAINERS                             743
+#define MAX_TRAINERS_COUNT                       768
+
+#endif  // GUARD_CONSTANTS_OPPONENTS_H
+#ifndef GUARD_CONSTANTS_ABILITIES_H
+#define GUARD_CONSTANTS_ABILITIES_H
+
+#define ABILITY_NONE 0
+#define ABILITY_STENCH 1
+#define ABILITY_DRIZZLE 2
+#define ABILITY_SPEED_BOOST 3
+#define ABILITY_BATTLE_ARMOR 4
+#define ABILITY_STURDY 5
+#define ABILITY_DAMP 6
+#define ABILITY_LIMBER 7
+#define ABILITY_SAND_VEIL 8
+#define ABILITY_STATIC 9
+#define ABILITY_VOLT_ABSORB 10
+#define ABILITY_WATER_ABSORB 11
+#define ABILITY_OBLIVIOUS 12
+#define ABILITY_CLOUD_NINE 13
+#define ABILITY_COMPOUND_EYES 14
+#define ABILITY_INSOMNIA 15
+#define ABILITY_COLOR_CHANGE 16
+#define ABILITY_IMMUNITY 17
+#define ABILITY_FLASH_FIRE 18
+#define ABILITY_SHIELD_DUST 19
+#define ABILITY_OWN_TEMPO 20
+#define ABILITY_SUCTION_CUPS 21
+#define ABILITY_INTIMIDATE 22
+#define ABILITY_SHADOW_TAG 23
+#define ABILITY_ROUGH_SKIN 24
+#define ABILITY_WONDER_GUARD 25
+#define ABILITY_LEVITATE 26
+#define ABILITY_EFFECT_SPORE 27
+#define ABILITY_SYNCHRONIZE 28
+#define ABILITY_CLEAR_BODY 29
+#define ABILITY_NATURAL_CURE 30
+#define ABILITY_LIGHTNING_ROD 31
+#define ABILITY_SERENE_GRACE 32
+#define ABILITY_SWIFT_SWIM 33
+#define ABILITY_CHLOROPHYLL 34
+#define ABILITY_ILLUMINATE 35
+#define ABILITY_TRACE 36
+#define ABILITY_HUGE_POWER 37
+#define ABILITY_POISON_POINT 38
+#define ABILITY_INNER_FOCUS 39
+#define ABILITY_MAGMA_ARMOR 40
+#define ABILITY_WATER_VEIL 41
+#define ABILITY_MAGNET_PULL 42
+#define ABILITY_SOUNDPROOF 43
+#define ABILITY_RAIN_DISH 44
+#define ABILITY_SAND_STREAM 45
+#define ABILITY_PRESSURE 46
+#define ABILITY_THICK_FAT 47
+#define ABILITY_EARLY_BIRD 48
+#define ABILITY_FLAME_BODY 49
+#define ABILITY_RUN_AWAY 50
+#define ABILITY_KEEN_EYE 51
+#define ABILITY_HYPER_CUTTER 52
+#define ABILITY_PICKUP 53
+#define ABILITY_TRUANT 54
+#define ABILITY_HUSTLE 55
+#define ABILITY_CUTE_CHARM 56
+#define ABILITY_PLUS 57
+#define ABILITY_MINUS 58
+#define ABILITY_FORECAST 59
+#define ABILITY_STICKY_HOLD 60
+#define ABILITY_SHED_SKIN 61
+#define ABILITY_GUTS 62
+#define ABILITY_MARVEL_SCALE 63
+#define ABILITY_LIQUID_OOZE 64
+#define ABILITY_OVERGROW 65
+#define ABILITY_BLAZE 66
+#define ABILITY_TORRENT 67
+#define ABILITY_SWARM 68
+#define ABILITY_ROCK_HEAD 69
+#define ABILITY_DROUGHT 70
+#define ABILITY_ARENA_TRAP 71
+#define ABILITY_VITAL_SPIRIT 72
+#define ABILITY_WHITE_SMOKE 73
+#define ABILITY_PURE_POWER 74
+#define ABILITY_SHELL_ARMOR 75
+#define ABILITY_CACOPHONY 76
+#define ABILITY_AIR_LOCK 77
+
+#define ABILITIES_COUNT 78
+
+#endif  // GUARD_CONSTANTS_ABILITIES_H
+#ifndef GUARD_CONSTANTS_ITEMS_H
+#define GUARD_CONSTANTS_ITEMS_H
+
+#define ITEM_NONE 0
+#define ITEM_MASTER_BALL 1
+#define ITEM_ULTRA_BALL 2
+#define ITEM_GREAT_BALL 3
+#define ITEM_POKE_BALL 4
+#define ITEM_SAFARI_BALL 5
+#define ITEM_NET_BALL 6
+#define ITEM_DIVE_BALL 7
+#define ITEM_NEST_BALL 8
+#define ITEM_REPEAT_BALL 9
+#define ITEM_TIMER_BALL 10
+#define ITEM_LUXURY_BALL 11
+#define ITEM_PREMIER_BALL 12
+#define ITEM_POTION 13
+#define ITEM_ANTIDOTE 14
+#define ITEM_BURN_HEAL 15
+#define ITEM_ICE_HEAL 16
+#define ITEM_AWAKENING 17
+#define ITEM_PARALYZE_HEAL 18
+#define ITEM_FULL_RESTORE 19
+#define ITEM_MAX_POTION 20
+#define ITEM_HYPER_POTION 21
+#define ITEM_SUPER_POTION 22
+#define ITEM_FULL_HEAL 23
+#define ITEM_REVIVE 24
+#define ITEM_MAX_REVIVE 25
+#define ITEM_FRESH_WATER 26
+#define ITEM_SODA_POP 27
+#define ITEM_LEMONADE 28
+#define ITEM_MOOMOO_MILK 29
+#define ITEM_ENERGY_POWDER 30
+#define ITEM_ENERGY_ROOT 31
+#define ITEM_HEAL_POWDER 32
+#define ITEM_REVIVAL_HERB 33
+#define ITEM_ETHER 34
+#define ITEM_MAX_ETHER 35
+#define ITEM_ELIXIR 36
+#define ITEM_MAX_ELIXIR 37
+#define ITEM_LAVA_COOKIE 38
+#define ITEM_BLUE_FLUTE 39
+#define ITEM_YELLOW_FLUTE 40
+#define ITEM_RED_FLUTE 41
+#define ITEM_BLACK_FLUTE 42
+#define ITEM_WHITE_FLUTE 43
+#define ITEM_BERRY_JUICE 44
+#define ITEM_SACRED_ASH 45
+#define ITEM_SHOAL_SALT 46
+#define ITEM_SHOAL_SHELL 47
+#define ITEM_RED_SHARD 48
+#define ITEM_BLUE_SHARD 49
+#define ITEM_YELLOW_SHARD 50
+#define ITEM_GREEN_SHARD 51
+#define ITEM_034 52
+#define ITEM_035 53
+#define ITEM_036 54
+#define ITEM_037 55
+#define ITEM_038 56
+#define ITEM_039 57
+#define ITEM_03A 58
+#define ITEM_03B 59
+#define ITEM_03C 60
+#define ITEM_03D 61
+#define ITEM_03E 62
+#define ITEM_HP_UP 63
+#define ITEM_PROTEIN 64
+#define ITEM_IRON 65
+#define ITEM_CARBOS 66
+#define ITEM_CALCIUM 67
+#define ITEM_RARE_CANDY 68
+#define ITEM_PP_UP 69
+#define ITEM_ZINC 70
+#define ITEM_PP_MAX 71
+#define ITEM_048 72
+#define ITEM_GUARD_SPEC 73
+#define ITEM_DIRE_HIT 74
+#define ITEM_X_ATTACK 75
+#define ITEM_X_DEFEND 76
+#define ITEM_X_SPEED 77
+#define ITEM_X_ACCURACY 78
+#define ITEM_X_SPECIAL 79
+#define ITEM_POKE_DOLL 80
+#define ITEM_FLUFFY_TAIL 81
+#define ITEM_052 82
+#define ITEM_SUPER_REPEL 83
+#define ITEM_MAX_REPEL 84
+#define ITEM_ESCAPE_ROPE 85
+#define ITEM_REPEL 86
+#define ITEM_057 87
+#define ITEM_058 88
+#define ITEM_059 89
+#define ITEM_05A 90
+#define ITEM_05B 91
+#define ITEM_05C 92
+#define ITEM_SUN_STONE 93
+#define ITEM_MOON_STONE 94
+#define ITEM_FIRE_STONE 95
+#define ITEM_THUNDER_STONE 96
+#define ITEM_WATER_STONE 97
+#define ITEM_LEAF_STONE 98
+#define ITEM_063 99
+#define ITEM_064 100
+#define ITEM_065 101
+#define ITEM_066 102
+#define ITEM_TINY_MUSHROOM 103
+#define ITEM_BIG_MUSHROOM 104
+#define ITEM_069 105
+#define ITEM_PEARL 106
+#define ITEM_BIG_PEARL 107
+#define ITEM_STARDUST 108
+#define ITEM_STAR_PIECE 109
+#define ITEM_NUGGET 110
+#define ITEM_HEART_SCALE 111
+#define ITEM_070 112
+#define ITEM_071 113
+#define ITEM_072 114
+#define ITEM_073 115
+#define ITEM_074 116
+#define ITEM_075 117
+#define ITEM_076 118
+#define ITEM_077 119
+#define ITEM_078 120
+#define ITEM_ORANGE_MAIL 121
+#define ITEM_HARBOR_MAIL 122
+#define ITEM_GLITTER_MAIL 123
+#define ITEM_MECH_MAIL 124
+#define ITEM_WOOD_MAIL 125
+#define ITEM_WAVE_MAIL 126
+#define ITEM_BEAD_MAIL 127
+#define ITEM_SHADOW_MAIL 128
+#define ITEM_TROPIC_MAIL 129
+#define ITEM_DREAM_MAIL 130
+#define ITEM_FAB_MAIL 131
+#define ITEM_RETRO_MAIL 132
+#define ITEM_CHERI_BERRY 133
+#define ITEM_CHESTO_BERRY 134
+#define ITEM_PECHA_BERRY 135
+#define ITEM_RAWST_BERRY 136
+#define ITEM_ASPEAR_BERRY 137
+#define ITEM_LEPPA_BERRY 138
+#define ITEM_ORAN_BERRY 139
+#define ITEM_PERSIM_BERRY 140
+#define ITEM_LUM_BERRY 141
+#define ITEM_SITRUS_BERRY 142
+#define ITEM_FIGY_BERRY 143
+#define ITEM_WIKI_BERRY 144
+#define ITEM_MAGO_BERRY 145
+#define ITEM_AGUAV_BERRY 146
+#define ITEM_IAPAPA_BERRY 147
+#define ITEM_RAZZ_BERRY 148
+#define ITEM_BLUK_BERRY 149
+#define ITEM_NANAB_BERRY 150
+#define ITEM_WEPEAR_BERRY 151
+#define ITEM_PINAP_BERRY 152
+#define ITEM_POMEG_BERRY 153
+#define ITEM_KELPSY_BERRY 154
+#define ITEM_QUALOT_BERRY 155
+#define ITEM_HONDEW_BERRY 156
+#define ITEM_GREPA_BERRY 157
+#define ITEM_TAMATO_BERRY 158
+#define ITEM_CORNN_BERRY 159
+#define ITEM_MAGOST_BERRY 160
+#define ITEM_RABUTA_BERRY 161
+#define ITEM_NOMEL_BERRY 162
+#define ITEM_SPELON_BERRY 163
+#define ITEM_PAMTRE_BERRY 164
+#define ITEM_WATMEL_BERRY 165
+#define ITEM_DURIN_BERRY 166
+#define ITEM_BELUE_BERRY 167
+#define ITEM_LIECHI_BERRY 168
+#define ITEM_GANLON_BERRY 169
+#define ITEM_SALAC_BERRY 170
+#define ITEM_PETAYA_BERRY 171
+#define ITEM_APICOT_BERRY 172
+#define ITEM_LANSAT_BERRY 173
+#define ITEM_STARF_BERRY 174
+#define ITEM_ENIGMA_BERRY 175
+
+#define FIRST_BERRY_INDEX ITEM_CHERI_BERRY
+#define LAST_BERRY_INDEX  ITEM_ENIGMA_BERRY
+
+#define ITEM_UNUSED_BERRY_1 176
+#define ITEM_UNUSED_BERRY_2 177
+#define ITEM_UNUSED_BERRY_3 178
+
+#define MAX_BERRY_INDEX ITEM_UNUSED_BERRY_3
+
+#define ITEM_BRIGHT_POWDER 179
+#define ITEM_WHITE_HERB 180
+#define ITEM_MACHO_BRACE 181
+#define ITEM_EXP_SHARE 182
+#define ITEM_QUICK_CLAW 183
+#define ITEM_SOOTHE_BELL 184
+#define ITEM_MENTAL_HERB 185
+#define ITEM_CHOICE_BAND 186
+#define ITEM_KINGS_ROCK 187
+#define ITEM_SILVER_POWDER 188
+#define ITEM_AMULET_COIN 189
+#define ITEM_CLEANSE_TAG 190
+#define ITEM_SOUL_DEW 191
+#define ITEM_DEEP_SEA_TOOTH 192
+#define ITEM_DEEP_SEA_SCALE 193
+#define ITEM_SMOKE_BALL 194
+#define ITEM_EVERSTONE 195
+#define ITEM_FOCUS_BAND 196
+#define ITEM_LUCKY_EGG 197
+#define ITEM_SCOPE_LENS 198
+#define ITEM_METAL_COAT 199
+#define ITEM_LEFTOVERS 200
+#define ITEM_DRAGON_SCALE 201
+#define ITEM_LIGHT_BALL 202
+#define ITEM_SOFT_SAND 203
+#define ITEM_HARD_STONE 204
+#define ITEM_MIRACLE_SEED 205
+#define ITEM_BLACK_GLASSES 206
+#define ITEM_BLACK_BELT 207
+#define ITEM_MAGNET 208
+#define ITEM_MYSTIC_WATER 209
+#define ITEM_SHARP_BEAK 210
+#define ITEM_POISON_BARB 211
+#define ITEM_NEVER_MELT_ICE 212
+#define ITEM_SPELL_TAG 213
+#define ITEM_TWISTED_SPOON 214
+#define ITEM_CHARCOAL 215
+#define ITEM_DRAGON_FANG 216
+#define ITEM_SILK_SCARF 217
+#define ITEM_UP_GRADE 218
+#define ITEM_SHELL_BELL 219
+#define ITEM_SEA_INCENSE 220
+#define ITEM_LAX_INCENSE 221
+#define ITEM_LUCKY_PUNCH 222
+#define ITEM_METAL_POWDER 223
+#define ITEM_THICK_CLUB 224
+#define ITEM_STICK 225
+#define ITEM_0E2 226
+#define ITEM_0E3 227
+#define ITEM_0E4 228
+#define ITEM_0E5 229
+#define ITEM_0E6 230
+#define ITEM_0E7 231
+#define ITEM_0E8 232
+#define ITEM_0E9 233
+#define ITEM_0EA 234
+#define ITEM_0EB 235
+#define ITEM_0EC 236
+#define ITEM_0ED 237
+#define ITEM_0EE 238
+#define ITEM_0EF 239
+#define ITEM_0F0 240
+#define ITEM_0F1 241
+#define ITEM_0F2 242
+#define ITEM_0F3 243
+#define ITEM_0F4 244
+#define ITEM_0F5 245
+#define ITEM_0F6 246
+#define ITEM_0F7 247
+#define ITEM_0F8 248
+#define ITEM_0F9 249
+#define ITEM_0FA 250
+#define ITEM_0FB 251
+#define ITEM_0FC 252
+#define ITEM_0FD 253
+#define ITEM_RED_SCARF 254
+#define ITEM_BLUE_SCARF 255
+#define ITEM_PINK_SCARF 256
+#define ITEM_GREEN_SCARF 257
+#define ITEM_YELLOW_SCARF 258
+#define ITEM_MACH_BIKE 259
+#define ITEM_COIN_CASE 260
+#define ITEM_ITEMFINDER 261
+#define ITEM_OLD_ROD 262
+#define ITEM_GOOD_ROD 263
+#define ITEM_SUPER_ROD 264
+#define ITEM_SS_TICKET 265
+#define ITEM_CONTEST_PASS 266
+#define ITEM_10B 267
+#define ITEM_WAILMER_PAIL 268
+#define ITEM_DEVON_GOODS 269
+#define ITEM_SOOT_SACK 270
+#define ITEM_BASEMENT_KEY 271
+#define ITEM_ACRO_BIKE 272
+#define ITEM_POKEBLOCK_CASE 273
+#define ITEM_LETTER 274
+#define ITEM_EON_TICKET 275
+#define ITEM_RED_ORB 276
+#define ITEM_BLUE_ORB 277
+#define ITEM_SCANNER 278
+#define ITEM_GO_GOGGLES 279
+#define ITEM_METEORITE 280
+#define ITEM_ROOM_1_KEY 281
+#define ITEM_ROOM_2_KEY 282
+#define ITEM_ROOM_4_KEY 283
+#define ITEM_ROOM_6_KEY 284
+#define ITEM_STORAGE_KEY 285
+#define ITEM_ROOT_FOSSIL 286
+#define ITEM_CLAW_FOSSIL 287
+#define ITEM_DEVON_SCOPE 288
+#define ITEM_TM01 289
+#define ITEM_TM02 290
+#define ITEM_TM03 291
+#define ITEM_TM04 292
+#define ITEM_TM05 293
+#define ITEM_TM06 294
+#define ITEM_TM07 295
+#define ITEM_TM08 296
+#define ITEM_TM09 297
+#define ITEM_TM10 298
+#define ITEM_TM11 299
+#define ITEM_TM12 300
+#define ITEM_TM13 301
+#define ITEM_TM14 302
+#define ITEM_TM15 303
+#define ITEM_TM16 304
+#define ITEM_TM17 305
+#define ITEM_TM18 306
+#define ITEM_TM19 307
+#define ITEM_TM20 308
+#define ITEM_TM21 309
+#define ITEM_TM22 310
+#define ITEM_TM23 311
+#define ITEM_TM24 312
+#define ITEM_TM25 313
+#define ITEM_TM26 314
+#define ITEM_TM27 315
+#define ITEM_TM28 316
+#define ITEM_TM29 317
+#define ITEM_TM30 318
+#define ITEM_TM31 319
+#define ITEM_TM32 320
+#define ITEM_TM33 321
+#define ITEM_TM34 322
+#define ITEM_TM35 323
+#define ITEM_TM36 324
+#define ITEM_TM37 325
+#define ITEM_TM38 326
+#define ITEM_TM39 327
+#define ITEM_TM40 328
+#define ITEM_TM41 329
+#define ITEM_TM42 330
+#define ITEM_TM43 331
+#define ITEM_TM44 332
+#define ITEM_TM45 333
+#define ITEM_TM46 334
+#define ITEM_TM47 335
+#define ITEM_TM48 336
+#define ITEM_TM49 337
+#define ITEM_TM50 338
+#define ITEM_HM01 339
+#define ITEM_HM02 340
+#define ITEM_HM03 341
+#define ITEM_HM04 342
+#define ITEM_HM05 343
+#define ITEM_HM06 344
+#define ITEM_HM07 345
+#define ITEM_HM08 346
+#define ITEM_15B 347
+#define ITEM_15C 348
+
+#define ITEM_TM01_FOCUS_PUNCH ITEM_TM01
+#define ITEM_TM02_DRAGON_CLAW ITEM_TM02
+#define ITEM_TM03_WATER_PULSE ITEM_TM03
+#define ITEM_TM04_CALM_MIND ITEM_TM04
+#define ITEM_TM05_ROAR ITEM_TM05
+#define ITEM_TM06_TOXIC ITEM_TM06
+#define ITEM_TM07_HAIL ITEM_TM07
+#define ITEM_TM08_BULK_UP ITEM_TM08
+#define ITEM_TM09_BULLET_SEED ITEM_TM09
+#define ITEM_TM10_HIDDEN_POWER ITEM_TM10
+#define ITEM_TM11_SUNNY_DAY ITEM_TM11
+#define ITEM_TM12_TAUNT ITEM_TM12
+#define ITEM_TM13_ICE_BEAM ITEM_TM13
+#define ITEM_TM14_BLIZZARD ITEM_TM14
+#define ITEM_TM15_HYPER_BEAM ITEM_TM15
+#define ITEM_TM16_LIGHT_SCREEN ITEM_TM16
+#define ITEM_TM17_PROTECT ITEM_TM17
+#define ITEM_TM18_RAIN_DANCE ITEM_TM18
+#define ITEM_TM19_GIGA_DRAIN ITEM_TM19
+#define ITEM_TM20_SAFEGUARD ITEM_TM20
+#define ITEM_TM21_FRUSTRATION ITEM_TM21
+#define ITEM_TM22_SOLAR_BEAM ITEM_TM22
+#define ITEM_TM23_IRON_TAIL ITEM_TM23
+#define ITEM_TM24_THUNDERBOLT ITEM_TM24
+#define ITEM_TM25_THUNDER ITEM_TM25
+#define ITEM_TM26_EARTHQUAKE ITEM_TM26
+#define ITEM_TM27_RETURN ITEM_TM27
+#define ITEM_TM28_DIG ITEM_TM28
+#define ITEM_TM29_PSYCHIC ITEM_TM29
+#define ITEM_TM30_SHADOW_BALL ITEM_TM30
+#define ITEM_TM31_BRICK_BREAK ITEM_TM31
+#define ITEM_TM32_DOUBLE_TEAM ITEM_TM32
+#define ITEM_TM33_REFLECT ITEM_TM33
+#define ITEM_TM34_SHOCK_WAVE ITEM_TM34
+#define ITEM_TM35_FLAMETHROWER ITEM_TM35
+#define ITEM_TM36_SLUDGE_BOMB ITEM_TM36
+#define ITEM_TM37_SANDSTORM ITEM_TM37
+#define ITEM_TM38_FIRE_BLAST ITEM_TM38
+#define ITEM_TM39_ROCK_TOMB ITEM_TM39
+#define ITEM_TM40_AERIAL_ACE ITEM_TM40
+#define ITEM_TM41_TORMENT ITEM_TM41
+#define ITEM_TM42_FACADE ITEM_TM42
+#define ITEM_TM43_SECRET_POWER ITEM_TM43
+#define ITEM_TM44_REST ITEM_TM44
+#define ITEM_TM45_ATTRACT ITEM_TM45
+#define ITEM_TM46_THIEF ITEM_TM46
+#define ITEM_TM47_STEEL_WING ITEM_TM47
+#define ITEM_TM48_SKILL_SWAP ITEM_TM48
+#define ITEM_TM49_SNATCH ITEM_TM49
+#define ITEM_TM50_OVERHEAT ITEM_TM50
+#define ITEM_HM01_CUT ITEM_HM01
+#define ITEM_HM02_FLY ITEM_HM02
+#define ITEM_HM03_SURF ITEM_HM03
+#define ITEM_HM04_STRENGTH ITEM_HM04
+#define ITEM_HM05_FLASH ITEM_HM05
+#define ITEM_HM06_ROCK_SMASH ITEM_HM06
+#define ITEM_HM07_WATERFALL ITEM_HM07
+#define ITEM_HM08_DIVE ITEM_HM08
+
+// FireRed/LeafGreen
+#define ITEM_OAKS_PARCEL 349
+#define ITEM_POKE_FLUTE 350
+#define ITEM_SECRET_KEY 351
+#define ITEM_BIKE_VOUCHER 352
+#define ITEM_GOLD_TEETH 353
+#define ITEM_OLD_AMBER 354
+#define ITEM_CARD_KEY 355
+#define ITEM_LIFT_KEY 356
+#define ITEM_HELIX_FOSSIL 357
+#define ITEM_DOME_FOSSIL 358
+#define ITEM_SILPH_SCOPE 359
+#define ITEM_BICYCLE 360
+#define ITEM_TOWN_MAP 361
+#define ITEM_VS_SEEKER 362
+#define ITEM_FAME_CHECKER 363
+#define ITEM_TM_CASE 364
+#define ITEM_BERRY_POUCH 365
+#define ITEM_TEACHY_TV 366
+#define ITEM_TRI_PASS 367
+#define ITEM_RAINBOW_PASS 368
+#define ITEM_TEA 369
+#define ITEM_MYSTIC_TICKET 370
+#define ITEM_AURORA_TICKET 371
+#define ITEM_POWDER_JAR 372
+#define ITEM_RUBY 373
+#define ITEM_SAPPHIRE 374
+
+#define ITEMS_COUNT 375
+
+#define ITEM_TO_BERRY(itemId)(((itemId - FIRST_BERRY_INDEX) + 1))
+#define MAIL_NONE 0xFF
+
+#define NUM_TECHNICAL_MACHINES 50
+#define NUM_HIDDEN_MACHINES     8
+
+// Secondary IDs for rods
+#define OLD_ROD   0
+#define GOOD_ROD  1
+#define SUPER_ROD 2
+
+// Check if the item is one that can be used on a Pokemon.
+#define IS_POKEMON_ITEM(item) ((item) >= ITEM_POTION && (item) <= MAX_BERRY_INDEX)
+
+#endif  // GUARD_CONSTANTS_ITEMS_H
+#ifndef GUARD_CONSTANTS_MOVES_H
+#define GUARD_CONSTANTS_MOVES_H
+
+#define MOVE_NONE 0
+#define MOVE_POUND 1
+#define MOVE_KARATE_CHOP 2
+#define MOVE_DOUBLE_SLAP 3
+#define MOVE_COMET_PUNCH 4
+#define MOVE_MEGA_PUNCH 5
+#define MOVE_PAY_DAY 6
+#define MOVE_FIRE_PUNCH 7
+#define MOVE_ICE_PUNCH 8
+#define MOVE_THUNDER_PUNCH 9
+#define MOVE_SCRATCH 10
+#define MOVE_VICE_GRIP 11
+#define MOVE_GUILLOTINE 12
+#define MOVE_RAZOR_WIND 13
+#define MOVE_SWORDS_DANCE 14
+#define MOVE_CUT 15
+#define MOVE_GUST 16
+#define MOVE_WING_ATTACK 17
+#define MOVE_WHIRLWIND 18
+#define MOVE_FLY 19
+#define MOVE_BIND 20
+#define MOVE_SLAM 21
+#define MOVE_VINE_WHIP 22
+#define MOVE_STOMP 23
+#define MOVE_DOUBLE_KICK 24
+#define MOVE_MEGA_KICK 25
+#define MOVE_JUMP_KICK 26
+#define MOVE_ROLLING_KICK 27
+#define MOVE_SAND_ATTACK 28
+#define MOVE_HEADBUTT 29
+#define MOVE_HORN_ATTACK 30
+#define MOVE_FURY_ATTACK 31
+#define MOVE_HORN_DRILL 32
+#define MOVE_TACKLE 33
+#define MOVE_BODY_SLAM 34
+#define MOVE_WRAP 35
+#define MOVE_TAKE_DOWN 36
+#define MOVE_THRASH 37
+#define MOVE_DOUBLE_EDGE 38
+#define MOVE_TAIL_WHIP 39
+#define MOVE_POISON_STING 40
+#define MOVE_TWINEEDLE 41
+#define MOVE_PIN_MISSILE 42
+#define MOVE_LEER 43
+#define MOVE_BITE 44
+#define MOVE_GROWL 45
+#define MOVE_ROAR 46
+#define MOVE_SING 47
+#define MOVE_SUPERSONIC 48
+#define MOVE_SONIC_BOOM 49
+#define MOVE_DISABLE 50
+#define MOVE_ACID 51
+#define MOVE_EMBER 52
+#define MOVE_FLAMETHROWER 53
+#define MOVE_MIST 54
+#define MOVE_WATER_GUN 55
+#define MOVE_HYDRO_PUMP 56
+#define MOVE_SURF 57
+#define MOVE_ICE_BEAM 58
+#define MOVE_BLIZZARD 59
+#define MOVE_PSYBEAM 60
+#define MOVE_BUBBLE_BEAM 61
+#define MOVE_AURORA_BEAM 62
+#define MOVE_HYPER_BEAM 63
+#define MOVE_PECK 64
+#define MOVE_DRILL_PECK 65
+#define MOVE_SUBMISSION 66
+#define MOVE_LOW_KICK 67
+#define MOVE_COUNTER 68
+#define MOVE_SEISMIC_TOSS 69
+#define MOVE_STRENGTH 70
+#define MOVE_ABSORB 71
+#define MOVE_MEGA_DRAIN 72
+#define MOVE_LEECH_SEED 73
+#define MOVE_GROWTH 74
+#define MOVE_RAZOR_LEAF 75
+#define MOVE_SOLAR_BEAM 76
+#define MOVE_POISON_POWDER 77
+#define MOVE_STUN_SPORE 78
+#define MOVE_SLEEP_POWDER 79
+#define MOVE_PETAL_DANCE 80
+#define MOVE_STRING_SHOT 81
+#define MOVE_DRAGON_RAGE 82
+#define MOVE_FIRE_SPIN 83
+#define MOVE_THUNDER_SHOCK 84
+#define MOVE_THUNDERBOLT 85
+#define MOVE_THUNDER_WAVE 86
+#define MOVE_THUNDER 87
+#define MOVE_ROCK_THROW 88
+#define MOVE_EARTHQUAKE 89
+#define MOVE_FISSURE 90
+#define MOVE_DIG 91
+#define MOVE_TOXIC 92
+#define MOVE_CONFUSION 93
+#define MOVE_PSYCHIC 94
+#define MOVE_HYPNOSIS 95
+#define MOVE_MEDITATE 96
+#define MOVE_AGILITY 97
+#define MOVE_QUICK_ATTACK 98
+#define MOVE_RAGE 99
+#define MOVE_TELEPORT 100
+#define MOVE_NIGHT_SHADE 101
+#define MOVE_MIMIC 102
+#define MOVE_SCREECH 103
+#define MOVE_DOUBLE_TEAM 104
+#define MOVE_RECOVER 105
+#define MOVE_HARDEN 106
+#define MOVE_MINIMIZE 107
+#define MOVE_SMOKESCREEN 108
+#define MOVE_CONFUSE_RAY 109
+#define MOVE_WITHDRAW 110
+#define MOVE_DEFENSE_CURL 111
+#define MOVE_BARRIER 112
+#define MOVE_LIGHT_SCREEN 113
+#define MOVE_HAZE 114
+#define MOVE_REFLECT 115
+#define MOVE_FOCUS_ENERGY 116
+#define MOVE_BIDE 117
+#define MOVE_METRONOME 118
+#define MOVE_MIRROR_MOVE 119
+#define MOVE_SELF_DESTRUCT 120
+#define MOVE_EGG_BOMB 121
+#define MOVE_LICK 122
+#define MOVE_SMOG 123
+#define MOVE_SLUDGE 124
+#define MOVE_BONE_CLUB 125
+#define MOVE_FIRE_BLAST 126
+#define MOVE_WATERFALL 127
+#define MOVE_CLAMP 128
+#define MOVE_SWIFT 129
+#define MOVE_SKULL_BASH 130
+#define MOVE_SPIKE_CANNON 131
+#define MOVE_CONSTRICT 132
+#define MOVE_AMNESIA 133
+#define MOVE_KINESIS 134
+#define MOVE_SOFT_BOILED 135
+#define MOVE_HI_JUMP_KICK 136
+#define MOVE_GLARE 137
+#define MOVE_DREAM_EATER 138
+#define MOVE_POISON_GAS 139
+#define MOVE_BARRAGE 140
+#define MOVE_LEECH_LIFE 141
+#define MOVE_LOVELY_KISS 142
+#define MOVE_SKY_ATTACK 143
+#define MOVE_TRANSFORM 144
+#define MOVE_BUBBLE 145
+#define MOVE_DIZZY_PUNCH 146
+#define MOVE_SPORE 147
+#define MOVE_FLASH 148
+#define MOVE_PSYWAVE 149
+#define MOVE_SPLASH 150
+#define MOVE_ACID_ARMOR 151
+#define MOVE_CRABHAMMER 152
+#define MOVE_EXPLOSION 153
+#define MOVE_FURY_SWIPES 154
+#define MOVE_BONEMERANG 155
+#define MOVE_REST 156
+#define MOVE_ROCK_SLIDE 157
+#define MOVE_HYPER_FANG 158
+#define MOVE_SHARPEN 159
+#define MOVE_CONVERSION 160
+#define MOVE_TRI_ATTACK 161
+#define MOVE_SUPER_FANG 162
+#define MOVE_SLASH 163
+#define MOVE_SUBSTITUTE 164
+#define MOVE_STRUGGLE 165
+#define MOVE_SKETCH 166
+#define MOVE_TRIPLE_KICK 167
+#define MOVE_THIEF 168
+#define MOVE_SPIDER_WEB 169
+#define MOVE_MIND_READER 170
+#define MOVE_NIGHTMARE 171
+#define MOVE_FLAME_WHEEL 172
+#define MOVE_SNORE 173
+#define MOVE_CURSE 174
+#define MOVE_FLAIL 175
+#define MOVE_CONVERSION_2 176
+#define MOVE_AEROBLAST 177
+#define MOVE_COTTON_SPORE 178
+#define MOVE_REVERSAL 179
+#define MOVE_SPITE 180
+#define MOVE_POWDER_SNOW 181
+#define MOVE_PROTECT 182
+#define MOVE_MACH_PUNCH 183
+#define MOVE_SCARY_FACE 184
+#define MOVE_FAINT_ATTACK 185
+#define MOVE_SWEET_KISS 186
+#define MOVE_BELLY_DRUM 187
+#define MOVE_SLUDGE_BOMB 188
+#define MOVE_MUD_SLAP 189
+#define MOVE_OCTAZOOKA 190
+#define MOVE_SPIKES 191
+#define MOVE_ZAP_CANNON 192
+#define MOVE_FORESIGHT 193
+#define MOVE_DESTINY_BOND 194
+#define MOVE_PERISH_SONG 195
+#define MOVE_ICY_WIND 196
+#define MOVE_DETECT 197
+#define MOVE_BONE_RUSH 198
+#define MOVE_LOCK_ON 199
+#define MOVE_OUTRAGE 200
+#define MOVE_SANDSTORM 201
+#define MOVE_GIGA_DRAIN 202
+#define MOVE_ENDURE 203
+#define MOVE_CHARM 204
+#define MOVE_ROLLOUT 205
+#define MOVE_FALSE_SWIPE 206
+#define MOVE_SWAGGER 207
+#define MOVE_MILK_DRINK 208
+#define MOVE_SPARK 209
+#define MOVE_FURY_CUTTER 210
+#define MOVE_STEEL_WING 211
+#define MOVE_MEAN_LOOK 212
+#define MOVE_ATTRACT 213
+#define MOVE_SLEEP_TALK 214
+#define MOVE_HEAL_BELL 215
+#define MOVE_RETURN 216
+#define MOVE_PRESENT 217
+#define MOVE_FRUSTRATION 218
+#define MOVE_SAFEGUARD 219
+#define MOVE_PAIN_SPLIT 220
+#define MOVE_SACRED_FIRE 221
+#define MOVE_MAGNITUDE 222
+#define MOVE_DYNAMIC_PUNCH 223
+#define MOVE_MEGAHORN 224
+#define MOVE_DRAGON_BREATH 225
+#define MOVE_BATON_PASS 226
+#define MOVE_ENCORE 227
+#define MOVE_PURSUIT 228
+#define MOVE_RAPID_SPIN 229
+#define MOVE_SWEET_SCENT 230
+#define MOVE_IRON_TAIL 231
+#define MOVE_METAL_CLAW 232
+#define MOVE_VITAL_THROW 233
+#define MOVE_MORNING_SUN 234
+#define MOVE_SYNTHESIS 235
+#define MOVE_MOONLIGHT 236
+#define MOVE_HIDDEN_POWER 237
+#define MOVE_CROSS_CHOP 238
+#define MOVE_TWISTER 239
+#define MOVE_RAIN_DANCE 240
+#define MOVE_SUNNY_DAY 241
+#define MOVE_CRUNCH 242
+#define MOVE_MIRROR_COAT 243
+#define MOVE_PSYCH_UP 244
+#define MOVE_EXTREME_SPEED 245
+#define MOVE_ANCIENT_POWER 246
+#define MOVE_SHADOW_BALL 247
+#define MOVE_FUTURE_SIGHT 248
+#define MOVE_ROCK_SMASH 249
+#define MOVE_WHIRLPOOL 250
+#define MOVE_BEAT_UP 251
+#define MOVE_FAKE_OUT 252
+#define MOVE_UPROAR 253
+#define MOVE_STOCKPILE 254
+#define MOVE_SPIT_UP 255
+#define MOVE_SWALLOW 256
+#define MOVE_HEAT_WAVE 257
+#define MOVE_HAIL 258
+#define MOVE_TORMENT 259
+#define MOVE_FLATTER 260
+#define MOVE_WILL_O_WISP 261
+#define MOVE_MEMENTO 262
+#define MOVE_FACADE 263
+#define MOVE_FOCUS_PUNCH 264
+#define MOVE_SMELLING_SALT 265
+#define MOVE_FOLLOW_ME 266
+#define MOVE_NATURE_POWER 267
+#define MOVE_CHARGE 268
+#define MOVE_TAUNT 269
+#define MOVE_HELPING_HAND 270
+#define MOVE_TRICK 271
+#define MOVE_ROLE_PLAY 272
+#define MOVE_WISH 273
+#define MOVE_ASSIST 274
+#define MOVE_INGRAIN 275
+#define MOVE_SUPERPOWER 276
+#define MOVE_MAGIC_COAT 277
+#define MOVE_RECYCLE 278
+#define MOVE_REVENGE 279
+#define MOVE_BRICK_BREAK 280
+#define MOVE_YAWN 281
+#define MOVE_KNOCK_OFF 282
+#define MOVE_ENDEAVOR 283
+#define MOVE_ERUPTION 284
+#define MOVE_SKILL_SWAP 285
+#define MOVE_IMPRISON 286
+#define MOVE_REFRESH 287
+#define MOVE_GRUDGE 288
+#define MOVE_SNATCH 289
+#define MOVE_SECRET_POWER 290
+#define MOVE_DIVE 291
+#define MOVE_ARM_THRUST 292
+#define MOVE_CAMOUFLAGE 293
+#define MOVE_TAIL_GLOW 294
+#define MOVE_LUSTER_PURGE 295
+#define MOVE_MIST_BALL 296
+#define MOVE_FEATHER_DANCE 297
+#define MOVE_TEETER_DANCE 298
+#define MOVE_BLAZE_KICK 299
+#define MOVE_MUD_SPORT 300
+#define MOVE_ICE_BALL 301
+#define MOVE_NEEDLE_ARM 302
+#define MOVE_SLACK_OFF 303
+#define MOVE_HYPER_VOICE 304
+#define MOVE_POISON_FANG 305
+#define MOVE_CRUSH_CLAW 306
+#define MOVE_BLAST_BURN 307
+#define MOVE_HYDRO_CANNON 308
+#define MOVE_METEOR_MASH 309
+#define MOVE_ASTONISH 310
+#define MOVE_WEATHER_BALL 311
+#define MOVE_AROMATHERAPY 312
+#define MOVE_FAKE_TEARS 313
+#define MOVE_AIR_CUTTER 314
+#define MOVE_OVERHEAT 315
+#define MOVE_ODOR_SLEUTH 316
+#define MOVE_ROCK_TOMB 317
+#define MOVE_SILVER_WIND 318
+#define MOVE_METAL_SOUND 319
+#define MOVE_GRASS_WHISTLE 320
+#define MOVE_TICKLE 321
+#define MOVE_COSMIC_POWER 322
+#define MOVE_WATER_SPOUT 323
+#define MOVE_SIGNAL_BEAM 324
+#define MOVE_SHADOW_PUNCH 325
+#define MOVE_EXTRASENSORY 326
+#define MOVE_SKY_UPPERCUT 327
+#define MOVE_SAND_TOMB 328
+#define MOVE_SHEER_COLD 329
+#define MOVE_MUDDY_WATER 330
+#define MOVE_BULLET_SEED 331
+#define MOVE_AERIAL_ACE 332
+#define MOVE_ICICLE_SPEAR 333
+#define MOVE_IRON_DEFENSE 334
+#define MOVE_BLOCK 335
+#define MOVE_HOWL 336
+#define MOVE_DRAGON_CLAW 337
+#define MOVE_FRENZY_PLANT 338
+#define MOVE_BULK_UP 339
+#define MOVE_BOUNCE 340
+#define MOVE_MUD_SHOT 341
+#define MOVE_POISON_TAIL 342
+#define MOVE_COVET 343
+#define MOVE_VOLT_TACKLE 344
+#define MOVE_MAGICAL_LEAF 345
+#define MOVE_WATER_SPORT 346
+#define MOVE_CALM_MIND 347
+#define MOVE_LEAF_BLADE 348
+#define MOVE_DRAGON_DANCE 349
+#define MOVE_ROCK_BLAST 350
+#define MOVE_SHOCK_WAVE 351
+#define MOVE_WATER_PULSE 352
+#define MOVE_DOOM_DESIRE 353
+#define MOVE_PSYCHO_BOOST 354
+
+#define MOVES_COUNT 355
+
+// Used for checks for moves affected by Disable, Mimic, etc.
+#define MOVE_UNAVAILABLE 0xFFFF
+
+#define MOVETUTOR_MEGA_PUNCH    0
+#define MOVETUTOR_SWORDS_DANCE  1
+#define MOVETUTOR_MEGA_KICK     2
+#define MOVETUTOR_BODY_SLAM     3
+#define MOVETUTOR_DOUBLE_EDGE   4
+#define MOVETUTOR_COUNTER       5
+#define MOVETUTOR_SEISMIC_TOSS  6
+#define MOVETUTOR_MIMIC         7
+#define MOVETUTOR_METRONOME     8
+#define MOVETUTOR_SOFT_BOILED   9
+#define MOVETUTOR_DREAM_EATER  10
+#define MOVETUTOR_THUNDER_WAVE 11
+#define MOVETUTOR_EXPLOSION    12
+#define MOVETUTOR_ROCK_SLIDE   13
+#define MOVETUTOR_SUBSTITUTE   14
+#define MOVETUTOR_FRENZY_PLANT 15
+#define MOVETUTOR_BLAST_BURN   16
+#define MOVETUTOR_HYDRO_CANNON 17
+
+#endif  // GUARD_CONSTANTS_MOVES_H
+#ifndef GUARD_CONSTANTS_SPECIES_H
+#define GUARD_CONSTANTS_SPECIES_H
+
+#define SPECIES_NONE 0
+#define SPECIES_BULBASAUR 1
+#define SPECIES_IVYSAUR 2
+#define SPECIES_VENUSAUR 3
+#define SPECIES_CHARMANDER 4
+#define SPECIES_CHARMELEON 5
+#define SPECIES_CHARIZARD 6
+#define SPECIES_SQUIRTLE 7
+#define SPECIES_WARTORTLE 8
+#define SPECIES_BLASTOISE 9
+#define SPECIES_CATERPIE 10
+#define SPECIES_METAPOD 11
+#define SPECIES_BUTTERFREE 12
+#define SPECIES_WEEDLE 13
+#define SPECIES_KAKUNA 14
+#define SPECIES_BEEDRILL 15
+#define SPECIES_PIDGEY 16
+#define SPECIES_PIDGEOTTO 17
+#define SPECIES_PIDGEOT 18
+#define SPECIES_RATTATA 19
+#define SPECIES_RATICATE 20
+#define SPECIES_SPEAROW 21
+#define SPECIES_FEAROW 22
+#define SPECIES_EKANS 23
+#define SPECIES_ARBOK 24
+#define SPECIES_PIKACHU 25
+#define SPECIES_RAICHU 26
+#define SPECIES_SANDSHREW 27
+#define SPECIES_SANDSLASH 28
+#define SPECIES_NIDORAN_F 29
+#define SPECIES_NIDORINA 30
+#define SPECIES_NIDOQUEEN 31
+#define SPECIES_NIDORAN_M 32
+#define SPECIES_NIDORINO 33
+#define SPECIES_NIDOKING 34
+#define SPECIES_CLEFAIRY 35
+#define SPECIES_CLEFABLE 36
+#define SPECIES_VULPIX 37
+#define SPECIES_NINETALES 38
+#define SPECIES_JIGGLYPUFF 39
+#define SPECIES_WIGGLYTUFF 40
+#define SPECIES_ZUBAT 41
+#define SPECIES_GOLBAT 42
+#define SPECIES_ODDISH 43
+#define SPECIES_GLOOM 44
+#define SPECIES_VILEPLUME 45
+#define SPECIES_PARAS 46
+#define SPECIES_PARASECT 47
+#define SPECIES_VENONAT 48
+#define SPECIES_VENOMOTH 49
+#define SPECIES_DIGLETT 50
+#define SPECIES_DUGTRIO 51
+#define SPECIES_MEOWTH 52
+#define SPECIES_PERSIAN 53
+#define SPECIES_PSYDUCK 54
+#define SPECIES_GOLDUCK 55
+#define SPECIES_MANKEY 56
+#define SPECIES_PRIMEAPE 57
+#define SPECIES_GROWLITHE 58
+#define SPECIES_ARCANINE 59
+#define SPECIES_POLIWAG 60
+#define SPECIES_POLIWHIRL 61
+#define SPECIES_POLIWRATH 62
+#define SPECIES_ABRA 63
+#define SPECIES_KADABRA 64
+#define SPECIES_ALAKAZAM 65
+#define SPECIES_MACHOP 66
+#define SPECIES_MACHOKE 67
+#define SPECIES_MACHAMP 68
+#define SPECIES_BELLSPROUT 69
+#define SPECIES_WEEPINBELL 70
+#define SPECIES_VICTREEBEL 71
+#define SPECIES_TENTACOOL 72
+#define SPECIES_TENTACRUEL 73
+#define SPECIES_GEODUDE 74
+#define SPECIES_GRAVELER 75
+#define SPECIES_GOLEM 76
+#define SPECIES_PONYTA 77
+#define SPECIES_RAPIDASH 78
+#define SPECIES_SLOWPOKE 79
+#define SPECIES_SLOWBRO 80
+#define SPECIES_MAGNEMITE 81
+#define SPECIES_MAGNETON 82
+#define SPECIES_FARFETCHD 83
+#define SPECIES_DODUO 84
+#define SPECIES_DODRIO 85
+#define SPECIES_SEEL 86
+#define SPECIES_DEWGONG 87
+#define SPECIES_GRIMER 88
+#define SPECIES_MUK 89
+#define SPECIES_SHELLDER 90
+#define SPECIES_CLOYSTER 91
+#define SPECIES_GASTLY 92
+#define SPECIES_HAUNTER 93
+#define SPECIES_GENGAR 94
+#define SPECIES_ONIX 95
+#define SPECIES_DROWZEE 96
+#define SPECIES_HYPNO 97
+#define SPECIES_KRABBY 98
+#define SPECIES_KINGLER 99
+#define SPECIES_VOLTORB 100
+#define SPECIES_ELECTRODE 101
+#define SPECIES_EXEGGCUTE 102
+#define SPECIES_EXEGGUTOR 103
+#define SPECIES_CUBONE 104
+#define SPECIES_MAROWAK 105
+#define SPECIES_HITMONLEE 106
+#define SPECIES_HITMONCHAN 107
+#define SPECIES_LICKITUNG 108
+#define SPECIES_KOFFING 109
+#define SPECIES_WEEZING 110
+#define SPECIES_RHYHORN 111
+#define SPECIES_RHYDON 112
+#define SPECIES_CHANSEY 113
+#define SPECIES_TANGELA 114
+#define SPECIES_KANGASKHAN 115
+#define SPECIES_HORSEA 116
+#define SPECIES_SEADRA 117
+#define SPECIES_GOLDEEN 118
+#define SPECIES_SEAKING 119
+#define SPECIES_STARYU 120
+#define SPECIES_STARMIE 121
+#define SPECIES_MR_MIME 122
+#define SPECIES_SCYTHER 123
+#define SPECIES_JYNX 124
+#define SPECIES_ELECTABUZZ 125
+#define SPECIES_MAGMAR 126
+#define SPECIES_PINSIR 127
+#define SPECIES_TAUROS 128
+#define SPECIES_MAGIKARP 129
+#define SPECIES_GYARADOS 130
+#define SPECIES_LAPRAS 131
+#define SPECIES_DITTO 132
+#define SPECIES_EEVEE 133
+#define SPECIES_VAPOREON 134
+#define SPECIES_JOLTEON 135
+#define SPECIES_FLAREON 136
+#define SPECIES_PORYGON 137
+#define SPECIES_OMANYTE 138
+#define SPECIES_OMASTAR 139
+#define SPECIES_KABUTO 140
+#define SPECIES_KABUTOPS 141
+#define SPECIES_AERODACTYL 142
+#define SPECIES_SNORLAX 143
+#define SPECIES_ARTICUNO 144
+#define SPECIES_ZAPDOS 145
+#define SPECIES_MOLTRES 146
+#define SPECIES_DRATINI 147
+#define SPECIES_DRAGONAIR 148
+#define SPECIES_DRAGONITE 149
+#define SPECIES_MEWTWO 150
+#define SPECIES_MEW 151
+
+#define KANTO_SPECIES_END SPECIES_MEW
+
+#define SPECIES_CHIKORITA 152
+#define SPECIES_BAYLEEF 153
+#define SPECIES_MEGANIUM 154
+#define SPECIES_CYNDAQUIL 155
+#define SPECIES_QUILAVA 156
+#define SPECIES_TYPHLOSION 157
+#define SPECIES_TOTODILE 158
+#define SPECIES_CROCONAW 159
+#define SPECIES_FERALIGATR 160
+#define SPECIES_SENTRET 161
+#define SPECIES_FURRET 162
+#define SPECIES_HOOTHOOT 163
+#define SPECIES_NOCTOWL 164
+#define SPECIES_LEDYBA 165
+#define SPECIES_LEDIAN 166
+#define SPECIES_SPINARAK 167
+#define SPECIES_ARIADOS 168
+#define SPECIES_CROBAT 169
+#define SPECIES_CHINCHOU 170
+#define SPECIES_LANTURN 171
+#define SPECIES_PICHU 172
+#define SPECIES_CLEFFA 173
+#define SPECIES_IGGLYBUFF 174
+#define SPECIES_TOGEPI 175
+#define SPECIES_TOGETIC 176
+#define SPECIES_NATU 177
+#define SPECIES_XATU 178
+#define SPECIES_MAREEP 179
+#define SPECIES_FLAAFFY 180
+#define SPECIES_AMPHAROS 181
+#define SPECIES_BELLOSSOM 182
+#define SPECIES_MARILL 183
+#define SPECIES_AZUMARILL 184
+#define SPECIES_SUDOWOODO 185
+#define SPECIES_POLITOED 186
+#define SPECIES_HOPPIP 187
+#define SPECIES_SKIPLOOM 188
+#define SPECIES_JUMPLUFF 189
+#define SPECIES_AIPOM 190
+#define SPECIES_SUNKERN 191
+#define SPECIES_SUNFLORA 192
+#define SPECIES_YANMA 193
+#define SPECIES_WOOPER 194
+#define SPECIES_QUAGSIRE 195
+#define SPECIES_ESPEON 196
+#define SPECIES_UMBREON 197
+#define SPECIES_MURKROW 198
+#define SPECIES_SLOWKING 199
+#define SPECIES_MISDREAVUS 200
+#define SPECIES_UNOWN 201
+#define SPECIES_WOBBUFFET 202
+#define SPECIES_GIRAFARIG 203
+#define SPECIES_PINECO 204
+#define SPECIES_FORRETRESS 205
+#define SPECIES_DUNSPARCE 206
+#define SPECIES_GLIGAR 207
+#define SPECIES_STEELIX 208
+#define SPECIES_SNUBBULL 209
+#define SPECIES_GRANBULL 210
+#define SPECIES_QWILFISH 211
+#define SPECIES_SCIZOR 212
+#define SPECIES_SHUCKLE 213
+#define SPECIES_HERACROSS 214
+#define SPECIES_SNEASEL 215
+#define SPECIES_TEDDIURSA 216
+#define SPECIES_URSARING 217
+#define SPECIES_SLUGMA 218
+#define SPECIES_MAGCARGO 219
+#define SPECIES_SWINUB 220
+#define SPECIES_PILOSWINE 221
+#define SPECIES_CORSOLA 222
+#define SPECIES_REMORAID 223
+#define SPECIES_OCTILLERY 224
+#define SPECIES_DELIBIRD 225
+#define SPECIES_MANTINE 226
+#define SPECIES_SKARMORY 227
+#define SPECIES_HOUNDOUR 228
+#define SPECIES_HOUNDOOM 229
+#define SPECIES_KINGDRA 230
+#define SPECIES_PHANPY 231
+#define SPECIES_DONPHAN 232
+#define SPECIES_PORYGON2 233
+#define SPECIES_STANTLER 234
+#define SPECIES_SMEARGLE 235
+#define SPECIES_TYROGUE 236
+#define SPECIES_HITMONTOP 237
+#define SPECIES_SMOOCHUM 238
+#define SPECIES_ELEKID 239
+#define SPECIES_MAGBY 240
+#define SPECIES_MILTANK 241
+#define SPECIES_BLISSEY 242
+#define SPECIES_RAIKOU 243
+#define SPECIES_ENTEI 244
+#define SPECIES_SUICUNE 245
+#define SPECIES_LARVITAR 246
+#define SPECIES_PUPITAR 247
+#define SPECIES_TYRANITAR 248
+#define SPECIES_LUGIA 249
+#define SPECIES_HO_OH 250
+#define SPECIES_CELEBI 251
+
+#define SPECIES_OLD_UNOWN_B 252
+#define SPECIES_OLD_UNOWN_C 253
+#define SPECIES_OLD_UNOWN_D 254
+#define SPECIES_OLD_UNOWN_E 255
+#define SPECIES_OLD_UNOWN_F 256
+#define SPECIES_OLD_UNOWN_G 257
+#define SPECIES_OLD_UNOWN_H 258
+#define SPECIES_OLD_UNOWN_I 259
+#define SPECIES_OLD_UNOWN_J 260
+#define SPECIES_OLD_UNOWN_K 261
+#define SPECIES_OLD_UNOWN_L 262
+#define SPECIES_OLD_UNOWN_M 263
+#define SPECIES_OLD_UNOWN_N 264
+#define SPECIES_OLD_UNOWN_O 265
+#define SPECIES_OLD_UNOWN_P 266
+#define SPECIES_OLD_UNOWN_Q 267
+#define SPECIES_OLD_UNOWN_R 268
+#define SPECIES_OLD_UNOWN_S 269
+#define SPECIES_OLD_UNOWN_T 270
+#define SPECIES_OLD_UNOWN_U 271
+#define SPECIES_OLD_UNOWN_V 272
+#define SPECIES_OLD_UNOWN_W 273
+#define SPECIES_OLD_UNOWN_X 274
+#define SPECIES_OLD_UNOWN_Y 275
+#define SPECIES_OLD_UNOWN_Z 276
+
+#define SPECIES_TREECKO 277
+#define SPECIES_GROVYLE 278
+#define SPECIES_SCEPTILE 279
+#define SPECIES_TORCHIC 280
+#define SPECIES_COMBUSKEN 281
+#define SPECIES_BLAZIKEN 282
+#define SPECIES_MUDKIP 283
+#define SPECIES_MARSHTOMP 284
+#define SPECIES_SWAMPERT 285
+#define SPECIES_POOCHYENA 286
+#define SPECIES_MIGHTYENA 287
+#define SPECIES_ZIGZAGOON 288
+#define SPECIES_LINOONE 289
+#define SPECIES_WURMPLE 290
+#define SPECIES_SILCOON 291
+#define SPECIES_BEAUTIFLY 292
+#define SPECIES_CASCOON 293
+#define SPECIES_DUSTOX 294
+#define SPECIES_LOTAD 295
+#define SPECIES_LOMBRE 296
+#define SPECIES_LUDICOLO 297
+#define SPECIES_SEEDOT 298
+#define SPECIES_NUZLEAF 299
+#define SPECIES_SHIFTRY 300
+#define SPECIES_NINCADA 301
+#define SPECIES_NINJASK 302
+#define SPECIES_SHEDINJA 303
+#define SPECIES_TAILLOW 304
+#define SPECIES_SWELLOW 305
+#define SPECIES_SHROOMISH 306
+#define SPECIES_BRELOOM 307
+#define SPECIES_SPINDA 308
+#define SPECIES_WINGULL 309
+#define SPECIES_PELIPPER 310
+#define SPECIES_SURSKIT 311
+#define SPECIES_MASQUERAIN 312
+#define SPECIES_WAILMER 313
+#define SPECIES_WAILORD 314
+#define SPECIES_SKITTY 315
+#define SPECIES_DELCATTY 316
+#define SPECIES_KECLEON 317
+#define SPECIES_BALTOY 318
+#define SPECIES_CLAYDOL 319
+#define SPECIES_NOSEPASS 320
+#define SPECIES_TORKOAL 321
+#define SPECIES_SABLEYE 322
+#define SPECIES_BARBOACH 323
+#define SPECIES_WHISCASH 324
+#define SPECIES_LUVDISC 325
+#define SPECIES_CORPHISH 326
+#define SPECIES_CRAWDAUNT 327
+#define SPECIES_FEEBAS 328
+#define SPECIES_MILOTIC 329
+#define SPECIES_CARVANHA 330
+#define SPECIES_SHARPEDO 331
+#define SPECIES_TRAPINCH 332
+#define SPECIES_VIBRAVA 333
+#define SPECIES_FLYGON 334
+#define SPECIES_MAKUHITA 335
+#define SPECIES_HARIYAMA 336
+#define SPECIES_ELECTRIKE 337
+#define SPECIES_MANECTRIC 338
+#define SPECIES_NUMEL 339
+#define SPECIES_CAMERUPT 340
+#define SPECIES_SPHEAL 341
+#define SPECIES_SEALEO 342
+#define SPECIES_WALREIN 343
+#define SPECIES_CACNEA 344
+#define SPECIES_CACTURNE 345
+#define SPECIES_SNORUNT 346
+#define SPECIES_GLALIE 347
+#define SPECIES_LUNATONE 348
+#define SPECIES_SOLROCK 349
+#define SPECIES_AZURILL 350
+#define SPECIES_SPOINK 351
+#define SPECIES_GRUMPIG 352
+#define SPECIES_PLUSLE 353
+#define SPECIES_MINUN 354
+#define SPECIES_MAWILE 355
+#define SPECIES_MEDITITE 356
+#define SPECIES_MEDICHAM 357
+#define SPECIES_SWABLU 358
+#define SPECIES_ALTARIA 359
+#define SPECIES_WYNAUT 360
+#define SPECIES_DUSKULL 361
+#define SPECIES_DUSCLOPS 362
+#define SPECIES_ROSELIA 363
+#define SPECIES_SLAKOTH 364
+#define SPECIES_VIGOROTH 365
+#define SPECIES_SLAKING 366
+#define SPECIES_GULPIN 367
+#define SPECIES_SWALOT 368
+#define SPECIES_TROPIUS 369
+#define SPECIES_WHISMUR 370
+#define SPECIES_LOUDRED 371
+#define SPECIES_EXPLOUD 372
+#define SPECIES_CLAMPERL 373
+#define SPECIES_HUNTAIL 374
+#define SPECIES_GOREBYSS 375
+#define SPECIES_ABSOL 376
+#define SPECIES_SHUPPET 377
+#define SPECIES_BANETTE 378
+#define SPECIES_SEVIPER 379
+#define SPECIES_ZANGOOSE 380
+#define SPECIES_RELICANTH 381
+#define SPECIES_ARON 382
+#define SPECIES_LAIRON 383
+#define SPECIES_AGGRON 384
+#define SPECIES_CASTFORM 385
+#define SPECIES_VOLBEAT 386
+#define SPECIES_ILLUMISE 387
+#define SPECIES_LILEEP 388
+#define SPECIES_CRADILY 389
+#define SPECIES_ANORITH 390
+#define SPECIES_ARMALDO 391
+#define SPECIES_RALTS 392
+#define SPECIES_KIRLIA 393
+#define SPECIES_GARDEVOIR 394
+#define SPECIES_BAGON 395
+#define SPECIES_SHELGON 396
+#define SPECIES_SALAMENCE 397
+#define SPECIES_BELDUM 398
+#define SPECIES_METANG 399
+#define SPECIES_METAGROSS 400
+#define SPECIES_REGIROCK 401
+#define SPECIES_REGICE 402
+#define SPECIES_REGISTEEL 403
+#define SPECIES_KYOGRE 404
+#define SPECIES_GROUDON 405
+#define SPECIES_RAYQUAZA 406
+#define SPECIES_LATIAS 407
+#define SPECIES_LATIOS 408
+#define SPECIES_JIRACHI 409
+#define SPECIES_DEOXYS 410
+#define SPECIES_CHIMECHO 411
+#define SPECIES_EGG 412
+
+#define NUM_SPECIES SPECIES_EGG
+
+#define SPECIES_UNOWN_B (NUM_SPECIES + 1)
+#define SPECIES_UNOWN_C (NUM_SPECIES + 2)
+#define SPECIES_UNOWN_D (NUM_SPECIES + 3)
+#define SPECIES_UNOWN_E (NUM_SPECIES + 4)
+#define SPECIES_UNOWN_F (NUM_SPECIES + 5)
+#define SPECIES_UNOWN_G (NUM_SPECIES + 6)
+#define SPECIES_UNOWN_H (NUM_SPECIES + 7)
+#define SPECIES_UNOWN_I (NUM_SPECIES + 8)
+#define SPECIES_UNOWN_J (NUM_SPECIES + 9)
+#define SPECIES_UNOWN_K (NUM_SPECIES + 10)
+#define SPECIES_UNOWN_L (NUM_SPECIES + 11)
+#define SPECIES_UNOWN_M (NUM_SPECIES + 12)
+#define SPECIES_UNOWN_N (NUM_SPECIES + 13)
+#define SPECIES_UNOWN_O (NUM_SPECIES + 14)
+#define SPECIES_UNOWN_P (NUM_SPECIES + 15)
+#define SPECIES_UNOWN_Q (NUM_SPECIES + 16)
+#define SPECIES_UNOWN_R (NUM_SPECIES + 17)
+#define SPECIES_UNOWN_S (NUM_SPECIES + 18)
+#define SPECIES_UNOWN_T (NUM_SPECIES + 19)
+#define SPECIES_UNOWN_U (NUM_SPECIES + 20)
+#define SPECIES_UNOWN_V (NUM_SPECIES + 21)
+#define SPECIES_UNOWN_W (NUM_SPECIES + 22)
+#define SPECIES_UNOWN_X (NUM_SPECIES + 23)
+#define SPECIES_UNOWN_Y (NUM_SPECIES + 24)
+#define SPECIES_UNOWN_Z (NUM_SPECIES + 25)
+#define SPECIES_UNOWN_EMARK (NUM_SPECIES + 26)
+#define SPECIES_UNOWN_QMARK (NUM_SPECIES + 27)
+
+#endif  // GUARD_CONSTANTS_SPECIES_H
+#ifndef GUARD_HOLD_EFFECTS_H
+#define GUARD_HOLD_EFFECTS_H
+
+#define HOLD_EFFECT_NONE            0
+#define HOLD_EFFECT_RESTORE_HP      1
+#define HOLD_EFFECT_CURE_PAR        2
+#define HOLD_EFFECT_CURE_SLP        3
+#define HOLD_EFFECT_CURE_PSN        4
+#define HOLD_EFFECT_CURE_BRN        5
+#define HOLD_EFFECT_CURE_FRZ        6
+#define HOLD_EFFECT_RESTORE_PP      7
+#define HOLD_EFFECT_CURE_CONFUSION  8
+#define HOLD_EFFECT_CURE_STATUS     9
+#define HOLD_EFFECT_CONFUSE_SPICY  10
+#define HOLD_EFFECT_CONFUSE_DRY    11
+#define HOLD_EFFECT_CONFUSE_SWEET  12
+#define HOLD_EFFECT_CONFUSE_BITTER 13
+#define HOLD_EFFECT_CONFUSE_SOUR   14
+#define HOLD_EFFECT_ATTACK_UP      15
+#define HOLD_EFFECT_DEFENSE_UP     16
+#define HOLD_EFFECT_SPEED_UP       17
+#define HOLD_EFFECT_SP_ATTACK_UP   18
+#define HOLD_EFFECT_SP_DEFENSE_UP  19
+#define HOLD_EFFECT_CRITICAL_UP    20
+#define HOLD_EFFECT_RANDOM_STAT_UP 21
+#define HOLD_EFFECT_EVASION_UP     22
+#define HOLD_EFFECT_RESTORE_STATS  23
+#define HOLD_EFFECT_MACHO_BRACE    24
+#define HOLD_EFFECT_EXP_SHARE      25
+#define HOLD_EFFECT_QUICK_CLAW     26
+#define HOLD_EFFECT_FRIENDSHIP_UP  27
+#define HOLD_EFFECT_CURE_ATTRACT   28
+#define HOLD_EFFECT_CHOICE_BAND    29
+#define HOLD_EFFECT_FLINCH         30
+#define HOLD_EFFECT_BUG_POWER      31
+#define HOLD_EFFECT_DOUBLE_PRIZE   32
+#define HOLD_EFFECT_REPEL          33
+#define HOLD_EFFECT_SOUL_DEW       34
+#define HOLD_EFFECT_DEEP_SEA_TOOTH 35
+#define HOLD_EFFECT_DEEP_SEA_SCALE 36
+#define HOLD_EFFECT_CAN_ALWAYS_RUN 37
+#define HOLD_EFFECT_PREVENT_EVOLVE 38
+#define HOLD_EFFECT_FOCUS_BAND     39
+#define HOLD_EFFECT_LUCKY_EGG      40
+#define HOLD_EFFECT_SCOPE_LENS     41
+#define HOLD_EFFECT_STEEL_POWER    42
+#define HOLD_EFFECT_LEFTOVERS      43
+#define HOLD_EFFECT_DRAGON_SCALE   44
+#define HOLD_EFFECT_LIGHT_BALL     45
+#define HOLD_EFFECT_GROUND_POWER   46
+#define HOLD_EFFECT_ROCK_POWER     47
+#define HOLD_EFFECT_GRASS_POWER    48
+#define HOLD_EFFECT_DARK_POWER     49
+#define HOLD_EFFECT_FIGHTING_POWER 50
+#define HOLD_EFFECT_ELECTRIC_POWER 51
+#define HOLD_EFFECT_WATER_POWER    52
+#define HOLD_EFFECT_FLYING_POWER   53
+#define HOLD_EFFECT_POISON_POWER   54
+#define HOLD_EFFECT_ICE_POWER      55
+#define HOLD_EFFECT_GHOST_POWER    56
+#define HOLD_EFFECT_PSYCHIC_POWER  57
+#define HOLD_EFFECT_FIRE_POWER     58
+#define HOLD_EFFECT_DRAGON_POWER   59
+#define HOLD_EFFECT_NORMAL_POWER   60
+#define HOLD_EFFECT_UP_GRADE       61
+#define HOLD_EFFECT_SHELL_BELL     62
+#define HOLD_EFFECT_LUCKY_PUNCH    63
+#define HOLD_EFFECT_METAL_POWDER   64
+#define HOLD_EFFECT_THICK_CLUB     65
+#define HOLD_EFFECT_STICK          66
+
+#endif // GUARD_HOLD_EFFECTS_H
+#ifndef GUARD_CONSTANTS_FLAGS_H
+#define GUARD_CONSTANTS_FLAGS_H
+
+
+// Temporary Flags
+// These temporary flags are are cleared every time a map is loaded. They are used
+// for things like shortening an NPCs introduction text if the player already spoke
+// to them once.
+#define TEMP_FLAGS_START 0x0
+#define FLAG_TEMP_1      (TEMP_FLAGS_START + 0x01)
+#define FLAG_TEMP_2      (TEMP_FLAGS_START + 0x02)
+#define FLAG_TEMP_3      (TEMP_FLAGS_START + 0x03)
+#define FLAG_TEMP_4      (TEMP_FLAGS_START + 0x04)
+#define FLAG_TEMP_5      (TEMP_FLAGS_START + 0x05)
+#define FLAG_TEMP_6      (TEMP_FLAGS_START + 0x06)
+#define FLAG_TEMP_7      (TEMP_FLAGS_START + 0x07)
+#define FLAG_TEMP_8      (TEMP_FLAGS_START + 0x08)
+#define FLAG_TEMP_9      (TEMP_FLAGS_START + 0x09)
+#define FLAG_TEMP_A      (TEMP_FLAGS_START + 0x0A)
+#define FLAG_TEMP_B      (TEMP_FLAGS_START + 0x0B)
+#define FLAG_TEMP_C      (TEMP_FLAGS_START + 0x0C)
+#define FLAG_TEMP_D      (TEMP_FLAGS_START + 0x0D)
+#define FLAG_TEMP_E      (TEMP_FLAGS_START + 0x0E)
+#define FLAG_TEMP_F      (TEMP_FLAGS_START + 0x0F)
+#define FLAG_TEMP_10     (TEMP_FLAGS_START + 0x10)
+
+// Used for obstacles (e.g. cut trees and rock smash rocks)
+#define FLAG_TEMP_11     (TEMP_FLAGS_START + 0x11)
+#define FLAG_TEMP_12     (TEMP_FLAGS_START + 0x12)
+#define FLAG_TEMP_13     (TEMP_FLAGS_START + 0x13)
+#define FLAG_TEMP_14     (TEMP_FLAGS_START + 0x14)
+#define FLAG_TEMP_15     (TEMP_FLAGS_START + 0x15)
+#define FLAG_TEMP_16     (TEMP_FLAGS_START + 0x16)
+#define FLAG_TEMP_17     (TEMP_FLAGS_START + 0x17)
+#define FLAG_TEMP_18     (TEMP_FLAGS_START + 0x18)
+#define FLAG_TEMP_19     (TEMP_FLAGS_START + 0x19)
+#define FLAG_TEMP_1A     (TEMP_FLAGS_START + 0x1A)
+#define FLAG_TEMP_1B     (TEMP_FLAGS_START + 0x1B)
+#define FLAG_TEMP_1C     (TEMP_FLAGS_START + 0x1C)
+#define FLAG_TEMP_1D     (TEMP_FLAGS_START + 0x1D)
+#define FLAG_TEMP_1E     (TEMP_FLAGS_START + 0x1E)
+#define FLAG_TEMP_1F     (TEMP_FLAGS_START + 0x1F)
+#define TEMP_FLAGS_END   FLAG_TEMP_1F
+
+#define FLAG_0x020               0x020
+#define FLAG_0x021               0x021
+#define FLAG_0x022               0x022
+#define FLAG_0x023               0x023
+#define FLAG_0x024               0x024
+#define FLAG_0x025               0x025
+#define FLAG_0x026               0x026
+#define FLAG_0x027               0x027
+
+// Hide/show flags
+#define FLAG_HIDE_BULBASAUR_BALL                           0x028
+#define FLAG_HIDE_SQUIRTLE_BALL                            0x029
+#define FLAG_HIDE_CHARMANDER_BALL                          0x02A
+#define FLAG_HIDE_OAK_IN_HIS_LAB                           0x02B
+#define FLAG_HIDE_OAK_IN_PALLET_TOWN                       0x02C
+#define FLAG_HIDE_RIVAL_IN_LAB                             0x02D
+#define FLAG_HIDE_PEWTER_CITY_GYM_GUIDE                    0x02E
+#define FLAG_HIDE_DOME_FOSSIL                              0x02F
+#define FLAG_HIDE_HELIX_FOSSIL                             0x030
+#define FLAG_HIDE_NUGGET_BRIDGE_ROCKET                     0x031
+#define FLAG_HIDE_BILL_CLEFAIRY                            0x032
+#define FLAG_HIDE_BILL_HUMAN_SEA_COTTAGE                   0x033
+#define FLAG_HIDE_TOWER_FUJI                               0x034
+#define FLAG_HIDE_POKEHOUSE_FUJI                           0x035
+#define FLAG_HIDE_LIFT_KEY                                 0x036
+#define FLAG_HIDE_SILPH_SCOPE                              0x037
+#define FLAG_HIDE_HIDEOUT_GIOVANNI                         0x038
+#define FLAG_HIDE_TOWN_MAP                                 0x039
+#define FLAG_HIDE_POKEDEX                                  0x03A
+#define FLAG_HIDE_CERULEAN_ROCKET                          0x03B
+#define FLAG_HIDE_CERULEAN_RIVAL                           0x03C
+#define FLAG_HIDE_SS_ANNE_RIVAL                            0x03D
+#define FLAG_HIDE_SAFFRON_ROCKETS                          0x03E
+#define FLAG_HIDE_SAFFRON_CIVILIANS                        0x03F
+#define FLAG_HIDE_SEAFOAM_1F_BOULDER_1                     0x040
+#define FLAG_HIDE_SEAFOAM_1F_BOULDER_2                     0x041
+#define FLAG_HIDE_SEAFOAM_B1F_BOULDER_1                    0x042
+#define FLAG_HIDE_SEAFOAM_B1F_BOULDER_2                    0x043
+#define FLAG_HIDE_SEAFOAM_B2F_BOULDER_1                    0x044
+#define FLAG_HIDE_SEAFOAM_B2F_BOULDER_2                    0x045
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_1                    0x046
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_2                    0x047
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_3                    0x048
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_4                    0x049
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_5                    0x04A
+#define FLAG_HIDE_SEAFOAM_B3F_BOULDER_6                    0x04B
+#define FLAG_HIDE_SEAFOAM_B4F_BOULDER_1                    0x04C
+#define FLAG_HIDE_SEAFOAM_B4F_BOULDER_2                    0x04D
+#define FLAG_HIDE_SILPH_RIVAL                              0x04E
+#define FLAG_HIDE_ROUTE_22_RIVAL                           0x04F
+#define FLAG_HIDE_PEWTER_MUSEUM_GUIDE                      0x050
+#define FLAG_HIDE_TOWER_RIVAL                              0x051
+#define FLAG_HIDE_MOLTRES                                  0x052
+#define FLAG_HIDE_SILPH_ROCKETS                            0x053
+#define FLAG_HIDE_ROUTE_12_SNORLAX                         0x054
+#define FLAG_HIDE_VIRIDIAN_GIOVANNI                        0x055
+#define FLAG_HIDE_OLD_AMBER                                0x056
+#define FLAG_HIDE_EEVEE_BALL                               0x057
+#define FLAG_HIDE_VICTORY_ROAD_2F_BOULDER                  0x058
+#define FLAG_HIDE_VICTORY_ROAD_3F_BOULDER                  0x059
+#define FLAG_HIDE_OAK_IN_CHAMP_ROOM                        0x05A
+#define FLAG_HIDE_GAME_CORNER_ROCKET                       0x05B
+#define FLAG_HIDE_CERULEAN_CAVE_GUARD                      0x05C
+#define FLAG_HIDE_ZAPDOS                                   0x05D
+#define FLAG_HIDE_TOWER_ROCKET_1                           0x05E
+#define FLAG_HIDE_CELADON_ROCKETS                          0x05F
+#define FLAG_HIDE_DOJO_HITMONLEE_BALL                      0x060
+#define FLAG_HIDE_DOJO_HITMONCHAN_BALL                     0x061
+#define FLAG_HIDE_CINNABAR_BILL                            0x062
+#define FLAG_HIDE_UNION_ROOM_PLAYER_1                      0x063
+#define FLAG_HIDE_UNION_ROOM_PLAYER_2                      0x064
+#define FLAG_HIDE_UNION_ROOM_PLAYER_3                      0x065
+#define FLAG_HIDE_UNION_ROOM_PLAYER_4                      0x066
+#define FLAG_HIDE_UNION_ROOM_PLAYER_5                      0x067
+#define FLAG_HIDE_UNION_ROOM_PLAYER_6                      0x068
+#define FLAG_HIDE_UNION_ROOM_PLAYER_7                      0x069
+#define FLAG_HIDE_UNION_ROOM_PLAYER_8                      0x06A
+#define FLAG_HIDE_CINNABAR_SEAGALLOP                       0x06B
+#define FLAG_HIDE_SAFFRON_FAN_CLUB_BLACK_BELT               0x06C
+#define FLAG_HIDE_SAFFRON_FAN_CLUB_ROCKER                  0x06D
+#define FLAG_HIDE_SAFFRON_FAN_CLUB_WOMAN                   0x06E
+#define FLAG_HIDE_SAFFRON_FAN_CLUB_BEAUTY                  0x06F
+#define FLAG_HIDE_MG_DELIVERYMEN                           0x070
+#define FLAG_HIDE_ONE_ISLAND_BILL                          0x071
+#define FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL               0x072
+#define FLAG_HIDE_ONE_ISLAND_POKECENTER_CELIO              0x073
+#define FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER             0x074
+#define FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE          0x075
+#define FLAG_HIDE_LOSTELLE_IN_HER_HOME                     0x076
+#define FLAG_0x077                                         0x077
+#define FLAG_0x078                                         0x078
+#define FLAG_HIDE_THREE_ISLAND_BIKERS                      0x079
+#define FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST                 0x07A
+#define FLAG_HIDE_TWO_ISLAND_WOMAN                         0x07B
+#define FLAG_HIDE_TWO_ISLAND_BEAUTY                        0x07C
+#define FLAG_HIDE_TWO_ISLAND_POKE_MANIAC                   0x07D
+#define FLAG_HIDE_THREE_ISLAND_ANTIBIKERS                  0x07E
+#define FLAG_0x07F                                         0x07F
+#define FLAG_HIDE_ROUTE_16_SNORLAX                         0x080
+#define FLAG_HIDE_MEWTWO                                   0x081
+#define FLAG_HIDE_ARTICUNO                                 0x082
+#define FLAG_HIDE_TOWER_ROCKET_2                           0x083
+#define FLAG_HIDE_TOWER_ROCKET_3                           0x084
+#define FLAG_HIDE_POWER_PLANT_ELECTRODE_1                  0x085
+#define FLAG_HIDE_POWER_PLANT_ELECTRODE_2                  0x086
+#define FLAG_HIDE_SS_ANNE                                  0x087
+#define FLAG_HIDE_FIVE_ISLAND_ROCKETS                      0x088
+#define FLAG_HIDE_MT_EMBER_EXTERIOR_ROCKETS                0x089
+#define FLAG_HIDE_RUBY                                     0x08A
+#define FLAG_HIDE_ICEFALL_CAVE_LORELEI                     0x08B
+#define FLAG_HIDE_LORELEI_IN_HER_HOUSE                     0x08C
+#define FLAG_HIDE_ICEFALL_CAVE_ROCKETS                     0x08D
+#define FLAG_HIDE_RUIN_VALLEY_SCIENTIST                    0x08E
+#define FLAG_HIDE_SAPPHIRE                                 0x08F
+#define FLAG_HIDE_DOTTED_HOLE_SCIENTIST                    0x090
+#define FLAG_HIDE_THREE_ISLAND_LONE_BIKER                  0x091
+#define FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY            0x092
+#define FLAG_HIDE_LOST_CAVE_SELPHY                         0x093
+#define FLAG_HIDE_RESORT_GORGEOUS_SELPHY                   0x094
+#define FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY            0x095
+#define FLAG_HIDE_SELPHYS_BUTLER                           0x096
+#define FLAG_HIDE_FOUR_ISLAND_RIVAL                        0x097
+#define FLAG_HIDE_SIX_ISLAND_POKECENTER_RIVAL              0x098
+#define FLAG_HIDE_DEOXYS                                   0x099
+#define FLAG_HIDE_BIRTH_ISLAND_METEORITE                   0x09A
+#define FLAG_HIDE_LUGIA                                    0x09B
+#define FLAG_HIDE_HO_OH                                    0x09C
+#define FLAG_HIDE_POSTGAME_GOSSIPERS                       0x09D
+#define FLAG_HIDE_FAME_CHECKER_ERIKA_JOURNALS              0x09E
+#define FLAG_HIDE_FAME_CHECKER_KOGA_JOURNAL                0x09F
+#define FLAG_HIDE_FAME_CHECKER_LT_SURGE_JOURNAL            0x0A0
+#define FLAG_HIDE_VERMILION_CITY_OAKS_AIDE                 0x0A1
+#define FLAG_HIDE_CINNABAR_POKECENTER_BILL                 0x0A2
+#define FLAG_HIDE_CREDITS_RIVAL                            0x0A3
+#define FLAG_HIDE_CREDITS_OAK                              0x0A4
+#define FLAG_HIDE_LORELEI_HOUSE_MEOWTH_DOLL                0x0A5
+#define FLAG_HIDE_LORELEI_HOUSE_CHANSEY_DOLL               0x0A6
+#define FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_F_DOLL            0x0A7
+#define FLAG_HIDE_LORELEI_HOUSE_JIGGLYPUFF_DOLL            0x0A8
+#define FLAG_HIDE_LORELEIS_HOUSE_NIDORAN_M_DOLL            0x0A9
+#define FLAG_HIDE_LORELEIS_HOUSE_FEAROW_DOLL               0x0AA
+#define FLAG_HIDE_LORELEIS_HOUSE_PIDGEOT_DOLL              0x0AB
+#define FLAG_HIDE_LORELEIS_HOUSE_LAPRAS_DOLL               0x0AC
+#define FLAG_HIDE_MISC_KANTO_ROCKETS                       0x0AD
+#define FLAG_HIDE_SAFFRON_CITY_POKECENTER_SABRINA_JOURNALS 0x0AE
+
+// Unused?
+#define FLAG_0x0AF               0x0AF
+#define FLAG_0x0B0               0x0B0
+#define FLAG_0x0B1               0x0B1
+#define FLAG_0x0B2               0x0B2
+#define FLAG_0x0B3               0x0B3
+#define FLAG_0x0B4               0x0B4
+#define FLAG_0x0B5               0x0B5
+#define FLAG_0x0B6               0x0B6
+#define FLAG_0x0B7               0x0B7
+#define FLAG_0x0B8               0x0B8
+#define FLAG_0x0B9               0x0B9
+#define FLAG_0x0BA               0x0BA
+#define FLAG_0x0BB               0x0BB
+#define FLAG_0x0BC               0x0BC
+#define FLAG_0x0BD               0x0BD
+#define FLAG_0x0BE               0x0BE
+#define FLAG_0x0BF               0x0BF
+#define FLAG_0x0C0               0x0C0
+#define FLAG_0x0C1               0x0C1
+#define FLAG_0x0C2               0x0C2
+#define FLAG_0x0C3               0x0C3
+#define FLAG_0x0C4               0x0C4
+#define FLAG_0x0C5               0x0C5
+#define FLAG_0x0C6               0x0C6
+#define FLAG_0x0C7               0x0C7
+#define FLAG_0x0C8               0x0C8
+#define FLAG_0x0C9               0x0C9
+#define FLAG_0x0CA               0x0CA
+#define FLAG_0x0CB               0x0CB
+#define FLAG_0x0CC               0x0CC
+#define FLAG_0x0CD               0x0CD
+#define FLAG_0x0CE               0x0CE
+#define FLAG_0x0CF               0x0CF
+#define FLAG_0x0D0               0x0D0
+#define FLAG_0x0D1               0x0D1
+#define FLAG_0x0D2               0x0D2
+#define FLAG_0x0D3               0x0D3
+#define FLAG_0x0D4               0x0D4
+#define FLAG_0x0D5               0x0D5
+#define FLAG_0x0D6               0x0D6
+#define FLAG_0x0D7               0x0D7
+#define FLAG_0x0D8               0x0D8
+#define FLAG_0x0D9               0x0D9
+#define FLAG_0x0DA               0x0DA
+#define FLAG_0x0DB               0x0DB
+#define FLAG_0x0DC               0x0DC
+#define FLAG_0x0DD               0x0DD
+#define FLAG_0x0DE               0x0DE
+#define FLAG_0x0DF               0x0DF
+#define FLAG_0x0E0               0x0E0
+#define FLAG_0x0E1               0x0E1
+#define FLAG_0x0E2               0x0E2
+#define FLAG_0x0E3               0x0E3
+#define FLAG_0x0E4               0x0E4
+#define FLAG_0x0E5               0x0E5
+#define FLAG_0x0E6               0x0E6
+#define FLAG_0x0E7               0x0E7
+#define FLAG_0x0E8               0x0E8
+#define FLAG_0x0E9               0x0E9
+#define FLAG_0x0EA               0x0EA
+#define FLAG_0x0EB               0x0EB
+#define FLAG_0x0EC               0x0EC
+#define FLAG_0x0ED               0x0ED
+#define FLAG_0x0EE               0x0EE
+#define FLAG_0x0EF               0x0EF
+#define FLAG_0x0F0               0x0F0
+#define FLAG_0x0F1               0x0F1
+#define FLAG_0x0F2               0x0F2
+#define FLAG_0x0F3               0x0F3
+#define FLAG_0x0F4               0x0F4
+#define FLAG_0x0F5               0x0F5
+#define FLAG_0x0F6               0x0F6
+#define FLAG_0x0F7               0x0F7
+#define FLAG_0x0F8               0x0F8
+#define FLAG_0x0F9               0x0F9
+#define FLAG_0x0FA               0x0FA
+#define FLAG_0x0FB               0x0FB
+#define FLAG_0x0FC               0x0FC
+#define FLAG_0x0FD               0x0FD
+#define FLAG_0x0FE               0x0FE
+#define FLAG_0x0FF               0x0FF
+#define FLAG_0x100               0x100
+#define FLAG_0x101               0x101
+#define FLAG_0x102               0x102
+#define FLAG_0x103               0x103
+#define FLAG_0x104               0x104
+#define FLAG_0x105               0x105
+#define FLAG_0x106               0x106
+#define FLAG_0x107               0x107
+#define FLAG_0x108               0x108
+#define FLAG_0x109               0x109
+#define FLAG_0x10A               0x10A
+#define FLAG_0x10B               0x10B
+#define FLAG_0x10C               0x10C
+#define FLAG_0x10D               0x10D
+#define FLAG_0x10E               0x10E
+#define FLAG_0x10F               0x10F
+#define FLAG_0x110               0x110
+#define FLAG_0x111               0x111
+#define FLAG_0x112               0x112
+#define FLAG_0x113               0x113
+#define FLAG_0x114               0x114
+#define FLAG_0x115               0x115
+#define FLAG_0x116               0x116
+#define FLAG_0x117               0x117
+#define FLAG_0x118               0x118
+#define FLAG_0x119               0x119
+#define FLAG_0x11A               0x11A
+#define FLAG_0x11B               0x11B
+#define FLAG_0x11C               0x11C
+#define FLAG_0x11D               0x11D
+#define FLAG_0x11E               0x11E
+#define FLAG_0x11F               0x11F
+#define FLAG_0x120               0x120
+#define FLAG_0x121               0x121
+#define FLAG_0x122               0x122
+#define FLAG_0x123               0x123
+#define FLAG_0x124               0x124
+#define FLAG_0x125               0x125
+#define FLAG_0x126               0x126
+#define FLAG_0x127               0x127
+#define FLAG_0x128               0x128
+#define FLAG_0x129               0x129
+#define FLAG_0x12A               0x12A
+#define FLAG_0x12B               0x12B
+#define FLAG_0x12C               0x12C
+#define FLAG_0x12D               0x12D
+#define FLAG_0x12E               0x12E
+#define FLAG_0x12F               0x12F
+#define FLAG_0x130               0x130
+#define FLAG_0x131               0x131
+#define FLAG_0x132               0x132
+#define FLAG_0x133               0x133
+#define FLAG_0x134               0x134
+#define FLAG_0x135               0x135
+#define FLAG_0x136               0x136
+#define FLAG_0x137               0x137
+#define FLAG_0x138               0x138
+#define FLAG_0x139               0x139
+#define FLAG_0x13A               0x13A
+#define FLAG_0x13B               0x13B
+#define FLAG_0x13C               0x13C
+#define FLAG_0x13D               0x13D
+#define FLAG_0x13E               0x13E
+#define FLAG_0x13F               0x13F
+#define FLAG_0x140               0x140
+#define FLAG_0x141               0x141
+#define FLAG_0x142               0x142
+#define FLAG_0x143               0x143
+#define FLAG_0x144               0x144
+#define FLAG_0x145               0x145
+#define FLAG_0x146               0x146
+#define FLAG_0x147               0x147
+#define FLAG_0x148               0x148
+#define FLAG_0x149               0x149
+#define FLAG_0x14A               0x14A
+#define FLAG_0x14B               0x14B
+#define FLAG_0x14C               0x14C
+#define FLAG_0x14D               0x14D
+#define FLAG_0x14E               0x14E
+#define FLAG_0x14F               0x14F
+#define FLAG_0x150               0x150
+#define FLAG_0x151               0x151
+#define FLAG_0x152               0x152
+#define FLAG_0x153               0x153
+
+// Item ball hide/show
+#define FLAG_HIDE_ROUTE2_ETHER                                  0x154
+#define FLAG_HIDE_ROUTE2_PARALYZE_HEAL                          0x155
+#define FLAG_HIDE_VIRIDIAN_FOREST_POKE_BALL                     0x156
+#define FLAG_HIDE_VIRIDIAN_FOREST_ANTIDOTE                      0x157
+#define FLAG_HIDE_VIRIDIAN_FOREST_POTION                        0x158
+#define FLAG_HIDE_MT_MOON_1F_PARALYZE_HEAL                      0x159
+#define FLAG_HIDE_MT_MOON_1F_TM09                               0x15A
+#define FLAG_HIDE_MT_MOON_1F_POTION                             0x15B
+#define FLAG_HIDE_MT_MOON_1F_RARE_CANDY                         0x15C
+#define FLAG_HIDE_MT_MOON_1F_ESCAPE_ROPE                        0x15D
+#define FLAG_HIDE_MT_MOON_1F_MOON_STONE                         0x15E
+#define FLAG_HIDE_MT_MOON_B2F_STAR_PIECE                        0x15F
+#define FLAG_HIDE_MT_MOON_B2F_TM46                              0x160
+#define FLAG_HIDE_ROUTE4_TM05                                   0x161
+#define FLAG_HIDE_ROUTE24_TM45                                  0x162
+#define FLAG_HIDE_ROUTE25_TM43                                  0x163
+#define FLAG_HIDE_SSANNE_1F_ROOM2_TM31                          0x164
+#define FLAG_HIDE_SSANNE_2F_ROOM2_STARDUST                      0x165
+#define FLAG_HIDE_SSANNE_2F_ROOM4_X_ATTACK                      0x166
+#define FLAG_HIDE_SSANNE_B1F_ROOM2_TM44                         0x167
+#define FLAG_HIDE_SSANNE_B1F_ROOM3_ETHER                        0x168
+#define FLAG_HIDE_SSANNE_B1F_ROOM5_SUPER_POTION                 0x169
+#define FLAG_HIDE_SSANNE_KITCHEN_GREAT_BALL                     0x16A
+#define FLAG_HIDE_ROUTE9_TM40                                   0x16B
+#define FLAG_HIDE_ROCKET_HIDEOUT_B1F_ESCAPE_ROPE                0x16C
+#define FLAG_HIDE_ROCKET_HIDEOUT_B1F_HYPER_POTION               0x16D
+#define FLAG_HIDE_ROCKET_HIDEOUT_B2F_X_SPEED                    0x16E
+#define FLAG_HIDE_ROCKET_HIDEOUT_B2F_MOON_STONE                 0x16F
+#define FLAG_HIDE_ROCKET_HIDEOUT_B2F_TM12                       0x170
+#define FLAG_HIDE_ROCKET_HIDEOUT_B2F_SUPER_POTION               0x171
+#define FLAG_HIDE_ROCKET_HIDEOUT_B3F_RARE_CANDY                 0x172
+#define FLAG_HIDE_ROCKET_HIDEOUT_B3F_TM21                       0x173
+#define FLAG_HIDE_ROCKET_HIDEOUT_B4F_TM49                       0x174
+#define FLAG_HIDE_ROCKET_HIDEOUT_B4F_MAX_ETHER                  0x175
+#define FLAG_HIDE_ROCKET_HIDEOUT_B4F_CALCIUM                    0x176
+#define FLAG_HIDE_POKEMON_TOWER_3F_ESCAPE_ROPE                  0x177
+#define FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR                       0x178
+#define FLAG_HIDE_POKEMON_TOWER_4F_AWAKENING                    0x179
+#define FLAG_HIDE_POKEMON_TOWER_4F_GREAT_BALL                   0x17A
+#define FLAG_HIDE_POKEMON_TOWER_5F_NUGGET                       0x17B
+#define FLAG_HIDE_POKEMON_TOWER_6F_RARE_CANDY                   0x17C
+#define FLAG_HIDE_POKEMON_TOWER_6F_X_ACCURACY                   0x17D
+#define FLAG_HIDE_ROUTE12_TM48                                  0x17E
+#define FLAG_HIDE_ROUTE12_IRON                                  0x17F
+#define FLAG_HIDE_ROUTE15_TM18                                  0x180
+#define FLAG_HIDE_SAFARI_ZONE_CENTER_NUGGET                     0x181
+#define FLAG_HIDE_SAFARI_ZONE_EAST_MAX_POTION                   0x182
+#define FLAG_HIDE_SAFARI_ZONE_EAST_FULL_RESTORE                 0x183
+#define FLAG_HIDE_SAFARI_ZONE_EAST_TM11                         0x184
+#define FLAG_HIDE_SAFARI_ZONE_EAST_LEAF_STONE                   0x185
+#define FLAG_HIDE_SAFARI_ZONE_NORTH_PROTEIN                     0x186
+#define FLAG_HIDE_SAFARI_ZONE_NORTH_TM47                        0x187
+#define FLAG_HIDE_SAFARI_ZONE_WEST_TM32                         0x188
+#define FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH                   0x189
+#define FLAG_HIDE_SAFARI_ZONE_WEST_MAX_POTION                   0x18A
+#define FLAG_HIDE_SAFARI_ZONE_WEST_MAX_REVIVE                   0x18B
+#define FLAG_HIDE_SILPH_CO_3F_HYPER_POTION                      0x18C
+#define FLAG_HIDE_SILPH_CO_4F_MAX_REVIVE                        0x18D
+#define FLAG_HIDE_SILPH_CO_4F_ESCAPE_ROPE                       0x18E
+#define FLAG_HIDE_SILPH_CO_4F_FULL_HEAL                         0x18F
+#define FLAG_HIDE_SILPH_CO_5F_PROTEIN                           0x190
+#define FLAG_HIDE_SILPH_CO_5F_TM01                              0x191
+#define FLAG_HIDE_SILPH_CO_5F_CARD_KEY                          0x192
+#define FLAG_HIDE_SILPH_CO_6F_HP_UP                             0x193
+#define FLAG_HIDE_SILPH_CO_6F_X_SPECIAL                         0x194
+#define FLAG_HIDE_SILPH_CO_7F_CALCIUM                           0x195
+#define FLAG_HIDE_SILPH_CO_7F_TM08                              0x196
+#define FLAG_HIDE_SILPH_CO_10F_CARBOS                           0x197
+#define FLAG_HIDE_SILPH_CO_10F_ULTRA_BALL                       0x198
+#define FLAG_HIDE_SILPH_CO_10F_RARE_CANDY                       0x199
+#define FLAG_HIDE_POWER_PLANT_MAX_POTION                        0x19A
+#define FLAG_HIDE_POWER_PLANT_TM17                              0x19B
+#define FLAG_HIDE_POWER_PLANT_TM25                              0x19C
+#define FLAG_HIDE_POWER_PLANT_THUNDER_STONE                     0x19D
+#define FLAG_HIDE_POWER_PLANT_ELIXIR                            0x19E
+#define FLAG_HIDE_POKEMON_MANSION_1F_CARBOS                     0x19F
+#define FLAG_HIDE_POKEMON_MANSION_1F_ESCAPE_ROPE                0x1A0
+#define FLAG_HIDE_POKEMON_MANSION_2F_CALCIUM                    0x1A1
+#define FLAG_HIDE_POKEMON_MANSION_3F_MAX_POTION                 0x1A2
+#define FLAG_HIDE_POKEMON_MANSION_3F_IRON                       0x1A3
+#define FLAG_HIDE_POKEMON_MANSION_B1F_TM14                      0x1A4
+#define FLAG_HIDE_POKEMON_MANSION_B1F_FULL_RESTORE              0x1A5
+#define FLAG_0x1A6                                              0x1A6
+#define FLAG_HIDE_POKEMON_MANSION_B1F_TM22                      0x1A7
+#define FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY                0x1A8
+#define FLAG_HIDE_VICTORY_ROAD_1F_RARE_CANDY                    0x1A9
+#define FLAG_HIDE_VICTORY_ROAD_1F_TM02                          0x1AA
+#define FLAG_HIDE_VICTORY_ROAD_2F_GUARD_SPEC                    0x1AB
+#define FLAG_HIDE_VICTORY_ROAD_2F_TM07                          0x1AC
+#define FLAG_HIDE_VICTORY_ROAD_2F_FULL_HEAL                     0x1AD
+#define FLAG_HIDE_VICTORY_ROAD_2F_TM37                          0x1AE
+#define FLAG_HIDE_VICTORY_ROAD_3F_MAX_REVIVE                    0x1AF
+#define FLAG_HIDE_VICTORY_ROAD_3F_TM50                          0x1B0
+#define FLAG_HIDE_CERULEAN_CAVE_1F_MAX_ELIXIR                   0x1B1
+#define FLAG_HIDE_CERULEAN_CAVE_1F_NUGGET                       0x1B2
+#define FLAG_HIDE_CERULEAN_CAVE_1F_FULL_RESTORE                 0x1B3
+#define FLAG_HIDE_CERULEAN_CAVE_2F_FULL_RESTORE                 0x1B4
+#define FLAG_HIDE_CERULEAN_CAVE_2F_PP_UP                        0x1B5
+#define FLAG_HIDE_CERULEAN_CAVE_2F_ULTRA_BALL                   0x1B6
+#define FLAG_HIDE_CERULEAN_CAVE_B1F_MAX_REVIVE                  0x1B7
+#define FLAG_HIDE_CERULEAN_CAVE_B1F_ULTRA_BALL                  0x1B8
+#define FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY         0x1B9
+#define FLAG_HIDE_TWO_ISLAND_REVIVE                             0x1BA
+#define FLAG_HIDE_THREE_ISLAND_ZINC                             0x1BB
+#define FLAG_0x1BC                                              0x1BC
+#define FLAG_0x1BD                                              0x1BD
+#define FLAG_HIDE_VIRIDIAN_FOREST_POTION_2                      0x1BE
+#define FLAG_HIDE_MT_MOON_B2F_REVIVE                            0x1BF
+#define FLAG_HIDE_MT_MOON_B2F_ANTIDOTE                          0x1C0
+#define FLAG_HIDE_ROUTE11_X_DEFEND                              0x1C1
+#define FLAG_HIDE_ROUTE9_BURN_HEAL                              0x1C2
+#define FLAG_HIDE_ROCK_TUNNEL_1F_REPEL                          0x1C3
+#define FLAG_HIDE_ROCK_TUNNEL_1F_PEARL                          0x1C4
+#define FLAG_HIDE_ROCK_TUNNEL_1F_ESCAPE_ROPE                    0x1C5
+#define FLAG_HIDE_ROCK_TUNNEL_B1F_REVIVE                        0x1C6
+#define FLAG_HIDE_ROCK_TUNNEL_B1F_MAX_ETHER                     0x1C7
+#define FLAG_HIDE_SILPH_CO_8F_IRON                              0x1C8
+#define FLAG_HIDE_SILPH_CO_11F_ZINC                             0x1C9
+#define FLAG_HIDE_POKEMON_MANSION_1F_PROTEIN                    0x1CA
+#define FLAG_HIDE_POKEMON_MANSION_2F_ZINC                       0x1CB
+#define FLAG_HIDE_POKEMON_MANSION_2F_HP_UP                      0x1CC
+#define FLAG_HIDE_VIRIDIAN_CITY_POTION                          0x1CD
+#define FLAG_HIDE_ROUTE11_GREAT_BALL                            0x1CE
+#define FLAG_HIDE_ROUTE11_AWAKENING                             0x1CF
+#define FLAG_HIDE_POKEMON_TOWER_5F_CLEANSE_TAG                  0x1D0
+#define FLAG_HIDE_CELADON_CITY_ETHER                            0x1D1
+#define FLAG_HIDE_ROCKET_HIDEOUT_B3F_BLACK_GLASSES              0x1D2
+#define FLAG_HIDE_SAFARI_ZONE_NORTH_QUICK_CLAW                  0x1D3
+#define FLAG_HIDE_SEAFOAM_ISLANDS_1F_ICE_HEAL                   0x1D4
+#define FLAG_HIDE_SEAFOAM_ISLANDS_B1F_WATER_STONE               0x1D5
+#define FLAG_HIDE_SEAFOAM_ISLANDS_B1F_REVIVE                    0x1D6
+#define FLAG_HIDE_SEAFOAM_ISLANDS_B2F_BIG_PEARL                 0x1D7
+#define FLAG_HIDE_SEAFOAM_ISLANDS_B4F_ULTRA_BALL                0x1D8
+#define FLAG_HIDE_FOUR_ISLAND_STAR_PIECE                        0x1D9
+#define FLAG_HIDE_FOUR_ISLAND_STARDUST                          0x1DA
+#define FLAG_HIDE_ONE_ISLAND_KINDLE_ROAD_ETHER                  0x1DB
+#define FLAG_HIDE_ONE_ISLAND_KINDLE_ROAD_MAX_REPEL              0x1DC
+#define FLAG_HIDE_ONE_ISLAND_KINDLE_ROAD_CARBOS                 0x1DD
+#define FLAG_HIDE_FIVE_ISLAND_MEADOW_MAX_POTION                 0x1DE
+#define FLAG_HIDE_FIVE_ISLAND_MEADOW_PP_UP                      0x1DF
+#define FLAG_HIDE_FIVE_ISLAND_MEMORIAL_PILLAR_METAL_COAT        0x1E0
+#define FLAG_HIDE_SIX_ISLAND_OUTCAST_ISLAND_PP_UP               0x1E1
+#define FLAG_HIDE_SIX_ISLAND_WATER_PATH_ELIXIR                  0x1E2
+#define FLAG_HIDE_SIX_ISLAND_WATER_PATH_DRAGON_SCALE            0x1E3
+#define FLAG_HIDE_SIX_ISLAND_RUIN_VALLEY_FULL_RESTORE           0x1E4
+#define FLAG_HIDE_SIX_ISLAND_RUIN_VALLEY_HP_UP                  0x1E5
+#define FLAG_HIDE_SIX_ISLAND_RUIN_VALLEY_SUN_STONE              0x1E6
+#define FLAG_HIDE_SEVEN_ISLAND_SEVAULT_CANYON_KINGS_ROCK        0x1E7
+#define FLAG_HIDE_SEVEN_ISLAND_SEVAULT_CANYON_MAX_ELIXIR        0x1E8
+#define FLAG_HIDE_SEVEN_ISLAND_SEVAULT_CANYON_NUGGET            0x1E9
+#define FLAG_HIDE_THREE_ISLAND_BERRY_FOREST_MAX_ETHER           0x1EA
+#define FLAG_HIDE_THREE_ISLAND_BERRY_FOREST_FULL_HEAL           0x1EB
+#define FLAG_HIDE_THREE_ISLAND_BERRY_FOREST_MAX_ELIXIR          0x1EC
+#define FLAG_HIDE_MT_EMBER_EXTERIOR_ULTRA_BALL                  0x1ED
+#define FLAG_HIDE_MT_EMBER_EXTERIOR_FIRE_STONE                  0x1EE
+#define FLAG_HIDE_MT_EMBER_EXTERIOR_DIRE_HIT                    0x1EF
+#define FLAG_HIDE_FOUR_ISLAND_ICEFALL_CAVE_1F_ULTRA_BALL        0x1F0
+#define FLAG_HIDE_FOUR_ISLAND_ICEFALL_CAVE_1F_HM07              0x1F1
+#define FLAG_HIDE_FOUR_ISLAND_ICEFALL_CAVE_B1F_FULL_RESTORE     0x1F2
+#define FLAG_HIDE_FOUR_ISLAND_ICEFALL_CAVE_B1F_NEVER_MELT_ICE   0x1F3
+#define FLAG_HIDE_FIVE_ISLAND_ROCKET_WAREHOUSE_BIG_PEARL        0x1F4
+#define FLAG_HIDE_FIVE_ISLAND_ROCKET_WAREHOUSE_TM36             0x1F5
+#define FLAG_HIDE_FIVE_ISLAND_ROCKET_WAREHOUSE_PEARL            0x1F6
+#define FLAG_HIDE_FIVE_ISLAND_ROCKET_WAREHOUSE_UP_GRADE         0x1F7
+#define FLAG_HIDE_FIVE_ISLAND_LOST_CAVE_ROOM10_SILK_SCARF       0x1F8
+#define FLAG_HIDE_FIVE_ISLAND_LOST_CAVE_ROOM11_LAX_INCENSE      0x1F9
+#define FLAG_HIDE_FIVE_ISLAND_LOST_CAVE_ROOM12_SEA_INCENSE      0x1FA
+#define FLAG_HIDE_FIVE_ISLAND_LOST_CAVE_ROOM13_MAX_REVIVE       0x1FB
+#define FLAG_HIDE_FIVE_ISLAND_LOST_CAVE_ROOM14_RARE_CANDY       0x1FC
+#define FLAG_HIDE_SEVEN_ISLAND_SEVAULT_CANYON_HOUSE_LUCKY_PUNCH 0x1FD
+#define FLAG_HIDE_SILPH_CO_4F_TM41                              0x1FE
+
+// Unused?
+#define FLAG_0x1FF               0x1FF
+#define FLAG_0x200               0x200
+#define FLAG_0x201               0x201
+#define FLAG_0x202               0x202
+#define FLAG_0x203               0x203
+#define FLAG_0x204               0x204
+#define FLAG_0x205               0x205
+#define FLAG_0x206               0x206
+#define FLAG_0x207               0x207
+#define FLAG_0x208               0x208
+#define FLAG_0x209               0x209
+#define FLAG_0x20A               0x20A
+#define FLAG_0x20B               0x20B
+#define FLAG_0x20C               0x20C
+#define FLAG_0x20D               0x20D
+#define FLAG_0x20E               0x20E
+#define FLAG_0x20F               0x20F
+#define FLAG_0x210               0x210
+#define FLAG_0x211               0x211
+#define FLAG_0x212               0x212
+#define FLAG_0x213               0x213
+#define FLAG_0x214               0x214
+#define FLAG_0x215               0x215
+#define FLAG_0x216               0x216
+#define FLAG_0x217               0x217
+#define FLAG_0x218               0x218
+#define FLAG_0x219               0x219
+#define FLAG_0x21A               0x21A
+#define FLAG_0x21B               0x21B
+#define FLAG_0x21C               0x21C
+#define FLAG_0x21D               0x21D
+#define FLAG_0x21E               0x21E
+#define FLAG_0x21F               0x21F
+#define FLAG_0x220               0x220
+#define FLAG_0x221               0x221
+#define FLAG_0x222               0x222
+#define FLAG_0x223               0x223
+#define FLAG_0x224               0x224
+#define FLAG_0x225               0x225
+#define FLAG_0x226               0x226
+#define FLAG_0x227               0x227
+#define FLAG_0x228               0x228
+#define FLAG_0x229               0x229
+#define FLAG_0x22A               0x22A
+#define FLAG_0x22B               0x22B
+#define FLAG_0x22C               0x22C
+#define FLAG_0x22D               0x22D
+#define FLAG_0x22E               0x22E
+#define FLAG_0x22F               0x22F
+
+// Story flags
+#define STORY_FLAGS_START 0x230
+#define FLAG_GOT_POTION_ON_ROUTE_1                       0x230
+#define FLAG_GOT_TM34_FROM_SURGE                         0x231
+#define FLAG_GOT_FOSSIL_FROM_MT_MOON                     0x232
+#define FLAG_HELPED_BILL_IN_SEA_COTTAGE                  0x233
+#define FLAG_GOT_SS_TICKET                               0x234
+#define FLAG_GOT_SS_TICKET_DUP                           0x235
+#define FLAG_GOT_TM42_AT_MEMORIAL_PILLAR                 0x236
+#define FLAG_GOT_HM01                                    0x237
+#define FLAG_GOT_HM02                                    0x238
+#define FLAG_GOT_HM03                                    0x239
+#define FLAG_GOT_HM04                                    0x23A
+#define FLAG_GOT_HM05                                    0x23B
+#define FLAG_RESCUED_MR_FUJI                             0x23C
+#define FLAG_GOT_POKE_FLUTE                              0x23D
+#define FLAG_0x23E                                       0x23E
+#define FLAG_GOT_TM28_FROM_ROCKET                        0x23F
+#define FLAG_GOT_OLD_ROD                                 0x240
+#define FLAG_GOT_BIKE_VOUCHER                            0x241
+#define FLAG_0x242                                       0x242
+#define FLAG_GOT_COIN_CASE                               0x243
+#define FLAG_GOT_GOOD_ROD                                0x244
+#define FLAG_GOT_TM29_FROM_MR_PSYCHIC                    0x245
+#define FLAG_GOT_LAPRAS_FROM_SILPH                       0x246
+#define FLAG_GOT_POKEBALLS_FROM_OAK_AFTER_22_RIVAL       0x247
+#define FLAG_DID_MIMIEN_TRADE                            0x248
+#define FLAG_BOUGHT_MAGIKARP                             0x249
+#define FLAG_DID_ZYNX_TRADE                              0x24A
+#define FLAG_DID_MS_NIDO_TRADE                           0x24B
+#define FLAG_0x24C                                       0x24C
+#define FLAG_DID_CH_DING_TRADE                           0x24D
+#define FLAG_GOT_TM38_FROM_BLAINE                        0x24E
+#define FLAG_OAK_SKIP_22_RIVAL_CHECK                     0x24F
+#define FLAG_GOT_MASTER_BALL_FROM_SILPH                  0x250
+#define FLAG_DID_NINA_TRADE                              0x251
+#define FLAG_GOT_ITEMFINDER                              0x252
+#define FLAG_WOKE_UP_ROUTE_12_SNORLAX                    0x253
+#define FLAG_GOT_TM39_FROM_BROCK                         0x254
+#define FLAG_GOT_SUPER_ROD                               0x255
+#define FLAG_GOT_EXP_SHARE_FROM_OAKS_AIDE                0x256
+#define FLAG_DID_MARC_TRADE                              0x257
+#define FLAG_BEAT_RIVAL_IN_OAKS_LAB                      0x258
+#define FLAG_GOT_TM06_FROM_KOGA                          0x259
+#define FLAG_0x25A                                       0x25A
+#define FLAG_GOT_TM27                                    0x25B
+#define FLAG_0x25C                                       0x25C
+#define FLAG_0x25D                                       0x25D
+#define FLAG_GOT_OLD_AMBER                               0x25E
+#define FLAG_0x25F                                       0x25F
+#define FLAG_0x260                                       0x260
+#define FLAG_0x261                                       0x261
+#define FLAG_0x262                                       0x262
+#define FLAG_GOT_EEVEE                                   0x263
+#define FLAG_FOUND_BOTH_VERMILION_GYM_SWITCHES           0x264
+#define FLAG_CINNABAR_GYM_QUIZ_1                         0x265
+#define FLAG_PENDING_DAYCARE_EGG                         0x266
+#define FLAG_CINNABAR_GYM_QUIZ_2                         0x267
+#define FLAG_CINNABAR_GYM_QUIZ_3                         0x268
+#define FLAG_CINNABAR_GYM_QUIZ_4                         0x269
+#define FLAG_CINNABAR_GYM_QUIZ_5                         0x26A
+#define FLAG_CINNABAR_GYM_QUIZ_6                         0x26B
+#define FLAG_POKEMON_MANSION_SWITCH_STATE                0x26C
+#define FLAG_OPENED_ROCKET_HIDEOUT                       0x26D
+#define FLAG_GOT_10_COINS_FROM_GAMBLER                   0x26E
+#define FLAG_GOT_20_COINS_FROM_GAMBLER                   0x26F
+#define FLAG_GOT_20_COINS_FROM_GAMBLER_2                 0x270
+#define FLAG_GOT_BICYCLE                                 0x271
+#define FLAG_GOT_DOME_FOSSIL                             0x272
+#define FLAG_GOT_HELIX_FOSSIL                            0x273
+#define FLAG_DID_ESPHERE_TRADE                           0x274
+#define FLAG_DID_TANGENY_TRADE                           0x275
+#define FLAG_DID_SEELOR_TRADE                            0x276
+#define FLAG_0x277                                       0x277
+#define FLAG_GOT_HITMON_FROM_DOJO                        0x278
+#define FLAG_0x279                                       0x279
+#define FLAG_SILPH_2F_DOOR_1                             0x27A
+#define FLAG_SILPH_2F_DOOR_2                             0x27B
+#define FLAG_SILPH_3F_DOOR_1                             0x27C
+#define FLAG_SILPH_3F_DOOR_2                             0x27D
+#define FLAG_SILPH_4F_DOOR_1                             0x27E
+#define FLAG_SILPH_4F_DOOR_2                             0x27F
+#define FLAG_SILPH_5F_DOOR_1                             0x280
+#define FLAG_SILPH_5F_DOOR_2                             0x281
+#define FLAG_SILPH_5F_DOOR_3                             0x282
+#define FLAG_SILPH_6F_DOOR                               0x283
+#define FLAG_SILPH_7F_DOOR_1                             0x284
+#define FLAG_SILPH_7F_DOOR_2                             0x285
+#define FLAG_SILPH_7F_DOOR_3                             0x286
+#define FLAG_SILPH_8F_DOOR                               0x287
+#define FLAG_SILPH_9F_DOOR_1                             0x288
+#define FLAG_SILPH_9F_DOOR_2                             0x289
+#define FLAG_SILPH_9F_DOOR_3                             0x28A
+#define FLAG_SILPH_9F_DOOR_4                             0x28B
+#define FLAG_SILPH_10F_DOOR                              0x28C
+#define FLAG_SILPH_11F_DOOR                              0x28D
+#define FLAG_0x28E                                       0x28E
+#define FLAG_0x28F                                       0x28F
+#define FLAG_MET_STICKER_MAN                             0x290
+#define FLAG_PALLET_LADY_NOT_BLOCKING_SIGN               0x291
+#define FLAG_GOT_VS_SEEKER                               0x292
+#define FLAG_GOT_TM19_FROM_ERIKA                         0x293
+#define FLAG_GOT_TM33_FROM_THIRSTY_GIRL                  0x294
+#define FLAG_GOT_TM20_FROM_THIRSTY_GIRL                  0x295
+#define FLAG_GOT_TM16_FROM_THIRSTY_GIRL                  0x296
+#define FLAG_GOT_TM03_FROM_MISTY                         0x297
+#define FLAG_GOT_TM26_FROM_GIOVANNI                      0x298
+#define FLAG_0x299                                       0x299
+#define FLAG_GOT_TM04_FROM_SABRINA                       0x29A
+#define FLAG_GOT_FAME_CHECKER                            0x29B
+#define FLAG_GOT_RECORD_SETTING_MAGIKARP                 0x29C
+#define FLAG_TWO_ISLAND_SHOP_INTRODUCED                  0x29D
+#define FLAG_TWO_ISLAND_SHOP_EXPANDED_1                  0x29E
+#define FLAG_TWO_ISLAND_SHOP_EXPANDED_2                  0x29F
+#define FLAG_TWO_ISLAND_SHOP_EXPANDED_3                  0x2A0
+#define FLAG_SEVII_DETOUR_FINISHED                       0x2A1
+#define FLAG_VISITED_TWO_ISLAND                          0x2A2
+#define FLAG_RESCUED_LOSTELLE                            0x2A3
+#define FLAG_0x2A4                                       0x2A4
+#define FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT                 0x2A5
+#define FLAG_GOT_TEA                                     0x2A6
+#define FLAG_RECEIVED_AURORA_TICKET                      0x2A7
+#define FLAG_RECEIVED_MYSTIC_TICKET                      0x2A8
+#define FLAG_RECEIVED_OLD_SEA_MAP                        0x2A9
+#define FLAG_WONDER_CARD_UNUSED_1                        0x2AA
+#define FLAG_WONDER_CARD_UNUSED_2                        0x2AB
+#define FLAG_WONDER_CARD_UNUSED_3                        0x2AC
+#define FLAG_WONDER_CARD_UNUSED_4                        0x2AD
+#define FLAG_WONDER_CARD_UNUSED_5                        0x2AE
+#define FLAG_WONDER_CARD_UNUSED_6                        0x2AF
+#define FLAG_WONDER_CARD_UNUSED_7                        0x2B0
+#define FLAG_WONDER_CARD_UNUSED_8                        0x2B1
+#define FLAG_WONDER_CARD_UNUSED_9                        0x2B2
+#define FLAG_WONDER_CARD_UNUSED_10                       0x2B3
+#define FLAG_WONDER_CARD_UNUSED_11                       0x2B4
+#define FLAG_WONDER_CARD_UNUSED_12                       0x2B5
+#define FLAG_WONDER_CARD_UNUSED_13                       0x2B6
+#define FLAG_WONDER_CARD_UNUSED_14                       0x2B7
+#define FLAG_WONDER_CARD_UNUSED_15                       0x2B8
+#define FLAG_WONDER_CARD_UNUSED_16                       0x2B9
+#define FLAG_WONDER_CARD_UNUSED_17                       0x2BA
+#define NUM_WONDER_CARD_FLAGS                            (1 + FLAG_WONDER_CARD_UNUSED_17 - FLAG_RECEIVED_AURORA_TICKET)
+
+#define FLAG_GOT_POWDER_JAR                              0x2BB
+#define FLAG_FOUGHT_MEWTWO                               0x2BC
+#define FLAG_FOUGHT_MOLTRES                              0x2BD
+#define FLAG_FOUGHT_ARTICUNO                             0x2BE
+#define FLAG_FOUGHT_ZAPDOS                               0x2BF
+#define FLAG_TUTOR_DOUBLE_EDGE                           0x2C0
+#define FLAG_TUTOR_THUNDER_WAVE                          0x2C1
+#define FLAG_TUTOR_ROCK_SLIDE                            0x2C2
+#define FLAG_TUTOR_EXPLOSION                             0x2C3
+#define FLAG_TUTOR_MEGA_PUNCH                            0x2C4
+#define FLAG_TUTOR_MEGA_KICK                             0x2C5
+#define FLAG_TUTOR_DREAM_EATER                           0x2C6
+#define FLAG_TUTOR_SOFT_BOILED                           0x2C7
+#define FLAG_TUTOR_SUBSTITUTE                            0x2C8
+#define FLAG_TUTOR_SWORDS_DANCE                          0x2C9
+#define FLAG_TUTOR_SEISMIC_TOSS                          0x2CA
+#define FLAG_TUTOR_COUNTER                               0x2CB
+#define FLAG_TUTOR_METRONOME                             0x2CC
+#define FLAG_TUTOR_MIMIC                                 0x2CD
+#define FLAG_TUTOR_BODY_SLAM                             0x2CE
+#define FLAG_VISITED_OAKS_LAB                            0x2CF
+#define FLAG_FOUGHT_POWER_PLANT_ELECTRODE_1              0x2D0
+#define FLAG_FOUGHT_POWER_PLANT_ELECTRODE_2              0x2D1
+#define FLAG_STOPPED_SEAFOAM_B3F_CURRENT                 0x2D2
+#define FLAG_STOPPED_SEAFOAM_B4F_CURRENT                 0x2D3
+#define FLAG_TALKED_TO_LORELEI_AFTER_WAREHOUSE           0x2D4
+#define FLAG_DEFEATED_ROCKETS_IN_WAREHOUSE               0x2D5
+#define FLAG_UNLOCKED_ROCKET_WAREHOUSE                   0x2D6
+#define FLAG_NO_ROOM_FOR_TM42_AT_MEMORIAL_PILLAR         0x2D7
+#define FLAG_LEARNED_YES_NAH_CHANSEY                     0x2D8
+#define FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1       0x2D9
+#define FLAG_GOT_TOGEPI_EGG                              0x2DA
+#define FLAG_NO_ROOM_FOR_TOGEPI_EGG                      0x2DB
+#define FLAG_RECOVERED_SAPPHIRE                          0x2DC
+#define FLAG_GOT_RUBY                                    0x2DD
+#define FLAG_TUTOR_FRENZY_PLANT                          0x2DE
+#define FLAG_TUTOR_BLAST_BURN                            0x2DF
+#define FLAG_TUTOR_HYDRO_CANNON                          0x2E0
+#define FLAG_LEARNED_ALL_MOVES_AT_CAPE_BRINK             0x2E1
+#define FLAG_GOT_NUGGET_FROM_DUNSPARCE_TUNNEL            0x2E2
+#define FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE             0x2E3
+#define FLAG_FOUGHT_DEOXYS                               0x2E4
+#define FLAG_0x2E5                                       0x2E5
+#define FLAG_0x2E6                                       0x2E6
+#define FLAG_0x2E7                                       0x2E7
+#define FLAG_0x2E8                                       0x2E8
+#define FLAG_0x2E9                                       0x2E9
+#define FLAG_0x2EA                                       0x2EA
+#define FLAG_0x2EB                                       0x2EB
+#define FLAG_REVIVED_DOME                                0x2EC
+#define FLAG_REVIVED_HELIX                               0x2ED
+#define FLAG_REVIVED_AMBER                               0x2EE
+#define FLAG_GOT_HM06                                    0x2EF
+#define FLAG_SHOWN_MYSTIC_TICKET                         0x2F0
+#define FLAG_SHOWN_AURORA_TICKET                         0x2F1
+#define FLAG_FOUGHT_LUGIA                                0x2F2
+#define FLAG_FOUGHT_HO_OH                                0x2F3
+#define FLAG_OAK_SAW_DEX_COMPLETION                      0x2F4
+#define FLAG_LUGIA_FLEW_AWAY                             0x2F5
+#define FLAG_HO_OH_FLEW_AWAY                             0x2F6
+#define FLAG_DEOXYS_FLEW_AWAY                            0x2F7
+#define FLAG_TALKED_TO_TEA_LADY_AFTER_HOF                0x2F8
+#define FLAG_TALKED_TO_OAKS_AIDE_IN_VERMILION            0x2F9
+#define FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE                0x2FA
+#define FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER      0x2FB
+#define FLAG_GOT_FULL_RESTORE_FROM_THREE_ISLAND_DEFENDER 0x2FC
+#define FLAG_GOT_AMULET_COIN_FROM_OAKS_AIDE              0x2FD
+#define FLAG_NO_ROOM_FOR_JOYFUL_GAME_CORNER_MOON_STONE   0x2FE
+#define FLAG_OAKS_RATING_IS_VIA_PC                       0x2FF
+
+// Unused?
+#define FLAG_0x300               0x300
+#define FLAG_0x301               0x301
+#define FLAG_0x302               0x302
+#define FLAG_0x303               0x303
+#define FLAG_0x304               0x304
+#define FLAG_0x305               0x305
+#define FLAG_0x306               0x306
+#define FLAG_0x307               0x307
+#define FLAG_0x308               0x308
+#define FLAG_0x309               0x309
+#define FLAG_0x30A               0x30A
+#define FLAG_0x30B               0x30B
+#define FLAG_0x30C               0x30C
+#define FLAG_0x30D               0x30D
+#define FLAG_0x30E               0x30E
+#define FLAG_0x30F               0x30F
+#define FLAG_0x310               0x310
+#define FLAG_0x311               0x311
+#define FLAG_0x312               0x312
+#define FLAG_0x313               0x313
+#define FLAG_0x314               0x314
+#define FLAG_0x315               0x315
+#define FLAG_0x316               0x316
+#define FLAG_0x317               0x317
+#define FLAG_0x318               0x318
+#define FLAG_0x319               0x319
+#define FLAG_0x31A               0x31A
+#define FLAG_0x31B               0x31B
+#define FLAG_0x31C               0x31C
+#define FLAG_0x31D               0x31D
+#define FLAG_0x31E               0x31E
+#define FLAG_0x31F               0x31F
+#define FLAG_0x320               0x320
+#define FLAG_0x321               0x321
+#define FLAG_0x322               0x322
+#define FLAG_0x323               0x323
+#define FLAG_0x324               0x324
+#define FLAG_0x325               0x325
+#define FLAG_0x326               0x326
+#define FLAG_0x327               0x327
+#define FLAG_0x328               0x328
+#define FLAG_0x329               0x329
+#define FLAG_0x32A               0x32A
+#define FLAG_0x32B               0x32B
+#define FLAG_0x32C               0x32C
+#define FLAG_0x32D               0x32D
+#define FLAG_0x32E               0x32E
+#define FLAG_0x32F               0x32F
+#define FLAG_0x330               0x330
+#define FLAG_0x331               0x331
+#define FLAG_0x332               0x332
+#define FLAG_0x333               0x333
+#define FLAG_0x334               0x334
+#define FLAG_0x335               0x335
+#define FLAG_0x336               0x336
+#define FLAG_0x337               0x337
+#define FLAG_0x338               0x338
+#define FLAG_0x339               0x339
+#define FLAG_0x33A               0x33A
+#define FLAG_0x33B               0x33B
+#define FLAG_0x33C               0x33C
+#define FLAG_0x33D               0x33D
+#define FLAG_0x33E               0x33E
+#define FLAG_0x33F               0x33F
+#define FLAG_0x340               0x340
+#define FLAG_0x341               0x341
+#define FLAG_0x342               0x342
+#define FLAG_0x343               0x343
+#define FLAG_0x344               0x344
+#define FLAG_0x345               0x345
+#define FLAG_0x346               0x346
+#define FLAG_0x347               0x347
+#define FLAG_0x348               0x348
+#define FLAG_0x349               0x349
+#define FLAG_0x34A               0x34A
+#define FLAG_0x34B               0x34B
+#define FLAG_0x34C               0x34C
+#define FLAG_0x34D               0x34D
+#define FLAG_0x34E               0x34E
+#define FLAG_0x34F               0x34F
+#define FLAG_0x350               0x350
+#define FLAG_0x351               0x351
+#define FLAG_0x352               0x352
+#define FLAG_0x353               0x353
+#define FLAG_0x354               0x354
+#define FLAG_0x355               0x355
+#define FLAG_0x356               0x356
+#define FLAG_0x357               0x357
+#define FLAG_0x358               0x358
+#define FLAG_0x359               0x359
+#define FLAG_0x35A               0x35A
+#define FLAG_0x35B               0x35B
+#define FLAG_0x35C               0x35C
+#define FLAG_0x35D               0x35D
+#define FLAG_0x35E               0x35E
+#define FLAG_0x35F               0x35F
+#define FLAG_0x360               0x360
+#define FLAG_0x361               0x361
+#define FLAG_0x362               0x362
+#define FLAG_0x363               0x363
+#define FLAG_0x364               0x364
+#define FLAG_0x365               0x365
+#define FLAG_0x366               0x366
+#define FLAG_0x367               0x367
+#define FLAG_0x368               0x368
+#define FLAG_0x369               0x369
+#define FLAG_0x36A               0x36A
+#define FLAG_0x36B               0x36B
+#define FLAG_0x36C               0x36C
+#define FLAG_0x36D               0x36D
+#define FLAG_0x36E               0x36E
+#define FLAG_0x36F               0x36F
+#define FLAG_0x370               0x370
+#define FLAG_0x371               0x371
+#define FLAG_0x372               0x372
+#define FLAG_0x373               0x373
+#define FLAG_0x374               0x374
+#define FLAG_0x375               0x375
+#define FLAG_0x376               0x376
+#define FLAG_0x377               0x377
+#define FLAG_0x378               0x378
+#define FLAG_0x379               0x379
+#define FLAG_0x37A               0x37A
+#define FLAG_0x37B               0x37B
+#define FLAG_0x37C               0x37C
+#define FLAG_0x37D               0x37D
+#define FLAG_0x37E               0x37E
+#define FLAG_0x37F               0x37F
+#define FLAG_0x380               0x380
+#define FLAG_0x381               0x381
+#define FLAG_0x382               0x382
+#define FLAG_0x383               0x383
+#define FLAG_0x384               0x384
+#define FLAG_0x385               0x385
+#define FLAG_0x386               0x386
+#define FLAG_0x387               0x387
+#define FLAG_0x388               0x388
+#define FLAG_0x389               0x389
+#define FLAG_0x38A               0x38A
+#define FLAG_0x38B               0x38B
+#define FLAG_0x38C               0x38C
+#define FLAG_0x38D               0x38D
+#define FLAG_0x38E               0x38E
+#define FLAG_0x38F               0x38F
+#define FLAG_0x390               0x390
+#define FLAG_0x391               0x391
+#define FLAG_0x392               0x392
+#define FLAG_0x393               0x393
+#define FLAG_0x394               0x394
+#define FLAG_0x395               0x395
+#define FLAG_0x396               0x396
+#define FLAG_0x397               0x397
+#define FLAG_0x398               0x398
+#define FLAG_0x399               0x399
+#define FLAG_0x39A               0x39A
+#define FLAG_0x39B               0x39B
+#define FLAG_0x39C               0x39C
+#define FLAG_0x39D               0x39D
+#define FLAG_0x39E               0x39E
+#define FLAG_0x39F               0x39F
+#define FLAG_0x3A0               0x3A0
+#define FLAG_0x3A1               0x3A1
+#define FLAG_0x3A2               0x3A2
+#define FLAG_0x3A3               0x3A3
+#define FLAG_0x3A4               0x3A4
+#define FLAG_0x3A5               0x3A5
+#define FLAG_0x3A6               0x3A6
+#define FLAG_0x3A7               0x3A7
+#define FLAG_0x3A8               0x3A8
+#define FLAG_0x3A9               0x3A9
+#define FLAG_0x3AA               0x3AA
+#define FLAG_0x3AB               0x3AB
+#define FLAG_0x3AC               0x3AC
+#define FLAG_0x3AD               0x3AD
+#define FLAG_0x3AE               0x3AE
+#define FLAG_0x3AF               0x3AF
+#define FLAG_0x3B0               0x3B0
+#define FLAG_0x3B1               0x3B1
+#define FLAG_0x3B2               0x3B2
+#define FLAG_0x3B3               0x3B3
+#define FLAG_0x3B4               0x3B4
+#define FLAG_0x3B5               0x3B5
+#define FLAG_0x3B6               0x3B6
+#define FLAG_0x3B7               0x3B7
+#define FLAG_0x3B8               0x3B8
+#define FLAG_0x3B9               0x3B9
+#define FLAG_0x3BA               0x3BA
+#define FLAG_0x3BB               0x3BB
+#define FLAG_0x3BC               0x3BC
+#define FLAG_0x3BD               0x3BD
+#define FLAG_0x3BE               0x3BE
+#define FLAG_0x3BF               0x3BF
+#define FLAG_0x3C0               0x3C0
+#define FLAG_0x3C1               0x3C1
+#define FLAG_0x3C2               0x3C2
+#define FLAG_0x3C3               0x3C3
+#define FLAG_0x3C4               0x3C4
+#define FLAG_0x3C5               0x3C5
+#define FLAG_0x3C6               0x3C6
+#define FLAG_0x3C7               0x3C7
+#define FLAG_0x3C8               0x3C8
+#define FLAG_0x3C9               0x3C9
+#define FLAG_0x3CA               0x3CA
+#define FLAG_0x3CB               0x3CB
+#define FLAG_0x3CC               0x3CC
+#define FLAG_0x3CD               0x3CD
+#define FLAG_0x3CE               0x3CE
+#define FLAG_0x3CF               0x3CF
+#define FLAG_0x3D0               0x3D0
+#define FLAG_0x3D1               0x3D1
+#define FLAG_0x3D2               0x3D2
+#define FLAG_0x3D3               0x3D3
+#define FLAG_0x3D4               0x3D4
+#define FLAG_0x3D5               0x3D5
+#define FLAG_0x3D6               0x3D6
+#define FLAG_0x3D7               0x3D7
+#define FLAG_MYSTERY_GIFT_DONE   0x3D8
+#define FLAG_MYSTERY_GIFT_1      0x3D9
+#define FLAG_MYSTERY_GIFT_2      0x3DA
+#define FLAG_MYSTERY_GIFT_3      0x3DB
+#define FLAG_MYSTERY_GIFT_4      0x3DC
+#define FLAG_MYSTERY_GIFT_5      0x3DD
+#define FLAG_MYSTERY_GIFT_6      0x3DE
+#define FLAG_MYSTERY_GIFT_7      0x3DF
+#define FLAG_MYSTERY_GIFT_8      0x3E0
+#define FLAG_MYSTERY_GIFT_9      0x3E1
+#define FLAG_MYSTERY_GIFT_10     0x3E2
+#define FLAG_MYSTERY_GIFT_11     0x3E3
+#define FLAG_MYSTERY_GIFT_12     0x3E4
+#define FLAG_MYSTERY_GIFT_13     0x3E5
+#define FLAG_MYSTERY_GIFT_14     0x3E6
+#define FLAG_MYSTERY_GIFT_15     0x3E7
+
+#define FLAG_HIDDEN_ITEMS_START 1000 // 0x3E8
+
+#define FLAG_HIDDEN_ITEM_VIRIDIAN_FOREST_POTION                            (FLAG_HIDDEN_ITEMS_START +   0)
+#define FLAG_HIDDEN_ITEM_VIRIDIAN_FOREST_ANTIDOTE                          (FLAG_HIDDEN_ITEMS_START +   1)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B2F_MOON_STONE                            (FLAG_HIDDEN_ITEMS_START +   2)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B2F_ETHER                                 (FLAG_HIDDEN_ITEMS_START +   3)
+#define FLAG_HIDDEN_ITEM_ROUTE25_ELIXIR                                    (FLAG_HIDDEN_ITEMS_START +   4)
+#define FLAG_HIDDEN_ITEM_ROUTE25_ETHER                                     (FLAG_HIDDEN_ITEMS_START +   5)
+#define FLAG_HIDDEN_ITEM_ROUTE9_ETHER                                      (FLAG_HIDDEN_ITEMS_START +   6)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x07                                       (FLAG_HIDDEN_ITEMS_START +   7)
+#define FLAG_HIDDEN_ITEM_SSANNE_B1F_CORRIDOR_HYPER_POTION                  (FLAG_HIDDEN_ITEMS_START +   8)
+#define FLAG_HIDDEN_ITEM_ROUTE10_SUPER_POTION                              (FLAG_HIDDEN_ITEMS_START +   9)
+#define FLAG_HIDDEN_ITEM_ROUTE10_MAX_ETHER                                 (FLAG_HIDDEN_ITEMS_START +  10)
+#define FLAG_HIDDEN_ITEM_ROCKET_HIDEOUT_B1F_PP_UP                          (FLAG_HIDDEN_ITEMS_START +  11)
+#define FLAG_HIDDEN_ITEM_ROCKET_HIDEOUT_B3F_NUGGET                         (FLAG_HIDDEN_ITEMS_START +  12)
+#define FLAG_HIDDEN_ITEM_ROCKET_HIDEOUT_B4F_NEST_BALL                      (FLAG_HIDDEN_ITEMS_START +  13)
+#define FLAG_HIDDEN_ITEM_POKEMON_TOWER_5F_BIG_MUSHROOM                     (FLAG_HIDDEN_ITEMS_START +  14)
+#define FLAG_HIDDEN_ITEM_ROUTE13_PP_UP                                     (FLAG_HIDDEN_ITEMS_START +  15)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x10                                       (FLAG_HIDDEN_ITEMS_START +  16)
+#define FLAG_HIDDEN_ITEM_ROUTE17_RARE_CANDY                                (FLAG_HIDDEN_ITEMS_START +  17)
+#define FLAG_HIDDEN_ITEM_ROUTE17_FULL_RESTORE                              (FLAG_HIDDEN_ITEMS_START +  18)
+#define FLAG_HIDDEN_ITEM_ROUTE17_PP_UP                                     (FLAG_HIDDEN_ITEMS_START +  19)
+#define FLAG_HIDDEN_ITEM_ROUTE17_MAX_REVIVE                                (FLAG_HIDDEN_ITEMS_START +  20)
+#define FLAG_HIDDEN_ITEM_ROUTE17_MAX_ELIXIR                                (FLAG_HIDDEN_ITEMS_START +  21)
+#define FLAG_HIDDEN_ITEM_SAFARI_ZONE_CENTER_LEAF_STONE                     (FLAG_HIDDEN_ITEMS_START +  22)
+#define FLAG_HIDDEN_ITEM_SAFARI_ZONE_WEST_REVIVE                           (FLAG_HIDDEN_ITEMS_START +  23)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_5F_ELIXIR                                (FLAG_HIDDEN_ITEMS_START +  24)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_9F_MAX_POTION                            (FLAG_HIDDEN_ITEMS_START +  25)
+#define FLAG_HIDDEN_ITEM_SAFFRON_CITY_COPYCATS_HOUSE_2F_NUGGET             (FLAG_HIDDEN_ITEMS_START +  26)
+#define FLAG_HIDDEN_ITEM_POWER_PLANT_MAX_ELIXIR                            (FLAG_HIDDEN_ITEMS_START +  27)
+#define FLAG_HIDDEN_ITEM_POWER_PLANT_THUNDER_STONE                         (FLAG_HIDDEN_ITEMS_START +  28)
+#define FLAG_HIDDEN_ITEM_SEAFOAM_ISLANDS_B3F_NUGGET                        (FLAG_HIDDEN_ITEMS_START +  29)
+#define FLAG_HIDDEN_ITEM_SEAFOAM_ISLANDS_B4F_WATER_STONE                   (FLAG_HIDDEN_ITEMS_START +  30)
+#define FLAG_HIDDEN_ITEM_POKEMON_MANSION_1F_MOON_STONE                     (FLAG_HIDDEN_ITEMS_START +  31)
+#define FLAG_HIDDEN_ITEM_POKEMON_MANSION_3F_RARE_CANDY                     (FLAG_HIDDEN_ITEMS_START +  32)
+#define FLAG_HIDDEN_ITEM_POKEMON_MANSION_B1F_ELIXIR                        (FLAG_HIDDEN_ITEMS_START +  33)
+#define FLAG_HIDDEN_ITEM_ROUTE23_FULL_RESTORE                              (FLAG_HIDDEN_ITEMS_START +  34)
+#define FLAG_HIDDEN_ITEM_ROUTE23_ULTRA_BALL                                (FLAG_HIDDEN_ITEMS_START +  35)
+#define FLAG_HIDDEN_ITEM_ROUTE23_MAX_ETHER                                 (FLAG_HIDDEN_ITEMS_START +  36)
+#define FLAG_HIDDEN_ITEM_VICTORY_ROAD_1F_ULTRA_BALL                        (FLAG_HIDDEN_ITEMS_START +  37)
+#define FLAG_HIDDEN_ITEM_VICTORY_ROAD_1F_FULL_RESTORE                      (FLAG_HIDDEN_ITEMS_START +  38)
+#define FLAG_HIDDEN_ITEM_CERULEAN_CAVE_1F_ULTRA_BALL                       (FLAG_HIDDEN_ITEMS_START +  39)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x28                                       (FLAG_HIDDEN_ITEMS_START +  40)
+#define FLAG_HIDDEN_ITEM_ROUTE11_ESCAPE_ROPE                               (FLAG_HIDDEN_ITEMS_START +  41)
+#define FLAG_HIDDEN_ITEM_ROUTE12_HYPER_POTION                              (FLAG_HIDDEN_ITEMS_START +  42)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x2B                                       (FLAG_HIDDEN_ITEMS_START +  43)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x2C                                       (FLAG_HIDDEN_ITEMS_START +  44)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x2D                                       (FLAG_HIDDEN_ITEMS_START +  45)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x2E                                       (FLAG_HIDDEN_ITEMS_START +  46)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_PP_UP                                (FLAG_HIDDEN_ITEMS_START +  47)
+#define FLAG_HIDDEN_ITEM_VERMILION_CITY_MAX_ETHER                          (FLAG_HIDDEN_ITEMS_START +  48)
+#define FLAG_HIDDEN_ITEM_CERULEAN_CITY_RARE_CANDY                          (FLAG_HIDDEN_ITEMS_START +  49)
+#define FLAG_HIDDEN_ITEM_ROUTE4_GREAT_BALL                                 (FLAG_HIDDEN_ITEMS_START +  50)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS                    (FLAG_HIDDEN_ITEMS_START +  51)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_2                  (FLAG_HIDDEN_ITEMS_START +  52)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_3                  (FLAG_HIDDEN_ITEMS_START +  53)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_4                  (FLAG_HIDDEN_ITEMS_START +  54)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_5                  (FLAG_HIDDEN_ITEMS_START +  55)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_6                  (FLAG_HIDDEN_ITEMS_START +  56)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_7                  (FLAG_HIDDEN_ITEMS_START +  57)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_8                  (FLAG_HIDDEN_ITEMS_START +  58)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_9                  (FLAG_HIDDEN_ITEMS_START +  59)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_10                 (FLAG_HIDDEN_ITEMS_START +  60)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_11                 (FLAG_HIDDEN_ITEMS_START +  61)
+#define FLAG_HIDDEN_ITEM_CELADON_CITY_GAME_CORNER_COINS_12                 (FLAG_HIDDEN_ITEMS_START +  62)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_SEVAULT_CANYON_CHERI_BERRY           (FLAG_HIDDEN_ITEMS_START +  63)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TANOBY_RUINS_HEART_SCALE_4           (FLAG_HIDDEN_ITEMS_START +  64)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TANOBY_RUINS_HEART_SCALE             (FLAG_HIDDEN_ITEMS_START +  65)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TANOBY_RUINS_HEART_SCALE_2           (FLAG_HIDDEN_ITEMS_START +  66)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TANOBY_RUINS_HEART_SCALE_3           (FLAG_HIDDEN_ITEMS_START +  67)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_ROCKET_WAREHOUSE_NEST_BALL            (FLAG_HIDDEN_ITEMS_START +  68)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_ROCKET_WAREHOUSE_NET_BALL             (FLAG_HIDDEN_ITEMS_START +  69)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_POTION        (FLAG_HIDDEN_ITEMS_START +  70)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_ANTIDOTE      (FLAG_HIDDEN_ITEMS_START +  71)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_PARALYZE_HEAL (FLAG_HIDDEN_ITEMS_START +  72)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_AWAKENING     (FLAG_HIDDEN_ITEMS_START +  73)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_BURN_HEAL     (FLAG_HIDDEN_ITEMS_START +  74)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_ICE_HEAL      (FLAG_HIDDEN_ITEMS_START +  75)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL_ETHER         (FLAG_HIDDEN_ITEMS_START +  76)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_POTION          (FLAG_HIDDEN_ITEMS_START +  77)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_ANTIDOTE        (FLAG_HIDDEN_ITEMS_START +  78)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_PARALYZE_HEAL   (FLAG_HIDDEN_ITEMS_START +  79)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_AWAKENING       (FLAG_HIDDEN_ITEMS_START +  80)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_BURN_HEAL       (FLAG_HIDDEN_ITEMS_START +  81)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_ICE_HEAL        (FLAG_HIDDEN_ITEMS_START +  82)
+#define FLAG_HIDDEN_ITEM_UNDERGROUND_PATH_EAST_WEST_TUNNEL_ETHER           (FLAG_HIDDEN_ITEMS_START +  83)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_TINY_MUSHROOM                         (FLAG_HIDDEN_ITEMS_START +  84)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_TINY_MUSHROOM_2                       (FLAG_HIDDEN_ITEMS_START +  85)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_TINY_MUSHROOM_3                       (FLAG_HIDDEN_ITEMS_START +  86)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_BIG_MUSHROOM                          (FLAG_HIDDEN_ITEMS_START +  87)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_BIG_MUSHROOM_2                        (FLAG_HIDDEN_ITEMS_START +  88)
+#define FLAG_HIDDEN_ITEM_MT_MOON_B1F_BIG_MUSHROOM_3                        (FLAG_HIDDEN_ITEMS_START +  89)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_RAZZ_BERRY              (FLAG_HIDDEN_ITEMS_START +  90)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_BLUK_BERRY              (FLAG_HIDDEN_ITEMS_START +  91)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_NANAB_BERRY             (FLAG_HIDDEN_ITEMS_START +  92)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_WEPEAR_BERRY            (FLAG_HIDDEN_ITEMS_START +  93)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_ORAN_BERRY              (FLAG_HIDDEN_ITEMS_START +  94)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_CHERI_BERRY             (FLAG_HIDDEN_ITEMS_START +  95)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_CHESTO_BERRY            (FLAG_HIDDEN_ITEMS_START +  96)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_PECHA_BERRY             (FLAG_HIDDEN_ITEMS_START +  97)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_RAWST_BERRY             (FLAG_HIDDEN_ITEMS_START +  98)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_ASPEAR_BERRY            (FLAG_HIDDEN_ITEMS_START +  99)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_PERSIM_BERRY            (FLAG_HIDDEN_ITEMS_START + 100)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_PINAP_BERRY             (FLAG_HIDDEN_ITEMS_START + 101)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_LUM_BERRY               (FLAG_HIDDEN_ITEMS_START + 102)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_STARDUST                (FLAG_HIDDEN_ITEMS_START + 103)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_STARDUST_2              (FLAG_HIDDEN_ITEMS_START + 104)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_PEARL                   (FLAG_HIDDEN_ITEMS_START + 105)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_PEARL_2                 (FLAG_HIDDEN_ITEMS_START + 106)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_ULTRA_BALL              (FLAG_HIDDEN_ITEMS_START + 107)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_ULTRA_BALL_2            (FLAG_HIDDEN_ITEMS_START + 108)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_STAR_PIECE              (FLAG_HIDDEN_ITEMS_START + 109)
+#define FLAG_HIDDEN_ITEM_ONE_ISLAND_TREASURE_BEACH_BIG_PEARL               (FLAG_HIDDEN_ITEMS_START + 110)
+#define FLAG_HIDDEN_ITEM_TWO_ISLAND_CAPE_BRINK_RARE_CANDY                  (FLAG_HIDDEN_ITEMS_START + 111)
+#define FLAG_HIDDEN_ITEM_PEWTER_CITY_POKE_BALL                             (FLAG_HIDDEN_ITEMS_START + 112)
+#define FLAG_HIDDEN_ITEM_ROUTE3_ORAN_BERRY                                 (FLAG_HIDDEN_ITEMS_START + 113)
+#define FLAG_HIDDEN_ITEM_ROUTE4_PERSIM_BERRY                               (FLAG_HIDDEN_ITEMS_START + 114)
+#define FLAG_HIDDEN_ITEM_ROUTE24_PECHA_BERRY                               (FLAG_HIDDEN_ITEMS_START + 115)
+#define FLAG_HIDDEN_ITEM_ROUTE25_ORAN_BERRY                                (FLAG_HIDDEN_ITEMS_START + 116)
+#define FLAG_HIDDEN_ITEM_ROUTE25_BLUK_BERRY                                (FLAG_HIDDEN_ITEMS_START + 117)
+#define FLAG_HIDDEN_ITEM_ROUTE6_SITRUS_BERRY                               (FLAG_HIDDEN_ITEMS_START + 118)
+#define FLAG_HIDDEN_ITEM_ROUTE6_RARE_CANDY                                 (FLAG_HIDDEN_ITEMS_START + 119)
+#define FLAG_HIDDEN_ITEM_SSANNE_KITCHEN_PECHA_BERRY                        (FLAG_HIDDEN_ITEMS_START + 120)
+#define FLAG_HIDDEN_ITEM_SSANNE_KITCHEN_CHERI_BERRY                        (FLAG_HIDDEN_ITEMS_START + 121)
+#define FLAG_HIDDEN_ITEM_SSANNE_KITCHEN_CHESTO_BERRY                       (FLAG_HIDDEN_ITEMS_START + 122)
+#define FLAG_HIDDEN_ITEM_ROUTE9_RARE_CANDY                                 (FLAG_HIDDEN_ITEMS_START + 123)
+#define FLAG_HIDDEN_ITEM_UNUSED_0x7C                                       (FLAG_HIDDEN_ITEMS_START + 124)
+#define FLAG_HIDDEN_ITEM_ROUTE10_PERSIM_BERRY                              (FLAG_HIDDEN_ITEMS_START + 125)
+#define FLAG_HIDDEN_ITEM_ROUTE10_CHERI_BERRY                               (FLAG_HIDDEN_ITEMS_START + 126)
+#define FLAG_HIDDEN_ITEM_ROUTE8_RAWST_BERRY                                (FLAG_HIDDEN_ITEMS_START + 127)
+#define FLAG_HIDDEN_ITEM_ROUTE8_LUM_BERRY                                  (FLAG_HIDDEN_ITEMS_START + 128)
+#define FLAG_HIDDEN_ITEM_ROUTE8_LEPPA_BERRY                                (FLAG_HIDDEN_ITEMS_START + 129)
+#define FLAG_HIDDEN_ITEM_ROUTE12_RARE_CANDY                                (FLAG_HIDDEN_ITEMS_START + 130)
+#define FLAG_HIDDEN_ITEM_ROUTE12_LEFTOVERS                                 (FLAG_HIDDEN_ITEMS_START + 131)
+#define FLAG_HIDDEN_ITEM_ROUTE16_LEFTOVERS                                 (FLAG_HIDDEN_ITEMS_START + 132)
+#define FLAG_HIDDEN_ITEM_FUCHSIA_CITY_MAX_REVIVE                           (FLAG_HIDDEN_ITEMS_START + 133)
+#define FLAG_HIDDEN_ITEM_ROCKET_HIDEOUT_B4F_NET_BALL                       (FLAG_HIDDEN_ITEMS_START + 134)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_2F_ULTRA_BALL                            (FLAG_HIDDEN_ITEMS_START + 135)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_3F_PROTEIN                               (FLAG_HIDDEN_ITEMS_START + 136)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_4F_IRON                                  (FLAG_HIDDEN_ITEMS_START + 137)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_5F_PP_UP                                 (FLAG_HIDDEN_ITEMS_START + 138)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_6F_CARBOS                                (FLAG_HIDDEN_ITEMS_START + 139)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_7F_ZINC                                  (FLAG_HIDDEN_ITEMS_START + 140)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_8F_NUGGET                                (FLAG_HIDDEN_ITEMS_START + 141)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_9F_CALCIUM                               (FLAG_HIDDEN_ITEMS_START + 142)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_10F_HP_UP                                (FLAG_HIDDEN_ITEMS_START + 143)
+#define FLAG_HIDDEN_ITEM_SILPH_CO_11F_REVIVE                               (FLAG_HIDDEN_ITEMS_START + 144)
+#define FLAG_HIDDEN_ITEM_ROUTE23_LUM_BERRY                                 (FLAG_HIDDEN_ITEMS_START + 145)
+#define FLAG_HIDDEN_ITEM_ROUTE23_SITRUS_BERRY                              (FLAG_HIDDEN_ITEMS_START + 146)
+#define FLAG_HIDDEN_ITEM_ROUTE23_ASPEAR_BERRY                              (FLAG_HIDDEN_ITEMS_START + 147)
+#define FLAG_HIDDEN_ITEM_ROUTE23_LEPPA_BERRY                               (FLAG_HIDDEN_ITEMS_START + 148)
+#define FLAG_HIDDEN_ITEM_ROUTE14_ZINC                                      (FLAG_HIDDEN_ITEMS_START + 149)
+#define FLAG_HIDDEN_ITEM_ROUTE9_CHESTO_BERRY                               (FLAG_HIDDEN_ITEMS_START + 150)
+#define FLAG_HIDDEN_ITEM_ROUTE10_NANAB_BERRY                               (FLAG_HIDDEN_ITEMS_START + 151)
+#define FLAG_HIDDEN_ITEM_ROUTE7_WEPEAR_BERRY                               (FLAG_HIDDEN_ITEMS_START + 152)
+#define FLAG_HIDDEN_ITEM_ROUTE20_STARDUST                                  (FLAG_HIDDEN_ITEMS_START + 153)
+#define FLAG_HIDDEN_ITEM_ROUTE21_NORTH_PEARL                               (FLAG_HIDDEN_ITEMS_START + 154)
+#define FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR                                (FLAG_HIDDEN_ITEMS_START + 155)
+#define FLAG_HIDDEN_ITEM_ROUTE4_RAZZ_BERRY                                 (FLAG_HIDDEN_ITEMS_START + 156)
+#define FLAG_HIDDEN_ITEM_ROUTE14_PINAP_BERRY                               (FLAG_HIDDEN_ITEMS_START + 157)
+#define FLAG_HIDDEN_ITEM_MT_EMBER_EXTERIOR_FIRE_STONE                      (FLAG_HIDDEN_ITEMS_START + 158)
+#define FLAG_HIDDEN_ITEM_POKEMON_TOWER_7F_SOOTHE_BELL                      (FLAG_HIDDEN_ITEMS_START + 159)
+#define FLAG_HIDDEN_ITEM_NAVEL_ROCK_SUMMIT_SACRED_ASH                      (FLAG_HIDDEN_ITEMS_START + 160)
+#define FLAG_HIDDEN_ITEM_TWO_ISLAND_CAPE_BRINK_PP_MAX                      (FLAG_HIDDEN_ITEMS_START + 161)
+#define FLAG_HIDDEN_ITEM_MT_EMBER_EXTERIOR_ULTRA_BALL                      (FLAG_HIDDEN_ITEMS_START + 162)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_DUNSPARCE_TUNNEL_NUGGET              (FLAG_HIDDEN_ITEMS_START + 163)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_PP_UP                                (FLAG_HIDDEN_ITEMS_START + 164)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BOND_BRIDGE_MAX_REPEL                (FLAG_HIDDEN_ITEMS_START + 165)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BOND_BRIDGE_PEARL                    (FLAG_HIDDEN_ITEMS_START + 166)
+#define FLAG_HIDDEN_ITEM_THREE_ISLAND_BOND_BRIDGE_STARDUST                 (FLAG_HIDDEN_ITEMS_START + 167)
+#define FLAG_HIDDEN_ITEM_FOUR_ISLAND_PEARL                                 (FLAG_HIDDEN_ITEMS_START + 168)
+#define FLAG_HIDDEN_ITEM_FOUR_ISLAND_ULTRA_BALL                            (FLAG_HIDDEN_ITEMS_START + 169)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_MEMORIAL_PILLAR_BIG_PEARL             (FLAG_HIDDEN_ITEMS_START + 170)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_MEMORIAL_PILLAR_RAZZ_BERRY            (FLAG_HIDDEN_ITEMS_START + 171)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_MEMORIAL_PILLAR_SITRUS_BERRY          (FLAG_HIDDEN_ITEMS_START + 172)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_MEMORIAL_PILLAR_BLUK_BERRY            (FLAG_HIDDEN_ITEMS_START + 173)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_RESORT_GORGEOUS_NEST_BALL             (FLAG_HIDDEN_ITEMS_START + 174)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_RESORT_GORGEOUS_STARDUST              (FLAG_HIDDEN_ITEMS_START + 175)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_RESORT_GORGEOUS_STAR_PIECE            (FLAG_HIDDEN_ITEMS_START + 176)
+#define FLAG_HIDDEN_ITEM_FIVE_ISLAND_RESORT_GORGEOUS_STARDUST_2            (FLAG_HIDDEN_ITEMS_START + 177)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_OUTCAST_ISLAND_STAR_PIECE              (FLAG_HIDDEN_ITEMS_START + 178)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_OUTCAST_ISLAND_NET_BALL                (FLAG_HIDDEN_ITEMS_START + 179)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_GREEN_PATH_ULTRA_BALL                  (FLAG_HIDDEN_ITEMS_START + 180)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_WATER_PATH_ASPEAR_BERRY                (FLAG_HIDDEN_ITEMS_START + 181)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_WATER_PATH_ORAN_BERRY                  (FLAG_HIDDEN_ITEMS_START + 182)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_WATER_PATH_PINAP_BERRY                 (FLAG_HIDDEN_ITEMS_START + 183)
+#define FLAG_HIDDEN_ITEM_SIX_ISLAND_LEPPA_BERRY                            (FLAG_HIDDEN_ITEMS_START + 184)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TRAINER_TOWER_BIG_PEARL              (FLAG_HIDDEN_ITEMS_START + 185)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TRAINER_TOWER_PEARL                  (FLAG_HIDDEN_ITEMS_START + 186)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_TRAINER_TOWER_NANAB_BERRY            (FLAG_HIDDEN_ITEMS_START + 187)
+#define FLAG_HIDDEN_ITEM_SEVEN_ISLAND_SEVAULT_CANYON_ENTRANCE_RAWST_BERRY  (FLAG_HIDDEN_ITEMS_START + 188)
+#define FLAG_HIDDEN_ITEM_VIRIDIAN_CITY_GYM_MACHO_BRACE                     (FLAG_HIDDEN_ITEMS_START + 189)
+#define FLAG_HIDDEN_ITEM_SSANNE_EXTERIOR_LAVA_COOKIE                       (FLAG_HIDDEN_ITEMS_START + 190)
+
+// Unused hidden item flags
+#define FLAG_UNUSED_0x4A7               0x4A7 // Unused Flag
+#define FLAG_UNUSED_0x4A8               0x4A8 // Unused Flag
+#define FLAG_UNUSED_0x4A9               0x4A9 // Unused Flag
+#define FLAG_UNUSED_0x4AA               0x4AA // Unused Flag
+#define FLAG_UNUSED_0x4AB               0x4AB // Unused Flag
+#define FLAG_UNUSED_0x4AC               0x4AC // Unused Flag
+#define FLAG_UNUSED_0x4AD               0x4AD // Unused Flag
+#define FLAG_UNUSED_0x4AE               0x4AE // Unused Flag
+#define FLAG_UNUSED_0x4AF               0x4AF // Unused Flag
+
+// Boss clear flags, 1200
+#define FLAG_DEFEATED_BROCK           0x4B0
+#define FLAG_DEFEATED_MISTY           0x4B1
+#define FLAG_DEFEATED_LT_SURGE        0x4B2
+#define FLAG_DEFEATED_ERIKA           0x4B3
+#define FLAG_DEFEATED_KOGA            0x4B4
+#define FLAG_DEFEATED_SABRINA         0x4B5
+#define FLAG_DEFEATED_BLAINE          0x4B6
+#define FLAG_DEFEATED_LEADER_GIOVANNI 0x4B7
+#define FLAG_DEFEATED_LORELEI         0x4B8
+#define FLAG_DEFEATED_BRUNO           0x4B9
+#define FLAG_DEFEATED_AGATHA          0x4BA
+#define FLAG_DEFEATED_LANCE           0x4BB
+#define FLAG_DEFEATED_CHAMP           0x4BC
+
+// Unused?
+#define FLAG_0x4BD               0x4BD
+#define FLAG_0x4BE               0x4BE
+#define FLAG_0x4BF               0x4BF
+#define FLAG_0x4C0               0x4C0
+#define FLAG_0x4C1               0x4C1
+#define FLAG_0x4C2               0x4C2
+#define FLAG_0x4C3               0x4C3
+#define FLAG_0x4C4               0x4C4
+#define FLAG_0x4C5               0x4C5
+#define FLAG_0x4C6               0x4C6
+#define FLAG_0x4C7               0x4C7
+#define FLAG_0x4C8               0x4C8
+#define FLAG_0x4C9               0x4C9
+#define FLAG_0x4CA               0x4CA
+#define FLAG_0x4CB               0x4CB
+#define FLAG_0x4CC               0x4CC
+#define FLAG_0x4CD               0x4CD
+#define FLAG_0x4CE               0x4CE
+#define FLAG_0x4CF               0x4CF
+#define FLAG_0x4D0               0x4D0
+#define FLAG_0x4D1               0x4D1
+#define FLAG_0x4D2               0x4D2
+#define FLAG_0x4D3               0x4D3
+#define FLAG_0x4D4               0x4D4
+#define FLAG_0x4D5               0x4D5
+#define FLAG_0x4D6               0x4D6
+#define FLAG_0x4D7               0x4D7
+#define FLAG_0x4D8               0x4D8
+#define FLAG_0x4D9               0x4D9
+#define FLAG_0x4DA               0x4DA
+#define FLAG_0x4DB               0x4DB
+#define FLAG_0x4DC               0x4DC
+#define FLAG_0x4DD               0x4DD
+#define FLAG_0x4DE               0x4DE
+#define FLAG_0x4DF               0x4DF
+#define FLAG_0x4E0               0x4E0
+#define FLAG_0x4E1               0x4E1
+#define FLAG_0x4E2               0x4E2
+#define FLAG_0x4E3               0x4E3
+#define FLAG_0x4E4               0x4E4
+#define FLAG_0x4E5               0x4E5
+#define FLAG_0x4E6               0x4E6
+#define FLAG_0x4E7               0x4E7
+#define FLAG_0x4E8               0x4E8
+#define FLAG_0x4E9               0x4E9
+#define FLAG_0x4EA               0x4EA
+#define FLAG_0x4EB               0x4EB
+#define FLAG_0x4EC               0x4EC
+#define FLAG_0x4ED               0x4ED
+#define FLAG_0x4EE               0x4EE
+#define FLAG_0x4EF               0x4EF
+#define FLAG_0x4F0               0x4F0
+#define FLAG_0x4F1               0x4F1
+#define FLAG_0x4F2               0x4F2
+#define FLAG_0x4F3               0x4F3
+#define FLAG_0x4F4               0x4F4
+#define FLAG_0x4F5               0x4F5
+#define FLAG_0x4F6               0x4F6
+#define FLAG_0x4F7               0x4F7
+#define FLAG_0x4F8               0x4F8
+#define FLAG_0x4F9               0x4F9
+#define FLAG_0x4FA               0x4FA
+#define FLAG_0x4FB               0x4FB
+#define FLAG_0x4FC               0x4FC
+#define FLAG_0x4FD               0x4FD
+#define FLAG_0x4FE               0x4FE
+#define FLAG_0x4FF               0x4FF
+
+#define TRAINER_FLAGS_START      (FLAG_0x4FF + 1)
+#define TRAINER_FLAGS_END        (TRAINER_FLAGS_START + MAX_TRAINERS_COUNT - 1) // 0x7FF
+
+// SYSTEM FLAGS
+
+#define SYS_FLAGS (TRAINER_FLAGS_END + 1) // 0x800
+
+// Temporary system flags
+#define FLAG_SYS_SAFARI_MODE                                        (SYS_FLAGS + 0x0)
+#define FLAG_SYS_VS_SEEKER_CHARGING                                 (SYS_FLAGS + 0x1)
+#define FLAG_SYS_CRUISE_MODE                                        (SYS_FLAGS + 0x2)
+#define FLAG_SYS_WHITE_FLUTE_ACTIVE                                 (SYS_FLAGS + 0x3)
+#define FLAG_SYS_BLACK_FLUTE_ACTIVE                                 (SYS_FLAGS + 0x4)
+#define FLAG_SYS_USE_STRENGTH                                       (SYS_FLAGS + 0x5)
+#define FLAG_SYS_FLASH_ACTIVE                                       (SYS_FLAGS + 0x6)
+#define FLAG_SYS_SPECIAL_WILD_BATTLE                                (SYS_FLAGS + 0x7)
+
+#define FLAG_SYS_QL_DEPARTED                                        (SYS_FLAGS + 0x8)
+#define FLAG_0x809                                                  (SYS_FLAGS + 0x9)
+#define FLAG_0x80A                                                  (SYS_FLAGS + 0xA)
+#define FLAG_0x80B                                                  (SYS_FLAGS + 0xB)
+#define FLAG_0x80C                                                  (SYS_FLAGS + 0xC)
+#define FLAG_0x80D                                                  (SYS_FLAGS + 0xD)
+#define FLAG_0x80E                                                  (SYS_FLAGS + 0xE)
+#define FLAG_0x80F                                                  (SYS_FLAGS + 0xF)
+#define FLAG_0x810                                                  (SYS_FLAGS + 0x10)
+#define FLAG_0x811                                                  (SYS_FLAGS + 0x11)
+#define FLAG_0x812                                                  (SYS_FLAGS + 0x12)
+#define FLAG_0x813                                                  (SYS_FLAGS + 0x13)
+#define FLAG_0x814                                                  (SYS_FLAGS + 0x14)
+#define FLAG_0x815                                                  (SYS_FLAGS + 0x15)
+#define FLAG_0x816                                                  (SYS_FLAGS + 0x16)
+#define FLAG_0x817                                                  (SYS_FLAGS + 0x17)
+#define FLAG_0x818                                                  (SYS_FLAGS + 0x18)
+#define FLAG_0x819                                                  (SYS_FLAGS + 0x19)
+#define FLAG_0x81A                                                  (SYS_FLAGS + 0x1A)
+#define FLAG_0x81B                                                  (SYS_FLAGS + 0x1B)
+#define FLAG_0x81C                                                  (SYS_FLAGS + 0x1C)
+#define FLAG_0x81D                                                  (SYS_FLAGS + 0x1D)
+#define FLAG_0x81E                                                  (SYS_FLAGS + 0x1E)
+#define FLAG_0x81F                                                  (SYS_FLAGS + 0x1F)
+
+// Permanent system flags
+#define PERMA_SYS_FLAGS_START                                       (FLAG_0x81F + 1)
+
+#define FLAG_BADGE01_GET                                            (SYS_FLAGS + 0x20)
+#define FLAG_BADGE02_GET                                            (SYS_FLAGS + 0x21)
+#define FLAG_BADGE03_GET                                            (SYS_FLAGS + 0x22)
+#define FLAG_BADGE04_GET                                            (SYS_FLAGS + 0x23)
+#define FLAG_BADGE05_GET                                            (SYS_FLAGS + 0x24)
+#define FLAG_BADGE06_GET                                            (SYS_FLAGS + 0x25)
+#define FLAG_BADGE07_GET                                            (SYS_FLAGS + 0x26)
+#define FLAG_BADGE08_GET                                            (SYS_FLAGS + 0x27)
+#define NUM_BADGES                                                  (1 + FLAG_BADGE08_GET - FLAG_BADGE01_GET)
+
+#define FLAG_SYS_POKEMON_GET                                        (SYS_FLAGS + 0x28)
+#define FLAG_SYS_POKEDEX_GET                                        (SYS_FLAGS + 0x29)
+#define FLAG_0x82A                                                  (SYS_FLAGS + 0x2A)
+#define FLAG_0x82B                                                  (SYS_FLAGS + 0x2B)
+#define FLAG_SYS_GAME_CLEAR                                         (SYS_FLAGS + 0x2C)
+#define FLAG_SYS_SET_TRAINER_CARD_PROFILE                           (SYS_FLAGS + 0x2D)
+#define FLAG_0x82E                                                  (SYS_FLAGS + 0x2E)
+#define FLAG_SYS_B_DASH                                             (SYS_FLAGS + 0x2F)
+#define FLAG_SYS_ON_CYCLING_ROAD                                    (SYS_FLAGS + 0x30)
+#define FLAG_0x831                                                  (SYS_FLAGS + 0x31)
+#define FLAG_0x832                                                  (SYS_FLAGS + 0x32)
+#define FLAG_0x833                                                  (SYS_FLAGS + 0x33)
+#define FLAG_SYS_NOT_SOMEONES_PC                                    (SYS_FLAGS + 0x34)
+#define FLAG_0x835                                                  (SYS_FLAGS + 0x35)
+#define FLAG_0x836                                                  (SYS_FLAGS + 0x36)
+#define FLAG_SYS_RESET_RTC_ENABLE                                   (SYS_FLAGS + 0x37)
+#define FLAG_0x838                                                  (SYS_FLAGS + 0x38) // Set, never read
+#define FLAG_SYS_MYSTERY_GIFT_ENABLED                               (SYS_FLAGS + 0x39)
+#define FLAG_0x83A                                                  (SYS_FLAGS + 0x3A)
+#define FLAG_SYS_RIBBON_GET                                         (SYS_FLAGS + 0x3B)
+#define FLAG_SYS_SAW_HELP_SYSTEM_INTRO                              (SYS_FLAGS + 0x3C)
+#define FLAG_0x83D                                                  (SYS_FLAGS + 0x3D)
+#define FLAG_OPENED_START_MENU                                      (SYS_FLAGS + 0x3E)
+#define FLAG_0x83F                                                  (SYS_FLAGS + 0x3F)
+#define FLAG_SYS_NATIONAL_DEX                                       (SYS_FLAGS + 0x40)
+#define FLAG_SYS_PC_STORAGE_DISABLED                                (SYS_FLAGS + 0x41)
+#define FLAG_SYS_INFORMED_OF_LOCAL_WIRELESS_PLAYER                  (SYS_FLAGS + 0x42)
+#define FLAG_SHOWN_BOX_WAS_FULL_MESSAGE                             (SYS_FLAGS + 0x43)
+#define FLAG_SYS_CAN_LINK_WITH_RS                                   (SYS_FLAGS + 0x44)
+#define FLAG_SYS_SEVII_MAP_123                                      (SYS_FLAGS + 0x45)
+#define FLAG_SYS_SEVII_MAP_4567                                     (SYS_FLAGS + 0x46)
+#define FLAG_SYS_GOT_BERRY_POUCH                                    (SYS_FLAGS + 0x47)
+#define FLAG_SYS_DEOXYS_AWAKENED                                    (SYS_FLAGS + 0x48)
+#define FLAG_SYS_UNLOCKED_TANOBY_RUINS                              (SYS_FLAGS + 0x49)
+#define FLAG_ENABLE_SHIP_NAVEL_ROCK                                 (SYS_FLAGS + 0x4A)
+#define FLAG_ENABLE_SHIP_BIRTH_ISLAND                               (SYS_FLAGS + 0x4B)
+
+// World Map Flags
+#define FLAG_WORLD_MAP_PALLET_TOWN                                  (SYS_FLAGS + 0x90)
+#define FLAG_WORLD_MAP_VIRIDIAN_CITY                                (SYS_FLAGS + 0x91)
+#define FLAG_WORLD_MAP_PEWTER_CITY                                  (SYS_FLAGS + 0x92)
+#define FLAG_WORLD_MAP_CERULEAN_CITY                                (SYS_FLAGS + 0x93)
+#define FLAG_WORLD_MAP_LAVENDER_TOWN                                (SYS_FLAGS + 0x94)
+#define FLAG_WORLD_MAP_VERMILION_CITY                               (SYS_FLAGS + 0x95)
+#define FLAG_WORLD_MAP_CELADON_CITY                                 (SYS_FLAGS + 0x96)
+#define FLAG_WORLD_MAP_FUCHSIA_CITY                                 (SYS_FLAGS + 0x97)
+#define FLAG_WORLD_MAP_CINNABAR_ISLAND                              (SYS_FLAGS + 0x98)
+#define FLAG_WORLD_MAP_INDIGO_PLATEAU_EXTERIOR                      (SYS_FLAGS + 0x99)
+#define FLAG_WORLD_MAP_SAFFRON_CITY                                 (SYS_FLAGS + 0x9A)
+#define FLAG_WORLD_MAP_ONE_ISLAND                                   (SYS_FLAGS + 0x9B)
+#define FLAG_WORLD_MAP_TWO_ISLAND                                   (SYS_FLAGS + 0x9C)
+#define FLAG_WORLD_MAP_THREE_ISLAND                                 (SYS_FLAGS + 0x9D)
+#define FLAG_WORLD_MAP_FOUR_ISLAND                                  (SYS_FLAGS + 0x9E)
+#define FLAG_WORLD_MAP_FIVE_ISLAND                                  (SYS_FLAGS + 0x9F)
+#define FLAG_WORLD_MAP_SEVEN_ISLAND                                 (SYS_FLAGS + 0xA0)
+#define FLAG_WORLD_MAP_SIX_ISLAND                                   (SYS_FLAGS + 0xA1)
+#define FLAG_WORLD_MAP_ROUTE4_POKEMON_CENTER_1F                     (SYS_FLAGS + 0xA2)
+#define FLAG_WORLD_MAP_ROUTE10_POKEMON_CENTER_1F                    (SYS_FLAGS + 0xA3)
+#define FLAG_WORLD_MAP_VIRIDIAN_FOREST                              (SYS_FLAGS + 0xA4)
+#define FLAG_WORLD_MAP_MT_MOON_1F                                   (SYS_FLAGS + 0xA5)
+#define FLAG_WORLD_MAP_SSANNE_EXTERIOR                              (SYS_FLAGS + 0xA6)
+#define FLAG_WORLD_MAP_UNDERGROUND_PATH_NORTH_SOUTH_TUNNEL          (SYS_FLAGS + 0xA7)
+#define FLAG_WORLD_MAP_UNDERGROUND_PATH_EAST_WEST_TUNNEL            (SYS_FLAGS + 0xA8)
+#define FLAG_WORLD_MAP_DIGLETTS_CAVE_B1F                            (SYS_FLAGS + 0xA9)
+#define FLAG_WORLD_MAP_VICTORY_ROAD_1F                              (SYS_FLAGS + 0xAA)
+#define FLAG_WORLD_MAP_ROCKET_HIDEOUT_B1F                           (SYS_FLAGS + 0xAB)
+#define FLAG_WORLD_MAP_SILPH_CO_1F                                  (SYS_FLAGS + 0xAC)
+#define FLAG_WORLD_MAP_POKEMON_MANSION_1F                           (SYS_FLAGS + 0xAD)
+#define FLAG_WORLD_MAP_SAFARI_ZONE_CENTER                           (SYS_FLAGS + 0xAE)
+#define FLAG_WORLD_MAP_POKEMON_LEAGUE_LORELEIS_ROOM                 (SYS_FLAGS + 0xAF)
+#define FLAG_WORLD_MAP_ROCK_TUNNEL_1F                               (SYS_FLAGS + 0xB0)
+#define FLAG_WORLD_MAP_SEAFOAM_ISLANDS_1F                           (SYS_FLAGS + 0xB1)
+#define FLAG_WORLD_MAP_POKEMON_TOWER_1F                             (SYS_FLAGS + 0xB2)
+#define FLAG_WORLD_MAP_CERULEAN_CAVE_1F                             (SYS_FLAGS + 0xB3)
+#define FLAG_WORLD_MAP_POWER_PLANT                                  (SYS_FLAGS + 0xB4)
+#define FLAG_WORLD_MAP_NAVEL_ROCK_EXTERIOR                          (SYS_FLAGS + 0xB5)
+#define FLAG_WORLD_MAP_MT_EMBER_EXTERIOR                            (SYS_FLAGS + 0xB6)
+#define FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST                    (SYS_FLAGS + 0xB7)
+#define FLAG_WORLD_MAP_FOUR_ISLAND_ICEFALL_CAVE_ENTRANCE            (SYS_FLAGS + 0xB8)
+#define FLAG_WORLD_MAP_FIVE_ISLAND_ROCKET_WAREHOUSE                 (SYS_FLAGS + 0xB9)
+#define FLAG_WORLD_MAP_TRAINER_TOWER_LOBBY                          (SYS_FLAGS + 0xBA)
+#define FLAG_WORLD_MAP_SIX_ISLAND_DOTTED_HOLE_1F                    (SYS_FLAGS + 0xBB)
+#define FLAG_WORLD_MAP_FIVE_ISLAND_LOST_CAVE_ENTRANCE               (SYS_FLAGS + 0xBC)
+#define FLAG_WORLD_MAP_SIX_ISLAND_PATTERN_BUSH                      (SYS_FLAGS + 0xBD)
+#define FLAG_WORLD_MAP_SIX_ISLAND_ALTERING_CAVE                     (SYS_FLAGS + 0xBE)
+#define FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER     (SYS_FLAGS + 0xBF)
+#define FLAG_WORLD_MAP_THREE_ISLAND_DUNSPARCE_TUNNEL                (SYS_FLAGS + 0xC0)
+#define FLAG_WORLD_MAP_SEVEN_ISLAND_SEVAULT_CANYON_TANOBY_KEY       (SYS_FLAGS + 0xC1)
+#define FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR                        (SYS_FLAGS + 0xC2)
+
+#define FLAG_0x8C3                                                  (SYS_FLAGS + 0xC3)
+#define FLAG_0x8C4                                                  (SYS_FLAGS + 0xC4)
+#define FLAG_0x8C5                                                  (SYS_FLAGS + 0xC5)
+#define FLAG_0x8C6                                                  (SYS_FLAGS + 0xC6)
+#define FLAG_0x8C7                                                  (SYS_FLAGS + 0xC7)
+#define FLAG_0x8C8                                                  (SYS_FLAGS + 0xC8)
+#define FLAG_0x8C9                                                  (SYS_FLAGS + 0xC9)
+#define FLAG_0x8CA                                                  (SYS_FLAGS + 0xCA)
+#define FLAG_0x8CB                                                  (SYS_FLAGS + 0xCB)
+#define FLAG_0x8CC                                                  (SYS_FLAGS + 0xCC)
+#define FLAG_0x8CD                                                  (SYS_FLAGS + 0xCD)
+#define FLAG_0x8CE                                                  (SYS_FLAGS + 0xCE)
+#define FLAG_0x8CF                                                  (SYS_FLAGS + 0xCF)
+#define FLAG_0x8D0                                                  (SYS_FLAGS + 0xD0)
+#define FLAG_0x8D1                                                  (SYS_FLAGS + 0xD1)
+#define FLAG_0x8D2                                                  (SYS_FLAGS + 0xD2)
+#define FLAG_0x8D3                                                  (SYS_FLAGS + 0xD3)
+#define FLAG_0x8D4                                                  (SYS_FLAGS + 0xD4)
+#define FLAG_0x8D5                                                  (SYS_FLAGS + 0xD5)
+#define FLAG_0x8D6                                                  (SYS_FLAGS + 0xD6)
+#define FLAG_0x8D7                                                  (SYS_FLAGS + 0xD7)
+#define FLAG_0x8D8                                                  (SYS_FLAGS + 0xD8)
+#define FLAG_0x8D9                                                  (SYS_FLAGS + 0xD9)
+#define FLAG_0x8DA                                                  (SYS_FLAGS + 0xDA)
+#define FLAG_0x8DB                                                  (SYS_FLAGS + 0xDB)
+#define FLAG_0x8DC                                                  (SYS_FLAGS + 0xDC)
+#define FLAG_0x8DD                                                  (SYS_FLAGS + 0xDD)
+#define FLAG_0x8DE                                                  (SYS_FLAGS + 0xDE)
+#define FLAG_0x8DF                                                  (SYS_FLAGS + 0xDF)
+#define FLAG_0x8E0                                                  (SYS_FLAGS + 0xE0)
+#define FLAG_0x8E1                                                  (SYS_FLAGS + 0xE1)
+#define FLAG_0x8E2                                                  (SYS_FLAGS + 0xE2)
+#define FLAG_0x8E3                                                  (SYS_FLAGS + 0xE3)
+#define FLAG_0x8E4                                                  (SYS_FLAGS + 0xE4)
+#define FLAG_0x8E5                                                  (SYS_FLAGS + 0xE5)
+#define FLAG_0x8E6                                                  (SYS_FLAGS + 0xE6)
+#define FLAG_0x8E7                                                  (SYS_FLAGS + 0xE7)
+#define FLAG_0x8E8                                                  (SYS_FLAGS + 0xE8)
+#define FLAG_0x8E9                                                  (SYS_FLAGS + 0xE9)
+#define FLAG_0x8EA                                                  (SYS_FLAGS + 0xEA)
+#define FLAG_0x8EB                                                  (SYS_FLAGS + 0xEB)
+#define FLAG_0x8EC                                                  (SYS_FLAGS + 0xEC)
+#define FLAG_0x8ED                                                  (SYS_FLAGS + 0xED)
+#define FLAG_0x8EE                                                  (SYS_FLAGS + 0xEE)
+#define FLAG_0x8EF                                                  (SYS_FLAGS + 0xEF)
+#define FLAG_0x8F0                                                  (SYS_FLAGS + 0xF0)
+#define FLAG_0x8F1                                                  (SYS_FLAGS + 0xF1)
+#define FLAG_0x8F2                                                  (SYS_FLAGS + 0xF2)
+#define FLAG_0x8F3                                                  (SYS_FLAGS + 0xF3)
+#define FLAG_0x8F4                                                  (SYS_FLAGS + 0xF4)
+#define FLAG_0x8F5                                                  (SYS_FLAGS + 0xF5)
+#define FLAG_0x8F6                                                  (SYS_FLAGS + 0xF6)
+#define FLAG_0x8F7                                                  (SYS_FLAGS + 0xF7)
+#define FLAG_0x8F8                                                  (SYS_FLAGS + 0xF8)
+#define FLAG_0x8F9                                                  (SYS_FLAGS + 0xF9)
+#define FLAG_0x8FA                                                  (SYS_FLAGS + 0xFA)
+#define FLAG_0x8FB                                                  (SYS_FLAGS + 0xFB)
+#define FLAG_0x8FC                                                  (SYS_FLAGS + 0xFC)
+#define FLAG_0x8FD                                                  (SYS_FLAGS + 0xFD)
+#define FLAG_0x8FE                                                  (SYS_FLAGS + 0xFE)
+#define FLAG_0x8FF                                                  (SYS_FLAGS + 0xFF)
+
+#define FLAGS_COUNT (FLAG_0x8FF + 1)
+
+// Special Flags (Stored in EWRAM (sSpecialFlags, not in the SaveBlock)
+#define SPECIAL_FLAGS_START           0x4000
+#define FLAG_DONT_SHOW_MAP_NAME_POPUP (SPECIAL_FLAGS_START + 0x0)
+#define FLAG_DONT_TRANSITION_MUSIC    (SPECIAL_FLAGS_START + 0x1)
+// FLAG_SPECIAL_FLAG_0x4002 - 0x407F also exist and are unused
+#define SPECIAL_FLAGS_END             (SPECIAL_FLAGS_START + 0x7F)
+
+#endif // GUARD_CONSTANTS_FLAGS_H
+#ifndef GUARD_CONSTANTS_BATTLE_MOVE_EFFECTS_H
+#define GUARD_CONSTANTS_BATTLE_MOVE_EFFECTS_H
+
+#define EFFECT_HIT 0
+#define EFFECT_SLEEP 1
+#define EFFECT_POISON_HIT 2
+#define EFFECT_ABSORB 3
+#define EFFECT_BURN_HIT 4
+#define EFFECT_FREEZE_HIT 5
+#define EFFECT_PARALYZE_HIT 6
+#define EFFECT_EXPLOSION 7
+#define EFFECT_DREAM_EATER 8
+#define EFFECT_MIRROR_MOVE 9
+#define EFFECT_ATTACK_UP 10
+#define EFFECT_DEFENSE_UP 11
+#define EFFECT_SPEED_UP 12
+#define EFFECT_SPECIAL_ATTACK_UP 13
+#define EFFECT_SPECIAL_DEFENSE_UP 14
+#define EFFECT_ACCURACY_UP 15
+#define EFFECT_EVASION_UP 16
+#define EFFECT_ALWAYS_HIT 17
+#define EFFECT_ATTACK_DOWN 18
+#define EFFECT_DEFENSE_DOWN 19
+#define EFFECT_SPEED_DOWN 20
+#define EFFECT_SPECIAL_ATTACK_DOWN 21  // unused
+#define EFFECT_SPECIAL_DEFENSE_DOWN 22  // unused
+#define EFFECT_ACCURACY_DOWN 23
+#define EFFECT_EVASION_DOWN 24
+#define EFFECT_HAZE 25
+#define EFFECT_BIDE 26
+#define EFFECT_RAMPAGE 27
+#define EFFECT_ROAR 28
+#define EFFECT_MULTI_HIT 29
+#define EFFECT_CONVERSION 30
+#define EFFECT_FLINCH_HIT 31
+#define EFFECT_RESTORE_HP 32
+#define EFFECT_TOXIC 33
+#define EFFECT_PAY_DAY 34
+#define EFFECT_LIGHT_SCREEN 35
+#define EFFECT_TRI_ATTACK 36
+#define EFFECT_REST 37
+#define EFFECT_OHKO 38
+#define EFFECT_RAZOR_WIND 39
+#define EFFECT_SUPER_FANG 40
+#define EFFECT_DRAGON_RAGE 41
+#define EFFECT_TRAP 42
+#define EFFECT_HIGH_CRITICAL 43
+#define EFFECT_DOUBLE_HIT 44
+#define EFFECT_RECOIL_IF_MISS 45
+#define EFFECT_MIST 46
+#define EFFECT_FOCUS_ENERGY 47
+#define EFFECT_RECOIL 48
+#define EFFECT_CONFUSE 49
+#define EFFECT_ATTACK_UP_2 50
+#define EFFECT_DEFENSE_UP_2 51
+#define EFFECT_SPEED_UP_2 52
+#define EFFECT_SPECIAL_ATTACK_UP_2 53
+#define EFFECT_SPECIAL_DEFENSE_UP_2 54
+#define EFFECT_ACCURACY_UP_2 55
+#define EFFECT_EVASION_UP_2 56
+#define EFFECT_TRANSFORM 57
+#define EFFECT_ATTACK_DOWN_2 58
+#define EFFECT_DEFENSE_DOWN_2 59
+#define EFFECT_SPEED_DOWN_2 60
+#define EFFECT_SPECIAL_ATTACK_DOWN_2 61
+#define EFFECT_SPECIAL_DEFENSE_DOWN_2 62
+#define EFFECT_ACCURACY_DOWN_2 63
+#define EFFECT_EVASION_DOWN_2 64
+#define EFFECT_REFLECT 65
+#define EFFECT_POISON 66
+#define EFFECT_PARALYZE 67
+#define EFFECT_ATTACK_DOWN_HIT 68
+#define EFFECT_DEFENSE_DOWN_HIT 69
+#define EFFECT_SPEED_DOWN_HIT 70
+#define EFFECT_SPECIAL_ATTACK_DOWN_HIT 71
+#define EFFECT_SPECIAL_DEFENSE_DOWN_HIT 72
+#define EFFECT_ACCURACY_DOWN_HIT 73
+#define EFFECT_EVASION_DOWN_HIT 74
+#define EFFECT_SKY_ATTACK 75
+#define EFFECT_CONFUSE_HIT 76
+#define EFFECT_TWINEEDLE 77
+#define EFFECT_VITAL_THROW 78
+#define EFFECT_SUBSTITUTE 79
+#define EFFECT_RECHARGE 80
+#define EFFECT_RAGE 81
+#define EFFECT_MIMIC 82
+#define EFFECT_METRONOME 83
+#define EFFECT_LEECH_SEED 84
+#define EFFECT_SPLASH 85
+#define EFFECT_DISABLE 86
+#define EFFECT_LEVEL_DAMAGE 87
+#define EFFECT_PSYWAVE 88
+#define EFFECT_COUNTER 89
+#define EFFECT_ENCORE 90
+#define EFFECT_PAIN_SPLIT 91
+#define EFFECT_SNORE 92
+#define EFFECT_CONVERSION_2 93
+#define EFFECT_LOCK_ON 94
+#define EFFECT_SKETCH 95
+#define EFFECT_UNUSED_60 96  // thaw
+#define EFFECT_SLEEP_TALK 97
+#define EFFECT_DESTINY_BOND 98
+#define EFFECT_FLAIL 99
+#define EFFECT_SPITE 100
+#define EFFECT_FALSE_SWIPE 101
+#define EFFECT_HEAL_BELL 102
+#define EFFECT_QUICK_ATTACK 103
+#define EFFECT_TRIPLE_KICK 104
+#define EFFECT_THIEF 105
+#define EFFECT_MEAN_LOOK 106
+#define EFFECT_NIGHTMARE 107
+#define EFFECT_MINIMIZE 108
+#define EFFECT_CURSE 109
+#define EFFECT_UNUSED_6E 110
+#define EFFECT_PROTECT 111
+#define EFFECT_SPIKES 112
+#define EFFECT_FORESIGHT 113
+#define EFFECT_PERISH_SONG 114
+#define EFFECT_SANDSTORM 115
+#define EFFECT_ENDURE 116
+#define EFFECT_ROLLOUT 117
+#define EFFECT_SWAGGER 118
+#define EFFECT_FURY_CUTTER 119
+#define EFFECT_ATTRACT 120
+#define EFFECT_RETURN 121
+#define EFFECT_PRESENT 122
+#define EFFECT_FRUSTRATION 123
+#define EFFECT_SAFEGUARD 124
+#define EFFECT_THAW_HIT 125
+#define EFFECT_MAGNITUDE 126
+#define EFFECT_BATON_PASS 127
+#define EFFECT_PURSUIT 128
+#define EFFECT_RAPID_SPIN 129
+#define EFFECT_SONICBOOM 130
+#define EFFECT_UNUSED_83 131
+#define EFFECT_MORNING_SUN 132
+#define EFFECT_SYNTHESIS 133
+#define EFFECT_MOONLIGHT 134
+#define EFFECT_HIDDEN_POWER 135
+#define EFFECT_RAIN_DANCE 136
+#define EFFECT_SUNNY_DAY 137
+#define EFFECT_DEFENSE_UP_HIT 138
+#define EFFECT_ATTACK_UP_HIT 139
+#define EFFECT_ALL_STATS_UP_HIT 140
+#define EFFECT_UNUSED_8D 141  // incomplete fake out in gen 2
+#define EFFECT_BELLY_DRUM 142
+#define EFFECT_PSYCH_UP 143
+#define EFFECT_MIRROR_COAT 144
+#define EFFECT_SKULL_BASH 145
+#define EFFECT_TWISTER 146
+#define EFFECT_EARTHQUAKE 147
+#define EFFECT_FUTURE_SIGHT 148
+#define EFFECT_GUST 149
+#define EFFECT_FLINCH_MINIMIZE_HIT 150  // STOMP ASTONISH EXTRASENSORY NEEDLE_ARM
+#define EFFECT_SOLAR_BEAM 151
+#define EFFECT_THUNDER 152
+#define EFFECT_TELEPORT 153
+#define EFFECT_BEAT_UP 154
+#define EFFECT_SEMI_INVULNERABLE 155
+#define EFFECT_DEFENSE_CURL 156
+#define EFFECT_SOFTBOILED 157
+#define EFFECT_FAKE_OUT 158
+#define EFFECT_UPROAR 159
+#define EFFECT_STOCKPILE 160
+#define EFFECT_SPIT_UP 161
+#define EFFECT_SWALLOW 162
+#define EFFECT_UNUSED_A3 163
+#define EFFECT_HAIL 164
+#define EFFECT_TORMENT 165
+#define EFFECT_FLATTER 166
+#define EFFECT_WILL_O_WISP 167
+#define EFFECT_MEMENTO 168
+#define EFFECT_FACADE 169
+#define EFFECT_FOCUS_PUNCH 170
+#define EFFECT_SMELLINGSALT 171
+#define EFFECT_FOLLOW_ME 172
+#define EFFECT_NATURE_POWER 173
+#define EFFECT_CHARGE 174
+#define EFFECT_TAUNT 175
+#define EFFECT_HELPING_HAND 176
+#define EFFECT_TRICK 177
+#define EFFECT_ROLE_PLAY 178
+#define EFFECT_WISH 179
+#define EFFECT_ASSIST 180
+#define EFFECT_INGRAIN 181
+#define EFFECT_SUPERPOWER 182
+#define EFFECT_MAGIC_COAT 183
+#define EFFECT_RECYCLE 184
+#define EFFECT_REVENGE 185
+#define EFFECT_BRICK_BREAK 186
+#define EFFECT_YAWN 187
+#define EFFECT_KNOCK_OFF 188
+#define EFFECT_ENDEAVOR 189
+#define EFFECT_ERUPTION 190
+#define EFFECT_SKILL_SWAP 191
+#define EFFECT_IMPRISON 192
+#define EFFECT_REFRESH 193
+#define EFFECT_GRUDGE 194
+#define EFFECT_SNATCH 195
+#define EFFECT_LOW_KICK 196
+#define EFFECT_SECRET_POWER 197
+#define EFFECT_DOUBLE_EDGE 198
+#define EFFECT_TEETER_DANCE 199
+#define EFFECT_BLAZE_KICK 200
+#define EFFECT_MUD_SPORT 201
+#define EFFECT_POISON_FANG 202
+#define EFFECT_WEATHER_BALL 203
+#define EFFECT_OVERHEAT 204
+#define EFFECT_TICKLE 205
+#define EFFECT_COSMIC_POWER 206
+#define EFFECT_SKY_UPPERCUT 207
+#define EFFECT_BULK_UP 208
+#define EFFECT_POISON_TAIL 209
+#define EFFECT_WATER_SPORT 210
+#define EFFECT_CALM_MIND 211
+#define EFFECT_DRAGON_DANCE 212
+#define EFFECT_CAMOUFLAGE 213
+
+#endif  // GUARD_CONSTANTS_BATTLE_MOVE_EFFECTS_H
+#define APPLY_STAT_MOD(var, mon, stat, statIndex)                                   \
+{                                                                                   \
+    (var) = (stat) * (gStatStageRatios)[(mon)->statStages[(statIndex)]][0];         \
+    (var) /= (gStatStageRatios)[(mon)->statStages[(statIndex)]][1];                 \
+}
+#define ShouldGetStatBadgeBoost(flag, battler)\
+    (!(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_EREADER_TRAINER)) && FlagGet(flag) && GetBattlerSide(battler) == B_SIDE_PLAYER)
+#define F_DYNAMIC_TYPE_1 (1 << 6)
+#define DYNAMIC_TYPE_MASK (F_DYNAMIC_TYPE_1 - 1)
+#define MOVE_TARGET_BOTH                (1 << 3)
+#define MOVE_TARGET_SELECTED            0
+#define IS_TYPE_PHYSICAL(moveType)(moveType < TYPE_MYSTERY)
+#define IS_TYPE_SPECIAL(moveType)(moveType > TYPE_MYSTERY)
+#define RESOURCE_FLAG_FLASH_FIRE 1
+#define ABILITY_ON_FIELD2(abilityId)(AbilityBattleEffects(ABILITYEFFECT_FIELD_SPORT, 0, abilityId, 0, 0))
+#define WEATHER_HAS_EFFECT2 ((!AbilityBattleEffects(ABILITYEFFECT_FIELD_SPORT, 0, ABILITY_CLOUD_NINE, 0, 0) && !AbilityBattleEffects(ABILITYEFFECT_FIELD_SPORT, 0, ABILITY_AIR_LOCK, 0, 0)))
+
+struct BattlePokemon {u16 species,attack,defense,spAttack,spDefense,item,hp,maxHP;u8 ability,level,statStages[8];u32 status1;};
+static struct {u8 holdEffect,holdEffectParam;}gEnigmaBerries[4];
+static struct {u8 power,type,effect,target;}gBattleMoves[MOVES_COUNT];
+static u16 gBattleMovePower,gCurrentMove,gBattleWeather;static u8 gCritMultiplier;
+static u32 gBattleTypeFlags;
+static struct {struct {u8 flags[4];}*flags;}resource;
+static struct {u8 flags[4];}resource_flags;
+#define gBattleResources (&resource)
+static u8 badges,unexpected_calls;
+static u8 GetBattlerSide(u8 b){return b&1;}
+static u8 FlagGet(u16 f){switch(f){case FLAG_BADGE01_GET:return badges&1;case FLAG_BADGE05_GET:return badges&2;case FLAG_BADGE07_GET:return badges&4;default:assert(!"unadmitted flag");return 0;}}
+/* Special type/field-ability leaves are outside these NORMAL Present rows. */
+static u8 AbilityBattleEffects(u8 a,u8 b,u8 c,u8 d,u16 e){(void)a;(void)b;(void)c;(void)d;(void)e;unexpected_calls++;return 0;}
+u8 CountAliveMonsInBattle(u8 caseId);
+#define ABILITYEFFECT_FIELD_SPORT 14
+#define ABILITYEFFECT_MUD_SPORT 253
+#define ABILITYEFFECT_WATER_SPORT 254
+#define BATTLE_ALIVE_DEF_SIDE 2
+
+#define MAX_BATTLERS_COUNT 4
+#define BATTLE_ALIVE_EXCEPT_ACTIVE 0
+#define BATTLE_ALIVE_ATK_SIDE 1
+#define GET_BATTLER_SIDE(battler) GetBattlerSide(battler)
+#define STATUS3_CHARGED_UP (1 << 9)
+static u8 gActiveBattler,gBattlerAttacker,gBattlerTarget,gAbsentBattlerFlags;
+static const u32 gBitTable[4]={1,2,4,8};
+static struct BattlePokemon gBattleMons[4];
+static u16 gSideStatuses[2],gDynamicBasePower;
+static struct {u8 dynamicMoveType;} battleStruct,*gBattleStruct=&battleStruct;
+static struct {u8 dmgMultiplier;} gBattleScripting;
+static u32 gStatuses3[4];
+static struct {u32 helpingHand:1;}gProtectStructs[4];
+static s32 gBattleMoveDamage;
+static const u8 *gBattlescriptCurrInstr;
+u8 CountAliveMonsInBattle(u8 caseId)
+{
+    s32 i;
+    u8 retVal = 0;
+
+    switch (caseId)
+    {
+    case BATTLE_ALIVE_EXCEPT_ACTIVE:
+        for (i = 0; i < MAX_BATTLERS_COUNT; i++)
+        {
+            if (i != gActiveBattler && !(gAbsentBattlerFlags & gBitTable[i]))
+                retVal++;
+        }
+        break;
+    case BATTLE_ALIVE_ATK_SIDE:
+        for (i = 0; i < MAX_BATTLERS_COUNT; i++)
+        {
+            if (GetBattlerSide(i) == GetBattlerSide(gBattlerAttacker) && !(gAbsentBattlerFlags & gBitTable[i]))
+                retVal++;
+        }
+        break;
+    case BATTLE_ALIVE_DEF_SIDE:
+        for (i = 0; i < MAX_BATTLERS_COUNT; i++)
+        {
+            if (GetBattlerSide(i) == GetBattlerSide(gBattlerTarget) && !(gAbsentBattlerFlags & gBitTable[i]))
+                retVal++;
+        }
+        break;
+    }
+
+    return retVal;
+}
+static const struct {u8 holdEffect,holdEffectParam;}gItems[ITEMS_COUNT]={
+ [0]={HOLD_EFFECT_NONE,0},
+ [1]={HOLD_EFFECT_NONE,0},
+ [2]={HOLD_EFFECT_NONE,0},
+ [3]={HOLD_EFFECT_NONE,0},
+ [4]={HOLD_EFFECT_NONE,0},
+ [5]={HOLD_EFFECT_NONE,0},
+ [6]={HOLD_EFFECT_NONE,0},
+ [7]={HOLD_EFFECT_NONE,0},
+ [8]={HOLD_EFFECT_NONE,0},
+ [9]={HOLD_EFFECT_NONE,0},
+ [10]={HOLD_EFFECT_NONE,0},
+ [11]={HOLD_EFFECT_NONE,0},
+ [12]={HOLD_EFFECT_NONE,0},
+ [13]={HOLD_EFFECT_NONE,20},
+ [14]={HOLD_EFFECT_NONE,0},
+ [15]={HOLD_EFFECT_NONE,0},
+ [16]={HOLD_EFFECT_NONE,0},
+ [17]={HOLD_EFFECT_NONE,0},
+ [18]={HOLD_EFFECT_NONE,0},
+ [19]={HOLD_EFFECT_NONE,255},
+ [20]={HOLD_EFFECT_NONE,255},
+ [21]={HOLD_EFFECT_NONE,200},
+ [22]={HOLD_EFFECT_NONE,50},
+ [23]={HOLD_EFFECT_NONE,0},
+ [24]={HOLD_EFFECT_NONE,0},
+ [25]={HOLD_EFFECT_NONE,0},
+ [26]={HOLD_EFFECT_NONE,50},
+ [27]={HOLD_EFFECT_NONE,60},
+ [28]={HOLD_EFFECT_NONE,80},
+ [29]={HOLD_EFFECT_NONE,100},
+ [30]={HOLD_EFFECT_NONE,0},
+ [31]={HOLD_EFFECT_NONE,0},
+ [32]={HOLD_EFFECT_NONE,0},
+ [33]={HOLD_EFFECT_NONE,0},
+ [34]={HOLD_EFFECT_NONE,10},
+ [35]={HOLD_EFFECT_NONE,255},
+ [36]={HOLD_EFFECT_NONE,10},
+ [37]={HOLD_EFFECT_NONE,255},
+ [38]={HOLD_EFFECT_NONE,0},
+ [39]={HOLD_EFFECT_NONE,0},
+ [40]={HOLD_EFFECT_NONE,0},
+ [41]={HOLD_EFFECT_NONE,0},
+ [42]={HOLD_EFFECT_NONE,50},
+ [43]={HOLD_EFFECT_NONE,150},
+ [44]={HOLD_EFFECT_RESTORE_HP,20},
+ [45]={HOLD_EFFECT_NONE,0},
+ [46]={HOLD_EFFECT_NONE,0},
+ [47]={HOLD_EFFECT_NONE,0},
+ [48]={HOLD_EFFECT_NONE,0},
+ [49]={HOLD_EFFECT_NONE,0},
+ [50]={HOLD_EFFECT_NONE,0},
+ [51]={HOLD_EFFECT_NONE,0},
+ [52]={HOLD_EFFECT_NONE,0},
+ [53]={HOLD_EFFECT_NONE,0},
+ [54]={HOLD_EFFECT_NONE,0},
+ [55]={HOLD_EFFECT_NONE,0},
+ [56]={HOLD_EFFECT_NONE,0},
+ [57]={HOLD_EFFECT_NONE,0},
+ [58]={HOLD_EFFECT_NONE,0},
+ [59]={HOLD_EFFECT_NONE,0},
+ [60]={HOLD_EFFECT_NONE,0},
+ [61]={HOLD_EFFECT_NONE,0},
+ [62]={HOLD_EFFECT_NONE,0},
+ [63]={HOLD_EFFECT_NONE,0},
+ [64]={HOLD_EFFECT_NONE,0},
+ [65]={HOLD_EFFECT_NONE,0},
+ [66]={HOLD_EFFECT_NONE,0},
+ [67]={HOLD_EFFECT_NONE,0},
+ [68]={HOLD_EFFECT_NONE,0},
+ [69]={HOLD_EFFECT_NONE,0},
+ [70]={HOLD_EFFECT_NONE,0},
+ [71]={HOLD_EFFECT_NONE,0},
+ [72]={HOLD_EFFECT_NONE,0},
+ [73]={HOLD_EFFECT_NONE,0},
+ [74]={HOLD_EFFECT_NONE,0},
+ [75]={HOLD_EFFECT_NONE,0},
+ [76]={HOLD_EFFECT_NONE,0},
+ [77]={HOLD_EFFECT_NONE,0},
+ [78]={HOLD_EFFECT_NONE,0},
+ [79]={HOLD_EFFECT_NONE,0},
+ [80]={HOLD_EFFECT_NONE,0},
+ [81]={HOLD_EFFECT_NONE,0},
+ [82]={HOLD_EFFECT_NONE,0},
+ [83]={HOLD_EFFECT_NONE,200},
+ [84]={HOLD_EFFECT_NONE,250},
+ [85]={HOLD_EFFECT_NONE,0},
+ [86]={HOLD_EFFECT_NONE,100},
+ [87]={HOLD_EFFECT_NONE,0},
+ [88]={HOLD_EFFECT_NONE,0},
+ [89]={HOLD_EFFECT_NONE,0},
+ [90]={HOLD_EFFECT_NONE,0},
+ [91]={HOLD_EFFECT_NONE,0},
+ [92]={HOLD_EFFECT_NONE,0},
+ [93]={HOLD_EFFECT_NONE,0},
+ [94]={HOLD_EFFECT_NONE,0},
+ [95]={HOLD_EFFECT_NONE,0},
+ [96]={HOLD_EFFECT_NONE,0},
+ [97]={HOLD_EFFECT_NONE,0},
+ [98]={HOLD_EFFECT_NONE,0},
+ [99]={HOLD_EFFECT_NONE,0},
+ [100]={HOLD_EFFECT_NONE,0},
+ [101]={HOLD_EFFECT_NONE,0},
+ [102]={HOLD_EFFECT_NONE,0},
+ [103]={HOLD_EFFECT_NONE,0},
+ [104]={HOLD_EFFECT_NONE,0},
+ [105]={HOLD_EFFECT_NONE,0},
+ [106]={HOLD_EFFECT_NONE,0},
+ [107]={HOLD_EFFECT_NONE,0},
+ [108]={HOLD_EFFECT_NONE,0},
+ [109]={HOLD_EFFECT_NONE,0},
+ [110]={HOLD_EFFECT_NONE,0},
+ [111]={HOLD_EFFECT_NONE,0},
+ [112]={HOLD_EFFECT_NONE,0},
+ [113]={HOLD_EFFECT_NONE,0},
+ [114]={HOLD_EFFECT_NONE,0},
+ [115]={HOLD_EFFECT_NONE,0},
+ [116]={HOLD_EFFECT_NONE,0},
+ [117]={HOLD_EFFECT_NONE,0},
+ [118]={HOLD_EFFECT_NONE,0},
+ [119]={HOLD_EFFECT_NONE,0},
+ [120]={HOLD_EFFECT_NONE,0},
+ [121]={HOLD_EFFECT_NONE,0},
+ [122]={HOLD_EFFECT_NONE,0},
+ [123]={HOLD_EFFECT_NONE,0},
+ [124]={HOLD_EFFECT_NONE,0},
+ [125]={HOLD_EFFECT_NONE,0},
+ [126]={HOLD_EFFECT_NONE,0},
+ [127]={HOLD_EFFECT_NONE,0},
+ [128]={HOLD_EFFECT_NONE,0},
+ [129]={HOLD_EFFECT_NONE,0},
+ [130]={HOLD_EFFECT_NONE,0},
+ [131]={HOLD_EFFECT_NONE,0},
+ [132]={HOLD_EFFECT_NONE,0},
+ [133]={HOLD_EFFECT_CURE_PAR,0},
+ [134]={HOLD_EFFECT_CURE_SLP,0},
+ [135]={HOLD_EFFECT_CURE_PSN,0},
+ [136]={HOLD_EFFECT_CURE_BRN,0},
+ [137]={HOLD_EFFECT_CURE_FRZ,0},
+ [138]={HOLD_EFFECT_RESTORE_PP,10},
+ [139]={HOLD_EFFECT_RESTORE_HP,10},
+ [140]={HOLD_EFFECT_CURE_CONFUSION,0},
+ [141]={HOLD_EFFECT_CURE_STATUS,0},
+ [142]={HOLD_EFFECT_RESTORE_HP,30},
+ [143]={HOLD_EFFECT_CONFUSE_SPICY,8},
+ [144]={HOLD_EFFECT_CONFUSE_DRY,8},
+ [145]={HOLD_EFFECT_CONFUSE_SWEET,8},
+ [146]={HOLD_EFFECT_CONFUSE_BITTER,8},
+ [147]={HOLD_EFFECT_CONFUSE_SOUR,8},
+ [148]={HOLD_EFFECT_NONE,0},
+ [149]={HOLD_EFFECT_NONE,0},
+ [150]={HOLD_EFFECT_NONE,0},
+ [151]={HOLD_EFFECT_NONE,0},
+ [152]={HOLD_EFFECT_NONE,0},
+ [153]={HOLD_EFFECT_NONE,0},
+ [154]={HOLD_EFFECT_NONE,0},
+ [155]={HOLD_EFFECT_NONE,0},
+ [156]={HOLD_EFFECT_NONE,0},
+ [157]={HOLD_EFFECT_NONE,0},
+ [158]={HOLD_EFFECT_NONE,0},
+ [159]={HOLD_EFFECT_NONE,0},
+ [160]={HOLD_EFFECT_NONE,0},
+ [161]={HOLD_EFFECT_NONE,0},
+ [162]={HOLD_EFFECT_NONE,0},
+ [163]={HOLD_EFFECT_NONE,0},
+ [164]={HOLD_EFFECT_NONE,0},
+ [165]={HOLD_EFFECT_NONE,0},
+ [166]={HOLD_EFFECT_NONE,0},
+ [167]={HOLD_EFFECT_NONE,0},
+ [168]={HOLD_EFFECT_ATTACK_UP,4},
+ [169]={HOLD_EFFECT_DEFENSE_UP,4},
+ [170]={HOLD_EFFECT_SPEED_UP,4},
+ [171]={HOLD_EFFECT_SP_ATTACK_UP,4},
+ [172]={HOLD_EFFECT_SP_DEFENSE_UP,4},
+ [173]={HOLD_EFFECT_CRITICAL_UP,4},
+ [174]={HOLD_EFFECT_RANDOM_STAT_UP,4},
+ [175]={HOLD_EFFECT_NONE,0},
+ [176]={HOLD_EFFECT_NONE,0},
+ [177]={HOLD_EFFECT_NONE,0},
+ [178]={HOLD_EFFECT_NONE,0},
+ [179]={HOLD_EFFECT_EVASION_UP,10},
+ [180]={HOLD_EFFECT_RESTORE_STATS,0},
+ [181]={HOLD_EFFECT_MACHO_BRACE,0},
+ [182]={HOLD_EFFECT_EXP_SHARE,0},
+ [183]={HOLD_EFFECT_QUICK_CLAW,20},
+ [184]={HOLD_EFFECT_FRIENDSHIP_UP,0},
+ [185]={HOLD_EFFECT_CURE_ATTRACT,0},
+ [186]={HOLD_EFFECT_CHOICE_BAND,0},
+ [187]={HOLD_EFFECT_FLINCH,10},
+ [188]={HOLD_EFFECT_BUG_POWER,10},
+ [189]={HOLD_EFFECT_DOUBLE_PRIZE,10},
+ [190]={HOLD_EFFECT_REPEL,0},
+ [191]={HOLD_EFFECT_SOUL_DEW,0},
+ [192]={HOLD_EFFECT_DEEP_SEA_TOOTH,0},
+ [193]={HOLD_EFFECT_DEEP_SEA_SCALE,0},
+ [194]={HOLD_EFFECT_CAN_ALWAYS_RUN,0},
+ [195]={HOLD_EFFECT_PREVENT_EVOLVE,0},
+ [196]={HOLD_EFFECT_FOCUS_BAND,10},
+ [197]={HOLD_EFFECT_LUCKY_EGG,0},
+ [198]={HOLD_EFFECT_SCOPE_LENS,0},
+ [199]={HOLD_EFFECT_STEEL_POWER,10},
+ [200]={HOLD_EFFECT_LEFTOVERS,10},
+ [201]={HOLD_EFFECT_DRAGON_SCALE,10},
+ [202]={HOLD_EFFECT_LIGHT_BALL,0},
+ [203]={HOLD_EFFECT_GROUND_POWER,10},
+ [204]={HOLD_EFFECT_ROCK_POWER,10},
+ [205]={HOLD_EFFECT_GRASS_POWER,10},
+ [206]={HOLD_EFFECT_DARK_POWER,10},
+ [207]={HOLD_EFFECT_FIGHTING_POWER,10},
+ [208]={HOLD_EFFECT_ELECTRIC_POWER,10},
+ [209]={HOLD_EFFECT_WATER_POWER,10},
+ [210]={HOLD_EFFECT_FLYING_POWER,10},
+ [211]={HOLD_EFFECT_POISON_POWER,10},
+ [212]={HOLD_EFFECT_ICE_POWER,10},
+ [213]={HOLD_EFFECT_GHOST_POWER,10},
+ [214]={HOLD_EFFECT_PSYCHIC_POWER,10},
+ [215]={HOLD_EFFECT_FIRE_POWER,10},
+ [216]={HOLD_EFFECT_DRAGON_POWER,10},
+ [217]={HOLD_EFFECT_NORMAL_POWER,10},
+ [218]={HOLD_EFFECT_UP_GRADE,0},
+ [219]={HOLD_EFFECT_SHELL_BELL,8},
+ [220]={HOLD_EFFECT_WATER_POWER,5},
+ [221]={HOLD_EFFECT_EVASION_UP,5},
+ [222]={HOLD_EFFECT_LUCKY_PUNCH,0},
+ [223]={HOLD_EFFECT_METAL_POWDER,0},
+ [224]={HOLD_EFFECT_THICK_CLUB,0},
+ [225]={HOLD_EFFECT_STICK,0},
+ [226]={HOLD_EFFECT_NONE,0},
+ [227]={HOLD_EFFECT_NONE,0},
+ [228]={HOLD_EFFECT_NONE,0},
+ [229]={HOLD_EFFECT_NONE,0},
+ [230]={HOLD_EFFECT_NONE,0},
+ [231]={HOLD_EFFECT_NONE,0},
+ [232]={HOLD_EFFECT_NONE,0},
+ [233]={HOLD_EFFECT_NONE,0},
+ [234]={HOLD_EFFECT_NONE,0},
+ [235]={HOLD_EFFECT_NONE,0},
+ [236]={HOLD_EFFECT_NONE,0},
+ [237]={HOLD_EFFECT_NONE,0},
+ [238]={HOLD_EFFECT_NONE,0},
+ [239]={HOLD_EFFECT_NONE,0},
+ [240]={HOLD_EFFECT_NONE,0},
+ [241]={HOLD_EFFECT_NONE,0},
+ [242]={HOLD_EFFECT_NONE,0},
+ [243]={HOLD_EFFECT_NONE,0},
+ [244]={HOLD_EFFECT_NONE,0},
+ [245]={HOLD_EFFECT_NONE,0},
+ [246]={HOLD_EFFECT_NONE,0},
+ [247]={HOLD_EFFECT_NONE,0},
+ [248]={HOLD_EFFECT_NONE,0},
+ [249]={HOLD_EFFECT_NONE,0},
+ [250]={HOLD_EFFECT_NONE,0},
+ [251]={HOLD_EFFECT_NONE,0},
+ [252]={HOLD_EFFECT_NONE,0},
+ [253]={HOLD_EFFECT_NONE,0},
+ [254]={HOLD_EFFECT_NONE,0},
+ [255]={HOLD_EFFECT_NONE,0},
+ [256]={HOLD_EFFECT_NONE,0},
+ [257]={HOLD_EFFECT_NONE,0},
+ [258]={HOLD_EFFECT_NONE,0},
+ [259]={HOLD_EFFECT_NONE,0},
+ [260]={HOLD_EFFECT_NONE,0},
+ [261]={HOLD_EFFECT_NONE,0},
+ [262]={HOLD_EFFECT_NONE,0},
+ [263]={HOLD_EFFECT_NONE,0},
+ [264]={HOLD_EFFECT_NONE,0},
+ [265]={HOLD_EFFECT_NONE,0},
+ [266]={HOLD_EFFECT_NONE,0},
+ [267]={HOLD_EFFECT_NONE,0},
+ [268]={HOLD_EFFECT_NONE,0},
+ [269]={HOLD_EFFECT_NONE,0},
+ [270]={HOLD_EFFECT_NONE,0},
+ [271]={HOLD_EFFECT_NONE,0},
+ [272]={HOLD_EFFECT_NONE,0},
+ [273]={HOLD_EFFECT_NONE,0},
+ [274]={HOLD_EFFECT_NONE,0},
+ [275]={HOLD_EFFECT_NONE,0},
+ [276]={HOLD_EFFECT_NONE,0},
+ [277]={HOLD_EFFECT_NONE,0},
+ [278]={HOLD_EFFECT_NONE,0},
+ [279]={HOLD_EFFECT_NONE,0},
+ [280]={HOLD_EFFECT_NONE,0},
+ [281]={HOLD_EFFECT_NONE,0},
+ [282]={HOLD_EFFECT_NONE,0},
+ [283]={HOLD_EFFECT_NONE,0},
+ [284]={HOLD_EFFECT_NONE,0},
+ [285]={HOLD_EFFECT_NONE,0},
+ [286]={HOLD_EFFECT_NONE,0},
+ [287]={HOLD_EFFECT_NONE,0},
+ [288]={HOLD_EFFECT_NONE,0},
+ [289]={HOLD_EFFECT_NONE,0},
+ [290]={HOLD_EFFECT_NONE,0},
+ [291]={HOLD_EFFECT_NONE,0},
+ [292]={HOLD_EFFECT_NONE,0},
+ [293]={HOLD_EFFECT_NONE,0},
+ [294]={HOLD_EFFECT_NONE,0},
+ [295]={HOLD_EFFECT_NONE,0},
+ [296]={HOLD_EFFECT_NONE,0},
+ [297]={HOLD_EFFECT_NONE,0},
+ [298]={HOLD_EFFECT_NONE,0},
+ [299]={HOLD_EFFECT_NONE,0},
+ [300]={HOLD_EFFECT_NONE,0},
+ [301]={HOLD_EFFECT_NONE,0},
+ [302]={HOLD_EFFECT_NONE,0},
+ [303]={HOLD_EFFECT_NONE,0},
+ [304]={HOLD_EFFECT_NONE,0},
+ [305]={HOLD_EFFECT_NONE,0},
+ [306]={HOLD_EFFECT_NONE,0},
+ [307]={HOLD_EFFECT_NONE,0},
+ [308]={HOLD_EFFECT_NONE,0},
+ [309]={HOLD_EFFECT_NONE,0},
+ [310]={HOLD_EFFECT_NONE,0},
+ [311]={HOLD_EFFECT_NONE,0},
+ [312]={HOLD_EFFECT_NONE,0},
+ [313]={HOLD_EFFECT_NONE,0},
+ [314]={HOLD_EFFECT_NONE,0},
+ [315]={HOLD_EFFECT_NONE,0},
+ [316]={HOLD_EFFECT_NONE,0},
+ [317]={HOLD_EFFECT_NONE,0},
+ [318]={HOLD_EFFECT_NONE,0},
+ [319]={HOLD_EFFECT_NONE,0},
+ [320]={HOLD_EFFECT_NONE,0},
+ [321]={HOLD_EFFECT_NONE,0},
+ [322]={HOLD_EFFECT_NONE,0},
+ [323]={HOLD_EFFECT_NONE,0},
+ [324]={HOLD_EFFECT_NONE,0},
+ [325]={HOLD_EFFECT_NONE,0},
+ [326]={HOLD_EFFECT_NONE,0},
+ [327]={HOLD_EFFECT_NONE,0},
+ [328]={HOLD_EFFECT_NONE,0},
+ [329]={HOLD_EFFECT_NONE,0},
+ [330]={HOLD_EFFECT_NONE,0},
+ [331]={HOLD_EFFECT_NONE,0},
+ [332]={HOLD_EFFECT_NONE,0},
+ [333]={HOLD_EFFECT_NONE,0},
+ [334]={HOLD_EFFECT_NONE,0},
+ [335]={HOLD_EFFECT_NONE,0},
+ [336]={HOLD_EFFECT_NONE,0},
+ [337]={HOLD_EFFECT_NONE,0},
+ [338]={HOLD_EFFECT_NONE,0},
+ [339]={HOLD_EFFECT_NONE,0},
+ [340]={HOLD_EFFECT_NONE,0},
+ [341]={HOLD_EFFECT_NONE,0},
+ [342]={HOLD_EFFECT_NONE,0},
+ [343]={HOLD_EFFECT_NONE,0},
+ [344]={HOLD_EFFECT_NONE,0},
+ [345]={HOLD_EFFECT_NONE,0},
+ [346]={HOLD_EFFECT_NONE,0},
+ [347]={HOLD_EFFECT_NONE,0},
+ [348]={HOLD_EFFECT_NONE,0},
+ [349]={HOLD_EFFECT_NONE,0},
+ [350]={HOLD_EFFECT_NONE,0},
+ [351]={HOLD_EFFECT_NONE,0},
+ [352]={HOLD_EFFECT_NONE,0},
+ [353]={HOLD_EFFECT_NONE,0},
+ [354]={HOLD_EFFECT_NONE,0},
+ [355]={HOLD_EFFECT_NONE,0},
+ [356]={HOLD_EFFECT_NONE,0},
+ [357]={HOLD_EFFECT_NONE,0},
+ [358]={HOLD_EFFECT_NONE,0},
+ [359]={HOLD_EFFECT_NONE,0},
+ [360]={HOLD_EFFECT_NONE,0},
+ [361]={HOLD_EFFECT_NONE,0},
+ [362]={HOLD_EFFECT_NONE,0},
+ [363]={HOLD_EFFECT_NONE,0},
+ [364]={HOLD_EFFECT_NONE,0},
+ [365]={HOLD_EFFECT_NONE,0},
+ [366]={HOLD_EFFECT_NONE,0},
+ [367]={HOLD_EFFECT_NONE,0},
+ [368]={HOLD_EFFECT_NONE,0},
+ [369]={HOLD_EFFECT_NONE,0},
+ [370]={HOLD_EFFECT_NONE,0},
+ [371]={HOLD_EFFECT_NONE,0},
+ [372]={HOLD_EFFECT_NONE,0},
+ [373]={HOLD_EFFECT_NONE,0},
+ [374]={HOLD_EFFECT_NONE,0},
+};
+
+const u8 gStatStageRatios[MAX_STAT_STAGE + 1][2] =
+{
+    {10, 40}, // -6, MIN_STAT_STAGE
+    {10, 35}, // -5
+    {10, 30}, // -4
+    {10, 25}, // -3
+    {10, 20}, // -2
+    {10, 15}, // -1
+    {10, 10}, //  0, DEFAULT_STAT_STAGE
+    {15, 10}, // +1
+    {20, 10}, // +2
+    {25, 10}, // +3
+    {30, 10}, // +4
+    {35, 10}, // +5
+    {40, 10}, // +6, MAX_STAT_STAGE
+};
+static const u8 sHoldEffectToType[][2] = 
+{
+    {HOLD_EFFECT_BUG_POWER, TYPE_BUG},
+    {HOLD_EFFECT_STEEL_POWER, TYPE_STEEL},
+    {HOLD_EFFECT_GROUND_POWER, TYPE_GROUND},
+    {HOLD_EFFECT_ROCK_POWER, TYPE_ROCK},
+    {HOLD_EFFECT_GRASS_POWER, TYPE_GRASS},
+    {HOLD_EFFECT_DARK_POWER, TYPE_DARK},
+    {HOLD_EFFECT_FIGHTING_POWER, TYPE_FIGHTING},
+    {HOLD_EFFECT_ELECTRIC_POWER, TYPE_ELECTRIC},
+    {HOLD_EFFECT_WATER_POWER, TYPE_WATER},
+    {HOLD_EFFECT_FLYING_POWER, TYPE_FLYING},
+    {HOLD_EFFECT_POISON_POWER, TYPE_POISON},
+    {HOLD_EFFECT_ICE_POWER, TYPE_ICE},
+    {HOLD_EFFECT_GHOST_POWER, TYPE_GHOST},
+    {HOLD_EFFECT_PSYCHIC_POWER, TYPE_PSYCHIC},
+    {HOLD_EFFECT_FIRE_POWER, TYPE_FIRE},
+    {HOLD_EFFECT_DRAGON_POWER, TYPE_DRAGON},
+    {HOLD_EFFECT_NORMAL_POWER, TYPE_NORMAL},
+};
+u16 SanitizeItemId(u16 itemId)
+{
+    if (itemId >= ITEMS_COUNT)
+        return ITEM_NONE;
+    return itemId;
+}
+
+u8 ItemId_GetHoldEffect(u16 itemId)
+{
+    return gItems[SanitizeItemId(itemId)].holdEffect;
+}
+
+u8 ItemId_GetHoldEffectParam(u16 itemId)
+{
+    return gItems[SanitizeItemId(itemId)].holdEffectParam;
+}
+
+s32 CalculateBaseDamage(struct BattlePokemon *attacker, struct BattlePokemon *defender, u32 move, u16 sideStatus, u16 powerOverride, u8 typeOverride, u8 battlerIdAtk, u8 battlerIdDef)
+{
+    u32 i;
+    s32 damage = 0;
+    s32 damageHelper;
+    u8 type;
+    u16 attack, defense;
+    u16 spAttack, spDefense;
+    u8 defenderHoldEffect;
+    u8 defenderHoldEffectParam;
+    u8 attackerHoldEffect;
+    u8 attackerHoldEffectParam;
+
+    if (!powerOverride)
+        gBattleMovePower = gBattleMoves[move].power;
+    else
+        gBattleMovePower = powerOverride;
+
+    if (!typeOverride)
+        type = gBattleMoves[move].type;
+    else
+        type = typeOverride & DYNAMIC_TYPE_MASK;
+
+    attack = attacker->attack;
+    defense = defender->defense;
+    spAttack = attacker->spAttack;
+    spDefense = defender->spDefense;
+
+    // Get attacker hold item info
+    if (attacker->item == ITEM_ENIGMA_BERRY)
+    {
+        attackerHoldEffect = gEnigmaBerries[battlerIdAtk].holdEffect;
+        attackerHoldEffectParam = gEnigmaBerries[battlerIdAtk].holdEffectParam;
+    }
+    else
+    {
+        attackerHoldEffect = ItemId_GetHoldEffect(attacker->item);
+        attackerHoldEffectParam = ItemId_GetHoldEffectParam(attacker->item);
+    }
+
+    // Get defender hold item info
+    if (defender->item == ITEM_ENIGMA_BERRY)
+    {
+        defenderHoldEffect = gEnigmaBerries[battlerIdDef].holdEffect;
+        defenderHoldEffectParam = gEnigmaBerries[battlerIdDef].holdEffectParam;
+    }
+    else
+    {
+        defenderHoldEffect = ItemId_GetHoldEffect(defender->item);
+        defenderHoldEffectParam = ItemId_GetHoldEffectParam(defender->item);
+    }
+
+    if (attacker->ability == ABILITY_HUGE_POWER || attacker->ability == ABILITY_PURE_POWER)
+        attack *= 2;
+
+    if (ShouldGetStatBadgeBoost(FLAG_BADGE01_GET, battlerIdAtk))
+        attack = (110 * attack) / 100;
+    if (ShouldGetStatBadgeBoost(FLAG_BADGE05_GET, battlerIdDef))
+        defense = (110 * defense) / 100;
+    if (ShouldGetStatBadgeBoost(FLAG_BADGE07_GET, battlerIdAtk))
+        spAttack = (110 * spAttack) / 100;
+    if (ShouldGetStatBadgeBoost(FLAG_BADGE07_GET, battlerIdDef))
+        spDefense = (110 * spDefense) / 100;
+
+    // Apply type-bonus hold item
+    for (i = 0; i < ARRAY_COUNT(sHoldEffectToType); i++)
+    {
+        if (attackerHoldEffect == sHoldEffectToType[i][0]
+            && type == sHoldEffectToType[i][1])
+        {
+            if (IS_TYPE_PHYSICAL(type))
+                attack = (attack * (attackerHoldEffectParam + 100)) / 100;
+            else
+                spAttack = (spAttack * (attackerHoldEffectParam + 100)) / 100;
+            break;
+        }
+    }
+
+    // Apply boosts from hold items
+    if (attackerHoldEffect == HOLD_EFFECT_CHOICE_BAND)
+        attack = (150 * attack) / 100;
+    if (attackerHoldEffect == HOLD_EFFECT_SOUL_DEW && !(gBattleTypeFlags & (BATTLE_TYPE_BATTLE_TOWER)) && (attacker->species == SPECIES_LATIAS || attacker->species == SPECIES_LATIOS))
+        spAttack = (150 * spAttack) / 100;
+    if (defenderHoldEffect == HOLD_EFFECT_SOUL_DEW && !(gBattleTypeFlags & (BATTLE_TYPE_BATTLE_TOWER)) && (defender->species == SPECIES_LATIAS || defender->species == SPECIES_LATIOS))
+        spDefense = (150 * spDefense) / 100;
+    if (attackerHoldEffect == HOLD_EFFECT_DEEP_SEA_TOOTH && attacker->species == SPECIES_CLAMPERL)
+        spAttack *= 2;
+    if (defenderHoldEffect == HOLD_EFFECT_DEEP_SEA_SCALE && defender->species == SPECIES_CLAMPERL)
+        spDefense *= 2;
+    if (attackerHoldEffect == HOLD_EFFECT_LIGHT_BALL && attacker->species == SPECIES_PIKACHU)
+        spAttack *= 2;
+    if (defenderHoldEffect == HOLD_EFFECT_METAL_POWDER && defender->species == SPECIES_DITTO)
+        defense *= 2;
+    if (attackerHoldEffect == HOLD_EFFECT_THICK_CLUB && (attacker->species == SPECIES_CUBONE || attacker->species == SPECIES_MAROWAK))
+        attack *= 2;
+    if (defender->ability == ABILITY_THICK_FAT && (type == TYPE_FIRE || type == TYPE_ICE))
+        spAttack /= 2;
+    if (attacker->ability == ABILITY_HUSTLE)
+        attack = (150 * attack) / 100;
+    if (attacker->ability == ABILITY_PLUS && ABILITY_ON_FIELD2(ABILITY_MINUS))
+        spAttack = (150 * spAttack) / 100;
+    if (attacker->ability == ABILITY_MINUS && ABILITY_ON_FIELD2(ABILITY_PLUS))
+        spAttack = (150 * spAttack) / 100;
+    if (attacker->ability == ABILITY_GUTS && attacker->status1)
+        attack = (150 * attack) / 100;
+    if (defender->ability == ABILITY_MARVEL_SCALE && defender->status1)
+        defense = (150 * defense) / 100;
+    if (type == TYPE_ELECTRIC && AbilityBattleEffects(ABILITYEFFECT_FIELD_SPORT, 0, 0, ABILITYEFFECT_MUD_SPORT, 0))
+        gBattleMovePower /= 2;
+    if (type == TYPE_FIRE && AbilityBattleEffects(ABILITYEFFECT_FIELD_SPORT, 0, 0, ABILITYEFFECT_WATER_SPORT, 0))
+        gBattleMovePower /= 2;
+    if (type == TYPE_GRASS && attacker->ability == ABILITY_OVERGROW && attacker->hp <= (attacker->maxHP / 3))
+        gBattleMovePower = (150 * gBattleMovePower) / 100;
+    if (type == TYPE_FIRE && attacker->ability == ABILITY_BLAZE && attacker->hp <= (attacker->maxHP / 3))
+        gBattleMovePower = (150 * gBattleMovePower) / 100;
+    if (type == TYPE_WATER && attacker->ability == ABILITY_TORRENT && attacker->hp <= (attacker->maxHP / 3))
+        gBattleMovePower = (150 * gBattleMovePower) / 100;
+    if (type == TYPE_BUG && attacker->ability == ABILITY_SWARM && attacker->hp <= (attacker->maxHP / 3))
+        gBattleMovePower = (150 * gBattleMovePower) / 100;
+
+    // Self-destruct / Explosion cut defense in half
+    if (gBattleMoves[gCurrentMove].effect == EFFECT_EXPLOSION)
+        defense /= 2;
+
+    if (IS_TYPE_PHYSICAL(type))
+    {
+        if (gCritMultiplier == 2)
+        {
+            // Critical hit, if attacker has lost attack stat stages then ignore stat drop
+            if (attacker->statStages[STAT_ATK] > DEFAULT_STAT_STAGE)
+                APPLY_STAT_MOD(damage, attacker, attack, STAT_ATK)
+            else
+                damage = attack;
+        }
+        else
+            APPLY_STAT_MOD(damage, attacker, attack, STAT_ATK)
+
+        damage = damage * gBattleMovePower;
+        damage *= (2 * attacker->level / 5 + 2);
+
+        if (gCritMultiplier == 2)
+        {
+            // Critical hit, if defender has gained defense stat stages then ignore stat increase
+            if (defender->statStages[STAT_DEF] < DEFAULT_STAT_STAGE)
+                APPLY_STAT_MOD(damageHelper, defender, defense, STAT_DEF)
+            else
+                damageHelper = defense;
+        }
+        else
+            APPLY_STAT_MOD(damageHelper, defender, defense, STAT_DEF)
+
+        damage = damage / damageHelper;
+        damage /= 50;
+
+        // Burn cuts attack in half
+        if ((attacker->status1 & STATUS1_BURN) && attacker->ability != ABILITY_GUTS)
+            damage /= 2;
+
+        // Apply Reflect
+        if ((sideStatus & SIDE_STATUS_REFLECT) && gCritMultiplier == 1)
+        {
+            if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) == 2)
+                damage = 2 * (damage / 3);
+            else
+                damage /= 2;
+        }
+
+        // Moves hitting both targets do half damage in double battles
+        if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && gBattleMoves[move].target == MOVE_TARGET_BOTH && CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) == 2)
+            damage /= 2;
+
+        // Moves always do at least 1 damage.
+        if (damage == 0)
+            damage = 1;
+    }
+
+    if (type == TYPE_MYSTERY)
+        damage = 0; // is ??? type. does 0 damage.
+
+    if (IS_TYPE_SPECIAL(type))
+    {
+        if (gCritMultiplier == 2)
+        {
+            // Critical hit, if attacker has lost sp. attack stat stages then ignore stat drop
+            if (attacker->statStages[STAT_SPATK] > DEFAULT_STAT_STAGE)
+                APPLY_STAT_MOD(damage, attacker, spAttack, STAT_SPATK)
+            else
+                damage = spAttack;
+        }
+        else
+            APPLY_STAT_MOD(damage, attacker, spAttack, STAT_SPATK)
+
+        damage = damage * gBattleMovePower;
+        damage *= (2 * attacker->level / 5 + 2);
+
+        if (gCritMultiplier == 2)
+        {
+            // Critical hit, if defender has gained sp. defense stat stages then ignore stat increase
+            if (defender->statStages[STAT_SPDEF] < DEFAULT_STAT_STAGE)
+                APPLY_STAT_MOD(damageHelper, defender, spDefense, STAT_SPDEF)
+            else
+                damageHelper = spDefense;
+        }
+        else
+            APPLY_STAT_MOD(damageHelper, defender, spDefense, STAT_SPDEF)
+
+        damage = (damage / damageHelper);
+        damage /= 50;
+
+        // Apply Lightscreen
+        if ((sideStatus & SIDE_STATUS_LIGHTSCREEN) && gCritMultiplier == 1)
+        {
+            if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) == 2)
+                damage = 2 * (damage / 3);
+            else
+                damage /= 2;
+        }
+
+        // Moves hitting both targets do half damage in double battles
+        if ((gBattleTypeFlags & BATTLE_TYPE_DOUBLE) && gBattleMoves[move].target == MOVE_TARGET_BOTH && CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) == 2)
+            damage /= 2;
+
+        // Are effects of weather negated with cloud nine or air lock
+        if (WEATHER_HAS_EFFECT2)
+        {
+            // Rain weakens Fire, boosts Water
+            if (gBattleWeather & B_WEATHER_RAIN_TEMPORARY)
+            {
+                switch (type)
+                {
+                case TYPE_FIRE:
+                    damage /= 2;
+                    break;
+                case TYPE_WATER:
+                    damage = (15 * damage) / 10;
+                    break;
+                }
+            }
+
+            // Any weather except sun weakens solar beam
+            if ((gBattleWeather & (B_WEATHER_RAIN | B_WEATHER_SANDSTORM | B_WEATHER_HAIL_TEMPORARY)) && gCurrentMove == MOVE_SOLAR_BEAM)
+                damage /= 2;
+
+            // Sun boosts Fire, weakens Water
+            if (gBattleWeather & B_WEATHER_SUN)
+            {
+                switch (type)
+                {
+                case TYPE_FIRE:
+                    damage = (15 * damage) / 10;
+                    break;
+                case TYPE_WATER:
+                    damage /= 2;
+                    break;
+                }
+            }
+        }
+
+        // Flash fire triggered
+        if ((gBattleResources->flags->flags[battlerIdAtk] & RESOURCE_FLAG_FLASH_FIRE) && type == TYPE_FIRE)
+            damage = (15 * damage) / 10;
+    }
+
+    return damage + 2;
+}
+struct Modifier {const char*name;const char*aspecies;u16 aspecies_id;const char*dspecies;u16 dspecies_id;const char*aability;u8 aability_id;const char*dability;u8 dability_id;const char*aitem;u16 aitem_id;const char*ditem;u16 ditem_id;const char*astatus;u32 astatus_word;const char*dstatus;u32 dstatus_word;u8 badges;};
+#define PROFILE(n,asp,dsp,aa,da,ai,di,as,ds,bd) {n,#asp,SPECIES_##asp,#dsp,SPECIES_##dsp,#aa,ABILITY_##aa,#da,ABILITY_##da,#ai,ITEM_##ai,#di,ITEM_##di,#as,STATUS1_##as,#ds,STATUS1_##ds,bd}
+#define STATUS1_NONE 0
+#define STATUS1_SLEEP3 3
+#define STATUS1_CONFUSION 0
+static const struct Modifier profiles[]={
+ PROFILE("plain",DELIBIRD,DELIBIRD,NONE,NONE,NONE,NONE,NONE,NONE,0),
+ PROFILE("huge",DELIBIRD,DELIBIRD,HUGE_POWER,NONE,NONE,NONE,NONE,NONE,0),
+ PROFILE("pure",DELIBIRD,DELIBIRD,PURE_POWER,NONE,NONE,NONE,NONE,NONE,0),
+ PROFILE("hustle",DELIBIRD,DELIBIRD,HUSTLE,NONE,NONE,NONE,NONE,NONE,0),
+ PROFILE("guts-none",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,NONE,NONE,0),
+ PROFILE("guts-burn",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,BURN,NONE,0),
+ PROFILE("guts-poison",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,POISON,NONE,0),
+ PROFILE("guts-sleep",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,SLEEP3,NONE,0),
+ PROFILE("guts-freeze",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,FREEZE,NONE,0),
+ PROFILE("guts-paralysis",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,PARALYSIS,NONE,0),
+ PROFILE("guts-confusion-not-status1",DELIBIRD,DELIBIRD,GUTS,NONE,NONE,NONE,CONFUSION,NONE,0),
+ PROFILE("marvel-none",DELIBIRD,DELIBIRD,NONE,MARVEL_SCALE,NONE,NONE,NONE,NONE,0),
+ PROFILE("marvel-burn",DELIBIRD,DELIBIRD,NONE,MARVEL_SCALE,NONE,NONE,NONE,BURN,0),
+ PROFILE("marvel-poison",DELIBIRD,DELIBIRD,NONE,MARVEL_SCALE,NONE,NONE,NONE,POISON,0),
+ PROFILE("marvel-sleep",DELIBIRD,DELIBIRD,NONE,MARVEL_SCALE,NONE,NONE,NONE,SLEEP3,0),
+ PROFILE("marvel-confusion-not-status1",DELIBIRD,DELIBIRD,NONE,MARVEL_SCALE,NONE,NONE,NONE,CONFUSION,0),
+ PROFILE("burn",DELIBIRD,DELIBIRD,NONE,NONE,NONE,NONE,BURN,NONE,0),
+ PROFILE("scarf",DELIBIRD,DELIBIRD,NONE,NONE,SILK_SCARF,NONE,NONE,NONE,0),
+ PROFILE("band",DELIBIRD,DELIBIRD,NONE,NONE,CHOICE_BAND,NONE,NONE,NONE,0),
+ PROFILE("club-cubone",CUBONE,DELIBIRD,NONE,NONE,THICK_CLUB,NONE,NONE,NONE,0),
+ PROFILE("club-marowak",MAROWAK,DELIBIRD,NONE,NONE,THICK_CLUB,NONE,NONE,NONE,0),
+ PROFILE("club-other",DELIBIRD,DELIBIRD,NONE,NONE,THICK_CLUB,NONE,NONE,NONE,0),
+ PROFILE("powder-ditto",DELIBIRD,DITTO,NONE,NONE,NONE,METAL_POWDER,NONE,NONE,0),
+ PROFILE("powder-transformed",DELIBIRD,DELIBIRD,NONE,NONE,NONE,METAL_POWDER,NONE,NONE,0),
+ PROFILE("all-badges",DELIBIRD,DELIBIRD,NONE,NONE,NONE,NONE,NONE,NONE,7),
+ PROFILE("attack-badge",DELIBIRD,DELIBIRD,NONE,NONE,NONE,NONE,NONE,NONE,1),
+ PROFILE("defense-badge",DELIBIRD,DELIBIRD,NONE,NONE,NONE,NONE,NONE,NONE,2),
+ PROFILE("huge-scarf-badges",DELIBIRD,DITTO,HUGE_POWER,MARVEL_SCALE,SILK_SCARF,METAL_POWDER,BURN,POISON,7),
+ PROFILE("hustle-band-badges",DELIBIRD,DITTO,HUSTLE,MARVEL_SCALE,CHOICE_BAND,METAL_POWDER,BURN,POISON,7),
+ PROFILE("guts-club-badges",MAROWAK,DITTO,GUTS,MARVEL_SCALE,THICK_CLUB,METAL_POWDER,BURN,POISON,7),
+ PROFILE("huge-club-badges",CUBONE,DITTO,HUGE_POWER,MARVEL_SCALE,THICK_CLUB,METAL_POWDER,POISON,POISON,7),
+ PROFILE("special-only-items",LATIAS,LATIOS,NONE,NONE,SOUL_DEW,SOUL_DEW,NONE,NONE,7),
+ PROFILE("light-ball-special-only",PIKACHU,CLAMPERL,NONE,NONE,LIGHT_BALL,DEEP_SEA_SCALE,NONE,NONE,0),
+ PROFILE("tooth-special-only",CLAMPERL,DELIBIRD,NONE,NONE,DEEP_SEA_TOOTH,NONE,NONE,NONE,0),
+ PROFILE("off-type-boost",DELIBIRD,DELIBIRD,NONE,NONE,CHARCOAL,NONE,NONE,NONE,0),
+};
+
+static void Cmd_damagecalc(void)
+{
+    u16 sideStatus = gSideStatuses[GET_BATTLER_SIDE(gBattlerTarget)];
+    gBattleMoveDamage = CalculateBaseDamage(&gBattleMons[gBattlerAttacker], &gBattleMons[gBattlerTarget], gCurrentMove,
+                                            sideStatus, gDynamicBasePower,
+                                            gBattleStruct->dynamicMoveType, gBattlerAttacker, gBattlerTarget);
+    gBattleMoveDamage = gBattleMoveDamage * gCritMultiplier * gBattleScripting.dmgMultiplier;
+
+    if (gStatuses3[gBattlerAttacker] & STATUS3_CHARGED_UP && gBattleMoves[gCurrentMove].type == TYPE_ELECTRIC)
+        gBattleMoveDamage *= 2;
+    if (gProtectStructs[gBattlerAttacker].helpingHand)
+        gBattleMoveDamage = gBattleMoveDamage * 15 / 10;
+
+    gBattlescriptCurrInstr++;
+}
+
+static void run(const char*suite,u8 actor,u8 target,u8 absent,u8 partnerHpZero,u16 attack,u16 defense,u8 level,int as,int ds,u16 power,u8 crit,u8 reflect,u8 helping,unsigned profile){
+ const struct Modifier*p=&profiles[profile];
+ struct BattlePokemon a={.attack=attack,.defense=51,.spAttack=83,.spDefense=73,.level=level,.species=p->aspecies_id,.ability=p->aability_id,.item=p->aitem_id,.status1=p->astatus_word,.hp=90,.maxHP=100};
+ struct BattlePokemon d={.attack=79,.defense=defense,.spAttack=67,.spDefense=61,.level=50,.species=p->dspecies_id,.ability=p->dability_id,.item=p->ditem_id,.status1=p->dstatus_word,.hp=90,.maxHP=100};
+ for(int i=0;i<8;i++){a.statStages[i]=d.statStages[i]=6;}a.statStages[STAT_ATK]=as+6;d.statStages[STAT_DEF]=ds+6;
+ gBattleTypeFlags=BATTLE_TYPE_DOUBLE;gCritMultiplier=crit?2:1;gCurrentMove=MOVE_PRESENT;gBattleMovePower=777;badges=p->badges;unexpected_calls=0;
+ gBattlerAttacker=actor;gActiveBattler=actor;gBattlerTarget=target;gAbsentBattlerFlags=absent;
+ for(int i=0;i<4;i++){gBattleMons[i]=a;gProtectStructs[i].helpingHand=0;gStatuses3[i]=0;}
+ gBattleMons[actor]=a;gBattleMons[target]=d;if(partnerHpZero)gBattleMons[target^2].hp=0;
+ gDynamicBasePower=power;gBattleStruct->dynamicMoveType=0;gBattleScripting.dmgMultiplier=1;
+ gSideStatuses[0]=gSideStatuses[1]=0;gSideStatuses[GetBattlerSide(target)]=reflect?SIDE_STATUS_REFLECT:0;gProtectStructs[actor].helpingHand=helping;
+ s32 base=CalculateBaseDamage(&gBattleMons[actor],&gBattleMons[target],MOVE_PRESENT,gSideStatuses[GetBattlerSide(target)],power,0,actor,target);
+ const u8 script[]={0,0};gBattlescriptCurrInstr=script;Cmd_damagecalc();assert(gBattlescriptCurrInstr==script+1);assert(unexpected_calls==0);
+ printf("{\"suite\":\"%s\",\"actor\":%u,\"target\":%u,\"absent\":%u,\"defender_count\":%u,\"partner_hp_zero\":%u,\"attack\":%u,\"defense\":%u,\"level\":%u,\"attack_stage\":%d,\"defense_stage\":%d,\"power\":%u,\"critical\":%u,\"reflect\":%u,\"helping_hand\":%u,\"profile\":\"%s\",\"attacker_species\":\"%s\",\"defender_species\":\"%s\",\"attacker_ability\":\"%s\",\"defender_ability\":\"%s\",\"attacker_item\":\"%s\",\"defender_item\":\"%s\",\"attacker_status\":\"%s\",\"defender_status\":\"%s\",\"badges\":%u,\"base\":%d,\"command_damage\":%d,\"dynamic_power\":%u}\n",suite,actor,target,absent,CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE),partnerHpZero,attack,defense,level,as,ds,power,crit,reflect,helping,p->name,p->aspecies,p->dspecies,p->aability,p->dability,p->aitem,p->ditem,p->astatus,p->dstatus,p->badges,base,gBattleMoveDamage,gBattleMovePower);
+}
+int main(void){
+ resource.flags=(void*)&resource_flags;gBattleMoves[MOVE_PRESENT].power=1;gBattleMoves[MOVE_PRESENT].type=TYPE_NORMAL;gBattleMoves[MOVE_PRESENT].effect=EFFECT_PRESENT;gBattleMoves[MOVE_PRESENT].target=MOVE_TARGET_SELECTED;
+ const u16 powers[]={40,80,120};
+ for(int as=-6;as<=6;as++)for(int ds=-6;ds<=6;ds++)for(unsigned p=0;p<ARRAY_COUNT(powers);p++)for(u8 crit=0;crit<2;crit++)for(u8 reflect=0;reflect<2;reflect++)for(u8 absent=0;absent<2;absent++)run("all-native-stages",2,3,absent?2:0,0,103,73,37,as,ds,powers[p],crit,reflect,0,0);
+ for(u8 actor=0;actor<4;actor++)for(u8 target=0;target<4;target++)if(actor!=target)for(u8 absent=0;absent<2;absent++)if(!absent||(actor&1)!=(target&1))for(unsigned p=0;p<ARRAY_COUNT(powers);p++)for(u8 crit=0;crit<2;crit++)for(u8 reflect=0;reflect<2;reflect++)for(u8 helping=0;helping<2;helping++)run("four-native-positions",actor,target,absent?(1<<(target^2)):0,0,103,73,37,0,0,powers[p],crit,reflect,helping,0);
+ const int stages[][2]={{-3,4},{4,-3}};
+ for(unsigned profile=0;profile<ARRAY_COUNT(profiles);profile++)for(u8 actor=0;actor<4;actor++)for(u8 kind=0;kind<2;kind++)for(unsigned s=0;s<ARRAY_COUNT(stages);s++)for(unsigned p=0;p<ARRAY_COUNT(powers);p++)for(u8 crit=0;crit<2;crit++)for(u8 reflect=0;reflect<2;reflect++)for(u8 helping=0;helping<2;helping++)run("native-modifiers",actor,actor^(kind?2:1),0,0,103,73,37,stages[s][0],stages[s][1],powers[p],crit,reflect,helping,profile);
+ for(u8 actor=0;actor<4;actor++)for(u8 target=0;target<4;target++)if(actor!=target)for(unsigned p=0;p<ARRAY_COUNT(powers);p++)for(u8 crit=0;crit<2;crit++)for(u8 helping=0;helping<2;helping++)run("zero-hp-not-absent",actor,target,0,1,103,73,37,0,0,powers[p],crit,1,helping,0);
+ return 0;
+}
+
+/* Literal native record, corroborating the admitted move-table fields:
+    [MOVE_PRESENT] =
+    {
+        .effect = EFFECT_PRESENT,
+        .power = 1,
+        .type = TYPE_NORMAL,
+        .accuracy = 90,
+        .pp = 15,
+        .secondaryEffectChance = 0,
+        .target = MOVE_TARGET_SELECTED,
+        .priority = 0,
+        .flags = FLAG_PROTECT_AFFECTED | FLAG_MIRROR_MOVE_AFFECTED,
+    },
+*/

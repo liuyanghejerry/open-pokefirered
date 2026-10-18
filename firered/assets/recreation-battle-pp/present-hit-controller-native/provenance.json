@@ -1,0 +1,35 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "symbol": "DoHitAnimHealthboxEffect",
+      "source": "src/pokeball.c",
+      "start_line": 1273,
+      "end_line": 1281,
+      "sha256": "8d830f0690fdaa501d9ab52633cf7524e7d318d619ee3a52c29bcdc9dc90a444"
+    },
+    {
+      "symbol": "SpriteCB_HitAnimHealthoxEffect",
+      "source": "src/pokeball.c",
+      "start_line": 1283,
+      "end_line": 1296,
+      "sha256": "d2228ba089dda8a2c19434488c79742f7bb8b8204ac09bee493663aadba5665b"
+    }
+  ],
+  "compiled_complete_functions": [
+    "DoHitAnimHealthboxEffect",
+    "SpriteCB_HitAnimHealthoxEffect"
+  ],
+  "admitted_host_leaves": [
+    "CreateInvisibleSpriteWithCallback returns allocated slot0",
+    "DestroySprite records destruction",
+    "four explicit healthbox sprite IDs4..7",
+    "driver calls initialized callback once per admitted CB2"
+  ],
+  "source_only": [
+    "full main.c AnimateSprites/OAM/video schedule",
+    "GBA allocation, sprite priority and physical memory reuse",
+    "healthbox composite sprite hierarchy"
+  ],
+  "scope": "Actual original C callback writes only, no Rust-generated expectations, no RNG."
+}

@@ -27,16 +27,26 @@ impl Battle {
     fn present_name(&self,player:bool)->String {
         if player {self.player.display_name().to_owned()}else {self.foe_name()}
     }
-    fn present_accuracy(&mut self,dex:&Pokedex,ctx:&native_action::ActionContext)->Result<(),u8> {
-        if ctx.protected {return Err(1);}
+    fn present_accuracy(&mut self,dex:&Pokedex,chart:&TypeChart,ctx:&mut native_action::ActionContext)->Result<(),(u8,u8)> {
+        if ctx.protected {return Err((1,1));}
         if self.pokedude.is_some() {return Ok(());}
         match self.future_accuracy_gate(dex,ctx.player,&ctx.current) {
             FutureAccuracyGate::Hit=>Ok(()),
-            FutureAccuracyGate::Miss=>Err(0),
+            FutureAccuracyGate::Miss=>Err((0,1)),
             FutureAccuracyGate::Roll(calc)=>{
                 if self.rng.next(100)+1<=calc {Ok(())}
-                else {let target=if ctx.target==0 {&self.player}else {&self.enemy};
-                    Err(if target.ability.as_deref()==Some("WONDER_GUARD") {3}else {0})}
+                else {
+                    // CheckWonderGuardAndLevitate runs only after an actual
+                    // failed Random comparison. Its Ghost flag is separate
+                    // from typecalc, and it does not clear LastHitByType.
+                    let flags=1|(self.present_type_flags(dex,chart,ctx)&8);
+                    let target=if ctx.target==0 {&self.player}else {&self.enemy};
+                    let kind=if target.ability.as_deref()==Some("WONDER_GUARD") {
+                        self.native_last_used_ability=native_action::ability_id(Some("WONDER_GUARD"));
+                        ctx.last_used_ability=self.native_last_used_ability;3
+                    }else {0};
+                    Err((kind,flags))
+                }
             }
         }
     }
@@ -125,11 +135,10 @@ impl Battle {
         else {(23,format!("{}'s\nattack missed!",self.present_name(p.context.player)))}
     }
     pub(super) fn eager_present(&mut self,dex:&Pokedex,chart:&TypeChart,steps:&mut Vec<Step>,ctx:&mut native_action::ActionContext) {
-        self.present_trace=None;let miss=self.present_accuracy(dex,ctx).err();
+        self.present_trace=None;let miss=self.present_accuracy(dex,chart,ctx).err();
         steps.extend(ctx.attack_string(self));ctx.pp(self,dex.move_(&ctx.current).unwrap(),false);
-        if miss.is_some() {
-            if miss==Some(3) {self.present_record_type(ctx,1);}
-            let mut p=Present::new(self,ctx.clone());p.flags=1;p.miss=miss;
+        if let Some((kind,flags))=miss {
+            let mut p=Present::new(self,ctx.clone());p.flags=flags;p.immune=flags&8!=0;p.miss=Some(kind);
             let(id,text)=self.present_failure_text(&p);steps.push(Step::NativeText {string_id:id,text,suffix:Vec::new()});return;
         }
         let flags=self.present_type_flags(dex,chart,ctx);self.present_record_type(ctx,flags);
@@ -189,8 +198,10 @@ impl Battle {
     fn present_script(&mut self,p:&mut Present,dex:&Pokedex,chart:&TypeChart)->Option<Vec<Step>> {
         if self.present_exec(p)!=0 {return None;}
         match p.pc {
-            Pc::Accuracy=>{p.miss=self.present_accuracy(dex,&p.context).err();p.flags=if p.miss.is_some(){1}else{0};
-                if p.miss==Some(3) {self.present_record_type(&mut p.context,1);}p.pc=Pc::AttackString;},
+            Pc::Accuracy=>{
+                if let Err((kind,flags))=self.present_accuracy(dex,chart,&mut p.context) {p.miss=Some(kind);p.flags=flags;p.immune=flags&8!=0;}
+                p.pc=Pc::AttackString;
+            },
             Pc::AttackString=>{
                 if p.context.marker&(native_pp::NO_ATTACK_STRING|native_action::ATTACKSTRING_PRINTED)==0 {
                     p.context.marker|=native_action::ATTACKSTRING_PRINTED;
