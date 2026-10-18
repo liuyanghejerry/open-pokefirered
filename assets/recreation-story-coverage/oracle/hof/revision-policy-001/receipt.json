@@ -1,0 +1,69 @@
+{
+  "source": "pret/pokefirered src/post_battle_event_funcs.c",
+  "source_sha256": "37070b4bf6fe839d2e78dc4a921225488f95e1a26c266b8666972b56eec66bc3",
+  "function": "EnterHallOfFame",
+  "source_line": 12,
+  "body_sha256": "1ee53d148bbdfc64474172a5c569e5e63219a68a4ae4e7fe606c63802790bdcd",
+  "file_sha256": "8eaef3429b2b917eea3b3431aa6744d630252ab023311ff80471d2d5ffdecf39",
+  "product_reference": {
+    "game_code": "BPRE",
+    "revision": 0
+  },
+  "comparison_only_revision": 10,
+  "harness_sha256": "eea77195b936da38a80bff29d1712c9d84a2bca3ed9c0afe22646ed104f09b6c",
+  "builder_sha256": "ff6c22f6c594f8d3832caaa0f0c3279fb0d422065319a0afeddae0ae7757a8f6",
+  "runs": [
+    {
+      "revision": 0,
+      "compile_exit": 0,
+      "command": [
+        "cc",
+        "-std=c11",
+        "-O0",
+        "-Wall",
+        "-Wextra",
+        "-Werror=implicit-function-declaration",
+        "-DREVISION=0",
+        "/home/jerry/develop/firered-recreation-validation-20261018/hof-revision-policy-oracle-001/host.c",
+        "-o",
+        "/home/jerry/develop/firered-recreation-validation-20261018/hof-revision-policy-oracle-001/oracle-rev0"
+      ],
+      "run": {
+        "exit": 0,
+        "rows": 72,
+        "sha256": "d79ac7282ec66ea64a9ccc46d637dc0f6dafc65ccd6077faf89558d2374c4020"
+      },
+      "rerun": {
+        "exit": 0,
+        "rows": 72,
+        "sha256": "d79ac7282ec66ea64a9ccc46d637dc0f6dafc65ccd6077faf89558d2374c4020"
+      }
+    },
+    {
+      "revision": 10,
+      "compile_exit": 0,
+      "command": [
+        "cc",
+        "-std=c11",
+        "-O0",
+        "-Wall",
+        "-Wextra",
+        "-Werror=implicit-function-declaration",
+        "-DREVISION=10",
+        "/home/jerry/develop/firered-recreation-validation-20261018/hof-revision-policy-oracle-001/host.c",
+        "-o",
+        "/home/jerry/develop/firered-recreation-validation-20261018/hof-revision-policy-oracle-001/oracle-rev10"
+      ],
+      "run": {
+        "exit": 0,
+        "rows": 72,
+        "sha256": "d20a99e90209be84866be44511fafeb21813326834e854a9b7e907d6439de279"
+      },
+      "rerun": {
+        "exit": 0,
+        "rows": 72,
+        "sha256": "d20a99e90209be84866be44511fafeb21813326834e854a9b7e907d6439de279"
+      }
+    }
+  ]
+}

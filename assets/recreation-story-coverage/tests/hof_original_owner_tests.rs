@@ -2,10 +2,14 @@
 use super::*;
 
 #[test]
-fn hof_original_entry_ribbons_first_stamp_and_revision_a_event_policy_match_72_c_cases() {
-    // REVISION0 also exists in the oracle. The port's established event-ticket
-    // access policy intentionally selects the original revision0xA handout.
-    let csv=include_str!("../oracle/hof/attempt-003/entry-rev10.csv");
+fn hof_original_entry_ribbons_first_stamp_and_revision_zero_event_policy_match_72_c_cases() {
+    // The BPRE revision-0 reference does not execute the later Switch-only
+    // REVISION >= 0xA block. This fixture is produced by compiling the whole
+    // untouched original C function with -DREVISION=0, not by editing outputs.
+    let csv=include_str!("../oracle/hof/revision-policy-001/entry-rev0.csv");
+    let flags=["FLAG_SYS_GAME_CLEAR","FLAG_SYS_RIBBON_GET",
+        "FLAG_ENABLE_SHIP_BIRTH_ISLAND","FLAG_RECEIVED_AURORA_TICKET",
+        "FLAG_ENABLE_SHIP_NAVEL_ROCK","FLAG_RECEIVED_MYSTIC_TICKET"];
     let mut cases=0;
     for line in csv.lines().skip(1) {
         let r:Vec<u32>=line.split(',').map(|v|v.parse().unwrap()).collect();
@@ -19,7 +23,9 @@ fn hof_original_entry_ribbons_first_stamp_and_revision_a_event_policy_match_72_c
             mon.hp=0;
             mon
         }).collect();
+        for flag in flags {game.clear_flag(flag);}
         game.set_flag_value("FLAG_SYS_GAME_CLEAR",r[4]!=0);
+        game.hall_of_fame.push(vec![("HORSEA".into(),5)]);
         game.game_stats.set("GAME_STAT_FIRST_HOF_PLAY_TIME",r[5]);
         game.game_stats.set("GAME_STAT_RECEIVED_RIBBONS",0);
         game.game_stats.set("GAME_STAT_ENTERED_HOF",7);
@@ -30,7 +36,11 @@ fn hof_original_entry_ribbons_first_stamp_and_revision_a_event_policy_match_72_c
         game.enter_hall_of_fame();
         let mask=game.party.iter().enumerate().fold(0,|mask,(slot,m)|mask|((m.champion_ribbon as u32)<<slot));
         assert_eq!(mask,r[8],"original ribbon mask case{}",r[0]);
+        assert_eq!(game.hall_of_fame.len(),r[7] as usize,"original has-records policy case{}",r[0]);
         assert_eq!(game.game_stats.get("GAME_STAT_RECEIVED_RIBBONS"),r[9]);
+        let bits=flags.iter().enumerate().fold(0u32,|bits,(index,flag)|
+            bits|((game.has_flag(flag) as u32)<<index));
+        assert_eq!(bits,r[10],"complete original entry flag bits case{}",r[0]);
         assert_eq!(u32::from(game.bag.count("AURORA_TICKET")),r[11]);
         assert_eq!(u32::from(game.bag.count("MYSTIC_TICKET")),r[12]);
         assert_eq!(game.game_stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME"),r[16]);
