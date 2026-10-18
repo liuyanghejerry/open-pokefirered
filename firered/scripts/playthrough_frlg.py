@@ -3917,12 +3917,9 @@ def pick_field_move(g, move, slot=0, tries=60):
             rows = ["SUMMARY"] + [m for m in mon["moves"] if m in FIELD_MOVES]
             require(move in rows, f"{mon['sp']} has no {move} row: {rows}")
             want = rows.index(move)
-            for _ in range(8):          # pin, then walk to the row
-                g.d.press("up")
-                g.step(2)
-            for _ in range(want):
-                g.d.press("down")
-                g.step(2)
+            # The original action window wraps at both ends. Read its
+            # actual cursor rather than assuming repeated UP pins row 0.
+            g.menu_cursor_to("sub_cursor", want)
             g.tap("a")
             g.step(6)
             return

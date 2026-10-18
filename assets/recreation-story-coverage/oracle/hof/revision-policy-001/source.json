@@ -1,0 +1,13 @@
+{
+  "source": "pret/pokefirered src/post_battle_event_funcs.c",
+  "source_sha256": "37070b4bf6fe839d2e78dc4a921225488f95e1a26c266b8666972b56eec66bc3",
+  "function": "EnterHallOfFame",
+  "source_line": 12,
+  "body_sha256": "1ee53d148bbdfc64474172a5c569e5e63219a68a4ae4e7fe606c63802790bdcd",
+  "file_sha256": "8eaef3429b2b917eea3b3431aa6744d630252ab023311ff80471d2d5ffdecf39",
+  "product_reference": {
+    "game_code": "BPRE",
+    "revision": 0
+  },
+  "comparison_only_revision": 10
+}
