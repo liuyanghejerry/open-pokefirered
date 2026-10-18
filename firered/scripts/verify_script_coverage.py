@@ -90,11 +90,15 @@ EARLY_MAPS = frozenset(
 TABLE = ROOT / "crates" / "firered-data" / "src" / "story_text.rs"
 
 # The commands whose arguments name a text label.
-TEXT_CMDS = ("msgbox", "message", "giveitem_msg")
+TEXT_CMDS = ("msgbox", "message", "messageautoscroll", "giveitem_msg")
 
 # The script string buffers: `msgbox gStringVar4` prints what a `special`
 # filled (`BufferTowerOpponentSpeech` and friends), not a corpus label.
 STRING_VARS = ("gStringVar1", "gStringVar2", "gStringVar3", "gStringVar4")
+# ScrCmd_message(NULL) reads context->data[0], not a corpus label. The
+# received-item standard script uses this after selecting its actual text.
+TEXT_POINTER_MESSAGES = ("message", "messageautoscroll")
+NULL_TEXT_POINTERS = ("0", "0x0", "0x00")
 
 
 def control_targets(cmd, args):
@@ -128,7 +132,8 @@ def check(scripts=None, texts=None, rows=None, game_src=None):
             for cmd, args in stmts:
                 if cmd not in supported:
                     problems.append(f"{label}: unsupported command {cmd} in a runnable script")
-                if cmd in TEXT_CMDS and args and args[0] not in STRING_VARS:
+                if (cmd in TEXT_CMDS and args and args[0] not in STRING_VARS
+                        and not (cmd in TEXT_POINTER_MESSAGES and args[0] in NULL_TEXT_POINTERS)):
                     if args[0] in lines:
                         reachable_texts.add(args[0])
                     else:
@@ -285,13 +290,11 @@ def main():
 
     if "--calibrate" in sys.argv:
         hits = 0
-        # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (`seteventmon` is the
-        # standing example since M1079 wired `hideobjectat` — the Cable Club's
-        # own `EnterMinigame`, which the Joyful Game Corner's Daddy reaches
-        # through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER == 4`), or the
-        # injection proves nothing.
-        fault = "seteventmon"
+        # 1: a runnable script grows a command outside the declared support
+        # table. Use a reserved test name: real commands such as seteventmon
+        # can become supported as the port advances. This calibrates the
+        # coverage checker, not the runtime implementation of those commands.
+        fault = "__unsupported_coverage_calibration__"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"
@@ -299,7 +302,8 @@ def main():
         victim = next(k for k, v in bad["scripts"].items() if v["runnable"])
         first = next(iter(bad["scripts"][victim]["stmts"]))
         bad["scripts"][victim]["stmts"][first].insert(0, [fault, []])
-        hits += 1 if check(bad, texts, rows)[1] else 0
+        hits += int(f"{victim}: unsupported command {fault} in a runnable script"
+                    in check(bad, texts, rows)[1])
         # 2: a `msgbox` names a label the corpus does not have.
         bad = json.loads(json.dumps(scripts))
         victim = next(
@@ -317,22 +321,30 @@ def main():
                 if s[0] in TEXT_CMDS and s[1]:
                     s[1][0] = "No_Such_Text_Label"
                     break
-        hits += 1 if check(bad, texts, rows)[1] else 0
+        hits += int("text label missing from the corpus: No_Such_Text_Label"
+                    in check(bad, texts, rows)[1])
         # 3: a hand-written row drifts from the corpus.
-        bad_rows = [(l, t + "X") if i == 0 else (l, t) for i, (l, t) in enumerate(rows)]
-        hits += 1 if check(scripts, texts, bad_rows)[1] else 0
+        victim_index = next(i for i, (label, _) in enumerate(rows) if label in texts["lines"])
+        victim_label = rows[victim_index][0]
+        bad_rows = [(l, t + "X") if i == victim_index else (l, t) for i, (l, t) in enumerate(rows)]
+        hits += int(f"story_text row {victim_label} differs from the corpus"
+                    in check(scripts, texts, bad_rows)[1])
         # 4: an early-game script regains a gap (the scope check M739 added):
         # take one the port can run and mark it declined.
         bad = json.loads(json.dumps(scripts))
+        game_src = GAME.read_text()
         victim = next(
             k
             for k, v in bad["scripts"].items()
             if v["runnable"]
             and k.split("_MapScripts")[0].split("_EventScript")[0] in EARLY_MAPS
+            and k not in EARLY_HAND_WRITTEN and k not in EARLY_OUT_OF_SCOPE
+            and not re.search(r'"%s"' % re.escape(k), game_src)
         )
         bad["scripts"][victim]["runnable"] = False
         bad["scripts"][victim]["gap"] = "calibration"
-        hits += 1 if check(bad, texts, rows)[1] else 0
+        hits += int(any(p.startswith("early-game scripts have gaps") and victim in p
+                        for p in check(bad, texts, rows)[1]))
         print(f"calibration: {hits}/4 injected faults detected")
         return 0 if hits == 4 else 1
 
