@@ -32,7 +32,7 @@ fn act(b: &mut Battle, live: bool) -> Vec<Step> {
         strike_inner(b, d, &c, &mut steps, true, "SPLASH".into(), false);
         return steps;
     }
-    b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false }];
+    b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false, selection: None }];
     b.script_pos = 0; b.phase = BattlePhase::Resolving { t: 0 }; b.apply_step_text();
     for _ in 0..16000 {
         if matches!(b.phase, BattlePhase::Menu) { return b.script.clone(); }
@@ -165,7 +165,7 @@ fn disobedient_live_ignored_orders_precedes_jump0_and_choice_move_end() {
     let d = Pokedex::shared(); let c = TypeChart::load();
     let mut b = board("INGRAIN", 2, false, 23);
     b.player.held_item = Some("CHOICE_BAND".into()); b.party[0].held_item = b.player.held_item.clone();
-    b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false }];
+    b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false, selection: None }];
     b.script_pos = 0; b.phase = BattlePhase::Resolving { t: 0 }; b.apply_step_text();
     let mut saw_ignored = false; let mut saw_resume = false; let mut saw_finish = false;
     for _ in 0..16000 {
@@ -249,7 +249,7 @@ fn disobedient_called_runs_new_outer_protect_and_snatch_without_second_inner_gat
             assert_eq!(b.rng.calls(), 4); assert_eq!(b.rng.state(), 1052882606);
         } else {
             let d = Pokedex::shared(); let c = TypeChart::load();
-            b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false }];
+            b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false, selection: None }];
             b.script_pos = 0; b.phase = BattlePhase::Resolving { t: 0 }; b.apply_step_text();
             let mut saw_prefix = false; let mut retired = false;
             for _ in 0..16000 {

@@ -26,6 +26,8 @@ use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
 use firered_data::TypeChart;
 
+mod use_move;
+
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
@@ -156,6 +158,10 @@ pub struct DoubleBattler {
     bide_source: Option<(Side,usize)>,
     /// ENCORE: forced (move, turns) — must repeat the locked move.
     pub encored: Option<(String, u8)>,
+    /// DisableStruct keeps these cells even after the ID/timer is cleared
+    /// at end turn. Execution-time replacement alone resets encore_pos.
+    encore_pos: u8,
+    encore_timer_start: u8,
     /// TAUNT: status moves blocked for N turns.
     pub taunted: u8,
     /// TORMENT: the same move can't be used twice in a row.
@@ -393,6 +399,8 @@ impl DoubleBattler {
             bide_stored: 0,
             bide_source: None,
             encored: None,
+            encore_pos: 0,
+            encore_timer_start: 0,
             taunted: 0,
             tormented: false,
             disabled: None,
@@ -943,6 +951,12 @@ pub struct DoubleBattle {
     /// gChosenMove remains the selected move while a called move changes
     /// gCurrentMove or Magic Coat changes the current attacker.
     current_chosen_move: Option<String>,
+    /// The live gCurrMovePos, with its actual PP owner. Called moves retain
+    /// the original slot; an obedience replacement installs its own slot.
+    current_move_slot: Option<(Side, usize, usize)>,
+    /// SpecialStatus.lightningRodRedirected is marked during targeting,
+    /// consumed late in attackcanceler, and cleared before the next action.
+    lightning_rod_redirected: [bool; 4],
     /// Called/bounced moves carry NO_PPDEDUCT. Deferred rampage billing must
     /// preserve that channel instead of charging a copied move's own slot.
     rampage_pp_allowed: bool,
@@ -1225,6 +1239,8 @@ impl DoubleBattle {
             obedience_random_target: None,
             current_move_obeyed: true,
             current_chosen_move: None,
+            current_move_slot: None,
+            lightning_rod_redirected: [false; 4],
             rampage_pp_allowed: false,
         };
         if let Some(line) = crate::battle::weather_continues_line(map_weather) { b.messages.push(line.into()); }
@@ -3180,58 +3196,12 @@ impl DoubleBattle {
         // (battle_script_commands.c:6228-6229).
         for (turn_pos, &i) in order.iter().enumerate().skip(start) {
             if self.outcome.is_some() {break;}
-            let mut action = actions[i].clone();
-            // HandleAction_UseMove reads the saved slot again; a lesson may
-            // have replaced its move after selection, without reordering it.
-            if !action.is_item && !action.is_switch && action.move_name!="STRUGGLE" {
-                let battler=self.battler(action.side,action.slot);
-                let locked=battler.charging || battler.rampage_left>0 || battler.bide_phase>0
-                    || battler.uproar>0 || battler.rollout_count>0 || battler.recharging;
-                if !locked {
-                    if let Some(name)=self.selected_move_slots[i].and_then(|pos|battler.mon.moves.get(pos)).map(|m|m.0.clone()) {
-                        if name!=action.move_name {
-                            action.move_name=name;
-                            if let Some(mv)=dex.move_(&action.move_name) {
-                                if mv.target_user || mv.target & firered_data::pokedex::TARGET_USER_OR_SELECTED!=0 {
-                                    action.target_side=action.side;action.target=action.slot;
-                                } else {
-                                    action.target_side=action.side.other();
-                                    let alive=self.alive_foes(action.side);
-                                    if mv.target==firered_data::pokedex::TARGET_SELECTED && !alive.is_empty() {
-                                        if let Some(lure)=self.followme[side_index(action.target_side)].filter(|slot|alive.contains(slot)) {
-                                            action.target=lure;
-                                        } else {
-                                            loop {
-                                                let id=self.rng.next(4) as usize;
-                                                let (side,slot)=battler_at(id);
-                                                if side==action.target_side && alive.contains(&slot) {action.target=slot;break;}
-                                            }
-                                        }
-                                    } else if let Some(slot)=alive.first() {action.target=*slot;}
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // The preceding native ActionFinished clears SpecialStatuses,
+            // including when this stored action is an item or switch.
+            self.lightning_rod_redirected = [false; 4];
+            let action = actions[i].clone();
             self.turn_pos = turn_pos;
             self.turn_last = turn_pos == order.len() - 1;
-            // noValidMoves overrides Encore; an item/switch has no move.
-            if !action.is_item && !action.is_switch && action.move_name!="STRUGGLE" {
-            if let Some((mv_name, _turns)) =
-                self.battler(action.side, action.slot).encored.clone()
-            {
-                let has_pp = self
-                    .battler(action.side, action.slot)
-                    .mon
-                    .moves
-                    .iter()
-                    .any(|(n, pp)| *n == mv_name && *pp > 0);
-                if has_pp {
-                    action.move_name = mv_name;
-                }
-            }
-            }
             if action.is_item {
                 if action.side == Side::Player && action.move_name == "POKE_FLUTE" {
                     // Let preceding controllers/messages return before this
@@ -3320,12 +3290,8 @@ impl DoubleBattle {
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
-            if action.move_name=="STRUGGLE" {
-                if let Some(target)=self.struggle_execution_target(action.side) {
-                    action.target=target;action.target_side=action.side.other();
-                }
-            }
-            self.execute_action(dex, chart, &action);
+            let prepared = self.prepare_use_move(dex, &action, self.selected_move_slots[i]);
+            self.execute_prepared_action(dex, chart, &prepared.action, prepared.slot, prepared.target);
             if self.live_strike.is_some() {
                 self.pending_turn=Some(TurnContinuation {actions:actions.clone(),order,next:turn_pos+1});
                 self.refresh_move_info(dex);return;
@@ -3336,6 +3302,8 @@ impl DoubleBattle {
                 break;
             }
         }
+        // A last action may return here only after its controller pages.
+        self.lightning_rod_redirected = [false; 4];
         if self.outcome.is_none() {
             self.residual(dex);
             self.faint_pass(dex);
@@ -3496,6 +3464,14 @@ impl DoubleBattle {
         Some((side, target))
     }
 
+    fn action_move_slot(&self, action:&Action)->Option<usize> {
+        let b=self.battler(action.side,action.slot);
+        self.current_move_slot.filter(|&(side,slot,_)|side==action.side && slot==action.slot)
+            .map(|(_,_,pos)|pos)
+            .filter(|&pos|b.mon.moves.get(pos).is_some_and(|(name,_)|name==&action.move_name))
+            .or_else(||b.mon.moves.iter().position(|(name,_)|name==&action.move_name))
+    }
+
     fn spend_move_pp(&mut self, dex: &Pokedex, action: &Action) {
         let mv = dex.move_(&action.move_name);
         let mv_target = mv.map(|m| m.target).unwrap_or(0);
@@ -3526,7 +3502,7 @@ impl DoubleBattle {
                 // this in the ROM, so the picked slot is the close one —
                 // the cursor's own side included (a partner aimed at).
                 abilities::PressureScope::Target => {
-                    let (tside, tslot) = action.target_battler();
+                    let (tside, tslot) = self.obedience_random_target.unwrap_or_else(||action.target_battler());
                     let tslot = tslot.min(1);
                     if tside == action.side && tslot == action.slot { vec![] }
                     else { vec![self.battler(tside, tslot)] }
@@ -3538,8 +3514,9 @@ impl DoubleBattle {
                 && self.counter_target(action).is_none() { 1 }
             else { abilities::pressure_pp_cost(&abilities) }
         };
+        let slot = self.action_move_slot(action);
         let b = self.battler_mut(action.side, action.slot);
-        if let Some(index) = b.mon.moves.iter().position(|(n, pp)| n == &action.move_name && *pp > 0) {
+        if let Some(index) = slot.filter(|&index|b.mon.moves[index].1>0) {
             b.mon.moves[index].1 = b.mon.moves[index].1.saturating_sub(pp_cost);
             if !b.transformed {
                 if let Some(entry) = b.party_moves.get_mut(index) {
@@ -3623,9 +3600,20 @@ impl DoubleBattle {
     }
 
     fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
+        self.lightning_rod_redirected = [false; 4];
+        let actual = if action.move_name != "STRUGGLE" {
+            self.battler(action.side, action.slot).forced_action().cloned().unwrap_or_else(||action.clone())
+        } else { action.clone() };
+        let slot = self.battler(actual.side,actual.slot).mon.moves.iter().position(|m|m.0==actual.move_name);
+        self.execute_prepared_action(dex,chart,&actual,slot,None);
+    }
+
+    fn execute_prepared_action(&mut self,dex:&Pokedex,chart:&TypeChart,action:&Action,
+        slot:Option<usize>,target:Option<(Side,usize)>) {
         let first_page = self.presented_pages + self.messages.len();
         let before = (self.player.clone(), self.enemy.clone());
-        self.execute_action_inner(dex, chart, action, false);
+        self.current_move_slot = slot.map(|slot|(action.side,action.slot,slot));
+        self.execute_action_resolved(dex, chart, action, false, false, target);
         self.rampage_pp_allowed = false;
         let end_page = self.presented_pages + self.messages.len();
         if end_page > first_page {
@@ -3933,15 +3921,13 @@ impl DoubleBattle {
         if !rebound && !obedience_checked {self.current_move_obeyed=true;}
         self.rampage_pp_allowed = !rebound;
         let mut actual_action = action.clone();
-        if !rebound {
-            if let Some(forced)=self.battler(action.side,action.slot).forced_action().cloned() {actual_action=forced;}
-        }
         let mut disobedient_move = false;
         let mut first_script_printed = false;
         let mut skipped_first_target = None;
         let mut skipped_first_move = String::new();
         let action = &mut actual_action;
-        if !rebound && !obedience_checked && self.battler(action.side, action.slot).bide_phase > 0 {
+        if !rebound && !obedience_checked && action.move_name != "STRUGGLE"
+            && self.battler(action.side, action.slot).bide_phase > 0 {
             action.move_name = "BIDE".into();
         }
         if !rebound && !obedience_checked {
@@ -3970,6 +3956,7 @@ impl DoubleBattle {
             if !one_target && dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
                 self.execute_spread_script(dex,chart,action,true,true,true,blocked,resolved_target,false);return;
             }
+            self.announce_lightning_rod(action);
         }
         if !rebound {
             if !obedience_checked {
@@ -4070,8 +4057,9 @@ impl DoubleBattle {
                 first_script_printed = true;
             }
             if !first_script_printed && !locked_multi && action.move_name != "STRUGGLE"
-                && self.battler(action.side, action.slot).mon.moves.iter()
-                    .find(|(n, _)| n == &action.move_name).is_some_and(|(_, pp)| *pp == 0)
+                && self.action_move_slot(action).and_then(|pos|
+                    self.battler(action.side, action.slot).mon.moves.get(pos))
+                    .is_some_and(|(_, pp)| *pp == 0)
             {
                 self.record_attack_string(action);
                 self.messages.push(format!("{actor_name} used {}!", self.move_label(&action.move_name)));
@@ -4120,6 +4108,7 @@ impl DoubleBattle {
                     Decision::RandomMove(slot) => {
                         self.current_move_obeyed=false;
                         self.obedience_random_target = None;
+                        self.current_move_slot = Some((action.side,action.slot,slot));
                         action.move_name = self.battler(action.side, action.slot).mon.moves[slot].0.clone();
                         let mv = dex.move_(&action.move_name).expect("legal move");
                         action.target_side = Side::Enemy;
@@ -4229,11 +4218,15 @@ impl DoubleBattle {
                 self.execute_action_resolved(dex,chart,&bounced,true,false,Some(reflected_target));
                 return;
             }
+            // Cmd_attackcanceler:888 checks this only after mobility,
+            // Soundproof/no-PP, obedience and interception have returned.
+            self.announce_lightning_rod(action);
             // Record the move as this battler's last used move (gLastMoves).
             self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
                 if let Some((side, slot)) = self.counter_target(action) {
                     action.target_side = side; action.target = slot;
+                    self.obedience_random_target = Some((side,slot));
                 }
             }
             // Charge-up's second-turn script sets NO_PPDEDUCT; Rampage,
@@ -6209,13 +6202,16 @@ light!"),
                 .last_move
                 .as_deref()
                 .filter(|n| !matches!(*n, "STRUGGLE" | "ENCORE" | "MIRROR_MOVE"))
-                .and_then(|n| d.mon.moves.iter().find(|(m, _)| m == n))
-                .cloned();
+                .and_then(|n| d.mon.moves.iter().enumerate().find(|(_, (m, _))| m == n))
+                .map(|(pos,(name,pp))|(pos,name.clone(),*pp));
             let free = d.encored.is_none();
             match found {
-                Some((name, pp)) if free && pp > 0 => {
+                Some((pos, name, pp)) if free && pp > 0 => {
                     let turns = 3 + self.rng.next(4) as u8;
-                    self.battler_mut(tgt_side, target).encored = Some((name, turns));
+                    let owner = self.battler_mut(tgt_side, target);
+                    owner.encored = Some((name, turns));
+                    owner.encore_pos = pos as u8;
+                    owner.encore_timer_start = turns;
                     self.messages
                         .push(format!("{dname} received an encore!"));
                 }
@@ -9830,14 +9826,17 @@ light!"),
         let Some((mv_name, turns)) = self.battler(side, slot).encored.clone() else {
             return;
         };
-        let pp = self
-            .battler(side, slot)
-            .mon
-            .moves
-            .iter()
-            .find(|(n, _)| n == &mv_name)
-            .map(|(_, pp)| *pp);
-        if pp.unwrap_or(0) == 0 {
+        if turns == 0 { return; }
+        let owner = self.battler(side,slot);
+        let current = owner.mon.moves.get(usize::from(owner.encore_pos));
+        if current.is_none_or(|(name,_)|name!=&mv_name) {
+            // ENDTURN_ENCORE clears only ID/timer here. The original slot
+            // and timer-start cells survive, even if the name moved elsewhere.
+            self.battler_mut(side,slot).encored=None;
+            return;
+        }
+        let pp = current.unwrap().1;
+        if pp == 0 {
             // The ROM's second exit (battle_util.c:1006-1013): a run-out move
             // clears the lock with the same line as the timer's expiry.
             let name = self.battler(side, slot).mon.display_name().to_string();
@@ -9944,7 +9943,8 @@ light!"),
         b.confusion=0;b.bound=0;b.wrap_move=None;b.bound_by=None;
         b.trapped=false;b.trapped_by=None;b.charge=0;b.flinched=false;
         b.recharging=false;b.infatuated=false;b.infatuated_by=None;
-        b.defense_curl=false;b.minimized=false;b.encored=None;b.taunted=0;b.tormented=false;b.disabled=None;
+        b.defense_curl=false;b.minimized=false;b.encored=None;b.encore_pos=0;b.encore_timer_start=0;
+        b.taunted=0;b.tormented=false;b.disabled=None;
         b.imprison=false;b.snatch=false;b.magic_coat=false;b.transformed=false;
         // pre_transform and party_moves are persistence metadata, not STATUS2.
         b.picture_personality=None;b.protected=false;b.endured=false;b.helping_hand=false;
@@ -31633,6 +31633,10 @@ mod magic_coat_spread_native_tests;
 #[cfg(test)]
 #[path = "double_battle/interception_setup_tests.rs"]
 mod interception_setup_native_tests;
+
+#[cfg(test)]
+#[path = "double_battle/encore_execution_tests.rs"]
+mod encore_execution_native_tests;
 
 #[cfg(test)]
 mod owned_trigger_runtime_tests {
