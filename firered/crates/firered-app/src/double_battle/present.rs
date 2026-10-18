@@ -4,6 +4,9 @@
 //! animation/text CB2 callbacks. No animation or HP completion is timer guessed.
 use super::*;
 
+mod conversion2;
+use conversion2::Conversion2;
+
 const NO_EFFECT: u8 = 0x29;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pc {
@@ -84,6 +87,7 @@ enum Callback {
 }
 
 pub(super) struct Present {
+    conversion2: Option<Conversion2>,
     pub(super) action: Action,
     pub(super) target: (Side, usize),
     slot: Option<usize>,
@@ -137,6 +141,7 @@ impl Present {
     ) -> Self {
         let hp = b.battler(target.0, target.1).mon.hp;
         Self {
+            conversion2: None,
             action: action.clone(),
             target,
             slot: b.action_move_slot(action),
@@ -268,9 +273,9 @@ impl DoubleBattle {
         if self.rng.next(100) + 1 <= chance {
             Ok(())
         } else {
-            // Cmd_accuracycheck calls CheckWonderGuardAndLevitate only
-            // after the random comparison fails. Unlike Cmd_typecalc it
-            // does not clear LastLanded/LastHitByType or apply damage STAB.
+            // CheckWonderGuardAndLevitate classifies the failed random
+            // comparison; the following JumpIfMoveFailed owns register
+            // clearing (not this helper, and not MoveEnd).
             let target = self.battler(p.target.0, p.target.1);
             let mut mon = target.mon.clone();
             if target.foresight {
@@ -302,6 +307,7 @@ impl DoubleBattle {
                 p.immune = false;
             }
             Err(miss) => {
+                self.native_clear_incoming(p.target);
                 p.miss = Some(miss.kind);
                 p.flags = miss.flags;
                 p.immune = miss.immune;
@@ -332,8 +338,11 @@ impl DoubleBattle {
             p.last_used_ability = Some("WONDER_GUARD");
         }
         p.immune = p.flags & 8 != 0;
-        if p.flags & 9 != 0 {
-            self.battler_mut(p.target.0, p.target.1).last_hit_type = None;
+        // Typecalc clears these registers for Wonder Guard. Pure matrix
+        // immunity is only DOESNT_AFFECT: accuracy/JumpIfMoveFailed was
+        // earlier, so full-HP/damage Ghost branches retain their old type.
+        if p.flags & 1 != 0 {
+            self.native_clear_incoming(p.target);
         }
     }
     fn present_pp(&mut self, p: &mut Present) {
@@ -676,6 +685,10 @@ impl DoubleBattle {
         if p.exec | p.external_exec != 0 {
             return;
         }
+        if p.conversion2.is_some() {
+            self.conversion2_script(page, p, dex);
+            return;
+        }
         match p.pc {
             Pc::Accuracy => {
                 self.present_check_accuracy(p, mv, dex, chart);
@@ -889,20 +902,10 @@ impl DoubleBattle {
         }
     }
     fn present_move_end_target(&mut self, p: &Present) {
-        let obeyed = self.current_move_obeyed;
-        let move_type = self.catalog.move_(&p.action.move_name).map(|m| m.type_id);
-        let target = self.battler_mut(p.target.0, p.target.1);
-        if target.mon.hp != 0 {
-            target.last_hit_by = Some((p.action.side, p.action.slot));
-        }
-        if obeyed && p.flags & NO_EFFECT == 0 {
-            target.last_hit_move = Some(p.action.move_name.clone());
-            target.last_hit_type = move_type;
-        } else {
-            // Cmd_moveend clears LastLanded only; it leaves the old type
-            // unless the earlier typecalc itself cleared that register.
-            target.last_hit_move = None;
-        }
+        // The native director supplies actual command state; history is
+        // written only by the same MoveEnd service as ordinary scripts.
+        self.native_move_target(p.target);
+        self.native_move_result(p.flags);
     }
     pub(super) fn finish_native_present_target(&mut self, page: &LiveDoubleStrike) {
         if let Some(p) = &page.native_present {
@@ -1420,7 +1423,7 @@ impl DoubleBattle {
         }
     }
     pub(crate) fn double_present_projection(&self) -> Option<serde_json::Value> {
-        self.live_strike.as_ref().filter(|page|page.position==0)?.native_present.as_ref().map(|p|serde_json::json!({"pc":format!("{:?}",p.pc),"exec":p.exec|p.external_exec,
+        self.live_strike.as_ref().filter(|page|page.position==0)?.native_present.as_ref().map(|p|serde_json::json!({"pc":p.conversion2.as_ref().map_or_else(||format!("{:?}",p.pc),Conversion2::pc_name),"script":if p.conversion2.is_some(){"Conversion2"}else{"Present"},"conversion2":p.conversion2.as_ref().map(Conversion2::projection),"exec":p.exec|p.external_exec,
             "controllers":p.controllers.iter().map(|v|format!("{v:?}")).collect::<Vec<_>>(),"actor":p.actor(),"target":p.target_id(),
             "chosen":p.chosen,"current":p.action.move_name,"slot":p.slot,"flags":p.flags,"target_not_affected":p.immune,"miss_type":p.miss,
             "raw_damage":p.raw_damage,"start":p.start,"final":p.final_hp,"power":p.power,"damage":p.damage,"choice_draw":p.choice_draw,

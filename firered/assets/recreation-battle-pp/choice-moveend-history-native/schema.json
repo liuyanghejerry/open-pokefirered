@@ -1,0 +1,34 @@
+{
+  "fixture": "double-choice-moveend-history-native-oracle-001",
+  "rows": 12,
+  "id_order": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "stages": [
+    "before_choice",
+    "native_return_0",
+    "optional native_return_1/native_return_2",
+    "after_update_last",
+    "after_action_finished"
+  ],
+  "parallel_fields": {
+    "choice_STAGE": "u16[4] original gBattleStruct->choicedMove after the same snapshot boundary",
+    "held_items_STAGE": "u16[4] declared item domain None/Band",
+    "exec_STAGE": "u32 actual original MarkBattlerForControllerExec mask",
+    "sprite_packets_STAGE": "first4 bytes of each actual controller A buffer; unrelated old packet bytes may remain in other banks",
+    "host_ack_mask_N": "exact busy mask cleared by bounded host packet completion after native_return_N"
+  },
+  "stage_fields": {
+    "last_landed": "u16[4] NONE0 vs UNAVAILABLE65535 retained",
+    "last_hit_by_type": "u16[4], Normal0",
+    "last_hit_by": "u8[4] source native IDs",
+    "attacker/target": "actual native IDs at this phase, independent from scheduled_actor",
+    "moveend_state": "original state; entry6, first native return10, optional second11, finalCOUNT17",
+    "chosen/current": "independent u16 original registers",
+    "random_values": "all literal original Random return values via non-drawing logger"
+  },
+  "execution_domain": "Complete literal Cmd_moveend from admitted state6 through state14 in natural order; original mode2 stops before15; immediate original AF. Held item, initialChoice and effect flags are admitted; not wholeVM/nativeABI."
+}

@@ -1,0 +1,83 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "name": "AnimConversion2",
+      "file": "src/battle_anim_effects_1.c",
+      "start_line": 4920,
+      "sha256": "f91ccdd6651ab5e2d233d525577afb730fb4be5ebe621b6cfac0fef3e282e79b"
+    },
+    {
+      "name": "AnimConversion2_Step",
+      "file": "src/battle_anim_effects_1.c",
+      "start_line": 4928,
+      "sha256": "2bdaa619497ffe33b61f437cbaab7ea0c5aec415bc051a6a38dd1e7929aa7763"
+    },
+    {
+      "name": "AnimTask_Conversion2AlphaBlend",
+      "file": "src/battle_anim_effects_1.c",
+      "start_line": 4945,
+      "sha256": "ed91a8527ba3b7a7dff454dd24ffa71710da64dfc0fca2e708993eaf6394d0e4"
+    },
+    {
+      "name": "SetAnimSpriteInitialXOffset",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 735,
+      "sha256": "3e72cbf79419e8671903a0acf707376c11ff9871efb4e81985b4c7d72b774ac4"
+    },
+    {
+      "name": "InitSpritePosToAnimTarget",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 792,
+      "sha256": "afcd96cdb6f7bd9027830f31332a4c19ffc9a3024027ae645e35e8389478177d"
+    },
+    {
+      "name": "InitAnimLinearTranslation",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 988,
+      "sha256": "c9845e481bbee76348c90385c0a357b413c90a0a20dd3bd4d98f0a53b773edaa"
+    },
+    {
+      "name": "StartAnimLinearTranslation",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 1016,
+      "sha256": "0a102949c8340f82733142b31f141d0101dadb7935ab5259ae6b40c87a255882"
+    },
+    {
+      "name": "AnimTranslateLinear",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 1034,
+      "sha256": "a11d68e89e3616a5d170f80298a4fd7c76df4c78d2febaa3853ce0d8811acf4c"
+    },
+    {
+      "name": "AnimTranslateLinear_WithFollowup",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 1061,
+      "sha256": "16b6cca63abbfac2d961357e93eadca54b18e27e8ce518ce3da90b91b68b1a9a"
+    },
+    {
+      "name": "StoreSpriteCallbackInData6",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 377,
+      "sha256": "dff440b58e2e4aef2fbcc67b4c33bb42821c774dbb96b66b60d8d695a3e53241"
+    },
+    {
+      "name": "SetCallbackToStoredInData6",
+      "file": "src/battle_anim_mons.c",
+      "start_line": 383,
+      "sha256": "cc02da72c2decb02e3349f6350800964143f62c1bcc69aed66eb150f416a9586"
+    },
+    {
+      "name": "DestroyAnimSprite",
+      "file": "src/battle_anim.c",
+      "start_line": 250,
+      "sha256": "99ffbd0cf87f0db3cc85d737769cc88af1f367850f648b1d830b989be459c2e7"
+    },
+    {
+      "name": "DestroyAnimVisualTask",
+      "file": "src/battle_anim.c",
+      "start_line": 257,
+      "sha256": "7ecf83a4416090088a2873874ec0d815580dbc52a282235547d04bc2677bd3a7"
+    }
+  ]
+}

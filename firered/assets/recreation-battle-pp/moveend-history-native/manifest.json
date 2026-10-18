@@ -1,0 +1,26 @@
+{
+  "fixture": "double-moveend-history-native-oracle-001",
+  "files": {
+    "oracle.c": "0d99d9be5f1a7cbd8c1217c4d3db9ed9f97eb7ce19f6d6bf6cb9e6be5b59254c",
+    "history-driver.c": "9adfbc3b8d7bd4a9c602f6e12a5b501cfa7c3f14ed951dad6d491c52e5233d03",
+    "original-macros.h": "2bbb0746ad628eeb8ab410d002133256785d0c4eb28cc9f597ae202a074150e2",
+    "original-functions.c": "a92f42ff742cdef90ddbb701d7cfbac57437fe8869bdbd56be2763ca540e443e",
+    "original-move-table.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "original-history-declarations.h": "aafb378f341ae050470677d49f3f34d7004ac595372439484555de77b09199b2",
+    "original-script-routes.s": "bccce329192b8cb5de234f2dcce50c453820b680fcf8afd1674796f68cb67b01",
+    "functions.json": "d53a70c16dcc92addaa02d083cdcc52ec41cfacfd388910b58597f2e626ec624",
+    "script-routes.json": "4def5855cb4774eb19cc88009a97929bf849f57aec4767a1d5de0005499f2da1",
+    "host-functions.json": "22b96883d886cd5667bc4be6ce57a80f6a64540dd1a63c04b0e564855c66f20c",
+    "schema.json": "0fc87e904cd31b868797adea6a2a44178edae2c2a185d57883b287edb72f6672",
+    "trace.jsonl": "431f0efefb06d46ea000f39a43ecda105fad484aa8f3e453d446e4188f9bf727",
+    "README.md": "b78def645f0ec6dc96e34009fa749bdd811219a6f5d3f38c4c66d5acde290b5b",
+    "reproduce.py": "15a1f42b1c3587bd0622c963db6a0c372ef4508ebd8e3bd6fd39e46ff3001f77",
+    "provenance.json": "61278bbbd1506a8fedf40ecd17a8083bf4dad23e523241f535769777e8cb4f64"
+  },
+  "receipt": {
+    "file": "reproduce-receipt.json",
+    "sha256": "7714b51b2af237e39ab66478999d473f1f0d1d5bc76fa18a306d1588753f4d46",
+    "exit": 0
+  },
+  "scope": "self-contained normal C command-boundary fixture; no whole-VM or complete native-address ABI claim"
+}

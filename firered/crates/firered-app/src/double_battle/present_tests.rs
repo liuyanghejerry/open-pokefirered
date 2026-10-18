@@ -335,7 +335,12 @@ fn selected_heal_uses_all_four_native_actors_and_foe_or_partner_target_owners() 
                 at(&b, actor).last_resulting_move.as_deref(),
                 Some("PRESENT")
             );
-            assert_eq!(at(&b, victim).last_hit_by, Some(battler_at(actor)));
+            // Every victim subsequently executes its own SPLASH. Original
+            // UPDATE_LAST_MOVES writes that self target's source, and AF
+            // clears its landed move/type while preserving the new source.
+            assert_eq!(at(&b, victim).last_hit_by, Some(battler_at(victim)));
+            assert!(at(&b, victim).last_hit_move.is_none());
+            assert!(at(&b, victim).last_hit_type.is_none());
             assert_eq!(
                 b.turn,
                 before_turn + 1,
@@ -378,8 +383,10 @@ fn real_directional_controller_selects_duplicate_present_cell_and_pressure_ally_
     assert_eq!(b.player_party[2].moves[3].1, 5);
     assert_eq!(b.player_party[0].hp, 19);
     assert_eq!(b.player_party[1].hp, 71);
-    let expected=draws(seed,2);
-    let end=t.end_rng.expect("actual Present Finish boundary was observed");
+    let expected = draws(seed, 2);
+    let end = t
+        .end_rng
+        .expect("actual Present Finish boundary was observed");
     assert_eq!((end.state(),end.calls()),(expected.state(),expected.calls()),
         "only accuracy and chooser belong to this Present; later actions and end-turn speed ties have their own draws");
 }
@@ -556,8 +563,8 @@ fn original_accuracy_protect_lockon_and_semi_gates_own_their_rng_and_miss_channe
                 if matches!(gate, 0 | 4 | 5 | 6) {
                     assert_eq!(
                         at(&b, victim).last_hit_type,
-                        Some(old_type),
-                        "original accuracy-failure type check does not clear the previous hit type"
+                        None,
+                        "complete JumpIfMoveFailed clears the previous type before MoveEnd; the older isolated accuracy fixture admitted that helper as a leaf"
                     );
                 }
                 assert!(t.complete.contains(&if gate == 1 {
@@ -1076,7 +1083,8 @@ fn original_positive_signed32_movie_and_capped_s16_bar_packet_are_distinct() {
     assert_eq!(
         at(&b, 0).mon.hp,
         0,
-        "datahpupdate consumes original damage, independently of bar cap: {}",b.studio_snapshot()
+        "datahpupdate consumes original damage, independently of bar cap: {}",
+        b.studio_snapshot()
     );
     assert_eq!(
         b.player_party[0].hp, 0,

@@ -1,0 +1,11 @@
+{
+  "README.md": "8b491737bf491bf6033a17bf4e04b071a660819660e83429d2032eb262b7606e",
+  "callbacks/callback-trace.tsv": "157c967ae4f795454e5cc57cfd8adcf8dab4129ecb95eaa0431a5a1701ad1bea",
+  "callbacks/callbacks.original.c": "8a3db7cc7c6904ccf715c016cc19a5caebe533990cbb453d96972640b84a8283",
+  "callbacks/literal-functions.json": "9a09988bee5c65f79200ca06ecf35f2b2c7be6d57633f3385cf6a8b2241ded8a",
+  "callbacks/provenance.json": "96f23cf20b568c7803d439c3dd2081efff788dd60475318d6590723408b7e559",
+  "conversion.imported-indexed.bin": "065229206586447da1951b482e89dab8df776da203d2996f58fabaebf2e2e32c",
+  "conversion.original.png": "bb49d3c12ed23e87cafec76a1104a4e581f612cba07e8b945dce04a4998555af",
+  "pixel-assets-proof.json": "77b26c87c0279ba7365d02bd58307960b7d17806e28184c6d6ba95c322fe62d0",
+  "reproduce.py": "57cefd3ffbe3c513919ea7c3a7243ddb231051e0bd03a14a1335c09ae3b44276"
+}

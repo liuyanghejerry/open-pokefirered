@@ -1,0 +1,45 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": 13,
+  "actual_executed": {
+    "sprite_entries": 64,
+    "native_actor_target_pairs": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "offsets": "16 Move_CONVERSION_2 script offsets, delay60..135 in5 increments",
+    "alpha": "prepared setalpha(0,16), immediate original body then subsequent original body callbacks until actual DestroyAnimVisualTask",
+    "trace_rows": 8545,
+    "trace_sha256": "157c967ae4f795454e5cc57cfd8adcf8dab4129ecb95eaa0431a5a1701ad1bea",
+    "comparison": "The frozen original C trace was previously also compared to an external narrow Rust draft. This repository fixture reproduces literal C; compiled production core/VM tests perform the current independent comparisons."
+  },
+  "host_admissions": [
+    "GetBattlerSpriteCoord/Coord2 are declared different mainXY vs PicOffsetY/X2 controlled geometry, not original species-height calculation",
+    "GetBattlerSide=id&1 for the fixed four native positions",
+    "FreeSpriteOamMatrix/DestroySprite/DestroyTask/GPU-register leaves count native requested effects; no actual video hardware or allocator",
+    "Original Store/SetCallback pointer packing retained; executable compiled -fno-pie -no-pie and runtime asserts callback fits original32bit ABI",
+    "Each prepared callback case begins with visual count1; full16sprite scheduling simultaneously is not executed"
+  ],
+  "not_executed": [
+    "full BattleScript_EffectConversion2 or cancellers/PP/printers/MoveEnd",
+    "original CreateSpriteAt/AnimateSprites task and OAM allocation or allocation failures",
+    "image/affine update callbacks or actual renderer/framebuffer",
+    "whole Move_CONVERSION_2 VM script/SE chronology/substitute controller loop",
+    "actual Native/Web candidate QA or any RNG/HP injection"
+  ],
+  "self_contained": "The top-level reproduce.py builds copied literal C with cc, verifies the original PNG/index/palette with Pillow, and needs no Rust/Cargo/ROM/reference checkout. Image/affine evidence is a separately reproduced sibling fixture."
+}

@@ -359,13 +359,50 @@ Porygon 79→73，并留下新 Normal 命中；下一回合 Conversion2 物理�
 相邻 `firered-recreation-validation-20261019/double-action-finished-native-runtime-002`
 及 `action-finished-runtime-qa`，完整主线与活动并未据此完成。
 
-这批没有完成全部 raw battle-script 寄存器／栈、SpecialStatus 字节 ABI 或一般入场
-道具／特性脚本对原全局 attacker 的副作用。实测另外确认通用 MoveEnd 尚未给自身状态
-招式完整生产 incoming 历史：AGILITY／成功 Conversion2 清理前仍保留旧外部 source，
-而原作会先写自身 source 再由 ActionFinished 保留。其他非伤害招式的历史生产也需补齐，
-不能在清理阶段一律改写 source 代替原 MoveEnd。Conversion2 原编号 73 的文字与完整
-原脚本控制器仍待迁移。单打仍缺独立 LastLanded／source 与统一行动结束所有权，其
-Conversion2 仍使用旧简化选择流程，须继续迁移。
+上述产物暴露的双打通用 MoveEnd 历史缺口已在续批修复：实际脚本逐目标提交
+Choice→SWAP→LastMoves／Resulting／Landed／type／独立 source，再进入选定行动的
+ActionFinished。记录来自实际目标和结果位，不用 HP 增减判断命中；自身状态、失败、
+首段蓄力、替身及群体招式也走该生产入口。失败保留原 type 的边界与更早的命中检查
+主动清空两寄存器的边界分开；NONE 与 UNAVAILABLE 保持区别。Bide 释放的两个原脚本
+再次进入 canceller 时补齐 OBEYS，中间储能回合保持原语义，不重抽服从或重复扣 PP。
+
+双打 Conversion2 已接完整控制器流程：原 used4 打印／ACK→物理槽 PP／永久 PP ACK→
+原选择器→真实四位置动画／替身退回→原 73 与冻结 FD03/type/FF 缓冲→打印 ACK 后
+64 次等待→MoveEnd／ActionFinished。失败走 32 次暂停、FAILED、原 229 与相同等待；
+关闭动画走原 32 次暂停／返回。原短属性名 FIGHT／ELECTR／PSYCHC 保留，叫招只付
+调用者物理槽的 PP。Conversion2 方块、image／affine 与 alpha 回调已从固定占位转为
+实际 VM 执行；8545 条原回调、8 组原 image／affine 4200 行及有限像素帧另行对照。
+通用历史、Choice／SWAP 和真实命中前缀各有可重跑的完整原 C 函数夹具，未称整条战斗 VM。
+
+最终 candidate006：Bide 三项、双打 643 项及完整应用 4118 项通过、零失败；11 项既有
+ignored 与前述两项未变 PC 穷举不计通过。test／Linux 调试／默认功能／Web 四构建均
+实际退出 0，同一 30935 项源码和证据输入初末一致，集合 SHA 为 `fa0621d5…`。
+新增测试曾有段落末尾空页和跨回合旧 receipt 两种观察错误，均保留失败再按真实显示页／
+实际回合序号修正；candidate005 的已知失败全量重跑在 7 秒时主动终止，未计作通过。
+
+Linux `d02808bc…` 实际完成原 Twins 六回合、Conversion2 变 ROCK、单次 PP30→29、
+451 连续动作回调及正常胜利／SAVE／新进程冷读，普通槽为 `c1729f7c…`；独立 26 项
+审计通过。该完整实跑产物在 Bide 窄修之前，不能冒充后续新二进制；两者生产差异已逐
+字节核为仅 Bide 的 OBEYS 补位。最终 Linux `aead5119…` 另实际跑标题、CONTINUE、
+回 Route8 与独立冷读元数据，四个进程各自捕获实际 executable 和默认 8 MiB 栈；
+保存内容／保护件不变。标题截图流程与调试元数据进程分开，不冒充同进程可观测交棒。
+
+最终 Web gzip `1a974d1a…`：试验 002 实际变 STEEL，516 连续 C2 回调、73／动画／
+PP／64 次等待和命令返回独立核验通过，后因验证脚本截图重名退出 1，原失败保留。
+修订脚本仅增加真实背包退出的只读等待及截图中的实际队员槽号；试验 003 实际没有
+可用 incoming 记录，自然走失败分支，264 回调、32 次暂停、229 和 64 次等待通过。
+003 报告截点的 4492 次发布与完整 raw 的 4754 次发布均独立核实连续；其中 3951 个
+战斗回调审计前缀／12 次行动结束无缺样／违规。六 HTTP、
+首载／冷载实际 WASM 门禁及保护检查通过，软件渲染调试 FPS 为 52／58／60。
+003 清场遇到自然倒下后按预设停止，没有完成新战斗 SAVE；冷读的仅是原普通 fixture
+`a4fe777a…`，不能算作新进度保存。成功／失败／冷读和 FPS 实际 PNG 均已目视。
+详细边界、哈希和原失败记录见 `docs/regression-double-conversion2/acceptance.json`，
+原始运行材料在相邻 `firered-recreation-validation-20261019/double-conversion2-director-runtime-001`。
+
+这批仍没有完成全部 raw battle-script 寄存器／栈、SpecialStatus 字节 ABI 或一般入场
+道具／特性脚本对原全局 attacker 的副作用。单打仍缺独立 LastLanded／source 与统一
+行动结束所有权，其 Conversion2 仍使用旧简化选择流程，须继续迁移；网页本批新进度
+SAVE 的自然倒下后完整清场验证亦未完成。未发布远端，完整复刻目标仍在推进。
 
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；

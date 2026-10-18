@@ -111,6 +111,7 @@ struct Trace {
     messages: BTreeSet<String>,
     native_complete: BTreeSet<u16>,
     typed_stat_failure_captions: BTreeSet<String>,
+    typed_substitute_damage_captions: BTreeSet<String>,
     flute_observed: bool,
     completions: Vec<serde_json::Value>,
 }
@@ -142,6 +143,24 @@ fn finish(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart) -> Trace {
                         .typed_stat_failure_captions
                         .insert(boost.caption.clone());
                 }
+            }
+            // CHAR_PROMPT_CLEAR leaves the complete visible page waiting
+            // inside Printing; typed() is only true after confirmation has
+            // advanced to the empty EOS page. Observe the renderer's real
+            // two visible lines before that clear, not the later empty page.
+            if page.phase == DoubleStrikePhase::SubstituteDamageCaption
+                && page.printer.waiting()
+                && page.printer.revealed()
+                    >= page
+                        .printer
+                        .lines()
+                        .iter()
+                        .map(|line| line.chars().count())
+                        .sum()
+            {
+                trace
+                    .typed_substitute_damage_captions
+                    .insert(page.printer.visible_lines().join("\n"));
             }
         }
         let present = b.double_present_projection();
@@ -190,10 +209,11 @@ fn finish(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart) -> Trace {
 }
 
 fn changed(trace: &Trace) -> bool {
-    trace
-        .messages
-        .iter()
-        .any(|s| s.contains("changed its type!"))
+    trace.native_complete.contains(&73)
+        || trace
+            .messages
+            .iter()
+            .any(|s| s.contains(" transformed\ninto the ") && s.ends_with(" type!"))
 }
 
 fn failed(trace: &Trace) -> bool {
@@ -801,4 +821,920 @@ fn later_absent_use_move_installs_scheduled_attacker_without_a_replacement() {
         "UseMove assigns its scheduled bank before checking the later absent flag"
     );
     assert_eq!(end["completed"], 4);
+}
+
+// Original MoveEnd history regressions through the existing real queued UI.
+// Reuses mon/action/start_round/finish and observes the ActionFinished boundary.
+// No history register or live RNG is written. No product API is assumed.
+
+fn producer_board(
+    d: &Pokedex,
+    c: &TypeChart,
+    speed: u16,
+    hp: u16,
+    status: StatusCondition,
+) -> DoubleBattle {
+    // These level-50 moves are available through native level-up/TM/egg data.
+    // All species, moves, stats, HP and status are declared before intro.
+    let mut receiver = mon(d, "PORYGON", &["AGILITY", "CONVERSION_2", "PSYBEAM"], speed);
+    receiver.hp = hp;
+    receiver.status = Some(status);
+    let mut b = DoubleBattle::new_trainer_rng(
+        d,
+        &[receiver, mon(d, "MAGIKARP", &["SPLASH"], 140)],
+        "TEST",
+        "TEST",
+        0,
+        vec![
+            mon(d, "DELIBIRD", &["PRESENT", "AERIAL_ACE", "SPLASH"], 150),
+            mon(d, "PIDGEY", &["SAND_ATTACK", "AGILITY", "PROTECT"], 130),
+        ],
+        EncounterRng::from_native_state(HEAL_SEED),
+        true,
+        0,
+    );
+    settle_intro(&mut b, d, c);
+    assert_eq!(b.rng.state(), HEAL_SEED);
+    assert_eq!(b.rng.calls(), 0);
+    b.live_action_callbacks = true;
+    b.grants_exp = false;
+    b.obedience.exempt = true;
+    b.text_speed = 2;
+    b
+}
+
+fn producer_completion(trace: &Trace, actor: usize) -> &serde_json::Value {
+    let records: Vec<_> = trace
+        .completions
+        .iter()
+        .filter(|entry| entry["scheduled_actor"].as_u64() == Some(actor as u64))
+        .collect();
+    assert_eq!(
+        records.len(),
+        1,
+        "one actual scheduled completion: {records:?}"
+    );
+    let record = records[0];
+    assert_eq!(record["native_attacker"].as_u64(), Some(actor as u64));
+    record
+}
+
+#[test]
+fn moveend_agility_writes_its_self_target_before_action_finished() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    for hp in [34, 148] {
+        let mut b = producer_board(&d, &c, 100, hp, StatusCondition::None);
+        let pp = b.player[0].mon.moves[0].1;
+        start_round(
+            &mut b,
+            &d,
+            &c,
+            [
+                action(0, "AGILITY", 0),
+                action(1, "PRESENT", 0),
+                action(2, "SPLASH", 2),
+                action(3, "AGILITY", 3),
+            ],
+        );
+        let trace = finish(&mut b, &d, &c);
+        assert_present(&trace, hp == 148);
+        assert_eq!(b.last_order, [1, 2, 3, 0]);
+        assert_eq!(b.player[0].stages.speed, 2);
+        assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+        let ended = producer_completion(&trace, 0);
+        assert_eq!(ended["last_landed_before"], "AGILITY", "{ended}");
+        assert_eq!(
+            ended["last_hit_type_before"],
+            serde_json::json!(d.move_("AGILITY").unwrap().type_id),
+            "{ended}"
+        );
+        assert_eq!(ended["last_hit_by_before"], 0, "{ended}");
+        assert!(ended["last_landed_after"].is_null(), "{ended}");
+        assert!(ended["last_hit_type_after"].is_null(), "{ended}");
+        assert_eq!(ended["last_hit_by_after"], 0, "{ended}");
+        assert_eq!(b.player[0].last_hit_by, Some((Side::Player, 0)));
+    }
+}
+
+#[test]
+fn moveend_successful_conversion_two_writes_normal_self_before_cleanup() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = producer_board(&d, &c, 100, 34, StatusCondition::None);
+    let original = b.player[0].mon.type_ids.clone();
+    let pp = b.player[0].mon.moves[1].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "CONVERSION_2", 0),
+            action(1, "PRESENT", 0),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert_present(&trace, false);
+    assert!(
+        changed(&trace),
+        "actual C2 consumer must succeed: {:?}",
+        trace.messages
+    );
+    assert_ne!(b.player[0].mon.type_ids, original);
+    assert_eq!(b.player[0].mon.moves[1].1, pp - 1);
+    let ended = producer_completion(&trace, 0);
+    assert_eq!(ended["last_landed_before"], "CONVERSION_2", "{ended}");
+    assert_eq!(
+        ended["last_hit_type_before"],
+        serde_json::json!(d.move_("CONVERSION_2").unwrap().type_id),
+        "{ended}"
+    );
+    assert_eq!(ended["last_hit_by_before"], 0, "{ended}");
+    assert!(ended["last_landed_after"].is_null(), "{ended}");
+    assert!(ended["last_hit_type_after"].is_null(), "{ended}");
+    assert_eq!(ended["last_hit_by_after"], 0, "{ended}");
+}
+
+#[test]
+fn moveend_late_sand_attack_supplies_ground_for_next_fast_conversion_two() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = producer_board(&d, &c, 200, 148, StatusCondition::None);
+    let original = b.player[0].mon.type_ids.clone();
+    let sand_pp = b.enemy[1].mon.moves[0].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "AGILITY", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SAND_ATTACK", 0),
+        ],
+    );
+    let first = finish(&mut b, &d, &c);
+    let first_order = b.last_order;
+    let first_accuracy = b.player[0].stages.accuracy;
+    let first_hp = b.player[0].mon.hp;
+    let first_sand_pp = b.enemy[1].mon.moves[0].1;
+    let first_move = b.player[0].last_hit_move.clone();
+    let first_type = b.player[0].last_hit_type;
+    let first_source = b.player[0].last_hit_by;
+    let first_completion = producer_completion(&first, 0).clone();
+    let first_snapshot = serde_json::json!({
+        "order":first_order,"accuracy":first_accuracy,"hp":first_hp,
+        "sand_pp":first_sand_pp,"last_landed":first_move,
+        "last_hit_type":first_type,"last_hit_by":first_source.map(|(side,slot)|battler_index(side,slot)),
+        "receiver_completion":first_completion,"messages":first.messages
+    });
+    let c2_pp = b.player[0].mon.moves[1].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "CONVERSION_2", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let second = finish(&mut b, &d, &c);
+    assert!(
+        changed(&second),
+        "late real Ground input must qualify; first={first_snapshot}, second={:?}",
+        second.messages
+    );
+    assert_eq!(first_order, [0, 1, 2, 3]);
+    assert_eq!(first_accuracy, -1, "Sand Attack really hit");
+    assert_eq!(first_hp, 148, "this is not a damage-only producer");
+    assert_eq!(first_sand_pp, sand_pp - 1);
+    assert_eq!(first_move.as_deref(), Some("SAND_ATTACK"));
+    assert_eq!(first_type, d.type_id("TYPE_GROUND"));
+    assert_eq!(first_source, Some((Side::Enemy, 1)));
+    assert_eq!(first_completion["last_hit_by_after"], 0);
+    assert_eq!(b.last_order[0], 0);
+    assert_ne!(b.player[0].mon.type_ids, original);
+    assert_eq!(b.player[0].mon.moves[1].1, c2_pp - 1);
+    assert_eq!(producer_completion(&second, 0)["last_hit_by_after"], 0);
+}
+
+#[test]
+fn moveend_protected_nonself_move_does_not_relabel_actor_as_its_own_source() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = producer_board(&d, &c, 100, 148, StatusCondition::None);
+    let pp = b.player[0].mon.moves[2].1;
+    let target_hp = b.enemy[1].mon.hp;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "PSYBEAM", 3),
+            action(1, "AERIAL_ACE", 0),
+            action(2, "SPLASH", 2),
+            action(3, "PROTECT", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert_eq!(b.last_order, [3, 1, 2, 0]);
+    assert!(trace
+        .messages
+        .iter()
+        .any(|s| s.contains("protected itself!")));
+    assert!(b.player[0].mon.hp < 148 && b.player[0].mon.hp > 0);
+    assert_eq!(b.enemy[1].mon.hp, target_hp);
+    assert_eq!(b.player[0].mon.moves[2].1, pp - 1);
+    let ended = producer_completion(&trace, 0);
+    assert_eq!(ended["last_landed_before"], "AERIAL_ACE", "{ended}");
+    assert_eq!(
+        ended["last_hit_type_before"],
+        serde_json::json!(d.type_id("TYPE_FLYING").unwrap())
+    );
+    assert_eq!(ended["last_hit_by_before"], 1, "{ended}");
+    assert_eq!(ended["last_hit_by_after"], 1, "{ended}");
+    // NO_EFFECT affects LastLanded, not the target's source assignment.
+    assert_eq!(b.enemy[1].last_hit_move.as_deref(), Some("UNAVAILABLE"));
+    assert!(b.enemy[1].last_hit_type.is_none());
+    assert_eq!(b.enemy[1].last_hit_by, Some((Side::Player, 0)));
+}
+
+#[test]
+fn moveend_asleep_nonself_move_keeps_actor_source_and_writes_actual_target() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = producer_board(&d, &c, 100, 148, StatusCondition::Sleep(2));
+    let pp = b.player[0].mon.moves[2].1;
+    let target_hp = b.enemy[1].mon.hp;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "PSYBEAM", 3),
+            action(1, "AERIAL_ACE", 0),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert_eq!(b.last_order, [1, 2, 3, 0]);
+    assert!(trace.messages.iter().any(|s| s.contains("asleep")));
+    assert_eq!(b.player[0].status, StatusCondition::Sleep(1));
+    assert_eq!(b.player[0].mon.moves[2].1, pp, "canceller does not pay PP");
+    assert!(b.player[0].mon.hp < 148 && b.player[0].mon.hp > 0);
+    assert_eq!(b.enemy[1].mon.hp, target_hp);
+    let ended = producer_completion(&trace, 0);
+    assert_eq!(ended["last_landed_before"], "AERIAL_ACE", "{ended}");
+    assert_eq!(
+        ended["last_hit_type_before"],
+        serde_json::json!(d.type_id("TYPE_FLYING").unwrap())
+    );
+    assert_eq!(ended["last_hit_by_before"], 1, "{ended}");
+    assert_eq!(ended["last_hit_by_after"], 1, "{ended}");
+    // Original asleep script reaches MoveEnd; OBEYS gates Landed/type,
+    // while LastHitBy writes the already selected target independently.
+    assert_eq!(b.enemy[1].last_hit_move.as_deref(), Some("UNAVAILABLE"));
+    assert!(b.enemy[1].last_hit_type.is_none());
+    assert_eq!(b.enemy[1].last_hit_by, Some((Side::Player, 0)));
+}
+
+fn moveend_control_board(
+    d: &Pokedex,
+    c: &TypeChart,
+    player: [Mon; 2],
+    enemy: [Mon; 2],
+) -> DoubleBattle {
+    moveend_control_board_seed(d, c, player, enemy, HEAL_SEED)
+}
+
+fn moveend_control_board_seed(
+    d: &Pokedex,
+    c: &TypeChart,
+    player: [Mon; 2],
+    enemy: [Mon; 2],
+    seed: u32,
+) -> DoubleBattle {
+    let mut b = DoubleBattle::new_trainer_rng(
+        d,
+        &player,
+        "TEST",
+        "TEST",
+        0,
+        Vec::from(enemy),
+        EncounterRng::from_native_state(seed),
+        true,
+        0,
+    );
+    settle_intro(&mut b, d, c);
+    assert_eq!(b.rng.state(), seed);
+    assert_eq!(b.rng.calls(), 0);
+    b.live_action_callbacks = true;
+    b.grants_exp = false;
+    b.obedience.exempt = true;
+    b.text_speed = 2;
+    b
+}
+
+// Original 037335f4: battle_util.c CANCELLER_BIDE advances its tracker
+// before returning to StoringEnergy/Attack/NoEnergyToAttack. Only the last
+// two scripts (battle_scripts_1.s:3251/3275) enter attackcanceler again;
+// Cmd_attackcanceler:846-865 then sets OBEYS without a new obedience roll.
+// These queues obtain Bide's state and stored damage from actual actions.
+fn bide_after_real_middle_round(
+    d: &Pokedex,
+    c: &TypeChart,
+    take_damage: bool,
+) -> (DoubleBattle, u8, u16) {
+    let mut b = moveend_control_board(
+        d,
+        c,
+        [
+            mon(d, "SEEDOT", &["BIDE", "SPLASH"], 100),
+            mon(d, "MAGIKARP", &["SPLASH"], 140),
+        ],
+        [
+            mon(d, "DELIBIRD", &["AERIAL_ACE", "SPLASH"], 150),
+            mon(d, "MAGIKARP", &["SPLASH"], 130),
+        ],
+    );
+    let pp = b.player[0].mon.moves[0].1;
+    let hp = b.player[0].mon.hp;
+    start_round(
+        &mut b,
+        d,
+        c,
+        [
+            action(0, "BIDE", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    let _ = finish(&mut b, d, c);
+    assert_eq!(b.last_order, [1, 2, 3, 0]);
+    assert_eq!(b.player[0].bide_phase, 2);
+    assert!(b.player[0].multiple_turns);
+    assert_eq!(b.player[0].last_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_resulting_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_printed_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    start_round(
+        &mut b,
+        d,
+        c,
+        [
+            action(0, "BIDE", 0),
+            if take_damage {
+                action(1, "AERIAL_ACE", 0)
+            } else {
+                action(1, "SPLASH", 1)
+            },
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    let middle = finish(&mut b, d, c);
+    assert_eq!(b.player[0].bide_phase, 3);
+    assert!(b.player[0].multiple_turns);
+    assert_eq!(b.player[0].last_move.as_deref(), Some("UNAVAILABLE"));
+    assert_eq!(
+        b.player[0].last_resulting_move.as_deref(),
+        Some("UNAVAILABLE")
+    );
+    assert_eq!(b.player[0].last_printed_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    assert!(middle
+        .messages
+        .iter()
+        .any(|s| s.contains("is biding its time!")));
+    assert!(!middle.messages.iter().any(|s| s.contains("used BIDE!")));
+    let stored = hp - b.player[0].mon.hp;
+    assert_eq!(b.player[0].bide_stored, u32::from(stored));
+    if take_damage {
+        assert!(stored > 0);
+        assert_eq!(b.player[0].bide_source, Some((Side::Enemy, 0)));
+    } else {
+        assert_eq!(stored, 0);
+        assert_eq!(b.player[0].bide_source, None);
+    }
+    (b, pp, stored)
+}
+
+#[test]
+fn moveend_bide_real_middle_store_keeps_canceller_unobeyed() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    for take_damage in [false, true] {
+        let (b, _, _) = bide_after_real_middle_round(&d, &c, take_damage);
+        assert_eq!(b.action_finished_projection()["completed"], 8);
+    }
+}
+
+// finish() first observes the preceding round's persistent last receipt.
+// Bound this test's observer to the real completion counter before selection.
+fn bide_release_completion(trace: &Trace, completed_before: u64) -> &serde_json::Value {
+    let records: Vec<_> = trace
+        .completions
+        .iter()
+        .filter(|entry| {
+            entry["serial"]
+                .as_u64()
+                .is_some_and(|serial| serial > completed_before)
+                && entry["scheduled_actor"] == 0
+        })
+        .collect();
+    assert_eq!(
+        records.len(),
+        1,
+        "one current-round Bide completion: {records:?}"
+    );
+    let ended = records[0];
+    assert_eq!(ended["serial"].as_u64(), Some(completed_before + 4));
+    assert_eq!(ended["native_attacker"], 0);
+    ended
+}
+
+#[test]
+fn moveend_bide_real_damaged_release_sets_obeys_and_records_exact_source_target() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let (mut b, pp, stored) = bide_after_real_middle_round(&d, &c, true);
+    let completed_before = b.action_finished_projection()["completed"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(completed_before, 8);
+    let hp: [u16; 4] = std::array::from_fn(|id| {
+        let (side, slot) = battler_at(id);
+        b.battler(side, slot).mon.hp
+    });
+    // The actual source acts first and then receives the slower release.
+    // Its ActionFinished already ran, so the incoming Bide record remains
+    // observable instead of being cleared by its own later completion.
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "BIDE", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    let release = finish(&mut b, &d, &c);
+    assert_eq!(b.last_order, [1, 2, 3, 0]);
+    assert_eq!(b.enemy[0].mon.hp, hp[1] - stored * 2);
+    for id in [0, 2, 3] {
+        let (side, slot) = battler_at(id);
+        assert_eq!(b.battler(side, slot).mon.hp, hp[id]);
+    }
+    assert_eq!(b.player[0].last_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_resulting_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_printed_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.enemy[0].last_hit_move.as_deref(), Some("BIDE"));
+    assert_eq!(
+        b.enemy[0].last_hit_type,
+        Some(d.move_("BIDE").unwrap().type_id)
+    );
+    assert_eq!(b.enemy[0].last_hit_by, Some((Side::Player, 0)));
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    assert_eq!(b.player[0].bide_phase, 0);
+    assert_eq!(b.player[0].bide_stored, 0);
+    assert_eq!(b.player[0].bide_source, None);
+    assert!(!b.player[0].multiple_turns && b.player[0].locked_action.is_none());
+    assert!(!release.messages.iter().any(|s| s.contains("used BIDE!")));
+    assert_eq!(
+        bide_release_completion(&release, completed_before)["terminal"],
+        "End"
+    );
+}
+
+#[test]
+fn moveend_bide_real_empty_release_sets_obeys_despite_but_it_failed() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let (mut b, pp, _) = bide_after_real_middle_round(&d, &c, false);
+    let completed_before = b.action_finished_projection()["completed"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(completed_before, 8);
+    let hp: [u16; 4] = std::array::from_fn(|id| {
+        let (side, slot) = battler_at(id);
+        b.battler(side, slot).mon.hp
+    });
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "BIDE", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    let release = finish(&mut b, &d, &c);
+    for id in 0..4 {
+        let (side, slot) = battler_at(id);
+        assert_eq!(b.battler(side, slot).mon.hp, hp[id]);
+    }
+    assert_eq!(b.player[0].last_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_resulting_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].last_printed_move.as_deref(), Some("BIDE"));
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    assert_eq!(b.player[0].bide_phase, 0);
+    assert!(!b.player[0].multiple_turns && b.player[0].locked_action.is_none());
+    assert!(release.messages.iter().any(|s| s == "But it failed!"));
+    assert!(!release.messages.iter().any(|s| s.contains("used BIDE!")));
+    let ended = bide_release_completion(&release, completed_before);
+    assert_eq!(ended["terminal"], "End");
+    assert_eq!(ended["last_landed_before"], "UNAVAILABLE");
+    assert_eq!(ended["last_hit_by_before"], 0);
+    assert!(ended["last_landed_after"].is_null());
+}
+
+#[test]
+fn moveend_substitute_hit_produces_incoming_without_bearer_hp_damage() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = producer_board(&d, &c, 200, 148, StatusCondition::None);
+    // Initial declared volatile state, before any selected action.
+    b.player[0].sub_hp = 40;
+    let body = b.player[0].mon.hp;
+    let expected_substitute_caption = format!(
+        "The SUBSTITUTE took damage\nfor {}!",
+        b.player[0].mon.display_name()
+    );
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "AGILITY", 0),
+            action(1, "AERIAL_ACE", 0),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let first = finish(&mut b, &d, &c);
+    assert_eq!(b.last_order[0], 0);
+    assert_eq!(b.player[0].mon.hp, body);
+    assert!(b.player[0].sub_hp > 0 && b.player[0].sub_hp < 40);
+    assert!(
+        first
+            .typed_substitute_damage_captions
+            .contains(&expected_substitute_caption),
+        "the actual substitute controller must print the complete page: {:?}",
+        first.typed_substitute_damage_captions
+    );
+    let landed = b.player[0].last_hit_move.clone();
+    let hit_type = b.player[0].last_hit_type;
+    let source = b.player[0].last_hit_by;
+    let original = b.player[0].mon.type_ids.clone();
+    let pp = b.player[0].mon.moves[1].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "CONVERSION_2", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let second = finish(&mut b, &d, &c);
+    assert!(changed(&second),"substitute still records original incoming move: landed={landed:?}, type={hit_type:?}, source={source:?}, messages={:?}",second.messages);
+    assert_eq!(landed.as_deref(), Some("AERIAL_ACE"));
+    assert_eq!(hit_type, d.type_id("TYPE_FLYING"));
+    assert_eq!(source, Some((Side::Enemy, 0)));
+    assert_ne!(b.player[0].mon.type_ids, original);
+    assert_eq!(b.player[0].mon.moves[1].1, pp - 1);
+}
+
+#[test]
+fn moveend_first_charge_records_a_move_but_conversion_two_rejects_multiple_turn_source() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = moveend_control_board(
+        &d,
+        &c,
+        [
+            mon(&d, "BLASTOISE", &["SKULL_BASH"], 200),
+            mon(&d, "MAGIKARP", &["SPLASH"], 140),
+        ],
+        [
+            mon(&d, "PORYGON", &["CONVERSION_2"], 100),
+            mon(&d, "MAGIKARP", &["SPLASH"], 130),
+        ],
+    );
+    let types = b.enemy[0].mon.type_ids.clone();
+    let hp = b.enemy[0].mon.hp;
+    let charge_pp = b.player[0].mon.moves[0].1;
+    let c2_pp = b.enemy[0].mon.moves[0].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "SKULL_BASH", 1),
+            action(1, "CONVERSION_2", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    // The existing charge command returns its actual queued message before
+    // the slower consumer is dispatched. Read the command boundary only.
+    let landed = b.enemy[0].last_hit_move.clone();
+    let hit_type = b.enemy[0].last_hit_type;
+    let source = b.enemy[0].last_hit_by;
+    let multiple = b.player[0].multiple_turns;
+    let trace = finish(&mut b, &d, &c);
+    assert!(
+        failed(&trace),
+        "real Conversion2 must reject an active two-turn source: {:?}",
+        trace.messages
+    );
+    assert!(!changed(&trace));
+    assert_eq!(landed.as_deref(), Some("SKULL_BASH"));
+    assert_eq!(hit_type, d.type_id("TYPE_NORMAL"));
+    assert_eq!(source, Some((Side::Player, 0)));
+    assert!(multiple && b.player[0].multiple_turns && b.player[0].charging);
+    assert_eq!(b.enemy[0].mon.hp, hp);
+    assert_eq!(b.enemy[0].mon.type_ids, types);
+    assert_eq!(b.player[0].mon.moves[0].1, charge_pp - 1);
+    assert_eq!(b.enemy[0].mon.moves[0].1, c2_pp - 1);
+}
+
+#[test]
+fn moveend_status_spread_commits_each_actual_target_before_next_target() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = moveend_control_board(
+        &d,
+        &c,
+        [
+            mon(&d, "PIKACHU", &["GROWL"], 100),
+            mon(&d, "MAGIKARP", &["SPLASH"], 140),
+        ],
+        [
+            mon(&d, "DELIBIRD", &["SPLASH"], 150),
+            mon(&d, "PIDGEY", &["AGILITY"], 130),
+        ],
+    );
+    let hp = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+    let pp = b.player[0].mon.moves[0].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "GROWL", 1),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "AGILITY", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert_eq!(b.last_order, [1, 2, 3, 0]);
+    for slot in 0..2 {
+        let target = &b.enemy[slot];
+        assert_eq!(target.stages.attack, -1);
+        assert_eq!(target.mon.hp, hp[slot]);
+        assert_eq!(
+            target.last_hit_move.as_deref(),
+            Some("GROWL"),
+            "target{slot}, messages={:?}",
+            trace.messages
+        );
+        assert_eq!(target.last_hit_type, d.type_id("TYPE_NORMAL"));
+        assert_eq!(target.last_hit_by, Some((Side::Player, 0)));
+    }
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+}
+
+#[test]
+fn moveend_full_recover_keeps_zero_result_flags_and_records_self() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut b = moveend_control_board(
+        &d,
+        &c,
+        [
+            mon(&d, "PORYGON", &["RECOVER"], 100),
+            mon(&d, "MAGIKARP", &["SPLASH"], 140),
+        ],
+        [
+            mon(&d, "DELIBIRD", &["SPLASH"], 150),
+            mon(&d, "MAGIKARP", &["SPLASH"], 130),
+        ],
+    );
+    let hp = b.player[0].mon.hp;
+    let pp = b.player[0].mon.moves[0].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "RECOVER", 0),
+            action(1, "SPLASH", 1),
+            action(2, "SPLASH", 2),
+            action(3, "SPLASH", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert_eq!(b.player[0].mon.hp, hp);
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    let ended = producer_completion(&trace, 0);
+    // Original tryhealhalfhealth -> AlreadyAtFullHp never sets FAILED.
+    assert_eq!(ended["last_landed_before"], "RECOVER", "{ended}");
+    assert_eq!(
+        ended["last_hit_type_before"],
+        serde_json::json!(d.type_id("TYPE_NORMAL").unwrap())
+    );
+    assert_eq!(ended["last_hit_by_before"], 0);
+    assert_eq!(ended["last_hit_by_after"], 0);
+}
+
+#[test]
+fn moveend_safeguard_end2_never_executes_choice_or_history_update() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut user = mon(&d, "PIKACHU", &["THUNDER_WAVE"], 100);
+    user.held_item = Some("CHOICE_BAND".into());
+    let mut b = moveend_control_board(
+        &d,
+        &c,
+        [user, mon(&d, "MAGIKARP", &["SPLASH"], 140)],
+        [
+            mon(&d, "PIDGEY", &["AERIAL_ACE"], 150),
+            mon(&d, "WOBBUFFET", &["SAFEGUARD"], 130),
+        ],
+    );
+    let target_hp = b.enemy[0].mon.hp;
+    let pp = b.player[0].mon.moves[0].1;
+    start_round(
+        &mut b,
+        &d,
+        &c,
+        [
+            action(0, "THUNDER_WAVE", 1),
+            action(1, "AERIAL_ACE", 0),
+            action(2, "SPLASH", 2),
+            action(3, "SAFEGUARD", 3),
+        ],
+    );
+    let trace = finish(&mut b, &d, &c);
+    assert!(trace
+        .messages
+        .iter()
+        .any(|s| s.contains("protected by SAFEGUARD!")));
+    assert_eq!(b.enemy[0].mon.hp, target_hp);
+    assert_eq!(b.enemy[0].status, StatusCondition::None);
+    assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+    assert!(b.enemy[0].last_hit_move.is_none() && b.enemy[0].last_hit_type.is_none());
+    assert!(
+        b.enemy[0].last_hit_by.is_none(),
+        "end2 must not invent MoveEnd target source"
+    );
+    assert!(b.player[0].last_printed_move.is_none() && b.player[0].last_move.is_none());
+    assert!(
+        b.player[0].choiced.is_none(),
+        "end2 skipped the entire Choice stage"
+    );
+    let ended = producer_completion(&trace, 0);
+    assert_eq!(ended["terminal"], "End2");
+    assert_eq!(ended["last_landed_before"], "AERIAL_ACE");
+    assert_eq!(ended["last_hit_by_before"], 1);
+    assert_eq!(ended["last_hit_by_after"], 1);
+}
+
+#[test]
+fn moveend_real_ground_record_distinguishes_matrix_immunity_from_accuracy_and_wonder_guard_clear() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    for (species, ability, seed, want_type, want_choice, want_flags) in [
+        ("GENGAR", "LEVITATE", 202, Some(4u8), true, 8u64),
+        ("SHEDINJA", "WONDER_GUARD", 202, None, true, 9),
+        ("GENGAR", "LEVITATE", 58, None, false, 9),
+    ] {
+        let mut receiver = mon(&d, species, &["SPITE"], 100);
+        receiver.ability = Some(ability.into());
+        if species == "SHEDINJA" {
+            receiver.hp = 1;
+            receiver.max_hp = 1;
+        }
+        let mut b = moveend_control_board_seed(
+            &d,
+            &c,
+            [receiver, mon(&d, "MAGIKARP", &["SPLASH"], 140)],
+            [
+                mon(&d, "DELIBIRD", &["PRESENT", "SPLASH"], 150),
+                mon(&d, "PIDGEY", &["SAND_ATTACK", "AGILITY"], 50),
+            ],
+            seed,
+        );
+        start_round(
+            &mut b,
+            &d,
+            &c,
+            [
+                action(0, "SPITE", 3),
+                action(1, "SPLASH", 1),
+                action(2, "SPLASH", 2),
+                action(3, "SAND_ATTACK", 0),
+            ],
+        );
+        let _ = finish(&mut b, &d, &c);
+        assert_eq!(b.player[0].stages.accuracy, -1);
+        assert_eq!(b.player[0].last_hit_move.as_deref(), Some("SAND_ATTACK"));
+        assert_eq!(b.player[0].last_hit_type, d.type_id("TYPE_GROUND"));
+        assert_eq!(b.player[0].last_hit_by, Some((Side::Enemy, 1)));
+        let hp = b.player[0].mon.hp;
+        start_round(
+            &mut b,
+            &d,
+            &c,
+            [
+                action(0, "SPITE", 3),
+                action(1, "PRESENT", 0),
+                action(2, "SPLASH", 2),
+                action(3, "AGILITY", 3),
+            ],
+        );
+        let mut prefix = None;
+        let mut terminal = None;
+        for _ in 0..8_000 {
+            if let Some(p) = b.double_present_projection() {
+                // Observe the original clear before Cmd_moveend replaces
+                // LastLanded with UNAVAILABLE: misses have just returned
+                // from accuracy, hit branches have just run typecalc.
+                let after_prefix = if want_choice {
+                    p["pc"] == "Choice"
+                } else {
+                    p["pc"] == "AttackString"
+                };
+                if prefix.is_none() && after_prefix {
+                    let target = &b.player[0];
+                    prefix = Some((
+                        target.last_hit_move.clone(),
+                        target.last_hit_type,
+                        target.last_hit_by,
+                        p.clone(),
+                    ));
+                }
+                if p["pc"] == "Finish" {
+                    terminal = Some(p);
+                    break;
+                }
+            }
+            let mut input = InputState::new();
+            input.begin_frame();
+            assert!(b.update_ui(&d, &c, &input));
+            b.native_present_text_printer(&input, false);
+        }
+        let terminal = terminal.expect("actual native Present result printer and wait finish");
+        let (prefix_landed, prefix_type, prefix_source, prefix_pc) =
+            prefix.expect("actual accuracy/typecalc boundary before MoveEnd");
+        assert_eq!(
+            prefix_landed.as_deref(),
+            if want_type.is_some() {
+                Some("SAND_ATTACK")
+            } else {
+                None
+            },
+            "JumpIfMoveFailed/typecalc clears both registers; pure matrix immunity clears neither: {prefix_pc}"
+        );
+        assert_eq!(prefix_type, want_type, "{prefix_pc}");
+        assert_eq!(
+            prefix_source,
+            Some((Side::Enemy, 1)),
+            "the prefix clear must preserve the real prior Sand Attack source: {prefix_pc}"
+        );
+        assert_eq!(
+            terminal["choice_draw"].is_number(),
+            want_choice,
+            "{terminal}"
+        );
+        assert_eq!(terminal["flags"].as_u64(), Some(want_flags), "{terminal}");
+        let trace = finish(&mut b, &d, &c);
+        let ended = producer_completion(&trace, 0);
+        assert_eq!(b.player[0].mon.hp, hp);
+        assert_eq!(
+            ended["last_landed_before"], "UNAVAILABLE",
+            "{terminal} {ended}"
+        );
+        assert_eq!(
+            ended["last_hit_type_before"],
+            serde_json::json!(want_type),
+            "{terminal} {ended}"
+        );
+        assert_eq!(ended["last_hit_by_before"], 1);
+        assert_eq!(ended["last_hit_by_after"], 1);
+    }
 }

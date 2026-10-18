@@ -1,0 +1,31 @@
+{
+  "fixture": "conversion2-native-animation-image-affine-oracle-001",
+  "files": {
+    "oracle.c": "59baa7bd84fb175412752c9d00c51dcd6a8b3a6e0f30bb35bf0098941c528359",
+    "driver.c": "a4874f4c0fd0fde8b4321aa25c4f43fc41fb9e0faa42a424f94cb08235e2d0e9",
+    "compiled-original-functions.c": "afd0960de8c46c3cfdd059d194cfe627fda8767297962872ae71f50b11d9b50b",
+    "original-functions.c": "d8586d162926bdbf9cb56c611dc38e2fbaceecf7d9c7cd3ea74900618f84be7f",
+    "original-types.h": "03f7b310661ccdef9e4a45c815ee755942b25fa2703e7266aeeb5531f4bae862",
+    "original-tables.h": "afe3ae2a97ad453bf052cc2bd5249f173de56cc1a363ddc9b63a46836c4e4aff",
+    "original-prototypes.h": "4af8c0b9c1ccb1674768bdcee15d1f60916715893c5e9b5bc246664eec749cd9",
+    "original-oam-template.c": "55fcb8489f9f6fc98eeeedac84493123907029e203661dfd9181b99b24a48ae1",
+    "functions.json": "465f67088d86c6110d0920fe36c6aac739bb601108e9c3463471f05d86f92f1a",
+    "schema.json": "aeaa8ad8e409bf1c2d3d6126756d2284859d48d4f9f3f44d685d9e92f43cd7f0",
+    "observed-summary.json": "7ba6d08337f111aee490e7f9f9ef2a3fb7d42d1d03c8c2edea9b1773e2d402e2",
+    "trace.jsonl": "a5641c67f71a9fb8b8953be151298dc23de07889793e2b374219ef721993ada0",
+    "README.md": "a6ea045a11f911cad5801fe591655aa0a921ddbd65bb17558dedfccd73a1139b",
+    "reproduce.py": "d3b01cbae3f2b3e641913260f988efe8804547fb31fd3f14255190afa0db0ee8",
+    "provenance.json": "6dbd53a4c7b6a19b41d0b1599375ab0cf3d9f6f1cb6bce5a93a7c0979d82db5c"
+  },
+  "normal_reproduce_receipts": {
+    "reproduce-receipt.json": {
+      "exit": 0,
+      "sha256": "3f3acd3c67350c1a8585225b7514e9034bc4577ad619b915f5d4e39b2457848c"
+    },
+    "reference-reproduce-receipt.json": {
+      "exit": 0,
+      "sha256": "1c6992fe39aacf6f9bee011612ddfdacd1708d1a8162ff4f191857d6a0d13eaa"
+    }
+  },
+  "scope": "47 literal original C functions; admitted creation/geometry/rotation0 BIOS leaves, no pixels/wholeVM/fullABI claim"
+}

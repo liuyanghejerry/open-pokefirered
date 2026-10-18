@@ -1,0 +1,288 @@
+{
+  "fixture": "double-moveend-history-native-oracle-001",
+  "pinned_revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "reference_location": "/tmp/open-pokefirered-audit-reference",
+  "independence": "No Rust output was used to calculate expectations. Full literal original C commands generate these numeric bank outputs. No product/source/save/ROM edits, network or Cargo.",
+  "complete_functions": {
+    "Cmd_moveend": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "ab67fd155a81d91ae4e4f09a7ca232224870e6ecb6473e9c853d28cb0dfd5730",
+      "line": 4056
+    },
+    "Cmd_attackcanceler": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "3109ac8aaecef3267f4e420e7d01e079b3f37fa962e823790701d0c49646b625",
+      "line": 819
+    },
+    "Cmd_attackstring": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "46ee440f851477e55f1f092e38a9e0ff64e39addaf0499b7cf8c23dd343cd3e1",
+      "line": 1108
+    },
+    "Cmd_ppreduce": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "25386ce320470506ca722624c45d5a2e033a5b215e7cad62e0714caaf8b3f7bb",
+      "line": 1122
+    },
+    "Cmd_metronome": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "ea538e801a7cbbb8ffbac31c1db2ef1838c87177f3e3ebe2197055eb84c53deb",
+      "line": 7519
+    },
+    "Cmd_trysetmagiccoat": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "57683929c966c146d0969c0be2fbb0e0bb1832c213226baf366783f4405eca37",
+      "line": 9144
+    },
+    "Cmd_trysetsnatch": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "345d722c447b8ae31c3650382d2e4fcc28272039dec5ae2a25e2cf2163a4acf0",
+      "line": 9160
+    },
+    "Cmd_various": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "46cd790c7c7f76fa770659f07bf0b8380bbf47959963fa0210f99aa637ccceda",
+      "line": 6058
+    },
+    "Cmd_snatchsetbattlers": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "3b861ad9e91d0a3a0ab5c692de4d69bb9eed599a78915fe61088d6d7f11830aa",
+      "line": 9427
+    },
+    "Cmd_swapattackerwithtarget": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "e9a5a3dc8954e31d3cf3f501424feeb0fa7de63abdc36e26c99a4309c1ea46fa",
+      "line": 5416
+    },
+    "Cmd_orword": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "913d7c75a4c6347324c510cf5f06112388e4fb304a32001950ff57332604a636",
+      "line": 3728
+    },
+    "ChangeStatBuffs": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "1561b40a13aa2755cd47da715af93c542e46abead86c871a92910279eab97c28",
+      "line": 6655
+    },
+    "Cmd_statbuffchange": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "9483f5e06694a3fb8438e56ac82fa3590a0d6df6a0f6a2f6b5aa82c40fe61cbf",
+      "line": 6818
+    },
+    "Cmd_return": {
+      "path": "src/battle_script_commands.c",
+      "sha256": "778c46c82c8e73ff8fbe640c979a0f4161cfedbea9655c280db152619fb71e6b",
+      "line": 3793
+    },
+    "SpecialStatusesClear": {
+      "path": "src/battle_main.c",
+      "sha256": "4490a4eff52f754f8a79718379803c33ea2764f76ac106eff4183af33e2ee4bb",
+      "line": 3657
+    },
+    "HandleAction_ActionFinished": {
+      "path": "src/battle_main.c",
+      "sha256": "3041d25fc58bda9538583f0f6a6c2d5b4dc611ee1193e7a698361a0bbb4c7ba3",
+      "line": 4453
+    },
+    "HandleAction_UseMove": {
+      "path": "src/battle_main.c",
+      "sha256": "a5dfcbe3704a6beb318e35c8f446f920760bdfed84488e2682488938fd20cce1",
+      "line": 3963
+    },
+    "GetMoveTarget": {
+      "path": "src/battle_util.c",
+      "sha256": "9b080be5fef0765636a7ea4861a6348c4ad094ac796dc6e080d70f0db5c551b0",
+      "line": 3054
+    },
+    "PressurePPLose": {
+      "path": "src/battle_util.c",
+      "sha256": "cb03c985d03debe743eed6c5e16d961d37ff190d01be530f63d65b79a138cee3",
+      "line": 78
+    },
+    "AtkCanceller_UnableToUseMove": {
+      "path": "src/battle_util.c",
+      "sha256": "b8e1de04f1f2b456979e6a2a5cc768e1c7887894c910f79fba039d97976fd032",
+      "line": 1253
+    },
+    "Random": {
+      "path": "src/random.c",
+      "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+      "line": 9
+    }
+  },
+  "native_history_declarations": {
+    "last_landed": "u16[4]",
+    "last_hit_by_type": "u16[4]",
+    "last_hit_by": "u8[4]",
+    "source": "include/battle.h:706-710"
+  },
+  "move_table": {
+    "path": "src/data/battle_moves.h",
+    "entries": 355,
+    "complete_original": true,
+    "sha256": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384"
+  },
+  "execution_boundary": {
+    "cmd_moveend_entry_state": "MOVEEND_UPDATE_LAST_MOVES=14",
+    "endMode": 1,
+    "endState": 0,
+    "function_body": "complete unchanged original",
+    "AF": "complete unchanged original after command; safe cursor domain only",
+    "not_executed": [
+      "whole battle VM or scheduler",
+      "other MoveEnd phases, TryFinish, faint/XP/lesson/replacement callbacks",
+      "Conversion2 type-selection effect",
+      "PsychUp copied stages",
+      "ThunderWave status effect",
+      "text/movies/pause/controller-consumption/party writes"
+    ],
+    "admitted_inputs": [
+      "matrix result flags/markers/chosen-current/absence/faint/current phase",
+      "successful Conversion2/PsychUp effect result",
+      "successful SandAttack accuracy",
+      "ordinary prefix OBEYS condition",
+      "old called selector seeds318 or266 at selector entry",
+      "selected PsychUp Snatch arm"
+    ]
+  },
+  "raw_bank_scope": "Numeric widths match original declarations, not complete GBA address/register ABI; host struct subsets and opaque leaves are declared in README.",
+  "old_identity_attachment": {
+    "path": "/home/jerry/develop/firered-recreation-validation-20261019/action-finished-replay-identity-001",
+    "trace_rows": 42,
+    "source_sha256": "ad245a7546d0a97955a02ea18af1fdeebbb0c1d64d05e0ad3c4c45c45100fc06",
+    "trace_sha256": "cf606d43f1e1f04a9d737cb01092690072b949b6b40acf680cf72bfeb6d33987",
+    "unchanged": true,
+    "scope": "identity only; old host u8 type cache is not used as raw u16 bank proof"
+  },
+  "trace": {
+    "file": "trace.jsonl",
+    "rows": 50,
+    "sha256": "431f0efefb06d46ea000f39a43ecda105fad484aa8f3e453d446e4188f9bf727",
+    "case_ids": [
+      "self-agility-actor0",
+      "self-conversion2-success-actor0",
+      "nonself-psybeam-actor0-target1",
+      "nonself-psybeam-actor0-target2",
+      "self-agility-actor1",
+      "self-conversion2-success-actor1",
+      "nonself-psybeam-actor1-target0",
+      "nonself-psybeam-actor1-target3",
+      "self-agility-actor2",
+      "self-conversion2-success-actor2",
+      "nonself-psybeam-actor2-target3",
+      "nonself-psybeam-actor2-target0",
+      "self-agility-actor3",
+      "self-conversion2-success-actor3",
+      "nonself-psybeam-actor3-target2",
+      "nonself-psybeam-actor3-target1",
+      "nonself-psybeam-missed-0-to-3",
+      "nonself-psybeam-failed-0-to-3",
+      "nonself-psybeam-immune-0-to-3",
+      "nonself-psybeam-ghost-random-miss-0-to-3",
+      "nonself-psybeam-not-obeying-0-to-3",
+      "nonself-psybeam-unable-not-obeying-0-to-3",
+      "nonself-psybeam-unable-but-obeying-0-to-3",
+      "nonself-psybeam-secondary-flags-only-0-to-3",
+      "self-agility-global-absent",
+      "self-agility-struct-absent",
+      "self-agility-both-absent",
+      "self-agility-fainted-marker",
+      "self-agility-zero-hp-without-marker",
+      "self-agility-no-attackstring-marker",
+      "target-absent-does-not-block-history",
+      "target-fainted-marker-suppresses-source-only",
+      "original-chosen-baton-pass-blocks-history",
+      "called-current-baton-pass-not-outer-gate",
+      "called-current-agility-chosen-metronome",
+      "chosen-unavailable-keeps-type",
+      "dynamic-type-mask-actor2-target1",
+      "raw-u16-type-bank-width-control",
+      "self-agility-native-capped-stat-failure",
+      "nonself-psybeam-native-asleep-0-to-3",
+      "self-agility-native-asleep",
+      "nonself-psybeam-protected-result-0-to-3",
+      "late-sand-attack-after-self-agility",
+      "self-conversion2-after-late-sand-attack",
+      "called-thunder-wave-coat",
+      "called-thunder-wave-coat-follow-me",
+      "called-swords-dance-snatch-pressure",
+      "called-thunder-wave-coat-both-pressure",
+      "called-swords-dance-snatch-both-pressure",
+      "selected-psych-up-snatch-nonself-target"
+    ]
+  },
+  "normal_runs": {
+    "cc": [
+      "cc",
+      "-std=gnu11",
+      "-O0/-O2",
+      "-w",
+      "oracle.c",
+      "-o",
+      "oracle"
+    ],
+    "O0_compile_exit": 0,
+    "O0_run_exit": 0,
+    "O2_compile_exit": 0,
+    "O2_run_exit": 0,
+    "stdout_byte_identical": true,
+    "stderr_empty": true,
+    "warnings": "-w suppresses inherited duplicate macro/unused warnings; flags disclosed"
+  },
+  "development_attempts": [
+    {
+      "files": [
+        "run-first.stdout.jsonl",
+        "run-first.stderr.log"
+      ],
+      "exit": -6,
+      "reason": "host ordinary-action admission omitted OBEYS and intentionally aborting out-of-scope obedience leaf was reached; original code not changed",
+      "classification": "harness admission error; preserved, not product failure"
+    }
+  ],
+  "files": {
+    "oracle.c": "0d99d9be5f1a7cbd8c1217c4d3db9ed9f97eb7ce19f6d6bf6cb9e6be5b59254c",
+    "history-driver.c": "9adfbc3b8d7bd4a9c602f6e12a5b501cfa7c3f14ed951dad6d491c52e5233d03",
+    "original-macros.h": "2bbb0746ad628eeb8ab410d002133256785d0c4eb28cc9f597ae202a074150e2",
+    "original-functions.c": "a92f42ff742cdef90ddbb701d7cfbac57437fe8869bdbd56be2763ca540e443e",
+    "original-move-table.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "original-history-declarations.h": "aafb378f341ae050470677d49f3f34d7004ac595372439484555de77b09199b2",
+    "original-script-routes.s": "bccce329192b8cb5de234f2dcce50c453820b680fcf8afd1674796f68cb67b01",
+    "functions.json": "d53a70c16dcc92addaa02d083cdcc52ec41cfacfd388910b58597f2e626ec624",
+    "script-routes.json": "4def5855cb4774eb19cc88009a97929bf849f57aec4767a1d5de0005499f2da1",
+    "host-functions.json": "22b96883d886cd5667bc4be6ce57a80f6a64540dd1a63c04b0e564855c66f20c",
+    "schema.json": "0fc87e904cd31b868797adea6a2a44178edae2c2a185d57883b287edb72f6672",
+    "trace.jsonl": "431f0efefb06d46ea000f39a43ecda105fad484aa8f3e453d446e4188f9bf727",
+    "README.md": "b78def645f0ec6dc96e34009fa749bdd811219a6f5d3f38c4c66d5acde290b5b",
+    "reproduce.py": "15a1f42b1c3587bd0622c963db6a0c372ef4508ebd8e3bd6fd39e46ff3001f77"
+  },
+  "packaging": {
+    "required_files": [
+      "oracle.c",
+      "history-driver.c",
+      "original-macros.h",
+      "original-functions.c",
+      "original-move-table.h",
+      "original-history-declarations.h",
+      "original-script-routes.s",
+      "functions.json",
+      "script-routes.json",
+      "host-functions.json",
+      "schema.json",
+      "trace.jsonl",
+      "README.md",
+      "reproduce.py",
+      "provenance.json"
+    ],
+    "not_required": [
+      "oracle",
+      "oracle-o2",
+      "generate.py",
+      "run-first.*",
+      "run-second.*",
+      "compile*.log",
+      "run*.stderr.log"
+    ],
+    "reason": "reproduce.py compiles self-contained oracle and does not require generator, old external host or original checkout unless --reference is requested"
+  }
+}

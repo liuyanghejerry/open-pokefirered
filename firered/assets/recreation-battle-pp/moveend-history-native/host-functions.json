@@ -1,0 +1,685 @@
+{
+  "RecordAbilityBattle": {
+    "classification": "host_support_or_adapter",
+    "sha256": "3de7a8a17e74a6778dd1ca4970b351b245b05d9b8fdd1cb008343040c64aca2d",
+    "original_paths": []
+  },
+  "Random": {
+    "classification": "literal_original",
+    "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+    "original_paths": [
+      "src/random.c"
+    ]
+  },
+  "TraceRandom": {
+    "classification": "host_support_or_adapter",
+    "sha256": "34ed3271c261152743d20a3fe79e9197b7d2dde8cacdad9fae05567a45a6763d",
+    "original_paths": []
+  },
+  "GetBattlerSide": {
+    "classification": "literal_original",
+    "sha256": "5634e59214c17c85023fb96558900f4dc38991d8e6bb7c43f722a52fb35f1e55",
+    "original_paths": [
+      "src/battle_anim_mons.c"
+    ]
+  },
+  "GetBattlerPosition": {
+    "classification": "literal_original",
+    "sha256": "207075ffa2b62c289d0e8da51bfefb3957753da66757cf4ccf36cf580630200e",
+    "original_paths": [
+      "src/battle_anim_mons.c"
+    ]
+  },
+  "GetBattlerAtPosition": {
+    "classification": "literal_original",
+    "sha256": "05bf9a22cf6b4c8f8e1cff16ca6ee4bb88cc5162b9fef1ee934c2008e2f4c96d",
+    "original_paths": [
+      "src/battle_anim_mons.c"
+    ]
+  },
+  "GetBattlerTurnOrderNum": {
+    "classification": "literal_original",
+    "sha256": "69c7d4465af10591765d1a1ea00c4cf465de6c7ac9763e90b6d0cec4dba29b25",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "unexpected": {
+    "classification": "host_support_or_adapter",
+    "sha256": "91e54038248729c68418bc8c51d43de3931bb79a382f06ac1d89bab06950fba4",
+    "original_paths": []
+  },
+  "GetMonData": {
+    "classification": "host_support_or_adapter",
+    "sha256": "97e47a895f1bf1a126520bb0137a213fb4adab3cb5e80b5497305696e3733c28",
+    "original_paths": []
+  },
+  "ItemId_GetHoldEffect": {
+    "classification": "host_support_or_adapter",
+    "sha256": "54bd55af75cf3d8045ab07b9d038bb3c2321e60816b40fe0a7a5f525758f0c76",
+    "original_paths": []
+  },
+  "PrepareStringBattle": {
+    "classification": "host_support_or_adapter",
+    "sha256": "d0fd35731abfe3ca4bf0f518929e054886b32a852a726d45b66022d0b135d8b6",
+    "original_paths": []
+  },
+  "ResetPaletteFadeControl": {
+    "classification": "host_support_or_adapter",
+    "sha256": "0b6ffca8b6d7a29417d06b67c8bddeb89c17b11787a5e897f9bf2213a1685aec",
+    "original_paths": []
+  },
+  "BeginNormalPaletteFade": {
+    "classification": "host_support_or_adapter",
+    "sha256": "173a05f49d52a31f2d26fb701368d1d5369b4a438c4d51984e4f9f5118ae97ff",
+    "original_paths": []
+  },
+  "PlaySE": {
+    "classification": "host_support_or_adapter",
+    "sha256": "7c4d5c0e8e50d4796031c3ecaec551fbba33e2997ec2b96be9ffe16a9122fa5a",
+    "original_paths": []
+  },
+  "MoveSelectionDestroyCursorAt": {
+    "classification": "host_support_or_adapter",
+    "sha256": "ce311a39acf499b99e838a6a54ad86cd329d04b7dcaefa44565208e586eaf04b",
+    "original_paths": []
+  },
+  "MoveSelectionCreateCursorAt": {
+    "classification": "host_support_or_adapter",
+    "sha256": "99c5dd926af082d5fe4886cc9ec562def161c04c846c32bad3be54d08091eace",
+    "original_paths": []
+  },
+  "MoveSelectionDisplayPpNumber": {
+    "classification": "host_support_or_adapter",
+    "sha256": "f531fd025c4dc7ff5da6a278a67c9e96766506545a661873fe3682d8074f4254",
+    "original_paths": []
+  },
+  "MoveSelectionDisplayMoveType": {
+    "classification": "host_support_or_adapter",
+    "sha256": "27bc8970534932cee3998290a0748a7fc4ceb946fa075d8e46509aea16195d2d",
+    "original_paths": []
+  },
+  "BattlePutTextOnWindow": {
+    "classification": "host_support_or_adapter",
+    "sha256": "787c2b4cdfd8b37696cfb9fa3a4bbefc03ed0023791543a605b43ff1ad5c0239",
+    "original_paths": []
+  },
+  "PlayerBufferExecCompleted": {
+    "classification": "host_support_or_adapter",
+    "sha256": "60abec6c136a8b6585b4a09ad351e5e0f7dfc1f6475be299836bee32b9af2e44",
+    "original_paths": []
+  },
+  "HandleMoveSwitching": {
+    "classification": "host_support_or_adapter",
+    "sha256": "ffab676b1db4f4a736c692d634bc1d85fcd28b8ecad11c81d4a08e7b83f5495c",
+    "original_paths": []
+  },
+  "SpriteCB_ShowAsMoveTarget": {
+    "classification": "host_support_or_adapter",
+    "sha256": "506141c13bc3b2fbabf6fa6f246f26fcd1db10edec842a4bba475fa4d3c432bc",
+    "original_paths": []
+  },
+  "SpriteCB_HideAsMoveTarget": {
+    "classification": "host_support_or_adapter",
+    "sha256": "4f8defc349ee1d65e8d03e8d023975e7ce5c0e0347d59a6b689b979994471b54",
+    "original_paths": []
+  },
+  "DoBounceEffect": {
+    "classification": "host_support_or_adapter",
+    "sha256": "2aee3b41517336334313052a188e932d4d3b3cea50e8d5b005f594e50841ca45",
+    "original_paths": []
+  },
+  "EndBounceEffect": {
+    "classification": "host_support_or_adapter",
+    "sha256": "c91b032e611b13b90bba78efe19ad30d00dadedee36bf5f94cf873b9565968fa",
+    "original_paths": []
+  },
+  "CountAliveMonsInBattle": {
+    "classification": "host_support_or_adapter",
+    "sha256": "d94d7eee44cb1fc6d29e21507f2fa190620074f61c777129f33669bd1e0f9f7c",
+    "original_paths": []
+  },
+  "GetDefaultMoveTarget": {
+    "classification": "host_support_or_adapter",
+    "sha256": "0d708adf97acaa6f6669446ba744d4d1267776dd491372c18972179e4138c3b9",
+    "original_paths": []
+  },
+  "CalculatePPWithBonus": {
+    "classification": "host_support_or_adapter",
+    "sha256": "9bf5fc0d832ba9fa5cb010025e81875bffe307a2883ede039973a7506c1f78f8",
+    "original_paths": []
+  },
+  "AreAllMovesUnusable": {
+    "classification": "host_support_or_adapter",
+    "sha256": "25242c9844aef553229e2be2c0572252c77effbff621e5f50cb56b3ade322628",
+    "original_paths": []
+  },
+  "SetActionsAndBattlersTurnOrder": {
+    "classification": "host_support_or_adapter",
+    "sha256": "57baa3218e17fe08b3832c7355faa4c6c1f7359244935f299725a7c03dac26c4",
+    "original_paths": []
+  },
+  "IsPlayerPartyAndPokemonStorageFull": {
+    "classification": "host_support_or_adapter",
+    "sha256": "c0e31e67bf59073892b9179b105674152f1f6962137b298fce61534a92386867",
+    "original_paths": []
+  },
+  "IsRunningFromBattleImpossible": {
+    "classification": "host_support_or_adapter",
+    "sha256": "2bfd88b2f5fed194797d0374fb6dd4f46d3864f017b7aab19ce22f333503e069",
+    "original_paths": []
+  },
+  "BattleScriptExecute": {
+    "classification": "host_support_or_adapter",
+    "sha256": "29be37a92c16199da7c5bdc2d1112c68b7b79d14f3428609cbd8475ddc83ef64",
+    "original_paths": []
+  },
+  "BtlController_EmitChooseAction": {
+    "classification": "host_support_or_adapter",
+    "sha256": "09d47c5b9f877dc0ddf515d889da7a01e6dbdc2362d220100de8283f449daceb",
+    "original_paths": []
+  },
+  "BtlController_EmitChooseMove": {
+    "classification": "host_support_or_adapter",
+    "sha256": "8194a65a7819efb33888e1d82f50c3be0f29bd5a62aadba7bab5137cf23cf865",
+    "original_paths": []
+  },
+  "BtlController_EmitChooseItem": {
+    "classification": "host_support_or_adapter",
+    "sha256": "55586bbf24123e91a270ee587846e45aec86199fd8d1d6f0d27b8f695d1aeed1",
+    "original_paths": []
+  },
+  "BtlController_EmitChoosePokemon": {
+    "classification": "host_support_or_adapter",
+    "sha256": "ff8b5bd868af05dd2a21fa840bc23b2f718bd38b5d88c9ed72d4a1f96787cc59",
+    "original_paths": []
+  },
+  "BtlController_EmitEndBounceEffect": {
+    "classification": "host_support_or_adapter",
+    "sha256": "a3671523b22191d74f085d2e8a26f6fed73ab60b0f02c1668c5ec2d68e2c8546",
+    "original_paths": []
+  },
+  "BtlController_EmitLinkStandbyMsg": {
+    "classification": "host_support_or_adapter",
+    "sha256": "a3e4d300be1d29d3aeb7434b8b1af84d982fa5dbbab04041286f85e60472a2bf",
+    "original_paths": []
+  },
+  "IsMonDisobedient": {
+    "classification": "host_support_or_adapter",
+    "sha256": "7e648d4ad43e443ddff641975b43180390242b4e8213bd9b5065aa23c441d248",
+    "original_paths": []
+  },
+  "CalculateBaseDamage": {
+    "classification": "host_support_or_adapter",
+    "sha256": "9937e93b924d8c8ba0f492bc2b5f446a65d2cfd380cdb2700a676fd9902052f8",
+    "original_paths": []
+  },
+  "CountTrailingZeroBits": {
+    "classification": "host_support_or_adapter",
+    "sha256": "ead9b0251d870e53fab6a19adb7d3f2a93f810f47bf75d915392a53472b0ac67",
+    "original_paths": []
+  },
+  "ItemBattleEffects": {
+    "classification": "host_support_or_adapter",
+    "sha256": "06178ebd14bb43af636aff5efa33d4b0efc465f988cd83f150d6b7319aa6349f",
+    "original_paths": []
+  },
+  "BtlController_EmitSpriteInvisibility": {
+    "classification": "host_support_or_adapter",
+    "sha256": "297c061760496c765bdb21deae18cb67c78a8825c79d4ee56cb2e895288d8762",
+    "original_paths": []
+  },
+  "WasUnableToUseMove": {
+    "classification": "host_support_or_adapter",
+    "sha256": "39b77825d5b810423bea24ce72a324fa59b46e3902742524cf31e365362a6df6",
+    "original_paths": []
+  },
+  "MoveValuesCleanUp": {
+    "classification": "host_support_or_adapter",
+    "sha256": "1c68b5bda3528e9e3a56db5b84f42821b375dcf0fbcc33a98e6edc150cae438e",
+    "original_paths": []
+  },
+  "AbilityBattleEffects": {
+    "classification": "host_support_or_adapter",
+    "sha256": "c81641214ac65c274ffea8d1f5d6a8ffbdf10a7ed89df28d19cc21a869c4faf5",
+    "original_paths": []
+  },
+  "GetMoveTarget": {
+    "classification": "host_support_or_adapter",
+    "sha256": "6d6790d56b1cfe875eedf9c7fb5814c1f28de4ebc87b857ea1a9caf6d76515b2",
+    "original_paths": []
+  },
+  "Cmd_jumptocalledmove": {
+    "classification": "literal_original",
+    "sha256": "1d3c795d253f5f1bc500f85c5e5087a02ff67bb3e990a185a5c6b9f611cef94e",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_metronome": {
+    "classification": "literal_original",
+    "sha256": "ea538e801a7cbbb8ffbac31c1db2ef1838c87177f3e3ebe2197055eb84c53deb",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_trysetencore": {
+    "classification": "literal_original",
+    "sha256": "e9c76eecbdd204bb8c1f7e793f84485f24c0cc503352248495d42dfc3c3546b2",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "HandleAction_UseMove": {
+    "classification": "literal_original",
+    "sha256": "a5dfcbe3704a6beb318e35c8f446f920760bdfed84488e2682488938fd20cce1",
+    "original_paths": [
+      "src/battle_main.c"
+    ]
+  },
+  "run_action": {
+    "classification": "host_support_or_adapter",
+    "sha256": "52af8d73c4d0de3dd495ccd4c0a9f9a2b09f7b932aa8a8012c616022dad58c62",
+    "original_paths": []
+  },
+  "reset": {
+    "classification": "host_support_or_adapter",
+    "sha256": "00ffc5274304b180c28f1bcc40896170b59fc182899953e97541b11985712c3f",
+    "original_paths": []
+  },
+  "encore": {
+    "classification": "host_support_or_adapter",
+    "sha256": "9988dc4d079a90617c66ee76c9d747ffab116cab4e3a6cfe784f0ccff1f61b36",
+    "original_paths": []
+  },
+  "row": {
+    "classification": "host_support_or_adapter",
+    "sha256": "c33c851e93d375975e871926ea1a2c38c2f08c5977cc3705797f6efacab9386d",
+    "original_paths": []
+  },
+  "PrepareBufferDataTransferLink": {
+    "classification": "host_support_or_adapter",
+    "sha256": "ded70a19e400116eba61fa358f541018e572873243418f930038196cca5af35b",
+    "original_paths": []
+  },
+  "PrepareBufferDataTransfer": {
+    "classification": "literal_original",
+    "sha256": "691aceabf4a19b9d4b9e3275ad2a3d03b6b1b1b4cc6ed4cc04ca970bf4b3647a",
+    "original_paths": [
+      "src/battle_controllers.c"
+    ]
+  },
+  "BtlController_EmitSetMonData": {
+    "classification": "literal_original",
+    "sha256": "0743c15023fa430a88ea912e5f124e7a429a4f8d2d4a088fc9778359df095fb2",
+    "original_paths": [
+      "src/battle_controllers.c"
+    ]
+  },
+  "MarkBattlerForControllerExec": {
+    "classification": "literal_original",
+    "sha256": "22d644d0c2f2e2b54398a8d0f3b139c2a0b586b197bd789d464d3c2e04427140",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "Cmd_ppreduce": {
+    "classification": "literal_original",
+    "sha256": "25386ce320470506ca722624c45d5a2e033a5b215e7cad62e0714caaf8b3f7bb",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "HandleInputChooseMove": {
+    "classification": "literal_original",
+    "sha256": "8fd989c66d6574511dfafab05001dc9f73358c71939efe33f689b2bec9b6e164",
+    "original_paths": [
+      "src/battle_controller_player.c"
+    ]
+  },
+  "HandleInputChooseTarget": {
+    "classification": "literal_original",
+    "sha256": "ee085b1b2cc5ae997ecfe92476f02144e50eb20441196a6e8b90c8ad0c2479c0",
+    "original_paths": [
+      "src/battle_controller_player.c"
+    ]
+  },
+  "PreviewDeterminativeMoveTargets": {
+    "classification": "literal_original",
+    "sha256": "20dfe6a7fd425b983e9bc7e88229817c6b3088bf53a8f303d4bd01933e8d271b",
+    "original_paths": [
+      "src/battle_controller_player.c"
+    ]
+  },
+  "BtlController_EmitTwoReturnValues": {
+    "classification": "literal_original",
+    "sha256": "01a9ce90588130fd6a5926e5619fca2ff1d0e5f31bcb20564208d29532ee6ee1",
+    "original_paths": [
+      "src/battle_controllers.c"
+    ]
+  },
+  "GetImprisonedMovesCount": {
+    "classification": "literal_original",
+    "sha256": "fbe623b0ac193497b805fae86eef2a30287a79ba966e4c3ca3c3faee9ef49d38",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "TrySetCantSelectMoveBattleScript": {
+    "classification": "literal_original",
+    "sha256": "e749337c4d7a8f0a2844e2c39f4a69bcf5471e31135cf625a78c24af1f2b23ff",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "HandleTurnActionSelectionState": {
+    "classification": "literal_original",
+    "sha256": "83c97bb361c7f7e7606075abc857cba46693499ce4e793595878bd7888d93568",
+    "original_paths": [
+      "src/battle_main.c"
+    ]
+  },
+  "CancelMultiTurnMoves": {
+    "classification": "literal_original",
+    "sha256": "5f06be0c8afd41327be4dc203a2df0d9e3287cfefc7007315a955a93c176372b",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "AtkCanceller_UnableToUseMove": {
+    "classification": "literal_original",
+    "sha256": "b8e1de04f1f2b456979e6a2a5cc768e1c7887894c910f79fba039d97976fd032",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "GetBattlerForBattleScript": {
+    "classification": "literal_original",
+    "sha256": "2b8bcf0d00f1a91fc136de019fe092997a6796743a6b8943f3a879009fe38306",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "UproarWakeUpCheck": {
+    "classification": "literal_original",
+    "sha256": "bb74f342bae87c8172a10c3860f4ed4a3a34835fde16c06f6dfd74780be0e134",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "IsTwoTurnsMove": {
+    "classification": "literal_original",
+    "sha256": "25d6f7de857d6d90591915f3e4bcd79ef886953eb020b9e89703e8ece27add27",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_attackcanceler": {
+    "classification": "literal_original",
+    "sha256": "3109ac8aaecef3267f4e420e7d01e079b3f37fa962e823790701d0c49646b625",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_attackstring": {
+    "classification": "literal_original",
+    "sha256": "46ee440f851477e55f1f092e38a9e0ff64e39addaf0499b7cf8c23dd343cd3e1",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_recoverbasedonsunlight": {
+    "classification": "literal_original",
+    "sha256": "baac513bc88d6b1732d5573458fa924239a00f89c99ebbf7b55320bc79a0e904",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_jumpifstatus": {
+    "classification": "literal_original",
+    "sha256": "702d37c76a4b715d3a57d6c99b7f4cad07c94a3b9a2d16b6a1c3f01d0a2b9b4a",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_jumpifcantmakeasleep": {
+    "classification": "literal_original",
+    "sha256": "a92869f51dfa1ba52d97a605c169fb05da790c4dcbb7dea0e59ca7d1309f09ae",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_trysetrest": {
+    "classification": "literal_original",
+    "sha256": "54c19278f3bf369b62c9e1f0d720d8b9206e5f04648a05628a7f5626ee2a85df",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_stockpile": {
+    "classification": "literal_original",
+    "sha256": "f6d9ffa708b0e11f31eb22fbbfbaa2c13042ff60d4dd37a1fc6b0d7346abd388",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_stockpiletohpheal": {
+    "classification": "literal_original",
+    "sha256": "36f5e731d6dc55209504edebe9c85a64cd4c103cb3e8048136c8278f365da9a0",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_healpartystatus": {
+    "classification": "literal_original",
+    "sha256": "175df8448f38c50b64532d37dac50ae9c663d65ba478356d0576fa192744b4c6",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_trywish": {
+    "classification": "literal_original",
+    "sha256": "820f85ecba243b9524a7c4d3a5bd92516b63699dd8702ac5649e4be6d93c7c63",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_trysetroots": {
+    "classification": "literal_original",
+    "sha256": "a29bd844027ec72429f59b0520b53ba46388dac210499e166f5847840c598f53",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "BattleScriptPush": {
+    "classification": "literal_original",
+    "sha256": "d9a0ebc30d3630895d717d1490faf85070a162e17f04f95e9611905ff94b54e4",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "BattleScriptPushCursor": {
+    "classification": "literal_original",
+    "sha256": "943df4d754fe9c4c80b98f23bfad804e6e2fa4a704baeb89f0ad7f95291298ee",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "BattleScriptPop": {
+    "classification": "literal_original",
+    "sha256": "fa93d372380155362b180ac32c5dde814012a6a3f1204030b377aacbaf6d16cf",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "Cmd_return": {
+    "classification": "literal_original",
+    "sha256": "778c46c82c8e73ff8fbe640c979a0f4161cfedbea9655c280db152619fb71e6b",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_moveend": {
+    "classification": "literal_original",
+    "sha256": "ab67fd155a81d91ae4e4f09a7ca232224870e6ecb6473e9c853d28cb0dfd5730",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_copymovepermanently": {
+    "classification": "literal_original",
+    "sha256": "e86536f919a7096ab7f61704947a258e4ceb722fbb3ec112f94809ece7760d3c",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "GetAbilityBySpecies": {
+    "classification": "literal_original",
+    "sha256": "de1608b49fdfcafd8d1b58ac2dbd4b43f6158e02df68af3da872d13985eee496",
+    "original_paths": [
+      "src/pokemon.c"
+    ]
+  },
+  "script_name": {
+    "classification": "host_support_or_adapter",
+    "sha256": "835f787dbcb8c7b525e298a9f24636a5534dd004a285cd8263411784dc5f1247",
+    "original_paths": []
+  },
+  "setup": {
+    "classification": "host_support_or_adapter",
+    "sha256": "bc1cb485d9e0dcb62dd89251e9d2690083740b32a331cf29aad3e4929bda99aa",
+    "original_paths": []
+  },
+  "emitrow": {
+    "classification": "host_support_or_adapter",
+    "sha256": "1f605551f4ce16d18ce4fef62ec4a0ebb76d7d8219f3053ae6b71ff32d3a9666",
+    "original_paths": []
+  },
+  "original_pp": {
+    "classification": "host_support_or_adapter",
+    "sha256": "7b465f7dbca02de6892ba55e2d01fec54ad266ac3b0208f66540eca808b874fb",
+    "original_paths": []
+  },
+  "native_last_only": {
+    "classification": "host_support_or_adapter",
+    "sha256": "3ed08fd2a01b37ba83e72b76853925bac42cf9a34dd01272705d244ad4a76a1d",
+    "original_paths": []
+  },
+  "select_physical": {
+    "classification": "host_support_or_adapter",
+    "sha256": "95024aef16baa167bdca2468f985549c5a88b5c31cad6d0fec87f8ed3620b0ed",
+    "original_paths": []
+  },
+  "BtlController_EmitReturnMonToBall": {
+    "classification": "host_support_or_adapter",
+    "sha256": "1debaeaccada3ac6fcfe9a28ca8354553f4a953710deb33aed9e733e9cce238b",
+    "original_paths": []
+  },
+  "IsFanfareTaskInactive": {
+    "classification": "host_support_or_adapter",
+    "sha256": "7bea21b7361c75f0279398a2457d2b2f059ee03861cc496d14e9ac22e5c70d0c",
+    "original_paths": []
+  },
+  "JumpIfMoveAffectedByProtect": {
+    "classification": "host_support_or_adapter",
+    "sha256": "5d8ccae04cfe0b17babe99c7119edfee101932d7728d0b136c17c7107d54384a",
+    "original_paths": []
+  },
+  "replay_address": {
+    "classification": "host_support_or_adapter",
+    "sha256": "8f221b0c2376b663177aac1df4f2d13aa820ed52fbf7b98b40d4de2dfb9e2f0c",
+    "original_paths": []
+  },
+  "PressurePPLose": {
+    "classification": "literal_original",
+    "sha256": "cb03c985d03debe743eed6c5e16d961d37ff190d01be530f63d65b79a138cee3",
+    "original_paths": [
+      "src/battle_util.c"
+    ]
+  },
+  "Cmd_trysetmagiccoat": {
+    "classification": "literal_original",
+    "sha256": "57683929c966c146d0969c0be2fbb0e0bb1832c213226baf366783f4405eca37",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_trysetsnatch": {
+    "classification": "literal_original",
+    "sha256": "345d722c447b8ae31c3650382d2e4fcc28272039dec5ae2a25e2cf2163a4acf0",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_various": {
+    "classification": "literal_original",
+    "sha256": "46cd790c7c7f76fa770659f07bf0b8380bbf47959963fa0210f99aa637ccceda",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_snatchsetbattlers": {
+    "classification": "literal_original",
+    "sha256": "3b861ad9e91d0a3a0ab5c692de4d69bb9eed599a78915fe61088d6d7f11830aa",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_swapattackerwithtarget": {
+    "classification": "literal_original",
+    "sha256": "e9a5a3dc8954e31d3cf3f501424feeb0fa7de63abdc36e26c99a4309c1ea46fa",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_orword": {
+    "classification": "literal_original",
+    "sha256": "913d7c75a4c6347324c510cf5f06112388e4fb304a32001950ff57332604a636",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "ChangeStatBuffs": {
+    "classification": "literal_original",
+    "sha256": "1561b40a13aa2755cd47da715af93c542e46abead86c871a92910279eab97c28",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "Cmd_statbuffchange": {
+    "classification": "literal_original",
+    "sha256": "9483f5e06694a3fb8438e56ac82fa3590a0d6df6a0f6a2f6b5aa82c40fe61cbf",
+    "original_paths": [
+      "src/battle_script_commands.c"
+    ]
+  },
+  "emit_replay": {
+    "classification": "host_support_or_adapter",
+    "sha256": "80755fc4ec6e847b10904f3cfdcf16a74989b6f9f5b5640b4102f535d5baf17c",
+    "original_paths": []
+  },
+  "marker_or": {
+    "classification": "host_support_or_adapter",
+    "sha256": "4d653e3eaafe008ac7853569b669ec99604b078b9bf5bd0c698c1cfcc0bcb11b",
+    "original_paths": []
+  },
+  "legacy_identity_main": {
+    "classification": "host_support_or_adapter",
+    "sha256": "9b60c674f5bbbb0b93302ae7743ec9b65f089b8c8df95229ddc9ce1bd83d499b",
+    "original_paths": []
+  },
+  "SpecialStatusesClear": {
+    "classification": "literal_original",
+    "sha256": "4490a4eff52f754f8a79718379803c33ea2764f76ac106eff4183af33e2ee4bb",
+    "original_paths": [
+      "src/battle_main.c"
+    ]
+  },
+  "HandleAction_ActionFinished": {
+    "classification": "literal_original",
+    "sha256": "3041d25fc58bda9538583f0f6a6c2d5b4dc611ee1193e7a698361a0bbb4c7ba3",
+    "original_paths": [
+      "src/battle_main.c"
+    ]
+  }
+}

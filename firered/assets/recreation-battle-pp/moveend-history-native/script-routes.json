@@ -1,0 +1,62 @@
+[
+  {
+    "label": "BattleScript_EffectSpeedUp2",
+    "path": "data/battle_scripts_1.s",
+    "line": 933,
+    "sha256": "5b0d69b3a15fd978739d61e54d5e4e21542866674637a82d13074094ea020a10"
+  },
+  {
+    "label": "BattleScript_EffectStatUp",
+    "path": "data/battle_scripts_1.s",
+    "line": 491,
+    "sha256": "85455705b7a2b9c196e5b89f1700ddca62dc78760bf0dad3c968cd99f927672d"
+  },
+  {
+    "label": "BattleScript_EffectConversion2",
+    "path": "data/battle_scripts_1.s",
+    "line": 1271,
+    "sha256": "bc7c133694b25834d8c70c78deb3b9ba651902a2aa076f7ce9e66b17bd8971d0"
+  },
+  {
+    "label": "BattleScript_EffectAccuracyDown",
+    "path": "data/battle_scripts_1.s",
+    "line": 530,
+    "sha256": "1c6842bf3d92b08768f1ba3bdfb2d322adf124bdef0dacabcfaea8180b478acb"
+  },
+  {
+    "label": "BattleScript_EffectStatDown",
+    "path": "data/battle_scripts_1.s",
+    "line": 536,
+    "sha256": "9b0ef888c2bbbc77afbc8221e383cbbed839f48d86aa3569ab4761481c3244cf"
+  },
+  {
+    "label": "BattleScript_StatDownEnd",
+    "path": "data/battle_scripts_1.s",
+    "line": 555,
+    "sha256": "26650d1aa96b642e65a1ccf40a4aa929c022d0b41b3f19a81508ed3530446870"
+  },
+  {
+    "label": "BattleScript_MoveUsedIsAsleep",
+    "path": "data/battle_scripts_1.s",
+    "line": 3657,
+    "sha256": "52b9a6fbadccf8ae096a92d7a077cfa9320ae29b0648a4265c53e42ff210224a"
+  },
+  {
+    "label": "BattleScript_MoveEnd",
+    "path": "data/battle_scripts_1.s",
+    "line": 270,
+    "sha256": "1acbecf3f1bfe690e387fd8c931d716aef4e988d925b9e1fdeddc6d1465699da"
+  },
+  {
+    "label": "BattleScript_MagicCoatBounce",
+    "path": "data/battle_scripts_1.s",
+    "line": 3607,
+    "sha256": "ddf73d8a26eba5d293e76e41503c39eafaaacf30f4b560fdcb680d1fc7f51a98"
+  },
+  {
+    "label": "BattleScript_SnatchedMove",
+    "path": "data/battle_scripts_1.s",
+    "line": 3617,
+    "sha256": "60ca7d3625eceba0159cf8bffd5e0d87295981854c3caa619ff7d595608a8fc1"
+  }
+]

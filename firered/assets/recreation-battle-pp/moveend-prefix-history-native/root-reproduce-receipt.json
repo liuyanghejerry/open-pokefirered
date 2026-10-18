@@ -1,0 +1,8 @@
+{
+  "label": "root-repo-prefix-history-reproduce-001",
+  "exit": 0,
+  "stdout": "{\n  \"status\": \"pass\",\n  \"cases\": 80,\n  \"literal_functions\": 32,\n  \"trace_sha256\": \"afeaf5f589694d1d4a73b0e33c356ba4a8cb9cee8abe726432ad72b98736209c\",\n  \"reference_checked\": true,\n  \"variants\": [\n    {\n      \"optimization\": \"-O0\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    },\n    {\n      \"optimization\": \"-O2\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    }\n  ]\n}\n",
+  "stderr": "",
+  "copied_manifest_files": 18,
+  "scope": "80 admitted prefix command boundaries; not whole VM, whole legal turns or complete native ABI"
+}
