@@ -1426,12 +1426,93 @@ impl GreenStarGroup {
     }
 }
 
+/// The native image runner for the finite image tables used by PRESENT.
+/// The extracted frame words are the original ANIMCMD_FRAME operands;
+/// ObjectAnimation preserves BeginAnim/ContinueAnim's previous-frame END flag.
+#[derive(Debug, Clone)]
+struct PresentImage {
+    state: firered_data::object_animation::ObjectAnimation,
+    commands: Vec<[i16; 2]>,
+}
+impl PresentImage {
+    fn new(template: &str) -> Self {
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+            .template(template).expect("native PRESENT sprite template");
+        assert!(!gfx.loops, "PRESENT uses finite image tables");
+        let mut commands: Vec<_> = gfx.variants[0].iter().map(|f|
+            [f.off as i16, (f.dur | (i32::from(f.hf) << 6) | (i32::from(f.vf) << 7)) as i16]
+        ).collect();
+        commands.push([-1, 0]);
+        let mut image = Self {state: Default::default(), commands};
+        // CreateSpriteAndAnimate calls the initializer, then AnimateSprite.
+        image.advance();
+        image
+    }
+    fn advance(&mut self) {
+        self.state.advance(&self.commands, false).expect("native finite image program");
+    }
+}
+
+/// Item bag callbacks from battle_anim_effects_1.c:3009-3103. The path's
+/// packed bytes, truncating signed division, and last (59/60) position are
+/// observable; a generic linear flight does not have these semantics.
+#[derive(Debug, Clone)]
+struct PresentBag {
+    data: [i16; 8],
+    position: (i16, i16),
+    origin: (i16, i16),
+    y2: i16,
+    landed: bool,
+    restart_affine: bool,
+    init: (i16, i16),
+}
+impl PresentBag {
+    fn new(start: (i16, i16), target: (i16, i16), partner: bool, init: (i16, i16)) -> Self {
+        let mut data = [0; 8];
+        data[3] = if partner {1} else {3};
+        data[4] = 60;
+        data[5] = ((i32::from(start.0) << 8) | i32::from(start.1)) as i16;
+        data[6] = ((i32::from(target.0) << 8) | i32::from(target.1)) as i16;
+        data[7] = 60 << 8;
+        Self {data,position:start,origin:start,y2:0,landed:false,restart_affine:false,init}
+    }
+    fn step(&mut self) -> bool {
+        self.restart_affine = false;
+        if self.landed {
+            // AnimItemSteal_Step2 starts the second affine table before ++.
+            self.restart_affine = self.data[0] == 10;
+            self.data[0] += 1;
+            return self.data[0] <= 50;
+        }
+        self.data[0] += self.data[3] * 128 / self.data[4];
+        if self.data[0] >= 128 {self.data[1] += 1; self.data[0] = 0;}
+        self.y2 = firered_data::trig::sin_scaled((self.data[0] + 128) as u8, i32::from(30 - self.data[1] * 8)) as i16;
+        let start_x = i32::from((self.data[5] >> 8) as u8);
+        let start_y = i32::from(self.data[5] as u8);
+        let end_x = match (self.data[6] >> 8) as u8 {0 => -32, 255 => DISPLAY_WIDTH + 32, x => i32::from(x)};
+        let end_y = i32::from(self.data[6] as u8);
+        let total = self.data[7] >> 8;
+        let current = self.data[7] & 255;
+        self.position = (((end_x-start_x) as i16 as i32 * i32::from(current) / i32::from(total) + start_x) as i16,
+            ((end_y-start_y) as i16 as i32 * i32::from(current) / i32::from(total) + start_y) as i16);
+        if current + 1 == total {
+            self.y2 = 0; self.data[0] = 0; self.landed = true;
+        } else {self.data[7] = (total << 8) | (current + 1);}
+        true
+    }
+}
+
 /// Sprite destroy-decision machines (decomp sprite callback ports).
 /// `step()` is one callback invocation; it runs once per frame starting the
 /// frame after spawn (CreateSpriteAndAnimate runs the init callback and
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    PresentBag(PresentBag),
+    /// AnimPresentHealParticle's init is itself its first upward callback.
+    PresentHeal {count:i16,velocity:i16,y2:i16,image:PresentImage,init:(i16,i16)},
+    /// AnimSpriteOnMonPos, used by PRESENT's explosion and blue-star tails.
+    PresentOnMon {image:PresentImage,init:(i16,i16)},
     /// effects_3.c:2405-2492. One counted parent, two uncounted children;
     /// children skip the random initializer and wait for the parent reveals.
     GreenStar {group:std::sync::Arc<std::sync::Mutex<GreenStarGroup>>,part:usize,init:(i16,i16)},
@@ -1880,6 +1961,15 @@ impl SpriteMachine {
     /// result).
     fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
+            SpriteMachine::PresentBag(bag) => bag.step(),
+            SpriteMachine::PresentHeal {count,velocity,y2,image,..} => {
+                *count = count.wrapping_add(1);
+                *y2 = velocity.wrapping_mul(*count);
+                if image.state.ended {false} else {image.advance(); true}
+            }
+            SpriteMachine::PresentOnMon {image,..} => {
+                if image.state.ended || affine_ended {false} else {image.advance(); true}
+            }
             SpriteMachine::GreenStar {group,part,..}=>group.lock().unwrap().step(*part),
             SpriteMachine::Countdown { left } => {
                 if *left > 0 {
@@ -2435,6 +2525,8 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::PresentBag(bag) => Some(bag.init),
+            SpriteMachine::PresentHeal {init,..} | SpriteMachine::PresentOnMon {init,..} => Some(*init),
             SpriteMachine::GreenStar {init,..}=>Some(*init),
             SpriteMachine::ConstrictBinding {init,..}=>Some(*init),
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
@@ -5118,6 +5210,8 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
+            SpriteMachine::PresentHeal {y2,..} => (0,i32::from(*y2)),
             SpriteMachine::GreenStar {group,part,..}=>(0,i32::from(group.lock().unwrap().parts[*part].y2)),
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
@@ -5436,6 +5530,14 @@ impl<'a> MoveAnim<'a> {
                     // runner — in the same frame (src/sprite.c:304-318,
                     // 897-903).
                     if let Some(affine) = s.affine.as_mut() {
+                        if let SpriteMachine::PresentBag(bag) = &s.machine {
+                            if bag.restart_affine {
+                                let ops = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                                    .template(&s.template).and_then(|t|t.affine.as_ref())
+                                    .and_then(|a|a.variants.get(1)).expect("native bag second affine table").clone();
+                                affine.start(ops,1);
+                            }
+                        }
                         if let SpriteMachine::ConstrictBinding {released,restart,..}=&s.machine {
                             if *restart {affine.start(affine.ops.clone(),affine.anim_num);}
                             affine.paused=!*released;
@@ -6039,7 +6141,9 @@ impl<'a> MoveAnim<'a> {
             // `AnimCrossChopHand` places the hand on the *target* whatever side
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
-            "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate" => Some(ANIM_TARGET),
+            "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate"
+            | "gPresentHealParticleSpriteTemplate" => Some(ANIM_TARGET),
+            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => Some(if argv.get(2) == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}),
             // `AnimSlidingKick` does the same (`InitSpritePosToAnimTarget`,
             // :550) — ROLLING KICK's createsprite names the attacker for the
             // subpriority, but the foot still lands on the target.
@@ -6056,7 +6160,8 @@ impl<'a> MoveAnim<'a> {
             // *attacker* whatever side the script named: `AnimVoltTackleOrbSlide`
             // (`GetBattlerSpriteCoord(gBattleAnimAttacker, …)`) and
             // `AnimSludgeProjectile` (`InitSpritePosToAnimAttacker`).
-            "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" | "gGreenStarSpriteTemplate" => {
+            "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" | "gGreenStarSpriteTemplate"
+            | "gPresentSpriteTemplate" => {
                 Some(ANIM_ATTACKER)
             }
             _ => match kind {
@@ -6134,7 +6239,7 @@ impl<'a> MoveAnim<'a> {
                 let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
                 let mut anim = AffineAnim::new_variant(ops, index);
                 if constrict {anim.paused=true;anim.tick();}
-                else if splat {anim.tick();}
+                else if splat || template == "gPresentSpriteTemplate" {anim.tick();}
                 Some(anim)
             });
         let green_group=if let SpriteMachine::GreenStar {group,init,..}=&machine {Some((group.clone(),*init))}else {None};
@@ -6211,6 +6316,21 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gPresentSpriteTemplate" => {
+                let start=(self.anchor(ANIM_ATTACKER).coord_x()+self.initial_x_offset(arg(0)),self.anchor(ANIM_ATTACKER).coord_y()+arg(1));
+                let target=(self.anchor(ANIM_TARGET).coord_x(),self.anchor(ANIM_TARGET).coord_y()+10);
+                let init=(self.initial_x_offset(arg(0)) as i16,(start.1-self.pic_offset_y_side(ANIM_ATTACKER)) as i16);
+                SpriteMachine::PresentBag(PresentBag::new((start.0 as i16,start.1 as i16),(target.0 as i16,target.1 as i16),
+                    self.battler_slot_of(ANIM_ATTACKER)^2==self.battler_slot_of(ANIM_TARGET),init))
+            }
+            "gPresentHealParticleSpriteTemplate" => SpriteMachine::PresentHeal {
+                count:1,velocity:arg(2) as i16,y2:arg(2) as i16,image:PresentImage::new(template),
+                init:(self.initial_x_offset(arg(0)) as i16,(self.anchor(ANIM_TARGET).coord_y()+arg(1)-self.pic_offset_y_side(ANIM_TARGET)) as i16),
+            },
+            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => SpriteMachine::PresentOnMon {
+                image:PresentImage::new(template),
+                init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+if arg(3)==0 {0} else {self.anchor(side).coord_y()-self.pic_offset_y_side(side)}) as i16),
+            },
             "gGreenStarSpriteTemplate"=> {
                 // This is the actual parent initialization, not a synthetic
                 // per-move RNG adjustment. Shared tick commits this one draw.
@@ -6909,8 +7029,7 @@ impl<'a> MoveAnim<'a> {
             "gRedHeartBurstSpriteTemplate" => SpriteMachine::Fixed { total: 41, age: 0 },
             // AnimSpriteOnMonPos users: destroyed when their anim table
             // ends (durations summed from the decomp ANIMCMD_FRAME delays).
-            "gHealingBlueStarSpriteTemplate" => SpriteMachine::Fixed { total: 22, age: 0 },
-            "gExplosionSpriteTemplate" | "gScratchSpriteTemplate" | "gToxicBubbleSpriteTemplate" => {
+            "gScratchSpriteTemplate" | "gToxicBubbleSpriteTemplate" => {
                 SpriteMachine::Fixed { total: 21, age: 0 }
             }
             "gOctazookaSmokeSpriteTemplate" => SpriteMachine::Fixed { total: 16, age: 0 },
@@ -7824,6 +7943,12 @@ impl<'a> MoveAnim<'a> {
             // frame.
             self.pc += 1;
             return;
+        } else if name == "AnimTask_IsHealingMove" {
+            // battle_anim_effects_3.c:1514: signed gAnimMoveDmg, zero also
+            // heals. The task destroys itself immediately; no visual gate.
+            self.args[ARG_RET_ID] = i32::from(self.move_damage <= 0);
+            self.pc += 1;
+            return;
         } else if name == "AnimTask_IsPowerOver99" {
             // `AnimTask_IsPowerOver99` (battle_anim_ground.c:713-717): the
             // one-frame query MAGNITUDE's script opens with.  It writes
@@ -7982,6 +8107,112 @@ fn sprite_lifetime(template: &str) -> u32 {
 mod tests {
     use super::*;
     use firered_data::move_anims::MoveAnimsDb;
+
+    /// Literal original callbacks and BeginAnim/ContinueAnim, pinned at
+    /// 037335f4c725d7c9aecdac87066f2002b4bd7e14. See fixture provenance for
+    /// admitted coordinates, destruction and affine-restart host leaves.
+    fn present_original_rows() -> Vec<serde_json::Value> {
+        include_str!("../../../assets/recreation-battle-pp/present-animation-native/trace.jsonl")
+            .lines().map(|line|serde_json::from_str(line).unwrap()).collect()
+    }
+
+    #[test]
+    fn native_present_signed_query_destroys_immediately_and_takes_both_branches() {
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_IsHealingMove",2],["waitforvisualfinish"],["jumprettrue","HEAL"],["setarg",15,19],["end"]],"HEAL":[["setarg",15,29],["end"]]}"#);
+        for row in present_original_rows().into_iter().filter(|r|r["kind"]=="query") {
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+            a.move_damage=row["damage"].as_i64().unwrap() as i32;
+            a.args[7]=919;
+            a.tick();
+            let expected=row["result"].as_i64().unwrap() as i32;
+            assert_eq!((a.args[7],a.args[15]),(expected,if expected==1 {29}else{19}));
+            assert!(a.visual_tasks.is_empty() && a.is_done(),"query does not occupy a visual-task gate");
+            assert_eq!((a.rng_calls,row["destroyed"].as_u64().unwrap()),(0,1));
+        }
+    }
+
+    #[test]
+    fn native_present_original_bag_particle_and_tail_callbacks_all_positions() {
+        let rows=present_original_rows();
+        let positions=[(40,80),(200,40),(72,88),(168,48)];
+        let mut checked=0;
+        for actor in 0..4 {for target in 0..4 {
+            if actor==target {continue;}
+            for (kind,template,args) in std::iter::once(("bag","gPresentSpriteTemplate",vec![0,-5,10,2,-1]))
+                .chain((-32..=32).step_by(8).map(|x|("heal","gPresentHealParticleSpriteTemplate",vec![x,32,-3,1])))
+                .chain([("blue","gHealingBlueStarSpriteTemplate",vec![-15,10,1,0]),("explosion","gExplosionSpriteTemplate",vec![24,-24,1,1])]) {
+                let d=db(&format!(r#"{{"E":[["createsprite","{template}",1,4,{}],["waitforvisualfinish"],["end"]]}}"#,args.iter().map(i32::to_string).collect::<Vec<_>>().join(",")));
+                let mut a=MoveAnim::new(&d,"TEST",actor&1==0,target&1==0,0).unwrap();
+                a.bind_double_participants(actor,target,std::array::from_fn(|_|String::new()));
+                for (id,(x,y)) in positions.into_iter().enumerate() {a.battlers[id]=BattlerAnchor {x,y,x2:0,y2:0};}
+                let mut callbacks=0;
+                for row in rows.iter().filter(|r|r["kind"]==kind && r["actor"]==actor && r["target"]==target && r["arg0"]==args[0]) {
+                    a.tick();
+                    assert_eq!(row["callback"].as_u64(),Some(callbacks));callbacks+=1;
+                    checked+=1;
+                    let alive=row["alive"]==1;
+                    assert_eq!(a.sprites.len(),usize::from(alive),"{kind} actor{actor} target{target} cb{}",callbacks-1);
+                    if alive {
+                        let sp=&a.sprites[0];
+                        assert!(!sp.default_lifetime);
+                        let side=sp.anchor_override.unwrap_or(sp.side);
+                        let base=a.anchor(side);
+                        let offset=MoveAnim::offset(sp);
+                        let coord=(base.coord_x()+i32::from(sp.x)+offset.0,a.pic_offset_y_side(side)+i32::from(sp.y)+offset.1);
+                        assert_eq!(coord,(row["x"].as_i64().unwrap() as i32,(row["y"].as_i64().unwrap()+row["y2"].as_i64().unwrap()) as i32),"{kind} actor{actor} target{target} cb{}",callbacks-1);
+                        match &sp.machine {
+                            SpriteMachine::PresentBag(bag) => {
+                                let data:Vec<i16>=row["data"].as_array().unwrap().iter().map(|v|v.as_i64().unwrap() as i16).collect();
+                                assert_eq!(bag.data.as_slice(),data);
+                                assert_eq!((bag.position.0,bag.position.1,bag.y2,bag.landed),(row["x"].as_i64().unwrap() as i16,row["y"].as_i64().unwrap() as i16,row["y2"].as_i64().unwrap() as i16,row["landed"]==1));
+                                assert_eq!(sp.affine.as_ref().unwrap().anim_num,row["affine_number"].as_u64().unwrap() as usize);
+                                assert_eq!(row["affine_restarts"].as_u64().unwrap(),u64::from(callbacks>71));
+                            }
+                            SpriteMachine::PresentHeal {count,velocity,y2,image,..} => {
+                                assert_eq!((*count,*velocity,*y2),(row["data"][0].as_i64().unwrap() as i16,row["data"][1].as_i64().unwrap() as i16,row["y2"].as_i64().unwrap() as i16));
+                                assert_eq!((image.state.command,image.state.delay,image.state.image,image.state.ended),(row["image_command"].as_u64().unwrap() as u8,row["image_delay"].as_u64().unwrap() as u8,row["image"].as_u64().unwrap() as u16,row["image_ended"]==1));
+                            }
+                            SpriteMachine::PresentOnMon {image,..} => assert_eq!((image.state.command,image.state.delay,image.state.image,image.state.ended),(row["image_command"].as_u64().unwrap() as u8,row["image_delay"].as_u64().unwrap() as u8,row["image"].as_u64().unwrap() as u16,row["image_ended"]==1)),
+                            _=>panic!("native PRESENT callback"),
+                        }
+                    }
+                    assert_eq!(a.rng_calls,0);assert!(a.sfx_log.is_empty());
+                }
+                assert!(callbacks>=18,"fixture must include actual destruction");
+            }
+        }}
+        assert_eq!(checked,3828);
+    }
+
+    #[test]
+    fn native_present_full_script_damage_and_heal_have_original_sprites_and_sound_chain() {
+        let d=MoveAnimsDb::shared();
+        for attacker in [true,false] {for damage in [40,0,-37] {
+            let mut a=MoveAnim::new(d,"PRESENT",attacker,!attacker,0).unwrap();
+            a.move_damage=damage;
+            let mut rng=firered_data::EncounterRng::from_native_state(0x12345678);
+            for _ in 0..1000 {
+                if a.is_done() {break;}
+                a.native_main_callback_shared(&mut rng);
+                a.native_main_cb2_shared(&mut rng);
+            }
+            assert!(a.is_done());
+            assert!(a.spawn_log.iter().all(|r|!r.default_lifetime),"Present must not fall back to guessed lifetimes: {:?}",a.spawn_log);
+            let names:Vec<_>=a.spawn_log.iter().filter(|r|r.kind=="sprite").map(|r|r.name.as_str()).collect();
+            let mut expected=vec!["gPresentSpriteTemplate"];
+            if damage>0 {expected.extend(["gExplosionSpriteTemplate";5]);}
+            else {expected.extend(["gPresentHealParticleSpriteTemplate";9]);expected.extend(["gHealingBlueStarSpriteTemplate";4]);}
+            assert_eq!(names,expected);
+            let se:Vec<_>=a.sfx_log.iter().map(|s|s.song).collect();
+            let id=|name:&str|i32::from(firered_data::sfx::lookup_name(name).unwrap().id);
+            let mut expected_se=vec![id("SE_M_TAIL_WHIP"),id("SE_M_BUBBLE2"),id("SE_M_BUBBLE2"),id("SE_M_BUBBLE2")];
+            expected_se.extend(if damage>0 {vec![id("SE_M_SELF_DESTRUCT");5]}else{vec![id("SE_M_MORNING_SUN"),id("SE_M_ABSORB_2")]});
+            assert_eq!(se,expected_se);
+            let from=if attacker {-64}else{63};let to=if attacker {63}else{-63};
+            assert_eq!(a.sfx_log.iter().take(4).map(|s|s.pan).collect::<Vec<_>>(),[from,from,0,to]);
+            assert_eq!(rng.calls(),0,"these callbacks contain no Random calls");
+        }}
+    }
 
     #[test]
     fn native_mon_blend_callback_walk_and_palette_transfer_all_roles() {

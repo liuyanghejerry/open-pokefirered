@@ -9,7 +9,7 @@ use crate::battle_sendout::Controller as SharedController;
 pub(super) enum Pc {
     AttackString,PrepareRest,RestPause,RestString,RestWait,StatusIcon,WaitStatus,
     AttackAnimation,NoAnimationPause,WaitAnimation,IgnoreSubstitute,HealthBar,
-    DataHp,ResultString,ResultWait,Finish,
+    DataHp,ResultString,ResultWait,FullPause,FullString,Finish,
 }
 #[derive(Clone,Debug)]
 enum Controller {
@@ -36,6 +36,7 @@ pub struct MoveHeal {
     // this host. Retain its actual pre-request data until SetMonData consumes
     // the packet, just as the player's independent party[0] does.
     enemy_party_hp:u16,
+    result_flags:u8,
 }
 impl MoveHeal {
     pub(super) fn new(b:&Battle,context:&mut native_action::ActionContext,amount:u16,rest:Option<bool>,anim_turn:u32)->Self {
@@ -51,7 +52,12 @@ impl MoveHeal {
             rest,anim_turn,move_power:b.studio_moves.get(&context.current).map(|(m,_)|m)
                 .or_else(||Pokedex::shared().move_(&context.current)).map_or(0,|m|u16::from(m.power)),
             controllers:[Controller::Idle,Controller::Idle],local_exec:0,sound_timer:[0;2],movie:None,
-            ignore_substitute:false,counter:0,enemy_party_hp:b.enemy_party_mon().hp}
+            ignore_substitute:false,counter:0,enemy_party_hp:b.enemy_party_mon().hp,result_flags:0}
+    }
+    pub(super) fn present(b:&Battle,context:&mut native_action::ActionContext,amount:u16,flags:u8,full:bool)->Self {
+        let mut p=Self::new(b,context,amount,None,0);p.result_flags=flags;
+        p.pc=if full {Pc::FullPause}else {Pc::AttackAnimation};
+        if flags&0x29!=0 {p.final_hp=p.start;}p
     }
     fn after_attack(&self)->Pc {if self.rest.is_some(){Pc::PrepareRest}else{Pc::AttackAnimation}}
 }
@@ -126,7 +132,7 @@ impl Battle {
             }
             Pc::WaitStatus=>{p.pc=Pc::AttackAnimation;},
             Pc::AttackAnimation=>{
-                if !self.anim_on {p.counter=0;p.pc=Pc::NoAnimationPause;}
+                if !self.anim_on || p.result_flags&0x29!=0 {p.counter=0;p.pc=Pc::NoAnimationPause;}
                 else {self.heal_register(p,usize::from(!p.actor),Controller::HandleMove,SharedController::MoveAnimation);p.pc=Pc::WaitAnimation;}
             }
             // Original BattleScript_Pausex20, not an estimated movie duration.
@@ -135,11 +141,13 @@ impl Battle {
             Pc::IgnoreSubstitute=>{p.ignore_substitute=true;p.pc=Pc::HealthBar;},
             Pc::HealthBar=>{
                 assert!(p.ignore_substitute);
-                self.heal_register(p,usize::from(!p.target),Controller::HandleBar,SharedController::HealthBarUpdate);
+                if p.result_flags&0x29==0 {self.heal_register(p,usize::from(!p.target),Controller::HandleBar,SharedController::HealthBarUpdate);}
                 p.pc=Pc::DataHp;
             }
             Pc::DataHp=>{
-                assert!(p.ignore_substitute);p.ignore_substitute=false;
+                assert!(p.ignore_substitute);
+                if p.result_flags&0x29!=0 {p.pc=Pc::ResultString;return;}
+                p.ignore_substitute=false;
                 let mon=if p.target {&mut self.player}else {&mut self.enemy};
                 // Literal u16 assignment and then clamp from Cmd_datahpupdate.
                 mon.hp=mon.hp.wrapping_sub(p.raw_damage as u16).min(mon.max_hp);
@@ -149,6 +157,10 @@ impl Battle {
             }
             Pc::ResultString=>{
                 self.heal_print(p,75,format!("{} regained\nhealth!",self.heal_name(p.target)));p.pc=Pc::ResultWait;
+            }
+            Pc::FullPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::FullString;}},
+            Pc::FullString=>{
+                self.heal_print(p,76,format!("{}'s\nHP is full!",self.heal_name(p.target)));p.pc=Pc::ResultWait;
             }
             Pc::Finish=>{},
         }
@@ -300,6 +312,7 @@ impl Battle {
             "shown":self.hp_anim.as_ref().map(|(_,n,_)|*n as u16).or(self.hp_show[usize::from(!p.target)]).unwrap_or(if p.target {self.player.hp}else {self.enemy.hp}),
             "bar":self.hp_native.as_ref().map(|(_,bar)|serde_json::json!({"current":bar.current,"shown":bar.shown,"pixels":bar.pixels(),"target":bar.target})),
             "ignore_substitute":p.ignore_substitute,"counter":p.counter,
+            "result_flags":p.result_flags,
         }))
     }
 }

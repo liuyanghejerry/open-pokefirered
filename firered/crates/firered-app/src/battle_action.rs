@@ -42,6 +42,8 @@ pub(super) struct ActionContext {
     pub not_first_strike:bool,
     pub last_used_ability:u8,
     pub protected:bool,
+    pub present_power:Option<u16>,
+    pub present_damage:Option<present::Damage>,
 }
 impl ActionContext {
     pub fn selected(b:&Battle,player:bool,name:String,replay:bool)->Self {
@@ -61,7 +63,7 @@ impl ActionContext {
             marker:if replay{native_pp::NO_PP|ATTACKSTRING_PRINTED|ALLOW_NO_PP}else{0},
             canceller:if replay{Canceller::Complete}else{Canceller::Fresh},
             entry:if replay{Entry::Replay}else{Entry::Selected},obeyed:false,
-            pp_executed:false,call_pending:false,called_from_sleep_talk:false,not_first_strike:false,last_used_ability:b.native_last_used_ability,protected:false}
+            pp_executed:false,call_pending:false,called_from_sleep_talk:false,not_first_strike:false,last_used_ability:b.native_last_used_ability,protected:false,present_power:None,present_damage:None}
     }
     pub fn selected_input(b:&Battle,player:bool,name:String,input:SelectedAction)->Self {
         Self::with_selection(b,player,name,false,input.slot,input.target)
