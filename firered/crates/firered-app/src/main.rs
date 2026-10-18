@@ -552,73 +552,13 @@ fn main() {
     }
 
     if let Some(paths) = &cli.diff {
-        // Trace differ: pure file comparison, no game boot needed.
-        let read = |p: &PathBuf| -> Vec<serde_json::Value> {
-            let raw = std::fs::read_to_string(p)
-                .unwrap_or_else(|e| {
-                    eprintln!("cannot read {}: {e}", p.display());
-                    std::process::exit(2);
-                });
-            raw.lines()
-                .filter(|l| !l.trim().is_empty())
-                .map(|l| serde_json::from_str(l).expect("trace line is JSON"))
-                .collect()
-        };
-                let fields: Vec<String> = cli
-            .diff_fields
-            .as_deref()
-            .map(|f| f.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect())
-            .unwrap_or_default();
-        let report = debug_proto::diff_traces(&read(&paths[0]), &read(&paths[1]), cli.diff_fb, &fields);
-        if report.equal {
-            println!("traces identical ({} records)", read(&paths[0]).len());
-            std::process::exit(0);
-        }
-        println!(
-            "DIVERGE record {} (frame {:?}){}",
-            report.first_record.unwrap_or(0),
-            report.frame,
-            if report.length_mismatch { " [length mismatch]" } else { "" }
-        );
-        for p in &report.paths {
-            println!("  ~ {p}");
-        }
-        std::process::exit(1);
+        run_trace_diff(&cli, paths);
+        return;
     }
 
     #[cfg(feature = "debug-server")]
     if let Some(port) = cli.debug_port {
-        // Headless command-driven debug mode (M356): build the game, wire
-        // the save target, and hand over to the TCP loop. `--load` boots
-        // from a save file (restart-persistence checks); `--party` seeds
-        // the standard CHARMANDER test lead like the --script mode.
-        let game = if let Some(sp) = &cli.load {
-            firered_app::game::FireRedGame::load_from_file(std::path::Path::new(sp)).unwrap_or_else(|e| {
-                eprintln!("failed to load {sp}: {e}");
-                std::process::exit(1);
-            })
-        } else {
-            let mut g = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
-                eprintln!("Unknown map '{e}'");
-                std::process::exit(1);
-            });
-            if cli.party {
-                let dex = firered_data::Pokedex::load();
-                g.party.push(firered_data::Mon::new(
-                    &dex,
-                    "CHARMANDER",
-                    5,
-                    &["SCRATCH", "GROWL"],
-                ));
-            }
-            g
-        };
-        let mut game = game;
-        game.debug_save_path = cli.save.as_ref().map(std::path::PathBuf::from);
-        if let Err(e) = firered_app::debug_srv::run_headless_debug(game, port) {
-            eprintln!("debug server error: {e}");
-            std::process::exit(1);
-        }
+        run_debug_server(&cli, port);
         return;
     }
     #[cfg(not(feature = "debug-server"))]
@@ -628,51 +568,7 @@ fn main() {
     }
 
     if let Some(script_path) = &cli.script {
-        // Headless scripted replay -> JSONL state trace (M264 debug protocol).
-        let script = if script_path == "-" {
-            use std::io::Read;
-            let mut s = String::new();
-            std::io::stdin().read_to_string(&mut s).expect("stdin readable");
-            s
-        } else {
-            std::fs::read_to_string(script_path)
-                .unwrap_or_else(|e| {
-                    eprintln!("cannot read script {script_path}: {e}");
-                    std::process::exit(2);
-                })
-        };
-        let mut game = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
-            eprintln!("Unknown map '{}': {e}.", cli.map);
-            std::process::exit(1);
-        });
-        if cli.party {
-            let dex = firered_data::Pokedex::load();
-            game.party.push(firered_data::Mon::new(
-                &dex,
-                "CHARMANDER",
-                5,
-                &["SCRATCH", "GROWL"],
-            ));
-        }
-        let recs = debug_proto::run_script(&mut game, &script).unwrap_or_else(|e| {
-            eprintln!("script error: {e}");
-            std::process::exit(2);
-        });
-        let mut out = String::new();
-        for r in &recs {
-            out.push_str(&r.to_string());
-            out.push('\n');
-        }
-        match &cli.trace {
-            Some(path) => {
-                std::fs::write(path, out).unwrap_or_else(|e| {
-                    eprintln!("cannot write {}: {e}", path.display());
-                    std::process::exit(2);
-                });
-                eprintln!("{} records -> {}", recs.len(), path.display());
-            }
-            None => print!("{out}"),
-        }
+        run_script(&cli, script_path);
         return;
     }
 
@@ -683,168 +579,338 @@ fn main() {
         .clone()
         .or_else(|| cli.ball_flow.as_ref().map(|_| PathBuf::from("/tmp/ball_flow_entry.png")));
     if let Some(path) = screenshot_path {
-        if let Some(sp) = &cli.load {
-            match firered_app::game::FireRedGame::load_from_file(std::path::Path::new(sp)) {
-                Ok(mut game) => {
-                    let mut fb = FrameBuffer::new(
-                        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-                        Rgba::BLACK,
-                    );
-                    game.draw(&mut fb);
-                    return finish_screenshot(&path, &fb);
-                }
-                Err(e) => {
-                    eprintln!("failed to load {}: {e}", sp);
-                    std::process::exit(1);
-                }
-            }
-        }
-        if cli.boot {
-            // The boot chain's headless capture: the same frame the windowed
-            // run shows at startup. `--frames` addresses boot frames — the
-            // chain up to the movie's hand-over (1458), then the title's own
-            // startup, which is what the ROM's title screen spends its first
-            // frames on.
-            let game = match FireRedGame::new(&cli.map) {
-                Ok(g) => g,
-                Err(e) => {
-                    eprintln!("Unknown map '{}': {}.", cli.map, e);
-                    std::process::exit(1);
-                }
-            };
-            let mut boot = firered_app::boot::BootScreens::new(game);
-            let mut title: Option<TitleScreen> = None;
-            // `--boot-input` 的按键：帧号 → 该帧按住哪些键。和 `--frames` 共
-            // 用一个开机帧时钟（1 起数：第 1 帧就是开机后第一次 update）。
-            let taps = match cli.boot_input.as_deref() {
-                Some(spec) => parse_boot_input(spec),
-                None => BootInput { frames: Vec::new() },
-            };
-            let mut input = InputState::new();
-            for frame in 1..=cli.frames {
-                // 一帧的 `JOY_NEW`：这一帧按住、下一帧松开（`begin_frame` 把
-                // 上一帧的按下变成 previous，正是 `is_just_pressed` 要的）。
-                input.begin_frame();
-                input.set_from_bitmask(taps.at(frame));
-                if let Some(ts) = &mut title {
-                    ts.update(&input);
-                }
-                // RESTART 的 case 4 把屏幕交回开机链（版权页起）—— 这一帧还是标题屏
-                // 自己的最后一帧，下一帧才是版权页。
-                if let Some(game) = title.as_mut().and_then(|ts| ts.take_soft_reset()) {
-                    boot = firered_app::boot::BootScreens::new(game);
-                    title = None;
-                } else if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
-                    boot = firered_app::boot::BootScreens::after_title(game);
-                    title = None;
-                } else if title.is_none() {
-                    if let Some(game) = boot.update(&input) {
-                        title = Some(TitleScreen::new(game));
-                    }
-                }
-            }
-            let mut fb = FrameBuffer::new(
-                RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-                Rgba::BLACK,
-            );
-            match &mut title {
-                Some(ts) => ts.draw(&mut fb),
-                None => boot.draw(&mut fb),
-            }
-            return finish_screenshot(&path, &fb);
-        }
-        if cli.title {
-            // Headless title-screen render: the same frame the windowed TUI
-            // shows at startup, before NEW GAME/CONTINUE is confirmed.
-            // --frames counts the title's own frames from the hand-over, so
-            // the startup's first visible frame (the sprite flash) is 7 and
-            // the settled title is a few hundred in.
-            let game = match FireRedGame::new(&cli.map) {
-                Ok(g) => g,
-                Err(e) => {
-                    eprintln!("Unknown map '{}': {}.", cli.map, e);
-                    std::process::exit(1);
-                }
-            };
-            let mut ts = TitleScreen::new(game);
-            // `--boot-input` 在这条路上也照用（帧号是标题屏自己的）。
-            let taps = match cli.boot_input.as_deref() {
-                Some(spec) => parse_boot_input(spec),
-                None => BootInput { frames: Vec::new() },
-            };
-            let mut input = InputState::new();
-            // `--title` 从标题屏的交棒帧起算。RESTART（2700 帧）之后屏幕同样交回
-            // 开机链（`BootScreens::after_title`），这里要接着把它推下去 ——
-            // 否则第 2700 帧往后就停在黑屏上。
-            let mut ts: Option<TitleScreen> = Some(ts);
-            let mut boot = None;
-            for frame in 1..=cli.frames {
-                input.begin_frame();
-                input.set_from_bitmask(taps.at(frame));
-                if let Some(t) = &mut ts {
-                    t.update(&input);
-                }
-                // 交棒那一帧：换成开机链，由它画这一帧（`inherited_frame` ——
-                // 上一屏的最后一张，与 `--boot` 那条路一致）。
-                if let Some(game) = ts.as_mut().and_then(|t| t.take_soft_reset()) {
-                    boot = Some(firered_app::boot::BootScreens::new(game));
-                    ts = None;
-                } else if let Some(game) = ts.as_mut().and_then(|t| t.take_boot_restart()) {
-                    boot = Some(firered_app::boot::BootScreens::after_title(game));
-                    ts = None;
-                } else if let Some(b) = &mut boot {
-                    if let Some(game) = b.update(&input) {
-                        ts = Some(TitleScreen::new(game));
-                        boot = None;
-                    }
-                }
-            }
-            let mut fb = FrameBuffer::new(
-                RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-                Rgba::BLACK,
-            );
-            match (&mut boot, &mut ts) {
-                (Some(b), _) => b.draw(&mut fb),
-                (None, Some(t)) => t.draw(&mut fb),
-                (None, None) => {}
-            }
-            return finish_screenshot(&path, &fb);
-        }
-        screenshot(
-            &path,
-            &cli.map,
-            cli.frames,
-            cli.hold.as_deref(),
-            cli.debug,
-            cli.skip_top,
-            cli.spawn.as_deref(),
-            cli.talk,
-            cli.shop,
-            cli.bagmenu,
-            cli.card,
-            cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area || cli.dex_category.is_some(),
-            cli.dex_order.as_str(),
-            cli.dex_category,
-            cli.dex_flip,
-            cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
-            cli.dex_mon.or(cli.dex_area.then_some(0)),
-            cli.dex_area,
-            cli.debug_tilemap.as_deref(),
-            cli.battle,
-            cli.moves,
-            cli.bag,
-            cli.ball,
-            cli.levelup,
-            cli.menu,
-            cli.gym,
-            cli.gym_intro,
-            cli.intro,
-            cli.save.as_deref(),
-            cli.ball_flow.as_ref(),
-        );
+        run_screenshot(&cli, &path);
         return;
     }
 
+    // Window creation/event handling stays on the process's main thread.
+    run_windowed(&cli);
+}
+
+// Keep mode-local game/screen values out of the dispatcher frame. Without
+// these call boundaries, native debug builds reserve every mode's large
+// temporaries before even parsing --help, exceeding Linux's default stack.
+#[inline(never)]
+fn run_trace_diff(cli: &Cli, paths: &[PathBuf]) {
+    // Trace differ: pure file comparison, no game boot needed.
+    let read = |p: &PathBuf| -> Vec<serde_json::Value> {
+        let raw = std::fs::read_to_string(p)
+            .unwrap_or_else(|e| {
+                eprintln!("cannot read {}: {e}", p.display());
+                std::process::exit(2);
+            });
+        raw.lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).expect("trace line is JSON"))
+            .collect()
+    };
+    let fields: Vec<String> = cli
+        .diff_fields
+        .as_deref()
+        .map(|f| f.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect())
+        .unwrap_or_default();
+    let report = debug_proto::diff_traces(&read(&paths[0]), &read(&paths[1]), cli.diff_fb, &fields);
+    if report.equal {
+        println!("traces identical ({} records)", read(&paths[0]).len());
+        std::process::exit(0);
+    }
+    println!(
+        "DIVERGE record {} (frame {:?}){}",
+        report.first_record.unwrap_or(0),
+        report.frame,
+        if report.length_mismatch { " [length mismatch]" } else { "" }
+    );
+    for p in &report.paths {
+        println!("  ~ {p}");
+    }
+    std::process::exit(1);
+}
+
+#[cfg(feature = "debug-server")]
+#[inline(never)]
+fn run_debug_server(cli: &Cli, port: u16) {
+    // Headless command-driven debug mode (M356): build the game, wire
+    // the save target, and hand over to the TCP loop. `--load` boots
+    // from a save file (restart-persistence checks); `--party` seeds
+    // the standard CHARMANDER test lead like the --script mode.
+    let game = if let Some(sp) = &cli.load {
+        firered_app::game::FireRedGame::load_from_file(std::path::Path::new(sp)).unwrap_or_else(|e| {
+            eprintln!("failed to load {sp}: {e}");
+            std::process::exit(1);
+        })
+    } else {
+        let mut g = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
+            eprintln!("Unknown map '{e}'");
+            std::process::exit(1);
+        });
+        if cli.party {
+            let dex = firered_data::Pokedex::load();
+            g.party.push(firered_data::Mon::new(
+                &dex,
+                "CHARMANDER",
+                5,
+                &["SCRATCH", "GROWL"],
+            ));
+        }
+        g
+    };
+    let mut game = game;
+    game.debug_save_path = cli.save.as_ref().map(std::path::PathBuf::from);
+    if let Err(e) = firered_app::debug_srv::run_headless_debug(game, port) {
+        eprintln!("debug server error: {e}");
+        std::process::exit(1);
+    }
+}
+
+#[inline(never)]
+fn run_script(cli: &Cli, script_path: &str) {
+    // Headless scripted replay -> JSONL state trace (M264 debug protocol).
+    let script = if script_path == "-" {
+        use std::io::Read;
+        let mut s = String::new();
+        std::io::stdin().read_to_string(&mut s).expect("stdin readable");
+        s
+    } else {
+        std::fs::read_to_string(script_path)
+            .unwrap_or_else(|e| {
+                eprintln!("cannot read script {script_path}: {e}");
+                std::process::exit(2);
+            })
+    };
+    let mut game = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
+        eprintln!("Unknown map '{}': {e}.", cli.map);
+        std::process::exit(1);
+    });
+    if cli.party {
+        let dex = firered_data::Pokedex::load();
+        game.party.push(firered_data::Mon::new(
+            &dex,
+            "CHARMANDER",
+            5,
+            &["SCRATCH", "GROWL"],
+        ));
+    }
+    let recs = debug_proto::run_script(&mut game, &script).unwrap_or_else(|e| {
+        eprintln!("script error: {e}");
+        std::process::exit(2);
+    });
+    let mut out = String::new();
+    for r in &recs {
+        out.push_str(&r.to_string());
+        out.push('\n');
+    }
+    match &cli.trace {
+        Some(path) => {
+            std::fs::write(path, out).unwrap_or_else(|e| {
+                eprintln!("cannot write {}: {e}", path.display());
+                std::process::exit(2);
+            });
+            eprintln!("{} records -> {}", recs.len(), path.display());
+        }
+        None => print!("{out}"),
+    }
+}
+
+#[inline(never)]
+fn run_screenshot(cli: &Cli, path: &PathBuf) {
+    if let Some(sp) = &cli.load {
+        return run_loaded_screenshot(sp, path);
+    }
+    if cli.boot {
+        return run_boot_screenshot(cli, path);
+    }
+    if cli.title {
+        return run_title_screenshot(cli, path);
+    }
+    screenshot(
+        &path,
+        &cli.map,
+        cli.frames,
+        cli.hold.as_deref(),
+        cli.debug,
+        cli.skip_top,
+        cli.spawn.as_deref(),
+        cli.talk,
+        cli.shop,
+        cli.bagmenu,
+        cli.card,
+        cli.dex || cli.dex_list || cli.dex_mon.is_some() || cli.dex_area || cli.dex_category.is_some(),
+        cli.dex_order.as_str(),
+        cli.dex_category,
+        cli.dex_flip,
+        cli.dex_list || cli.dex_mon.is_some() || cli.dex_area,
+        cli.dex_mon.or(cli.dex_area.then_some(0)),
+        cli.dex_area,
+        cli.debug_tilemap.as_deref(),
+        cli.battle,
+        cli.moves,
+        cli.bag,
+        cli.ball,
+        cli.levelup,
+        cli.menu,
+        cli.gym,
+        cli.gym_intro,
+        cli.intro,
+        cli.save.as_deref(),
+        cli.ball_flow.as_ref(),
+    );
+}
+
+#[inline(never)]
+fn run_loaded_screenshot(sp: &str, path: &PathBuf) {
+    match firered_app::game::FireRedGame::load_from_file(std::path::Path::new(sp)) {
+        Ok(mut game) => {
+            let mut fb = FrameBuffer::new(
+                RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+                Rgba::BLACK,
+            );
+            game.draw(&mut fb);
+            return finish_screenshot(&path, &fb);
+        }
+        Err(e) => {
+            eprintln!("failed to load {}: {e}", sp);
+            std::process::exit(1);
+        }
+    }
+}
+
+#[inline(never)]
+fn run_boot_screenshot(cli: &Cli, path: &PathBuf) {
+    // The boot chain's headless capture: the same frame the windowed
+    // run shows at startup. `--frames` addresses boot frames — the
+    // chain up to the movie's hand-over (1458), then the title's own
+    // startup, which is what the ROM's title screen spends its first
+    // frames on.
+    let game = match FireRedGame::new(&cli.map) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("Unknown map '{}': {}.", cli.map, e);
+            std::process::exit(1);
+        }
+    };
+    let mut boot = firered_app::boot::BootScreens::new(game);
+    let mut title: Option<TitleScreen> = None;
+    // `--boot-input` 的按键：帧号 → 该帧按住哪些键。和 `--frames` 共
+    // 用一个开机帧时钟（1 起数：第 1 帧就是开机后第一次 update）。
+    let taps = match cli.boot_input.as_deref() {
+        Some(spec) => parse_boot_input(spec),
+        None => BootInput { frames: Vec::new() },
+    };
+    let mut input = InputState::new();
+    for frame in 1..=cli.frames {
+        // 一帧的 `JOY_NEW`：这一帧按住、下一帧松开（`begin_frame` 把
+        // 上一帧的按下变成 previous，正是 `is_just_pressed` 要的）。
+        input.begin_frame();
+        input.set_from_bitmask(taps.at(frame));
+        update_boot_screenshot(&mut boot, &mut title, &input);
+    }
+    let mut fb = FrameBuffer::new(
+        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+        Rgba::BLACK,
+    );
+    match &mut title {
+        Some(ts) => ts.draw(&mut fb),
+        None => boot.draw(&mut fb),
+    }
+    return finish_screenshot(&path, &fb);
+}
+
+// A transition moves the complete game between screens. Isolate its
+// temporary copies from the capture loop's persistent screen values.
+#[inline(never)]
+fn update_boot_screenshot(
+    boot: &mut firered_app::boot::BootScreens,
+    title: &mut Option<TitleScreen>,
+    input: &InputState,
+) {
+    if let Some(ts) = title.as_mut() {
+        ts.update(input);
+    }
+    // RESTART 的 case 4 把屏幕交回开机链（版权页起）—— 这一帧还是标题屏
+    // 自己的最后一帧，下一帧才是版权页。
+    if let Some(game) = title.as_mut().and_then(|ts| ts.take_soft_reset()) {
+        *boot = firered_app::boot::BootScreens::new(game);
+        *title = None;
+    } else if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
+        *boot = firered_app::boot::BootScreens::after_title(game);
+        *title = None;
+    } else if title.is_none() {
+        if let Some(game) = boot.update(input) {
+            *title = Some(TitleScreen::new(game));
+        }
+    }
+}
+
+#[inline(never)]
+fn run_title_screenshot(cli: &Cli, path: &PathBuf) {
+    // Headless title-screen render: the same frame the windowed TUI
+    // shows at startup, before NEW GAME/CONTINUE is confirmed.
+    // --frames counts the title's own frames from the hand-over, so
+    // the startup's first visible frame (the sprite flash) is 7 and
+    // the settled title is a few hundred in.
+    let game = match FireRedGame::new(&cli.map) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("Unknown map '{}': {}.", cli.map, e);
+            std::process::exit(1);
+        }
+    };
+    let mut ts = TitleScreen::new(game);
+    // `--boot-input` 在这条路上也照用（帧号是标题屏自己的）。
+    let taps = match cli.boot_input.as_deref() {
+        Some(spec) => parse_boot_input(spec),
+        None => BootInput { frames: Vec::new() },
+    };
+    let mut input = InputState::new();
+    // `--title` 从标题屏的交棒帧起算。RESTART（2700 帧）之后屏幕同样交回
+    // 开机链（`BootScreens::after_title`），这里要接着把它推下去 ——
+    // 否则第 2700 帧往后就停在黑屏上。
+    let mut ts: Option<TitleScreen> = Some(ts);
+    let mut boot = None;
+    for frame in 1..=cli.frames {
+        input.begin_frame();
+        input.set_from_bitmask(taps.at(frame));
+        update_title_screenshot(&mut boot, &mut ts, &input);
+    }
+    let mut fb = FrameBuffer::new(
+        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+        Rgba::BLACK,
+    );
+    match (&mut boot, &mut ts) {
+        (Some(b), _) => b.draw(&mut fb),
+        (None, Some(t)) => t.draw(&mut fb),
+        (None, None) => {}
+    }
+    return finish_screenshot(&path, &fb);
+}
+
+#[inline(never)]
+fn update_title_screenshot(
+    boot: &mut Option<firered_app::boot::BootScreens>,
+    title: &mut Option<TitleScreen>,
+    input: &InputState,
+) {
+    if let Some(t) = title.as_mut() {
+        t.update(input);
+    }
+    // 交棒那一帧：换成开机链，由它画这一帧（`inherited_frame` ——
+    // 上一屏的最后一张，与 `--boot` 那条路一致）。
+    if let Some(game) = title.as_mut().and_then(|t| t.take_soft_reset()) {
+        *boot = Some(firered_app::boot::BootScreens::new(game));
+        *title = None;
+    } else if let Some(game) = title.as_mut().and_then(|t| t.take_boot_restart()) {
+        *boot = Some(firered_app::boot::BootScreens::after_title(game));
+        *title = None;
+    } else if let Some(b) = boot.as_mut() {
+        if let Some(game) = b.update(input) {
+            *title = Some(TitleScreen::new(game));
+            *boot = None;
+        }
+    }
+}
+
+#[inline(never)]
+fn run_windowed(cli: &Cli) {
     let config = GameWindowConfig {
         title: "Pokémon FireRed — Pallet Town".to_string(),
         scale: cli.scale,
@@ -879,6 +945,7 @@ fn main() {
 /// Animated FireRed title flames: a row of 16x16 sprites along the bottom edge,
 /// Bottom-centre "©2004 GAME FREAK inc." line (the © glyph is not in the
 /// Headless render harness for visual verification.
+#[inline(never)]
 fn screenshot(
     path: &PathBuf,
     map_name: &str,
