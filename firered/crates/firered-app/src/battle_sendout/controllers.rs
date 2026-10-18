@@ -57,6 +57,7 @@ impl Host<'_> {
             // Actual Message lives in Battle and samples last CB2's active
             // flag at this CB1 controller site; never complete it here.
             Controller::WaitTextPrinter=>{},
+            Controller::MoveAnimation|Controller::HealthBarUpdate|Controller::SetMonData|Controller::StatusIcon=>{},
             Controller::SafariHealthbox=>{if self.healthbox_callback_dummy(b){self.buffer_exec_completed(b);}}
             Controller::TryShinyHealthbox=>{
                 if kind==Kind::Opponent {

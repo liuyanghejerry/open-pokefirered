@@ -61,6 +61,8 @@ pub enum Controller {
     Dummy,TryShinyHealthbox,WaitShinyHealthbox,DelayEnd,SafariHealthbox,
     // The actual Battle Message controller owns this command's exec bit.
     WaitTextPrinter,
+    // Normal-battle callbacks are owned by Battle's actual healing director.
+    MoveAnimation,HealthBarUpdate,SetMonData,StatusIcon,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Healthbox {

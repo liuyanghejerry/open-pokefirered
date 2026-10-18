@@ -1,0 +1,30 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": {
+    "Cmd_attackanimation": "9a88452a1761b0dc6d88dda0279a8cb56f12b3a5134d4a62fef28b595f58925a",
+    "Cmd_waitanimation": "a897ffe50082d2cde4b89efe90163cabc96f638f5d247d222d82ae6522a0e163",
+    "Cmd_healthbarupdate": "6db5ecb370ab3b67fa22d29d95d0c5ecfc999b3a90d26173d25a1a80f09731b1",
+    "Cmd_datahpupdate": "6c879b25234429f7cae1b6446907abf62b89d77979a3995d4cae14b542c0e3ee",
+    "Cmd_orword": "bfde17478cf71130724817b242a30c4f2a3d347e17be40488da0daa69b19bba5",
+    "Cmd_printstring": "1ceac7d5c3ffb9ea9a36f6f32bdf3bc1cf9b2ec1f40d640301090834bfda4a43",
+    "MarkBattlerForControllerExec": "a42e37251f978f198664a1934784b0654346aae0af7e57c668ccafcf060ca57d",
+    "PrepareStringBattle": "c15e70ea3f965df3d05600e03b6f4905e8a78b1ef4bbe49da150892a2c125f42"
+  },
+  "source_sha256": "30c2efb804cadaa984ae6bd4c216c7eab459eaca208e4e71b0370434599c718a",
+  "request_hp_battle": 42,
+  "scope": "Literal native command gates with explicitly admitted external controller completion; not an animation/healthbar/controller implementation or frame oracle.",
+  "boundaries": [
+    "Every original command function body is preserved verbatim, including unexecuted damage/substitute/no-animation paths.",
+    "Normal healing only is executed. Untaken no-animation/substitute script-stack leaves assert if reached.",
+    "Prepared-entry is a source-legal command snapshot after heal amount/target calculation with a prior controller packet pending, not a claim that the full prior selection/PP/eligibility turn was executed.",
+    "admitted-controller-completion rows are host acknowledgements, not native command execution and not frame-duration evidence.",
+    "Movie, healthbar walk, controller SetMonData/party write and text printer callbacks are not executed by this oracle; only their packets/gates are observed.",
+    "before-command after bar admission proves admission alone does not commit battle HP; the actual following Cmd_datahpupdate does.",
+    "No fixed delays or retries determine completion. Repeated busy attempts only prove idempotent command refusal while flags remain set.",
+    "Native HP at command commit and raw packet payload are compared; no HUD/display-state curve or save/party mutation is claimed.",
+    "Link branches and no-effect/absent/substitute/animations-disabled configurations remain source-preserved but unexecuted."
+  ],
+  "trace_sha256": "c6ccc13828e664f46959cec96232596e208a272790f3a4d1fd425206af302810",
+  "rows": 768,
+  "cases": 37
+}

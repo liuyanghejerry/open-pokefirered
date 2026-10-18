@@ -155,8 +155,44 @@ Rest 按原失败优先级处理 Uproar、Soundproof、Insomnia／Vital Spirit �
 保留。Linux 的独立 Morning Sun 场景从 34／148 回复到 132，PP 5→4，星簇出现与
 消失的实际截图已目视。网页实际加载的 WASM、六项 HTTP 产物均与冻结构建哈希一致，
 三次显示 60 FPS，零 JS／HTTP／请求错误，冷刷新 CONTINUE 恢复原私有槽位。
-但 HP 在招式文本／动画期间已提前更新，原动画→血条→HP 数据控制器→恢复文本的
-交接尚未完成；回复量、PP 和星簇生命周期通过不代表完整治疗时序已复刻。
+该批当时仍有 HP 在招式文本／动画期间提前更新的问题；下述控制器续批修复了
+成功回复分支的交接，回复量、PP 和星簇生命周期本身不作为完整治疗时序的证明。
+
+治疗控制器续批已将单打 WeatherHeal、HealHalf、Rest 与 Swallow 的成功分支接入
+实际脚本／控制器推进：原生打印器结束后播放真实动画 VM；含替身时执行本体／替身
+切换；血条使用永久队伍旧 HP 和原始有符号回复量，等待原 HpBar 的终端回调后才在
+datahpupdate／SetMonData 阶段提交战斗与队伍 HP，下一回调开始原生编号 75 恢复文本。
+Rest 保留旧状态图标直至原状态控制器，并写三次睡眠；关闭动画保留原 32 次暂停，
+SE 忙碌的第 30 次观察实际停止两个 SE 播放器。Main 动画的脚本与精灵／任务尾部
+分阶段调用，脚本 EOF 后仍运行同帧尾部；未改其他动画调用者的既有 tick 顺序。
+
+可自给重跑的[原 C 控制器夹具](../assets/recreation-battle-pp/healing-controller-native-003/README.md)
+四份 trace 共 6134 行均实际重编一致，含 2992 次血条回调的逐条 Rust 对照。
+新增与校准后的治疗专项 14 项、既有前缀 23 项、Encore 31 项、动画阶段 3 项和真实
+SfxBus 停止测试均通过；当前广泛应用回归为 4027 通过、零失败、11 ignored，仅跳过
+上述两项此前实际通过且本轮未改的 PC 穷举。测试、Linux 调试／默认功能构建、网页
+Release 构建的 30727 项可见输入初末哈希均一致。旧提前提交失败与旧 Step::Attack
+观察器失败均保留；旧观察器改为验证真实 Main VM，没有以 Arm 意图替代动画完成。
+
+实际 Linux 路线进一步发现伤害后的永久队伍 HP 未更新：Tackle 后战斗 HP 为 34，
+队伍仍 37，导致随后血条 37→135 后跳到 132。已在伤害 datahp 最终生存钳制后补原
+REQUEST_HP_BATTLE 的永久 HP 写入；替身命中不写本体，变身只写原成员 HP，保留身份与
+招式。新增真实 Sunny Day→Tackle→Morning Sun 回归在治疗动作创建前即检查同步。
+新 Linux 产物默认 8 MiB 栈同路实测 34→132：242 次 Main 电影观察保持 34，99 次
+血条观察正确起止，终端确认仍为旧 HP，下一 CB1 战斗与队伍同为 132，再显示完整
+恢复文本；PP 5→4，后续敌人正常行动、菜单返回及新进程冷读档均通过。
+
+网页真实 CONTINUE→遇敌→Sunny Day→Morning Sun 的本次敌人使用 Tail Whip，HP
+37→135，238 次电影与 97 次血条观察、完整恢复文本、PP 5→4、冷刷新 CONTINUE 均
+通过；不能把此路线当成网页 Tackle 数据同步的单独证明。六项 HTTP 产物与本地哈希
+一致，两次实际浏览器 WASM 响应均校验，三次实测 60 FPS，零 JS／HTTP／请求错误。
+两平台关键电影、血条中间值／终点和完整文本均已目视。Linux 默认功能另通过默认
+栈帮助、Route1 实际渲染与缺少 debug-server 时的错误分支。所有实际验证使用私有
+普通 SAVE，冷读前后槽位字节相同；ROM、用户默认存档和原 checkpoint 未改。
+记录在相邻 `firered-recreation-validation-20261019/healing-controller-runtime` 与
+`healing-controller-qa`。这些证明成功回复尾部，尚不证明完整攻击取消／PP 前缀的
+逐帧交接、整个战斗 VM、全局 Main／IRQ／PPU 或完整游戏；Present 仍有独立入口、
+随机数／类型和动画分支缺口，不能因共享目标回复控制器可用而宣称已实现。
 
 诞生之岛在同一最终 Linux 产物上从先前真正领到双票的普通 SAVE 副本继续：实际船员
 登岛、十一处三角岩交互、Deoxys Lv30 遭遇、消耗已有 Master Ball 捕获入 PC、普通
@@ -168,7 +204,7 @@ SAVE 均通过。新进程冷读档保留捕获／隐藏旗标及完整 Deoxys �
 
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；
-治疗的动画／血条／HP／文本控制器交接、Refresh／Pain Split 等其余 PP 前缀，
+Present 的完整入口与动画、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
 Sleep Talk／Assist／Mirror Move 等其他叫招与历史记录读取者；活动菜单其余 prompt
 分拍、新闻箭头／stamp 与原堆／主回调接入；其余活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
 平台交付。活动 RAM 的其他生产指令与新闻内容也未据此宣称完整。

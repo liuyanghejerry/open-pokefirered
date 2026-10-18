@@ -113,6 +113,8 @@ pub enum SfxSource {
     /// `m4aSongNumStop(id)` (include/m4a.h:13) — the low-HP beep's stop
     /// (src/battle_controller_player.c:803-840, battle_main.c:1470/3937).
     LoopSeStop,
+    /// IsBattleSEPlaying's timeout stops SE1 and SE2, retaining BGM/cry.
+    StopSePlayers,
 }
 
 impl SfxSource {
@@ -136,6 +138,7 @@ impl SfxSource {
             SfxSource::BgmResume => "bgm-resume",
             SfxSource::LoopSe => "loop-se",
             SfxSource::LoopSeStop => "loop-se-stop",
+            SfxSource::StopSePlayers => "stop-se-players",
         }
     }
 }
@@ -165,6 +168,11 @@ impl SfxRequest {
     /// `m4aSongNumStop(id)` — the stop half of a looping cue.
     pub fn stop_loop_se(id: u16) -> Self {
         Self { id, pan: None, source: SfxSource::LoopSeStop, cry_mode: None }
+    }
+
+    /// `m4aMPlayStop(&gMPlayInfo_SE1/SE2)`, not a song-id stop.
+    pub fn stop_se_players() -> Self {
+        Self { id: u16::MAX, pan: None, source: SfxSource::StopSePlayers, cry_mode: None }
     }
 
     /// A `playsound`/`PlaySE*WithPanning` cue.
@@ -859,6 +867,15 @@ impl SfxBus {
     /// 1660-1700), so it never goes through the priority gate and never cuts
     /// the BGM or an SE.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
+        if req.source == SfxSource::StopSePlayers {
+            let playing=self.native_se_playing();
+            self.stop_player(1);self.stop_player(2);
+            let event=SfxEvent {frame:self.frame,id:req.id,name:"STOP_SE_PLAYERS".into(),pan:0,volume:0,
+                source:req.source,started:playing,cry_mode:None};
+            self.total=self.total.wrapping_add(1);self.recent.push_back(event.clone());
+            while self.recent.len()>RECENT_CAP {self.recent.pop_front();}
+            return event;
+        }
         if matches!(req.source,SfxSource::CryStopClear|SfxSource::CryPollStopClear) {
             let playing=self.frame<self.cry_primary_end;
             if req.source==SfxSource::CryStopClear || playing {
@@ -1729,6 +1746,37 @@ impl Drop for SfxBus {
 #[cfg(test)]
 mod tests_external_output {
     use super::*;
+    #[test]
+    fn battle_se_timeout_stops_both_actual_players_and_preserves_bgm_and_cry() {
+        let mut bus=SfxBus::new();bus.enable_external_audio();
+        bus.bgm(sfx::MUS_PALLET);
+        bus.cry("CHARIZARD",firered_data::cries::CryMode::Normal,0);
+        for player in [1,2] {
+            let song=sfx::songs().iter().find(|s|s.player==player&&s.id!=0&&s.frames>0).unwrap();
+            assert!(bus.play(song.id).started);
+            assert_eq!(bus.player_state(player as usize).unwrap().0,song.id);
+        }
+        assert!(bus.native_se_playing());
+        let music=bus.player_state(0);let cry=bus.cry_busy_until();
+        let cry_primary=bus.cry_primary_end;let cry_task=bus.cry_task_counter;
+        let volume=bus.bgm_control_volume;
+        assert!(music.is_some()&&cry.is_some());
+        bus.take_audio_commands();let total=bus.total();
+        let event=bus.request(SfxRequest::stop_se_players());
+        assert!(event.started);assert_eq!(event.source,SfxSource::StopSePlayers);
+        assert_eq!(event.volume,0);assert_eq!(bus.total(),total+1);
+        assert_eq!(bus.last(),Some(event));
+        assert!(!bus.native_se_playing());
+        assert!(bus.player_state(1).is_none()&&bus.player_state(2).is_none());
+        assert_eq!(bus.player_state(0),music);assert_eq!(bus.cry_busy_until(),cry);
+        assert_eq!(bus.cry_primary_end,cry_primary);assert_eq!(bus.cry_task_counter,cry_task);
+        assert_eq!(bus.bgm_control_volume,volume);
+        assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::StopPlayer(1),AudioCommand::StopPlayer(2)]),
+            "both native and Web output receive actual player stops, without a BGM/cry stop");
+        let idle=bus.request(SfxRequest::stop_se_players());assert!(!idle.started);
+        assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::StopPlayer(1),AudioCommand::StopPlayer(2)]),
+            "the original timeout still issues both stop calls when no SE remains active");
+    }
     #[test]
     fn external_output_preserves_controls_and_emits_only_accepted_starts() {
         let mut bus = SfxBus::new(); bus.play(sfx::SE_SELECT); assert!(bus.take_audio_commands().is_empty());

@@ -62,6 +62,15 @@ fn run(b:&mut Battle,d:&Pokedex,c:&TypeChart,p:bool,name:&str,live:bool)->Trace 
         let mut buttons=InputState::new();
         for frame in 0..8000 {
             trace.observe(&b.script);
+            // Successful heals now own a native script tail instead of a
+            // preview Step::Attack. Record only its actual main VM, never an
+            // Arm/intent step or a Substitute wrapper movie.
+            if b.move_anim.is_some() {
+                if let Some(p)=b.move_heal_projection().filter(|p|p["movie"]=="Main") {
+                    let name=p["move"].as_str().expect("actual healing move");
+                    if !trace.animations.iter().any(|n|n==name) {trace.animations.push(name.into());}
+                }
+            }
             if matches!(b.phase,BattlePhase::Menu) {return trace;}
             buttons.begin_frame();
             if frame%2==0 {buttons.press(GbButton::A);}else {buttons.release(GbButton::A);}

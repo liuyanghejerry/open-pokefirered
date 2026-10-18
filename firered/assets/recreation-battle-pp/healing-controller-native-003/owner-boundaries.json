@@ -1,0 +1,692 @@
+{
+  "status": "External-only literal C evidence ready; repository untouched and no Cargo run",
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "reproduce": "python3 reproduce.py",
+  "original_sources": {
+    "Pokemon": [
+      {
+        "file": "include/pokemon.h",
+        "line": 128
+      }
+    ],
+    "BattlePokemon": [
+      {
+        "file": "include/pokemon.h",
+        "line": 170
+      }
+    ],
+    "DisableStruct": [
+      {
+        "file": "include/battle.h",
+        "line": 139
+      }
+    ],
+    "BattleSpriteInfo": [
+      {
+        "file": "include/battle.h",
+        "line": 526
+      }
+    ],
+    "BattleHealthboxInfo": [
+      {
+        "file": "include/battle.h",
+        "line": 559
+      }
+    ],
+    "BattleBarInfo": [
+      {
+        "file": "include/battle.h",
+        "line": 581
+      }
+    ],
+    "BattleSpriteData": [
+      {
+        "file": "include/battle.h",
+        "line": 590
+      }
+    ],
+    "MovePpInfo": [
+      {
+        "file": "include/battle_controllers.h",
+        "line": 121
+      }
+    ],
+    "BattleMsgData": [
+      {
+        "file": "include/battle_message.h",
+        "line": 196
+      }
+    ],
+    "GetMonData3": [
+      {
+        "file": "src/pokemon.c",
+        "line": 2902
+      }
+    ],
+    "SetMonData": [
+      {
+        "file": "src/pokemon.c",
+        "line": 3338
+      }
+    ],
+    "IsMoveWithoutAnimation": [
+      {
+        "file": "src/battle_gfx_sfx_util.c",
+        "line": 288
+      }
+    ],
+    "PrepareBufferDataTransfer": [
+      {
+        "file": "src/battle_controllers.c",
+        "line": 357
+      }
+    ],
+    "BtlController_EmitSetMonData": [
+      {
+        "file": "src/battle_controllers.c",
+        "line": 618
+      }
+    ],
+    "BtlController_EmitMoveAnimation": [
+      {
+        "file": "src/battle_controllers.c",
+        "line": 743
+      }
+    ],
+    "BtlController_EmitPrintString": [
+      {
+        "file": "src/battle_controllers.c",
+        "line": 773
+      }
+    ],
+    "BtlController_EmitHealthBarUpdate": [
+      {
+        "file": "src/battle_controllers.c",
+        "line": 898
+      }
+    ],
+    "SetBattleBarStruct": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 670
+      }
+    ],
+    "CalcNewBarValue": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 1955
+      }
+    ],
+    "CalcBarFilledPixels": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 2034
+      }
+    ],
+    "GetReceivedValueInPixels": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 2135
+      }
+    ],
+    "MoveBattleBarGraphically": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 1890
+      }
+    ],
+    "MoveBattleBar": [
+      {
+        "file": "src/battle_interface.c",
+        "line": 1849
+      }
+    ],
+    "Cmd_attackanimation": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 1662
+      }
+    ],
+    "Cmd_waitanimation": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 1702
+      }
+    ],
+    "Cmd_healthbarupdate": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 1708
+      }
+    ],
+    "Cmd_datahpupdate": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 1744
+      }
+    ],
+    "Cmd_orword": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 3728
+      }
+    ],
+    "Cmd_printstring": [
+      {
+        "file": "src/battle_script_commands.c",
+        "line": 2019
+      }
+    ],
+    "MarkBattlerForControllerExec": [
+      {
+        "file": "src/battle_util.c",
+        "line": 185
+      }
+    ],
+    "PrepareStringBattle": [
+      {
+        "file": "src/battle_util.c",
+        "line": 232
+      }
+    ],
+    "RunBattleScriptCommands": [
+      {
+        "file": "src/battle_main.c",
+        "line": 3957
+      }
+    ],
+    "BattleMainCB1": [
+      {
+        "file": "src/battle_main.c",
+        "line": 2203
+      }
+    ],
+    "BattleMainCB2": [
+      {
+        "file": "src/battle_main.c",
+        "line": 1447
+      }
+    ],
+    "CallCallbacks": [
+      {
+        "file": "src/main.c",
+        "line": 241
+      }
+    ],
+    "PlayerBufferRunCommand": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 202
+      }
+    ],
+    "PlayerBufferExecCompleted": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 186
+      }
+    ],
+    "PlayerHandleMoveAnimation": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 2305
+      }
+    ],
+    "PlayerDoMoveAnimation": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 2330
+      }
+    ],
+    "PlayerHandleHealthBarUpdate": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 2490
+      }
+    ],
+    "CompleteOnHealthbarDone": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 1000
+      },
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 293
+      }
+    ],
+    "PlayerHandleSetMonData": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 1838
+      }
+    ],
+    "SetPlayerMonData": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 1860
+      }
+    ],
+    "PlayerHandlePrintString": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 2379
+      }
+    ],
+    "CompleteOnInactiveTextPrinter2": [
+      {
+        "file": "src/battle_controller_player.c",
+        "line": 1291
+      }
+    ],
+    "OpponentBufferRunCommand": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 166
+      }
+    ],
+    "OpponentBufferExecCompleted": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 423
+      }
+    ],
+    "OpponentHandleMoveAnimation": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 1233
+      }
+    ],
+    "OpponentDoMoveAnimation": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 1258
+      }
+    ],
+    "OpponentHandleHealthBarUpdate": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 1453
+      }
+    ],
+    "OpponentHandleSetMonData": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 772
+      }
+    ],
+    "SetOpponentMonData": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 794
+      }
+    ],
+    "OpponentHandlePrintString": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 1307
+      }
+    ],
+    "CompleteOnInactiveTextPrinter": [
+      {
+        "file": "src/battle_controller_opponent.c",
+        "line": 337
+      }
+    ]
+  },
+  "must_preserve": [
+    {
+      "owner": "native packet/register stage",
+      "rules": [
+        "EmitMoveAnimation serializes signed original gBattleMoveDamage; do not pass damage0 merely because it is healing.",
+        "Controller MoveAnimation first waits for IsBattleSEPlaying false and only then decodes the packet/installs DoMoveAnimation."
+      ]
+    },
+    {
+      "owner": "actual move-animation controller",
+      "rules": [
+        "DoMoveAnimation state0 may launch substitute-to-mon and sets state1. State1 waits for specialAnimActive false before DoMoveAnim.",
+        "State2 observes script inactivity, launches optional mon-to-substitute, then sets state3; it does not acknowledge the controller.",
+        "Only a later state3 invocation after specialAnimActive false calls BufferExecCompleted. gAnimScriptActive false alone is insufficient."
+      ]
+    },
+    {
+      "owner": "bar controller and data command",
+      "rules": [
+        "HealthBarUpdate reads current/max HP from the selected nonzero native party index, not gBattleMons or a previously committed new value.",
+        "Raw signed bar delta remains the complete original recovery amount even when final HP clamps.",
+        "Every CompleteOnHealthbarDone invokes literal MoveBattleBar once. Display HP reaching endpoint does not acknowledge: next invocation returns -1 and clears exec.",
+        "Until actual datahpupdate execution, both battle and party HP remain old, independently of displayed bar HP.",
+        "Datahpupdate commits gBattleMons and emits REQUEST_HP_BATTLE; actual Set{Player,Opponent}MonData invokes full native SetMonData HP branch and acknowledges."
+      ]
+    },
+    {
+      "owner": "script/CB1 ordering",
+      "rules": [
+        "Original CallCallbacks invokes CB1 before CB2; BattleMainCB1 invokes battle-main script first, then each battler controller in battler-ID order.",
+        "At bar final -1 acknowledgement, script main has already been blocked that cycle. Datahp waits until next CB1.",
+        "That next CB1 can both execute datahp command and write party HP through its subsequently dispatched SetMonData controller. Do not add a fixed extra whole-cycle acknowledgement delay.",
+        "Only following CB1 can printstring execute; text actor is original current attacker even when HP bar/data target differs."
+      ]
+    },
+    {
+      "owner": "text and MoveEnd",
+      "rules": [
+        "PrintString handler buffers the original native string75 and installs inactive-printer completion callback. Admission that the printer is inactive does not itself clear exec; original callback must run.",
+        "Retain actual ActionContext/Chosen/Current/physical caller slot and finish MoveEnd once after this script tail. These action/PP conditions are prior-owner constraints, not rerun by this command-prepared harness."
+      ]
+    }
+  ],
+  "bar_callback_examples": [
+    {
+      "case": "prepared-self-actor0-sub0-profile0",
+      "old_hp": 34,
+      "raw_delta": -98,
+      "native_bar_callback_count_including_minus_one_ack": 99,
+      "first_display_hp": 35,
+      "endpoint_display_hp": 132,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 35,
+          "curr": 35,
+          "tiles": [
+            8,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 36,
+          "curr": 36,
+          "tiles": [
+            8,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 37,
+          "curr": 37,
+          "tiles": [
+            8,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        }
+      ]
+    },
+    {
+      "case": "prepared-self-actor0-sub0-profile1",
+      "old_hp": 38,
+      "raw_delta": -103,
+      "native_bar_callback_count_including_minus_one_ack": 104,
+      "first_display_hp": 39,
+      "endpoint_display_hp": 141,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 39,
+          "curr": 39,
+          "tiles": [
+            8,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 40,
+          "curr": 40,
+          "tiles": [
+            8,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 41,
+          "curr": 41,
+          "tiles": [
+            8,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        }
+      ]
+    },
+    {
+      "case": "prepared-self-actor0-sub0-profile2",
+      "old_hp": 147,
+      "raw_delta": -98,
+      "native_bar_callback_count_including_minus_one_ack": 2,
+      "first_display_hp": 148,
+      "endpoint_display_hp": 148,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 148,
+          "curr": 148,
+          "tiles": [
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 148,
+          "curr": 0,
+          "tiles": [
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "exec": 0
+        }
+      ]
+    },
+    {
+      "case": "prepared-self-actor0-sub0-profile3",
+      "old_hp": 1,
+      "raw_delta": -22,
+      "native_bar_callback_count_including_minus_one_ack": 33,
+      "first_display_hp": 1,
+      "endpoint_display_hp": 23,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 1,
+          "curr": 432,
+          "tiles": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 2,
+          "curr": 608,
+          "tiles": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 3,
+          "curr": 784,
+          "tiles": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        }
+      ]
+    },
+    {
+      "case": "prepared-self-actor0-sub0-profile4",
+      "old_hp": 1,
+      "raw_delta": -32,
+      "native_bar_callback_count_including_minus_one_ack": 33,
+      "first_display_hp": 2,
+      "endpoint_display_hp": 33,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 2,
+          "curr": 2,
+          "tiles": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 3,
+          "curr": 3,
+          "tiles": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 4,
+          "curr": 4,
+          "tiles": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        }
+      ]
+    },
+    {
+      "case": "prepared-self-actor0-sub0-profile5",
+      "old_hp": 1,
+      "raw_delta": -476,
+      "native_bar_callback_count_including_minus_one_ack": 477,
+      "first_display_hp": 2,
+      "endpoint_display_hp": 477,
+      "final_value_callback_still_busy": true,
+      "following_minus_one_callback_clears_exec": true,
+      "native_q8_or_hp_steps": [
+        {
+          "display_hp": 2,
+          "curr": 2,
+          "tiles": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 3,
+          "curr": 3,
+          "tiles": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        },
+        {
+          "display_hp": 4,
+          "curr": 4,
+          "tiles": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "exec": 1
+        }
+      ]
+    }
+  ],
+  "next_repo_red_test_inputs": [
+    "Actual eager/deferred selected MorningSun weather heal, old34/max148/raw98 through real MovieController (both roles)",
+    "Real substitute healing: at movie-script inactive/state3 special-active boundary, HP/bar not committed and controller still busy",
+    "Raw -98 with old147/max148 final148: preserve packet raw amount and endpoint-plus-one native bar acknowledgement",
+    "Native max33 Q8 fractional branch and max48 integer boundary, compare each bar callback rather than invented durations",
+    "After actual bar ack update: battle/party still old; next command/controller cycle commits HP; no extra fixed whole-frame wait",
+    "Called and Snatch heal use original caller PP slot once and actual healing owner; existing eager/deferred/Encore history controls retained"
+  ],
+  "limits": [
+    "All full original function bodies are literal and individually hashed, with host-compatible global storage and forward prototypes.",
+    "Full original Pokemon GetMonData3/SetMonData HP path executes, not a simulated party-HP rule. Full original bar arithmetic and graphical tile selection execute; actual VRAM copies are captured host leaves.",
+    "Original CallCallbacks/BattleMainCB1/RunBattleScriptCommands/BattleMainCB2 execute in scheduler trace. CB2 engine leaves are no-ops; sound/movie/special/text completion events are externally admitted and individually labelled. No animation/special/text duration or full original CB2 engine implementation is claimed.",
+    "Prepared legal healing command snapshots start after actual eligibility/PP/amount/target computation. This harness does not claim the full prior action ran. Behind-substitute snapshots include native STATUS2_SUBSTITUTE and nonzero substituteHP.",
+    "Original packet emitters and nonlink PrepareBufferDataTransfer execute. WEATHER_HAS_EFFECT2 is a fixed true host leaf in movie packet emission only; this is not a new weather-ability oracle.",
+    "Only normal local battle controller command paths execute. Link, Oak first-battle, instant-drop sentinel, animations-disabled, missing/full HP eligibility and non-HP Pokemon boxed data are outside this harness. Uncovered boxed/link leaves assert.",
+    "Native command invocation trace and callback-cycle trace are distinct. Bar endpoint may be visible before its next -1 callback acknowledges; native datahp executes on the next CB1 and actual SetMonData can acknowledge within that same CB1.",
+    "Host dispatch tables contain only the four native command handlers under test, indexed by original controller enums. Original RunCommand dispatch and completion functions execute.",
+    "Compiler GNU C host behavior is used for original void-pointer increment and signed packet assembly. Fixed-width native integer types are preserved; no binary GBA ABI/absolute-address or encrypted-save claims."
+  ]
+}

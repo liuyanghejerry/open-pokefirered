@@ -2786,6 +2786,7 @@ pub enum Step {
     /// Hold the attacker before its contact reaction is presented.
     HoldHp { enemy: bool, hp: u16 },
     ArmSingleDamage(Box<SinglePreparedDamage>),
+    ArmSingleMoveHeal(Box<move_heal::MoveHeal>),
     ApplySinglePostHit,
     FinishSubstituteMove(Box<SinglePreparedDamage>),
     ArmSubstituteCost {player:bool,start:u16,cost:u16},
@@ -4074,6 +4075,8 @@ pub struct Battle {
     wrap_residual_caption:Option<Vec<String>>,
     single_shed_skin:Option<SingleShedSkin>,
     single_endturn_heal:Option<SingleEndTurnHeal>,
+    single_move_heal:Option<move_heal::MoveHeal>,
+    move_heal_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
     live_endturn_execution:bool,
     faint_hidden:[bool;2],
     substitute_picture:[Option<bool>;2],
@@ -4668,6 +4671,8 @@ impl Battle {
             wrap_residual_caption:None,
             single_shed_skin:None,
             single_endturn_heal:None,
+            single_move_heal:None,
+            move_heal_main_tail:None,
             live_endturn_execution:false,
             faint_hidden:[false;2],
             substitute_picture:[None;2],
@@ -5950,6 +5955,7 @@ impl Battle {
         }
 
         if self.move_learn.is_some() {return;}
+        if self.tick_move_heal() {return;}
         // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
         self.steel_type_id = pokedex.type_id("TYPE_STEEL").unwrap_or(255);
         self.flying_type_id = pokedex.type_id("TYPE_FLYING").unwrap_or(255);
@@ -8127,6 +8133,14 @@ impl Battle {
                 self.script_pos += 1;
                 self.apply_step_text();
                 return;
+            }
+            Step::ArmSingleMoveHeal(prepared)=> {
+                self.single_move_heal=Some((**prepared).clone());
+                self.strike=None;self.pending_hit=None;self.hit_anim=None;self.dash_anim=None;
+                self.pending_anim=None;
+                let target=usize::from(!prepared.target);
+                self.strike_hp_target[target]=None;self.hp_hold_recoil[target]=false;
+                self.hp_show[target]=None;self.strike_show_side=None;
             }
             Step::ArmSingleDamage(prepared)=> {
                 let side=usize::from(prepared.attacker_is_player);
@@ -12671,6 +12685,7 @@ impl Battle {
             "faint":self.single_faint.as_ref().map(|f|serde_json::json!({"enemy":f.enemy,"phase":f.phase,"pause":f.pause,"converted":f.visual.converted,"offset":f.visual.offset,
                 "swap":f.swap.as_deref().map(|a|serde_json::json!({"frame":a.frame,"offsets":[a.drawn_battler_offset(0),a.drawn_battler_offset(1)]}))}))});
         if let Some(p)=&self.single_endturn_heal {state["heal"]=serde_json::json!({"player":p.player,"start":p.start,"target":p.target,"kind":p.kind,"phase":p.phase,"wait":p.wait});}
+        if let Some(p)=self.move_heal_projection() {state["heal"]=p;}
         if let Some(p)=&self.single_shed_skin {state["shed_skin"]=serde_json::json!({"player":p.player,"phase":p.phase,"wait":p.wait,"old_status":format!("{:?}",p.old_status)});}
         if let Some(p)=&self.single_future_attack {state["future_attack"]=serde_json::json!({"player":!p.shot.attacker_is_player,"phase":p.phase,"wait":p.wait,"start":p.start,"sub_start":p.sub_start,"damage":p.damage,"survival":p.survival,"blink_count":p.blink_count,"blink_hidden":p.blink_hidden,"healthbox_y":self.future_healthbox_y(!p.shot.attacker_is_player)});}
         if let Some(p)=&self.single_residual {state["residual"]=serde_json::json!({"player":p.player,"start":p.start,"damage":p.damage,"phase":p.phase,"wait":p.wait});if p.kind>0 {state["residual"]["kind"]=serde_json::json!(p.kind);}}
@@ -12967,6 +12982,7 @@ impl Battle {
     }
 
     fn healthbox_status(&self,player:bool)->StatusCondition {
+        if let Some(p)=&self.single_move_heal {if p.actor==player&&p.move_name=="REST" {return p.visible_status;}}
         if let Some(p)=self.single_shed_skin.filter(|p|p.player==player && p.phase<3) {return p.old_status;}
         if self.pending_defrost_icon==Some(player) {StatusCondition::Freeze}
         else if player {self.player_status}else {self.enemy_status}
@@ -15914,7 +15930,7 @@ for is_player in [true, false] {
     fn message_waits_for_a(&self) -> bool {
         if self.pokedude.is_some() {return false;}
         if self.single_future_attack.as_ref().is_some_and(|p|matches!(p.phase,7|12)) {return self.message_typed();}
-        if self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
+        if self.single_move_heal.is_some() || self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
         if let Some(page) = &self.move_selection_page { return page.printer.waiting(); }
         if let Some(page) = &self.learn_page { return page.waiting(); }
         if matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_))) {
@@ -18618,6 +18634,10 @@ mod encore_execution_native_tests;
 #[cfg(test)]
 #[path = "battle/healing_prefix_tests.rs"]
 mod healing_prefix_native_tests;
+
+#[cfg(test)]
+#[path = "battle/move_heal_tests.rs"]
+mod move_heal_live_tests;
 
 impl BattleBag {
     pub fn new() -> Self {
@@ -51875,6 +51895,10 @@ fn dispatch_effect(
             2 => (20*u32::from(max_hp)/30) as u16,
             _ => max_hp/4,
         }.max(1);
+        if b.live_strike_execution {
+            let prepared=move_heal::MoveHeal::new(b,context,frac,None,0);
+            steps.push(Step::ArmSingleMoveHeal(Box::new(prepared)));return;
+        }
         let healed = frac.min(max_hp.saturating_sub(hp));
         if attacker_is_player {
             b.player.hp = hp + healed;
@@ -51917,6 +51941,11 @@ fn dispatch_effect(
             return;
         }
         let h = (max_hp / 2).max(1);
+        if b.live_strike_execution {
+            context.target=usize::from(!attacker_is_player);
+            let prepared=move_heal::MoveHeal::new(b,context,h,None,0);
+            steps.push(Step::ArmSingleMoveHeal(Box::new(prepared)));return;
+        }
         if attacker_is_player {
             b.player.hp = (b.player.hp + h).min(b.player.max_hp);
         } else {
@@ -53184,6 +53213,12 @@ fn dispatch_effect(
             }
         } else {
             let heal = (max_hp / (1 << (3 - *count))).max(1);
+            if b.live_strike_execution {
+                let turn=u32::from(*count);*count=0;
+                context.target=usize::from(!attacker_is_player);
+                let prepared=move_heal::MoveHeal::new(b,context,heal,None,turn);
+                steps.push(Step::ArmSingleMoveHeal(Box::new(prepared)));return;
+            }
             *hp += heal.min(max_hp.saturating_sub(*hp));
             *count = 0;
             push_attack!(b, steps, Step::Attack {
@@ -53641,12 +53676,19 @@ fn dispatch_effect(
             steps.push(full_hp_line(b, attacker_is_player));
             return;
         }
+        if b.live_strike_execution {
+            let status=if attacker_is_player {b.player_status}else {b.enemy_status};
+            let prepared=move_heal::MoveHeal::new(b,context,max_hp,Some(!matches!(status,StatusCondition::None|StatusCondition::Sleep(_))),0);
+            steps.push(Step::ArmSingleMoveHeal(Box::new(prepared)));return;
+        }
         if attacker_is_player {
             b.player.hp = b.player.max_hp;
             b.player_status = StatusCondition::Sleep(3);
+            b.player_toxic_turns=0;
         } else {
             b.enemy.hp = b.enemy.max_hp;
             b.enemy_status = StatusCondition::Sleep(3);
+            b.enemy_toxic_turns=0;
         }
         push_attack!(b, steps, Step::Attack {
             attacker_is_player,
@@ -56536,6 +56578,17 @@ fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepared:&mut Sing
                 else { b.player_took_special = dealt; }
             }
     }
+    // Cmd_datahpupdate emits REQUEST_HP_BATTLE after the final survival
+    // clamp. Its controller writes the permanent party HP in this same CB1;
+    // the next healthbarupdate must read that wounded row, including after
+    // Transform. A substitute hit emits no party HP packet.
+    if prepared.before_sub==0 {
+        if prepared.attacker_is_player {
+            if let Some(mon)=&mut b.enemy_transform_original {mon.hp=b.enemy.hp;}
+        }else {
+            b.party[0].hp=b.player.hp;
+        }
+    }
     prepared.data_committed=true;
 }
 
@@ -58296,6 +58349,9 @@ mod early_status_pp_original;
 
 #[path="battle_action.rs"]
 mod native_action;
+
+#[path = "battle/move_heal.rs"]
+mod move_heal;
 #[cfg(test)]
 #[path="../../../../assets/recreation-battle-pp/drafts/sleep-talk-dispatch-next-002/actual_tests.rs"]
 mod called_action_original_tests;
