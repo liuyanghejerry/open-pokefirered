@@ -76,7 +76,7 @@ fn followup_prior_move_is_unavailable_after_the_faster_targets_sleeping_move_end
     }
 }
 #[test]
-fn followup_replay_preserves_its_holders_own_setup_move_end_eager_and_live(){
+fn followup_replay_records_the_current_attackers_move_end_eager_and_live(){
     let d=Pokedex::shared();let c=TypeChart::load();
     for (setup,stolen) in [("SNATCH","REST"),("MAGIC_COAT","GROWL")] {for live in [false,true] {
         let mut b=board(setup,true);b.player.speed=999;b.enemy.speed=1;b.player.hp=250;b.enemy.moves=vec![(stolen.into(),if stolen=="REST"{10}else{40})];b.player_last_move=Some("TACKLE".into());
@@ -85,7 +85,10 @@ fn followup_replay_preserves_its_holders_own_setup_move_end_eager_and_live(){
             for _ in 0..16000 {if matches!(b.phase,BattlePhase::Menu){break;}b.update(d,&c,&InputState::new());}
             assert!(matches!(b.phase,BattlePhase::Menu));
         }
-        assert_eq!(b.player_last_move.as_deref(),Some(setup),"own setup wrote LastMove; replay cannot replace it with stolen current move");
+        // pret/pokefirered 037335f4, Cmd_moveend:4235-4258:
+        // Magic Coat keeps the current coater; self-target REST's
+        // Cmd_snatchsetbattlers:9427-9439 leaves both ids on its thief.
+        assert_eq!(b.player_last_move.as_deref(),Some(stolen),"the replay's current attacker owns LastMoves after the native swap stage");
         assert_eq!(b.enemy.moves[0].1,if stolen=="REST"{9}else{39});
         if stolen=="REST" {assert_eq!(b.player.hp,500);}else{assert_eq!(b.enemy_stages.attack,-1);}
     }}
