@@ -1,0 +1,162 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "additional_literal_sources": [
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "sAccuracyStageRatios",
+      "sha256": "7603d43313d5fa3ea51290344ff0879c7d0ad580e31a88b8c2648dd427e57ff7"
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "PrepareStringBattle",
+      "line": 232,
+      "sha256": "880f289a2e9711f6d01ffa9a345e39bc9173fa587c4d0572e3daafd17a4e1ddf"
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "MarkBattlerForControllerExec",
+      "line": 185,
+      "sha256": "22d644d0c2f2e2b54398a8d0f3b139c2a0b586b197bd789d464d3c2e04427140"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "TrySetDestinyBondToHappen",
+      "line": 7910,
+      "sha256": "685d8621f846b3c1eab313d00118ea8ef5cde1a830c7fa1eb6e787cc95b0f574"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "CheckWonderGuardAndLevitate",
+      "line": 1345,
+      "sha256": "29124ca4e7aca5eeaf5ebd0f52c39efbcc904e2d09a94b11736fc73bed3fa60e"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "JumpIfMoveFailed",
+      "line": 913,
+      "sha256": "4cf438df0de3abdb9191ee125847b7c4b91afb3799403ea51b6de97ae7bddb42"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "JumpIfMoveAffectedByProtect",
+      "line": 945,
+      "sha256": "c9c221d510aeab2fb3d303a0717652237d8f4884091ec2cbc4889567356a6f92"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "AccuracyCalcHelper",
+      "line": 958,
+      "sha256": "a2d8c21c6f96e3c3b77f577b9844286d14bc751b98610e0aa23e910d12617f0b"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_accuracycheck",
+      "line": 1003,
+      "sha256": "2499108c3cf0300ae4753bc1201091a1968b2bdc875d793e41e9dd04738b0071"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_attackstring",
+      "line": 1108,
+      "sha256": "46ee440f851477e55f1f092e38a9e0ff64e39addaf0499b7cf8c23dd343cd3e1"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_ppreduce",
+      "line": 1122,
+      "sha256": "25386ce320470506ca722624c45d5a2e033a5b215e7cad62e0714caaf8b3f7bb"
+    }
+  ],
+  "additional_original_macros": [
+    "B_SIDE_PLAYER",
+    "TRUE",
+    "FALSE",
+    "DEFENDER_IS_PROTECTED",
+    "FLAG_PROTECT_AFFECTED",
+    "BATTLE_TYPE_FIRST_BATTLE",
+    "BATTLE_TYPE_POKEDUDE",
+    "NO_ACC_CALC",
+    "NO_ACC_CALC_CHECK_LOCK_ON",
+    "ACC_CURR_MOVE",
+    "STATUS3_ALWAYS_HITS",
+    "STATUS3_ON_AIR",
+    "STATUS3_UNDERGROUND",
+    "STATUS3_UNDERWATER",
+    "HITMARKER_IGNORE_ON_AIR",
+    "HITMARKER_IGNORE_UNDERGROUND",
+    "HITMARKER_IGNORE_UNDERWATER",
+    "STAT_ACC",
+    "STAT_EVASION",
+    "MIN_STAT_STAGE",
+    "MAX_STAT_STAGE",
+    "DEFAULT_STAT_STAGE",
+    "WEATHER_HAS_EFFECT",
+    "ABILITYEFFECT_CHECK_ON_FIELD",
+    "ABILITYEFFECT_ABSORBING",
+    "IS_TYPE_PHYSICAL",
+    "ITEM_ENIGMA_BERRY",
+    "ITEM_NONE",
+    "HOLD_EFFECT_EVASION_UP",
+    "HOLD_EFFECT_NONE",
+    "BATTLE_TYPE_DOUBLE",
+    "MOVE_TARGET_BOTH",
+    "MOVE_TARGET_FOES_AND_ALLY",
+    "MOVE_TARGET_OPPONENTS_FIELD",
+    "B_MSG_AVOIDED_ATK",
+    "B_MSG_MISSED",
+    "B_MSG_PROTECTED",
+    "STATUS2_DESTINY_BOND",
+    "HITMARKER_GRUDGE",
+    "HITMARKER_DESTINYBOND",
+    "HITMARKER_NO_ATTACKSTRING",
+    "HITMARKER_ATTACKSTRING_PRINTED",
+    "HITMARKER_NO_PPDEDUCT",
+    "MSG_DISPLAY",
+    "ABILITYEFFECT_COUNT_ON_FIELD",
+    "ABILITYEFFECT_COUNT_OTHER_SIDE",
+    "MOVE_IS_PERMANENT",
+    "STATUS2_TRANSFORMED",
+    "BATTLE_TYPE_LINK",
+    "MAX_BATTLERS_COUNT",
+    "STRINGID_USEDMOVE"
+  ],
+  "base_source_sha256": "155a3fa3488cb4a6c27082062a7a5711bebdf6cc76b2f3d297676a683f9b23d4",
+  "base_literal_sources": [
+    {
+      "file": "src/battle_main.c",
+      "symbol": "gTypeEffectiveness",
+      "line": 312,
+      "sha256": "473670c16979d9df6a2ccd1e17a28b21e055d3b8e8c33dfc10e71ed8ba084623"
+    },
+    {
+      "file": "src/random.c",
+      "symbol": "Random",
+      "line": 9,
+      "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_presentdamagecalculation",
+      "line": 8238,
+      "sha256": "add054c1f500e00bee381e10377b56913690f73f671051ce5d7c44570e81c2ad"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "AttacksThisTurn",
+      "line": 7846,
+      "sha256": "8a660762d61b66421916a44d904ca96c672c85019a2fc424700838ba91a19b12"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "ModulateDmgByType",
+      "line": 1240,
+      "sha256": "20db473e8141feed1360e9e856bd8433db39aa9446b19b872aba273c3bbd7d3d"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_typecalc",
+      "line": 1274,
+      "sha256": "669f91a1dd0748c64876eb937b73034bc89b18d5ceed0b77c816edbf291e53dd"
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_sources": [
+    {
+      "file": "include/sprite.h",
+      "symbol": "AnimCmd",
+      "line": 48,
+      "sha256": "7841ed3800a0c2de2964fa5748a093b5789b58430d321b1f41d1d2fed2d043c2"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "gSineTable",
+      "line": 4,
+      "sha256": "39f6d01be96491bb5713dcc2a658d3911af518aa65a9578f90f1dc091031e18a"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "sFallingBagAnimCmds",
+      "line": 751,
+      "sha256": "c8b099ec55032ff7157a343a0ebd9c43f295f2e1a687fb9a14b8cb5c19ddbf4c"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "sPresentHealParticleAnimCmds",
+      "line": 809,
+      "sha256": "8b2ea1f031b637dadfb8b0a5c0dd58e7b2d7afd32348418ec430f87370d5b0a2"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "sHealingBlueStarAnimCmds",
+      "line": 1851,
+      "sha256": "a07e6ab8a5c23fb02db05e1e72b54562277b82e25760762ba6d05a8efcf1c0c3"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "sExplosionAnimCmds",
+      "line": 631,
+      "sha256": "e9b98254596ef9d289f29940cf1bc92ab8bcafc77b016c4ead6d6be3c1fd2c5f"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "Sin",
+      "line": 514,
+      "sha256": "fb98f14cb85ecea4fd9d6e3ada5192834fbfb8f5864c3c6cca2792b561d1f853"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "SetAnimSpriteInitialXOffset",
+      "line": 735,
+      "sha256": "fcef91ebfd66103b8d9f4f5ac01cd7f4df63af5d1122c61377540640d59d3caf"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitSpritePosToAnimTarget",
+      "line": 792,
+      "sha256": "3c78faf0d0483bb2bb46819938108c855ef2db09139b56b1b8c0da1bedf13bf7"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitSpritePosToAnimAttacker",
+      "line": 805,
+      "sha256": "c55a7c55083660f335f0e4997c2a2e14e8412e55c1fea3f2cbfd810aaf4bf857"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "AnimSpriteOnMonPos",
+      "line": 1409,
+      "sha256": "3637d97c2ed51bda42f1ee080055daa178a9ce06865dbc9639bb66a06d7872a5"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnim",
+      "line": 905,
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnim",
+      "line": 939,
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_frame",
+      "line": 964,
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_end",
+      "line": 990,
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_jump",
+      "line": 996,
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_loop",
+      "line": 1024,
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnimLoop",
+      "line": 1032,
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnimLoop",
+      "line": 1039,
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "JumpToTopOfAnimLoop",
+      "line": 1046,
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "DecrementAnimDelayCounter",
+      "line": 1279,
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "InitItemBagData",
+      "line": 3009,
+      "sha256": "54bd400c9671d3c1fa4e528803b7b9c0e3717b984c7c09e9ce86c0f680cdd27b"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "MoveAlongLinearPath",
+      "line": 3019,
+      "sha256": "35b4d709c56c5cb7a7475a4157c12e0d905005df755353c8e2c36cf60671fe31"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "AnimItemSteal_Step2",
+      "line": 3050,
+      "sha256": "c1bd659f168e39654ba4b69bd85a1e53874d8e0f8ea79057357cf5bc86c1cacf"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "AnimItemSteal_Step1",
+      "line": 3060,
+      "sha256": "b709c1b9fd45931eada401212fdace2f558d01323312b4afc6861d4cb1b628a5"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "AnimPresent",
+      "line": 3078,
+      "sha256": "2a120b7ceeb6e701c073e64cd5fc23e0dd5b36a6644c0c8390b119cd7d17e431"
+    },
+    {
+      "file": "src/battle_anim_effects_1.c",
+      "symbol": "AnimPresentHealParticle",
+      "line": 3158,
+      "sha256": "7bb58d359fdd3d4d662809c0c14f191849e0457ffc75dde6cb1855bd6da22a98"
+    },
+    {
+      "file": "src/battle_anim_effects_3.c",
+      "symbol": "AnimTask_IsHealingMove",
+      "line": 1514,
+      "sha256": "00e8c572beacfe5cb5b86445223b5ee3e1ab699506eeea0ef892aff520caec2d"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "rows": 3834,
+  "executed": [
+    "Literal AnimTask_IsHealingMove with signed extrema/negative/zero/positive and immediate task destruction",
+    "Literal AnimPresent, InitItemBagData, MoveAlongLinearPath, Step1/Step2 and native Sin/gSineTable, every callback to destroy across 12 distinct attacker/target pairs",
+    "Literal AnimPresentHealParticle and full native BeginAnim/ContinueAnim/AnimCmds image owner for nine offsets across 12 pairs",
+    "Literal AnimSpriteOnMonPos and native Explosion/HealingBlueStar image tables to destroy across 12 pairs",
+    "Original X-offset and InitSpritePosToAnimAttacker/Target functions"
+  ],
+  "host_leaves": [
+    "Battler coordinates/Coord2 and side are admitted test inputs: P0(40,80,40,88), E0(200,40,200,40), P1(72,88,72,96), E1(168,48,168,48); species and Contest geometry not executed",
+    "Destroy functions record inUse/task-counter effects only; no real hardware allocator",
+    "StartSpriteAffineAnim records the actual native callback restart request; affine interpolation and matrix allocation not executed",
+    "Sheet-flip/copy leaves validate no flips/non-sheet requests in finite native tables"
+  ],
+  "not_executed": [
+    "Full animation bytecode VM, SFX playback/sequencing, accuracy/canceller/PP/typecalc/damage calculation, battle controllers, complete Present battle action",
+    "Native affine interpolation and OAM/VRAM rendering"
+  ],
+  "trace_sha256": "63f15f3996e81439378a6b153e13e6a6ab17c717e55480508429999d8f4ae254",
+  "files": {
+    "present-animation.original.c": "bac92d84bef447de864b4d42f2568701b07410401ea5090e44a7817531accac9",
+    "trace.jsonl": "63f15f3996e81439378a6b153e13e6a6ab17c717e55480508429999d8f4ae254",
+    "functions.json": "b0743d5a2bd4571e75f53dcc905b2989d035282040826c09c06b9e2e80682607",
+    "original-script-entries.s": "958f50e7063cadd838509d7eecfa4dffc15841c8412b7face6608aeef1b61303"
+  }
+}

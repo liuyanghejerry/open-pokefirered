@@ -1,0 +1,55 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "89d138fe7f932d855a1ded60f2dad14ccfbe8c901b44b07478e2c046bbf36480",
+  "trace_sha256": "698e6608f0f854ab5100f7fb1adcf25d755b10bacb05aca0d9d6edc22726677e",
+  "rows": 6672,
+  "cases": 980,
+  "scope": "Admitted completed-canceller Present command entry through complete original accuracy, used string, physical PP, typecalc and chooser commands; not a full battle-script VM/action/turn.",
+  "executed": [
+    "15 complete original functions: Random, Cmd_presentdamagecalculation, AttacksThisTurn, ModulateDmgByType, Cmd_typecalc, PrepareStringBattle, MarkBattlerForControllerExec, TrySetDestinyBondToHappen, CheckWonderGuardAndLevitate, JumpIfMoveFailed, JumpIfMoveAffectedByProtect, AccuracyCalcHelper, Cmd_accuracycheck, Cmd_attackstring, Cmd_ppreduce.",
+    "Complete original 336-byte gTypeEffectiveness and 13-entry sAccuracyStageRatios tables.",
+    "Native command order explicitly dispatched from EffectPresent and PrintMoveMissed source labels; each complete command updates its own script pointer. Accuracy failure excludes typecalc and chooser.",
+    "Seven threshold bytes, both actual attacker/opposing target ids, wounded/full HP, seven Normal/Ghost/WonderGuard/Foresight/Rock profiles, ordinary-hit/LockOn/ordinary-roll-miss/Protect/on-air gates.",
+    "Native used-string sets the real shared exec bit via complete PrepareStringBattle/MarkBattlerForControllerExec. A real ppreduce invocation while printer busy returns without spending PP.",
+    "Native PP command bills physical slot3 while earlier same-name slot0 remains9; the packet output leaf records REQUEST_PPMOVE4_BATTLE12 and its native PP byte. Eight extra cases cover Pressure decrement2 and PP1 saturation on heal/fullHP outcomes."
+  ],
+  "admitted_inputs": [
+    "Completed attackcanceler/selected-action entry: current move Present, explicit actor/opponent target, slot3. No action selection, chosen/current rewrite, mobility gate or obedience algorithm runs.",
+    "HP34/max148 or full148; attack string not previously printed; distinctive dynamicPower777 and damage17 at command entry. Those diagnostic registers are not a claimed natural prior move output.",
+    "Host engine events explicitly clear exec after used-string and PP output; no controller duration or completion is synthesized as native execution.",
+    "Slim host global records expose native functions semantic fields; their storage is not a full physical EWRAM/IWRAM ABI.",
+    "Sound/body/bars/permanent party packets and all movie work are outside this prefix; only command output ids/PP bytes and shared exec flags are captured."
+  ],
+  "leaf_adapters": {
+    "AbilityBattleEffects": "Only Normal Present non-absorbing ABSORBING query returns0; CHECK_ON_FIELD admits no CloudNine/AirLock on the two live battlers and preserves the original global LastUsedAbility query side effect. Other modes abort. Complete native AbilityBattleEffects is not executed.",
+    "ItemId_GetHoldEffect/Param": "Only ITEM_NONE accepted, yields NONE/0; no held-item table runs.",
+    "BtlCtrl_OakOldMan_TestState2Flag": "Unreachable, aborts; battle flags0 excludes all tutorial/first-battle branches.",
+    "GetBattlerSide": "Native position-side mask against fixed positions0/1, represented as a minimal host leaf.",
+    "BtlController_EmitPrintString": "Captures native string id/active battler; full print-packet serialization and text renderer not run.",
+    "BtlController_EmitSetMonData": "Captures native one-byte PP request/value; full packet serialization and actual permanent party write not run.",
+    "RecordAbilityBattle": "Captures native calls/count; full battle-history storage not run.",
+    "T1_READ_PTR": "Mapped to a distinct miss-script host array, not an absolute ROM pointer; native command branches still choose that pointer."
+  },
+  "unexecuted": [
+    "Battle-script opcode dispatch/Main/IRQ/controller callbacks are not executed by this direct prefix driver. Source command ordering is explicit and all controller completions are admitted.",
+    "Only healing/damage/fullHP branch choice is executed. Damage calc, critcalc, random damage adjustment, FocusBand, all later effect/MoveEnd and native movie/bar/data/text remain out of scope.",
+    "No Metronome chooser/GetMoveTarget/CalledMove handoff runs in this new fixture; existing independent call fixtures and actual Rust called-action tests cover those separately."
+  ],
+  "findings": [
+    "Ordinary hit consumes one accuracy Random then one Present low-byte Random; lock-on consumes only the Present Random; ordinary miss consumes only accuracy; Protect and on-air miss consume neither.",
+    "On-air+WonderGuard retains MISS_TYPE0 and no DOESNT_AFFECT bit, unlike ordinary accuracy RNG failure which actually calls CheckWonderGuardAndLevitate and chooses MISS_TYPE3 for WG (or adds Ghost8).",
+    "Ghost heal clears only DOESNT_AFFECT8; Ghost+WG9 becomesMISSED1; Rock4 remains4; Rock+WG5 remains5.",
+    "Used-string controller acknowledgement and PP command are separate events. PP cannot run while printing and preserves the selected physical owner."
+  ],
+  "reproduction_files": [
+    "present-prefix.original.c",
+    "trace.jsonl",
+    "functions.json",
+    "provenance.json",
+    "reproduce.py"
+  ],
+  "extraction_only": [
+    "extract.py",
+    "host-driver.c"
+  ]
+}

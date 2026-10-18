@@ -1,0 +1,19 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "derivation": "Unmodified complete frozen present-damage-native-corrected-002 C translation unit, original main renamed and not executed. Only one new admitted arithmetic call executed.",
+  "calculate_base_damage_body_sha256": "bf20a4481918bd14924a689a6fe11c42b7c4cb3dd7e77d46c7333268f6a7a4c1",
+  "rows": 1,
+  "expected_base_before_critical_type_random": 100701,
+  "scope": "Complete literal CalculateBaseDamage with supplied level100/Atk999/Def1, neutral stages, NORMAL power120, crit1 (no critical multiplier), no Reflect/status/abilities/items/badges. The raw stat pair is a diagnostic native integer input, not proof of a naturally attainable Delibird stat line.",
+  "not_executed": [
+    "Accuracy/Present chooser/crit Random/typecalc/STAB/spread Random",
+    "Attackanimation controller packet serialization, shared HP ABI, full live turn",
+    "Frozen original_main 15272-case driver is compiled but never called"
+  ],
+  "packet_implication": "For a later 100-percent spread/no-STAB matchup, signed native gBattleMoveDamage remains100701. A u16 cap would65535. Runtime packet regression must independently select the real action and assert that integer; this C trace alone is arithmetic evidence.",
+  "files": {
+    "present-damage.original.c": "409b6bd250f58bddcb80302136729bacde536312a73c2518aceeb4d94a5e6e3e",
+    "high-packet-driver.c": "6a864130d4df23466f6ae881cbb128ba63f6303b0f3aefb407d9dd168bf40a0c",
+    "high-packet-trace.jsonl": "5d0918e4d4373471763ee7a6ecaea72dc547bc09880428f720b88c318950d460"
+  }
+}

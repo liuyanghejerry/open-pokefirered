@@ -1,0 +1,50 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "rows": 15272,
+  "trace_sha256": "6df79c8c5c4cd2d179baeb73f391a1e6886c6d53a4afd438e51f65b05c2174fb",
+  "executed": [
+    "Complete literal pokemon.c CalculateBaseDamage NORMAL Single branch",
+    "Complete literal ItemId_GetHoldEffect, ItemId_GetHoldEffectParam and SanitizeItemId reading all native JSON hold metadata projected by array slot",
+    "All 13x13 attack/defense stages, three raw stat profiles, both sides, three native Present powers, crit/no-crit, Reflect/no-Reflect",
+    "Native Huge/Pure Power, Hustle, Guts status1, Marvel Scale status1, Choice Band, Silk Scarf, Thick Club, Metal Powder, badge order, irrelevant special-item controls and combined modifiers",
+    "Diagnostic wide u16 raw stat modifier narrowing and signed32 stage values; zero override selects original Present move-table power1 control"
+  ],
+  "host_leaves": [
+    "BattlePokemon is a projection preserving every accessed field type; fixture stats/species/ability/items/statuses/stages are admitted arithmetic inputs, not natural prior turns",
+    "GetBattlerSide maps native player0/enemy1 IDs, FlagGet admits only three actual badge flags",
+    "No Link/e-Reader/double flags: gBattleTypeFlags0 in all executed rows",
+    "AbilityBattleEffects and CountAliveMonsInBattle are guarded unused leaves; every row asserts zero calls",
+    "Enigma dynamic override arrays default zero, no row uses Enigma; current app has no dynamic Enigma hold-effect owner",
+    "Compiler -fwrapv preserves ARM signed multiply behavior; zero-divisor/INT_MIN division is not admitted in this x86 C harness"
+  ],
+  "not_executed": [
+    "Cmd_damagecalc external critical/script/helping-hand multipliers",
+    "STAB/typecalc, spread Random, accuracy/canceller, PP, damage adjustment/controllers, animation, full Present turn",
+    "Special type, Explosion, multi-target/double and dynamic Enigma branches remain literal source only"
+  ],
+  "files": {
+    "present-damage.original.c": "409b6bd250f58bddcb80302136729bacde536312a73c2518aceeb4d94a5e6e3e",
+    "trace.jsonl": "6df79c8c5c4cd2d179baeb73f391a1e6886c6d53a4afd438e51f65b05c2174fb",
+    "functions.json": "481bc8e872790c5e0da2b6ab1e80d34c516c1fe20b09090c96d34f3a02b586a8"
+  },
+  "revision": "corrected-002",
+  "correction": {
+    "previous_external_module": "/home/jerry/develop/firered-recreation-validation-20261019/present-damage-native",
+    "previous_trace_sha256": "363f3088fffd777e3cb0d64025902e0e30281317669265ecc80763b4cce6844c",
+    "cause": "Old host omitted original MOVE_PRESENT table power=1 initialization, so zero override selected a zero-initialized diagnostic table entry. Those 8 dynamic-power observations were not native table evidence.",
+    "source": "src/data/battle_moves.h:2824-2836",
+    "move_record_sha256": "829ebdac59555d6b535e147c08aff0db0af199986da1eccb8a45553024097714",
+    "production_rule": "A zero powerOverride chooses native Present move-table power1; nonzero 40/80/120 overrides retain their supplied power.",
+    "changed_trace_lines_1_based": [
+      15265,
+      15266,
+      15267,
+      15268,
+      15269,
+      15270,
+      15271,
+      15272
+    ],
+    "changes": "Exactly 8 JSON fields dynamic_power0\u21921. All damage, crit, stages, modifier and other fields unchanged. The other 15,264 lines are byte-identical."
+  }
+}
