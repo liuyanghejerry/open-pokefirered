@@ -25741,10 +25741,6 @@ money: 3000,
     /// path stays the authority for them until that round.
     const MAP_SCRIPTS_HAND_WRITTEN: &'static [(&'static str, &'static str)] = &[
         (
-            "FourIsland",
-            "the rival-on-the-dock scene is hand-written; its script needs the rival walk-on port",
-        ),
-        (
             "SaffronCity_PokemonTrainerFanClub",
             "the first-fans scene is hand-written (fan counters, per-member poses)",
         ),
@@ -33329,24 +33325,9 @@ money: 3000,
         if gave {
             self.game_stats.increment("GAME_STAT_RECEIVED_RIBBONS");
             self.set_flag("FLAG_SYS_RIBBON_GET");
-            // M1074: the event islands' two tickets ride the first Hall of
-            // Fame entry — `post_battle_event_funcs.c:53-63`'s rev-0xA block
-            // ("The player has entered the Hall of Fame for the first time",
-            // inside the same `gaveAtLeastOneRibbon` branch).  In the mainline
-            // releases they were Mystery Gift distributions and FRLG carries
-            // no in-game source for them; the port has no Mystery Gift, and
-            // this is the ROM's own code for the hand-out (the flags it
-            // raises are the ROM's, so a save still reads them).  Moved here
-            // in M1074: the One Island Celio scene had been handing them over
-            // as a stand-in, which the data path now owns without them.
-            if self.bag.count("AURORA_TICKET") == 0 {
-                self.bag.add("AURORA_TICKET", 1);
-                self.set_flag("FLAG_ENABLE_SHIP_BIRTH_ISLAND");
-                self.set_flag("FLAG_RECEIVED_AURORA_TICKET");
-                self.bag.add("MYSTIC_TICKET", 1);
-                self.set_flag("FLAG_ENABLE_SHIP_NAVEL_ROCK");
-                self.set_flag("FLAG_RECEIVED_MYSTIC_TICKET");
-            }
+            // The BPRE revision-0 reference has no event-ticket handout here.
+            // post_battle_event_funcs.c's ticket distribution is guarded by
+            // REVISION >= 0xA, the later Switch release's separate behavior.
         }
         self.fan_club_game_clear();
         if !self.story_flags.iter().any(|f| f == "national_dex_ready") {
@@ -36273,26 +36254,6 @@ money: 3000,
         None
     }
 
-    /// Ticket-gated event routes (FRLG Mystery Gift simplified): the
-    /// Navel/Birth dock lanes only sail with the matching ticket aboard.
-    fn story_warp_refusal(&self, map_name: &str, tx: i32, ty: i32) -> Option<String> {
-        if map_name == "VermilionCity" && tx == 14 && ty == 34
-            && self.bag.count("MYSTIC_TICKET") == 0
-        {
-            return Some(
-                "The sailor shakes his head.\n\"The MYSTIC TICKET opens that boat!\"".into(),
-            );
-        }
-        if map_name == "VermilionCity" && tx == 13 && ty == 34
-            && self.bag.count("AURORA_TICKET") == 0
-        {
-            return Some(
-                "The sailor shakes his head.\n\"The AURORA TICKET opens that boat!\"".into(),
-            );
-        }
-        None
-    }
-
     /// Start a trainer battle by roster id (sight contact or A-press). The
     /// display name uses "<CLASS> <NAME>" (gym leaders show their name only,
     /// e.g. "BROCK").
@@ -38483,36 +38444,6 @@ money: 3000,
     /// square's north gate enters Lorelei's room directly.
     const STORY_WARPS: &[(&str, i32, i32, &str, i32, i32)] = &[
         ("IndigoPlateau_Exterior", 11, 1, "PokemonLeague_LoreleisRoom", 6, 12),
-        // The Seagallop ferry network has no map data (the reference keeps the
-        // ferry as a scripted event): bridge the docks directly.
-        //
-        // M1079's caveat: these rows are a **stand-in** for the crossings, and
-        // the crossings themselves have been the harbors' sailors' own
-        // `EventScript_ChooseDestFrom{Island,…}` menus + `DoSeagallopFerryScene`
-        // since M576 — an honest path exists and the m31 leg walks it (it talks
-        // to the sailor both hops, `/tmp/m1079/gates/leg`).  What the rows add
-        // is a *free* crossing: stepping on (3,3) in the One Island harbor or
-        // (15,3) in Two Island's sails you without the Tri Pass the sailors'
-        // menu is reached through (`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F
-        // >= 1`, VermilionCity/scripts.inc:68-74 — the same ticket the
-        // work order names).  Keeping them keeps the *legs* honest (they never
-        // touch these tiles) and the islands reachable for the user playing
-        // the port by hand; taking them out is a one-line change per row for
-        // whoever wants the crossing to be menu-only everywhere.
-        ("VermilionCity", 15, 34, "OneIsland_Harbor", 8, 3),
-        ("OneIsland_Harbor", 3, 3, "TwoIsland_Harbor", 8, 3),
-        ("TwoIsland_Harbor", 15, 3, "ThreeIsland_Harbor", 8, 3),
-        ("ThreeIsland_Harbor", 0, 3, "OneIsland_Harbor", 8, 3),
-        ("ThreeIsland_Harbor", 14, 3, "FourIsland_Harbor", 8, 3),
-        ("FourIsland_Harbor", 2, 3, "FiveIsland_Harbor", 8, 3),
-        ("FiveIsland_Harbor", 14, 3, "ThreeIsland_Harbor", 8, 3),
-        // Event-island routes (FRLG ticket boats from Vermilion; the
-        // sailor menu is simplified to three dock lanes — see
-        // story_warp_refusal for the ticket gates).
-        ("VermilionCity", 14, 34, "NavelRock_Harbor", 8, 3),
-        ("VermilionCity", 13, 34, "BirthIsland_Harbor", 8, 3),
-        ("NavelRock_Harbor", 0, 3, "VermilionCity", 14, 34),
-        ("BirthIsland_Harbor", 0, 3, "VermilionCity", 13, 34),
     ];
 
     const STORY_TRAINERS: &[(&str, i32, i32, &str, Direction, u8)] = &[
@@ -39088,7 +39019,6 @@ money: 3000,
             // (`EventScript_ResetAllMapFlags`, data/event_scripts.s:1038) the
             // scene's own `addobject` is the only thing that puts him on the
             // field, which is what the cartridge does.
-            "FourIsland" => &["FLAG_HIDE_FOUR_ISLAND_RIVAL"],
             _ => &[],
         }
     }
@@ -42099,16 +42029,11 @@ money: 3000,
             return;
         }
 
-        // Story bridges fire on the ARRIVAL tile too (walk-into ferry docks,
-        // league gate posts etc.).
+        // The remaining League bridge also fires on the arrival tile.
         if let Some((_, _, _, dest, dx, dy)) = Self::STORY_WARPS
             .iter()
             .find(|e| e.0 == self.map.name() && e.1 == x && e.2 == y)
         {
-            if let Some(msg) = self.story_warp_refusal(self.map.name(), x, y) {
-                self.notice = Some(msg);
-                return;
-            }
             let d = dest.to_string();
             self.enter_map(&d, *dx, *dy);
             return;
@@ -42314,10 +42239,6 @@ money: 3000,
                 .iter()
                 .find(|e| e.0 == self.map.name() && e.1 == fx && e.2 == fy)
             {
-                if let Some(msg) = self.story_warp_refusal(self.map.name(), fx, fy) {
-                    self.notice = Some(msg);
-                    return;
-                }
                 let d = dest.to_string();
                 self.enter_map(&d, *dx, *dy);
                 return;
@@ -81615,33 +81536,11 @@ mod tests {
         assert!(hatched.nickname.is_empty(), "the hatch restores the species name");
     }
 
-    /// Ticket routes (期4; M1074 moved the hand-out): the MYSTIC/AURORA
-    /// TICKET the Vermilion dock lanes want for Navel Rock / Birth Island come
-    /// from the **first Hall of Fame entry** — `post_battle_event_funcs.c:53-63`'s
-    /// rev-0xA block, which the mainline releases never had in-game (they were
-    /// Mystery Gift items) and which the port adopts because it has no Mystery
-    /// Gift.  Celio used to hand them over as the stand-in; his talk is his own
-    /// compiled scene now and holds no such gift, so the HOF carries it.
+    /// The original sailor requires both an event ticket and its enable flag.
+    /// These fixtures represent an already completed distribution; they do not
+    /// claim that the revision-0 Mystery Gift receiving flow is implemented.
     #[test]
     fn ticket_routes_to_event_islands() {
-        // No ticket: the sailors refuse on both event lanes.
-        let mut g = game_on("VermilionCity", 14, 33);
-        step(&mut g, GbButton::Down, STEP);
-        assert_eq!(g.map.name(), "VermilionCity", "mystic lane locked");
-        assert!(g.notice.as_deref().unwrap_or("").contains("MYSTIC"));
-        g.teleport(13, 33);
-        step(&mut g, GbButton::Down, STEP);
-        assert!(g.notice.as_deref().unwrap_or("").contains("AURORA"));
-        // The Hall of Fame entry's own band hands both over.
-        let mut g2 = game_on("PokemonLeague_HallOfFame", 6, 6);
-        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 0);
-        g2.enter_hall_of_fame();
-        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 1);
-        assert_eq!(g2.bag.count("AURORA_TICKET"), 1);
-        assert!(g2.has_flag("FLAG_RECEIVED_MYSTIC_TICKET"));
-        assert!(g2.has_flag("FLAG_RECEIVED_AURORA_TICKET"));
-        assert!(g2.has_flag("FLAG_ENABLE_SHIP_NAVEL_ROCK"));
-        assert!(g2.has_flag("FLAG_ENABLE_SHIP_BIRTH_ISLAND"));
         // Celio's own talk is the compiled scene and grants no tickets.
         let mut g2b = game_on("OneIsland_PokemonCenter_1F", 15, 7);
         press(&mut g2b, GbButton::Up); // face Celio (15,6)
@@ -81649,20 +81548,44 @@ mod tests {
         drive_scene(&mut g2b, 400);
         assert_eq!(g2b.bag.count("MYSTIC_TICKET"), 0);
         assert_eq!(g2b.bag.count("AURORA_TICKET"), 0);
-        // Ticketed lanes sail; the dock lane at the west end sails home.
-        let mut g3 = game_on("VermilionCity", 14, 33);
-        g3.bag.add("MYSTIC_TICKET", 1);
-        g3.bag.add("AURORA_TICKET", 1);
-        g3.teleport(14, 33);
-        step(&mut g3, GbButton::Down, STEP);
-        assert_eq!(g3.map.name(), "NavelRock_Harbor", "mystic lane sails");
-        for _ in 0..8 {
-            step(&mut g3, GbButton::Left, STEP);
+        for (ticket, enable, shown, label, harbor) in [
+            ("MYSTIC_TICKET", "FLAG_ENABLE_SHIP_NAVEL_ROCK", "FLAG_SHOWN_MYSTIC_TICKET", "NAVEL ROCK", "NavelRock_Harbor"),
+            ("AURORA_TICKET", "FLAG_ENABLE_SHIP_BIRTH_ISLAND", "FLAG_SHOWN_AURORA_TICKET", "BIRTH ISLAND", "BirthIsland_Harbor"),
+        ] {
+            for (has_ticket, enabled) in [(false, false), (false, true), (true, false), (true, true)] {
+                let mut g = game_on("VermilionCity", 24, 32);
+                g.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 3);
+                g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+                g.bag.add("RAINBOW_PASS", 1);
+                if has_ticket { g.bag.add(ticket, 1); }
+                if enabled { g.set_flag(enable); }
+                g.set_player_facing(Direction::Down);
+                field029_tap(&mut g, GbButton::A);
+                if !(has_ticket && enabled) {
+                    field029_drive_until(&mut g, "ineligible event route keeps ordinary Sevii list", |g|
+                        g.script_overlay_kind() == Some("seagallop"));
+                    assert!(!g.has_flag(shown), "{ticket}: item={has_ticket} flag={enabled}");
+                    assert!(g.multichoice.is_none());
+                    assert!(!g.seagallop_rows_for_test(0).iter().any(|row| row == label));
+                    field029_tap(&mut g, GbButton::B);
+                    field029_scene_done(&mut g, "cancel ordinary Sevii destination list");
+                    assert_eq!(g.map.name(), "VermilionCity");
+                    continue;
+                }
+                field029_multichoice(&mut g, "event ticket is shown to the physical sailor");
+                assert!(g.has_flag(shown));
+                assert_eq!(g.multichoice.as_ref().unwrap().rows(), ["SEVII ISLANDS", label, "EXIT"]);
+                field029_tap(&mut g, GbButton::Down);
+                field029_tap(&mut g, GbButton::A);
+                field029_drive_until(&mut g, "event voyage reaches its original harbor", |g|
+                    g.map.name() == harbor);
+                assert_eq!(g.actor.tile(), (8, 5));
+                field029_scene_done(&mut g, "event harbor releases the player");
+                ferry_test_sail_from_sailor(&mut g, "VERMILION", "VermilionCity");
+                assert_eq!(g.actor.tile(), (23, 32));
+                assert_eq!(g.bag.count(ticket), 1, "the original ticket is not consumed");
+            }
         }
-        assert_eq!(g3.map.name(), "VermilionCity", "sailed home");
-        g3.teleport(13, 33);
-        step(&mut g3, GbButton::Down, STEP);
-        assert_eq!(g3.map.name(), "BirthIsland_Harbor", "aurora lane sails");
     }
 
     /// M1074：一岛 PC 的初会戏改由数据接管。  这张图的整族 map script
@@ -83927,6 +83850,9 @@ mod tests {
     #[test]
     fn four_island_daycare_man_hands_over_the_egg() {
         let mut g = game_on("FourIsland", 16, 14);
+        // This counter visit follows the harbor's first-arrival rival scene.
+        g.vars.set("VAR_MAP_SCENE_FOUR_ISLAND", 1);
+        g.set_flag("FLAG_HIDE_FOUR_ISLAND_RIVAL");
         let mut a = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
         a.female = Some(true);
         let mut b = firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]);
@@ -92427,69 +92353,255 @@ mod tests {
         assert_eq!(g3.daycare.as_ref().unwrap().steps, 12);
     }
 
-    /// Seagallop ferry: Vermilion -> One Island -> Two -> Three (and back).
+    /// The original ferry is an interaction with the sailor, never a warp
+    /// hidden on an unrelated dock tile. These fixtures deliberately have
+    /// neither Celio's Tri Pass scene nor the postgame Rainbow Pass scene.
     #[test]
-    fn seagallop_island_network() {
-        let mut g = game_on("VermilionCity", 14, 34);
-        step(&mut g, GbButton::Right, STEP); // board at the west pier
-        assert_eq!(g.map.name(), "OneIsland_Harbor");
-        // Onto One Island.
-        g.teleport(8, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "OneIsland");
-        // Down to the PC door story: the harbor door (12,18) -> harbor.
-        // (12,18) is an `MB_SOUTH_ARROW_WARP`: the harbor door is entered
-        // walking south onto it.
-        g.teleport(12, 17);
-        step(&mut g, GbButton::Down, STEP);
-        assert_eq!(g.map.name(), "OneIsland_Harbor", "back at the dock");
-        // Ferry hop: face right at (2,3) -> (3,3).
-        g.teleport(2, 3);
-        step(&mut g, GbButton::Right, STEP);
-        assert_eq!(g.map.name(), "TwoIsland_Harbor");
-        g.teleport(8, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "TwoIsland");
-        // Onward to Three: Two Island's harbor door is at (10,8).
-        // (10,8) is the same south arrow: walk south onto it.
-        g.teleport(10, 7);
-        step(&mut g, GbButton::Down, STEP);
-        assert_eq!(g.map.name(), "TwoIsland_Harbor");
-        g.teleport(14, 3);
-        step(&mut g, GbButton::Right, STEP);
-        assert_eq!(g.map.name(), "ThreeIsland_Harbor");
-        g.teleport(8, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "ThreeIsland_Port");
-        g.teleport(11, 0);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "ThreeIsland");
+    fn ferry_unlicensed_dock_tiles_do_not_cross_to_sevii() {
+        for (map, x, y, direction) in [
+            ("VermilionCity", 14, 34, GbButton::Right),
+            ("VermilionCity", 14, 33, GbButton::Down),
+            ("VermilionCity", 13, 33, GbButton::Down),
+            ("OneIsland_Harbor", 2, 3, GbButton::Right),
+            ("TwoIsland_Harbor", 14, 3, GbButton::Right),
+            ("ThreeIsland_Harbor", 1, 3, GbButton::Left),
+            ("ThreeIsland_Harbor", 13, 3, GbButton::Right),
+            ("FourIsland_Harbor", 1, 3, GbButton::Right),
+            ("FiveIsland_Harbor", 13, 3, GbButton::Right),
+            ("NavelRock_Harbor", 1, 3, GbButton::Left),
+            ("BirthIsland_Harbor", 1, 3, GbButton::Left),
+        ] {
+            for licensed in [false, true] {
+                let mut g = game_on(map, x, y);
+                if licensed {
+                    g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+                    for item in ["TRI_PASS", "RAINBOW_PASS", "MYSTIC_TICKET", "AURORA_TICKET"] { g.bag.add(item, 1); }
+                    g.set_flag("FLAG_ENABLE_SHIP_NAVEL_ROCK");
+                    g.set_flag("FLAG_ENABLE_SHIP_BIRTH_ISLAND");
+                } else {
+                    assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"), 0);
+                    assert_eq!(g.bag.count("TRI_PASS"), 0);
+                    assert_eq!(g.bag.count("RAINBOW_PASS"), 0);
+                }
+                step(&mut g, direction, STEP);
+                assert_eq!(g.map.name(), map,
+                    "{map} ({x},{y}) must not bypass the sailor (licensed={licensed})");
+                assert!(g.script_overlay.is_none(), "walking does not launch a ferry");
+            }
+        }
     }
 
-    /// Ferry east: Three -> Four (Icefall Cave / Lorelei's house!) -> Five.
+    #[test]
+    fn ferry_native_vermilion_sailor_requires_celio_scene() {
+        let mut g = game_on("VermilionCity", 24, 32);
+        // The S.S. Anne has departed, but Celio has not handed over the pass.
+        g.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 3);
+        g.set_player_facing(Direction::Down);
+        field029_tap(&mut g, GbButton::A);
+        let said = field029_scene_done(&mut g, "unlicensed Vermilion sailor returns to field");
+        assert!(said.iter().any(|text| text.contains("ship set sail")), "{said:?}");
+        assert_eq!(g.map.name(), "VermilionCity");
+        assert!(g.multichoice.is_none() && g.script_overlay.is_none());
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"), 0);
+    }
+
+    /// The reference ROM is FireRed BPRE revision 0. The later Switch-only
+    /// REVISION >= 0xA ticket distribution is not part of its Hall of Fame.
+    #[test]
+    fn ferry_revision_zero_hall_of_fame_does_not_distribute_event_tickets() {
+        let mut g = game_on("PokemonLeague_HallOfFame", 6, 6);
+        g.enter_hall_of_fame();
+        assert!(g.has_flag("FLAG_SYS_GAME_CLEAR"));
+        assert!(g.party[0].champion_ribbon);
+        for item in ["MYSTIC_TICKET", "AURORA_TICKET"] {
+            assert_eq!(g.bag.count(item), 0, "revision 0 Hall of Fame does not give {item}");
+        }
+        for flag in ["FLAG_RECEIVED_MYSTIC_TICKET", "FLAG_RECEIVED_AURORA_TICKET",
+            "FLAG_ENABLE_SHIP_NAVEL_ROCK", "FLAG_ENABLE_SHIP_BIRTH_ISLAND"] {
+            assert!(!g.has_flag(flag), "revision 0 Hall of Fame does not set {flag}");
+        }
+    }
+
+    #[test]
+    fn ferry_native_tri_pass_sailor_round_trip() {
+        let mut g = game_on("VermilionCity", 24, 32);
+        g.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 3);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", 4);
+        g.bag.add("TRI_PASS", 1);
+        g.set_player_facing(Direction::Down);
+        field029_tap(&mut g, GbButton::A);
+        field029_multichoice(&mut g, "Vermilion physical sailor Tri Pass list");
+        assert_eq!(g.multichoice.as_ref().unwrap().rows(),
+            ["ONE ISLAND", "TWO ISLAND", "THREE ISLAND", "EXIT"]);
+        assert_eq!(g.vars.get("VAR_0x8004"), 0);
+        field029_tap(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Tri Pass voyage reaches One Island", |g|
+            g.map.name() == "OneIsland_Harbor");
+        assert_eq!(g.actor.tile(), (8, 5), "original sSeag dock");
+        assert_eq!(g.vars.get("VAR_0x8006"), 1);
+        field029_scene_done(&mut g, "One Island arrival releases the field");
+        g.set_player_facing(Direction::Down);
+        field029_tap(&mut g, GbButton::A);
+        field029_multichoice(&mut g, "One Island physical sailor return list");
+        assert_eq!(g.multichoice.as_ref().unwrap().rows(),
+            ["VERMILION", "TWO ISLAND", "THREE ISLAND", "EXIT"]);
+        field029_tap(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Tri Pass return reaches Vermilion", |g|
+            g.map.name() == "VermilionCity");
+        assert_eq!(g.actor.tile(), (23, 32), "original sSeag return dock");
+        assert_eq!(g.vars.get("VAR_0x8006"), 0);
+        field029_scene_done(&mut g, "Vermilion return releases the field");
+        assert_eq!(g.bag.count("TRI_PASS"), 1);
+    }
+
+    /// First-time access starts at the state Blaine's actual defeat script
+    /// writes. Walk out of his Gym; Bill's map scene, boat, One Island arrival
+    /// and Celio meeting must supply the pass without a Vermilion shortcut.
+    #[test]
+    fn ferry_first_cinnabar_bill_trip_reaches_celio_and_receives_tri_pass() {
+        let mut g = game_on("CinnabarIsland_Gym", 25, 22);
+        g.defeated_trainers.push("LEADER_BLAINE".into());
+        g.set_flag("FLAG_BADGE07_GET");
+        g.set_flag("FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY");
+        g.bag.add("SECRET_KEY", 1);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", 1);
+        g.clear_flag("FLAG_HIDE_CINNABAR_BILL");
+        assert_eq!(g.bag.count("TRI_PASS"), 0);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"), 0);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "CinnabarIsland");
+        field029_choice(&mut g, "Bill's first post-Blaine invitation");
+        field029_tap(&mut g, GbButton::A);
+        let said = field029_drive_until(&mut g, "Bill and Celio complete the first Sevii introduction", |g|
+            g.map.name() == "OneIsland_PokemonCenter_1F"
+                && g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 1
+                && g.script_run.is_none() && g.dialogue.is_none());
+        assert!(said.iter().any(|text| text.contains("CELIO")), "{said:?}");
+        assert!(said.iter().any(|text| text.contains("METEORITE")), "{said:?}");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_CINNABAR_ISLAND"), 2);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_HARBOR"), 3);
+        assert_eq!(g.bag.count("TRI_PASS"), 1);
+        assert_eq!(g.bag.count("METEORITE"), 1);
+        assert!(g.has_flag("FLAG_SYS_SEVII_MAP_123"));
+        assert!(g.has_flag("FLAG_SYS_PC_STORAGE_DISABLED"));
+        assert!(!g.has_flag("FLAG_SYS_GAME_CLEAR"), "this is the pre-League detour");
+        assert_eq!(g.bag.count("RAINBOW_PASS"), 0);
+    }
+
+    // Drive the actual object interaction and its original menu. No script
+    // context, destination special or ferry overlay is installed by the test.
+    fn ferry_test_sail_from_sailor(g: &mut FireRedGame, destination: &str, expected_map: &str) {
+        field029_scene_done(g, "previous voyage released the field");
+        g.set_player_facing(Direction::Down);
+        field029_tap(g, GbButton::A);
+        field029_drive_until(g, "physical harbor sailor opens destinations", |g|
+            g.multichoice.is_some() || g.script_overlay_kind() == Some("seagallop"));
+        let mut selected = false;
+        for _ in 0..2 {
+            let page = match &g.script_overlay { Some(ScriptOverlay::Seagallop { page, .. }) => Some(*page), _ => None };
+            let rows:Vec<String> = if let Some(menu) = &g.multichoice {
+                menu.rows().into_iter().map(str::to_string).collect()
+            } else {
+                g.seagallop_rows_for_test(page.expect("original destination list"))
+            };
+            let choice = rows.iter().position(|row| row == destination);
+            let row = choice.unwrap_or_else(|| rows.iter().position(|row| row == "OTHER")
+                .expect("destination must be on this original page or its OTHER page"));
+            for _ in 0..row { field029_tap(g, GbButton::Down); }
+            field029_tap(g, GbButton::A);
+            if choice.is_some() { selected = true; break; }
+            field029_drive_until(g, "original OTHER destination page", |g|
+                matches!(&g.script_overlay, Some(ScriptOverlay::Seagallop { page:next, .. }) if Some(*next) != page));
+        }
+        assert!(selected, "destination {destination} must be selectable");
+        field029_drive_until(g, "selected ferry reaches the original destination", |g|g.map.name() == expected_map);
+        field029_scene_done(g, "destination arrival releases the field");
+    }
+
+    /// Original Tri Pass sailors: Vermilion -> One -> Two -> Three -> One.
+    #[test]
+    fn seagallop_island_network() {
+        let mut g = game_on("VermilionCity", 24, 32);
+        g.vars.set("VAR_MAP_SCENE_VERMILION_CITY", 3);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", 4);
+        g.bag.add("TRI_PASS", 1);
+        for (label, map) in [("ONE ISLAND", "OneIsland_Harbor"), ("TWO ISLAND", "TwoIsland_Harbor"),
+            ("THREE ISLAND", "ThreeIsland_Harbor"), ("ONE ISLAND", "OneIsland_Harbor")] {
+            ferry_test_sail_from_sailor(&mut g, label, map);
+            assert_eq!(g.actor.tile(), (8, 5), "{map} original dock");
+        }
+    }
+
+    /// The Rainbow Pass's original OTHER page reaches the eastern islands.
     #[test]
     fn seagallop_four_five() {
-        let mut g = game_on("ThreeIsland_Harbor", 13, 3);
-        step(&mut g, GbButton::Right, STEP);
-        assert_eq!(g.map.name(), "FourIsland_Harbor");
-        g.teleport(8, 3);
+        let mut g = game_on("ThreeIsland_Harbor", 8, 5);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", 4);
+        g.bag.add("RAINBOW_PASS", 1);
+        for (label, map) in [("FOUR ISLAND", "FourIsland_Harbor"), ("FIVE ISLAND", "FiveIsland_Harbor"),
+            ("SIX ISLAND", "SixIsland_Harbor"), ("SEVEN ISLAND", "SevenIsland_Harbor"),
+            ("THREE ISLAND", "ThreeIsland_Harbor")] {
+            ferry_test_sail_from_sailor(&mut g, label, map);
+            assert_eq!(g.actor.tile(), (8, 5), "{map} original dock");
+        }
+        // Keep the original harbor-to-town and front-door coverage. These
+        // are returning visitors; the first-arrival rival scene has its own
+        // story fixture rather than interrupting the doorway assertions.
+        let mut returning = game_on("FourIsland_Harbor", 8, 3);
+        returning.vars.set("VAR_MAP_SCENE_FOUR_ISLAND", 1);
+        returning.set_flag("FLAG_HIDE_FOUR_ISLAND_RIVAL");
+        step(&mut returning, GbButton::Up, STEP);
+        assert_eq!(returning.map.name(), "FourIsland");
+        returning.teleport(33, 24);
+        step(&mut returning, GbButton::Up, STEP);
+        assert_eq!(returning.map.name(), "FourIsland_LoreleisHouse");
+        let mut daycare = game_on("FourIsland", 12, 14);
+        daycare.vars.set("VAR_MAP_SCENE_FOUR_ISLAND", 1);
+        press(&mut daycare, GbButton::Up);
+        assert_eq!(daycare.map.name(), "FourIsland_PokemonDayCare");
+        let mut five = game_on("FiveIsland_Harbor", 8, 3);
+        step(&mut five, GbButton::Up, STEP);
+        assert_eq!(five.map.name(), "FiveIsland");
+    }
+
+    /// Enter from the original harbor warp, watch the complete rival scene,
+    /// and physically leave/re-enter the same harbor. A finished scene must
+    /// keep its hide flag instead of recreating the rival on every visit.
+    #[test]
+    fn four_island_native_rival_first_arrival_and_return_visit() {
+        let mut g = game_on("FourIsland_Harbor", 8, 3);
+        g.set_flag("FLAG_SYS_GAME_CLEAR");
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
+        g.bag.add("RAINBOW_PASS", 1);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_FOUR_ISLAND"), 0);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "FourIsland");
-        // Lorelei's house (33,23) — postgame character! Door warp.
-        g.teleport(33, 24);
+        let said = field029_drive_until(&mut g, "Four Island original rival scene releases the player", |g|
+            g.vars.get("VAR_MAP_SCENE_FOUR_ISLAND") == 1
+                && g.script_run.is_none() && g.dialogue.is_none()
+                && !g.script_lock && !g.script_lock_all && !g.has_active_movements());
+        assert!(said.iter().any(|text| text.contains("POKéMON") && text.contains("EGG")), "{said:?}");
+        assert!(said.iter().any(|text| text.contains("Be smelling ya!")), "{said:?}");
+        assert!(g.has_flag("FLAG_HIDE_FOUR_ISLAND_RIVAL"));
+        assert!(!on_field(&g).any(|npc|npc.local_id.as_deref() == Some("LOCALID_FOUR_ISLAND_RIVAL")));
+        assert_eq!(g.actor.tile(), (9, 28), "original PlayerWatchRivalExit walk");
+        assert_eq!(g.actor.facing(), Direction::Right);
+
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (10, 28));
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "FourIsland_Harbor");
         step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "FourIsland_LoreleisHouse");
-        // Day-Care door (blocked type — face-up); fresh game since the
-        // previous one is inside Lorelei's house.
-        let mut g1 = game_on("FourIsland", 12, 14);
-        press(&mut g1, GbButton::Up);
-        assert_eq!(g1.map.name(), "FourIsland_PokemonDayCare");
-        let mut g2 = game_on("FourIsland_Harbor", 1, 3);
-        step(&mut g2, GbButton::Right, STEP);
-        assert_eq!(g2.map.name(), "FiveIsland_Harbor");
-        g2.teleport(8, 3);
-        step(&mut g2, GbButton::Up, STEP);
-        assert_eq!(g2.map.name(), "FiveIsland");
+        assert_eq!(g.map.name(), "FourIsland");
+        idle_frames(&mut g, 120);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_FOUR_ISLAND"), 1);
+        assert!(g.has_flag("FLAG_HIDE_FOUR_ISLAND_RIVAL"), "OnTransition may reveal him only before scene 1");
+        assert!(!on_field(&g).any(|npc|npc.local_id.as_deref() == Some("LOCALID_FOUR_ISLAND_RIVAL")));
+        assert!(g.script_run.is_none() && g.dialogue.is_none());
+        assert!(!g.script_lock && !g.script_lock_all);
     }
 
     /// Hit animation: attacks set a shake state that decays over frames.
@@ -92631,6 +92743,9 @@ mod tests {
     fn icefall_cave_and_lorelei_house() {
         // Four Island (38,12) -> cave entrance.
         let mut g = game_on("FourIsland", 38, 13);
+        // The maze visit starts after the rival has left the harbor.
+        g.vars.set("VAR_MAP_SCENE_FOUR_ISLAND", 1);
+        g.set_flag("FLAG_HIDE_FOUR_ISLAND_RIVAL");
         step(&mut g, GbButton::Up, STEP); // walkable cave door
         assert_eq!(g.map.name(), "FourIsland_IcefallCave_Entrance");
         // Entrance (10,21) -> 1F.
@@ -106685,6 +106800,14 @@ impl FireRedGame {
                 // A bare `MSGBOX_YESNO` NPC whose replies are branch lines:
                 // ask the question (the asset's own first msgbox) and look the
                 // reply up once the answer is in.
+                // The ferry sailor's complete original script owns the
+                // S.S. Anne/Tri Pass/Rainbow Pass/event-ticket branches. The
+                // old story-text fallback only knew "The ship set sail" and
+                // otherwise swallowed every legitimate postgame voyage.
+                if self.npcs[i].script == "VermilionCity_EventScript_FerrySailor"
+                    && self.start_object_script(&self.npcs[i].script.clone(), Some(i)) {
+                    return true;
+                }
                 if self.try_native_field_interaction(&self.npcs[i].script.clone(),Some(i)) {return true;}
                 if firered_data::story_text::is_question(&self.npcs[i].script) {
                     let ask = self.npcs[i].text.clone().unwrap_or_default();
