@@ -1,0 +1,85 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_source_sha256": "257be289b56dbfe63da9cf956a87d91219d45eb72a47d2dff681caa684f2b6de",
+  "original_charmap_sha256": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+  "strings": [
+    {
+      "id": 4,
+      "symbol": "sText_AttackerUsedX",
+      "source_line": 421,
+      "source_body_sha256": "58af039720e76667116123311535aab0b7a2cc52673af9eaaa6f08bd53a53a70"
+    },
+    {
+      "id": 23,
+      "symbol": "sText_AttackMissed",
+      "source_line": 65,
+      "source_body_sha256": "c491095ba3b4f628d7df67e7eec903e21bfade46122151fe092932f78276314d"
+    },
+    {
+      "id": 24,
+      "symbol": "sText_PkmnProtectedItself",
+      "source_line": 66,
+      "source_body_sha256": "b404b7a11eb83bf9b2138edbb7d6b9489789484f25757c579ec4929b6a043be8"
+    },
+    {
+      "id": 26,
+      "symbol": "sText_AvoidedDamage",
+      "source_line": 67,
+      "source_body_sha256": "00e8b68d3aed24a47135152d22da8391ef9b291ac36bee2a1a37b45265c9c86b"
+    },
+    {
+      "id": 27,
+      "symbol": "sText_ItDoesntAffect",
+      "source_line": 70,
+      "source_body_sha256": "500c096bd6bb8fcf723e7feb928203859f2e5d5f8af4d349b485ad92e5e0f0ad"
+    },
+    {
+      "id": 75,
+      "symbol": "sText_PkmnRegainedHealth",
+      "source_line": 124,
+      "source_body_sha256": "a52b213e9f3cdc148e9847ae900f3479b7fdf35f6545d6c5438b48162807382f"
+    },
+    {
+      "id": 76,
+      "symbol": "sText_PkmnHPFull",
+      "source_line": 125,
+      "source_body_sha256": "b2f4ec2fca904df91ed43748250c6a199a2c9ce3fd74a1338af999c9736b36c3"
+    },
+    {
+      "id": 153,
+      "symbol": "sText_PkmnEnduredHit",
+      "source_line": 207,
+      "source_body_sha256": "760235b8dfd94aa2f6fb6cb9837f98cb1a67795a4e034585470f37b594c81096"
+    },
+    {
+      "id": 217,
+      "symbol": "sText_CriticalHit",
+      "source_line": 313,
+      "source_body_sha256": "dd7fb9a44fc73bc4c3dc6198323da2a64e3cac95dd5f6bdcc53635849426299a"
+    },
+    {
+      "id": 221,
+      "symbol": "sText_NotVeryEffective",
+      "source_line": 318,
+      "source_body_sha256": "c886edb2b55e5d55fb8eca23cd5506ef3e32d59fc523af9c82fd738cfa8d15d7"
+    },
+    {
+      "id": 222,
+      "symbol": "sText_SuperEffective",
+      "source_line": 319,
+      "source_body_sha256": "605c613ab2efb82a697e00caf489503c0efc3b37378e57b99872157da0074ce5"
+    },
+    {
+      "id": 303,
+      "symbol": "sText_PkmnHungOnWithX",
+      "source_line": 501,
+      "source_body_sha256": "2054b53fe90328c417805572831800a2182f08a6d5063ae2d424910cc3227cb3"
+    }
+  ],
+  "scope": "Literal original C strings and original charmap bytes. Fixture placeholder values are admitted test inputs, not execution of the full BattleStringExpandPlaceholders/ChooseTypeOfMoveUsedString engine. No Rust encoder generates golden bytes.",
+  "compiled_original_functions": [],
+  "source_only": [
+    "BattleStringExpandPlaceholders",
+    "ChooseTypeOfMoveUsedString (PRESENT uses the English exclamation suffix)"
+  ]
+}

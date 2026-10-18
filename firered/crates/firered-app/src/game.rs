@@ -18517,6 +18517,7 @@ money: 3000,
                 "phase": d.debug_phase(),
                 "anim": d.debug_animation(),
                 "strike": d.debug_strike_controller(),
+                "present": d.double_present_projection(),
                 "weather": d.weather,
                 "weather_permanent": d.weather_permanent,
                 "abilities": [d.player[0].mon.ability.clone(),d.enemy[0].mon.ability.clone(),d.player[1].mon.ability.clone(),d.enemy[1].mon.ability.clone()],
@@ -18525,6 +18526,7 @@ money: 3000,
                 "foe_hp": [d.enemy[0].mon.hp, d.enemy[1].mon.hp],
                 "trainer": d.trainer_name,
                 "cursor": d.cursor,
+                "target_cursor": d.target_cursor,
                 "action_list": d.action_list,
                 "selection_page": d.debug_selection_page(),
                 "players": d.player.iter().map(|p| json!({
@@ -108034,7 +108036,9 @@ impl FireRedGame {
             let chart = &self.chart;
             let db = self.double_battle.as_mut().unwrap();
             db.text_speed=self.text_speed;
+            db.anim_on=self.battle_anim;
             db.rng=self.rng.clone();
+            db.set_native_se_playing(self.sfx.native_se_playing());
             let running=db.update_ui(dex, chart, input);
             self.rng=db.rng.clone();
             if !running {
@@ -108046,6 +108050,15 @@ impl FireRedGame {
             if let Some(db) = self.double_battle.as_mut() {
                 for req in db.take_sfx_requests() {
                     self.sfx.request(req);
+                }
+                db.native_present_text_printer(input,self.sfx.native_se_playing());
+                for sound in db.take_native_present_text_audio() {
+                    match sound {
+                        crate::mail_message::Sound::Bgm(id)=>{self.sfx.bgm(id);},
+                        crate::mail_message::Sound::Se(id)=>{self.sfx.play(id);},
+                        crate::mail_message::Sound::PauseMusic=>{self.sfx.pause_bgm();},
+                        crate::mail_message::Sound::ResumeMusic=>{self.sfx.resume_bgm();},
+                    }
                 }
             }
             if let Some((who,mon))=self.double_battle.as_ref().and_then(|db|db.move_learning_mon()) {
@@ -112994,6 +113007,10 @@ mod game_navigation;
 
 #[path = "game_touch_ui.rs"]
 mod game_touch_ui;
+
+#[cfg(test)]
+#[path="double_present_game_tests.rs"]
+mod double_present_game_tests;
 
 #[cfg(test)]
 mod studio_fly_list_regression {

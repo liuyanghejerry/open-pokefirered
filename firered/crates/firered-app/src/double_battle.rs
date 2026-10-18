@@ -27,6 +27,11 @@ use firered_data::pokedex::{Mon, Pokedex, MoveData};
 use firered_data::TypeChart;
 
 mod use_move;
+mod present;
+#[cfg(test)]
+mod present_tests;
+#[cfg(test)]
+mod present_text_tests;
 
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -648,9 +653,10 @@ struct StatBoostAction {action:Action,changes:Vec<(StatKind,i8)>,cursor:usize,ca
 struct AbilityChangeAction {action:Action,target_side:Side,target_slot:usize,swap:bool,caption:String}
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-enum DoubleStrikePhase {Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
+enum DoubleStrikePhase {NativePresent,Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
 
 struct LiveDoubleStrike {
+    native_present:Option<present::Present>,
     stat_boost:Option<StatBoostAction>,
     ability_change:Option<AbilityChangeAction>,immunity:Option<ImmunityCure>,utility_failed_wait:u32,
     position: usize, phase: DoubleStrikePhase, matched:Option<MatchedDoubleStrike>, prepared: Option<PreparedDoubleStrike>,
@@ -667,14 +673,15 @@ struct LiveDoubleStrike {
 
 impl LiveDoubleStrike {
     fn roles(&self)->Option<(&Action,Side,usize)> {
-        self.stat_boost.as_ref().map(|u|(&u.action,u.action.side,u.action.slot))
+        self.native_present.as_ref().map(|p|(&p.action,p.target.0,p.target.1))
+            .or_else(||self.stat_boost.as_ref().map(|u|(&u.action,u.action.side,u.action.slot)))
             .or_else(||self.ability_change.as_ref().map(|u|(&u.action,u.target_side,u.target_slot)))
             .or_else(||self.prepared.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.matched.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.committed.as_ref().map(|c|{let h=&c.prepared;(&h.action,h.foe_side,h.target_slot)}))
     }
     fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Self {
-        Self {stat_boost:None,ability_change:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
+        Self {native_present:None,stat_boost:None,ability_change:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
             printer,anim,se_left:0,hp_bar:None,committed:None,result_cursor:0,message_active:false,post_messages:Vec::new(),post_cursor:0,post_resume:DoubleStrikePhase::AfterHit,
             synchronize_target:Vec::new(),synchronize_attacker:Vec::new(),bell_record:0,
             post_visuals:Vec::new(),status_visual:None,status_anim:None,icon_holds:[None;4],
@@ -734,6 +741,8 @@ pub struct DoubleBattle {
     focus_events: Vec<(usize, Side, usize)>,
     focus_page: Option<FocusSetupPage>,
     live_strike: Option<LiveDoubleStrike>,
+    native_se_playing:bool,
+    native_present_text_audio:Vec<crate::mail_message::Sound>,
     synchronize_capture:Option<Vec<SynchronizeRequest>>,
     status_visual_capture:Option<StatusVisualCapture>,
     post_hp_capture:Option<Option<PostHpPlan>>,
@@ -744,6 +753,7 @@ pub struct DoubleBattle {
     learn_se_left: u32,
     learned_recipient: Option<usize>,
     pub text_speed: u8,
+    pub anim_on:bool,
     pub exp_evolutions: Vec<(usize, String, String)>,
     pub trainer_name: String,
     pub trainer_id: Option<String>,
@@ -1142,6 +1152,7 @@ impl DoubleBattle {
             focus_events: Vec::new(),
             focus_page: None,
             live_strike: None,
+            native_se_playing:false,native_present_text_audio:Vec::new(),
             synchronize_capture:None,
             status_visual_capture:None,
             post_hp_capture:None,
@@ -1151,6 +1162,7 @@ impl DoubleBattle {
             level_box: None,
             learn_se_left: 0,
             learned_recipient: None,
+            anim_on:true,
             text_speed: 1,
             exp_evolutions: Vec::new(),
             trainer_name: trainer_name.to_string(),
@@ -1839,7 +1851,7 @@ impl DoubleBattle {
             "cursor":self.cursor, "target_cursor":self.target_cursor,
             "page":self.presented_pages, "text_page":self.text_page, "text_pages":self.box_text().map(|t|battle_message_lines(&t).len().div_ceil(2)).unwrap_or(0), "message":self.messages.first(),
             "battlers":battlers, "queued_animations":self.animation_queue.len(),
-            "animation":animation})
+            "animation":animation,"present":self.double_present_projection()})
     }
 
     /// Read-only menu observations for the external keyboard driver. Use
@@ -4284,6 +4296,9 @@ impl DoubleBattle {
             // Cmd_attackcanceler:888 checks this only after mobility,
             // Soundproof/no-PP, obedience and interception have returned.
             self.announce_lightning_rod(action);
+            if dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_PRESENT") {
+                self.start_native_present(dex,chart,action,rebound,first_script_printed||locked_multi);return;
+            }
             // Record the move as this battler's last used move (gLastMoves).
             self.record_last_move(action,Some(action.move_name.clone()));
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
@@ -4315,6 +4330,9 @@ impl DoubleBattle {
                 && !dex.move_(&action.move_name).is_some_and(|m|matches!(move_effect(m),MoveEffect::Metronome|MoveEffect::BatonPass)) {
                 self.record_choice_move(action,disobedient_move);
             }
+        }
+        if rebound && dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_PRESENT") {
+            self.start_native_present(dex,chart,action,true,true);return;
         }
         let mut mv_opt = dex.move_(&action.move_name).cloned();
         if mv_opt.as_ref().map(|m| m.effect.as_str()) == Some("EFFECT_SECRET_POWER") {
@@ -8237,7 +8255,7 @@ light!"),
     fn commit_strike_hp(&mut self, prepared: PreparedDoubleStrike)->CommittedDoubleStrike {
         let action=&prepared.action;let mv=&prepared.mv;let mv_use=&prepared.mv_use;
         let effect=move_effect(mv);let foe_side=prepared.foe_side;let target_slot=prepared.target_slot;
-        let dmg=prepared.dmg;let eff=prepared.eff;let fixed_damage=prepared.fixed_damage;
+        let dmg=prepared.dmg;let hp_packet=if mv.effect=="EFFECT_PRESENT" {dmg.min(u32::from(u16::MAX)) as u16}else{dmg as u16};let eff=prepared.eff;let fixed_damage=prepared.fixed_damage;
         let focus_banded=prepared.focus_banded;let def_name=&prepared.def_name;
         let ohko_result=prepared.ohko_result.clone();let ohko_effectiveness=prepared.ohko_effectiveness;
         let mut results=Vec::new();
@@ -8249,10 +8267,10 @@ light!"),
             (d.sub_hp, d.sub_hp > 0)
         };
         if sub_dmg.1 {
-            let broke = sub_dmg.0 <= dmg as u16;
+            let broke = sub_dmg.0 <= hp_packet;
             {
                 let d = self.battler_mut(foe_side, target_slot);
-                d.sub_hp = d.sub_hp.saturating_sub(dmg as u16);
+                d.sub_hp = d.sub_hp.saturating_sub(hp_packet);
             }
             results
                 .push(format!("The SUBSTITUTE took damage for {def_name}!"));
@@ -8284,7 +8302,7 @@ light!"),
         let class_phys = is_physical_type(mv_class);
         {
             let d = self.battler_mut(foe_side, target_slot);
-            d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
+            d.mon.hp = d.mon.hp.saturating_sub(if mv.effect=="EFFECT_PRESENT" {dmg.min(u32::from(u16::MAX)) as u16}else{dmg as u16});
             d.last_hit_type = Some(mv_use.type_id);
             // MOVEEND_MOVEKEYS (:4261-4281): the target remembers what just
             // landed on it and who threw it.
@@ -8696,7 +8714,13 @@ light!"),
         mon.status = Some(status);
         mon.held_item = held;
         // Spent PP rides the party row; a TRANSFORM copy's moveset does not.
-        crate::battle::sync_battle_pp_for_moves(mon, &live_moves, Some(&self.studio_moves));
+        // SetMonData's physical PP cells are already validated native bytes.
+        // A name search aliases duplicate slots, and a base-PP clamp repairs
+        // untouched permanent data (e.g. a temporary Mimic slot) on every UI
+        // tick. Keep each persistent cell and its original byte instead.
+        for ((name,pp),(live_name,live_pp)) in mon.moves.iter_mut().zip(&live_moves) {
+            if name==live_name {*pp=*live_pp;}
+        }
     }
 
     /// A faint is recorded after its action, but replacements wait for
@@ -14598,10 +14622,19 @@ impl DoubleBattle {
         page.phase=if page.post_messages.is_empty() {next} else {DoubleStrikePhase::PostMessageRegister};
     }
 
-    fn update_live_strike(&mut self,dex:&Pokedex,input:&InputState)->bool {
+    #[cfg(test)]
+    fn update_live_strike(&mut self,dex:&Pokedex,input:&InputState)->bool {self.update_live_strike_with_chart(dex,&TypeChart::load(),input)}
+    fn update_live_strike_with_chart(&mut self,dex:&Pokedex,chart:&TypeChart,input:&InputState)->bool {
         if !self.live_strike.as_ref().is_some_and(|p|p.position==0) {return false;}
         let mut page=self.live_strike.take().unwrap();
+        if page.phase==DoubleStrikePhase::NativePresent {
+            self.tick_native_present(&mut page,dex,chart,input);
+            if page.phase==DoubleStrikePhase::AfterHit {self.finish_native_present_target(&page);self.finish_native_move();self.continue_messages();return true;}
+            self.live_strike=Some(page);return true;
+        }
+        if self.tick_native_present_damage_text(&mut page,input) {self.live_strike=Some(page);return true;}
         match page.phase {
+            DoubleStrikePhase::NativePresent=>unreachable!(),
             DoubleStrikePhase::Text=>{
                 let per=crate::game::text_speed_per_char(self.text_speed) as usize;
                 let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
@@ -14753,6 +14786,9 @@ impl DoubleBattle {
             DoubleStrikePhase::DataHp=>{
                 self.remove_front_message();
                 page.committed=Some(self.commit_strike_hp(page.prepared.take().unwrap()));
+                self.present_damage_results(&mut page);
+                {let hit=&page.committed.as_ref().unwrap();if hit.sub_hp.is_none() {self.present_commit_party_hp(hit.prepared.foe_side,hit.prepared.target_slot);}
+                    if let Some(p)=&mut page.native_present {self.present_capture_data_hp(p);}}
                 let committed=page.committed.as_mut().unwrap();
                 if committed.sub_hp.is_some() {
                     committed.results.remove(0); // already printed by healthbarupdate's substitute branch
@@ -14951,6 +14987,7 @@ impl DoubleBattle {
                     PostHpKind::ShellBell=>{self.battler_mut(side,slot).mon.hp=plan.target;page.bell_record=0;}
                 }
                 assert_eq!(self.battler(side,slot).mon.hp,plan.target);
+                self.present_commit_party_hp(side,slot);
                 self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::PostHpReturn);
             }
             DoubleStrikePhase::PostHpReturn=>{page.post_hp_bar=None;page.phase=page.hp_resume;}
@@ -15003,7 +15040,10 @@ impl DoubleBattle {
                 page.faint_visual=None;page.post_cursor+=1;
                 page.phase=if page.post_cursor<page.post_messages.len() {DoubleStrikePhase::PostMessageRegister} else {page.post_resume};
             }
-            DoubleStrikePhase::AfterHit=>{self.finish_native_move();self.continue_messages();return true;}
+            DoubleStrikePhase::AfterHit=>{self.finish_native_present_target(&page);self.finish_native_move();self.continue_messages();return true;}
+        }
+        if matches!(page.phase,DoubleStrikePhase::SubstituteDamageCaption|DoubleStrikePhase::SubstituteFadeCaption|DoubleStrikePhase::PostMessageWait|DoubleStrikePhase::FaintCaption|DoubleStrikePhase::FaintEmpty) {
+            if let Some(p)=&mut page.native_present {p.text_current=false;}
         }
         self.live_strike=Some(page);true
     }
@@ -15115,6 +15155,7 @@ impl DoubleBattle {
         let active=if let Some((page,anim))=self.focus_anim() {Some((page.side,page.slot,anim))}
             else {self.initial_entry_page.as_ref().filter(|p|matches!(p.phase,InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter))
                 .and_then(|p|p.anim.as_ref().map(|a|(p.side,p.slot,a)))};
+        let active=active.or_else(||self.native_present_animation().map(|(id,anim)|{let(side,slot)=battler_at(id);(side,slot,anim)}));
         let active=active.or_else(||self.live_strike.as_ref().filter(|p|p.position==0 && matches!(p.phase,DoubleStrikePhase::Animation|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::BoostGraphical))
             .and_then(|p|p.anim.as_ref().map(|a|{let (action,_,_)=p.roles().unwrap();(action.side,action.slot,a)})));
         let active=active.or_else(||self.live_status_anim().map(|(id,anim)|{let (side,slot)=battler_at(id);(side,slot,anim)}));
@@ -15127,7 +15168,7 @@ impl DoubleBattle {
         active.map(|(side,slot,anim)| {
             let attacker=anim.anchor(crate::move_anim::ANIM_ATTACKER);
             let target=anim.anchor(crate::move_anim::ANIM_TARGET);
-            serde_json::json!({"label":anim.script_label(),"frame":anim.frame,"background":anim.bg_state(),"bg_scroll":anim.drawn_bg_scroll_state(),"minimize":anim.drawn_minimize().map(|m|serde_json::json!({"actor":m.actor,"matrix":m.matrix,"phase":m.phase,"counter":m.counter,"cycles":m.cycles,"clones":m.clones.iter().map(|c|serde_json::json!({"matrix":c.matrix,"offset":c.offset,"subpriority":c.subpriority,"remaining":c.remaining,"serial":c.serial})).collect::<Vec<_>>()})),"stat_mask":anim.drawn_stat_change().map(|m|serde_json::json!({"actor":m.actor,"partner":m.higher_partner,"down":m.down,"stat":m.stat,"sharp":m.sharp,"enabled":m.enabled,"scroll":m.scroll,"alpha":m.alpha})),
+            serde_json::json!({"label":anim.script_label(),"frame":anim.frame,"move_damage":anim.move_damage,"move_power":anim.move_power,"particles":anim.sprites().len(),"background":anim.bg_state(),"bg_scroll":anim.drawn_bg_scroll_state(),"minimize":anim.drawn_minimize().map(|m|serde_json::json!({"actor":m.actor,"matrix":m.matrix,"phase":m.phase,"counter":m.counter,"cycles":m.cycles,"clones":m.clones.iter().map(|c|serde_json::json!({"matrix":c.matrix,"offset":c.offset,"subpriority":c.subpriority,"remaining":c.remaining,"serial":c.serial})).collect::<Vec<_>>()})),"stat_mask":anim.drawn_stat_change().map(|m|serde_json::json!({"actor":m.actor,"partner":m.higher_partner,"down":m.down,"stat":m.stat,"sharp":m.sharp,"enabled":m.enabled,"scroll":m.scroll,"alpha":m.alpha})),
                 "actor_side":if side==Side::Player {"player"} else {"enemy"},"actor_slot":slot,
                 "attacker":[attacker.coord_x(),attacker.coord_y()],"target":[target.coord_x(),target.coord_y()],
                 "pair":[[anim.battlers[slot*2].x,anim.battlers[slot*2].y],[anim.battlers[slot*2+1].x,anim.battlers[slot*2+1].y]],"battlers":anim.battlers.map(|b|[b.x,b.y]),
@@ -15158,7 +15199,7 @@ impl DoubleBattle {
             return true;
         }
 
-        if self.update_live_strike(dex,input) {return true;}
+        if self.update_live_strike_with_chart(dex,chart,input) {return true;}
         if self.start_front_focus_event() { return true; }
         if self.update_focus_page(input) { return true; }
         self.start_front_learn_event();
@@ -16411,7 +16452,9 @@ impl DoubleBattle {
                 }
             }
         }
-        if let Some(page)=self.initial_entry_page.as_ref().filter(|p|matches!(p.phase,InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter)) {
+        if let Some((id,anim))=self.native_present_animation() {
+            let (side,slot)=battler_at(id);self.draw_entry_battlers(fb,side,slot,anim);
+        } else if let Some(page)=self.initial_entry_page.as_ref().filter(|p|matches!(p.phase,InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter)) {
             self.draw_entry_battlers(fb,page.side,page.slot,page.anim.as_ref().unwrap());
         } else if let Some(page)=self.live_strike.as_ref().filter(|p|p.position==0 && p.anim.is_some() && matches!(p.phase,DoubleStrikePhase::Animation|DoubleStrikePhase::AnimationController|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::UtilityAnimationController|DoubleStrikePhase::BoostGraphical|DoubleStrikePhase::BoostGraphicalController)) {
             if let Some(anim)=&page.anim {
@@ -16454,7 +16497,7 @@ impl DoubleBattle {
                     };
                 // The picker hides the chosen battler every other 8 frames, and
                 // its own side's back is on screen too.
-                if self.faint_hidden[i*2] || b.semi_move().is_some() || self.target_blink_off(Side::Player, i) {
+                if self.faint_hidden[i*2] || b.semi_move().is_some() || self.present_blink_off(Side::Player,i) || self.target_blink_off(Side::Player, i) {
                     continue;
                 }
                 let substitute=self.shown_substitute(Side::Player,i,None);
@@ -16480,7 +16523,7 @@ impl DoubleBattle {
             for (i, b) in self.enemy.iter().enumerate() {
                 // The target cursor blinks the chosen battler off (the ROM hides
                 // the sprite every other 8 frames while a target is picked).
-                if self.faint_hidden[i*2+1] || b.semi_move().is_some() || self.target_blink_off(Side::Enemy, i) {
+                if self.faint_hidden[i*2+1] || b.semi_move().is_some() || self.present_blink_off(Side::Enemy,i) || self.target_blink_off(Side::Enemy, i) {
                     continue;
                 }
                 let right = i == 1;
@@ -16585,7 +16628,7 @@ impl DoubleBattle {
             // opponent right: halves are the slots, parity is the side.
             let box_side = if is_foe { Side::Enemy } else { Side::Player };
             let box_slot = slot / 2;
-            let oy = oy+dy
+            let oy = oy+dy+self.present_healthbox_offset(slot)
                 + if !is_foe && self.bouncing_slot() == Some(slot / 2) {
                     self.bounce_off(false)
                 } else if self.picking_target && self.target_pick() == (box_side, box_slot) {
@@ -16655,6 +16698,7 @@ impl DoubleBattle {
             }
             let active_bar=self.live_strike.as_ref().filter(|p|p.position==0).and_then(|p| {
                 if let Some(plan)=&p.hp_effect {if plan.actor==slot {return p.post_hp_bar.as_ref();}}
+                if let Some(v)=&p.native_present {if battler_index(v.target.0,v.target.1)==slot {return v.bar.as_ref();}}
                 let hit=p.prepared.as_ref()?;
                 (battler_index(hit.foe_side,hit.target_slot)==slot).then(||p.hp_bar.as_ref()).flatten()
             });
@@ -16777,7 +16821,7 @@ impl DoubleBattle {
         if let Some(page)=&self.initial_entry_page {
             if !matches!(page.phase,InitialEntryPagePhase::Pause|InitialEntryPagePhase::AnimationBefore) {page.printer.draw_message(fb);}
         } else if let Some(page)=self.live_strike.as_ref().filter(|p|p.position==0) {
-            page.printer.draw_message(fb);
+            if let Some(text)=page.native_present.as_ref().filter(|p|p.text_current).and_then(|p|p.text.as_ref()) {text.draw(fb,|c|c);} else {page.printer.draw_message(fb);}
         } else if let Some(page) = &self.focus_page {
             if matches!(page.phase, FocusSetupPhase::Text | FocusSetupPhase::CallbackPop | FocusSetupPhase::Scan | FocusSetupPhase::Actions) {
                 page.printer.draw_message(fb);
