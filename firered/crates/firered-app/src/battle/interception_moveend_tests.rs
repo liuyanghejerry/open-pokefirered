@@ -46,7 +46,7 @@ fn turn(battle:&mut Battle,dex:&Pokedex,live:bool,actions:&[(bool,&str)])->Vec<S
     battle.turn_player_move=actions.iter().find(|(player,_)|*player).map(|(_,name)|(*name).to_owned());
     battle.turn_enemy_move=actions.iter().find(|(player,_)|!*player).map(|(_,name)|(*name).to_owned());
     if live {
-        let mut steps:Vec<_>=actions.iter().map(|(player,name)|Step::ExecuteSingleAction {player:*player,move_name:(*name).into(),rebound:false}).collect();
+        let mut steps:Vec<_>=actions.iter().map(|(player,name)|Step::ExecuteSingleAction {player:*player,move_name:(*name).into(),rebound:false,selection:None}).collect();
         if actions.len()==2 {steps.push(Step::FinishSingleTurn);}
         battle.play_steps(steps);
         single_test_tick_until(battle,dex,&chart,|b|matches!(b.phase,BattlePhase::Menu));

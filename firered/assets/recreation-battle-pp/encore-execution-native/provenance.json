@@ -1,0 +1,164 @@
+{
+  "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/battle_main.c": "c290d325761d68c059f02dc21cc6178d4bbefa0d06ffddc8879341c090d37928",
+    "src/battle_util.c": "87cf810eb2d58361d1beb1537b3bd71c9160a77c2a17d703399f6ed373bb5720",
+    "src/battle_script_commands.c": "3b7341db8cd58c54fb0b54b47e6eef89c5c05e8a60ab4e9b45bdc907845c19b3",
+    "src/battle_anim_mons.c": "fcb002acc48b8cd6b8cf8b7eddcb3034d721ff5887eb6bdeedfe183b7b3908bb",
+    "src/random.c": "e7e90cc070d1fbf09579f5f91762cd8875d5bbe1d7a90f468bcd870df73b9de2",
+    "src/data/battle_moves.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "include/battle.h": "bf64a16fb4e660f8a326eb352a511bb9e8fd54a74ebb03e328c08d5a23e5d8fa",
+    "include/random.h": "8a6049183598b2d865b5ff522abdb3d0e94012a127d724af46b9b7b69803f5b9",
+    "include/constants/moves.h": "79d5b93423006c25e6ee47355b15f403b2534616fd6b638e1755e5886d378194",
+    "include/constants/battle.h": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3",
+    "include/constants/pokemon.h": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5",
+    "include/constants/battle_move_effects.h": "fa15e285903818cc3cc7ecb2ca32c11d8317b14d261ca2d1caf44e614b53828a",
+    "include/constants/abilities.h": "1c1b93de5d5ff65d8b3066e9b40229b5d30e02842e587e3851a1d708ece1292b",
+    "include/battle_util.h": "38d93e081d1886494489c0fc44bf7d77c0753b096a29f2f327a6b2909b112370",
+    "include/constants/global.h": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c",
+    "data/battle_scripts_1.s": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034"
+  },
+  "functions": [
+    {
+      "path": "src/battle_util.c",
+      "symbol": "DoBattlerEndTurnEffects",
+      "start_line": 744,
+      "end_line": 1062,
+      "sha256": "84ad3b1e4bb9697a03a3e55b3cf2260125a50b07350997b0338bc7dcf1474996",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_main.c",
+      "symbol": "GetWhoStrikesFirst",
+      "start_line": 3400,
+      "end_line": 3530,
+      "sha256": "469039a652932eef7160b16e1c048e9742a9b1b85f6833a9fe95ffe6b53d304c",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_main.c",
+      "symbol": "SetActionsAndBattlersTurnOrder",
+      "start_line": 3532,
+      "end_line": 3621,
+      "sha256": "07fbac314f5fddf67ce578eccf244aa402d1c7474a6b4d39251187784d7fee37",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_util.c",
+      "symbol": "CheckMoveLimitations",
+      "start_line": 361,
+      "end_line": 402,
+      "sha256": "8c9c597a85fea3e43a7914b508dac2b6b4061c4cf29e9103e4c4363cbd949c68",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_util.c",
+      "symbol": "AreAllMovesUnusable",
+      "start_line": 405,
+      "end_line": 424,
+      "sha256": "b51f8b2a66f08100d4e1e679daed3bf34f26f575a9bc0c14e9e495ac301f15fb",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "SetMoveEffect",
+      "start_line": 2110,
+      "end_line": 2772,
+      "sha256": "a5a17e90b2ad8a7a49735c4233e44c508772b3c8c47ff30adc804d7d4ec134f3",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_moveend",
+      "start_line": 4056,
+      "end_line": 4344,
+      "sha256": "ee2fb109cb9e9bf7e7e569a7591be3029a1ac5e84a6f65138e197b1d17bc299a",
+      "compiled_in_oracle": false
+    },
+    {
+      "path": "src/random.c",
+      "symbol": "Random",
+      "start_line": 9,
+      "end_line": 13,
+      "sha256": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_anim_mons.c",
+      "symbol": "GetBattlerSide",
+      "start_line": 821,
+      "end_line": 824,
+      "sha256": "7ddd0db03e880a52090f4c0b98d45ebad16c504ecc2fc5b1003f5befa4fce268",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_anim_mons.c",
+      "symbol": "GetBattlerPosition",
+      "start_line": 826,
+      "end_line": 829,
+      "sha256": "22b697b3a49d1c4b2b512646027177f39c2b30621a715817219a8b6df76b0a5d",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_anim_mons.c",
+      "symbol": "GetBattlerAtPosition",
+      "start_line": 831,
+      "end_line": 839,
+      "sha256": "8168c98e379569d87db7ab350a23c5384f29fdab634b5faa4a2d583b74015585",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "GetBattlerTurnOrderNum",
+      "start_line": 2092,
+      "end_line": 2101,
+      "sha256": "f2bdaab0d7069a64040c63944ccad5b37e2e3e3e8feffe4af270b57cd8f4d9e9",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_util.c",
+      "symbol": "GetMoveTarget",
+      "start_line": 3054,
+      "end_line": 3131,
+      "sha256": "9b7a3e784414f016e846fc756d437f6eea73e704bf2e03703b4d3dcf5309528a",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_jumptocalledmove",
+      "start_line": 5484,
+      "end_line": 5492,
+      "sha256": "25a692b005e004c87fab268c1aa0ee247cd4f09349dd0dd981ec7b382979db90",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_metronome",
+      "start_line": 7519,
+      "end_line": 7549,
+      "sha256": "8a0b78b19dc829595925267a361a71607dca1e122812e960270992afcb6623aa",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_trysetencore",
+      "start_line": 7642,
+      "end_line": 7672,
+      "sha256": "846d7623dadeb14459b0c8812ce187be8cdc2a4f5e2d470c6d1e0933e299841b",
+      "compiled_in_oracle": true
+    },
+    {
+      "path": "src/battle_main.c",
+      "symbol": "HandleAction_UseMove",
+      "start_line": 3963,
+      "end_line": 4133,
+      "sha256": "184dedce5fcc25b3862f5ec0d3e3c97e6e20ddfe6bfb22db5d45f91083938cb1",
+      "compiled_in_oracle": true
+    }
+  ],
+  "struct_disable_source_sha256": "f54ccc0751a785376f05e526dee92c8081be0653e5d7324672363a9aa9bcb5f2",
+  "oracle_sha256": "3fa5ecad0cb50316060f209e095e370aeefc12220d7d1ee823f8df29c2d58433",
+  "trace_sha256": "21f28dfa3379abbb4d0a2656713affe357848cc618f6f7df4ee0e28e27348d10",
+  "cases": 38,
+  "scope": "Complete literal original HandleAction_UseMove, GetMoveTarget, Cmd_trysetencore, Cmd_metronome, Cmd_jumptocalledmove, position/turn-order leaves and Random. Host globals are field-compatible semantic adapters, not GBA byte layout. Real LCG calls are logged; remaining attack scripts/PP/accuracy/damage/controller work is not executed. Ability count branch is frozen from original case16; other ability engine effects are outside scope. Full expiry/order functions are frozen source evidence, not compiled or modeled expectations. Structural-prefixed cases intentionally test branch precedence on controlled struct combinations, without claiming a retail gameplay route. Source-derived Metronome lock cases execute original called-move selection and original next action entry, but the intermediate SetMoveEffect/MoveEnd state is supplied from frozen complete source evidence; it is not a full prior-turn damage/accuracy/PP/controller execution or its complete RNG stream."
+}
