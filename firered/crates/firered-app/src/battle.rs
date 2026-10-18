@@ -18533,6 +18533,14 @@ pub struct BattleBag {
     pub msg: Option<String>,
 }
 
+#[cfg(test)]
+#[path = "battle/snatch_pressure_tests.rs"]
+mod snatch_pressure_native_tests;
+
+#[cfg(test)]
+#[path = "battle/magic_coat_pressure_tests.rs"]
+mod magic_coat_pressure_native_tests;
+
 impl BattleBag {
     pub fn new() -> Self {
         Self {
@@ -51634,6 +51642,7 @@ fn dispatch_effect(
                 (b.player_snatch, b.player.display_name().to_string(), b.enemy.display_name().to_string())
             };
             if armed {
+                b.reduce_interception_pressure(attacker_is_player,!attacker_is_player,"SNATCH");
                 if attacker_is_player {
                     b.enemy_snatch = false;
                 } else {
@@ -51662,6 +51671,7 @@ fn dispatch_effect(
                 (b.player_magic_coat, b.enemy.display_name().to_string())
             };
             if coated {
+                b.reduce_interception_pressure(attacker_is_player,!attacker_is_player,"MAGIC_COAT");
                 if attacker_is_player {
                     b.enemy_magic_coat = false;
                 } else {
@@ -51708,6 +51718,7 @@ fn dispatch_effect(
     // before their effect; its marker and actual current slot are authoritative.
     if context.entry==native_action::Entry::Called && !followup {
         let no_pressure=match move_effect(&mv) {
+            MoveEffect::Snatch|MoveEffect::MagicCoat=>true,
             MoveEffect::Counter=>if attacker_is_player{b.player_took_phys==0||b.enemy.hp==0}else{b.enemy_took_phys==0||b.player.hp==0},
             MoveEffect::MirrorCoat=>if attacker_is_player{b.player_took_special==0||b.enemy.hp==0}else{b.enemy_took_special==0||b.player.hp==0},
             _=>false,
@@ -52369,8 +52380,12 @@ fn dispatch_effect(
     }
     // SNATCH: arm the steal for this turn.
     if matches!(move_effect(&mv), MoveEffect::Snatch) {
+        // trysetsnatch sets ppNotAffectedByPressure before either exit;
+        // both scripts then run attackstring/ppreduce exactly once.
+        context.pp(b,&mv,true);
+        let last_battler=attacker_is_player!=b.last_player_first;
         let c = if attacker_is_player { &mut b.player_snatch } else { &mut b.enemy_snatch };
-        if !*c {
+        if !*c && !last_battler {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
@@ -52387,8 +52402,13 @@ fn dispatch_effect(
     }
     // MAGIC_COAT: arm the deflect for this turn.
     if matches!(move_effect(&mv), MoveEffect::MagicCoat) {
+        // Cmd_trysetmagiccoat first targets its user and exempts setup
+        // from Pressure, including the final-action failure path.
+        context.target=usize::from(!attacker_is_player);
+        context.pp(b,&mv,true);
+        let last_battler=attacker_is_player!=b.last_player_first;
         let c = if attacker_is_player { &mut b.player_magic_coat } else { &mut b.enemy_magic_coat };
-        if !*c {
+        if !*c && !last_battler {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
