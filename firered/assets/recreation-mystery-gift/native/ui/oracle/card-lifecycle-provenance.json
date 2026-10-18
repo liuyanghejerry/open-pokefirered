@@ -1,0 +1,7 @@
+{
+  "authority": "Frozen original WonderCard_Enter/Exit control bodies. Explicitly controlled fade/DMA leaves test predicate waits and emitted original operations, not palette interpolation timing or GBA execution.",
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "ab2339fc9b103b9c018f3f68d4798e773705c44d10f0f50f5a97006fd5ac182f",
+  "harness_sha256": "c7483d68a4f794d59eecabb62b7b065937f4da681ebe614b2af27fae96188835",
+  "trace_sha256": "386e43acd69578efa3848ded873bce56ef1649578325028ead3b019da0feedc1"
+}

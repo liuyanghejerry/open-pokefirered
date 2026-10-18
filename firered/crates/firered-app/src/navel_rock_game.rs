@@ -13,7 +13,7 @@ impl FireRedGame {
         self.msgbox_cancelable = false;
         self.msgbox_walkaway_disabled = false;
         let label = "NavelRock_Summit_EventScript_HoOh".to_string();
-        self.script_run = Some(ScriptRun {engine:ScriptEngine::Legacy,
+        self.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: label.clone(), owner: None, frames: vec![(label, 0)],
             last_trainer: None, text_pointer: None,
             wait: ScriptWait::None, delay: 0,

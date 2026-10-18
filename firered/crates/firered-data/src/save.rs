@@ -226,6 +226,12 @@ pub struct SaveState {
     /// or the current player. Explicit records retain all empty/stale bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_mail: Option<crate::native_mail::NativeMailBank>,
+    /// Native MysteryGiftSave including padding and all unknown/statistic bytes.
+    /// Missing legacy banks stay unknown; deserialization never repairs CRCs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mystery_gift: Option<crate::mystery_gift_native::MysteryGiftSave876>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ram_script: Option<crate::ram_script_native::RamScript1004>,
     pub bag: Bag,
     /// SaveBlock1.registeredItem: field SELECT must survive ordinary SAVE and
     /// Continue. The item's stable asset key follows the bag's representation.
@@ -1341,6 +1347,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn native_mystery_gift_raw_banks_are_optional_lossless_and_do_not_repair_bad_crc() {
+        use crate::{mystery_gift_native::MysteryGiftSave876, ram_script_native::RamScript1004};
+        let mut state = sample_state();
+        let legacy = state.to_json();
+        assert!(!legacy.contains("\"mystery_gift\""));
+        assert!(!legacy.contains("\"ram_script\""));
+        let loaded = SaveState::from_json(&legacy).unwrap();
+        assert!(loaded.mystery_gift.is_none());
+        assert!(loaded.ram_script.is_none());
+        state.mystery_gift = Some(MysteryGiftSave876(std::array::from_fn(|i| (i * 17) as u8)));
+        state.ram_script = Some(RamScript1004(std::array::from_fn(|i| (i * 23) as u8)));
+        assert_eq!(SaveState::from_json(&state.to_json()).unwrap(), state);
+        let original = serde_json::to_value(&state).unwrap();
+        for (field, width) in [("mystery_gift", 876), ("ram_script", 1004)] {
+            for invalid in [width - 1, width + 1] {
+                let mut value = original.clone();
+                value[field] = serde_json::json!(vec![0; invalid]);
+                assert!(SaveState::from_json(&value.to_string()).is_err());
+            }
+        }
+    }
+
     fn sample_state() -> SaveState {
         let d = Pokedex::load();
         let mut party = vec![Mon::new(&d, "CHARMANDER", 7, &["SCRATCH", "GROWL", "EMBER"])];
@@ -1351,6 +1380,8 @@ mod tests {
         bag.add("GREAT_BALL", 2);
         SaveState {
             native_mail: None,
+            mystery_gift: None,
+            ram_script: None,
             berry_powder: 0,
             registered_item: None,
             berry_pressing_speeds: [0; 4],

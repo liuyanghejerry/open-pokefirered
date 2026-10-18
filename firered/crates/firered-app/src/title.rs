@@ -68,6 +68,9 @@ pub struct TitleScreen {
     boot_restart: bool,
     /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
     menu: Option<crate::main_menu::MainMenu>,
+    /// CB2_MysteryGift owns the loaded save and its native menu independently
+    /// of the fresh overworld retained by TitleScreen.
+    mystery_gift: Option<Box<crate::mystery_gift_menu::MysteryGiftMenu>>,
     /// 菜单交棒之后还画菜单的那一帧（帧号 ≤ 它的都画菜单）：`StartNewGameScene`
     /// 只是换了回调，画面上的 VRAM/调色板是下一帧才变的。
     menu_draw_until: u32,
@@ -1595,6 +1598,7 @@ impl TitleScreen {
             timer_alive: false,
             boot_restart: false,
             menu: None,
+            mystery_gift: None,
             menu_draw_until: 0,
         }
     }
@@ -1620,6 +1624,7 @@ impl TitleScreen {
         self.timer = 0;
         self.timer_alive = false;
         self.menu = None;
+        self.mystery_gift = None;
         self.menu_draw_until = 0;
     }
 
@@ -1801,6 +1806,7 @@ impl TitleScreen {
     pub fn runtime_debug_snapshot_json(&self)->String {
         serde_json::json!({"scene":"title","frame":self.frame,"started":self.started,
             "title_running":self.startup.run,"main_menu":self.menu.is_some(),"cry":self.cry.is_some(),
+            "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"native_snapshot":gift.native_snapshot()})),
             "game":self.game.debug_server_state()}).to_string()
     }
 
@@ -1820,6 +1826,14 @@ impl TitleScreen {
 
     fn update_title_callback(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
+        if let Some(gift) = &mut self.mystery_gift {
+            let exit=gift.tick_owned(input,self.game.sfx.fanfare_task_active(),|save|crate::storage::write_regular_save(&save.to_json(),false));
+            for sound in gift.take_sounds() {
+                if sound&0x8000!=0 {self.game.sfx.fanfare(sound&0x7fff);}else{self.game.sfx.play(sound);}
+            }
+            if exit { self.restart_title(); }
+            return;
+        }
         // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`
         // （src/title_screen.c:427-428）：VBlank 在每帧末尾跑，等于下一帧的帧首。
         // 计时任务造出来的那一帧末尾也要 +1（那一帧的帧首它还不存在）。
@@ -1937,6 +1951,12 @@ impl TitleScreen {
                     self.game.begin_quest_log_continue(&state);
                     self.started = true;
                 }
+                Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
+                    self.game.help.disable();
+                    self.game.sfx.bgm(329); // MUS_MYSTERY_GIFT, original songs.h
+                    self.mystery_gift = Some(Box::new(crate::mystery_gift_menu::MysteryGiftMenu::new(state)));
+                    self.menu = None;
+                }
                 Some(crate::main_menu::MenuExit::NewGame) => {
                     self.game.leave_help_startup_owner();
                     // `Task_ExecuteMainMenuSelection` 的 NEWGAME 那一支：
@@ -2021,6 +2041,10 @@ impl TitleScreen {
     }
 
     fn draw_title_frame(&mut self, fb: &mut FrameBuffer) {
+        if let Some(gift) = &self.mystery_gift {
+            gift.draw(fb);
+            return;
+        }
         if self.started && self.frame > self.menu_draw_until {
             self.game.draw(fb);
             return;

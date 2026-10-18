@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 199,
+ "runnable": 200,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -1754,8 +1754,8 @@
    }
   },
   "CableClub_OnTransition": {
-   "gap": "special ValidateSavedWonderCard",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CableClub_EventScript_HideOrShowMysteryGiftMan": [
      [

@@ -1,7 +1,7 @@
-//! Game-owned native script-call boundary. UNREGISTERED vertical candidate.
-//! The real decoded PC/return stack remains ScriptRun.frames, not another VM.
-//! Unconnected callback owners are enumerated by the accompanying gap receipt;
-//! no disappearance of a menu/overlay is treated as ScriptContext_Enable.
+//! Game-owned native script-call boundary for admitted field closures.
+//! Decoded and saved RAM cursors share ScriptRun's primary return ownership.
+//! Unconnected callbacks remain explicit errors; disappearance of an overlay
+//! is never treated as ScriptContext_Enable.
 use super::*;
 use crate::field_tasks::Function;
 
@@ -167,10 +167,10 @@ impl FireRedGame {
     /// commands retain the current decoded Game command implementation. Missing
     /// UI callback services remain explicit, not successful native no-ops.
     pub(super) fn native_script_command(&mut self,run:&mut ScriptRun,
-        stmt:&firered_data::object_scripts::Stmt)->Option<ScriptFlow>
+        command:&str, arguments:&[&str])->Option<ScriptFlow>
     {
-        let arg=|i:usize|stmt.args.get(i).copied().unwrap_or("");
-        #[cfg(test)] if stmt.cmd=="__oracle_emit_message" {
+        let arg=|i:usize|arguments.get(i).copied().unwrap_or("");
+        #[cfg(test)] if command=="__oracle_emit_message" {
             // Exact external EmitMessage leaf in original movement oracle:
             // writes a marker, StopScript, then TRUE. This is NOT ScrCmd_end
             // (original end returns FALSE and shuts primary down in this call).
@@ -178,9 +178,9 @@ impl FireRedGame {
             self.native_script_context_mut().mode=Mode::Stopped;
             run.frames.clear();return Some(ScriptFlow::Wait);
         }
-        let predicate=match stmt.cmd {
+        let predicate=match command {
             "delay"|"delayvar"=>{
-                self.native_script.pause=if stmt.cmd=="delayvar" {self.var_value(arg(0))}
+                self.native_script.pause=if command=="delayvar" {self.var_value(arg(0))}
                     else {match native_halfword(arg(0)) {Ok(n)=>n,Err(e)=>{self.native_script_fault(e);return Some(ScriptFlow::Done);}}};
                 Predicate::Pause
             },
@@ -191,12 +191,12 @@ impl FireRedGame {
                 self.sfx.fade_music(speed.max(1).wrapping_mul(4),false);Predicate::MapMusic
             },
             "fadescreen"|"fadescreenspeed"=>{
-                let speed=if stmt.cmd=="fadescreen" {0}else{native_halfword(arg(1)).unwrap_or(0) as u8};
+                let speed=if command=="fadescreen" {0}else{native_halfword(arg(1)).unwrap_or(0) as u8};
                 self.start_screen_fade(arg(0),speed);Predicate::Palette
             },
             "applymovement"|"applymovementat"=>{
                 let id=self.local_id_number(&self.script_handle(arg(0),run.owner)).unwrap_or(0);
-                let target=match self.native_movement_map_operand(&stmt.args,2,stmt.cmd=="applymovementat") {
+                let target=match self.native_movement_map_operand(&arguments,2,command=="applymovementat") {
                     Ok(target)=>target,Err(e)=>{self.native_script_fault(e);return Some(ScriptFlow::Done);}
                 };
                 let map=firered_data::rom_maps::ROM_MAPS.iter().find(|(_,_,n)|*n==target).map(|r|r.0);
@@ -212,14 +212,14 @@ impl FireRedGame {
                 let id=self.local_id_number(&self.script_handle(arg(0),run.owner)).unwrap_or(0);
                 if id!=0 {self.native_script.moving_id=id;}
                 self.last_movement_local_id=self.native_script.moving_id;
-                let map=match self.native_movement_map_operand(&stmt.args,1,stmt.cmd=="waitmovementat") {
+                let map=match self.native_movement_map_operand(&arguments,1,command=="waitmovementat") {
                     Ok(map)=>map,Err(e)=>{self.native_script_fault(e);return Some(ScriptFlow::Done);}
                 };
                 self.native_script.moving_group=map>>8;self.native_script.moving_num=map&255;
                 Predicate::Movement
             },
             "lock"|"lockall"=>{
-                let selected=stmt.cmd=="lock" && self.selected_object_event().is_some();
+                let selected=command=="lock" && self.selected_object_event().is_some();
                 self.native_begin_freeze(selected);
                 if selected {Predicate::FreezeSelected}else{Predicate::FreezePlayer}
             },

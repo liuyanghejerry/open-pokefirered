@@ -1,0 +1,63 @@
+{
+  "original_source": {
+    "repository": "https://github.com/pret/pokefirered",
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "paths": [
+      "src/mystery_gift.c",
+      "src/script.c",
+      "src/util.c",
+      "src/event_data.c",
+      "src/scrcmd.c",
+      "include/global.h",
+      "data/mystery_event_msg.s"
+    ],
+    "sha256": {
+      "src/mystery_gift.c": "2c7e5383fe8bc2f169b1f087034054955073c8df97c605dca95c672f98041364",
+      "src/script.c": "1cc4aade1f821e5f218ba7c191b1217e5a3cf942d0bfd0f32f775ce1f808437c",
+      "src/util.c": "de0b72b691ec879404be2391a4dfa4d6b5b633d3a919351e1693c88ad671bf09",
+      "src/event_data.c": "163fcef03561426fc185b499eef1088dc7a4334b612968a82df3a0fa6131d06f",
+      "src/scrcmd.c": "898dad5a07ce0a125731b998654d86808885a8d48163d607478a5e70c1cac553",
+      "include/global.h": "044325b90e7c79146cc0cf73d31b6be3e4840059e2e778b63d9b5448fe538429",
+      "data/mystery_event_msg.s": "a1e16128a9b3683dd434415e2bb49c8539b9434dc517a6b3688a4a229b1df292"
+    }
+  },
+  "retail_rom": {
+    "code": "BPRE",
+    "revision": 0,
+    "sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "aurora_offset": 4756665,
+    "aurora_length": 464,
+    "mystic_offset": 4757129,
+    "mystic_length": 473
+  },
+  "wc3_envelope": {
+    "size": 1420,
+    "card_crc": [
+      0,
+      4
+    ],
+    "card": [
+      4,
+      336
+    ],
+    "donor_metadata": [
+      336,
+      376
+    ],
+    "donor_trainer_ids": [
+      376,
+      416
+    ],
+    "donor_ram": [
+      416,
+      1420
+    ],
+    "received_script": [
+      424,
+      1419
+    ]
+  },
+  "authority": "Original BPRE C defines validation and initialization. Community tool identifies WC3 container offsets only. Community cards are preserved event data without a Nintendo digital signature.",
+  "donor_crc_note": "Preserved donor CRC hashes 1000 bytes and fails original C CRC of 999-byte RamScriptData. Explicit receive uses SaveWonderCard + InitRamScript_NoObjectEvent on script995; native restore preserves invalid bytes.",
+  "golden_note": "RAM goldens were emitted by frozen original C host oracle. Gift bank goldens are byte layout/SaveWonderCard reconstruction from cleared bank; not full GBA execution."
+}

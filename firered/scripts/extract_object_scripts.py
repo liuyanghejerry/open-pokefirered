@@ -112,7 +112,7 @@ SUPPORTED = frozenset(
     setescapewarp
     setmaplayoutindex
     erasebox
-    hideobjectat
+    hideobjectat trywondercardscript
     """.split()
 )
 
@@ -122,7 +122,7 @@ SUPPORTED = frozenset(
 SPECIALS = frozenset(
     """
     CreateEnemyEventMon DoDeoxysTriangleInteraction SetDeoxysTrianglePalette
-    ShowEasyChatScreen
+    ShowEasyChatScreen GetMartClerkObjectId ValidateSavedWonderCard
     SetIcefallCaveCrackedIceMetatiles
     DoSSAnneDepartureCutscene
     ShowEasyChatMessage
@@ -947,6 +947,12 @@ def main():
             "SafariZone_EventScript_TimesUp",
             "SafariZone_EventScript_OutOfBalls",
             "SafariZone_EventScript_OutOfBallsMidBattle",
+            # Metatile/C/RAM entry points absent from map object references.
+            "EventScript_Questionnaire",
+            "CableClub_OnTransition",
+            "CableClub_EventScript_MysteryGiftMan",
+            "Std_ObtainItem",
+            "Std_ReceivedItem",
         ]
     )
 
@@ -986,6 +992,11 @@ def main():
                 "SafariZone_EventScript_TimesUp",
                 "SafariZone_EventScript_OutOfBalls",
                 "SafariZone_EventScript_OutOfBallsMidBattle",
+                "EventScript_Questionnaire",
+                "CableClub_OnTransition",
+                "CableClub_EventScript_MysteryGiftMan",
+                "Std_ObtainItem",
+                "Std_ReceivedItem",
             ],
             "compiled": len(engine_table),
             "runnable": engine_runnable,

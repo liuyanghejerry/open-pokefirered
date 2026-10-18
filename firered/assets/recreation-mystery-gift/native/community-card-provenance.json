@@ -1,0 +1,25 @@
+{
+  "note": "Community preservation repository attribution; no Nintendo digital authenticity signature is implied. Downloaded for read-only format and oracle inspection, not injected into a save.",
+  "cards": [
+    {
+      "name": "FL - Item AuroraTicket 2004 Fall (ENG) (US).wc3",
+      "bytes": 1420,
+      "sha256": "84b4c8459cbb0a6cbdcee84dae21510920c7b05bbc57c5674b710671e1572c82",
+      "git_blob_sha1": "ca05456b238d352713cab0ed7b2afc8f9f314ff3",
+      "repository_commit": "154d81be88453f6f78ec1d6d86e85fe0f2f5c240",
+      "download_url": "https://raw.githubusercontent.com/projectpokemon/EventsGallery/154d81be88453f6f78ec1d6d86e85fe0f2f5c240/Released/Gen%203/ENG/Wondercards/FL%20-%20Item%20AuroraTicket%202004%20Fall%20%28ENG%29%20%28US%29.wc3",
+      "page": "https://github.com/projectpokemon/EventsGallery/blob/master/Released/Gen%203/ENG/Wondercards/FL%20-%20Item%20AuroraTicket%202004%20Fall%20(ENG)%20(US).wc3",
+      "file": "/home/jerry/develop/firered-mystery-gift-audit-20261018/FL - Item AuroraTicket 2004 Fall (ENG) (US).wc3"
+    },
+    {
+      "name": "FL - Item MysticTicket (ENG) (US).wc3",
+      "bytes": 1420,
+      "sha256": "0c28853e3204abba0b03241e4a5dab3aaa1d7bf20f8b3f973cd5475ca5064dde",
+      "git_blob_sha1": "ab81928a5d1816df9293fb5c5e1a9061c1d4d7a7",
+      "repository_commit": "154d81be88453f6f78ec1d6d86e85fe0f2f5c240",
+      "download_url": "https://raw.githubusercontent.com/projectpokemon/EventsGallery/154d81be88453f6f78ec1d6d86e85fe0f2f5c240/Released/Gen%203/ENG/Wondercards/FL%20-%20Item%20MysticTicket%20%28ENG%29%20%28US%29.wc3",
+      "page": "https://github.com/projectpokemon/EventsGallery/blob/master/Released/Gen%203/ENG/Wondercards/FL%20-%20Item%20MysticTicket%20(ENG)%20(US).wc3",
+      "file": "/home/jerry/develop/firered-mystery-gift-audit-20261018/FL - Item MysticTicket (ENG) (US).wc3"
+    }
+  ]
+}

@@ -632,6 +632,8 @@ impl EasyChat {
         self.count = (usize::from(template.info().2) * 2).min(9);
         self
     }
+    /// Original caller identity, independent of the shared field-screen slot.
+    pub fn native_type(&self) -> u8 { self.template.native_type() }
     pub fn with_frame_type(mut self, frame_type: u8) -> Self {
         self.frame_type = frame_type;
         self

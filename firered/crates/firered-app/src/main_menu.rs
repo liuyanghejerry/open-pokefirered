@@ -112,6 +112,8 @@ pub enum MenuExit {
     /// `TryStartQuestLogPlayback(taskId)`（:481）—— port 的做法是把存档载进
     /// `FireRedGame` 再进场地；原作中间还有 Quest Log 那一层，本切片没做。
     Continue(Box<SaveState>),
+    /// Original CB2_InitMysteryGift; it owns the loaded save independently.
+    MysteryGift(Box<SaveState>),
     /// `Task_ReturnToTileScreen`（:525-532）→ `SetMainCallback2(CB2_InitTitleScreen)`。
     BackToTitle,
 }
@@ -627,10 +629,12 @@ impl MainMenu {
 
     /// `Task_ExecuteMainMenuSelection` 的动作判定（:418-491）。
     fn selection(&self) -> MenuExit {
+        if self.menu_type==MAIN_MENU_MYSTERYGIFT&&self.cursor==2 {
+            if let Some(save)=&self.save {return MenuExit::MysteryGift(Box::new(save.clone()));}
+        }
         let newgame = match self.menu_type {
             MAIN_MENU_CONTINUE => self.cursor == 1,
             MAIN_MENU_MYSTERYGIFT => match self.cursor {
-                // 第三条（MYSTERY GIFT）要无线适配器，port 还没做那条支路。
                 1 | 2 => self.cursor == 1,
                 _ => false,
             },
@@ -678,7 +682,7 @@ impl MainMenu {
                         let mg = self
                             .save
                             .as_ref()
-                            .map(|s| s.flags.iter().any(|f| f == "FLAG_SYS_MYSTERY_GIFT_ENABLED"))
+                            .map(crate::mystery_gift_menu::is_enabled_in_save)
                             .unwrap_or(false);
                         self.menu_type =
                             if mg { MAIN_MENU_MYSTERYGIFT } else { MAIN_MENU_CONTINUE };
@@ -1074,6 +1078,51 @@ mod tests {
             }
         }
         assert!(matches!(exit, Some(MenuExit::BackToTitle)), "CB2_InitTitleScreen");
+    }
+
+    #[test]
+    fn mystery_gift_row_hands_loaded_save_to_its_own_scene_not_continue() {
+        let mut original = save();
+        original.flags.push("FLAG_SYS_MYSTERY_GIFT_ENABLED".into());
+        original.map = "FourIsland".into();
+        let mut m = menu(SaveFileStatus::Ok(Box::new(original.clone())));
+        run_to_input(&mut m, 40);
+        m.cursor = 2;
+        let mut input = InputState::new(); input.press(GbButton::A);
+        m.tick(&input);
+        let mut exit = None;
+        for _ in 0..40 {
+            if let Some(value) = m.tick(&InputState::new()) { exit = Some(value); break; }
+        }
+        match exit {
+            Some(MenuExit::MysteryGift(state)) => assert_eq!(*state, original),
+            _ => panic!("third row must launch CB2_InitMysteryGift with the loaded save"),
+        }
+    }
+
+    #[test]
+    fn mystery_gift_gate_recognizes_native_ids_and_preserved_legacy_story_aliases() {
+        let id=firered_data::flags::Flags::shared().num("FLAG_SYS_MYSTERY_GIFT_ENABLED").unwrap();
+        for (flags,story) in [
+            (vec!["FLAG_SYS_MYSTERY_GIFT_ENABLED".into()],vec![]),
+            (vec![format!("0x{id:04x}")],vec![]),
+            (vec![id.to_string()],vec![]),
+            (vec![],vec!["FLAG_SYS_MYSTERY_GIFT_ENABLED".into()]),
+            (vec![],vec!["hidden:FLAG_SYS_MYSTERY_GIFT_ENABLED".into()]),
+            (vec![],vec!["sys_mystery_gift_enabled".into()]),
+            (vec![],vec![format!("hidden:FLAG_0x{id:04X}")]),
+        ] {
+            let mut state=save();state.flags=flags;state.story_flags=story;
+            let mut menu=MainMenu::new(SaveFileStatus::Ok(Box::new(state)));
+            run_to_input(&mut menu,40);
+            assert_eq!(menu.menu_type,MAIN_MENU_MYSTERYGIFT);
+        }
+        for (flags,story) in [(vec![],vec![]),(vec!["FLAG_MYSTERY_GIFT_DONE".into()],vec!["unrelated_story".into()]),(vec![format!("0x{:x}",id-1)],vec![])] {
+            let mut state=save();state.flags=flags;state.story_flags=story;
+            let mut menu=MainMenu::new(SaveFileStatus::Ok(Box::new(state)));
+            run_to_input(&mut menu,40);
+            assert_eq!(menu.menu_type,MAIN_MENU_CONTINUE);
+        }
     }
 }
 

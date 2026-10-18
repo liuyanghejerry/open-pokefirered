@@ -1,0 +1,94 @@
+{
+  "game": "BPRE",
+  "revision": 0,
+  "sources": {
+    "data/scripts/questionnaire.inc": "6c6f2e7f67d76c96e9b391cadb2a2665dfaa85be32411ca882d8160686097c7c",
+    "data/event_scripts.s": "3b1bd10d26c0a74fb3452ab42fc9d14dfca785f8b71389db06c71f5dfdd50a27",
+    "data/scripts/cable_club.inc": "f197f6f19dc7477bd28ec798008a02d6b5542b4b22119e7562ce060789c793df",
+    "data/scripts/obtain_item.inc": "11b0900307e6c83225abd205f0073528921c81c4e101eed14d4515a022b3c30d",
+    "data/scripts/std_msgbox.inc": "090541cfc3a47272ea8203f0f6c18f19f8062d407388a23fcf103e93b196b431",
+    "src/easy_chat_2.c": "c595fc819c1f0903fa26e16c19ba7317ead7bcdff2fce7d9d6700b91828c3c79",
+    "src/field_control_avatar.c": "305daa295f88ce682b2b1868700d2f76012c659cb0df2905e6177a51ee4e9b8d",
+    "src/field_specials.c": "9c49d3702f0f4dcba61ae26bccefce1c26fbd1247475289dd821780bc537d1d9",
+    "include/constants/easy_chat.h": "1e101455bcec956bd8243da12eb74156cef5795d7a7d5cd9753001b5bff4d91c",
+    "data/text/poke_mart.inc": "a1b8588b2078d15aa82893be92a408a682106ecff3a9db6c36008618497d169e",
+    "data/maps/ViridianCity_Mart/scripts.inc": "b8ffccc716ae3d79be432c37213e3284849c5d5dd160757a8a1a9f1c5bc61e8b",
+    "data/layouts/Mart/map.bin": "8f5493928d1f5f834f6ea39e055a23f49ae04a132d452ce7846607780a53d082"
+  },
+  "questionnaire_type": 14,
+  "metatile_behavior": 143,
+  "phrase_native_ids": [
+    521,
+    5131,
+    4144,
+    4138
+  ],
+  "phrase_words": [
+    "LINK",
+    "TOGETHER",
+    "WITH",
+    "ALL"
+  ],
+  "roots": {
+    "EventScript_Questionnaire": {
+      "runnable": true,
+      "labels": [
+        "Common_ShowEasyChatScreen",
+        "EventScript_DeclineQuestionnaire",
+        "EventScript_EnableMysteryGift",
+        "EventScript_Questionnaire",
+        "EventScript_TookQuestionnaire"
+      ]
+    },
+    "CableClub_OnTransition": {
+      "runnable": true,
+      "labels": [
+        "CableClub_EventScript_HideOrShowMysteryGiftMan",
+        "CableClub_OnTransition",
+        "EventScript_HideMysteryGiftMan"
+      ]
+    },
+    "CableClub_EventScript_MysteryGiftMan": {
+      "runnable": true,
+      "labels": [
+        "CableClub_EventScript_MysteryGiftMan",
+        "EventScript_ReleaseEnd"
+      ]
+    },
+    "Std_ObtainItem": {
+      "runnable": true,
+      "labels": [
+        "EventScript_BufferBerryPouch",
+        "EventScript_BufferItemsPocket",
+        "EventScript_BufferKeyItemsPocket",
+        "EventScript_BufferPocketNameTryFanfare",
+        "EventScript_BufferPokeBallsPocket",
+        "EventScript_BufferTMCase",
+        "EventScript_NoRoomForItem",
+        "EventScript_ObtainItemMessage",
+        "EventScript_ObtainedItem",
+        "EventScript_PlayFanfareObtainedItem",
+        "EventScript_PlayFanfareObtainedTMHM",
+        "Std_ObtainItem"
+      ]
+    },
+    "Std_ReceivedItem": {
+      "runnable": true,
+      "labels": [
+        "EventScript_BufferPutAwayPocketBerryPouch",
+        "EventScript_BufferPutAwayPocketItems",
+        "EventScript_BufferPutAwayPocketKeyItems",
+        "EventScript_BufferPutAwayPocketName",
+        "EventScript_BufferPutAwayPocketPokeBalls",
+        "EventScript_BufferPutAwayPocketTMCase",
+        "EventScript_ReceivedItemFanfare1",
+        "EventScript_ReceivedItemFanfare2",
+        "EventScript_ReceivedItemWaitFanfare",
+        "EventScript_RestorePrevTextColor",
+        "Std_PutItemAway",
+        "Std_ReceivedItem"
+      ]
+    }
+  },
+  "policy": "Original Task_RunEasyChat compares edited buffer before questionnaire script checks VAR_RESULT, including Cancel; only CommitECWords copies into questionnaireWords."
+}

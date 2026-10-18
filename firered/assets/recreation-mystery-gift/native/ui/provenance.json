@@ -1,0 +1,588 @@
+{
+  "original_source_repository": "https://github.com/pret/pokefirered",
+  "original_source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "semantic_sources": [
+    "src/mystery_gift_menu.c",
+    "src/mystery_gift_show_card.c",
+    "src/mystery_gift_show_news.c",
+    "src/text.c",
+    "src/new_menu_helpers.c",
+    "src/text_window.c"
+  ],
+  "semantic_source_sha256": {
+    "src/mystery_gift_menu.c": "0bb89d37bbd201f4b5ec59f5cf66582bc467b01df419ddb3593b254a70a5f215",
+    "src/mystery_gift_show_card.c": "ab2339fc9b103b9c018f3f68d4798e773705c44d10f0f50f5a97006fd5ac182f",
+    "src/mystery_gift_show_news.c": "ba9064829dbe143caf672d260c6ec7860a2206da2273ac6057805248fbf6c664",
+    "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+    "src/new_menu_helpers.c": "d115f81a76f93ba1a34894acd58f266a1920215784176f94188e4bad8ba51b1c",
+    "src/text_window.c": "acf6f9262e1684530109a428394a6cfaae00db3c6445d4c81b3ca3bab58fb591"
+  },
+  "notes": [
+    "Source PNG indexes/maps/native BGR555 palettes are converted by original gbagfx. No redrawn approximations or screenshot raster copy.",
+    "Original C has a single Wonder Card face: header/body/footer. Two imported tickets use native bg2 and bg7.",
+    "Encoded static labels are exact source strings through pinned charmap; source/transport extension labels use the same native charmap and font.",
+    "Card icon FFFF is legal; original MailSpeciesToIconSpecies maps it to SPECIES_NONE question mark.",
+    "Rendering correctness and sequential UI ownership still require live native/browser validation; asset presence does not prove a full event route."
+  ],
+  "assets": [
+    {
+      "source": "graphics/wonder_card/bg0.png",
+      "output": "card-0.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "3dc294f49017fe34d83959f252066365da99cc004a543a9a4bfb7a9a57e9643c",
+      "output_sha256": "77682d566aa984d6f3db5e09614cf0b68fb57a2585e18f7c863d39ee83d7ec8f"
+    },
+    {
+      "source": "graphics/wonder_card/bg0.bin",
+      "output": "card-0.map",
+      "conversion": "copy",
+      "source_sha256": "2995f7667ca8803ab9b69bfa45778c6bdb6096fe06fd26b9c87db8c53c9c599b",
+      "output_sha256": "2995f7667ca8803ab9b69bfa45778c6bdb6096fe06fd26b9c87db8c53c9c599b"
+    },
+    {
+      "source": "graphics/wonder_card/bg1.png",
+      "output": "card-1.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "5dd55534f3307902fd68c070febfbb093526c50404f1b6141a7f5232e2876933",
+      "output_sha256": "a425b9f0ca5b960c0cd7acaec4e75abc042069378d9f95b92876c1554aff7fff"
+    },
+    {
+      "source": "graphics/wonder_card/bg1.bin",
+      "output": "card-1.map",
+      "conversion": "copy",
+      "source_sha256": "54dd7f3b308e7a4ede1b3555df317962c05f7e44eb60d1b4e2ab1dbc09e703ca",
+      "output_sha256": "54dd7f3b308e7a4ede1b3555df317962c05f7e44eb60d1b4e2ab1dbc09e703ca"
+    },
+    {
+      "source": "graphics/wonder_card/bg2.png",
+      "output": "card-2.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "588cef932fa3262f36fd0a6adb8f1e16829e2b4892d413483ebc8c731e71bcc2",
+      "output_sha256": "949f1dca84edd610c4961c512a9e8ad6e811d69bb630857eebc5d7004e764716"
+    },
+    {
+      "source": "graphics/wonder_card/bg2.bin",
+      "output": "card-2.map",
+      "conversion": "copy",
+      "source_sha256": "19b8dc5e401d3ce892df927ccdc34d1a711c3a49d7a138f6ec63f774514b4a29",
+      "output_sha256": "19b8dc5e401d3ce892df927ccdc34d1a711c3a49d7a138f6ec63f774514b4a29"
+    },
+    {
+      "source": "graphics/wonder_card/bg6.png",
+      "output": "card-6.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "38d85c3ebf5775c08bc1218f8a33d86f900c29f2aed76b7dc95b5863f83462d7",
+      "output_sha256": "be8bb1d0524586a20d1816a8743fc5827fb22a6b82866a2f321a1385068b29ab"
+    },
+    {
+      "source": "graphics/wonder_card/bg6.bin",
+      "output": "card-6.map",
+      "conversion": "copy",
+      "source_sha256": "1aecea6bc01f826c6438dfa68d2bec6fb5129ad88a6168419a6166a7a56242ef",
+      "output_sha256": "1aecea6bc01f826c6438dfa68d2bec6fb5129ad88a6168419a6166a7a56242ef"
+    },
+    {
+      "source": "graphics/wonder_card/bg7.png",
+      "output": "card-7.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "c2a732a9cae1e40a4b168af02dad686ed303735a51c520ede2a4ee7f2f7ba4e7",
+      "output_sha256": "31c74b0858e6c118d230f6e6c3b78301ebf9cd957825de7c1924561b1c9b0db8"
+    },
+    {
+      "source": "graphics/wonder_card/bg7.bin",
+      "output": "card-7.map",
+      "conversion": "copy",
+      "source_sha256": "1aecea6bc01f826c6438dfa68d2bec6fb5129ad88a6168419a6166a7a56242ef",
+      "output_sha256": "1aecea6bc01f826c6438dfa68d2bec6fb5129ad88a6168419a6166a7a56242ef"
+    },
+    {
+      "source": "graphics/wonder_card/bg0.pal",
+      "output": "card-0.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f21cc4bb4c99d81a39be285b89edac13820365159014c7801b309ddd9d16234d",
+      "output_sha256": "a0cf4c4766a239ac9ae72fad8d14745466509e94b2e8b1af867a6de2777d8b14"
+    },
+    {
+      "source": "graphics/wonder_card/bg1.pal",
+      "output": "card-1.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "b176c22966f0a2e3e584be90ab55b363bbba040fb6d40780f80efd7d5fe36e2b",
+      "output_sha256": "7311874c266861781243660f4742d1c11569bb21c017c50bffb00ad5aa197c9b"
+    },
+    {
+      "source": "graphics/wonder_card/bg2.pal",
+      "output": "card-2.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "66e0063fce952eb9e2e0c2b28dd5d2316d1aa861d14780be04c35352b68263a0",
+      "output_sha256": "bf79107d26011eaf729ef852b0dd37cf6b92191158fb7d1bde508027b6a55871"
+    },
+    {
+      "source": "graphics/wonder_card/bg3.pal",
+      "output": "card-3.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "7fe5bfae9f394c26e75d533c2ace06dd088460a238623204d783f67656b46587",
+      "output_sha256": "997144d702a6dd4267d124c03fde317fadf9ddf32d4ac405ef3985f713d160ce"
+    },
+    {
+      "source": "graphics/wonder_card/bg4.pal",
+      "output": "card-4.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "ba7ce168b0cde181a7774e11b1870ee98bff504ebdfe0d7efd92d8937899587c",
+      "output_sha256": "6ec2f61681a50d8da53633b1058a9a24c2333248b72ea5f7f79ea71bd3a169fd"
+    },
+    {
+      "source": "graphics/wonder_card/bg5.pal",
+      "output": "card-5.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f530e0b0238c41103d82709d15d27825c9defb655481a6248f6a801c06bfb022",
+      "output_sha256": "8e96aaec7df7112805ea0f1c3cbfaaec48f7021a530dc7826f93967d887d382e"
+    },
+    {
+      "source": "graphics/wonder_card/bg6.pal",
+      "output": "card-6.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f4b0d019404c69a094c006d1c1fe8ea6ddf3b9e71b1052dba9108fd81a881ff1",
+      "output_sha256": "14efeaaf96315368a94e22104db4000f5da54925a3805f70ba7ba6816a799edc"
+    },
+    {
+      "source": "graphics/wonder_card/bg7.pal",
+      "output": "card-7.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "c238c878c3f2840e3e556674de18a679f4eaf2bf9ec38732119ff179ab325c2b",
+      "output_sha256": "bbd008c1d55b8bd24c363e28514bd4f66e0c5d00b955aeabd62080ce8846b09d"
+    },
+    {
+      "source": "graphics/wonder_news/bg0.png",
+      "output": "news-0.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "00cbadf037154818640269e89f79eaf829eaa53e479727cc55314d605e20701d",
+      "output_sha256": "03e6bad90d35b29251651b490e662467d5e30691a9329ee749a224e7229c1d63"
+    },
+    {
+      "source": "graphics/wonder_news/bg0.bin",
+      "output": "news-0.map",
+      "conversion": "copy",
+      "source_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446",
+      "output_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446"
+    },
+    {
+      "source": "graphics/wonder_news/bg1.png",
+      "output": "news-1.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "2efb06586f9e023c50d433a363a7b1e3e776cd9d8ef387fae4543518004b4206",
+      "output_sha256": "c0a4276127984f59a94201ac26524f797252b524a975c947398f72ddcd0be758"
+    },
+    {
+      "source": "graphics/wonder_news/bg1.bin",
+      "output": "news-1.map",
+      "conversion": "copy",
+      "source_sha256": "8dd6e65ae4f60ac7d8bfe210dbd0f1ad5c902db3c88d1f13be9604efdda5acbb",
+      "output_sha256": "8dd6e65ae4f60ac7d8bfe210dbd0f1ad5c902db3c88d1f13be9604efdda5acbb"
+    },
+    {
+      "source": "graphics/wonder_news/bg2.png",
+      "output": "news-2.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "8ec4c50f32be0e0855cebbc440b992ea2c4f1b9ca6230f771e6a43c6a529e49b",
+      "output_sha256": "45cb9bfb624071c7b5b9265176cde50eba4c4b88e81839e35a70d73701496868"
+    },
+    {
+      "source": "graphics/wonder_news/bg2.bin",
+      "output": "news-2.map",
+      "conversion": "copy",
+      "source_sha256": "e65f6a9cf5656e1be79c87d151ac3c1c4f1198dcad352444b4b816020849d7a4",
+      "output_sha256": "e65f6a9cf5656e1be79c87d151ac3c1c4f1198dcad352444b4b816020849d7a4"
+    },
+    {
+      "source": "graphics/wonder_news/bg6.png",
+      "output": "news-6.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "acb1bfb2c804224b128ad992fef5fc8be7cc7b9b94b236f4da65df1f0ea9cd55",
+      "output_sha256": "b4c174890d56d0fc2db4695a231469d49d99482405924d3684da5d75632c35d7"
+    },
+    {
+      "source": "graphics/wonder_news/bg6.bin",
+      "output": "news-6.map",
+      "conversion": "copy",
+      "source_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446",
+      "output_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446"
+    },
+    {
+      "source": "graphics/wonder_news/bg7.png",
+      "output": "news-7.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "c445d882c657374eb4696252a565f5f48d9950fa6b509914aa43a1b740add972",
+      "output_sha256": "b4c174890d56d0fc2db4695a231469d49d99482405924d3684da5d75632c35d7"
+    },
+    {
+      "source": "graphics/wonder_news/bg7.bin",
+      "output": "news-7.map",
+      "conversion": "copy",
+      "source_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446",
+      "output_sha256": "fe78d779b3ecd359e490a39b0f4ede3f054d56564c1c30828ea3f091f8c2c446"
+    },
+    {
+      "source": "graphics/wonder_news/bg0.pal",
+      "output": "news-0.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "fa47355da9992edff5c9e2b77762183494a6d33ac7398b37db8ef8b9092db5a9",
+      "output_sha256": "359375ad450905059b7b52ae23f6f90b22c86feceee919b677b37ffb83dc6d1c"
+    },
+    {
+      "source": "graphics/wonder_card/bg1.pal",
+      "output": "news-1.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "b176c22966f0a2e3e584be90ab55b363bbba040fb6d40780f80efd7d5fe36e2b",
+      "output_sha256": "7311874c266861781243660f4742d1c11569bb21c017c50bffb00ad5aa197c9b"
+    },
+    {
+      "source": "graphics/wonder_card/bg2.pal",
+      "output": "news-2.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "66e0063fce952eb9e2e0c2b28dd5d2316d1aa861d14780be04c35352b68263a0",
+      "output_sha256": "bf79107d26011eaf729ef852b0dd37cf6b92191158fb7d1bde508027b6a55871"
+    },
+    {
+      "source": "graphics/wonder_card/bg3.pal",
+      "output": "news-3.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "7fe5bfae9f394c26e75d533c2ace06dd088460a238623204d783f67656b46587",
+      "output_sha256": "997144d702a6dd4267d124c03fde317fadf9ddf32d4ac405ef3985f713d160ce"
+    },
+    {
+      "source": "graphics/wonder_card/bg4.pal",
+      "output": "news-4.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "ba7ce168b0cde181a7774e11b1870ee98bff504ebdfe0d7efd92d8937899587c",
+      "output_sha256": "6ec2f61681a50d8da53633b1058a9a24c2333248b72ea5f7f79ea71bd3a169fd"
+    },
+    {
+      "source": "graphics/wonder_card/bg5.pal",
+      "output": "news-5.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f530e0b0238c41103d82709d15d27825c9defb655481a6248f6a801c06bfb022",
+      "output_sha256": "8e96aaec7df7112805ea0f1c3cbfaaec48f7021a530dc7826f93967d887d382e"
+    },
+    {
+      "source": "graphics/wonder_news/bg6.pal",
+      "output": "news-6.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f4b0d019404c69a094c006d1c1fe8ea6ddf3b9e71b1052dba9108fd81a881ff1",
+      "output_sha256": "14efeaaf96315368a94e22104db4000f5da54925a3805f70ba7ba6816a799edc"
+    },
+    {
+      "source": "graphics/wonder_news/bg7.pal",
+      "output": "news-7.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "c238c878c3f2840e3e556674de18a679f4eaf2bf9ec38732119ff179ab325c2b",
+      "output_sha256": "bbd008c1d55b8bd24c363e28514bd4f66e0c5d00b955aeabd62080ce8846b09d"
+    },
+    {
+      "source": "graphics/interface/mystery_gift_textbox_border.png",
+      "output": "menu-background.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "b942d2ac0fafe3373a1f28cd73bc574d99e520d4dba3e71b73bd234c806e57b5",
+      "output_sha256": "b41e890b4266910048f565596aa89dfbc460ac590f4781243cb874f99c977c02"
+    },
+    {
+      "source": "graphics/interface/mystery_gift_textbox_border.png",
+      "output": "menu-background.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "b942d2ac0fafe3373a1f28cd73bc574d99e520d4dba3e71b73bd234c806e57b5",
+      "output_sha256": "9d636b8caf40c86c45355aabfbfc71a138c1b3021b588181045f161028594394"
+    },
+    {
+      "source": "graphics/text_window/std.png",
+      "output": "standard.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "d8213d92e1da4aecad24df6d63459ba9520ff7e9567700258514a1b8f171f8ad",
+      "output_sha256": "0ea0e7f3bbf80639610e517221e447c38b3ac61b4edb7a8105071e45633cc1ad"
+    },
+    {
+      "source": "graphics/text_window/stdpal_3.pal",
+      "output": "standard.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "f0ad9becce8052a89bac6ea53d88eb56d87cc7ee1ee34177b1333edc6eb5df30",
+      "output_sha256": "8221ac0760891c745f7899f356ad2223c9d86dd905f1958fe33fd91d0a5e587c"
+    },
+    {
+      "source": "graphics/pokemon/question_mark/icon.png",
+      "output": "question-mark.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "b93221c2c578a2c2c63e4e0bde2bb080db86ed934a3515215ef7c2c8003126b3",
+      "output_sha256": "4f10cb2a7421f5a57883c67facc90b3db7d2f06574d13c1749bf3720e364e298"
+    },
+    {
+      "source": "graphics/pokemon/icon_palettes/icon_palette_0.pal",
+      "output": "icon-palette-0.gbapal",
+      "conversion": "gbagfx",
+      "source_sha256": "3fc608122b12800dc17d5d562cfdc424a76bd47719e4874556ff53b055f92083",
+      "output_sha256": "7e7778c5470cb58a180d976afd7c46b67f074af14109dc789ab1cfc6b61ae086"
+    },
+    {
+      "source": "graphics/fonts/down_arrows.png",
+      "output": "down-arrows.4bpp",
+      "conversion": "gbagfx",
+      "source_sha256": "f88fc23b44ef97753ddeed01546a7245789a47fbe5da8d22b851d90b9720bdeb",
+      "output_sha256": "d1864b3b71cc0c7a9f1e5ae237065ee81d77b348e1cb68b2edfdf04b1d842743"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gFameCheckerText_Cancel",
+      "output": "gFameCheckerText_Cancel.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "03ac9986464b5a7e02ee4512f7cbea16680e91c590f5ad20978095cf9457cbcd"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_AlreadyHadCard",
+      "output": "gText_AlreadyHadCard.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "cb2c5c54b680a0d4e691d361c94e62719251f3454c4d0bacd37785b87190105a"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_CommunicationCanceled",
+      "output": "gText_CommunicationCanceled.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "0ed74a875ed62bfcfde3ec3384946625c2910c616d9c8fc7359d47641865757b"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_CommunicationError",
+      "output": "gText_CommunicationError.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "fa253243e85c4f670d8a404c8f87446018488309261cf55e723d8c27fbee4945"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_DataWillBeSaved",
+      "output": "gText_DataWillBeSaved.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "e5fe70968b79acca0ba9c891dfc645152797c3b157cf3c48cb38ffa7cb237396"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_DontHaveCardNewOneInput",
+      "output": "gText_DontHaveCardNewOneInput.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "c3a3c536cbc9b1b864893f1d1865cf0fa1c28dbb96a1a4f2664b2a329f990fe6"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_DontHaveNewsNewOneInput",
+      "output": "gText_DontHaveNewsNewOneInput.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "d04934ba59e2ed0ed9a47fa988bcb3cb8f47546d285936907f8ba9cf7da3eff1"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_Exit3",
+      "output": "gText_Exit3.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "132f2e3e8a22a90561d6a78dc04d00dcee585b885f1506f1bb9357a744e78738"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_Friend2",
+      "output": "gText_Friend2.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "d6a7ea5e58bc81dffe2940778be63f1dadeae03c9cf01f76fcb943b3f44fd2f1"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_HaventReceivedCardsGift",
+      "output": "gText_HaventReceivedCardsGift.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "8240abb48e6845f5acec0d8212ebc60c0b7fca3b928163e86adcfcedca876448"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_HaventReceivedGiftOkayToDiscard",
+      "output": "gText_HaventReceivedGiftOkayToDiscard.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "44b8c56296b93718ae70c02442ea6b83b37cac50136201da682bd28e2bc3ce18"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_IfThrowAwayCardEventWontHappen",
+      "output": "gText_IfThrowAwayCardEventWontHappen.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "0c64aebe1040a95e3377cec723040b04fbeeea3d9dfe427cab66fd07c80a2aa4"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_MysteryGift2",
+      "output": "gText_MysteryGift2.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "8aed9b0a7b0886a25ba165e350b01d23e07e440534e5741ae1c0eba4fe8ae587"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_No",
+      "output": "gText_No.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "2403384030b007005aa954890371b79a9734e657be8e366e4ff1037537f5b3b2"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_NothingSentOver",
+      "output": "gText_NothingSentOver.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "3338e3c36f1b2594282625422860385fe1d6ff325bac6c9ba0b47d67c8c0a813"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_OkayToDiscardNews",
+      "output": "gText_OkayToDiscardNews.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "7600dc093a74dfd37719c1c7c2a2d78d4f318edf577ed38c4f92dde1f4e73a30"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_PickOKCancel",
+      "output": "gText_PickOKCancel.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "21f6e795885f801386f5d40cb4f9249befbeff522ffd21c9870065d12c15180f"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_PickOKExit",
+      "output": "gText_PickOKExit.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "db9fcc2fee3837735daf2115601aff867359c5281135e14f344f7182ef9278b1"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_SaveCompletedPressA",
+      "output": "gText_SaveCompletedPressA.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "95dea098eff87d3eca9d50855db933f84739aa2b7ea65c81d4b47d948594008a"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_SelectorArrow2",
+      "output": "gText_SelectorArrow2.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "817d3715415edceee161202f31a06722bebe3f58ce28dd5186806a7009ef60f3"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_ThrowAwayWonderCard",
+      "output": "gText_ThrowAwayWonderCard.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "7d415eb8a3e8fd79e126e75db882eaafee2d4e48c500e2af7dfc767e02e4a643"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WhatToDoWithCards",
+      "output": "gText_WhatToDoWithCards.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "f8b0c4956f35b003750da8c37c3fcc2dbdcb20f05b402b9a5a639d3962b9e286"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WhatToDoWithNews",
+      "output": "gText_WhatToDoWithNews.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "c5ffe331cd55755387e925e0ffe89b03d31f6608a6747659407ddd92408d5727"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WhereShouldCardBeAccessed",
+      "output": "gText_WhereShouldCardBeAccessed.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "a5a50004a803d894751813dc1fe3b907f923e2d95bb473f61458f8bc1e389494"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WhereShouldNewsBeAccessed",
+      "output": "gText_WhereShouldNewsBeAccessed.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "74d7abf9eb7d87d1592a0f77bc313a841cc1c0c4ef8338435cb5cc2cebf7c385"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WirelessCommunication",
+      "output": "gText_WirelessCommunication.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "41c2d083e2d4d43d9720e49876aceb97ff28783baf0b3ece9a65cfd02ec783c3"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WonderCardReceived",
+      "output": "gText_WonderCardReceived.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "0b4a562bde0c7cd6d5602192f99c531f37c3ada8c41ae0df02baca8f066220cf"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WonderCardThrownAway",
+      "output": "gText_WonderCardThrownAway.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "ba97470558d59c3c159edf4d1204f4635082dcd45f6f6a6c29cc56ccaf818abc"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WonderCards",
+      "output": "gText_WonderCards.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "171b9ccac6fcf0ad2c7429fc2d99eae30704f8e59b8968010e1432b98f1f77f6"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WonderNews",
+      "output": "gText_WonderNews.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "1a7c0b18ec91a4bfa2292740f768e05c4be8609789aa37001c976096f946b324"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_WonderNewsThrownAway",
+      "output": "gText_WonderNewsThrownAway.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "2ebe5835ef03c750d1ce08cf6521d87de013d3b78030ea1d691d27436de73437"
+    },
+    {
+      "source": "src/strings.c",
+      "symbol": "gText_Yes",
+      "output": "gText_Yes.bin",
+      "conversion": "charmap",
+      "source_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "output_sha256": "2a9ef8ad8489fc45c1fb711f69256a14fa831837768192b290bbdd8c4c46a2a2"
+    }
+  ],
+  "charmap_sha256": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+  "gbagfx_sha256": "acaff54406ebb115ba2644670cedb176259fb1cd6be15567980533a9fabca1e5"
+}
