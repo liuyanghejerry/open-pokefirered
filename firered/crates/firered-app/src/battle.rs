@@ -2796,7 +2796,7 @@ pub enum Step {
     ApplySingleDefrost,
     ApplySingleDamageTail,
     /// Native action handler runs only after the preceding controller finishes.
-    ExecuteSingleAction {player:bool,move_name:String,rebound:bool},
+    ExecuteSingleAction {player:bool,move_name:String,rebound:bool,selection:Option<native_action::SelectedAction>},
     ResumeCalledAction(Box<native_action::ActionContext>),
     FinishChosenAction(Box<native_action::ActionContext>),
     CallerAnimation {player:bool,target:usize,move_name:String},
@@ -3751,6 +3751,13 @@ pub struct Battle {
     /// Must recharge next turn (HYPER_BEAM class; consumed on skip).
     player_recharging: bool,
     enemy_recharging: bool,
+    /// MOVE_EFFECT_RECHARGE stores gCurrentMove, independently of LastMoves
+    /// (a Metronome caller retains METRONOME in that history).
+    player_recharge_move: Option<String>,
+    enemy_recharge_move: Option<String>,
+    /// Original controller chosenMovePositions survive a locked action.
+    native_chosen_move_positions: [Option<usize>;2],
+    enemy_selected_move_slot: Option<usize>,
     /// Trap turns remaining (WRAP/BIND...; 0 = free) and the move holding each
     /// side (the ROM's `wrappedMove`, read back by STRINGID_PKMNFREEDFROM).
     player_trapped: u8,
@@ -3829,6 +3836,10 @@ pub struct Battle {
     /// ENCORE lock per side: (move, turns left).
     player_encore: Option<(String, u8)>,
     enemy_encore: Option<(String, u8)>,
+    player_encore_pos: usize,
+    enemy_encore_pos: usize,
+    player_encore_timer_start: u8,
+    enemy_encore_timer_start: u8,
     /// TORMENT per side + the last move each side actually used.
     player_tormented: bool,
     enemy_tormented: bool,
@@ -4480,6 +4491,10 @@ impl Battle {
             enemy_quick_claw: false,
             player_recharging: false,
             enemy_recharging: false,
+            player_recharge_move: None,
+            enemy_recharge_move: None,
+            native_chosen_move_positions: [Some(0);2],
+            enemy_selected_move_slot: None,
             player_trapped: 0,
             enemy_trapped: 0,
             player_wrap_move: None,
@@ -4525,6 +4540,10 @@ impl Battle {
             enemy_disabled: None,
             player_encore: None,
             enemy_encore: None,
+            player_encore_pos: 0,
+            enemy_encore_pos: 0,
+            player_encore_timer_start: 0,
+            enemy_encore_timer_start: 0,
             player_tormented: false,
             enemy_tormented: false,
             player_last_move: None,
@@ -9045,6 +9064,8 @@ impl Battle {
             self.player_taunted = 0;
             self.player_tormented = false;
             self.player_encore = None;
+            self.player_encore_pos=0;self.player_encore_timer_start=0;
+            self.native_chosen_move_positions[0]=Some(0);
             self.player_disabled = None;
             self.player_trapped = 0;
             self.player_wrap_move = None;
@@ -9068,6 +9089,7 @@ impl Battle {
             self.player_protect = false;
             self.player_endure = false;
             self.player_recharging = false;
+            self.player_recharge_move=None;
             self.player_transformed = false;
             self.player_fainted_transform = false;
             self.player_picture_personality = None;
@@ -9111,6 +9133,8 @@ impl Battle {
             self.enemy_taunted = 0;
             self.enemy_tormented = false;
             self.enemy_encore = None;
+            self.enemy_encore_pos=0;self.enemy_encore_timer_start=0;
+            self.native_chosen_move_positions[1]=Some(0);self.enemy_selected_move_slot=None;
             self.enemy_disabled = None;
             self.enemy_trapped = 0;
             self.enemy_wrap_move = None;
@@ -9136,6 +9160,7 @@ impl Battle {
             self.enemy_protect = false;
             self.enemy_endure = false;
             self.enemy_recharging = false;
+            self.enemy_recharge_move=None;
             self.enemy_transformed = false;
             self.enemy_picture_personality = None;
             self.enemy_transform_original = None;
@@ -9277,9 +9302,33 @@ impl Battle {
     fn locked_action_move(&self, player: bool) -> Option<&str> {
         self.multi_turn_move(player).or_else(|| {
             let recharge=if player {self.player_recharging} else {self.enemy_recharging};
-            if recharge {Some(if player {self.player_last_move.as_deref()} else {self.enemy_last_move.as_deref()}.unwrap_or("STRUGGLE"))}
+            if recharge {if player {self.player_recharge_move.as_deref()} else {self.enemy_recharge_move.as_deref()}}
             else {None}
         })
+    }
+
+    fn selected_single_action(&mut self,player:bool,name:&str)->native_action::SelectedAction {
+        let actor=usize::from(!player);
+        let mon=if player {&self.player}else {&self.enemy};
+        let encore=if player {&self.player_encore}else {&self.enemy_encore};
+        let slot=if name=="STRUGGLE" {None}
+            else if self.locked_action_move(player).is_some() {self.native_chosen_move_positions[actor]}
+            else if encore.as_ref().is_some_and(|(move_name,_)|move_name==name) {
+                Some(if player {self.player_encore_pos}else {self.enemy_encore_pos})
+            } else if player&&mon.moves.get(self.move_cursor).is_some_and(|(move_name,_)|move_name==name) {
+                Some(self.move_cursor)
+            } else if !player&&self.enemy_selected_move_slot.is_some_and(|pos|mon.moves.get(pos).is_some_and(|(move_name,_)|move_name==name)) {
+                self.enemy_selected_move_slot
+            } else {
+                // The public name-only planner/direct strike fixtures have no
+                // controller slot argument. Resolve that API input now, before
+                // it is queued; execution never searches again by move name.
+                mon.moves.iter().position(|(move_name,_)|move_name==name)
+            };
+        let raw=self.studio_moves.get(name).map(|(mv,_)|mv)
+            .or_else(||Pokedex::shared().move_(name)).map_or(0,|mv|mv.target);
+        self.native_chosen_move_positions[actor]=slot;
+        native_action::SelectedAction {slot,target:if matches!(raw,2|16){actor}else{actor^1},no_valid_moves:name=="STRUGGLE"}
     }
 
     /// battle_util.c CancelMultiTurnMoves, including the paralysis script.
@@ -11474,7 +11523,7 @@ impl Battle {
     /// six scripts are moot for this game.
     pub fn pick_enemy_move(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> String {
         if let Some(locked) = self.locked_action_move(false) { return locked.to_string(); }
-        if self.all_moves_unusable(pokedex,false) {return "STRUGGLE".into();}
+        if self.all_moves_unusable(pokedex,false) {self.enemy_selected_move_slot=None;return "STRUGGLE".into();}
         if !self.is_trainer && self.ai_flags == 0 && !self.safari && !self.roamer {
             // OpponentHandleChooseMove's ordinary wild branch draws a native
             // slot with Random() & 3, rejecting MOVE_NONE only. PP and other
@@ -11482,7 +11531,7 @@ impl Battle {
             loop {
                 let slot = self.rng.next(4) as usize;
                 if let Some((name, _)) = self.enemy.moves.get(slot) {
-                    if pokedex.move_(name).is_some() { return name.clone(); }
+                    if pokedex.move_(name).is_some() {self.enemy_selected_move_slot=Some(slot);return name.clone();}
                 }
             }
         }
@@ -11493,9 +11542,10 @@ impl Battle {
         }
         // :389-408 — collect every best-scoring move and draw one.
         let top = scored.iter().map(|(_, s)| *s).max().unwrap_or(0);
-        let winners: Vec<&str> =
-            scored.iter().filter(|(_, s)| *s == top).map(|(n, _)| n.as_str()).collect();
-        winners[self.rng.next(winners.len() as u32) as usize].to_string()
+        let slots:Vec<_>=self.enemy.moves.iter().enumerate().filter(|(_, (name,_))|pokedex.move_(name).is_some()).map(|(slot,_)|slot).collect();
+        let winners:Vec<_>=scored.iter().enumerate().filter(|(_,(_,score))|*score==top).map(|(i,_)|i).collect();
+        let pick=winners[self.rng.next(winners.len() as u32) as usize];
+        self.enemy_selected_move_slot=Some(slots[pick]);scored[pick].0.clone()
     }
 
     /// AI_Roaming uses Cmd_get_ability's unknown-target species guess.
@@ -11520,6 +11570,7 @@ impl Battle {
         if let Some(owner)=&mut self.pokedude {
             let tick=owner.inputs[1].tick(owner.course,1,true,0);
             let slot=usize::from(tick.answer.expect("native opponent has zero delay"));
+            self.enemy_selected_move_slot=Some(slot);
             return EnemyChoice::Move(self.enemy.moves.get(slot).map(|m|m.0.clone()).unwrap_or_else(||"STRUGGLE".into()));
         }
         if !self.roamer || self.safari || self.locked_action_move(false).is_some() || self.all_moves_unusable(dex,false) {
@@ -11539,12 +11590,13 @@ impl Battle {
             if self.roaming_target_ability(dex).as_deref()!=Some("ARENA_TRAP") {return EnemyChoice::Run;}
         }
         // AI_Roaming does not adjust scores: choose a legal highest-score slot.
-        let winners:Vec<_>=self.enemy.moves.iter().filter(|(name,pp)|
+        let winners:Vec<_>=self.enemy.moves.iter().enumerate().filter(|(_, (name,pp))|
             dex.move_(name).is_some_and(|mv| !self.ai_move_limited(name,*pp,mv)))
-            .map(|(name,_)|name.clone()).collect();
+            .map(|(slot,(name,_))|(slot,name.clone())).collect();
         if winners.is_empty() {return EnemyChoice::Move("STRUGGLE".into());}
         let pick=self.rng.next(winners.len() as u32) as usize;
-        EnemyChoice::Move(winners[pick].clone())
+        self.enemy_selected_move_slot=Some(winners[pick].0);
+        EnemyChoice::Move(winners[pick].1.clone())
     }
 
     /// HandleAction_Run rechecks only WRAPPED/ESCAPE_PREVENTION at execution.
@@ -12759,6 +12811,8 @@ impl Battle {
             self.player_taunted = 0;
             self.player_tormented = false;
             self.player_encore = None;
+            self.player_encore_pos=0;self.player_encore_timer_start=0;
+            self.native_chosen_move_positions[0]=Some(0);
             self.player_disabled = None;
             self.player_trapped = 0;
             self.player_wrap_move = None;
@@ -12782,6 +12836,7 @@ impl Battle {
             self.player_protect = false;
             self.player_endure = false;
             self.player_recharging = false;
+            self.player_recharge_move=None;
             self.player_fainted_transform |= self.player_transformed;
             self.player_transformed = false;
             self.player_picture_personality = None;
@@ -12827,6 +12882,8 @@ impl Battle {
             self.enemy_taunted = 0;
             self.enemy_tormented = false;
             self.enemy_encore = None;
+            self.enemy_encore_pos=0;self.enemy_encore_timer_start=0;
+            self.native_chosen_move_positions[1]=Some(0);self.enemy_selected_move_slot=None;
             self.enemy_disabled = None;
             self.enemy_trapped = 0;
             self.enemy_wrap_move = None;
@@ -12852,6 +12909,7 @@ impl Battle {
             self.enemy_protect = false;
             self.enemy_endure = false;
             self.enemy_recharging = false;
+            self.enemy_recharge_move=None;
             self.enemy_transformed = false;
             self.enemy_picture_personality = None;
             self.enemy_rampage = 0;
@@ -12928,7 +12986,7 @@ impl Battle {
         self.live_strike_execution=matches!(step,Step::ExecuteSingleAction {..}|Step::ResumeCalledAction(_)|Step::ExecutePursuitSingle {..});
         let mut steps=Vec::new();
         match step {
-            Step::ExecuteSingleAction {player,move_name,rebound} => strike_inner(self,pokedex,chart,&mut steps,player,move_name,rebound),
+            Step::ExecuteSingleAction {player,move_name,rebound,selection} => strike_selected_inner(self,pokedex,chart,&mut steps,player,move_name,rebound,selection),
             Step::ResumeCalledAction(mut context) => strike_action_sequence(self,pokedex,chart,&mut steps,&mut context),
             Step::FinishChosenAction(context) => context.finish(self),
             Step::ExecutePursuitSingle {slot,move_name} => {
@@ -13007,7 +13065,7 @@ impl Battle {
         };
         // ENCORE: an encored side is forced to repeat the locked move.
         if let Some((en, _)) = &self.enemy_encore.clone() {
-            if enemy_move != *en {
+            if enemy_move != "STRUGGLE" && enemy_move != *en {
                 enemy_move = en.clone();
             }
         }
@@ -13046,7 +13104,10 @@ impl Battle {
                 out.push(Step::ExecutePlayerSwitch {slot:idx,baton});
                 if !pursuing && !self.enemy_action_spent {
                     if enemy_runs {out.push(Step::ExecuteSingleRun);}
-                    else {out.push(Step::ExecuteSingleAction {player:false,move_name:enemy_move.clone(),rebound:false});}
+                    else {
+                        let selection=Some(self.selected_single_action(false,&enemy_move));
+                        out.push(Step::ExecuteSingleAction {player:false,move_name:enemy_move.clone(),rebound:false,selection});
+                    }
                 }
                 out.push(Step::FinishSingleTurn);
                 return out;
@@ -14153,14 +14214,19 @@ if boosted {
         let Some((mv_name, turns)) = (if is_player { self.player_encore.clone() } else { self.enemy_encore.clone() }) else {
             return;
         };
-        let pp = {
+        let pos=if is_player {self.player_encore_pos}else {self.enemy_encore_pos};
+        let cell = {
             let mon = if is_player { &self.player } else { &self.enemy };
-            mon.moves
-                .iter()
-                .find(|(n, _)| n == &mv_name)
-                .map(|(_, pp)| *pp)
+            mon.moves.get(pos)
         };
-        if pp.unwrap_or(0) == 0 {
+        if cell.is_none_or(|(name,_)|name!=&mv_name) {
+            // ENDTURN_ENCORE tests its original physical cell before the
+            // decrement. Overwrite expires silently and retains both the
+            // position byte and encoreTimerStartValue (battle_util.c:1001).
+            if is_player {self.player_encore=None;}else {self.enemy_encore=None;}
+            return;
+        }
+        if cell.is_some_and(|(_,pp)|*pp==0) {
             // The ROM's second exit (battle_util.c:1006-1013): a run-out move
             // clears the lock with the same line as the timer's expiry.
             let name = if is_player {
@@ -18544,6 +18610,10 @@ mod magic_coat_pressure_native_tests;
 #[cfg(test)]
 #[path = "battle/interception_moveend_tests.rs"]
 mod interception_moveend_native_tests;
+
+#[cfg(test)]
+#[path = "battle/encore_execution_tests.rs"]
+mod encore_execution_native_tests;
 
 impl BattleBag {
     pub fn new() -> Self {
@@ -31758,6 +31828,7 @@ mod tests {
         assert!(steps.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: true, move_name, .. } if move_name == "TACKLE")));
         b.player_confusion = 3;
         b.player_recharging = true;
+        b.player_recharge_move=Some("TACKLE".into()); // explicit native gLockedMoves for this canceller snapshot
         b.plan_turn(&d, &c, "TACKLE");
         assert_eq!(b.player_confusion, 3);
         b.player_disabled = Some(("TACKLE".into(), 2));
@@ -32658,6 +32729,7 @@ mod tests {
         assert_eq!(b.pick_enemy_move(&d, &c), "TACKLE", "taunt bars the status move");
         let mut b = mk(3);
         b.enemy_encore = Some(("GROWL".into(), 2));
+        b.enemy_encore_pos=1;
         assert_eq!(b.pick_enemy_move(&d, &c), "GROWL", "the encore lock leaves one move");
     }
 
@@ -37583,7 +37655,7 @@ mod tests {
                 2=>{b.forced_move=Some(name.into());b.player_rampage=2;}
                 3=>{b.player_uproar=2;}
                 4=>{b.forced_move=Some(name.into());b.rollout_count=1;}
-                _=>{b.player_recharging=true;b.player_last_move=Some(name.into());}
+                _=>{b.player_recharging=true;b.player_recharge_move=Some(name.into());b.player_last_move=Some(name.into());}
             }
             b.phase=BattlePhase::Menu;b.update(&d,&c,&InputState::new());
             assert!(matches!(b.phase,BattlePhase::Resolving {..}),"{name}");
@@ -37600,7 +37672,7 @@ mod tests {
                 1=>b.enemy_bide_lock=Some(name.into()),
                 2|4=>b.enemy_forced_move=Some(name.into()),
                 3=>b.enemy_uproar=2,
-                _=>{b.enemy_recharging=true;b.enemy_last_move=Some(name.into());}
+                _=>{b.enemy_recharging=true;b.enemy_recharge_move=Some(name.into());b.enemy_last_move=Some(name.into());}
             }
             let calls=b.rng.calls();assert_eq!(b.pick_enemy_move(&d,&c),name);assert_eq!(b.rng.calls(),calls);
             let mut steps=Vec::new();
@@ -51233,8 +51305,17 @@ fn finish_explosion(b: &mut Battle, pokedex: &Pokedex, steps: &mut Vec<Step>, st
 fn strike_inner(b: &mut Battle, pokedex: &Pokedex, chart: &TypeChart,
     steps: &mut Vec<Step>, attacker_is_player: bool, mv_name: String, rebound: bool)
 {
+    strike_selected_inner(b,pokedex,chart,steps,attacker_is_player,mv_name,rebound,None);
+}
+fn strike_selected_inner(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:&mut Vec<Step>,attacker_is_player:bool,mv_name:String,rebound:bool,selection:Option<native_action::SelectedAction>) {
+    // RunTurnActionsFunctions (:3704-3710) dispatches FINISHED after a
+    // terminal attack, before HandleAction_UseMove can select/retarget.
+    // Keep deferred queue construction intact; only a dispatched action
+    // may consume input or enter GetMoveTarget.
+    if !b.defer_action_execution && (b.move_end_turn_stopped || steps.iter().any(|s|matches!(s,Step::End(_)|Step::ExplosionHpZero {..}))) {return;}
+    let selection=if rebound {None}else {selection.or_else(||Some(b.selected_single_action(attacker_is_player,&mv_name)))};
     if b.defer_action_execution {
-        steps.push(Step::ExecuteSingleAction {player:attacker_is_player,move_name:mv_name,rebound});return;
+        steps.push(Step::ExecuteSingleAction {player:attacker_is_player,move_name:mv_name,rebound,selection});return;
     }
     if b.ghost_concealed {
         steps.push(Step::ShowText(if attacker_is_player {
@@ -51242,7 +51323,10 @@ fn strike_inner(b: &mut Battle, pokedex: &Pokedex, chart: &TypeChart,
         } else { "GHOST: Get out... Get out...".into() }));
         return;
     }
-    let mut context=native_action::ActionContext::selected(b,attacker_is_player,mv_name,rebound);
+    let mut context=if let Some(input)=selection {
+        let mut context=native_action::ActionContext::selected_input(b,attacker_is_player,mv_name,input);
+        context.begin_selected_execution(b,pokedex,input);context
+    } else {native_action::ActionContext::selected(b,attacker_is_player,mv_name,rebound)};
     strike_action_sequence(b,pokedex,chart,steps,&mut context);
 }
 fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:&mut Vec<Step>,context:&mut native_action::ActionContext) {
@@ -51790,6 +51874,11 @@ fn dispatch_effect(
     }
     // EFFECT_RESTORE_HP: self-heal half of max HP.
     if matches!(move_effect(&mv), MoveEffect::HealHalf) {
+        // Both EffectRestoreHp (:673-677) and EffectSoftboiled
+        // (:2023-2027) execute ppreduce before tryhealhalfhealth, including
+        // its full-HP failure. Called entries already paid; Replay's native
+        // NO_PP marker and pp_executed keep their existing single bill.
+        if !followup {context.pp(b,&mv,false);}
         let (hp, max_hp) = if attacker_is_player {
             (b.player.hp, b.player.max_hp)
         } else {
@@ -52824,19 +52913,20 @@ fn dispatch_effect(
             }
             return;
         }
-        let (last_move, target_moves, slot) = if attacker_is_player {
-            (b.enemy_last_move.clone(), &b.enemy.moves, &mut b.enemy_encore)
+        let (last_move, target_moves, slot, encore_pos, timer_start) = if attacker_is_player {
+            (b.enemy_last_move.clone(), &b.enemy.moves, &mut b.enemy_encore, &mut b.enemy_encore_pos, &mut b.enemy_encore_timer_start)
         } else {
-            (b.player_last_move.clone(), &b.player.moves, &mut b.player_encore)
+            (b.player_last_move.clone(), &b.player.moves, &mut b.player_encore, &mut b.player_encore_pos, &mut b.player_encore_timer_start)
         };
         let found = last_move
             .as_deref()
             .filter(|name| !matches!(*name, "ENCORE" | "MIRROR_MOVE" | "STRUGGLE"))
-            .and_then(|name| target_moves.iter().find(|(n, _)| n == name))
-            .cloned();
+            .and_then(|name| target_moves.iter().enumerate().find(|(_, (n, _))| n == name))
+            .map(|(pos,(name,pp))|(pos,name.clone(),*pp));
         match (found, slot.is_none()) {
-            (Some((name, pp)), true) if pp > 0 => {
-                *slot = Some((name, 3 + b.rng.next(4) as u8));
+            (Some((pos,name,pp)), true) if pp > 0 => {
+                let turns=3+b.rng.next(4) as u8;
+                *slot=Some((name,turns));*encore_pos=pos;*timer_start=turns;
                 // The attack string has already completed before
                 // trysetencore; this beat owns only attackanimation.
                 steps.push(Step::CallerAnimation {player:attacker_is_player,target:context.target,move_name:mv_name.clone()});
@@ -55834,8 +55924,10 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
         if matches!(move_effect(&mv), MoveEffect::Recharge) {
             if attacker_is_player {
                 b.player_recharging = true;
+                b.player_recharge_move=Some(mv_name.clone());
             } else {
                 b.enemy_recharging = true;
+                b.enemy_recharge_move=Some(mv_name.clone());
             }
         }
         if !matches!(move_effect(&mv), MoveEffect::Rollout) && attacker_is_player {

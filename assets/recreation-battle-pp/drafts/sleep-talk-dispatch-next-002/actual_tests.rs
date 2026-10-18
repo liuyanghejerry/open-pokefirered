@@ -19,7 +19,7 @@ fn act_named(b:&mut Battle,player:bool,live:bool,name:&str)->Vec<Step> {
     if !live{strike_inner(b,d,&c,&mut steps,player,name.into(),false);return steps;}
     // A real deferred action course, without the unrelated enemy action or
     // end-turn timer decrement hiding the effect's own boundary.
-    b.script=vec![Step::ExecuteSingleAction{player,move_name:name.into(),rebound:false}];
+    b.script=vec![Step::ExecuteSingleAction{player,move_name:name.into(),rebound:false,selection:None}];
     b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
     for _ in 0..16000 {
         if matches!(b.phase,BattlePhase::Menu){return b.script.clone();}
@@ -64,7 +64,7 @@ fn called_choice_band_is_live_pre_move_lock_then_native_chosen_move_end_commit()
         let mut b=call_board("INGRAIN",true);b.player.held_item=Some("CHOICE_BAND".into());b.party[0].held_item=b.player.held_item.clone();
         b.player_choiced=locked.then(||"SLEEP_TALK".into());
         assert_eq!(native_action::sleep_talk_mask(&b,d,true),if locked{15}else{13});
-        b.script=vec![Step::ExecuteSingleAction{player:true,move_name:"SLEEP_TALK".into(),rebound:false}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
+        b.script=vec![Step::ExecuteSingleAction{player:true,move_name:"SLEEP_TALK".into(),rebound:false,selection:None}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
         let mut resumed=false;let mut committed=false;
         for _ in 0..16000 {
             if matches!(b.script.get(b.script_pos),Some(Step::ResumeCalledAction(_))) {

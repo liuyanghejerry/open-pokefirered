@@ -10,6 +10,14 @@ pub(super) const SWAP_ATTACKER_TARGET:u32=1<<12;
 pub(super) enum Canceller { Fresh, Complete }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum Entry { Selected, Called, Replay }
+/// Controller output, captured before either action executes. A move name
+/// cannot recover this physical position after another action changes cells.
+#[derive(Clone,Copy,Debug)]
+pub(super) struct SelectedAction {
+    pub slot:Option<usize>,
+    pub target:usize,
+    pub no_valid_moves:bool,
+}
 #[derive(Clone,Debug)]
 pub(super) struct ActionContext {
     pub player:bool,
@@ -45,12 +53,51 @@ impl ActionContext {
         let raw=b.studio_moves.get(&name).map(|(m,_)|m)
             .or_else(||Pokedex::shared().move_(&name)).map_or(0,|m|m.target);
         let actor=usize::from(!player);
+        Self::with_selection(b,player,name,replay,slot,if matches!(raw,2|16){actor}else{actor^1})
+    }
+    fn with_selection(b:&Battle,player:bool,name:String,replay:bool,slot:Option<usize>,target:usize)->Self {
         Self {player,chosen:name.clone(),native_chosen:Some(name.clone()),chosen_slot:slot,native_chosen_slot:slot,jump_called_updates_chosen:false,current:name,called:None,metronome_after_animation:false,current_slot:slot,
-            target:if matches!(raw,2|16){actor}else{actor^1},
+            target,
             marker:if replay{native_pp::NO_PP|ATTACKSTRING_PRINTED|ALLOW_NO_PP}else{0},
             canceller:if replay{Canceller::Complete}else{Canceller::Fresh},
             entry:if replay{Entry::Replay}else{Entry::Selected},obeyed:false,
             pp_executed:false,call_pending:false,called_from_sleep_talk:false,not_first_strike:false,last_used_ability:b.native_last_used_ability,protected:false}
+    }
+    pub fn selected_input(b:&Battle,player:bool,name:String,input:SelectedAction)->Self {
+        Self::with_selection(b,player,name,false,input.slot,input.target)
+    }
+    /// Original HandleAction_UseMove, battle_main.c:3980-4022. Only the
+    /// fresh selected action enters here: called scripts and interceptions
+    /// retain their current context and never re-read Encore or controller PC.
+    pub fn begin_selected_execution(&mut self,b:&mut Battle,dex:&Pokedex,input:SelectedAction) {
+        let mut slot=input.slot;
+        let mut retarget=false;
+        let current=if input.no_valid_moves {
+            self.marker|=native_pp::NO_PP;retarget=true;"STRUGGLE".to_string()
+        } else if let Some(locked)=b.locked_action_move(self.player) {
+            locked.to_string()
+        } else if let Some((encored,_))=if self.player {b.player_encore.clone()}else {b.enemy_encore.clone()} {
+            let pos=if self.player {b.player_encore_pos}else {b.enemy_encore_pos};
+            slot=Some(pos);
+            let mon=if self.player {&b.player}else {&b.enemy};
+            let at_pos=mon.moves.get(pos).map(|(name,_)|name.as_str()).unwrap_or("NONE").to_string();
+            if at_pos!=encored {
+                // The overwritten slot is still executed. This is the only
+                // Encore expiry that resets encoredMovePos; ordinary end-turn
+                // expiry keeps that byte and encoreTimerStartValue intact.
+                if self.player {b.player_encore=None;b.player_encore_pos=0;}
+                else {b.enemy_encore=None;b.enemy_encore_pos=0;}
+            }
+            retarget=true;at_pos
+        } else if let Some(at_pos)=slot.and_then(|pos|if self.player {b.player.moves.get(pos)}else {b.enemy.moves.get(pos)}) {
+            retarget=at_pos.0!=self.chosen;at_pos.0.clone()
+        } else {self.chosen.clone()};
+        self.native_chosen=Some(current.clone());self.current=current;
+        self.native_chosen_slot=slot;self.current_slot=slot;
+        if retarget {
+            if let Some(mv)=dex.move_(&self.current) {self.target=move_target(b,self.player,mv);}
+        }
+        self.last_used_ability=b.native_last_used_ability;
     }
     pub fn pp(&mut self,b:&mut Battle,mv:&firered_data::MoveData,ignore_pressure:bool) {
         if self.pp_executed{return;}

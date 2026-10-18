@@ -13,7 +13,7 @@ fn board(name:&str,player:bool)->Battle {
 fn action(b:&mut Battle,player:bool,name:&str,live:bool)->Vec<Step> {
     let d=Pokedex::shared();let c=TypeChart::load();let mut steps=Vec::new();
     if !live {strike_inner(b,d,&c,&mut steps,player,name.into(),false);return steps;}
-    b.script=vec![Step::ExecuteSingleAction{player,move_name:name.into(),rebound:false}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
+    b.script=vec![Step::ExecuteSingleAction{player,move_name:name.into(),rebound:false,selection:None}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
     for _ in 0..16000 {if matches!(b.phase,BattlePhase::Menu){return b.script.clone();}b.update(d,&c,&InputState::new());}
     panic!("real followup action did not retire");
 }
@@ -81,7 +81,7 @@ fn followup_replay_records_the_current_attackers_move_end_eager_and_live(){
     for (setup,stolen) in [("SNATCH","REST"),("MAGIC_COAT","GROWL")] {for live in [false,true] {
         let mut b=board(setup,true);b.player.speed=999;b.enemy.speed=1;b.player.hp=250;b.enemy.moves=vec![(stolen.into(),if stolen=="REST"{10}else{40})];b.player_last_move=Some("TACKLE".into());
         if !live {b.plan_turn(d,&c,setup);}else{
-            b.script=vec![Step::ExecuteSingleAction{player:true,move_name:setup.into(),rebound:false},Step::ExecuteSingleAction{player:false,move_name:stolen.into(),rebound:false}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
+            b.script=vec![Step::ExecuteSingleAction{player:true,move_name:setup.into(),rebound:false,selection:None},Step::ExecuteSingleAction{player:false,move_name:stolen.into(),rebound:false,selection:None}];b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
             for _ in 0..16000 {if matches!(b.phase,BattlePhase::Menu){break;}b.update(d,&c,&InputState::new());}
             assert!(matches!(b.phase,BattlePhase::Menu));
         }
