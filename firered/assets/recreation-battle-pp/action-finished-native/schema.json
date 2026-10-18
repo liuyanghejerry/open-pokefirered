@@ -1,0 +1,136 @@
+{
+  "format": "One JSON object per line; suite selects row kind; schema is descriptive and explicit, not a permissive product expectation.",
+  "domains": {
+    "portable-defined-C-or-reported-gap": "Original arrays/macros; random row112 stops before invalid command read; domain_gap rows are incomplete.",
+    "gba-address-byte-adapter": "Original body/sizeof with declared ROM table byte reads and full EWRAM byte domain aliases."
+  },
+  "conversion": {
+    "entry": {
+      "actor": "u8 native battler ID0..3",
+      "last_move": "u16 LastLandedMoves[actor];0 NONE;65535 UNAVAILABLE",
+      "last_type": "u16 LastHitByType[actor];0 is Normal",
+      "owned_before": "two u8 types",
+      "last_by": "u8 original source ID",
+      "source_status": "u32 source status2; MULTIPLETURNS mask4096",
+      "seed": "u32 initial native LCG state",
+      "source_move_effect": "original whole gBattleMoves effect; -1 if unavailable",
+      "source_is_two_turns": "bool computed by original IsTwoTurnsMove for a valid table index; false/unused for UNAVAILABLE",
+      "qualification_gate": "no-last-move | unavailable | two-turn-source-multiple | random-resistance"
+    },
+    "exit": {
+      "domain_gap": "bool; true means interrupted reference domain, not command failure",
+      "pc": "entry(interrupted) | entry+5(success) | failure(mapped original 32bit packet target)",
+      "types_after": "two u8 types",
+      "text_buffer": "16 raw bytes; original PREPARE_TYPE_BUFFER writes FD,03,type,FF on success; untouched bytes retain165",
+      "rng_calls": "u32 count; exact len(random16)",
+      "rng_state": "u32 final state",
+      "random16": "all original Random u16 outputs in order",
+      "accepted_rows": "derived from outputs%128<=112; includes would-accept row at strict gap",
+      "last_random_row": "last accepted output%128 or -1; derived diagnostic",
+      "table_reads": "instrumented reads count in address domain,0 in strict",
+      "one_past_reads": "address read count offsets>=336",
+      "read_offsets": "all observed address-domain byte offsets",
+      "read_values": "matching u8 values",
+      "last_landed_after": "u16[4] raw bank",
+      "last_type_after": "u16[4] raw bank",
+      "last_by_after": "u8[4] raw bank"
+    }
+  },
+  "action": {
+    "entry": [
+      "suite",
+      "domain",
+      "kind(ActionFinished|NothingIsFainted)",
+      "actor(actual gBattlerAttacker)",
+      "initial_turn",
+      "wrapped(0 direct,1 original RunTurnActionsFunctions)",
+      "outcome",
+      "before"
+    ],
+    "exit": [
+      "after"
+    ],
+    "state": {
+      "turn_action": "u8 current turn index",
+      "action_func": "u8 original action ID",
+      "active": "u8 original active battler after byte clear loop",
+      "attacker": "u8 actual gBattlerAttacker",
+      "target": "u8 actual gBattlerTarget",
+      "marker": "u32 hitmarker",
+      "current": "u16 current move",
+      "chosen": "u16 chosen move",
+      "physical_slot": "u8 current physical move position",
+      "chosen_slot": "u8 chosen move position",
+      "damage": "s32 damage register",
+      "result_flags": "u8 result flags",
+      "dynamic_type": "u8 dynamic type",
+      "dynamic_power": "u16 dynamic base power",
+      "anim_turn": "u8",
+      "anim_targets": "u8",
+      "moveend": "u8",
+      "multihit_effect": "u8",
+      "script_stack": "u8 stack size",
+      "callback_stack": "u8 stack size",
+      "callback": "host token100 RunTurnActions,101 script-pop,0..8 first matching original end-table slot,-1 unmapped",
+      "fainted_state": "u8 original state",
+      "fainted_id": "u8 original state cursor",
+      "absent": "u8 absent bitmask",
+      "pc": "entry|give-exp|handle-fainted|unmapped",
+      "last_landed": "u16[4]",
+      "last_type": "u16[4]",
+      "last_by": "u8[4]",
+      "communication": "u8[8]",
+      "actions": "u8[4]",
+      "turn_order": "u8[4]",
+      "special_hex": "all80bytes of4 original20byte SpecialStatus structs",
+      "status2": "u32[4]",
+      "sent_pokes": "u32[2]",
+      "leaf_calls": "u8[] in actual order;0x20+id HasNoMonsToSwitch,original ability code,0x40+item code"
+    }
+  },
+  "special_clear": {
+    "entry": [
+      "suite",
+      "domain",
+      "count(0..4)",
+      "before"
+    ],
+    "exit": [
+      "after"
+    ]
+  },
+  "try_finish": {
+    "entry": [
+      "suite",
+      "domain",
+      "scheduled_actor",
+      "state(0..7 admitted boundary)",
+      "profile(0..8 declared response/HP layout)",
+      "before"
+    ],
+    "exit": [
+      "after"
+    ],
+    "profiles": {
+      "0": "default alive",
+      "1": "Safari early return",
+      "2": "foe1 HP0 and no given EXP",
+      "3": "foe3 HP0",
+      "4": "absent1 with HasNoMonsToSwitch false",
+      "5": "Intimidate returns1 once",
+      "6": "Trace returns1 once",
+      "7": "Item normal returns1 once",
+      "8": "Forecast returns1 once"
+    },
+    "attacker_limit": "scheduled_actor and actual before/after attacker are distinct fields; declared effect leaves do not mutate attacker and execute no subscripts."
+  },
+  "lcg_prefix": {
+    "scope": "Literal Random only, not caller script execution",
+    "fields": [
+      "suite",
+      "seed",
+      "values(3u16)",
+      "rng_state"
+    ]
+  }
+}

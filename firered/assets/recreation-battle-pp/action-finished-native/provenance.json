@@ -1,0 +1,208 @@
+{
+  "fixture": "action-finished-native",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "reference_project": "pret/pokefirered",
+  "reference_checkout_at_extraction": "/tmp/open-pokefirered-audit-reference",
+  "expected_value_origin": "Complete literal original C function bodies, original macros and whole original tables execute on declared inputs; no product Rust queried.",
+  "literal_manifest": "functions.json",
+  "trace_domains": {
+    "trace-strict.jsonl": {
+      "rows": 6457,
+      "conversion_rows": 5276,
+      "interrupted_domain_gap_rows": 728,
+      "normal_complete_conversion_rows": 4548,
+      "normal_exit": 0
+    },
+    "trace-address.jsonl": {
+      "rows": 6841,
+      "conversion_rows": 5276,
+      "domain_gap_rows": 0,
+      "normal_exit": 0
+    }
+  },
+  "type_window": {
+    "file": "type-effectiveness-and-next.bin",
+    "bytes": 339,
+    "sha256": "5d20b542b17b410326403797283082352aa4e425ba62bf47e62ba4edfc982506",
+    "first336_sha256": "41c4a8c8f45ae719ee04912c7ae3b6e5ae75a83ec9a270e7555bd6eefa4943da",
+    "suffix_bytes": [
+      200,
+      201,
+      204
+    ],
+    "rom_file_bytes": 16777216,
+    "rom_game_code": "BPRE",
+    "rom_revision": 0,
+    "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "rom_offset": 2420816,
+    "rom_offset_hex": "0x24f050",
+    "gba_address": "0x0824f050",
+    "match_count": 1,
+    "source_receipt": "rom-table-location.json",
+    "extraction": "normal Python read-only slice from matching SHA256 private ROM; no ROM needed by reproduce.py"
+  },
+  "address_adapter": {
+    "RAM_domain_bytes": 262144,
+    "actions_address": "0x02023bda",
+    "turn_order_address": "0x02023bde",
+    "turn_counter_address": "0x02023be2",
+    "action_function_address": "0x02023be3",
+    "existing_read_only_evidence": "rom-action-finished-disassembly.txt",
+    "observed_literal_loads": {
+      "ActionFinished entry": "0x08016d70",
+      "ActionFinished actions LDR": "0x08016d7c -> literal0x08016dec ->0x02023bda",
+      "turn counter literal": "0x08016de4 ->0x02023be2",
+      "turn order initialization": "0x0801388c -> literal0x080138ac ->0x02023bde"
+    },
+    "evidence_limit": "The retained broad old dump includes bytes outside code and is not a clean exact symbol listing. Only the noted observed loads support these adapter fields; no new disassembly/diagnostics required or performed for finalization.",
+    "semantics": "Full declared GBA-byte address domain; final actions[4] reaches real turn_order[0], not a fifth sentinel. Not a portable original-array C semantics claim."
+  },
+  "original_body_preservation": {
+    "functions": "brace-extracted complete bodies unchanged; exact text hashes in functions.json",
+    "Random": "original body renamed by preprocessor to NativeRandom and observed by OracleRandom",
+    "type_macros": "strict retains literal macros; address explicitly redirects three read macros while preserving whole336 table/sizeof and originalcommand body",
+    "script_pointer": "original T1_READ_32 bytes to declared0x08001000 host token mapping",
+    "type_buffer": "literal PREPARE_TYPE_BUFFER macro, no string transcoding"
+  },
+  "controlled_leaves": [
+    "GetBattlerSide=id&BIT_SIDE positional side",
+    "HasNoMonsToSwitch per-input response",
+    "AbilityBattleEffects single declared response/log only",
+    "ItemBattleEffects single declared response/log only",
+    "opaque end-battle callback tokens",
+    "opaque GiveExp/HandleFaintedMon script tokens; BattleScriptExecute push itself original"
+  ],
+  "not_established": [
+    "whole original battle/UI or encrypted party implementation",
+    "full ABI for modeled touched-field host structures except literal asserted SpecialStatus20bytes",
+    "Snatch undoSwap/final-attacker restoration",
+    "entry ability/item subscripts and their attacker mutations",
+    "Cmd_end/end2/finishaction/finishturn surrounding dispatch",
+    "Single battle LastLanded/LastHitBy producer lifecycle",
+    "portable validity of original one-past indexing"
+  ],
+  "prior_diagnostics": {
+    "receipt": "asan-receipt.json",
+    "default_reproduce_runs_them": false,
+    "meaning": "Retained old diagnostics; expected failure exit1 in their receipt is not normal fixture pass. No additional address-error diagnosis in finalization."
+  },
+  "artifact_policy": {
+    "self_contained": "All files in files plus provenance.json; no external build source needed.",
+    "not_required": [
+      "oracle-strict",
+      "oracle-address",
+      "oracle-asan",
+      "pydeps",
+      "tools-venv"
+    ],
+    "generated_receipt": "normal-reproduce-receipt.json is a separately hashed execution receipt, excluded from this manifest to avoid circular self-checks.",
+    "repo_copied": false,
+    "Cargo_run": false
+  },
+  "files": {
+    "oracle.c": {
+      "bytes": 183384,
+      "sha256": "a96fcdde5a0c92f1bdd48fd4cac64265706ad25223c09f7c3d9bbeebd64dcf46"
+    },
+    "original-functions.c": {
+      "bytes": 9826,
+      "sha256": "472d8ae42424fc8688ca808d172197afefc08f1da6114ea41ddb4302841804e9"
+    },
+    "original-macros.h": {
+      "bytes": 24632,
+      "sha256": "93cdbfe4abcec9a2940472732caacfae97efc10d9853b4c1849c79bcc753a6ea"
+    },
+    "original-structs.h": {
+      "bytes": 645,
+      "sha256": "2123cfe2a16259df78037d6b8d0e0a739236d91dcab5aebeea617d37312c02c6"
+    },
+    "original-tables.h": {
+      "bytes": 127440,
+      "sha256": "a65223ed406604bc11cac8dcdbac2481fd290727cc6d4b1c150bbd2e7387335b"
+    },
+    "functions.json": {
+      "bytes": 149049,
+      "sha256": "3aff7eb487667bef667562dc88afefdda95ef945e90b86f218eda44ba0217f26"
+    },
+    "host-prefix.c": {
+      "bytes": 261,
+      "sha256": "d12da48cac9788a0a1223330844b0a3ce83e04f8476ab17244df28d434676154"
+    },
+    "host-globals.c": {
+      "bytes": 3789,
+      "sha256": "d9cbeb251b11edacfdc517caf24260138bb5731d1057b776151c2cb2a2623f66"
+    },
+    "host-leaves.c": {
+      "bytes": 2057,
+      "sha256": "17a89767db17e89e1f2018c079c383b89c956aeb3c3a2294aed79449c837360f"
+    },
+    "host-driver.c": {
+      "bytes": 14025,
+      "sha256": "12a75d726b73cd4bfbc8633856476d88afeeebf4cc7b8d91fcb78e714c65cb34"
+    },
+    "extract.py": {
+      "bytes": 5219,
+      "sha256": "a6f283267a63837ab5efbdb62c839031140899efe938f4a012608b0a3ca11d35"
+    },
+    "dump-original-type-table.c": {
+      "bytes": 195,
+      "sha256": "ac54ee7d17bc9a8eae2dbb1f3563d1020d6b5fdb7658e6a52c5cdbcac1527357"
+    },
+    "trace-strict.jsonl": {
+      "bytes": 6593310,
+      "sha256": "298e35a8519324ce87fa1d78e2ccc9c33aa97a2eb1c2f4550c85e0070030ee62"
+    },
+    "trace-address.jsonl": {
+      "bytes": 11014268,
+      "sha256": "a3f062a5b56d1807c8f780b28b9a36c7c57e92d3524f343a577a44231bd6b43c"
+    },
+    "caller-lcg-prefix.jsonl": {
+      "bytes": 211,
+      "sha256": "6f783bfbd6a40c192a263a8ad584b775c227278c0445ac74b5d4957831db1007"
+    },
+    "type-effectiveness-and-next.bin": {
+      "bytes": 339,
+      "sha256": "5d20b542b17b410326403797283082352aa4e425ba62bf47e62ba4edfc982506"
+    },
+    "rom-table-location.json": {
+      "bytes": 1005,
+      "sha256": "19a4bd7c47cb5f2db60e88755257ca4d96515f1bcf250e8054e4803cdcf4ee24"
+    },
+    "rom-action-finished-disassembly.txt": {
+      "bytes": 5752,
+      "sha256": "7d2983fb43d9dbc0faab6e97d67dca12dc7763d50a7f29c8ffab73a89aef0fbf"
+    },
+    "asan-receipt.json": {
+      "bytes": 536,
+      "sha256": "b01cbe9acaf25a508d6e2fb750cb5437f49f26b343f6e1fe837f9783391a7af3"
+    },
+    "asan-conversion-one-past.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "asan-conversion-one-past.stderr": {
+      "bytes": 3005,
+      "sha256": "2f8bd28ccfddaf4881c77dd75f555d6f75feb06c019dadc082192171acf6b39f"
+    },
+    "asan-last-action.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "asan-last-action.stderr": {
+      "bytes": 3004,
+      "sha256": "9fd662ac379b0c4f7c1f793893316d1635e4bf846d431d5f384b9828af54f362"
+    },
+    "schema.json": {
+      "bytes": 5204,
+      "sha256": "33e3c612d4646af52986a32895c5db87b754468e76459b933981d014af50d7da"
+    },
+    "README.md": {
+      "bytes": 9654,
+      "sha256": "e9ce22d186cd2ec7fd4f2f08ab1e8a479ea97108c64d30d722337daaaf6a9353"
+    },
+    "reproduce.py": {
+      "bytes": 5507,
+      "sha256": "cb99af67eae7fdc2bb0c5f9cf95e0a54bdfba081b0da708b36ad9ce873be72aa"
+    }
+  }
+}

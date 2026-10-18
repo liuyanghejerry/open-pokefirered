@@ -1,0 +1,18 @@
+[
+  {
+    "case": "asan-conversion-one-past",
+    "exit": 1,
+    "expected_symbol": "gTypeEffectiveness",
+    "has_global_buffer_overflow": true,
+    "has_expected_symbol": true,
+    "stderr_sha256": "2f8bd28ccfddaf4881c77dd75f555d6f75feb06c019dadc082192171acf6b39f"
+  },
+  {
+    "case": "asan-last-action",
+    "exit": 1,
+    "expected_symbol": "gActionsByTurnOrder",
+    "has_global_buffer_overflow": true,
+    "has_expected_symbol": true,
+    "stderr_sha256": "9fd662ac379b0c4f7c1f793893316d1635e4bf846d431d5f384b9828af54f362"
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "fixture": "action-terminal-routes-native",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "reference_project": "pret/pokefirered",
+  "source_checkout_at_extraction": "/tmp/open-pokefirered-audit-reference",
+  "scope": "Four whole original C commands executed; script route endpoints literal source only. No whole VM/TurnActions/Faint pipeline claim.",
+  "trace_rows": 384,
+  "files": {
+    "oracle.c": {
+      "bytes": 1787,
+      "sha256": "1fdcd3cedacb03bcf1819ed05fde5693ecb41065babb2d781496296c2a54696b"
+    },
+    "terminal-commands.original.c": {
+      "bytes": 449,
+      "sha256": "6d0f32e627d6e2c7ac80984e5ea7fdf49350a72739844e4bcc7a9a5b5ed13e7b"
+    },
+    "terminal-macros.original.h": {
+      "bytes": 138,
+      "sha256": "1df4b5e59a7f977fe69b76a25d4028bb4e883a10b3a08e657fc9c45f4dfb4583"
+    },
+    "terminal-opcodes.original.inc": {
+      "bytes": 144,
+      "sha256": "564f0a06cb7a136814ba1bbaa78c4d45f125325c1d19cbdc16545dde231874bf"
+    },
+    "terminal-script-routes.original.s": {
+      "bytes": 2988,
+      "sha256": "5fb67316c99cf1a45c631ba1907be18269b098da3ea35bdc040d70b11c95f494"
+    },
+    "terminal-dispatch.original.c": {
+      "bytes": 224,
+      "sha256": "af18a96ac03a4dd2a221e2ec7ba2227e8936db20e012f105f2586a4152815197"
+    },
+    "functions.json": {
+      "bytes": 5554,
+      "sha256": "ec59f65f14441aaa4c27f03d027778e7578a93b345f7c2136caa61ec6bd3bbd9"
+    },
+    "script-routes.json": {
+      "bytes": 1875,
+      "sha256": "3a67dc052a649a404a30807209b3bfbe7e9b6a48467efa0a69d0445df47467de"
+    },
+    "trace.jsonl": {
+      "bytes": 60832,
+      "sha256": "75faee50cdd5a13f5840625628973ad15b3b5477e4126135e8834df5b89b69a0"
+    },
+    "README.md": {
+      "bytes": 3097,
+      "sha256": "4fda56b78b3266a5972ef74daf5bac6c2ac9200732782b6dd3603aec22be3747"
+    },
+    "reproduce.py": {
+      "bytes": 2456,
+      "sha256": "55a07db3a277e33e83fff97cbd83d965e3efd84e1032c374fb06273440a93a1c"
+    }
+  },
+  "not_required": [
+    "oracle binary",
+    "original checkout",
+    "private ROM",
+    "Cargo"
+  ],
+  "generated_receipt": "normal-reproduce-receipt.json separately hashable to avoid circular manifest",
+  "repository_writes": false
+}

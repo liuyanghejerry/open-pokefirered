@@ -1,0 +1,65 @@
+[
+  {
+    "route": "BattleScript_ActionSwitch",
+    "source": "data/battle_scripts_1.s",
+    "line": 3046,
+    "last_line": 3079,
+    "terminal_opcode": "end2",
+    "terminal_opcode_source_line": 3079,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_PlayerUseItem",
+    "source": "data/battle_scripts_2.s",
+    "line": 130,
+    "last_line": 132,
+    "terminal_opcode": "end",
+    "terminal_opcode_source_line": 132,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_AIUseFullRestoreOrHpHeal",
+    "source": "data/battle_scripts_2.s",
+    "line": 134,
+    "last_line": 148,
+    "terminal_opcode": "finishaction",
+    "terminal_opcode_source_line": 148,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_AIUseStatRestore",
+    "source": "data/battle_scripts_2.s",
+    "line": 150,
+    "last_line": 161,
+    "terminal_opcode": "finishaction",
+    "terminal_opcode_source_line": 161,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_AIUseXstat",
+    "source": "data/battle_scripts_2.s",
+    "line": 163,
+    "last_line": 173,
+    "terminal_opcode": "finishaction",
+    "terminal_opcode_source_line": 173,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_AIUseGuardSpec",
+    "source": "data/battle_scripts_2.s",
+    "line": 175,
+    "last_line": 185,
+    "terminal_opcode": "finishaction",
+    "terminal_opcode_source_line": 185,
+    "evidence": "literal script source, not executed VM"
+  },
+  {
+    "route": "BattleScript_UsePokeFlute",
+    "source": "data/battle_scripts_2.s",
+    "line": 192,
+    "last_line": 209,
+    "terminal_opcode": "finishaction",
+    "terminal_opcode_source_line": 209,
+    "evidence": "literal script source, not executed VM"
+  }
+]

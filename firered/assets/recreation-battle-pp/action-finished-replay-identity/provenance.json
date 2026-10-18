@@ -1,0 +1,259 @@
+{
+  "scope": "Existing five original command handoffs, followed by the complete literal Cmd_moveend at its real UPDATE_LAST_MOVES phase; host entry contexts and omitted visual callbacks remain unchanged. Identity only, not a whole battle VM or raw state ABI.",
+  "base_source": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/native-action-followups-002/replay-handoff/replay_handoff.c",
+  "base_sha256": "5fdd93dd8bd890ade21de1bdf5700076e2e3eb291771bde7fe3d982675255740",
+  "source_sha256": "ad245a7546d0a97955a02ea18af1fdeebbb0c1d64d05e0ad3c4c45c45100fc06",
+  "compile_command": [
+    "cc",
+    "-std=gnu11",
+    "-O0",
+    "-w",
+    "/home/jerry/develop/firered-recreation-validation-20261019/action-finished-replay-identity-001/replay_identity.c",
+    "-o",
+    "/home/jerry/develop/firered-recreation-validation-20261019/action-finished-replay-identity-001/oracle"
+  ],
+  "compile_exit": 0,
+  "production_consulted_for_expected": false,
+  "run_exit": 0,
+  "stderr": "",
+  "rows": 42,
+  "terminal_rows": [
+    {
+      "case": "meta-thunder-wave-coat",
+      "stage": "original-moveend-update-last-moves-terminal-identity",
+      "attacker": 1,
+      "target": 0,
+      "effect_battler": 0,
+      "script_battler": 0,
+      "current": 86,
+      "chosen": 118,
+      "slot": 0,
+      "caller_pp": 8,
+      "interceptor_pp": 14,
+      "bounce": 0,
+      "snatch": 0,
+      "pressure_ignore": [
+        0,
+        1
+      ],
+      "marker": 33555456,
+      "stack_size": 0,
+      "atk_stages": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "target_calls": 1,
+      "random_values": [
+        46165,
+        44922,
+        61089
+      ],
+      "rng_after": 4003570027,
+      "script": "advance-or-other"
+    },
+    {
+      "case": "meta-thunder-wave-coat-return-follow-me",
+      "stage": "original-moveend-update-last-moves-terminal-identity",
+      "attacker": 1,
+      "target": 2,
+      "effect_battler": 0,
+      "script_battler": 0,
+      "current": 86,
+      "chosen": 118,
+      "slot": 0,
+      "caller_pp": 8,
+      "interceptor_pp": 14,
+      "bounce": 0,
+      "snatch": 0,
+      "pressure_ignore": [
+        0,
+        1
+      ],
+      "marker": 33555456,
+      "stack_size": 0,
+      "atk_stages": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "target_calls": 1,
+      "random_values": [
+        46165,
+        44922,
+        61089
+      ],
+      "rng_after": 4003570027,
+      "script": "advance-or-other"
+    },
+    {
+      "case": "meta-swords-dance-snatch-pressure",
+      "stage": "original-moveend-update-last-moves-terminal-identity",
+      "attacker": 1,
+      "target": 1,
+      "effect_battler": 0,
+      "script_battler": 0,
+      "current": 14,
+      "chosen": 118,
+      "slot": 0,
+      "caller_pp": 9,
+      "interceptor_pp": 9,
+      "bounce": 0,
+      "snatch": 0,
+      "pressure_ignore": [
+        0,
+        1
+      ],
+      "marker": 33555456,
+      "stack_size": 0,
+      "atk_stages": [
+        6,
+        8,
+        6,
+        6
+      ],
+      "target_calls": 1,
+      "random_values": [
+        22541
+      ],
+      "rng_after": 1477303733,
+      "script": "advance-or-other"
+    },
+    {
+      "case": "meta-thunder-wave-coat-both-pressure",
+      "stage": "original-moveend-update-last-moves-terminal-identity",
+      "attacker": 1,
+      "target": 0,
+      "effect_battler": 0,
+      "script_battler": 0,
+      "current": 86,
+      "chosen": 118,
+      "slot": 0,
+      "caller_pp": 8,
+      "interceptor_pp": 13,
+      "bounce": 0,
+      "snatch": 0,
+      "pressure_ignore": [
+        0,
+        1
+      ],
+      "marker": 33555456,
+      "stack_size": 0,
+      "atk_stages": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "target_calls": 1,
+      "random_values": [
+        46165,
+        44922,
+        61089
+      ],
+      "rng_after": 4003570027,
+      "script": "advance-or-other"
+    },
+    {
+      "case": "meta-swords-dance-snatch-both-pressure",
+      "stage": "original-moveend-update-last-moves-terminal-identity",
+      "attacker": 1,
+      "target": 1,
+      "effect_battler": 0,
+      "script_battler": 0,
+      "current": 14,
+      "chosen": 118,
+      "slot": 0,
+      "caller_pp": 9,
+      "interceptor_pp": 8,
+      "bounce": 0,
+      "snatch": 0,
+      "pressure_ignore": [
+        0,
+        1
+      ],
+      "marker": 33555456,
+      "stack_size": 0,
+      "atk_stages": [
+        6,
+        8,
+        6,
+        6
+      ],
+      "target_calls": 1,
+      "random_values": [
+        22541
+      ],
+      "rng_after": 1477303733,
+      "script": "advance-or-other"
+    }
+  ],
+  "trace_sha256": "cf606d43f1e1f04a9d737cb01092690072b949b6b40acf680cf72bfeb6d33987",
+  "literal_functions": [
+    {
+      "name": "Cmd_attackcanceler",
+      "source": "src/battle_script_commands.c",
+      "sha256": "3109ac8aaecef3267f4e420e7d01e079b3f37fa962e823790701d0c49646b625"
+    },
+    {
+      "name": "Cmd_attackstring",
+      "source": "src/battle_script_commands.c",
+      "sha256": "46ee440f851477e55f1f092e38a9e0ff64e39addaf0499b7cf8c23dd343cd3e1"
+    },
+    {
+      "name": "Cmd_ppreduce",
+      "source": "src/battle_script_commands.c",
+      "sha256": "25386ce320470506ca722624c45d5a2e033a5b215e7cad62e0714caaf8b3f7bb"
+    },
+    {
+      "name": "Cmd_metronome",
+      "source": "src/battle_script_commands.c",
+      "sha256": "ea538e801a7cbbb8ffbac31c1db2ef1838c87177f3e3ebe2197055eb84c53deb"
+    },
+    {
+      "name": "Cmd_snatchsetbattlers",
+      "source": "src/battle_script_commands.c",
+      "sha256": "3b861ad9e91d0a3a0ab5c692de4d69bb9eed599a78915fe61088d6d7f11830aa"
+    },
+    {
+      "name": "Cmd_swapattackerwithtarget",
+      "source": "src/battle_script_commands.c",
+      "sha256": "e9a5a3dc8954e31d3cf3f501424feeb0fa7de63abdc36e26c99a4309c1ea46fa"
+    },
+    {
+      "name": "Cmd_various",
+      "source": "src/battle_script_commands.c",
+      "sha256": "46cd790c7c7f76fa770659f07bf0b8380bbf47959963fa0210f99aa637ccceda"
+    },
+    {
+      "name": "Cmd_return",
+      "source": "src/battle_script_commands.c",
+      "sha256": "778c46c82c8e73ff8fbe640c979a0f4161cfedbea9655c280db152619fb71e6b"
+    },
+    {
+      "name": "Cmd_moveend",
+      "source": "src/battle_script_commands.c",
+      "sha256": "ab67fd155a81d91ae4e4f09a7ca232224870e6ecb6473e9c853d28cb0dfd5730"
+    },
+    {
+      "name": "Cmd_statbuffchange",
+      "source": "src/battle_script_commands.c",
+      "sha256": "9483f5e06694a3fb8438e56ac82fa3590a0d6df6a0f6a2f6b5aa82c40fe61cbf"
+    },
+    {
+      "name": "ChangeStatBuffs",
+      "source": "src/battle_script_commands.c",
+      "sha256": "1561b40a13aa2755cd47da715af93c542e46abead86c871a92910279eab97c28"
+    }
+  ],
+  "source_file": "oracle.c",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "not_established": [
+    "whole battle script VM or native timing",
+    "full ActionFinished ABI",
+    "native u16 LastHitType bank: this inherited adapter declares u8 and this witness checks attacker identity only",
+    "TryFinish ability/item subcallback identity changes"
+  ]
+}

@@ -1,0 +1,48 @@
+# Original FireRed action termination and Conversion 2 reference fixture
+
+This is an independent, local C compatibility oracle for pinned `pret/pokefirered` commit `037335f4c725d7c9aecdac87066f2002b4bd7e14`. Expected mutations, selected types, script branches and every random value come from the complete original C function bodies. Product Rust is neither linked nor queried. These are declared boundary inputs to original functions, not a claim that a whole original battle/UI was executed.
+
+## Reproduce
+
+Run `python3 reproduce.py` in this directory, using a C11 compiler (`CC` defaults to `cc`) and Python's standard library. It verifies frozen file hashes and literal function hashes, builds in a temporary directory, executes both normal fixture domains, requires byte-identical JSONL output, compiles a small wrapper that dumps the original 336-byte table, and checks all logged LCG transitions and defined-domain agreement. It prints a receipt and leaves source files unchanged. No Cargo, source checkout, private ROM, browser, Capstone, or Python packages are needed. The checked-in `normal-reproduce-receipt.json` records the actual local execution.
+
+`extract.py` is an optional development extraction tool tied to the original local checkout `/tmp/open-pokefirered-audit-reference`; it is not part of the self-contained reproduction command. `oracle.c` is the already frozen translation unit. Compiler flags are recorded in the receipt and script. The command bodies are extracted intact; host declarations, address reads and opaque leaves are separately named in `host-*.c`.
+
+## Files and results
+
+- `oracle.c`, `original-functions.c`, `original-{macros,structs,tables}.h`, `functions.json`: complete literal functions, whole move table, whole effectiveness table, callback table, original macros and source SHA/line manifest.
+- `host-prefix.c`, `host-globals.c`, `host-leaves.c`, `host-driver.c`: explicit host declarations, controlled leaves, logging and input vectors.
+- `trace-strict.jsonl`: 6,457 rows, including 5,276 Conversion 2 inputs. 728 rows stop with `domain_gap:true` before an original one-past access; they are incomplete observations, not failure outcomes. The remaining 4,548 Conversion 2 rows have actual original success/failure outcomes.
+- `trace-address.jsonl`: 6,841 rows, including the same 5,276 Conversion 2 inputs and 384 additional last-action RAM-layout rows. No domain gaps within this explicitly declared adapter.
+- `caller-lcg-prefix.jsonl`: literal LCG's three outputs for seeds 29 and 202. This is an RNG prefix only; it does not execute Metronome/Present dispatch or prove the entire called-move queue.
+- `type-effectiveness-and-next.bin`: exact 339 bytes from the user-provided BPRE0 ROM: the complete 336-byte table followed by observed bytes `[200,201,204]`. `dump-original-type-table.c` checks the C table's 336 compiled bytes against its prefix.
+- `schema.json`, `provenance.json`: input/output meanings, original-source and ROM provenance, explicit scope and SHA256s.
+- Existing `asan-*` and `rom-action-finished-disassembly.txt` are prior diagnostics/read-only evidence retained separately. Default reproduction does not rerun or extend these diagnostics. Their original receipts are not normal compatibility pass results.
+
+## Original functions and host boundary
+
+Literal bodies include `Random`, `IsTwoTurnsMove`, `Cmd_settypetorandomresistance`, `SpecialStatusesClear`, `HandleAction_NothingIsFainted`, `HandleAction_ActionFinished`, `HandleAction_TryFinish`, `RunTurnActionsFunctions`, `BattleScriptExecute`, `HandleFaintedMonActions`, and `OpponentSwitchInResetSentPokesToOpponentValue`. Exact hashes, source paths and starting lines are in `functions.json`. The complete original `gBattleMoves` preserves effect eligibility, and the original `sEndTurnFuncsTable` preserves callback aliases.
+
+`Random` is renamed only by the preprocessor so an observation wrapper can log every native u16 output. It uses the original `ISO_RANDOMIZE1` macro. No selection outcomes are supplied by the harness. `source_is_two_turns` is computed by the original `IsTwoTurnsMove` for valid move-table indices; `MOVE_UNAVAILABLE` is guarded before calling that predicate. `source_status` is the original u32 field, whose `STATUS2_MULTIPLETURNS` bit is 4096. `last_type` and its after-bank are u16; Normal type 0 remains distinct from `last_move` 0 (NONE) and 65535 (UNAVAILABLE).
+
+The complete literal `SpecialStatus` has host size 20, asserted at runtime. Every byte is initialized and observed, rather than modeling selected flags. Other host structures contain only referenced fields and are not a full GBA ABI reconstruction. `GetBattlerSide` is the declared positional `id & BIT_SIDE` leaf. `HasNoMonsToSwitch`, `AbilityBattleEffects` and `ItemBattleEffects` return declared controlled fixture responses and log calls; they do not implement encrypted parties, abilities, held items, experience or replacement UI. The full original faint-state-machine body executes against these leaves. States 2 and 5 are admitted script-return boundaries. `BattleScriptExecute` really pushes its callback and chooses the original script token, but the EXP/faint script bodies and end-battle callback bodies are opaque and not executed. The action dispatch table admits only TryFinish/Finished/Nothing entries used by the fixture.
+
+The fixture records the supplied scheduled actor and the actual original `gBattlerAttacker` before/after TryFinish separately. It does not execute Snatch's script/undoSwap or ability subscripts that may mutate the attacker, so it cannot prove their final-attacker restoration. It also does not execute original `Cmd_end`, `Cmd_end2`, `Cmd_finishaction`, or `Cmd_finishturn` transitions. Root integration tests must establish those surrounding producers independently. This fixture does not establish Single battle's LastLanded/LastHitBy lifecycle.
+
+## Strict C domain versus GBA address adapter
+
+The original random rejection condition is preserved exactly as `Random() % 128 > sizeof(gTypeEffectiveness) / 3`. With a 336-byte table, it accepts index 112. Strict mode retains the original array and macros, logs a draw selecting 112, and stops through the explicit observation boundary before returning that draw to the command. Such a row retains `pc:"entry"` and `domain_gap:true`; later fields are interrupted state. `accepted_rows` and `last_random_row` are log-derived diagnostics and include the would-accept draw at the gap.
+
+Address mode retains the literal 336-byte declaration, `sizeof`, function body and original `>` condition. Only the three original table-read macros are redirected to a byte reader exposing offsets 0..338. Offsets 336..338 are the observed ROM bytes `[200,201,204]`, not a new row/sentinel or a corrected condition. The table's unique ROM match is offset `0x24f050` (GBA `0x0824f050`). These bytes begin the encoded Normal type name. This is a declared byte-address model, not a claim that the original out-of-bounds portable C expression is defined.
+
+For action completion, the strict trace uses only safe initial turn indices 0..2. The address trace also exercises final turn 3 using one full host EWRAM byte domain and observed native lvalue locations: actions `0x02023bda`, turn order `0x02023bde`, turn counter `0x02023be2`, action function `0x02023be3`. Thus the original `actions[4]` reads the actual neighboring `turn_order[0]`; no fifth array sentinel is fabricated. Existing read-only address evidence is documented in provenance. Rows enumerate all 24 four-ID turn orders. No further disassembly is needed for reproduction.
+
+The original fallback bug is also retained. After 1,000 accepted candidates, the scan's owned-type check uses the last random offset `i`, while its matching/selected type uses `j`/`rands`. The driver does not repair this or replace the table with compact resistance candidates.
+
+## Coverage and useful controls
+
+All four actor IDs are covered. Action suites check each of 32 marker bits plus zero/all, Finished versus Nothing, original byte clearing, u16 banks, chosen move/physical slots preserved, outer-dispatch additional marker clearing, outcomes 0..8, all 24 final-action order permutations, and declared faint-state/ability/item response boundaries. Conversion suites cover all 355 original move effects with/without source MULTIPLETURNS, NONE/UNAVAILABLE zero-draw gates, all 18 type IDs, four owned-type profiles, eight fixed LCG seeds, raw u16 incoming values, and original fallback.
+
+For a strict-C, full-1,000-iteration fallback control, incoming Dragon 16, owned Steel/Steel 8, original DRAGON_CLAW 337, and no source MULTIPLETURNS produce success at seeds 29208/35423/53341/78555 with respectively 1133/1129/1129/1135 random draws. Seeds 304071/343208 instead fail after 1138/1115 draws because the final `i` owned-type test blocks the scan. These outcomes come from executing the original full command; none touch the strict one-past boundary. In address mode, seed 0 for the same input consumes 1111 draws and reports success retaining Steel/Steel; seed 202 consumes 1139 and fails. The complete random arrays, final state, table-read offsets/values, type buffer and script branch are retained per row.
+
+`reproduce.py` independently checks that each draw advances the original LCG exactly once. It compares every non-gap strict row with the corresponding address row after excluding explicit read instrumentation/domain names. A fixture pass means the preserved reference is reproducible; product compatibility is established separately by running product tests against these independent frozen expectations.
