@@ -30,6 +30,29 @@ fn snapshot(title:&mut TitleScreen,fb:&mut FrameBuffer,out:&Path,label:&str) {
     std::fs::write(out.join(format!("{label}.json")),serde_json::to_vec_pretty(&title.game.debug_state()).unwrap()).unwrap();
 }
 
+fn seeded_save() -> firered_data::SaveState {
+    let mut save=FireRedGame::new("PalletTown").unwrap().to_save();
+    let dex=firered_data::Pokedex::load();
+    save.player_name="LEAF".into();
+    save.rival_name="BLUE".into();
+    save.player_female=true;
+    save.trainer_id=0x12345678;
+    save.party=vec![firered_data::Mon::new(&dex,"HORSEA",12,&["BUBBLE"])];
+    save.bag=Default::default();
+    assert!(save.bag.add("POTION",9));
+    save.pc_boxes=(0..14).map(firered_data::save::PcBox::new_default).collect();
+    save.pc_boxes[13].name="MEADOW".into();
+    assert!(save.pc_boxes[13].insert_slot(29,
+        firered_data::Mon::new(&dex,"PIDGEY",8,&["TACKLE"])).is_ok());
+    save.pc_items=Default::default();
+    assert!(save.pc_items.add("ESCAPE_ROPE",3));
+    save.money=98765;
+    save.play_frames=678901;
+    save.story_flags.extend(["oak_intro_seen","pika_intro_seen","starter_chosen"].map(str::to_string));
+    save.flags.push("FLAG_SYS_POKEMON_GET".into());
+    save
+}
+
 #[test]
 fn quest_log_natural_title_continue_linux_private_fixed_slot_roundtrips() {
     const CHILD:&str="FIRERED_QUEST_LOG_TITLE_CHILD";
@@ -37,6 +60,9 @@ fn quest_log_natural_title_continue_linux_private_fixed_slot_roundtrips() {
         let out=std::env::current_dir().unwrap();
         let before=std::fs::read("save.json").unwrap();
         let saved=firered_data::SaveState::from_json(std::str::from_utf8(&before).unwrap()).unwrap();
+        assert!(!saved.party.is_empty()&&!saved.bag.slots.is_empty());
+        assert!(saved.pc_boxes.iter().any(|b|!b.mons.is_empty()));
+        assert!(!saved.pc_items.slots.is_empty());
         let mut title=TitleScreen::new(FireRedGame::new("PalletTown").unwrap());
         let mut input=InputState::new();
         let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
@@ -79,12 +105,12 @@ fn quest_log_natural_title_continue_linux_private_fixed_slot_roundtrips() {
         std::fs::write(out.join("trace.json"),serde_json::to_vec_pretty(&trace).unwrap()).unwrap();
         return;
     }
-    let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let seed=root.join("assets/recreation-pokedex-native/runtime/native-tools/fixtures-001/national-male.json");
-    let mut base:serde_json::Value=serde_json::from_str(&std::fs::read_to_string(seed).unwrap()).unwrap();
+    let mut base=serde_json::to_value(seeded_save()).unwrap();
     let bytes=include_bytes!("../../../firered/docs/regression-quest-log-rom/pallet_scene.bin");
-    let stage=root.join("assets/recreation-quest-log-playback/runtime");
-    let directory=stage.join(format!("native-title-{}",std::process::id()));std::fs::create_dir_all(&directory).unwrap();
+    let stage=std::env::var_os("FIRERED_QUEST_LOG_TITLE_OUTPUT").map(PathBuf::from)
+        .unwrap_or_else(||std::env::temp_dir().join("firered-quest-log-title"));
+    let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let directory=stage.join(format!("native-title-{}-{stamp}",std::process::id()));std::fs::create_dir_all(&directory).unwrap();
     for case in ["zero","natural","skip","scene"] {
         let path=directory.join(case);std::fs::create_dir(&path).unwrap();
         let mut scenes=vec![0u8;4*firered_data::quest_log::SCENE_BYTES];
