@@ -27,11 +27,14 @@ use firered_data::pokedex::{Mon, Pokedex, MoveData};
 use firered_data::TypeChart;
 
 mod use_move;
+mod action_finished;
 mod present;
 #[cfg(test)]
 mod present_tests;
 #[cfg(test)]
 mod present_text_tests;
+#[cfg(test)]
+mod action_finished_tests;
 
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -137,6 +140,9 @@ pub struct DoubleBattler {
     pub recharging: bool,
     /// Charge-up two-turn move prepared (SKULL_BASH class).
     pub charging: bool,
+    /// The original STATUS2_MULTIPLETURNS bit. Counters and recharge are
+    /// separate state and cannot reconstruct whether this bit is set.
+    multiple_turns: bool,
     locked_action: Option<Action>,
     /// Rampage lock turns remaining (THRASH class) before confusion.
     pub rampage_left: u8,
@@ -390,6 +396,7 @@ impl DoubleBattler {
             first_turn: 2,
             recharging: false,
             charging: false,
+            multiple_turns: false,
             locked_action: None,
             rampage_left: 0,
             took_phys: 0,
@@ -708,6 +715,7 @@ enum LearnEvent {
 }
 
 pub struct DoubleBattle {
+    action_finished: action_finished::Owner,
     catalog: std::sync::Arc<Pokedex>,
     future_shots:[Option<DoubleFutureShot>;4],
     studio_cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>,
@@ -1265,6 +1273,7 @@ impl DoubleBattle {
             current_chosen_move: None,
             current_move: None,
             native_move_end: None,
+            action_finished: action_finished::Owner::default(),
             current_move_slot: None,
             lightning_rod_redirected: [false; 4],
             rampage_pp_allowed: false,
@@ -1832,7 +1841,9 @@ impl DoubleBattle {
             };
             serde_json::json!({"position":position, "species":live.mon.species,
                 "hp":live.mon.hp, "max_hp":live.mon.max_hp, "moves":live.mon.moves, "ability":live.mon.ability, "attack_stage":live.stages.attack,
-                "displayed_species":shown.mon.species, "displayed_hp":shown.mon.hp})
+                "displayed_species":shown.mon.species, "displayed_hp":shown.mon.hp,
+                "last_landed":live.last_hit_move,"last_hit_by_type":live.last_hit_type,
+                "last_hit_by":live.last_hit_by.map(|(side,slot)|battler_index(side,slot)),"multiple_turns":live.multiple_turns})
         }).collect::<Vec<_>>();
         let future=self.future_shots.iter().enumerate().filter_map(|(target,shot)|shot.as_ref().map(|shot|serde_json::json!({"target":target,"attacker":battler_index(shot.attacker.0,shot.attacker.1),"move":shot.move_data.name,"turns":shot.turns,"stored_damage":shot.damage}))).collect::<Vec<_>>();
         let animation = self.active_animation.as_ref().map(|active| serde_json::json!({
@@ -1851,7 +1862,7 @@ impl DoubleBattle {
             "cursor":self.cursor, "target_cursor":self.target_cursor,
             "page":self.presented_pages, "text_page":self.text_page, "text_pages":self.box_text().map(|t|battle_message_lines(&t).len().div_ceil(2)).unwrap_or(0), "message":self.messages.first(),
             "battlers":battlers, "queued_animations":self.animation_queue.len(),
-            "animation":animation,"present":self.double_present_projection()})
+            "animation":animation,"present":self.double_present_projection(),"action_finished":self.action_finished_projection()})
     }
 
     /// Read-only menu observations for the external keyboard driver. Use
@@ -1989,11 +2000,8 @@ impl DoubleBattle {
             self.start_front_learn_event();
             return true;
         }
-        if self.outcome.is_none() && self.pending_replacements.iter().any(|p|*p) {
-            let dex=self.catalog.clone();
-            self.advance_required_replacements(&dex);
-            if self.forced_replacement_slot.is_some() || !self.messages.is_empty() {return true;}
-        }
+        let dex=self.catalog.clone();
+        if !self.native_action_poll(&dex) {return true;}
         if let Some(turn)=self.pending_turn.take() {
             let dex=self.catalog.clone();let chart=TypeChart::load();
             self.continue_turn(&dex,&chart,turn.actions,turn.order,turn.next);
@@ -2039,6 +2047,10 @@ impl DoubleBattle {
     fn start_front_learn_event(&mut self) {
         if !matches!(self.phase,DPhase::Resolve) || self.move_learn.is_some() || self.learn_page.is_some() || self.level_box.is_some() {return;}
         let Some(event)=self.learn_events.iter().find(|(p,_)|*p==0).map(|(_,e)|e.clone()) else {return;};
+        // The native move tail has returned before a queued GiveExp/lesson
+        // callback becomes the front controller. Advance the parent action
+        // to TryFinish without letting replacement cross that callback.
+        let dex=self.catalog.clone();self.native_action_enter_try_finish(&dex);
         match event {
             LearnEvent::Award {party_index} => {
                 if self.player_party[party_index].hp==0 || self.player_party[party_index].level>=100 {
@@ -3227,6 +3239,10 @@ impl DoubleBattle {
     }
 
     fn pause_turn_for_controllers(&mut self,dex:&Pokedex,actions:&[Action;4],order:[usize;4],next:usize)->bool {
+        if !self.native_action_poll(dex) {
+            self.pending_turn=Some(TurnContinuation {actions:actions.clone(),order,next});
+            self.refresh_move_info(dex);return true;
+        }
         let reward=self.learn_events.iter().any(|(_,event)|matches!(event,LearnEvent::Ask {..}|LearnEvent::Exp {..}|LearnEvent::Box {..}|LearnEvent::Award {..}));
         // Live action controllers finish before the next action pays PP,
         // spends Random or begins the residual pass.
@@ -3237,6 +3253,10 @@ impl DoubleBattle {
     }
 
     fn continue_turn(&mut self,dex:&Pokedex,chart:&TypeChart,actions:[Action;4],order:[usize;4],start:usize) {
+        if !self.native_action_poll(dex) {
+            self.pending_turn=Some(TurnContinuation {actions,order,next:start});return;
+        }
+        self.native_action_round();
         // After the EXP/learn controller returns, check the completed faint
         // before allowing another selected action to run.
         self.check_teams_lost();
@@ -3245,12 +3265,21 @@ impl DoubleBattle {
         // (battle_script_commands.c:6228-6229).
         for (turn_pos, &i) in order.iter().enumerate().skip(start) {
             if self.outcome.is_some() {break;}
-            // The preceding native ActionFinished clears SpecialStatuses,
-            // including when this stored action is an item or switch.
-            self.lightning_rod_redirected = [false; 4];
             let action = actions[i].clone();
+            // An eager transcript may still precede a PokeFlute script. It
+            // has not begun this item action, so it owns no completion yet.
+            if action.is_item && action.side==Side::Player && action.move_name=="POKE_FLUTE"
+                && !self.messages.is_empty() {
+                self.pending_turn=Some(TurnContinuation {actions:actions.clone(),order,next:turn_pos});return;
+            }
             self.turn_pos = turn_pos;
             self.turn_last = turn_pos == order.len() - 1;
+            self.native_action_begin(&action);
+            if let Some(terminal)=self.native_action_absent(&action) {
+                self.native_action_script_end(terminal);
+                if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
+                continue;
+            }
             if action.is_item {
                 if action.side == Side::Player && action.move_name == "POKE_FLUTE" {
                     // Let preceding controllers/messages return before this
@@ -3278,12 +3307,14 @@ impl DoubleBattle {
                         .map(|_| crate::battle::ai_item_type_for(dex,&name))
                         .unwrap_or(crate::battle::AiItemType::NotRecognizable);
                     self.apply_enemy_item_with_catalog(dex, action.slot, &name, kind, flags);
-                    self.faint_pass(dex);
-                    if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
-                    if self.outcome.is_some() {
-                        return;
-                    }
                 }
+                // AIUse* scripts terminate with finishaction; the player's
+                // ordinary PlayerUseItem script instead terminates with end.
+                self.native_action_script_end(if action.side==Side::Enemy {
+                    action_finished::Terminal::FinishAction
+                }else {action_finished::Terminal::End});
+                if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
+                if self.outcome.is_some() {return;}
                 continue;
             }
 
@@ -3333,10 +3364,8 @@ impl DoubleBattle {
                     self.entry_abilities(Side::Enemy, slot);
                     self.show_switch_tray(Side::Enemy);
                 }
+                self.native_action_script_end(action_finished::Terminal::End2);
                 if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
-                continue;
-            }
-            if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
             let prepared = self.prepare_use_move(dex, &action, self.selected_move_slots[i]);
@@ -3351,8 +3380,9 @@ impl DoubleBattle {
                 break;
             }
         }
-        // A last action may return here only after its controller pages.
-        self.lightning_rod_redirected = [false; 4];
+        // The fourth action consumes its completion before residual; it
+        // cannot depend on a fifth action beginning to clear its registers.
+        self.native_action_round_end();
         if self.outcome.is_none() {
             self.residual(dex);
             self.faint_pass(dex);
@@ -3412,7 +3442,7 @@ impl DoubleBattle {
             self.messages.push(format!("{name} is biding its time!"));
         } else {
             let b = self.battler_mut(action.side, action.slot);
-            b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.locked_action=None;
+            b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.locked_action=None;b.multiple_turns=false;
             self.messages.push(format!("{name} unleashed its energy!"));
             if stored == 0 { self.messages.push("But it failed!".into()); }
             else {
@@ -3440,7 +3470,7 @@ impl DoubleBattle {
 
     fn cancel_multi_turn(&mut self, side: Side, slot: usize) {
         let b = self.battler_mut(side, slot);
-        b.charging = false; b.locked_action=None; b.rampage_left = 0; b.uproar = 0;
+        b.charging = false; b.locked_action=None; b.rampage_left = 0; b.uproar = 0;b.multiple_turns=false;
         b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.rollout_count = 0; b.fury_count = 0;
     }
 
@@ -3832,6 +3862,10 @@ impl DoubleBattle {
         // Each handoff clears one flag, so re-entry terminates without a
         // fresh order/RNG draw or restarting mobility/obedience/PP gates.
         self.execute_action_inner(dex, chart, &stolen, true);
+        // Snatch's swapattackerwithtarget is undone by MOVEEND_UPDATE_LAST_MOVES.
+        // For a self-target both ids already name the thief; a selected-target
+        // pass restores the original script attacker. Magic Coat has no swap.
+        if !user_target {self.native_action_actor(action);}
         true
     }
 
@@ -4409,7 +4443,7 @@ impl DoubleBattle {
         // gate releases it on the third action (phase 3).
         if let firered_data::battle::MoveEffect::Bide = move_effect(mv) {
             let b = self.battler_mut(action.side, action.slot);
-            b.bide_phase = 2; b.bide_stored=0; b.bide_source=None;
+            b.bide_phase = 2; b.bide_stored=0; b.bide_source=None;b.multiple_turns=true;
             b.locked_action=Some(action.clone());
             self.messages
                 .push(format!("{actor_name} is biding its time!"));
@@ -4426,6 +4460,7 @@ impl DoubleBattle {
             if !prepared {
                 let b = self.battler_mut(action.side, action.slot);
                 b.charging = true;
+                b.multiple_turns=true;
                 b.locked_action=Some(action.clone());
                 let line=match action.move_name.as_str() {
                     "FLY"=>format!("{actor_name} flew\nup high!"),
@@ -4441,6 +4476,7 @@ light!"),
             }
             let b = self.battler_mut(action.side, action.slot);
             b.charging = false;
+            b.multiple_turns=false;
             b.locked_action=None;
         }
 
@@ -4597,6 +4633,7 @@ light!"),
             if self.battler(action.side, action.slot).uproar == 0 {
                 let turns = 2 + self.rng.next(4) as u8;
                 self.battler_mut(action.side, action.slot).uproar = turns;
+                self.battler_mut(action.side,action.slot).multiple_turns=true;
                 self.battler_mut(action.side,action.slot).locked_action=Some(action.clone());
                 // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
                 // (battle_message.c:166).
@@ -5806,23 +5843,21 @@ light!"),
                 // resists the last type that hit it (decomp
                 // Cmd_settypetorandomresistance).
                 "EFFECT_CONVERSION_2" => {
-                    let incoming = self.battler(action.side, action.slot).last_hit_type;
-                    let owned = self.battler(action.side, action.slot).mon.type_ids.clone();
-                    let candidates: Vec<u8> = incoming
-                        .map(|t| chart.resisting_defense_types(dex, t))
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|t| !owned.contains(t))
-                        .collect();
-                    if candidates.is_empty() {
-                        self.messages.push("But it failed!".into());
-                    } else {
-                        let t = candidates[self.rng.next(candidates.len() as u32) as usize];
-                        let b = self.battler_mut(action.side, action.slot);
-                        b.mon.type_ids = vec![t];
-                        self.messages
-                            .push(format!("{actor_name} changed its type!"));
-                    }
+                    use crate::conversion2::{Input,LastLanded};
+                    let receiver=self.battler(action.side,action.slot);
+                    let last_landed=match receiver.last_hit_move.as_deref() {
+                        None|Some("NONE"|"MOVE_NONE")=>LastLanded::None,
+                        Some("UNAVAILABLE"|"MOVE_UNAVAILABLE")=>LastLanded::Unavailable,
+                        Some(name)=>LastLanded::Move {two_turn:dex.move_(name).is_some_and(|mv|crate::conversion2::is_two_turn(&mv.effect))},
+                    };
+                    let source_multiple_turns=receiver.last_hit_by.is_some_and(|(side,slot)|self.battler(side,slot).multiple_turns);
+                    let first=receiver.mon.type_ids.first().copied().unwrap_or(0);
+                    let input=Input {last_landed,last_hit_by_type:u16::from(receiver.last_hit_type.unwrap_or(0)),
+                        source_multiple_turns,types:[first,receiver.mon.type_ids.get(1).copied().unwrap_or(first)]};
+                    if let Some(t)=crate::conversion2::resolve(input,||self.rng.next(65536) as u16) {
+                        self.battler_mut(action.side,action.slot).mon.type_ids=vec![t];
+                        self.messages.push(format!("{actor_name} changed its type!"));
+                    }else {self.messages.push("But it failed!".into());}
                 }
                 "EFFECT_CHARGE" => {
                     // Cmd_setcharge: the two-turn timer is re-armed and the ROM
@@ -7588,6 +7623,7 @@ light!"),
         let turns = 2 + self.rng.next(2) as u8;
         let actor = self.battler_mut(action.side, action.slot);
         actor.rampage_left = turns;
+        actor.multiple_turns=true;
         actor.locked_action = Some(action.clone());
     }
 
@@ -8047,6 +8083,7 @@ light!"),
             if matches!(effect, MoveEffect::Rollout | MoveEffect::FuryCutter) {
                 let a = self.battler_mut(action.side, action.slot);
                 a.rollout_count = 0;
+                if effect==MoveEffect::Rollout {a.multiple_turns=false;}
                 a.fury_count = 0;
             }
             return None;
@@ -8081,6 +8118,7 @@ light!"),
         if effect == MoveEffect::Rollout {
             let a = self.battler_mut(action.side, action.slot);
             a.rollout_count = (a.rollout_count + 1) % 5;
+            a.multiple_turns=a.rollout_count!=0;
             a.locked_action=if a.rollout_count>0 {Some(action.clone())} else {None};
         }
         if effect == MoveEffect::Psywave {
@@ -9836,7 +9874,8 @@ light!"),
         self.battler_mut(side, slot).uproar = left;
         let name = self.battler(side, slot).mon.display_name().to_string();
         if couldnt || left == 0 {
-            self.battler_mut(side, slot).uproar = 0;
+            let actor=self.battler_mut(side,slot);
+            actor.uproar=0;actor.multiple_turns=false;actor.locked_action=None;
             // STRINGID_PKMNCALMEDDOWN = "{X} calmed down."
             self.messages.push(format!("{name} calmed down."));
         } else {
@@ -9865,6 +9904,7 @@ light!"),
             return;
         }
         self.battler_mut(side, slot).locked_action = None;
+        self.battler_mut(side,slot).multiple_turns=false;
         let (blocked, name) = {
             let b = self.battler(side, slot);
             (b.confusion > 0 || b.mon.ability.as_deref() == Some("OWN_TEMPO"), b.mon.display_name().to_string())
@@ -9972,6 +10012,7 @@ light!"),
     /// SwitchInClearSetData: normal switches clear outgoing owners' marks;
     /// BATON PASS keeps incoming marks and refreshes opposing targets only.
     fn install_battler(&mut self,side:Side,slot:usize,mut incoming:DoubleBattler,baton:bool)->DoubleBattler {
+        self.native_action_replaced(side,slot);
         self.faint_hidden[battler_index(side,slot)]=false;
         if baton {
             let outgoing=self.battler(side,slot);
@@ -10025,6 +10066,7 @@ light!"),
     /// Keep battle-mon identity and ProtectStruct damage buckets: the ROM
     /// resets only the named flags, not the whole battler or protect struct.
     fn clear_fainted_battler(&mut self,dex:&Pokedex,side:Side,slot:usize) {
+        self.native_action_fainted(side,slot);
         self.clear_departing_links(side,slot,false);
         self.cancel_multi_turn(side,slot);
         let b=self.battler_mut(side,slot);
@@ -15194,6 +15236,7 @@ impl DoubleBattle {
             if done {
                 self.flute_script = None;
                 self.remove_front_message();
+                self.native_action_script_end(action_finished::Terminal::FinishAction);
                 self.continue_messages();
             }
             return true;
@@ -16886,6 +16929,24 @@ fn finish_exp_interruption(b:&mut DoubleBattle) {
         if b.pending_turn.is_none() {return;}
         assert!(b.move_learn.is_none(),"fixture needs an explicit lesson choice");
         b.page();
+    }
+    panic!("EXP interruption failed to return to its saved action");
+}
+
+/// Preserve the actual consumed transcript as an EXP callback returns.
+/// A required replacement now runs at its original per-action TryFinish,
+/// so its pages can precede (and be consumed before) the remaining actors.
+#[cfg(test)]
+fn finish_exp_interruption_transcript(b:&mut DoubleBattle)->Vec<String> {
+    let mut transcript=Vec::new();
+    for _ in 0..4000 {
+        if b.pending_turn.is_none() {
+            transcript.extend(b.messages.iter().cloned());return transcript;
+        }
+        assert!(b.move_learn.is_none(),"fixture needs an explicit lesson choice");
+        let first=b.messages.first().cloned();let pages=b.presented_pages;
+        b.page();
+        if b.presented_pages>pages {transcript.extend(first);}
     }
     panic!("EXP interruption failed to return to its saved action");
 }
@@ -20291,12 +20352,25 @@ mod tests354 {
         b.choose_action(&d, &c, 1, "TACKLE", 0);
         let grass = d.type_id("TYPE_GRASS").unwrap_or(0);
         assert_eq!(b.player[0].mon.type_ids, vec![grass], "grass terrain type");
-        // CONVERSION_2: a water hit last — the user becomes a resistor.
+        // CONVERSION_2 needs a real LastLanded move, not a stale type byte.
+        // This command-boundary test intentionally stops before the queued
+        // ActionFinished cleanup exercised by action_finished_tests.
         let water = d.type_id("TYPE_WATER").unwrap_or(0);
         let mut b = session(41, &["CONVERSION_2"], "MEOWTH");
         b.player[0].last_hit_type = Some(water);
-        b.choose_action(&d, &c, 0, "CONVERSION_2", 0);
-        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        let original=b.player[0].mon.type_ids.clone();
+        let convert=Action {side:Side::Player,slot:0,move_name:"CONVERSION_2".into(),
+            target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action(&d,&c,&convert);
+        assert_eq!(b.player[0].mon.type_ids,original,"type-only stale record does not qualify");
+        assert!(b.messages.iter().any(|m|m=="But it failed!"));
+        b.enemy[0]=DoubleBattler::new(Mon::new(&d,"SQUIRTLE",40,&["WATER_GUN"]));
+        let water_hit=Action {side:Side::Enemy,slot:0,move_name:"WATER_GUN".into(),
+            target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action(&d,&c,&water_hit);
+        assert_eq!(b.player[0].last_hit_move.as_deref(),Some("WATER_GUN"));
+        assert_eq!(b.player[0].last_hit_type,Some(water));
+        b.execute_action(&d,&c,&convert);
         assert_eq!(b.player[0].mon.type_ids.len(), 1, "single-typed after conversion");
         assert!(
             chart().resisting_defense_types(&d, water).contains(&b.player[0].mon.type_ids[0]),
@@ -21881,11 +21955,11 @@ mod tests526b {
         b.enemy_bench = vec![strong("RATTATA", &["SPLASH"], 20)];
         b.enemy[0].mon.hp = 0;
         next_turn(&mut b, &d, &c, "SPLASH");
-        finish_exp_interruption(&mut b);
+        let first_trace=finish_exp_interruption_transcript(&mut b);
         assert!(
-            b.messages.iter().any(|m| m.contains("hurt by SPIKES")),
+            first_trace.iter().any(|m| m.contains("hurt by SPIKES")),
             "the switch-in is billed: {:?}",
-            b.messages
+            first_trace
         );
         // A FLYING-type walks over them untouched — and *silently*: the ROM's
         // gate (battle_script_commands.c:4971-4975) only skips the bill
@@ -21945,9 +22019,8 @@ mod tests526b {
         let survivor_bill = (b.enemy_bench[1].max_hp / 4).max(1);
         b.enemy[0].mon.hp = 0;
         next_turn(&mut b, &d, &c, "SPLASH");
-        finish_exp_interruption(&mut b);
-        let hurt: Vec<(usize, String)> = b
-            .messages
+        let transcript=finish_exp_interruption_transcript(&mut b);
+        let hurt: Vec<(usize, String)> = transcript
             .iter()
             .enumerate()
             .filter_map(|(n, m)| {
@@ -21959,13 +22032,13 @@ mod tests526b {
             hurt.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
             vec!["SANDSHREW", "GEODUDE"],
             "both walked mons are billed, in bench order: {:?}",
-            b.messages
+            transcript
         );
         let at = |needle: &str| {
-            b.messages
+            transcript
                 .iter()
                 .position(|m| m.contains(needle))
-                .unwrap_or_else(|| panic!("no {needle:?} line: {:?}", b.messages))
+                .unwrap_or_else(|| panic!("no {needle:?} line: {:?}", transcript))
         };
         let sent_first = at("sent out SANDSHREW!");
         let fainted = at("SANDSHREW fainted!");
@@ -21999,12 +22072,12 @@ mod tests526b {
             "the killed mon is dropped from the bench, the survivor pulled off it"
         );
         assert_eq!(b.enemy_bench[0].hp, 400, "and nobody behind the survivor pays");
-        // Faint replacements enter after the remaining actions/residuals;
-        // the SPIKES cascade still resolves completely at their own entry.
+        // TryFinish replaces after the faint/EXP callback, before later
+        // selected actors. The cascade still resolves at this entry.
         assert!(
-            at("sent out GEODUDE!") > at("SQUIRTLE used SPLASH!"),
+            at("sent out GEODUDE!") < at("SQUIRTLE used SPLASH!"),
             "the cascade resolves at the switch-in: {:?}",
-            b.messages
+            transcript
         );
     }
 
@@ -22088,11 +22161,11 @@ mod tests526b {
         assert_eq!(b.player_party[0].hp, 0, "the lead that went down keeps its 0 HP row");
         assert_eq!(b.player_party[2].hp, 0, "so does the replacement the bill killed");
         assert_eq!(b.player_party[4].hp, 400, "and nobody behind the survivor pays");
-        // Replacement and its SPIKES cascade run after the remaining actors finish.
-        // The incoming survivor cannot participate in its predecessor's turn.
+        // The original per-action TryFinish replaces before later actors.
+        // The incoming survivor still cannot execute the departed mon's action.
         assert!(
-            at("Go, GEODUDE!") > at("Foe MEOWTH used SPLASH!"),
-            "the cascade resolves after the remaining actors: {:?}",
+            at("Go, GEODUDE!") < at("Foe MEOWTH used SPLASH!"),
+            "the cascade resolves before the remaining actors: {:?}",
             b.messages
         );
     }
@@ -25742,8 +25815,14 @@ mod tests558 {
             ],
             558,
         );
+        // The receiver has already completed its own action when both
+        // Water hits arrive. Its incoming record therefore legitimately
+        // survives to the next selection; no round-end clear is allowed.
+        b.enemy[0].mon.speed=300;
+        b.player[0].mon.speed=100;b.player[1].mon.speed=90;
         b.choose_action(&d, &c, 0, "BUBBLE", 0);
         b.choose_action(&d, &c, 1, "BUBBLE", 0);
+        assert_eq!(b.last_order,[1,0,2,3]);
         assert_eq!(b.enemy[0].last_hit_move.as_deref(), Some("BUBBLE"));
         assert!(
             matches!(b.enemy[0].last_hit_by, Some((Side::Player, _))),
@@ -25762,6 +25841,28 @@ mod tests558 {
             b.messages
         );
         assert_eq!(b.enemy[0].mon.species, "ODDISH");
+    }
+
+    #[test]
+    fn a_later_foe_action_clears_the_old_hit_before_the_next_switch_decision() {
+        let d=dex();let c=chart();
+        let mut b=board(["SQUIRTLE","SQUIRTLE"],vec![
+            mon("MEOWTH",20,&["TACKLE"]),mon("RATTATA",20,&["GROWL"]),
+            mon("ODDISH",20,&["RAZOR_LEAF","VINE_WHIP","ABSORB"]),
+        ],558);
+        b.player[0].mon.speed=300;b.player[1].mon.speed=200;
+        b.enemy[0].mon.speed=10;b.enemy[1].mon.speed=1;
+        b.choose_action(&d,&c,0,"BUBBLE",0);
+        b.choose_action(&d,&c,1,"BUBBLE",0);
+        assert_eq!(b.last_order,[0,2,1,3]);
+        assert!(b.enemy[0].mon.hp<200,"the actual Water hits landed");
+        assert!(b.enemy[0].last_hit_move.is_none() && b.enemy[0].last_hit_type.is_none());
+        assert!(b.enemy[0].last_hit_by.is_some(),"AF preserves the independent source bank");
+        while matches!(b.phase,DPhase::Resolve) {b.page();}
+        b.choose_action(&d,&c,0,"GROWL",0);
+        b.choose_action(&d,&c,1,"GROWL",0);
+        assert_eq!(b.enemy[0].mon.species,"MEOWTH");
+        assert!(!said(&b,"withdrew MEOWTH!"),"an expired LastLanded record cannot drive this AI switch: {:?}",b.messages);
     }
 
     /// `AI_TrySwitchOrUseItem` (:358-394) spends the battler's whole turn on
@@ -27306,20 +27407,20 @@ mod tests_deferred_double_faints {
     }
 
     #[test]
-    fn faint_replacement_does_not_execute_old_action_or_take_weather() {
+    fn faint_replacement_skips_old_action_and_takes_the_current_turn_weather() {
         let mut b = fixture();
         b.player[0].mon.hp = 1;
         b.weather = 3;
         b.weather_turns = 5;
         turn(&mut b, "SWIFT");
         assert_eq!(b.player[0].mon.species, "PIDGEY");
-        assert_eq!(b.player[0].mon.hp, 500);
+        assert_eq!(b.player[0].mon.hp, 469,"replacement enters during TryFinish and takes its own sandstorm bill");
         assert_eq!(b.player[0].mon.moves[0].1, 40);
         assert_eq!(b.enemy[0].mon.hp, 469, "only sandstorm, no dead member's SWIFT");
         assert!(!b.messages.iter().any(|m| m.contains("PIDGEY used SWIFT") || m.contains("CHARMANDER used SWIFT")));
         let go = b.messages.iter().position(|m| m.contains("Go, PIDGEY!")).unwrap();
         let last_chip = b.messages.iter().rposition(|m| m.contains("sandstorm")).unwrap();
-        assert!(go > last_chip);
+        assert!(go < last_chip,"TryFinish entry precedes the actual end-turn weather pass");
     }
 
     #[test]
@@ -27339,7 +27440,7 @@ mod tests_deferred_double_faints {
     }
 
     #[test]
-    fn enemy_replacement_waits_for_other_actions_and_all_weather() {
+    fn enemy_replacement_waits_for_exp_then_precedes_later_actions_and_weather() {
         let d = Pokedex::load();
         let mut b = fixture();
         b.player[0].mon.speed = 2000;
@@ -27350,16 +27451,17 @@ mod tests_deferred_double_faints {
         b.weather_turns = 5;
         turn(&mut b, "SWIFT");
         assert!(!b.enemy.iter().any(|m|m.mon.species=="SLAKING"));
-        finish_exp_interruption(&mut b);
+        let transcript=finish_exp_interruption_transcript(&mut b);
         let replacement = b.enemy.iter().find(|m| m.mon.species == "SLAKING").unwrap();
-        assert_eq!(replacement.mon.hp, 500);
+        assert_eq!(replacement.mon.hp, 469,"new entrant takes sandstorm during this turn's later residual pass");
         assert_eq!(replacement.mon.moves[0].1, 40);
         assert!(replacement.truant_slack);
         assert!(b.outcome.is_none());
-        assert!(!b.messages.iter().any(|m| m.contains("SLAKING used SWIFT")));
-        let send = b.messages.iter().position(|m| m.contains("sent out SLAKING!")).unwrap();
-        let other_action = b.messages.iter().position(|m| m.contains("SQUIRTLE used SPLASH!")).unwrap();
-        assert!(send > other_action);
+        assert!(!transcript.iter().any(|m| m.contains("SLAKING used SWIFT")));
+        let send = transcript.iter().position(|m| m.contains("sent out SLAKING!")).unwrap();
+        let other_action = transcript.iter().position(|m| m.contains("SQUIRTLE used SPLASH!")).unwrap();
+        let weather = transcript.iter().rposition(|m|m.contains("sandstorm")).unwrap();
+        assert!(send < other_action && send < weather,"replacement finishes before later actors and residuals: {transcript:?}");
     }
 
     #[test]

@@ -1,0 +1,4551 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_sources": [
+    {
+      "file": "include/battle.h",
+      "symbol": "SpecialStatus",
+      "kind": "struct",
+      "line": 215,
+      "sha256": "d62855605e479025240e773ac1556b021dec4de5bdb390720d893e6af9d00db0",
+      "bytes": 474
+    },
+    {
+      "file": "include/pokemon.h",
+      "symbol": "BattleMove",
+      "kind": "struct",
+      "line": 238,
+      "sha256": "19b2b44bb279b90178ca5cb8d2d590516784bbbac2fb1b7811f274d525b62150",
+      "bytes": 168
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "gTypeEffectiveness",
+      "kind": "table",
+      "line": 312,
+      "sha256": "473670c16979d9df6a2ccd1e17a28b21e055d3b8e8c33dfc10e71ed8ba084623",
+      "bytes": 5981
+    },
+    {
+      "file": "src/data/battle_moves.h",
+      "symbol": "gBattleMoves",
+      "kind": "table",
+      "line": 1,
+      "sha256": "28fd121c628f451cd1d48eb390ec24f17a5515ff3b426ed26a3bb39ba959c946",
+      "bytes": 121456
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "sEndTurnFuncsTable",
+      "kind": "callbacktable",
+      "line": 580,
+      "sha256": "3c6a445b3e460e2d8c4af249ff14288180398b416f3518025f742539c097ef56",
+      "bytes": 621
+    },
+    {
+      "file": "src/random.c",
+      "symbol": "Random",
+      "kind": "function",
+      "line": 9,
+      "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+      "bytes": 91
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "IsTwoTurnsMove",
+      "kind": "function",
+      "line": 7821,
+      "sha256": "25d6f7de857d6d90591915f3e4bcd79ef886953eb020b9e89703e8ece27add27",
+      "bytes": 425
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_settypetorandomresistance",
+      "kind": "function",
+      "line": 7699,
+      "sha256": "fa2649ccf46675cd6f60a6cdbdb50970f5eff6d0e07e39fa23cedc66a5b3875d",
+      "bytes": 2084
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpecialStatusesClear",
+      "kind": "function",
+      "line": 3657,
+      "sha256": "4490a4eff52f754f8a79718379803c33ea2764f76ac106eff4183af33e2ee4bb",
+      "bytes": 302
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "HandleAction_NothingIsFainted",
+      "kind": "function",
+      "line": 4442,
+      "sha256": "1da02cfc1905e67fc8d3058afee045b039002419f141f2342fefbe98bd0bbd79",
+      "bytes": 634
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "HandleAction_ActionFinished",
+      "kind": "function",
+      "line": 4453,
+      "sha256": "3041d25fc58bda9538583f0f6a6c2d5b4dc611ee1193e7a698361a0bbb4c7ba3",
+      "bytes": 1211
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "HandleAction_TryFinish",
+      "kind": "function",
+      "line": 4433,
+      "sha256": "433c3f3d7be8a4858d3f1ea65128238ca1abaaacbaa1224d23c5008059fd402f",
+      "bytes": 190
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "RunTurnActionsFunctions",
+      "kind": "function",
+      "line": 3704,
+      "sha256": "9c1371b906fc44c32601294150ae12d1deddc830378b4eea3d7ba3de0980a155",
+      "bytes": 786
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "BattleScriptExecute",
+      "kind": "function",
+      "line": 2428,
+      "sha256": "6908c609344f5a2df1dff5202d332545c7a25077b5349ebc8b563ae45c695a09",
+      "bytes": 296
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "HandleFaintedMonActions",
+      "kind": "function",
+      "line": 1144,
+      "sha256": "35009fe987efa5452157b11e0d0780d6028ae73378219f873020657a1d503365",
+      "bytes": 3304
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "OpponentSwitchInResetSentPokesToOpponentValue",
+      "kind": "function",
+      "line": 254,
+      "sha256": "94f2a6c53bd7b61506142d4d07683bedd55f7c4e08b67c00045434fc94cc0805",
+      "bytes": 482
+    }
+  ],
+  "literal_macros": [
+    {
+      "file": "include/random.h",
+      "symbol": "RAND_MULT",
+      "line": 18,
+      "sha256": "1942d39267c779cc9494c8b55818a8c14922647c3b305f36b349e1fe4195b5d1"
+    },
+    {
+      "file": "include/random.h",
+      "symbol": "ISO_RANDOMIZE1",
+      "line": 19,
+      "sha256": "9a653e3c4c7f198a2e6bc86bbb0fd147155fa77a9eac8a15718c034ca3bc2b8e"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "IS_BATTLER_OF_TYPE",
+      "line": 480,
+      "sha256": "4cea5d066a69ee592b6a208d0aabc5c941d69b3f1ec442f67d3c6e9f30c5e23a"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "SET_BATTLER_TYPE",
+      "line": 481,
+      "sha256": "92dd812a3807c9d1490fe6ae250ee33e586555537b5e976cbef56df35e4ec907"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_EFFECT_ATK_TYPE",
+      "line": 30,
+      "sha256": "af7837823d0c1ccb2cb864437c33a7493f5dbdcd28f921452226d7152f60f4f7"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_EFFECT_DEF_TYPE",
+      "line": 31,
+      "sha256": "1c654e43406a3b47f9e89235c36219ac86562e97a9990596f262c1ba32596a1b"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_EFFECT_MULTIPLIER",
+      "line": 32,
+      "sha256": "82444b219ff650544901be4abfd5dfc6361df18918f58eea6a081ac93f6ddcc8"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_MUL_NO_EFFECT",
+      "line": 35,
+      "sha256": "54e29115e236c1346772dddc994be952e194fab8588701046e94b7835bc81c6c"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_MUL_NOT_EFFECTIVE",
+      "line": 36,
+      "sha256": "11fbbb58643b0b1501f9ae91c85ab4fa83227db4a1df4d156ea64c96446de8ab"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_MUL_NORMAL",
+      "line": 37,
+      "sha256": "a3517bd55ee72e8b99f337c55f0b4521916a19f860b54418cbe2ed0f6f1f4955"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_MUL_SUPER_EFFECTIVE",
+      "line": 38,
+      "sha256": "b054da96e17377d6b0d151754ec1b8ff71e4f7c7314677b4bec68615fc8fc52f"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_FORESIGHT",
+      "line": 41,
+      "sha256": "0158f86b823f361a703f9b39fe93f48e640b6e712d5c937ad11d68bc2a2b3328"
+    },
+    {
+      "file": "include/battle_main.h",
+      "symbol": "TYPE_ENDTABLE",
+      "line": 42,
+      "sha256": "bc8be65f4e38c3578fc63bf7119603f7fc38df8b264910ac43c0dabc1e365ac7"
+    },
+    {
+      "file": "include/constants/battle_script_commands.h",
+      "symbol": "MOVE_EFFECT_BYTE",
+      "line": 36,
+      "sha256": "3f05fa7135056b500af1920544e3fb6b1e5b5e1decbd9a3a14293d6e3352433c"
+    },
+    {
+      "file": "include/constants/battle_script_commands.h",
+      "symbol": "ACTIONS_CONFIRMED_COUNT",
+      "line": 37,
+      "sha256": "bf14e608483dc34c783762bfc80ef49c984b0588316a7018416f33dc5a2111fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVES_COUNT",
+      "line": 360,
+      "sha256": "e4cbd3528ca9191a1bd52343230166161ca5539757bef08d1464e1de06c08964"
+    },
+    {
+      "file": "src/battle_util.c",
+      "symbol": "FAINTED_ACTIONS_MAX_CASE",
+      "line": 1142,
+      "sha256": "70032d3413c9f70305e8bb298778ccfc8615dd57161f1e1ed09610ef6d46d8fc"
+    },
+    {
+      "file": "include/battle_message.h",
+      "symbol": "PREPARE_TYPE_BUFFER",
+      "line": 100,
+      "sha256": "2657b43b0ab36e90403d9e9509e2f4ed25b9185228242b268a184bbf6bac2c33"
+    },
+    {
+      "file": "include/battle_message.h",
+      "symbol": "B_BUFF_PLACEHOLDER_BEGIN",
+      "line": 73,
+      "sha256": "7857295fbe298196d59efbb3818bca865d72e3145c262450428da18af2961e85"
+    },
+    {
+      "file": "include/battle_message.h",
+      "symbol": "B_BUFF_TYPE",
+      "line": 64,
+      "sha256": "d4a43966aafcd8ae44c162255714f922eccd854322a9893be74ec22d07328736"
+    },
+    {
+      "file": "include/battle_message.h",
+      "symbol": "B_BUFF_EOS",
+      "line": 74,
+      "sha256": "454ae35956bebcc9462797faa58ac7b008da9e68b1e85bff327d2c1a9bf35711"
+    },
+    {
+      "file": "include/global.h",
+      "symbol": "T1_READ_32",
+      "line": 108,
+      "sha256": "f500e1e4d4759ad99fefaef8d620bc894b44ff93f2e59b1236cbc2a6bd3ebff2"
+    },
+    {
+      "file": "include/gba/defines.h",
+      "symbol": "TRUE",
+      "line": 6,
+      "sha256": "7789516506bacfde19ef1fc6fa6f4648df78491c88c992da61265408bbdd30b9"
+    },
+    {
+      "file": "include/gba/defines.h",
+      "symbol": "FALSE",
+      "line": 7,
+      "sha256": "ab7b788f06f68971c31e55cb2140483e50aeebcfefdce0bce747f05b3527562e"
+    },
+    {
+      "file": "include/constants/global.h",
+      "symbol": "PARTY_SIZE",
+      "line": 78,
+      "sha256": "f221313c38e508f2971a6e4ea75a7d434fff37a6545730450a5c1b67e1b05ac2"
+    },
+    {
+      "file": "include/battle_util.h",
+      "symbol": "ABILITYEFFECT_INTIMIDATE1",
+      "line": 23,
+      "sha256": "4feadd12ab4edb39c3a7a7c55b4133522e0b9d4755366014de47cfa41801d2b9"
+    },
+    {
+      "file": "include/battle_util.h",
+      "symbol": "ABILITYEFFECT_TRACE",
+      "line": 25,
+      "sha256": "b576dc976b51522a67d349290f88085b78d66f4c05970cf20fa5693e9f068df3"
+    },
+    {
+      "file": "include/battle_util.h",
+      "symbol": "ABILITYEFFECT_FORECAST",
+      "line": 20,
+      "sha256": "84034df2309fe0f73429192e6a7d5b93dbdeaf89ad6cbfef907b4cd6e979b120"
+    },
+    {
+      "file": "include/battle_util.h",
+      "symbol": "ITEMEFFECT_NORMAL",
+      "line": 44,
+      "sha256": "debc088c84979a1a6c5e3729d808d5f3557d33c7cea95489ae927b3a568846c2"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BIT_SIDE",
+      "line": 43,
+      "sha256": "2cdda09b0a9e08e5759bd07cc64717b395e1e4330e75aec2d68727b9ed50fa75"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BIT_FLANK",
+      "line": 44,
+      "sha256": "3e4a389155fd90895259cfeca23778716e299551aa3c3a3e2401b5d9eb14b08a"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_SIDE_OPPONENT",
+      "line": 38,
+      "sha256": "94579886393e183ae93d1e43c750db55d5846dd721a519fe6a1e5568b2a2cc1a"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_NONE",
+      "line": 96,
+      "sha256": "e21e6675b0d15d7c9075b8ba80bc13835292be4e82df44c63333431840703ffb"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_NORMAL",
+      "line": 97,
+      "sha256": "5b3a28cf9b2dd0494c67d53065833178e41005d45ce924b4116a300ca04b6d94"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_FIGHTING",
+      "line": 98,
+      "sha256": "bcd4c44e9b4717b53e8e09013f604febbc608870ea6045ce7accc7d774a3eeb1"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_FLYING",
+      "line": 99,
+      "sha256": "972dd0cfd9a8fd282c3515b1b3a7c1263e6491aa0945972bc3a4df64d5b541c3"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_POISON",
+      "line": 100,
+      "sha256": "1e332a17356bfa7f4a46f00038cd89191ac623f7f4d6632d7beb2cb9c1fcc2bb"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_GROUND",
+      "line": 101,
+      "sha256": "e16dc1d2c9c532b57a41bd3530ac2098c4af493cc87b2ac3302a7c45436a83f8"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_ROCK",
+      "line": 102,
+      "sha256": "905c5fe6cd4cb7310ca43b391d1efcead1339f8da722f15e706f63746681131d"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_BUG",
+      "line": 103,
+      "sha256": "468bb85537750d93ba1e490d96d73f735dfc81371029c43ef2cea0045e783514"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_GHOST",
+      "line": 104,
+      "sha256": "c96543630fb94b113b66538b4f8874ac7da5559c1dce1769cd00234cf3d43b7a"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_STEEL",
+      "line": 105,
+      "sha256": "16722796e7d99e1c1cd180036fe7c982ac93ce68698a7e2a38d56b87098d001b"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_MYSTERY",
+      "line": 106,
+      "sha256": "3d5ec92430e03571e5549ec813aa5b08d5c138d833a7b29bc859304749344ef9"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_FIRE",
+      "line": 107,
+      "sha256": "2f13f755415e4e0e328322107fb0d5dbfd94708e5ff6fbbe6234046041db06a8"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_WATER",
+      "line": 108,
+      "sha256": "f9c5c988fc3cecf2931dc9118341e9a4bb522e332cff7ede8a136bdbe4169f37"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_GRASS",
+      "line": 109,
+      "sha256": "c80713edfb9f02a9396d441633cb2b5afa1eea5ab35a490dded493725793d969"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_ELECTRIC",
+      "line": 110,
+      "sha256": "846e3a0dac387b1ac1c6ea7c9ad64fa0c501c4fc9db9f12e989443a93a5689bc"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_PSYCHIC",
+      "line": 111,
+      "sha256": "1198f3241d40c1400be363693ba10c1da0c90b41168a484228b00d45fe11c5b2"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_ICE",
+      "line": 112,
+      "sha256": "ee8c83e4e46e1b42e6d372edeef17c075243a4fa253461ce7f51be5b4a95af9a"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_DRAGON",
+      "line": 113,
+      "sha256": "e46cfc6db7be05c321d084f40b0aea026b65f787fe43f51d35d0b32f0d91207b"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "TYPE_DARK",
+      "line": 114,
+      "sha256": "27e02e4afc18715fae11701a520f35829d03dfc62a5fc3327dd0d5c4c0dbea04"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_MAKES_CONTACT",
+      "line": 238,
+      "sha256": "8dbf4c270cb56c946e7a19ba22125c8d2aa464cf6c0c5875831d1fb66fc2b90e"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_PROTECT_AFFECTED",
+      "line": 239,
+      "sha256": "812579b5883319c873be3e78926696da45a07b0a08a8eb75b0ae3557c39098bf"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_MAGIC_COAT_AFFECTED",
+      "line": 240,
+      "sha256": "24cef8b50a44d3f71ea0f8be692971567801589f66dcddf65f6c682392301e6a"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_SNATCH_AFFECTED",
+      "line": 241,
+      "sha256": "8dbc6db1b9a6d5fbd9207e05777cd4fea5baf8e4c770fc2333b75488e156b543"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_MIRROR_MOVE_AFFECTED",
+      "line": 242,
+      "sha256": "22ba8b4915b224bff712be17e63e9438271b7ac5f79715d474c7260fb6e1417c"
+    },
+    {
+      "file": "include/constants/pokemon.h",
+      "symbol": "FLAG_KINGS_ROCK_AFFECTED",
+      "line": 243,
+      "sha256": "120e401f8240fffa1a83bccb58e4d1e189dd0baf7c66cb9e018adb9b58e85c7b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HIT",
+      "line": 4,
+      "sha256": "0f7c06c175905e7e7da189d9ca3e130ef37d867aca68e931241123dbade0c70d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SLEEP",
+      "line": 5,
+      "sha256": "6154e4aa151c7429b62ea815337c10bba009d4af26fb30c7efd25ce8ec1aa823"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_POISON_HIT",
+      "line": 6,
+      "sha256": "8fc903f86ffcafbcdcc25621a263045233ac02dbeb5f2a73791d22ed51f629ab"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ABSORB",
+      "line": 7,
+      "sha256": "c4be6c43b37e9dbe3f78df24e471b3933e4dc6bee7d3cb8bbc29b594bcdb66b4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BURN_HIT",
+      "line": 8,
+      "sha256": "d125dce15ddd24f29cc14cb0c1d79af81d118b9758c5c5bedb711a4bd08f40b8"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FREEZE_HIT",
+      "line": 9,
+      "sha256": "07f294595273624c28f3b260e3fe3a9954c3713e24554bb7a99fc93ff922aaee"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PARALYZE_HIT",
+      "line": 10,
+      "sha256": "198e70b172b3eb0576e37b3c5cd596448b0d3cbb4f1d7a8d1302526c2b3c106d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EXPLOSION",
+      "line": 11,
+      "sha256": "16a2906d4e2cec88a06036378c5824f8f76bf9ce9a8a6a1655d7fadefa9fc74e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DREAM_EATER",
+      "line": 12,
+      "sha256": "a7493cdf69a96384a76a19e59cfdcb818baf643359783c3baf09c3e7ff40c858"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MIRROR_MOVE",
+      "line": 13,
+      "sha256": "bebe528639c80d64aa9a8ce3f1729292f415344a626485f00d100be30dfb4857"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_UP",
+      "line": 14,
+      "sha256": "24969d226290fdf8556aa901ea9a54e64358e33b2337711e16e552af3a83e9e9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_UP",
+      "line": 15,
+      "sha256": "3d40b31e2643026126dc283e8f11b8988f78e4741a25a696800ebddfe1245132"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPEED_UP",
+      "line": 16,
+      "sha256": "65249ebe9a930e87eba4e87ceaaa2611ee91387cb26b03c4511466e22827ed5b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_ATTACK_UP",
+      "line": 17,
+      "sha256": "02cce31cf608e6a4c37b9d024a7ded12bdc6bc4f5d2a4c1e55a079ce825c7063"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_DEFENSE_UP",
+      "line": 18,
+      "sha256": "7a031ae7068429c9c240b9b5e0f376b95ee45819567c54a598fa82cdb8a0e8de"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ACCURACY_UP",
+      "line": 19,
+      "sha256": "c48f514e6b62c6fa6753b4ba9c3a8d775233c6282a7abf1af592ec7567c31693"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EVASION_UP",
+      "line": 20,
+      "sha256": "523addaf6650ff552de72ed5c7cd521e658daa6b5efb86845f20532303007410"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ALWAYS_HIT",
+      "line": 21,
+      "sha256": "bbae4606ad9d7a7c68b59232448be16d3e518c9f66d7b3983ac713044ee6f9d0"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_DOWN",
+      "line": 22,
+      "sha256": "1250b84418551d34f4ef6c53997a76937083c779a786513876e1407a1514fb40"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_DOWN",
+      "line": 23,
+      "sha256": "9d03dd87baff3ed54b09cd27c11a8a64eb17fa743b94f6352f54de6e5c5821ab"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPEED_DOWN",
+      "line": 24,
+      "sha256": "4418e809525a9fb90874ba75f2c903f1175725d2e92f489bb10ea4a70f86d3a1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_ATTACK_DOWN",
+      "line": 25,
+      "sha256": "2909d839a295c2ea0cfe504b3e1b8497ce9a9a5fd65f8c805575bfda87167be2"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_DEFENSE_DOWN",
+      "line": 26,
+      "sha256": "0163e7620d3902e3ba615184112955e9dffefb030123806f201f7eaad7962ecf"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ACCURACY_DOWN",
+      "line": 27,
+      "sha256": "b92fab025cf883135e939768754c449cd9936e1bc551f25b39af1f19184f8ec4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EVASION_DOWN",
+      "line": 28,
+      "sha256": "f0f79e25bf5f1dc1156e729b98e0d8d73b4741eb4f7f6774696eb7294693d32d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HAZE",
+      "line": 29,
+      "sha256": "009f925cc6880f44bd0317f3db624a6fe880353e79c5a180e93effc11b562712"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BIDE",
+      "line": 30,
+      "sha256": "2a8e3bde3e74c2cc5b8fc75b81d7e0bf0f97be2c1a992a86036915eb79f5954d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RAMPAGE",
+      "line": 31,
+      "sha256": "fc2887d8f882940bd750101be833e6dd345f4da1f96a00e8bd4c0b1c46b745ec"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ROAR",
+      "line": 32,
+      "sha256": "3c681f957559e3e68cca12b8298261b1421a21bfcacbc98452a0b3b43ec79ced"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MULTI_HIT",
+      "line": 33,
+      "sha256": "8719eddfca257f3a4864cc7479e26424a5a33ebbf249272a67265336903320fe"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CONVERSION",
+      "line": 34,
+      "sha256": "d5741832ad9a6ea62dcea294905f31bd3c577542f2d02f8a07d42156296581a5"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FLINCH_HIT",
+      "line": 35,
+      "sha256": "da91366d00b0bd3aff61b9f866a2fe6e57ade498f6176e89cba0d79a515421f9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RESTORE_HP",
+      "line": 36,
+      "sha256": "7a2a256c8dd02e2eb71f691c381fe7f46751d721ee1f9b289ae523857dcbb0a9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TOXIC",
+      "line": 37,
+      "sha256": "d8b4d59137d9dc630af816c2c0fede31dac4cd55886d78595e181c685890188b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PAY_DAY",
+      "line": 38,
+      "sha256": "1b5b2a0b56c3e50a21bc4fe86b4eba1e2062e4c7a900f2b15ad6820b89aacee1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_LIGHT_SCREEN",
+      "line": 39,
+      "sha256": "24cca45d3aa1842cdc9849e0d24b199d075cdc8d732230b3823ea54b221496f3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TRI_ATTACK",
+      "line": 40,
+      "sha256": "d86c0df91ec7b48e511d6d5b3e4a0e9b2f3c2504b24c80d11be094367df95199"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_REST",
+      "line": 41,
+      "sha256": "636fed8db27f831a4141e793347ddacd59324f1a12394d07e102dd422cdc261d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_OHKO",
+      "line": 42,
+      "sha256": "3a751678eb55381e84bf74ceb15eed379e12dbb7908f9e8b7814b1bcf7696852"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RAZOR_WIND",
+      "line": 43,
+      "sha256": "5cbd03f9fb4027c0268da6bb0ae194b3767a864a23c151f34668f4a2eb8e6596"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SUPER_FANG",
+      "line": 44,
+      "sha256": "0722a358225776c799539a4831fa7d81fa1c1a4a242f17279d7245ddc9af1c0c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DRAGON_RAGE",
+      "line": 45,
+      "sha256": "c3f7013c470efed7a6561e782f4e12451d2fe668bfdb6e750d22f34722704017"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TRAP",
+      "line": 46,
+      "sha256": "a87a77d2bc1e2b3fa98916e7e582cb1c00aec813880ded87df69faf570fd20b1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HIGH_CRITICAL",
+      "line": 47,
+      "sha256": "750cd3065dd0097c01a24d0c16c82c86731a3ece83444758b35eed162846e345"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DOUBLE_HIT",
+      "line": 48,
+      "sha256": "f2199072447bf5584a9ef8f461bc50b36c5a3832eba2251aaf4af5136dd38a56"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RECOIL_IF_MISS",
+      "line": 49,
+      "sha256": "a95a6582f613f491099ac9b1a9bfeaac1d97163f5be8b00f932db90acbbbdd07"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MIST",
+      "line": 50,
+      "sha256": "72aa6e08c3ea21964867d7e76db25662597493ac0a0a61e35b9ee62239a33547"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FOCUS_ENERGY",
+      "line": 51,
+      "sha256": "03eab38f54a0c9763782e8a669a34f4a4794f916e849a57f4e652e715cd745a9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RECOIL",
+      "line": 52,
+      "sha256": "26ea0625e02f7c54ca3a5965d0624054edf0d9ebc249a797bb00124b87068028"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CONFUSE",
+      "line": 53,
+      "sha256": "41a1f9132deb2bca8c271b8f5f00e6a5fffe548d8a8fb3c08497b64574e42681"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_UP_2",
+      "line": 54,
+      "sha256": "898d7a342eec829b72d384b7cd19857a976f8a0893a953fdfc9a7137b2025b8e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_UP_2",
+      "line": 55,
+      "sha256": "86e8c11603e2d7130d93076fa7d1bc92527aa6a83e32b5c20dbcfcf1cb8896ee"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPEED_UP_2",
+      "line": 56,
+      "sha256": "248101001727925ca68dc76b784099b53bad410011ca3227e9f4ba4f3c38bb32"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_ATTACK_UP_2",
+      "line": 57,
+      "sha256": "4d4c6633f8915b913e40d87598c45a27f4eafbf87eb489bfc49bafbdb2f3140a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_DEFENSE_UP_2",
+      "line": 58,
+      "sha256": "78ddb4b66c305ad72717115fd69f0105fb57b9e2edc299b81768b5ef584afa32"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ACCURACY_UP_2",
+      "line": 59,
+      "sha256": "023d8aca8b5d80ea5476023617bf7218c05f80d62a98c8a2d8b5290dcaf5eff4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EVASION_UP_2",
+      "line": 60,
+      "sha256": "7104865ccf136b76333e3a3f2017c9611551233e2bd1d894b70b74b326373c91"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TRANSFORM",
+      "line": 61,
+      "sha256": "e1eccb5af40e1893cf154d52dfacf874ecd42c84d0cf1c7de738c93664e0c89d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_DOWN_2",
+      "line": 62,
+      "sha256": "62f3a34b112af6c9865d584a746740ecea5543608ac46e0c3985b6132dab63dc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_DOWN_2",
+      "line": 63,
+      "sha256": "677f211cbb0ebef7a8388cdb5b4a02371c221cb36ee5a0cc92f9d77fdf93dd44"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPEED_DOWN_2",
+      "line": 64,
+      "sha256": "9543ca90fb25680198a9253e82f568a8f363a02c8887085467541a1b8f5f7421"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_ATTACK_DOWN_2",
+      "line": 65,
+      "sha256": "311874e65fa0fbc9e768ac69bd3ac15df378f8760ed3065c875756da90fb30bc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_DEFENSE_DOWN_2",
+      "line": 66,
+      "sha256": "fa32661452abc5f23332f181411c2dd029781e3a7a2aa0a851e02aa61a51f313"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ACCURACY_DOWN_2",
+      "line": 67,
+      "sha256": "dbced4b10945b76a992246f4f6c4f92d0a2f8d1f0bb0f6498af2fcf2f2e81b06"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EVASION_DOWN_2",
+      "line": 68,
+      "sha256": "19deecc429653f8d0f0dccd10a06591ea61ee700965026d4c0a3edbf7963f556"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_REFLECT",
+      "line": 69,
+      "sha256": "c9b8c8b6f59572f30479374a9a82b68a4ce855182c016df0ef0505eae8f1188d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_POISON",
+      "line": 70,
+      "sha256": "899e8cee0c183a319c8b01757309b0bf2958ef5f9066b8457dd2804e27c1ebfc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PARALYZE",
+      "line": 71,
+      "sha256": "95d67ce13d74263bf7f4ea5a751f423467383a01b2b456975fc9e8504cc6026e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_DOWN_HIT",
+      "line": 72,
+      "sha256": "7d6d2b61a17c8061d3768c632008a23cbe561b52e2fb83782731845ef5226c0c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_DOWN_HIT",
+      "line": 73,
+      "sha256": "a2ad743b92f9d54082f201387968d63597296f54ac8b7fb5cb07b926efc25561"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPEED_DOWN_HIT",
+      "line": 74,
+      "sha256": "1e217e2506b462d79e9381843b597eaf55af75eab5c3e8002bc97f88f9136506"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_ATTACK_DOWN_HIT",
+      "line": 75,
+      "sha256": "56fea3fe3c87894466a7b7434f08ec1b09c580a6bb396ae9fb513cd96687ebed"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT",
+      "line": 76,
+      "sha256": "41cb442bb6c39890c104e1c5d11d93f18d58ceedb2a12447c178c21ed993571d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ACCURACY_DOWN_HIT",
+      "line": 77,
+      "sha256": "c8c5dedb74ecdc56482264eb876e3f925c36879140dd7b17bc860aefec1abf5a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EVASION_DOWN_HIT",
+      "line": 78,
+      "sha256": "b8483f6fa95d63d3fdc307173f85e80c01558a1687381313a959038fe44f6e4f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SKY_ATTACK",
+      "line": 79,
+      "sha256": "7548b22dbe220c884dc250dc690ece8db1078f00dee6905f930094bfab7ad95d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CONFUSE_HIT",
+      "line": 80,
+      "sha256": "eff67f846745c590b9757f7f4749ba05c8533e86a8262235cd485037779231dd"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TWINEEDLE",
+      "line": 81,
+      "sha256": "6cbc24e3fa63a98acfbd235c388a0aa1897415627a3936769c96c07b79b41d9f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_VITAL_THROW",
+      "line": 82,
+      "sha256": "26f12b5c19a36047f5d56cb29c33c430a84f7fa6537410a01d5ce16723b6bb31"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SUBSTITUTE",
+      "line": 83,
+      "sha256": "b2c64d6718bb26bafce268ac4593f0c3af8a1a1419615bf11485285067665371"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RECHARGE",
+      "line": 84,
+      "sha256": "0700ff23451c087b03e430fd37dd3d5e742dad841e25431314abf60cff76a228"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RAGE",
+      "line": 85,
+      "sha256": "c9a81684439f8f5da1f21dcc83bfd12bf0479c52c0f83b7dd9dbb8b17ac3cf33"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MIMIC",
+      "line": 86,
+      "sha256": "a24e3fb55cab1fbb09c871ab86fde15a88a8487edf67d2afa55eaaeed10dc6a1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_METRONOME",
+      "line": 87,
+      "sha256": "65c986274dceea56a12eafb42bc0feb37ffbbb99ea2067745b53d86c1feaa180"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_LEECH_SEED",
+      "line": 88,
+      "sha256": "20f14fefdd5e811ee27a89854423b13401b7ddad7ce9f4a92438db8285a34fe5"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPLASH",
+      "line": 89,
+      "sha256": "651a05b9655f08f2dc1a69da9b49fbb4d1abb706d9be3177f58f1fdd44fadfcc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DISABLE",
+      "line": 90,
+      "sha256": "3c81444e72b81a43023341aee30ba41a3c1387d42db4aa7471ca7991a7e643e2"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_LEVEL_DAMAGE",
+      "line": 91,
+      "sha256": "a46c0029ba0ac4f07a91312e340b0e741a908485ffca01fa9227d5ae5b64a530"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PSYWAVE",
+      "line": 92,
+      "sha256": "0887d4cf212123eb7983d0ee785b19f422098ba05e3d0e7a7f20b65c570e2086"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_COUNTER",
+      "line": 93,
+      "sha256": "b0d4780eb3738e1a5adbebb6058572e7382206721965ac4da23b6fb28706cd5c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ENCORE",
+      "line": 94,
+      "sha256": "155d4e67d880b6753cd5d34559608effc02364b26f88365be24f3ad7c60062ee"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PAIN_SPLIT",
+      "line": 95,
+      "sha256": "ca62e59e185cb8c67fbd327dda8a1e6d40481111490cf9df2ba7fced0d18deec"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SNORE",
+      "line": 96,
+      "sha256": "56df02eb228eccaa3510df85938594bed648e2d4b2181fea561fc0295652445c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CONVERSION_2",
+      "line": 97,
+      "sha256": "f296c224d1f632d440623714b4a471ded8630eb2026574743257d3806572cfbc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_LOCK_ON",
+      "line": 98,
+      "sha256": "df95d624d87ed6c01171d1f4a725b69ce01fe42602d202584c2271918fa1f6ef"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SKETCH",
+      "line": 99,
+      "sha256": "232c988375b2e200f04ab0f650318ac9ac95569c7bfd3e9e27ecf78afcf5ec41"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UNUSED_60",
+      "line": 100,
+      "sha256": "6b433692f985237ea0acad5a49543da00d7814951c4c105244430ee87ab098e7"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SLEEP_TALK",
+      "line": 101,
+      "sha256": "256850737b47d8668c2e22a39eb471146ea214016cb8f1516c4aa196edb43f32"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DESTINY_BOND",
+      "line": 102,
+      "sha256": "4324219c3be62e99e4b18ac8893793516e30587d9ea1ea10859430d627a0d6c8"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FLAIL",
+      "line": 103,
+      "sha256": "b360a91dac056d241e945703275645d5e2e247be9ca506e1c2f319bcffdffb3f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPITE",
+      "line": 104,
+      "sha256": "4af5062d115a4c1becee2e6445d795e51a3eb8f10ff61ab1f7a815156e55bae3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FALSE_SWIPE",
+      "line": 105,
+      "sha256": "137474257a84c7b9aded5813587060f581ef7df1ad0dd4afcda1c79f9afa09e3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HEAL_BELL",
+      "line": 106,
+      "sha256": "dba1dba0e5b264aac10083d2657ad52d4217f97cb5c31bae5d990a8703c964e4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_QUICK_ATTACK",
+      "line": 107,
+      "sha256": "1fab64af484ed839c41d83623b49622b7a891800c5ef0c39b626e577d9095d91"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TRIPLE_KICK",
+      "line": 108,
+      "sha256": "90e8158b37a1555cf32adc07198c616fbd915216bac5b6ffa6edd2eb62555297"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_THIEF",
+      "line": 109,
+      "sha256": "b8ec04c8f116fd5e1873971f23c763275cc859618b7a22b35e0e24d4b7a35b44"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MEAN_LOOK",
+      "line": 110,
+      "sha256": "8c46ef436ee36a96d6b8c125561f1dffa7acefc1c2605b2ec95899ed99609b87"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_NIGHTMARE",
+      "line": 111,
+      "sha256": "dc9a35ce7d5007f4fa2ab9036be679a952d423b1ae82dc1c6ce9634658a17edc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MINIMIZE",
+      "line": 112,
+      "sha256": "1ecf94f5e7f4231b041bb76ed09e0b6b5290822d8e78c09bf386618cee76a118"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CURSE",
+      "line": 113,
+      "sha256": "a659e69829b631e4f178ad3f4c3b50f8bd416950180a8c29f846ff371571c072"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UNUSED_6E",
+      "line": 114,
+      "sha256": "959cd75c03139d28396131bddf892b1eb8c10c526ea9e8841aead6c75e201257"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PROTECT",
+      "line": 115,
+      "sha256": "89cb1911c7673708d45a35835d0444dcbf0149b39db45c118f109883551c48ec"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPIKES",
+      "line": 116,
+      "sha256": "e78a3ac5199b81f9db36c404979646f25bfd70b0b3dd8243b378eeb419d85d4f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FORESIGHT",
+      "line": 117,
+      "sha256": "b0118e0fbc103d03d5b868a47077b423022d76d78b523ed0852f6f55876a021c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PERISH_SONG",
+      "line": 118,
+      "sha256": "26db1c03888123e29c9eab3cc90d8a5221c2362948416b29e8b3542d8d791e48"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SANDSTORM",
+      "line": 119,
+      "sha256": "53a99f27f95302f09a6b0c5fb954e2280c57b6b10aaea51f43404e3ea5cf4326"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ENDURE",
+      "line": 120,
+      "sha256": "ee8a42a0a74d99f5a60a8a8fb22d80057c1f771dc8dbb89731b8475e506a8f15"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ROLLOUT",
+      "line": 121,
+      "sha256": "1a116a85c1e019f66477eebb3577168576ad2262dffee4193c852d0a540a0224"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SWAGGER",
+      "line": 122,
+      "sha256": "773ddeffec5dda7c8cbcea70759b1c79cd94c6baaecee10163805bad65d307c9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FURY_CUTTER",
+      "line": 123,
+      "sha256": "b7244f21852098c77b05057b74215b1d762d2268e5c17e21a29021e09fcf7f66"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTRACT",
+      "line": 124,
+      "sha256": "4f4a272c770507967fa6229ca7f066d5c503df8d72e4b2fa1c626fcdeb701422"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RETURN",
+      "line": 125,
+      "sha256": "76868a580ac115b855f77cb46a43f56df9a35041ee29724a1269f7ca03bb68b0"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PRESENT",
+      "line": 126,
+      "sha256": "d5731dca20551cd14aab8d5ff5c64f5c18d54751a56cbd21ef8cbae31e5349a7"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FRUSTRATION",
+      "line": 127,
+      "sha256": "98cc485090e31a8d98b4116f935c36f8473374615a9087cd76640abae8ab458b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SAFEGUARD",
+      "line": 128,
+      "sha256": "349de9ec22b617ae5a6aba8ba30eccf04a30f44a1486f0db3c5b83ec5eba1f60"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_THAW_HIT",
+      "line": 129,
+      "sha256": "4c5ff9ba4590ab12f39f62fab3ae4cf5329ca5f1ee0fe1264b79d29dd75de2eb"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MAGNITUDE",
+      "line": 130,
+      "sha256": "8de37a4723d2ec0d30ebc9537a0246e2a335798d97f318914d3d7c51c7594df6"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BATON_PASS",
+      "line": 131,
+      "sha256": "bfc971f05b67df28d1f64314f824d42df87eaf963cbf51a42c57ff245bc9a142"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PURSUIT",
+      "line": 132,
+      "sha256": "bf00bc91e9b7f251736f11b13eed61f06504626f68577fa7d34b8732b783d078"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RAPID_SPIN",
+      "line": 133,
+      "sha256": "02fb8cfbf83e9d0e313ae99750b97cc4f4ab745d026f3abe24c42fd3f6b6adc6"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SONICBOOM",
+      "line": 134,
+      "sha256": "f958c8b7a6f3d58b5bdd79be7ed50eadbc03bdfbb79711c70623658b3df3e868"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UNUSED_83",
+      "line": 135,
+      "sha256": "b91f9873256e4f6ea79d29fd20e9c2ec87c751a7bbae5d65f5231e26d5c823f5"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MORNING_SUN",
+      "line": 136,
+      "sha256": "56dcc9ab429e5d707e324f4135cfcdb73906c0a68a380237894dc3b5456fb9fd"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SYNTHESIS",
+      "line": 137,
+      "sha256": "0fa40ec9c7ac194e215160b74eefba6267c743d68430b7b405f54286588de331"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MOONLIGHT",
+      "line": 138,
+      "sha256": "85bc03bbf421b4c8ae53a1507006551f1d6ac9549f86a6e3a898e8873ad5fa30"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HIDDEN_POWER",
+      "line": 139,
+      "sha256": "3595729afb5e997493627b2e91e7761eedcd2b867158782e4423cbdfb201fe1c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RAIN_DANCE",
+      "line": 140,
+      "sha256": "83444dbafafb885bb649351545ca243189e01f64af32fb35710b71717ead24cb"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SUNNY_DAY",
+      "line": 141,
+      "sha256": "1d56651f5ccaada7decc99f826e5713fc59e5af79bef697709cb40d4b47e8b16"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_UP_HIT",
+      "line": 142,
+      "sha256": "e84cc208232043c50a6529bd5ab1ea15cf2ad7698da889298634d59592337515"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ATTACK_UP_HIT",
+      "line": 143,
+      "sha256": "2c88560ba9e39451937f911668a932f8ca18e7058dd8b4e5391b0604ccbe380d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ALL_STATS_UP_HIT",
+      "line": 144,
+      "sha256": "d5ccd4574d47e0ff10ebc4f957cc8918f1aa329d57925d9171fc3c3d9fcdc269"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UNUSED_8D",
+      "line": 145,
+      "sha256": "c4d55f597e3ec46c4caec74879e6eca0e4729415832f94eac24f9793e4a4a8af"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BELLY_DRUM",
+      "line": 146,
+      "sha256": "c22c31e3ca070d61001586c8cd40176363b70b90e03ca252c9f8d5c8a4285ab3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_PSYCH_UP",
+      "line": 147,
+      "sha256": "a1bfe7e4b5784afcdda537d460e596d013414bfd42db9e378ffe9f2fd87679f5"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MIRROR_COAT",
+      "line": 148,
+      "sha256": "6aaf26b4f272c834cbacb99497f9ffda53159bd58a9f032348ad5374fa13eb51"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SKULL_BASH",
+      "line": 149,
+      "sha256": "2e7ee25373f43466c9fe37d1c73fd1bdb24bef382313887db016d4de96aa20c1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TWISTER",
+      "line": 150,
+      "sha256": "2c3fde9312de99d02350684494a666b1b270660f73bc2be40d6d8b0b8de8c6f9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_EARTHQUAKE",
+      "line": 151,
+      "sha256": "70ec685227992ccf4711b1138a43764788f22978e7a075f1f6782253f95499aa"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FUTURE_SIGHT",
+      "line": 152,
+      "sha256": "af0dab21086b727c75d0184b5fd30ded0c002ff5dbb857ef292f6459c8423b83"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_GUST",
+      "line": 153,
+      "sha256": "651d9e9b6fe944f44968bcb0abda5017aa7bebb20a78295ce035b527f6715a30"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FLINCH_MINIMIZE_HIT",
+      "line": 154,
+      "sha256": "e8991794ee692bec994734664f8bf8a4e58eaca90035ddde5863934e2f918893"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SOLAR_BEAM",
+      "line": 155,
+      "sha256": "8fbdcf8377a8d0ba8bb239736495923655a852017b03bb81d3f12c182382887b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_THUNDER",
+      "line": 156,
+      "sha256": "c44dc0fd4095243e734b30313b52be6d051bedbe1ecef5089f4a17478f41cb8e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TELEPORT",
+      "line": 157,
+      "sha256": "876e55052659871e7be761a88442dca2ac54f665c7cffd927be445b71d19b538"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BEAT_UP",
+      "line": 158,
+      "sha256": "d82aee777f78086ec5298219522dc3a0e6dd4d2a3fad5905ed37365f0cc304b8"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SEMI_INVULNERABLE",
+      "line": 159,
+      "sha256": "32f4a77eb7bb864596859d2552d151dd92e5f9258d8fa130cb71a3bba36a4971"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DEFENSE_CURL",
+      "line": 160,
+      "sha256": "75cf102b99184204a5d47bf2bcaaca7dbe9403f8a29be6be4e6c2695c69a6c30"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SOFTBOILED",
+      "line": 161,
+      "sha256": "0a793082e3ada88b377d6b015bd0dd4c6f75347222120fb1a7e4568b44fc932c"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FAKE_OUT",
+      "line": 162,
+      "sha256": "358d415bf425cda75ecdd589dfacbeb74f5fb1c01ff7c6a6b2187f16dbd87af1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UPROAR",
+      "line": 163,
+      "sha256": "620e73e9936c682fca5b7d1c990a263373318bc886997e191ebb00cb5567e3fa"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_STOCKPILE",
+      "line": 164,
+      "sha256": "41496f59de4008bf60aac5b8cb2cac5b34e338fb8403b27448145a9a4da3e7cc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SPIT_UP",
+      "line": 165,
+      "sha256": "44a667905c861d71ddb95443f08da5a8f8497baae60668800bd138a8168d547a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SWALLOW",
+      "line": 166,
+      "sha256": "021c6766d4504b141f1b557cd7043c5312c6b2d3f62d09ef4f29e511c51a9fd3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_UNUSED_A3",
+      "line": 167,
+      "sha256": "3a59e50766aac7437da34c7d8e3a8cedbda255ad4224c35081a584c7e729273a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HAIL",
+      "line": 168,
+      "sha256": "0568b7eba706e0936fedca7b1c6a426186636b4eb88768ddcc35594ac8e33055"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TORMENT",
+      "line": 169,
+      "sha256": "5032aea8233279ba252a4f30a0f44bcac8e187ee51eb868ce6b6fd03aa92bbd1"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FLATTER",
+      "line": 170,
+      "sha256": "fdb508e0450cd6729867292083a0a17480c4108842201fe6edf1c6b290d181aa"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_WILL_O_WISP",
+      "line": 171,
+      "sha256": "74fd86f4f1832a9488f1be7bc04254cb6876327c2a6d6b2afb620c9a234a5810"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MEMENTO",
+      "line": 172,
+      "sha256": "fe07dd95472fe03b246e585b74438aa35e6218783670ce0699f4739f4099bd0a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FACADE",
+      "line": 173,
+      "sha256": "5ef6d8b7f0ebd9789ed4eb6db5bfef561d1a29d9c5d3ee316f93e8a0dcad0dca"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FOCUS_PUNCH",
+      "line": 174,
+      "sha256": "bf2aa4b727d1599efb32e01a40eb8b81e65826691c3387a1a564ea5948cb9c44"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SMELLINGSALT",
+      "line": 175,
+      "sha256": "7ee1573fc26fb8f3420201ac3df9d1b53ff8d21055910b75d82b20a628e04efb"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_FOLLOW_ME",
+      "line": 176,
+      "sha256": "f30d73539f869a1c2b886d1fe2534ebf80fb960ded1616d8e91277bc61c024b5"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_NATURE_POWER",
+      "line": 177,
+      "sha256": "d2848fb5f83a4642709ef0f2445b3cb969354c2fb2a405c9030e4182e9359bf8"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CHARGE",
+      "line": 178,
+      "sha256": "1cdc55f0d584b01ded82251a26ce025ff9e1743803bf1b10279396dc1340ea9a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TAUNT",
+      "line": 179,
+      "sha256": "97d5c0404ac61153d04c7198902196db56ad1ded0b5a042e6b143b4f3f8dfe0f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_HELPING_HAND",
+      "line": 180,
+      "sha256": "e74f09b380acaae252e75e62858eccc36a5c30fc04d429c7d9999742aea175be"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TRICK",
+      "line": 181,
+      "sha256": "7f72d5f60d0bcd66f484c5dba333c05fc49ca9dc73d04b7b9ee5a90343aa546e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ROLE_PLAY",
+      "line": 182,
+      "sha256": "93bb15ff54712d4655ee838e4b59b2f32c61df5bd2052571438dea853c012ff3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_WISH",
+      "line": 183,
+      "sha256": "9a50ff8a7755d887c3e23834b27e379b0743808d3b0510b2a427682502721b5e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ASSIST",
+      "line": 184,
+      "sha256": "e72d647b89f2272e5c6ef56da8807d3c2e5292180c09074b5297af7f00428941"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_INGRAIN",
+      "line": 185,
+      "sha256": "582a93c66f8828207f1c97f2041de4a17614bad790c9c88981555fcb6dd9ce2e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SUPERPOWER",
+      "line": 186,
+      "sha256": "44a189d8fd8955fc265c2d358fca48d3aac305855874fc568a9e63a6e8246764"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MAGIC_COAT",
+      "line": 187,
+      "sha256": "ebb7d8fd766e6f0c3fe48e3af6adf3cee77c8e20e491f3a1b898cbc547a14087"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_RECYCLE",
+      "line": 188,
+      "sha256": "66eac56ab061959bfe509884ddac9002d126caff03dd7ddea90ec49cd64b6597"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_REVENGE",
+      "line": 189,
+      "sha256": "136385087c093d34b937da03d17bc822dad45096a5c9b6c49868c8f279084b0e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BRICK_BREAK",
+      "line": 190,
+      "sha256": "58854763c9aeb67ee3bd311685d4d8250e3cda6fdf2e891a96f38014a0dcbba3"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_YAWN",
+      "line": 191,
+      "sha256": "252d478154f73ffb14415ff4f897b6b2863405a3ca8c4b1dd31303639cf0341f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_KNOCK_OFF",
+      "line": 192,
+      "sha256": "c2f463df6f4d256d6c48eeb9405b5c69edb6e48ea9ec78c608f0b33dc199ed69"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ENDEAVOR",
+      "line": 193,
+      "sha256": "f8aaff2c71f33e9642289bb8340a8cb87decfc0408461de7c3ad6ed5d189bdd4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_ERUPTION",
+      "line": 194,
+      "sha256": "cda4e9f86ebe161abd4af066768a23b411e91fdee32d35f708719e749e87edd6"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SKILL_SWAP",
+      "line": 195,
+      "sha256": "5365d29bda7f442a643bfa9c8af1938989070c0e3f2abb0d6874c242ce8c7f2d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_IMPRISON",
+      "line": 196,
+      "sha256": "88416a9f7c99125bac47751f51d9a60652c32c35cd13b6161e173b1ba13bbb3f"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_REFRESH",
+      "line": 197,
+      "sha256": "2c9e7c12ffda203aed97e0c357d8fe0cc04abbb0aa14306f1f63db3ac691905e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_GRUDGE",
+      "line": 198,
+      "sha256": "ebbf6d366820eb32a0e8d598ed9b4ecd785d6cb27c18b1e8325eb155d2330a22"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SNATCH",
+      "line": 199,
+      "sha256": "c4f708ad48a4329be3552579e4046df9801da2176c7b928b121c708c3c901745"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_LOW_KICK",
+      "line": 200,
+      "sha256": "36468cc752a0cf6bf7af23df8612a1d5da5ecc787059954469e84749c9861739"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SECRET_POWER",
+      "line": 201,
+      "sha256": "7b182c1bef62efca20d44be29da83b36c173a4a05f7e25fd6e08b24a63e73a07"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DOUBLE_EDGE",
+      "line": 202,
+      "sha256": "7354ce8c77b42d97c53ce8de83a99e1de6f8200087d2aa638dcbe8d0230cd431"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TEETER_DANCE",
+      "line": 203,
+      "sha256": "c9a1904da1cac8de4bca8254fec3828aef5008bda8582585e11bc1b55afdc71d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BLAZE_KICK",
+      "line": 204,
+      "sha256": "2a4b48e4ecda6257d7344461ad60437c2567d1531ead51aa0781b412799d5ab4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_MUD_SPORT",
+      "line": 205,
+      "sha256": "b43e4542d913272899ce28b6df43670ec67f3bad4becb4925aadb4fe88b5aafc"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_POISON_FANG",
+      "line": 206,
+      "sha256": "90f4a20cd6f1a54196398424c762a8a5e9a9ba38a19a25122b7a5fe6b6f4f47e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_WEATHER_BALL",
+      "line": 207,
+      "sha256": "02526c8a3a71265d1dd44d9727e9bc49b74f6379e18296b8ecdc626a2639ac32"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_OVERHEAT",
+      "line": 208,
+      "sha256": "e48ce32bb7c30ac3ef8892dd4c5c267a2cfaab7f3d98d323ae2d86398ff0b43b"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_TICKLE",
+      "line": 209,
+      "sha256": "415cec03eeca0118c1fca0e2766475c2f5c3c8b4249d7e5726477c213ffbffa9"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_COSMIC_POWER",
+      "line": 210,
+      "sha256": "8003e803ac028e79526c9ecaed4b46ccf4ec4380fe83ff18fa965e3d52223f0a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_SKY_UPPERCUT",
+      "line": 211,
+      "sha256": "a58aa63749e47253f320dce25642add4f58f28640632a8ff9c9ec9b48c6cf3a4"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_BULK_UP",
+      "line": 212,
+      "sha256": "bdea0db814ee8fb5fffbf93a3a6c1567a7d3081a3187dd44c137a8a11172b20d"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_POISON_TAIL",
+      "line": 213,
+      "sha256": "77fe0726f0e4324b5a754d700fe6f401b0d05bd79ce342d91f5d32a54d9f6d4a"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_WATER_SPORT",
+      "line": 214,
+      "sha256": "56a4cc2ec4054434e3fff06abcdae1fadfa628d474f04aa2c825be11ccabdf4e"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CALM_MIND",
+      "line": 215,
+      "sha256": "b73429aed96aec5ea7d7ecf5e71ef2b214f517a95e21be95804123aa099ea6c8"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_DRAGON_DANCE",
+      "line": 216,
+      "sha256": "72043cd0df8e8de957c98014f23fd3e03ea0e53f7b5a9421fd316fa4d6cf5c17"
+    },
+    {
+      "file": "include/constants/battle_move_effects.h",
+      "symbol": "EFFECT_CAMOUFLAGE",
+      "line": 217,
+      "sha256": "8041d827e7726a1c8c8fbefd3b1ae1365048b99e39bc65543fd0150ba14774d7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_NONE",
+      "line": 4,
+      "sha256": "b425e8a2028174a74508bd7045738e4b6fda6f496651357f6bdb44cba6092ef4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POUND",
+      "line": 5,
+      "sha256": "f2adef49d88dffbfeb707d214ccdddd5058ed854f1276dba5ab332f309092f89"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_KARATE_CHOP",
+      "line": 6,
+      "sha256": "e7f0ce3f2e1cd6705a673729f33c9aa23a9e650225fe5b313b3aa5fc94e1720e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DOUBLE_SLAP",
+      "line": 7,
+      "sha256": "ffb0150b697c93d3d5b33dfa3077c88ac29fee1038b65fdba620f5604c9ee1ea"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_COMET_PUNCH",
+      "line": 8,
+      "sha256": "d5dbe0ff105245e8da45b6779bf278a965b3d06a9ae8d831fe4450c786810c8d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEGA_PUNCH",
+      "line": 9,
+      "sha256": "befe7f3cf82a47f70b51088b3d5f3ae6624e11f55e84d662bef1201f40c0d888"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PAY_DAY",
+      "line": 10,
+      "sha256": "e9bc186259acd71e232371628e1fb3aa3f480fe5f12206033a2ba1f3393c3a9e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FIRE_PUNCH",
+      "line": 11,
+      "sha256": "c7a508330ca35dea36672ed2c0c51bc7249a286b85622cb76ca1360bd7df9397"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ICE_PUNCH",
+      "line": 12,
+      "sha256": "156f47b76ed13e1b96ab0c09370d56d097ed18e0457e4608d20da93b957d20e9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THUNDER_PUNCH",
+      "line": 13,
+      "sha256": "35375cf99cb9e7a32b85568828b853e04e51be41193f9d5695ea78215c302ff0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SCRATCH",
+      "line": 14,
+      "sha256": "8f7ce26bd227f5e90e0d55ac400d998b34e5820e16d8c7403314169d6cf5353a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_VICE_GRIP",
+      "line": 15,
+      "sha256": "b82e353d4ce1335e5f0a817531c9ad81c2412bb10a9c68a579434df88863a616"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GUILLOTINE",
+      "line": 16,
+      "sha256": "e0c49b1887d163ceac470fe1f744872e0a49b28fac5ac0f13b639084b6f61e34"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RAZOR_WIND",
+      "line": 17,
+      "sha256": "21837604d86dcf457edaa1982d2bf97b4a38b0800128ed29f97f020b4ffc0aa6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWORDS_DANCE",
+      "line": 18,
+      "sha256": "71b6b7e653773e4ac26bebcb2c0e6b246050dd183b68767ae39f5e611e6a814a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CUT",
+      "line": 19,
+      "sha256": "6d1f1c566d6ef05a7f0963a5394eeb6ee1c6b57303959cbacf7fd31162971e86"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GUST",
+      "line": 20,
+      "sha256": "b142249a34df18713f4dad563e426f045495f5715d3d79dabd39de1b70caf594"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WING_ATTACK",
+      "line": 21,
+      "sha256": "54c55c0b9d67cd4670476d5215cb59dd61cba2d4d3f9dbadb341edd4c7f12ffe"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WHIRLWIND",
+      "line": 22,
+      "sha256": "f1f5d6328a6cebcf71de2ac69938469ce3784bc04f4606883661e7c5dc88f3f4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLY",
+      "line": 23,
+      "sha256": "962899cec5a9ccefa0c5427ecf7e5c0def02f8201d7ec8e49b01f0389122e44c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BIND",
+      "line": 24,
+      "sha256": "70c8748597982256738f0861a9d45887c0fdf3df8abd3cbe695915fd3aa38af7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLAM",
+      "line": 25,
+      "sha256": "8fa3b0810a5c43074ab220b489eaf9894c830ba2e208478107159109f610ff7f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_VINE_WHIP",
+      "line": 26,
+      "sha256": "27736c008112cf12dc1840ca52ff2218c5bc8f6c6da534060fa5020dce5715f6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STOMP",
+      "line": 27,
+      "sha256": "238f4d791f4ed917b4c660a66216b4a86d21b3010da8f809c5b7a470b5f71a5f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DOUBLE_KICK",
+      "line": 28,
+      "sha256": "5eb6f31330a91c2b57d85629dec5971c1c3768463d08d3473ae9741b5e5b0029"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEGA_KICK",
+      "line": 29,
+      "sha256": "ffd100bb73502326dad2f8f0e072c2ae323b88881d07602bf1e9f554c71592ff"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_JUMP_KICK",
+      "line": 30,
+      "sha256": "b157048ad6379a74138c85755ed089f5344090996f9f89ef56b8a8f802113f3f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROLLING_KICK",
+      "line": 31,
+      "sha256": "efb2c8fbeec135c0b20ca6af782ca090b0ebecf6db42f8c1b54c6ad0b1d64948"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SAND_ATTACK",
+      "line": 32,
+      "sha256": "fda75322371bfc8d0d92ed808bdf3e2be7b68903c12668eac7dd606663c4460e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HEADBUTT",
+      "line": 33,
+      "sha256": "2188884fb4b803bcabef92c68ba9f7f30dd44202ca31e80fc4dbbbc94ba237de"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HORN_ATTACK",
+      "line": 34,
+      "sha256": "32d1df06c63e2f1635be1b5a4ff45777339c6d906db708f0cd869407408147bd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FURY_ATTACK",
+      "line": 35,
+      "sha256": "52302fffcd03f0beebb25e2cba47e0abb26f4921aad7ad4d7b43ff37dcbed1bc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HORN_DRILL",
+      "line": 36,
+      "sha256": "2745a76344ef2fe90379b29e6d3de433995207f59692ddefbe72dd3396836848"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TACKLE",
+      "line": 37,
+      "sha256": "20584a4ea2a7ddafa4bcea5b205adaa5d43afbdd37ee2764772d6a32b06821f6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BODY_SLAM",
+      "line": 38,
+      "sha256": "f87eeea2fd9d250f08bf7f57a6d2404d66cc549d74aa6c4aa05346b324db2a13"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WRAP",
+      "line": 39,
+      "sha256": "5c28f3f6d3d8a98ec7db8e9a1fd2e767bc45002aa5c032b86d9a56b8f2027c1b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TAKE_DOWN",
+      "line": 40,
+      "sha256": "e55291f7f29ca8cd0de4b6177642a877afb8f0982e6d7ba400697ae30e5b9753"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THRASH",
+      "line": 41,
+      "sha256": "dbc6f64e5e1a410d491973de59f4e296f83b7759ab6ad08a14e5ee8a0c2c4b66"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DOUBLE_EDGE",
+      "line": 42,
+      "sha256": "ce8f3530ca77e9d00e7a1061ef9b67d32f38ac41b55cca22f27e13a2b674e59d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TAIL_WHIP",
+      "line": 43,
+      "sha256": "850f156b09055fc483dbbe3b06a5ff05c67cc9d1be7b5a79d1ffbd1a0f66d778"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POISON_STING",
+      "line": 44,
+      "sha256": "88c475344db6824fbe7247d0bf8199227ab04e04099104150bdffdd1851e2c8f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TWINEEDLE",
+      "line": 45,
+      "sha256": "511accb031cf228a0f181e417ba8daa3c2c03ee2a7dd5ccf98122a40d84c4432"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PIN_MISSILE",
+      "line": 46,
+      "sha256": "27f2801aea209766404ea0d56e610e6d6fd7599e4d6802e1f56a40dd15b003a4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LEER",
+      "line": 47,
+      "sha256": "2eda8100a4bc11c357f30673c20cc18e817ef913f975fefe9979830df7b05dcd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BITE",
+      "line": 48,
+      "sha256": "d5c71d7d4986e1e2631789fe8e092a11624952688334ac07b9aaf324935ba035"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GROWL",
+      "line": 49,
+      "sha256": "4340af635cfd9cc752e688150eb78b5a407f394cd716e301211ab742d481d575"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROAR",
+      "line": 50,
+      "sha256": "4b3d80bd94ea03809ddb881c30e76f0ef5ccfec00e3c94994da26f08ef7c6514"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SING",
+      "line": 51,
+      "sha256": "5531e901d7ef502441852d86b9b6496037b05b811abdfc7a098efd6f3e0fa519"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUPERSONIC",
+      "line": 52,
+      "sha256": "606bb340d5b44a19c1940ab76ec3f0bebdf9a537c94da9033dad2a68d172a4fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SONIC_BOOM",
+      "line": 53,
+      "sha256": "9745338118e0510ac8549a6ea3225578e9a99ca61a5033d7b7a424465cdec672"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DISABLE",
+      "line": 54,
+      "sha256": "5dcb265dd3b475788947cdfcb9bd1155f5317f204a3fe2759c23d92c92a690aa"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ACID",
+      "line": 55,
+      "sha256": "1d7779567b2b4b6665e8bbeffb283164c7138415233c772ea17b93517a482417"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EMBER",
+      "line": 56,
+      "sha256": "926c100f59e9d1d1174e19d0fa277715fce30214b65aa922000451af6008825e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLAMETHROWER",
+      "line": 57,
+      "sha256": "2b63b3420c8a172796fe036eecfd144a82bd9dae9fa9f80a4d0d9fab490842fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIST",
+      "line": 58,
+      "sha256": "177bcec9c002c5d59bb77717bb9d011aaf97df40b134465676150fe1706a391d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WATER_GUN",
+      "line": 59,
+      "sha256": "515366d649b39ca24b400a912ad7a3cf1b83f0fb348d7bc8cb2cb19d99a46543"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYDRO_PUMP",
+      "line": 60,
+      "sha256": "585e821a781e8fa1e78d6dbe92ff5172bbad02295a9a24c48703e29b65aa766e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SURF",
+      "line": 61,
+      "sha256": "2c863b94b74a0a4c48377793d23e7ecef62cd391cf35abcf03581a3f66aa7942"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ICE_BEAM",
+      "line": 62,
+      "sha256": "574702bceaee582f31ccdaeca77d036fbcd4eeaf7877461fd77efb4bbd9624c0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BLIZZARD",
+      "line": 63,
+      "sha256": "1d89354e33caf84b95472106e70b672a87a5133df45b7de466f1c809c1d5deff"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PSYBEAM",
+      "line": 64,
+      "sha256": "340e4d76263bc4fd627d31b15481961719373f92b7aff6a96c8e2ba77b205028"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BUBBLE_BEAM",
+      "line": 65,
+      "sha256": "31e9b92ac824b2866257c86b8382394d81311865c9a61643566aea1f2749cd54"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AURORA_BEAM",
+      "line": 66,
+      "sha256": "774a00b978f922f3e85b49664675991a5accfbc3dab3ba0df4207b9da2393af2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYPER_BEAM",
+      "line": 67,
+      "sha256": "f2aba467076ab19f878a3e19dbf6b3abfdbb60e62f2673782b73f1c06f1dbddc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PECK",
+      "line": 68,
+      "sha256": "1730e5bb25287dcf578b14e036c4b12e19380901c59909b33187feedc298aa37"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DRILL_PECK",
+      "line": 69,
+      "sha256": "6306d7b8ad91922147529ece5ce06e6c6834caddf3302c610e971240170f6579"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUBMISSION",
+      "line": 70,
+      "sha256": "8335704cce6a10b83aff8695317965667a5f6c3935fe464c699e85c39632f93a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LOW_KICK",
+      "line": 71,
+      "sha256": "0d755df3c1db46c8eaad01693b9f8c22bd37531509827c98e30df4dbc04e6bb7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_COUNTER",
+      "line": 72,
+      "sha256": "ff02c0051f170a6afc8432a3ffbb736c36bfb0e153ae59555c8869d2b5b9597c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SEISMIC_TOSS",
+      "line": 73,
+      "sha256": "cc9324eb07e1edc4d9eff3480b81577996a2ffc937f802bef5d6d541796329c8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STRENGTH",
+      "line": 74,
+      "sha256": "2b4e7eba144c76ed9476e3b4db38fd35b4efdd132c28de59ded7201b9aa9e141"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ABSORB",
+      "line": 75,
+      "sha256": "f6f394fef5347c8d309d5f56732ca8213022d63a5ec6fb140f746d23d4978d21"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEGA_DRAIN",
+      "line": 76,
+      "sha256": "12d94c1914bd1e391d5340c6a6a9a2def87295e3ee40716f7de2f2500073462b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LEECH_SEED",
+      "line": 77,
+      "sha256": "bba41e14e56f80cea8eb03e7efc3a3d292cc516da26a32b37e5174f26601855b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GROWTH",
+      "line": 78,
+      "sha256": "89b939d88357341b50c32a62bb69045799e7ef719949bfbfb1b5e7e565e8dae1"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RAZOR_LEAF",
+      "line": 79,
+      "sha256": "a38b78b329cf315794f70055cf241f35b4322f516d731ab7c8f3b4d7e95e49a4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SOLAR_BEAM",
+      "line": 80,
+      "sha256": "b8a20f54b984af63f3d1b768f2f7032c728f5c80920ad78072c9cdd8ff140d3f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POISON_POWDER",
+      "line": 81,
+      "sha256": "525221147c8ddec27734adca593e2051925b81475af9bc9625126793e96bcf1a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STUN_SPORE",
+      "line": 82,
+      "sha256": "3ac6cc62ad40fc8030cca9dff7f4d5f22c057a617c2ca135bbcef02e6954ad32"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLEEP_POWDER",
+      "line": 83,
+      "sha256": "09db14c44722c65aae8965f0301d32d2cd0233689eb361733e093db729352951"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PETAL_DANCE",
+      "line": 84,
+      "sha256": "3b77b4ca7d59e33abe4d322fed28e30db8af956c1ae09c11ba54f1ddb693c867"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STRING_SHOT",
+      "line": 85,
+      "sha256": "b43be4424c8ccc960504af7c501ed2f124d7788b37a9f478e2aef2534c30ac04"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DRAGON_RAGE",
+      "line": 86,
+      "sha256": "dac970323501454fe8e1db960c3b39f6d5afc815b7ae904d8852dd74e8a1d775"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FIRE_SPIN",
+      "line": 87,
+      "sha256": "e864b43b62260c29e049e9e4cb465ed7891456deb69e8f568bf540e3943cb791"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THUNDER_SHOCK",
+      "line": 88,
+      "sha256": "51aec01eaaa6580dd7c873da4c63ea0171df815aeb0094527d0ee0f97128faaf"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THUNDERBOLT",
+      "line": 89,
+      "sha256": "b507387ce5d3720d6ab1f9b82336e2c5ee4bcb55891a0970ec1a5611dad2bcc9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THUNDER_WAVE",
+      "line": 90,
+      "sha256": "d5be1efae40b8ed004f1da8183d6a9fdfdf388a3aca8245d58a012b2edb8fe5f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THUNDER",
+      "line": 91,
+      "sha256": "ec508f98c8ca27fbb4c49eb63997f149a47b5a870d282e0141c741e8ec909a96"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROCK_THROW",
+      "line": 92,
+      "sha256": "5b35e26a25d18c42f3a7a2f9b188ede1f2efabe1ecea4eea0dcba90b14ea1e49"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EARTHQUAKE",
+      "line": 93,
+      "sha256": "a13a997dbc2e2644425f5d79e3e9f1dddb261b6602558060e3fe7b28cb59b597"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FISSURE",
+      "line": 94,
+      "sha256": "5c4eb4ac4e61f8b78f0eb05a937d6a159e592a0b1a4095675acc6c4b4ba0a9f7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DIG",
+      "line": 95,
+      "sha256": "9482f7beb9463285db354eb456fca7856f4a0d731afcf7465c58662f27e24639"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TOXIC",
+      "line": 96,
+      "sha256": "4e23e5ef03671f768744057e7bbfa1535926614053632dff96b8393c7cd5210b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CONFUSION",
+      "line": 97,
+      "sha256": "75ddb00d3e7f39dff962828ece482f1397062c74550757c56614621d5621615d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PSYCHIC",
+      "line": 98,
+      "sha256": "6afda4e9ba234bff683d032c7e38fc5282c58355d9e84e2af992a0fbe891d427"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYPNOSIS",
+      "line": 99,
+      "sha256": "069e53368fc255f4baf4fd5035a52113fa3689e8df11043f95bf99632381c168"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEDITATE",
+      "line": 100,
+      "sha256": "00b77073cb7b2681bb016117fdc69bb880bacfc1a32f0603c2bda2424e64c935"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AGILITY",
+      "line": 101,
+      "sha256": "2c211e6623b057a728e421094f98694b4f535340f657eb35e7b7d76569eed07a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_QUICK_ATTACK",
+      "line": 102,
+      "sha256": "0e356874a0c55da9a2ab66397972e803756c65269507d747d7e8cfde104c96cf"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RAGE",
+      "line": 103,
+      "sha256": "4ef5d3c3c8c623f379077aba894fa2722e6f1ba8e99467c1460c8772c15df8ed"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TELEPORT",
+      "line": 104,
+      "sha256": "7fbe43b8e1f9f2903f006d75c7eab2847c7557ab802cce3cdd83116b318f0798"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_NIGHT_SHADE",
+      "line": 105,
+      "sha256": "3d322d73ca9f4f42def71ee94f73ed7759447b19c63741ec04e45924ba85f6eb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIMIC",
+      "line": 106,
+      "sha256": "4413bc2f7f03769f0e756d9932d380c1dee7bbf7c6ff343ccbd9038381675d81"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SCREECH",
+      "line": 107,
+      "sha256": "7ef2222ff26b9a1c78fdce9935b7a19d2fb40107c7c107270ad1a0bfae027628"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DOUBLE_TEAM",
+      "line": 108,
+      "sha256": "9e21cf91216a6b05ad08450bd430c96d4d3b542cde5952d9fb50800f8fb8c070"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RECOVER",
+      "line": 109,
+      "sha256": "e7d33b9ab74da4a7733f67f5079a2ec9afa8525637545107a6ef71b6f68b9652"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HARDEN",
+      "line": 110,
+      "sha256": "5bdb83e585d2f17f4ec8e79b04388bc0b7f6f3c3b2219bc0306ab2de750b933a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MINIMIZE",
+      "line": 111,
+      "sha256": "680125522c51ba132e169aa7f2ce537239d4471e435f412f22d8950e9a18ca4b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SMOKESCREEN",
+      "line": 112,
+      "sha256": "8d689c5056fff5440416de39673516ac94d3d0a0df9cc15c0864ad510a68e356"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CONFUSE_RAY",
+      "line": 113,
+      "sha256": "d4630ffc9b67f5af549a0cd0c23a693cea442c2748f6fc7bbb180b1bc6f88502"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WITHDRAW",
+      "line": 114,
+      "sha256": "8df8746bca9c977662ff4da205897d833458a392c9b58eaa968ee06f820edea3"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DEFENSE_CURL",
+      "line": 115,
+      "sha256": "6b962adc1fe72edfa17ec174f0936ffc47302627490a06caf5b79e60a4382aae"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BARRIER",
+      "line": 116,
+      "sha256": "7805618a8861fe4b2fa0acc195a2597db60d04118759ce6ad4ba7553248a6391"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LIGHT_SCREEN",
+      "line": 117,
+      "sha256": "f22a260536e425f8ab491fa5fdffb87d036d2078af2baa9d570f000daa246f8f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HAZE",
+      "line": 118,
+      "sha256": "d90992f4394425af03c8fa5c6eb7bb8705683d729c63cfa763f084259b809436"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_REFLECT",
+      "line": 119,
+      "sha256": "f2d252170206f8fcf5a2af9efae2aaa3cc30cf86ccc68e146cb213c51bbc9077"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FOCUS_ENERGY",
+      "line": 120,
+      "sha256": "7e48f162ce04235992562c804d9040fe0d5890af9fe921e294bb4c631521ed75"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BIDE",
+      "line": 121,
+      "sha256": "4cbbfe5389b82d10c42f21be1370edccca23ada5221b6106228f60bb02ae9607"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_METRONOME",
+      "line": 122,
+      "sha256": "cfac97f4fc8b827f1556c4dc6364acae2807eca8b0b22a1b0ae01ab2218814f9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIRROR_MOVE",
+      "line": 123,
+      "sha256": "c24b7c78e343152c77836d5acee3a23a4bf1bd146c029a35b091f5d0b17a71aa"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SELF_DESTRUCT",
+      "line": 124,
+      "sha256": "cfcb57dddd96de2c48a11808beff35401afd9e6f3ee397f9ed3a872821ae8ff6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EGG_BOMB",
+      "line": 125,
+      "sha256": "66c1f2029dca3d97cdafef163ff0a23ef6b9bfcad75adb5a3403dbb8bc888adf"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LICK",
+      "line": 126,
+      "sha256": "015ba56bd47c32d3e8a1d7418a5b2852b22d86156f9036190407db3034539390"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SMOG",
+      "line": 127,
+      "sha256": "8e015461846982f95529205aa7a50fed0d1ea4379a99a891c5367c064c560a68"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLUDGE",
+      "line": 128,
+      "sha256": "317ed49a4492238e976e4e4b11f3c609ed119f9f2d8f5228bcdd85f1387d29c8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BONE_CLUB",
+      "line": 129,
+      "sha256": "dc9e52a288e42e5a45748cf72029ce17aaeb87747604c18a77849950ea2f33ca"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FIRE_BLAST",
+      "line": 130,
+      "sha256": "80668af9fac192bea4332daee6508cfd97a2885f7334bebe322d1f08edac567e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WATERFALL",
+      "line": 131,
+      "sha256": "3fd455909de1771f93797f76b1c8dd7ef1b1449e5ecf0d8be99e078e01f16dbd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CLAMP",
+      "line": 132,
+      "sha256": "dc0dcc9fa3d9e81d576791bf934053120602b56bb279e0507f31e088f140814b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWIFT",
+      "line": 133,
+      "sha256": "93b0d20574d2f8af137e9bbe80c006ae4afd06da998b6c4b7c3914fe31481c9e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SKULL_BASH",
+      "line": 134,
+      "sha256": "a13ffeea1cd2520f3fba9e635675ed67750123d7694c53e61d72d50ef043f5da"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPIKE_CANNON",
+      "line": 135,
+      "sha256": "aacbd6f84e797e46eeeb70b8e7b7332d8f0056fe266537dcac5db61bfbffeb7b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CONSTRICT",
+      "line": 136,
+      "sha256": "df867f5b0157b1ba1def185efb04f039ed64cae60a940162b827d3c1e837b4b2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AMNESIA",
+      "line": 137,
+      "sha256": "6b3a872b7bf17d540ac30f881b581d00c70a605cfd7045405c6f10d58eef2e41"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_KINESIS",
+      "line": 138,
+      "sha256": "511cc6e139c20becfd249336f9a3d639a548f1c111cee77c80278631a7c98d61"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SOFT_BOILED",
+      "line": 139,
+      "sha256": "cbcda2b935eb91d091ff83d10fb5e20bfe218c988ef79059a1e0414653aad334"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HI_JUMP_KICK",
+      "line": 140,
+      "sha256": "832cfe3a349c40ac0f4f847d00b876e872f2b96549b081288daa7fda10145105"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GLARE",
+      "line": 141,
+      "sha256": "490c872a474aee99e0ccf2413279e7be2eaf4a4688a9002967afba2395fbb9a7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DREAM_EATER",
+      "line": 142,
+      "sha256": "12f0a47eecb40431a9bff3f4df65f115447f9a3c322d510ff9abf54597902bfb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POISON_GAS",
+      "line": 143,
+      "sha256": "60dd7f04cbe4ad9ab1d47ddae33d4238ac30fc74820c5bb7483a9cc499d7b192"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BARRAGE",
+      "line": 144,
+      "sha256": "1a7d69b1549c57b8f059b5935fd8b75d37b1182936f63e9adc67e068e8b30f69"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LEECH_LIFE",
+      "line": 145,
+      "sha256": "03e137f0060e2965146040fe7a0121e0caa68341189971fe2e86f68e5e935fc4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LOVELY_KISS",
+      "line": 146,
+      "sha256": "3f09b1f646925d93557cbb96c4328fce857c38472bd83c96c6ff306cd0024913"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SKY_ATTACK",
+      "line": 147,
+      "sha256": "0643d852f2b7c5617a5dfd5e670a918f06a2f65eaf19f550aa0f9705b43cc89c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TRANSFORM",
+      "line": 148,
+      "sha256": "a0242724b54a0164b064405f59edcc6d4a92dea383eb6e9d5bf65ecea804566d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BUBBLE",
+      "line": 149,
+      "sha256": "64215268defba1bbd7f1599ed0b18a08e847d9746b7370f5e0628a9cce160c2f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DIZZY_PUNCH",
+      "line": 150,
+      "sha256": "c4f0b271b4f7431a3c166c97b8c2dd0f660b97b6b9db64ee71850ebe466efca8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPORE",
+      "line": 151,
+      "sha256": "3e27c0a435aaa734800dcee32ad035e4737b56add0d43e225f61f134ee2d3a9e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLASH",
+      "line": 152,
+      "sha256": "a371b61d6e0a6e4a6a4d435d94a1a17aad30d097e0528344a6df887381fc76d5"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PSYWAVE",
+      "line": 153,
+      "sha256": "0a46536d82138ba45373bb747a9447206c2fdb549ded40924782865da4aae185"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPLASH",
+      "line": 154,
+      "sha256": "432f36eaeb965e8c0d30d73bcb27d96b63319c6337e32ef5cc8b55ae5611263b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ACID_ARMOR",
+      "line": 155,
+      "sha256": "3b2f8029349292762a43679be06cba5797c55a8d65b8fcb7624a4240fa2b4c3e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CRABHAMMER",
+      "line": 156,
+      "sha256": "8c94a93ca2a044505c401f7cbe03b25839da2da0b9782f31d97623b8f7c8209a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EXPLOSION",
+      "line": 157,
+      "sha256": "7146d9026e400b99df26467e072d140aefbb96375f8c4ed6365c19197f3fb83e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FURY_SWIPES",
+      "line": 158,
+      "sha256": "d538fb6167e24d999377013138a6f46c90d4c1c0374518820e0c8331b75fb1fb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BONEMERANG",
+      "line": 159,
+      "sha256": "400622cc20015db1f06c6993a514336d7cfd83c9cb3a1ca31e0d81da301352df"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_REST",
+      "line": 160,
+      "sha256": "51f10239fa636b6df0733f1f03766e0c9a1fdb5f255b8c254c1be18ff711d5f9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROCK_SLIDE",
+      "line": 161,
+      "sha256": "ef5c775154b8400feb498cefebb3ee8f29031897d0d31183269128846b94c6ee"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYPER_FANG",
+      "line": 162,
+      "sha256": "2f4c2672729387c38b09b91b277fc82c6e40c0197ceef2fbac058cc9341b257f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SHARPEN",
+      "line": 163,
+      "sha256": "1ac44c6b72e95fa27f009b6e3a51366586b3c1f45753cd2c3cd6356182020381"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CONVERSION",
+      "line": 164,
+      "sha256": "8d5c8bcb672b83e385e949167659e5d3d232adbab5e86f0aa50236e4388ac429"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TRI_ATTACK",
+      "line": 165,
+      "sha256": "54a6ce0f430ec6c72aabf3057c696c09717ed58bbb85e3decacd846685124415"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUPER_FANG",
+      "line": 166,
+      "sha256": "ddf49550968c0d2c5551c22367ddec62ec4164e1eb89fd01aa5a9ebd3adf239b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLASH",
+      "line": 167,
+      "sha256": "a196a6886e92fefb28457e001323c91a2299781c15519098a70065774c249e5d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUBSTITUTE",
+      "line": 168,
+      "sha256": "e6250f8f3d58b0c616647c7a3f381170d5c0a4ecfa188cec65be1bd6d5680dea"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STRUGGLE",
+      "line": 169,
+      "sha256": "92b72bc736e27bd0679747b6092c7378542ebe2225af1cdfca4c76c71b1141d2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SKETCH",
+      "line": 170,
+      "sha256": "858cfa3bd5f973c64627c5df5f033d1a67cf114e981e98a0161d5e402645d19b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TRIPLE_KICK",
+      "line": 171,
+      "sha256": "a206c14fe7c6e3a9f0190a10c7b0b2035320d9954f539bffe45ea68c84fd902b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_THIEF",
+      "line": 172,
+      "sha256": "5c1336f0a3739780ed2563c16f990f5e2cb8525e0e15bd0b868fd5088815b729"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPIDER_WEB",
+      "line": 173,
+      "sha256": "edb11c8b6e51cbc342b4ee1d2b7ac7c785a5820e166839ab9bae65e9e0aa03aa"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIND_READER",
+      "line": 174,
+      "sha256": "b6f82efdf29a306256d7af399af13822ce4f6f6804813de71027f5bf1db438f1"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_NIGHTMARE",
+      "line": 175,
+      "sha256": "711730dbb73db81e815b53dac1b7d846e6c9d7964acea8998e47b7b0e900b6eb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLAME_WHEEL",
+      "line": 176,
+      "sha256": "8cfeb728cd1c63a0a8c558716b3769bf34637fb3c09c9628bd913d0623ade671"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SNORE",
+      "line": 177,
+      "sha256": "dfaeedd9df69901d1a530a4a811d2fc9211c82a5dbef390092959c67ac81bec6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CURSE",
+      "line": 178,
+      "sha256": "1dfb47ae76bfc09862b093107f7907e3f4c7a74c493f68e96b702cd29e07606b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLAIL",
+      "line": 179,
+      "sha256": "cbbc081586d762101214fd3d61d84ef0b13c9edc7eac99738ff328a0e99d1134"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CONVERSION_2",
+      "line": 180,
+      "sha256": "93b83dbb47a066b007cbc39d085836d5d0b492b6318866c364ff102e1199f3d2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AEROBLAST",
+      "line": 181,
+      "sha256": "b65899804342034f2df806f5203a9dbe1301a4f9cb56c4e87d8272ccf23392f8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_COTTON_SPORE",
+      "line": 182,
+      "sha256": "24dde2ab6a4fe84fb6af58a6e178f2bf1f539247c832e27303f5ed0d6bde900d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_REVERSAL",
+      "line": 183,
+      "sha256": "a8917a9b1c6443790dd9fa946a33f154b1cfd43cd7c08ff6efa71d5abea40795"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPITE",
+      "line": 184,
+      "sha256": "7c3245ff9ed6c778ce7854ec40304a878f37a49e713a7288519a23d21973a17c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POWDER_SNOW",
+      "line": 185,
+      "sha256": "2f8c9325634bd81fec1de447979f1f51865475a0203ffed7d795cd1d87f21051"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PROTECT",
+      "line": 186,
+      "sha256": "6c1d9584e13a8a5caeea84968915f95824e39d8ab5e32f1890dcf66017f9147b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MACH_PUNCH",
+      "line": 187,
+      "sha256": "d6df3703f372da0dd27c61bf484acf55a5be9c5193e0a371d4cd9e2d77ad04d7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SCARY_FACE",
+      "line": 188,
+      "sha256": "5940a2f773c8f3546e1fe0ca9d3b613029ac60dd6f253014e4aa9a32aad44543"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FAINT_ATTACK",
+      "line": 189,
+      "sha256": "e29db57a2b5475b2162ead7d61dc34de9df174b7678b3516ea256e913e36542f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWEET_KISS",
+      "line": 190,
+      "sha256": "e6f21da134a3999d26c24b989ec6cae02ce95008d575d54807f280ce6e865fe3"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BELLY_DRUM",
+      "line": 191,
+      "sha256": "638957f2eb019cc7ea94ed5a734520d89180f9b51f18d9e6457f55478d5e9538"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLUDGE_BOMB",
+      "line": 192,
+      "sha256": "2a617fcdf35187aa30bec0e7ca747d89e026269d7ed495b044f3796ea3e1d85a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MUD_SLAP",
+      "line": 193,
+      "sha256": "cdb964a8dbd9b4eca9fcbfaee5df97270a86f08b22ce673a99bc1630906b9efd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_OCTAZOOKA",
+      "line": 194,
+      "sha256": "7e4fb79edb6c8b48f8cf8eb425e03245823b11b2482928bb6788014dec52b7e9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPIKES",
+      "line": 195,
+      "sha256": "97edf36b0ab6412ae359b71c0058ec4a59be6e650addd02407071ecc1ca6c386"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ZAP_CANNON",
+      "line": 196,
+      "sha256": "acbe9b727c4488c21282bcd9612960a11aa765fa6a563f7db98fc53ab07d47de"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FORESIGHT",
+      "line": 197,
+      "sha256": "362e0cada1948d1941f765dd3767318cec6c6eddc2eee8ae60242ea65f3505f0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DESTINY_BOND",
+      "line": 198,
+      "sha256": "62c074af6838bf9f7ffc96d2d2a7f7c7770d118ed1711bb7b67e89690de01191"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PERISH_SONG",
+      "line": 199,
+      "sha256": "00a8fd60c2679a433cd93c12178b239ca0fa912553622141f3e30107d3f5b0f4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ICY_WIND",
+      "line": 200,
+      "sha256": "4459973f1e75e97d254dcb491fb49266d733898cec3ae03f01c65a4e7dde1180"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DETECT",
+      "line": 201,
+      "sha256": "a0785167361024437a7a05e6e9ad35eb5f3f97b1ae295a3d4a3420a9e511e4bd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BONE_RUSH",
+      "line": 202,
+      "sha256": "565f3f9ee621d4ffc48c944f8e25a17be6238946fdb110e08e1b1a4daa2f9f15"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LOCK_ON",
+      "line": 203,
+      "sha256": "b52b3624e32ec2430016c1c46a6681af2197828c6e9cc7660876fe06e85247b8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_OUTRAGE",
+      "line": 204,
+      "sha256": "c66d0eafad92b043daf9e843d6ff577f2215cc440044aac368cffa875f1d9b05"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SANDSTORM",
+      "line": 205,
+      "sha256": "a0226583ae54996ab1b17aa3401ede7f386a7d26bd988a750ad5dd0571da2369"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GIGA_DRAIN",
+      "line": 206,
+      "sha256": "9b7d57a75050045d68365fb785f7f5ea909183cdf3e324f6c378e630c7afeec2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ENDURE",
+      "line": 207,
+      "sha256": "255bb52664cbc6949d715ebc44233d2b7747f6cae69d7d10c295eb40a1c6951e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CHARM",
+      "line": 208,
+      "sha256": "12e9420241da792695bb35ded99e2a90cb3a0947b3038cf2f762ccb990ff279c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROLLOUT",
+      "line": 209,
+      "sha256": "87e76b9397ee3d51a9a8ca65f0e4a401c6229cf03b8818d41c772c0dd9371af4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FALSE_SWIPE",
+      "line": 210,
+      "sha256": "0919599066c2ad93b25452cc0be29aafcfafe36d5c9d979e2e8f4a5f59352bb8"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWAGGER",
+      "line": 211,
+      "sha256": "2f7a576ce1d66bc3602268d12d4063adba955efe330bc6f7fd6c43adbebf70cd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MILK_DRINK",
+      "line": 212,
+      "sha256": "38cb2cde522ef1989b9ac0f0bf3c74cadfd5cb57c2930eff9c132cc82bab7780"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPARK",
+      "line": 213,
+      "sha256": "876d7f2443165ea818d3136042306bec6cc1c0de53698fb2fd5d6f88cf623a89"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FURY_CUTTER",
+      "line": 214,
+      "sha256": "addcb5a72a8a1388088fa36f865eb7bf53c9604398320d67541fa7ae6300e638"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STEEL_WING",
+      "line": 215,
+      "sha256": "c0c430cc08bd783a793071644764a4040e72c5b9cf17f0363615aced403f5b23"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEAN_LOOK",
+      "line": 216,
+      "sha256": "c01e2cbff55969c57ad948eb336af0d00e21019cf2f5b9e0e811d5ecf03c1679"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ATTRACT",
+      "line": 217,
+      "sha256": "cdddd338f913a3ce5a6f7d5c08e075863c432eaec8305b73651ae9b99be81dd7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLEEP_TALK",
+      "line": 218,
+      "sha256": "d09f134bcb671ac03cae3e42c1261ad61081b4d6dab6946f3b21b1b9b4dc68d7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HEAL_BELL",
+      "line": 219,
+      "sha256": "93c362b1f0936c8b746417f4fac422258b35297fc9373418a54efe62c92e0c11"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RETURN",
+      "line": 220,
+      "sha256": "9cee3783c71b47f273804af83fa992d11de184467d1324bbf13c8f798aa6ec94"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PRESENT",
+      "line": 221,
+      "sha256": "57d9e9ba1d4045c9d68baf305cec8341259fea92c88610f830e1e88fe82ed193"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FRUSTRATION",
+      "line": 222,
+      "sha256": "a28cab034951de4e6f189f0eeeef90530284d3fd79fe2743d6391971f94095ea"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SAFEGUARD",
+      "line": 223,
+      "sha256": "94b79b66cf9cf15d8f6869511a1bcd1d79f48b8030f687ff1e3094b21c32b692"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PAIN_SPLIT",
+      "line": 224,
+      "sha256": "5f951d7f58ccd8dcaff6d87078fd6989c11794b23a8bf38954adc8c7456e5941"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SACRED_FIRE",
+      "line": 225,
+      "sha256": "ffb8f87af6f598baf34155c2d99f8273eca5d8ba733a71b9bb1e8e46ff2a90ae"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MAGNITUDE",
+      "line": 226,
+      "sha256": "8388b3d7bb9098ccf7ca713c678a1c0ebd8f60698b1aa31b3004a5b3211d69e4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DYNAMIC_PUNCH",
+      "line": 227,
+      "sha256": "9ff48a5bd9ff3c5a4526c8a7ce818cded836b8892c372dc1bb974789b5afa28e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEGAHORN",
+      "line": 228,
+      "sha256": "8295765d747eb73c5bbfd6f27d9eb413a9be4c5b3dca61fe2f43d4ace61a0b4e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DRAGON_BREATH",
+      "line": 229,
+      "sha256": "fede2401da575d89492e96a705512d481c8372d44e29f8f2328a036bdb55792c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BATON_PASS",
+      "line": 230,
+      "sha256": "26639afa0db4b62378a85bc2a6dfbaba0eeb17c3494f126b81fa4efd6af26da1"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ENCORE",
+      "line": 231,
+      "sha256": "8cb2ca84f1253012129518efea263d18c50fbaa94f643bce7b92453cad0118fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PURSUIT",
+      "line": 232,
+      "sha256": "56ad0c94b42b0f762a358ea9812c58c4111a56be0d1064681a8dd7e53eeb9180"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RAPID_SPIN",
+      "line": 233,
+      "sha256": "7d481befae15a02c4404ef461e859d2ae707e527e98ae64bc08e1c72232de2ee"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWEET_SCENT",
+      "line": 234,
+      "sha256": "3fc201c14ac7f88c002813b42cb7302c3369791b13519db767f158cf5985b1fb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_IRON_TAIL",
+      "line": 235,
+      "sha256": "39db4f9d9dbff69482fbcf2bb6350e56491a2db7d1ed882f2a7f017863008be4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_METAL_CLAW",
+      "line": 236,
+      "sha256": "963116d8f01325a91304e7499ed403adea48ba2e89b9b1282b667d1215deb3af"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_VITAL_THROW",
+      "line": 237,
+      "sha256": "a8c3d3bfdb9d4b81fdbd6656e404e510a0460a374dd4ec79e489bdf881ec16fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MORNING_SUN",
+      "line": 238,
+      "sha256": "3cdb956b448e9d31045088f6ca2955ad01c3c6ae4955dffb7e980b176ba3809b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SYNTHESIS",
+      "line": 239,
+      "sha256": "54bcc49049b0c99a2cd078be9495b49a7c1006556b5a0f528a6542f4fa1ccbb2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MOONLIGHT",
+      "line": 240,
+      "sha256": "b6d259e5beb437f2a354dbf88a79575b8d75bb78f2cac95c6d7462d9825e30cd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HIDDEN_POWER",
+      "line": 241,
+      "sha256": "26669ce4e5dff1bf7cf0f6cfec7b9be7473decc73b6d3b6986d6f8ed340de952"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CROSS_CHOP",
+      "line": 242,
+      "sha256": "863d646dc8457cf21f8dc3dbf5116fcddca1b6443299110b59a654d64580cff6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TWISTER",
+      "line": 243,
+      "sha256": "f9563fa9ca2c98a3db779107238f9812b6bb9ab7cb38c2fd0c26dd4c9666a9cd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RAIN_DANCE",
+      "line": 244,
+      "sha256": "5643762277326faa09b95a7be200cd92d89ebc8e33af9c6bc8d144da7d4fce7c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUNNY_DAY",
+      "line": 245,
+      "sha256": "ac282df21375d388066c830a37ee97eb2798bd7e9bf15def7e59ce70d5bdb7f0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CRUNCH",
+      "line": 246,
+      "sha256": "77904940a9629e9e6b49bea71d164416ecea842b692077b582a167b317a904bf"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIRROR_COAT",
+      "line": 247,
+      "sha256": "d3e1e9ae9fef143bd2f2bba569f0be3c525c8370c204443a0e5e359f0d3ec8b7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PSYCH_UP",
+      "line": 248,
+      "sha256": "7e83ee4a09a7c81dbc9789ebdd356fcbbd1c95c667305606b2f22e50a0424a91"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EXTREME_SPEED",
+      "line": 249,
+      "sha256": "8e48622ae8f87c279a0acc9bf7fdb8e96c783a1caa775b7c4f2d26a34b6b0094"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ANCIENT_POWER",
+      "line": 250,
+      "sha256": "eccdc93a1a03e74f23ae9cd9947027d7af8c706fc814f9bfe5032f874f572d44"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SHADOW_BALL",
+      "line": 251,
+      "sha256": "4a772a538e5fd6a28358d436a9489fb840683fcec0fbfb87e1817f20ab8cf884"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FUTURE_SIGHT",
+      "line": 252,
+      "sha256": "6ad6fae94d5b1e4b448f61aed14d3ba6b794f281ff606426a36129ebebb8e019"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROCK_SMASH",
+      "line": 253,
+      "sha256": "9554b931640a141476483a1fb646a166055b9c2028bb3fe465cd9f1399248cce"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WHIRLPOOL",
+      "line": 254,
+      "sha256": "725b8eafbed250211c512f3f68a63d8d9db8925e022baead2a9d145b08217a9e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BEAT_UP",
+      "line": 255,
+      "sha256": "6fc0b98617ef6d82557aebcf86b0e330916bd993fd158411e5224b0f5e546803"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FAKE_OUT",
+      "line": 256,
+      "sha256": "36d532f17fd02444acffa12913579d3298fa373fd401ea6d2c52b03380fc3f9b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_UPROAR",
+      "line": 257,
+      "sha256": "ee664f6f87b38032b48f457cef728d5314aafd340f8cdc52426633134c760e02"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_STOCKPILE",
+      "line": 258,
+      "sha256": "a666a29f113afcfcea502eee5e3aa323e4d69acaefbec79866412043abc6eba2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SPIT_UP",
+      "line": 259,
+      "sha256": "1c2a7e8f4df1b7ef96556a560c016238acb99247d4bab98e1eee2883ed0e8446"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SWALLOW",
+      "line": 260,
+      "sha256": "3a36807f43bf70eaf852db05e9adba23ae3587efe8c794e21a0126a14b466368"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HEAT_WAVE",
+      "line": 261,
+      "sha256": "edfd819c1ceb8bbe03b4d531e5ebd2e9b0ee0a78dc42e846676ab78e9513c98d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HAIL",
+      "line": 262,
+      "sha256": "4e295e42376d5d9476be81991a9606672c4f1acfdc7d463d46d34430d1bb0836"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TORMENT",
+      "line": 263,
+      "sha256": "34839abbbc77e7e61589f400d292e99eb016dab6860477532e68ec9eec8cb95b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FLATTER",
+      "line": 264,
+      "sha256": "e3810943586c7a019e6336f8e1618632b444de5e838389e678e391ed1d7dbc12"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WILL_O_WISP",
+      "line": 265,
+      "sha256": "e12f77e4b66211f2821813256396871e658f47c236c3f1ac72662b28cacf1c6a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MEMENTO",
+      "line": 266,
+      "sha256": "9d263d26f02ffe7a0b7b251eb46610bacbfbcd3d6b9024d905ac56de86ee8513"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FACADE",
+      "line": 267,
+      "sha256": "d250b46132df62e6c64bf811763ad1ee42e80997831418b3e57977e6c03de549"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FOCUS_PUNCH",
+      "line": 268,
+      "sha256": "a343a69751614bfad63e78ea8790bbc449e8d317aab6b73dc3e5542a49272708"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SMELLING_SALT",
+      "line": 269,
+      "sha256": "fb6ed473da3f01d3ed09fa2fe9f426c8e71bdeefa1532074b94461b2af76d9e6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FOLLOW_ME",
+      "line": 270,
+      "sha256": "7991f40c9b70958dbacc253cc6660f86c89983149966b2475a28f074f82ef767"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_NATURE_POWER",
+      "line": 271,
+      "sha256": "27c26902c67fa1df8d82178af84ca24d658888432fbd27f046caf56b626bad93"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CHARGE",
+      "line": 272,
+      "sha256": "b8642e66cf9668f78283c579730dda3c58641e6947e5a23b2b90679017384391"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TAUNT",
+      "line": 273,
+      "sha256": "888a8273aadf32cc8c59a4fa7906ea05448884d30ce4900a442f98bf2ea58a0e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HELPING_HAND",
+      "line": 274,
+      "sha256": "53ccac9cfabc487dfe584ed32999de3b5f332ba6cd252ee7ccb51657c109eb46"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TRICK",
+      "line": 275,
+      "sha256": "59b7ae46911608f4a5da016c24cc3346c8b6b04cc3757fb4b0b9ac5793f6b319"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROLE_PLAY",
+      "line": 276,
+      "sha256": "fe49dd6e61ff0caf741a2a36092361306fdd7923887507476096a616c2522b4e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WISH",
+      "line": 277,
+      "sha256": "ad536112b36b9862ef196ce451fdf23aa0074e41069e38cafe79343bebc99e73"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ASSIST",
+      "line": 278,
+      "sha256": "1e0122ba45bfbb62c6c5acef19cf324d6c4dc49b81ead158ad96a8b4c1df98ee"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_INGRAIN",
+      "line": 279,
+      "sha256": "4e4fee1d5098306859e4d3e40829ac1e43bbb4eaa0f9fe5480ea87d6c8503bb1"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SUPERPOWER",
+      "line": 280,
+      "sha256": "b213d98e69f5bcd6173662bbe1240a1b681dfee8166fb5b35ce18a12176194bf"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MAGIC_COAT",
+      "line": 281,
+      "sha256": "df37b5d6ac1f256419007f0a7a65c4d80b64cdd1ef8a36e39e4a109882ac55b1"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_RECYCLE",
+      "line": 282,
+      "sha256": "79beb1526923643d6bfdcd42a30024627126a2273bc0d841752bccd73d6f3501"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_REVENGE",
+      "line": 283,
+      "sha256": "4c958a2587488178379d317e3ac789405feeec006029b32d44fdad04711dfa18"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BRICK_BREAK",
+      "line": 284,
+      "sha256": "1c0634d46b52af51bb00a844a4782833603041f057302d987f1f9a80c7db3976"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_YAWN",
+      "line": 285,
+      "sha256": "a0fea7e7af7fef82f86acbbe1adc445a93945907ebbdb85181bcbe96543c9870"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_KNOCK_OFF",
+      "line": 286,
+      "sha256": "b91cb0a361a98b49a4444a109ced8a7949e7bf3666050b7b8a754cd842806c8f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ENDEAVOR",
+      "line": 287,
+      "sha256": "b68aa3b3e9b241bad8ae370df495d2623b5acce7369523d921b40de6a0639c15"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ERUPTION",
+      "line": 288,
+      "sha256": "962add16c881fbd1fec99a9f96f2f749025aa5a5aa4c4b5bdeee6ff1261b842f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SKILL_SWAP",
+      "line": 289,
+      "sha256": "690f433b4662c486e2d4ba03db6f9c6559c4529d800ca824ae8c87c73ec87cca"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_IMPRISON",
+      "line": 290,
+      "sha256": "a3042afea627c96cf8eb979c77d207ec2f2edef7cae531254efea0ffdb4f06ae"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_REFRESH",
+      "line": 291,
+      "sha256": "a31aa6de803b32175d56fe259536138dd6eb1af9c10ef96ca0626576bf2315f4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GRUDGE",
+      "line": 292,
+      "sha256": "cdb36ffd02302c02663f1af08e4350eecb4b552ae6e5ff2f50366cc266061365"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SNATCH",
+      "line": 293,
+      "sha256": "d57ab92f4a7994aa3da648e5241411e9f955c7710cd528e90ec0b3c91dbd321b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SECRET_POWER",
+      "line": 294,
+      "sha256": "9b0fe4c43bd9fb86942949180b6d72585374e7d7429e28997f58ed1b508272cb"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DIVE",
+      "line": 295,
+      "sha256": "89f90db6fe6c136f83171f94d93f3279c3c00a7bd96a2fdf8c67e3b04ec155be"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ARM_THRUST",
+      "line": 296,
+      "sha256": "3ee055b5faa2ddb1f4496a861098ce159c8ba93c0196ffca4b719a1590a84de7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CAMOUFLAGE",
+      "line": 297,
+      "sha256": "f595be9f0ca6fdedfc1c63a4cd23c5539165fa4835e01eb250d278f8049686d0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TAIL_GLOW",
+      "line": 298,
+      "sha256": "0a5f3d3a0dd9f38ae2ccc9779490026e76323c23c4c484e39c24fd7da420aa8d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LUSTER_PURGE",
+      "line": 299,
+      "sha256": "3afba6b889daf22ff0dd24e0a0283b48933ef0ede536dc9e6f732484fcdbe50f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MIST_BALL",
+      "line": 300,
+      "sha256": "0d6d48631652e81b753c72835102cedaffef83bacd1b5e442ea8d9bfbcefa7fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FEATHER_DANCE",
+      "line": 301,
+      "sha256": "c9d367f202138ff9b40891a25b5eb56d8482a30daac588337a7943118396ade7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TEETER_DANCE",
+      "line": 302,
+      "sha256": "afae3faf492e06d59cf33cb052369a03ee39c8e05c84b835998355e0f50b352b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BLAZE_KICK",
+      "line": 303,
+      "sha256": "a150c80bea5acd2944eca05871ce3cf77e85ac2b663414337fa973f20444e141"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MUD_SPORT",
+      "line": 304,
+      "sha256": "c8f41c30005ff893f20b4044f42fa77a70b1dd994b7965720677474cdf05c30e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ICE_BALL",
+      "line": 305,
+      "sha256": "2ba2d9b00fb29285801c47a8ca16c5b6e3734a0f76e2a839cd94a957a81ac1fe"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_NEEDLE_ARM",
+      "line": 306,
+      "sha256": "823144627a19eb83bc6a7940e918cb0ed16cedf4403d03318c0437a0e0a12e6f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SLACK_OFF",
+      "line": 307,
+      "sha256": "d78d3926844e156a3b697ad58f36b6d991729fa492b8ead59f7dbd064956592e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYPER_VOICE",
+      "line": 308,
+      "sha256": "0020def0fe3fdf02662555a439c8d1758545c4b1b5259485647a53e7acb274db"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POISON_FANG",
+      "line": 309,
+      "sha256": "a43e03b832d1a3f5f119672ed8a9fedc61513a8602b3014b6e4d4aa93d1aebd2"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CRUSH_CLAW",
+      "line": 310,
+      "sha256": "28e27425fedf6de54baac7c8d47de03185ed7afcc40693957035fbdcb8e9f155"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BLAST_BURN",
+      "line": 311,
+      "sha256": "596fda9df8e924fc979ca30a946dcadcee1d87dba18929decce11b34c3e0ad38"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HYDRO_CANNON",
+      "line": 312,
+      "sha256": "ad37b5227cd89a196302276ffd5974f8b722f6ea625d7d213775ecb7db1222de"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_METEOR_MASH",
+      "line": 313,
+      "sha256": "bf120dd219108ac233f71c88f2b7b6d8e09ea351c0b456994b0aab2f6260288d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ASTONISH",
+      "line": 314,
+      "sha256": "3d296c5d823b25b612c738ceea9ca2e8457a5817edb51f7265eba6936e03b996"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WEATHER_BALL",
+      "line": 315,
+      "sha256": "a072d7689ac5bda56d651d70d61f9ecedb4e72d708ae6d6be0d6a41abd171aa5"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AROMATHERAPY",
+      "line": 316,
+      "sha256": "a30101050f64ea555e08ffbf8fb0e381b9b62bd627bf3657513ea363e670b578"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FAKE_TEARS",
+      "line": 317,
+      "sha256": "4c2de1b55e53120f0484c3a17327d46f46e55b85268add7ffddece721df06b53"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AIR_CUTTER",
+      "line": 318,
+      "sha256": "39c657b779afdecce6f71bff19a5b1f545dd7bbb21c759a259cf50cc8ec17cda"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_OVERHEAT",
+      "line": 319,
+      "sha256": "0f75290766d383afb460e996b33bc6d794ef2f42d8e366b814d4396eb43b429c"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ODOR_SLEUTH",
+      "line": 320,
+      "sha256": "a78c83a4e2c2d01a3bfaf2d415fd3d9a15588dee177ddfb5272def43709914f9"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROCK_TOMB",
+      "line": 321,
+      "sha256": "dc9b3819000067544ceabc8619de333499d05560f344a74b3bf450ab4f37be45"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SILVER_WIND",
+      "line": 322,
+      "sha256": "d60a700794cff43c1d785186e2a5c0380717576847ac67974d47cd71b383bc53"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_METAL_SOUND",
+      "line": 323,
+      "sha256": "b4309a7fbd315df4f2092c8929a7faf426110481a14ef198381372eb64d4563a"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_GRASS_WHISTLE",
+      "line": 324,
+      "sha256": "ad8aa75d8cddd1fd046f5ef5c8b9e0dff8956269f0d7e2818003549b6a62434e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_TICKLE",
+      "line": 325,
+      "sha256": "b55e338c788f3217ed7f0257708c6095d71bf67169dda14002d823f3b57c0904"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_COSMIC_POWER",
+      "line": 326,
+      "sha256": "66f296b99b1eef65d56abf9ef5ad03db306f61daeaaf15b6afff1e67badb62ea"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WATER_SPOUT",
+      "line": 327,
+      "sha256": "b02a39246e8c23d83c8352be499f82fc6c4c5e9761d283d867f2e5e83006e7d0"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SIGNAL_BEAM",
+      "line": 328,
+      "sha256": "f1998c73dbeb6068aa9c3341b5085ceb28b15f29e9463522e2164ed1af66e143"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SHADOW_PUNCH",
+      "line": 329,
+      "sha256": "e0f11ce26fffbf55ed68c114fb0612a0d888afa1466312a84042a2248fbc5de4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_EXTRASENSORY",
+      "line": 330,
+      "sha256": "f4a64cbe4b7bd6047de26a91186c3ffdd5fbf8b786e15d2d8d4ef7a30a4a3482"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SKY_UPPERCUT",
+      "line": 331,
+      "sha256": "adc0ca9148971e96d6914b974ace52f71a6b73c6594d7e90f7e25070b1856809"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SAND_TOMB",
+      "line": 332,
+      "sha256": "e1e6c8608a84ad054f1eae61d8f37ffe9eee5d4e80d07f4f57c9682775dfb92e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SHEER_COLD",
+      "line": 333,
+      "sha256": "820c6a11b08adb1b90b931ab41dabce6241a636176b2b55a46ad12e615ea856b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MUDDY_WATER",
+      "line": 334,
+      "sha256": "027e15e9cc9bb381143649aa7cea9929ff54ed5c3add575a5c735c8edffe55fd"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BULLET_SEED",
+      "line": 335,
+      "sha256": "69bdc8bf58a8bf043b8dfe29810f88456fd0e4e34b253a5a7b30d695459295e6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_AERIAL_ACE",
+      "line": 336,
+      "sha256": "18fe128831cd0bab5afef370eda790c91597e6589dcbdf3773c698241de17eed"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ICICLE_SPEAR",
+      "line": 337,
+      "sha256": "e9d50a9398a28ff82bde28699d4e2202b2505b03ace582994ccb1ac391c4d005"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_IRON_DEFENSE",
+      "line": 338,
+      "sha256": "71b3f5647734c25a20a24f318f1a6d0807ff2e15c547d5aa5feed9b9a1d817fc"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BLOCK",
+      "line": 339,
+      "sha256": "f4314c853f42b04ec9560b1367fc1007d0c53dc778bcb7a3f163f1a8aa5b3e9e"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_HOWL",
+      "line": 340,
+      "sha256": "39a864123a8fcdea9f5473bbbbfc829c37aae0964d14dd8a181e690bf14a7177"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DRAGON_CLAW",
+      "line": 341,
+      "sha256": "716d8e7088535f05e651f5b5c1c291fdbd5d0c67ffcf1cf3c5eff5536b97c8c6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_FRENZY_PLANT",
+      "line": 342,
+      "sha256": "4a4a19a241a2870b036f125f3a10e1e495f61ac6f22bfdebb938ab4a59e892a6"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BULK_UP",
+      "line": 343,
+      "sha256": "3fa83176071b233ae3f841e251c9b1fbd6b7e8184713a3194275fcd5a324c618"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_BOUNCE",
+      "line": 344,
+      "sha256": "807019efc38fca5d85405909e1dfddedaa8a9e7b2b5115baf2cae3d46786fd8f"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MUD_SHOT",
+      "line": 345,
+      "sha256": "1103057dbf083222edf452f26ef6c4448eeaa7cce14c66943048e45d92e6c80d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_POISON_TAIL",
+      "line": 346,
+      "sha256": "00dde1ab163a4ab4cbeb44fdf917d8839d8adb24c5cd829aeeb936a6e6683249"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_COVET",
+      "line": 347,
+      "sha256": "b163eeea7e39b13c1c707052d75eba0aac3304ad21cd74832985d2bc0e92d228"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_VOLT_TACKLE",
+      "line": 348,
+      "sha256": "63bdc63d77f00c4b310dbca3c9ca85b4dc50978052a4a9b9c31bda04d68c2188"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_MAGICAL_LEAF",
+      "line": 349,
+      "sha256": "fbb6f45897b4e705ea0bcc38a600391bb4c2ef6799a0a882c2bb86c0b5e0b30d"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WATER_SPORT",
+      "line": 350,
+      "sha256": "c6b77f90f75da738cb8a658383e855aa0a2c7e599617ff7948da9de3d4412fc7"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_CALM_MIND",
+      "line": 351,
+      "sha256": "b5f782168cfea66dfd7d30aaa2113cea6754195c152516027932a9427d9eab61"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_LEAF_BLADE",
+      "line": 352,
+      "sha256": "e72e81a5732096619d91a3f4179de272ba6b55479a4aa130c032548a75aa66a3"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DRAGON_DANCE",
+      "line": 353,
+      "sha256": "09fd5ac453ba80500b37ef2d8c8c43c7492109c125ab76aadf9145014f0caab4"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_ROCK_BLAST",
+      "line": 354,
+      "sha256": "7a8e0e8751f2aac24c53c93728709220d3e4561f8895d0b4c1f63a293365e41b"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_SHOCK_WAVE",
+      "line": 355,
+      "sha256": "ab872cd192cb0a6e1325c821185c85018cd7eb332991f3337ab97a5f8c5720fe"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_WATER_PULSE",
+      "line": 356,
+      "sha256": "5ca9b861c7611287cba6a32ab68b9972a8ec4853892782eb95d63b0127a83d15"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_DOOM_DESIRE",
+      "line": 357,
+      "sha256": "72c633abb7d6959b5d893703ee377c0fbdf6d3581350dd3823de1244565f6374"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_PSYCHO_BOOST",
+      "line": 358,
+      "sha256": "178e70965b73ce1b5e8d1058a4a90823994b40d338f7dd4459551427bd189656"
+    },
+    {
+      "file": "include/constants/moves.h",
+      "symbol": "MOVE_UNAVAILABLE",
+      "line": 363,
+      "sha256": "4ed7e2041135ca12706ebab113129c48a46176184ed0ac9ed89ef7d4b73ef497"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_CONFUSION",
+      "line": 105,
+      "sha256": "56feed18ec6535669db688e125899badbaaf9a8a83d84e9259ed3afe8d3f845d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_CONFUSION_TURN",
+      "line": 106,
+      "sha256": "6da947e72d6558c1f663509d44c94ffa7d6a7fc402f2f2d58ec3e75db16a6a58"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_FLINCHED",
+      "line": 107,
+      "sha256": "fbdeffdef2dbbabfc74314b42bad7b1eaa3c27980ba2d185482e383d3bb31047"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_UPROAR",
+      "line": 108,
+      "sha256": "9cafc663efcd8c8d4c623f6a566c9152e233c41e2d0ddb0da100e02dcfc0633f"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_UPROAR_TURN",
+      "line": 109,
+      "sha256": "35796d91d8100a58070dd588255a080c7f804af6d506abaf9103729f305b154b"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_UNUSED",
+      "line": 110,
+      "sha256": "8460e8e4bdd77d57c10916bd54b0ae6abf17797cb46aa5567a8ce4221d4b04f5"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_BIDE",
+      "line": 111,
+      "sha256": "bbbd62c848ed4c6e33e031e4fb0396eb25210e7724f064beb00198dc15548de6"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_BIDE_TURN",
+      "line": 112,
+      "sha256": "3253e7913a9e04aeb6a3e13e633ed08e1cd105fa5b8414ff0b17b471d41a13ac"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_LOCK_CONFUSE",
+      "line": 113,
+      "sha256": "b1c5ae9e49613a81bde8e44826d85daf717f747717fd8e3031ae6c7509627107"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_LOCK_CONFUSE_TURN",
+      "line": 114,
+      "sha256": "706fa838e241835f373daf45b6e4fe1575d07a636d8f26f6c6ee79845b068fdb"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_MULTIPLETURNS",
+      "line": 115,
+      "sha256": "68d80fd6341c5a2b8694bfed5c5713be9195a5a54dbdde7386b83a2eb0d3b244"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_WRAPPED",
+      "line": 116,
+      "sha256": "ae48bff0543b8235534ba05abd1bf674a9fbf54bd29b48efb3e99be3c6e9ef7f"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_WRAPPED_TURN",
+      "line": 117,
+      "sha256": "a90ae63d0b7c6cdcd5a4ffcd8b3807d45f3ddd7bbf2db9ec414fdb55f69561b8"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_INFATUATION",
+      "line": 118,
+      "sha256": "731058d745e10476fc7112d4d1d690780f907bede287e1f50b06e3ee214e081d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_INFATUATED_WITH",
+      "line": 119,
+      "sha256": "52d2bee1884b918c54d4e6cc002a38b518353bfe2f700e5d754bf2d0bba7128c"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_FOCUS_ENERGY",
+      "line": 120,
+      "sha256": "7f86f2ee5dd75a744aca2b2398d83de100cf410e1d71bb2fa7a3035fd8c64918"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_TRANSFORMED",
+      "line": 121,
+      "sha256": "01d6c72146f1e683deefd367d7f92e740fb55411816f9e255c0f385c58611645"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_RECHARGE",
+      "line": 122,
+      "sha256": "a421ab46e0f8a7f8e6de564ab2c452f5484bd579284a360713db1a9d2797ae99"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_RAGE",
+      "line": 123,
+      "sha256": "84801079a1c4d3b62be776e81cbacc237090d87070b6ed157fa8eea687ae82a2"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_SUBSTITUTE",
+      "line": 124,
+      "sha256": "c14af0a67940d9eaadfd09346f3ae8159aea95d5a3bd2b9eb08c73b49440a094"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_DESTINY_BOND",
+      "line": 125,
+      "sha256": "6402255c392bef540526eb8b7d1b3e4ef612cfa815e5a2a3c8075ff752ff9324"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_ESCAPE_PREVENTION",
+      "line": 126,
+      "sha256": "bd9ec84ae1afc5abb6982c6ca51dc3cf47c55ea4ad76d460ca30875544d080b1"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_NIGHTMARE",
+      "line": 127,
+      "sha256": "53d1e6cd796d8a85a8af7c22408fcf12b31beed1a921cd7b4e79a3d414674cb1"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_CURSED",
+      "line": 128,
+      "sha256": "b803698f2ecc42bacef4f583af85c750f4c17f4d3772f6783573b73ba099d8f0"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_FORESIGHT",
+      "line": 129,
+      "sha256": "5f85085523c1fffda413f0fdb88b061ca7dad451ea49f220b12fd098dda0aeef"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_DEFENSE_CURL",
+      "line": 130,
+      "sha256": "3b6bb549d785a32917087643571abd53b55cc5fb8d54f459f95b91f565b88bdc"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "STATUS2_TORMENT",
+      "line": 131,
+      "sha256": "fa8575d7646ac36a29a53dba26daa65acfdc78b9ad10aecd10a7fdb3f4c6334f"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_WAKE_UP_CLEAR",
+      "line": 157,
+      "sha256": "8cc422f10932a563c123978abaedc9edb6de3c27765133e4c567ef324f2c21ea"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_SKIP_DMG_TRACK",
+      "line": 158,
+      "sha256": "82eda06349fda6a4acc077913bf68019ea189b292853b2cd06f3233c7a9c8d49"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_DESTINYBOND",
+      "line": 159,
+      "sha256": "95efe789e6d2dcf8ec4a8d9d4858443c1e44a24d98233798987b50b8da5dfa08"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_NO_ANIMATIONS",
+      "line": 160,
+      "sha256": "b8d013cd148b4a932fab1813ce9b8fb698c19ea190576978297d6c3fd826df66"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_IGNORE_SUBSTITUTE",
+      "line": 161,
+      "sha256": "2701f892fd1cd610db3fdfd9092e5914729658a31ad629d0c6430fd46b7ac846"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_NO_ATTACKSTRING",
+      "line": 162,
+      "sha256": "60220b4fa4f79e85dfa5576e92629a33d556df845dac58e6e8e6e28b120eda53"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_ATTACKSTRING_PRINTED",
+      "line": 163,
+      "sha256": "6c1aaea43c9fc14dbb40f72ba3a44d22032d536604f882282eb75ba78815e368"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_NO_PPDEDUCT",
+      "line": 164,
+      "sha256": "16222016397cc8b9c1f8deb258f66b7eefb9f264cb11e165be419f7690e7dad0"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_SWAP_ATTACKER_TARGET",
+      "line": 165,
+      "sha256": "987c1181f2385cc150b87e57c2f927b1bca5fa434ff5bcec4af618b680655818"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_STATUS_ABILITY_EFFECT",
+      "line": 166,
+      "sha256": "10a5509f3769733565cfe206ff57b8ed33ec71c223bdb137cdf4b119723013e1"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_SYNCHRONISE_EFFECT",
+      "line": 167,
+      "sha256": "b9abcd00d7fe7e0fac0bd4fcb4085a01716ab60249ad35027641652ea5d732ff"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_RUN",
+      "line": 168,
+      "sha256": "ffdf4b436ec615d55b80aa77595f23da58a6196b61279ba6f22c9380a328ac68"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_IGNORE_ON_AIR",
+      "line": 169,
+      "sha256": "8f63cdd4b972138cd7402ce2b9c9f05dc538b5623b9bd901cb140d3bae9ea7f4"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_IGNORE_UNDERGROUND",
+      "line": 170,
+      "sha256": "e62f3079c826b24513bccdb25c10cf634b45215a54ebe80543cb252c021b7cdb"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_IGNORE_UNDERWATER",
+      "line": 171,
+      "sha256": "969eadc9724b273ece50d8b6e07812e5a9544481e25eca43f6ecb8eaf352db69"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_UNABLE_TO_USE_MOVE",
+      "line": 172,
+      "sha256": "00259a0908c13301b99188212c40d211d2199e01e0adde22b97cb9dc8119a274"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_PASSIVE_DAMAGE",
+      "line": 173,
+      "sha256": "abcf5e5b76205b039b874a05d09c9b9fb80e856c1cb9a9b8e39ac3e15d040716"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_DISOBEDIENT_MOVE",
+      "line": 174,
+      "sha256": "7b033ccd492b927a0be0fa8245d3490ed028265be184c48a63c977dfb4603efb"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_PLAYER_FAINTED",
+      "line": 175,
+      "sha256": "095059275f8edc745c688def55f673b969247bc98af4d8b2fe8d29572e9ae164"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_ALLOW_NO_PP",
+      "line": 176,
+      "sha256": "4b6ddb5d36fe81094ef7e71058b621face7b48c22ea5cc14d2d3a6ff606812e2"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_GRUDGE",
+      "line": 177,
+      "sha256": "e26cf74becea2b4d76ca58944101db434b43f2dcf5aa9b3cf977017383c1ab9e"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_OBEYS",
+      "line": 178,
+      "sha256": "53c7ecf6ae5fc57b5249428709681b0257f50ad19295785a250546b025654df1"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_NEVER_SET",
+      "line": 179,
+      "sha256": "2d57419064bb519e2e5b4c866f10ed60001e8216082f236558ddf35e3739b0a0"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_CHARGING",
+      "line": 180,
+      "sha256": "2df0a4c76b50d1070f88a73177f123ffa8c055d71317672510d1acd2c1e9ee76"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_FAINTED",
+      "line": 181,
+      "sha256": "cf7ca3d5c0c11398e64c6b1b80e0a2d50275c8cb1b24cca2696e265ba58533aa"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "HITMARKER_FAINTED2",
+      "line": 182,
+      "sha256": "2ff2cbe993d35ba55d8ae0a63b8d2b610a0e00b2006866cf9583e5a6fe9e25f3"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_DOUBLE",
+      "line": 47,
+      "sha256": "901561f076055a07241c704bdb49c6660a22a169a40139f2e0d169ad583bfa3f"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_LINK",
+      "line": 48,
+      "sha256": "5734a018762b8f9facf6ea1dec91394fca0cb59059adc8a2e6f7336d4b8e0bc0"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_IS_MASTER",
+      "line": 49,
+      "sha256": "670d36f1600290a4ec38da9fc7a46199615d71ad58992f93b246a0bbbcc78815"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_TRAINER",
+      "line": 50,
+      "sha256": "78e37df2b997ca3668bbda9a10313488976568b520da927eabe5b099f325e1c4"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_FIRST_BATTLE",
+      "line": 51,
+      "sha256": "2573e9c9f2fa30e7a0d6179acf8edfe299f9cf53b6e35e2b334dbfa9bad090cc"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_LINK_IN_BATTLE",
+      "line": 52,
+      "sha256": "20221ea93a87b8bb2dd587d3381aa560029dc3310e5481cab94ebd3be8cc184d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_MULTI",
+      "line": 53,
+      "sha256": "a1a96b72ef1284fd9642e0551fc532636442f19c97f80cf1cab15b789d12d61d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_SAFARI",
+      "line": 54,
+      "sha256": "c7d4eeeec6bb983e2871a22084cd9cf1ce64f1eb60f47625f9faf4b1fa3e336d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_BATTLE_TOWER",
+      "line": 55,
+      "sha256": "53105fda11a56430618cce42d77393688e8bc78bae1eb877c0a7028bdb7dcbf7"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_OLD_MAN_TUTORIAL",
+      "line": 56,
+      "sha256": "49992e8a9156a59004b6064a02c075a98bf6d13669ed1a61a091e77167f58cb7"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_ROAMER",
+      "line": 57,
+      "sha256": "e48e36c5b46a7a4ae4e90a2454db4b865b8d775ee541db24e2eca60aa8bc9bda"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_EREADER_TRAINER",
+      "line": 58,
+      "sha256": "8b9d223cbe6ea597d9289c960978c994e27bb64cebc1458c006a87d12ea6f3e8"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_KYOGRE_GROUDON",
+      "line": 59,
+      "sha256": "ade9f039a613cdf3c1e2b8455dd905c859b154a9ebec86eba48ffe26408329e4"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_LEGENDARY",
+      "line": 60,
+      "sha256": "ca9b1a2c8d8c6acdfc34967644dd3e496c0c5088d26638b072a386ced7f625b6"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_GHOST_UNVEILED",
+      "line": 61,
+      "sha256": "e378252a5d8954532c680afb5a49e564bf403ad100e9412f6ad4b501be93d72c"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_REGI",
+      "line": 62,
+      "sha256": "8fefe9f078fea1b78f53e14af6dca5a81f541a644f00bedf25eb628118e77f2e"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_GHOST",
+      "line": 63,
+      "sha256": "460448c2614d15fe9786172ee5a034a8ae397e3eb7920a8fcac7706859e797bb"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_POKEDUDE",
+      "line": 64,
+      "sha256": "3ebc0eaf0f1386341c7c7fa65e0a8c618063ae3f557e00cbbd0f9e0b0c133634"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_WILD_SCRIPTED",
+      "line": 65,
+      "sha256": "1763886cad9a6e99aaa39f08aabfd8adfa1e277c035c760f35158f54fffba39a"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_LEGENDARY_FRLG",
+      "line": 66,
+      "sha256": "c6c1c97c6d7c0552deb9edcd6a25a4a078bef37ad6f088ac88c4cb9303b40eb8"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "BATTLE_TYPE_TRAINER_TOWER",
+      "line": 67,
+      "sha256": "628e8f49f0294f9e4dd1180af68a8b90b2e0164f91e3378cbce3f7c093aecb4d"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_WON",
+      "line": 76,
+      "sha256": "eda8f1580e7f53f51123259e4359165864ba832cd9726fc3ab496dab59fde3b5"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_LOST",
+      "line": 77,
+      "sha256": "666cbc0042b8c32e6ee94c0c4347fb7300c98ee1804312279969fe8f894ca50b"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_DREW",
+      "line": 78,
+      "sha256": "e6daba2f916961c64caabb3b19c9a1d2d65ea173354fdd64cd7bc168f666be8c"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_RAN",
+      "line": 79,
+      "sha256": "d2a2b0d27d182a5ee2993cb551b7382d0d615a9a0a7b429ad8e397ccc6ce7231"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_PLAYER_TELEPORTED",
+      "line": 80,
+      "sha256": "70aefa3867bcb6ba831fdbb1780008c916b9ab5821b36275c45357702713999f"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_MON_FLED",
+      "line": 81,
+      "sha256": "e29504550354b752cd60d0d0807a750a5af578cfd3fab1c0e62369017198a704"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_CAUGHT",
+      "line": 82,
+      "sha256": "3ba6eb80a4e17ee8292b58f538ded66dddad1bfe86f518f639f89917869a1928"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_NO_SAFARI_BALLS",
+      "line": 83,
+      "sha256": "0b054d9b7f7c4ad5211f1c216be7eb6b450437f9db2be374b1f9e0d00f7c98ba"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_FORFEITED",
+      "line": 84,
+      "sha256": "2abd236d4082c8c240664d7ce87eea032e3732b05de99b52bac59b35341daa0b"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_MON_TELEPORTED",
+      "line": 85,
+      "sha256": "ed67794c8e4e00d9fc3c79cbc0e78ad6b67ccd2561a2cc4e6232f19957f3b379"
+    },
+    {
+      "file": "include/constants/battle.h",
+      "symbol": "B_OUTCOME_LINK_BATTLE_RAN",
+      "line": 86,
+      "sha256": "01e52e9363d32e7330cc95375ecfdad0cc89dbc4679a5fb2751c4613307d4ea7"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_USE_MOVE",
+      "line": 34,
+      "sha256": "3113a83d25906206f55c6515ea29868bf9b0e6ded2811a3ba55f7948c09d972c"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_USE_ITEM",
+      "line": 35,
+      "sha256": "f020046dcbb615a5c19f1bdbc851a92d4457832221c623c697e5a312e84f185e"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SWITCH",
+      "line": 36,
+      "sha256": "e936e807385e1b2ae8a0995b5f12d881dc5b67acecbd33960cee1b1128cfaf2a"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_RUN",
+      "line": 37,
+      "sha256": "12c6c6b91b13247f91023bb9381dfe1d445c71250b8b829fc8483a200a4a3553"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SAFARI_WATCH_CAREFULLY",
+      "line": 38,
+      "sha256": "c540e53983885d89ee6e970a2b217dc4d4c64657cc9f8f61371c0be6b68034c6"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SAFARI_BALL",
+      "line": 39,
+      "sha256": "a016a873a54bb9e54c19e871d6329a2decda711273c7f7a251513c668a4ea0b6"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SAFARI_BAIT",
+      "line": 40,
+      "sha256": "74f0ae640e52845a433d04f5b5607130f068d96ea9fa0858773b3c51f064acb4"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SAFARI_GO_NEAR",
+      "line": 41,
+      "sha256": "b2f8f531d88ecde46329c8805c58a0b8fc27cd712ccd582740d1141cd38a1d74"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_SAFARI_RUN",
+      "line": 42,
+      "sha256": "048fc0bcd85551b48bc984447a71a13d979028c4fe56929ad585ec01790c7562"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_OLDMAN_THROW",
+      "line": 43,
+      "sha256": "7e5d0e17c82b08c9aeb8c06f1fcb5fa0f6fa1f29ebe2cff4bd3155d8fb78aa4b"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_EXEC_SCRIPT",
+      "line": 44,
+      "sha256": "a096c2afa0811439b4c7b27e7ca00b204529ef8d1a754eacd4dbf357fd37debb"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_TRY_FINISH",
+      "line": 45,
+      "sha256": "ad733a8ecdebb1db536af7bab6215863f60d39361ae0c2f2bd1098bd91b32af2"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_FINISHED",
+      "line": 46,
+      "sha256": "251e68def2caf5cc9bec2cb1ed68fea3db265ff94ee67474662eaa965f68fe60"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_CANCEL_PARTNER",
+      "line": 47,
+      "sha256": "214a43be98928629b73f053d47a2724ef3252de52e70f65f646ec466bd817d69"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_NOTHING_FAINTED",
+      "line": 48,
+      "sha256": "519a1e952585de32f78a3aa2f789b6a591edfa0a5f6ac6df2bb5d1727fa9431f"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_NONE",
+      "line": 49,
+      "sha256": "716cfa1f1e96b21ec7cdaa0d3a4e85fcdc4b1417d533c722335fcbf3d17a735c"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_SELECTED",
+      "line": 59,
+      "sha256": "2d1472ec008fcbba19c1e80c302413ec353bd3eebefbf860f96fc16a19b46930"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_DEPENDS",
+      "line": 60,
+      "sha256": "8c31920a74de4aef28be6164cd33931b3e74af1492daf756eb2430f16eea8208"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_USER_OR_SELECTED",
+      "line": 61,
+      "sha256": "a4210ba450389c31db3a007d9c1c98a15c9c2713331949af5b943b0331ef6e3e"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_RANDOM",
+      "line": 62,
+      "sha256": "24bdf7fff4ba94efbd5779574ddcaad61c2ffde0bbc1466d22c08bf62f5fa0f1"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_BOTH",
+      "line": 63,
+      "sha256": "db3091a39d87b279ad55fefdd86aac166568296010342360751b787e59d92731"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_USER",
+      "line": 64,
+      "sha256": "ebd6e50723f931ba3d64f70ae1c4ab125ae7182cf6669f1ef1c69c10a02b011a"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_FOES_AND_ALLY",
+      "line": 65,
+      "sha256": "4eecb27a08ce8124dfa3cd9e8aadcda991406f8a9aa7b8db3d1f13777930aed8"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "MOVE_TARGET_OPPONENTS_FIELD",
+      "line": 66,
+      "sha256": "6ebea6c212c8848cc9c108c5fcb8e91c13210ca185ec54c9dc60590818644669"
+    }
+  ]
+}

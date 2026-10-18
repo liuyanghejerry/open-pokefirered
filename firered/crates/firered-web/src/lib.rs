@@ -50,7 +50,7 @@ impl JohtoTrial {
 use wasm_bindgen::prelude::*;
 
 #[cfg(target_arch = "wasm32")]
-#[wasm_bindgen(inline_js = "export function fireRedObservationEnabled() { return new URLSearchParams(location.search).get('debug') === '1'; } export function fireRedPublishObservation(json) { Object.defineProperty(window, '__fireredState', {value: JSON.parse(json), writable: false, configurable: true}); }")]
+#[wasm_bindgen(inline_js = "export function fireRedObservationEnabled() { return new URLSearchParams(location.search).get('debug') === '1'; } export function fireRedPublishObservation(json) { const snapshot = JSON.parse(json); Object.defineProperty(window, '__fireredState', {value: snapshot, writable: false, configurable: true}); window.dispatchEvent(new CustomEvent('firered-observation', {detail: snapshot})); }")]
 extern "C" {
     #[wasm_bindgen(js_name = fireRedObservationEnabled)]
     fn observation_enabled()->bool;
@@ -285,14 +285,8 @@ impl GameLoop for WebGame {
             TOUCH_UI_MODEL.with(|s| *s.borrow_mut() = model.to_string());
             }
         }
-    }
-
-    fn draw(&mut self, fb: &mut FrameBuffer) {
-        match &mut self.scene {
-            WebScene::Johto(trial) => trial.demo.draw(fb),
-            WebScene::Title(t) => t.draw(fb),
-            WebScene::Boot(b) => b.draw(fb),
-        }
+        // Redraw requests can coalesce between updates. Publish the actual
+        // callback boundary here so read-only observers do not lose actions.
         #[cfg(target_arch = "wasm32")]
         if self.observation_enabled {
             match &self.scene {
@@ -300,6 +294,14 @@ impl GameLoop for WebGame {
                 WebScene::Title(title) => publish_observation(&title.runtime_debug_snapshot_json()),
                 WebScene::Boot(_) => publish_observation("{\"scene\":\"boot\"}"),
             }
+        }
+    }
+
+    fn draw(&mut self, fb: &mut FrameBuffer) {
+        match &mut self.scene {
+            WebScene::Johto(trial) => trial.demo.draw(fb),
+            WebScene::Title(t) => t.draw(fb),
+            WebScene::Boot(b) => b.draw(fb),
         }
     }
 

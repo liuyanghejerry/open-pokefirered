@@ -1,0 +1,137 @@
+{
+  "status": "PASS",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "builds": [
+    {
+      "domain": "strict",
+      "exit": 0,
+      "flags": [
+        "-std=c11",
+        "-O0",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-sign-compare",
+        "-Wno-unused-parameter",
+        "-Wno-unused-function",
+        "-Wno-unused-variable"
+      ]
+    },
+    {
+      "domain": "address",
+      "exit": 0,
+      "flags": [
+        "-std=c11",
+        "-O0",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-sign-compare",
+        "-Wno-unused-parameter",
+        "-Wno-unused-function",
+        "-Wno-unused-variable",
+        "-DADDRESS_DOMAIN"
+      ]
+    },
+    {
+      "domain": "literal-table-dump",
+      "exit": 0,
+      "flags": [
+        "-std=c11",
+        "-O0",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-sign-compare",
+        "-Wno-unused-parameter",
+        "-Wno-unused-function",
+        "-Wno-unused-variable"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "domain": "strict",
+      "exit": 0,
+      "bytes": 6593310,
+      "sha256": "298e35a8519324ce87fa1d78e2ccc9c33aa97a2eb1c2f4550c85e0070030ee62"
+    },
+    {
+      "domain": "literal-LCG-prefix-only",
+      "exit": 0,
+      "sha256": "6f783bfbd6a40c192a263a8ad584b775c227278c0445ac74b5d4957831db1007"
+    },
+    {
+      "domain": "address",
+      "exit": 0,
+      "bytes": 11014268,
+      "sha256": "a3f062a5b56d1807c8f780b28b9a36c7c57e92d3524f343a577a44231bd6b43c"
+    },
+    {
+      "domain": "literal-table-dump",
+      "exit": 0,
+      "bytes": 336,
+      "sha256": "41c4a8c8f45ae719ee04912c7ae3b6e5ae75a83ec9a270e7555bd6eefa4943da"
+    }
+  ],
+  "checks": {
+    "strict": {
+      "rows": 6457,
+      "suites": {
+        "action-all-marker-bits": 816,
+        "outer-dispatch-safe": 72,
+        "special-clear-count": 5,
+        "try-finish-declared-boundaries": 288,
+        "eligibility-all-original-move-effects": 2840,
+        "unavailable-zero-draw": 4,
+        "full-table-native-LCG": 2304,
+        "fallback-normal-owned-rock-steel": 32,
+        "fallback-dragon-owned-steel": 32,
+        "fallback-defined-C-selected-seed": 16,
+        "fallback-defined-C-normal-seed": 16,
+        "fallback-defined-C-old-i-failure": 8,
+        "raw-u16-incoming-diagnostic": 24
+      },
+      "conversion_rows": 5276,
+      "domain_gap_rows": 728,
+      "zero_draw_rows": 48,
+      "pc": {
+        "failure": 72,
+        "entry+5": 4476,
+        "entry": 728
+      }
+    },
+    "address": {
+      "rows": 6841,
+      "suites": {
+        "action-all-marker-bits": 816,
+        "outer-dispatch-safe": 72,
+        "last-action-real-RAM": 192,
+        "last-action-outer-dispatch": 192,
+        "special-clear-count": 5,
+        "try-finish-declared-boundaries": 288,
+        "eligibility-all-original-move-effects": 2840,
+        "unavailable-zero-draw": 4,
+        "full-table-native-LCG": 2304,
+        "fallback-normal-owned-rock-steel": 32,
+        "fallback-dragon-owned-steel": 32,
+        "fallback-defined-C-selected-seed": 16,
+        "fallback-defined-C-normal-seed": 16,
+        "fallback-defined-C-old-i-failure": 8,
+        "raw-u16-incoming-diagnostic": 24
+      },
+      "conversion_rows": 5276,
+      "domain_gap_rows": 0,
+      "zero_draw_rows": 48,
+      "pc": {
+        "failure": 216,
+        "entry+5": 5060
+      }
+    },
+    "strict_address_defined_rows_equal": 5729
+  },
+  "diagnostics_rerun": false,
+  "source_checkout_required": false,
+  "private_ROM_required": false
+}
