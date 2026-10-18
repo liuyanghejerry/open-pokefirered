@@ -63,6 +63,10 @@
 //!   round) falls back to declared default lifetimes — a documented gap,
 //!   ordered by covered frames in `--move-anim-lifetime-audit`.
 
+mod conversion2;
+#[cfg(test)]
+mod conversion2_tests;
+
 use firered_data::move_anims::{AnimCmd, MoveAnimsDb};
 
 pub const ANIM_ATTACKER: i32 = 0;
@@ -1508,6 +1512,7 @@ impl PresentBag {
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    Conversion2 { sprite: conversion2::Sprite, image: PresentImage, init: (i16, i16), actor_pic_delta: i16 },
     PresentBag(PresentBag),
     /// AnimPresentHealParticle's init is itself its first upward callback.
     PresentHeal {count:i16,velocity:i16,y2:i16,image:PresentImage,init:(i16,i16)},
@@ -1961,6 +1966,15 @@ impl SpriteMachine {
     /// result).
     fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
+            SpriteMachine::Conversion2 {sprite,image,actor_pic_delta,..} => {
+                let actor = &ctx.battlers[ctx.attacker_slot];
+                let alive = sprite.step([actor.coord_x() as i16, (actor.coord_y() as i16).wrapping_add(*actor_pic_delta)]);
+                if alive {
+                    image.state.paused = sprite.paused;
+                    image.state.advance(&image.commands, true).expect("native Conversion 2 image program");
+                }
+                alive
+            }
             SpriteMachine::PresentBag(bag) => bag.step(),
             SpriteMachine::PresentHeal {count,velocity,y2,image,..} => {
                 *count = count.wrapping_add(1);
@@ -2525,6 +2539,7 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::Conversion2 {init,..} => Some(*init),
             SpriteMachine::PresentBag(bag) => Some(bag.init),
             SpriteMachine::PresentHeal {init,..} | SpriteMachine::PresentOnMon {init,..} => Some(*init),
             SpriteMachine::GreenStar {init,..}=>Some(*init),
@@ -3742,6 +3757,7 @@ impl MinimizeAnimation {
 pub(crate) struct StatChangeMask {pub actor:usize,pub higher_partner:Option<usize>,pub down:bool,pub stat:u8,pub sharp:bool,pub enabled:bool,pub scroll:[i16;2],pub alpha:u8}
 
 enum TaskMachine {
+    Conversion2Alpha(conversion2::Alpha),
     Minimize,
     StatsChange {phase:u8,counter:u16,held:u16},
     PsychicPalette { counter:u8, rotate_base:bool },
@@ -3833,6 +3849,12 @@ impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
+            TaskMachine::Conversion2Alpha(alpha) => {
+                if let Some((eva,evb)) = alpha.step() {
+                    *ctx.blend_eva = Some(eva); *ctx.blend_evb = Some(evb);
+                }
+                !alpha.finished
+            }
             TaskMachine::Minimize=>{
                 let view=ctx.minimize.as_mut().expect("minimize owner");let actor=view.actor;
                 if !view.step(&mut ctx.battlers[actor]) {*ctx.minimize=None;return false;}true
@@ -5213,6 +5235,7 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::Conversion2 {sprite,..} => (i32::from(sprite.offset[0]), i32::from(sprite.offset[1])),
             SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
             SpriteMachine::PresentHeal {y2,..} => (0,i32::from(*y2)),
             SpriteMachine::GreenStar {group,part,..}=>(0,i32::from(group.lock().unwrap().parts[*part].y2)),
@@ -5251,6 +5274,19 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::FistFootRandomPos { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
             _ => (0, 0),
         }
+    }
+
+    /// Native image callbacks can pause independently of sprite motion.
+    /// Other templates retain the renderer's existing age-based walk.
+    pub(crate) fn sprite_image_frame(sp: &AnimSprite) -> Option<usize> {
+        match &sp.machine {
+            SpriteMachine::Conversion2 {image,..} => Some(usize::from(image.state.command)),
+            _ => None,
+        }
+    }
+    /// gConversion2SpriteTemplate uses AffineDouble, independent of its sheet size.
+    pub(crate) fn sprite_double_size(sp: &AnimSprite) -> bool {
+        matches!(&sp.machine, SpriteMachine::Conversion2 {..})
     }
 
     /// The sprite's own OAM rotation for the templates whose init callback
@@ -6145,7 +6181,7 @@ impl<'a> MoveAnim<'a> {
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
             "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate"
-            | "gPresentHealParticleSpriteTemplate" => Some(ANIM_TARGET),
+            | "gPresentHealParticleSpriteTemplate" | "gConversion2SpriteTemplate" => Some(ANIM_TARGET),
             "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => Some(if argv.get(2) == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}),
             // `AnimSlidingKick` does the same (`InitSpritePosToAnimTarget`,
             // :550) — ROLLING KICK's createsprite names the attacker for the
@@ -6242,7 +6278,7 @@ impl<'a> MoveAnim<'a> {
                 let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
                 let mut anim = AffineAnim::new_variant(ops, index);
                 if constrict {anim.paused=true;anim.tick();}
-                else if splat || template == "gPresentSpriteTemplate" {anim.tick();}
+                else if splat || template == "gPresentSpriteTemplate" || template == "gConversion2SpriteTemplate" {anim.tick();}
                 Some(anim)
             });
         let green_group=if let SpriteMachine::GreenStar {group,init,..}=&machine {Some((group.clone(),*init))}else {None};
@@ -6319,6 +6355,19 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gConversion2SpriteTemplate" => {
+                let target = self.anchor(ANIM_TARGET);
+                let start = [(target.coord_x() + self.initial_x_offset(arg(0))) as i16,
+                    (target.coord_y() + arg(1)) as i16];
+                let mut image = PresentImage::new(template);
+                image.state.paused = true;
+                SpriteMachine::Conversion2 {
+                    sprite: conversion2::Sprite::new(start, arg(2) as i16), image,
+                    init: ((start[0] as i32 - target.coord_x()) as i16,
+                        (start[1] as i32 - self.pic_offset_y_side(ANIM_TARGET)) as i16),
+                    actor_pic_delta: (self.pic_offset_y_side(ANIM_ATTACKER) - self.anchor(ANIM_ATTACKER).coord_y()) as i16,
+                }
+            }
             "gPresentSpriteTemplate" => {
                 let start=(self.anchor(ANIM_ATTACKER).coord_x()+self.initial_x_offset(arg(0)),self.anchor(ANIM_ATTACKER).coord_y()+arg(1));
                 let target=(self.anchor(ANIM_TARGET).coord_x(),self.anchor(ANIM_TARGET).coord_y()+10);
@@ -7304,6 +7353,16 @@ impl<'a> MoveAnim<'a> {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        if name == "AnimTask_Conversion2AlphaBlend" {
+            let mut alpha = conversion2::Alpha::default();
+            if let Some((eva,evb)) = alpha.step() {
+                self.blend_eva = Some(eva); self.blend_evb = Some(evb);
+            }
+            // Cmd_createvisualtask invokes the callback now; CB2 RunTasks
+            // performs its next call, with the real priority and visual count.
+            self.push_task(&name, (TaskMachine::Conversion2Alpha(alpha), 0), false);
+            self.pc += 1; return;
+        }
         if name=="AnimTask_Minimize" {
             let actor=self.attacker_slot();let (coords,_)=firered_data::battle_bg::mon_coords(self.species_at(actor));
             let delta=if actor&1==0 {coords.back_y}else{coords.front_y} as i32;

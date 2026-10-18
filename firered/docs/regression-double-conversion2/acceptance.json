@@ -1,0 +1,442 @@
+{
+  "status": "validated_scoped_double_battle_batch_full_recreation_incomplete",
+  "date": "2026-10-19",
+  "reference": {
+    "project": "pret/pokefirered",
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "target": "BPRE revision0"
+  },
+  "changes": [
+    "Common Double MoveEnd history is produced from actual per-script actor/target/result flags, with Choice before SWAP and histories before ActionFinished; no-HP, failure, first charge, substitute and spread passes included.",
+    "Double Conversion2 uses shared native selection followed by real controller PP/text/movie/73 or failure229/waits/MoveEnd, including called physical PP and animation-off/substitute cases.",
+    "Conversion2 image/affine/square/alpha original callbacks replace fixed sprite/task placeholders with a limited native renderer path.",
+    "Bide release scripts mark OBEYS after their second canceller entry; middle storing stays unobeyed and no new obedience/PP/RNG pass is introduced."
+  ],
+  "frozen_inputs": {
+    "files": 30935,
+    "before_after_snapshot_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+    "scope": "All four builds and final tests use identical frozen tracked/nonignored inputs. Afterwards only this acceptance document and LEDGER are edited; root performs a separate per-file documentation-only reconciliation. No rerun claimed for changed documentation."
+  },
+  "tests": {
+    "thread_stack_bytes": 67108864,
+    "receipts": [
+      {
+        "selection": "double_battle::action_finished_tests::moveend_bide_real_",
+        "command": [
+          "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-006/firered-app-tests",
+          "double_battle::action_finished_tests::moveend_bide_real_",
+          "--nocapture"
+        ],
+        "exit_code": 0,
+        "seconds": 0.08812882099300623,
+        "binary_sha256": "95b016d96b55210c29d9b461113e21a450e6bd3d4e0d66cfd83abba981f9c3ca",
+        "summaries": [
+          "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 4128 filtered out; finished in 0.08s"
+        ]
+      },
+      {
+        "selection": "double_battle::",
+        "command": [
+          "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-006/firered-app-tests",
+          "double_battle::",
+          "--nocapture"
+        ],
+        "exit_code": 0,
+        "seconds": 57.059251209007925,
+        "binary_sha256": "95b016d96b55210c29d9b461113e21a450e6bd3d4e0d66cfd83abba981f9c3ca",
+        "summaries": [
+          "test result: ok. 643 passed; 0 failed; 1 ignored; 0 measured; 3487 filtered out; finished in 57.05s"
+        ]
+      },
+      {
+        "selection": "FULL",
+        "command": [
+          "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-006/firered-app-tests",
+          "--skip",
+          "all_218624_original_entry_guards_keep_physical_ownership_last_mon_egg_mail_precedence",
+          "--skip",
+          "all_258048_original_task_input_channels_keep_fourteen_states_new_keys_sounds_and_owners"
+        ],
+        "exit_code": 0,
+        "seconds": 270.2959411519987,
+        "binary_sha256": "95b016d96b55210c29d9b461113e21a450e6bd3d4e0d66cfd83abba981f9c3ca",
+        "summaries": [
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4130 filtered out; finished in 0.48s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4130 filtered out; finished in 0.01s",
+          "test result: ok. 4118 passed; 0 failed; 11 ignored; 0 measured; 2 filtered out; finished in 270.21s"
+        ]
+      }
+    ],
+    "full_passed": 4118,
+    "full_failed": 0,
+    "existing_ignored": 11,
+    "unchanged_pc_exhaustives_not_rerun": [
+      "all_218624_original_entry_guards_keep_physical_ownership_last_mon_egg_mail_precedence",
+      "all_258048_original_task_input_channels_keep_fourteen_states_new_keys_sounds_and_owners"
+    ]
+  },
+  "builds": {
+    "tests": {
+      "mode": "test",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "firered-app",
+        "--features",
+        "debug-server",
+        "--lib",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 37.07529389599222,
+      "source_before_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_after_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_files": 30935,
+      "source_changed": [],
+      "binary": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-006/firered-app-tests",
+      "binary_sha256": "95b016d96b55210c29d9b461113e21a450e6bd3d4e0d66cfd83abba981f9c3ca",
+      "stack_limits": [
+        8388608,
+        -1
+      ]
+    },
+    "linux_debug": {
+      "mode": "native",
+      "command": [
+        "cargo",
+        "build",
+        "-p",
+        "firered-app",
+        "--features",
+        "debug-server",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 43.10794586400152,
+      "source_before_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_after_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_files": 30935,
+      "source_changed": [],
+      "binary": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-native-002/firered-app-native",
+      "binary_sha256": "aead5119a014b048103453ea23e03bb847272862131d928412ea8b766a98c616",
+      "stack_limits": [
+        8388608,
+        -1
+      ]
+    },
+    "linux_default": {
+      "mode": "default",
+      "command": [
+        "cargo",
+        "build",
+        "-p",
+        "firered-app",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 34.2397063709941,
+      "source_before_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_after_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_files": 30935,
+      "source_changed": [],
+      "binary": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-default-001/firered-app-native",
+      "binary_sha256": "c062bae8040a9039e97cb332e6fd2f30e1917f8c15f0bdfe894775ffa76cf9b4",
+      "stack_limits": [
+        8388608,
+        -1
+      ]
+    },
+    "web": {
+      "mode": "web",
+      "command": [
+        "make",
+        "-C",
+        "crates/firered-web",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 114.29206699400675,
+      "source_before_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_after_sha256": "fa0621d578b831e0287bd005dd3060410b6e8cad4c472e94b8e39b055b46d032",
+      "source_files": 30935,
+      "source_changed": [],
+      "artifacts": {
+        "index.html": {
+          "sha256": "92e6b8abfaf29018ee462a8b3a26cfbb077e1e2f30e4d9406233817bdd9d0e3e",
+          "bytes": 8995
+        },
+        "firered_web.js": {
+          "sha256": "62c724ef90a0b19911313cbe4cf87a33d12fe3cef1ac4253cf550707769598bc",
+          "bytes": 144889
+        },
+        "firered_web_bg.wasm": {
+          "sha256": "8d1b045f74eb3536e506584da69529e8c7acb3b4f0197bef396e5e14ad417eeb",
+          "bytes": 159474322
+        },
+        "firered_web_bg.wasm.gz": {
+          "sha256": "1a974d1a5ac2c8fb615183367c07fc9f3a70cabcb7eb52fc8f9439e9f87b89fe",
+          "bytes": 67209880
+        },
+        "navigation-pointer.js": {
+          "sha256": "3f14c5871a950025124316a43e97c3634efff4d478a0ec0d25c53d7a80376aad",
+          "bytes": 2703
+        },
+        "game-audio.js": {
+          "sha256": "3a7aba3cd63511166977898c4ffeeda4972a1a664c8f2cea2af4fd73638d1b29",
+          "bytes": 3806
+        }
+      }
+    }
+  },
+  "original_evidence": {
+    "packages": [
+      {
+        "directory": "firered/assets/recreation-battle-pp/moveend-history-native",
+        "manifest": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/moveend-history-native/manifest.json",
+          "sha256": "a70df1245769724ead552b5f6577496f938003587303af77847deab027856d80"
+        },
+        "root_reproduce": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/moveend-history-native/root-reproduce-receipt.json",
+          "sha256": "f4aee5d15424d573dd483bc294766d6da790f912ac15cf2c5686cd0aa2ee3ad9"
+        }
+      },
+      {
+        "directory": "firered/assets/recreation-battle-pp/choice-moveend-history-native",
+        "manifest": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/choice-moveend-history-native/manifest.json",
+          "sha256": "ae996ceeadec05301f58ae6ca39c824332fac323b1eb0af973f4ef61f6e8b890"
+        },
+        "root_reproduce": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/choice-moveend-history-native/root-reproduce-receipt.json",
+          "sha256": "7a4a894725f8b36967b4409337ddd76b5cb030820ef950a3421e3ffcc46a7f50"
+        }
+      },
+      {
+        "directory": "firered/assets/recreation-battle-pp/moveend-prefix-history-native",
+        "manifest": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/moveend-prefix-history-native/manifest.json",
+          "sha256": "c44b75d30a626629e2144518dc7b47982ae91b7147964ad90df5c45ff3d03711"
+        },
+        "root_reproduce": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/moveend-prefix-history-native/root-reproduce-receipt.json",
+          "sha256": "5599b909b4f583f455e366aa1460c4bc1a5a689aa48d887bdb9a19b99d265cf9"
+        }
+      },
+      {
+        "directory": "firered/assets/recreation-battle-pp/conversion2-image-affine-native",
+        "manifest": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/conversion2-image-affine-native/manifest.json",
+          "sha256": "c8bce94177deaf49b7564401d4cb03a59fbfb4d8619844af5f1978e537d66d2d"
+        },
+        "root_reproduce": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/conversion2-image-affine-native/root-reproduce-receipt.json",
+          "sha256": "d698095c6a0607b90a00d7723bb766cf718df2e33a0516333209de8567d35e65"
+        }
+      },
+      {
+        "directory": "firered/assets/recreation-battle-pp/conversion2-animation-native",
+        "manifest": {
+          "path": "/home/jerry/develop/open-pokefirered/firered/assets/recreation-battle-pp/conversion2-animation-native/SHA256.json",
+          "sha256": "c3e023922ecb4f79c8ce99a6906841c977ab4b84305fb6534a17004c7584cd85"
+        },
+        "root_reproduce": {
+          "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/conversion2-callback-root-reproduce-001.json",
+          "sha256": "7a5ab4ea6510560581b0ce41e12c0249b107f79178a2be21e7b0fa5e50088d6b"
+        }
+      }
+    ],
+    "scope": "Whole frozen original functions and declared command/host boundaries.50 MoveEnd histories,12 Choice/history cases,80 prefix/history cases,8545 callback rows,8 image-affine cases4200 rows; finite pixel comparisons. Not a complete raw battle VM/ABI or GBA PPU/IRQ whole-scene proof."
+  },
+  "linux_full_action_delivery": {
+    "report": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-c2-001/report.json",
+      "sha256": "8c2f1280c2bf190415bfb72c7798068de5e11d93e45c7ccfc1cb3ef46985ecef"
+    },
+    "independent_audit": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/independent-native-audit-final-001.json",
+      "sha256": "8d783eecbbaac8b010173adc2a45bfa5039d6decd8631bdaa3247488dc4cfecf"
+    },
+    "checks_passed": 26,
+    "binary_sha256": "d02808bc4e6106b3a47bd5235d5141ca068df0d726855043138eb5e73251ccb8",
+    "source_sha256": "50bdb43982756a3999cfbe830ccf8ee4a7cb57efe3f58a5a37489aa700902a6a",
+    "actual_type": "ROCK",
+    "c2_callbacks": 451,
+    "all_callbacks": 4920,
+    "physical_pp": [
+      30,
+      29
+    ],
+    "ordinary_victory_save_sha256": "c1729f7c7988f2f9dba9804b22c53ee73fddbf876264a4fe76c92272fc05e30a",
+    "cold_read_new_progress": true,
+    "actual_warm_stack_bytes": 8388608,
+    "scope": "Exact older d02808 artifact. Only later production delta is Bide release OBEYS, independently reconstructed byte-for-byte; separate final-artifact smoke below. Cold original d02808 run did not separately capture /proc/exe or stack."
+  },
+  "linux_final_artifact_smoke": {
+    "report": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-final-cold-smoke-001/report.json",
+      "sha256": "ab738b303c8a3fafb59a237958e49259249d06d6ff9c1359297d3f87ac82fef5"
+    },
+    "binary_sha256": "aead5119a014b048103453ea23e03bb847272862131d928412ea8b766a98c616",
+    "actual_processes": 4,
+    "all_processes_actual_stack_bytes": 8388608,
+    "metadata_equal": {
+      "party": true,
+      "map": true,
+      "x": true,
+      "y": true,
+      "money": true,
+      "bag": true,
+      "trainers": true
+    },
+    "private_save_sha256": "c1729f7c7988f2f9dba9804b22c53ee73fddbf876264a4fe76c92272fc05e30a",
+    "visuals": [
+      "title",
+      "CONTINUE menu",
+      "continued Route8 field",
+      "cold metadata field"
+    ],
+    "scope": "Title screenshots and read-only metadata server are four separate real processes. No same-process Title-to-debug handoff or repeated C2 action on this binary claimed; metadata process intentionally SIGTERM after successful read."
+  },
+  "web": {
+    "wasm_gzip_sha256": "1a974d1a5ac2c8fb615183367c07fc9f3a70cabcb7eb52fc8f9439e9f87b89fe",
+    "wasm_uncompressed_sha256": "8d1b045f74eb3536e506584da69529e8c7acb3b4f0197bef396e5e14ad417eeb",
+    "success_trial": {
+      "report": {
+        "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/web-c2-002/report.json",
+        "sha256": "717d5810a3911987ae540a5600574e6e3dda86c0c56cab95591ef3fcf60af945"
+      },
+      "original_exit_code": 1,
+      "end_reason": "Strict screenshot uniqueness guard stopped cleanup after two actors selected same target. Original fail report retained.",
+      "actual_c2_protocol_pass": true,
+      "c2_callbacks": 516,
+      "actual_type": "STEEL",
+      "physical_pp": [
+        30,
+        29
+      ],
+      "independent_actual_audit": {
+        "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/independent-web002-c2-review-001/actual-c2-independent-audit.json",
+        "sha256": "b881f59d192e896dd60743e62c59b9011293f9a0f5de5541e85cbe21fe524384"
+      },
+      "new_progress_save_completed": false
+    },
+    "failure_trial": {
+      "report": {
+        "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/web-c2-003/report.json",
+        "sha256": "0baed44a37cc48fd25553d349e349e65c485d5b1793a562a46123f37f63ebdca"
+      },
+      "original_exit_code": 0,
+      "classification": "observed_native_failure",
+      "qualification": "Actual LastLanded/type NONE, no selector random draw beyond actual VBlank LCG; no live history or RNG injection.",
+      "c2_callbacks": 264,
+      "pause_callbacks": 32,
+      "result_string_id": 229,
+      "waitmessage_callbacks": 64,
+      "protocol_pass": true,
+      "af_callback_prefix": 3951,
+      "af_completed": 12,
+      "reported_publication_prefix": 4492,
+      "full_raw_warm_publications": 4754,
+      "full_raw_publications_contiguous": true,
+      "independent_actual_audit": {
+        "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/independent-web003-failure-review-001/actual-failure-delivery-audit.json",
+        "sha256": "e69133aa84fc14dd6bf39b794f77b54b9561d8b60719b332a524bebfd8120c16"
+      },
+      "fps": [
+        52,
+        58,
+        60
+      ],
+      "warm_and_cold_actual_cdp_wasm_matches": true,
+      "ordinary_new_battle_save_completed": false,
+      "cleanup_limitation": "natural faint/required replacement or interactive page; no bypass",
+      "cold_slot_sha256": "a4fe777a78a650a74eb0a3ea30ef3fae038efe88ad1ae821857b71a39d8dda42",
+      "cold_scope": "Original private ordinary fixture only; cannot establish saved new battle progress.",
+      "errors": {
+        "errors": [],
+        "bad_requests": [],
+        "requests_failed": [],
+        "observation_errors": []
+      },
+      "protected_unchanged": true
+    },
+    "no_deployment": true
+  },
+  "preserved_failures": {
+    "candidate001_and_002": "Original failures/compile error retained in healing-controller-runtime; classified narrow observation/fixture issues remain separately recorded.",
+    "candidate003": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-003-classification.json",
+      "sha256": "43046966fd607c120b45c1ec5781494a34ee097874d25eed0417ea9f121a6eeb"
+    },
+    "candidate005": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-005-classification.json",
+      "sha256": "d15c006f91d9eb495c917c9bfa1b7a123b054d2a1ff504c1df2709e2375b368f"
+    },
+    "candidate005_intentional_stop": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-moveend-c2-director-candidate-005-intentional-stop.json",
+      "sha256": "e56a82dfc340b5f3ac4b457d10460c1bd5b73bd0172e55bd7a7bbbbce60ed321"
+    },
+    "web001": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/web-c2-001/report.json",
+      "sha256": "bbefff00dc2e08ecad166be5277ccddcff0e086a4a99c1d4dd4e1887db1f088d"
+    },
+    "web002": {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/web-c2-002/report.json",
+      "sha256": "717d5810a3911987ae540a5600574e6e3dda86c0c56cab95591ef3fcf60af945"
+    },
+    "summary_calibration": "Original summaries and independently exposed false positives kept before ordered004;5 positive/37 negative synthetic controls and independent review are calibration, never gameplay evidence."
+  },
+  "external_scope_and_visual_receipts": [
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/native001-to-final006-source-scope.json",
+      "sha256": "4899ad34ec94a61988fc6953a3a7a18c7d9af7c628f377279063ac4b17362f4f"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-c2-001/root-visual-review-001.json",
+      "sha256": "ece47e6c972b2bcce9e291682b89b0b68050cf2a572aa1c38c91e2778f605784"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-c2-001/root-visual-review-cold-001.json",
+      "sha256": "5ef6ff0ff60a3c7e7d617610685a3d1ae8499c90eb1cbbc047312d81f42c51ba"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-final-cold-smoke-001/independent-visual-review.json",
+      "sha256": "943d5fc4c47a935bd17d01c77810cff0a9b28a5f389d9d278003f226d87fb524"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/native-final-cold-smoke-001/root-visual-review.json",
+      "sha256": "efb7d0bb533a0b7c0d2b901135edeaf17442e84f5ae01f68b9985283c79d38e0"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/web-final-visual-scope-receipt-001.json",
+      "sha256": "5c3462576745778e73cc1baf5e110e1efd97a8ebed37395be83bbfa085073267"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/independent-web002-c2-review-001/actual-c2-independent-audit.json",
+      "sha256": "b881f59d192e896dd60743e62c59b9011293f9a0f5de5541e85cbe21fe524384"
+    },
+    {
+      "path": "/home/jerry/develop/firered-recreation-validation-20261019/double-conversion2-director-runtime-001/independent-web003-failure-review-001/actual-failure-delivery-audit.json",
+      "sha256": "e69133aa84fc14dd6bf39b794f77b54b9561d8b60719b332a524bebfd8120c16"
+    }
+  ],
+  "whitespace_checks": {
+    "path": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-c2-frozen-provenance-whitespace-check.json",
+    "sha256": "3937e0e5f20a6a1ad09c0ee97363248cb0ec1f034eba53121146af2a3ae608af"
+  },
+  "protections": {
+    "native_unchanged": true,
+    "web_unchanged": true,
+    "ordinary_fixture_unchanged": true,
+    "rom_default_save_checkpoint_unchanged": true
+  },
+  "remaining": [
+    "Single incoming-history/source/ActionFinished and Conversion2 migration.",
+    "Full raw battle-script register/stack/SpecialStatus ABI and other unmigrated scripts.",
+    "This Web run did not complete a new-progress ordinary SAVE after the natural faint.",
+    "Natural acquisition, full main/side/event continuous playthroughs, remaining map/Main/load ownership and all Dotzuki platforms."
+  ]
+}

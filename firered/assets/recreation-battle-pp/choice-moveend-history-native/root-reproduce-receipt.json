@@ -1,0 +1,9 @@
+{
+  "label": "root-repo-choice-history-reproduce-001",
+  "exit": 0,
+  "stdout": "{\n  \"status\": \"pass\",\n  \"rows\": 12,\n  \"trace_sha256\": \"53ba8017ef6d6ed9bc831fb160cd2b0704000c7e0f1cd7f416929620e75bb1f2\",\n  \"literal_functions\": 22,\n  \"reference_checked\": true,\n  \"variants\": [\n    {\n      \"optimization\": \"-O0\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    },\n    {\n      \"optimization\": \"-O2\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    }\n  ]\n}\n",
+  "stderr": "",
+  "copied_files": 17,
+  "external_root_receipt": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/double-choice-history-root-reproduce-001.json",
+  "scope": "12 admitted original command boundaries, no full VM or full ABI claim"
+}

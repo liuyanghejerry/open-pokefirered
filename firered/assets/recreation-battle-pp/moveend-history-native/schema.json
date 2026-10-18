@@ -1,0 +1,61 @@
+{
+  "title": "Admitted original MoveEnd history + immediate AF command trace",
+  "version": 1,
+  "row_count": 50,
+  "native_id_order": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "required_row_fields": [
+    "case",
+    "route",
+    "qualifier",
+    "scheduled_actor",
+    "before",
+    "before_moveend",
+    "after_moveend",
+    "after_action_finished"
+  ],
+  "optional_stages": [
+    "after_canceller"
+  ],
+  "stage_contract": {
+    "last_landed": {
+      "C_type": "u16[4]",
+      "NONE": 0,
+      "UNAVAILABLE": 65535
+    },
+    "last_hit_by_type": {
+      "C_type": "u16[4]",
+      "NORMAL": 0,
+      "diagnostic_sentinel_row_only": [
+        256,
+        4660,
+        65535
+      ]
+    },
+    "last_hit_by": {
+      "C_type": "u8[4]",
+      "meaning": "last actual attacker written to native target bank"
+    },
+    "attacker": "native gBattlerAttacker at this exact command boundary, independent from scheduled_actor",
+    "target": "native gBattlerTarget at this exact command boundary",
+    "current": "gCurrentMove u16; AF clears to NONE",
+    "chosen": "gChosenMove u16; AF retains",
+    "flags": "gMoveResultFlags u8",
+    "marker": "gHitMarker u32",
+    "absent": "gAbsentBattlerFlags u8",
+    "struct_absent": "gBattleStruct->absentBattlerFlags u8",
+    "dynamic_type": "dynamicMoveType u8, original GET_MOVE_TYPE masks with 0x3f",
+    "last_moves": "u16[4] selected moves per attacker",
+    "last_resulting": "u16[4] resulting moves per attacker",
+    "last_printed": "u16[4] attack-string moves per attacker",
+    "rng_state": "u32 native LCG state",
+    "rng_calls": "count of literal Random calls through observing wrapper, not game VBlank",
+    "random_values": "all returned raw u16 values from that wrapper",
+    "pp_slot2": "raw temporary battle-mon slot2 PP; not a permanent party/controller-consumption assertion"
+  },
+  "important_scope": "Admitted UPDATE_LAST_MOVES phase of full literal Cmd_moveend plus immediate full literal AF; not whole VM/scheduler/native-address ABI."
+}

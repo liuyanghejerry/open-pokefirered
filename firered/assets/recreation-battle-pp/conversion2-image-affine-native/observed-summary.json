@@ -1,0 +1,226 @@
+[
+  {
+    "case": 0,
+    "actor": 0,
+    "wait": 60,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 62,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 81,
+    "destroy_frame": 94,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 1,
+    "actor": 0,
+    "wait": 135,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 137,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 156,
+    "destroy_frame": 169,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 2,
+    "actor": 1,
+    "wait": 60,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 62,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 81,
+    "destroy_frame": 94,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 3,
+    "actor": 1,
+    "wait": 135,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 137,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 156,
+    "destroy_frame": 169,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 4,
+    "actor": 2,
+    "wait": 60,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 62,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 81,
+    "destroy_frame": 94,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 5,
+    "actor": 2,
+    "wait": 135,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 137,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 156,
+    "destroy_frame": 169,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 6,
+    "actor": 3,
+    "wait": 60,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 62,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 81,
+    "destroy_frame": 94,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  },
+  {
+    "case": 7,
+    "actor": 3,
+    "wait": 135,
+    "first_image": {
+      "frame": 1,
+      "image_cmd": 0,
+      "image_delay": 4,
+      "image_paused": 1,
+      "x_scale": 512,
+      "y_scale": 512,
+      "matrix": [
+        128,
+        0,
+        0,
+        128
+      ]
+    },
+    "unpause_after_image": {
+      "frame": 137,
+      "image_delay": 3,
+      "image_paused": 0
+    },
+    "image_end_frame": 156,
+    "destroy_frame": 169,
+    "matrix_frees_final": 1,
+    "visual_count_final": 0
+  }
+]

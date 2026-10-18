@@ -139,6 +139,34 @@ fn resume(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart) {
     b.continue_turn(dex, chart, turn.actions, turn.order, turn.next);
 }
 
+// Cmd_moveend:4236-4278 writes the history registers after the real
+// animation/HP/result controllers. `resume` selects and queues a live move;
+// it is deliberately not a MoveEnd shortcut. Finish its normal UI callbacks
+// and remaining frozen actions before asserting committed history.
+fn finish_live_round(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart) -> Vec<String> {
+    let mut messages = Vec::new();
+    for frame in 0..8_000 {
+        messages.extend(b.messages.iter().cloned());
+        if let Some(page) = &b.live_strike {
+            messages.push(page.printer.lines().join("\n"));
+        }
+        if b.pending_turn.is_none() && b.live_strike.is_none() && b.messages.is_empty() {
+            assert!(matches!(b.phase, DPhase::Choose { slot: 0 }));
+            return messages;
+        }
+        let mut input = InputState::new();
+        input.begin_frame();
+        if frame % 2 == 0 {
+            input.press(GbButton::A);
+        }
+        b.update_ui(dex, chart, &input);
+    }
+    panic!(
+        "actual Encore move's controllers did not return: {:?}",
+        b.debug_phase()
+    );
+}
+
 fn pp(b: &DoubleBattle, id: usize, slot: usize) -> u8 {
     let (side, index) = battler_at(id);
     b.battler(side, index).mon.moves[slot].1
@@ -551,9 +579,26 @@ fn real_taunt_struggle_selection_has_priority_over_a_later_fast_encore() {
     arm(&mut b, &dex, &chart, 1, struggle);
     resume(&mut b, &dex, &chart);
     assert_eq!(b.current_chosen_move.as_deref(), Some("STRUGGLE"));
-    assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("STRUGGLE"));
+    assert!(
+        b.live_strike.is_some(),
+        "actual noValid action reached its live hit controller"
+    );
+    assert_eq!(
+        b.enemy[0].last_printed_move.as_deref(),
+        Some("ENDURE"),
+        "selection does not execute UPDATE_LAST_MOVES early"
+    );
     assert!(b.enemy[0].encored.is_some());
     assert_eq!(pp(&b, 1, 0), original_pp);
+    finish_live_round(&mut b, &dex, &chart);
+    assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("STRUGGLE"));
+    assert_eq!(b.enemy[0].last_move.as_deref(), Some("STRUGGLE"));
+    assert_eq!(b.enemy[0].last_resulting_move.as_deref(), Some("STRUGGLE"));
+    assert_eq!(
+        pp(&b, 1, 0),
+        original_pp,
+        "Struggle never charges the Encore slot"
+    );
 }
 
 #[test]
@@ -571,6 +616,13 @@ fn actual_metronome_skull_bash_lock_precedes_later_encore_without_recasting_metr
         b.messages
     );
     assert_eq!(b.enemy[0].forced_action().unwrap().move_name, "SKULL_BASH");
+    // Cmd_metronome:7519 changes Current, not Chosen. The first real
+    // MoveEnd consequently records selected METRONOME and resulting SKULL_BASH.
+    assert_eq!(b.enemy[0].last_move.as_deref(), Some("METRONOME"));
+    assert_eq!(
+        b.enemy[0].last_resulting_move.as_deref(),
+        Some("SKULL_BASH")
+    );
     let frozen = b.enemy[0].forced_action().unwrap().clone();
     let original_pp = pp(&b, 1, 0);
     arm(&mut b, &dex, &chart, 1, frozen);
@@ -580,13 +632,38 @@ fn actual_metronome_skull_bash_lock_precedes_later_encore_without_recasting_metr
     );
     resume(&mut b, &dex, &chart);
     assert_eq!(b.current_chosen_move.as_deref(), Some("SKULL_BASH"));
-    assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("SKULL_BASH"));
+    assert!(
+        b.live_strike.is_some(),
+        "native locked release reached its real hit controller"
+    );
+    assert_eq!(
+        b.enemy[0].last_printed_move.as_deref(),
+        Some("METRONOME"),
+        "the queued release has not reached its own MoveEnd"
+    );
     assert!(!b.enemy[0].charging);
     assert_eq!(pp(&b, 1, 0), original_pp);
     assert!(
         !b.messages.iter().any(|s| s.contains("used METRONOME")),
         "{:?}",
         b.messages
+    );
+    let messages = finish_live_round(&mut b, &dex, &chart);
+    // HandleAction_UseMove:3989 sets both Current and Chosen to LockedMove
+    // on this second action, so its actual MoveEnd records SKULL_BASH in all
+    // three history banks, while retaining the original caller's physical PP.
+    assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("SKULL_BASH"));
+    assert_eq!(b.enemy[0].last_move.as_deref(), Some("SKULL_BASH"));
+    assert_eq!(
+        b.enemy[0].last_resulting_move.as_deref(),
+        Some("SKULL_BASH")
+    );
+    assert_eq!(pp(&b, 1, 0), original_pp);
+    assert!(
+        !messages
+            .iter()
+            .any(|s| s.replace('\n', " ").contains("used METRONOME")),
+        "no second Metronome call at any real controller boundary: {messages:?}"
     );
 }
 

@@ -1,0 +1,30 @@
+{
+  "fixture": "double-choice-moveend-history-native-oracle-001",
+  "files": {
+    "oracle.c": "425727bc3f1fbef415e5c61657ccf3db59667a3612f190da46c9426e4a1d39de",
+    "choice-driver.c": "33d0b48350a4d36b524c331c65fed9c7125c7afaeea8941a159f19beab81a607",
+    "history-support.c": "eb7b9c37349a685eff66cb6e73f80ff07b00a60a3e36e8589615f09509440c59",
+    "original-macros.h": "da26148db6f74256ef9688209e8daa95992f342f1e82480c205e7bd2b8a782ef",
+    "original-functions.c": "46bc3f4fa6017de5f140d36044b30113e3b4709adcb851e8855879c6597b938b",
+    "original-move-table.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "original-history-declarations.h": "aafb378f341ae050470677d49f3f34d7004ac595372439484555de77b09199b2",
+    "functions.json": "4da3e4fc886bec5fcde1319e26c459bd418a9789480a5721930ff03242414b01",
+    "choice-band-original.json": "98f7609cad5c4ec96d35750f7651260e45d4258a7079f0523e8cff130e724994",
+    "schema.json": "14f4ade32901f63ec16237e460b4604d6657260d82b70d000e0fed4bb2b41e27",
+    "trace.jsonl": "53ba8017ef6d6ed9bc831fb160cd2b0704000c7e0f1cd7f416929620e75bb1f2",
+    "README.md": "fb41ce5a394f8e66342b963cdf31c0a58e309b5ee99656c42de741fb44cc6696",
+    "reproduce.py": "21a5ab50d0c52986ecb0794565c8b17f2da3e4ded6c7d44d25fc5bb405d626cc",
+    "provenance.json": "39fe64fd8a59499dbc98c772781dc51036b9f7198e8cd1890eaa73269f82bf0d"
+  },
+  "normal_reproduce_receipts": {
+    "reproduce-receipt.json": {
+      "sha256": "291e782d451bd9f62d1b6077b2828a00ecea1201eca18c413c4b2e2682d1a53b",
+      "exit": 0
+    },
+    "reference-reproduce-receipt.json": {
+      "sha256": "0779db22966d8ca0a45569730a7365fbbe88361ffbfd25917a997bdb33cf553a",
+      "exit": 0
+    }
+  },
+  "scope": "Full literal Cmd_moveend natural stages6..14 then literalAF with explicit bounded item/controller leaves; not wholeVM/nativeABI"
+}

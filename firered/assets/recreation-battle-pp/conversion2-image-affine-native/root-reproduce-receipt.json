@@ -1,0 +1,8 @@
+{
+  "label": "root-repo-c2-image-affine-reproduce-001",
+  "exit": 0,
+  "stdout": "{\n  \"status\": \"pass\",\n  \"rows\": 4200,\n  \"cases\": 8,\n  \"literal_functions\": 47,\n  \"reference_checked\": true,\n  \"trace_sha256\": \"a5641c67f71a9fb8b8953be151298dc23de07889793e2b374219ef721993ada0\",\n  \"variants\": [\n    {\n      \"optimization\": \"-O0\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    },\n    {\n      \"optimization\": \"-O2\",\n      \"compile_exit\": 0,\n      \"run_exit\": 0,\n      \"byte_identical\": true\n    }\n  ]\n}\n",
+  "stderr": "",
+  "copied_files": 18,
+  "scope": "47 literal original C functions; admitted creation/geometry/rotation0 BIOS leaves, no pixels/wholeVM/fullABI claim"
+}

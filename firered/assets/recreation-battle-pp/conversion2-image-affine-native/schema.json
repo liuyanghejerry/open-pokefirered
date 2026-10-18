@@ -1,0 +1,50 @@
+{
+  "fixture": "conversion2-native-animation-image-affine-oracle-001",
+  "rows": 4200,
+  "cases": 8,
+  "native_actors": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "waits": [
+    60,
+    135
+  ],
+  "stages": [
+    "AdmittedCreatedSprite",
+    "BeforeCallback",
+    "AfterCallbackBeforeImage",
+    "AfterImageAffine",
+    "AfterSpriteLoop"
+  ],
+  "image_fields": [
+    "image_cmd",
+    "image_value",
+    "tile",
+    "image_delay",
+    "image_begin",
+    "image_ended",
+    "image_paused"
+  ],
+  "affine_fields": [
+    "affine_begin",
+    "affine_ended",
+    "affine_paused",
+    "affine_cmd",
+    "affine_delay",
+    "x_scale",
+    "y_scale",
+    "rotation",
+    "matrix"
+  ],
+  "lifecycle_fields": [
+    "callback",
+    "alive",
+    "matrix_frees",
+    "visual_count"
+  ],
+  "pointer_exclusion": "raw host callback data6/7 not emitted; original u32 storage runs under explicit low-address admission",
+  "scope": "original sprite callback plus image/affine command flow for declared created sprite; not pixel output/wholeVM/global creation timing/allocator or fullBIOS"
+}
