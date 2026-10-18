@@ -18541,6 +18541,10 @@ mod snatch_pressure_native_tests;
 #[path = "battle/magic_coat_pressure_tests.rs"]
 mod magic_coat_pressure_native_tests;
 
+#[cfg(test)]
+#[path = "battle/interception_moveend_tests.rs"]
+mod interception_moveend_native_tests;
+
 impl BattleBag {
     pub fn new() -> Self {
         Self {
@@ -37145,7 +37149,7 @@ mod tests {
 
     /// M353: the rebound channel bypasses the volatile gates — a bounced
     /// move lands even when the coat holder has that very move DISABLEd,
-    /// and the replay leaves the holder's last-used move untouched.
+    /// and the replay's MoveEnd records GROWL on the current coat holder.
     /// (TAUNT can't feature: it would block the MAGIC_COAT arming itself,
     /// which is also a status move.)
     #[test]
@@ -37164,13 +37168,15 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "MAGIC_COAT");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("was bounced back by MAGIC COAT!"))), "bounced");
         assert_eq!(b.enemy_stages.attack, -1, "the bounce lands despite the holder's disable+torment");
-        assert_eq!(b.player_last_move.as_deref(), Some("MAGIC_COAT"), "the holder's own setup MoveEnd wrote MAGIC_COAT; replay did not overwrite it with GROWL");
+        // Original Cmd_moveend:4235-4258 (pret 037335f4): Magic Coat
+        // changes the attacker without the Snatch swap marker.
+        assert_eq!(b.player_last_move.as_deref(), Some("GROWL"), "the current coater owns the reflected move's MoveEnd");
         assert_eq!(b.enemy.moves[0].1, 39, "MagicCoatBounce pays the original user's PP before redirecting");
     }
 
     /// BattleScript_SnatchedMove pays the original user's PP before
-    /// snatchsetbattlers. The replay spends no snatcher PP and leaves
-    /// the snatcher's own last-used move untouched.
+    /// snatchsetbattlers. The replay spends no snatcher PP; self-target
+    /// REST leaves both native ids on the thief for its later MoveEnd.
     #[test]
     fn snatch_does_not_spend_snatcher_pp() {
         let d = dex();
@@ -37187,7 +37193,10 @@ mod tests {
         assert_eq!(b.player.hp, b.player.max_hp, "snatcher gained the REST heal");
         assert_eq!(b.player.moves[1].1, 10, "the stolen REST spent no snatcher PP");
         assert_eq!(b.enemy.moves[0].1, 9, "the original user paid the stolen move's PP");
-        assert_eq!(b.player_last_move.as_deref(), Some("SNATCH"), "the holder's own setup MoveEnd wrote SNATCH; replay did not overwrite it with REST");
+        // Original Cmd_snatchsetbattlers:9427-9439 sets both ids to
+        // the thief for a user-target move; UPDATE_LAST_MOVES:4235-4258
+        // therefore still records on the thief after the swap.
+        assert_eq!(b.player_last_move.as_deref(), Some("REST"), "the thief owns the stolen self-target move's MoveEnd");
     }
 
     /// M354: GUST and TWISTER strike a FLYing player, EARTHQUAKE a DIGging
@@ -51204,7 +51213,7 @@ mod single_minimize_rules {
 // (immobility rolls + decomp atkCanceller), then the effect.
 // `rebound` is the snatched/bounced replay channel: the armed
 // side executes the move in the user's place, skipping the
-// prologue, PP and the last-move record (decomp
+// completed prologue and PP payment while preserving MoveEnd (decomp
 // BattleScript_SnatchedMove / BattleScript_MagicCoatBounce with
 // swapattackerwithtarget / setmagiccoattarget).
 struct HitSeries { index: u16, count: u16, entered: bool, bell_record: u16 }
@@ -51621,7 +51630,7 @@ fn dispatch_effect(
     if context.entry!=native_action::Entry::Selected && !followup {
         if native_action::called_cancel(b,context,&mv,steps){return;}
     }
-    if !rebound && !followup {
+    if !followup {
         // SECRET_POWER: the secondary rides the battle terrain (decomp
         // Cmd_getsecretpowereffect); the generic machinery rolls the
         // move's own effect chance.
@@ -51633,8 +51642,8 @@ fn dispatch_effect(
         // yes, GROWL no) is stolen: the armed side executes it in the
         // user's place and gains the effect (decomp
         // BattleScript_SnatchedMove). The arming clears on the steal,
-        // so the stolen execution can't re-snatch, and the stolen move
-        // runs on the rebound channel (no gates, PP or last-move).
+        // so that flag cannot steal twice. The same context re-enters the
+        // completed canceler; PP is suppressed and MoveEnd keeps its owner.
         if mv.snatch {
             let (armed, thief, user) = if attacker_is_player {
                 (b.enemy_snatch, b.enemy.display_name().to_string(), b.player.display_name().to_string())
@@ -51652,9 +51661,7 @@ fn dispatch_effect(
                 steps.push(Step::ShowText(format!("{thief} SNATCHED {user}'s move!")));
                 context.pp(b,&mv,false);
                 
-                let mut replay_context=native_action::ActionContext::selected(b,!attacker_is_player,mv_name.clone(),true);
-                if b.live_strike_execution {steps.push(Step::ResumeCalledAction(Box::new(replay_context)));}
-                else {strike_action_sequence(b,pokedex,chart,steps,&mut replay_context);}
+                context.snatch_handoff(!attacker_is_player);
                 return;
             }
         }
@@ -51684,9 +51691,7 @@ fn dispatch_effect(
                 )));
                 context.pp(b,&mv,false);
                 
-                let mut replay_context=native_action::ActionContext::selected(b,!attacker_is_player,mv_name.clone(),true);
-                if b.live_strike_execution {steps.push(Step::ResumeCalledAction(Box::new(replay_context)));}
-                else {strike_action_sequence(b,pokedex,chart,steps,&mut replay_context);}
+                context.magic_coat_handoff();
                 return;
             }
         }
@@ -51716,7 +51721,7 @@ fn dispatch_effect(
     // Called scripts now have their own actual attackcanceler/attackstring/PP
     // entry. Most portable effects return early, so run this shared ppreduce
     // before their effect; its marker and actual current slot are authoritative.
-    if context.entry==native_action::Entry::Called && !followup {
+    if context.entry==native_action::Entry::Called && !followup && !matches!(move_effect(&mv),MoveEffect::Encore) {
         let no_pressure=match move_effect(&mv) {
             MoveEffect::Snatch|MoveEffect::MagicCoat=>true,
             MoveEffect::Counter=>if attacker_is_player{b.player_took_phys==0||b.enemy.hp==0}else{b.enemy_took_phys==0||b.player.hp==0},
@@ -52793,6 +52798,32 @@ fn dispatch_effect(
     // plus the STRUGGLE / ENCORE / MIRROR_MOVE refusal and the PP==0
     // one).
     if matches!(move_effect(&mv), MoveEffect::Encore) {
+        // EffectEncore runs its own accuracycheck before attackstring /
+        // ppreduce / trysetencore. Miss, Protect and an invalid last move
+        // all still pay exactly once; called/replayed PP keeps its marker.
+        let protected=context.protected&&mv.protect_affected;
+        let locked=if attacker_is_player {b.player_lock_enemy>0}else {b.enemy_lock_player>0};
+        let hit=if protected {false}else if b.pokedude.is_some()||locked {true}
+            else if semi_target_move(b,attacker_is_player).is_some() {false}
+            else {
+                let (actor,target,accuracy,evasion,foresight)=if attacker_is_player {
+                    (&b.player,&b.enemy,b.player_stages.accuracy,b.enemy_stages.evasion,b.enemy_foresight)
+                } else {(&b.enemy,&b.player,b.enemy_stages.accuracy,b.player_stages.evasion,b.player_foresight)};
+                let chance=firered_data::battle::status_accuracy(actor,accuracy,target,evasion,foresight,b.eff_weather(),mv.accuracy,is_physical(&mv));
+                b.rng.next(100)+1<=chance
+            };
+        steps.extend(context.attack_string(b));
+        if !followup {context.pp(b,&mv,false);}
+        if !hit {
+            if protected {
+                let target=if attacker_is_player {b.foe_name()}else {b.player.display_name().to_string()};
+                steps.push(Step::ShowTextPage(target,"protected itself!".into()));
+            } else {
+                let actor=if attacker_is_player {b.player.display_name().to_string()}else {b.foe_name()};
+                steps.push(Step::ShowTextPage(format!("{actor}'s"),"attack missed!".into()));
+            }
+            return;
+        }
         let (last_move, target_moves, slot) = if attacker_is_player {
             (b.enemy_last_move.clone(), &b.enemy.moves, &mut b.enemy_encore)
         } else {
@@ -52805,10 +52836,10 @@ fn dispatch_effect(
             .cloned();
         match (found, slot.is_none()) {
             (Some((name, pp)), true) if pp > 0 => {
-                push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 *slot = Some((name, 3 + b.rng.next(4) as u8));
+                // The attack string has already completed before
+                // trysetencore; this beat owns only attackanimation.
+                steps.push(Step::CallerAnimation {player:attacker_is_player,target:context.target,move_name:mv_name.clone()});
                 steps.push(Step::ShowText("The foe got an ENCORE!".into()));
             }
             _ => {
