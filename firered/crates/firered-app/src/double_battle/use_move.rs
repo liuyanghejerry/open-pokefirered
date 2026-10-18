@@ -37,6 +37,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn observe_native_action(&mut self, action: &Action) {
+        self.native_action_actor(action);
         self.current_move = Some(action.move_name.clone());
         if let Some(end) = &mut self.native_move_end {
             end.owner = (action.side, action.slot);
@@ -110,6 +111,7 @@ impl DoubleBattle {
                 b.last_resulting_move = resulting;
             }
         }
+        self.native_action_script_end(action_finished::Terminal::End);
     }
 
     /// Cmd_metronome / Cmd_callterrainattack set only Current and run

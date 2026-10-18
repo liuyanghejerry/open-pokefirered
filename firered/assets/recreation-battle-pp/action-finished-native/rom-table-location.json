@@ -1,0 +1,31 @@
+{
+  "status": "read_only_original_ROM_table_locator",
+  "rom_path": "/home/jerry/develop/open-pokefirered/assets/Pokemon - Fire Red.GBA",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "rom_bytes": 16777216,
+  "game_code": "BPRE",
+  "revision": 0,
+  "table_bytes": 336,
+  "table_sha256": "41c4a8c8f45ae719ee04912c7ae3b6e5ae75a83ec9a270e7555bd6eefa4943da",
+  "occurrences": [
+    2420816
+  ],
+  "native_addresses": [
+    "0x824f050"
+  ],
+  "following_32_bytes": [
+    "c8c9ccc7bbc6ffc0c3c1c2ceff00c0c6d3c3c8c1ffcac9c3cdc9c8ffc1ccc9cf"
+  ],
+  "one_past_triplet": [
+    [
+      200,
+      201,
+      204
+    ]
+  ],
+  "notes": [
+    "No symbols/build needed: the complete original336-byte literal table matched uniquely in user-supplied original BPRE0 ROM.",
+    "Adjacent bytes are observed ROM data, not a fabricated sentinel.",
+    "Portable host indexing beyond the original336-byte array remains C UB; exact ROM-address adapter would be separately declared."
+  ]
+}

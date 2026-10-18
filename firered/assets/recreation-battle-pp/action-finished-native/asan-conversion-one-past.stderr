@@ -1,0 +1,44 @@
+=================================================================
+==3045986==ERROR: AddressSanitizer: global-buffer-overflow on address 0x614ff2e2c210 at pc 0x614ff2e2602f bp 0x7ffe345d0ca0 sp 0x7ffe345d0c90
+READ of size 1 at 0x614ff2e2c210 thread T0
+    #0 0x614ff2e2602e in Cmd_settypetorandomresistance /home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle.c:5643
+    #1 0x614ff2e2ae23 in main /home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle.c:5924
+    #2 0x7485e222a600 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:59
+    #3 0x7485e222a717 in __libc_start_main_impl ../csu/libc-start.c:360
+    #4 0x614ff2e25364 in _start (/home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle-asan+0x5364) (BuildId: ab1862b39ac6fefe17a94b6d708d5f2780d3538d)
+
+0x614ff2e2c210 is located 0 bytes after global variable 'gTypeEffectiveness' defined in '/home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle.c:832:10' (0x614ff2e2c0c0) of size 336
+0x614ff2e2c210 is located 48 bytes before global variable 'gBattleMoves' defined in '/home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle.c:948:25' (0x614ff2e2c240) of size 3195
+SUMMARY: AddressSanitizer: global-buffer-overflow /home/jerry/develop/firered-recreation-validation-20261019/double-action-finished-native-oracle-001/oracle.c:5643 in Cmd_settypetorandomresistance
+Shadow bytes around the buggy address:
+  0x614ff2e2bf80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c000: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c080: 00 00 00 00 f9 f9 f9 f9 00 00 00 00 00 00 00 00
+  0x614ff2e2c100: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c180: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x614ff2e2c200: 00 00[f9]f9 f9 f9 f9 f9 00 00 00 00 00 00 00 00
+  0x614ff2e2c280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c400: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x614ff2e2c480: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==3045986==ABORTING

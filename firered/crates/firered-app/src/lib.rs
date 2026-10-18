@@ -17,6 +17,7 @@ mod poke_flute;
 mod sweet_scent;
 pub mod ball_anim;
 pub mod battle;
+mod conversion2;
 mod battle_text;
 mod hp_bar;
 mod faint_visual;

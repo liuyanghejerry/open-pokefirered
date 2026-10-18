@@ -310,15 +310,67 @@ PP15→14，250 份 owner 完整显示原 76，没有 VM／血条／HP 控制器
 回 Route8、普通 START／SAVE，并用同一默认 8 MiB 产物另起进程冷读：
 `TWINS_ELI_ANNE` 已保留，训练师计数 175，Scyther HP82／PP[38,34,30,30] 与
 Delibird HP67／Present PP14 保留；私有普通槽为 `35e940c8…`，原 checkpoint、ROM、
-默认存档及准备 fixture 均未变。这条分支不是敌方治疗；Linux 敌方回复及满血原 76
-仍在同一产物上继续验收。
+默认存档及准备 fixture 均未变。这条分支不是敌方治疗。
+Linux 随后的 `full-013` 在同一默认 8 MiB 产物中正常使用两瓶 Super Potion、
+两瓶 Potion；第五次自然 Present 触发满血原 76，82／82 保持不变、PP11→10，
+243 份 owner、165 个连续真实 VBlank／LCG 交接通过，实际 VM／动画／血条均为零。
+实际满血文字、药品回复页面已目视，独立重审零违规／零缺样；正常获胜后 SAVE
+`dbe16e53…` 再另起进程冷读，位置、全队、背包、钱、训练师、旗标及图鉴一致，
+保护文件不变。此前四次自然伤害完整保留。旧 Linux 敌方回复采样的 40 个目录均已终止，
+敌方回复仍未通过；新的 29 HP 前置不冒充此前 1 HP 场景通过。
 完整明细位于相邻 `firered-recreation-validation-20261019/double-present-native-runtime-002`
 与 `double-present-runtime-qa`。未据此宣称原 ARM IRQ、完整战斗 VM、全新通关或全部平台完成。
 
+双打随后接入每个选定行动的结束所有权：实际招式／文字／控制器返回后，才处理
+倒下、经验、升级／学招与替补，再放行后续行动和回合末。行动者自己的 incoming move／
+type 在该边界清除，独立 source 保留；晚到攻击可合法跨回合留下记录，不能整回合清空。
+普通换人走 End2→TryFinish，AI 药品和宝可梦之笛走 FinishAction；被替换位置的旧行动
+取消，第四个行动也必须完成清理后才进入天气。内部单独招式效果入口保留其 MoveEnd
+边界，不再冒充完整选定行动。真实升级／SMOKESCREEN 学招选择期间不装入替补。
+
+Conversion2 的双打消费者改用共享原表选择器，包含 LastLanded 与真实 MULTIPLETURNS
+资格、原随机行拒绝、1000 次有效候选及原回退细节。独立原 C／BPRE0 ROM 地址对照保留
+5276 个选择场景的完整随机流；其中严格 C 域的 728 个越界场景仅在真实 ROM 地址域验证，
+不冒充严格 C 通过。355 个原招式效果的两回合判定另行对照。新增 15 项实际四行动队列
+回归及 4 项选择器回归通过；双打 623 项通过，完整应用 4094 项通过、零失败、11 项既有
+ignored，仅未重跑前述两项不变的 PC 穷举。新 test／Linux 调试／默认功能／Web 四构建
+30846 项输入初末一致；调试 Linux 为 `0492b013…`。只读自动观测已接通两宿主的
+行动结束、四个 incoming bank 与回合字段。初版网页 `8cc41989…` 实测完成 12 次行动，
+但 rAF／重绘发布在三个结束点缺帧，原 exit2 与记录保留。实际 Dotzuki 事件循环可合并
+重绘，故网页调试状态改在每次真实 update 后发布，并发出只读事件；draw 不再重复发布。
+这次 Web 独立构建的输入初末一致，应用源码与已通过回归／Linux 产物完全相同，最终
+网页 gzip 为 `c391f3e9…`。新事件观察实测 4430 次连续发布，其中 3879 个战斗回调、
+12 次行动结束，零缺样／零违规；六 HTTP、首载／冷载实际 WASM、普通槽原字节冷读与
+保护检查通过。软件渲染且启用调试的 FPS 为 52／56／58，不据此称正式平台稳定 60 FPS。
+三次 Present 是未命中、40 和 80 伤害，未取得治疗或满血 76 样本。实际文字、影片／血条、
+传统命令菜单和冷读场地 PNG 已目视。原失败 RED／早期 14 项整合失败全部保留，未发布远端。
+
+同一 `0492b013…` Linux 产物以私有普通 SAVE 中声明的合法 Porygon／Delibird 队伍，
+实际方向键／A／B 进入原 Route8 双打。Agility 后原 Jigglypuff 的晚到 POUND 将
+Porygon 79→73，并留下新 Normal 命中；下一回合 Conversion2 物理槽 PP30→29、
+实际变为 Ghost，后续 Normal 招式真实无效。八次行动均结算，行动结束清除 move／type
+并保留清理前的独立 source；这是晚到命中的正对照，没有冒充无晚到命中的失败场景。
+第一次清场遇到合法 Disable 提示，外部驱动误要求目标选择而 exit1，原记录保留。
+第二次仅让外部驱动依实际可用招式选择，正常药品／攻击获胜、START／SAVE，再另起
+进程冷读；普通槽 `6b63506c…`，位置、队伍、PP、背包、钱、训练师、旗标和图鉴一致，
+`TWINS_ELI_ANNE` 保留，Porygon73／PP[27,29,20,18]、Delibird67／Present11。
+主线程实测仍为默认 8 MiB；不把未捕获的冷读 `/proc` 冒充独立资源采样。声明 fixture、
+原检查点、ROM 与默认存档保持。实际成功提示、战斗和冷读 PNG 已目视；详细记录在
+相邻 `firered-recreation-validation-20261019/double-action-finished-native-runtime-002`
+及 `action-finished-runtime-qa`，完整主线与活动并未据此完成。
+
+这批没有完成全部 raw battle-script 寄存器／栈、SpecialStatus 字节 ABI 或一般入场
+道具／特性脚本对原全局 attacker 的副作用。实测另外确认通用 MoveEnd 尚未给自身状态
+招式完整生产 incoming 历史：AGILITY／成功 Conversion2 清理前仍保留旧外部 source，
+而原作会先写自身 source 再由 ActionFinished 保留。其他非伤害招式的历史生产也需补齐，
+不能在清理阶段一律改写 source 代替原 MoveEnd。Conversion2 原编号 73 的文字与完整
+原脚本控制器仍待迁移。单打仍缺独立 LastLanded／source 与统一行动结束所有权，其
+Conversion2 仍使用旧简化选择流程，须继续迁移。
+
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；
-双打 Present 剩余自然分支验收、通用 ActionFinished 清理行动者历史及 Conversion2
-资格检查、独立敌方队伍 bank、完整共享伤害寄存器 ABI、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
+双打 Present 剩余自然分支验收、单打 incoming history／ActionFinished 与 Conversion2
+迁移、独立敌方队伍 bank、完整共享伤害寄存器 ABI、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
 Sleep Talk／Assist／Mirror Move 等其他叫招与历史记录读取者；活动菜单其余 prompt
 分拍、新闻箭头／stamp 与原堆／主回调接入；其余活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
 平台交付。活动 RAM 的其他生产指令与新闻内容也未据此宣称完整。

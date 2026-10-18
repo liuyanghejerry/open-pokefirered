@@ -1,0 +1,181 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_sources": [
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_end",
+      "line": 3798,
+      "kind": "function",
+      "bytes": 127,
+      "sha256": "4ba5943f5a8695f949ab7ce93cebeb63085e40b8ff9a55c52b4f2d4731028544"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_end2",
+      "line": 3805,
+      "kind": "function",
+      "bytes": 102,
+      "sha256": "7a3093c5f84de9ecfc70eb427200c44a7e6beb930058be331c217241edd7c06b"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_finishaction",
+      "line": 9877,
+      "kind": "function",
+      "bytes": 84,
+      "sha256": "ccdd63511dea2d44bc3a5267dcd84cab10e84272f1d4d869817eaad4226a3ee0"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "Cmd_finishturn",
+      "line": 9882,
+      "kind": "function",
+      "bytes": 129,
+      "sha256": "498160e98821b52d4debf7c6ca1410ef6d04996a8ab50bf62ddd2348292a4d98"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_EXEC_SCRIPT",
+      "line": 44,
+      "kind": "macro",
+      "bytes": 45,
+      "sha256": "a096c2afa0811439b4c7b27e7ca00b204529ef8d1a754eacd4dbf357fd37debb"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_TRY_FINISH",
+      "line": 45,
+      "kind": "macro",
+      "bytes": 45,
+      "sha256": "ad733a8ecdebb1db536af7bab6215863f60d39361ae0c2f2bd1098bd91b32af2"
+    },
+    {
+      "file": "include/battle.h",
+      "symbol": "B_ACTION_FINISHED",
+      "line": 46,
+      "kind": "macro",
+      "bytes": 45,
+      "sha256": "251e68def2caf5cc9bec2cb1ed68fea3db265ff94ee67474662eaa965f68fe60"
+    },
+    {
+      "file": "asm/macros/battle_script.inc",
+      "symbol": "end",
+      "line": 344,
+      "kind": "assembly-macro",
+      "bytes": 30,
+      "sha256": "74d02a691132001e1d36a55d6b63fdced5593460df894cef0a5f6f17f25e724d"
+    },
+    {
+      "file": "asm/macros/battle_script.inc",
+      "symbol": "end2",
+      "line": 348,
+      "kind": "assembly-macro",
+      "bytes": 31,
+      "sha256": "ed0c91994249db7cc73a8ac1d57c4ba77f8b98108e6937e145d0feda9b6c9f8f"
+    },
+    {
+      "file": "asm/macros/battle_script.inc",
+      "symbol": "finishaction",
+      "line": 1244,
+      "kind": "assembly-macro",
+      "bytes": 39,
+      "sha256": "b69bfb50ae82499f69200787da3c9cc9f7f4a8e6ba9316943a376f083f266241"
+    },
+    {
+      "file": "asm/macros/battle_script.inc",
+      "symbol": "finishturn",
+      "line": 1248,
+      "kind": "assembly-macro",
+      "bytes": 37,
+      "sha256": "9a35ea09876960f482c346607c7da063512980ba567eb23f893908da7798aa03"
+    },
+    {
+      "file": "data/battle_scripts_1.s",
+      "symbol": "BattleScript_ActionSwitch",
+      "line": 3046,
+      "kind": "script-source-slice",
+      "bytes": 1042,
+      "sha256": "25ea777fe4d484f1b9a72d53be8fa9426045abaec1b64db491070d2b1a07756a"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_PlayerUseItem",
+      "line": 130,
+      "kind": "script-source-slice",
+      "bytes": 49,
+      "sha256": "c897ab132ed5b01e2736dbd0844c4bb8bbf17b6ad7a0b55375fe6e62b19aee5c"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_AIUseFullRestoreOrHpHeal",
+      "line": 134,
+      "kind": "script-source-slice",
+      "bytes": 444,
+      "sha256": "079f4b0221377351af39d529fdb2a7e9d23eda0c6af316ec7326c9b333e46e16"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_AIUseStatRestore",
+      "line": 150,
+      "kind": "script-source-slice",
+      "bytes": 336,
+      "sha256": "9338859fff1f4410eeee2c616b6bff1dc9df266400945ee5751911ec62b9d678"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_AIUseXstat",
+      "line": 163,
+      "kind": "script-source-slice",
+      "bytes": 284,
+      "sha256": "1af66c829e2f2973fd6ae6bd07c5735dee7f49c6cbae22a3513375f963102258"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_AIUseGuardSpec",
+      "line": 175,
+      "kind": "script-source-slice",
+      "bytes": 290,
+      "sha256": "e87b62a58f3d90c42e5ca87eb02da623c79a39e8612961fe1603029f00dc2fb1"
+    },
+    {
+      "file": "data/battle_scripts_2.s",
+      "symbol": "BattleScript_UsePokeFlute",
+      "line": 192,
+      "kind": "script-source-slice",
+      "bytes": 530,
+      "sha256": "25cc498cf4feda99d5e7e203d308be890f80884fee7259a979bb33e1cc53aa7e"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "dispatch_Cmd_end",
+      "line": 375,
+      "kind": "dispatch-table-entry",
+      "bytes": 55,
+      "sha256": "90bee432f2f5b260a8f30c696c69335911d51020a8c15261be286b239b74a7aa"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "dispatch_Cmd_end2",
+      "line": 376,
+      "kind": "dispatch-table-entry",
+      "bytes": 55,
+      "sha256": "8d7eb370d9945ce3d954ff7dfbba70050f1f230020da76f4be7ba9251fe73414"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "dispatch_Cmd_finishaction",
+      "line": 560,
+      "kind": "dispatch-table-entry",
+      "bytes": 55,
+      "sha256": "d7610fa6cfe168ef4db79bf9ee08bccc754627c13d3f930250c8b4922f948e40"
+    },
+    {
+      "file": "src/battle_script_commands.c",
+      "symbol": "dispatch_Cmd_finishturn",
+      "line": 561,
+      "kind": "dispatch-table-entry",
+      "bytes": 55,
+      "sha256": "7a66920fad269f49086bb33c935736bc673bee277a132ad3b250abc4a8cd4df5"
+    }
+  ]
+}

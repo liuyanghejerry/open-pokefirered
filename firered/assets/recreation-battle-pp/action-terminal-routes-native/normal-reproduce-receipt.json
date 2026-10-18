@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "compiler": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "flags": [
+    "-std=c11",
+    "-O0",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-sign-compare"
+  ],
+  "build_exit": 0,
+  "run_exit": 0,
+  "trace_rows": 384,
+  "trace_sha256": "75faee50cdd5a13f5840625628973ad15b3b5477e4126135e8834df5b89b69a0",
+  "commands": {
+    "end": 96,
+    "end2": 96,
+    "finishaction": 96,
+    "finishturn": 96
+  },
+  "script_VM_executed": false,
+  "scope": "Only four whole original terminal command bodies run. Script route endpoints are separate literal source evidence."
+}
