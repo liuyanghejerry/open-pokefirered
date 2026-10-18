@@ -170,6 +170,8 @@ pub struct DoubleBattler {
     pub disabled: Option<(String, u8)>,
     /// The last move this battler executed (feeds Encore/Disable).
     pub last_move: Option<String>,
+    /// gLastResultingMoves is independent of Chosen/LastMoves for calls.
+    last_resulting_move: Option<String>,
     // SKETCH reads gLastPrintedMoves, unlike MIMIC's gLastMoves.
     last_printed_move: Option<String>,
     /// IMPRISON: this battler's moveset is barred to the foe side.
@@ -405,6 +407,7 @@ impl DoubleBattler {
             tormented: false,
             disabled: None,
             last_move: None,
+            last_resulting_move: None,
             last_printed_move: None,
             imprison: false,
             snatch: false,
@@ -839,6 +842,7 @@ pub struct DoubleBattle {
     pub target_t: u32,
     pub picking_target: bool,
     pub pending_move: Option<String>,
+    pending_move_slot: Option<usize>,
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
     pub action_list: bool,
     hp_numbers_no_bars:[bool;2],
@@ -945,12 +949,17 @@ pub struct DoubleBattle {
     pending: [Option<Action>; 2],
     pending_turn: Option<TurnContinuation>,
     selected_move_slots: [Option<usize>; 4],
+    /// Controller output in native battler order, retained across target
+    /// selection and locked continuations. It cannot be recovered by ID.
+    controller_move_slots: [Option<usize>; 4],
     /// GetMoveTarget has already drawn a random target for a disobedient move.
     obedience_random_target: Option<(Side, usize)>,
     current_move_obeyed: bool,
     /// gChosenMove remains the selected move while a called move changes
     /// gCurrentMove or Magic Coat changes the current attacker.
     current_chosen_move: Option<String>,
+    current_move: Option<String>,
+    native_move_end: Option<use_move::MoveEnd>,
     /// The live gCurrMovePos, with its actual PP owner. Called moves retain
     /// the original slot; an obedience replacement installs its own slot.
     current_move_slot: Option<(Side, usize, usize)>,
@@ -1010,6 +1019,7 @@ impl DoubleBattle {
         self.live_action_callbacks = false;
         self.focus_page = None;
         self.live_strike = None;
+        self.native_move_end = None;
         self.initial_entry_page = None;
         self.move_presentations.clear();
         self.animation_queue.clear();
@@ -1187,6 +1197,7 @@ impl DoubleBattle {
             target_t: 0,
             picking_target: false,
             pending_move: None,
+            pending_move_slot: None,
             action_list: true,
             hp_numbers_no_bars:[false;2],
             bench_picking: false,
@@ -1236,9 +1247,12 @@ impl DoubleBattle {
             pending: [None, None],
             pending_turn: None,
             selected_move_slots: [None;4],
+            controller_move_slots: [None;4],
             obedience_random_target: None,
             current_move_obeyed: true,
             current_chosen_move: None,
+            current_move: None,
+            native_move_end: None,
             current_move_slot: None,
             lightning_rod_redirected: [false; 4],
             rampage_pp_allowed: false,
@@ -1654,6 +1668,28 @@ impl DoubleBattle {
         target_side: Side,
         target: usize,
     ) {
+        if slot >= self.player.len()
+            || !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
+            return;
+        }
+        // The name-only planning API has no physical-cell argument. Resolve
+        // the effective Choice Band move and its cell together, once here.
+        // The real controller below supplies its actual physical cell and
+        // never reconstructs it from a name (including equal move IDs).
+        let locked = self.player[slot].choiced.as_ref().filter(|locked| {
+            move_name != "STRUGGLE"
+                && self.player[slot].mon.held_behavior() == Some("CHOICE_BAND")
+                && self.player[slot].mon.moves.iter().any(|m| &m.0 == *locked)
+        }).cloned();
+        let move_name = locked.as_deref().unwrap_or(move_name);
+        let selected = self.player[slot].mon.moves.iter().position(|m| m.0 == move_name);
+        self.choose_action_from_cell(dex,chart,slot,move_name,target_side,target,selected);
+    }
+
+    fn choose_action_from_cell(
+        &mut self, dex:&Pokedex, chart:&TypeChart, slot:usize,
+        move_name:&str, target_side:Side, target:usize, selected:Option<usize>,
+    ) {
         if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
             return;
         }
@@ -1673,6 +1709,7 @@ impl DoubleBattle {
         if !has_pp && !struggle {
             return;
         }
+        self.controller_move_slots[battler_index(Side::Player,slot)] = selected;
         let needs_target = !dex
             .move_(move_name)
             .map(|m| m.target_user)
@@ -1706,6 +1743,7 @@ impl DoubleBattle {
         self.cursor = 0;
         self.picking_target = false;
         self.pending_move = None;
+        self.pending_move_slot = None;
         self.move_selection_page=None;
         self.bounce_t = Some(0);
         self.phase = if slot == 0 {
@@ -2224,17 +2262,18 @@ impl DoubleBattle {
         } else {
             alive.first().copied().unwrap_or(0)
         };
-        let moves: Vec<(String, u8)> = self.enemy[slot]
+        let moves: Vec<(usize, String, u8)> = self.enemy[slot]
             .mon
             .moves
             .iter()
-            .filter(|(name,pp)|dex.move_(name).is_some_and(|mv|!self.move_limited(Side::Enemy,slot,name,*pp,mv)))
-            .cloned()
+            .enumerate()
+            .filter(|(_, (name,pp))|dex.move_(name).is_some_and(|mv|!self.move_limited(Side::Enemy,slot,name,*pp,mv)))
+            .map(|(index,(name,pp))|(index,name.clone(),*pp))
             .collect();
         let jitter = self.rng.next(8);
         let attacker = &self.enemy[slot].mon;
-        let mut best: Option<(i32, String, usize)> = None;
-        for (name, _pp) in &moves {
+        let mut best: Option<(i32, usize, String, usize)> = None;
+        for (position, name, _pp) in &moves {
             let Some(mv) = dex.move_(name) else { continue };
             if mv.power > 0 {
                 // Damage scoring on the elected target, with a knockout
@@ -2264,8 +2303,8 @@ impl DoubleBattle {
                         score += 200;
                     }
                     score += jitter as i32;
-                    if best.as_ref().map(|(s, _, _)| score > *s).unwrap_or(true) {
-                        best = Some((score, name.clone(), t));
+                    if best.as_ref().map(|(s, _, _, _)| score > *s).unwrap_or(true) {
+                        best = Some((score, *position, name.clone(), t));
                     }
                 }
                 continue;
@@ -2280,19 +2319,18 @@ impl DoubleBattle {
                 }
             }
             score += jitter as i32;
-            if best.as_ref().map(|(s, _, _)| score > *s).unwrap_or(true) {
-                best = Some((score, name.clone(), target));
+            if best.as_ref().map(|(s, _, _, _)| score > *s).unwrap_or(true) {
+                best = Some((score, *position, name.clone(), target));
             }
         }
-        let (move_name, target) = best
-            .map(|(_, n, t)| (n, t))
+        let (selected, move_name, target) = best
+            .map(|(_, index, n, t)| (Some(index), n, t))
             .unwrap_or_else(|| {
-                let n = moves
-                    .first()
-                    .map(|(n, _)| n.clone())
-                    .unwrap_or_else(|| "STRUGGLE".to_string());
-                (n, target)
+                let selected = moves.first().map(|(index,_,_)|*index);
+                let n = moves.first().map(|(_,n,_)|n.clone()).unwrap_or_else(|| "STRUGGLE".to_string());
+                (selected, n, target)
             });
+        self.controller_move_slots[battler_index(Side::Enemy,slot)] = selected;
         Action {
             side: Side::Enemy,
             slot,
@@ -3083,8 +3121,7 @@ impl DoubleBattle {
         }
 
         for (index,action) in actions.iter().enumerate() {
-            self.selected_move_slots[index]=self.battler(action.side,action.slot).mon.moves.iter()
-                .position(|m|m.0==action.move_name);
+            self.selected_move_slots[index]=self.controller_move_slots[battler_index(action.side,action.slot)];
         }
 
         let order = self.action_order(dex, &actions);
@@ -3468,7 +3505,7 @@ impl DoubleBattle {
         let b=self.battler(action.side,action.slot);
         self.current_move_slot.filter(|&(side,slot,_)|side==action.side && slot==action.slot)
             .map(|(_,_,pos)|pos)
-            .filter(|&pos|b.mon.moves.get(pos).is_some_and(|(name,_)|name==&action.move_name))
+            .filter(|&pos|pos<b.mon.moves.len())
             .or_else(||b.mon.moves.iter().position(|(name,_)|name==&action.move_name))
     }
 
@@ -3548,7 +3585,9 @@ impl DoubleBattle {
     }
 
     fn record_attack_string(&mut self, action: &Action) {
-        self.battler_mut(action.side, action.slot).last_printed_move = Some(action.move_name.clone());
+        if !self.native_attack_string() {
+            self.battler_mut(action.side, action.slot).last_printed_move = Some(action.move_name.clone());
+        }
     }
 
     fn soundproof_message(&mut self, side: Side, slot: usize, move_name: &str) {
@@ -3588,7 +3627,7 @@ impl DoubleBattle {
             self.messages.push(format!("{actor} used {}!", self.move_label(&action.move_name)));
             if !multi { self.spend_move_pp(dex, action); }
         }
-        if !printed { self.battler_mut(action.side, action.slot).last_move = None; }
+        if !printed { self.record_last_move(action,None); }
         self.soundproof_message(side, slot, &action.move_name);
         if let Some(&(second_side, second_slot)) = targets.get(1) {
             if !self.soundproof_blocks(second_side, second_slot, &action.move_name) {
@@ -3613,7 +3652,9 @@ impl DoubleBattle {
         let first_page = self.presented_pages + self.messages.len();
         let before = (self.player.clone(), self.enemy.clone());
         self.current_move_slot = slot.map(|slot|(action.side,action.slot,slot));
+        self.begin_native_move(dex,action);
         self.execute_action_resolved(dex, chart, action, false, false, target);
+        if self.live_strike.is_none() {self.finish_native_move();}
         self.rampage_pp_allowed = false;
         let end_page = self.presented_pages + self.messages.len();
         if end_page > first_page {
@@ -3759,7 +3800,7 @@ impl DoubleBattle {
                 self.messages.push(format!("{victim_name} used {}!", self.move_label(&action.move_name)));
                 if !locked_multi { self.spend_move_pp(dex, action); }
             }
-            self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
+            self.record_last_move(action,Some(action.move_name.clone()));
         }
         self.messages.push(format!("{thief_name} SNATCHED\n{victim_name}'s move!"));
         // Cmd_snatchsetbattlers moves both ids for a self-targeting move;
@@ -3786,6 +3827,11 @@ impl DoubleBattle {
     }
 
     fn record_choice_move(&mut self,action:&Action,disobedient_move:bool) {
+        if self.native_move_end.is_some() {
+            let chosen=self.current_chosen_move.clone().unwrap_or_else(||action.move_name.clone());
+            self.record_spread_choice_moveend(action.side,action.slot,&chosen,!disobedient_move && self.current_move_obeyed);
+            return;
+        }
         let holder=self.battler(action.side,action.slot);
         if holder.mon.held_behavior()==Some("CHOICE_BAND") && !disobedient_move
             && holder.choiced.is_none() && !matches!(action.move_name.as_str(),"STRUGGLE"|"BATON_PASS") {
@@ -3797,9 +3843,16 @@ impl DoubleBattle {
     /// records gChosenMove, which is unchanged by calls or reflections. Its
     /// final moveset scan also clears a choice the new attacker cannot use.
     fn record_spread_choice_moveend(&mut self,side:Side,slot:usize,chosen_move:&str,obeyed:bool) {
+        self.record_choice_moveend(side,slot,chosen_move,obeyed,false);
+    }
+
+    fn record_choice_moveend(&mut self,side:Side,slot:usize,chosen_move:&str,obeyed:bool,failed:bool) {
         let holder=self.battler_mut(side,slot);
         if obeyed && holder.mon.held_behavior()==Some("CHOICE_BAND")
             && holder.choiced.is_none() && chosen_move!="STRUGGLE" {
+            // The original early break is inside this admission gate;
+            // otherwise even Baton Pass reaches the ordinary rescan.
+            if chosen_move=="BATON_PASS" && !failed {return;}
             holder.choiced=Some(chosen_move.to_owned());
         }
         if holder.choiced.as_ref().is_some_and(|chosen| {
@@ -3831,7 +3884,7 @@ impl DoubleBattle {
         };
         action.target_side=side;action.target=slot;
         if !replay {
-            self.battler_mut(original.side,original.slot).last_move=Some(original.move_name.clone());
+            self.record_last_move(original,Some(original.move_name.clone()));
         }
         if skipped.is_some() {
             // The initial Soundproof script already completed its pass
@@ -3933,6 +3986,7 @@ impl DoubleBattle {
         if !rebound && !obedience_checked {
             self.current_chosen_move=Some(action.move_name.clone());
         }
+        self.observe_native_action(action);
         // Preserve the preceding move before gLastMoves is updated below.
         // Protection-family streaks are effect-based, including Studio moves.
         let previous_move = self.battler(action.side, action.slot).last_move.clone();
@@ -3976,6 +4030,7 @@ impl DoubleBattle {
                     return;
                 }
             }
+            if !obedience_checked {
             // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
             // DISABLE-locked move, status moves under TAUNT, and repeats under
             // TORMENT fail before spending PP and leave gLastMoves untouched.
@@ -4044,6 +4099,7 @@ impl DoubleBattle {
                 self.battler_mut(action.side, action.slot).status = StatusCondition::None;
                 self.messages.push(format!("{actor_name} was\ndefrosted by {}!", self.move_label(&action.move_name)));
             }
+            }
             let locked_multi = {
                 let b = self.battler(action.side, action.slot);
                 b.charging || b.rampage_left > 0 || b.bide_phase > 0 || b.uproar > 0
@@ -4075,7 +4131,7 @@ impl DoubleBattle {
                 first_script_printed = true;
                 if self.soundproof_blocks(action.side.other(), targets[1], &action.move_name) {
                     self.soundproof_message(action.side.other(), targets[1], &action.move_name);
-                    self.battler_mut(action.side, action.slot).last_move = None;
+                    self.record_last_move(action,None);
                     return;
                 }
             }
@@ -4110,6 +4166,7 @@ impl DoubleBattle {
                         self.obedience_random_target = None;
                         self.current_move_slot = Some((action.side,action.slot,slot));
                         action.move_name = self.battler(action.side, action.slot).mon.moves[slot].0.clone();
+                        self.observe_native_action(action);
                         let mv = dex.move_(&action.move_name).expect("legal move");
                         action.target_side = Side::Enemy;
                         action.target = 0;
@@ -4170,6 +4227,7 @@ impl DoubleBattle {
                     first_script_printed = true;
                 }
             }
+            self.native_canceller_obeyed();
             if self.try_snatch_action(dex, chart, action, false, first_script_printed, locked_multi) { return; }
             if dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
                 let skipped=skipped_first_target.filter(|_|skipped_first_move==action.move_name);
@@ -4214,7 +4272,7 @@ impl DoubleBattle {
                     is_item: false,
                     item: None,
                 };
-                self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
+                self.record_last_move(action,Some(action.move_name.clone()));
                 self.execute_action_resolved(dex,chart,&bounced,true,false,Some(reflected_target));
                 return;
             }
@@ -4222,7 +4280,7 @@ impl DoubleBattle {
             // Soundproof/no-PP, obedience and interception have returned.
             self.announce_lightning_rod(action);
             // Record the move as this battler's last used move (gLastMoves).
-            self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
+            self.record_last_move(action,Some(action.move_name.clone()));
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
                 if let Some((side, slot)) = self.counter_target(action) {
                     action.target_side = side; action.target = slot;
@@ -4231,7 +4289,11 @@ impl DoubleBattle {
             }
             // Charge-up's second-turn script sets NO_PPDEDUCT; Rampage,
             // Uproar and Rollout skip ppreduce while MULTIPLETURNS is set.
+            // EffectMetronome and EffectNaturePower have no parent
+            // ppreduce: the called script pays the original physical cell.
             if !first_script_printed && !locked_multi
+                && action.move_name != "NATURE_POWER"
+                && !dex.move_(&action.move_name).is_some_and(|m|move_effect(m)==MoveEffect::Metronome)
                 && !dex.move_(&action.move_name).is_some_and(|m|move_effect(m)==MoveEffect::Rampage) {
                 self.spend_move_pp(dex, action);
             }
@@ -4244,7 +4306,10 @@ impl DoubleBattle {
             // lapses when the move leaves the moveset or runs dry, which the
             // read side re-scans for at the next turn's action selection
             // (the ROM's own `:4155-4161` loop).
-            self.record_choice_move(action,disobedient_move);
+            if action.move_name != "NATURE_POWER"
+                && !dex.move_(&action.move_name).is_some_and(|m|matches!(move_effect(m),MoveEffect::Metronome|MoveEffect::BatonPass)) {
+                self.record_choice_move(action,disobedient_move);
+            }
         }
         let mut mv_opt = dex.move_(&action.move_name).cloned();
         if mv_opt.as_ref().map(|m| m.effect.as_str()) == Some("EFFECT_SECRET_POWER") {
@@ -4283,25 +4348,14 @@ impl DoubleBattle {
             self.messages.push("But it failed!".into());
             return;
         }
-        // NATURE_POWER: the move becomes the terrain's attack (decomp
-        // sNaturePowerMoves + Cmd_callterrainattack) — the called move
-        // re-runs the pipeline (its attackstring prints again, matching
-        // the decomp's cleared HITMARKER_ATTACKSTRING_PRINTED).
+        // Cmd_callterrainattack preserves Chosen, gCurrMovePos and the
+        // completed attack-canceller tracker. Only Current and its one
+        // GetMoveTarget result change; the called script prints and pays.
         if action.move_name == "NATURE_POWER" {
             let called = firered_data::battle::nature_power_move(self.terrain);
             self.messages
                 .push(format!("NATURE POWER turned into {called}!"));
-            let called_action = Action {
-                side: action.side,
-                slot: action.slot,
-                move_name: called.to_string(),
-                target: action.target,
-                target_side: action.target_side,
-                is_switch: false,
-                is_item: false,
-                item: None,
-            };
-            return self.execute_action_checked(dex, chart, &called_action, rebound, true);
+            return self.execute_called_move(dex, chart, action, called.to_string());
         }
         // Weather moves: five turns of the chosen weather, battle-wide
         // (battle_script_commands.c Cmd_setrain/setsunny/setsandstorm/
@@ -5295,6 +5349,7 @@ light!"),
         if let MoveEffect::BatonPass = move_effect(mv) {
             let side = action.side;
             let passed = self.baton_pass_switch(side, action.slot, dex);
+            self.native_move_failed(!passed);
             if passed {
                 self.messages.push("The baton was passed!".into());
             } else {
@@ -5432,20 +5487,7 @@ light!"),
                 if firered_data::battle::metronome_forbidden(&candidate.name) {
                     continue;
                 }
-                let called = candidate.name.clone();
-                self.battler_mut(action.side, action.slot).last_printed_move = Some(called.clone());
-            self.messages.push(format!("{actor_name} used {called}!"));
-                let echoed = Action {
-                    side: action.side,
-                    slot: action.slot,
-                    move_name: called,
-                    target: action.target,
-                    target_side: action.target_side,
-                    is_switch: false,
-                    is_item: false,
-                    item: None,
-                };
-                self.execute_action_checked(dex, chart, &echoed, true, true);
+                self.execute_called_move(dex, chart, action, candidate.name.clone());
                 return;
             }
         }
@@ -9916,7 +9958,11 @@ light!"),
                 else if target_side!=side {marked.always_hit=2;}
             }
         }
-        std::mem::replace(self.battler_mut(side,slot),incoming)
+        let outgoing=std::mem::replace(self.battler_mut(side,slot),incoming);
+        // The original SwitchInClearSetData clears global Current after
+        // either an own switch or forced target switch; Chosen survives.
+        self.current_move=None;
+        outgoing
     }
 
     /// SwitchInClearSetData / FaintClearSetData: escape prevention stays
@@ -9954,7 +10000,7 @@ light!"),
         b.stockpile=0;b.always_hit=0;b.sure_hit_by=None;b.toxic=0;
         b.truant_slack=false;b.truant_late_entry=false;b.foresight=false;b.yawn=0;
         b.flash_fire=false;b.choiced=None;b.first_turn=2;b.couldnt_move=false;
-        b.last_move=None;b.last_printed_move=None;b.last_hit_move=None;b.last_hit_type=None;b.last_hit_by=None;
+        b.last_move=None;b.last_printed_move=None;b.last_resulting_move=None;b.last_hit_move=None;b.last_hit_type=None;b.last_hit_by=None;
         if let Some(species)=dex.species(&b.mon.species) {
             b.mon.type_ids=species.types.iter().filter_map(|ty|dex.type_id(ty)).collect();
         }
@@ -14935,7 +14981,7 @@ impl DoubleBattle {
                 page.faint_visual=None;page.post_cursor+=1;
                 page.phase=if page.post_cursor<page.post_messages.len() {DoubleStrikePhase::PostMessageRegister} else {page.post_resume};
             }
-            DoubleStrikePhase::AfterHit=>{self.continue_messages();return true;}
+            DoubleStrikePhase::AfterHit=>{self.finish_native_move();self.continue_messages();return true;}
         }
         self.live_strike=Some(page);true
     }
@@ -15278,15 +15324,17 @@ impl DoubleBattle {
                     }
                     if a {
                         let (t_side, t_slot) = self.target_pick();
+                        let selected = self.pending_move_slot.take();
                         self.picking_target = false;
                         self.pending_move = None;
                         self.cursor = 0;
                         self.action_list = true;
-                        self.choose_action_at(dex, chart, slot, &name, t_side, t_slot);
+                        self.choose_action_from_cell(dex, chart, slot, &name, t_side, t_slot, selected);
                     }
                     if b {
                         self.picking_target = false;
                         self.pending_move = None;
+                        self.pending_move_slot = None;
                         // Back to the move list: the battler's own bounce
                         // restarts (the ROM's DoBounceEffect pair in the B
                         // branch, battle_controller_player.c:351-352).
@@ -15534,13 +15582,15 @@ impl DoubleBattle {
                         if *pp > 0 {
                             if self.needs_target(dex, slot, name) {
                                 self.pending_move = Some(name.clone());
+                                self.pending_move_slot = Some(self.cursor);
                                 self.target_cursor = self.default_target();
                                 self.target_t = 0;
                                 self.picking_target = true;
                             } else {
+                                let selected = self.cursor;
                                 self.cursor = 0;
                                 self.action_list = true;
-                                self.choose_action(dex, chart, slot, name, 0);
+                                self.choose_action_from_cell(dex, chart, slot, name, Side::Enemy, 0, Some(selected));
                             }
                         }
                     }
@@ -31637,6 +31687,10 @@ mod interception_setup_native_tests;
 #[cfg(test)]
 #[path = "double_battle/encore_execution_tests.rs"]
 mod encore_execution_native_tests;
+
+#[cfg(test)]
+#[path = "double_battle/native_action_followups_tests.rs"]
+mod native_action_followups_tests;
 
 #[cfg(test)]
 mod owned_trigger_runtime_tests {

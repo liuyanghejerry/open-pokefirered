@@ -1387,12 +1387,54 @@ enum SlideEnd {
     OriginalPos { dir: i32 },
 }
 
+/// AnimGreenStar's three native sprites share only visibility and the final
+/// join. Parent/children still receive independent callbacks in sprite order.
+#[derive(Debug,Clone,Copy)]
+struct GreenStarParticle {left:i16,frac:i16,y2:i16,hidden:bool,dummy:bool}
+impl GreenStarParticle {
+    fn advance(&mut self,speed:i16) {
+        let delta=self.frac.wrapping_add(speed);
+        self.y2=self.y2.wrapping_sub(delta>>8);
+        self.frac=delta&0xff;
+        self.left=self.left.wrapping_sub(1);
+        if self.left == -1 {self.hidden=true;self.dummy=true;}
+    }
+}
+#[derive(Debug,Clone)]
+struct GreenStarGroup {parts:[GreenStarParticle;3],speed:i16,revealed:u8,waiting:bool,freed:bool}
+impl GreenStarGroup {
+    fn new(left:i16,speed:i16)->Self {
+        let p=GreenStarParticle {left,frac:0,y2:0,hidden:true,dummy:false};
+        let mut parts=[p;3];parts[0].hidden=false;
+        Self {parts,speed,revealed:0,waiting:false,freed:false}
+    }
+    fn step(&mut self,part:usize)->bool {
+        if self.freed {return false;}
+        if part==0 {
+            if self.waiting {
+                if self.parts[1].dummy&&self.parts[2].dummy {self.freed=true;return false;}
+            } else {
+                self.parts[0].advance(self.speed);
+                if self.revealed==0&&self.parts[0].y2 < -8 {self.parts[1].hidden=false;self.revealed=1;}
+                if self.revealed==1&&self.parts[0].y2 < -16 {self.parts[2].hidden=false;self.revealed=2;}
+                self.waiting=self.parts[0].dummy;
+            }
+        } else if !self.parts[part].hidden&&!self.parts[part].dummy {
+            self.parts[part].advance(self.speed);
+        }
+        true
+    }
+}
+
 /// Sprite destroy-decision machines (decomp sprite callback ports).
 /// `step()` is one callback invocation; it runs once per frame starting the
 /// frame after spawn (CreateSpriteAndAnimate runs the init callback and
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    /// effects_3.c:2405-2492. One counted parent, two uncounted children;
+    /// children skip the random initializer and wait for the parent reveals.
+    GreenStar {group:std::sync::Arc<std::sync::Mutex<GreenStarGroup>>,part:usize,init:(i16,i16)},
     ConstrictBinding {released:bool,repeats:i32,restart:bool,init:(i16,i16)},
     /// Countdown in data[0]: WaitAnimForDuration (BasicFistOrFoot,
     /// Electricity), TranslateSpriteLinear* (FireSpread),
@@ -1838,6 +1880,7 @@ impl SpriteMachine {
     /// result).
     fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
+            SpriteMachine::GreenStar {group,part,..}=>group.lock().unwrap().step(*part),
             SpriteMachine::Countdown { left } => {
                 if *left > 0 {
                     *left -= 1;
@@ -2392,6 +2435,7 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::GreenStar {init,..}=>Some(*init),
             SpriteMachine::ConstrictBinding {init,..}=>Some(*init),
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
@@ -4863,6 +4907,7 @@ impl<'a> MoveAnim<'a> {
     /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
     /// `waitforvisualfinish` count do not change.
     pub fn sprite_hidden(sp: &AnimSprite) -> bool {
+        if let SpriteMachine::GreenStar {group,part,..}=&sp.machine {return group.lock().unwrap().parts[*part].hidden;}
         matches!(
             &sp.machine,
             SpriteMachine::StringWrap { hidden: true, .. }
@@ -5066,6 +5111,7 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::GreenStar {group,part,..}=>(0,i32::from(group.lock().unwrap().parts[*part].y2)),
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
             SpriteMachine::Endure { dy, .. } => (0, *dy),
@@ -5944,7 +5990,7 @@ impl<'a> MoveAnim<'a> {
             // *attacker* whatever side the script named: `AnimVoltTackleOrbSlide`
             // (`GetBattlerSpriteCoord(gBattleAnimAttacker, …)`) and
             // `AnimSludgeProjectile` (`InitSpritePosToAnimAttacker`).
-            "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" => {
+            "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" | "gGreenStarSpriteTemplate" => {
                 Some(ANIM_ATTACKER)
             }
             _ => match kind {
@@ -6025,6 +6071,7 @@ impl<'a> MoveAnim<'a> {
                 else if splat {anim.tick();}
                 Some(anim)
             });
+        let green_group=if let SpriteMachine::GreenStar {group,init,..}=&machine {Some((group.clone(),*init))}else {None};
         self.sprites.push(AnimSprite {
             template,
             kind,
@@ -6043,6 +6090,17 @@ impl<'a> MoveAnim<'a> {
             affine,
             counted: true,
         });
+        if let Some((group,init))=green_group {
+            // AnimGreenStar calls CreateSprite twice (not AndAnimate),
+            // StartSpriteAnim(1/2), then replaces both callbacks. Their
+            // initializer must never draw another Random or create children.
+            let parent=self.sprites.last().unwrap().clone();
+            for part in 1..=2 {
+                let mut child=parent.clone();child.variant=part;child.subpriority=(subpriority+1)&0xff;
+                child.counted=false;child.machine=SpriteMachine::GreenStar {group:group.clone(),part,init};
+                self.sprites.push(child);
+            }
+        }
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.
         for (i, v) in argv.iter().take(16).enumerate() {
@@ -6087,6 +6145,13 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gGreenStarSpriteTemplate"=> {
+                // This is the actual parent initialization, not a synthetic
+                // per-move RNG adjustment. Shared tick commits this one draw.
+                let raw=self.random()&0x3f;let dx=if raw>31 {32-raw}else {raw};
+                let init=(dx as i16,(self.anchor(side).coord_y()+32-self.pic_offset_y_side(side)) as i16);
+                SpriteMachine::GreenStar {group:std::sync::Arc::new(std::sync::Mutex::new(GreenStarGroup::new(arg(0) as i16,arg(1) as i16))),part:0,init}
+            }
             name if name.starts_with("StudioSprite:") => SpriteMachine::Fixed {total:arg(2).clamp(1,600) as u32,age:0},
             "gConstrictBindingSpriteTemplate"=>SpriteMachine::ConstrictBinding {released:false,repeats:arg(3),restart:false,init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+self.anchor(ANIM_TARGET).coord_y()-self.pic_offset_y_side(ANIM_TARGET)) as i16)},
             // AnimHitSplatBasic / AnimHitSplatHandleInvert
@@ -8447,6 +8512,49 @@ mod tests {
         let text =
             format!(r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{labels_json}}}"#);
         serde_json::from_str(&text).expect("test db")
+    }
+
+    #[test]
+    fn green_star_three_sprite_callbacks_match_all_original_c_lifecycle_rows() {
+        let rows:Vec<serde_json::Value>=include_str!("../../../assets/recreation-battle-pp/native-action-followups-002/single-green-star-lifecycle/trace.jsonl")
+            .lines().map(|line|serde_json::from_str(line).unwrap()).collect();
+        assert_eq!(rows.len(),78);
+        let d=db(r#"{"E":[["createsprite","gGreenStarSpriteTemplate",0,2,30,640],["waitforvisualfinish"],["end"]]}"#);
+        for side in 0..2 {
+            let mut a=MoveAnim::new(&d,"TEST",side==0,side==0,0).unwrap();
+            let mut rng=firered_data::EncounterRng::from_native_state(41);
+            let x=a.anchor(ANIM_ATTACKER).coord_x();let y=a.anchor(ANIM_ATTACKER).coord_y();
+            a.tick_shared(&mut rng); // Original parent initializer, no Step1 yet.
+            for frame in 0..=38 {
+                let row=&rows[side*39+frame];
+                assert_eq!(row["side"].as_u64().unwrap(),side as u64);
+                assert_eq!(row["frame"].as_u64().unwrap(),frame as u64);
+                assert_eq!((rng.state(),rng.calls()),(row["rng_state"].as_u64().unwrap() as u32,row["rng_calls"].as_u64().unwrap()));
+                if frame==38 {assert!(a.sprites().is_empty(),"parent joins and releases all three sprites");}
+                else {
+                    assert_eq!(a.sprites().len(),3);
+                    let parent_rank=a.sprites()[0].subpriority;
+                    for (part,sp) in a.sprites().iter().enumerate() {
+                        let c=&row["sprites"][part];
+                        assert_eq!(c[0],1);
+                        assert_eq!((sp.variant,sp.counted),(part,part==0),"child image variants start independently");
+                        assert!(sp.affine.is_none(),"original gDummySpriteAffineAnimTable");
+                        let slot=sp.anchor_override.unwrap_or(sp.side);
+                        assert_eq!(a.anchor(slot).coord_x()+i32::from(sp.x),x+c[1].as_i64().unwrap() as i32-120);
+                        assert_eq!(a.pic_offset_y_side(slot)+i32::from(sp.y),y+c[2].as_i64().unwrap() as i32-80);
+                        assert_eq!(sp.subpriority,parent_rank+i32::from(part!=0));
+                        assert_eq!(MoveAnim::offset(sp),(0,c[3].as_i64().unwrap() as i32),"side{side}/frame{frame}/part{part}");
+                        assert_eq!(MoveAnim::sprite_hidden(sp),c[7].as_u64().unwrap()!=0);
+                        let SpriteMachine::GreenStar {group,..}=&sp.machine else {panic!("native green-star owner");};
+                        let state=group.lock().unwrap().clone();let p=state.parts[part];
+                        assert_eq!((p.left,p.frac),(c[4].as_i64().unwrap() as i16,c[5].as_i64().unwrap() as i16));
+                        if part==0 {assert_eq!(state.revealed,c[6].as_u64().unwrap() as u8);assert_eq!(state.waiting,frame>=31);}
+                        else {assert_eq!(p.dummy,c[8].as_u64().unwrap()!=0);}
+                    }
+                }
+                if frame<38 {a.tick_shared(&mut rng);}
+            }
+        }
     }
 
     fn run<'a>(anim: &mut MoveAnim<'a>, max_frames: u32) -> (u32, Vec<(u32, i32, i32)>) {

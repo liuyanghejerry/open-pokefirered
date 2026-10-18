@@ -1,0 +1,276 @@
+{
+  "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "base_sha256": "6fafdb9ff9fd543ca021028dae82a61044152ac350145f804fcab8247b28c32d",
+  "compiled_additional_complete_functions": [
+    {
+      "path": "src/battle_util.c",
+      "symbol": "PressurePPLose",
+      "start_line": 78,
+      "end_line": 103,
+      "sha256": "1912519bda7a1dc7550408bf52f0a30b909089daf45e4f081bac2c03f173c5da"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_trysetmagiccoat",
+      "start_line": 9144,
+      "end_line": 9157,
+      "sha256": "b53bfe757b9a8b16b986af3e056c4e69c8ff832bd6f61369bc1808118b762c67"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_trysetsnatch",
+      "start_line": 9160,
+      "end_line": 9172,
+      "sha256": "77ba5a8e5a59684ed70900fd8cf65387a2f52951f3eec0201e7ddbe5af3ab427"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_various",
+      "start_line": 6058,
+      "end_line": 6217,
+      "sha256": "b6435725ab597516b7a06242adba52662069de3c285752b4ff100da890647ad7"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_snatchsetbattlers",
+      "start_line": 9427,
+      "end_line": 9438,
+      "sha256": "df49fbbf86cc1bc7454e9cfbba0e7838775d98ee2da57af473d96a7692e5cd63"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_swapattackerwithtarget",
+      "start_line": 5416,
+      "end_line": 5428,
+      "sha256": "a9e1a2cbcbe094387f3c52ce7be8f77381ae5b57f12b71e4b00a73d0229db75d"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_orword",
+      "start_line": 3728,
+      "end_line": 3735,
+      "sha256": "bfde17478cf71130724817b242a30c4f2a3d347e17be40488da0daa69b19bba5"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "ChangeStatBuffs",
+      "start_line": 6655,
+      "end_line": 6816,
+      "sha256": "431c45aecb968b933d1cad2358b27858dfaa466c9e93493877d26bdf69d17d61"
+    },
+    {
+      "path": "src/battle_script_commands.c",
+      "symbol": "Cmd_statbuffchange",
+      "start_line": 6818,
+      "end_line": 6823,
+      "sha256": "02dd6f1de4f4654660847ae11327bb0503f06dfc34d32cd5126e8784820a9210"
+    }
+  ],
+  "translation_unit_sha256": "5fdd93dd8bd890ade21de1bdf5700076e2e3eb291771bde7fe3d982675255740",
+  "metadata": [
+    {
+      "name": "THUNDER_WAVE",
+      "sha256": "cf8d715fc23e594bea9fdef29a2911aec53278a6c29edc59e5229fc1b6fd8f7a"
+    },
+    {
+      "name": "MAGIC_COAT",
+      "sha256": "7ac75a39ede4f4593a402148fc763c6cc8f2b3a2b8f0cefda85d4ba306765876"
+    },
+    {
+      "name": "SNATCH",
+      "sha256": "8426cf6cf721d8e9ca64fa87d7e684b2529f346e170eca606fc432714fbf777c"
+    }
+  ],
+  "source_script_sha256": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034",
+  "inherited_exercised_complete_functions": [
+    {
+      "symbol": "Random",
+      "upstream_path": "src/random.c",
+      "start_line": 9,
+      "end_line": 13,
+      "file": "source/Random.c",
+      "sha256": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "PrepareBufferDataTransfer",
+      "upstream_path": "src/battle_controllers.c",
+      "start_line": 357,
+      "end_line": 379,
+      "file": "source/PrepareBufferDataTransfer.c",
+      "sha256": "1cfc9b03cbeaea1eb77883441c2604205d021f990a0aeb8267fe1e34bd1d1b38",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BtlController_EmitSetMonData",
+      "upstream_path": "src/battle_controllers.c",
+      "start_line": 618,
+      "end_line": 628,
+      "file": "source/BtlController_EmitSetMonData.c",
+      "sha256": "ba1d49ef7f91276fbbd2b9b9dfb56c4e8132f12192ef65a2806b939047e6c88d",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetMoveTarget",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 3054,
+      "end_line": 3131,
+      "file": "source/GetMoveTarget.c",
+      "sha256": "9b7a3e784414f016e846fc756d437f6eea73e704bf2e03703b4d3dcf5309528a",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "AtkCanceller_UnableToUseMove",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 1253,
+      "end_line": 1540,
+      "file": "source/AtkCanceller_UnableToUseMove.c",
+      "sha256": "3a895e8c502437fb49e30cbcb3456b8adb6959c4e9d1a652c67c25f931206246",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "GetBattlerForBattleScript",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 37,
+      "end_line": 76,
+      "file": "source/GetBattlerForBattleScript.c",
+      "sha256": "7dc233ca1c6f2f4c7eb6b52eeebde20e1a43169a23c744da5c201ba760c7b6e8",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "MarkBattlerForControllerExec",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 185,
+      "end_line": 191,
+      "file": "source/MarkBattlerForControllerExec.c",
+      "sha256": "a42e37251f978f198664a1934784b0654346aae0af7e57c668ccafcf060ca57d",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPush",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 287,
+      "end_line": 290,
+      "file": "source/BattleScriptPush.c",
+      "sha256": "d8ca6ac0e98db8dc66fefbb5ce1fbd72b1043674482072bd42cdedda1be900b5",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPushCursor",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 292,
+      "end_line": 295,
+      "file": "source/BattleScriptPushCursor.c",
+      "sha256": "c88f03609ded5be44da08e070e3f07ec94e9b52ddb21893d8cd4987856677d76",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "BattleScriptPop",
+      "upstream_path": "src/battle_util.c",
+      "start_line": 297,
+      "end_line": 300,
+      "file": "source/BattleScriptPop.c",
+      "sha256": "ab5ac538cd85cf07aedd304c864636a3f3b79b766962c35fa64e5970e7955705",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_metronome",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 7519,
+      "end_line": 7549,
+      "file": "source/Cmd_metronome.c",
+      "sha256": "8a0b78b19dc829595925267a361a71607dca1e122812e960270992afcb6623aa",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_attackcanceler",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 819,
+      "end_line": 911,
+      "file": "source/Cmd_attackcanceler.c",
+      "sha256": "c6a883838113e50e18786a61ab515c5c1cd0ff4cdce352b440c8881dc9e9aa06",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_attackstring",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 1108,
+      "end_line": 1120,
+      "file": "source/Cmd_attackstring.c",
+      "sha256": "c46360813c2c6d2e753012c305f089c8e5cdbd8e6da6c0bb05dfc7d1eaf50430",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_ppreduce",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 1122,
+      "end_line": 1168,
+      "file": "source/Cmd_ppreduce.c",
+      "sha256": "4594807de2e59e645e40dce6266f69e8f2ff8df58e79c6b9f2208a798304c958",
+      "complete_body_in_translation_units": [
+        "called_selection.c",
+        "command_prefix.c"
+      ]
+    },
+    {
+      "symbol": "Cmd_return",
+      "upstream_path": "src/battle_script_commands.c",
+      "start_line": 3793,
+      "end_line": 3796,
+      "file": "source/Cmd_return.c",
+      "sha256": "de53bb93dd745a905f8c59e17fcdcf3b9f6730278b6e817ee23d1ca11ad4880d",
+      "complete_body_in_translation_units": [
+        "command_prefix.c"
+      ]
+    }
+  ],
+  "scope": [
+    "Five isolated native command-boundary witnesses: Coat, Coat return with admitted same-side FollowMe, Snatch, and both-pressure Coat/Snatch. Not a complete natural prior turn, script VM, renderer or complete battle.",
+    "Initial four conscious battlers, admitted obedience flag, native setup turn action number0 and caller action number1. Setup original attackcanceler, tryset, attackstring and ppreduce execute. The host explicitly initializes the next action-local attacker/target/slot/current/chosen/canceller/marker fields; the complete intervening moveend and queued-action scheduler do not execute.",
+    "Native Metronome metadata targetDEPENDS is admitted as target1 before chooser. Real Cmd_metronome and GetMoveTarget execute with original LCG; seed318 chooses ThunderWave and seed266 SwordsDance. The complete called canceller selects native interception scripts; no accuracy/status application/damage executed.",
+    "The host invokes the original interception commands in source script order, omitting pause/text/animation commands. BattleScriptPush/Pop/return are real original bodies. No assembled full script VM execution is claimed.",
+    "Coat return FollowMe is an explicit admitted state at target-return command, not proof of a natural preceding FollowMe action.",
+    "Full original PressurePPLose now executes, including nonlink original controller PP emission when caller has Pressure; setup pp-ignore and caller called-target PP come from native original commands. Original Snatch basePP10 and MagicCoat15 are retained.",
+    "T2_READ_PTR in newly added Cmd_orword uses a single explicit host virtual address0x1001 resolving gHitMarker. Native byte reads, OR, and PC increment remain original. Failure-pointer reads use inherited host sentinel. This is not GBA address/layout/heap equivalence.",
+    "Full original ChangeStatBuffs and Cmd_statbuffchange execute only positive SwordsDance +2 branch with native baseline stage6; negative Protect helper is an aborting out-of-scope host leaf, not a recreated stat engine.",
+    "Semantic witness structs are not GBA memory layouts. Visual/controller response latency and complete ability dispatcher are not modeled. Existing inherited full source functions unrelated to these witnesses may be compiled but are not claimed to have run.",
+    "Goldens are stdout from this C translation unit; reproducibility only checks their byte identity and source hashes. No Rust runtime or second hand-authored rules model supplies expected values."
+  ],
+  "trace": {
+    "file": "trace.jsonl",
+    "rows": 37,
+    "sha256": "8c1f508cc6f207523d8bc6e506585b4f3129615788304c948f37ae2d3b073c04"
+  }
+}

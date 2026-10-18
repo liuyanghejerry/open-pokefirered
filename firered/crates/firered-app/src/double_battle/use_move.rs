@@ -7,7 +7,136 @@ pub(super) struct PreparedMove {
     pub target: Option<(Side, usize)>,
 }
 
+/// Current/Chosen and the original physical PP position survive a script
+/// call. History is committed by moveend, including after a live controller.
+pub(super) struct MoveEnd {
+    deferred: bool,
+    owner: (Side, usize),
+    printed: bool,
+    obeyed: bool,
+    failed: bool,
+}
+
 impl DoubleBattle {
+    pub(super) fn begin_native_move(&mut self, dex: &Pokedex, action: &Action) {
+        self.current_move = Some(action.move_name.clone());
+        self.native_move_end = Some(MoveEnd {
+            deferred: action.move_name == "NATURE_POWER"
+                || dex.move_(&action.move_name).is_some_and(|mv| {
+                    matches!(
+                        move_effect(mv),
+                        MoveEffect::Metronome | MoveEffect::BatonPass
+                    )
+                }),
+            owner: (action.side, action.slot),
+            printed: false,
+            obeyed: false,
+            failed: false,
+        });
+    }
+
+    pub(super) fn observe_native_action(&mut self, action: &Action) {
+        self.current_move = Some(action.move_name.clone());
+        if let Some(end) = &mut self.native_move_end {
+            end.owner = (action.side, action.slot);
+            // A disobedient replacement can become Nature Power after
+            // begin_native_move. Defer its parent history before it prints
+            // or writes LastMoves, just as for a selected calling move.
+            if action.move_name == "NATURE_POWER" {
+                end.deferred = true;
+            }
+        }
+    }
+
+    pub(super) fn native_attack_string(&mut self) -> bool {
+        let Some(end) = &mut self.native_move_end else {
+            return false;
+        };
+        end.printed = true;
+        end.deferred
+    }
+
+    pub(super) fn record_last_move(&mut self, action: &Action, name: Option<String>) {
+        if !self
+            .native_move_end
+            .as_ref()
+            .is_some_and(|end| end.deferred)
+        {
+            self.battler_mut(action.side, action.slot).last_move = name;
+        }
+    }
+
+    pub(super) fn native_canceller_obeyed(&mut self) {
+        if let Some(end) = &mut self.native_move_end {
+            end.obeyed = self.current_move_obeyed;
+        }
+    }
+
+    pub(super) fn native_move_failed(&mut self, failed: bool) {
+        if let Some(end) = &mut self.native_move_end {
+            end.failed = failed;
+        }
+    }
+
+    pub(super) fn finish_native_move(&mut self) {
+        let Some(end) = self.native_move_end.take() else {
+            return;
+        };
+        let chosen = self.current_chosen_move.clone();
+        let resulting = self.current_move.clone();
+        // originallyUsedMove is Chosen, including when Current was changed
+        // by Metronome or cleared by SwitchInClearSetData.
+        let originally_baton = chosen
+            .as_deref()
+            .and_then(|name| self.catalog.move_(name))
+            .is_some_and(|mv| move_effect(mv) == MoveEffect::BatonPass);
+        if end.deferred {
+            let obeyed = end.obeyed;
+            let b = self.battler_mut(end.owner.0, end.owner.1);
+            if end.printed {
+                b.last_printed_move = chosen.clone();
+            }
+            if !originally_baton {
+                b.last_move = if obeyed { chosen.clone() } else { None };
+                b.last_resulting_move = if obeyed { resulting } else { None };
+            }
+            if let Some(chosen) = chosen {
+                self.record_choice_moveend(end.owner.0, end.owner.1, &chosen, obeyed, end.failed);
+            }
+        } else {
+            let b = self.battler_mut(end.owner.0, end.owner.1);
+            if end.printed && b.last_move == chosen {
+                b.last_resulting_move = resulting;
+            }
+        }
+    }
+
+    /// Cmd_metronome / Cmd_callterrainattack set only Current and run
+    /// GetMoveTarget once. Each
+    /// enters a new script with the original completed mobility tracker,
+    /// not the NO_PP/ALLOW_NO_PP channel used by Coat/Snatch replays.
+    pub(super) fn execute_called_move(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        caller: &Action,
+        called: String,
+    ) {
+        if let Some(end) = &mut self.native_move_end {
+            end.deferred = true;
+        }
+        let mut action = caller.clone();
+        action.move_name = called;
+        let target = dex
+            .move_(&action.move_name)
+            .and_then(|mv| self.native_get_move_target(&action, mv));
+        if let Some((side, slot)) = target {
+            action.target_side = side;
+            action.target = slot;
+        }
+        self.execute_action_resolved(dex, chart, &action, false, true, target);
+    }
+
     /// Read live DisableStruct/moves only when this stored action actually
     /// executes. The frozen action, priority and turn order are never edited.
     pub(super) fn prepare_use_move(

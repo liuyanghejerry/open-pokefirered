@@ -1,0 +1,80 @@
+[
+  {
+    "label": "BattleScript_EffectMetronome",
+    "start_line": 1143,
+    "sha256": "1d2f3ce611b4b01b66910bfa30c0dc044115096bd1f1a10d6aa58e1168b50bf4",
+    "source": "BattleScript_EffectMetronome::\n\tattackcanceler\n\tattackstring\n\tpause B_WAIT_TIME_SHORT\n\tattackanimation\n\twaitanimation\n\tsetbyte sB_ANIM_TURN, 0\n\tsetbyte sB_ANIM_TARGETS_HIT, 0\n\tmetronome\n\n"
+  },
+  {
+    "label": "BattleScript_EffectMeanLook",
+    "start_line": 1440,
+    "sha256": "2fcae64ff9661089239546956a83e15e131f513d63950928bba8522d29f8154e",
+    "source": "BattleScript_EffectMeanLook::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\taccuracycheck BattleScript_ButItFailed, NO_ACC_CALC\n\tjumpifstatus2 BS_TARGET, STATUS2_ESCAPE_PREVENTION, BattleScript_ButItFailed\n\tjumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_ButItFailed\n\tattackanimation\n\twaitanimation\n\tsetmoveeffect MOVE_EFFECT_PREVENT_ESCAPE\n\tseteffectprimary\n\tprintstring STRINGID_TARGETCANTESCAPENOW\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n"
+  },
+  {
+    "label": "BattleScript_EffectMorningSun",
+    "start_line": 1726,
+    "sha256": "711b03096fb0c47c929b6f923cf5dcee067ac2db0e75343c4df5197a38b9f127",
+    "source": "BattleScript_EffectMorningSun::\n"
+  },
+  {
+    "label": "BattleScript_EffectSynthesis",
+    "start_line": 1727,
+    "sha256": "aa0393a4dcd3f5a78f7a433c9e3cae59aed959fa49e222c4f5a62630fec68890",
+    "source": "BattleScript_EffectSynthesis::\n"
+  },
+  {
+    "label": "BattleScript_EffectMoonlight",
+    "start_line": 1728,
+    "sha256": "efb548a36ac321d150391cd3c6997eb76ba1715a27973c18e0269570d7322ce8",
+    "source": "BattleScript_EffectMoonlight::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\trecoverbasedonsunlight BattleScript_AlreadyAtFullHp\n\tgoto BattleScript_PresentHealTarget\n\n"
+  },
+  {
+    "label": "BattleScript_EffectRest",
+    "start_line": 735,
+    "sha256": "abf0b4165cfc8e628ee3cfbbd39e0d52cb8228b1b6acb82a00ad1122ab33f0e6",
+    "source": "BattleScript_EffectRest::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tjumpifstatus BS_ATTACKER, STATUS1_SLEEP, BattleScript_RestIsAlreadyAsleep\n\tjumpifcantmakeasleep BattleScript_RestCantSleep\n\ttrysetrest BattleScript_AlreadyAtFullHp\n\tpause B_WAIT_TIME_SHORT\n\tprintfromtable gRestUsedStringIds\n\twaitmessage B_WAIT_TIME_LONG\n\tupdatestatusicon BS_ATTACKER\n\twaitstate\n\tgoto BattleScript_PresentHealTarget\n\n"
+  },
+  {
+    "label": "BattleScript_EffectSwallow",
+    "start_line": 2115,
+    "sha256": "2dda17c65c9e549b4852eca88462259f663ce9b3b35a81566d4cbea6ce97a333",
+    "source": "BattleScript_EffectSwallow::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tstockpiletohpheal BattleScript_SwallowFail\n\tgoto BattleScript_PresentHealTarget\n\n"
+  },
+  {
+    "label": "BattleScript_EffectStockpile",
+    "start_line": 2079,
+    "sha256": "93cd799333dbb3b3397e3ca7e5a025cda3d02e23474b0c9437a0c81a952c4f1e",
+    "source": "BattleScript_EffectStockpile::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\tstockpile\n\tattackanimation\n\twaitanimation\n\tprintfromtable gStockpileUsedStringIds\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n"
+  },
+  {
+    "label": "BattleScript_EffectHealBell",
+    "start_line": 1357,
+    "sha256": "6e6eb146465fdf28bc23c5ebe3bb3efab30f16d317f6b10df0bcd5df80a79122",
+    "source": "BattleScript_EffectHealBell::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\thealpartystatus\n\twaitstate\n\tattackanimation\n\twaitanimation\n\tprintfromtable gPartyStatusHealStringIds\n\twaitmessage B_WAIT_TIME_LONG\n\tjumpifnotmove MOVE_HEAL_BELL, BattleScript_PartyHealEnd\n\tjumpifbyte CMP_NO_COMMON_BITS, cMULTISTRING_CHOOSER, B_MSG_BELL_SOUNDPROOF_ATTACKER, BattleScript_CheckHealBellMon2Unaffected\n\tprintstring STRINGID_PKMNSXBLOCKSY\n\twaitmessage B_WAIT_TIME_LONG\n"
+  },
+  {
+    "label": "BattleScript_EffectWish",
+    "start_line": 2353,
+    "sha256": "d4632a1dc31888c071115b6a0ed6ecac35aa34eb915c1ff6944d0fe5b2051875",
+    "source": "BattleScript_EffectWish::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\ttrywish 0, BattleScript_ButItFailed\n\tattackanimation\n\twaitanimation\n\tgoto BattleScript_MoveEnd\n\n"
+  },
+  {
+    "label": "BattleScript_EffectIngrain",
+    "start_line": 2372,
+    "sha256": "e69dfe5ead447a7405c8ffce277a71f284ce23320ca59384ef756c1ebda04ff0",
+    "source": "BattleScript_EffectIngrain::\n\tattackcanceler\n\tattackstring\n\tppreduce\n\ttrysetroots BattleScript_ButItFailed\n\tattackanimation\n\twaitanimation\n\tprintstring STRINGID_PKMNPLANTEDROOTS\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n"
+  },
+  {
+    "label": "BattleScript_AlreadyAtFullHp",
+    "start_line": 2038,
+    "sha256": "8d602ebfef28e8301917aac46c02b2e8e11d5b938f6c3d84131907a7519f5743",
+    "source": "BattleScript_AlreadyAtFullHp::\n\tpause B_WAIT_TIME_SHORT\n\tprintstring STRINGID_PKMNHPFULL\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n"
+  },
+  {
+    "label": "BattleScript_ButItFailed",
+    "start_line": 2054,
+    "sha256": "4eabfd2623f22029fdd1d5937b454497f14b546e15b1854155be1a57217d5ee9",
+    "source": "BattleScript_ButItFailed::\n\tpause B_WAIT_TIME_SHORT\n\torbyte gMoveResultFlags, MOVE_RESULT_FAILED\n\tresultmessage\n\twaitmessage B_WAIT_TIME_LONG\n\tgoto BattleScript_MoveEnd\n\n"
+  }
+]

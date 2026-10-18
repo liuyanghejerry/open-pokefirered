@@ -1,0 +1,19 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": [
+    "AnimGreenStar",
+    "AnimGreenStar_Step1",
+    "AnimGreenStar_Step2",
+    "AnimGreenStar_Callback",
+    "Random"
+  ],
+  "source": "src/battle_anim_effects_3.c:2405-2492; src/random.c:9-13",
+  "sha256": "0feaca16cff33631194d5207b8cc11538ede6db6a4019aaadd7279c2b8d1709b",
+  "host_leaves": [
+    "coordinate leaves fixed(120,80), no pixel/OAM oracle claim",
+    "CreateSprite selects first free native-order slot; no callback init until native AnimateSprites traversal",
+    "StartSpriteAnim only records variant; no sprite image/affine table execution claimed",
+    "all four original init/parent/child callbacks execute verbatim in ascending live sprite ID order",
+    "frame0 is after original parent init; frames1..38 are callback passes; no original main-loop/VM timing claim"
+  ]
+}
