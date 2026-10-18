@@ -4214,6 +4214,8 @@ pub struct MoveAnim<'a> {
     /// script passes 0 (battle_anim_ground.c:560-563).  The battle fills it in
     /// with the move's table entry (M877).
     pub move_power: u8,
+    /// gAnimMoveDmg decoded by the actual move-animation controller.
+    pub move_damage: i32,
     /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
     bg_fade: Option<BgFade>,
 
@@ -4273,6 +4275,9 @@ pub struct MoveAnim<'a> {
     /// in place), so only the callbacks' deaths are deferred — see
     /// [`MoveAnim::gate_view`].
     deferred_deaths: GateCounters,
+    /// A native Main CB1 script callback and its following CB2 tail share
+    /// one animation frame. Legacy tick never opens this split callback.
+    native_frame_open: bool,
     /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
     /// the frame each player's current cue runs out of *sequence*. The port
     /// reads a cue's own pattern off the rendered SE table
@@ -4589,6 +4594,7 @@ impl<'a> MoveAnim<'a> {
             species: [String::new(), String::new()],
             double_participants: None,
             move_power: 0,
+            move_damage: 0,
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),
@@ -4618,6 +4624,7 @@ impl<'a> MoveAnim<'a> {
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
             deferred_deaths: GateCounters::default(),
+            native_frame_open: false,
             se_until: [0, 0],
             se_wait: 0,
             mon_bg_task: [false, false],
@@ -5193,11 +5200,68 @@ impl<'a> MoveAnim<'a> {
         active
     }
 
-    pub fn tick(&mut self) -> bool {
-        if !self.active {
-            return false;
+    /// Actual Player/OpponentDoMoveAnimation state2 in CB1: advance the
+    /// animation script only. LaunchBattleAnimation itself never invokes it.
+    /// Call native_main_cb2_shared afterwards even when this returns false;
+    /// script inactivity does not skip that cycle's sprite/task callbacks.
+    pub(crate) fn native_main_callback_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        assert!(!self.native_frame_open,"native CB1 needs its preceding CB2 tail");
+        if !self.active {return false;}
+        self.frame+=1;self.native_frame_open=true;
+        // Unlike legacy tick, no current-CB2 deaths need to be hidden: CB1
+        // genuinely precedes them, and must see the preceding CB2's deaths.
+        self.deferred_deaths=GateCounters::default();
+        self.shared_callback(rng,Self::tick_script_callback);
+        self.active
+    }
+
+    /// The same native frame's AnimateSprites/visual-task tail. Newly created
+    /// Main sprites get their first callback here, after their CB1 initializer.
+    /// A stage1 Launch without a script callback still has this CB2 phase.
+    pub(crate) fn native_main_cb2_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        if !self.native_frame_open {
+            if !self.active {return false;}
+            self.frame+=1;
         }
-        self.frame += 1;
+        self.shared_callback(rng,Self::tick_visual_callbacks);
+        self.native_frame_open=false;
+        self.active
+    }
+
+    /// InitAndLaunchSpecialAnimation creates a priority10 callback task.
+    /// AnimateSprites and the substitute swap's priority2 visual task run
+    /// before that script task in CB2. Their deaths are visible immediately
+    /// to this callback; the legacy Main-CB1 counter shadow must not apply.
+    pub(crate) fn native_special_cb2_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        assert!(!self.native_frame_open,"a Main CB1 must finish its own CB2 tail");
+        if !self.active {return false;}
+        self.frame+=1;
+        self.shared_callback(rng,Self::tick_visual_callbacks);
+        self.deferred_deaths=GateCounters::default();
+        self.shared_callback(rng,Self::tick_script_callback);
+        self.active
+    }
+
+    /// Rejoin the shared Random at each actual callback boundary, allowing
+    /// another native owner to draw between CB1 and CB2 without rewinding it.
+    fn shared_callback(&mut self,rng:&mut firered_data::EncounterRng,callback:fn(&mut Self)) {
+        self.rng=rng.state();let before=self.rng_calls;
+        callback(self);
+        for _ in before..self.rng_calls {rng.next(65536);}
+        debug_assert_eq!(self.rng,rng.state(),"native animation callback Random ownership");
+    }
+
+    pub fn tick(&mut self) -> bool {
+        if !self.active {return false;}
+        self.frame+=1;
+        // Preserve the established combined display-tick contract for all
+        // existing callers. Only the explicit native API changes phase order.
+        self.tick_visual_callbacks();
+        self.tick_script_callback();
+        self.active
+    }
+
+    fn tick_visual_callbacks(&mut self) {
         // AnimateSprites decrements the cloned sprites before BuildOamBuffer
         // and RunTasks. Task-created copies first appear on the next frame.
         if let Some(view)=self.minimize.as_mut() {view.children();}
@@ -5270,6 +5334,9 @@ impl<'a> MoveAnim<'a> {
             }
         }
 
+    }
+
+    fn tick_script_callback(&mut self) {
         match self.callback {
             Callback::WaitFrames => {
                 // WaitAnimFrameCount: decrement-then-test; the decomp only
@@ -5293,7 +5360,6 @@ impl<'a> MoveAnim<'a> {
                 }
             }
         }
-        self.active
     }
 
     fn tick_tasks(&mut self) {
@@ -8512,6 +8578,69 @@ mod tests {
         let text =
             format!(r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{labels_json}}}"#);
         serde_json::from_str(&text).expect("test db")
+    }
+
+    #[test]
+    fn native_main_script_and_cb2_share_one_frame_and_new_sprites_step_in_that_cb2() {
+        let d=db(r#"{"E":[["createsprite","gGreenStarSpriteTemplate",0,2,30,640],["waitforvisualfinish"],["end"]]}"#);
+        let rows:Vec<serde_json::Value>=include_str!("../../../assets/recreation-battle-pp/native-action-followups-002/single-green-star-lifecycle/trace.jsonl")
+            .lines().map(|l|serde_json::from_str(l).unwrap()).collect();
+        let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        let mut rng=firered_data::EncounterRng::from_native_state(41);
+        // Original state1 launches but does not invoke RunAnimScriptCommand.
+        a.native_main_cb2_shared(&mut rng);
+        assert_eq!((a.frame,a.sprites().len(),rng.calls()),(1,0,0));
+        assert!(a.native_main_callback_shared(&mut rng));
+        assert_eq!((a.frame,a.sprites().len(),rng.calls()),(2,3,1));
+        let SpriteMachine::GreenStar {group,..}=&a.sprites()[0].machine else {panic!("original parent");};
+        assert_eq!(group.lock().unwrap().parts[0].left,30,"CB1 runs the original initializer, not Step1");
+        a.native_main_cb2_shared(&mut rng);
+        assert_eq!(a.frame,2,"one CB1/CB2 pair is one frame");
+        for (part,sp) in a.sprites().iter().enumerate() {
+            let c=&rows[1]["sprites"][part];
+            let SpriteMachine::GreenStar {group,..}=&sp.machine else {panic!("original child");};
+            let state=group.lock().unwrap();let p=state.parts[part];
+            assert_eq!((p.left,p.frac,p.y2),(c[4].as_i64().unwrap() as i16,c[5].as_i64().unwrap() as i16,c[3].as_i64().unwrap() as i16));
+        }
+    }
+
+    #[test]
+    fn native_main_and_special_callbacks_observe_their_actual_counter_phase() {
+        let d=db(r#"{"E":[["createsprite","gGreenStarSpriteTemplate",0,2,30,640],["waitforvisualfinish"],["end"]]}"#);
+        let mut main=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        let mut main_rng=firered_data::EncounterRng::from_native_state(41);
+        main.native_main_callback_shared(&mut main_rng);
+        for callback in 1..=38 {
+            main.native_main_cb2_shared(&mut main_rng);
+            if callback<38 {main.native_main_callback_shared(&mut main_rng);}
+        }
+        assert!(main.sprites().is_empty(),"original parent joins on callback38");
+        assert_eq!(main.gate_view().counted_sprites,1,"the legacy shadow is still an internal visual-tail tally");
+        main.native_main_callback_shared(&mut main_rng);
+        assert_eq!(main.gate_view().counted_sprites,0,"next CB1 reads the real prior CB2 counter");
+        main.native_main_cb2_shared(&mut main_rng);
+
+        let mut special=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        let mut rng=firered_data::EncounterRng::from_native_state(41);
+        special.native_special_cb2_shared(&mut rng); // task creates its sprites after AnimateSprites
+        for _ in 1..=38 {special.native_special_cb2_shared(&mut rng);}
+        assert!(special.sprites().is_empty());
+        assert_eq!(special.gate_view().counted_sprites,0,"Special's task sees deaths from this CB2, without a Main-CB1 shadow");
+    }
+
+    #[test]
+    fn native_split_callbacks_rejoin_random_between_script_and_visual_owners() {
+        let d=db(r#"{"E":[["createsprite","gWishStarSpriteTemplate",0,40],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        let mut rng=firered_data::EncounterRng::from_native_state(1);
+        a.native_main_callback_shared(&mut rng);a.native_main_cb2_shared(&mut rng);
+        assert_eq!(rng.calls(),0);
+        a.native_main_callback_shared(&mut rng);
+        rng.next(65536); // another real owner between CB1 and CB2
+        let mut expected=rng.clone();expected.next(65536);expected.next(65536);
+        a.native_main_cb2_shared(&mut rng);
+        assert_eq!((rng.state(),rng.calls()),(expected.state(),expected.calls()));
+        assert!(a.sprites().iter().any(|s|s.template=="gMiniTwinklingStarSpriteTemplate"));
     }
 
     #[test]

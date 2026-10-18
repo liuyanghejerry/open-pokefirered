@@ -380,16 +380,35 @@ fn selected_recover_pays_once_before_success_or_full_hp_failure_with_self_target
         if pressure!=0 {mon_mut(&mut b,if pressure==1 {healer}else {!healer}).ability=Some("PRESSURE".into());}
         b.party[0]=b.player.clone();
         let rng=(b.rng.state(),b.rng.calls());
-        if live {prior_turn(&mut b,&d,&c,&[(!healer,"SPLASH"),(healer,"RECOVER")]);}
-        else {
+        let animated=if live {
+            // Observe the actual native healing VM. Its Arm step is an
+            // intention; a successful live heal no longer leaves Step::Attack.
+            b.clear_turn_flags();b.last_player_first=!healer;
+            b.turn_player_move=Some(if healer {"RECOVER"}else {"SPLASH"}.into());
+            b.turn_enemy_move=Some(if healer {"SPLASH"}else {"RECOVER"}.into());
+            b.play_steps(vec![
+                Step::ExecuteSingleAction {player:!healer,move_name:"SPLASH".into(),rebound:false,selection:None},
+                Step::ExecuteSingleAction {player:healer,move_name:"RECOVER".into(),rebound:false,selection:None},
+                Step::FinishSingleTurn,
+            ]);
+            let mut input=InputState::new();let mut animated=false;let mut returned=false;
+            for frame in 0..8000 {
+                animated|=b.move_anim.is_some()&&b.move_heal_projection().is_some_and(|p|p["actor"]==healer&&p["move"]=="RECOVER"&&p["movie"]=="Main");
+                if matches!(b.phase,BattlePhase::Menu) {returned=true;break;}
+                input.begin_frame();if frame%2==0 {input.press(GbButton::A);}else {input.release(GbButton::A);}
+                b.update(&d,&c,&input);
+            }
+            assert!(returned,"actual Recover turn must complete");animated
+        }else {
             let mut steps=Vec::new();strike_inner(&mut b,&d,&c,&mut steps,healer,"RECOVER".into(),false);
             b.script=steps;
-        }
+            b.script.iter().any(|s|matches!(s,Step::Attack {attacker_is_player,move_name,..} if *attacker_is_player==healer&&move_name=="RECOVER"))
+        };
         assert_eq!(mon(&b,healer).hp,if full {1000}else {600});
         assert_eq!(mon(&b,healer).moves[0].1,initial_pp-1,"one native PP bill, healer={healer}, full={full}, pressure={pressure}, live={live}");
         if healer {assert_eq!(b.party[0].moves[0].1,initial_pp-1);}
         assert_eq!((b.rng.state(),b.rng.calls()),rng,"self-target Recover never draws accuracy or target RNG");
-        assert_eq!(b.script.iter().any(|s|matches!(s,Step::Attack {attacker_is_player,move_name,..} if *attacker_is_player==healer&&move_name=="RECOVER")),!full,
+        assert_eq!(animated,!full,
             "the full-HP failure pays PP but does not start the healing animation");
     }}}}}
 }
