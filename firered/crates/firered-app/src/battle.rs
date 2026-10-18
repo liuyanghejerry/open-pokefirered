@@ -5304,8 +5304,8 @@ impl Battle {
     /// `WEATHER_HAS_EFFECT` (include/battle_util.h:49): CLOUD_NINE / AIR_LOCK
     /// on *either* side of the field switches every weather effect off.
     fn weather_has_effect(&self) -> bool {
-        !abilities::suppresses_weather(self.player.ability.as_deref())
-            && !abilities::suppresses_weather(self.enemy.ability.as_deref())
+        !(self.player.hp!=0&&abilities::suppresses_weather(self.player.ability.as_deref()))
+            && !(self.enemy.hp!=0&&abilities::suppresses_weather(self.enemy.ability.as_deref()))
     }
 
     /// The weather as the *effects* read it: zeroed while a suppressive
@@ -18614,6 +18614,10 @@ mod interception_moveend_native_tests;
 #[cfg(test)]
 #[path = "battle/encore_execution_tests.rs"]
 mod encore_execution_native_tests;
+
+#[cfg(test)]
+#[path = "battle/healing_prefix_tests.rs"]
+mod healing_prefix_native_tests;
 
 impl BattleBag {
     pub fn new() -> Self {
@@ -32259,7 +32263,8 @@ mod tests {
         assert!(flinches > 0, "30% flinch over 60 seeds ({flinches})");
     }
 
-    /// REST (Gen3): full heal and a two-turn self-sleep.
+    /// Cmd_trysetrest writes Sleep(3): two later action gates are blocked
+    /// (3->2, 2->1); the following 1->0 gate wakes the user and permits action.
     #[test]
     fn rest_heals_and_sleeps() {
         let d = dex();
@@ -32270,7 +32275,7 @@ mod tests {
         b.player.hp = 10;
         let steps = b.plan_turn(&d, &c, "REST");
         assert_eq!(b.player.hp, b.player.max_hp, "full heal");
-        assert_eq!(b.player_status, StatusCondition::Sleep(2), "two-turn sleep");
+        assert_eq!(b.player_status, StatusCondition::Sleep(3), "native Rest setup; no following action gate has consumed a sleep tick");
         assert!(
             steps
                 .iter()
@@ -37207,11 +37212,11 @@ mod tests {
         b.player.speed = 200;
         b.enemy.moves = vec![("REST".into(), 10)];
         // Same turn: arm, then the foe's REST is snatched — the SNATCHER
-        // gains the REST effect (full heal + sleep 2), the owner nothing.
+        // gains the REST effect (full heal + native Sleep3), the owner nothing.
         let steps = b.plan_turn(&d, &c, "SNATCH");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX SNATCHED PIDGEY's move!")), "snatched");
         assert_eq!(b.player.hp, b.player.max_hp, "snatcher gained the REST heal");
-        assert!(matches!(b.player_status, StatusCondition::Sleep(2)), "snatcher fell asleep for 2 turns");
+        assert!(matches!(b.player_status, StatusCondition::Sleep(3)), "native setup is 3; the snatcher's next action gate consumes the first tick");
         assert_eq!(b.enemy.hp, 500, "REST owner got nothing");
         // The flag clears next turn; an un-snatchable GROWL lands.
         b.enemy.moves = vec![("GROWL".into(), 30)];
@@ -43373,8 +43378,8 @@ mod tests {
         assert!(saw, "swagger hits within seeds");
     }
 
-    /// Weather heals: MOONLIGHT heals 2/3 under rain, 1/4 under sun and
-    /// 1/2 otherwise.
+    /// All three sunlight heals share recoverbasedonsunlight (:8478):
+    /// clear=maxHP/2, sun=20*maxHP/30, other effective weather=maxHP/4.
     #[test]
     fn moonlight_weather_scaling() {
         let d = dex();
@@ -43387,14 +43392,14 @@ mod tests {
             b.weather_turns = 5;
             b.player.hp = 10;
             b.plan_turn(&d, &c, "MOONLIGHT");
-            (b.player.hp - 10, b.player.max_hp / 10)
+            (b.player.hp - 10, b.player.max_hp)
         };
-        let (rain, _) = run(1);
-        let (sun, _) = run(2);
-        let (none, _) = run(0);
-        assert!(rain >= none, "rain is best ({} vs {})", rain, none);
-        assert!(none > sun, "sun is worst ({} vs {})", none, sun);
-        assert!(rain <= (2 * 5000 / 3 + 2), "capped-ish");
+        let (rain, rain_max) = run(1);
+        let (sun, sun_max) = run(2);
+        let (none, none_max) = run(0);
+        assert_eq!(none, none_max / 2, "original clear-weather integer recovery");
+        assert_eq!(sun, (20 * u32::from(sun_max) / 30) as u16, "original sun integer recovery");
+        assert_eq!(rain, rain_max / 4, "original rain integer recovery");
     }
 
     /// SOLAR_BEAM: instant damage in sunlight; otherwise one charge turn
@@ -51831,9 +51836,11 @@ fn dispatch_effect(
         else { b.enemy_protect_uses = 0; }
     }
 
-    // Weather heals (MOONLIGHT/MORNING_SUN/SYNTHESIS): 2/3 max in
-    // favourable weather, 1/4 in unfavourable, 1/2 otherwise.
+    // The three sunlight heals share one native script (:1726-1733):
+    // attackcanceler -> attackstring -> ppreduce -> recoverbasedonsunlight.
     if matches!(move_effect(&mv), MoveEffect::WeatherHeal) {
+        if !followup {context.pp(b,&mv,false);}
+        context.target=usize::from(!attacker_is_player);
         let (hp, max_hp) = if attacker_is_player {
             (b.player.hp, b.player.max_hp)
         } else {
@@ -51850,11 +51857,24 @@ fn dispatch_effect(
             steps.push(full_hp_line(b, attacker_is_player));
             return;
         }
-        let frac = match (b.eff_weather(), mv.name.as_str()) {
-            (2, "MORNING_SUN") | (2, "SYNTHESIS") | (1, "MOONLIGHT") => max_hp * 2 / 3,
-            (1, "MORNING_SUN") | (1, "SYNTHESIS") | (2, "MOONLIGHT") => max_hp / 4,
-            _ => max_hp / 2,
-        };
+        if b.weather!=0 {
+            // WEATHER_HAS_EFFECT short-circuits at weather0/full HP. Each
+            // CHECK_ON_FIELD first sets LastUsedAbility from battler0,
+            // then replaces it only upon an alive matching field ability.
+            let alive_has=|name:&str| (b.player.hp!=0&&b.player.ability.as_deref()==Some(name))
+                ||(b.enemy.hp!=0&&b.enemy.ability.as_deref()==Some(name));
+            context.last_used_ability=if alive_has("CLOUD_NINE") {native_action::ability_id(Some("CLOUD_NINE"))}
+                else if alive_has("AIR_LOCK") {native_action::ability_id(Some("AIR_LOCK"))}
+                else {native_action::ability_id(b.player.ability.as_deref())};
+            b.native_last_used_ability=context.last_used_ability;
+        }
+        // Original C promotes maxHP before multiplication. Moonlight has
+        // exactly the same weather rules, including sandstorm and hail.
+        let frac = match b.eff_weather() {
+            0 => max_hp/2,
+            2 => (20*u32::from(max_hp)/30) as u16,
+            _ => max_hp/4,
+        }.max(1);
         let healed = frac.min(max_hp.saturating_sub(hp));
         if attacker_is_player {
             b.player.hp = hp + healed;
@@ -51944,6 +51964,7 @@ fn dispatch_effect(
     // B_MSG_WEATHER_FAILED ("But it failed!", gWeatherMoveStringIds)
     // otherwise, leaving the timer untouched.
     if let MoveEffect::SetWeather(w) = move_effect(&mv) {
+        if !followup {context.pp(b,&mv,false);}
         push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
             dyn_power: None,
         });
@@ -51969,6 +51990,7 @@ fn dispatch_effect(
     // (and NIGHTMARE). HEAL BELL skips SOUNDPROOF members (active and
     // bench alike, :8008-8026); AROMATHERAPY cures everyone.
     if matches!(move_effect(&mv), MoveEffect::HealBell) {
+        if !followup {context.pp(b,&mv,false);}
         let aroma = mv_name == "AROMATHERAPY";
         let blocked_by = |ability: Option<&str>| !aroma && ability == Some("SOUNDPROOF");
         let mut blocked_line = None;
@@ -53119,6 +53141,7 @@ fn dispatch_effect(
     }
     // STOCKPILE: bank a charge (max 3).
     if matches!(move_effect(&mv), MoveEffect::Stockpile) {
+        if !followup {context.pp(b,&mv,false);}
         let count = if attacker_is_player { &mut b.player_stockpile } else { &mut b.enemy_stockpile };
         push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
             dyn_power: None,
@@ -53134,6 +53157,7 @@ fn dispatch_effect(
     // SWALLOW: heal max/(1 << (3-count)); fails with no stock or
     // at full HP (decomp also resets the counter).
     if matches!(move_effect(&mv), MoveEffect::Swallow) {
+        if !followup {context.pp(b,&mv,false);}
         let count = if attacker_is_player { &mut b.player_stockpile } else { &mut b.enemy_stockpile };
         let (hp, max_hp) = if attacker_is_player {
             (&mut b.player.hp, b.player.max_hp)
@@ -53160,7 +53184,7 @@ fn dispatch_effect(
             }
         } else {
             let heal = (max_hp / (1 << (3 - *count))).max(1);
-            *hp = (*hp + heal).min(max_hp);
+            *hp += heal.min(max_hp.saturating_sub(*hp));
             *count = 0;
             push_attack!(b, steps, Step::Attack {
                 attacker_is_player,
@@ -53571,8 +53595,37 @@ fn dispatch_effect(
         }
         return;
     }
-    // EFFECT_REST: full heal + sleep two turns (Gen3 Rest).
+    // BattleScript_EffectRest (:735-759) pays PP, then tests existing
+    // sleep, Uproar/ability eligibility and finally full HP. trysetrest
+    // writes three sleep ticks; the following action gates consume them.
     if matches!(move_effect(&mv), MoveEffect::Rest) {
+        if !followup {context.pp(b,&mv,false);}
+        context.target=usize::from(!attacker_is_player);
+        let actor=if attacker_is_player {b.player.display_name().to_string()}else {b.foe_name()};
+        if matches!(if attacker_is_player {b.player_status}else {b.enemy_status},StatusCondition::Sleep(_)) {
+            steps.extend(context.attack_string(b));
+            // battle_message.c:86, sText_PkmnAlreadyAsleep2.
+            steps.push(Step::ShowText(format!("{actor} is\nalready asleep!")));
+            return;
+        }
+        let ability=if attacker_is_player {b.player.ability.as_deref()}else {b.enemy.ability.as_deref()};
+        if ability!=Some("SOUNDPROOF")&&(b.player_uproar!=0||b.enemy_uproar!=0) {
+            steps.extend(context.attack_string(b));
+            let first_uproar_is_player=b.player_uproar!=0;
+            // gUproarAwakeStringIds: battle_message.c:172-174.
+            steps.push(Step::ShowText(if first_uproar_is_player==attacker_is_player {
+                format!("But {actor} can't\nsleep in an UPROAR!")
+            } else {format!("But the UPROAR kept\n{actor} awake!")}));
+            return;
+        }
+        if matches!(ability,Some("INSOMNIA"|"VITAL_SPIRIT")) {
+            context.last_used_ability=native_action::ability_id(ability);
+            b.native_last_used_ability=context.last_used_ability;
+            let label=ability.unwrap().replace('_'," ");
+            steps.extend(context.attack_string(b));
+            steps.push(Step::ShowText(format!("{actor} stayed awake\nusing its {label}!")));
+            return;
+        }
         let (hp, max_hp) = if attacker_is_player {
             (b.player.hp, b.player.max_hp)
         } else {
@@ -53590,10 +53643,10 @@ fn dispatch_effect(
         }
         if attacker_is_player {
             b.player.hp = b.player.max_hp;
-            b.player_status = StatusCondition::Sleep(2);
+            b.player_status = StatusCondition::Sleep(3);
         } else {
             b.enemy.hp = b.enemy.max_hp;
-            b.enemy_status = StatusCondition::Sleep(2);
+            b.enemy_status = StatusCondition::Sleep(3);
         }
         push_attack!(b, steps, Step::Attack {
             attacker_is_player,

@@ -3,11 +3,13 @@
 > 这一页是**汇总**：全局进度、当前的门控数字、剩余的活。逐片的细节在
 > `docs/PROGRESS.md`（每个里程碑的施工记录）与各片的
 > `docs/regression-mNNNN/notes.md`（现场、证据、遗留）；门控的完整口径在
-> `docs/TEST_REGRESSION.md`。对比的原作只读参考：`/Users/liuyanghe02/develop/pokefirered`。
+> `docs/TEST_REGRESSION.md`。本轮原作参考固定为 `pret/pokefirered`
+> `037335f4c725d7c9aecdac87066f2002b4bd7e14`，目标为美版 BPRE revision 0；
+> 可独立重跑的源码片段与范围说明随各批原 C 夹具保存。
 >
-> 当前状态更新于 2026-10-18；下方 M1090 等里程碑数字保留为历史证据。
+> 当前状态更新于 2026-10-19；下方 M1090 等里程碑数字保留为历史证据。
 
-## 当前交付状态（2026-10-18，整合后的 main）
+## 当前交付状态（2026-10-19，整合后的 main）
 
 **完整复刻尚未完成。** 城都、原火红与点击移动工作区的内容已整合到 main，
 整合基线为 `53e46ab4`。十个旧 worktree 已回收，目前只在
@@ -128,11 +130,47 @@ Release 同场景也已实际通过，速度 71 大于 8，Encore 成功后同�
 均已逐张目视，网页还查看了实际 FPS 与冷读档回场；完整动画和原 PPU 分拍仍未据此
 宣称等价。
 
+治疗与双打叫招续批补齐了天气布置、WeatherHeal、Rest、Stockpile／Swallow、
+Heal Bell／Aromatherapy 的单次 PP 前缀，保留物理槽、叫招与拦截重放的不同归属。
+晨光／光合作用／月光统一使用原整数运算：晴天为 `20 * maxHP / 30`，其他天气
+为四分之一，无天气或存活的 Cloud Nine／Air Lock 压制时为一半；最低 1，再钳到上限。
+Rest 按原失败优先级处理 Uproar、Soundproof、Insomnia／Vital Spirit 与满血，成功
+写入三次睡眠计数。晨光星簇的父子回调、共享随机数与清理已按原 C 生命周期接入。
+
+双打从实际招式游标保留物理格到选择目标、排队和恢复行动；Metronome 与 Nature Power
+由实际叫出的招式脚本支付调用者 PP，使用叫出后真正目标的 Pressure，不再重复扣除。
+原 chosen／current／printed／last／resulting 各记录分别交接；接棒换入清理 current 的
+原行为和 MoveEnd 的 Choice Band／历史记录阶段另有成功、失败及叫招对照，未用全场
+快照回滚覆盖换入状态。43 项本批专项、31 项既有 Encore 专项均通过；广泛应用回归
+4009 通过、零失败、11 ignored，仍只过滤前述两项已实际通过、此次未改的 PC 穷举。
+978 个构建输入在测试及两平台构建前后哈希一致，Linux 保持默认 8 MiB 主线程栈。
+
+可自给重跑的[本批原 C 夹具](../assets/recreation-battle-pp/native-action-followups-002/README.md)
+已由独立命令重编并校验六模块、七份 trace 共 414 行。完整原函数与实际执行分支、
+宿主允许的入口条件、只保存未执行的源码均有明确边界；HP 应用、完整 MoveEnd／
+战斗 VM、原图像／OAM 调度和整回合不能从这些片段的通过推定等价。
+
+最终 Linux 与网页产物均真实遇敌并执行 Sunny Day→Moonlight：声明的私有 Clefable
+存档 HP 38／155 回复到 141，月光 PP 5→4；旧产物实测只到 76 且未扣 PP 的失败
+保留。Linux 的独立 Morning Sun 场景从 34／148 回复到 132，PP 5→4，星簇出现与
+消失的实际截图已目视。网页实际加载的 WASM、六项 HTTP 产物均与冻结构建哈希一致，
+三次显示 60 FPS，零 JS／HTTP／请求错误，冷刷新 CONTINUE 恢复原私有槽位。
+但 HP 在招式文本／动画期间已提前更新，原动画→血条→HP 数据控制器→恢复文本的
+交接尚未完成；回复量、PP 和星簇生命周期通过不代表完整治疗时序已复刻。
+
+诞生之岛在同一最终 Linux 产物上从先前真正领到双票的普通 SAVE 副本继续：实际船员
+登岛、十一处三角岩交互、Deoxys Lv30 遭遇、消耗已有 Master Ball 捕获入 PC、普通
+SAVE 均通过。新进程冷读档保留捕获／隐藏旗标及完整 Deoxys 数据，再走真实出口与
+轮渡回枯叶市 SAVE；没有 warp 或剧情／捕获注入。驱动按 A 产生的昵称为
+`AAAAAAAAAA`，未宣称默认昵称保持。这条路线承接 m34 之后的验收，不是全新主线
+通关；脐之岩的凤王／洛奇亚及其他活动仍需继续。ROM、默认存档、原 checkpoint
+哈希均未变；本轮仅在唯一 main 工作区推进，没有新建 worktree 或发布远端网页。
+
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；
-双打普通重复招式的原控制器选槽、Metronome 叫招的额外目标／RNG，以及其他招式的
-PP 前缀（如 WeatherHeal）；活动菜单其余 prompt 分拍、新闻箭头／stamp 与
-原堆／主回调接入；活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
+治疗的动画／血条／HP／文本控制器交接、Refresh／Pain Split 等其余 PP 前缀，
+Sleep Talk／Assist／Mirror Move 等其他叫招与历史记录读取者；活动菜单其余 prompt
+分拍、新闻箭头／stamp 与原堆／主回调接入；其余活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
 平台交付。活动 RAM 的其他生产指令与新闻内容也未据此宣称完整。
 
 ## 历史交付状态（2026-10-17，progress033）
