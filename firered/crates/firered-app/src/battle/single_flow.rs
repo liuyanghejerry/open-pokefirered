@@ -98,6 +98,13 @@ impl Battle {
     }
 
     pub(super) fn single_try_finish(&mut self, dex: &Pokedex, steps: &mut Vec<Step>) {
+        if self.safari {
+            // Original HandleFaintedMonActions:1146 returns FALSE before
+            // EXP, replacements, abilities or NORMAL item case6 in Safari.
+            self.single_try_finish_returned=true;
+            steps.push(Step::FinishSingleAction);
+            return;
+        }
         if std::mem::take(&mut self.single_exp_due) {
             self.note_enemy_fainted();
             steps.extend(self.grant_faint_exp(dex));

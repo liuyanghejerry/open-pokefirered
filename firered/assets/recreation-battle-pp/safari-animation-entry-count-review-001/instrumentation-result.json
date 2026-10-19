@@ -1,0 +1,440 @@
+{
+  "scope": "Read-only original function entry instrumentation, no game or Rust execution. Frozen inputs unchanged.",
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "argv": [
+        "cc",
+        "-std=gnu11",
+        "-O0",
+        "-finstrument-functions",
+        "instrument.c",
+        "-o",
+        "instrument-O0"
+      ],
+      "trace_rows": 1214,
+      "trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+      "function_entries": [
+        {
+          "function": "Sin",
+          "entries": 928
+        },
+        {
+          "function": "StartSpriteAnim",
+          "entries": 24
+        },
+        {
+          "function": "BeginAnim",
+          "entries": 32
+        },
+        {
+          "function": "ContinueAnim",
+          "entries": 932
+        },
+        {
+          "function": "AnimCmd_frame",
+          "entries": 32
+        },
+        {
+          "function": "AnimCmd_end",
+          "entries": 484
+        },
+        {
+          "function": "AnimCmd_jump",
+          "entries": 0
+        },
+        {
+          "function": "AnimCmd_loop",
+          "entries": 0
+        },
+        {
+          "function": "BeginAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "ContinueAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "JumpToTopOfAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "DecrementAnimDelayCounter",
+          "entries": 416
+        },
+        {
+          "function": "AnimateSprite",
+          "entries": 956
+        },
+        {
+          "function": "AnimateSprites",
+          "entries": 492
+        },
+        {
+          "function": "SetAnimSpriteInitialXOffset",
+          "entries": 8
+        },
+        {
+          "function": "InitSpritePosToAnimAttacker",
+          "entries": 8
+        },
+        {
+          "function": "InitAnimLinearTranslation",
+          "entries": 8
+        },
+        {
+          "function": "AnimTranslateLinear",
+          "entries": 248
+        },
+        {
+          "function": "InitAnimArcTranslation",
+          "entries": 8
+        },
+        {
+          "function": "TranslateAnimHorizontalArc",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_Idle",
+          "entries": 4
+        },
+        {
+          "function": "SpriteCB_PlayerThrowInit",
+          "entries": 8
+        },
+        {
+          "function": "UpdatePlayerPosInThrowAnim",
+          "entries": 480
+        },
+        {
+          "function": "SpriteCB_PlayerThrowUpdate",
+          "entries": 480
+        },
+        {
+          "function": "AnimTask_LoadBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "AnimTask_FreeBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Init",
+          "entries": 8
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+          "entries": 168
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_ArcFlight",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Finish",
+          "entries": 48
+        },
+        {
+          "function": "AnimTask_SafariOrGhost_DecideAnimSides",
+          "entries": 3
+        },
+        {
+          "function": "AnimTask_SafariGetReaction",
+          "entries": 6
+        },
+        {
+          "function": "AnimTask_SwayMon",
+          "entries": 16
+        },
+        {
+          "function": "AnimTask_SwayMon_Step",
+          "entries": 688
+        }
+      ]
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "argv": [
+        "cc",
+        "-std=gnu11",
+        "-O2",
+        "-finstrument-functions",
+        "instrument.c",
+        "-o",
+        "instrument-O2"
+      ],
+      "trace_rows": 1214,
+      "trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+      "function_entries": [
+        {
+          "function": "Sin",
+          "entries": 928
+        },
+        {
+          "function": "StartSpriteAnim",
+          "entries": 24
+        },
+        {
+          "function": "BeginAnim",
+          "entries": 32
+        },
+        {
+          "function": "ContinueAnim",
+          "entries": 932
+        },
+        {
+          "function": "AnimCmd_frame",
+          "entries": 32
+        },
+        {
+          "function": "AnimCmd_end",
+          "entries": 484
+        },
+        {
+          "function": "AnimCmd_jump",
+          "entries": 0
+        },
+        {
+          "function": "AnimCmd_loop",
+          "entries": 0
+        },
+        {
+          "function": "BeginAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "ContinueAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "JumpToTopOfAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "DecrementAnimDelayCounter",
+          "entries": 416
+        },
+        {
+          "function": "AnimateSprite",
+          "entries": 956
+        },
+        {
+          "function": "AnimateSprites",
+          "entries": 492
+        },
+        {
+          "function": "SetAnimSpriteInitialXOffset",
+          "entries": 8
+        },
+        {
+          "function": "InitSpritePosToAnimAttacker",
+          "entries": 8
+        },
+        {
+          "function": "InitAnimLinearTranslation",
+          "entries": 8
+        },
+        {
+          "function": "AnimTranslateLinear",
+          "entries": 248
+        },
+        {
+          "function": "InitAnimArcTranslation",
+          "entries": 8
+        },
+        {
+          "function": "TranslateAnimHorizontalArc",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_Idle",
+          "entries": 4
+        },
+        {
+          "function": "SpriteCB_PlayerThrowInit",
+          "entries": 8
+        },
+        {
+          "function": "UpdatePlayerPosInThrowAnim",
+          "entries": 480
+        },
+        {
+          "function": "SpriteCB_PlayerThrowUpdate",
+          "entries": 480
+        },
+        {
+          "function": "AnimTask_LoadBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "AnimTask_FreeBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Init",
+          "entries": 8
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+          "entries": 168
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_ArcFlight",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Finish",
+          "entries": 48
+        },
+        {
+          "function": "AnimTask_SafariOrGhost_DecideAnimSides",
+          "entries": 3
+        },
+        {
+          "function": "AnimTask_SafariGetReaction",
+          "entries": 6
+        },
+        {
+          "function": "AnimTask_SwayMon",
+          "entries": 16
+        },
+        {
+          "function": "AnimTask_SwayMon_Step",
+          "entries": 688
+        }
+      ]
+    }
+  ],
+  "compiled_original_functions": 34,
+  "actually_entered_functions": 29,
+  "compiled_but_not_entered": [
+    "AnimCmd_jump",
+    "AnimCmd_loop",
+    "BeginAnimLoop",
+    "ContinueAnimLoop",
+    "JumpToTopOfAnimLoop"
+  ],
+  "actual_entered": [
+    {
+      "function": "Sin",
+      "entries": 928
+    },
+    {
+      "function": "StartSpriteAnim",
+      "entries": 24
+    },
+    {
+      "function": "BeginAnim",
+      "entries": 32
+    },
+    {
+      "function": "ContinueAnim",
+      "entries": 932
+    },
+    {
+      "function": "AnimCmd_frame",
+      "entries": 32
+    },
+    {
+      "function": "AnimCmd_end",
+      "entries": 484
+    },
+    {
+      "function": "DecrementAnimDelayCounter",
+      "entries": 416
+    },
+    {
+      "function": "AnimateSprite",
+      "entries": 956
+    },
+    {
+      "function": "AnimateSprites",
+      "entries": 492
+    },
+    {
+      "function": "SetAnimSpriteInitialXOffset",
+      "entries": 8
+    },
+    {
+      "function": "InitSpritePosToAnimAttacker",
+      "entries": 8
+    },
+    {
+      "function": "InitAnimLinearTranslation",
+      "entries": 8
+    },
+    {
+      "function": "AnimTranslateLinear",
+      "entries": 248
+    },
+    {
+      "function": "InitAnimArcTranslation",
+      "entries": 8
+    },
+    {
+      "function": "TranslateAnimHorizontalArc",
+      "entries": 248
+    },
+    {
+      "function": "SpriteCB_Idle",
+      "entries": 4
+    },
+    {
+      "function": "SpriteCB_PlayerThrowInit",
+      "entries": 8
+    },
+    {
+      "function": "UpdatePlayerPosInThrowAnim",
+      "entries": 480
+    },
+    {
+      "function": "SpriteCB_PlayerThrowUpdate",
+      "entries": 480
+    },
+    {
+      "function": "AnimTask_LoadBaitGfx",
+      "entries": 1
+    },
+    {
+      "function": "AnimTask_FreeBaitGfx",
+      "entries": 1
+    },
+    {
+      "function": "SpriteCB_SafariBaitOrRock_Init",
+      "entries": 8
+    },
+    {
+      "function": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+      "entries": 168
+    },
+    {
+      "function": "SpriteCB_SafariBaitOrRock_ArcFlight",
+      "entries": 248
+    },
+    {
+      "function": "SpriteCB_SafariBaitOrRock_Finish",
+      "entries": 48
+    },
+    {
+      "function": "AnimTask_SafariOrGhost_DecideAnimSides",
+      "entries": 3
+    },
+    {
+      "function": "AnimTask_SafariGetReaction",
+      "entries": 6
+    },
+    {
+      "function": "AnimTask_SwayMon",
+      "entries": 16
+    },
+    {
+      "function": "AnimTask_SwayMon_Step",
+      "entries": 688
+    }
+  ]
+}

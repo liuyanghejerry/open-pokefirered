@@ -66787,8 +66787,27 @@ mod tests {
         assert!(g.notice.as_deref().unwrap_or("").contains("500"));
     }
 
-    /// Safari battle: THROW BALL consumes a SAFARI_BALL, tags the catch
-    /// (broke-free rolls), and the menu has no FIGHT.
+    fn safari_test_command_ready(g: &FireRedGame) -> bool {
+        let Some(b) = g.battle.as_ref() else { return false };
+        let p = b.debug_substitute_state()["safari_selection"].clone();
+        b.debug_phase_is_menu() && p["phase"] == "Selecting"
+            && p["selection_state"][1] == 4 && p["controllers"][0] == "Input"
+    }
+
+    fn wait_for_safari_test_command(g: &mut FireRedGame) {
+        for frame in 0..16000 {
+            if safari_test_command_ready(g) { return; }
+            let owner_started = g.battle.as_ref().is_some_and(|b|
+                !b.debug_substitute_state()["safari_selection"].is_null());
+            // B can acknowledge an old introductory page, but cannot throw
+            // a BALL if intro finishes on this same physical callback.
+            if !owner_started && frame % 32 == 0 { mash_frame(g, GbButton::B); }
+            else { pump_frames(g, 1); }
+        }
+        panic!("native Safari command controllers not ready: {}", g.debug_state());
+    }
+
+    /// A successful Safari catch must not increment the ordinary capture stat.
     #[test]
     fn successful_safari_capture_does_not_increment_the_capture_stat() {
         let mut g = game_on("SafariZone_Center", 26, 31);
@@ -66797,7 +66816,6 @@ mod tests {
         g.bag.add("SAFARI_BALL", 5);
         let before = g.game_stats.get("GAME_STAT_POKEMON_CAPTURES");
         g.start_wild_battle("RATTATA", 2);
-        march_to_menu(&mut g);
         {
             let battle = g.battle.as_mut().unwrap();
             // Fixed capture fixture, preserving the native Safari factor cap.
@@ -66805,6 +66823,7 @@ mod tests {
             battle.enemy.max_hp = 1000;
             battle.debug_set_safari_catch_factor(20);
         }
+        wait_for_safari_test_command(&mut g);
         press(&mut g, GbButton::A); // actual Safari menu: throw SAFARI_BALL
         let mut saw_caught = false;
         for _ in 0..2400 {
@@ -66836,6 +66855,7 @@ mod tests {
         let mut g = game_on("SafariZone_Center", 26, 31);
         g.safari_active = true;
         g.safari_steps = 20;
+        g.bag.add("SAFARI_BALL", 30); // declared paid-visit inventory
         g.pending_encounter = Some(("PARAS".to_string(), 20));
         let mut input = InputState::new();
         input.begin_frame();
@@ -66846,17 +66866,18 @@ mod tests {
             let b = g.battle.as_ref().unwrap();
             assert!(b.safari);
         }
-        // Menu: A at cursor 0 = THROW BALL (no FIGHT).
+        if let Some(b) = g.battle.as_mut() {
+            // Initial capture fixture, before selection or any thrown ball.
+            b.enemy.hp = 1;
+            b.debug_weaken_enemies(1);
+        }
+        wait_for_safari_test_command(&mut g);
+        let ball_before = g.bag.count("SAFARI_BALL");
+        // A at the actual ready cursor 0 = THROW BALL (no FIGHT).
         input.begin_frame();
         input.press(GbButton::A);
         g.update(&input);
         input.release(GbButton::A);
-        let ball_before = g.bag.count("SAFARI_BALL");
-        // The throw happens on confirm; finish the sequence.
-        if let Some(b) = g.battle.as_mut() {
-            b.enemy.hp = 1; // weaken for the deterministic catch
-            b.debug_weaken_enemies(1);
-        }
         for _ in 0..8000 {
             mash_frame(&mut g, GbButton::A);
             if g.battle.is_none() {
@@ -69977,62 +69998,44 @@ mod tests {
             Some(30),
             "steps snapshot on the battle panel"
         );
-        let mut in_menu = false;
-        for _ in 0..240 {
-            press(&mut g, GbButton::A);
-            if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
-                in_menu = true;
-                break;
-            }
-        }
-        assert!(in_menu, "safari menu reached");
-        // A mon that never flees keeps the two throws' own bookkeeping
-        // readable: the turn's roll is `if_random_safari_flee`'s, and a
-        // successful one ends the battle before the watch tick runs.
+        // Declare no flee before the first opponent preselection, rather
+        // than changing its escape factor after its reply already returned.
         g.battle
             .as_mut()
             .unwrap()
             .debug_set_safari_escape_factor(0);
-        // The throw and the mon's own watch beat are two boxes: let the beat
-        // clock run them out until the action menu is live again.
-        let mut to_menu = |g: &mut FireRedGame| {
-            for _ in 0..240 {
-                if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
-                    return true;
+        wait_for_safari_test_command(&mut g);
+        // A confirmation installs a reply, not a synchronous Print/animation.
+        // Observe both original captions while their real controllers run,
+        // and return only after the next generation is actually input-ready.
+        let to_next_menu = |g: &mut FireRedGame, generation: serde_json::Value| {
+            let mut captions = Vec::new();
+            for _ in 0..16000 {
+                let b = g.battle.as_ref().expect("declared zero-flee fixture stays in battle");
+                captions.push(b.message.join(" "));
+                let owner = b.debug_substitute_state()["safari_selection"].clone();
+                if safari_test_command_ready(g) && owner["generation"] != generation {
+                    return captions;
                 }
-                press(g, GbButton::A);
+                pump_frames(g, 1);
             }
-            false
+            panic!("Safari script did not finish its real native round: {}", g.debug_state());
         };
         // ROCK rides the grid's bottom-left cell — the Safari string reads
         // "BALL BAIT / ROCK RUN" (`gText_SafariZoneMenu`) and the handler's
         // slot 2 is `B_ACTION_SAFARI_GO_NEAR` (`HandleAction_ThrowRock`).
         // Counter 2..6 set, ticked to 1..5; catch factor doubles (cap 20).
         let base = g.battle.as_ref().unwrap().debug_safari_catch_factor();
+        let generation = g.battle.as_ref().unwrap().debug_substitute_state()["safari_selection"]["generation"].clone();
         battle_action_to(&mut g, 2);
         press(&mut g, GbButton::A);
-        {
-            let b = g.battle.as_ref().unwrap();
-            assert!(
-                b.message.join(" ").contains("threw a ROCK"),
-                "the throw's own line: {:?}",
-                b.message
-            );
-        }
+        let rock_captions = to_next_menu(&mut g, generation);
+        assert!(rock_captions.iter().any(|s| s.contains("threw a ROCK")),
+            "the throw's own line: {rock_captions:?}");
         // `HandleAction_WatchesCarefully` names the reaction from
         // `gSafariReactionStringIds` on the same turn — its own box, after the
         // throw's beat has run out.
-        let mut saw_reaction = false;
-        for _ in 0..240 {
-            if g.battle
-                .as_ref()
-                .is_some_and(|b| b.message.join(" ").contains("is angry!"))
-            {
-                saw_reaction = true;
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        let saw_reaction = rock_captions.iter().any(|s| s.contains("is angry!"));
         assert!(saw_reaction, "the watch's reaction line never came");
         let b = g.battle.as_ref().unwrap();
         assert!(
@@ -70043,9 +70046,13 @@ mod tests {
         assert_eq!(b.debug_safari_catch_factor(), (base * 2).min(20));
         // BAIT is the top-right cell (slot 1, `HandleAction_ThrowBait`):
         // halves the catch factor (min 3) and clears the rock counter.
-        assert!(to_menu(&mut g), "the menu is back after the rock's beats");
+        assert!(safari_test_command_ready(&g), "the menu is back after the rock's beats");
+        let generation = g.battle.as_ref().unwrap().debug_substitute_state()["safari_selection"]["generation"].clone();
         battle_action_to(&mut g, 1);
         press(&mut g, GbButton::A);
+        let bait_captions = to_next_menu(&mut g, generation);
+        assert!(bait_captions.iter().any(|s| s.contains("threw some BAIT")),
+            "the bait's own line: {bait_captions:?}");
         let b = g.battle.as_ref().unwrap();
         assert!(
             b.debug_safari_bait() >= 1 && b.debug_safari_bait() <= 5,
@@ -112323,6 +112330,10 @@ mod capture_pc_original;
 #[cfg(test)]
 #[path = "game_capture_admission_tests.rs"]
 mod capture_admission_tests;
+
+#[cfg(test)]
+#[path = "game_safari_selection_tests.rs"]
+mod safari_selection_game_tests;
 
 impl FireRedGame {
     fn start_native_script(&mut self, label: &str, owner: Option<usize>) -> bool {

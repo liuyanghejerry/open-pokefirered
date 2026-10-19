@@ -1,0 +1,44 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "origin": "https://github.com/pret/pokefirered/tree/037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "files": {
+    "README.md": "eebda704dd7ca194adc1a70f271d78490529a0df8c51524b2eac223e447b10d6",
+    "extract.py": "2b7b8b1c4d87c6e1d5c7889d8002cc51cdb8ed223f4018b744d72cd2f8e0af68",
+    "host-driver.c": "daacd9904ce441a535aa7198884a7452057ad2b1aedb9c1b1af7160d993bf679",
+    "original-functions.c": "b417c0f03a021c920165e474bf39c328b6979453d3d8fd38b1259cdffa50cfe6",
+    "original-tables.h": "f7fe4b8e6d7924fa0b173fb87523ab1e61fd30d4153f179f936eba08d9ce4b51",
+    "original-prototypes.h": "ce14ba0c6af17095436c6852a9dd98b768e1f76f0cbb0f577f33329a982e5f2b",
+    "original-source-only.txt": "34b1123db9cd46d3db184d81aff872869b934914e1d1a5459ee71e74e6ba416b",
+    "functions.json": "aaa53102c4d210a86f82c9ffdbd0f3d46263cd49df17b2acde564bbb05dab138",
+    "reproduce.py": "eb47f988c9208e68291699a01e10e6bbd2cea3eb70c3e0f9d9734cce64734289",
+    "trace.jsonl": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257"
+  },
+  "frozen_trace_rows": 1214,
+  "frozen_trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+  "compiled_functions": 34,
+  "runtime_game_launches": 0,
+  "no_Rust_generated_expectations": true,
+  "source_only": "Anger initializer/template/affine + General script VM assembly; original-source-only.txt. No affine interpolation execution in this core module.",
+  "literal_fragments": 53,
+  "compiled_declaration_data_macro_fragments": 11,
+  "source_only_fragments": 8,
+  "actually_entered_functions": 29,
+  "compiled_but_not_entered": [
+    "AnimCmd_jump",
+    "AnimCmd_loop",
+    "BeginAnimLoop",
+    "ContinueAnimLoop",
+    "JumpToTopOfAnimLoop"
+  ],
+  "execution_count_evidence": {
+    "method": "GCC -finstrument-functions, independent observer; actual O0/O2 entry counts match and stdout remains original frozen trace; normal reproduction does not remeasure these counts",
+    "attachment": "safari-animation-entry-count-review-001",
+    "attachment_freeze_sha256": "bf96569ae22f8ffc40fe4dbfe1c5854fb287af10819ea3f1c90d432f26e10e78",
+    "instrumentation_result_sha256": "1cd57f5043b1e29e8c6e58e4040889a5ab7f81649a926d72528f4a878e02baea",
+    "instrument_source_sha256": "ccb54e60fc76845f67decd0864e56cc9c95693a8a7feebaefcc10f021e3e3d7d",
+    "entries_O0_sha256": "33992ab753e88ca52704f313e653e7c2166bf623d497b04cd1f642b75e26951a",
+    "entries_O2_sha256": "33992ab753e88ca52704f313e653e7c2166bf623d497b04cd1f642b75e26951a",
+    "root_reproduction_receipt": "root-animation-entry-count-reproduction-001.json",
+    "root_reproduction_receipt_sha256": "e81adad8fb5d7e1ad6d468ae0f28bbcb88269f9e26fa911e5d0ec785bcc33f3e"
+  }
+}

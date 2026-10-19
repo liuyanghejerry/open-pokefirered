@@ -1,0 +1,891 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "source": "src/battle_controllers.c",
+      "name": "InitSinglePlayerBtlControllers",
+      "start_line": 84,
+      "end_line": 139,
+      "sha256": "fc18c7699810fe0a13154fc4e0b81b8d64154a33205b433367e8cde0ed171f5a",
+      "text": "static void InitSinglePlayerBtlControllers(void)\n{\n    if (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE))\n    {\n        gBattleMainFunc = BeginBattleIntro;\n        if (gBattleTypeFlags & BATTLE_TYPE_POKEDUDE)\n        {\n            gBattlerControllerFuncs[0] = SetControllerToPokedude;\n            gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;\n            gBattlerControllerFuncs[1] = SetControllerToPokedude;\n            gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;\n            gBattlersCount = 2;\n        }\n        else\n        {\n            if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)\n                gBattlerControllerFuncs[0] = SetControllerToSafari;\n            else if (gBattleTypeFlags & (BATTLE_TYPE_OLD_MAN_TUTORIAL | BATTLE_TYPE_FIRST_BATTLE))\n                gBattlerControllerFuncs[0] = SetControllerToOakOrOldMan;\n            else\n                gBattlerControllerFuncs[0] = SetControllerToPlayer;\n            gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;\n            gBattlerControllerFuncs[1] = SetControllerToOpponent;\n            gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;\n            gBattlersCount = 2;\n        }\n    }\n    else\n    {\n        gBattleMainFunc = BeginBattleIntro;\n        if (gBattleTypeFlags & BATTLE_TYPE_POKEDUDE)\n        {\n            gBattlerControllerFuncs[0] = SetControllerToPokedude;\n            gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;\n            gBattlerControllerFuncs[1] = SetControllerToPokedude;\n            gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;\n            gBattlerControllerFuncs[2] = SetControllerToPokedude;\n            gBattlerPositions[2] = B_POSITION_PLAYER_RIGHT;\n            gBattlerControllerFuncs[3] = SetControllerToPokedude;\n            gBattlerPositions[3] = B_POSITION_OPPONENT_RIGHT;\n            gBattlersCount = MAX_BATTLERS_COUNT;\n        }\n        else\n        {\n            gBattlerControllerFuncs[0] = SetControllerToPlayer;\n            gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;\n            gBattlerControllerFuncs[1] = SetControllerToOpponent;\n            gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;\n            gBattlerControllerFuncs[2] = SetControllerToPlayer;\n            gBattlerPositions[2] = B_POSITION_PLAYER_RIGHT;\n            gBattlerControllerFuncs[3] = SetControllerToOpponent;\n            gBattlerPositions[3] = B_POSITION_OPPONENT_RIGHT;\n            gBattlersCount = MAX_BATTLERS_COUNT;\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "BattleMainCB1",
+      "start_line": 2203,
+      "end_line": 2209,
+      "sha256": "183b67f77db3432e6f220a71552a74ec3a891938eda132df04b8a177792a6a50",
+      "text": "static void BattleMainCB1(void)\n{\n    gBattleMainFunc();\n\n    for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n        gBattlerControllerFuncs[gActiveBattler]();\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleTurnActionSelectionState",
+      "start_line": 3097,
+      "end_line": 3390,
+      "sha256": "83c97bb361c7f7e7606075abc857cba46693499ce4e793595878bd7888d93568",
+      "text": "static void HandleTurnActionSelectionState(void)\n{\n    s32 i;\n\n    gBattleCommunication[ACTIONS_CONFIRMED_COUNT] = 0;\n    for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n    {\n        u8 position = GetBattlerPosition(gActiveBattler);\n\n        switch (gBattleCommunication[gActiveBattler])\n        {\n        case STATE_BEFORE_ACTION_CHOSEN: // Choose an action.\n            *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = PARTY_SIZE;\n            if (gBattleTypeFlags & BATTLE_TYPE_MULTI\n             || (position & BIT_FLANK) == B_FLANK_LEFT\n             || gBattleStruct->absentBattlerFlags & gBitTable[GetBattlerAtPosition(BATTLE_PARTNER(position))]\n             || gBattleCommunication[GetBattlerAtPosition(BATTLE_PARTNER(position))] == STATE_WAIT_ACTION_CONFIRMED)\n            {\n                if (gBattleStruct->absentBattlerFlags & gBitTable[gActiveBattler])\n                {\n                    gChosenActionByBattler[gActiveBattler] = B_ACTION_NOTHING_FAINTED;\n                    if (!(gBattleTypeFlags & BATTLE_TYPE_MULTI))\n                        gBattleCommunication[gActiveBattler] = STATE_WAIT_ACTION_CONFIRMED;\n                    else\n                        gBattleCommunication[gActiveBattler] = STATE_WAIT_ACTION_CONFIRMED_STANDBY;\n                }\n                else\n                {\n                    if (gBattleMons[gActiveBattler].status2 & STATUS2_MULTIPLETURNS\n                     || gBattleMons[gActiveBattler].status2 & STATUS2_RECHARGE)\n                    {\n                        gChosenActionByBattler[gActiveBattler] = B_ACTION_USE_MOVE;\n                        gBattleCommunication[gActiveBattler] = STATE_WAIT_ACTION_CONFIRMED_STANDBY;\n                    }\n                    else\n                    {\n                        BtlController_EmitChooseAction(0, gChosenActionByBattler[0], gBattleBufferB[0][1] | (gBattleBufferB[0][2] << 8));\n                        MarkBattlerForControllerExec(gActiveBattler);\n                        gBattleCommunication[gActiveBattler]++;\n                    }\n                }\n            }\n            break;\n        case STATE_WAIT_ACTION_CHOSEN: // Try to perform an action.\n            if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n            {\n                gChosenActionByBattler[gActiveBattler] = gBattleBufferB[gActiveBattler][1];\n                switch (gBattleBufferB[gActiveBattler][1])\n                {\n                case B_ACTION_USE_MOVE:\n                    if (AreAllMovesUnusable())\n                    {\n                        gBattleCommunication[gActiveBattler] = STATE_SELECTION_SCRIPT;\n                        *(gBattleStruct->selectionScriptFinished + gActiveBattler) = FALSE;\n                        *(gBattleStruct->stateIdAfterSelScript + gActiveBattler) = STATE_WAIT_ACTION_CONFIRMED_STANDBY;\n                        *(gBattleStruct->moveTarget + gActiveBattler) = gBattleBufferB[gActiveBattler][3];\n                        return;\n                    }\n                    else if (gDisableStructs[gActiveBattler].encoredMove != MOVE_NONE)\n                    {\n                        gChosenMoveByBattler[gActiveBattler] = gDisableStructs[gActiveBattler].encoredMove;\n                        *(gBattleStruct->chosenMovePositions + gActiveBattler) = gDisableStructs[gActiveBattler].encoredMovePos;\n                        gBattleCommunication[gActiveBattler] = STATE_WAIT_ACTION_CONFIRMED_STANDBY;\n                        return;\n                    }\n                    else\n                    {\n                        struct ChooseMoveStruct moveInfo;\n\n                        moveInfo.species = gBattleMons[gActiveBattler].species;\n                        moveInfo.monType1 = gBattleMons[gActiveBattler].type1;\n                        moveInfo.monType2 = gBattleMons[gActiveBattler].type2;\n                        for (i = 0; i < MAX_MON_MOVES; i++)\n                        {\n                            moveInfo.moves[i] = gBattleMons[gActiveBattler].moves[i];\n                            moveInfo.currentPp[i] = gBattleMons[gActiveBattler].pp[i];\n                            moveInfo.maxPp[i] = CalculatePPWithBonus(gBattleMons[gActiveBattler].moves[i],\n                                                                     gBattleMons[gActiveBattler].ppBonuses,\n                                                                     i);\n                        }\n                        BtlController_EmitChooseMove(0, (gBattleTypeFlags & BATTLE_TYPE_DOUBLE) != 0, FALSE, &moveInfo);\n                        MarkBattlerForControllerExec(gActiveBattler);\n                    }\n                    break;\n                case B_ACTION_USE_ITEM:\n                    if (gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_BATTLE_TOWER | BATTLE_TYPE_EREADER_TRAINER))\n                    {\n                        gSelectionBattleScripts[gActiveBattler] = BattleScript_ActionSelectionItemsCantBeUsed;\n                        gBattleCommunication[gActiveBattler] = STATE_SELECTION_SCRIPT;\n                        *(gBattleStruct->selectionScriptFinished + gActiveBattler) = FALSE;\n                        *(gBattleStruct->stateIdAfterSelScript + gActiveBattler) = STATE_BEFORE_ACTION_CHOSEN;\n                        return;\n                    }\n                    else\n                    {\n                        BtlController_EmitChooseItem(0, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                        MarkBattlerForControllerExec(gActiveBattler);\n                    }\n                    break;\n                case B_ACTION_SWITCH:\n                    *(gBattleStruct->battlerPartyIndexes + gActiveBattler) = gBattlerPartyIndexes[gActiveBattler];\n                    if (gBattleMons[gActiveBattler].status2 & (STATUS2_WRAPPED | STATUS2_ESCAPE_PREVENTION) || gStatuses3[gActiveBattler] & STATUS3_ROOTED)\n                    {\n                        BtlController_EmitChoosePokemon(BUFFER_A, PARTY_ACTION_CANT_SWITCH, 6, ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                    }\n                    else if ((i = ABILITY_ON_OPPOSING_FIELD(gActiveBattler, ABILITY_SHADOW_TAG))\n                          || ((i = ABILITY_ON_OPPOSING_FIELD(gActiveBattler, ABILITY_ARENA_TRAP))\n                              && !IS_BATTLER_OF_TYPE(gActiveBattler, TYPE_FLYING)\n                              && gBattleMons[gActiveBattler].ability != ABILITY_LEVITATE)\n                          || ((i = AbilityBattleEffects(ABILITYEFFECT_CHECK_FIELD_EXCEPT_BATTLER, gActiveBattler, ABILITY_MAGNET_PULL, 0, 0))\n                              && IS_BATTLER_OF_TYPE(gActiveBattler, TYPE_STEEL)))\n                    {\n                        BtlController_EmitChoosePokemon(BUFFER_A, ((i - 1) << 4) | PARTY_ACTION_ABILITY_PREVENTS, 6, gLastUsedAbility, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                    }\n                    else\n                    {\n                        if (gActiveBattler == 2 && gChosenActionByBattler[0] == B_ACTION_SWITCH)\n                            BtlController_EmitChoosePokemon(BUFFER_A, PARTY_ACTION_CHOOSE_MON, *(gBattleStruct->monToSwitchIntoId + 0), ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                        else if (gActiveBattler == 3 && gChosenActionByBattler[1] == B_ACTION_SWITCH)\n                            BtlController_EmitChoosePokemon(BUFFER_A, PARTY_ACTION_CHOOSE_MON, *(gBattleStruct->monToSwitchIntoId + 1), ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                        else\n                            BtlController_EmitChoosePokemon(BUFFER_A, PARTY_ACTION_CHOOSE_MON, 6, ABILITY_NONE, gBattleStruct->battlerPartyOrders[gActiveBattler]);\n                    }\n                    MarkBattlerForControllerExec(gActiveBattler);\n                    break;\n                case B_ACTION_SAFARI_BALL:\n                    if (IsPlayerPartyAndPokemonStorageFull())\n                    {\n                        gSelectionBattleScripts[gActiveBattler] = BattleScript_PrintFullBox;\n                        gBattleCommunication[gActiveBattler] = STATE_SELECTION_SCRIPT;\n                        *(gBattleStruct->selectionScriptFinished + gActiveBattler) = FALSE;\n                        *(gBattleStruct->stateIdAfterSelScript + gActiveBattler) = STATE_BEFORE_ACTION_CHOSEN;\n                        return;\n                    }\n                    break;\n                case B_ACTION_CANCEL_PARTNER:\n                    gBattleCommunication[gActiveBattler] = STATE_WAIT_SET_BEFORE_ACTION;\n                    gBattleCommunication[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)))] = STATE_BEFORE_ACTION_CHOSEN;\n                    BtlController_EmitEndBounceEffect(0);\n                    MarkBattlerForControllerExec(gActiveBattler);\n                    return;\n                }\n                if (gBattleTypeFlags & BATTLE_TYPE_TRAINER\n                 && !(gBattleTypeFlags & BATTLE_TYPE_LINK)\n                 && gBattleBufferB[gActiveBattler][1] == B_ACTION_RUN)\n                {\n                    BattleScriptExecute(BattleScript_PrintCantRunFromTrainer);\n                    gBattleCommunication[gActiveBattler] = STATE_BEFORE_ACTION_CHOSEN;\n                }\n                else if (IsRunningFromBattleImpossible() != BATTLE_RUN_SUCCESS\n                      && gBattleBufferB[gActiveBattler][1] == B_ACTION_RUN)\n                {\n                    gSelectionBattleScripts[gActiveBattler] = BattleScript_PrintCantEscapeFromBattle;\n                    gBattleCommunication[gActiveBattler] = STATE_SELECTION_SCRIPT;\n                    *(gBattleStruct->selectionScriptFinished + gActiveBattler) = FALSE;\n                    *(gBattleStruct->stateIdAfterSelScript + gActiveBattler) = STATE_BEFORE_ACTION_CHOSEN;\n                    return;\n                }\n                else\n                {\n                    gBattleCommunication[gActiveBattler]++;\n                }\n            }\n            break;\n        case STATE_WAIT_ACTION_CASE_CHOSEN:\n            if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n            {\n                switch (gChosenActionByBattler[gActiveBattler])\n                {\n                case B_ACTION_USE_MOVE:\n                    switch (gBattleBufferB[gActiveBattler][1])\n                    {\n                    case 3 ... 9:\n                        gChosenActionByBattler[gActiveBattler] = gBattleBufferB[gActiveBattler][1];\n                        return;\n                    default:\n                        if ((gBattleBufferB[gActiveBattler][2] | (gBattleBufferB[gActiveBattler][3] << 8)) == 0xFFFF)\n                        {\n                            gBattleCommunication[gActiveBattler] = STATE_BEFORE_ACTION_CHOSEN;\n                        }\n                        else if (TrySetCantSelectMoveBattleScript())\n                        {\n                            gBattleCommunication[gActiveBattler] = STATE_SELECTION_SCRIPT;\n                            *(gBattleStruct->selectionScriptFinished + gActiveBattler) = FALSE;\n                            gBattleBufferB[gActiveBattler][1] = 0;\n                            *(gBattleStruct->stateIdAfterSelScript + gActiveBattler) = STATE_WAIT_ACTION_CHOSEN;\n                            return;\n                        }\n                        else\n                        {\n                            *(gBattleStruct->chosenMovePositions + gActiveBattler) = gBattleBufferB[gActiveBattler][2];\n                            gChosenMoveByBattler[gActiveBattler] = gBattleMons[gActiveBattler].moves[*(gBattleStruct->chosenMovePositions + gActiveBattler)];\n                            *(gBattleStruct->moveTarget + gActiveBattler) = gBattleBufferB[gActiveBattler][3];\n                            gBattleCommunication[gActiveBattler]++;\n                        }\n                        break;\n                    }\n                    break;\n                case B_ACTION_USE_ITEM:\n                    if ((gBattleBufferB[gActiveBattler][1] | (gBattleBufferB[gActiveBattler][2] << 8)) == 0)\n                    {\n                        gBattleCommunication[gActiveBattler] = STATE_BEFORE_ACTION_CHOSEN;\n                    }\n                    else\n                    {\n                        gLastUsedItem = (gBattleBufferB[gActiveBattler][1] | (gBattleBufferB[gActiveBattler][2] << 8));\n                        gBattleCommunication[gActiveBattler]++;\n                    }\n                    break;\n                case B_ACTION_SWITCH:\n                    if (gBattleBufferB[gActiveBattler][1] == PARTY_SIZE)\n                    {\n                        gBattleCommunication[gActiveBattler] = STATE_BEFORE_ACTION_CHOSEN;\n                    }\n                    else\n                    {\n                        *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = gBattleBufferB[gActiveBattler][1];\n                        if (gBattleTypeFlags & BATTLE_TYPE_MULTI)\n                        {\n                            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) &= 0xF;\n                            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleBufferB[gActiveBattler][2] & 0xF0);\n                            *(gActiveBattler * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 1) = gBattleBufferB[gActiveBattler][3];\n                            *((gActiveBattler ^ BIT_FLANK) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) &= (0xF0);\n                            *((gActiveBattler ^ BIT_FLANK) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 0) |= (gBattleBufferB[gActiveBattler][2] & 0xF0) >> 4;\n                            *((gActiveBattler ^ BIT_FLANK) * 3 + (u8 *)(gBattleStruct->battlerPartyOrders) + 2) = gBattleBufferB[gActiveBattler][3];\n                        }\n                        gBattleCommunication[gActiveBattler]++;\n                    }\n                    break;\n                case B_ACTION_RUN:\n                    gHitMarker |= HITMARKER_RUN;\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                case B_ACTION_SAFARI_WATCH_CAREFULLY:\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                case B_ACTION_SAFARI_BALL:\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                case B_ACTION_SAFARI_BAIT:\n                case B_ACTION_SAFARI_GO_NEAR:\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                case B_ACTION_SAFARI_RUN:\n                    gHitMarker |= HITMARKER_RUN;\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                case B_ACTION_OLDMAN_THROW:\n                    gBattleCommunication[gActiveBattler]++;\n                    break;\n                }\n            }\n            break;\n        case STATE_WAIT_ACTION_CONFIRMED_STANDBY:\n            if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n            {\n                if (((gBattleTypeFlags & (BATTLE_TYPE_MULTI | BATTLE_TYPE_DOUBLE)) != BATTLE_TYPE_DOUBLE)\n                 || (position & BIT_FLANK) != B_FLANK_LEFT\n                 || (*(&gBattleStruct->absentBattlerFlags) & gBitTable[GetBattlerAtPosition(position ^ BIT_FLANK)]))\n                    BtlController_EmitLinkStandbyMsg(BUFFER_A, LINK_STANDBY_MSG_STOP_BOUNCE);\n                else\n                    BtlController_EmitLinkStandbyMsg(BUFFER_A, LINK_STANDBY_STOP_BOUNCE_ONLY);\n                MarkBattlerForControllerExec(gActiveBattler);\n                gBattleCommunication[gActiveBattler]++;\n            }\n            break;\n        case STATE_WAIT_ACTION_CONFIRMED:\n            if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n                ++gBattleCommunication[ACTIONS_CONFIRMED_COUNT];\n            break;\n        case STATE_SELECTION_SCRIPT:\n            if (*(gBattleStruct->selectionScriptFinished + gActiveBattler))\n            {\n                gBattleCommunication[gActiveBattler] = *(gBattleStruct->stateIdAfterSelScript + gActiveBattler);\n            }\n            else\n            {\n                gBattlerAttacker = gActiveBattler;\n                gBattlescriptCurrInstr = gSelectionBattleScripts[gActiveBattler];\n                if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n                    gBattleScriptingCommandsTable[gBattlescriptCurrInstr[0]]();\n                gSelectionBattleScripts[gActiveBattler] = gBattlescriptCurrInstr;\n            }\n            break;\n        case STATE_WAIT_SET_BEFORE_ACTION:\n            if (!(gBattleControllerExecFlags & ((gBitTable[gActiveBattler]) | (0xF0000000) | (gBitTable[gActiveBattler] << 4) | (gBitTable[gActiveBattler] << 8) | (gBitTable[gActiveBattler] << 0xC))))\n                gBattleCommunication[gActiveBattler] = STATE_BEFORE_ACTION_CHOSEN;\n            break;\n        }\n    }\n    // Check if everyone chose actions.\n    if (gBattleCommunication[ACTIONS_CONFIRMED_COUNT] == gBattlersCount)\n        gBattleMainFunc = SetActionsAndBattlersTurnOrder;\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SetControllerToSafari",
+      "start_line": 146,
+      "end_line": 149,
+      "sha256": "168e292e2d4d5bfe0a31e795f4c55c3b54822eb9be6114fe10ded26a305ee68a",
+      "text": "void SetControllerToSafari(void)\n{\n    gBattlerControllerFuncs[gActiveBattler] = SafariBufferRunCommand;\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferRunCommand",
+      "start_line": 151,
+      "end_line": 160,
+      "sha256": "16c937b488b176c0a4ee4f15f2711f88c49cff332f35b552985656faa31c8dd5",
+      "text": "static void SafariBufferRunCommand(void)\n{\n    if (gBattleControllerExecFlags & gBitTable[gActiveBattler])\n    {\n        if (gBattleBufferA[gActiveBattler][0] < NELEMS(sSafariBufferCommands))\n            sSafariBufferCommands[gBattleBufferA[gActiveBattler][0]]();\n        else\n            SafariBufferExecCompleted();\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleInputChooseAction",
+      "start_line": 162,
+      "end_line": 225,
+      "sha256": "2ad5a272e6437358b31a5415ebddc1502a4875a1baa1bf1995e18601e847e65a",
+      "text": "static void HandleInputChooseAction(void)\n{\n    if (JOY_NEW(A_BUTTON))\n    {\n        PlaySE(SE_SELECT);\n\n        switch (gActionSelectionCursor[gActiveBattler])\n        {\n        case 0:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_SAFARI_BALL, 0);\n            break;\n        case 1:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_SAFARI_BAIT, 0);\n            break;\n        case 2:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_SAFARI_GO_NEAR, 0);\n            break;\n        case 3:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_SAFARI_RUN, 0);\n            break;\n        }\n        SafariBufferExecCompleted();\n    }\n    else if (JOY_NEW(DPAD_LEFT))\n    {\n        if (gActionSelectionCursor[gActiveBattler] & 1)\n        {\n            PlaySE(SE_SELECT);\n            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);\n            gActionSelectionCursor[gActiveBattler] ^= 1;\n            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);\n        }\n    }\n    else if (JOY_NEW(DPAD_RIGHT))\n    {\n        if (!(gActionSelectionCursor[gActiveBattler] & 1))\n        {\n            PlaySE(SE_SELECT);\n            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);\n            gActionSelectionCursor[gActiveBattler] ^= 1;\n            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);\n        }\n    }\n    else if (JOY_NEW(DPAD_UP))\n    {\n        if (gActionSelectionCursor[gActiveBattler] & 2)\n        {\n            PlaySE(SE_SELECT);\n            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);\n            gActionSelectionCursor[gActiveBattler] ^= 2;\n            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);\n        }\n    }\n    else if (JOY_NEW(DPAD_DOWN))\n    {\n        if (!(gActionSelectionCursor[gActiveBattler] & 2))\n        {\n            PlaySE(SE_SELECT);\n            ActionSelectionDestroyCursorAt(gActionSelectionCursor[gActiveBattler]);\n            gActionSelectionCursor[gActiveBattler] ^= 2;\n            ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferExecCompleted",
+      "start_line": 282,
+      "end_line": 296,
+      "sha256": "411ebb4c2487bc5673bb1a2f68b0a82fab1117fc068423766afea976f98e24c3",
+      "text": "static void SafariBufferExecCompleted(void)\n{\n    gBattlerControllerFuncs[gActiveBattler] = SafariBufferRunCommand;\n    if (gBattleTypeFlags & BATTLE_TYPE_LINK)\n    {\n        u8 playerId = GetMultiplayerId();\n\n        PrepareBufferDataTransferLink(2, 4, &playerId);\n        gBattleBufferA[gActiveBattler][0] = CONTROLLER_TERMINATOR_NOP;\n    }\n    else\n    {\n        gBattleControllerExecFlags &= ~gBitTable[gActiveBattler];\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleChooseActionAfterDma3",
+      "start_line": 426,
+      "end_line": 434,
+      "sha256": "3a6821c9a7ef7ad2d4b51e17856f230f7ca02a06717eb54031fc05fd35b1ac4e",
+      "text": "static void HandleChooseActionAfterDma3(void)\n{\n    if (!IsDma3ManagerBusyWithBgCopy())\n    {\n        gBattle_BG0_X = 0;\n        gBattle_BG0_Y = 160;\n        gBattlerControllerFuncs[gActiveBattler] = HandleInputChooseAction;\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandleChooseAction",
+      "start_line": 436,
+      "end_line": 448,
+      "sha256": "e0f50a6f82c0865998a43790b2967a43acfdde112259e7af450a1043ee942c53",
+      "text": "static void SafariHandleChooseAction(void)\n{\n    s32 i;\n\n    gBattlerControllerFuncs[gActiveBattler] = HandleChooseActionAfterDma3;\n    BattlePutTextOnWindow(gText_EmptyString3, B_WIN_MSG);\n    BattlePutTextOnWindow(gText_SafariZoneMenu, B_WIN_ACTION_MENU);\n    for (i = 0; i < 4; ++i)\n        ActionSelectionDestroyCursorAt(i);\n    ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);\n    BattleStringExpandPlaceholdersToDisplayedString(gText_WhatWillPlayerThrow);\n    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_ACTION_PROMPT);\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandlePrintSelectionString",
+      "start_line": 418,
+      "end_line": 424,
+      "sha256": "243d6e70e78af566454f061f24ef526b87d7f711392d13421333e8288193fa5f",
+      "text": "static void SafariHandlePrintSelectionString(void)\n{\n    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)\n        SafariHandlePrintString();\n    else\n        SafariBufferExecCompleted();\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "SetControllerToOpponent",
+      "start_line": 161,
+      "end_line": 164,
+      "sha256": "851bb8e5030f80bb7394ad879ac4b19474a2d5daab3638c793039ff2b012c975",
+      "text": "void SetControllerToOpponent(void)\n{\n    gBattlerControllerFuncs[gActiveBattler] = OpponentBufferRunCommand;\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferRunCommand",
+      "start_line": 166,
+      "end_line": 175,
+      "sha256": "f933aba23fb0f20944c5649ef6ca11a3bea93ded5eca3218ada81bd43cab8956",
+      "text": "static void OpponentBufferRunCommand(void)\n{\n    if (gBattleControllerExecFlags & gBitTable[gActiveBattler])\n    {\n        if (gBattleBufferA[gActiveBattler][0] < NELEMS(sOpponentBufferCommands))\n            sOpponentBufferCommands[gBattleBufferA[gActiveBattler][0]]();\n        else\n            OpponentBufferExecCompleted();\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferExecCompleted",
+      "start_line": 423,
+      "end_line": 427,
+      "sha256": "a9e09412daa872512971269cbf5f8616f5b2cfdac505481e86470c1cbb0be5a1",
+      "text": "void OpponentBufferExecCompleted(void)\n{\n    gBattlerControllerFuncs[gActiveBattler] = OpponentBufferRunCommand;\n    gBattleControllerExecFlags &= ~gBitTable[gActiveBattler];\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseAction",
+      "start_line": 1339,
+      "end_line": 1343,
+      "sha256": "10dab9d4cb8501d35ec2db86a1569bfade0baef9f3dbffab7745a09701a8ceb6",
+      "text": "static void OpponentHandleChooseAction(void)\n{\n    AI_TrySwitchOrUseItem();\n    OpponentBufferExecCompleted();\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseMove",
+      "start_line": 1350,
+      "end_line": 1402,
+      "sha256": "39aa2ceffd336d3906453bad66a930ea108b68d69b0049b199722a44a4f786ce",
+      "text": "static void OpponentHandleChooseMove(void)\n{\n    u8 chosenMoveId;\n    struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);\n\n    if (gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_FIRST_BATTLE | BATTLE_TYPE_SAFARI | BATTLE_TYPE_ROAMER))\n    {\n\n        BattleAI_SetupAIData();\n        chosenMoveId = BattleAI_ChooseMoveOrAction();\n\n        switch (chosenMoveId)\n        {\n        case AI_CHOICE_WATCH:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_SAFARI_WATCH_CAREFULLY, 0);\n            break;\n        case AI_CHOICE_FLEE:\n            BtlController_EmitTwoReturnValues(1, B_ACTION_RUN, 0);\n            break;\n        default:\n            if (gBattleMoves[moveInfo->moves[chosenMoveId]].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))\n                gBattlerTarget = gActiveBattler;\n            if (gBattleMoves[moveInfo->moves[chosenMoveId]].target & MOVE_TARGET_BOTH)\n            {\n                gBattlerTarget = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);\n                if (gAbsentBattlerFlags & gBitTable[gBattlerTarget])\n                    gBattlerTarget = GetBattlerAtPosition(B_POSITION_PLAYER_RIGHT);\n            }\n            BtlController_EmitTwoReturnValues(1, 10, (chosenMoveId) | (gBattlerTarget << 8));\n            break;\n        }\n        OpponentBufferExecCompleted();\n    }\n    else\n    {\n        u16 move;\n\n        do\n        {\n            chosenMoveId = Random() & 3;\n            move = moveInfo->moves[chosenMoveId];\n        }\n        while (move == MOVE_NONE);\n        if (gBattleMoves[move].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))\n            BtlController_EmitTwoReturnValues(1, 10, (chosenMoveId) | (gActiveBattler << 8));\n        else if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)\n            BtlController_EmitTwoReturnValues(1, 10, (chosenMoveId) | (GetBattlerAtPosition(Random() & 2) << 8));\n        else\n            BtlController_EmitTwoReturnValues(1, 10, (chosenMoveId) | (GetBattlerAtPosition(B_POSITION_PLAYER_LEFT) << 8));\n\n        OpponentBufferExecCompleted();\n    }\n}"
+    },
+    {
+      "source": "src/battle_ai_switch_items.c",
+      "name": "AI_TrySwitchOrUseItem",
+      "start_line": 358,
+      "end_line": 402,
+      "sha256": "bea196b8948c667bc2272b67d3a1e6f4fe996860567dd798497fd653f1fe0c6d",
+      "text": "void AI_TrySwitchOrUseItem(void)\n{\n    u8 battlerIn1, battlerIn2;\n\n    if (gBattleTypeFlags & BATTLE_TYPE_TRAINER)\n    {\n        if (ShouldSwitch())\n        {\n            if (*(gBattleStruct->AI_monToSwitchIntoId + (GetBattlerPosition(gActiveBattler) >> 1)) == 6)\n            {\n                s32 monToSwitchId = GetMostSuitableMonToSwitchInto();\n                if (monToSwitchId == 6)\n                {\n                    if (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE))\n                    {\n                        battlerIn1 = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);\n                        battlerIn2 = battlerIn1;\n                    }\n                    else\n                    {\n                        battlerIn1 = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);\n                        battlerIn2 = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);\n                    }\n                    for (monToSwitchId = 0; monToSwitchId < PARTY_SIZE; ++monToSwitchId)\n                    {\n                        if ((!GetMonData(&gEnemyParty[monToSwitchId], MON_DATA_HP) == 0)\n                         && (monToSwitchId != gBattlerPartyIndexes[battlerIn1])\n                         && (monToSwitchId != gBattlerPartyIndexes[battlerIn2])\n                         && (monToSwitchId != *(gBattleStruct->monToSwitchIntoId + battlerIn1))\n                         && (monToSwitchId != *(gBattleStruct->monToSwitchIntoId + battlerIn2)))\n                            break;\n                    }\n                }\n                *(gBattleStruct->AI_monToSwitchIntoId + (GetBattlerPosition(gActiveBattler) >> 1)) = monToSwitchId;\n            }\n            *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = *(gBattleStruct->AI_monToSwitchIntoId + (GetBattlerPosition(gActiveBattler) >> 1));\n            return;\n        }\n        else if (ShouldUseItem())\n        {\n            return;\n        }\n    }\n    BtlController_EmitTwoReturnValues(1, B_ACTION_USE_MOVE, (gActiveBattler ^ BIT_SIDE) << 8);\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_SetupAIData",
+      "start_line": 289,
+      "end_line": 361,
+      "sha256": "687d5f70288350043edaec585947a09289183b166f6d39f0b3979e3515171632",
+      "text": "void BattleAI_SetupAIData(void)\n{\n    s32 i;\n    u8 *data = (u8 *)AI_THINKING_STRUCT;\n    u8 moveLimitations;\n\n    // Clear AI data.\n    for (i = 0; i < sizeof(struct AI_ThinkingStruct); i++)\n        data[i] = 0;\n\n    for (i = 0; i < MAX_MON_MOVES; i++)\n        AI_THINKING_STRUCT->score[i] = 100;\n\n    moveLimitations = CheckMoveLimitations(gActiveBattler, 0, 0xFF);\n\n    // Ignore moves that aren't possible to use.\n    for (i = 0; i < MAX_MON_MOVES; i++)\n    {\n        if (gBitTable[i] & moveLimitations)\n            AI_THINKING_STRUCT->score[i] = 0;\n\n        AI_THINKING_STRUCT->simulatedRNG[i] = 100 - (Random() % 16);\n    }\n\n    gBattleResources->AI_ScriptsStack->size = 0;\n    gBattlerAttacker = gActiveBattler;\n\n    // Decide a random target battlerId in doubles.\n    if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)\n    {\n        gBattlerTarget = (Random() & BIT_FLANK);\n\n        if (gAbsentBattlerFlags & gBitTable[gBattlerTarget])\n            gBattlerTarget ^= BIT_FLANK;\n    }\n    // There's only one choice in single battles.\n    else\n    {\n        gBattlerTarget = gBattlerAttacker ^ BIT_SIDE;\n    }\n\n    // Choose proper trainer ai scripts.\n    // Fire Red, why all the returns?!?\n    if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)\n    {\n        AI_THINKING_STRUCT->aiFlags = AI_SCRIPT_SAFARI;\n        return;\n    }\n    else if (gBattleTypeFlags & BATTLE_TYPE_ROAMER)\n    {\n        AI_THINKING_STRUCT->aiFlags = AI_SCRIPT_ROAMING;\n        return;\n    }\n    else if (!(gBattleTypeFlags & (BATTLE_TYPE_TRAINER_TOWER | BATTLE_TYPE_EREADER_TRAINER | BATTLE_TYPE_BATTLE_TOWER)) && (gTrainerBattleOpponent_A != TRAINER_SECRET_BASE))\n    {\n        if (gBattleTypeFlags & BATTLE_TYPE_WILD_SCRIPTED)\n        {\n            AI_THINKING_STRUCT->aiFlags = AI_SCRIPT_CHECK_BAD_MOVE;\n            return;\n        }\n        else if (gBattleTypeFlags & BATTLE_TYPE_LEGENDARY_FRLG)\n        {\n            AI_THINKING_STRUCT->aiFlags = (AI_SCRIPT_CHECK_BAD_MOVE | AI_SCRIPT_TRY_TO_FAINT | AI_SCRIPT_CHECK_VIABILITY);\n            return;\n        }\n    }\n    else\n    {\n        AI_THINKING_STRUCT->aiFlags = (AI_SCRIPT_CHECK_BAD_MOVE | AI_SCRIPT_TRY_TO_FAINT | AI_SCRIPT_CHECK_VIABILITY);\n        return;\n    }\n    AI_THINKING_STRUCT->aiFlags = gTrainers[gTrainerBattleOpponent_A].aiFlags;\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_ChooseMoveOrAction",
+      "start_line": 363,
+      "end_line": 409,
+      "sha256": "a84a4c5af05882b7e2a36f4a28badd0cf5c97b782d8f5539b855f550bf226e5e",
+      "text": "u8 BattleAI_ChooseMoveOrAction(void)\n{\n    u8 currentMoveArray[MAX_MON_MOVES];\n    u8 consideredMoveArray[MAX_MON_MOVES];\n    u8 numOfBestMoves;\n    s32 i;\n\n    RecordLastUsedMoveByTarget();\n    while (AI_THINKING_STRUCT->aiFlags != 0)\n    {\n        if (AI_THINKING_STRUCT->aiFlags & 1)\n        {\n            AI_THINKING_STRUCT->aiState = AIState_SettingUp;\n            BattleAI_DoAIProcessing();\n        }\n        AI_THINKING_STRUCT->aiFlags >>= 1;\n        AI_THINKING_STRUCT->aiLogicId++;\n        AI_THINKING_STRUCT->movesetIndex = 0;\n    }\n\n    // special flee or watch cases for safari.\n    if (AI_THINKING_STRUCT->aiAction & AI_ACTION_FLEE)\n        return AI_CHOICE_FLEE;\n    if (AI_THINKING_STRUCT->aiAction & AI_ACTION_WATCH)\n        return AI_CHOICE_WATCH;\n\n    numOfBestMoves = 1;\n    currentMoveArray[0] = AI_THINKING_STRUCT->score[0];\n    consideredMoveArray[0] = 0;\n\n    for (i = 1; i < MAX_MON_MOVES; i++)\n    {\n        if (currentMoveArray[0] < AI_THINKING_STRUCT->score[i])\n        {\n            numOfBestMoves = 1;\n            currentMoveArray[0] = AI_THINKING_STRUCT->score[i];\n            consideredMoveArray[0] = i;\n        }\n        if (currentMoveArray[0] == AI_THINKING_STRUCT->score[i])\n        {\n            currentMoveArray[numOfBestMoves] = AI_THINKING_STRUCT->score[i];\n            consideredMoveArray[numOfBestMoves++] = i;\n        }\n    }\n\n    return consideredMoveArray[Random() % numOfBestMoves]; // break any ties that exist.\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_DoAIProcessing",
+      "start_line": 411,
+      "end_line": 456,
+      "sha256": "c278a182f53fa2206157dcbeefad409885b66ad6cc660a3ff7b337f991f31263",
+      "text": "static void BattleAI_DoAIProcessing(void)\n{\n    while (AI_THINKING_STRUCT->aiState != AIState_FinishedProcessing)\n    {\n        switch (AI_THINKING_STRUCT->aiState)\n        {\n        case AIState_DoNotProcess: // Needed to match.\n            break;\n        case AIState_SettingUp:\n            sAIScriptPtr = gBattleAI_ScriptsTable[AI_THINKING_STRUCT->aiLogicId];\n\n            if (gBattleMons[gBattlerAttacker].pp[AI_THINKING_STRUCT->movesetIndex] == 0)\n            {\n                AI_THINKING_STRUCT->moveConsidered = 0; // Don't consider moves with no PP\n            }\n            else\n            {\n                AI_THINKING_STRUCT->moveConsidered = gBattleMons[gBattlerAttacker].moves[AI_THINKING_STRUCT->movesetIndex];\n            }\n            AI_THINKING_STRUCT->aiState++;\n            break;\n        case AIState_Processing:\n            if (AI_THINKING_STRUCT->moveConsidered != 0)\n            {\n                sBattleAICmdTable[*sAIScriptPtr](); // Run AI command.\n            }\n            else\n            {\n                AI_THINKING_STRUCT->score[AI_THINKING_STRUCT->movesetIndex] = 0;\n                AI_THINKING_STRUCT->aiAction |= AI_ACTION_DONE;\n            }\n            if (AI_THINKING_STRUCT->aiAction & AI_ACTION_DONE)\n            {\n                AI_THINKING_STRUCT->movesetIndex++;\n\n                if (AI_THINKING_STRUCT->movesetIndex < MAX_MON_MOVES && (AI_THINKING_STRUCT->aiAction & AI_ACTION_DO_NOT_ATTACK) == 0)\n                    AI_THINKING_STRUCT->aiState = AIState_SettingUp; // as long as their are more moves to process, keep setting this to setup state.\n                else\n                    AI_THINKING_STRUCT->aiState++; // done processing.\n                AI_THINKING_STRUCT->aiAction &= (AI_ACTION_FLEE | AI_ACTION_WATCH | AI_ACTION_DO_NOT_ATTACK |\n                AI_ACTION_UNK5 | AI_ACTION_UNK6 | AI_ACTION_UNK7 | AI_ACTION_UNK8); // disable AI_ACTION_DONE.\n            }\n            break;\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "RecordLastUsedMoveByTarget",
+      "start_line": 458,
+      "end_line": 470,
+      "sha256": "e03e64636ffcdd8e007ac54d39cbdf28027af9421f0953db0026e3f703258aec",
+      "text": "static void RecordLastUsedMoveByTarget(void)\n{\n    s32 i;\n\n    for (i = 0; i < 8; i++)\n    {\n        if (BATTLE_HISTORY->usedMoves[gBattlerTarget >> 1][i] == 0)\n        {\n            BATTLE_HISTORY->usedMoves[gBattlerTarget >> 1][i] = gLastMoves[gBattlerTarget];\n            return;\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_if_random_safari_flee",
+      "start_line": 1713,
+      "end_line": 1736,
+      "sha256": "e3573cc8108ed93bb34b428539fa01ab9d5fc5f9511e9a67381bec354363cbe5",
+      "text": "static void Cmd_if_random_safari_flee(void)\n{\n    u8 safariFleeRate;\n\n    if (gBattleStruct->safariRockThrowCounter)\n    {\n        safariFleeRate = gBattleStruct->safariEscapeFactor * 2;\n        if (safariFleeRate > 20)\n            safariFleeRate = 20;\n    }\n    else if (gBattleStruct->safariBaitThrowCounter != 0)\n    {\n        safariFleeRate = gBattleStruct->safariEscapeFactor / 4;\n        if (safariFleeRate == 0)\n            safariFleeRate = 1;\n    }\n    else\n        safariFleeRate = gBattleStruct->safariEscapeFactor;\n    safariFleeRate *= 5;\n    if ((u8)(Random() % 100) < safariFleeRate)\n        sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 1);\n    else\n        sAIScriptPtr += 5;\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_flee",
+      "start_line": 1708,
+      "end_line": 1711,
+      "sha256": "75b6f0d7f7976246a26f32319af26106542cad7d00895cee7c603d388139557f",
+      "text": "static void Cmd_flee(void)\n{\n    AI_THINKING_STRUCT->aiAction |= (AI_ACTION_DONE | AI_ACTION_FLEE | AI_ACTION_DO_NOT_ATTACK); // what matters is AI_ACTION_FLEE being enabled.\n}"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_watch",
+      "start_line": 1738,
+      "end_line": 1741,
+      "sha256": "f7f5de19f75a2839987fa09de7b657b56ab7a75efa9cb534613b59ec772221e5",
+      "text": "static void Cmd_watch(void)\n{\n    AI_THINKING_STRUCT->aiAction |= (AI_ACTION_DONE | AI_ACTION_WATCH | AI_ACTION_DO_NOT_ATTACK); // what matters is AI_ACTION_WATCH being enabled.\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_printselectionstring",
+      "start_line": 2030,
+      "end_line": 2039,
+      "sha256": "3da37ddde61cab7f208bb593f741f4e3f83f39dc76f536c20d93a33c571b65c5",
+      "text": "static void Cmd_printselectionstring(void)\n{\n    gActiveBattler = gBattlerAttacker;\n\n    BtlController_EmitPrintSelectionString(BUFFER_A, T2_READ_16(gBattlescriptCurrInstr + 1));\n    MarkBattlerForControllerExec(gActiveBattler);\n\n    gBattlescriptCurrInstr += 3;\n    gBattleCommunication[MSG_DISPLAY] = 1;\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_endselectionscript",
+      "start_line": 3844,
+      "end_line": 3847,
+      "sha256": "60eb72bce160ece5fa7f5d27280c582f02b3addf645c8f5663626778bfdae8e0",
+      "text": "static void Cmd_endselectionscript(void)\n{\n    *(gBattlerAttacker + gBattleStruct->selectionScriptFinished) = TRUE;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "SetActionsAndBattlersTurnOrder",
+      "start_line": 3532,
+      "end_line": 3621,
+      "sha256": "5b46cccd8cb4ca427509c449b0edc0ecf43a3267227d48d3627e48862f59161c",
+      "text": "static void SetActionsAndBattlersTurnOrder(void)\n{\n    s32 turnOrderId = 0;\n    s32 i, j;\n\n    if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)\n    {\n        for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n        {\n            gActionsByTurnOrder[turnOrderId] = gChosenActionByBattler[gActiveBattler];\n            gBattlerByTurnOrder[turnOrderId] = gActiveBattler;\n            turnOrderId++;\n        }\n    }\n    else\n    {\n        if (gBattleTypeFlags & BATTLE_TYPE_LINK)\n        {\n            for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n            {\n                if (gChosenActionByBattler[gActiveBattler] == B_ACTION_RUN)\n                {\n                    turnOrderId = 5;\n                    break;\n                }\n            }\n        }\n        else if (gChosenActionByBattler[0] == B_ACTION_RUN)\n        {\n            gActiveBattler = 0;\n            turnOrderId = 5;\n        }\n        if (turnOrderId == 5) // One of battlers wants to run.\n        {\n            gActionsByTurnOrder[0] = gChosenActionByBattler[gActiveBattler];\n            gBattlerByTurnOrder[0] = gActiveBattler;\n            turnOrderId = 1;\n            for (i = 0; i < gBattlersCount; i++)\n            {\n                if (i != gActiveBattler)\n                {\n                    gActionsByTurnOrder[turnOrderId] = gChosenActionByBattler[i];\n                    gBattlerByTurnOrder[turnOrderId] = i;\n                    turnOrderId++;\n                }\n            }\n            gBattleMainFunc = CheckFocusPunch_ClearVarsBeforeTurnStarts;\n            gBattleStruct->focusPunchBattlerId = 0;\n            return;\n        }\n        else\n        {\n            for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n            {\n                if (gChosenActionByBattler[gActiveBattler] == B_ACTION_USE_ITEM || gChosenActionByBattler[gActiveBattler] == B_ACTION_SWITCH)\n                {\n                    gActionsByTurnOrder[turnOrderId] = gChosenActionByBattler[gActiveBattler];\n                    gBattlerByTurnOrder[turnOrderId] = gActiveBattler;\n                    turnOrderId++;\n                }\n            }\n            for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n            {\n                if (gChosenActionByBattler[gActiveBattler] != B_ACTION_USE_ITEM && gChosenActionByBattler[gActiveBattler] != B_ACTION_SWITCH)\n                {\n                    gActionsByTurnOrder[turnOrderId] = gChosenActionByBattler[gActiveBattler];\n                    gBattlerByTurnOrder[turnOrderId] = gActiveBattler;\n                    turnOrderId++;\n                }\n            }\n            for (i = 0; i < gBattlersCount - 1; i++)\n            {\n                for (j = i + 1; j < gBattlersCount; j++)\n                {\n                    u8 battler1 = gBattlerByTurnOrder[i];\n                    u8 battler2 = gBattlerByTurnOrder[j];\n\n                    if (gActionsByTurnOrder[i] != B_ACTION_USE_ITEM\n                     && gActionsByTurnOrder[j] != B_ACTION_USE_ITEM\n                     && gActionsByTurnOrder[i] != B_ACTION_SWITCH\n                     && gActionsByTurnOrder[j] != B_ACTION_SWITCH)\n                        if (GetWhoStrikesFirst(battler1, battler2, FALSE))\n                            SwapTurnOrder(i, j);\n                }\n            }\n        }\n    }\n    gBattleMainFunc = CheckFocusPunch_ClearVarsBeforeTurnStarts;\n    gBattleStruct->focusPunchBattlerId = 0;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "TurnValuesCleanUp",
+      "start_line": 3623,
+      "end_line": 3655,
+      "sha256": "d3d0811ce9fb9621895e838b1cb4e4ebe36262e98784882b9ead0bb3928d74f9",
+      "text": "static void TurnValuesCleanUp(bool8 var0)\n{\n    s32 i;\n    u8 *dataPtr;\n\n    for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n    {\n        if (var0)\n        {\n            gProtectStructs[gActiveBattler].protected = FALSE;\n            gProtectStructs[gActiveBattler].endured = FALSE;\n        }\n        else\n        {\n            dataPtr = (u8 *)(&gProtectStructs[gActiveBattler]);\n            for (i = 0; i < sizeof(struct ProtectStruct); i++)\n                dataPtr[i] = 0;\n            if (gDisableStructs[gActiveBattler].isFirstTurn)\n                --gDisableStructs[gActiveBattler].isFirstTurn;\n            if (gDisableStructs[gActiveBattler].rechargeTimer)\n            {\n                --gDisableStructs[gActiveBattler].rechargeTimer;\n                if (gDisableStructs[gActiveBattler].rechargeTimer == 0)\n                    gBattleMons[gActiveBattler].status2 &= ~(STATUS2_RECHARGE);\n            }\n        }\n\n        if (gDisableStructs[gActiveBattler].substituteHP == 0)\n            gBattleMons[gActiveBattler].status2 &= ~(STATUS2_SUBSTITUTE);\n    }\n    gSideTimers[0].followmeTimer = 0;\n    gSideTimers[1].followmeTimer = 0;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "SpecialStatusesClear",
+      "start_line": 3657,
+      "end_line": 3667,
+      "sha256": "4490a4eff52f754f8a79718379803c33ea2764f76ac106eff4183af33e2ee4bb",
+      "text": "static void SpecialStatusesClear(void)\n{\n    for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n    {\n        s32 i;\n        u8 *dataPtr = (u8 *)(&gSpecialStatuses[gActiveBattler]);\n\n        for (i = 0; i < sizeof(struct SpecialStatus); i++)\n            dataPtr[i] = 0;\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "CheckFocusPunch_ClearVarsBeforeTurnStarts",
+      "start_line": 3669,
+      "end_line": 3702,
+      "sha256": "cd7f0fe9e70234139af09d47a2c0cf4326ce00b6e4d5611b8490e907d1836b79",
+      "text": "static void CheckFocusPunch_ClearVarsBeforeTurnStarts(void)\n{\n    if (!(gHitMarker & HITMARKER_RUN))\n    {\n        while (gBattleStruct->focusPunchBattlerId < gBattlersCount)\n        {\n            gActiveBattler = gBattlerAttacker = gBattleStruct->focusPunchBattlerId;\n            ++gBattleStruct->focusPunchBattlerId;\n            if (gChosenMoveByBattler[gActiveBattler] == MOVE_FOCUS_PUNCH\n             && !(gBattleMons[gActiveBattler].status1 & STATUS1_SLEEP)\n             && !(gDisableStructs[gBattlerAttacker].truantCounter)\n             && !(gProtectStructs[gActiveBattler].noValidMoves))\n            {\n                BattleScriptExecute(BattleScript_FocusPunchSetUp);\n                return;\n            }\n        }\n    }\n    TryClearRageStatuses();\n    gCurrentTurnActionNumber = 0;\n    {\n        // something stupid needed to match\n        u8 zero;\n\n        gCurrentActionFuncId = gActionsByTurnOrder[(zero = 0)];\n    }\n    gDynamicBasePower = 0;\n    gBattleStruct->dynamicMoveType = 0;\n    gBattleMainFunc = RunTurnActionsFunctions;\n    gBattleCommunication[3] = 0;\n    gBattleCommunication[4] = 0;\n    gBattleScripting.multihitMoveEffect = 0;\n    gBattleResources->battleScriptsStack->size = 0;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "RunTurnActionsFunctions",
+      "start_line": 3704,
+      "end_line": 3724,
+      "sha256": "9c1371b906fc44c32601294150ae12d1deddc830378b4eea3d7ba3de0980a155",
+      "text": "static void RunTurnActionsFunctions(void)\n{\n    if (gBattleOutcome != 0)\n        gCurrentActionFuncId = B_ACTION_FINISHED;\n    *(&gBattleStruct->savedTurnActionNumber) = gCurrentTurnActionNumber;\n    sTurnActionsFuncsTable[gCurrentActionFuncId]();\n\n    if (gCurrentTurnActionNumber >= gBattlersCount) // everyone did their actions, turn finished\n    {\n        gHitMarker &= ~(HITMARKER_PASSIVE_DAMAGE);\n        gBattleMainFunc = sEndTurnFuncsTable[gBattleOutcome & 0x7F];\n    }\n    else\n    {\n        if (gBattleStruct->savedTurnActionNumber != gCurrentTurnActionNumber) // action turn has been done, clear hitmarker bits for another battlerId\n        {\n            gHitMarker &= ~(HITMARKER_NO_ATTACKSTRING);\n            gHitMarker &= ~(HITMARKER_UNABLE_TO_USE_MOVE);\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleEndTurn_ContinueBattle",
+      "start_line": 2929,
+      "end_line": 2951,
+      "sha256": "07e6a16591061890c4157796886f60238298399c95b0f6976d500c4e51acaa5d",
+      "text": "static void HandleEndTurn_ContinueBattle(void)\n{\n    s32 i;\n\n    if (gBattleControllerExecFlags == 0)\n    {\n        gBattleMainFunc = BattleTurnPassed;\n        for (i = 0; i < BATTLE_COMMUNICATION_ENTRIES_COUNT; i++)\n            gBattleCommunication[i] = 0;\n        for (i = 0; i < gBattlersCount; i++)\n        {\n            gBattleMons[i].status2 &= ~(STATUS2_FLINCHED);\n            if ((gBattleMons[i].status1 & STATUS1_SLEEP) && (gBattleMons[i].status2 & STATUS2_MULTIPLETURNS))\n                CancelMultiTurnMoves(i);\n        }\n        gBattleStruct->turnEffectsTracker = 0;\n        gBattleStruct->turnEffectsBattlerId = 0;\n        gBattleStruct->wishPerishSongState = 0;\n        gBattleStruct->wishPerishSongBattlerId = 0;\n        gBattleStruct->turnCountersTracker = 0;\n        gMoveResultFlags = 0;\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "BattleTurnPassed",
+      "start_line": 2953,
+      "end_line": 3000,
+      "sha256": "b79adfb12dce9eb531f04b1dd396fde19189aa9300f9637c67282ca42d53f628",
+      "text": "void BattleTurnPassed(void)\n{\n    s32 i;\n\n    TurnValuesCleanUp(TRUE);\n    if (gBattleOutcome == 0)\n    {\n        if (DoFieldEndTurnEffects())\n            return;\n        if (DoBattlerEndTurnEffects())\n            return;\n    }\n    if (HandleFaintedMonActions())\n        return;\n    gBattleStruct->faintedActionsState = 0;\n    if (HandleWishPerishSongOnTurnEnd())\n        return;\n    TurnValuesCleanUp(FALSE);\n    gHitMarker &= ~(HITMARKER_NO_ATTACKSTRING);\n    gHitMarker &= ~(HITMARKER_UNABLE_TO_USE_MOVE);\n    gHitMarker &= ~(HITMARKER_PLAYER_FAINTED);\n    gHitMarker &= ~(HITMARKER_PASSIVE_DAMAGE);\n    gBattleScripting.animTurn = 0;\n    gBattleScripting.animTargetsHit = 0;\n    gBattleScripting.moveendState = 0;\n    gBattleMoveDamage = 0;\n    gMoveResultFlags = 0;\n    for (i = 0; i < 5; i++)\n        gBattleCommunication[i] = 0;\n    if (gBattleOutcome != 0)\n    {\n        gCurrentActionFuncId = B_ACTION_FINISHED;\n        gBattleMainFunc = RunTurnActionsFunctions;\n        return;\n    }\n    if (gBattleResults.battleTurnCounter < 0xFF)\n        ++gBattleResults.battleTurnCounter;\n    for (i = 0; i < gBattlersCount; i++)\n    {\n        gChosenActionByBattler[i] = B_ACTION_NONE;\n        gChosenMoveByBattler[i] = MOVE_NONE;\n    }\n    for (i = 0; i < MAX_BATTLERS_COUNT; i++)\n        *(gBattleStruct->monToSwitchIntoId + i) = PARTY_SIZE;\n    *(&gBattleStruct->absentBattlerFlags) = gAbsentBattlerFlags;\n    gBattleMainFunc = HandleTurnActionSelectionState;\n    gRandomTurnNumber = Random();\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_Run",
+      "start_line": 4283,
+      "end_line": 4332,
+      "sha256": "4e817915bb1d3363d5351157f64977af2051169987c9086b6dd2fa7e49b93152",
+      "text": "static void HandleAction_Run(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n\n    if (gBattleTypeFlags & BATTLE_TYPE_LINK)\n    {\n        gCurrentTurnActionNumber = gBattlersCount;\n        for (gActiveBattler = 0; gActiveBattler < gBattlersCount; gActiveBattler++)\n        {\n            if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)\n            {\n                if (gChosenActionByBattler[gActiveBattler] == B_ACTION_RUN)\n                    gBattleOutcome |= B_OUTCOME_LOST;\n            }\n            else\n            {\n                if (gChosenActionByBattler[gActiveBattler] == B_ACTION_RUN)\n                    gBattleOutcome |= B_OUTCOME_WON;\n            }\n        }\n        gBattleOutcome |= B_OUTCOME_LINK_BATTLE_RAN;\n    }\n    else\n    {\n        if (GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER)\n        {\n            if (!TryRunFromBattle(gBattlerAttacker)) // failed to run away\n            {\n                ClearFuryCutterDestinyBondGrudge(gBattlerAttacker);\n                gBattleCommunication[MULTISTRING_CHOOSER] = 3;\n                gBattlescriptCurrInstr = BattleScript_PrintFailedToRunString;\n                gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n            }\n        }\n        else\n        {\n            if (gBattleMons[gBattlerAttacker].status2 & (STATUS2_WRAPPED | STATUS2_ESCAPE_PREVENTION))\n            {\n                gBattleCommunication[MULTISTRING_CHOOSER] = 4;\n                gBattlescriptCurrInstr = BattleScript_PrintFailedToRunString;\n                gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n            }\n            else\n            {\n                gCurrentTurnActionNumber = gBattlersCount;\n                gBattleOutcome = B_OUTCOME_MON_FLED;\n            }\n        }\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_WatchesCarefully",
+      "start_line": 4334,
+      "end_line": 4369,
+      "sha256": "c3d6630902df835b7e6e9ba57e07b0b91893780621d24623ca9d5cb449e4550a",
+      "text": "static void HandleAction_WatchesCarefully(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    gBattle_BG0_X = 0;\n    gBattle_BG0_Y = 0;\n    if (gBattleStruct->safariRockThrowCounter != 0)\n    {\n        --gBattleStruct->safariRockThrowCounter;\n        if (gBattleStruct->safariRockThrowCounter == 0)\n        {\n            *(&gBattleStruct->safariCatchFactor) = gSpeciesInfo[GetMonData(gEnemyParty, MON_DATA_SPECIES)].catchRate * 100 / 1275;\n            gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_WATCHING;\n        }\n        else\n        {\n            gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_ANGRY;\n        }\n    }\n    else\n    {\n        if (gBattleStruct->safariBaitThrowCounter != 0)\n        {\n            --gBattleStruct->safariBaitThrowCounter;\n            if (gBattleStruct->safariBaitThrowCounter == 0)\n                gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_WATCHING;\n            else\n                gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_EATING;\n        }\n        else\n        {\n            gBattleCommunication[MULTISTRING_CHOOSER] = B_MSG_MON_WATCHING;\n        }\n    }\n    gBattlescriptCurrInstr = gBattlescriptsForSafariActions[0];\n    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_SafariZoneBallThrow",
+      "start_line": 4371,
+      "end_line": 4380,
+      "sha256": "96e70c50e27624b010d497051e3b1fa084983a8c859bd7bae07f9acfeddc4fa9",
+      "text": "static void HandleAction_SafariZoneBallThrow(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    gBattle_BG0_X = 0;\n    gBattle_BG0_Y = 0;\n    --gNumSafariBalls;\n    gLastUsedItem = ITEM_SAFARI_BALL;\n    gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_SAFARI_BALL];\n    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ThrowBait",
+      "start_line": 4382,
+      "end_line": 4396,
+      "sha256": "a6cda99da2b376825508d117d1db403e405782635fcb896364c27a3abdf5cc86",
+      "text": "static void HandleAction_ThrowBait(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    gBattle_BG0_X = 0;\n    gBattle_BG0_Y = 0;\n    gBattleStruct->safariBaitThrowCounter += Random() % 5 + 2;\n    if (gBattleStruct->safariBaitThrowCounter > 6)\n        gBattleStruct->safariBaitThrowCounter = 6;\n    gBattleStruct->safariRockThrowCounter = 0;\n    gBattleStruct->safariCatchFactor >>= 1;\n    if (gBattleStruct->safariCatchFactor <= 2)\n        gBattleStruct->safariCatchFactor = 3;\n    gBattlescriptCurrInstr = gBattlescriptsForSafariActions[2];\n    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ThrowRock",
+      "start_line": 4398,
+      "end_line": 4412,
+      "sha256": "5e488a849901d5f2e902e784f90579ef7ca7c5517a9774fb2b1298b376b50b4c",
+      "text": "static void HandleAction_ThrowRock(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    gBattle_BG0_X = 0;\n    gBattle_BG0_Y = 0;\n    gBattleStruct->safariRockThrowCounter += Random() % 5 + 2;\n    if (gBattleStruct->safariRockThrowCounter > 6)\n        gBattleStruct->safariRockThrowCounter = 6;\n    gBattleStruct->safariBaitThrowCounter = 0;\n    gBattleStruct->safariCatchFactor <<= 1;\n    if (gBattleStruct->safariCatchFactor > 20)\n        gBattleStruct->safariCatchFactor = 20;\n    gBattlescriptCurrInstr = gBattlescriptsForSafariActions[1];\n    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_SafariZoneRun",
+      "start_line": 4414,
+      "end_line": 4420,
+      "sha256": "48793ef09c8f86613c9d619eb975c77d298757ee43003479f27828a76052d516",
+      "text": "static void HandleAction_SafariZoneRun(void)\n{\n    gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    PlaySE(SE_FLEE);\n    gCurrentTurnActionNumber = gBattlersCount;\n    gBattleOutcome = B_OUTCOME_RAN;\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_TryFinish",
+      "start_line": 4433,
+      "end_line": 4440,
+      "sha256": "433c3f3d7be8a4858d3f1ea65128238ca1abaaacbaa1224d23c5008059fd402f",
+      "text": "static void HandleAction_TryFinish(void)\n{\n    if (!HandleFaintedMonActions())\n    {\n        gBattleStruct->faintedActionsState = 0;\n        gCurrentActionFuncId = B_ACTION_FINISHED;\n    }\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ActionFinished",
+      "start_line": 4453,
+      "end_line": 4477,
+      "sha256": "3041d25fc58bda9538583f0f6a6c2d5b4dc611ee1193e7a698361a0bbb4c7ba3",
+      "text": "static void HandleAction_ActionFinished(void)\n{\n    ++gCurrentTurnActionNumber;\n    gCurrentActionFuncId = gActionsByTurnOrder[gCurrentTurnActionNumber];\n    SpecialStatusesClear();\n    gHitMarker &= ~(HITMARKER_DESTINYBOND | HITMARKER_IGNORE_SUBSTITUTE | HITMARKER_ATTACKSTRING_PRINTED\n                    | HITMARKER_NO_PPDEDUCT | HITMARKER_STATUS_ABILITY_EFFECT | HITMARKER_IGNORE_ON_AIR\n                    | HITMARKER_IGNORE_UNDERGROUND | HITMARKER_IGNORE_UNDERWATER | HITMARKER_PASSIVE_DAMAGE\n                    | HITMARKER_OBEYS | HITMARKER_WAKE_UP_CLEAR | HITMARKER_SYNCHRONISE_EFFECT\n                    | HITMARKER_CHARGING | HITMARKER_NEVER_SET);\n    gCurrentMove = MOVE_NONE;\n    gBattleMoveDamage = 0;\n    gMoveResultFlags = 0;\n    gBattleScripting.animTurn = 0;\n    gBattleScripting.animTargetsHit = 0;\n    gLastLandedMoves[gBattlerAttacker] = 0;\n    gLastHitByType[gBattlerAttacker] = 0;\n    gBattleStruct->dynamicMoveType = 0;\n    gDynamicBasePower = 0;\n    gBattleScripting.moveendState = 0;\n    gBattleCommunication[MOVE_EFFECT_BYTE] = 0;\n    gBattleCommunication[ACTIONS_CONFIRMED_COUNT] = 0;\n    gBattleScripting.multihitMoveEffect = 0;\n    gBattleResources->battleScriptsStack->size = 0;\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_end2",
+      "start_line": 3805,
+      "end_line": 3809,
+      "sha256": "7a3093c5f84de9ecfc70eb427200c44a7e6beb930058be331c217241edd7c06b",
+      "text": "static void Cmd_end2(void)\n{\n    gActiveBattler = 0;\n    gCurrentActionFuncId = B_ACTION_TRY_FINISH;\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_finishaction",
+      "start_line": 9877,
+      "end_line": 9880,
+      "sha256": "ccdd63511dea2d44bc3a5267dcd84cab10e84272f1d4d869817eaad4226a3ee0",
+      "text": "static void Cmd_finishaction(void)\n{\n    gCurrentActionFuncId = B_ACTION_FINISHED;\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_setbyte",
+      "start_line": 3663,
+      "end_line": 3669,
+      "sha256": "82689768006276e8ce84264e52f4cc214137bca15ab2a8507b8c50fa598ff9ac",
+      "text": "static void Cmd_setbyte(void)\n{\n    u8 *memByte = T2_READ_PTR(gBattlescriptCurrInstr + 1);\n    *memByte = gBattlescriptCurrInstr[5];\n\n    gBattlescriptCurrInstr += 6;\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_finishturn",
+      "start_line": 9882,
+      "end_line": 9886,
+      "sha256": "498160e98821b52d4debf7c6ca1410ef6d04996a8ab50bf62ddd2348292a4d98",
+      "text": "static void Cmd_finishturn(void)\n{\n    gCurrentActionFuncId = B_ACTION_FINISHED;\n    gCurrentTurnActionNumber = gBattlersCount;\n}"
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "HandleAction_RunBattleScript",
+      "start_line": 3048,
+      "end_line": 3052,
+      "sha256": "e89a5afa92d6302d57a7001bea11600b5362113421f1bd59536af90cf8c0b56d",
+      "text": "void HandleAction_RunBattleScript(void) // identical to RunBattleScriptCommands\n{\n    if (gBattleControllerExecFlags == 0)\n        gBattleScriptingCommandsTable[*gBattlescriptCurrInstr]();\n}"
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "HandleFaintedMonActions",
+      "start_line": 1144,
+      "end_line": 1221,
+      "sha256": "35009fe987efa5452157b11e0d0780d6028ae73378219f873020657a1d503365",
+      "text": "bool8 HandleFaintedMonActions(void)\n{\n    if (gBattleTypeFlags & BATTLE_TYPE_SAFARI)\n        return FALSE;\n    do\n    {\n        s32 i;\n        switch (gBattleStruct->faintedActionsState)\n        {\n        case 0:\n            gBattleStruct->faintedActionsBattlerId = 0;\n            gBattleStruct->faintedActionsState++;\n            for (i = 0; i < gBattlersCount; i++)\n            {\n                if (gAbsentBattlerFlags & gBitTable[i] && !HasNoMonsToSwitch(i, PARTY_SIZE, PARTY_SIZE))\n                    gAbsentBattlerFlags &= ~(gBitTable[i]);\n            }\n            // fall through\n        case 1:\n            do\n            {\n                gBattlerFainted = gBattlerTarget = gBattleStruct->faintedActionsBattlerId;\n                if (gBattleMons[gBattleStruct->faintedActionsBattlerId].hp == 0\n                 && !(gBattleStruct->givenExpMons & gBitTable[gBattlerPartyIndexes[gBattleStruct->faintedActionsBattlerId]])\n                 && !(gAbsentBattlerFlags & gBitTable[gBattleStruct->faintedActionsBattlerId]))\n                {\n                    BattleScriptExecute(BattleScript_GiveExp);\n                    gBattleStruct->faintedActionsState = 2;\n                    return TRUE;\n                }\n            } while (++gBattleStruct->faintedActionsBattlerId != gBattlersCount);\n            gBattleStruct->faintedActionsState = 3;\n            break;\n        case 2:\n            OpponentSwitchInResetSentPokesToOpponentValue(gBattlerFainted);\n            if (++gBattleStruct->faintedActionsBattlerId == gBattlersCount)\n                gBattleStruct->faintedActionsState = 3;\n            else\n                gBattleStruct->faintedActionsState = 1;\n            break;\n        case 3:\n            gBattleStruct->faintedActionsBattlerId = 0;\n            gBattleStruct->faintedActionsState++;\n            // fall through\n        case 4:\n            do\n            {\n                gBattlerFainted = gBattlerTarget = gBattleStruct->faintedActionsBattlerId;\n                if (gBattleMons[gBattleStruct->faintedActionsBattlerId].hp == 0\n                 && !(gAbsentBattlerFlags & gBitTable[gBattleStruct->faintedActionsBattlerId]))\n                {\n                    BattleScriptExecute(BattleScript_HandleFaintedMon);\n                    gBattleStruct->faintedActionsState = 5;\n                    return TRUE;\n                }\n            } while (++gBattleStruct->faintedActionsBattlerId != gBattlersCount);\n            gBattleStruct->faintedActionsState = 6;\n            break;\n        case 5:\n            if (++gBattleStruct->faintedActionsBattlerId == gBattlersCount)\n                gBattleStruct->faintedActionsState = 6;\n            else\n                gBattleStruct->faintedActionsState = 4;\n            break;\n        case 6:\n            if (AbilityBattleEffects(ABILITYEFFECT_INTIMIDATE1, 0, 0, 0, 0)\n             || AbilityBattleEffects(ABILITYEFFECT_TRACE, 0, 0, 0, 0)\n             || ItemBattleEffects(ITEMEFFECT_NORMAL, 0, TRUE)\n             || AbilityBattleEffects(ABILITYEFFECT_FORECAST, 0, 0, 0, 0))\n                return TRUE;\n            gBattleStruct->faintedActionsState++;\n            break;\n        case FAINTED_ACTIONS_MAX_CASE:\n            break;\n        }\n    } while (gBattleStruct->faintedActionsState != FAINTED_ACTIONS_MAX_CASE);\n    return FALSE;\n}"
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "TryClearRageStatuses",
+      "start_line": 1223,
+      "end_line": 1231,
+      "sha256": "5c5cac26516d195fcfd0f3dca5d184613e4b7b5fe4e3e39c5bc2e65b72a62fd5",
+      "text": "void TryClearRageStatuses(void)\n{\n    s32 i;\n    for (i = 0; i < gBattlersCount; i++)\n    {\n        if ((gBattleMons[i].status2 & STATUS2_RAGE) && gChosenMoveByBattler[i] != MOVE_RAGE)\n            gBattleMons[i].status2 &= ~STATUS2_RAGE;\n    }\n}"
+    },
+    {
+      "source": "src/main.c",
+      "name": "VBlankIntr",
+      "start_line": 383,
+      "end_line": 417,
+      "sha256": "7d76eb2f721202b92f199fedb6c2e5ec1a5d6f501f928eee8bb369bd76eaf01d",
+      "text": "static void VBlankIntr(void)\n{\n    if (gWirelessCommType)\n        RfuVSync();\n    else if (!gLinkVSyncDisabled)\n        LinkVSync();\n\n    if (gMain.vblankCounter1)\n        (*gMain.vblankCounter1)++;\n\n    if (gMain.vblankCallback)\n        gMain.vblankCallback();\n\n    gMain.vblankCounter2++;\n\n    CopyBufferedValuesToGpuRegs();\n    ProcessDma3Requests();\n\n    gPcmDmaCounter = gSoundInfo.pcmDmaCounter;\n\n#if !defined(NDEBUG) || REVISION >= 0xA\n    sVcountBeforeSound = REG_VCOUNT;\n#endif\n    m4aSoundMain();\n#if !defined(NDEBUG) || REVISION >= 0xA\n    sVcountAfterSound = REG_VCOUNT;\n#endif\n\n    TryReceiveLinkBattleData();\n    Random();\n    UpdateWirelessStatusIndicatorSprite();\n\n    INTR_CHECK |= INTR_FLAG_VBLANK;\n    gMain.intrCheck |= INTR_FLAG_VBLANK;\n}"
+    }
+  ],
+  "random": {
+    "source": "src/random.c",
+    "name": "Random",
+    "start_line": 9,
+    "end_line": 13,
+    "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+    "text": "u16 Random(void)\n{\n    gRngValue = ISO_RANDOMIZE1(gRngValue);\n    return gRngValue >> 16;\n}"
+  },
+  "declarations": [
+    {
+      "source": "include/battle.h",
+      "start_line": 269,
+      "end_line": 281,
+      "sha256": "26632c766ea13554b3cacfcddd025715ccfbf90261cfbf79cf3cade2ab294e5f",
+      "text": "struct AI_ThinkingStruct\n{\n    u8 aiState;\n    u8 movesetIndex;\n    u16 moveConsidered;\n    s8 score[4];\n    u32 funcResult;\n    u32 aiFlags;\n    u8 aiAction;\n    u8 aiLogicId;\n    u8 filler12[6];\n    u8 simulatedRNG[4];\n};"
+    },
+    {
+      "source": "include/battle_controllers.h",
+      "start_line": 128,
+      "end_line": 200,
+      "sha256": "8bb4a43478e28ba0da6f0c4dc75afe5c419ec8b54417f838e8b44f2aa0c1303c",
+      "text": "struct ChooseMoveStruct\n{\n    u16 moves[MAX_MON_MOVES];\n    u8 currentPp[MAX_MON_MOVES];\n    u8 maxPp[MAX_MON_MOVES];\n    u16 species;\n    u8 monType1;\n    u8 monType2;\n};\n\nenum\n{\n    CONTROLLER_GETMONDATA,\n    CONTROLLER_GETRAWMONDATA,\n    CONTROLLER_SETMONDATA,\n    CONTROLLER_SETRAWMONDATA,\n    CONTROLLER_LOADMONSPRITE,\n    CONTROLLER_SWITCHINANIM,\n    CONTROLLER_RETURNMONTOBALL,\n    CONTROLLER_DRAWTRAINERPIC,\n    CONTROLLER_TRAINERSLIDE,\n    CONTROLLER_TRAINERSLIDEBACK,\n    CONTROLLER_FAINTANIMATION,\n    CONTROLLER_PALETTEFADE,\n    CONTROLLER_SUCCESSBALLTHROWANIM,\n    CONTROLLER_BALLTHROWANIM,\n    CONTROLLER_PAUSE,\n    CONTROLLER_MOVEANIMATION,\n    CONTROLLER_PRINTSTRING,\n    CONTROLLER_PRINTSTRINGPLAYERONLY,\n    CONTROLLER_CHOOSEACTION,\n    CONTROLLER_UNKNOWNYESNOBOX,\n    CONTROLLER_CHOOSEMOVE,\n    CONTROLLER_OPENBAG,\n    CONTROLLER_CHOOSEPOKEMON,\n    CONTROLLER_23,\n    CONTROLLER_HEALTHBARUPDATE,\n    CONTROLLER_EXPUPDATE,\n    CONTROLLER_STATUSICONUPDATE,\n    CONTROLLER_STATUSANIMATION,\n    CONTROLLER_STATUSXOR,\n    CONTROLLER_DATATRANSFER,\n    CONTROLLER_DMA3TRANSFER,\n    CONTROLLER_PLAYBGM,\n    CONTROLLER_32,\n    CONTROLLER_TWORETURNVALUES,\n    CONTROLLER_CHOSENMONRETURNVALUE,\n    CONTROLLER_ONERETURNVALUE,\n    CONTROLLER_ONERETURNVALUE_DUPLICATE,\n    CONTROLLER_CLEARUNKVAR,\n    CONTROLLER_SETUNKVAR,\n    CONTROLLER_CLEARUNKFLAG,\n    CONTROLLER_TOGGLEUNKFLAG,\n    CONTROLLER_HITANIMATION,\n    CONTROLLER_CANTSWITCH,\n    CONTROLLER_PLAYSE,\n    CONTROLLER_PLAYFANFARE,\n    CONTROLLER_FAINTINGCRY,\n    CONTROLLER_INTROSLIDE,\n    CONTROLLER_INTROTRAINERBALLTHROW,\n    CONTROLLER_DRAWPARTYSTATUSSUMMARY,\n    CONTROLLER_HIDEPARTYSTATUSSUMMARY,\n    CONTROLLER_ENDBOUNCE,\n    CONTROLLER_SPRITEINVISIBILITY,\n    CONTROLLER_BATTLEANIMATION,\n    CONTROLLER_LINKSTANDBYMSG,\n    CONTROLLER_RESETACTIONMOVESELECTION,\n    CONTROLLER_ENDLINKBATTLE,\n    /*new controllers should go here*/\n    CONTROLLER_TERMINATOR_NOP,\n    CONTROLLER_CMDS_COUNT\n};\n"
+    },
+    {
+      "source": "src/battle_main.c",
+      "start_line": 3086,
+      "end_line": 3095,
+      "sha256": "0adc604a473e6d12fef96da498b1bfcaed3b39e7a8796fba10102fe09f5fc009",
+      "text": "enum\n{\n    STATE_BEFORE_ACTION_CHOSEN,\n    STATE_WAIT_ACTION_CHOSEN,\n    STATE_WAIT_ACTION_CASE_CHOSEN,\n    STATE_WAIT_ACTION_CONFIRMED_STANDBY,\n    STATE_WAIT_ACTION_CONFIRMED,\n    STATE_SELECTION_SCRIPT,\n    STATE_WAIT_SET_BEFORE_ACTION,\n};"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "start_line": 13,
+      "end_line": 32,
+      "sha256": "828db693d4cfd808e5ef334a81807a9a0a6bd39017794d968cd16df1b6157378",
+      "text": "#define AI_ACTION_DONE          0x0001\n#define AI_ACTION_FLEE          0x0002\n#define AI_ACTION_WATCH         0x0004\n#define AI_ACTION_DO_NOT_ATTACK 0x0008\n#define AI_ACTION_UNK5          0x0010\n#define AI_ACTION_UNK6          0x0020\n#define AI_ACTION_UNK7          0x0040\n#define AI_ACTION_UNK8          0x0080\n\n#define AI_THINKING_STRUCT (gBattleResources->ai)\n#define BATTLE_HISTORY (gBattleResources->battleHistory)\n\n// AI states\nenum\n{\n    AIState_SettingUp,\n    AIState_Processing,\n    AIState_FinishedProcessing,\n    AIState_DoNotProcess\n};"
+    },
+    {
+      "source": "include/random.h",
+      "start_line": 18,
+      "end_line": 19,
+      "sha256": "8d849a280aa15427f57aa0c6233fd4fb476bf5061adbf67ecfbdd2b6e5c82ebe",
+      "text": "#define RAND_MULT 1103515245\n#define ISO_RANDOMIZE1(val)(RAND_MULT * (val) + 24691)"
+    },
+    {
+      "source": "include/global.h",
+      "start_line": 106,
+      "end_line": 108,
+      "sha256": "63663a1b66eecf854ef42b9fff26b8ace416f5706e7d0a31d0cc689a50962c57",
+      "text": "#define T1_READ_8(ptr)  ((ptr)[0])\n#define T1_READ_16(ptr) ((ptr)[0] | ((ptr)[1] << 8))\n#define T1_READ_32(ptr) ((ptr)[0] | ((ptr)[1] << 8) | ((ptr)[2] << 16) | ((ptr)[3] << 24))"
+    },
+    {
+      "source": "include/global.h",
+      "start_line": 112,
+      "end_line": 114,
+      "sha256": "68a4fc2d736888994800128413f29643dc82a6f916433e40c77d548c8f93398f",
+      "text": "#define T2_READ_8(ptr)  ((ptr)[0])\n#define T2_READ_16(ptr) ((ptr)[0] + ((ptr)[1] << 8))\n#define T2_READ_32(ptr) ((ptr)[0] + ((ptr)[1] << 8) + ((ptr)[2] << 16) + ((ptr)[3] << 24))"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 38,
+      "end_line": 38,
+      "sha256": "76540a72d04838cef76d0be076f400e5a705dc5b1d5a69e0ab7ac792ef587478",
+      "text": "#define ABILITY_ON_OPPOSING_FIELD(battlerId, abilityId)(AbilityBattleEffects(ABILITYEFFECT_CHECK_OTHER_SIDE, battlerId, abilityId, 0, 0))"
+    },
+    {
+      "source": "include/battle.h",
+      "start_line": 480,
+      "end_line": 480,
+      "sha256": "4cea5d066a69ee592b6a208d0aabc5c941d69b3f1ec442f67d3c6e9f30c5e23a",
+      "text": "#define IS_BATTLER_OF_TYPE(battlerId, type)((gBattleMons[battlerId].type1 == type || gBattleMons[battlerId].type2 == type))"
+    },
+    {
+      "source": "include/global.h",
+      "start_line": 119,
+      "end_line": 120,
+      "sha256": "177325aaf525c5bb4351770bf497aa3e3688dfb9a2f8f72c47dc35e9b062ffab",
+      "text": "#define TEST_BUTTON(field, button) ({(field) & (button);})\n#define JOY_NEW(button)      TEST_BUTTON(gMain.newKeys,  button)"
+    },
+    {
+      "source": "include/gba/io_reg.h",
+      "start_line": 698,
+      "end_line": 707,
+      "sha256": "16f067bb5e1577ff1a54393c9842b0fb78e973f4e08ac1ef6a2478667ac3fe29",
+      "text": "#define A_BUTTON        0x0001\n#define B_BUTTON        0x0002\n#define SELECT_BUTTON   0x0004\n#define START_BUTTON    0x0008\n#define DPAD_RIGHT      0x0010\n#define DPAD_LEFT       0x0020\n#define DPAD_UP         0x0040\n#define DPAD_DOWN       0x0080\n#define R_BUTTON        0x0100\n#define L_BUTTON        0x0200"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 26,
+      "end_line": 26,
+      "sha256": "16eed8b08f436ac9f5c9d7bb106344f93cd2887b1f4a6cb8921ae2fa4901298f",
+      "text": "#define ABILITYEFFECT_CHECK_OTHER_SIDE           12"
+    },
+    {
+      "source": "include/battle_ai_script_commands.h",
+      "start_line": 8,
+      "end_line": 9,
+      "sha256": "cbfd5d546c8ea142d8b1ad8288fe8f1bb8a1e18745aa52b12997a2496c8fc88e",
+      "text": "#define AI_CHOICE_FLEE 4\n#define AI_CHOICE_WATCH 5"
+    },
+    {
+      "source": "include/battle_controllers.h",
+      "start_line": 72,
+      "end_line": 76,
+      "sha256": "9ab80b2c256f506aec4b420d4b91eab5e4e8664fb2910bc5b68722b09333ced4",
+      "text": "\nenum { // Values given to the emit functions to choose gBattleBufferA or gBattleBufferB\n    BUFFER_A,\n    BUFFER_B\n};"
+    },
+    {
+      "source": "include/battle_controllers.h",
+      "start_line": 94,
+      "end_line": 98,
+      "sha256": "00429abe8dd4088e013fd855fb6ec1f31ee84c4542fb2db3091da29f02623c32",
+      "text": "enum {\n    LINK_STANDBY_MSG_STOP_BOUNCE,\n    LINK_STANDBY_STOP_BOUNCE_ONLY,\n    LINK_STANDBY_MSG_ONLY,\n};"
+    },
+    {
+      "source": "include/constants/songs.h",
+      "start_line": 9,
+      "end_line": 9,
+      "sha256": "7463254e15038f272658a6ac892d52aea884ab35ff41b6a7ff702ebb2551d697",
+      "text": "#define SE_SELECT                 5   // SE_SELECT"
+    },
+    {
+      "source": "include/battle.h",
+      "start_line": 34,
+      "end_line": 49,
+      "sha256": "b3fb79501a230c54ead8451f1b5c812c691b99c1a6f8686b7e858829937f7633",
+      "text": "#define B_ACTION_USE_MOVE                  0\n#define B_ACTION_USE_ITEM                  1\n#define B_ACTION_SWITCH                    2\n#define B_ACTION_RUN                       3\n#define B_ACTION_SAFARI_WATCH_CAREFULLY    4\n#define B_ACTION_SAFARI_BALL               5\n#define B_ACTION_SAFARI_BAIT               6\n#define B_ACTION_SAFARI_GO_NEAR            7\n#define B_ACTION_SAFARI_RUN                8\n#define B_ACTION_OLDMAN_THROW              9\n#define B_ACTION_EXEC_SCRIPT               10\n#define B_ACTION_TRY_FINISH                11\n#define B_ACTION_FINISHED                  12\n#define B_ACTION_CANCEL_PARTNER            12 // when choosing an action\n#define B_ACTION_NOTHING_FAINTED           13 // when choosing an action\n#define B_ACTION_NONE                      0xFF"
+    },
+    {
+      "source": "include/battle.h",
+      "start_line": 59,
+      "end_line": 66,
+      "sha256": "d1b9da4212cdc968e6a6d10ca98a3c1c09ed5268c9d06c4ffbcdd28707677f86",
+      "text": "#define MOVE_TARGET_SELECTED            0\n#define MOVE_TARGET_DEPENDS             (1 << 0)\n#define MOVE_TARGET_USER_OR_SELECTED    (1 << 1)\n#define MOVE_TARGET_RANDOM              (1 << 2)\n#define MOVE_TARGET_BOTH                (1 << 3)\n#define MOVE_TARGET_USER                (1 << 4)\n#define MOVE_TARGET_FOES_AND_ALLY       (1 << 5)\n#define MOVE_TARGET_OPPONENTS_FIELD     (1 << 6)"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 29,
+      "end_line": 29,
+      "sha256": "bfe4f329cdf356a44179510171bf86459caea3651352b4ac0f70664c9e0162ba",
+      "text": "#define ABILITYEFFECT_CHECK_FIELD_EXCEPT_BATTLER 15"
+    }
+  ],
+  "headers": [
+    {
+      "file": "original-party_menu.h",
+      "source": "include/constants/party_menu.h",
+      "sha256": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7"
+    },
+    {
+      "file": "original-moves.h",
+      "source": "include/constants/moves.h",
+      "sha256": "79d5b93423006c25e6ee47355b15f403b2534616fd6b638e1755e5886d378194"
+    },
+    {
+      "file": "original-global.h",
+      "source": "include/constants/global.h",
+      "sha256": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c"
+    },
+    {
+      "file": "original-battle_ai.h",
+      "source": "include/constants/battle_ai.h",
+      "sha256": "b9493a13b76892fea0c5beb43ae4c5da3a02ef0575bbffd02e17fa93f25f5ce5"
+    },
+    {
+      "file": "original-battle.h",
+      "source": "include/constants/battle.h",
+      "sha256": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3"
+    },
+    {
+      "file": "original-trainers.h",
+      "source": "include/constants/trainers.h",
+      "sha256": "5f6e6585ba511fcf11f970f60132f45db35caf6cec9f6ae56b6bc57b979366c9"
+    },
+    {
+      "file": "original-abilities.h",
+      "source": "include/constants/abilities.h",
+      "sha256": "1c1b93de5d5ff65d8b3066e9b40229b5d30e02842e587e3851a1d708ece1292b"
+    },
+    {
+      "file": "original-battle_script_commands.h",
+      "source": "include/constants/battle_script_commands.h",
+      "sha256": "2365a9d5581325edcf41bf654ebbe70df6dea89defdf4f51bb0c962637444b30"
+    },
+    {
+      "file": "original-pokemon.h",
+      "source": "include/constants/pokemon.h",
+      "sha256": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5"
+    },
+    {
+      "file": "constants/opponents.h",
+      "source": "include/constants/opponents.h",
+      "sha256": "01ae04c7fd3837c818f1b9ef082313cfeee4c9d3907441b4e192865a626247ee"
+    },
+    {
+      "file": "original-items.h",
+      "source": "include/constants/items.h",
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138"
+    },
+    {
+      "file": "original-songs.h",
+      "source": "include/constants/songs.h",
+      "sha256": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4"
+    },
+    {
+      "file": "original-battle_string_ids.h",
+      "source": "include/constants/battle_string_ids.h",
+      "sha256": "4766f2d31c75a31c0cc2e2dfc7be80b9887820ca3153aabdfb93cb2c3419f246"
+    }
+  ],
+  "script_fragments": [
+    {
+      "source": "data/battle_ai_scripts.s",
+      "start_line": 3242,
+      "end_line": 3247,
+      "sha256": "e6f3561852a391edbe46848926ae1a95e01f22fe99404429d47e74f1bb1d9368",
+      "text": "AI_Safari::\n\tif_random_safari_flee AI_Safari_Flee\n\twatch\n\nAI_Safari_Flee::\n\tflee"
+    },
+    {
+      "source": "asm/macros/battle_ai_script.inc",
+      "start_line": 422,
+      "end_line": 435,
+      "sha256": "79c17f4de2371393b72f22732fe9b0abc8ca4d2a483483b3987af644593b5cdb",
+      "text": "\n\t.macro flee\n\t.byte 0x45\n\t.endm\n\n\t.macro if_random_safari_flee ptr:req\n\t.byte 0x46\n\t.4byte \\ptr\n\t.endm\n\n\t.macro watch\n\t.byte 0x47\n\t.endm\n"
+    },
+    {
+      "source": "data/battle_scripts_1.s",
+      "start_line": 3042,
+      "end_line": 3044,
+      "sha256": "15f28b10857e8d9f4f14f1dd53e599e5b66f3048a0bd4df09b6defd9ed85d792",
+      "text": "BattleScript_PrintFullBox::\n\tprintselectionstring STRINGID_BOXISFULL\n\tendselectionscript"
+    },
+    {
+      "source": "src/battle_main.c",
+      "start_line": 562,
+      "end_line": 591,
+      "sha256": "ed467bb915576373acf9765e6912f942892d9f4fb5602806109f1a43b5f7f250",
+      "text": "static void (*const sTurnActionsFuncsTable[])(void) =\n{\n    [B_ACTION_USE_MOVE]               = HandleAction_UseMove,\n    [B_ACTION_USE_ITEM]               = HandleAction_UseItem,\n    [B_ACTION_SWITCH]                 = HandleAction_Switch,\n    [B_ACTION_RUN]                    = HandleAction_Run,\n    [B_ACTION_SAFARI_WATCH_CAREFULLY] = HandleAction_WatchesCarefully,\n    [B_ACTION_SAFARI_BALL]            = HandleAction_SafariZoneBallThrow,\n    [B_ACTION_SAFARI_BAIT]            = HandleAction_ThrowBait,\n    [B_ACTION_SAFARI_GO_NEAR]         = HandleAction_ThrowRock,\n    [B_ACTION_SAFARI_RUN]             = HandleAction_SafariZoneRun,\n    [B_ACTION_OLDMAN_THROW]           = HandleAction_OldManBallThrow,\n    [B_ACTION_EXEC_SCRIPT]            = HandleAction_RunBattleScript,\n    [B_ACTION_TRY_FINISH]             = HandleAction_TryFinish,\n    [B_ACTION_FINISHED]               = HandleAction_ActionFinished,\n    [B_ACTION_NOTHING_FAINTED]        = HandleAction_NothingIsFainted,\n};\n\nstatic void (*const sEndTurnFuncsTable[])(void) =\n{\n    [0]                           = HandleEndTurn_ContinueBattle,\n    [B_OUTCOME_WON]               = HandleEndTurn_BattleWon,\n    [B_OUTCOME_LOST]              = HandleEndTurn_BattleLost,\n    [B_OUTCOME_DREW]              = HandleEndTurn_BattleLost,\n    [B_OUTCOME_RAN]               = HandleEndTurn_RanFromBattle,\n    [B_OUTCOME_PLAYER_TELEPORTED] = HandleEndTurn_FinishBattle,\n    [B_OUTCOME_MON_FLED]          = HandleEndTurn_MonFled,\n    [B_OUTCOME_CAUGHT]            = HandleEndTurn_FinishBattle,\n    [B_OUTCOME_NO_SAFARI_BALLS]   = HandleEndTurn_FinishBattle,\n};"
+    },
+    {
+      "source": "src/battle_main.c",
+      "start_line": 2988,
+      "end_line": 3000,
+      "sha256": "f205f6c0cb9173bc7706c56df6090c5dd867739d73d9ed7839b385f74a17fb34",
+      "text": "    if (gBattleResults.battleTurnCounter < 0xFF)\n        ++gBattleResults.battleTurnCounter;\n    for (i = 0; i < gBattlersCount; i++)\n    {\n        gChosenActionByBattler[i] = B_ACTION_NONE;\n        gChosenMoveByBattler[i] = MOVE_NONE;\n    }\n    for (i = 0; i < MAX_BATTLERS_COUNT; i++)\n        *(gBattleStruct->monToSwitchIntoId + i) = PARTY_SIZE;\n    *(&gBattleStruct->absentBattlerFlags) = gAbsentBattlerFlags;\n    gBattleMainFunc = HandleTurnActionSelectionState;\n    gRandomTurnNumber = Random();\n}"
+    },
+    {
+      "source": "src/battle_main.c",
+      "start_line": 2888,
+      "end_line": 2927,
+      "sha256": "ebef5c8a69fd14029b1752c349af24befa645ec75f6a969b4c81145f6689c983",
+      "text": "    if (AbilityBattleEffects(ABILITYEFFECT_INTIMIDATE1, 0, 0, 0, 0) != 0)\n        return;\n    if (AbilityBattleEffects(ABILITYEFFECT_TRACE, 0, 0, 0, 0) != 0)\n        return;\n    // Check all switch in items having effect from the fastest mon to slowest.\n    while (gBattleStruct->switchInItemsCounter < gBattlersCount)\n    {\n        if (ItemBattleEffects(ITEMEFFECT_ON_SWITCH_IN, gBattlerByTurnOrder[gBattleStruct->switchInItemsCounter], FALSE))\n            effect++;\n        ++gBattleStruct->switchInItemsCounter;\n        if (effect != 0)\n            return;\n    }\n    for (i = 0; i < gBattlersCount; i++) // pointless, ruby leftover\n        ;\n    for (i = 0; i < MAX_BATTLERS_COUNT; i++)\n    {\n        *(gBattleStruct->monToSwitchIntoId + i) = PARTY_SIZE;\n        gChosenActionByBattler[i] = B_ACTION_NONE;\n        gChosenMoveByBattler[i] = MOVE_NONE;\n    }\n    TurnValuesCleanUp(FALSE);\n    SpecialStatusesClear();\n    *(&gBattleStruct->absentBattlerFlags) = gAbsentBattlerFlags;\n    gBattleMainFunc = HandleTurnActionSelectionState;\n    ResetSentPokesToOpponentValue();\n    for (i = 0; i < BATTLE_COMMUNICATION_ENTRIES_COUNT; i++)\n        gBattleCommunication[i] = 0;\n    for (i = 0; i < gBattlersCount; i++)\n        gBattleMons[i].status2 &= ~(STATUS2_FLINCHED);\n    *(&gBattleStruct->turnEffectsTracker) = 0;\n    *(&gBattleStruct->turnEffectsBattlerId) = 0;\n    *(&gBattleStruct->wishPerishSongState) = 0;\n    *(&gBattleStruct->wishPerishSongBattlerId) = 0;\n    gBattleScripting.moveendState = 0;\n    gBattleStruct->faintedActionsState = 0;\n    gBattleStruct->turnCountersTracker = 0;\n    gMoveResultFlags = 0;\n    gRandomTurnNumber = Random();\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "start_line": 9877,
+      "end_line": 9886,
+      "sha256": "2bde5366dbd80b5667d4f0de35347672298074a5ea331b4739c6f5a267445e23",
+      "text": "static void Cmd_finishaction(void)\n{\n    gCurrentActionFuncId = B_ACTION_FINISHED;\n}\n\nstatic void Cmd_finishturn(void)\n{\n    gCurrentActionFuncId = B_ACTION_FINISHED;\n    gCurrentTurnActionNumber = gBattlersCount;\n}"
+    },
+    {
+      "source": "data/battle_scripts_2.s",
+      "start_line": 211,
+      "end_line": 227,
+      "sha256": "8b2039fafb4d884307753da6bde7f74fe2f6d4f1224f4f7151a8940946519e12",
+      "text": "BattleScript_WatchesCarefully::\n\tprintfromtable gSafariReactionStringIds\n\twaitmessage B_WAIT_TIME_LONG\n\tplayanimation BS_OPPONENT1, B_ANIM_SAFARI_REACTION\n\tend2\n\nBattleScript_ThrowRock::\n\tprintstring STRINGID_THREWROCK\n\twaitmessage B_WAIT_TIME_LONG\n\tplayanimation BS_ATTACKER, B_ANIM_ROCK_THROW\n\tend2\n\nBattleScript_ThrowBait::\n\tprintstring STRINGID_THREWBAIT\n\twaitmessage B_WAIT_TIME_LONG\n\tplayanimation BS_ATTACKER, B_ANIM_BAIT_THROW\n\tend2"
+    },
+    {
+      "source": "src/data/pokemon/species_info.h",
+      "start_line": 734,
+      "end_line": 746,
+      "sha256": "bf2d5c21fa2ab390a9cf487970d71ffe320bd77e63569ef8a921703ee31e4d6e",
+      "text": "    [SPECIES_PIKACHU] =\n    {\n        .baseHP = 35,\n        .baseAttack = 55,\n        .baseDefense = 30,\n        .baseSpeed = 90,\n        .baseSpAttack = 50,\n        .baseSpDefense = 40,\n        .types = {TYPE_ELECTRIC, TYPE_ELECTRIC},\n        .catchRate = 190,\n        .expYield = 82,\n        .evYield_HP = 0,\n        .evYield_Attack = 0,"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "start_line": 360,
+      "end_line": 360,
+      "sha256": "aa2ec7ce65750be662e680cafba2cf714ba347bf538694b32166f99581938a53",
+      "text": "    Cmd_setbyte,                                 //0x2E"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "start_line": 376,
+      "end_line": 376,
+      "sha256": "8d7eb370d9945ce3d954ff7dfbba70050f1f230020da76f4be7ba9251fe73414",
+      "text": "    Cmd_end2,                                    //0x3E"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "start_line": 560,
+      "end_line": 561,
+      "sha256": "fad819035ecec28bf5a9cd22821ddd7217aa0e994f6d0ec6f14d102208c5355f",
+      "text": "    Cmd_finishaction,                            //0xF6\n    Cmd_finishturn,                              //0xF7"
+    },
+    {
+      "source": "include/gba/io_reg.h",
+      "start_line": 716,
+      "end_line": 716,
+      "sha256": "7626530d3c30af1ec8bc9be8d7844a846907b349fb8cec4ce1242f90f4467846",
+      "text": "#define INTR_FLAG_VBLANK  (1 <<  0)"
+    }
+  ],
+  "prior_fixture_manifest_sha256": "b79551517fce177c177faa61685bebd6e08c4fdb69cda473641e341e7915827b",
+  "extra_action_macros": [
+    {
+      "source": "include/battle_util.h",
+      "start_line": 14,
+      "end_line": 14,
+      "sha256": "e3f1afb913934611812c3d1ce3ed46adf3bf50e5f895241b2d2b8b04df9e6212",
+      "text": "#define ABILITYEFFECT_ON_SWITCHIN                0"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 15,
+      "end_line": 15,
+      "sha256": "1903b1c4b28cd99b777f6c756dc6cd1eadb3ceea1f16b75bb72687f090ce67fc",
+      "text": "#define ABILITYEFFECT_ENDTURN                    1"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 16,
+      "end_line": 16,
+      "sha256": "fad0b09f6f32256e657c09a473493a967b65eae645c82dd2bc54a35ea5c8e648",
+      "text": "#define ABILITYEFFECT_MOVES_BLOCK                2"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 17,
+      "end_line": 17,
+      "sha256": "53d944759468c8954cf9ee23addc1bc10ab799435d749cb1ba2e58483c1a7c29",
+      "text": "#define ABILITYEFFECT_ABSORBING                  3"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 18,
+      "end_line": 18,
+      "sha256": "febf9271b673377fe6dcd2561ebbbc5ba7c714b6f96f7d0028a5b3ff1ca749ad",
+      "text": "#define ABILITYEFFECT_ON_DAMAGE                  4"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 19,
+      "end_line": 19,
+      "sha256": "5076b5464919a348cfd35615f3dd0e04b80d43f28ccd06a332905b1a7f905ac3",
+      "text": "#define ABILITYEFFECT_IMMUNITY                   5"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 20,
+      "end_line": 20,
+      "sha256": "84034df2309fe0f73429192e6a7d5b93dbdeaf89ad6cbfef907b4cd6e979b120",
+      "text": "#define ABILITYEFFECT_FORECAST                   6"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 21,
+      "end_line": 21,
+      "sha256": "0a36b7c5dac36c90c59393685b1aa26ec689f15d68979d6988ffc0befb2a960a",
+      "text": "#define ABILITYEFFECT_SYNCHRONIZE                7"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 22,
+      "end_line": 22,
+      "sha256": "19c931761208ffea38740e4c377d769ec237bfe8cf8f32eec40cd52b1920594c",
+      "text": "#define ABILITYEFFECT_ATK_SYNCHRONIZE            8"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 23,
+      "end_line": 23,
+      "sha256": "4feadd12ab4edb39c3a7a7c55b4133522e0b9d4755366014de47cfa41801d2b9",
+      "text": "#define ABILITYEFFECT_INTIMIDATE1                9"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 24,
+      "end_line": 24,
+      "sha256": "bfc15537eed3d18334b45b0b8e26f3a6d8ba2c461822a7a943ddc5a8f9bc2a0f",
+      "text": "#define ABILITYEFFECT_INTIMIDATE2                10"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 25,
+      "end_line": 25,
+      "sha256": "b576dc976b51522a67d349290f88085b78d66f4c05970cf20fa5693e9f068df3",
+      "text": "#define ABILITYEFFECT_TRACE                      11"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 26,
+      "end_line": 26,
+      "sha256": "16eed8b08f436ac9f5c9d7bb106344f93cd2887b1f4a6cb8921ae2fa4901298f",
+      "text": "#define ABILITYEFFECT_CHECK_OTHER_SIDE           12"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 27,
+      "end_line": 27,
+      "sha256": "320005d648b2eb8c90c7457ea1fa30ea2339a11cf4c588685022be1ec921e024",
+      "text": "#define ABILITYEFFECT_CHECK_BATTLER_SIDE         13"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 28,
+      "end_line": 28,
+      "sha256": "5f429df74024ab1b3949dd033165a3ee86d224754eb25a44fc9364cc2b485e28",
+      "text": "#define ABILITYEFFECT_FIELD_SPORT                14"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 29,
+      "end_line": 29,
+      "sha256": "bfe4f329cdf356a44179510171bf86459caea3651352b4ac0f70664c9e0162ba",
+      "text": "#define ABILITYEFFECT_CHECK_FIELD_EXCEPT_BATTLER 15"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 30,
+      "end_line": 30,
+      "sha256": "e288c9db6b059a50491ab6d48e58fe1fbf705faab2b72633fbe4b56773967743",
+      "text": "#define ABILITYEFFECT_COUNT_OTHER_SIDE           16"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 31,
+      "end_line": 31,
+      "sha256": "9e387d6895d6690f5bd4b402fca62b1a6fbb6bd75deee1f0646c460011a7bb2b",
+      "text": "#define ABILITYEFFECT_COUNT_BATTLER_SIDE         17"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 32,
+      "end_line": 32,
+      "sha256": "f3d141385f85170f1461c267aad7c6fd2039c6f4c09cd841deb6f7145266e8d9",
+      "text": "#define ABILITYEFFECT_COUNT_ON_FIELD             18"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 33,
+      "end_line": 33,
+      "sha256": "44711b004f2b857e8b81333d95f0768c19cdfcf2bc9235f826e7571953d13210",
+      "text": "#define ABILITYEFFECT_CHECK_ON_FIELD             19"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 34,
+      "end_line": 34,
+      "sha256": "2312d3c87133e9fe8b469dd7aedca8c622e01a54a6f17f95828beda5c04df86b",
+      "text": "#define ABILITYEFFECT_MUD_SPORT                  253"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 35,
+      "end_line": 35,
+      "sha256": "74b504b445cd6bebb0427ddae48cc8373f222460284ac8cc66f3964a16e3c1c6",
+      "text": "#define ABILITYEFFECT_WATER_SPORT                254"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 36,
+      "end_line": 36,
+      "sha256": "9feea65ee6814a4f01363b76e70e11dba36ea14409fd6c92494818cfff14e8ff",
+      "text": "#define ABILITYEFFECT_SWITCH_IN_WEATHER          255"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 43,
+      "end_line": 43,
+      "sha256": "80010af0be882af088a72bda39b4c96975c28aa905b4cf23d19dc7e74ddfbd4b",
+      "text": "#define ITEMEFFECT_ON_SWITCH_IN                 0"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 44,
+      "end_line": 44,
+      "sha256": "debc088c84979a1a6c5e3729d808d5f3557d33c7cea95489ae927b3a568846c2",
+      "text": "#define ITEMEFFECT_NORMAL                       1"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 45,
+      "end_line": 45,
+      "sha256": "214568d9dbc3d66c21ff8522bdbd9bb7b1f9b38326559639c8ea3715766dcdbc",
+      "text": "#define ITEMEFFECT_DUMMY                        2 // Unused, empty"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 46,
+      "end_line": 46,
+      "sha256": "337107b7323cc882a4ee185e424317cb488234bf814849a91884bcb34c3c5613",
+      "text": "#define ITEMEFFECT_MOVE_END                     3"
+    },
+    {
+      "source": "include/battle_util.h",
+      "start_line": 47,
+      "end_line": 47,
+      "sha256": "ec36020b1d77d756d8121ddade1c5989cbca47347bd049fe0b1a452bf35aa865",
+      "text": "#define ITEMEFFECT_KINGSROCK_SHELLBELL          4"
+    }
+  ]
+}

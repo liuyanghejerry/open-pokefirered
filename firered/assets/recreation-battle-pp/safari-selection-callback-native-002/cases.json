@@ -1,0 +1,406 @@
+{
+  "cases": [
+    {
+      "name": "earliest-ball-watch",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "DMA-busy-A3-ignored-A7-accepted",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 7,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 5
+    },
+    {
+      "name": "ignored-A1-then-legal-A3",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 1,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "ignored-A2-then-legal-A4",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 2,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "waiting-ball-watch",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 15,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "earliest-bait-watch",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "earliest-rock-retains-watch",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "earliest-run-retains-enemy-choice",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 5,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "full344-wait-A-retry-ball-twice",
+      "initial_native_rng_state": 29,
+      "capacity_full": true,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 18,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 25,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 40,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "full344-then-bait-same-enemy",
+      "initial_native_rng_state": 29,
+      "capacity_full": true,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 18,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 24,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 25,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "full344-then-rock-same-enemy",
+      "initial_native_rng_state": 29,
+      "capacity_full": true,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 18,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 24,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 25,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "full344-then-run-same-enemy",
+      "initial_native_rng_state": 29,
+      "capacity_full": true,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 18,
+          "native_new_keys_macro": "A_BUTTON"
+        },
+        {
+          "callback": 24,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 25,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 26,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "idle-no-player-choice",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 0,
+          "native_new_keys_macro": "0"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "ball-fails-prefrozen-enemy-flees",
+      "initial_native_rng_state": 202,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 15,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "bait-does-not-reroll-prefrozen-flee",
+      "initial_native_rng_state": 202,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 14,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 15,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "rock-does-not-reroll-prefrozen-flee",
+      "initial_native_rng_state": 202,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 14,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 15,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "caught-declared-tail-retained-actor",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 7,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "last-ball-fails-declared-tail",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 0,
+      "initial_safari_balls": 1,
+      "declared_ball_tail_outcome": 8,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "old-bait-counter-read-at-choice",
+      "initial_native_rng_state": 0,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 1,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "DPAD_DOWN"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    },
+    {
+      "name": "old-rock-counter-read-at-choice",
+      "initial_native_rng_state": 29,
+      "capacity_full": false,
+      "initial_bait_rock_mode": 2,
+      "initial_safari_balls": 30,
+      "declared_ball_tail_outcome": 0,
+      "events": [
+        {
+          "callback": 3,
+          "native_new_keys_macro": "DPAD_RIGHT"
+        },
+        {
+          "callback": 4,
+          "native_new_keys_macro": "A_BUTTON"
+        }
+      ],
+      "declared_DMA_busy_until": 0
+    }
+  ],
+  "clock_profiles": {
+    "0": "no VBlank: isolate original engine/AI draws",
+    "1": "full original VBlankIntr before each CB1 (declared clock)",
+    "2": "full original VBlankIntr after each CB1 (declared clock)"
+  },
+  "initial_boundary": "Declared postintro/post-initial-random-turn-number Selection entry, no battle initialization or prior AI setup is claimed."
+}

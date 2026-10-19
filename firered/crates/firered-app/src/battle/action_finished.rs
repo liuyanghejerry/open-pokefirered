@@ -21,6 +21,10 @@ pub(super) enum Kind {
     NothingIsFainted,
     ForcedFinished,
     TryFinish,
+    SafariBall,
+    SafariBait,
+    SafariRock,
+    SafariWatch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,6 +178,8 @@ impl Owner {
         self.ticket = None;
         true
     }
+
+    pub(super) fn native_attacker(&self)->usize {self.native_attacker}
 
     pub(super) fn completed(&self) -> u64 {
         self.completed

@@ -1,0 +1,27 @@
+{
+  "status": "literal_original_selection_prechooses_enemy_before_capacity_refusal",
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1290,
+      "trace_sha256": "d353eb3b459d9e87d57dcc3be3eba68bdac8896f213877edae5330845774b6fb"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1290,
+      "trace_sha256": "d353eb3b459d9e87d57dcc3be3eba68bdac8896f213877edae5330845774b6fb"
+    }
+  ],
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_text_checked": true,
+  "literal_functions": 26,
+  "scenarios": 30,
+  "conclusion": "Each admitted selection has four AI simulatedRNG draws plus one Safari flee draw before player A. Full-box rejection and paragraph ACK/retry add zero AI draws and retain the already-confirmed opponent action.",
+  "scope": "Declared Safari two-bank initial selection, touched-field host types/transport and paragraph leaves; excludes VBlank/init/pre-intro RNG, native graphics/text timing, capture execution and full native struct/pointer ABI.",
+  "no_cargo": true,
+  "no_game_launch": true
+}

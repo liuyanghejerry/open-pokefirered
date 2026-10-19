@@ -1,0 +1,71 @@
+{
+  "status": "literal_source_only_not_executed_by_this_fixture",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandleBattleAnimation",
+      "start_line": 636,
+      "end_line": 645,
+      "sha256": "00eb43cd547d326a11a18fcd64574ade1a89c0f1156a3b9e85721abf57b162b1",
+      "text": "static void SafariHandleBattleAnimation(void)\n{\n    u8 animationId = gBattleBufferA[gActiveBattler][1];\n    u16 argument = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);\n\n    if (TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, animationId, argument))\n        SafariBufferExecCompleted();\n    else\n        gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;\n}"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "CompleteOnFinishedBattleAnimation",
+      "start_line": 276,
+      "end_line": 280,
+      "sha256": "0ac15f92bc182cf208c2f8a354816651be3941c97c00be4c7791e1ac519e75c7",
+      "text": "static void CompleteOnFinishedBattleAnimation(void)\n{\n    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animFromTableActive)\n        SafariBufferExecCompleted();\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleBattleAnimation",
+      "start_line": 1740,
+      "end_line": 1752,
+      "sha256": "e3a47c916472081173efed15285acba8672fe13c0408b85297ceea9b9ec96b25",
+      "text": "static void OpponentHandleBattleAnimation(void)\n{\n    if (!IsBattleSEPlaying(gActiveBattler))\n    {\n        u8 animationId = gBattleBufferA[gActiveBattler][1];\n        u16 argument = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);\n\n        if (TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, animationId, argument))\n            OpponentBufferExecCompleted();\n        else\n            gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;\n    }\n}"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "CompleteOnFinishedBattleAnimation",
+      "start_line": 417,
+      "end_line": 421,
+      "sha256": "c13e1ddec0ab85dd06a41273111eddf3ecbba245e28e55ae3779927cfc97f723",
+      "text": "static void CompleteOnFinishedBattleAnimation(void)\n{\n    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animFromTableActive)\n        OpponentBufferExecCompleted();\n}"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "TryHandleLaunchBattleTableAnimation",
+      "start_line": 208,
+      "end_line": 238,
+      "sha256": "9a78d2705f55a4d546a11405dc5911e77bb17b3ec541f5b62f3705e39e4dbd45",
+      "text": "bool8 TryHandleLaunchBattleTableAnimation(u8 activeBattler, u8 atkBattler, u8 defBattler, u8 tableId, u16 argument)\n{\n    u8 taskId;\n\n    if (tableId == B_ANIM_CASTFORM_CHANGE && (argument & 0x80))\n    {\n        gBattleMonForms[activeBattler] = (argument & ~(0x80));\n        return TRUE;\n    }\n    else if (gBattleSpritesDataPtr->battlerData[activeBattler].behindSubstitute\n          && !ShouldAnimBeDoneRegardlessOfSubsitute(tableId))\n    {\n        return TRUE;\n    }\n    else if (gBattleSpritesDataPtr->battlerData[activeBattler].behindSubstitute\n          && tableId == B_ANIM_SUBSTITUTE_FADE\n          && gSprites[gBattlerSpriteIds[activeBattler]].invisible)\n    {\n        LoadBattleMonGfxAndAnimate(activeBattler, TRUE, gBattlerSpriteIds[activeBattler]);\n        ClearBehindSubstituteBit(activeBattler);\n        return TRUE;\n    }\n    gBattleAnimAttacker = atkBattler;\n    gBattleAnimTarget = defBattler;\n    gBattleSpritesDataPtr->animationData->animArg = argument;\n    LaunchBattleAnimation(gBattleAnims_General, tableId, FALSE);\n    taskId = CreateTask(Task_ClearBitWhenBattleTableAnimDone, 10);\n    gTasks[taskId].tBattlerId = activeBattler;\n    gBattleSpritesDataPtr->healthBoxesData[gTasks[taskId].tBattlerId].animFromTableActive = 1;\n    return FALSE;\n}"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "Task_ClearBitWhenBattleTableAnimDone",
+      "start_line": 240,
+      "end_line": 248,
+      "sha256": "e1e75d89af1a59c9e9cdbd38db94138ebcb98e53e87ab9a215ce91be3132afe3",
+      "text": "static void Task_ClearBitWhenBattleTableAnimDone(u8 taskId)\n{\n    gAnimScriptCallback();\n    if (!gAnimScriptActive)\n    {\n        gBattleSpritesDataPtr->healthBoxesData[gTasks[taskId].tBattlerId].animFromTableActive = 0;\n        DestroyTask(taskId);\n    }\n}"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "ShouldAnimBeDoneRegardlessOfSubsitute",
+      "start_line": 250,
+      "end_line": 264,
+      "sha256": "fa1bb19a885d1d53d35595b7b92f447e52223c456b9040c1018f9e35afe793fe",
+      "text": "static bool8 ShouldAnimBeDoneRegardlessOfSubsitute(u8 animId)\n{\n    switch (animId)\n    {\n    case B_ANIM_SUBSTITUTE_FADE:\n    case B_ANIM_RAIN_CONTINUES:\n    case B_ANIM_SUN_CONTINUES:\n    case B_ANIM_SANDSTORM_CONTINUES:\n    case B_ANIM_HAIL_CONTINUES:\n    case B_ANIM_SNATCH_MOVE:\n        return TRUE;\n    default:\n        return FALSE;\n    }\n}"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_playanimation",
+      "start_line": 3849,
+      "end_line": 3889,
+      "sha256": "ea0474d7e2e29260738a17360cd2b7301dc984ea019a124af2097afafc9cffe1",
+      "text": "static void Cmd_playanimation(void)\n{\n    const u16 *argumentPtr;\n\n    gActiveBattler = GetBattlerForBattleScript(gBattlescriptCurrInstr[1]);\n    argumentPtr = T2_READ_PTR(gBattlescriptCurrInstr + 3);\n\n    if (gBattlescriptCurrInstr[2] == B_ANIM_STATS_CHANGE\n     || gBattlescriptCurrInstr[2] == B_ANIM_SNATCH_MOVE\n     || gBattlescriptCurrInstr[2] == B_ANIM_SUBSTITUTE_FADE\n     || gBattlescriptCurrInstr[2] == B_ANIM_SILPH_SCOPED)\n    {\n        BtlController_EmitBattleAnimation(BUFFER_A, gBattlescriptCurrInstr[2], *argumentPtr);\n        MarkBattlerForControllerExec(gActiveBattler);\n        gBattlescriptCurrInstr += 7;\n    }\n    else if (gHitMarker & HITMARKER_NO_ANIMATIONS)\n    {\n        BattleScriptPush(gBattlescriptCurrInstr + 7);\n        gBattlescriptCurrInstr = BattleScript_Pausex20;\n    }\n    else if (gBattlescriptCurrInstr[2] == B_ANIM_RAIN_CONTINUES\n          || gBattlescriptCurrInstr[2] == B_ANIM_SUN_CONTINUES\n          || gBattlescriptCurrInstr[2] == B_ANIM_SANDSTORM_CONTINUES\n          || gBattlescriptCurrInstr[2] == B_ANIM_HAIL_CONTINUES)\n    {\n        BtlController_EmitBattleAnimation(BUFFER_A, gBattlescriptCurrInstr[2], *argumentPtr);\n        MarkBattlerForControllerExec(gActiveBattler);\n        gBattlescriptCurrInstr += 7;\n    }\n    else if (gStatuses3[gActiveBattler] & STATUS3_SEMI_INVULNERABLE)\n    {\n        gBattlescriptCurrInstr += 7;\n    }\n    else\n    {\n        BtlController_EmitBattleAnimation(BUFFER_A, gBattlescriptCurrInstr[2], *argumentPtr);\n        MarkBattlerForControllerExec(gActiveBattler);\n        gBattlescriptCurrInstr += 7;\n    }\n}"
+    }
+  ],
+  "contract": "General animFromTableActive EOF flag, not Special Doing OR. Safari launch no SE gate; Opponent first IsBattleSEPlaying. Taskpriority10 real script callback clears flag only when gAnimScriptActive false. Whole general VM not run by this selection/action-tail prototype."
+}

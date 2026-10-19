@@ -1,0 +1,24 @@
+{
+  "status": "literal-selection-and-declared-action-tail-prototype-reproduced",
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 4477,
+      "trace_sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 4477,
+      "trace_sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40"
+    }
+  ],
+  "literal_functions_including_Random": 49,
+  "cases": 20,
+  "clock_profiles": 3,
+  "function_entry_counts": "GCC -finstrument-functions outer hooks, no original function-body edits, no game/RNG state writes",
+  "no_whole_animation_capture_VM_claim": true
+}

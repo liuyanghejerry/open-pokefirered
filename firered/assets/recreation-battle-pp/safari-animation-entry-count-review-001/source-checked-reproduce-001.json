@@ -1,0 +1,627 @@
+{
+  "scope": "External instrumentation review only; not gameplay or retail CPU timing.",
+  "source_fragments_checked": [
+    {
+      "file": "include/sprite.h",
+      "symbol": "AnimCmd",
+      "sha256": "7841ed3800a0c2de2964fa5748a093b5789b58430d321b1f41d1d2fed2d043c2"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "gSineTable",
+      "sha256": "39f6d01be96491bb5713dcc2a658d3911af518aa65a9578f90f1dc091031e18a"
+    },
+    {
+      "file": "src/data.c",
+      "symbol": "sAnim_GeneralFrame0",
+      "sha256": "38163cc29b7af2fb3c47549491d56cb32aa54d256c33d96319d5b2e3b5eb0cf6"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sAnimCmd_Red_1",
+      "sha256": "3c1a3dc77604471531db2ca3b9bca7cc5bee89966e6546b8ba0d7d035be94f1b"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sBackAnims_Red",
+      "sha256": "e451212045cad55708265eeb3fe039aaf6513e4ebf02c0426f54e0256eb8072f"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sAnimCmd_Leaf_1",
+      "sha256": "7920033d82d55b417f305a44b98610fd9d9a71d7e1f41981ef627a0ffdb24893"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sBackAnims_Leaf",
+      "sha256": "b32f17b3f89698339a5a2e0046f70b6b9dc834fa16f1b177bd904aa1a5fcefb4"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "sPlayerThrowXTranslation",
+      "sha256": "df9b6c392dbb8253fa943545398ba59447b4efb9a759e0a055f305824b2ed9ca"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "sSpriteAnim_SafariRock_0",
+      "sha256": "0b4e2444a05ef974f4a71f9209574bc1a6795dfc8e2d77ac8e3f4462bb170d17"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "sBattlerCoords",
+      "sha256": "e9daf62085429dde9f027e99e3143368ee1685016516ab8459fb7117737fb5ff"
+    },
+    {
+      "file": "include/battle_anim.h",
+      "symbol": "sTransl macros",
+      "sha256": "89cb26c4b88f446e86ad74d3bda840762d3918699933867f7f3767df146a8e9b"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "Sin",
+      "sha256": "fb98f14cb85ecea4fd9d6e3ada5192834fbfb8f5864c3c6cca2792b561d1f853"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "StartSpriteAnim",
+      "sha256": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnim",
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnim",
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_frame",
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_end",
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_jump",
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_loop",
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnimLoop",
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnimLoop",
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "JumpToTopOfAnimLoop",
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "DecrementAnimDelayCounter",
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimateSprite",
+      "sha256": "0e55bdc932a33135ce44d5020c428eac3fadbdc543da6c914919528f91172001"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimateSprites",
+      "sha256": "82fda73fd380d14bc045daa395e9f39820135b81032e7e0709e7127f6f7c45ae"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "SetAnimSpriteInitialXOffset",
+      "sha256": "fcef91ebfd66103b8d9f4f5ac01cd7f4df63af5d1122c61377540640d59d3caf"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitSpritePosToAnimAttacker",
+      "sha256": "c55a7c55083660f335f0e4997c2a2e14e8412e55c1fea3f2cbfd810aaf4bf857"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitAnimLinearTranslation",
+      "sha256": "1efe6ae4c25bb4b422f0abadc90532bad9f2c374c40c9fe33f58392664b68f40"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "AnimTranslateLinear",
+      "sha256": "f8d5a11536a47aedf9c53f94164a7033fe95cd3141b7087e6016619fa78db282"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitAnimArcTranslation",
+      "sha256": "41470579944a97955261d1238111b3c2d74b98393d8a94c614d7f610440a1b27"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "TranslateAnimHorizontalArc",
+      "sha256": "96399d56bd321aabf87c5b5ba2b6fafac68399dbed106869ed7fe4c9e40a5ad3"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_Idle",
+      "sha256": "6237435e665032252c31c9c0931e8f67204c8fd2e1866af8bcdec06cf1c47ae8"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_PlayerThrowInit",
+      "sha256": "fbd589ad6c7fe19b17a56690246fefb7d0b6b2fdade718d63de3a1172073d2c8"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "UpdatePlayerPosInThrowAnim",
+      "sha256": "9a753c2c1ac48d142d44be9b1567b47c0df49fd6c4f0f8658713163d6f87d58a"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_PlayerThrowUpdate",
+      "sha256": "cdf6be95fc749340e95beb7ca74d11677ad16f8065e3ffc7affdb9c4a7c577ec"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_LoadBaitGfx",
+      "sha256": "ceacb2e93c15374e8d127aa0974636409882d1a92fafcb976a3f31c7dfe390fb"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_FreeBaitGfx",
+      "sha256": "dc828019a5bbc573d5ab5845ec471f43601af4f58135e63f5331c65451ead22c"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_Init",
+      "sha256": "55dd86a0f4110763840947991de6ca4d600320905dec0d0acec767a21a0284c5"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+      "sha256": "7b277410c650772b167a8b6de113068dd0a6355ec46136a19fcb4ebf2bcb6951"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_ArcFlight",
+      "sha256": "8ae354f23b0dc4b19f30ebfeb88a8dea4367b7569d5d63d5ba2de34d952d906f"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_Finish",
+      "sha256": "0a4f69bd6d7c78fd7f55cdaae74e9c1b7a8de512950a4fcdc6fd5641a0bd9493"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_SafariOrGhost_DecideAnimSides",
+      "sha256": "24ae3e11797c195d2fe63286a394197496ebcd88018ee5f930b1ba0103c16029"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_SafariGetReaction",
+      "sha256": "88bda9ecaf6e52f408c61393817168b7e99365a0fe6dcb6b33477aaf6822bc9b"
+    },
+    {
+      "file": "src/battle_anim_mon_movement.c",
+      "symbol": "AnimTask_SwayMon",
+      "sha256": "e376f5e94ec2dabdfbb7565882449534f2be4e2e873877bec9c9e8450430f241"
+    },
+    {
+      "file": "src/battle_anim_mon_movement.c",
+      "symbol": "AnimTask_SwayMon_Step",
+      "sha256": "fa6e435f487795d24764373e347c120fe3aced60584fc90b96d09b915e8bec3c"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariBaitSpriteTemplate",
+      "sha256": "f6cb773c56dddc15520607f8141df0fbd9cebc93b6287067e2e28761b0c65720"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariRockTemplate",
+      "sha256": "a3b0bcb483adaa5e1684eb7c55c7e296d744f22f5f5df0ccae589cb24a92048f"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "sAngerMarkAffineAnimCmds",
+      "sha256": "1569cb3964fb28b21b88f748709de2211b7de51740524b96170ed2d0f88b0c9e"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "gAngerMarkSpriteTemplate",
+      "sha256": "92869281fd8e4fb674a4906f99457a6329eb89f0e5b046e85c8fb11e0853ce23"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_BaitThrow",
+      "sha256": "dc764332d532955df3bd5c84e1274f5806b4c8c4f287e3dc438e16f5fd36a224"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariRockThrow",
+      "sha256": "55edbdcb63643baeeefcb5aa36df1f451cd32206208395fcb84e154670122828"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariReaction",
+      "sha256": "05fffcc3a9236a263a8a61f385db211323d0e3087b43fbd346650a81eb188ecd"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "AnimAngerMark",
+      "sha256": "5298915ff24aed03283fd94e84124d7887efbc36fd32fee6daf548575789881f"
+    }
+  ],
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "argv": [
+        "cc",
+        "-std=gnu11",
+        "-O0",
+        "-finstrument-functions",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-animation-entry-count-review-001/instrument.c",
+        "-o",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-animation-entry-count-review-001/instrument-O0"
+      ],
+      "trace_rows": 1214,
+      "trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+      "function_entries": [
+        {
+          "function": "Sin",
+          "entries": 928
+        },
+        {
+          "function": "StartSpriteAnim",
+          "entries": 24
+        },
+        {
+          "function": "BeginAnim",
+          "entries": 32
+        },
+        {
+          "function": "ContinueAnim",
+          "entries": 932
+        },
+        {
+          "function": "AnimCmd_frame",
+          "entries": 32
+        },
+        {
+          "function": "AnimCmd_end",
+          "entries": 484
+        },
+        {
+          "function": "AnimCmd_jump",
+          "entries": 0
+        },
+        {
+          "function": "AnimCmd_loop",
+          "entries": 0
+        },
+        {
+          "function": "BeginAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "ContinueAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "JumpToTopOfAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "DecrementAnimDelayCounter",
+          "entries": 416
+        },
+        {
+          "function": "AnimateSprite",
+          "entries": 956
+        },
+        {
+          "function": "AnimateSprites",
+          "entries": 492
+        },
+        {
+          "function": "SetAnimSpriteInitialXOffset",
+          "entries": 8
+        },
+        {
+          "function": "InitSpritePosToAnimAttacker",
+          "entries": 8
+        },
+        {
+          "function": "InitAnimLinearTranslation",
+          "entries": 8
+        },
+        {
+          "function": "AnimTranslateLinear",
+          "entries": 248
+        },
+        {
+          "function": "InitAnimArcTranslation",
+          "entries": 8
+        },
+        {
+          "function": "TranslateAnimHorizontalArc",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_Idle",
+          "entries": 4
+        },
+        {
+          "function": "SpriteCB_PlayerThrowInit",
+          "entries": 8
+        },
+        {
+          "function": "UpdatePlayerPosInThrowAnim",
+          "entries": 480
+        },
+        {
+          "function": "SpriteCB_PlayerThrowUpdate",
+          "entries": 480
+        },
+        {
+          "function": "AnimTask_LoadBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "AnimTask_FreeBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Init",
+          "entries": 8
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+          "entries": 168
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_ArcFlight",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Finish",
+          "entries": 48
+        },
+        {
+          "function": "AnimTask_SafariOrGhost_DecideAnimSides",
+          "entries": 3
+        },
+        {
+          "function": "AnimTask_SafariGetReaction",
+          "entries": 6
+        },
+        {
+          "function": "AnimTask_SwayMon",
+          "entries": 16
+        },
+        {
+          "function": "AnimTask_SwayMon_Step",
+          "entries": 688
+        }
+      ]
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "argv": [
+        "cc",
+        "-std=gnu11",
+        "-O2",
+        "-finstrument-functions",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-animation-entry-count-review-001/instrument.c",
+        "-o",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-animation-entry-count-review-001/instrument-O2"
+      ],
+      "trace_rows": 1214,
+      "trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+      "function_entries": [
+        {
+          "function": "Sin",
+          "entries": 928
+        },
+        {
+          "function": "StartSpriteAnim",
+          "entries": 24
+        },
+        {
+          "function": "BeginAnim",
+          "entries": 32
+        },
+        {
+          "function": "ContinueAnim",
+          "entries": 932
+        },
+        {
+          "function": "AnimCmd_frame",
+          "entries": 32
+        },
+        {
+          "function": "AnimCmd_end",
+          "entries": 484
+        },
+        {
+          "function": "AnimCmd_jump",
+          "entries": 0
+        },
+        {
+          "function": "AnimCmd_loop",
+          "entries": 0
+        },
+        {
+          "function": "BeginAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "ContinueAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "JumpToTopOfAnimLoop",
+          "entries": 0
+        },
+        {
+          "function": "DecrementAnimDelayCounter",
+          "entries": 416
+        },
+        {
+          "function": "AnimateSprite",
+          "entries": 956
+        },
+        {
+          "function": "AnimateSprites",
+          "entries": 492
+        },
+        {
+          "function": "SetAnimSpriteInitialXOffset",
+          "entries": 8
+        },
+        {
+          "function": "InitSpritePosToAnimAttacker",
+          "entries": 8
+        },
+        {
+          "function": "InitAnimLinearTranslation",
+          "entries": 8
+        },
+        {
+          "function": "AnimTranslateLinear",
+          "entries": 248
+        },
+        {
+          "function": "InitAnimArcTranslation",
+          "entries": 8
+        },
+        {
+          "function": "TranslateAnimHorizontalArc",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_Idle",
+          "entries": 4
+        },
+        {
+          "function": "SpriteCB_PlayerThrowInit",
+          "entries": 8
+        },
+        {
+          "function": "UpdatePlayerPosInThrowAnim",
+          "entries": 480
+        },
+        {
+          "function": "SpriteCB_PlayerThrowUpdate",
+          "entries": 480
+        },
+        {
+          "function": "AnimTask_LoadBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "AnimTask_FreeBaitGfx",
+          "entries": 1
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Init",
+          "entries": 8
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+          "entries": 168
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_ArcFlight",
+          "entries": 248
+        },
+        {
+          "function": "SpriteCB_SafariBaitOrRock_Finish",
+          "entries": 48
+        },
+        {
+          "function": "AnimTask_SafariOrGhost_DecideAnimSides",
+          "entries": 3
+        },
+        {
+          "function": "AnimTask_SafariGetReaction",
+          "entries": 6
+        },
+        {
+          "function": "AnimTask_SwayMon",
+          "entries": 16
+        },
+        {
+          "function": "AnimTask_SwayMon_Step",
+          "entries": 688
+        }
+      ]
+    }
+  ],
+  "compiled_original_functions": 34,
+  "actually_entered_functions": 29,
+  "compiled_but_not_entered": [
+    "AnimCmd_jump",
+    "AnimCmd_loop",
+    "BeginAnimLoop",
+    "ContinueAnimLoop",
+    "JumpToTopOfAnimLoop"
+  ],
+  "source_only_fragments": [
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariBaitSpriteTemplate"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariRockTemplate"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "sAngerMarkAffineAnimCmds"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "gAngerMarkSpriteTemplate"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_BaitThrow"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariRockThrow"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariReaction"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "AnimAngerMark"
+    }
+  ],
+  "original_function_bodies_unchanged": true,
+  "original_trace_byte_identical": true,
+  "instrument_source_sha256": "ccb54e60fc76845f67decd0864e56cc9c95693a8a7feebaefcc10f021e3e3d7d",
+  "exit": 0
+}

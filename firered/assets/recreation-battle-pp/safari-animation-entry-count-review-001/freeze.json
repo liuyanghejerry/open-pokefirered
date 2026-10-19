@@ -1,0 +1,26 @@
+{
+  "status": "frozen_external_scope_correction",
+  "files": {
+    "instrument.c": "ccb54e60fc76845f67decd0864e56cc9c95693a8a7feebaefcc10f021e3e3d7d",
+    "reproduce.py": "de1d0d6645f3ffb7730842b32828bb9a1a63a57a21f7702c5cc135c1554be02d",
+    "README.md": "42423c44f865bf65dd2a1d82fd02eb45b842a9e72dfa32c09481c1a76f06f9b3",
+    "copied-input-hashes.json": "7b0c3b86432c9b71acb0306ec9442f8b2dab5f42c89e015cae1237ae7fdb9d1f",
+    "instrumentation-result.json": "1cd57f5043b1e29e8c6e58e4040889a5ab7f81649a926d72528f4a878e02baea",
+    "source-checked-reproduce-001.json": "e81adad8fb5d7e1ad6d468ae0f28bbcb88269f9e26fa911e5d0ec785bcc33f3e",
+    "entries-O0.jsonl": "33992ab753e88ca52704f313e653e7c2166bf623d497b04cd1f642b75e26951a",
+    "entries-O2.jsonl": "33992ab753e88ca52704f313e653e7c2166bf623d497b04cd1f642b75e26951a"
+  },
+  "compiled_functions": 34,
+  "entered_functions": 29,
+  "unentered_functions": [
+    "AnimCmd_jump",
+    "AnimCmd_loop",
+    "BeginAnimLoop",
+    "ContinueAnimLoop",
+    "JumpToTopOfAnimLoop"
+  ],
+  "old_fixture_bytes_unchanged": true,
+  "O0_O2_stdout_exact_original_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+  "original_source_fragments_checked": 53,
+  "no_game_or_cargo": true
+}

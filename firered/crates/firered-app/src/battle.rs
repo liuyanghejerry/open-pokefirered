@@ -2811,6 +2811,8 @@ pub enum Step {
     SingleReplacementEntry { player: bool },
     SingleEntryEffects { player: bool },
     FinishSingleAction,
+    /// Actual Safari capture script writes Outcome before its pending finishturn.
+    SafariCaughtTerminal,
     CallerAnimation {player:bool,target:usize,move_name:String},
     ExecutePursuitSingle {slot:usize,move_name:String},
     ExecutePlayerSwitch {slot:usize,baton:bool},
@@ -3551,7 +3553,8 @@ pub struct Battle {
     trainer_ball: Option<trainer_ball::TrainerBall>,
     capture_storage_full: bool,
     capture_capacity_refusal: bool,
-    safari_capacity_message: bool,
+    safari_selection: Option<safari_selection::Owner>,
+    pending_ball_safari_generation: Option<u64>,
     /// HP bar scroll: side, currently-shown HP, target HP. The original
     /// scrolls the bar a pixel at a time (battle_interface.c MoveHPBar).
     pub hp_anim: Option<(bool, i32, u16)>,
@@ -4409,7 +4412,8 @@ impl Battle {
             trainer_ball: None,
             capture_storage_full: false,
             capture_capacity_refusal: false,
-            safari_capacity_message: false,
+            safari_selection: None,
+            pending_ball_safari_generation: None,
             hp_anim: None,
             hp_native:None,
             hp_show: [None, None],
@@ -5928,6 +5932,7 @@ impl Battle {
     /// each, paged with A — the last press opens the action menu, M711), and
     /// when there are none the menu opens right away.
     fn open_action_menu_or_abilities(&mut self) {
+        if self.safari {self.begin_safari_selection();return;}
         let mut lines: Vec<String> = self.map_weather_line.take().into_iter().collect();
         lines.extend(self.apply_switchin_abilities());
         if lines.is_empty() {
@@ -6013,6 +6018,7 @@ impl Battle {
         }
 
         if self.move_learn.is_some() {return;}
+        if self.tick_safari(input) {return;}
         if self.tick_trainer_ball(pokedex) {return;}
         if self.tick_present(pokedex,chart) {return;}
         if self.tick_move_heal() {return;}
@@ -6104,12 +6110,7 @@ impl Battle {
         }
         // Party tray: one timeline frame per update, dropped once its fade
         // has run out (trainer battles only).
-        if let Some(tray) = &mut self.party_tray {
-            tray.t += 1;
-            if tray.finished() {
-                self.party_tray = None;
-            }
-        }
+        self.scene_party_tray_tail();
         // The text printer: `sTextSpeedFrameDelays` frames per character
         // (measured off the ROM's intro frames at MID, docs/regression-m414;
         // the line break's own `per - 1` frames are m898's).
@@ -6137,12 +6138,7 @@ impl Battle {
             self.sendout_t = Some(0);
         }
         // Healthbox entry slide (StartHealthboxSlideIn): 115 px at 5 px/frame.
-        if let Some(t) = &mut self.box_entry {
-            *t = (*t + 1).min(24);
-        }
-        if let Some(t) = &mut self.foe_box_entry {
-            *t = (*t + 1).min(24);
-        }
+        self.scene_healthbox_tail();
         // The win's trainer slide runs 48 frames (96 px at 2 a frame); the
         // portrait stays put once it lands.
         if let Some(t) = &mut self.win_slide {
@@ -6223,20 +6219,7 @@ impl Battle {
         }
         // The player's-side bounce runs while a menu is up (the ROM stops it
         // with EndBounceEffect when the action is committed).
-        if self.bounce_t.is_some()
-            && !matches!(
-                self.phase,
-                BattlePhase::Menu
-                    | BattlePhase::MoveSelect
-                    | BattlePhase::BagMenu
-                    | BattlePhase::SwitchMenu
-            )
-        {
-            self.bounce_t = None;
-        }
-        if let Some(t) = &mut self.bounce_t {
-            *t += 1;
-        }
+        self.scene_bounce_tail();
 
         // OPTION battle animation off: skip frames twice as fast.
         let anim_step = if self.anim_on { 1 } else { 2 };
@@ -6532,82 +6515,7 @@ impl Battle {
                     self.pending_sfx
                         .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
                     if self.safari {
-                        // The Safari menu's own order is BALL / BAIT / ROCK /
-                        // RUN (`gText_SafariZoneMenu`'s "BALL BAIT\nROCK RUN"
-                        // over the switch at battle_controller_safari.c:168):
-                        // the top-right slot is BAIT and the bottom-left ROCK.
-                        //
-                        // Every action but RUN opens the same two beats: the
-                        // mon's own action for the turn is rolled *here* — the
-                        // AI's `AI_Safari` script runs while the actions are
-                        // being picked, i.e. before the player's throw lands
-                        // (data/battle_ai_scripts.s:3242-3244,
-                        // src/battle_ai_script_commands.c:1713-1736) — and is
-                        // spent after it (`SetActionsAndBattlersTurnOrder`'s
-                        // safari branch keeps the player's battler first,
-                        // src/battle_main.c:3534-3546).
-                        if self.cursor==0 && self.capture_storage_full {
-                            // BattleScript_PrintFullBox refuses this selection
-                            // without an action or an additional AI draw. The
-                            // existing Safari scheduler still defers enemy
-                            // selection until player input; the original has
-                            // already selected it while this menu is waiting.
-                            self.put_native_message(344,"The BOX is full!\nYou can't catch any more!".into(),&[0xfb]);
-                            self.safari_capacity_message=true;
-                            self.phase=BattlePhase::Resolving {t:0};
-                            return;
-                        }
-                        let fled = self.safari_flee_roll();
-                        match self.cursor {
-                            0 => {
-                                self.throw_safari_ball(fled);
-                                return;
-                            }
-                            1 => {
-                                // BAIT: calm — flee factor /4, catch factor
-                                // /2 (min 3), 2..6-turn counter
-                                // (HandleAction_ThrowBait, :4383-4395).
-                                self.safari_bait += self.rng.next(5) + 2;
-                                self.safari_bait = self.safari_bait.min(6);
-                                self.safari_rock = 0;
-                                self.safari_catch_factor = (self.safari_catch_factor / 2).max(3);
-                                let line = format!(
-                                    "{} threw some BAIT\nat the {}!",
-                                    self.player_name,
-                                    self.enemy.display_name()
-                                );
-                                let mut steps = vec![Step::ShowText(line)];
-                                self.safari_mon_action(fled, &mut steps);
-                                self.play_steps(steps);
-                                return;
-                            }
-                            2 => {
-                                // ROCK: enrage — flee factor *2, catch factor
-                                // *2 (cap 20), 2..6-turn counter
-                                // (HandleAction_ThrowRock, :4399-4411).
-                                self.safari_rock += self.rng.next(5) + 2;
-                                self.safari_rock = self.safari_rock.min(6);
-                                self.safari_bait = 0;
-                                self.safari_catch_factor = (self.safari_catch_factor * 2).min(20);
-                                let line = format!(
-                                    "{} threw a ROCK\nat the {}!",
-                                    self.player_name,
-                                    self.enemy.display_name()
-                                );
-                                let mut steps = vec![Step::ShowText(line)];
-                                self.safari_mon_action(fled, &mut steps);
-                                self.play_steps(steps);
-                                return;
-                            }
-                            _ => {
-                                // RUN only for the safari variant.
-                                self.script = self.plan_run();
-                                self.script_pos = 0;
-                                self.phase = BattlePhase::Resolving { t: 0 };
-                                self.apply_step_text();
-                                return;
-                            }
-                        }
+                        unreachable!("Safari menu input is owned by its selected controller");
                     }
                     match self.cursor {
                         0 => {
@@ -8217,6 +8125,12 @@ impl Battle {
             self.exp_bar = None;
         }
         match &step {
+            Step::SafariCaughtTerminal => {
+                self.safari_caught_terminal();
+                self.script.clear();self.script_pos=0;
+                self.phase=BattlePhase::Resolving {t:0};
+                return;
+            },
             Step::ChooseSingleReplacement => {
                 self.single_required_switch = true;
                 self.switch_cursor = self.party.iter().position(|m| m.hp > 0 && !m.is_egg).unwrap_or(0);
@@ -12814,6 +12728,7 @@ impl Battle {
         state["action_finished"] = self.single_action_owner.projection();
         state["history"] = self.single_history_projection();
         if let Some(p)=self.trainer_ball_projection() {state["trainer_ball"]=p;}
+        if let Some(p)=self.safari_projection() {state["safari_selection"]=p;}
         if let Some(p)=&self.single_endturn_heal {state["heal"]=serde_json::json!({"player":p.player,"start":p.start,"target":p.target,"kind":p.kind,"phase":p.phase,"wait":p.wait});}
         if let Some(p)=self.move_heal_projection() {state["heal"]=p;}
         if let Some(p)=&self.present_trace {state["present"]=p.clone();}
@@ -15582,13 +15497,14 @@ for is_player in [true, false] {
                 if let Some(line) = self.transfer_line.clone() {
                     script.push(Step::ShowText(line));
                 }
-                script.push(Step::End(BattleOutcome::Won));
+                script.push(if pending.safari && self.pending_ball_safari_generation.is_some() {Step::SafariCaughtTerminal}else{Step::End(BattleOutcome::Won)});
                 self.script = script;
                 self.script_pos = 0;
                 self.phase = BattlePhase::Resolving { t: 0 };
                 self.apply_step_text();
             }
             firered_data::CatchOutcome::BrokeOut(shakes) => {
+                if pending.safari && self.safari_ball_landed(shakes) {return;}
                 // gBallEscapeStringIds (battle_message.c:470-473).
                 let line = match shakes {
                     0 => "Oh, no!\nThe POKéMON broke free!",
@@ -15632,17 +15548,10 @@ for is_player in [true, false] {
     /// animation (`BattleScript_ThrowSafariBall`, data/battle_scripts_2.s:68-70).
     /// `fled` is this turn's own `if_random_safari_flee` roll, spent when the
     /// wobbles land (or dropped when the ball catches).
-    fn throw_safari_ball(&mut self, fled: bool) {
-        if !self.bag.take("SAFARI_BALL") {
-            // Unreachable in the ROM — the visit ends with the last ball, so
-            // the menu never opens on an empty case. Kept so the port cannot
-            // throw a ball the bag does not hold.
-            self.play_steps(vec![
-                Step::ShowText("Out of SAFARI BALLs!".into()),
-                Step::End(BattleOutcome::Ran),
-            ]);
-            return;
-        }
+    fn launch_safari_ball_movie(&mut self, fled: bool) {
+        // The selected Safari handler already decremented the physical ball.
+        // The old capture movie remains isolated; the selected owner retains
+        // its generation and resumes only from the actual landed callback.
         // `catchRate = safariCatchFactor * 1275 / 100` (battle_script_commands.c:9497).
         let factor_rate = (self.safari_catch_factor * 1275 / 100).min(255) as u8;
         let outcome = firered_data::try_capture_with_rng(
@@ -15672,16 +15581,6 @@ for is_player in [true, false] {
             factor
         };
         rate * 5
-    }
-
-    /// `AI_Safari`'s own roll (data/battle_ai_scripts.s:3242-3244): the AI
-    /// picks its action while the player's is being chosen, so the counters it
-    /// reads are the ones the previous turn's watch left behind.
-    fn safari_flee_roll(&mut self) -> bool {
-        self.roll_quick_claw_flags();
-        self.ai_damage_rolls(4);
-        let pct = self.safari_flee_pct_now();
-        self.rng.next(100) < pct
     }
 
     /// The wild mon's slot in the turn — second, after the player's throw
@@ -17016,6 +16915,8 @@ for is_player in [true, false] {
                 Some(t) => firered_data::battle_bg::trainer_back_throw_frame(t - 1),
                 None => 0,
             }};
+            let safari_pose=self.move_anim.as_ref().and_then(|a|a.drawn_safari_player_pose());
+            let frame=safari_pose.map_or(frame,|pose|pose.0);
             if let Some(pic) = firered_data::battle_bg::trainer_back_pic_frame(if self.old_man {"old_man"} else if self.pokedude.is_some() {"pokedude"} else if self.player_female {"leaf"} else {"red"}, frame) {
                 let x2 = match sendout {
                     // The walk out (see `SEND_OUT_TRAINER_OUT`): a straight
@@ -17031,7 +16932,7 @@ for is_player in [true, false] {
                     pic,
                     64,
                     64,
-                    firered_data::battle_bg::TRAINER_BACK_PIC_X + x2,
+                    firered_data::battle_bg::TRAINER_BACK_PIC_X + x2 + safari_pose.map_or(0,|pose|pose.1),
                     firered_data::battle_bg::TRAINER_BACK_PIC_Y,
                     obj_mix,
                 );
@@ -17533,7 +17434,7 @@ for is_player in [true, false] {
             // UpdateLeftNoOfBallsTextOnHealthbox right-aligns "Left: N" to
             // x 47 of the block pasted at tile 22.
             draw_text_small(fb, 142 + dx, 59 + dy, "SAFARI BALLS", ink, ink_shadow);
-            let left = format!("Left: {}", self.bag.count("SAFARI_BALL"));
+            let left = format!("Left: {}", self.safari_shown_balls());
             let w = firered_data::SmallFont::text_width(&left);
             draw_text_small(fb, 221 + dx - w, 75 + dy, &left, ink, ink_shadow);
         } else if !self.old_man && !self.faint_hidden[0] {
@@ -33098,7 +32999,9 @@ mod tests {
             b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();let draw=expected.next(65536);
             for _ in 0..4 {expected.next(16);}
             let fled=expected.next(100)<b.safari_flee_pct_now();
-            assert_eq!(b.safari_flee_roll(),fled);
+            b.safari=true;b.begin_safari_selection();
+            for _ in 0..8 {b.update(&d,&c,&InputState::new());}
+            assert_eq!(b.safari_projection().unwrap()["enemy_action"],if fled {"Flee"}else{"Watch"});
             assert_eq!(u32::from(b.random_turn_number),draw);
             assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
         }
@@ -58886,6 +58789,8 @@ mod owned_trigger_runtime_tests {
 mod present;
 #[path="battle/trainer_ball.rs"]
 mod trainer_ball;
+#[path="battle/safari_selection.rs"]
+mod safari_selection;
 #[path="battle/move_end.rs"]
 mod move_end;
 #[path="battle/action_finished.rs"]

@@ -1,0 +1,482 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_sources": [
+    {
+      "file": "include/sprite.h",
+      "symbol": "AnimCmd",
+      "line": 48,
+      "sha256": "7841ed3800a0c2de2964fa5748a093b5789b58430d321b1f41d1d2fed2d043c2",
+      "bytes": 934,
+      "literal": "struct AnimFrameCmd\n{\n    // If the sprite has an array of images, this is the array index.\n    // If the sprite has a sheet, this is the tile offset.\n    u32 imageValue:16;\n\n    u32 duration:6;\n    u32 hFlip:1;\n    u32 vFlip:1;\n};\n\nstruct AnimLoopCmd\n{\n    u32 type:16;\n    u32 count:6;\n};\n\nstruct AnimJumpCmd\n{\n    u32 type:16;\n    u32 target:6;\n};\n\n// The first halfword of this union specifies the type of command.\n// If it -2, then it is a jump command. If it is -1, then it is the end of the script.\n// Otherwise, it is the imageValue for a frame command.\nunion AnimCmd\n{\n    s16 type;\n    struct AnimFrameCmd frame;\n    struct AnimLoopCmd loop;\n    struct AnimJumpCmd jump;\n};\n\n#define ANIMCMD_FRAME(...) \\\n    {.frame = {__VA_ARGS__}}\n#define ANIMCMD_LOOP(_count) \\\n    {.loop = {.type = -3, .count = _count}}\n#define ANIMCMD_JUMP(_target) \\\n    {.jump = {.type = -2, .target = _target}}\n#define ANIMCMD_END \\\n    {.type = -1}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "gSineTable",
+      "line": 4,
+      "sha256": "39f6d01be96491bb5713dcc2a658d3911af518aa65a9578f90f1dc091031e18a",
+      "bytes": 14319,
+      "literal": "const s16 gSineTable[] =\n{\n    Q_8_8(0),           // sin(0*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(1*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(2*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(3*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(4*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(5*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(6*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(7*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(8*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(9*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(10*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(11*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(12*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(13*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(14*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(15*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(16*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(17*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(18*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(19*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(20*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(21*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(22*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(23*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(24*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(25*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(26*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(27*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(28*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(29*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(30*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(31*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(32*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(33*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(34*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(35*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(36*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(37*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(38*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(39*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(40*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(41*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(42*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(43*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(44*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(45*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(46*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(47*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(48*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(49*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(50*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(51*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(52*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(53*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(54*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(55*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(56*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(57*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(58*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(59*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(60*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(61*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(62*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(63*(\u03c0/128))\n    Q_8_8(1),           // sin(64*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(65*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(66*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(67*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(68*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(69*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(70*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(71*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(72*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(73*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(74*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(75*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(76*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(77*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(78*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(79*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(80*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(81*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(82*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(83*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(84*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(85*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(86*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(87*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(88*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(89*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(90*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(91*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(92*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(93*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(94*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(95*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(96*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(97*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(98*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(99*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(100*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(101*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(102*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(103*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(104*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(105*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(106*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(107*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(108*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(109*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(110*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(111*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(112*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(113*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(114*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(115*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(116*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(117*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(118*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(119*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(120*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(121*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(122*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(123*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(124*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(125*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(126*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(127*(\u03c0/128))\n    Q_8_8(0),           // sin(128*(\u03c0/128))\n    Q_8_8(-0.0234375),  // sin(129*(\u03c0/128))\n    Q_8_8(-0.046875),   // sin(130*(\u03c0/128))\n    Q_8_8(-0.0703125),  // sin(131*(\u03c0/128))\n    Q_8_8(-0.09765625), // sin(132*(\u03c0/128))\n    Q_8_8(-0.12109375), // sin(133*(\u03c0/128))\n    Q_8_8(-0.14453125), // sin(134*(\u03c0/128))\n    Q_8_8(-0.16796875), // sin(135*(\u03c0/128))\n    Q_8_8(-0.19140625), // sin(136*(\u03c0/128))\n    Q_8_8(-0.21875),    // sin(137*(\u03c0/128))\n    Q_8_8(-0.2421875),  // sin(138*(\u03c0/128))\n    Q_8_8(-0.265625),   // sin(139*(\u03c0/128))\n    Q_8_8(-0.2890625),  // sin(140*(\u03c0/128))\n    Q_8_8(-0.3125),     // sin(141*(\u03c0/128))\n    Q_8_8(-0.3359375),  // sin(142*(\u03c0/128))\n    Q_8_8(-0.359375),   // sin(143*(\u03c0/128))\n    Q_8_8(-0.37890625), // sin(144*(\u03c0/128))\n    Q_8_8(-0.40234375), // sin(145*(\u03c0/128))\n    Q_8_8(-0.42578125), // sin(146*(\u03c0/128))\n    Q_8_8(-0.44921875), // sin(147*(\u03c0/128))\n    Q_8_8(-0.46875),    // sin(148*(\u03c0/128))\n    Q_8_8(-0.4921875),  // sin(149*(\u03c0/128))\n    Q_8_8(-0.51171875), // sin(150*(\u03c0/128))\n    Q_8_8(-0.53125),    // sin(151*(\u03c0/128))\n    Q_8_8(-0.5546875),  // sin(152*(\u03c0/128))\n    Q_8_8(-0.57421875), // sin(153*(\u03c0/128))\n    Q_8_8(-0.59375),    // sin(154*(\u03c0/128))\n    Q_8_8(-0.61328125), // sin(155*(\u03c0/128))\n    Q_8_8(-0.6328125),  // sin(156*(\u03c0/128))\n    Q_8_8(-0.65234375), // sin(157*(\u03c0/128))\n    Q_8_8(-0.66796875), // sin(158*(\u03c0/128))\n    Q_8_8(-0.6875),     // sin(159*(\u03c0/128))\n    Q_8_8(-0.70703125), // sin(160*(\u03c0/128))\n    Q_8_8(-0.72265625), // sin(161*(\u03c0/128))\n    Q_8_8(-0.73828125), // sin(162*(\u03c0/128))\n    Q_8_8(-0.75390625), // sin(163*(\u03c0/128))\n    Q_8_8(-0.76953125), // sin(164*(\u03c0/128))\n    Q_8_8(-0.78515625), // sin(165*(\u03c0/128))\n    Q_8_8(-0.80078125), // sin(166*(\u03c0/128))\n    Q_8_8(-0.81640625), // sin(167*(\u03c0/128))\n    Q_8_8(-0.828125),   // sin(168*(\u03c0/128))\n    Q_8_8(-0.84375),    // sin(169*(\u03c0/128))\n    Q_8_8(-0.85546875), // sin(170*(\u03c0/128))\n    Q_8_8(-0.8671875),  // sin(171*(\u03c0/128))\n    Q_8_8(-0.87890625), // sin(172*(\u03c0/128))\n    Q_8_8(-0.890625),   // sin(173*(\u03c0/128))\n    Q_8_8(-0.90234375), // sin(174*(\u03c0/128))\n    Q_8_8(-0.9140625),  // sin(175*(\u03c0/128))\n    Q_8_8(-0.921875),   // sin(176*(\u03c0/128))\n    Q_8_8(-0.9296875),  // sin(177*(\u03c0/128))\n    Q_8_8(-0.94140625), // sin(178*(\u03c0/128))\n    Q_8_8(-0.94921875), // sin(179*(\u03c0/128))\n    Q_8_8(-0.953125),   // sin(180*(\u03c0/128))\n    Q_8_8(-0.9609375),  // sin(181*(\u03c0/128))\n    Q_8_8(-0.96875),    // sin(182*(\u03c0/128))\n    Q_8_8(-0.97265625), // sin(183*(\u03c0/128))\n    Q_8_8(-0.98046875), // sin(184*(\u03c0/128))\n    Q_8_8(-0.984375),   // sin(185*(\u03c0/128))\n    Q_8_8(-0.98828125), // sin(186*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(187*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(188*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(189*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(190*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(191*(\u03c0/128))\n    Q_8_8(-1),          // sin(192*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(193*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(194*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(195*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(196*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(197*(\u03c0/128))\n    Q_8_8(-0.98828125), // sin(198*(\u03c0/128))\n    Q_8_8(-0.984375),   // sin(199*(\u03c0/128))\n    Q_8_8(-0.98046875), // sin(200*(\u03c0/128))\n    Q_8_8(-0.97265625), // sin(201*(\u03c0/128))\n    Q_8_8(-0.96875),    // sin(202*(\u03c0/128))\n    Q_8_8(-0.9609375),  // sin(203*(\u03c0/128))\n    Q_8_8(-0.953125),   // sin(204*(\u03c0/128))\n    Q_8_8(-0.94921875), // sin(205*(\u03c0/128))\n    Q_8_8(-0.94140625), // sin(206*(\u03c0/128))\n    Q_8_8(-0.9296875),  // sin(207*(\u03c0/128))\n    Q_8_8(-0.921875),   // sin(208*(\u03c0/128))\n    Q_8_8(-0.9140625),  // sin(209*(\u03c0/128))\n    Q_8_8(-0.90234375), // sin(210*(\u03c0/128))\n    Q_8_8(-0.890625),   // sin(211*(\u03c0/128))\n    Q_8_8(-0.87890625), // sin(212*(\u03c0/128))\n    Q_8_8(-0.8671875),  // sin(213*(\u03c0/128))\n    Q_8_8(-0.85546875), // sin(214*(\u03c0/128))\n    Q_8_8(-0.84375),    // sin(215*(\u03c0/128))\n    Q_8_8(-0.828125),   // sin(216*(\u03c0/128))\n    Q_8_8(-0.81640625), // sin(217*(\u03c0/128))\n    Q_8_8(-0.80078125), // sin(218*(\u03c0/128))\n    Q_8_8(-0.78515625), // sin(219*(\u03c0/128))\n    Q_8_8(-0.76953125), // sin(220*(\u03c0/128))\n    Q_8_8(-0.75390625), // sin(221*(\u03c0/128))\n    Q_8_8(-0.73828125), // sin(222*(\u03c0/128))\n    Q_8_8(-0.72265625), // sin(223*(\u03c0/128))\n    Q_8_8(-0.70703125), // sin(224*(\u03c0/128))\n    Q_8_8(-0.6875),     // sin(225*(\u03c0/128))\n    Q_8_8(-0.66796875), // sin(226*(\u03c0/128))\n    Q_8_8(-0.65234375), // sin(227*(\u03c0/128))\n    Q_8_8(-0.6328125),  // sin(228*(\u03c0/128))\n    Q_8_8(-0.61328125), // sin(229*(\u03c0/128))\n    Q_8_8(-0.59375),    // sin(230*(\u03c0/128))\n    Q_8_8(-0.57421875), // sin(231*(\u03c0/128))\n    Q_8_8(-0.5546875),  // sin(232*(\u03c0/128))\n    Q_8_8(-0.53125),    // sin(233*(\u03c0/128))\n    Q_8_8(-0.51171875), // sin(234*(\u03c0/128))\n    Q_8_8(-0.4921875),  // sin(235*(\u03c0/128))\n    Q_8_8(-0.46875),    // sin(236*(\u03c0/128))\n    Q_8_8(-0.44921875), // sin(237*(\u03c0/128))\n    Q_8_8(-0.42578125), // sin(238*(\u03c0/128))\n    Q_8_8(-0.40234375), // sin(239*(\u03c0/128))\n    Q_8_8(-0.37890625), // sin(240*(\u03c0/128))\n    Q_8_8(-0.359375),   // sin(241*(\u03c0/128))\n    Q_8_8(-0.3359375),  // sin(242*(\u03c0/128))\n    Q_8_8(-0.3125),     // sin(243*(\u03c0/128))\n    Q_8_8(-0.2890625),  // sin(244*(\u03c0/128))\n    Q_8_8(-0.265625),   // sin(245*(\u03c0/128))\n    Q_8_8(-0.2421875),  // sin(246*(\u03c0/128))\n    Q_8_8(-0.21875),    // sin(247*(\u03c0/128))\n    Q_8_8(-0.19140625), // sin(248*(\u03c0/128))\n    Q_8_8(-0.16796875), // sin(249*(\u03c0/128))\n    Q_8_8(-0.14453125), // sin(250*(\u03c0/128))\n    Q_8_8(-0.12109375), // sin(251*(\u03c0/128))\n    Q_8_8(-0.09765625), // sin(252*(\u03c0/128))\n    Q_8_8(-0.0703125),  // sin(253*(\u03c0/128))\n    Q_8_8(-0.046875),   // sin(254*(\u03c0/128))\n    Q_8_8(-0.0234375),  // sin(255*(\u03c0/128))\n    Q_8_8(0),           // sin(256*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(257*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(258*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(259*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(260*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(261*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(262*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(263*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(264*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(265*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(266*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(267*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(268*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(269*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(270*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(271*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(272*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(273*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(274*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(275*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(276*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(277*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(278*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(279*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(280*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(281*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(282*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(283*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(284*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(285*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(286*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(287*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(288*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(289*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(290*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(291*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(292*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(293*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(294*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(295*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(296*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(297*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(298*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(299*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(300*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(301*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(302*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(303*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(304*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(305*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(306*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(307*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(308*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(309*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(310*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(311*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(312*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(313*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(314*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(315*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(316*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(317*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(318*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(319*(\u03c0/128))\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/data.c",
+      "symbol": "sAnim_GeneralFrame0",
+      "line": 95,
+      "sha256": "38163cc29b7af2fb3c47549491d56cb32aa54d256c33d96319d5b2e3b5eb0cf6",
+      "bytes": 97,
+      "literal": "static const union AnimCmd sAnim_GeneralFrame0[] =\n{\n    ANIMCMD_FRAME(0, 0),\n    ANIMCMD_END,\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sAnimCmd_Red_1",
+      "line": 1,
+      "sha256": "3c1a3dc77604471531db2ca3b9bca7cc5bee89966e6546b8ba0d7d035be94f1b",
+      "bytes": 193,
+      "literal": "static const union AnimCmd sAnimCmd_Red_1[] = {\n    ANIMCMD_FRAME(1, 20),\n    ANIMCMD_FRAME(2, 6),\n    ANIMCMD_FRAME(3, 6),\n    ANIMCMD_FRAME(4, 24),\n    ANIMCMD_FRAME(0, 1),\n    ANIMCMD_END\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sBackAnims_Red",
+      "line": 53,
+      "sha256": "e451212045cad55708265eeb3fe039aaf6513e4ebf02c0426f54e0256eb8072f",
+      "bytes": 94,
+      "literal": "const union AnimCmd *const sBackAnims_Red[] = {\n    sAnim_GeneralFrame0,\n    sAnimCmd_Red_1\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sAnimCmd_Leaf_1",
+      "line": 10,
+      "sha256": "7920033d82d55b417f305a44b98610fd9d9a71d7e1f41981ef627a0ffdb24893",
+      "bytes": 194,
+      "literal": "static const union AnimCmd sAnimCmd_Leaf_1[] = {\n    ANIMCMD_FRAME(1, 20),\n    ANIMCMD_FRAME(2, 6),\n    ANIMCMD_FRAME(3, 6),\n    ANIMCMD_FRAME(4, 24),\n    ANIMCMD_FRAME(0, 1),\n    ANIMCMD_END\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/data/trainer_graphics/back_pic_anims.h",
+      "symbol": "sBackAnims_Leaf",
+      "line": 58,
+      "sha256": "b32f17b3f89698339a5a2e0046f70b6b9dc834fa16f1b177bd904aa1a5fcefb4",
+      "bytes": 96,
+      "literal": "const union AnimCmd *const sBackAnims_Leaf[] = {\n    sAnim_GeneralFrame0,\n    sAnimCmd_Leaf_1\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "sPlayerThrowXTranslation",
+      "line": 304,
+      "sha256": "df9b6c392dbb8253fa943545398ba59447b4efb9a759e0a055f305824b2ed9ca",
+      "bytes": 82,
+      "literal": "static const s8 sPlayerThrowXTranslation[] = { -32, -16, -16, -32, -32, 0, 0, 0 };",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "sSpriteAnim_SafariRock_0",
+      "line": 382,
+      "sha256": "0b4e2444a05ef974f4a71f9209574bc1a6795dfc8e2d77ac8e3f4462bb170d17",
+      "bytes": 103,
+      "literal": "static const union AnimCmd sSpriteAnim_SafariRock_0[] =\n{\n    ANIMCMD_FRAME(64, 1),\n    ANIMCMD_END,\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "sBattlerCoords",
+      "line": 31,
+      "sha256": "e9daf62085429dde9f027e99e3143368ee1685016516ab8459fb7117737fb5ff",
+      "bytes": 296,
+      "literal": "static const struct UCoords8 sBattlerCoords[][MAX_BATTLERS_COUNT] =\n{\n    { // Single battle\n        { 72, 80 },\n        { 176, 40 },\n        { 48, 40 },\n        { 112, 80 },\n    },\n    { // Double battle\n        { 32, 80 },\n        { 200, 40 },\n        { 90, 88 },\n        { 152, 32 },\n    },\n};",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "include/battle_anim.h",
+      "symbol": "sTransl macros",
+      "line": 70,
+      "sha256": "89cb26c4b88f446e86ad74d3bda840762d3918699933867f7f3767df146a8e9b",
+      "bytes": 243,
+      "literal": "#define sTransl_Speed    data[0]\n#define sTransl_Duration data[0] // for Fast\n#define sTransl_InitX    data[1]\n#define sTransl_DestX    data[2]\n#define sTransl_InitY    data[3]\n#define sTransl_DestY    data[4]\n#define sTransl_ArcAmpl  data[5]\n",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/trig.c",
+      "symbol": "Sin",
+      "line": 514,
+      "sha256": "fb98f14cb85ecea4fd9d6e3ada5192834fbfb8f5864c3c6cca2792b561d1f853",
+      "bytes": 86,
+      "literal": "s16 Sin(s16 index, s16 amplitude)\n{\n    return (amplitude * gSineTable[index]) >> 8;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "StartSpriteAnim",
+      "line": 1336,
+      "sha256": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071",
+      "bytes": 155,
+      "literal": "void StartSpriteAnim(struct Sprite *sprite, u8 animNum)\n{\n    sprite->animNum = animNum;\n    sprite->animBeginning = TRUE;\n    sprite->animEnded = FALSE;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnim",
+      "line": 905,
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200",
+      "bytes": 1039,
+      "literal": "void BeginAnim(struct Sprite *sprite)\n{\n    s16 imageValue;\n    u8 duration;\n    u8 hFlip;\n    u8 vFlip;\n\n    sprite->animCmdIndex = 0;\n    sprite->animEnded = FALSE;\n    sprite->animLoopCounter = 0;\n    imageValue = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.imageValue;\n\n    if (imageValue != -1)\n    {\n        sprite->animBeginning = FALSE;\n        duration = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.duration;\n        hFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.hFlip;\n        vFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.vFlip;\n\n        if (duration)\n            duration--;\n\n        sprite->animDelayCounter = duration;\n\n        if (!(sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK))\n            SetSpriteOamFlipBits(sprite, hFlip, vFlip);\n\n        if (sprite->usingSheet)\n            sprite->oam.tileNum = sprite->sheetTileStart + imageValue;\n        else\n            RequestSpriteFrameImageCopy(imageValue, sprite->oam.tileNum, sprite->images);\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnim",
+      "line": 939,
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003",
+      "bytes": 766,
+      "literal": "void ContinueAnim(struct Sprite *sprite)\n{\n    if (sprite->animDelayCounter)\n    {\n        u8 hFlip;\n        u8 vFlip;\n        DecrementAnimDelayCounter(sprite);\n        hFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.hFlip;\n        vFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.vFlip;\n        if (!(sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK))\n            SetSpriteOamFlipBits(sprite, hFlip, vFlip);\n    }\n    else if (!sprite->animPaused)\n    {\n        s16 type;\n        s16 funcIndex;\n        sprite->animCmdIndex++;\n        type = sprite->anims[sprite->animNum][sprite->animCmdIndex].type;\n        funcIndex = 3;\n        if (type < 0)\n            funcIndex = type + 3;\n        sAnimCmdFuncs[funcIndex](sprite);\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_frame",
+      "line": 964,
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80",
+      "bytes": 823,
+      "literal": "void AnimCmd_frame(struct Sprite *sprite)\n{\n    s16 imageValue;\n    u8 duration;\n    u8 hFlip;\n    u8 vFlip;\n\n    imageValue = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.imageValue;\n    duration = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.duration;\n    hFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.hFlip;\n    vFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.vFlip;\n\n    if (duration)\n        duration--;\n\n    sprite->animDelayCounter = duration;\n\n    if (!(sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK))\n        SetSpriteOamFlipBits(sprite, hFlip, vFlip);\n\n    if (sprite->usingSheet)\n        sprite->oam.tileNum = sprite->sheetTileStart + imageValue;\n    else\n        RequestSpriteFrameImageCopy(imageValue, sprite->oam.tileNum, sprite->images);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_end",
+      "line": 990,
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01",
+      "bytes": 101,
+      "literal": "void AnimCmd_end(struct Sprite *sprite)\n{\n    sprite->animCmdIndex--;\n    sprite->animEnded = TRUE;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_jump",
+      "line": 996,
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9",
+      "bytes": 916,
+      "literal": "void AnimCmd_jump(struct Sprite *sprite)\n{\n    s16 imageValue;\n    u8 duration;\n    u8 hFlip;\n    u8 vFlip;\n\n    sprite->animCmdIndex = sprite->anims[sprite->animNum][sprite->animCmdIndex].jump.target;\n\n    imageValue = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.imageValue;\n    duration = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.duration;\n    hFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.hFlip;\n    vFlip = sprite->anims[sprite->animNum][sprite->animCmdIndex].frame.vFlip;\n\n    if (duration)\n        duration--;\n\n    sprite->animDelayCounter = duration;\n\n    if (!(sprite->oam.affineMode & ST_OAM_AFFINE_ON_MASK))\n        SetSpriteOamFlipBits(sprite, hFlip, vFlip);\n\n    if (sprite->usingSheet)\n        sprite->oam.tileNum = sprite->sheetTileStart + imageValue;\n    else\n        RequestSpriteFrameImageCopy(imageValue, sprite->oam.tileNum, sprite->images);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimCmd_loop",
+      "line": 1024,
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253",
+      "bytes": 151,
+      "literal": "void AnimCmd_loop(struct Sprite *sprite)\n{\n    if (sprite->animLoopCounter)\n        ContinueAnimLoop(sprite);\n    else\n        BeginAnimLoop(sprite);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "BeginAnimLoop",
+      "line": 1032,
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9",
+      "bytes": 199,
+      "literal": "void BeginAnimLoop(struct Sprite *sprite)\n{\n    sprite->animLoopCounter = sprite->anims[sprite->animNum][sprite->animCmdIndex].loop.count;\n    JumpToTopOfAnimLoop(sprite);\n    ContinueAnim(sprite);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "ContinueAnimLoop",
+      "line": 1039,
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8",
+      "bytes": 138,
+      "literal": "void ContinueAnimLoop(struct Sprite *sprite)\n{\n    sprite->animLoopCounter--;\n    JumpToTopOfAnimLoop(sprite);\n    ContinueAnim(sprite);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "JumpToTopOfAnimLoop",
+      "line": 1046,
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311",
+      "bytes": 368,
+      "literal": "void JumpToTopOfAnimLoop(struct Sprite *sprite)\n{\n    if (sprite->animLoopCounter)\n    {\n        sprite->animCmdIndex--;\n\n        while (sprite->anims[sprite->animNum][sprite->animCmdIndex - 1].type != -3)\n        {\n            if (sprite->animCmdIndex == 0)\n                break;\n            sprite->animCmdIndex--;\n        }\n\n        sprite->animCmdIndex--;\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "DecrementAnimDelayCounter",
+      "line": 1279,
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260",
+      "bytes": 122,
+      "literal": "void DecrementAnimDelayCounter(struct Sprite *sprite)\n{\n    if (!sprite->animPaused)\n        sprite->animDelayCounter--;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimateSprite",
+      "line": 897,
+      "sha256": "0e55bdc932a33135ce44d5020c428eac3fadbdc543da6c914919528f91172001",
+      "bytes": 187,
+      "literal": "void AnimateSprite(struct Sprite *sprite)\n{\n    sAnimFuncs[sprite->animBeginning](sprite);\n\n    if (!gAffineAnimsDisabled)\n        sAffineAnimFuncs[sprite->affineAnimBeginning](sprite);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/sprite.c",
+      "symbol": "AnimateSprites",
+      "line": 304,
+      "sha256": "82fda73fd380d14bc045daa395e9f39820135b81032e7e0709e7127f6f7c45ae",
+      "bytes": 292,
+      "literal": "void AnimateSprites(void)\n{\n    u8 i;\n    for (i = 0; i < MAX_SPRITES; i++)\n    {\n        struct Sprite *sprite = &gSprites[i];\n\n        if (sprite->inUse)\n        {\n            sprite->callback(sprite);\n\n            if (sprite->inUse)\n                AnimateSprite(sprite);\n        }\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "SetAnimSpriteInitialXOffset",
+      "line": 735,
+      "sha256": "fcef91ebfd66103b8d9f4f5ac01cd7f4df63af5d1122c61377540640d59d3caf",
+      "bytes": 546,
+      "literal": "void SetAnimSpriteInitialXOffset(struct Sprite *sprite, s16 xOffset)\n{\n    u16 attackerX = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X);\n    u16 targetX = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);\n\n    if (attackerX > targetX)\n    {\n        sprite->x -= xOffset;\n    }\n    else if (attackerX < targetX)\n    {\n        sprite->x += xOffset;\n    }\n    else\n    {\n        if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)\n            sprite->x -= xOffset;\n        else\n            sprite->x += xOffset;\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitSpritePosToAnimAttacker",
+      "line": 805,
+      "sha256": "c55a7c55083660f335f0e4997c2a2e14e8412e55c1fea3f2cbfd810aaf4bf857",
+      "bytes": 590,
+      "literal": "void InitSpritePosToAnimAttacker(struct Sprite *sprite, bool8 respectMonPicOffsets)\n{\n    if (!respectMonPicOffsets)\n    {\n        sprite->x = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_X);\n        sprite->y = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_Y);\n    }\n    else\n    {\n        sprite->x = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_X_2);\n        sprite->y = GetBattlerSpriteCoord2(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);\n    }\n    SetAnimSpriteInitialXOffset(sprite, gBattleAnimArgs[0]);\n    sprite->y += gBattleAnimArgs[1];\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitAnimLinearTranslation",
+      "line": 988,
+      "sha256": "1efe6ae4c25bb4b422f0abadc90532bad9f2c374c40c9fe33f58392664b68f40",
+      "bytes": 639,
+      "literal": "void InitAnimLinearTranslation(struct Sprite *sprite)\n{\n    s32 x = sprite->sTransl_DestX - sprite->sTransl_InitX;\n    s32 y = sprite->sTransl_DestY - sprite->sTransl_InitY;\n    bool8 movingLeft = x < 0;\n    bool8 movingUp = y < 0;\n    u16 xDelta = abs(x) << 8;\n    u16 yDelta = abs(y) << 8;\n\n    xDelta = xDelta / sprite->sTransl_Speed;\n    yDelta = yDelta / sprite->sTransl_Speed;\n\n    if (movingLeft)\n        xDelta |= 1;\n    else\n        xDelta &= ~1;\n\n    if (movingUp)\n        yDelta |= 1;\n    else\n        yDelta &= ~1;\n\n    sprite->data[1] = xDelta;\n    sprite->data[2] = yDelta;\n    sprite->data[4] = 0;\n    sprite->data[3] = 0;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "AnimTranslateLinear",
+      "line": 1034,
+      "sha256": "f8d5a11536a47aedf9c53f94164a7033fe95cd3141b7087e6016619fa78db282",
+      "bytes": 514,
+      "literal": "bool8 AnimTranslateLinear(struct Sprite *sprite)\n{\n    u16 v1, v2, x, y;\n\n    if (!sprite->data[0])\n        return TRUE;\n    v1 = sprite->data[1];\n    v2 = sprite->data[2];\n    x = sprite->data[3];\n    y = sprite->data[4];\n    x += v1;\n    y += v2;\n    if (v1 & 1)\n        sprite->x2 = -(x >> 8);\n    else\n        sprite->x2 = x >> 8;\n\n    if (v2 & 1)\n        sprite->y2 = -(y >> 8);\n    else\n        sprite->y2 = y >> 8;\n    sprite->data[3] = x;\n    sprite->data[4] = y;\n    --sprite->data[0];\n    return FALSE;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "InitAnimArcTranslation",
+      "line": 757,
+      "sha256": "41470579944a97955261d1238111b3c2d74b98393d8a94c614d7f610440a1b27",
+      "bytes": 250,
+      "literal": "void InitAnimArcTranslation(struct Sprite *sprite)\n{\n    sprite->sTransl_InitX = sprite->x;\n    sprite->sTransl_InitY = sprite->y;\n    InitAnimLinearTranslation(sprite);\n    sprite->data[6] = 0x8000 / sprite->sTransl_Speed;\n    sprite->data[7] = 0;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mons.c",
+      "symbol": "TranslateAnimHorizontalArc",
+      "line": 766,
+      "sha256": "96399d56bd321aabf87c5b5ba2b6fafac68399dbed106869ed7fe4c9e40a5ad3",
+      "bytes": 251,
+      "literal": "bool8 TranslateAnimHorizontalArc(struct Sprite *sprite)\n{\n    if (AnimTranslateLinear(sprite))\n        return TRUE;\n    sprite->data[7] += sprite->data[6];\n    sprite->y2 += Sin((u8)(sprite->data[7] >> 8), sprite->sTransl_ArcAmpl);\n    return FALSE;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_Idle",
+      "line": 2066,
+      "sha256": "6237435e665032252c31c9c0931e8f67204c8fd2e1866af8bcdec06cf1c47ae8",
+      "bytes": 52,
+      "literal": "static void SpriteCB_Idle(struct Sprite *sprite)\n{\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_PlayerThrowInit",
+      "line": 2172,
+      "sha256": "fbd589ad6c7fe19b17a56690246fefb7d0b6b2fdade718d63de3a1172073d2c8",
+      "bytes": 139,
+      "literal": "void SpriteCB_PlayerThrowInit(struct Sprite *sprite)\n{\n    StartSpriteAnim(sprite, 1);\n    sprite->callback = SpriteCB_PlayerThrowUpdate;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "UpdatePlayerPosInThrowAnim",
+      "line": 2178,
+      "sha256": "9a753c2c1ac48d142d44be9b1567b47c0df49fd6c4f0f8658713163d6f87d58a",
+      "bytes": 182,
+      "literal": "void UpdatePlayerPosInThrowAnim(struct Sprite *sprite)\n{\n    if (sprite->animDelayCounter == 0)\n        sprite->centerToCornerVecX = sPlayerThrowXTranslation[sprite->animCmdIndex];\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_main.c",
+      "symbol": "SpriteCB_PlayerThrowUpdate",
+      "line": 2184,
+      "sha256": "cdf6be95fc749340e95beb7ca74d11677ad16f8065e3ffc7affdb9c4a7c577ec",
+      "bytes": 174,
+      "literal": "static void SpriteCB_PlayerThrowUpdate(struct Sprite *sprite)\n{\n    UpdatePlayerPosInThrowAnim(sprite);\n    if (sprite->animEnded)\n        sprite->callback = SpriteCB_Idle;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_LoadBaitGfx",
+      "line": 2199,
+      "sha256": "ceacb2e93c15374e8d127aa0974636409882d1a92fafcb976a3f31c7dfe390fb",
+      "bytes": 379,
+      "literal": "void AnimTask_LoadBaitGfx(u8 taskId)\n{\n    u8 paletteIndex;\n\n    LoadCompressedSpriteSheetUsingHeap(&gBattleAnimPicTable[ANIM_TAG_SAFARI_BAIT - ANIM_SPRITES_START]);\n    LoadCompressedSpritePaletteUsingHeap(&gBattleAnimPaletteTable[ANIM_TAG_SAFARI_BAIT - ANIM_SPRITES_START]);\n    paletteIndex = IndexOfSpritePaletteTag(ANIM_TAG_SAFARI_BAIT);\n    DestroyAnimVisualTask(taskId);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_FreeBaitGfx",
+      "line": 2209,
+      "sha256": "dc828019a5bbc573d5ab5845ec471f43601af4f58135e63f5331c65451ead22c",
+      "bytes": 173,
+      "literal": "void AnimTask_FreeBaitGfx(u8 taskId)\n{\n    FreeSpriteTilesByTag(ANIM_TAG_SAFARI_BAIT);\n    FreeSpritePaletteByTag(ANIM_TAG_SAFARI_BAIT);\n    DestroyAnimVisualTask(taskId);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_Init",
+      "line": 2216,
+      "sha256": "55dd86a0f4110763840947991de6ca4d600320905dec0d0acec767a21a0284c5",
+      "bytes": 646,
+      "literal": "static void SpriteCB_SafariBaitOrRock_Init(struct Sprite *sprite)\n{\n    InitSpritePosToAnimAttacker(sprite, 0);\n    sprite->sTransl_Speed = 30;\n    sprite->sTransl_DestX = GetBattlerSpriteCoord(GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT), BATTLER_COORD_X) + gBattleAnimArgs[2];\n    sprite->sTransl_DestY = GetBattlerSpriteCoord(GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT), BATTLER_COORD_Y) + gBattleAnimArgs[3];\n    sprite->sTransl_ArcAmpl = -32;\n    InitAnimArcTranslation(sprite);\n    gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].callback = SpriteCB_PlayerThrowInit;\n    sprite->callback = SpriteCB_SafariBaitOrRock_WaitPlayerThrow;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_WaitPlayerThrow",
+      "line": 2228,
+      "sha256": "7b277410c650772b167a8b6de113068dd0a6355ec46136a19fcb4ebf2bcb6951",
+      "bytes": 220,
+      "literal": "static void SpriteCB_SafariBaitOrRock_WaitPlayerThrow(struct Sprite *sprite)\n{\n    if (gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].animCmdIndex == 1)\n        sprite->callback = SpriteCB_SafariBaitOrRock_ArcFlight;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_ArcFlight",
+      "line": 2234,
+      "sha256": "8ae354f23b0dc4b19f30ebfeb88a8dea4367b7569d5d63d5ba2de34d952d906f",
+      "bytes": 254,
+      "literal": "static void SpriteCB_SafariBaitOrRock_ArcFlight(struct Sprite *sprite)\n{\n    if (TranslateAnimHorizontalArc(sprite))\n    {\n        sprite->data[0] = 0;\n        sprite->invisible = TRUE;\n        sprite->callback = SpriteCB_SafariBaitOrRock_Finish;\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "SpriteCB_SafariBaitOrRock_Finish",
+      "line": 2244,
+      "sha256": "0a4f69bd6d7c78fd7f55cdaae74e9c1b7a8de512950a4fcdc6fd5641a0bd9493",
+      "bytes": 328,
+      "literal": "static void SpriteCB_SafariBaitOrRock_Finish(struct Sprite *sprite)\n{\n    if (gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].animEnded)\n    {\n        if (++sprite->data[0] > 0)\n        {\n            StartSpriteAnim(&gSprites[gBattlerSpriteIds[gBattleAnimAttacker]], 0);\n            DestroyAnimSprite(sprite);\n        }\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_SafariOrGhost_DecideAnimSides",
+      "line": 2256,
+      "sha256": "24ae3e11797c195d2fe63286a394197496ebcd88018ee5f930b1ba0103c16029",
+      "bytes": 496,
+      "literal": "void AnimTask_SafariOrGhost_DecideAnimSides(u8 taskId)\n{\n    switch (gBattleAnimArgs[0])\n    {\n    case 0:\n        gBattleAnimAttacker = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);\n        gBattleAnimTarget = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);\n        break;\n    case 1:\n        gBattleAnimAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);\n        gBattleAnimTarget = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);\n        break;\n    }\n\n    DestroyAnimVisualTask(taskId);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "AnimTask_SafariGetReaction",
+      "line": 2273,
+      "sha256": "88bda9ecaf6e52f408c61393817168b7e99365a0fe6dcb6b33477aaf6822bc9b",
+      "bytes": 274,
+      "literal": "void AnimTask_SafariGetReaction(u8 taskId)\n{\n    if (gBattleCommunication[MULTISTRING_CHOOSER] >= NUM_SAFARI_REACTIONS)\n        gBattleAnimArgs[7] = 0;\n    else\n        gBattleAnimArgs[7] = gBattleCommunication[MULTISTRING_CHOOSER];\n    \n    DestroyAnimVisualTask(taskId);\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mon_movement.c",
+      "symbol": "AnimTask_SwayMon",
+      "line": 680,
+      "sha256": "e376f5e94ec2dabdfbb7565882449534f2be4e2e873877bec9c9e8450430f241",
+      "bytes": 689,
+      "literal": "void AnimTask_SwayMon(u8 taskId)\n{\n    u8 spriteId;\n    if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)\n        gBattleAnimArgs[1] = -gBattleAnimArgs[1];\n    spriteId = GetAnimBattlerSpriteId(gBattleAnimArgs[4]);\n    gTasks[taskId].data[0] = gBattleAnimArgs[0];\n    gTasks[taskId].data[1] = gBattleAnimArgs[1];\n    gTasks[taskId].data[2] = gBattleAnimArgs[2];\n    gTasks[taskId].data[3] = gBattleAnimArgs[3];\n    gTasks[taskId].data[4] = spriteId;\n    if (gBattleAnimArgs[4] == 0)\n        gTasks[taskId].data[5] = gBattleAnimAttacker;\n    else\n        gTasks[taskId].data[5] = gBattleAnimTarget;\n    gTasks[taskId].data[12] = 1;\n    gTasks[taskId].func = AnimTask_SwayMon_Step;\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_mon_movement.c",
+      "symbol": "AnimTask_SwayMon_Step",
+      "line": 699,
+      "sha256": "fa6e435f487795d24764373e347c120fe3aced60584fc90b96d09b915e8bec3c",
+      "bytes": 1087,
+      "literal": "static void AnimTask_SwayMon_Step(u8 taskId)\n{\n    u8 spriteId;\n    u32 waveIndex;\n    s16 sineValue;\n    u16 sineIndex;\n\n    spriteId = gTasks[taskId].data[4];\n    sineIndex = gTasks[taskId].data[10] + gTasks[taskId].data[2];\n    gTasks[taskId].data[10] = sineIndex;\n    waveIndex = sineIndex >> 8;\n    sineValue = Sin(waveIndex, gTasks[taskId].data[1]);\n    if (gTasks[taskId].data[0] == 0)\n    {\n        gSprites[spriteId].x2 = sineValue;\n    }\n    else if (GetBattlerSide(gTasks[taskId].data[5]) == B_SIDE_PLAYER)\n    {\n        gSprites[spriteId].y2 = abs(sineValue);\n    }\n    else\n        gSprites[spriteId].y2 = -abs(sineValue);\n    if ((waveIndex > 0x7F && gTasks[taskId].data[11] == 0 && gTasks[taskId].data[12] == 1) || (waveIndex < 0x7F && gTasks[taskId].data[11] == 1 && gTasks[taskId].data[12] == 0))\n    {\n        gTasks[taskId].data[11] ^= 1;\n        gTasks[taskId].data[12] ^= 1;\n        if (--gTasks[taskId].data[3] == 0)\n        {\n            gSprites[spriteId].x2 = 0;\n            gSprites[spriteId].y2 = 0;\n            DestroyAnimVisualTask(taskId);\n        }\n    }\n}",
+      "execution": "compiled-core"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariBaitSpriteTemplate",
+      "line": 371,
+      "sha256": "f6cb773c56dddc15520607f8141df0fbd9cebc93b6287067e2e28761b0c65720",
+      "bytes": 337,
+      "literal": "const struct SpriteTemplate gSafariBaitSpriteTemplate =\n{\n    .tileTag = ANIM_TAG_SAFARI_BAIT,\n    .paletteTag = ANIM_TAG_SAFARI_BAIT,\n    .oam = &gOamData_AffineOff_ObjNormal_16x16,\n    .anims = gDummySpriteAnimTable,\n    .images = NULL,\n    .affineAnims = gDummySpriteAffineAnimTable,\n    .callback = SpriteCB_SafariBaitOrRock_Init,\n};",
+      "execution": "source-only"
+    },
+    {
+      "file": "src/battle_anim_special.c",
+      "symbol": "gSafariRockTemplate",
+      "line": 393,
+      "sha256": "a3b0bcb483adaa5e1684eb7c55c7e296d744f22f5f5df0ccae589cb24a92048f",
+      "bytes": 325,
+      "literal": "const struct SpriteTemplate gSafariRockTemplate =\n{\n    .tileTag = ANIM_TAG_ROCKS,\n    .paletteTag = ANIM_TAG_ROCKS,\n    .oam = &gOamData_AffineOff_ObjNormal_32x32,\n    .anims = sSpriteAnimTable_SafariRock,\n    .images = NULL,\n    .affineAnims = gDummySpriteAffineAnimTable,\n    .callback = SpriteCB_SafariBaitOrRock_Init,\n};",
+      "execution": "source-only"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "sAngerMarkAffineAnimCmds",
+      "line": 576,
+      "sha256": "1569cb3964fb28b21b88f748709de2211b7de51740524b96170ed2d0f88b0c9e",
+      "bytes": 169,
+      "literal": "static const union AffineAnimCmd sAngerMarkAffineAnimCmds[] =\n{\n    AFFINEANIMCMD_FRAME(11, 11, 0, 8),\n    AFFINEANIMCMD_FRAME(-11, -11, 0, 8),\n    AFFINEANIMCMD_END,\n};",
+      "execution": "source-only"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "gAngerMarkSpriteTemplate",
+      "line": 588,
+      "sha256": "92869281fd8e4fb674a4906f99457a6329eb89f0e5b046e85c8fb11e0853ce23",
+      "bytes": 308,
+      "literal": "const struct SpriteTemplate gAngerMarkSpriteTemplate =\n{\n    .tileTag = ANIM_TAG_ANGER,\n    .paletteTag = ANIM_TAG_ANGER,\n    .oam = &gOamData_AffineNormal_ObjNormal_16x16,\n    .anims = gDummySpriteAnimTable,\n    .images = NULL,\n    .affineAnims = sAngerMarkAffineAnimTable,\n    .callback = AnimAngerMark,\n};",
+      "execution": "source-only"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_BaitThrow",
+      "line": 10562,
+      "sha256": "dc764332d532955df3bd5c84e1274f5806b4c8c4f287e3dc438e16f5fd36a224",
+      "bytes": 461,
+      "literal": "General_BaitThrow:\n\tcreatevisualtask AnimTask_SafariOrGhost_DecideAnimSides, 2, 0\n\tcreatevisualtask AnimTask_LoadBaitGfx, 2\n\tdelay 0\n\twaitplaysewithpan SE_M_JUMP_KICK, SOUND_PAN_ATTACKER, 22\n\tcreatesprite gSafariBaitSpriteTemplate, ANIM_TARGET, 3, -18, 12, 0, 32\n\tdelay 50\n\tloopsewithpan SE_M_TAIL_WHIP, SOUND_PAN_TARGET, 19, 2\n\tcreatevisualtask AnimTask_SwayMon, 5, 1, 8, 1536, 2, ANIM_TARGET\n\twaitforvisualfinish\n\tcreatevisualtask AnimTask_FreeBaitGfx, 2\n\tend",
+      "execution": "source-only"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariRockThrow",
+      "line": 10955,
+      "sha256": "55edbdcb63643baeeefcb5aa36df1f451cd32206208395fcb84e154670122828",
+      "bytes": 570,
+      "literal": "General_SafariRockThrow:\n\tcreatevisualtask AnimTask_SafariOrGhost_DecideAnimSides, 2, 0\n\twaitforvisualfinish\n\tloadspritegfx ANIM_TAG_ROCKS\n\tloadspritegfx ANIM_TAG_IMPACT\n\tdelay 0\n\twaitplaysewithpan SE_M_JUMP_KICK, SOUND_PAN_ATTACKER, 22\n\tcreatesprite gSafariRockTemplate, ANIM_TARGET, 3, -17, 14, 8, 0\n\tdelay 50\n\tmonbg ANIM_DEF_PARTNER\n\tsetalpha 12, 8\n\tdelay 0\n\tplaysewithpan SE_M_DOUBLE_SLAP, SOUND_PAN_TARGET\n\tcreatesprite gBasicHitSplatSpriteTemplate, ANIM_TARGET, 2, -4, -20, 1, 2\n\twaitforvisualfinish\n\tclearmonbg ANIM_DEF_PARTNER\n\tblendoff\n\twaitforvisualfinish\n\tend",
+      "execution": "source-only"
+    },
+    {
+      "file": "data/battle_anim_scripts.s",
+      "symbol": "General_SafariReaction",
+      "line": 10975,
+      "sha256": "05fffcc3a9236a263a8a61f385db211323d0e3087b43fbd346650a81eb188ecd",
+      "bytes": 1163,
+      "literal": "General_SafariReaction:\n\tcreatevisualtask AnimTask_SafariGetReaction, 2\n\twaitforvisualfinish\n\tjumpreteq B_MSG_MON_WATCHING, SafariReaction_WatchingCarefully\n\tjumpreteq B_MSG_MON_ANGRY, SafariReaction_Angry\n\tjumpreteq B_MSG_MON_EATING, SafariReaction_Eating\n\tend\n\nSafariReaction_WatchingCarefully:\n\tplaysewithpan SE_M_TAKE_DOWN, SOUND_PAN_TARGET\n\tcreatevisualtask AnimTask_RotateMonToSideAndRestore, 2, 16, 96, 0, 2\n\twaitforvisualfinish\n\tplaysewithpan SE_M_TAKE_DOWN, SOUND_PAN_TARGET\n\tcreatevisualtask AnimTask_RotateMonToSideAndRestore, 2, 16, -96, 0, 2\n\tend\n\nSafariReaction_Angry:\n\tloadspritegfx ANIM_TAG_ANGER\n\tcreatesprite gAngerMarkSpriteTemplate, ANIM_TARGET, 2, 1, 20, -20\n\tplaysewithpan SE_M_SWAGGER2, SOUND_PAN_TARGET\n\twaitforvisualfinish\n\tdelay 12\n\tcreatesprite gAngerMarkSpriteTemplate, ANIM_TARGET, 2, 1, -20, -20\n\tplaysewithpan SE_M_SWAGGER2, SOUND_PAN_TARGET\n\tend\n\nSafariReaction_Eating:\n\tplaysewithpan SE_M_TAKE_DOWN, SOUND_PAN_TARGET\n\tcreatevisualtask AnimTask_RotateMonToSideAndRestore, 2, 8, 136, 0, 2\n\twaitforvisualfinish\n\tplaysewithpan SE_M_TAKE_DOWN, SOUND_PAN_TARGET\n\tcreatevisualtask AnimTask_RotateMonToSideAndRestore, 2, 8, 136, 0, 2\n\tend",
+      "execution": "source-only"
+    },
+    {
+      "file": "src/battle_anim_effects_2.c",
+      "symbol": "AnimAngerMark",
+      "line": 2285,
+      "sha256": "5298915ff24aed03283fd94e84124d7887efbc36fd32fee6daf548575789881f",
+      "bytes": 631,
+      "literal": "static void AnimAngerMark(struct Sprite *sprite)\n{\n    u8 battler;\n    \n    if (!gBattleAnimArgs[0])\n        battler = gBattleAnimAttacker;\n    else\n        battler = gBattleAnimTarget;\n\n    if (GetBattlerSide(battler) == B_SIDE_OPPONENT)\n        gBattleAnimArgs[1] *= -1;\n\n    sprite->x = GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) + gBattleAnimArgs[1];\n    sprite->y = GetBattlerSpriteCoord(battler, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[2];\n    if (sprite->y < 8)\n        sprite->y = 8;\n\n    StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);\n    sprite->callback = RunStoredCallbackWhenAffineAnimEnds;\n}",
+      "execution": "source-only"
+    }
+  ]
+}
