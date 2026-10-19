@@ -1,0 +1,107 @@
+{
+  "fixture": "useitem-entry-clear-native-001",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source": "Original complete ClearFuryCutterDestinyBondGrudge util3041\u20133046 + HandleAction_UseItem main4150\u20134227, no body changes.",
+  "trace": {
+    "rows": 192,
+    "full_UseItem_ball_entry": 160,
+    "direct_helper": 32,
+    "sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+    "actors": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "fury_counts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      128,
+      255
+    ],
+    "mask_patterns": 5
+  },
+  "normal_actual_results": {
+    "O0_compile_exit": 0,
+    "O0_run_exit": 0,
+    "O2_compile_exit": 0,
+    "O2_run_exit": 0,
+    "byte_identical": true,
+    "pinned_source_checked_reproduce_exit": 0
+  },
+  "macro_sources": [
+    "include/constants/battle.h and items.h whole unchanged",
+    "include/battle.h B_ACTION_EXEC_SCRIPT",
+    "include/constants/battle_script_commands.h MULTISTRING_CHOOSER",
+    "include/constants/pokemon.h STAT_ATK",
+    "include/characters.h CHAR_X",
+    "include/battle_message.h PREPARE_STAT_BUFFER/PREPARE_STRING_BUFFER and B_BUFF constants",
+    "include/battle_ai_switch_items.h original AI item enum"
+  ],
+  "host_leaves": [
+    "Script table values admitted as distinct opaque pointers with original normal/Safari mapping.",
+    "GetBattlerSide aborts: all nonball/AI branches remain unadmitted though whole original source body is preserved.",
+    "Touched-field u8counter/u32status host structs, guardbytes not originalfullABI."
+  ],
+  "not_established": [
+    "Whole Bag/fullstorage refusal",
+    "Full AI or capture script VM",
+    "Whole original DisableStruct/Mon ABI",
+    "Actual four-battler Single UI",
+    "MoveEnd/AF/controller/RNG/PP pipeline"
+  ],
+  "integration_note": "Only admitted selectedactor UseItem clears; preserve frozen enemychoice and otherbank. FailedBag refusal must not execute entry.",
+  "files": {
+    "driver.c": {
+      "sha256": "ff8fbbdd5f039f465cc6379af7b1211e19debd96a1a7dec41d783abb5a3e2e3a",
+      "bytes": 5908
+    },
+    "original-functions.c": {
+      "sha256": "07bd3ee3fc3ea55dff465e7855667ceeb5af34df0a58eef359ed443d71063a7b",
+      "bytes": 3292
+    },
+    "literal-manifest.json": {
+      "sha256": "edecba7bb4b10c6bb7f68042169eb73b70b6e358758211a3d5e78fb2a42c577b",
+      "bytes": 3951
+    },
+    "original-battle-constants.h": {
+      "sha256": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3",
+      "bytes": 16440
+    },
+    "original-items.h": {
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+      "bytes": 12436
+    },
+    "original-macros.h": {
+      "sha256": "10354d5d41d31b0ee536513b50587b91b3a41a7d0ec1fb263458df345811414e",
+      "bytes": 1410
+    },
+    "reproduce.py": {
+      "sha256": "e2b7f5912f316ce1ca15ae8274fe53668837ab5ca9c34855947b500a263eae99",
+      "bytes": 2547
+    },
+    "README.md": {
+      "sha256": "de496f93bbdda4b13e8613dd431fd931b13a24b3ba5fa85da719c9dc31d19d51",
+      "bytes": 4470
+    },
+    "trace-O2.jsonl": {
+      "sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+      "bytes": 183272
+    },
+    "normal-run-receipt.json": {
+      "sha256": "224c0050a69cfe545aece77a71c86fc2e37bef0fd71c08a134c1b778bd14ee9c",
+      "bytes": 452
+    },
+    "source-checked-reproduce-receipt.json": {
+      "sha256": "b295ed9241536a75446ceebca7cb175b3c96c7f5cfeeeaa8f3ac1e1a684d6192",
+      "bytes": 808
+    }
+  },
+  "no_repo_write": true,
+  "no_cargo": true,
+  "no_game_launch": true
+}

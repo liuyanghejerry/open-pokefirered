@@ -1,0 +1,116 @@
+{
+  "fixture": "trainer-ball-block-motion-native-001",
+  "revision": 2,
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "expectation_origin": "14 complete unchanged original C functions, complete320entry sine table, original macros. No product Rust consulted.",
+  "trace": {
+    "file": "trace-O2.jsonl",
+    "rows": 1483,
+    "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+    "cases": 19,
+    "natural_u8_full_motion": 12,
+    "declared_linear_boundaries": 7
+  },
+  "actual_execution": {
+    "O0_compile": 0,
+    "O0_run": 0,
+    "O2_compile": 0,
+    "O2_run": 0,
+    "O0_O2_byte_identical": true,
+    "source_checked_reproduce_exit": 0,
+    "complete_function_body_source_matches": 14,
+    "literal_total_records": 18
+  },
+  "domains": [
+    "Full original trainer-blocked ball callback/task subset with native u8 coordinput and rawY-16.",
+    "Declared signed16 linear initialinput/u16 truncation/accumulatorwrap cases are separately labeled; never passed off as natural coordinates."
+  ],
+  "host_leaves": [
+    "Fixed task0/sprite1 allocation and u8 declared target coordinate accessor.",
+    "Bounded template IDs; no actual GPU asset allocation.",
+    "Sprite/matrix/task destruction and healthbox-priority calls logged.",
+    "Unadmitted ghost/capture branches abort; full ArcFlight body remains unchanged."
+  ],
+  "schedule": "Frame0 after admitted original newTask immediatecall; each following frame original ballSprite callback before original waitTask. One admitted ball visual-task count only, not full SpecialVM global task count.",
+  "not_established": [
+    "Whole SpecialBallThrow VM/impact/sound/GPU/image/OAM presentation.",
+    "Full Sprite/task pointer/bitfield ABI.",
+    "Ball catch odds or original Bag/controller/complete battle VM execution.",
+    "Successful-capture setOutcome\u2192finishturn surrounding scheduler AF count; source-only review found outcome preemption must be measured.",
+    "Actual game QA or allplatform/fullgame completion."
+  ],
+  "revision_policy": "Old1469row first output preserved in revision-001-before-input-projection; filtering14 new beforeinit/beforeoverride observations preserves every original row.",
+  "files": {
+    "extract.py": {
+      "sha256": "f8cf35efc4630c0c311e14186bc288821a07bd68e9410bea5d3b8f94997874f5",
+      "bytes": 3431
+    },
+    "host-prefix.h": {
+      "sha256": "02cb22e60d1c7fa09f720b4854d6e209c0f2ee2ac749b2369a625e203532542e",
+      "bytes": 1890
+    },
+    "host-leaves.c": {
+      "sha256": "ad8d1e3967cf61b427d618e1fa4b3228bb4739233dd4a5a0100d4c9bc9c98927",
+      "bytes": 1448
+    },
+    "driver.c": {
+      "sha256": "92ebf837525b0d587cc23d619bb74612dce0127ef0dc7ce388697d8111ce7c7b",
+      "bytes": 3985
+    },
+    "original-functions.c": {
+      "sha256": "4bdec4225c3e00b4a7b23f9d961ec4481f9cd77ad49a8690a3ddbd75fcda9e3a",
+      "bytes": 6097
+    },
+    "original-prototypes.h": {
+      "sha256": "91e63112edf68832dd8262e3aa3db231add6a938a00acdfa53507f1f71c699b9",
+      "bytes": 712
+    },
+    "original-sine-table.h": {
+      "sha256": "61e5a2088abd7e99539deeba27991d5ea54431cbc7e7babc5dc97d7288b7fd32",
+      "bytes": 14320
+    },
+    "original-macros.h": {
+      "sha256": "b3a42138752b031f56f59afb330bf3e02767984cfd5a6e6668d5fd77db1b9cee",
+      "bytes": 812
+    },
+    "original-items.h": {
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+      "bytes": 12436
+    },
+    "literal-manifest.json": {
+      "sha256": "3b6843a9e614ff3cfe632ad044a3d04a2b9b929901068dadfdd327ed74d20271",
+      "bytes": 27220
+    },
+    "cases.json": {
+      "sha256": "948de4f2fa6aa585a8ac66ea72f199b64314dc48f51767fa331f72c1c547dd25",
+      "bytes": 7518
+    },
+    "reproduce.py": {
+      "sha256": "004fa40fe394e060f3b5cf3dabdd9c03a6a17903d00f9b8ff2275378c5e120b9",
+      "bytes": 3260
+    },
+    "README.md": {
+      "sha256": "0ac1b73ad6e6315c682d09c851ecbd01cc52203e638e15bd1ce08c4dbc09fa4b",
+      "bytes": 4553
+    },
+    "ball-script-contract.md": {
+      "sha256": "9a21f6b1adc2047e3668d60ed4b22c1653923434e0cbdc7840fd30741a348488",
+      "bytes": 7785
+    },
+    "trace-O2.jsonl": {
+      "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "bytes": 703131
+    },
+    "normal-run-receipt.json": {
+      "sha256": "b5cb9d3e1ab29822bd124dd073c52061cfc13dbfbffe61787f30b62fc6acb28c",
+      "bytes": 681
+    },
+    "source-checked-reproduce-receipt.json": {
+      "sha256": "d4d8b378378980ca733b8bd14dafaf07112725c36e4786203fe392ce29b9e148",
+      "bytes": 1428
+    }
+  },
+  "no_cargo": true,
+  "no_game_launch": true,
+  "no_repository_edits": true
+}

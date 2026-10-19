@@ -1,0 +1,21 @@
+{
+  "runs": [
+    {
+      "optimization": "O0",
+      "exit": 0,
+      "rows": 192,
+      "sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+      "stderr": ""
+    },
+    {
+      "optimization": "O2",
+      "exit": 0,
+      "rows": 192,
+      "sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+      "stderr": ""
+    }
+  ],
+  "O0_O2_identical": true,
+  "no_game_launch": true,
+  "no_cargo": true
+}

@@ -108129,7 +108129,12 @@ impl FireRedGame {
 
         // Battle takes over input until it ends.
         let national_dex = self.national_dex_enabled();
+        // Both the ordinary Bag callback and Safari's action selection refuse
+        // a ball before consumption when the party and all PC cells are full.
+        // PC storage belongs to Game, so publish its live capacity to Battle.
+        let capture_storage_full = self.party.len() >= 6 && self.pc_catch_destination().is_none();
         if let Some(b) = self.battle.as_mut() {
+            b.set_capture_storage_full(capture_storage_full);
             // 对战消息框的打印机跟着 OPTION 的 TEXT SPEED 走（M898）：原作
             // `BattlePutTextOnWindow` 把 `GetTextSpeedSetting()` 交给
             // `AddTextPrinter`（src/battle_message.c），所以每一帧把场上的读数
@@ -112314,6 +112319,10 @@ mod native_capture_text_original;
 #[cfg(test)]
 #[path = "../../../../assets/recreation-navel-rock/tests/game_capture_pc_original_002.rs"]
 mod capture_pc_original;
+
+#[cfg(test)]
+#[path = "game_capture_admission_tests.rs"]
+mod capture_admission_tests;
 
 impl FireRedGame {
     fn start_native_script(&mut self, label: &str, owner: Option<usize>) -> bool {
