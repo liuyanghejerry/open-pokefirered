@@ -1,0 +1,495 @@
+{
+  "status": "accepted_observed_safari_selection_and_action_scope_with_explicit_platform_failures",
+  "date": "2026-10-19",
+  "base_commit": "26377c9da7197c3d3c875f6720c251744cec6954",
+  "full_recreation_goal_complete": false,
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019",
+  "original_reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "behavior": [
+    "Two actual selection banks/controllers choose the enemy while the player menu waits: four simulated draws and one flee draw in the original ChooseMove callback. Waiting, cursor motion and full-storage rejection/retry preserve that choice.",
+    "Bait/Rock action-entry duration draws and Watch counter/reaction execution follow original command boundaries, native print/ordered64 waits, General VM EOF/controller ACK, End2/TryFinish and one actual AF. Player Run/enemy Flee use their original direct cursor/outcome exit with no invented AF.",
+    "General Safari player image/throw table, native-width projectile arc, Sway counters/offsets and actual visual lifetime feed the renderer; existing party/HUD/bounce clocks remain active."
+  ],
+  "compiled_source": {
+    "files": 31055,
+    "manifest_sha256": "034f0eab24703550eff975c728bcbfe98946501163e58d665465a98eccef908e",
+    "current_before_documentation": {
+      "path": "safari-preselection-runtime-001/root-source-current-before-documentation-001.json",
+      "sha256": "b0b149e928e4a08fcc042d6674702148790d562b2c14eb99e3cdac895b7b1475"
+    },
+    "fixture_documentation_delta": {
+      "path": "safari-preselection-runtime-001/root-fixture-documentation-delta-001.json",
+      "sha256": "56bac1c3192787c290e2707c328b164396ef57dd4e1f7e5f4242e7e96b229855"
+    },
+    "post_incident_exact_restoration": {
+      "path": "safari-preselection-runtime-001/root-post-incident-source-integrity-001.json",
+      "sha256": "ef39d8f7304f44a4080ab3e6d1bf4cdccd65311c77a11dcb758aee17726d819c"
+    },
+    "final_documentation_paths": [
+      "firered/docs/LEDGER.md",
+      "firered/docs/regression-safari-selection/acceptance.json"
+    ],
+    "interpretation": "All product Rust, runtime assets and test input remain exact004. Only the20 predeclared evidence/metadata paths plus the two listed acceptance documents differ; no claim those later documents were part of the prior build manifest."
+  },
+  "tests": {
+    "full_passed": 4197,
+    "full_failed": 0,
+    "full_ignored": 11,
+    "unchanged_PC_exhaustive_filtered": 2,
+    "filtered_tests": [
+      "all_218624_original_entry_guards_keep_physical_ownership_last_mon_egg_mail_precedence",
+      "all_258048_original_task_input_channels_keep_fourteen_states_new_keys_sounds_and_owners"
+    ],
+    "targeted_safari": "53 passed;0 failed;1 ignored",
+    "capture_admission": "4 passed;0 failed",
+    "full_receipt": {
+      "path": "healing-controller-runtime/safari-preselection-candidate-004-test/test-02-receipt.json",
+      "sha256": "21a3631ed6aba212f54258a6619b8d26eb25dc9c50c332288f72f21267e6388d"
+    }
+  },
+  "builds": {
+    "native": {
+      "receipt": {
+        "path": "healing-controller-runtime/safari-preselection-candidate-004-native/build-receipt.json",
+        "sha256": "985e4071d76c44b6413a1c86d58c48b592392c937919153a8c7c1e0ed10a7359"
+      },
+      "exit_code": 0,
+      "source_changed": [],
+      "binary_sha256": "43b8bf85f6515d24fcd0dd1b48184db6b7a7be84255609ff28ac898eecae92a2"
+    },
+    "default": {
+      "receipt": {
+        "path": "healing-controller-runtime/safari-preselection-candidate-004-default/build-receipt.json",
+        "sha256": "bff7699b5fc958d0b1b9ab635e1141e75b408026507b2a82ffb4d0ecf1faef35"
+      },
+      "exit_code": 0,
+      "source_changed": [],
+      "binary_sha256": "e876284dbb2744ecd250212264b379308ec9209bf1e2ee8862d9f78e0b818a63"
+    },
+    "web": {
+      "receipt": {
+        "path": "healing-controller-runtime/safari-preselection-candidate-004-web/build-receipt.json",
+        "sha256": "20b9409228414430a0eb7124aad5cd9d39454729cbb9c6d70a00c2f09e187c9c"
+      },
+      "exit_code": 0,
+      "source_changed": [],
+      "artifacts": {
+        "index.html": {
+          "sha256": "92e6b8abfaf29018ee462a8b3a26cfbb077e1e2f30e4d9406233817bdd9d0e3e",
+          "bytes": 8995
+        },
+        "firered_web.js": {
+          "sha256": "7872f7ca4faf4ed2c4cdbdf9cffb8150c971876da30b570c93d5753a5333697b",
+          "bytes": 144889
+        },
+        "firered_web_bg.wasm": {
+          "sha256": "f1f85a605813eef13c51e032c331636ec014cf9ac5a845b6a8c32e95b7329a4c",
+          "bytes": 159727352
+        },
+        "firered_web_bg.wasm.gz": {
+          "sha256": "61af460654d464251f076addd99736b7d9c83b809cbe6f40c039be80414b4bce",
+          "bytes": 67298447
+        },
+        "navigation-pointer.js": {
+          "sha256": "3f14c5871a950025124316a43e97c3634efff4d478a0ec0d25c53d7a80376aad",
+          "bytes": 2703
+        },
+        "game-audio.js": {
+          "sha256": "3a7aba3cd63511166977898c4ffeeda4972a1a664c8f2cea2af4fd73638d1b29",
+          "bytes": 3806
+        }
+      }
+    }
+  },
+  "original_C_evidence": [
+    {
+      "kind": "initial_selection_and_refusal",
+      "complete_functions": 26,
+      "cases": 30,
+      "rows": 1290,
+      "trace_sha256": "d353eb3b459d9e87d57dcc3be3eba68bdac8896f213877edae5330845774b6fb",
+      "root_reproduction": {
+        "path": "safari-preselection-runtime-001/root-c-selection-reproduction-001.json",
+        "sha256": "957b2973a89d0a7144c828180f6cb9c97bac73fec0337e39d6fb5e051aed08b9"
+      }
+    },
+    {
+      "kind": "scheduler_and_admitted_action_tails",
+      "functions_compiled": 49,
+      "functions_entered": 48,
+      "compiled_only": [
+        "Cmd_finishturn"
+      ],
+      "cases": 20,
+      "declared_clock_profiles": 3,
+      "rows": 4477,
+      "trace_sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40",
+      "root_reproduction": {
+        "path": "safari-preselection-runtime-001/root-selection-callback-reproduction-002.json",
+        "sha256": "9337e84a18b0d44460a0084be57095252b8b2aeaa48e38fb4bef4d7b381cc46d"
+      }
+    },
+    {
+      "kind": "animation_core",
+      "literal_fragments": 53,
+      "functions_compiled": 34,
+      "functions_entered": 29,
+      "compiled_only": [
+        "AnimCmd_jump",
+        "AnimCmd_loop",
+        "BeginAnimLoop",
+        "ContinueAnimLoop",
+        "JumpToTopOfAnimLoop"
+      ],
+      "compiled_data_declarations_macros": 11,
+      "source_only_fragments": 8,
+      "rows": 1214,
+      "trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+      "root_original_reproduction": {
+        "path": "safari-preselection-runtime-001/root-animation-core-reproduction-001/receipt.json",
+        "sha256": "9fccf9e5df935072bee621ae09b9967c9946af520e27cda129c320e10b447bf2"
+      },
+      "independent_entry_count_reproduction": {
+        "path": "safari-preselection-runtime-001/root-animation-entry-count-reproduction-001.json",
+        "sha256": "e81adad8fb5d7e1ad6d468ae0f28bbcb88269f9e26fa911e5d0ec785bcc33f3e"
+      },
+      "root_corrected_metadata_reproduction": {
+        "path": "safari-preselection-runtime-001/root-animation-corrected-metadata-reproduction-001/receipt.json",
+        "sha256": "791b047eb2c9d012cd03e1d5b3d79b5000e28fade030e555d830c802d19b8436"
+      }
+    }
+  ],
+  "original_C_scope": "Declared host types, engine leaves and original callback/command boundaries. Source-only General VM assembly/Anger affine is separate from executed C evidence. No whole raw GBA ABI/VM/GPU/OAM/audio-device or retail subframe clock equivalence.",
+  "actual_web": {
+    "local_protocol": {
+      "path": "safari-preselection-runtime-001/independent-web-002-protocol-002.json",
+      "sha256": "d52fa11c2c238077bf8d53a492ad24e67e46d3b55a7fb8f3adee00b525f59db5"
+    },
+    "scope": "Original Web002 exit1 retained: actual fee/entry/Bait/Watch/Rock/Watch/new selections/Run/Retire/new ordinary SAVE complete. First cold assertion was premature inside QuestLog scene.",
+    "cold_composite": {
+      "path": "safari-preselection-runtime-001/independent-web-cold-composite-review-001/receipt.json",
+      "sha256": "fbff87e7bbc8731e91fe01bd6f93fadc6dc8b1cda92ae45b5750111e5e29a7a3"
+    },
+    "same_browser_B_skip": {
+      "path": "safari-preselection-runtime-001/web-cold-002-live-continuation-002/report.json",
+      "sha256": "881ab2d7ae2a89ea2007026d6b6476813a4c1d966ab76f8bddb3d7b13ce45a7e"
+    },
+    "cold_terminal": {
+      "path": "safari-preselection-runtime-001/web-cold-002/terminal-receipt.json",
+      "sha256": "2a14ba701404eea380402e6a82113bdd378210fd45c6efce82b132d3ac3f356e"
+    },
+    "ordinary_save_sha256": "f09310ef039e902773f207d0ea1c19f0a6649fbdde3ad76d467dfe593c27c281",
+    "local_protocol_checks": 24888,
+    "local_protocol_gaps": 0,
+    "local_protocol_violations": 0,
+    "cold_composite_checks": 31991,
+    "cold_composite_continuous_publications": 16270,
+    "natural_unskipped_quest_log_complete": false,
+    "recovery_limitations": [
+      "Recovery is actual B skipping a confirmed natural QuestLog msgbox blocker in the same retained browser. It is valid saved-field restoration, not natural replay completion or a fix.",
+      "Post-B slot byte equality is supported by real driver pre/post assertions; a separate raw post-read export was not recorded.",
+      "Known natural QuestLog msgbox Box/Button ownership defect remains required next work."
+    ]
+  },
+  "actual_native": {
+    "qualification": "Independent observed local protocol and real same-child supplemental delivery are accepted. Original route remains failed. Separate debug --load cold process only.",
+    "receipts": {
+      "linked_execution": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-execution-summary-001.json",
+        "sha256": "9943586181a2f979c13b890187c449867200e72d711fb77d378b6aef06af4c7f"
+      },
+      "protocol003": {
+        "path": "safari-preselection-runtime-001/independent-native-003-protocol-003.json",
+        "sha256": "085c34511efa8da21d7bce6483ec0ae3500a281b2ebc0059a3255978b9e18ebe"
+      },
+      "independent_delivery": {
+        "path": "safari-preselection-runtime-001/independent-native-003-delivery-review-001/receipt.json",
+        "sha256": "926767975e19427cba864990b7969620b869f89b3b0de1e34f5a33008862ded2"
+      },
+      "cold_report": {
+        "path": "safari-preselection-runtime-001/native-003/cold-001/report.json",
+        "sha256": "d4c1c3086584d1653f7e1fd4cc2c019364bcf4518631d87a0be07b08cdff06af"
+      },
+      "warm_save": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-live-continuation-002/ordinary-save-written.json",
+        "sha256": "9f87d24bae3add3651e7e1f525a25df8e237b11251ef4ca3e69b558cfc91272b"
+      },
+      "warm_close_actual_proc": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-live-continuation-002/normal-warm-close-boundary.json",
+        "sha256": "bc96840f6af45497f5a59bbd301ac04c2f869e2d805d762c3b234994f7a3e1d5"
+      },
+      "warm_authoritative_terminal": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-live-continuation-002/warm-authoritative-terminal.json",
+        "sha256": "f0e1fc8d39470338f97d60e45d29ecc2ff7af0eb550ff22a4ead5baaacbb5495"
+      },
+      "supplemental_first_failure": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-live-continuation/report.json",
+        "sha256": "7b7b86a3d5936a77f1b15d041e9d2fbb7f231f58120137b5bd94a290ba146fa2"
+      },
+      "supplemental_second_completion": {
+        "path": "safari-preselection-runtime-001/native-003/supplemental-live-continuation-002/report.json",
+        "sha256": "10bafb154a52c727fd88d1beee3790660d1abbe553a26279ae71410078468485"
+      },
+      "original_main_route_failure": {
+        "path": "safari-preselection-runtime-001/native-003/report.json",
+        "sha256": "330b6fcb64318fea7f4a18b81513080ea2fbf8256dfed0dbf47b05b191d2fb5e"
+      },
+      "actual_cold_field": {
+        "path": "safari-preselection-runtime-001/native-003/cold-001/actual-cold-saved-field.png",
+        "sha256": "027099bb66756b397fb8f1a93e75ff141888672972139a8ccf414ff30e7ea638"
+      }
+    },
+    "exact_binary_sha256": "43b8bf85f6515d24fcd0dd1b48184db6b7a7be84255609ff28ac898eecae92a2",
+    "compiled_source_manifest_sha256": "034f0eab24703550eff975c728bcbfe98946501163e58d665465a98eccef908e",
+    "protocol": {
+      "checks": 14541,
+      "violations": 0,
+      "evidence_gaps": 0,
+      "requested_route_complete": true,
+      "scope": "Safari per-callback selection/action protocol only. No retail subframe/VBlank phase, pixels/audio-device, complete capture, ordinary SAVE, HTTP/CDP, protection or full-game award."
+    },
+    "delivery": {
+      "checks": 14506,
+      "violations": 0,
+      "actual_counts": {
+        "warm_admission": 1,
+        "warm_input_frames": 3667,
+        "warm_total": 3668,
+        "manual_same_client_callbacks": 1548,
+        "cold_admission": 1,
+        "cold_input_frames": 2,
+        "cold_total": 3,
+        "warm_frames": [
+          4394665,
+          4398332
+        ]
+      },
+      "scope": [
+        "Local per-callback original-C selection/action protocol, true same-visit cross-encounter Bait/Flee then Rock/Watch/Run.",
+        "Actual ordinary RETIRE,500 fee,new SAVE and separate exact debug --load child at main8MiB; unchanged new slot bytes and projected party/bag/money match.",
+        "All original route/reader failures remain failed; success belongs to independent same-child physical-input supplement."
+      ]
+    },
+    "actual_new_ordinary_SAVE_sha256": "9f87d24bae3add3651e7e1f525a25df8e237b11251ef4ca3e69b558cfc91272b",
+    "manual_same_client_response_count": 1548,
+    "observations": {
+      "rows": 3668,
+      "frames": [
+        4394665,
+        4398332
+      ],
+      "callback_gaps": 0,
+      "original_prefixes_unchanged": true
+    },
+    "actual_warm_and_cold_stack_soft_bytes": 8388608,
+    "cold_actual_process": {
+      "pid": 3752706,
+      "exe": "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/safari-preselection-candidate-004-native/firered-app-native",
+      "exe_sha256": "43b8bf85f6515d24fcd0dd1b48184db6b7a7be84255609ff28ac898eecae92a2",
+      "argv": [
+        "/home/jerry/develop/firered-recreation-validation-20261019/healing-controller-runtime/safari-preselection-candidate-004-native/firered-app-native",
+        "--debug-port",
+        "49001",
+        "--save",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-preselection-runtime-001/native-003/cold-001/private-slot/save.json",
+        "--load",
+        "/home/jerry/develop/firered-recreation-validation-20261019/safari-preselection-runtime-001/native-003/cold-001/private-slot/save.json"
+      ],
+      "stack": {
+        "soft": 8388608,
+        "hard": "unlimited",
+        "units": "bytes"
+      },
+      "rust_min_stack_present": false
+    },
+    "cold_slot_bytes_unchanged": true,
+    "cold_actual_field": {
+      "map": "FuchsiaCity",
+      "x": 24,
+      "y": 6,
+      "money": 140,
+      "safari": [
+        0,
+        0
+      ],
+      "PNG_actually_viewed": true
+    },
+    "cold_quest_log": {
+      "B_skips": 0,
+      "controller_was_started": false,
+      "actual_slot_reads": 0,
+      "Title_Continue_verified": false,
+      "natural_replay_verified": false
+    },
+    "linked_reference_hash_checks": {
+      "count": 11,
+      "all_match": true
+    },
+    "limits": [
+      "No actual BALL/catch/full-PC capacity case in the low-risk route.",
+      "BAIT/Flee and ROCK/Watch are two real encounters in one visit, not a rerolled same encounter.",
+      "No native window/FPS, full-pixel, raw-ABI, GPU/audio-device or full-engine equivalence award.",
+      "Actual published party/status/HP/moves/physicalPP/bag/money persist. Exact saved EXP bytes persist; absent live EXP projection is not inferred."
+    ]
+  },
+  "known_material_gap": {
+    "natural_quest_log_msgbox": "True pre-existing product failure: collapsed legacy msgbox Box waits for disappearance and never hands finished non-arrow last page to original auto120 Button. Actual B skip restores correct SAVE but does not award natural replay. Next code batch must fix actual printer/Button boundary, never suppress legitimate OnFrame.",
+    "cause": {
+      "path": "quest-log-safari-msgbox-natural-block-review-001/receipt.json",
+      "sha256": "7fc4f60604c1458145501f99c9946228ac21c2a0cddb9c47b75046fb874475f8"
+    },
+    "default_native_title_continue": "Actual immutable default binary e876284d… aborts with main-thread stack overflow at original8MiB during real Title/CONTINUE. Debug-host cold success does not cover this route. A separate genuine GDB reproduction identifies the entered script chain; cold/hot Root/CLI temporary lifetimes require correction, never stack enlargement."
+  },
+  "full_capacity_live_scope": {
+    "status": "not_observed_not_claimed",
+    "evidence": {
+      "path": "safari-preselection-runtime-001/independent-full-capacity-precondition-scope-001/receipt.json",
+      "sha256": "e7a4711e211d76da4f5c9ecef0ca95cad9a6bcfc7b4e977a92d91c2ad5d44020"
+    },
+    "explanation": "Prepared fixture001 invalid facing string; fixture002 valid6party/420PC/30balls but actual Continue correctly clears Safari active/steps. Neither reached Safari owner/344. Original C and compiled Game tests cover refusal preservation; a later live route must enter with419 PC cells and truly catch cell420 before a new encounter. No runtime state setter bypass."
+  },
+  "still_required": [
+    "Fix default Linux Title/CONTINUE main8MiB stack overflow, including actual Root update path, and rerun actual natural Continue without a stack override.",
+    "Correct natural QuestLog msgbox replay and verify exact produced ordinary SAVE on both supported current platforms.",
+    "Full ordinary/Safari capture ball VM, success/failure tails, original particle/palette/audio/capture outcome AF; current LegacyBall is not awarded as full native capture.",
+    "Complete main/side/event story continuous playthrough and remaining native callbacks, battle/history scripts and all Dotzuki platform delivery."
+  ],
+  "constraints": {
+    "traditional_direction_AB": true,
+    "click_navigation_enabled": false,
+    "remote_deployment_performed": false,
+    "native_stack_soft_bytes": 8388608,
+    "user_SAVE_ROM_checkpoints_unchanged": true,
+    "native_stack_limit_interpretation": "Actual observed8MiB limit. Successful debug-host tests do not award the known failing default Title route."
+  },
+  "pending_finalization": [],
+  "preserved_native_failures": {
+    "prior_native_001_002": [
+      {
+        "receipt": {
+          "path": "safari-preselection-runtime-001/native-001/stop-terminal-receipt.json",
+          "sha256": "7296daab20f64209d5902d54cbaaed96aee40cec6f6bd31849c2a703df48aec4"
+        },
+        "receipt_data": {
+          "authoritative_session": 10563,
+          "exit_code": 130,
+          "driver_pid_absent": true,
+          "child_pid_absent": true,
+          "original_report_status": "running",
+          "protected_unchanged": true,
+          "fixture_unchanged": true,
+          "report_sha256": "4c579b8d650fc1813f6277db63d7b9678dd663280d224c24417ddf27d6de9d48",
+          "classification": "Harness missing required Intro-B; root explicitly stopped this attempt before any Safari action. Not a gameplay success or product failure.",
+          "new_child_launched": false
+        }
+      },
+      {
+        "receipt": {
+          "path": "safari-preselection-runtime-001/native-002/stop-terminal-receipt.json",
+          "sha256": "d64239e195826e1307239b65b6f14b073f507e7fceba42f13c3025281b365a33"
+        },
+        "receipt_data": {
+          "authoritative_session": 34105,
+          "exit_code": 130,
+          "driver_pid_absent": true,
+          "child_pid_absent": true,
+          "original_report_status": "running",
+          "protected_unchanged": true,
+          "fixture_unchanged": true,
+          "original_report_sha256": "59c5b354a0840b770a0cf3ba5ac7e8f4db1db3f1780373327fe52fc727265ac9",
+          "classification": "Root explicitly stopped harness missing real menu-ready predicate; original Bait/Flee actual records preserved, no ROCK/SAVE/cold award."
+        }
+      }
+    ],
+    "native003_original_main_route": {
+      "status": "observation_timeout_live_retained",
+      "session": 83983,
+      "authoritative_exit": 2,
+      "cause": "External movement predicate missed immediate actual encounter onset. Driver/child retained, then same-client physical continuation; failure report unchanged. Normal close only after genuine ordinary SAVE."
+    },
+    "native003_first_manual_controller": {
+      "session": 82823,
+      "authoritative_exit": 2,
+      "actual_callback_count": 1063,
+      "cause": "External reader saw an incompletely appended JSON line. Complete actual request1063 was acknowledged; no pending request and no physical replay. Original script/report/raw preserved; second controller uses new ID prefix and waits complete newline."
+    },
+    "native003_second_manual_controller": {
+      "session": 39134,
+      "authoritative_exit": 0,
+      "actual_callback_count": 485,
+      "scope": "Same original game/client; RETIRE completion, door exit, actual ordinary menu SAVE."
+    },
+    "native003_separate_cold": {
+      "session": 30564,
+      "authoritative_exit": 0,
+      "scope": "Fresh exact43b8 debug --load host using copied actual SAVE bytes; not a warm-route restart or Title continuity."
+    },
+    "independent_delivery_initial_adapter": {
+      "receipt": {
+        "path": "safari-preselection-runtime-001/independent-native-003-delivery-review-001/initial-adapter-failure.json",
+        "sha256": "88c2b35b936be12d5c5a4aa61ac175885c5f6e0fbba6c2a15e9c4f923bd6cfcb"
+      },
+      "scope": "Original failed checker adapter retained: serialized null vs published None and default-added historical metadata. Corrected adapter preserves explicit values and actual byte comparisons."
+    }
+  },
+  "actual_native_default_title": {
+    "terminal_receipt": {
+      "path": "safari-preselection-runtime-001/native-title-baseline-001/terminal-receipt.json",
+      "sha256": "1fade75821c7806b848fd6fa8bb84e15d811959d4f593a0f277db63f99e91815"
+    },
+    "raw_report_preserved": {
+      "path": "safari-preselection-runtime-001/native-title-baseline-001/report.json",
+      "sha256": "48414a22ac845480a5b0f2bcea1e560c9cb4573da9e49d8add799aac24bc4b57"
+    },
+    "stderr": {
+      "path": "safari-preselection-runtime-001/native-title-baseline-001/actual-natural-replay-1800/stderr.log",
+      "sha256": "16ae932252c52c0b2c360084574c71f823f2683eb495c29b726bacfef241f60a"
+    },
+    "status": "verified_native_default_8MiB_continue_stack_overflow",
+    "authoritative_driver_session": 92877,
+    "authoritative_driver_exit": 1,
+    "default_binary_sha256": "e876284dbb2744ecd250212264b379308ec9209bf1e2ee8862d9f78e0b818a63",
+    "private_ordinary_SAVE_sha256": "f09310ef039e902773f207d0ea1c19f0a6649fbdde3ad76d467dfe593c27c281",
+    "actual_processes": [
+      {
+        "pid": 3741120,
+        "exit_code": 0,
+        "present": false,
+        "limits8MiB": true
+      },
+      {
+        "pid": 3741132,
+        "exit_code": -6,
+        "present": false,
+        "limits8MiB": true
+      }
+    ],
+    "passed_scope": "Actual headless default Native title screen with existing CONTINUE, actual PNG reviewed.",
+    "actual_title_PNG": {
+      "path": "safari-preselection-runtime-001/native-title-baseline-001/actual-title-continue/actual.png",
+      "sha256": "8dc1c9827b4247bc088dde2f60ee71bb2d673434acdfb89bd37afd1f7cd2f3f8"
+    },
+    "title_PNG_actually_viewed_by_this_review": true,
+    "failed_scope": "Second independent default Native process receiving real InputState START600/A900 aborts with main stack overflow before1800 capture; no inference about exact crashing callback until diagnosis.",
+    "observed_stderr": "\nthread 'main' (3741132) has overflowed its stack\nfatal runtime error: stack overflow, aborting\n",
+    "planned_6500_process_launched": false,
+    "private_slot_unchanged_all_runs": true,
+    "do_not_claim": [
+      "Do not claim default Native Title→Continue→field completion at8MiB.",
+      "Do not equate Native003 successful debug --load cold with the failing default Title route.",
+      "No exact crashing callback/cause is established merely from the1800 capture target; report main stack overflow before capture.",
+      "No stack increase or RUST_MIN_STACK workaround was used."
+    ]
+  },
+  "root_independent_addendum": {
+    "path": "safari-preselection-runtime-001/acceptance-addendum-native-stack-001.json",
+    "sha256": "77c3eff3563983e4dd6c15ae661a710c3eb6fa1aa95a712bf8d319691ea1ec17"
+  },
+  "protected_files": {
+    "/home/jerry/develop/open-pokefirered/firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "/home/jerry/develop/open-pokefirered/firered/scripts/playthrough-checkpoints/m34_ruby.json": "5348bcad753b1038a03d89ba939d1e4986b9a3d13de332683019b8760c0ceba5",
+    "/home/jerry/develop/open-pokefirered/assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "/home/jerry/develop/open-pokefirered/save.json": null,
+    "/home/jerry/develop/open-pokefirered/firered/save.json": null
+  }
+}

@@ -200,18 +200,6 @@ impl Battle {
         }
     }
     pub(super) fn tick_trainer_ball(&mut self, dex: &Pokedex) -> bool {
-        // BattleScript_PrintFullBox is a selection script, not a turn. Its
-        // paragraph printer is completed by real A/B input in native CB2.
-        if self.safari_capacity_message {
-            self.frame += 1;
-            if self.native_text.as_ref().is_some_and(|t| t.complete()) {
-                self.safari_capacity_message = false;
-                self.native_text = None;
-                self.prompt();
-                self.phase = BattlePhase::Menu;
-            }
-            return true;
-        }
         let Some(mut p) = self.trainer_ball.take() else {
             return false;
         };

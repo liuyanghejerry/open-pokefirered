@@ -1,0 +1,215 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": [
+    {
+      "source": "src/battle_controllers.c",
+      "name": "InitSinglePlayerBtlControllers",
+      "start_line": 84,
+      "end_line": 139,
+      "sha256": "fc18c7699810fe0a13154fc4e0b81b8d64154a33205b433367e8cde0ed171f5a"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "BattleMainCB1",
+      "start_line": 2203,
+      "end_line": 2209,
+      "sha256": "183b67f77db3432e6f220a71552a74ec3a891938eda132df04b8a177792a6a50"
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleTurnActionSelectionState",
+      "start_line": 3097,
+      "end_line": 3390,
+      "sha256": "83c97bb361c7f7e7606075abc857cba46693499ce4e793595878bd7888d93568"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SetControllerToSafari",
+      "start_line": 146,
+      "end_line": 149,
+      "sha256": "168e292e2d4d5bfe0a31e795f4c55c3b54822eb9be6114fe10ded26a305ee68a"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferRunCommand",
+      "start_line": 151,
+      "end_line": 160,
+      "sha256": "16c937b488b176c0a4ee4f15f2711f88c49cff332f35b552985656faa31c8dd5"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleInputChooseAction",
+      "start_line": 162,
+      "end_line": 225,
+      "sha256": "2ad5a272e6437358b31a5415ebddc1502a4875a1baa1bf1995e18601e847e65a"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferExecCompleted",
+      "start_line": 282,
+      "end_line": 296,
+      "sha256": "411ebb4c2487bc5673bb1a2f68b0a82fab1117fc068423766afea976f98e24c3"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleChooseActionAfterDma3",
+      "start_line": 426,
+      "end_line": 434,
+      "sha256": "3a6821c9a7ef7ad2d4b51e17856f230f7ca02a06717eb54031fc05fd35b1ac4e"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandleChooseAction",
+      "start_line": 436,
+      "end_line": 448,
+      "sha256": "e0f50a6f82c0865998a43790b2967a43acfdde112259e7af450a1043ee942c53"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandlePrintSelectionString",
+      "start_line": 418,
+      "end_line": 424,
+      "sha256": "243d6e70e78af566454f061f24ef526b87d7f711392d13421333e8288193fa5f"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "SetControllerToOpponent",
+      "start_line": 161,
+      "end_line": 164,
+      "sha256": "851bb8e5030f80bb7394ad879ac4b19474a2d5daab3638c793039ff2b012c975"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferRunCommand",
+      "start_line": 166,
+      "end_line": 175,
+      "sha256": "f933aba23fb0f20944c5649ef6ca11a3bea93ded5eca3218ada81bd43cab8956"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferExecCompleted",
+      "start_line": 423,
+      "end_line": 427,
+      "sha256": "a9e09412daa872512971269cbf5f8616f5b2cfdac505481e86470c1cbb0be5a1"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseAction",
+      "start_line": 1339,
+      "end_line": 1343,
+      "sha256": "10dab9d4cb8501d35ec2db86a1569bfade0baef9f3dbffab7745a09701a8ceb6"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseMove",
+      "start_line": 1350,
+      "end_line": 1402,
+      "sha256": "39aa2ceffd336d3906453bad66a930ea108b68d69b0049b199722a44a4f786ce"
+    },
+    {
+      "source": "src/battle_ai_switch_items.c",
+      "name": "AI_TrySwitchOrUseItem",
+      "start_line": 358,
+      "end_line": 402,
+      "sha256": "bea196b8948c667bc2272b67d3a1e6f4fe996860567dd798497fd653f1fe0c6d"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_SetupAIData",
+      "start_line": 289,
+      "end_line": 361,
+      "sha256": "687d5f70288350043edaec585947a09289183b166f6d39f0b3979e3515171632"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_ChooseMoveOrAction",
+      "start_line": 363,
+      "end_line": 409,
+      "sha256": "a84a4c5af05882b7e2a36f4a28badd0cf5c97b782d8f5539b855f550bf226e5e"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_DoAIProcessing",
+      "start_line": 411,
+      "end_line": 456,
+      "sha256": "c278a182f53fa2206157dcbeefad409885b66ad6cc660a3ff7b337f991f31263"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "RecordLastUsedMoveByTarget",
+      "start_line": 458,
+      "end_line": 470,
+      "sha256": "e03e64636ffcdd8e007ac54d39cbdf28027af9421f0953db0026e3f703258aec"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_if_random_safari_flee",
+      "start_line": 1713,
+      "end_line": 1736,
+      "sha256": "e3573cc8108ed93bb34b428539fa01ab9d5fc5f9511e9a67381bec354363cbe5"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_flee",
+      "start_line": 1708,
+      "end_line": 1711,
+      "sha256": "75b6f0d7f7976246a26f32319af26106542cad7d00895cee7c603d388139557f"
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_watch",
+      "start_line": 1738,
+      "end_line": 1741,
+      "sha256": "f7f5de19f75a2839987fa09de7b657b56ab7a75efa9cb534613b59ec772221e5"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_printselectionstring",
+      "start_line": 2030,
+      "end_line": 2039,
+      "sha256": "3da37ddde61cab7f208bb593f741f4e3f83f39dc76f536c20d93a33c571b65c5"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_endselectionscript",
+      "start_line": 3844,
+      "end_line": 3847,
+      "sha256": "60eb72bce160ece5fa7f5d27280c582f02b3addf645c8f5663626778bfdae8e0"
+    },
+    {
+      "source": "src/random.c",
+      "name": "Random",
+      "start_line": 9,
+      "end_line": 13,
+      "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5"
+    }
+  ],
+  "source_file_sha256": {
+    "asm/macros/battle_ai_script.inc": "b7cfce3acb1e1d70bf4d7eb86d0f9e65cdd102bee4e9ef98f0ed93f0ce0dfd20",
+    "data/battle_ai_scripts.s": "0971513157b28ba27ce272acaa2388afa7362a302711f737cad6c3598ca1b389",
+    "data/battle_scripts_1.s": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034",
+    "include/battle.h": "bf64a16fb4e660f8a326eb352a511bb9e8fd54a74ebb03e328c08d5a23e5d8fa",
+    "include/battle_ai_script_commands.h": "19b7ded2c81b3c9e8da8022107e3fe5fed3a9565f1d7a95a38d2674d8c1927bc",
+    "include/battle_controllers.h": "051ebf096d6538d1cc7ea321dacf5d3e9e54f0d4edc9ddeb29996242de618120",
+    "include/battle_util.h": "38d93e081d1886494489c0fc44bf7d77c0753b096a29f2f327a6b2909b112370",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4",
+    "include/gba/io_reg.h": "4b1d9592c1f2fdbefaa4f7f0d2751e5cef11069432303aa46bec142af57086d0",
+    "include/global.h": "044325b90e7c79146cc0cf73d31b6be3e4840059e2e778b63d9b5448fe538429",
+    "include/random.h": "8a6049183598b2d865b5ff522abdb3d0e94012a127d724af46b9b7b69803f5b9",
+    "src/battle_ai_script_commands.c": "0b297aa963de7a7810d3b635a95e9ab68a2594aaf4bec77d946a0e068d3a47c4",
+    "src/battle_ai_switch_items.c": "dad37604fd92c7540f82a360b14db083f5eb1a91878763e6992666ab2f6e947d",
+    "src/battle_controller_opponent.c": "1b4393635fc4e199203829ad078bda665c9b9c82a487fe17fbd6cac12a5dba98",
+    "src/battle_controller_safari.c": "8ea2bae94d061e239bf8acf013dd551a380c25b01438ba22ddd286f431cfe75d",
+    "src/battle_controllers.c": "7980699ddf2836e07fc3e3a6396c7cc4d6ca1d944be112a82726e8a931e98e4e",
+    "src/battle_main.c": "c290d325761d68c059f02dc21cc6178d4bbefa0d06ffddc8879341c090d37928",
+    "src/battle_script_commands.c": "3b7341db8cd58c54fb0b54b47e6eef89c5c05e8a60ab4e9b45bdc907845c19b3",
+    "src/random.c": "e7e90cc070d1fbf09579f5f91762cd8875d5bbe1d7a90f468bcd870df73b9de2"
+  },
+  "normal_compile_optimizations": [
+    "O0",
+    "O2"
+  ],
+  "no_rust_expectations": true,
+  "no_product_changes": true,
+  "bounds": "README explicit host native-width fields, bytecode pointer relocation, transport/printer/capacity leaves; no VBlank/pre-intro/capture/pixel/full ABI claim"
+}

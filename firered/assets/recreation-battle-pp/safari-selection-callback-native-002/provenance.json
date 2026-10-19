@@ -1,0 +1,517 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "prior_001_freeze_unchanged_sha256": "b79551517fce177c177faa61685bebd6e08c4fdb69cda473641e341e7915827b",
+  "full_original_functions_compiled": [
+    {
+      "source": "src/battle_controllers.c",
+      "name": "InitSinglePlayerBtlControllers",
+      "start_line": 84,
+      "end_line": 139,
+      "sha256": "fc18c7699810fe0a13154fc4e0b81b8d64154a33205b433367e8cde0ed171f5a",
+      "actual_entry_count": 60
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "BattleMainCB1",
+      "start_line": 2203,
+      "end_line": 2209,
+      "sha256": "183b67f77db3432e6f220a71552a74ec3a891938eda132df04b8a177792a6a50",
+      "actual_entry_count": 1806
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleTurnActionSelectionState",
+      "start_line": 3097,
+      "end_line": 3390,
+      "sha256": "83c97bb361c7f7e7606075abc857cba46693499ce4e793595878bd7888d93568",
+      "actual_entry_count": 1356
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SetControllerToSafari",
+      "start_line": 146,
+      "end_line": 149,
+      "sha256": "168e292e2d4d5bfe0a31e795f4c55c3b54822eb9be6114fe10ded26a305ee68a",
+      "actual_entry_count": 60
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferRunCommand",
+      "start_line": 151,
+      "end_line": 160,
+      "sha256": "16c937b488b176c0a4ee4f15f2711f88c49cff332f35b552985656faa31c8dd5",
+      "actual_entry_count": 825
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleInputChooseAction",
+      "start_line": 162,
+      "end_line": 225,
+      "sha256": "2ad5a272e6437358b31a5415ebddc1502a4875a1baa1bf1995e18601e847e65a",
+      "actual_entry_count": 675
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariBufferExecCompleted",
+      "start_line": 282,
+      "end_line": 296,
+      "sha256": "411ebb4c2487bc5673bb1a2f68b0a82fab1117fc068423766afea976f98e24c3",
+      "actual_entry_count": 138
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "HandleChooseActionAfterDma3",
+      "start_line": 426,
+      "end_line": 434,
+      "sha256": "3a6821c9a7ef7ad2d4b51e17856f230f7ca02a06717eb54031fc05fd35b1ac4e",
+      "actual_entry_count": 111
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandleChooseAction",
+      "start_line": 436,
+      "end_line": 448,
+      "sha256": "e0f50a6f82c0865998a43790b2967a43acfdde112259e7af450a1043ee942c53",
+      "actual_entry_count": 99
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandlePrintSelectionString",
+      "start_line": 418,
+      "end_line": 424,
+      "sha256": "243d6e70e78af566454f061f24ef526b87d7f711392d13421333e8288193fa5f",
+      "actual_entry_count": 15
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "SetControllerToOpponent",
+      "start_line": 161,
+      "end_line": 164,
+      "sha256": "851bb8e5030f80bb7394ad879ac4b19474a2d5daab3638c793039ff2b012c975",
+      "actual_entry_count": 60
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferRunCommand",
+      "start_line": 166,
+      "end_line": 175,
+      "sha256": "f933aba23fb0f20944c5649ef6ca11a3bea93ded5eca3218ada81bd43cab8956",
+      "actual_entry_count": 1806
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentBufferExecCompleted",
+      "start_line": 423,
+      "end_line": 427,
+      "sha256": "a9e09412daa872512971269cbf5f8616f5b2cfdac505481e86470c1cbb0be5a1",
+      "actual_entry_count": 252
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseAction",
+      "start_line": 1339,
+      "end_line": 1343,
+      "sha256": "10dab9d4cb8501d35ec2db86a1569bfade0baef9f3dbffab7745a09701a8ceb6",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleChooseMove",
+      "start_line": 1350,
+      "end_line": 1402,
+      "sha256": "39aa2ceffd336d3906453bad66a930ea108b68d69b0049b199722a44a4f786ce",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_switch_items.c",
+      "name": "AI_TrySwitchOrUseItem",
+      "start_line": 358,
+      "end_line": 402,
+      "sha256": "bea196b8948c667bc2272b67d3a1e6f4fe996860567dd798497fd653f1fe0c6d",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_SetupAIData",
+      "start_line": 289,
+      "end_line": 361,
+      "sha256": "687d5f70288350043edaec585947a09289183b166f6d39f0b3979e3515171632",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_ChooseMoveOrAction",
+      "start_line": 363,
+      "end_line": 409,
+      "sha256": "a84a4c5af05882b7e2a36f4a28badd0cf5c97b782d8f5539b855f550bf226e5e",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "BattleAI_DoAIProcessing",
+      "start_line": 411,
+      "end_line": 456,
+      "sha256": "c278a182f53fa2206157dcbeefad409885b66ad6cc660a3ff7b337f991f31263",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "RecordLastUsedMoveByTarget",
+      "start_line": 458,
+      "end_line": 470,
+      "sha256": "e03e64636ffcdd8e007ac54d39cbdf28027af9421f0953db0026e3f703258aec",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_if_random_safari_flee",
+      "start_line": 1713,
+      "end_line": 1736,
+      "sha256": "e3573cc8108ed93bb34b428539fa01ab9d5fc5f9511e9a67381bec354363cbe5",
+      "actual_entry_count": 84
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_flee",
+      "start_line": 1708,
+      "end_line": 1711,
+      "sha256": "75b6f0d7f7976246a26f32319af26106542cad7d00895cee7c603d388139557f",
+      "actual_entry_count": 37
+    },
+    {
+      "source": "src/battle_ai_script_commands.c",
+      "name": "Cmd_watch",
+      "start_line": 1738,
+      "end_line": 1741,
+      "sha256": "f7f5de19f75a2839987fa09de7b657b56ab7a75efa9cb534613b59ec772221e5",
+      "actual_entry_count": 47
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_printselectionstring",
+      "start_line": 2030,
+      "end_line": 2039,
+      "sha256": "3da37ddde61cab7f208bb593f741f4e3f83f39dc76f536c20d93a33c571b65c5",
+      "actual_entry_count": 15
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_endselectionscript",
+      "start_line": 3844,
+      "end_line": 3847,
+      "sha256": "60eb72bce160ece5fa7f5d27280c582f02b3addf645c8f5663626778bfdae8e0",
+      "actual_entry_count": 15
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "SetActionsAndBattlersTurnOrder",
+      "start_line": 3532,
+      "end_line": 3621,
+      "sha256": "5b46cccd8cb4ca427509c449b0edc0ecf43a3267227d48d3627e48862f59161c",
+      "actual_entry_count": 54
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "TurnValuesCleanUp",
+      "start_line": 3623,
+      "end_line": 3655,
+      "sha256": "d3d0811ce9fb9621895e838b1cb4e4ebe36262e98784882b9ead0bb3928d74f9",
+      "actual_entry_count": 48
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "SpecialStatusesClear",
+      "start_line": 3657,
+      "end_line": 3667,
+      "sha256": "4490a4eff52f754f8a79718379803c33ea2764f76ac106eff4183af33e2ee4bb",
+      "actual_entry_count": 78
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "CheckFocusPunch_ClearVarsBeforeTurnStarts",
+      "start_line": 3669,
+      "end_line": 3702,
+      "sha256": "cd7f0fe9e70234139af09d47a2c0cf4326ce00b6e4d5611b8490e907d1836b79",
+      "actual_entry_count": 54
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "RunTurnActionsFunctions",
+      "start_line": 3704,
+      "end_line": 3724,
+      "sha256": "9c1371b906fc44c32601294150ae12d1deddc830378b4eea3d7ba3de0980a155",
+      "actual_entry_count": 294
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleEndTurn_ContinueBattle",
+      "start_line": 2929,
+      "end_line": 2951,
+      "sha256": "07e6a16591061890c4157796886f60238298399c95b0f6976d500c4e51acaa5d",
+      "actual_entry_count": 24
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "BattleTurnPassed",
+      "start_line": 2953,
+      "end_line": 3000,
+      "sha256": "b79adfb12dce9eb531f04b1dd396fde19189aa9300f9637c67282ca42d53f628",
+      "actual_entry_count": 24
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_Run",
+      "start_line": 4283,
+      "end_line": 4332,
+      "sha256": "4e817915bb1d3363d5351157f64977af2051169987c9086b6dd2fa7e49b93152",
+      "actual_entry_count": 18
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_WatchesCarefully",
+      "start_line": 4334,
+      "end_line": 4369,
+      "sha256": "c3d6630902df835b7e6e9ba57e07b0b91893780621d24623ca9d5cb449e4550a",
+      "actual_entry_count": 24
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_SafariZoneBallThrow",
+      "start_line": 4371,
+      "end_line": 4380,
+      "sha256": "96e70c50e27624b010d497051e3b1fa084983a8c859bd7bae07f9acfeddc4fa9",
+      "actual_entry_count": 24
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ThrowBait",
+      "start_line": 4382,
+      "end_line": 4396,
+      "sha256": "a6cda99da2b376825508d117d1db403e405782635fcb896364c27a3abdf5cc86",
+      "actual_entry_count": 12
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ThrowRock",
+      "start_line": 4398,
+      "end_line": 4412,
+      "sha256": "5e488a849901d5f2e902e784f90579ef7ca7c5517a9774fb2b1298b376b50b4c",
+      "actual_entry_count": 12
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_SafariZoneRun",
+      "start_line": 4414,
+      "end_line": 4420,
+      "sha256": "48793ef09c8f86613c9d619eb975c77d298757ee43003479f27828a76052d516",
+      "actual_entry_count": 6
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_TryFinish",
+      "start_line": 4433,
+      "end_line": 4440,
+      "sha256": "433c3f3d7be8a4858d3f1ea65128238ca1abaaacbaa1224d23c5008059fd402f",
+      "actual_entry_count": 48
+    },
+    {
+      "source": "src/battle_main.c",
+      "name": "HandleAction_ActionFinished",
+      "start_line": 4453,
+      "end_line": 4477,
+      "sha256": "3041d25fc58bda9538583f0f6a6c2d5b4dc611ee1193e7a698361a0bbb4c7ba3",
+      "actual_entry_count": 78
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_end2",
+      "start_line": 3805,
+      "end_line": 3809,
+      "sha256": "7a3093c5f84de9ecfc70eb427200c44a7e6beb930058be331c217241edd7c06b",
+      "actual_entry_count": 48
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_finishaction",
+      "start_line": 9877,
+      "end_line": 9880,
+      "sha256": "ccdd63511dea2d44bc3a5267dcd84cab10e84272f1d4d869817eaad4226a3ee0",
+      "actual_entry_count": 18
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_setbyte",
+      "start_line": 3663,
+      "end_line": 3669,
+      "sha256": "82689768006276e8ce84264e52f4cc214137bca15ab2a8507b8c50fa598ff9ac",
+      "actual_entry_count": 6
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_finishturn",
+      "start_line": 9882,
+      "end_line": 9886,
+      "sha256": "498160e98821b52d4debf7c6ca1410ef6d04996a8ab50bf62ddd2348292a4d98",
+      "actual_entry_count": 0
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "HandleAction_RunBattleScript",
+      "start_line": 3048,
+      "end_line": 3052,
+      "sha256": "e89a5afa92d6302d57a7001bea11600b5362113421f1bd59536af90cf8c0b56d",
+      "actual_entry_count": 72
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "HandleFaintedMonActions",
+      "start_line": 1144,
+      "end_line": 1221,
+      "sha256": "35009fe987efa5452157b11e0d0780d6028ae73378219f873020657a1d503365",
+      "actual_entry_count": 72
+    },
+    {
+      "source": "src/battle_util.c",
+      "name": "TryClearRageStatuses",
+      "start_line": 1223,
+      "end_line": 1231,
+      "sha256": "5c5cac26516d195fcfd0f3dca5d184613e4b7b5fe4e3e39c5bc2e65b72a62fd5",
+      "actual_entry_count": 54
+    },
+    {
+      "source": "src/main.c",
+      "name": "VBlankIntr",
+      "start_line": 383,
+      "end_line": 417,
+      "sha256": "7d76eb2f721202b92f199fedb6c2e5ec1a5d6f501f928eee8bb369bd76eaf01d",
+      "actual_entry_count": 1184
+    },
+    {
+      "source": "src/random.c",
+      "name": "Random",
+      "start_line": 9,
+      "end_line": 13,
+      "sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+      "actual_entry_count": 1652
+    }
+  ],
+  "source_only_general_animation_unexecuted": [
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "SafariHandleBattleAnimation",
+      "start_line": 636,
+      "end_line": 645,
+      "sha256": "00eb43cd547d326a11a18fcd64574ade1a89c0f1156a3b9e85721abf57b162b1"
+    },
+    {
+      "source": "src/battle_controller_safari.c",
+      "name": "CompleteOnFinishedBattleAnimation",
+      "start_line": 276,
+      "end_line": 280,
+      "sha256": "0ac15f92bc182cf208c2f8a354816651be3941c97c00be4c7791e1ac519e75c7"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "OpponentHandleBattleAnimation",
+      "start_line": 1740,
+      "end_line": 1752,
+      "sha256": "e3a47c916472081173efed15285acba8672fe13c0408b85297ceea9b9ec96b25"
+    },
+    {
+      "source": "src/battle_controller_opponent.c",
+      "name": "CompleteOnFinishedBattleAnimation",
+      "start_line": 417,
+      "end_line": 421,
+      "sha256": "c13e1ddec0ab85dd06a41273111eddf3ecbba245e28e55ae3779927cfc97f723"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "TryHandleLaunchBattleTableAnimation",
+      "start_line": 208,
+      "end_line": 238,
+      "sha256": "9a78d2705f55a4d546a11405dc5911e77bb17b3ec541f5b62f3705e39e4dbd45"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "Task_ClearBitWhenBattleTableAnimDone",
+      "start_line": 240,
+      "end_line": 248,
+      "sha256": "e1e75d89af1a59c9e9cdbd38db94138ebcb98e53e87ab9a215ce91be3132afe3"
+    },
+    {
+      "source": "src/battle_gfx_sfx_util.c",
+      "name": "ShouldAnimBeDoneRegardlessOfSubsitute",
+      "start_line": 250,
+      "end_line": 264,
+      "sha256": "fa1bb19a885d1d53d35595b7b92f447e52223c456b9040c1018f9e35afe793fe"
+    },
+    {
+      "source": "src/battle_script_commands.c",
+      "name": "Cmd_playanimation",
+      "start_line": 3849,
+      "end_line": 3889,
+      "sha256": "ea0474d7e2e29260738a17360cd2b7301dc984ea019a124af2097afafc9cffe1"
+    }
+  ],
+  "source_file_sha256": {
+    "asm/macros/battle_ai_script.inc": "b7cfce3acb1e1d70bf4d7eb86d0f9e65cdd102bee4e9ef98f0ed93f0ce0dfd20",
+    "data/battle_ai_scripts.s": "0971513157b28ba27ce272acaa2388afa7362a302711f737cad6c3598ca1b389",
+    "data/battle_scripts_1.s": "27e9c39f3147b05e5ba2ed36ca0c89fcdc9b26718778083bd362c582de800034",
+    "data/battle_scripts_2.s": "83e1211907cc9a21cd1d94e65a065af5abf683d4e88e7ee690e78faf40651133",
+    "include/battle.h": "bf64a16fb4e660f8a326eb352a511bb9e8fd54a74ebb03e328c08d5a23e5d8fa",
+    "include/battle_ai_script_commands.h": "19b7ded2c81b3c9e8da8022107e3fe5fed3a9565f1d7a95a38d2674d8c1927bc",
+    "include/battle_controllers.h": "051ebf096d6538d1cc7ea321dacf5d3e9e54f0d4edc9ddeb29996242de618120",
+    "include/battle_util.h": "38d93e081d1886494489c0fc44bf7d77c0753b096a29f2f327a6b2909b112370",
+    "include/constants/abilities.h": "1c1b93de5d5ff65d8b3066e9b40229b5d30e02842e587e3851a1d708ece1292b",
+    "include/constants/battle.h": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3",
+    "include/constants/battle_ai.h": "b9493a13b76892fea0c5beb43ae4c5da3a02ef0575bbffd02e17fa93f25f5ce5",
+    "include/constants/battle_script_commands.h": "2365a9d5581325edcf41bf654ebbe70df6dea89defdf4f51bb0c962637444b30",
+    "include/constants/battle_string_ids.h": "4766f2d31c75a31c0cc2e2dfc7be80b9887820ca3153aabdfb93cb2c3419f246",
+    "include/constants/global.h": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c",
+    "include/constants/items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "include/constants/moves.h": "79d5b93423006c25e6ee47355b15f403b2534616fd6b638e1755e5886d378194",
+    "include/constants/opponents.h": "01ae04c7fd3837c818f1b9ef082313cfeee4c9d3907441b4e192865a626247ee",
+    "include/constants/party_menu.h": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+    "include/constants/pokemon.h": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4",
+    "include/constants/trainers.h": "5f6e6585ba511fcf11f970f60132f45db35caf6cec9f6ae56b6bc57b979366c9",
+    "include/gba/io_reg.h": "4b1d9592c1f2fdbefaa4f7f0d2751e5cef11069432303aa46bec142af57086d0",
+    "include/global.h": "044325b90e7c79146cc0cf73d31b6be3e4840059e2e778b63d9b5448fe538429",
+    "include/random.h": "8a6049183598b2d865b5ff522abdb3d0e94012a127d724af46b9b7b69803f5b9",
+    "src/battle_ai_script_commands.c": "0b297aa963de7a7810d3b635a95e9ab68a2594aaf4bec77d946a0e068d3a47c4",
+    "src/battle_ai_switch_items.c": "dad37604fd92c7540f82a360b14db083f5eb1a91878763e6992666ab2f6e947d",
+    "src/battle_controller_opponent.c": "1b4393635fc4e199203829ad078bda665c9b9c82a487fe17fbd6cac12a5dba98",
+    "src/battle_controller_safari.c": "8ea2bae94d061e239bf8acf013dd551a380c25b01438ba22ddd286f431cfe75d",
+    "src/battle_controllers.c": "7980699ddf2836e07fc3e3a6396c7cc4d6ca1d944be112a82726e8a931e98e4e",
+    "src/battle_gfx_sfx_util.c": "c4c009637d19310decd87c89781f6798f677e727fc6acd0a0e6071d74ae23b3b",
+    "src/battle_main.c": "c290d325761d68c059f02dc21cc6178d4bbefa0d06ffddc8879341c090d37928",
+    "src/battle_script_commands.c": "3b7341db8cd58c54fb0b54b47e6eef89c5c05e8a60ab4e9b45bdc907845c19b3",
+    "src/battle_util.c": "87cf810eb2d58361d1beb1537b3bd71c9160a77c2a17d703399f6ed373bb5720",
+    "src/data/pokemon/species_info.h": "9c2da1284f7859700b315abda0499334c422f2c6776d576c788fcd1e4050f71e",
+    "src/main.c": "0bfa6c662b1cbd49bd31020b6c2509208004611e6701ad64badce22eca371139",
+    "src/random.c": "e7e90cc070d1fbf09579f5f91762cd8875d5bbe1d7a90f468bcd870df73b9de2"
+  },
+  "initial_boundary": {
+    "native_attacker": 0,
+    "gRandomTurnNumber": 0,
+    "meaning": "Declared Selection entry after intro/preselection setup. Neither initial random-turn-number draw nor initial BattleAI_HandleItemUseBeforeAISetup/intro clock is proved."
+  },
+  "clock_domains": {
+    "0": "noVB engine-only primitive proof",
+    "1": "literalVBlankIntr then literalCB1 per declared host callback",
+    "2": "literalCB1 then literalVBlankIntr per declared host callback",
+    "excluded": "midCB1 hardware interrupt interleavings, real CPU cycles, actual DMA/audio/device delays"
+  },
+  "declared_VM_tail_boundary": {
+    "ball_fail": "finishaction opcode, capture probability excluded",
+    "caught": "original setbyte outcome7 then unexecuted finishturn, intercepted by native outcome scheduler",
+    "lastball_fail": "original setbyte outcome8 then unexecuted finishaction, intercepted by native outcome scheduler",
+    "Bait_Rock_Watch": "end2 opcode after an explicitly opaque omitted original text/movie prefix; no message64 timing claim"
+  },
+  "boundaries": "README lists all host carriers/native widths, opaque transport/graphics/text/DMA/MonData/species/device leaves; two-bank count2 action-array domain avoids final4-bank onepast. No original function bodies changed; compiler entry counters do not alter game/RNG state.",
+  "normal_O0_O2_compile_and_run": "both0, byte-identical4477rows",
+  "no_rust_output_used_as_expectation": true,
+  "no_repo_edit": true,
+  "no_cargo": true,
+  "no_game_launch": true
+}

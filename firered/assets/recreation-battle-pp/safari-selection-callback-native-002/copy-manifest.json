@@ -1,0 +1,128 @@
+{
+  "status": "minimal_self_contained_reference_fixture",
+  "files": [
+    {
+      "file": "README.md",
+      "sha256": "1cb2de61caefa7b1c91c3d1bafa86985b5ab69cc63aaed15099578f65a94930b"
+    },
+    {
+      "file": "driver.c",
+      "sha256": "b735fde2e538840d3b033e71cbc038c29a77a11ead98b007641c72b299213cd7"
+    },
+    {
+      "file": "original-functions.c",
+      "sha256": "72629db6cf8dbffbcae99256bb417726da792d49ea668e27f4d6fd6ab6ee4612"
+    },
+    {
+      "file": "original-random.c",
+      "sha256": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87"
+    },
+    {
+      "file": "original-forward.h",
+      "sha256": "bc7161bce2c14aee531aa281a1cc055b9cdf9e43230a5951d207550cad3b614f"
+    },
+    {
+      "file": "original-declarations.h",
+      "sha256": "64081061accc09fd36849ef3ce357b03bf0fd9ac65ad949f3680a1c4ebc4fe02"
+    },
+    {
+      "file": "original-extra-macros.h",
+      "sha256": "18f9c560a171decc25e44d897450353a53dfbccb00de059194c6ab153777a2db"
+    },
+    {
+      "file": "original-extra-action.h",
+      "sha256": "372dc9e6f3918c145f0c0328a814bb978d340a2150119b2f80da94540d9728bf"
+    },
+    {
+      "file": "literal-manifest.json",
+      "sha256": "18d12714db762a08a8a788c3cd4b34421219896de7a99f3f64611586dd4ae3e5"
+    },
+    {
+      "file": "cases.json",
+      "sha256": "d32307bffb5226fd324936c443c8e7253c611eb7ea00c5aecebef98ddba7348d"
+    },
+    {
+      "file": "provenance.json",
+      "sha256": "9ac2b959325ea296498a6fea3f1f96522779162cddb7d25ff90a1560259da149"
+    },
+    {
+      "file": "source-only-general-animation-contract.json",
+      "sha256": "bbe1c0d79ce3b6428f16369f1c50af1e546d92e0060160f8ce4b72042e075187"
+    },
+    {
+      "file": "reproduce.py",
+      "sha256": "b4e3cab83be37235a68c40a5bc60b94091f58b110cb27849569a400d7b332492"
+    },
+    {
+      "file": "trace-O2.jsonl",
+      "sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40"
+    },
+    {
+      "file": "source-checked-reproduce-receipt.json",
+      "sha256": "9337e84a18b0d44460a0084be57095252b8b2aeaa48e38fb4bef4d7b381cc46d"
+    },
+    {
+      "file": "normal-run-receipt.json",
+      "sha256": "e2204d013317505d88acd7ea4ddf36bc6d5f532b30c5702cc9b5fbb856415f1a"
+    },
+    {
+      "file": "original-party_menu.h",
+      "sha256": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7"
+    },
+    {
+      "file": "original-moves.h",
+      "sha256": "79d5b93423006c25e6ee47355b15f403b2534616fd6b638e1755e5886d378194"
+    },
+    {
+      "file": "original-global.h",
+      "sha256": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c"
+    },
+    {
+      "file": "original-battle_ai.h",
+      "sha256": "b9493a13b76892fea0c5beb43ae4c5da3a02ef0575bbffd02e17fa93f25f5ce5"
+    },
+    {
+      "file": "original-battle.h",
+      "sha256": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3"
+    },
+    {
+      "file": "original-trainers.h",
+      "sha256": "5f6e6585ba511fcf11f970f60132f45db35caf6cec9f6ae56b6bc57b979366c9"
+    },
+    {
+      "file": "original-abilities.h",
+      "sha256": "1c1b93de5d5ff65d8b3066e9b40229b5d30e02842e587e3851a1d708ece1292b"
+    },
+    {
+      "file": "original-battle_script_commands.h",
+      "sha256": "2365a9d5581325edcf41bf654ebbe70df6dea89defdf4f51bb0c962637444b30"
+    },
+    {
+      "file": "original-pokemon.h",
+      "sha256": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5"
+    },
+    {
+      "file": "constants/opponents.h",
+      "sha256": "01ae04c7fd3837c818f1b9ef082313cfeee4c9d3907441b4e192865a626247ee"
+    },
+    {
+      "file": "original-items.h",
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138"
+    },
+    {
+      "file": "original-songs.h",
+      "sha256": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4"
+    },
+    {
+      "file": "original-battle_string_ids.h",
+      "sha256": "4766f2d31c75a31c0cc2e2dfc7be80b9887820ca3153aabdfb93cb2c3419f246"
+    }
+  ],
+  "exclude_from_tracked_copy": [
+    "development-incomplete-001",
+    "extract-added.py",
+    "adapt-driver.py",
+    "trace-O0.jsonl"
+  ],
+  "note": "Extraction/adaptation scripts and preserved developmental abort are archival, not runner dependencies. Only reproduce.py is the supported replay command. Entire prior001 fixture remains untouched."
+}
