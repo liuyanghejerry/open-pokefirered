@@ -282,6 +282,9 @@ impl Battle {
         let finishing=p.pc==Pc::Finish;
         self.heal_script(&mut p);
         if finishing && self.heal_exec(&p)==0 {
+            // The real healing tail retains its final result bits through
+            // movie/bar/data/text, before the shared MoveEnd consumes them.
+            self.native_single_move_result(p.result_flags);
             self.script_pos+=1;self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;
         }
         // Real ascending battler callbacks, following this frame's script.

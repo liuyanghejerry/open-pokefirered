@@ -151,6 +151,7 @@ fn strike_once(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:&mut Vec<St
     player:bool,move_name:String,replay:bool,series:Option<&mut HitSeries>) {
     let mut context=native_action::ActionContext::selected(b,player,move_name.clone(),replay);
     let finish_chosen=!replay&&series.is_none();
+    if finish_chosen {b.native_single_move_begin(pokedex.move_(&move_name).unwrap().type_id);}
     dispatch_effect(b,pokedex,chart,steps,player,move_name,replay,series,&mut context);
     if finish_chosen {context.finish(b);}
 }

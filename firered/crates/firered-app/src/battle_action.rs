@@ -199,22 +199,7 @@ impl ActionContext {
     }
 
     pub fn finish(&self,b:&mut Battle) {
-        let chosen=self.native_chosen.as_deref().unwrap_or("UNAVAILABLE");
-        // MOVEEND_CHOICE_MOVE runs before UPDATE_LAST_MOVES can swap the
-        // ids back. It uses the current attacker and the original chosen
-        // move, including a caller such as Sleep Talk.
-        let actor=if self.player{&b.player}else{&b.enemy};
-        let lock=if self.player{&mut b.player_choiced}else{&mut b.enemy_choiced};
-        if self.obeyed&&actor.held_behavior()==Some("CHOICE_BAND")&&chosen!="STRUGGLE"
-            &&(lock.is_none()||lock.as_deref().is_some_and(|n|matches!(n,"NONE"|"UNAVAILABLE")))&&chosen!="BATON_PASS" { *lock=Some(chosen.to_string()); }
-        if lock.as_ref().is_some_and(|n|!actor.moves.iter().any(|(m,_)|m==n)){*lock=None;}
-        let last_player=if self.marker&SWAP_ATTACKER_TARGET!=0 {self.target==0}else {self.player};
-        if self.marker&ATTACKSTRING_PRINTED!=0 {
-            if last_player{b.player_last_printed_move=Some(chosen.to_string());}
-            else{b.enemy_last_printed_move=Some(chosen.to_string());}
-        }
-        if last_player{b.player_last_move=self.obeyed.then(||chosen.to_string());}
-        else{b.enemy_last_move=self.obeyed.then(||chosen.to_string());}
+        b.native_single_move_finish(self);
     }
 }
 /// GetMoveTarget in the current two-battler host. SELECTED performs the same
@@ -277,6 +262,7 @@ pub(super) fn called_cancel(b:&mut Battle,ctx:&mut ActionContext,mv:&firered_dat
     if hp==0&&ctx.marker&native_pp::NO_ATTACK_STRING==0{return true;}
     if soundproof_blocks(b,ctx,mv,steps){return true;}
     if ctx.current_has_no_pp(b) {
+        b.native_single_move_flag(1);
         let actor=if ctx.player{b.player.display_name().to_string()}else{b.foe_name()};
         steps.extend(ctx.attack_string(b));
         steps.push(Step::ShowText("But there was no PP left for the move!".into()));return true;
