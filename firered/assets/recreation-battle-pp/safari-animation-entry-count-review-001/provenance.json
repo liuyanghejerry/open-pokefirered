@@ -1,0 +1,22 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "origin": "https://github.com/pret/pokefirered/tree/037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "files": {
+    "README.md": "83583d408d92db5d0dceb26bc02906ecb5ecbbaa41baf1d17e878c27ad75dcd9",
+    "extract.py": "2b7b8b1c4d87c6e1d5c7889d8002cc51cdb8ed223f4018b744d72cd2f8e0af68",
+    "host-driver.c": "daacd9904ce441a535aa7198884a7452057ad2b1aedb9c1b1af7160d993bf679",
+    "original-functions.c": "b417c0f03a021c920165e474bf39c328b6979453d3d8fd38b1259cdffa50cfe6",
+    "original-tables.h": "f7fe4b8e6d7924fa0b173fb87523ab1e61fd30d4153f179f936eba08d9ce4b51",
+    "original-prototypes.h": "ce14ba0c6af17095436c6852a9dd98b768e1f76f0cbb0f577f33329a982e5f2b",
+    "original-source-only.txt": "34b1123db9cd46d3db184d81aff872869b934914e1d1a5459ee71e74e6ba416b",
+    "functions.json": "aaa53102c4d210a86f82c9ffdbd0f3d46263cd49df17b2acde564bbb05dab138",
+    "reproduce.py": "403b39335ab2e7136a2ac90fc36819ac26349183c041a5c6d470e5067bf5f5c6",
+    "trace.jsonl": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257"
+  },
+  "frozen_trace_rows": 1214,
+  "frozen_trace_sha256": "8d430b2780f2e8f01647ecd108ebe34f6a42609aabdec2f785ab71b87d405257",
+  "compiled_functions": 34,
+  "runtime_game_launches": 0,
+  "no_Rust_generated_expectations": true,
+  "source_only": "Anger initializer/template/affine + General script VM assembly; original-source-only.txt. No affine interpolation execution in this core module."
+}

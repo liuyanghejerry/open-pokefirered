@@ -1,0 +1,1915 @@
+{
+  "status": "complete_literal_prototype_reproduced",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_text_checked": true,
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 4477,
+      "trace_sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 4477,
+      "trace_sha256": "8344581414bc3bcf404bd907fd625c7fce2ec3b81ebfa9ba7e4925d213c9fe40"
+    }
+  ],
+  "declared_scenarios": 20,
+  "clock_profiles": 3,
+  "functions_compiled": 49,
+  "functions_actually_entered": 48,
+  "compiled_but_not_entered": [
+    "Cmd_finishturn"
+  ],
+  "source_only_unexecuted_general_animation_functions": 8,
+  "scope": "Original selection/action-entry/scheduler terminal prototype with explicit script-tail admissions and bounded DMA/transport/renderer/species/clock leaves. Not whole capture/text/animation VM or retail CPU/interrupt clock.",
+  "no_product_source_edits": true,
+  "no_cargo": true,
+  "no_game_launch": true,
+  "clock0_examples": [
+    {
+      "case": "earliest-ball-watch",
+      "end_frame": 23,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 11,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 18,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 18134,
+          "rng_state": 1188469726
+        }
+      ]
+    },
+    {
+      "case": "DMA-busy-A3-ignored-A7-accepted",
+      "end_frame": 27,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 11,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 22,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 24,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 24,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 24,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 24,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 24,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 18134,
+          "rng_state": 1188469726
+        }
+      ]
+    },
+    {
+      "case": "ignored-A1-then-legal-A3",
+      "end_frame": 23,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 11,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 18,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 20,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 18134,
+          "rng_state": 1188469726
+        }
+      ]
+    },
+    {
+      "case": "ignored-A2-then-legal-A4",
+      "end_frame": 24,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 11,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 19,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 21,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 21,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 21,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 21,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 21,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 18134,
+          "rng_state": 1188469726
+        }
+      ]
+    },
+    {
+      "case": "waiting-ball-watch",
+      "end_frame": 35,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 11,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 30,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 32,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 32,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 32,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 32,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 32,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 18134,
+          "rng_state": 1188469726
+        }
+      ]
+    },
+    {
+      "case": "earliest-bait-watch",
+      "end_frame": 25,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 12,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 11,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 20,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 18134,
+          "rng_state": 1188469726
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 30866,
+          "rng_state": 2022859257
+        }
+      ]
+    },
+    {
+      "case": "earliest-rock-retains-watch",
+      "end_frame": 25,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 12,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 11,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 20,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 18134,
+          "rng_state": 1188469726
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 30866,
+          "rng_state": 2022859257
+        }
+      ]
+    },
+    {
+      "case": "earliest-run-retains-enemy-choice",
+      "end_frame": 12,
+      "native_main": "TerminalRan",
+      "outcome": 4,
+      "AF": 0,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "full344-wait-A-retry-ball-twice",
+      "end_frame": 80,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 0,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "full344-then-bait-same-enemy",
+      "end_frame": 46,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 12,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 32,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 41,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 18134,
+          "rng_state": 1188469726
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 30866,
+          "rng_state": 2022859257
+        }
+      ]
+    },
+    {
+      "case": "full344-then-rock-same-enemy",
+      "end_frame": 46,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 12,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 32,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        },
+        {
+          "callback": 41,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 17615,
+          "rng_state": 1154478682
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62461,
+          "rng_state": 4093508805
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 52103,
+          "rng_state": 3414623828
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 1379,
+          "rng_state": 90417719
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 18134,
+          "rng_state": 1188469726
+        },
+        {
+          "callback": 43,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 30866,
+          "rng_state": 2022859257
+        }
+      ]
+    },
+    {
+      "case": "full344-then-run-same-enemy",
+      "end_frame": 33,
+      "native_main": "TerminalRan",
+      "outcome": 4,
+      "AF": 0,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "idle-no-player-choice",
+      "end_frame": 80,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 0,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "ball-fails-prefrozen-enemy-flees",
+      "end_frame": 25,
+      "native_main": "TerminalFled",
+      "outcome": 6,
+      "AF": 1,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 59002,
+          "rng_state": 3866772085
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 32204,
+          "rng_state": 2110542404
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 46504,
+          "rng_state": 3047694183
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 721,
+          "rng_state": 47259982
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 31621,
+          "rng_state": 2072335017
+        }
+      ]
+    },
+    {
+      "case": "bait-does-not-reroll-prefrozen-flee",
+      "end_frame": 26,
+      "native_main": "TerminalFled",
+      "outcome": 6,
+      "AF": 1,
+      "non_VBlank_draws": 6,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 59002,
+          "rng_state": 3866772085
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 32204,
+          "rng_state": 2110542404
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 46504,
+          "rng_state": 3047694183
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 721,
+          "rng_state": 47259982
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 31621,
+          "rng_state": 2072335017
+        },
+        {
+          "callback": 22,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 3754,
+          "rng_state": 246026344
+        }
+      ]
+    },
+    {
+      "case": "rock-does-not-reroll-prefrozen-flee",
+      "end_frame": 26,
+      "native_main": "TerminalFled",
+      "outcome": 6,
+      "AF": 1,
+      "non_VBlank_draws": 6,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 59002,
+          "rng_state": 3866772085
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 32204,
+          "rng_state": 2110542404
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 46504,
+          "rng_state": 3047694183
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 721,
+          "rng_state": 47259982
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 31621,
+          "rng_state": 2072335017
+        },
+        {
+          "callback": 22,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 3754,
+          "rng_state": 246026344
+        }
+      ]
+    },
+    {
+      "case": "caught-declared-tail-retained-actor",
+      "end_frame": 13,
+      "native_main": "TerminalCaught",
+      "outcome": 7,
+      "AF": 2,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "last-ball-fails-declared-tail",
+      "end_frame": 13,
+      "native_main": "TerminalNoSafariBalls",
+      "outcome": 8,
+      "AF": 2,
+      "non_VBlank_draws": 5,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        }
+      ]
+    },
+    {
+      "case": "old-bait-counter-read-at-choice",
+      "end_frame": 25,
+      "native_main": "Selection",
+      "outcome": 0,
+      "AF": 2,
+      "non_VBlank_draws": 12,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 0,
+          "rng_state": 24691
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 59774,
+          "rng_state": 3917380458
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 21105,
+          "rng_state": 1383151765
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 12720,
+          "rng_state": 833674724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 36418,
+          "rng_state": 2386711175
+        },
+        {
+          "callback": 11,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58060,
+          "rng_state": 3805062638
+        },
+        {
+          "callback": 20,
+          "callback_entry": "BattleTurnPassed",
+          "active_battler": 2,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 44997,
+          "rng_state": 2948958921
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 26587,
+          "rng_state": 1742452232
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 64563,
+          "rng_state": 4231221723
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 61228,
+          "rng_state": 4012700850
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 64606,
+          "rng_state": 4234071101
+        },
+        {
+          "callback": 22,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 51909,
+          "rng_state": 3401968748
+        }
+      ]
+    },
+    {
+      "case": "old-rock-counter-read-at-choice",
+      "end_frame": 15,
+      "native_main": "TerminalFled",
+      "outcome": 6,
+      "AF": 1,
+      "non_VBlank_draws": 6,
+      "draw_locations": [
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 29559,
+          "rng_state": 1937195724
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 62953,
+          "rng_state": 4125751631
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 57519,
+          "rng_state": 3769604374
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 0,
+          "returned": 10349,
+          "rng_state": 678249169
+        },
+        {
+          "callback": 2,
+          "callback_entry": "Selection",
+          "active_battler": 1,
+          "native_attacker": 1,
+          "ai_flags": 1,
+          "ai_logic": 30,
+          "returned": 16263,
+          "rng_state": 1065845104
+        },
+        {
+          "callback": 11,
+          "callback_entry": "RunActions",
+          "active_battler": 2,
+          "native_attacker": 0,
+          "ai_flags": 0,
+          "ai_logic": 31,
+          "returned": 58050,
+          "rng_state": 3804405027
+        }
+      ]
+    }
+  ]
+}

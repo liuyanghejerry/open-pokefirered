@@ -7,10 +7,9 @@
 //! uses Game.update with real directional/A/B input, with no live phase,
 //! outcome, RNG, capture result, inventory or PC mutation.
 //!
-//! Safari's existing host still selects the opponent when the player presses
-//! A; the original preselects while the menu is waiting. The rejection RNG
-//! assertion below covers no additional input-time roll, not that earlier
-//! original selection cadence.
+//! Safari rejection is measured after the opponent has returned its original
+//! preselection and the player input controller is ready. The guard assertions
+//! therefore exclude those earlier AI draws from the rejected-selection delta.
 use super::*;
 
 fn fixture(party_count: usize, hole: Option<(usize, usize)>, safari: bool) -> FireRedGame {
@@ -74,7 +73,19 @@ fn wait(g: &mut FireRedGame, label: &str, ready: impl Fn(&FireRedGame) -> bool) 
 
 fn menu(g: &mut FireRedGame) {
     for _ in 0..16000 {
-        if g.battle.as_ref().is_some_and(|b| b.debug_phase() == "menu") {
+        if g.battle.as_ref().is_some_and(|b| {
+            if b.debug_phase() != "menu" {
+                return false;
+            }
+            if !b.safari {
+                return true;
+            }
+            let state = b.debug_substitute_state();
+            let selection = &state["safari_selection"];
+            selection["phase"] == "Selecting"
+                && selection["selection_state"][1] == 4
+                && selection["controllers"][0] == "Input"
+        }) {
             return;
         }
         tap(g, GbButton::B);
@@ -237,6 +248,22 @@ fn party_space_or_one_physical_pc_hole_still_allows_real_ball_admission() {
             let count = g.bag.count(ball);
             if safari {
                 tap(&mut g, GbButton::A);
+                let mut saw_used = false;
+                let mut saw_status_icon = false;
+                for _ in 0..16000 {
+                    let b = g.battle.as_ref().expect("admitted Safari BALL remains in battle");
+                    let p = b.debug_substitute_state()["safari_selection"].clone();
+                    let text = b.native_text_debug();
+                    saw_used |= text.as_ref().is_some_and(|t| t["string_id"] == 257);
+                    assert!(!text.as_ref().is_some_and(|t| t["string_id"] == 344),
+                        "available storage must never print the full-BOX refusal");
+                    saw_status_icon |= p["action"]["pc"] == "StatusIcon"
+                        || p["action"]["controller"] == "Icon";
+                    if b.ball_anim.is_some() { break; }
+                    tick(&mut g, None);
+                }
+                assert!(saw_used, "the actual used257 printer precedes the ball movie");
+                assert!(saw_status_icon, "the actual status-icon command precedes the ball movie");
             } else {
                 use_ball_from_bag(&mut g);
             }

@@ -65,6 +65,9 @@
 
 mod conversion2;
 mod ball_throw;
+mod safari;
+#[cfg(test)]
+mod safari_tests;
 #[cfg(test)]
 mod conversion2_tests;
 
@@ -962,6 +965,7 @@ pub(crate) struct RolePlaySilhouette {
 
 struct AnimCtx<'a> {
     trainer_ball: &'a Option<ball_throw::State>,
+    safari: &'a mut Option<safari::State>,
     fade: &'a mut Option<ScriptFade>,
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
@@ -1514,6 +1518,8 @@ impl PresentBag {
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    SafariProjectile(safari::Projectile),
+    AngerMark { init: (i16, i16) },
     Conversion2 { sprite: conversion2::Sprite, image: PresentImage, init: (i16, i16), actor_pic_delta: i16 },
     PresentBag(PresentBag),
     /// AnimPresentHealParticle's init is itself its first upward callback.
@@ -1968,6 +1974,8 @@ impl SpriteMachine {
     /// result).
     fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
+            SpriteMachine::SafariProjectile(projectile) => projectile.step(ctx.safari.as_mut().expect("Safari projectile owner")),
+            SpriteMachine::AngerMark {..} => !affine_ended,
             SpriteMachine::Conversion2 {sprite,image,actor_pic_delta,..} => {
                 let actor = &ctx.battlers[ctx.attacker_slot];
                 let alive = sprite.step([actor.coord_x() as i16, (actor.coord_y() as i16).wrapping_add(*actor_pic_delta)]);
@@ -2541,6 +2549,8 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::SafariProjectile(projectile) => Some(projectile.init),
+            SpriteMachine::AngerMark {init} => Some(*init),
             SpriteMachine::Conversion2 {init,..} => Some(*init),
             SpriteMachine::PresentBag(bag) => Some(bag.init),
             SpriteMachine::PresentHeal {init,..} | SpriteMachine::PresentOnMon {init,..} => Some(*init),
@@ -3760,6 +3770,7 @@ pub(crate) struct StatChangeMask {pub actor:usize,pub higher_partner:Option<usiz
 
 enum TaskMachine {
     TrainerBallWait,
+    Sway(safari::Sway),
     Conversion2Alpha(conversion2::Alpha),
     Minimize,
     StatsChange {phase:u8,counter:u16,held:u16},
@@ -3853,6 +3864,12 @@ impl TaskMachine {
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
             TaskMachine::TrainerBallWait => ctx.trainer_ball.as_ref().is_some_and(|b| b.wait_task()),
+            TaskMachine::Sway(sway) => {
+                let mon = &mut ctx.battlers[sway.slot];
+                let alive = sway.step(mon);
+                if let Some(state) = ctx.safari.as_mut() {state.last_sway = Some(sway.projection(mon, alive));}
+                alive
+            }
             TaskMachine::Conversion2Alpha(alpha) => {
                 if let Some((eva,evb)) = alpha.step() {
                     *ctx.blend_eva = Some(eva); *ctx.blend_evb = Some(evb);
@@ -4248,6 +4265,7 @@ pub struct GateCounters {
 /// Interpreter over one move's animation command stream.
 pub struct MoveAnim<'a> {
     trainer_ball: Option<ball_throw::State>,
+    safari: Option<safari::State>,
     db: &'a MoveAnimsDb,
     entry: std::borrow::Cow<'a,[AnimCmd]>,
     owned_db: Option<std::sync::Arc<MoveAnimsDb>>,
@@ -4665,6 +4683,7 @@ impl<'a> MoveAnim<'a> {
     ) -> MoveAnim<'a> {
         MoveAnim {
             trainer_ball: None,
+            safari: None,
             db,
             entry: std::borrow::Cow::Borrowed(entry),
             owned_db: None,
@@ -4777,6 +4796,19 @@ impl<'a> MoveAnim<'a> {
     }
     pub(crate) fn trainer_ball_projection(&self) -> Option<serde_json::Value> {
         self.trainer_ball.as_ref().map(ball_throw::State::projection)
+    }
+
+    /// General Safari scripts receive the controller's actual battler roles;
+    /// the DecideAnimSides task changes them on the command that owns it.
+    pub(crate) fn bind_safari(&mut self, reaction: u8) {
+        assert_eq!(self.frame, 0, "Safari context precedes the animation callback");
+        self.safari = Some(safari::State::new(reaction));
+    }
+    pub(crate) fn safari_animation_projection(&self) -> Option<serde_json::Value> {
+        self.safari.as_ref().map(safari::State::projection)
+    }
+    pub(crate) fn drawn_safari_player_pose(&self) -> Option<(usize, i32)> {
+        self.safari.as_ref().map(|state| state.drawn_player)
     }
 
     /// Whether the enemy side is the animation's attacker (single battles).
@@ -5051,6 +5083,7 @@ impl<'a> MoveAnim<'a> {
     /// `waitforvisualfinish` count do not change.
     pub fn sprite_hidden(sp: &AnimSprite) -> bool {
         if let SpriteMachine::GreenStar {group,part,..}=&sp.machine {return group.lock().unwrap().parts[*part].hidden;}
+        if let SpriteMachine::SafariProjectile(projectile) = &sp.machine {return projectile.invisible;}
         matches!(
             &sp.machine,
             SpriteMachine::StringWrap { hidden: true, .. }
@@ -5257,6 +5290,7 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::SafariProjectile(projectile) => (i32::from(projectile.raw.x2), i32::from(projectile.raw.y2)),
             SpriteMachine::Conversion2 {sprite,..} => (i32::from(sprite.offset[0]), i32::from(sprite.offset[1])),
             SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
             SpriteMachine::PresentHeal {y2,..} => (0,i32::from(*y2)),
@@ -5420,6 +5454,7 @@ impl<'a> MoveAnim<'a> {
         // This raw CreateSprite is owned by AnimTask_ThrowBall, rather than
         // the counted createsprite command. Its callback precedes RunTasks.
         if let Some(ball) = self.trainer_ball.as_mut() { ball.animate_sprite(); }
+        if let Some(state) = self.safari.as_mut() {state.animate_player();}
         // AnimateSprites decrements the cloned sprites before BuildOamBuffer
         // and RunTasks. Task-created copies first appear on the next frame.
         if let Some(view)=self.minimize.as_mut() {view.children();}
@@ -5553,6 +5588,7 @@ impl<'a> MoveAnim<'a> {
         {
             let mut ctx = AnimCtx {
                 trainer_ball: &self.trainer_ball,
+                safari: &mut self.safari,
                 fade: &mut fade,
                 hw_fade: &mut hw_fade,
                 battlers: &mut battlers,
@@ -6155,6 +6191,8 @@ impl<'a> MoveAnim<'a> {
         // AnimWaterGunDroplet sits on the *target* although Water Gun's
         // createsprite flags the attacker (battle_anim_water.c:771).
         let anchor_override = match template.as_str() {
+            "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" => Some(ANIM_ATTACKER),
+            "gAngerMarkSpriteTemplate" => Some(if argv.first() == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}),
             "gLinearStingerSpriteTemplate" => Some(ANIM_ATTACKER),
             "gWaterGunDropletSpriteTemplate" => Some(ANIM_TARGET),
             // `AnimRedX` moves its sprite onto args[0]'s battler when that is
@@ -6304,7 +6342,7 @@ impl<'a> MoveAnim<'a> {
                 let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
                 let mut anim = AffineAnim::new_variant(ops, index);
                 if constrict {anim.paused=true;anim.tick();}
-                else if splat || template == "gPresentSpriteTemplate" || template == "gConversion2SpriteTemplate" {anim.tick();}
+                else if splat || matches!(template.as_str(), "gPresentSpriteTemplate" | "gConversion2SpriteTemplate" | "gAngerMarkSpriteTemplate") {anim.tick();}
                 Some(anim)
             });
         let green_group=if let SpriteMachine::GreenStar {group,init,..}=&machine {Some((group.clone(),*init))}else {None};
@@ -6341,6 +6379,12 @@ impl<'a> MoveAnim<'a> {
         // creating it; later jumpargeq reads see the same pollution.
         for (i, v) in argv.iter().take(16).enumerate() {
             self.args[i] = *v;
+        }
+        // AnimAngerMark mirrors the global argument itself, before storing its
+        // affine-ended destruction callback (battle_anim_effects_2.c:2285).
+        if self.sprites.last().is_some_and(|sprite| sprite.template == "gAngerMarkSpriteTemplate")
+            && self.battler_slot_of(if argv.first() == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}) & 1 != 0 {
+            self.args[1] = (self.args[1] as i16).wrapping_neg() as i32;
         }
         self.pc += 1;
     }
@@ -6382,6 +6426,26 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" => {
+                let actor = self.anchor(ANIM_ATTACKER);
+                let start = [(actor.coord_x() + self.initial_x_offset(arg(0))) as i16,
+                    (actor.coord_y() + arg(1)) as i16];
+                // The native callback always names B_POSITION_OPPONENT_LEFT,
+                // independently of the script's ANIM_TARGET placement bit.
+                let target = [(self.battlers[1].coord_x() + arg(2)) as i16,
+                    (self.battlers[1].coord_y() + arg(3)) as i16];
+                let init = (start[0].wrapping_sub(actor.coord_x() as i16),
+                    start[1].wrapping_sub(self.pic_offset_y_side(ANIM_ATTACKER) as i16));
+                let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                SpriteMachine::SafariProjectile(safari::Projectile::new(start, target, init, state))
+            }
+            "gAngerMarkSpriteTemplate" => {
+                let role = if arg(0) == 0 {ANIM_ATTACKER} else {ANIM_TARGET};
+                let dx = if self.battler_slot_of(role) & 1 == 0 {arg(1) as i16} else {(arg(1) as i16).wrapping_neg()};
+                let pic_y = self.pic_offset_y_side(role) as i16;
+                let y = pic_y.wrapping_add(arg(2) as i16).max(8);
+                SpriteMachine::AngerMark {init:(dx, y.wrapping_sub(pic_y))}
+            }
             "gConversion2SpriteTemplate" => {
                 let target = self.anchor(ANIM_TARGET);
                 let start = [(target.coord_x() + self.initial_x_offset(arg(0))) as i16,
@@ -7117,8 +7181,7 @@ impl<'a> MoveAnim<'a> {
             "gEclipsingOrbSpriteTemplate" => SpriteMachine::Fixed { total: 43, age: 0 },
             // Affine-terminated templates (durations summed from the decomp
             // AFFINEANIMCMD_FRAME delays, +1 for the end-observing step).
-            "gIceCrystalHitLargeSpriteTemplate" | "gIceCrystalHitSmallSpriteTemplate"
-            | "gAngerMarkSpriteTemplate" => SpriteMachine::Fixed { total: 17, age: 0 },
+            "gIceCrystalHitLargeSpriteTemplate" | "gIceCrystalHitSmallSpriteTemplate" => SpriteMachine::Fixed { total: 17, age: 0 },
             "gPoisonBubbleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
             "gLusterPurgeCircleSpriteTemplate" | "gPsychUpSpiralSpriteTemplate" => {
                 SpriteMachine::Fixed { total: 121, age: 0 }
@@ -7380,6 +7443,30 @@ impl<'a> MoveAnim<'a> {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        if matches!(name.as_str(), "AnimTask_SafariOrGhost_DecideAnimSides" | "AnimTask_LoadBaitGfx" | "AnimTask_FreeBaitGfx" | "AnimTask_SafariGetReaction") {
+            for (slot, value) in self.args.iter_mut().zip(&argv) {*slot = *value as i16 as i32;}
+            match name.as_str() {
+                "AnimTask_SafariOrGhost_DecideAnimSides" => {
+                    if let Some((actor, target)) = match arg(0) as i16 {0 => Some((0,1)), 1 => Some((1,0)), _ => None} {
+                        self.attacker_is_player = actor == 0;
+                        self.target_is_player = target == 0;
+                        if let Some(participants) = self.double_participants.as_mut() {participants.0 = actor; participants.1 = target;}
+                    }
+                }
+                "AnimTask_LoadBaitGfx" => {
+                    let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                    state.bait_loaded = true; state.bait_loads += 1;
+                    self.cur_tag = 10269;
+                }
+                "AnimTask_FreeBaitGfx" => {
+                    let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                    state.bait_loaded = false; state.bait_frees += 1;
+                }
+                _ => {self.args[7] = i32::from(self.safari.as_ref().map_or(0, |state| state.reaction));}
+            }
+            self.spawn_log.push(SpawnRecord {kind:"task",name,default_lifetime:false});
+            self.pc += 1; return;
+        }
         if self.trainer_ball.is_some() {
             match name.as_str() {
                 "AnimTask_LoadBallGfx" | "AnimTask_FreeBallGfx" | "AnimTask_IsBallBlockedByTrainerOrDodged" => {
@@ -7978,12 +8065,10 @@ impl<'a> MoveAnim<'a> {
             let steps = arg(2).max(0) as u32;
             (TaskMachine::Fixed { total: 2 * steps + 1, age: 0 }, 2 * steps + 1)
         } else if name == "AnimTask_SwayMon" {
-            // Half-period = 0x8000 sine-index units per toggle at speed
-            // args[2] (8.8); destroyed after args[3] toggles.
-            let speed = arg(2).max(1);
-            let cycles = arg(3).max(0) as u32;
-            let total = (cycles as i64 * 32768 / speed as i64) as u32 + 1;
-            (TaskMachine::Fixed { total, age: 0 }, total)
+            let slot = self.battler_slot_of(arg(4));
+            for (destination, value) in self.args.iter_mut().zip(&argv) {*destination = *value as i16 as i32;}
+            if !self.attacker_is_player {self.args[1] = (self.args[1] as i16).wrapping_neg() as i32;}
+            (TaskMachine::Sway(safari::Sway::new(&argv, slot, self.attacker_slot(), self.battler_slot_of(ANIM_TARGET))), 0)
         } else if name.starts_with("AnimTask_TranslateMonElliptical") {
             // `AnimTask_TranslateMonElliptical[RespectSide]` (see
             // `Elliptical`): `argv` is `[animBattler, width, height, laps,

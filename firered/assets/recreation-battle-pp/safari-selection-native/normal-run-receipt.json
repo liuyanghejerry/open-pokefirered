@@ -1,0 +1,25 @@
+{
+  "status": "original_safari_selection_prechooses_enemy_and_rejection_adds_no_draw",
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1290,
+      "trace_sha256": "d353eb3b459d9e87d57dcc3be3eba68bdac8896f213877edae5330845774b6fb"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1290,
+      "trace_sha256": "d353eb3b459d9e87d57dcc3be3eba68bdac8896f213877edae5330845774b6fb"
+    }
+  ],
+  "literal_functions": 25,
+  "original_Random_function": 1,
+  "declared_scenarios": 30,
+  "rows_per_scenario": 43,
+  "no_game_runtime": true,
+  "no_cargo": true
+}
