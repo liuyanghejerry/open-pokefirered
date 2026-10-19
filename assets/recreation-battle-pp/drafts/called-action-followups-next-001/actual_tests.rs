@@ -40,6 +40,9 @@ fn followup_copy_transform_mutable_native_chosen_has_exact_command_entry_boundar
         if kind==3 {if player{b.enemy_protect=true;}else{b.player_protect=true;}}
         if kind==4 {if player{b.enemy_chargeup=Some("FLY".into());}else{b.invuln_lock=Some("FLY".into());b.invuln_phase=0;}}
         let mut context=native_action::ActionContext::selected(&b,player,name.into(),false);let mut steps=Vec::new();
+        // Admit this direct command test at the real MoveEnd pass boundary;
+        // finish itself must not invent a selected/script owner.
+        b.native_single_move_begin(d.move_(name).unwrap().type_id);
         dispatch_effect(&mut b,d,&c,&mut steps,player,name.into(),false,None,&mut context);
         let command_reached=name=="TRANSFORM" || (kind!=2 && (name=="SKETCH" || !matches!(kind,3|4)));
         assert_eq!(context.chosen,name,"input-selected identity never changes");assert_eq!(context.chosen_slot,Some(0));assert_eq!(context.current_slot,Some(0));
@@ -70,7 +73,7 @@ fn followup_prior_move_is_unavailable_after_the_faster_targets_sleeping_move_end
         let mut b=board(name,true);b.player.speed=1;b.enemy.speed=999;b.enemy_status=StatusCondition::Sleep(8);
         b.enemy.moves=vec![("EMBER".into(),25)];b.enemy_last_move=Some("EMBER".into());
         let steps=b.plan_turn(d,&c,name);
-        assert_eq!(b.enemy_last_move,None,"sleep exits before OBEYS; MoveEnd invalidates prior last-used");
+        assert_eq!(b.enemy_last_move.as_deref(),Some("UNAVAILABLE"),"sleep exits before OBEYS; MoveEnd writes native FFFF, not MOVE_NONE");
         assert!(steps.iter().any(|s|matches!(s,Step::ShowText(t)if t=="But it failed!")));
         assert_eq!(b.player.moves[0].0,name);assert_eq!(b.enemy.moves[0].1,25);
     }

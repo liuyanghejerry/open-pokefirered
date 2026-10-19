@@ -95,9 +95,14 @@ fn called_temporary_slots_preserve_complete_saved_owner_and_failed_body_has_no_a
 #[test]
 fn called_attackstring_marker_is_distinct_from_animation_and_preserves_move_end_identity() {
     let mut b=call_board("INGRAIN",true);let mut ctx=native_action::ActionContext::selected(&b,true,"SLEEP_TALK".into(),false);
+    // This isolated attackstring/UPDATE_LAST test has no effect dispatcher.
+    // Admit its pass before any command, preserving every produced marker.
+    b.native_single_move_begin(Pokedex::shared().move_("SLEEP_TALK").unwrap().type_id);
     ctx.marker=native_pp::NO_ATTACK_STRING;assert!(ctx.attack_string(&b).is_empty());
     ctx.marker=0;let a=ctx.attack_string(&b);assert_eq!(a.len(),1);assert!(ctx.attack_string(&b).is_empty());
-    ctx.obeyed=true;ctx.current="INGRAIN".into();ctx.finish(&mut b);assert_eq!(b.player_last_move.as_deref(),Some("SLEEP_TALK"));assert_eq!(b.player_last_printed_move.as_deref(),Some("SLEEP_TALK"));
+    ctx.obeyed=true;ctx.current="INGRAIN".into();
+    b.native_single_move_type(Pokedex::shared().move_("INGRAIN").unwrap().type_id);
+    ctx.finish(&mut b);assert_eq!(b.player_last_move.as_deref(),Some("SLEEP_TALK"));assert_eq!(b.player_last_printed_move.as_deref(),Some("SLEEP_TALK"));
 }
 #[test]
 fn called_original_commands_all_24704_rows_match_mask_slot_target_rng_pp_and_effects() {

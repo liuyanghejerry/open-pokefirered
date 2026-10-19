@@ -67858,9 +67858,9 @@ mod tests {
         );
     }
 
-    /// Player faint with a healthy backup: the next party mon is sent in
-    /// automatically instead of a whiteout, and REVIVE restores a fainted
-    /// backup mid-battle.
+    /// Player faint with a healthy backup: the real compulsory party menu
+    /// chooses the replacement instead of a whiteout, and REVIVE restores a
+    /// fainted backup mid-battle.
     #[test]
     fn faint_auto_switch_and_revive() {
         let mut g = game_on("Route1", 10, 6);
@@ -67901,7 +67901,8 @@ mod tests {
         // The backup is healed inside the battle copy.
         let hp = g2.battle.as_ref().unwrap().debug_party_backup_hp();
         assert!(hp > 0, "backup revived: {}", hp);
-        // Assert the auto-switch: drop the backup hp again and faint the lead.
+        // Assert the compulsory replacement after the actual faint and AF
+        // child callbacks; neither HP nor a replacement outcome is injected.
         let mut g3 = game_on("Route1", 10, 6);
         g3.party.push(firered_data::Mon::new(&g3.pokedex, "PIDGEY", 6, &["TACKLE"]));
         g3.pending_encounter = Some(("RATICATE".to_string(), 99));
@@ -67914,25 +67915,63 @@ mod tests {
             if g3.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { in_menu3 = true; break; }
         }
         assert!(in_menu3);
-        // Buff the enemy so the lead faints; the backup must be sent out.
+        // Declare the enemy before its first selected action. A Lv99
+        // Raticate's default four moves include Super Fang and Endeavor,
+        // which need not KO this lead at all. Use its original legal Lv1/7
+        // Quick Attack (100 accuracy, physical, positive priority) so this
+        // fixture actually reaches a damaging KO and the mandatory chooser.
+        let quick_attack_pp=g3.pokedex.move_("QUICK_ATTACK").unwrap().pp;
         if let Some(b) = g3.battle.as_mut() {
             b.debug_set_enemy_attack(400);
             b.debug_set_enemy_level(80);
+            b.enemy.moves=vec![("QUICK_ATTACK".into(),quick_attack_pp)];
         }
+        let battle_tap=|g:&mut FireRedGame,button:GbButton| {
+            // Exactly two actual Game callbacks. No high-level helper may
+            // consume a compulsory party page without this loop observing it.
+            init_keys();
+            let mut input=InputState::new();input.begin_frame();input.press(button);
+            g.update(&input);
+            input.begin_frame();input.release(button);g.update(&input);
+        };
+        let mut replacement_selected = false;
+        let mut completed_before_choice = None;
         for _ in 0..3000 {
-            press(&mut g3, GbButton::A);
             if g3.battle.is_none() { break; }
             if g3.battle.as_ref().is_some_and(|b| {
                 b.debug_phase_is_menu() && b.debug_current_species() == "PIDGEY"
+                    && b.debug_substitute_state()["action_finished"]["pending"].is_null()
             }) {
                 break;
             }
+            if g3.battle.as_ref().is_some_and(|b| b.debug_phase()=="switch") {
+                let b=g3.battle.as_ref().unwrap();
+                assert_ne!(b.debug_current_species(),"PIDGEY",
+                    "the required party menu precedes installing the backup");
+                assert!(!b.debug_substitute_state()["action_finished"]["pending"].is_null(),
+                    "the fainting move still owns its actual TryFinish child");
+                completed_before_choice=b.debug_substitute_state()["action_finished"]["completed"].as_u64();
+                for _ in 0..7 {
+                    if g3.battle.as_ref().unwrap().debug_switch_cursor()==1 {break;}
+                    battle_tap(&mut g3,GbButton::Down);
+                }
+                assert_eq!(g3.battle.as_ref().unwrap().debug_switch_cursor(),1);
+                battle_tap(&mut g3,GbButton::A);
+                replacement_selected=true;
+            } else {battle_tap(&mut g3,GbButton::A);}
         }
         let switched = g3
             .battle
             .as_ref()
             .is_some_and(|b| b.debug_phase_is_menu() && b.debug_current_species() == "PIDGEY");
-        assert!(switched, "backup auto-switched in");
+        assert!(replacement_selected,"the actual compulsory party chooser received A; final={:?}",
+            g3.battle.as_ref().map(|b|(b.debug_phase(),b.debug_current_species(),
+                b.debug_party_rows_dbg(),b.debug_substitute_state())));
+        assert!(switched, "the selected backup finished its real send-out and returned to command");
+        let af=g3.battle.as_ref().unwrap().debug_substitute_state();
+        assert!(af["action_finished"]["pending"].is_null());
+        assert!(af["action_finished"]["completed"].as_u64().unwrap()
+            > completed_before_choice.expect("actual party choice was observed"));
     }
 
     /// The state the ball scripts need: the map var at 2 (`…_ChooseStarterScene`

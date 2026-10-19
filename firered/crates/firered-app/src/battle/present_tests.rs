@@ -376,6 +376,8 @@ fn ghost_random_accuracy_failure_keeps_native_immunity_flags_without_running_typ
         let mut b=board(&d,actor);mon_mut(&mut b,!actor).species="GENGAR".into();
         mon_mut(&mut b,!actor).type_ids=Mon::new(&d,"GENGAR",50,&["SPLASH"]).type_ids;
         if profile==2 {mon_mut(&mut b,!actor).ability=Some("WONDER_GUARD".into());}
+        b.single_history.landed[usize::from(actor)]=Some("EMBER".into());
+        b.single_history.source[usize::from(actor)]=Some(usize::from(!actor));
         if actor {
             b.enemy_foresight=profile==4;b.enemy_protect=gate==3;
             b.enemy_last_hit_type=Some(10);
@@ -394,7 +396,8 @@ fn ghost_random_accuracy_failure_keeps_native_immunity_flags_without_running_typ
             let p=b.present_projection().unwrap();
             assert_eq!(p["flags"],native["flags"]);assert_eq!(p["miss_type"],native["miss_type"]);
             assert_eq!(p["target_not_affected"],native["target_not_affected"]==1);
-            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},Some(10),"accuracy helper must not run typecalc's history clearing");
+            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},None,"whole Cmd_accuracycheck includes JumpIfMoveFailed's incoming-pair clear");
+            assert!(b.single_history.landed[usize::from(actor)].is_none(),"the accuracy command clears LastLanded before MoveEnd");
             let t=finish(&mut b,&d,&c);
             assert!(t.strings.iter().any(|(id,_)|*id==expected_id),"native failure message {expected_id}: {:?}",t.strings);
             assert!(!t.main&&!t.bar&&t.owner.is_empty());
@@ -403,7 +406,8 @@ fn ghost_random_accuracy_failure_keeps_native_immunity_flags_without_running_typ
             assert!(b.script.iter().any(|s|matches!(s,Step::NativeText {string_id,..} if *string_id==expected_id)),
                 "native failure id{expected_id}, actor{actor}/profile{profile}/gate{gate}, eager strings {:?}",
                 b.script.iter().filter_map(|s|if let Step::NativeText {string_id,..}=s {Some(*string_id)}else{None}).collect::<Vec<_>>());
-            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},Some(10));
+            assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},None,"failed accuracy clears the pair; MoveEnd must not manufacture Normal0");
+            assert_eq!(b.single_history.landed[usize::from(actor)].as_deref(),Some("UNAVAILABLE"),"failed eager MoveEnd records the unavailable sentinel");
         }
         assert_eq!(mon(&b,!actor).hp,34);assert_pp(&b,actor,9);assert!(b.present_trace.is_none());
         assert_eq!(b.rng.state(),native["rng_state"].as_u64().unwrap() as u32);
@@ -585,4 +589,34 @@ fn selected_present_owned_schema_order_keeps_integer_floors_and_type_immunity() 
         }
         let expected=expected_rng(seed,4);assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
     }}}
+}
+
+#[test]
+fn present_matrix_immunity_preserves_the_old_pair_until_moveend_while_wonder_guard_clears_it() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    for actor in [true,false] {for (wonder,full) in [(false,false),(true,false),(false,true)] {
+        let mut b=board(&d,actor);let target=usize::from(actor);
+        let victim=mon_mut(&mut b,!actor);victim.species="GENGAR".into();
+        victim.type_ids=Mon::new(&d,"GENGAR",50,&["SPLASH"]).type_ids;
+        victim.ability=wonder.then(||"WONDER_GUARD".into());if full {victim.hp=victim.max_hp;}
+        b.single_history.landed[target]=Some("EMBER".into());b.single_history.source[target]=Some(target);
+        if actor {b.enemy_last_hit_type=Some(10);}else {b.player_last_hit_type=Some(10);}
+        b.party[0]=b.player.clone();b.rng=EncounterRng::from_native_state(202);
+        selected(&mut b,actor,"PRESENT");
+        single_test_tick_until(&mut b,&d,&c,|b|b.present_projection().is_some_and(|p|p["pc"]=="Choice"));
+        assert_eq!(b.present_projection().unwrap()["flags"],if wonder {9}else {8});
+        assert_eq!(b.single_history.landed[target].as_deref(),if wonder {None}else {Some("EMBER")},"pure matrix typecalc cannot write or clear incoming history");
+        assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},if wonder {None}else {Some(10)});
+        assert_eq!(b.single_history.source[target],Some(target),"prefix clear leaves the source bank alone");
+        assert_eq!(b.single_move_end.as_ref().unwrap().flags,if wonder {9}else {8},"actual typecalc flags reach the same MoveEnd pass");
+        b.update(&d,&c,&InputState::new());
+        let flags=if full {8}else if wonder {1}else {0};
+        assert_eq!(b.present_trace.as_ref().unwrap()["flags"],flags);
+        assert_eq!(b.single_move_end.as_ref().unwrap().flags,flags,"only wounded healing clears the original immunity bit");
+        finish(&mut b,&d,&c);
+        assert_eq!(b.single_history.landed[target].as_deref(),if flags==0 {Some("PRESENT")}else {Some("UNAVAILABLE")});
+        assert_eq!(if actor {b.enemy_last_hit_type}else {b.player_last_hit_type},if wonder {None}else if full {Some(10)}else {Some(0)},"only actual successful MoveEnd produces Normal0; a matrix full-HP exit preserves the old type");
+        assert_eq!(b.single_history.source[target],Some(target^1));
+        assert_pp(&b,actor,9);
+    }}
 }

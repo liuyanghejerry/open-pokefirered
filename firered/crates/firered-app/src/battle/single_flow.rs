@@ -1,0 +1,291 @@
+//! Selected single-battle script ownership and the deferred TryFinish children.
+//! MoveEnd records the outgoing battlers before experience or replacements.
+use super::*;
+
+impl Battle {
+    pub(super) fn native_single_selected_absent(&self, id: usize) -> bool {
+        self.single_selected_absent[id]
+    }
+    pub(super) fn native_single_live_absent(&self, id: usize) -> bool {
+        self.single_absent[id]
+    }
+    pub(super) fn native_single_action_actor(&mut self, id: usize) {
+        self.single_action_owner.actor(id);
+    }
+    pub(super) fn single_action_active(&self) -> bool {
+        self.single_action_owner.pending().is_some()
+    }
+    pub(super) fn single_source_multiple_turns(&self, source: usize) -> bool {
+        self.multi_turn_move(source == 0).is_some()
+    }
+    pub(super) fn begin_single_action(&mut self, id: usize, kind: action_finished::Kind) {
+        self.single_action_owner.begin(id, kind);
+        self.single_try_finish_returned = false;
+    }
+
+    /// RunTurnActionsFunctions overrides each remaining *selected* action to
+    /// B_ACTION_FINISHED once checkteamslost has set gBattleOutcome. It never
+    /// enters that action's UseMove/Switch/Item/Run handler or assigns its
+    /// scheduled battler to gBattlerAttacker (original battle_main.c:3704-3724).
+    /// A Pursuit switch continuation and Called/Replay returns are still the
+    /// current selected ticket, so they must finish their real children first.
+    pub(super) fn single_outcome_overrides_selected(
+        &mut self,
+        step: &Step,
+        steps: &mut Vec<Step>,
+    ) -> bool {
+        if self.single_pending_outcome.is_none() || self.single_action_active() {
+            return false;
+        }
+        let scheduled = match step {
+            Step::ExecuteSingleAction { player, .. }
+            | Step::ExecuteSingleTryFinishSlot { player } => usize::from(!*player),
+            Step::ExecutePlayerSwitch { .. }
+            | Step::ExecutePursuitSingle { .. }
+            | Step::FinishPlayerItemAction { .. } => 0,
+            Step::ExecuteEnemySwitch { .. }
+            | Step::ExecuteTrainerItem { .. }
+            | Step::ExecuteSingleRun => 1,
+            _ => return false,
+        };
+        self.begin_single_action(scheduled, action_finished::Kind::ForcedFinished);
+        // Deliberately retain Owner.native_attacker. Even a fainted or unused
+        // scheduled slot performs cleanup on the preceding actual attacker.
+        self.single_action_owner
+            .script_end(action_finished::Terminal::Outcome);
+        steps.push(Step::FinishSingleAction);
+        true
+    }
+
+    /// Called only at an actual tryfaintmon event, never to predict a hit.
+    /// The caption/animation remains in the move script; GetExp is a child of
+    /// HandleAction_TryFinish after that script's MoveEnd and end command.
+    pub(super) fn defer_single_faint(
+        &mut self,
+        enemy: bool,
+        announce: bool,
+        steps: &mut Vec<Step>,
+    ) -> bool {
+        if !self.single_action_active() {
+            return false;
+        }
+        let id = usize::from(enemy);
+        if !self.single_pending_faints[id] {
+            self.single_pending_faints[id] = true;
+            if enemy {
+                self.single_exp_due = true;
+            }
+            if announce {
+                steps.push(Step::Faint {
+                    enemy_fainted: enemy,
+                });
+            }
+        }
+        self.native_single_move_fainted(id);
+        true
+    }
+
+    pub(super) fn single_script_end(&mut self, end2: bool, steps: &mut Vec<Step>) {
+        if !self.single_action_active() {
+            return;
+        }
+        self.single_action_owner.script_end(if end2 {
+            action_finished::Terminal::End2
+        } else {
+            action_finished::Terminal::End
+        });
+        steps.push(Step::TryFinishSingleAction);
+    }
+
+    pub(super) fn single_try_finish(&mut self, dex: &Pokedex, steps: &mut Vec<Step>) {
+        if std::mem::take(&mut self.single_exp_due) {
+            self.note_enemy_fainted();
+            steps.extend(self.grant_faint_exp(dex));
+        }
+        steps.push(Step::SingleFaintReplacements { cursor: 0 });
+    }
+
+    pub(super) fn single_faint_replacements(&mut self, cursor: u8, steps: &mut Vec<Step>) {
+        if (cursor == 2 && self.single_pending_faints[0] && self.player.hp == 0)
+            || (cursor == 3 && self.single_pending_faints[1] && self.enemy.hp == 0)
+        {
+            steps.push(Step::TryFinishSingleAction);
+            return;
+        }
+        if cursor == 0 {
+            let player_alive =
+                self.player.hp > 0 || self.party.iter().skip(1).any(|m| m.hp > 0 && !m.is_egg);
+            let enemy_alive = self.enemy.hp > 0
+                || self.is_trainer && self.enemy_queue.iter().any(|m| m.hp > 0 && !m.is_egg);
+            if !player_alive || !enemy_alive {
+                let outcome = match (player_alive, enemy_alive) {
+                    (false, false) => BattleOutcome::Drew,
+                    (false, true) => BattleOutcome::Lost,
+                    _ => BattleOutcome::Won,
+                };
+                self.single_pending_outcome = Some(outcome);
+                self.single_try_finish_returned = true;
+                self.move_end_faints = [false; 2];
+                steps.push(Step::FinishSingleAction);
+            } else {
+                steps.push(Step::SingleFaintReplacements { cursor: 1 });
+            }
+        } else if cursor == 1 {
+            if self.single_pending_faints[0] && self.player.hp == 0 {
+                steps.push(Step::ChooseSingleReplacement);
+                steps.push(Step::SingleReplacementEntry { player: true });
+            }
+            steps.push(Step::SingleFaintReplacements { cursor: 2 });
+        } else if cursor == 2 {
+            if self.single_pending_faints[1] && self.enemy.hp == 0 {
+                let slot = self
+                    .enemy_queue
+                    .iter()
+                    .position(|m| m.hp > 0 && !m.is_egg)
+                    .expect("whole-party check precedes opponent replacement");
+                self.enemy = self.enemy_queue.remove(slot);
+                self.switch_in_clear(false, false);
+                self.single_pending_faints[1] = false;
+                steps.push(Step::EnemyDisplay {
+                    mon: self.enemy.clone(),
+                    status: self.enemy_status,
+                    reset_hp: true,
+                });
+                steps.push(Step::ShowText(format!(
+                    "{} sent out {}!",
+                    self.trainer_name,
+                    self.enemy.display_name()
+                )));
+                steps.push(Step::SingleReplacementEntry { player: false });
+            }
+            steps.push(Step::SingleFaintReplacements { cursor: 3 });
+        } else if cursor == 3 {
+            self.single_pending_faints = [false; 2];
+            self.move_end_faints = [false; 2];
+            steps.push(Step::SingleFaintReplacements { cursor: 4 });
+        } else if self.player.hp > 0 && self.ent_items_report(true, true, steps) {
+            // Original HandleFaintedMonActions case6 calls NORMAL, bank0,
+            // moveTurn=TRUE. It is not a scan of both item banks and must
+            // re-enter only after the actual item child has returned.
+            steps.push(Step::SingleFaintReplacements { cursor: 4 });
+        } else {
+            self.single_try_finish_returned = true;
+            steps.push(Step::FinishSingleAction);
+        }
+    }
+
+    pub(super) fn single_replacement_entry(
+        &mut self,
+        dex: &Pokedex,
+        player: bool,
+        steps: &mut Vec<Step>,
+    ) {
+        self.single_replacement_entry = false;
+        let (mon, layers) = if player {
+            (&self.player, self.enemy_spikes)
+        } else {
+            (&self.enemy, self.player_spikes)
+        };
+        let bill = self.spikes_bill(mon, layers, dex);
+        if bill > 0 {
+            let actor = if player {
+                &mut self.player
+            } else {
+                &mut self.enemy
+            };
+            actor.hp = actor.hp.saturating_sub(bill);
+            let hp = actor.hp;
+            let name = actor.display_name().to_string();
+            if player {
+                self.party[0].hp = hp;
+            }
+            steps.push(Step::ShowText(format!(
+                "{}{name} is hurt by SPIKES!",
+                if player { "" } else { "Foe " }
+            )));
+            if hp == 0 {
+                self.single_pending_faints[usize::from(!player)] = false;
+                self.defer_single_faint(!player, true, steps);
+            } else {
+                steps.push(Step::SingleEntryEffects { player });
+            }
+        } else {
+            steps.push(Step::SingleEntryEffects { player });
+        }
+    }
+
+    /// Cmd_switchineffects invokes ON_SWITCH_IN, which admits only Amulet
+    /// Coin and White Herb. The existing prize owner reads participating
+    /// holders directly; it has no script child. Other held effects belong
+    /// to their own move/end-turn/HandleFaintedMonActions command boundaries.
+    pub(super) fn single_entry_items(&mut self, player: bool, steps: &mut Vec<Step>) {
+        let held = if player {
+            self.player.held_behavior()
+        } else {
+            self.enemy.held_behavior()
+        };
+        if held == Some("WHITE_HERB") {
+            self.ent_items_report(player, true, steps);
+        }
+    }
+
+    pub(super) fn poll_single_action_finished(&mut self) -> bool {
+        let mut owner = std::mem::take(&mut self.single_action_owner);
+        let done = owner.poll(self);
+        self.single_action_owner = owner;
+        done
+    }
+
+    pub(crate) fn single_history_projection(&self) -> serde_json::Value {
+        serde_json::json!({"last_moves":[self.player_last_move,self.enemy_last_move],
+            "printed":[self.player_last_printed_move,self.enemy_last_printed_move],
+            "resulting":self.single_history.resulting,"landed":self.single_history.landed,
+            "source":self.single_history.source,"types":[self.player_last_hit_type,self.enemy_last_hit_type],
+            "pending_faints":self.single_pending_faints,"experience_due":self.single_exp_due,
+            "required_switch":self.single_required_switch,"absent":self.single_absent,
+            "selected_absent":self.single_selected_absent})
+    }
+}
+
+#[cfg(test)]
+#[path = "single_flow_tests.rs"]
+mod tests;
+
+impl action_finished::Services for Battle {
+    fn script_or_controller_busy(&self) -> bool {
+        self.move_learn.is_some()
+            || self.move_anim.is_some()
+            || self.hit_anim.is_some()
+            || self.hp_anim.is_some()
+            || self.single_faint.is_some()
+            || self.single_present.is_some()
+            || self.single_move_heal.is_some()
+            || self.single_move_controller.is_some()
+            || self.pending_single_damage.is_some()
+            || self.pending_single_post.is_some()
+            || self.single_required_switch
+            || self.native_text.as_ref().is_some_and(|t| !t.complete())
+            || self.sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
+            || self.foe_sendout_t.is_some_and(|t| t < SEND_OUT_LEN)
+    }
+    fn try_finish(&mut self) -> action_finished::TryFinish {
+        if self.single_try_finish_returned {
+            action_finished::TryFinish::Done
+        } else {
+            action_finished::TryFinish::Busy
+        }
+    }
+    fn action_finished(
+        &mut self,
+        attacker: usize,
+        terminal: action_finished::Terminal,
+    ) -> serde_json::Value {
+        let before = self.single_history_projection();
+        if terminal != action_finished::Terminal::NothingIsFainted {
+            self.native_single_clear_incoming(attacker);
+            self.single_move_end = None;
+        }
+        self.current_move_obeyed = false;
+        serde_json::json!({"before":before,"after":self.single_history_projection()})
+    }
+}
