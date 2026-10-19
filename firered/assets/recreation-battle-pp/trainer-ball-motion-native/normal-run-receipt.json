@@ -1,0 +1,24 @@
+{
+  "revision": 2,
+  "runs": [
+    {
+      "optimization": "O0",
+      "exit": 0,
+      "rows": 1483,
+      "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "stderr": ""
+    },
+    {
+      "optimization": "O2",
+      "exit": 0,
+      "rows": 1483,
+      "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "stderr": ""
+    }
+  ],
+  "byte_identical": true,
+  "no_cargo": true,
+  "no_game_launch": true,
+  "changes": "Only append2 input-boundary rows for each of7 declared-linear cases; original14C function bodies and all old trace rows unchanged.",
+  "old_trace_retained": "revision-001-before-input-projection"
+}

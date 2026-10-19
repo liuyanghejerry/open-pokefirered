@@ -1,0 +1,21 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "name": "ClearFuryCutterDestinyBondGrudge",
+      "source": "src/battle_util.c",
+      "start_line": 3041,
+      "end_line": 3046,
+      "sha256": "33ab07244fdfec03ef9e8229ef85dc9144f9c7e7ae33d9751e27011818acc277",
+      "text": "void ClearFuryCutterDestinyBondGrudge(u8 battlerId)\n{\n    gDisableStructs[battlerId].furyCutterCounter = 0;\n    gBattleMons[battlerId].status2 &= ~STATUS2_DESTINY_BOND;\n    gStatuses3[battlerId] &= ~STATUS3_GRUDGE;\n}"
+    },
+    {
+      "name": "HandleAction_UseItem",
+      "source": "src/battle_main.c",
+      "start_line": 4150,
+      "end_line": 4227,
+      "sha256": "dfe723a9738dd96e913722b69ff649591b5efe0ce989f1846489c21dd4de2d79",
+      "text": "static void HandleAction_UseItem(void)\n{\n    gBattlerAttacker = gBattlerTarget = gBattlerByTurnOrder[gCurrentTurnActionNumber];\n    gBattle_BG0_X = 0;\n    gBattle_BG0_Y = 0;\n    ClearFuryCutterDestinyBondGrudge(gBattlerAttacker);\n    gLastUsedItem = gBattleBufferB[gBattlerAttacker][1] | (gBattleBufferB[gBattlerAttacker][2] << 8);\n    if (gLastUsedItem <= ITEM_PREMIER_BALL) // is ball\n    {\n        gBattlescriptCurrInstr = gBattlescriptsForBallThrow[gLastUsedItem];\n    }\n    else if (gLastUsedItem == ITEM_POKE_DOLL || gLastUsedItem == ITEM_FLUFFY_TAIL)\n    {\n        gBattlescriptCurrInstr = gBattlescriptsForRunningByItem[0];\n    }\n    else if (gLastUsedItem == ITEM_POKE_FLUTE)\n    {\n        gBattlescriptCurrInstr = gBattlescriptsForRunningByItem[1];\n    }\n    else if (GetBattlerSide(gBattlerAttacker) == B_SIDE_PLAYER)\n    {\n        gBattlescriptCurrInstr = gBattlescriptsForUsingItem[0];\n    }\n    else\n    {\n        gBattleScripting.battler = gBattlerAttacker;\n        switch (*(gBattleStruct->AI_itemType + (gBattlerAttacker >> 1)))\n        {\n        case AI_ITEM_FULL_RESTORE:\n        case AI_ITEM_HEAL_HP:\n            break;\n        case AI_ITEM_CURE_CONDITION:\n            gBattleCommunication[MULTISTRING_CHOOSER] = 0;\n            if (*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & 1)\n            {\n                if (*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & 0x3E)\n                    gBattleCommunication[MULTISTRING_CHOOSER] = 5;\n            }\n            else\n            {\n                while (!(*(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) & 1))\n                {\n                    *(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) >>= 1;\n                    gBattleCommunication[MULTISTRING_CHOOSER]++;\n                }\n            }\n            break;\n        case AI_ITEM_X_STAT:\n            gBattleCommunication[MULTISTRING_CHOOSER] = 4;\n            if (*(gBattleStruct->AI_itemFlags + (gBattlerAttacker >> 1)) & 0x80)\n            {\n                gBattleCommunication[MULTISTRING_CHOOSER] = 5;\n            }\n            else\n            {\n                PREPARE_STAT_BUFFER(gBattleTextBuff1, STAT_ATK);\n                PREPARE_STRING_BUFFER(gBattleTextBuff2, CHAR_X);\n                while (!((*(gBattleStruct->AI_itemFlags + (gBattlerAttacker >> 1))) & 1))\n                {\n                    *(gBattleStruct->AI_itemFlags + gBattlerAttacker / 2) >>= 1;\n                    ++gBattleTextBuff1[2];\n                }\n                gBattleScripting.animArg1 = gBattleTextBuff1[2] + 14;\n                gBattleScripting.animArg2 = 0;\n            }\n            break;\n        case AI_ITEM_GUARD_SPECS:\n            if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)\n                gBattleCommunication[MULTISTRING_CHOOSER] = 2;\n            else\n                gBattleCommunication[MULTISTRING_CHOOSER] = 0;\n            break;\n        }\n\n        gBattlescriptCurrInstr = gBattlescriptsForUsingItem[*(gBattleStruct->AI_itemType + gBattlerAttacker / 2)];\n    }\n    gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;\n}"
+    }
+  ]
+}

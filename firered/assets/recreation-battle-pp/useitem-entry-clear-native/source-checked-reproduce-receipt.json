@@ -1,0 +1,26 @@
+{
+  "status": "complete_original_useitem_entry_clear_reproduced",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_functions": 2,
+  "source_text_checked": true,
+  "runs": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 192,
+      "trace_sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 192,
+      "trace_sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868"
+    }
+  ],
+  "O0_O2_byte_identical": true,
+  "no_cargo": true,
+  "no_game_launch": true,
+  "scope": "Declared original full UseItem ball-entry and direct Clear command states, not whole Bag/capacity/AI/capture battle VM."
+}

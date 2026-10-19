@@ -1,0 +1,150 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "complete_literal_functions": 14,
+  "records": [
+    {
+      "name": "AnimTask_ThrowBall",
+      "source": "src/battle_anim_special.c",
+      "start_line": 734,
+      "end_line": 748,
+      "sha256": "634b7e72b3f7f365c5ba98760d4362f56b6a599b50f39aa83032efb68582912f",
+      "text": "void AnimTask_ThrowBall(u8 taskId)\n{\n    u8 ballId;\n    u8 spriteId;\n\n    ballId = ItemIdToBallId(gLastUsedItem);\n    spriteId = CreateSprite(&gBallSpriteTemplates[ballId], 32, 80, 29);\n    gSprites[spriteId].data[0] = 34;\n    gSprites[spriteId].data[1] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X);\n    gSprites[spriteId].data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y) - 16;\n    gSprites[spriteId].callback = SpriteCB_ThrowBall_Init;\n    gBattleSpritesDataPtr->animationData->wildMonInvisible = gSprites[gBattlerSpriteIds[gBattleAnimTarget]].invisible;\n    gTasks[taskId].data[0] = spriteId;\n    gTasks[taskId].func = AnimTask_ThrowBall_WaitAnimObjComplete;\n}"
+    },
+    {
+      "name": "AnimTask_ThrowBall_WaitAnimObjComplete",
+      "source": "src/battle_anim_special.c",
+      "start_line": 750,
+      "end_line": 756,
+      "sha256": "bc603d0c42dbc599d4a88993055d0e6823add3dcaac14cb5ea35b674bddb0692",
+      "text": "static void AnimTask_ThrowBall_WaitAnimObjComplete(u8 taskId)\n{\n    u8 spriteId = gTasks[taskId].data[0];\n    \n    if ((u16)gSprites[spriteId].data[0] == 0xFFFF)\n        DestroyAnimVisualTask(taskId);\n}"
+    },
+    {
+      "name": "ItemIdToBallId",
+      "source": "src/battle_anim_special.c",
+      "start_line": 702,
+      "end_line": 732,
+      "sha256": "5fee092c4a5ecc7515723dafe25e2451ee1261ccc55f6dc5475a73ed2f61df8a",
+      "text": "u8 ItemIdToBallId(u16 ballItem)\n{\n    switch (ballItem)\n    {\n    case ITEM_MASTER_BALL:\n        return BALL_MASTER;\n    case ITEM_ULTRA_BALL:\n        return BALL_ULTRA;\n    case ITEM_GREAT_BALL:\n        return BALL_GREAT;\n    case ITEM_SAFARI_BALL:\n        return BALL_SAFARI;\n    case ITEM_NET_BALL:\n        return BALL_NET;\n    case ITEM_DIVE_BALL:\n        return BALL_DIVE;\n    case ITEM_NEST_BALL:\n        return BALL_NEST;\n    case ITEM_REPEAT_BALL:\n        return BALL_REPEAT;\n    case ITEM_TIMER_BALL:\n        return BALL_TIMER;\n    case ITEM_LUXURY_BALL:\n        return BALL_LUXURY;\n    case ITEM_PREMIER_BALL:\n        return BALL_PREMIER;\n    case ITEM_POKE_BALL:\n    default:\n        return BALL_POKE;\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_Init",
+      "source": "src/battle_anim_special.c",
+      "start_line": 810,
+      "end_line": 822,
+      "sha256": "1cd2151ec6e43fe615de45559daa82cb3fcf4230901bf3d46d20f603774f5ed8",
+      "text": "static void SpriteCB_ThrowBall_Init(struct Sprite *sprite)\n{\n    u16 destX = sprite->data[1];\n    u16 destY = sprite->data[2];\n    \n    sprite->sTransl_InitX = sprite->x;\n    sprite->sTransl_DestX = destX;\n    sprite->sTransl_InitY = sprite->y;\n    sprite->sTransl_DestY = destY;\n    sprite->sTransl_ArcAmpl = -40;\n    InitAnimArcTranslation(sprite);\n    sprite->callback = SpriteCB_ThrowBall_ArcFlight;\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_ArcFlight",
+      "source": "src/battle_anim_special.c",
+      "start_line": 824,
+      "end_line": 863,
+      "sha256": "bcb2592d4839a6ed3f1be84924f262f332cd74b0e75895e75c9e433785a6eaed",
+      "text": "static void SpriteCB_ThrowBall_ArcFlight(struct Sprite *sprite)\n{\n    int i;\n    u8 ballId;\n\n    if (TranslateAnimHorizontalArc(sprite))\n    {\n        if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_TRAINER_BLOCK)\n        {\n            sprite->callback = TrainerBallBlock;\n        }\n        else if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_GHOST_DODGE)\n        {\n            sprite->callback = GhostBallDodge;\n        }\n        else\n        {\n            StartSpriteAnim(sprite, 1);\n            sprite->x += sprite->x2;\n            sprite->y += sprite->y2;\n            sprite->x2 = 0;\n            sprite->y2 = 0;\n\n            for (i = 0; i < 8; i++)\n                sprite->data[i] = 0;\n\n            sprite->data[5] = 0;\n            sprite->callback = SpriteCB_ThrowBall_TenFrameDelay;\n\n            ballId = ItemIdToBallId(gLastUsedItem);\n            switch (ballId)\n            {\n            case 0 ... POKEBALL_COUNT - 1:\n                AnimateBallOpenParticles(sprite->x, sprite->y - 5, 1, 28, ballId);\n                LaunchBallFadeMonTask(0, gBattleAnimTarget, 14, ballId);\n                break;\n            }\n        }\n    }\n}"
+    },
+    {
+      "name": "TrainerBallBlock",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1356,
+      "end_line": 1367,
+      "sha256": "45dc16778bf24a6044c4f88f33cd7d95fb3b93c4c16e9f2b9d45086089a3b487",
+      "text": "static void TrainerBallBlock(struct Sprite *sprite)\n{\n    int i;\n\n    sprite->x += sprite->x2;\n    sprite->y += sprite->y2;\n    sprite->x2 = sprite->y2 = 0;\n    for (i = 0; i < 6; i++)\n        sprite->data[i] = 0;\n\n    sprite->callback = TrainerBallBlock2;\n}"
+    },
+    {
+      "name": "TrainerBallBlock2",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1369,
+      "end_line": 1386,
+      "sha256": "c5ec80ecc7c65c78a15218b34e02f76e9629b1b59091685fe76dd3cb4fcb2fb8",
+      "text": "static void TrainerBallBlock2(struct Sprite *sprite)\n{\n    s16 var0 = sprite->data[0] + 0x800;\n    s16 var1 = sprite->data[1] + 0x680;\n    \n    sprite->x2 -= var1 >> 8;\n    sprite->y2 += var0 >> 8;\n    sprite->data[0] = (sprite->data[0] + 0x800) & 0xFF;\n    sprite->data[1] = (sprite->data[1] + 0x680) & 0xFF;\n    if (sprite->y + sprite->y2 > 160\n     || sprite->x + sprite->x2 < -8)\n    {\n        sprite->data[0] = 0;\n        sprite->callback = BattleAnimObj_SignalEnd;\n        gDoingBattleAnim = FALSE;\n        UpdateOamPriorityInAllHealthboxes(1);\n    }\n}"
+    },
+    {
+      "name": "BattleAnimObj_SignalEnd",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1253,
+      "end_line": 1264,
+      "sha256": "43bfa56517747974fd3873ff787f2ec09d25292d780efa079949d5401d2701cc",
+      "text": "static void BattleAnimObj_SignalEnd(struct Sprite *sprite)\n{\n    if (sprite->data[0] == 0)\n    {\n        sprite->data[0] = -1;\n    }\n    else\n    {\n        FreeSpriteOamMatrix(sprite);\n        DestroySprite(sprite);\n    }\n}"
+    },
+    {
+      "name": "InitAnimArcTranslation",
+      "source": "src/battle_anim_mons.c",
+      "start_line": 757,
+      "end_line": 764,
+      "sha256": "41470579944a97955261d1238111b3c2d74b98393d8a94c614d7f610440a1b27",
+      "text": "void InitAnimArcTranslation(struct Sprite *sprite)\n{\n    sprite->sTransl_InitX = sprite->x;\n    sprite->sTransl_InitY = sprite->y;\n    InitAnimLinearTranslation(sprite);\n    sprite->data[6] = 0x8000 / sprite->sTransl_Speed;\n    sprite->data[7] = 0;\n}"
+    },
+    {
+      "name": "TranslateAnimHorizontalArc",
+      "source": "src/battle_anim_mons.c",
+      "start_line": 766,
+      "end_line": 773,
+      "sha256": "96399d56bd321aabf87c5b5ba2b6fafac68399dbed106869ed7fe4c9e40a5ad3",
+      "text": "bool8 TranslateAnimHorizontalArc(struct Sprite *sprite)\n{\n    if (AnimTranslateLinear(sprite))\n        return TRUE;\n    sprite->data[7] += sprite->data[6];\n    sprite->y2 += Sin((u8)(sprite->data[7] >> 8), sprite->sTransl_ArcAmpl);\n    return FALSE;\n}"
+    },
+    {
+      "name": "InitAnimLinearTranslation",
+      "source": "src/battle_anim_mons.c",
+      "start_line": 988,
+      "end_line": 1014,
+      "sha256": "1efe6ae4c25bb4b422f0abadc90532bad9f2c374c40c9fe33f58392664b68f40",
+      "text": "void InitAnimLinearTranslation(struct Sprite *sprite)\n{\n    s32 x = sprite->sTransl_DestX - sprite->sTransl_InitX;\n    s32 y = sprite->sTransl_DestY - sprite->sTransl_InitY;\n    bool8 movingLeft = x < 0;\n    bool8 movingUp = y < 0;\n    u16 xDelta = abs(x) << 8;\n    u16 yDelta = abs(y) << 8;\n\n    xDelta = xDelta / sprite->sTransl_Speed;\n    yDelta = yDelta / sprite->sTransl_Speed;\n\n    if (movingLeft)\n        xDelta |= 1;\n    else\n        xDelta &= ~1;\n\n    if (movingUp)\n        yDelta |= 1;\n    else\n        yDelta &= ~1;\n\n    sprite->data[1] = xDelta;\n    sprite->data[2] = yDelta;\n    sprite->data[4] = 0;\n    sprite->data[3] = 0;\n}"
+    },
+    {
+      "name": "AnimTranslateLinear",
+      "source": "src/battle_anim_mons.c",
+      "start_line": 1034,
+      "end_line": 1059,
+      "sha256": "f8d5a11536a47aedf9c53f94164a7033fe95cd3141b7087e6016619fa78db282",
+      "text": "bool8 AnimTranslateLinear(struct Sprite *sprite)\n{\n    u16 v1, v2, x, y;\n\n    if (!sprite->data[0])\n        return TRUE;\n    v1 = sprite->data[1];\n    v2 = sprite->data[2];\n    x = sprite->data[3];\n    y = sprite->data[4];\n    x += v1;\n    y += v2;\n    if (v1 & 1)\n        sprite->x2 = -(x >> 8);\n    else\n        sprite->x2 = x >> 8;\n\n    if (v2 & 1)\n        sprite->y2 = -(y >> 8);\n    else\n        sprite->y2 = y >> 8;\n    sprite->data[3] = x;\n    sprite->data[4] = y;\n    --sprite->data[0];\n    return FALSE;\n}"
+    },
+    {
+      "name": "Sin",
+      "source": "src/trig.c",
+      "start_line": 514,
+      "end_line": 517,
+      "sha256": "fb98f14cb85ecea4fd9d6e3ada5192834fbfb8f5864c3c6cca2792b561d1f853",
+      "text": "s16 Sin(s16 index, s16 amplitude)\n{\n    return (amplitude * gSineTable[index]) >> 8;\n}"
+    },
+    {
+      "name": "DestroyAnimVisualTask",
+      "source": "src/battle_anim.c",
+      "start_line": 257,
+      "end_line": 261,
+      "sha256": "2ef9d3ae042aa1449fa2cdf48d272975f43b391aa350f50f4e8ddbc45867ebe0",
+      "text": "void DestroyAnimVisualTask(u8 taskId)\n{\n    DestroyTask(taskId);\n    gAnimVisualTaskCount--;\n}"
+    },
+    {
+      "name": "gSineTable",
+      "source": "src/trig.c",
+      "start_line": 4,
+      "end_line": 326,
+      "sha256": "39f6d01be96491bb5713dcc2a658d3911af518aa65a9578f90f1dc091031e18a",
+      "text": "const s16 gSineTable[] =\n{\n    Q_8_8(0),           // sin(0*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(1*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(2*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(3*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(4*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(5*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(6*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(7*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(8*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(9*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(10*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(11*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(12*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(13*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(14*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(15*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(16*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(17*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(18*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(19*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(20*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(21*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(22*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(23*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(24*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(25*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(26*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(27*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(28*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(29*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(30*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(31*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(32*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(33*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(34*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(35*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(36*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(37*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(38*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(39*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(40*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(41*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(42*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(43*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(44*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(45*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(46*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(47*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(48*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(49*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(50*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(51*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(52*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(53*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(54*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(55*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(56*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(57*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(58*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(59*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(60*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(61*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(62*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(63*(\u03c0/128))\n    Q_8_8(1),           // sin(64*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(65*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(66*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(67*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(68*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(69*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(70*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(71*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(72*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(73*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(74*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(75*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(76*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(77*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(78*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(79*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(80*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(81*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(82*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(83*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(84*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(85*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(86*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(87*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(88*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(89*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(90*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(91*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(92*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(93*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(94*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(95*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(96*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(97*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(98*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(99*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(100*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(101*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(102*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(103*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(104*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(105*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(106*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(107*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(108*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(109*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(110*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(111*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(112*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(113*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(114*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(115*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(116*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(117*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(118*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(119*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(120*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(121*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(122*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(123*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(124*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(125*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(126*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(127*(\u03c0/128))\n    Q_8_8(0),           // sin(128*(\u03c0/128))\n    Q_8_8(-0.0234375),  // sin(129*(\u03c0/128))\n    Q_8_8(-0.046875),   // sin(130*(\u03c0/128))\n    Q_8_8(-0.0703125),  // sin(131*(\u03c0/128))\n    Q_8_8(-0.09765625), // sin(132*(\u03c0/128))\n    Q_8_8(-0.12109375), // sin(133*(\u03c0/128))\n    Q_8_8(-0.14453125), // sin(134*(\u03c0/128))\n    Q_8_8(-0.16796875), // sin(135*(\u03c0/128))\n    Q_8_8(-0.19140625), // sin(136*(\u03c0/128))\n    Q_8_8(-0.21875),    // sin(137*(\u03c0/128))\n    Q_8_8(-0.2421875),  // sin(138*(\u03c0/128))\n    Q_8_8(-0.265625),   // sin(139*(\u03c0/128))\n    Q_8_8(-0.2890625),  // sin(140*(\u03c0/128))\n    Q_8_8(-0.3125),     // sin(141*(\u03c0/128))\n    Q_8_8(-0.3359375),  // sin(142*(\u03c0/128))\n    Q_8_8(-0.359375),   // sin(143*(\u03c0/128))\n    Q_8_8(-0.37890625), // sin(144*(\u03c0/128))\n    Q_8_8(-0.40234375), // sin(145*(\u03c0/128))\n    Q_8_8(-0.42578125), // sin(146*(\u03c0/128))\n    Q_8_8(-0.44921875), // sin(147*(\u03c0/128))\n    Q_8_8(-0.46875),    // sin(148*(\u03c0/128))\n    Q_8_8(-0.4921875),  // sin(149*(\u03c0/128))\n    Q_8_8(-0.51171875), // sin(150*(\u03c0/128))\n    Q_8_8(-0.53125),    // sin(151*(\u03c0/128))\n    Q_8_8(-0.5546875),  // sin(152*(\u03c0/128))\n    Q_8_8(-0.57421875), // sin(153*(\u03c0/128))\n    Q_8_8(-0.59375),    // sin(154*(\u03c0/128))\n    Q_8_8(-0.61328125), // sin(155*(\u03c0/128))\n    Q_8_8(-0.6328125),  // sin(156*(\u03c0/128))\n    Q_8_8(-0.65234375), // sin(157*(\u03c0/128))\n    Q_8_8(-0.66796875), // sin(158*(\u03c0/128))\n    Q_8_8(-0.6875),     // sin(159*(\u03c0/128))\n    Q_8_8(-0.70703125), // sin(160*(\u03c0/128))\n    Q_8_8(-0.72265625), // sin(161*(\u03c0/128))\n    Q_8_8(-0.73828125), // sin(162*(\u03c0/128))\n    Q_8_8(-0.75390625), // sin(163*(\u03c0/128))\n    Q_8_8(-0.76953125), // sin(164*(\u03c0/128))\n    Q_8_8(-0.78515625), // sin(165*(\u03c0/128))\n    Q_8_8(-0.80078125), // sin(166*(\u03c0/128))\n    Q_8_8(-0.81640625), // sin(167*(\u03c0/128))\n    Q_8_8(-0.828125),   // sin(168*(\u03c0/128))\n    Q_8_8(-0.84375),    // sin(169*(\u03c0/128))\n    Q_8_8(-0.85546875), // sin(170*(\u03c0/128))\n    Q_8_8(-0.8671875),  // sin(171*(\u03c0/128))\n    Q_8_8(-0.87890625), // sin(172*(\u03c0/128))\n    Q_8_8(-0.890625),   // sin(173*(\u03c0/128))\n    Q_8_8(-0.90234375), // sin(174*(\u03c0/128))\n    Q_8_8(-0.9140625),  // sin(175*(\u03c0/128))\n    Q_8_8(-0.921875),   // sin(176*(\u03c0/128))\n    Q_8_8(-0.9296875),  // sin(177*(\u03c0/128))\n    Q_8_8(-0.94140625), // sin(178*(\u03c0/128))\n    Q_8_8(-0.94921875), // sin(179*(\u03c0/128))\n    Q_8_8(-0.953125),   // sin(180*(\u03c0/128))\n    Q_8_8(-0.9609375),  // sin(181*(\u03c0/128))\n    Q_8_8(-0.96875),    // sin(182*(\u03c0/128))\n    Q_8_8(-0.97265625), // sin(183*(\u03c0/128))\n    Q_8_8(-0.98046875), // sin(184*(\u03c0/128))\n    Q_8_8(-0.984375),   // sin(185*(\u03c0/128))\n    Q_8_8(-0.98828125), // sin(186*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(187*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(188*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(189*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(190*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(191*(\u03c0/128))\n    Q_8_8(-1),          // sin(192*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(193*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(194*(\u03c0/128))\n    Q_8_8(-0.99609375), // sin(195*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(196*(\u03c0/128))\n    Q_8_8(-0.9921875),  // sin(197*(\u03c0/128))\n    Q_8_8(-0.98828125), // sin(198*(\u03c0/128))\n    Q_8_8(-0.984375),   // sin(199*(\u03c0/128))\n    Q_8_8(-0.98046875), // sin(200*(\u03c0/128))\n    Q_8_8(-0.97265625), // sin(201*(\u03c0/128))\n    Q_8_8(-0.96875),    // sin(202*(\u03c0/128))\n    Q_8_8(-0.9609375),  // sin(203*(\u03c0/128))\n    Q_8_8(-0.953125),   // sin(204*(\u03c0/128))\n    Q_8_8(-0.94921875), // sin(205*(\u03c0/128))\n    Q_8_8(-0.94140625), // sin(206*(\u03c0/128))\n    Q_8_8(-0.9296875),  // sin(207*(\u03c0/128))\n    Q_8_8(-0.921875),   // sin(208*(\u03c0/128))\n    Q_8_8(-0.9140625),  // sin(209*(\u03c0/128))\n    Q_8_8(-0.90234375), // sin(210*(\u03c0/128))\n    Q_8_8(-0.890625),   // sin(211*(\u03c0/128))\n    Q_8_8(-0.87890625), // sin(212*(\u03c0/128))\n    Q_8_8(-0.8671875),  // sin(213*(\u03c0/128))\n    Q_8_8(-0.85546875), // sin(214*(\u03c0/128))\n    Q_8_8(-0.84375),    // sin(215*(\u03c0/128))\n    Q_8_8(-0.828125),   // sin(216*(\u03c0/128))\n    Q_8_8(-0.81640625), // sin(217*(\u03c0/128))\n    Q_8_8(-0.80078125), // sin(218*(\u03c0/128))\n    Q_8_8(-0.78515625), // sin(219*(\u03c0/128))\n    Q_8_8(-0.76953125), // sin(220*(\u03c0/128))\n    Q_8_8(-0.75390625), // sin(221*(\u03c0/128))\n    Q_8_8(-0.73828125), // sin(222*(\u03c0/128))\n    Q_8_8(-0.72265625), // sin(223*(\u03c0/128))\n    Q_8_8(-0.70703125), // sin(224*(\u03c0/128))\n    Q_8_8(-0.6875),     // sin(225*(\u03c0/128))\n    Q_8_8(-0.66796875), // sin(226*(\u03c0/128))\n    Q_8_8(-0.65234375), // sin(227*(\u03c0/128))\n    Q_8_8(-0.6328125),  // sin(228*(\u03c0/128))\n    Q_8_8(-0.61328125), // sin(229*(\u03c0/128))\n    Q_8_8(-0.59375),    // sin(230*(\u03c0/128))\n    Q_8_8(-0.57421875), // sin(231*(\u03c0/128))\n    Q_8_8(-0.5546875),  // sin(232*(\u03c0/128))\n    Q_8_8(-0.53125),    // sin(233*(\u03c0/128))\n    Q_8_8(-0.51171875), // sin(234*(\u03c0/128))\n    Q_8_8(-0.4921875),  // sin(235*(\u03c0/128))\n    Q_8_8(-0.46875),    // sin(236*(\u03c0/128))\n    Q_8_8(-0.44921875), // sin(237*(\u03c0/128))\n    Q_8_8(-0.42578125), // sin(238*(\u03c0/128))\n    Q_8_8(-0.40234375), // sin(239*(\u03c0/128))\n    Q_8_8(-0.37890625), // sin(240*(\u03c0/128))\n    Q_8_8(-0.359375),   // sin(241*(\u03c0/128))\n    Q_8_8(-0.3359375),  // sin(242*(\u03c0/128))\n    Q_8_8(-0.3125),     // sin(243*(\u03c0/128))\n    Q_8_8(-0.2890625),  // sin(244*(\u03c0/128))\n    Q_8_8(-0.265625),   // sin(245*(\u03c0/128))\n    Q_8_8(-0.2421875),  // sin(246*(\u03c0/128))\n    Q_8_8(-0.21875),    // sin(247*(\u03c0/128))\n    Q_8_8(-0.19140625), // sin(248*(\u03c0/128))\n    Q_8_8(-0.16796875), // sin(249*(\u03c0/128))\n    Q_8_8(-0.14453125), // sin(250*(\u03c0/128))\n    Q_8_8(-0.12109375), // sin(251*(\u03c0/128))\n    Q_8_8(-0.09765625), // sin(252*(\u03c0/128))\n    Q_8_8(-0.0703125),  // sin(253*(\u03c0/128))\n    Q_8_8(-0.046875),   // sin(254*(\u03c0/128))\n    Q_8_8(-0.0234375),  // sin(255*(\u03c0/128))\n    Q_8_8(0),           // sin(256*(\u03c0/128))\n    Q_8_8(0.0234375),   // sin(257*(\u03c0/128))\n    Q_8_8(0.046875),    // sin(258*(\u03c0/128))\n    Q_8_8(0.0703125),   // sin(259*(\u03c0/128))\n    Q_8_8(0.09765625),  // sin(260*(\u03c0/128))\n    Q_8_8(0.12109375),  // sin(261*(\u03c0/128))\n    Q_8_8(0.14453125),  // sin(262*(\u03c0/128))\n    Q_8_8(0.16796875),  // sin(263*(\u03c0/128))\n    Q_8_8(0.19140625),  // sin(264*(\u03c0/128))\n    Q_8_8(0.21875),     // sin(265*(\u03c0/128))\n    Q_8_8(0.2421875),   // sin(266*(\u03c0/128))\n    Q_8_8(0.265625),    // sin(267*(\u03c0/128))\n    Q_8_8(0.2890625),   // sin(268*(\u03c0/128))\n    Q_8_8(0.3125),      // sin(269*(\u03c0/128))\n    Q_8_8(0.3359375),   // sin(270*(\u03c0/128))\n    Q_8_8(0.359375),    // sin(271*(\u03c0/128))\n    Q_8_8(0.37890625),  // sin(272*(\u03c0/128))\n    Q_8_8(0.40234375),  // sin(273*(\u03c0/128))\n    Q_8_8(0.42578125),  // sin(274*(\u03c0/128))\n    Q_8_8(0.44921875),  // sin(275*(\u03c0/128))\n    Q_8_8(0.46875),     // sin(276*(\u03c0/128))\n    Q_8_8(0.4921875),   // sin(277*(\u03c0/128))\n    Q_8_8(0.51171875),  // sin(278*(\u03c0/128))\n    Q_8_8(0.53125),     // sin(279*(\u03c0/128))\n    Q_8_8(0.5546875),   // sin(280*(\u03c0/128))\n    Q_8_8(0.57421875),  // sin(281*(\u03c0/128))\n    Q_8_8(0.59375),     // sin(282*(\u03c0/128))\n    Q_8_8(0.61328125),  // sin(283*(\u03c0/128))\n    Q_8_8(0.6328125),   // sin(284*(\u03c0/128))\n    Q_8_8(0.65234375),  // sin(285*(\u03c0/128))\n    Q_8_8(0.66796875),  // sin(286*(\u03c0/128))\n    Q_8_8(0.6875),      // sin(287*(\u03c0/128))\n    Q_8_8(0.70703125),  // sin(288*(\u03c0/128))\n    Q_8_8(0.72265625),  // sin(289*(\u03c0/128))\n    Q_8_8(0.73828125),  // sin(290*(\u03c0/128))\n    Q_8_8(0.75390625),  // sin(291*(\u03c0/128))\n    Q_8_8(0.76953125),  // sin(292*(\u03c0/128))\n    Q_8_8(0.78515625),  // sin(293*(\u03c0/128))\n    Q_8_8(0.80078125),  // sin(294*(\u03c0/128))\n    Q_8_8(0.81640625),  // sin(295*(\u03c0/128))\n    Q_8_8(0.828125),    // sin(296*(\u03c0/128))\n    Q_8_8(0.84375),     // sin(297*(\u03c0/128))\n    Q_8_8(0.85546875),  // sin(298*(\u03c0/128))\n    Q_8_8(0.8671875),   // sin(299*(\u03c0/128))\n    Q_8_8(0.87890625),  // sin(300*(\u03c0/128))\n    Q_8_8(0.890625),    // sin(301*(\u03c0/128))\n    Q_8_8(0.90234375),  // sin(302*(\u03c0/128))\n    Q_8_8(0.9140625),   // sin(303*(\u03c0/128))\n    Q_8_8(0.921875),    // sin(304*(\u03c0/128))\n    Q_8_8(0.9296875),   // sin(305*(\u03c0/128))\n    Q_8_8(0.94140625),  // sin(306*(\u03c0/128))\n    Q_8_8(0.94921875),  // sin(307*(\u03c0/128))\n    Q_8_8(0.953125),    // sin(308*(\u03c0/128))\n    Q_8_8(0.9609375),   // sin(309*(\u03c0/128))\n    Q_8_8(0.96875),     // sin(310*(\u03c0/128))\n    Q_8_8(0.97265625),  // sin(311*(\u03c0/128))\n    Q_8_8(0.98046875),  // sin(312*(\u03c0/128))\n    Q_8_8(0.984375),    // sin(313*(\u03c0/128))\n    Q_8_8(0.98828125),  // sin(314*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(315*(\u03c0/128))\n    Q_8_8(0.9921875),   // sin(316*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(317*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(318*(\u03c0/128))\n    Q_8_8(0.99609375),  // sin(319*(\u03c0/128))\n};"
+    },
+    {
+      "name": "BALL_POKE",
+      "source": "include/pokeball.h",
+      "start_line": 6,
+      "end_line": 21,
+      "sha256": "641060c2cb0bd1eb8b2baea46c849fd468211a0333b383968edbf6dc6cd4788c",
+      "text": "enum\n{\n    BALL_POKE,\n    BALL_GREAT,\n    BALL_SAFARI,\n    BALL_ULTRA,\n    BALL_MASTER,\n    BALL_NET,\n    BALL_DIVE,\n    BALL_NEST,\n    BALL_REPEAT,\n    BALL_TIMER,\n    BALL_LUXURY,\n    BALL_PREMIER,\n    POKEBALL_COUNT\n};"
+    },
+    {
+      "name": "BALL_NO_SHAKES",
+      "source": "include/battle_controllers.h",
+      "start_line": 84,
+      "end_line": 92,
+      "sha256": "05331a2d7a789ca12a218327b4926a0cbb0a08521c6f21fac6959de56f9041a8",
+      "text": "enum {\n    BALL_NO_SHAKES,\n    BALL_1_SHAKE,\n    BALL_2_SHAKES,\n    BALL_3_SHAKES_FAIL,\n    BALL_3_SHAKES_SUCCESS,\n    BALL_TRAINER_BLOCK,\n    BALL_GHOST_DODGE,\n};"
+    },
+    {
+      "name": "BATTLER_COORD_X",
+      "source": "include/battle_anim.h",
+      "start_line": 20,
+      "end_line": 27,
+      "sha256": "2b5c863dda15cbdf023dc8f5ef48381c1dbc327a861f31a56751eed429600701",
+      "text": "enum\n{\n    BATTLER_COORD_X,\n    BATTLER_COORD_Y,\n    BATTLER_COORD_X_2,\n    BATTLER_COORD_Y_PIC_OFFSET,\n    BATTLER_COORD_Y_PIC_OFFSET_DEFAULT,\n};"
+    }
+  ]
+}
