@@ -1,0 +1,14 @@
+void AnimTask_ThrowBall(u8 taskId);
+static void AnimTask_ThrowBall_WaitAnimObjComplete(u8 taskId);
+u8 ItemIdToBallId(u16 ballItem);
+static void SpriteCB_ThrowBall_Init(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_ArcFlight(struct Sprite *sprite);
+static void TrainerBallBlock(struct Sprite *sprite);
+static void TrainerBallBlock2(struct Sprite *sprite);
+static void BattleAnimObj_SignalEnd(struct Sprite *sprite);
+void InitAnimArcTranslation(struct Sprite *sprite);
+bool8 TranslateAnimHorizontalArc(struct Sprite *sprite);
+void InitAnimLinearTranslation(struct Sprite *sprite);
+bool8 AnimTranslateLinear(struct Sprite *sprite);
+s16 Sin(s16 index, s16 amplitude);
+void DestroyAnimVisualTask(u8 taskId);

@@ -1,0 +1,401 @@
+{
+  "status": "accepted_scoped_trainer_ball_and_capture_admission",
+  "date": "2026-10-19",
+  "base_commit": "b675ef84a135e21a7fbccad4a7a9ba43bea12a87",
+  "full_recreation_goal_complete": false,
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019",
+  "original_reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "behavior": [
+    "Selected trainer ball consumes one physical ball, prints native257, runs Special_BallThrow case5, prints259/260 with three independent64-callback waits, then Item FinishAction and the frozen opponent action.",
+    "Admitted actor clears Fury Cutter count, Destiny Bond and Grudge after freezing choices and before257; cancellation and capacity rejection do not run the entry.",
+    "Full party and all PC cells reject ordinary/Safari ball selection without consuming a ball or action; trainer/ghost checks follow capacity.",
+    "Master Ball trainer block does not execute capture odds; ghost-before-trainer order preserved.",
+    "Graphics Free task and Special VM return are separate events; early Doing=false ACK allows the real VM cleanup tail."
+  ],
+  "compiled_source": {
+    "files": 30981,
+    "manifest_sha256": "b73fa780733fbef479bdea4b62d335603aa20b238b53bcd1c1c9dc37d9d997b6",
+    "unchanged_before_documentation": {
+      "path": "trainer-ball-block-runtime-001/root-source-before-documentation-receipt.json",
+      "sha256": "85e155d7c670dce4d80699ef0ca877bbce659e5cbe5d4b279f258b45502e8f80"
+    }
+  },
+  "builds": {
+    "candidate": {
+      "receipt": {
+        "path": "healing-controller-runtime/trainer-ball-candidate-006/build-receipt.json",
+        "sha256": "013257632de71a7ef5aab8783ec2287625c4aaaf921478b3512d2b004439ceff"
+      },
+      "exit_code": 0,
+      "binary_sha256": "7b162193eb51e70481dfffdf02b46605d74c66e001f06bcae50506d3e8fdf763"
+    },
+    "native": {
+      "receipt": {
+        "path": "healing-controller-runtime/trainer-ball-native-006/build-receipt.json",
+        "sha256": "1d6970ed32157fa6d18c838b0cdd4a61a346abc8d9b34468275ccff11dd4f64d"
+      },
+      "exit_code": 0,
+      "binary_sha256": "7bfa874f5e6b373e9b371edc159c1dd9dad2fd5921fa0214a0d64aa7b93ea1fe"
+    },
+    "default": {
+      "receipt": {
+        "path": "healing-controller-runtime/trainer-ball-default-006/build-receipt.json",
+        "sha256": "f6ff9b87f6d119494b3c4cc0660fd1ddc46746216d73107cc664fdd501439a77"
+      },
+      "exit_code": 0,
+      "binary_sha256": "6276225d667d49eac0803cdc256e2a028d6e036bc6c206ddc7188b4aac08649f"
+    },
+    "web": {
+      "receipt": {
+        "path": "healing-controller-runtime/trainer-ball-web-006/build-receipt.json",
+        "sha256": "6d9922cc4b7cd641be107adf0ae4ce239f63c178995e955eef6f8618a1676717"
+      },
+      "exit_code": 0,
+      "binary_sha256": null,
+      "artifacts": {
+        "index.html": {
+          "sha256": "92e6b8abfaf29018ee462a8b3a26cfbb077e1e2f30e4d9406233817bdd9d0e3e",
+          "bytes": 8995
+        },
+        "firered_web.js": {
+          "sha256": "b507a3ef5caa46e9132e82db4daf6147355ea2e2d592475110ff534f6439e981",
+          "bytes": 144889
+        },
+        "firered_web_bg.wasm": {
+          "sha256": "5ba8ffd1ef7b33f21f3681c524ba66d2b971910c469b5344f36a2e152f623979",
+          "bytes": 159592850
+        },
+        "firered_web_bg.wasm.gz": {
+          "sha256": "6fdf3ba5e14f6b2e524ee7ad4050f2ed84a349118bfcea67586df5dd62d6aab5",
+          "bytes": 67274514
+        },
+        "navigation-pointer.js": {
+          "sha256": "3f14c5871a950025124316a43e97c3634efff4d478a0ec0d25c53d7a80376aad",
+          "bytes": 2703
+        },
+        "game-audio.js": {
+          "sha256": "3a7aba3cd63511166977898c4ffeeda4972a1a664c8f2cea2af4fd73638d1b29",
+          "bytes": 3806
+        }
+      }
+    }
+  },
+  "tests": {
+    "new_module_tests": 14,
+    "related_double_regressions": 20,
+    "full_passed": 4178,
+    "full_failed": 0,
+    "full_ignored": 11,
+    "unchanged_pc_exhaustive_filtered": 2,
+    "receipts": [
+      {
+        "receipt": {
+          "path": "healing-controller-runtime/trainer-ball-candidate-006/test-00-receipt.json",
+          "sha256": "fb02337dcb68510dcfdfb51f88cb84ea0fb2e9c0d29abfdd25958722e3dbd293"
+        },
+        "selection": "trainer_ball",
+        "summaries": [
+          "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 4181 filtered out; finished in 0.19s"
+        ]
+      },
+      {
+        "receipt": {
+          "path": "healing-controller-runtime/trainer-ball-candidate-006/test-01-receipt.json",
+          "sha256": "94cd42ebe7840ccb5e8b66f51ffd9ff922fb48be69f1f25221c219268178237a"
+        },
+        "selection": "game::capture_admission_tests::",
+        "summaries": [
+          "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4187 filtered out; finished in 0.86s"
+        ]
+      },
+      {
+        "receipt": {
+          "path": "healing-controller-runtime/trainer-ball-candidate-006/test-02-receipt.json",
+          "sha256": "6686e86978d1e9ad45f1ac29d202c6669e9953c76212b051083b761b1f89607c"
+        },
+        "selection": "double_battle::tests545::",
+        "summaries": [
+          "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 4181 filtered out; finished in 0.17s"
+        ]
+      },
+      {
+        "receipt": {
+          "path": "healing-controller-runtime/trainer-ball-candidate-006/test-03-receipt.json",
+          "sha256": "690fc8b0b5463e3568004613afc59fe0c891cfdaf2046a709df74ccbcc16c355"
+        },
+        "selection": "double_battle::tests_double_medicine_confusion::",
+        "summaries": [
+          "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 4181 filtered out; finished in 0.48s"
+        ]
+      },
+      {
+        "receipt": {
+          "path": "healing-controller-runtime/trainer-ball-candidate-006/test-04-receipt.json",
+          "sha256": "f022f43cb44e79fcca57a0afbe6dc25fb869c77eba7801f084173dfe5e6f03f4"
+        },
+        "selection": "FULL",
+        "summaries": [
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4190 filtered out; finished in 0.44s",
+          "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4190 filtered out; finished in 0.00s",
+          "test result: ok. 4178 passed; 0 failed; 11 ignored; 0 measured; 2 filtered out; finished in 238.71s"
+        ]
+      }
+    ]
+  },
+  "original_c_evidence": {
+    "motion_fixture": "firered/assets/recreation-battle-pp/trainer-ball-motion-native",
+    "motion": {
+      "complete_functions": 14,
+      "cases": 19,
+      "rows": 1483,
+      "trace_sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "root_reproduction": {
+        "path": "trainer-ball-block-runtime-001/root-motion-reproduction-001.json",
+        "sha256": "d2b0336426e8e3bffc4c95fa407777152910c502f1881deda5e76ac5db493e8b"
+      }
+    },
+    "useitem_fixture": "firered/assets/recreation-battle-pp/useitem-entry-clear-native",
+    "useitem": {
+      "complete_functions": 2,
+      "declared_rows": 192,
+      "single_actor_zero_entry_rows_consumed_by_actual_bag_test": 40,
+      "trace_sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+      "root_reproduction": {
+        "path": "trainer-ball-block-runtime-001/root-useitem-entry-reproduction-001.json",
+        "sha256": "b295ed9241536a75446ceebca7cb175b3c96c7f5cfeeeaa8f3ac1e1a684d6192"
+      }
+    },
+    "single_runtime_motion": {
+      "literal_functions": 14,
+      "rows": 115,
+      "actual_sprite_states_per_run": 58,
+      "trace_sha256": "f53ca4a2e0bc0a8d7faaf70991dcd110abcaf5c87f55b0c37e096d31078ae41c"
+    },
+    "source_scope": "Declared command/sprite/task boundaries with bounded host types/leaves; not full raw GBA structs, VM, OAM, GPU, audio output or retail clock."
+  },
+  "independent_ball_checker": {
+    "revision": 5,
+    "sha256": "2692b0f27cd60d6169b020a4aab10f40dcd64d15081a42fd688959a90d5bf05a",
+    "root_reproduction": {
+      "path": "trainer-ball-block-runtime-001/root-independent-checker-reproduction-005/receipt.json",
+      "sha256": "492310c400d004afd39e565ed07bc9979fde19e0910a00ddb532ba481ed81bcb"
+    },
+    "synthetic_positive": 6,
+    "synthetic_negative": 40,
+    "source_based_schema_and_cleanup_corrections": [
+      "Web uses the actual publication envelope and before_capture{frame,game}; Game has no play_frames. Native uses actual Game.play_frames. No field or callback is synthesized.",
+      "Original FreeBallGfx task may run before sprite destruction and VM end. Final VM-return gate requires movie=false, real battle.anim=null, sprite destroyed and exactly one load/free."
+    ],
+    "synthetic_calibration_is_not_runtime_proof": true
+  },
+  "actual_runs": {
+    "web": {
+      "report": {
+        "path": "trainer-ball-block-runtime-001/web-001/report.json",
+        "sha256": "60352f7aa5fddecce8ed0b6f9436663dc48ff088a8a9af277ea374dedaf4b173"
+      },
+      "raw": {
+        "path": "trainer-ball-block-runtime-001/web-001/observations.jsonl",
+        "sha256": "b8791e59803b5e6e6cd2d6b102573955e73e269fa815c7b01e1bca06bcf0e054"
+      },
+      "local_ball_audit": {
+        "path": "trainer-ball-block-runtime-001/independent-web-001-review-005.json",
+        "sha256": "53f490c57e3b40eb536397ffab1dedfb95277d6151aa087307fff1971c0127dd"
+      },
+      "global_af_save_audit": {
+        "path": "trainer-ball-block-runtime-001/independent-web-af-save-review-001/actual-web-001-af-save.json",
+        "sha256": "75bf836cefea1364d10298fff5950c31495f1b24bf812eba53ab94fe169cefc3"
+      },
+      "local_observed": {
+        "owner_start": 1151,
+        "owner_finish": 1683,
+        "Item_AF": 1685,
+        "enemy_AF": 2127,
+        "waits": {
+          "WaitUsed": 64,
+          "WaitBlocked": 64,
+          "WaitThief": 64
+        },
+        "native_strings": [
+          257,
+          259,
+          260
+        ],
+        "printer_acks": {
+          "257": 1244,
+          "259": 1485,
+          "260": 1619
+        },
+        "Special_start": 1245,
+        "doing_false": 1302,
+        "controller_ACK": 1303,
+        "gfx_free_event_frame": 1303,
+        "Special_return_frame": 1306,
+        "literal_motion_states": 58
+      },
+      "selected_af_count": 6,
+      "new_save_sha256": "56bc7c4f82ab23a496b529222f6d8f0e6ecbefd5c25c87cea0e811a46b2c7340",
+      "saved_player_hp": 52,
+      "saved_player_physical_pp": [
+        29,
+        29,
+        20,
+        16
+      ],
+      "actual_publications": {
+        "warm": 4577,
+        "cold": 495,
+        "total": 5072,
+        "report_earlier_warm_prefix": 4362
+      },
+      "actual_fps": {
+        "samples": [
+          {
+            "text": "60 FPS",
+            "fps": 60
+          },
+          {
+            "text": "60 FPS",
+            "fps": 60
+          },
+          {
+            "text": "60 FPS",
+            "fps": 60
+          }
+        ],
+        "callbacks": 182,
+        "wall_ms": 3074,
+        "available": true,
+        "complete": true
+      },
+      "cold_scope": "document reload in same private context then real Title Continue",
+      "loaded_wasm_gzip_sha256": "6fdf3ba5e14f6b2e524ee7ad4050f2ed84a349118bfcea67586df5dd62d6aab5"
+    },
+    "native": {
+      "report": {
+        "path": "trainer-ball-block-runtime-001/native-001/report.json",
+        "sha256": "6066a2106d852dbd7756dc3b068a245a6908a2a48a8853e81c17210558cf7dad"
+      },
+      "raw": {
+        "path": "trainer-ball-block-runtime-001/native-001/observations.jsonl",
+        "sha256": "be647d8010db4cac5799c0b944302b5341eca2c5a8cb15fa5144124b533ec014"
+      },
+      "local_ball_audit": {
+        "path": "trainer-ball-block-runtime-001/independent-native-001-review-005.json",
+        "sha256": "ca4c0f8804d7a15c88c9426d0ab388b5ed45fcd98b76760f95cb8ec9061818b9"
+      },
+      "global_af_save_audit": {
+        "path": "trainer-ball-block-runtime-001/independent-native-af-save-review-001/actual-native-001-af-save.json",
+        "sha256": "cf2c3636aec67f4eec393c14d74429bf8d1b90da84b4174e11c2c7efcf6b5e68"
+      },
+      "local_observed": {
+        "owner_start": 11977022,
+        "owner_finish": 11977554,
+        "Item_AF": 11977556,
+        "enemy_AF": 11977842,
+        "waits": {
+          "WaitUsed": 64,
+          "WaitBlocked": 64,
+          "WaitThief": 64
+        },
+        "native_strings": [
+          257,
+          259,
+          260
+        ],
+        "printer_acks": {
+          "257": 11977115,
+          "259": 11977356,
+          "260": 11977490
+        },
+        "Special_start": 11977116,
+        "doing_false": 11977173,
+        "controller_ACK": 11977174,
+        "gfx_free_event_frame": 11977174,
+        "Special_return_frame": 11977177,
+        "literal_motion_states": 58
+      },
+      "selected_af_count": 6,
+      "new_save_sha256": "7d6e91c7430c5c7693a5545075c2e7df4ffc2960d6f01178f3f01d65bd1fd65f",
+      "saved_player_hp": 48,
+      "saved_player_physical_pp": [
+        29,
+        29,
+        20,
+        16
+      ],
+      "actual_records": {
+        "warm_admission_snapshots": 1,
+        "warm_input_callbacks": 3518,
+        "cold_child_admission_snapshots": 1,
+        "total": 3520
+      },
+      "cold_scope": "separate native child ordinary-SAVE --load/--save host; no Title Continue claim",
+      "saved_player_status": "Poison",
+      "warm_stack_bytes": 8388608,
+      "cold_stack_bytes": 8388608,
+      "proc_limits": [
+        {
+          "path": "trainer-ball-block-runtime-001/native-001/warm-proc-limits.txt",
+          "sha256": "20f87f40b1932fd60cf8dd00dd948f8e39fd7a74c4c540171c2dcf089150137e"
+        },
+        {
+          "path": "trainer-ball-block-runtime-001/native-001/cold-proc-limits.txt",
+          "sha256": "20f87f40b1932fd60cf8dd00dd948f8e39fd7a74c4c540171c2dcf089150137e"
+        }
+      ]
+    }
+  },
+  "ordinary_save": {
+    "initial_private_fixture_sha256": "c1729f7c7988f2f9dba9804b22c53ee73fddbf876264a4fe76c92272fc05e30a",
+    "both_actual_runs_defeated_paige_and_created_new_save": true,
+    "ball_before_after": [
+      14,
+      13
+    ],
+    "save_stat_before_after": [
+      2,
+      3
+    ],
+    "serialized_porygon_exp_before_after": [
+      27337,
+      28202
+    ],
+    "delibird_exp_unchanged": 21937,
+    "live_exp_not_exposed": true,
+    "default_save_rom_checkpoint_and_source_fixture_unchanged": true
+  },
+  "actual_visual_review": {
+    "path": "trainer-ball-block-runtime-001/root-selected-visual-review.json",
+    "sha256": "1b8f903fcfbb6192a840ff3326ca5a8c91870989dd82de0321b18ffad684b499"
+  },
+  "retained_failures": {
+    "candidate003_full": "4170 passed /5 failed: Single refusal handling accidentally swallowed shared Double Bag B-close; fixed by typed Single-only refusal, existing Double tests preserved.",
+    "candidate005": "9 targeted trainer_ball passed /1 failed due missing original itemID5 SafariBall mapping in test; all40 original rows retained after repair. Known-failed full deliberately SIGTERM25.02s, never counted passed.",
+    "web_checker003": "Actual Web schema TypeError retained; absent Game.play_frames was not filled.",
+    "web_checker004": "Original8 actual audit violations retained at f1303..1305: overconstrained Free-task event as VM EOF, corrected only after original complete functions proved the distinction.",
+    "earlier_compile_failures": "Candidate001/002 test-only SFX constant/type compile failures and original logs retained.",
+    "checker_peer_failures": "001/002 peer synthetic false positives and every superseded checker preserved externally."
+  },
+  "known_remaining_work": [
+    "Safari enemy selection owner/RNG schedule: original menu preselects four simulated draws plus one flee draw before player A and retains that choice through capacity refusal; current existing scheduler defers it to A. No compensating draws were added by this batch.",
+    "Ordinary successful capture, tutorial/Safari capture and other items still need their complete native selected-action/movie/terminal pipelines.",
+    "Full raw battle-script registers/stack/SpecialStatus ABI, case6 ability callbacks and remaining history readers.",
+    "Full main, side and event story continuous playthrough and all Dotzuki platforms; links deferred and version differences excluded as agreed."
+  ],
+  "safari_gap_original_c_reproduction": {
+    "path": "trainer-ball-block-runtime-001/root-safari-preselection-reproduction-001.json",
+    "sha256": "957b2973a89d0a7144c828180f6cb9c97bac73fec0337e39d6fb5e051aed08b9"
+  },
+  "measurement_limits": [
+    "Single wire does not expose ordinary enemy PP or a MoveEnd instruction counter; actual player PP/history/Item terminal plus queue tests support the stated invariants.",
+    "Native warm first row is an admission snapshot and cold is one new-child read snapshot, never mislabeled as callbacks/Web publications.",
+    "Native in-battle Game.party can be stale and Battle has no separate live status field; Poison is observed in actual text/PSN pixels and final field/SAVE/cold status.",
+    "EXP is read from serialized ordinary SAVE; no exact unexposed live or cold-visible EXP claim.",
+    "Native warm last-return image is black transition; Web SAVE image is early AA text, not complete confirmation captions.",
+    "Selected actual screenshots and finite FPS samples do not certify all pixels, audio, frames or sustained platform performance."
+  ],
+  "traditional_direction_and_ab_controls_preserved": true,
+  "click_navigation_enabled": false,
+  "remote_deployment_performed": false
+}

@@ -1,0 +1,411 @@
+{
+  "full_native_u8_coordinate": [
+    {
+      "case": 0,
+      "native_target_coord_u8": [
+        200,
+        40
+      ],
+      "item": 4,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        200,
+        24
+      ]
+    },
+    {
+      "case": 1,
+      "native_target_coord_u8": [
+        200,
+        24
+      ],
+      "item": 1,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        200,
+        8
+      ]
+    },
+    {
+      "case": 2,
+      "native_target_coord_u8": [
+        200,
+        56
+      ],
+      "item": 2,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        200,
+        40
+      ]
+    },
+    {
+      "case": 3,
+      "native_target_coord_u8": [
+        200,
+        0
+      ],
+      "item": 4,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        200,
+        -16
+      ]
+    },
+    {
+      "case": 4,
+      "native_target_coord_u8": [
+        200,
+        15
+      ],
+      "item": 1,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        200,
+        -1
+      ]
+    },
+    {
+      "case": 5,
+      "native_target_coord_u8": [
+        0,
+        40
+      ],
+      "item": 2,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        0,
+        24
+      ]
+    },
+    {
+      "case": 6,
+      "native_target_coord_u8": [
+        255,
+        40
+      ],
+      "item": 4,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        255,
+        24
+      ]
+    },
+    {
+      "case": 7,
+      "native_target_coord_u8": [
+        32,
+        80
+      ],
+      "item": 1,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        32,
+        64
+      ]
+    },
+    {
+      "case": 8,
+      "native_target_coord_u8": [
+        100,
+        255
+      ],
+      "item": 2,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        100,
+        239
+      ]
+    },
+    {
+      "case": 9,
+      "native_target_coord_u8": [
+        255,
+        255
+      ],
+      "item": 4,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        255,
+        239
+      ]
+    },
+    {
+      "case": 10,
+      "native_target_coord_u8": [
+        0,
+        0
+      ],
+      "item": 1,
+      "target_initially_invisible": false,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        0,
+        -16
+      ]
+    },
+    {
+      "case": 11,
+      "native_target_coord_u8": [
+        1,
+        1
+      ],
+      "item": 2,
+      "target_initially_invisible": true,
+      "ball_initial_xy": [
+        32,
+        80
+      ],
+      "original_task_sets_speed": 34,
+      "original_task_sets_destination": [
+        1,
+        -15
+      ]
+    }
+  ],
+  "declared_linear_boundary": [
+    {
+      "case": 0,
+      "initial_xy": [
+        32,
+        80
+      ],
+      "destination_s16": [
+        32767,
+        -32768
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        32,
+        32767,
+        80,
+        -32768,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        0,
+        0
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 1,
+      "initial_xy": [
+        -32768,
+        32767
+      ],
+      "destination_s16": [
+        32767,
+        -32768
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        -32768,
+        32767,
+        32767,
+        -32768,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        0,
+        0
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 2,
+      "initial_xy": [
+        32767,
+        -32768
+      ],
+      "destination_s16": [
+        -32768,
+        32767
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        32767,
+        -32768,
+        -32768,
+        32767,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        0,
+        0
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 3,
+      "initial_xy": [
+        0,
+        0
+      ],
+      "destination_s16": [
+        256,
+        -256
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        0,
+        256,
+        0,
+        -256,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        0,
+        0
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 4,
+      "initial_xy": [
+        0,
+        0
+      ],
+      "destination_s16": [
+        257,
+        -257
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        0,
+        257,
+        0,
+        -257,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        0,
+        0
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 5,
+      "initial_xy": [
+        32,
+        80
+      ],
+      "destination_s16": [
+        200,
+        24
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        32,
+        200,
+        80,
+        24,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        65280,
+        65408
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    },
+    {
+      "case": 6,
+      "initial_xy": [
+        32,
+        80
+      ],
+      "destination_s16": [
+        -200,
+        -24
+      ],
+      "duration": 34,
+      "data_before_original_init": [
+        34,
+        32,
+        -200,
+        80,
+        -24,
+        0,
+        0,
+        0
+      ],
+      "declared_u16_accumulator_after_original_init": [
+        65535,
+        65535
+      ],
+      "domain": "Declared helper command-boundary input, not natural GetBattlerSpriteCoord output."
+    }
+  ]
+}

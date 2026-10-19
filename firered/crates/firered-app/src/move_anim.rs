@@ -64,6 +64,7 @@
 //!   ordered by covered frames in `--move-anim-lifetime-audit`.
 
 mod conversion2;
+mod ball_throw;
 #[cfg(test)]
 mod conversion2_tests;
 
@@ -960,6 +961,7 @@ pub(crate) struct RolePlaySilhouette {
 }
 
 struct AnimCtx<'a> {
+    trainer_ball: &'a Option<ball_throw::State>,
     fade: &'a mut Option<ScriptFade>,
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
@@ -3757,6 +3759,7 @@ impl MinimizeAnimation {
 pub(crate) struct StatChangeMask {pub actor:usize,pub higher_partner:Option<usize>,pub down:bool,pub stat:u8,pub sharp:bool,pub enabled:bool,pub scroll:[i16;2],pub alpha:u8}
 
 enum TaskMachine {
+    TrainerBallWait,
     Conversion2Alpha(conversion2::Alpha),
     Minimize,
     StatsChange {phase:u8,counter:u16,held:u16},
@@ -3849,6 +3852,7 @@ impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
+            TaskMachine::TrainerBallWait => ctx.trainer_ball.as_ref().is_some_and(|b| b.wait_task()),
             TaskMachine::Conversion2Alpha(alpha) => {
                 if let Some((eva,evb)) = alpha.step() {
                     *ctx.blend_eva = Some(eva); *ctx.blend_evb = Some(evb);
@@ -4243,6 +4247,7 @@ pub struct GateCounters {
 
 /// Interpreter over one move's animation command stream.
 pub struct MoveAnim<'a> {
+    trainer_ball: Option<ball_throw::State>,
     db: &'a MoveAnimsDb,
     entry: std::borrow::Cow<'a,[AnimCmd]>,
     owned_db: Option<std::sync::Arc<MoveAnimsDb>>,
@@ -4659,6 +4664,7 @@ impl<'a> MoveAnim<'a> {
         turn: u32,
     ) -> MoveAnim<'a> {
         MoveAnim {
+            trainer_ball: None,
             db,
             entry: std::borrow::Cow::Borrowed(entry),
             owned_db: None,
@@ -4755,6 +4761,22 @@ impl<'a> MoveAnim<'a> {
 
     pub fn is_done(&self) -> bool {
         !self.active
+    }
+
+    /// Ordinary PlayerHandleBallThrowAnim's BALL_TRAINER_BLOCK context.
+    /// Bind before launching the real Special_BallThrow command stream.
+    pub(crate) fn bind_trainer_ball(&mut self, kind: crate::ball_anim::BallKind) {
+        assert_eq!(self.frame, 0, "ball context precedes the animation callback");
+        self.trainer_ball = Some(ball_throw::State::new(kind));
+    }
+    pub(crate) fn trainer_ball_doing(&self) -> bool {
+        self.trainer_ball.as_ref().is_some_and(|b| b.doing)
+    }
+    pub(crate) fn drawn_trainer_ball(&self) -> Option<(crate::ball_anim::BallKind, i32, i32)> {
+        self.trainer_ball.as_ref().and_then(|b| b.drawn.map(|(x,y)| (b.kind,x,y)))
+    }
+    pub(crate) fn trainer_ball_projection(&self) -> Option<serde_json::Value> {
+        self.trainer_ball.as_ref().map(ball_throw::State::projection)
     }
 
     /// Whether the enemy side is the animation's attacker (single battles).
@@ -5395,6 +5417,9 @@ impl<'a> MoveAnim<'a> {
     }
 
     fn tick_visual_callbacks(&mut self) {
+        // This raw CreateSprite is owned by AnimTask_ThrowBall, rather than
+        // the counted createsprite command. Its callback precedes RunTasks.
+        if let Some(ball) = self.trainer_ball.as_mut() { ball.animate_sprite(); }
         // AnimateSprites decrements the cloned sprites before BuildOamBuffer
         // and RunTasks. Task-created copies first appear on the next frame.
         if let Some(view)=self.minimize.as_mut() {view.children();}
@@ -5527,6 +5552,7 @@ impl<'a> MoveAnim<'a> {
         schedule.sort_by_key(|(priority,serial,_,_)|(*priority,*serial));
         {
             let mut ctx = AnimCtx {
+                trainer_ball: &self.trainer_ball,
                 fade: &mut fade,
                 hw_fade: &mut hw_fade,
                 battlers: &mut battlers,
@@ -6351,6 +6377,7 @@ impl<'a> MoveAnim<'a> {
     /// turn that placement back into an anchor-relative one.
     fn sprite_machine(&mut self, template: &str, argv: &[i32], side: i32) -> SpriteMachine {
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+
         self.last_sprite_default = false;
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
@@ -7353,6 +7380,30 @@ impl<'a> MoveAnim<'a> {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        if self.trainer_ball.is_some() {
+            match name.as_str() {
+                "AnimTask_LoadBallGfx" | "AnimTask_FreeBallGfx" | "AnimTask_IsBallBlockedByTrainerOrDodged" => {
+                    let ball = self.trainer_ball.as_mut().unwrap();
+                    match name.as_str() {
+                        "AnimTask_LoadBallGfx" => {ball.loaded = true; ball.loads += 1;},
+                        "AnimTask_FreeBallGfx" => {ball.loaded = false; ball.frees += 1;},
+                        _ => {self.args[7] = -1;},
+                    }
+                    self.spawn_log.push(SpawnRecord {kind:"task",name,default_lifetime:false});
+                    self.pc += 1; return;
+                }
+                "AnimTask_ThrowBall" => {
+                    let target = self.anchor(ANIM_TARGET);
+                    let coordinates = [target.coord_x() as u8, target.coord_y() as u8];
+                    let ball = self.trainer_ball.as_mut().unwrap();
+                    assert!(ball.loaded, "ball sprite requires its real graphics owner");
+                    ball.sprite = Some(ball_throw::Sprite::new(coordinates));
+                    self.push_task(&name, (TaskMachine::TrainerBallWait, 0), false);
+                    self.pc += 1; return;
+                }
+                _ => {},
+            }
+        }
         if name == "AnimTask_Conversion2AlphaBlend" {
             let mut alpha = conversion2::Alpha::default();
             if let Some((eva,evb)) = alpha.step() {

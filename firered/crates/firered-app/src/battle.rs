@@ -3548,6 +3548,10 @@ pub struct Battle {
     pub ball_anim: Option<crate::ball_anim::BallAnim>,
     pending_ball: Option<PendingBall>,
     pending_ball_enemy_action: Option<EnemyChoice>,
+    trainer_ball: Option<trainer_ball::TrainerBall>,
+    capture_storage_full: bool,
+    capture_capacity_refusal: bool,
+    safari_capacity_message: bool,
     /// HP bar scroll: side, currently-shown HP, target HP. The original
     /// scrolls the bar a pixel at a time (battle_interface.c MoveHPBar).
     pub hp_anim: Option<(bool, i32, u16)>,
@@ -4402,6 +4406,10 @@ impl Battle {
             ball_anim: None,
             pending_ball: None,
             pending_ball_enemy_action: None,
+            trainer_ball: None,
+            capture_storage_full: false,
+            capture_capacity_refusal: false,
+            safari_capacity_message: false,
             hp_anim: None,
             hp_native:None,
             hp_show: [None, None],
@@ -6005,6 +6013,7 @@ impl Battle {
         }
 
         if self.move_learn.is_some() {return;}
+        if self.tick_trainer_ball(pokedex) {return;}
         if self.tick_present(pokedex,chart) {return;}
         if self.tick_move_heal() {return;}
         // Cache the STEEL type id from the dex (MAGNET_PULL escape screen).
@@ -6537,6 +6546,17 @@ impl Battle {
                         // spent after it (`SetActionsAndBattlersTurnOrder`'s
                         // safari branch keeps the player's battler first,
                         // src/battle_main.c:3534-3546).
+                        if self.cursor==0 && self.capture_storage_full {
+                            // BattleScript_PrintFullBox refuses this selection
+                            // without an action or an additional AI draw. The
+                            // existing Safari scheduler still defers enemy
+                            // selection until player input; the original has
+                            // already selected it while this menu is waiting.
+                            self.put_native_message(344,"The BOX is full!\nYou can't catch any more!".into(),&[0xfb]);
+                            self.safari_capacity_message=true;
+                            self.phase=BattlePhase::Resolving {t:0};
+                            return;
+                        }
                         let fled = self.safari_flee_roll();
                         match self.cursor {
                             0 => {
@@ -6856,6 +6876,16 @@ impl Battle {
                 }
             }
             BattlePhase::BagMenu => {
+                if self.capture_capacity_refusal {
+                    // Only this Single ItemUse refusal is a Bag-local
+                    // PAUSE_UNTIL_PRESS. Shared BattleBag.msg also carries
+                    // Double item results whose B must still return Close.
+                    if input.is_just_pressed(GbButton::A)||input.is_just_pressed(GbButton::B) {
+                        self.capture_capacity_refusal=false;
+                        self.bag_state.msg=None;
+                    }
+                    return;
+                }
                 // The party screen's own clock runs even when no input comes
                 // (`Task_PartyMenuModifyHP` is a task): the heal's crawl.
                 self.tick_item_party_hp();
@@ -12783,6 +12813,7 @@ impl Battle {
                 "swap":f.swap.as_deref().map(|a|serde_json::json!({"frame":a.frame,"offsets":[a.drawn_battler_offset(0),a.drawn_battler_offset(1)]}))}))});
         state["action_finished"] = self.single_action_owner.projection();
         state["history"] = self.single_history_projection();
+        if let Some(p)=self.trainer_ball_projection() {state["trainer_ball"]=p;}
         if let Some(p)=&self.single_endturn_heal {state["heal"]=serde_json::json!({"player":p.player,"start":p.start,"target":p.target,"kind":p.kind,"phase":p.phase,"wait":p.wait});}
         if let Some(p)=self.move_heal_projection() {state["heal"]=p;}
         if let Some(p)=&self.present_trace {state["present"]=p.clone();}
@@ -14922,13 +14953,12 @@ for is_player in [true, false] {
         // shared with the escape dolls; include/item.h leaves `type`
         // "unused for balls" and battle_main.c keys on the item id). ----
         if db.is_ball(name) {
-            if self.is_trainer {
-                // BattleScript_TrainerBallBlock: the ball is never thrown
-                // and stays in the bag.
-                self.message = vec![
-                    "The TRAINER blocked".into(),
-                    "the BALL!".into(),
-                ];
+            if self.capture_storage_full {
+                // BattleUseFunc_PokeBallEtc: capacity precedes RemoveBagItem,
+                // including Master Balls, trainer battles and Tower ghosts.
+                self.bag_state.msg=Some("The BOX is full.".into());
+                self.capture_capacity_refusal=true;
+                self.phase=BattlePhase::BagMenu;
                 return;
             }
             if !self.bag.take(name) {
@@ -14938,6 +14968,10 @@ for is_player in [true, false] {
             // the Master Ball. ItemUse already consumed the thrown ball.
             if self.ghost_battle {
                 self.start_ball_anim_for(pokedex, name.into(), firered_data::CatchOutcome::BrokeOut(0), false, false);
+                return;
+            }
+            if self.is_trainer {
+                self.start_trainer_ball(pokedex,name.into());
                 return;
             }
             let dex=pokedex;let chart=TypeChart::load();
@@ -17370,6 +17404,13 @@ for is_player in [true, false] {
                     crate::move_anim::SpriteKind::MonMove => {}
                 }
             }
+        }
+
+        // AnimTask_ThrowBall uses priority2/subpriority29 (rank541), in
+        // front of both battlers, but LaunchBattleAnimation promotes the
+        // healthboxes to priority0. Paint this raw OBJ before those boxes.
+        if let Some((kind,x,y)) = self.move_anim.as_ref().and_then(|a|a.drawn_trainer_ball()) {
+            blit_rgba_faded(fb,firered_data::battle_balls::frame(kind.art_name(),0),16,16,x-8,y-8,obj_mix);
         }
 
         let eff_tint = |is_enemy_victim: bool| {
@@ -31846,7 +31887,7 @@ mod tests {
         assert_eq!(crate::ball_anim::BallKind::from_mon(caught),crate::ball_anim::BallKind::Ultra);
         let mut fresh=Mon::new(&d,"CHARMANDER",10,&["SCRATCH"]);fresh.capture_ball="STUDIO_DRAFT_BALL".into();assert_eq!(crate::ball_anim::BallKind::from_mon(&fresh),crate::ball_anim::BallKind::Great);
         let mut trainer=Battle::new_trainer(&d,vec![fresh],vec![Mon::new(&d,"RATTATA",10,&["TACKLE"])],"TESTER".into(),5);
-        trainer.bag.add_with_items(d.items(),"STUDIO_DRAFT_BALL",1);trainer.use_item(&d,"STUDIO_DRAFT_BALL");assert_eq!(trainer.bag.count("STUDIO_DRAFT_BALL"),1);assert!(trainer.ball_anim.is_none());assert!(trainer.message.iter().any(|m|m.contains("TRAINER blocked")));
+        trainer.bag.add_with_items(d.items(),"STUDIO_DRAFT_BALL",1);trainer.use_item(&d,"STUDIO_DRAFT_BALL");assert_eq!(trainer.bag.count("STUDIO_DRAFT_BALL"),0);assert!(trainer.ball_anim.is_none());assert!(trainer.trainer_ball.is_some(),"owned physical ball enters the original trainer-block script");
         // A non-guaranteed draft ball must use the native random capture roll.
         d.set_preview_item_effects(r#"{"STUDIO_DRAFT_BALL":{"kind":"ball","base":10,"bonus":10,"rule":"fixed","guaranteed":false,"art_source":"GREAT_BALL"}}"#).unwrap();
         for seed in [1,7,31] {
@@ -47188,10 +47229,10 @@ mod tests {
         }
     }
 
-    /// Trainer battles refuse the ball WITHOUT consuming it
-    /// (BattleScript_TrainerBallBlock: "The TRAINER blocked the BALL!").
+    /// ItemUse consumes before handleballthrow discovers the trainer branch
+    /// (item_use.c:737; battle_scripts_2.s:116 finishes the selected action).
     #[test]
-    fn trainer_battle_blocks_balls_without_consuming() {
+    fn trainer_battle_blocks_balls_after_consuming() {
         let d = dex();
         let c = chart();
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
@@ -47199,8 +47240,9 @@ mod tests {
         let mut b = Battle::new_trainer(&d, party, joey, "JOEY".into(), 5);
         b.bag.add("POKE_BALL", 1); // starter bag already holds 5
         b.use_item(&dex(), "POKE_BALL");
-        assert_eq!(b.bag.count("POKE_BALL"), 6, "blocked balls stay in the bag");
-        assert!(b.message.join(" ").contains("blocked the BALL"), "{:?}", b.message);
+        assert_eq!(b.bag.count("POKE_BALL"), 5, "ItemUse consumed the blocked ball");
+        assert!(b.trainer_ball.is_some(),"the actual trainer-block script owns the throw");
+        assert_eq!(b.single_action_owner.pending().unwrap().kind,action_finished::Kind::Item);
     }
 
     /// POKE_DOLL is NOT a ball: it ends a wild battle outright
@@ -58842,6 +58884,8 @@ mod owned_trigger_runtime_tests {
 
 #[path="battle/present.rs"]
 mod present;
+#[path="battle/trainer_ball.rs"]
+mod trainer_ball;
 #[path="battle/move_end.rs"]
 mod move_end;
 #[path="battle/action_finished.rs"]

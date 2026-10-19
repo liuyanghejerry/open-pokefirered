@@ -1,0 +1,54 @@
+{
+  "status": "frozen_external_original_C_fixture",
+  "required_files": {
+    "driver.c": {
+      "sha256": "ff8fbbdd5f039f465cc6379af7b1211e19debd96a1a7dec41d783abb5a3e2e3a",
+      "bytes": 5908
+    },
+    "original-functions.c": {
+      "sha256": "07bd3ee3fc3ea55dff465e7855667ceeb5af34df0a58eef359ed443d71063a7b",
+      "bytes": 3292
+    },
+    "literal-manifest.json": {
+      "sha256": "edecba7bb4b10c6bb7f68042169eb73b70b6e358758211a3d5e78fb2a42c577b",
+      "bytes": 3951
+    },
+    "original-battle-constants.h": {
+      "sha256": "b9d0493af4629d450050637e9aace63b684b282f841bed2a0d97b1d71e9d55e3",
+      "bytes": 16440
+    },
+    "original-items.h": {
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+      "bytes": 12436
+    },
+    "original-macros.h": {
+      "sha256": "10354d5d41d31b0ee536513b50587b91b3a41a7d0ec1fb263458df345811414e",
+      "bytes": 1410
+    },
+    "reproduce.py": {
+      "sha256": "e2b7f5912f316ce1ca15ae8274fe53668837ab5ca9c34855947b500a263eae99",
+      "bytes": 2547
+    },
+    "README.md": {
+      "sha256": "de496f93bbdda4b13e8613dd431fd931b13a24b3ba5fa85da719c9dc31d19d51",
+      "bytes": 4470
+    },
+    "trace-O2.jsonl": {
+      "sha256": "9135af94325fe32b845c988d249ce33de359f892cb87061032a6e9fd62ff1868",
+      "bytes": 183272
+    },
+    "normal-run-receipt.json": {
+      "sha256": "224c0050a69cfe545aece77a71c86fc2e37bef0fd71c08a134c1b778bd14ee9c",
+      "bytes": 452
+    },
+    "source-checked-reproduce-receipt.json": {
+      "sha256": "b295ed9241536a75446ceebca7cb175b3c96c7f5cfeeeaa8f3ac1e1a684d6192",
+      "bytes": 808
+    },
+    "provenance.json": {
+      "sha256": "260e55dbee2189ecdcc619b65635e81cf1996c1c04b281cd8184784a143b4bc4",
+      "bytes": 3601
+    }
+  },
+  "copy_policy": "Only self-contained source/macros/docs/golden/receipts; binaries and duplicateO0trace not needed."
+}

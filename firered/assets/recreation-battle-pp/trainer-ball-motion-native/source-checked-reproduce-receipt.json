@@ -1,0 +1,46 @@
+{
+  "status": "literal_native_C_motion_reproduced",
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_records_verified": 18,
+  "complete_functions": 14,
+  "whole_sine_table_entries": 320,
+  "reference_text_checked": true,
+  "cases": 19,
+  "rows": 1483,
+  "runs": [
+    {
+      "compile_command": [
+        "cc",
+        "-std=gnu11",
+        "-O0",
+        "/home/jerry/develop/firered-recreation-validation-20261019/trainer-ball-block-motion-native-001/driver.c",
+        "-o",
+        "/tmp/trainer-ball-native-27eeg533/oracle-O0"
+      ],
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1483,
+      "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "stderr": ""
+    },
+    {
+      "compile_command": [
+        "cc",
+        "-std=gnu11",
+        "-O2",
+        "/home/jerry/develop/firered-recreation-validation-20261019/trainer-ball-block-motion-native-001/driver.c",
+        "-o",
+        "/tmp/trainer-ball-native-27eeg533/oracle-O2"
+      ],
+      "compile_exit": 0,
+      "run_exit": 0,
+      "rows": 1483,
+      "sha256": "987b04db7f90ac8d13e9c41e1669b5b80d85a3524680a58e6e3447709f620571",
+      "stderr": ""
+    }
+  ],
+  "O0_O2_identical": true,
+  "no_cargo": true,
+  "no_game_launch": true,
+  "scope": "Ball motion callback/task subset plus separately declared linear command-boundary vectors; not whole VM, image/OAM/ABI or actual game QA."
+}
