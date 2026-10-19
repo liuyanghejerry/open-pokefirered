@@ -1,0 +1,381 @@
+{
+  "status": "verified_scoped_delivery",
+  "date": "2026-10-19",
+  "scope": "Single MoveEnd history, selected-action ownership and Conversion2 controller/director; full FireRed recreation remains incomplete.",
+  "base_commit": "fd4cd6b04c6b35d6bcd3a30d1fed25452f55021c",
+  "original_reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019",
+  "compiled_input_snapshot": {
+    "files": 30944,
+    "sha256": "fc5b06c7e64eef8c39f426c821e072fe677152a1d798428277f5eada5b87ea38",
+    "all_four_compile_inputs_before_after_identical": true,
+    "final_documentation_only_changes": [
+      "firered/docs/LEDGER.md",
+      "firered/docs/regression-single-conversion2/acceptance.json"
+    ],
+    "final_byte_check": "single-conversion2-director-runtime-001/root-final-source-protection-check.json"
+  },
+  "tests": {
+    "receipt": {
+      "path": "healing-controller-runtime/single-moveend-c2-candidate-008/test-04-receipt.json",
+      "sha256": "6eca5af1e71fa8a69bcebcd23c079ca8c1fa3ea47ea9dde541357cf1b9fdc4ab"
+    },
+    "binary_sha256": "781c18e7de24de62a819c6d965c0be2a634d77468d23562fdc7ef9eaab53dfe4",
+    "passed": 4164,
+    "failed": 0,
+    "ignored": 11,
+    "filtered": 2,
+    "filtered_unchanged_tests": [
+      "all_218624_original_entry_guards_keep_physical_ownership_last_mon_egg_mail_precedence",
+      "all_258048_original_task_input_channels_keep_fourteen_states_new_keys_sounds_and_owners"
+    ],
+    "new_single_module_tests": {
+      "move_end": 10,
+      "action_finished": 9,
+      "single_flow": 17,
+      "conversion2": 9
+    },
+    "existing_double_conversion2_tests": 6,
+    "unit_test_thread_stack_override_only": 67108864,
+    "native_application_stack_unchanged": true
+  },
+  "builds": {
+    "native": {
+      "receipt": {
+        "path": "healing-controller-runtime/single-moveend-c2-native-008/build-receipt.json",
+        "sha256": "d31041de2e46ec30d4bb715ff54a0d1576b98d09ef60d35104dc98b863cafeff"
+      },
+      "binary_sha256": "980a28730f72784f73ecde4da79979ab3a9b9c58f726daf8bf7cfd96e8096b6b"
+    },
+    "default": {
+      "receipt": {
+        "path": "healing-controller-runtime/single-moveend-c2-default-008/build-receipt.json",
+        "sha256": "5529cac78a55473637c48c2e0d059c06238f34b9128ea4f048f72430c08b1337"
+      },
+      "binary_sha256": "344b180a2dc9ebf652789206441862d053e1a8f3f38698e74e090f08365028bf"
+    },
+    "web": {
+      "receipt": {
+        "path": "healing-controller-runtime/single-moveend-c2-web-008/build-receipt.json",
+        "sha256": "a552fa3f675930f742bb8d835559276dfd623c7dfb60844450e0d6bc49e4f137"
+      },
+      "artifacts": {
+        "index.html": {
+          "sha256": "92e6b8abfaf29018ee462a8b3a26cfbb077e1e2f30e4d9406233817bdd9d0e3e",
+          "bytes": 8995
+        },
+        "firered_web.js": {
+          "sha256": "53faaeb5a1d0c14175d43621d1dbb7f81addac6f80f356535a5ac87b1ac04f21",
+          "bytes": 144889
+        },
+        "firered_web_bg.wasm": {
+          "sha256": "97ea5df35b570c8d2bb84e5026b5180f134285b40ac3ac8b108114a0a3b9c115",
+          "bytes": 159538040
+        },
+        "firered_web_bg.wasm.gz": {
+          "sha256": "8cbe71323b347379ece0c19454ee451830e23e96992d4a773f343a89d4198637",
+          "bytes": 67225412
+        },
+        "navigation-pointer.js": {
+          "sha256": "3f14c5871a950025124316a43e97c3634efff4d478a0ec0d25c53d7a80376aad",
+          "bytes": 2703
+        },
+        "game-audio.js": {
+          "sha256": "3a7aba3cd63511166977898c4ffeeda4972a1a664c8f2cea2af4fd73638d1b29",
+          "bytes": 3806
+        }
+      }
+    }
+  },
+  "web_actual": {
+    "run": "single-conversion2-director-runtime-001/web-single-002",
+    "authoritative_process": {
+      "session": 30071,
+      "exit_code": 0
+    },
+    "report": {
+      "path": "single-conversion2-director-runtime-001/web-single-002/report.json",
+      "sha256": "4dbe84b00cb83da26bcb69708cdaf92db950eb8666a1c735b8ce586f12946a44"
+    },
+    "raw": {
+      "path": "single-conversion2-director-runtime-001/web-single-002/observations.jsonl",
+      "sha256": "e4226266477c872635941e810956bab65a7e50d2b7673c58a4e9360c0b82548b"
+    },
+    "title_continue_and_traditional_keyboard_route": true,
+    "continuous_publications": {
+      "warm": 5586,
+      "cold_reload": 503
+    },
+    "report_publication_count_5355_is_before_fps_prefix": true,
+    "conversion2": [
+      {
+        "classification": "native_failure",
+        "owner_samples": 264,
+        "physical_slot": 1,
+        "pp_before": 29,
+        "pp_after": 28,
+        "landed_move": null,
+        "incoming_type": 0,
+        "result_types": [
+          0,
+          0
+        ],
+        "original_c_selector_draws": 0,
+        "af_frame": 1568
+      },
+      {
+        "classification": "success",
+        "owner_samples": 508,
+        "physical_slot": 1,
+        "pp_before": 28,
+        "pp_after": 27,
+        "landed_move": "DOUBLE_KICK",
+        "incoming_type": 1,
+        "result_types": [
+          6,
+          6
+        ],
+        "original_c_selector_draws": 2,
+        "af_frame": 2939
+      }
+    ],
+    "af_serials": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "final_outcome_af": {
+      "frame": 4932,
+      "scheduled_actor": 1,
+      "retained_native_attacker": 0,
+      "terminal": "Outcome"
+    },
+    "new_ordinary_save_sha256": "8475ad1cb1b7a37f5930d8b9cd93d78ee63cf32cc98c5da5de65550983762221",
+    "cold_visible_porygon": {
+      "hp": 43,
+      "pp": [
+        28,
+        27,
+        20,
+        16
+      ]
+    },
+    "actual_fps": [
+      49,
+      58,
+      60
+    ],
+    "actual_warm_and_cold_gzip_and_six_http_artifacts_verified": true,
+    "c2_local_audit": {
+      "path": "single-conversion2-director-runtime-001/independent-web-single-002-review/final-C2-local-review-receipt.json",
+      "sha256": "fc298c7a2c05147330b8fd0a050cd70ee6e41e5df6950e6b4a88e8e3fd59fd6a"
+    },
+    "general_af_save_audit": {
+      "path": "single-conversion2-director-runtime-001/independent-web-af-save-audit-002/actual-web-single-002-af-save.json",
+      "sha256": "f09f74cba21779df5e92ff81d283b736152179795baa1c54516992b38aff006e"
+    },
+    "visual_scope": {
+      "path": "single-conversion2-director-runtime-001/independent-web-af-save-audit-002/actual-web-single-002-visual-scope.json",
+      "sha256": "94eb5a106f6c8e6a4a7e4a19a0037e8efa4c216078c20fdd3e6956e6e107fc8d"
+    }
+  },
+  "native_actual": {
+    "run": "single-conversion2-director-runtime-001/native-single-003",
+    "authoritative_process": {
+      "session": 80840,
+      "exit_code": 0
+    },
+    "report": {
+      "path": "single-conversion2-director-runtime-001/native-single-003/report.json",
+      "sha256": "be56eb52043bbe04ca1a4aacce52dc13ae8b272b6dff4b377bb37b4203a2b6b4"
+    },
+    "execution_summary": {
+      "path": "single-conversion2-director-runtime-001/native-single-003-execution-summary.json",
+      "sha256": "7f3e9fb628f2a494a7da80ee4d13206173f302d71f11b46cc679a690c6cbef91"
+    },
+    "raw": {
+      "path": "single-conversion2-director-runtime-001/native-single-003/observations.jsonl",
+      "sha256": "80682dd05f358695cafc3f767d3915d49c1ad2b369df6ba4cd58b52298dd0609"
+    },
+    "warm_records": 4254,
+    "warm_admission_snapshots": 1,
+    "actual_warm_input_callbacks": 4253,
+    "independent_cold_read_snapshots": 1,
+    "cold_input_callbacks": 0,
+    "no_web_publications_inferred": true,
+    "conversion2": [
+      {
+        "classification": "native_failure",
+        "owner_samples": 264,
+        "physical_slot": 1,
+        "pp_before": 29,
+        "pp_after": 28,
+        "landed_move": null,
+        "incoming_type": 0,
+        "result_types": [
+          0,
+          0
+        ],
+        "original_c_selector_draws": 0,
+        "af_frame": 11977283
+      },
+      {
+        "classification": "success",
+        "owner_samples": 516,
+        "physical_slot": 1,
+        "pp_before": 28,
+        "pp_after": 27,
+        "landed_move": "BITE",
+        "incoming_type": 17,
+        "result_types": [
+          8,
+          8
+        ],
+        "original_c_selector_draws": 116,
+        "af_frame": 11978493
+      }
+    ],
+    "af_serials": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "final_outcome_af": {
+      "frame": 11980436,
+      "scheduled_actor": 1,
+      "retained_native_attacker": 0,
+      "terminal": "Outcome"
+    },
+    "new_ordinary_save_sha256": "a64f2aa8cda6aeb5727916d7a900dad38fbf4e8fa6f1a0e8408a06f2426e7848",
+    "cold_visible_porygon": {
+      "hp": 52,
+      "pp": [
+        28,
+        27,
+        20,
+        16
+      ]
+    },
+    "actual_child_proc_limits": [
+      {
+        "process": "warm",
+        "soft_stack_bytes": 8388608,
+        "raw": {
+          "path": "single-conversion2-director-runtime-001/native-single-003/warm-proc-limits.txt",
+          "sha256": "20f87f40b1932fd60cf8dd00dd948f8e39fd7a74c4c540171c2dcf089150137e"
+        }
+      },
+      {
+        "process": "cold",
+        "soft_stack_bytes": 8388608,
+        "raw": {
+          "path": "single-conversion2-director-runtime-001/native-single-003/cold-proc-limits.txt",
+          "sha256": "20f87f40b1932fd60cf8dd00dd948f8e39fd7a74c4c540171c2dcf089150137e"
+        }
+      }
+    ],
+    "c2_local_audit": {
+      "path": "single-conversion2-director-runtime-001/independent-native-single-003-review/final-C2-local-review-receipt.json",
+      "sha256": "2563306fe773ef603c82d9bd4efe3998a9e9ed1cf636cc5cc77a2841e57ede42"
+    },
+    "general_af_save_audit": {
+      "path": "single-conversion2-director-runtime-001/independent-native-af-save-audit-001/actual-native-single-003-af-save.json",
+      "sha256": "10f03242bcc79b45cf22fe82bbedaaa35246f2f3ed8f4509d69279f92605a7a9"
+    },
+    "visual_and_freeze_scope": {
+      "path": "single-conversion2-director-runtime-001/independent-native-af-save-audit-001/freeze-and-visual-receipt.json",
+      "sha256": "39840222e84498f2ef46c5d34517329d113f4b60846a59152ebb6a01904d4ad8"
+    },
+    "native_c2_receipt_uses_callbacks_informally": "Its 4254 warm rows include the admission snapshot; the exact input callback count is 4253 as checked by the Native AF adapter."
+  },
+  "independent_auditor": {
+    "frozen_c2_base_sha256": "a05e0f1bd25ae935b31a3a158732f090c737c2eb3a50e7d05c10cfb1fc48e5ed",
+    "frozen_printer_gate_sha256": "ea6e2f7439d45b04b367404b9d6972803633a5819e2cf1730aea6a9b6da2b122",
+    "original_full_c_function_not_a_python_selector_clone": true,
+    "full_host_vblank_lcg_and_command_draws_checked": true,
+    "c2_local_scope_separate_from_global_af_tail": true,
+    "web_af_checker_sha256": "4b3e45fa510f8c236a24d5867cddf5c4438bb61e9a24cc7ae1cabcc65072305e",
+    "native_format_adapter_sha256": "3ff7ac8461501525549071c7ca746799df5d0c991803bbd21f318f8422c30994",
+    "af_semantics_calibration": {
+      "path": "single-conversion2-director-runtime-001/independent-web-af-save-audit-002/selfcheck-result.json",
+      "sha256": "f76dba6b232b5a7ffa3bb12dd912e32c32c8546ec6df142165ca717417c426f4"
+    },
+    "original_007_web_missing_af10_negative": {
+      "path": "single-conversion2-director-runtime-001/independent-web-af-save-audit-002/known-007-missing-tail-negative-final.json",
+      "sha256": "4cef4647a0a51a1c6074dfbeb5f1adda35de1c441a91e592d274ac1a5ba1c307"
+    },
+    "original_007_native_missing_af10_negative": {
+      "path": "single-conversion2-director-runtime-001/independent-native-af-save-audit-001/known-native002-actual-missing-tail-negative.json",
+      "sha256": "434d0d1bc36e69583f1ad151dceeb38cf6d0732040833c69926ad0f9720aa1f6"
+    }
+  },
+  "ordinary_save_scope": {
+    "prepared_private_fixture_sha256": "c1729f7c7988f2f9dba9804b22c53ee73fddbf876264a4fe76c92272fc05e30a",
+    "only_initial_private_slot_loaded_no_runtime_state_mutations": true,
+    "both_actual_runs_defeated_paige_then_saved_new_progress_and_cold_loaded": true,
+    "porygon_serialized_exp_before_after": [
+      27337,
+      28202
+    ],
+    "live_runtime_exp_not_exposed": true,
+    "delibird_unchanged_hp_pp_exp": [
+      54,
+      11,
+      21937
+    ],
+    "personal_save_rom_original_checkpoint_and_source_fixture_unchanged": true
+  },
+  "retained_failed_candidates": {
+    "candidate004": {
+      "passed": 4141,
+      "failed": 14,
+      "ignored": 11,
+      "filtered": 2
+    },
+    "candidate006": {
+      "passed": 4158,
+      "failed": 1,
+      "reason": "AI item real status-berry consumption did not commit permanent held/status fields; repaired in production."
+    },
+    "candidate007": {
+      "passed": 4160,
+      "failed": 0,
+      "runtime_gap": "Only 9AF; local C2 protocol passed, final selected enemy Outcome AF missing. Old reports not reclassified."
+    },
+    "native_single001": "Actual direction tap only turned in place; external input driver changed to hold until real movement. Original failure retained.",
+    "earlier_candidate_compile_and_fixture_failures": "Original compile/test receipts retained in healing-controller-runtime; final008 results do not erase failures."
+  },
+  "known_remaining_work": [
+    "Full main, side and event story continuous playthrough and all Dotzuki platforms.",
+    "Full raw battle-script register/stack and SpecialStatus ABI; no full u16 type-bank ABI claim.",
+    "Original case6 ability pending flags and per-script callbacks; remaining entry/item pipelines and history readers.",
+    "Trainer ball block consumption, animation and selected-action entry are not completed by this batch.",
+    "Capture success/tutorial/Safari/run/doll and other called effects remain separately scoped."
+  ],
+  "measurement_limits": [
+    "Direct enemy ordinary PP not published; queue unit tests supply direct PP invariant, runtime checks observable no-action/history/HP/RNG/movie effects.",
+    "EXP verified from serialized ordinary SAVE, not an unexposed runtime EXP field.",
+    "Native uses ordinary-SAVE debug-host entry; no Native Title/Continue handoff claim.",
+    "Web cold is document reload and real Title Continue in the same private browser context, not a new browser process.",
+    "Native final warm image is black fade; no visible warm-field or SAVE screenshot claim. Actual input/new bytes/SAVE stat/cold provide SAVE proof.",
+    "Actual selected screenshots viewed; no complete pixel or cycle equivalence claim.",
+    "Finite positive browser FPS samples are observations, not a performance guarantee."
+  ],
+  "traditional_direction_and_ab_controls_preserved": true,
+  "click_navigation_enabled": false,
+  "remote_deployment_performed": false
+}

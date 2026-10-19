@@ -2801,11 +2801,21 @@ pub enum Step {
     ApplySingleDamageTail,
     /// Native action handler runs only after the preceding controller finishes.
     ExecuteSingleAction {player:bool,move_name:String,rebound:bool,selection:Option<native_action::SelectedAction>},
+    ExecuteSingleTryFinishSlot {player:bool},
+    FinishPlayerItemAction {terminal:action_finished::Terminal},
     ResumeCalledAction(Box<native_action::ActionContext>),
     FinishChosenAction(Box<native_action::ActionContext>),
+    TryFinishSingleAction,
+    SingleFaintReplacements { cursor: u8 },
+    ChooseSingleReplacement,
+    SingleReplacementEntry { player: bool },
+    SingleEntryEffects { player: bool },
+    FinishSingleAction,
     CallerAnimation {player:bool,target:usize,move_name:String},
     ExecutePursuitSingle {slot:usize,move_name:String},
     ExecutePlayerSwitch {slot:usize,baton:bool},
+    ExecuteEnemySwitch {slot:usize},
+    ExecuteTrainerItem {name:String,kind:AiItemType,flags:u8},
     FinishSingleTurn,
     ApplySingleFutureDamage {player:bool,damage:u16},
     ArmSingleFutureAttack(FutureShot),
@@ -3953,6 +3963,20 @@ pub struct Battle {
     /// CONVERSION_2, decomp gLastHitByType).
     player_last_hit_type: Option<u8>,
     enemy_last_hit_type: Option<u8>,
+    single_history: move_end::History,
+    single_move_end: Option<move_end::Pass>,
+    single_action_owner: action_finished::Owner,
+    single_pending_faints: [bool; 2],
+    single_exp_due: bool,
+    single_required_switch: bool,
+    single_replacement_entry: bool,
+    single_pursuit_subscript: bool,
+    single_try_finish_returned: bool,
+    // Native gBattleOutcome while the remaining selected slots still drain.
+    // `outcome` is delivered to Game only after their actual AF callbacks.
+    single_pending_outcome: Option<BattleOutcome>,
+    single_absent: [bool; 2],
+    single_selected_absent: [bool; 2],
     /// MUD/WATER SPORT turns per side (halve electric/fire incoming hits).
     player_mud_sport: u8,
     enemy_mud_sport: u8,
@@ -4084,6 +4108,7 @@ pub struct Battle {
     next_attack_printed:bool,
     next_animation_damage:Option<i32>,
     move_heal_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
+    present_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
     live_endturn_execution:bool,
     faint_hidden:[bool;2],
     substitute_picture:[Option<bool>;2],
@@ -4606,6 +4631,18 @@ impl Battle {
             player_shiny: None,
             player_last_hit_type: None,
             enemy_last_hit_type: None,
+            single_history: move_end::History::default(),
+            single_move_end: None,
+            single_action_owner: action_finished::Owner::default(),
+            single_pending_faints: [false; 2],
+            single_exp_due: false,
+            single_required_switch: false,
+            single_replacement_entry: false,
+            single_pursuit_subscript: false,
+            single_try_finish_returned: false,
+            single_pending_outcome: None,
+            single_absent: [false; 2],
+            single_selected_absent: [false; 2],
             player_mud_sport: 0,
             enemy_mud_sport: 0,
             player_water_sport: 0,
@@ -4684,6 +4721,7 @@ impl Battle {
             next_attack_printed:false,
             next_animation_damage:None,
             move_heal_main_tail:None,
+            present_main_tail:None,
             live_endturn_execution:false,
             faint_hidden:[false;2],
             substitute_picture:[None;2],
@@ -5711,6 +5749,7 @@ impl Battle {
     }
 
     fn faint_tail(&mut self, pokedex: &Pokedex, enemy_fainted: bool, announce: bool, award_exp: bool, steps: &mut Vec<Step>) {
+        if self.defer_single_faint(enemy_fainted, announce, steps) { return; }
         if self.player.hp==0 {self.player_minimized=false;}
         if self.enemy.hp==0 {self.enemy_minimized=false;}
         if enemy_fainted {
@@ -6770,13 +6809,14 @@ impl Battle {
                     self.switch_last_slot = self.switch_cursor;
                     self.switch_cursor = 0;
                 }
-                if input.is_just_pressed(GbButton::B) {
+                if input.is_just_pressed(GbButton::B) && !self.single_required_switch {
                     self.phase = BattlePhase::Menu;
                     self.switch_msg = None;
                     return;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     if self.switch_cursor == CANCEL {
+                        if self.single_required_switch { return; }
                         self.phase = BattlePhase::Menu;
                         self.switch_msg = None;
                         return;
@@ -6791,8 +6831,16 @@ impl Battle {
                                 Some(format!("{name} has no energy\nleft to battle!"));
                         } else if self.switch_cursor == 0 {
                             self.switch_msg = Some(format!("{name} is already\nin battle!"));
-                        } else if let Some(refusal) = self.switch_refusal() {
+                        } else if let Some(refusal) = self.switch_refusal().filter(|_| !self.single_required_switch) {
                             self.switch_msg = Some(refusal);
+                        } else if self.single_required_switch {
+                            self.single_required_switch = false;
+                            self.single_pending_faints[0] = false;
+                            self.single_replacement_entry = true;
+                            self.switch_msg = None;
+                            self.script[self.script_pos] = Step::AutoSwitchBackup { slot: self.switch_cursor };
+                            self.phase = BattlePhase::Resolving { t: 0 };
+                            self.apply_step_text();
                         } else {
                             // The switch is deferred into plan_turn so the
                             // foe's PURSUIT can strike the outgoing mon first
@@ -8090,7 +8138,7 @@ impl Battle {
             return;
         }
         if self.pokedude_intercept_step() {return;}
-        if matches!(self.script[self.script_pos],Step::ExecuteSingleAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ApplySinglePostHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun) {return;}
+        if matches!(self.script[self.script_pos],Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun) {return;}
         // The box's own line a step hands the printer (M1014): every message
         // the ROM puts up goes through `BattlePutTextOnWindow` →
         // `AddTextPrinter`, so a step's line types out like any other. The
@@ -8139,6 +8187,14 @@ impl Battle {
             self.exp_bar = None;
         }
         match &step {
+            Step::ChooseSingleReplacement => {
+                self.single_required_switch = true;
+                self.switch_cursor = self.party.iter().position(|m| m.hp > 0 && !m.is_egg).unwrap_or(0);
+                self.switch_t = 0;
+                self.switch_msg = None;
+                self.phase = BattlePhase::SwitchMenu;
+                return;
+            },
             Step::EnemyDisplay{..}|Step::HoldHp{..}|Step::StrikeHp{..}|Step::ChangeHp{..}|Step::AttackStringComplete|Step::AnimationDamage(_)=>unreachable!("metadata consumed above"),
             Step::TrySetCaughtDexFlags { species, personality } => {
                 self.dex_registration_request = Some(DexFlagRequest::CaughtOnly {
@@ -8157,6 +8213,9 @@ impl Battle {
                 self.hp_show[target]=None;self.strike_show_side=None;
             }
             Step::ArmSinglePresent(prepared)=> {
+                self.strike=None;self.pending_hit=None;self.hit_anim=None;self.dash_anim=None;
+                self.pending_anim=None;self.strike_hp_target=[None;2];
+                self.hp_hold_recoil=[false;2];self.hp_show=[None;2];self.strike_show_side=None;
                 self.single_present=Some(prepared.clone());self.present_trace=None;
             }
             Step::ArmSingleDamage(prepared)=> {
@@ -8166,7 +8225,7 @@ impl Battle {
                 self.pending_single_damage=Some(prepared.clone());
                 self.script_pos+=1;self.apply_step_text();return;
             },
-            Step::ExecuteSingleAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ApplySinglePostHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun=>unreachable!("deferred handler expanded before presentation"),
+            Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun=>unreachable!("deferred handler expanded before presentation"),
             Step::CallerAnimation{..}=>unreachable!("caller animation normalized before presentation"),
             Step::WildVictoryMusic => {
                 if self.player.hp!=0 && self.pokedude.is_none() {
@@ -8557,6 +8616,11 @@ impl Battle {
                 self.single_destiny_bond=Some(SingleDestinyBond {player,hp:if player {self.player.hp}else{self.enemy.hp},phase:0,wait:0});
             }
             Step::Faint { enemy_fainted } => {
+                if self.single_action_active() {
+                    if *enemy_fainted && !self.single_pending_faints[1] { self.single_exp_due = true; }
+                    self.single_pending_faints[usize::from(*enemy_fainted)] = true;
+                    self.native_single_move_fainted(usize::from(*enemy_fainted));
+                }
                 let enemy=*enemy_fainted;
                 let mon=if enemy {self.displayed_enemy()}else{&self.player};
                 let species=mon.species.clone();
@@ -8646,7 +8710,7 @@ impl Battle {
                     let claimed = self.enemy_spikes > 0
                         && self.player.ability.as_deref() != Some("LEVITATE")
                         && !self.is_type(&self.player, self.flying_type_id);
-                    if !claimed {
+                    if !claimed && !self.single_replacement_entry {
                         if let Some(line) = self.switchin_lines(true).into_iter().next() {
                             self.message = vec![line, String::new()];
                         }
@@ -9070,6 +9134,11 @@ impl Battle {
     /// TORMENT, TAUNT, STOCKPILE, NIGHTMARE, WRAPPED, …) goes. The outgoing
     /// mon's primary status never travels — it lives on the party row.
     fn switch_in_clear(&mut self, is_player: bool, baton_pass: bool) {
+        let id = usize::from(!is_player);
+        self.single_history.landed[id] = None;
+        self.single_history.resulting[id] = None;
+        self.single_history.source[id] = None;
+        self.native_single_move_result(0);
         self.faint_hidden[usize::from(!is_player)]=false;
         self.substitute_picture[usize::from(!is_player)]=None;
         self.substitute_move_body[usize::from(!is_player)]=false;
@@ -11854,10 +11923,18 @@ impl Battle {
             AiItemType::XStat => ai_x_stat_flags_for(dex,&name),
             _ => 0,
         };
-        let Some(old_hp) = self.ai_apply_item(dex, &name, kind) else { return Vec::new() };
-        // The item is gone either way once it was used (the ROM zeroes the
-        // slot before the battle script runs: battle_ai_switch_items.c:669).
+        if self.defer_action_execution {
+            // AI spends its inventory during selection; the actual item
+            // script applies the effect only in its scheduled action slot.
+            self.trainer_items.spend(slot);
+            return vec![Step::ExecuteTrainerItem {name,kind,flags}];
+        }
         self.trainer_items.spend(slot);
+        self.execute_trainer_item(dex, name, kind, flags)
+    }
+
+    fn execute_trainer_item(&mut self, dex: &Pokedex, name: String, kind: AiItemType, flags: u8) -> Vec<Step> {
+        let Some(old_hp) = self.ai_apply_item(dex, &name, kind) else { return Vec::new() };
         // SE_USE_ITEM — the scripts' own `playse` (data/battle_scripts_2.s:138).
         self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_USE_ITEM));
         let display = dex.items().display_name(&name);
@@ -11920,6 +11997,7 @@ impl Battle {
             return None;
         }
         let slot = self.ai_should_switch(pokedex, chart)?;
+        if self.defer_action_execution { return Some(Step::ExecuteEnemySwitch {slot}); }
         let incoming = self.enemy_queue.remove(slot);
         // The controller reloads the original party row on reentry. Transform
         // copies live battle fields only, and MOVE_IS_PERMANENT prevents its
@@ -12703,6 +12781,8 @@ impl Battle {
         let mut state=serde_json::json!({"hp":[self.player_sub,self.enemy_sub],"pictures":[self.shown_substitute(true),self.shown_substitute(false)],
             "faint":self.single_faint.as_ref().map(|f|serde_json::json!({"enemy":f.enemy,"phase":f.phase,"pause":f.pause,"converted":f.visual.converted,"offset":f.visual.offset,
                 "swap":f.swap.as_deref().map(|a|serde_json::json!({"frame":a.frame,"offsets":[a.drawn_battler_offset(0),a.drawn_battler_offset(1)]}))}))});
+        state["action_finished"] = self.single_action_owner.projection();
+        state["history"] = self.single_history_projection();
         if let Some(p)=&self.single_endturn_heal {state["heal"]=serde_json::json!({"player":p.player,"start":p.start,"target":p.target,"kind":p.kind,"phase":p.phase,"wait":p.wait});}
         if let Some(p)=self.move_heal_projection() {state["heal"]=p;}
         if let Some(p)=&self.present_trace {state["present"]=p.clone();}
@@ -12824,6 +12904,10 @@ impl Battle {
     /// Do not run switch-in initialization: side effects, damage history and
     /// the transformed battle identity are not reset by the original command.
     fn clear_effects_on_faint(&mut self, player: bool, pokedex: &Pokedex) {
+        let id = usize::from(!player);
+        self.single_history.landed[id] = None;
+        self.single_history.resulting[id] = None;
+        self.single_history.source[id] = None;
         self.substitute_move_body[usize::from(!player)]=false;
         if player {
             self.player_status = StatusCondition::None;
@@ -13010,6 +13094,7 @@ impl Battle {
     }
 
     fn begin_live_turn(&mut self, pokedex:&Pokedex, chart:&TypeChart, name:&str, player_acts:bool)->Vec<Step> {
+        self.single_selected_absent = self.single_absent;
         self.defer_action_execution=true;
         let steps=self.plan_turn_action(pokedex,chart,name,player_acts);
         self.defer_action_execution=false;
@@ -13022,17 +13107,90 @@ impl Battle {
         self.live_endturn_execution=matches!(step,Step::FinishSingleTurn|Step::AdvanceSingleEndTurn {..});
         self.live_strike_execution=matches!(step,Step::ExecuteSingleAction {..}|Step::ResumeCalledAction(_)|Step::ExecutePursuitSingle {..});
         let mut steps=Vec::new();
-        match step {
-            Step::ExecuteSingleAction {player,move_name,rebound,selection} => strike_selected_inner(self,pokedex,chart,&mut steps,player,move_name,rebound,selection),
+        if !self.single_outcome_overrides_selected(&step, &mut steps) { match step {
+            Step::ExecuteSingleAction {player,move_name,rebound,selection} => {
+                if self.move_end_turn_stopped {
+                    self.begin_single_action(usize::from(!player), action_finished::Kind::ForcedFinished);
+                    self.single_action_owner.script_end(action_finished::Terminal::ForcedFinished);
+                    steps.push(Step::FinishSingleAction);
+                } else {
+                    self.begin_single_action(usize::from(!player), action_finished::Kind::Move);
+                    self.native_single_action_actor(usize::from(!player));
+                    strike_selected_inner(self,pokedex,chart,&mut steps,player,move_name,rebound,selection);
+                }
+            },
             Step::ResumeCalledAction(mut context) => strike_action_sequence(self,pokedex,chart,&mut steps,&mut context),
-            Step::FinishChosenAction(context) => context.finish(self),
+            Step::ExecuteSingleTryFinishSlot {player} => {
+                self.begin_single_action(usize::from(!player), action_finished::Kind::TryFinish);
+                self.single_action_owner.script_end(action_finished::Terminal::TryFinish);
+                steps.push(Step::TryFinishSingleAction);
+            },
+            Step::FinishPlayerItemAction {terminal} => {
+                if !self.single_action_active() { self.begin_single_action(0, action_finished::Kind::Item); }
+                self.native_single_action_actor(0);
+                match terminal {
+                    action_finished::Terminal::End => self.single_script_end(false, &mut steps),
+                    action_finished::Terminal::FinishAction => {
+                        self.single_action_owner.script_end(terminal);
+                        steps.push(Step::FinishSingleAction);
+                    },
+                    _ => unreachable!("player item/ball has an explicit original terminal"),
+                }
+            },
+            Step::FinishChosenAction(context) => {
+                let end2 = self.native_single_move_ends_with_end2();
+                context.finish(self);
+                if std::mem::take(&mut self.single_pursuit_subscript) {
+                    self.native_single_action_actor(0);
+                } else { self.single_script_end(end2, &mut steps); }
+            },
+            Step::TryFinishSingleAction => self.single_try_finish(pokedex, &mut steps),
+            Step::SingleFaintReplacements {cursor} => self.single_faint_replacements(cursor, &mut steps),
+            Step::SingleReplacementEntry {player} => self.single_replacement_entry(pokedex, player, &mut steps),
+            Step::SingleEntryEffects {player} => {
+                for line in self.switchin_lines(player) { steps.push(Step::ShowText(line)); }
+                self.single_entry_items(player, &mut steps);
+            },
+            Step::FinishSingleAction => {
+                if !self.poll_single_action_finished() { return true; }
+            },
             Step::ExecutePursuitSingle {slot,move_name} => {
+                self.begin_single_action(0, action_finished::Kind::Switch);
+                self.native_single_action_actor(1);
+                self.single_pursuit_subscript = true;
                 self.pending_switch=Some(slot);
                 strike_inner(self,pokedex,chart,&mut steps,false,move_name,false);
                 self.pending_switch=None;
                 self.live_switch_cancelled=self.player.hp==0 || steps.iter().any(|s|matches!(s,Step::Faint {enemy_fainted:false}));
             },
-            Step::ExecutePlayerSwitch {slot,baton} => steps=self.execute_player_switch_tail(pokedex,slot,baton),
+            Step::ExecutePlayerSwitch {slot,baton} => {
+                if !self.single_action_active() { self.begin_single_action(0, action_finished::Kind::Switch); }
+                self.native_single_action_actor(0);
+                steps=self.execute_player_switch_tail(pokedex,slot,baton);
+                self.single_script_end(true, &mut steps);
+            },
+            Step::ExecuteEnemySwitch {slot} => {
+                self.begin_single_action(1, action_finished::Kind::Switch);
+                self.native_single_action_actor(1);
+                let incoming = self.enemy_queue.remove(slot);
+                let outgoing = self.enemy_party_mon();
+                self.enemy = incoming;
+                self.enemy_queue.push(outgoing);
+                self.switch_in_clear(false, false);
+                steps.push(Step::EnemyDisplay {mon:self.enemy.clone(),status:self.enemy_status,reset_hp:true});
+                steps.push(Step::ShowText(format!("{}, switch out! Come back!\nGo, {}!", self.trainer_name, self.enemy.display_name())));
+                steps.push(Step::SingleReplacementEntry {player:false});
+                self.single_script_end(true, &mut steps);
+            },
+            Step::ExecuteTrainerItem {name,kind,flags} => {
+                self.begin_single_action(1, action_finished::Kind::Item);
+                self.native_single_action_actor(1);
+                steps = self.execute_trainer_item(pokedex, name, kind, flags);
+                // All four original AI item scripts end with moveendcase15
+                // and finishaction, bypassing HandleAction_TryFinish.
+                self.single_action_owner.script_end(action_finished::Terminal::FinishAction);
+                steps.push(Step::FinishSingleAction);
+            },
             Step::ApplySinglePostHit => self.apply_single_post_hit(pokedex,&mut steps),
             Step::FinishSubstituteMove(prepared)=>{
                 apply_single_damage_tail(self,pokedex,&mut steps,*prepared,None);
@@ -13043,7 +13201,12 @@ impl Battle {
             Step::ApplySingleMoveEnd => self.apply_single_move_end(pokedex,&mut steps),
             Step::ApplySingleDefrost => self.apply_single_defrost(pokedex,&mut steps),
             Step::ApplySingleDamageTail => self.apply_single_damage_tail_live(pokedex,&mut steps),
-            Step::FinishSingleTurn => self.finish_turn(pokedex,&mut steps),
+            Step::FinishSingleTurn => {
+                if let Some(outcome) = self.single_pending_outcome.take() {
+                    assert!(!self.single_action_active(), "outcome handoff waits for every actual selected AF");
+                    steps.push(Step::End(outcome));
+                } else { self.finish_turn(pokedex,&mut steps); }
+            },
             Step::ApplySingleFutureDamage {player,damage} => self.apply_future_attack_damage(pokedex,player,damage,&mut steps),
             Step::FinishSingleFutureAttack {player} => {
                 if (if player {self.player.hp}else {self.enemy.hp})==0 {self.faint_followup(pokedex,!player,&mut steps);}
@@ -13055,7 +13218,7 @@ impl Battle {
             },
             Step::ExecuteSingleRun => {self.execute_enemy_run(&mut steps);},
             _=>return false,
-        }
+        }}
         self.live_strike_execution=false;
         self.live_endturn_execution=false;
         // Contact's complete team check belongs to move-end, not an earlier
@@ -13089,14 +13252,17 @@ impl Battle {
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
         let switch_step = self.try_enemy_switch(pokedex, chart);
-        let item_steps = self.try_enemy_item_for(pokedex);
+        let item_steps = if switch_step.is_none() { self.try_enemy_item_for(pokedex) } else { Vec::new() };
         if !item_steps.is_empty() || switch_step.is_some() {
             // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe has no move action
             // this turn (the strike call below is skipped, without the flinch
             // line the flag would print).
             self.enemy_action_spent = true;
         }
-        let (mut enemy_move,enemy_runs)=match saved_choice.unwrap_or_else(||self.choose_enemy_action(pokedex,chart)) {
+        let (mut enemy_move,enemy_runs)=match saved_choice.unwrap_or_else(|| {
+            if self.enemy_action_spent { EnemyChoice::Move("NONE".into()) }
+            else { self.choose_enemy_action(pokedex,chart) }
+        }) {
             EnemyChoice::Move(name)=>(name,false),
             EnemyChoice::Run=>(String::new(),true),
         };
@@ -13139,6 +13305,7 @@ impl Battle {
                 let baton=self.baton_next;self.baton_next=false;self.live_switch_cancelled=false;
                 if pursuing {out.push(Step::ExecutePursuitSingle {slot:idx,move_name:enemy_move.clone()});}
                 out.push(Step::ExecutePlayerSwitch {slot:idx,baton});
+                if pursuing {out.push(Step::ExecuteSingleTryFinishSlot {player:false});}
                 if !pursuing && !self.enemy_action_spent {
                     if enemy_runs {out.push(Step::ExecuteSingleRun);}
                     else {
@@ -13614,6 +13781,12 @@ if *ticks > 0 {
     }
 
     fn ent_items(&mut self, is_player: bool, move_turn: bool, steps: &mut Vec<Step>) {
+        self.ent_items_report(is_player, move_turn, steps);
+    }
+
+    /// The true ItemBattleEffects predicate owns this receipt. Callers must
+    /// not reconstruct an item child from a caption, HP delta or item name.
+    fn ent_items_report(&mut self, is_player: bool, move_turn: bool, steps: &mut Vec<Step>) -> bool {
         if !move_turn {
             let mon = if is_player { &mut self.player } else { &mut self.enemy };
             if let Some(effect) = firered_data::studio_items::held_heal_event_with_status(mon,"turn_end_heal",Some(if is_player { self.player_status } else { self.enemy_status })) {
@@ -13628,7 +13801,7 @@ let (item, status, hp, max_hp) = if is_player {
 } else {
     (self.enemy.held_item.clone(), self.enemy_status, self.enemy.hp, self.enemy.max_hp)
 };
-let Some(item) = item else { return };
+let Some(item) = item else { return false };
 let effect_name = (if is_player {self.player.held_behavior()} else {self.enemy.held_behavior()}).unwrap_or(&item).to_owned();
 let confusion = if is_player { self.player_confusion } else { self.enemy_confusion };
 let own_tempo = if is_player { self.player.ability.as_deref() } else { self.enemy.ability.as_deref() } == Some("OWN_TEMPO");
@@ -13738,6 +13911,10 @@ if status_cure
     || restore_stats
     || cure_attract
 {
+    // Original ItemBattleEffects ITEMEFFECT_NORMAL tail (:2822-2843) and
+    // ON_SWITCH_IN White Herb (:2553) assign the actual attacker and never
+    // restore it. This may change the later ActionFinished cleanup bank.
+    self.native_single_action_actor(usize::from(!is_player));
     // The sleep berries clear the nightmare with the sleep
     // (`HOLD_EFFECT_CURE_SLP` :2757-2762 and `HOLD_EFFECT_CURE_STATUS`'s
     // sleep arm :2774-2779 both `status2 &= ~STATUS2_NIGHTMARE`).
@@ -13837,6 +14014,15 @@ if status_cure
     }
     if is_player {
         self.player_last_consumed = self.player.held_item.take();
+        // Native removeitem/REQUEST_HELDITEM updates the permanent active
+        // row too. party[0] follows live switches; origin is export identity.
+        self.party[0].held_item = self.player.held_item.clone();
+        if status_cure && effect_name != "PERSIM_BERRY" {
+            // ITEM_STATUS_CHANGE's REQUEST_STATUS_BATTLE is independent of
+            // temporary Transform/Mimic moves and never copies the whole Mon.
+            self.player.status = status_option(self.player_status);
+            self.party[0].status = self.player.status;
+        }
     } else {
         self.enemy_last_consumed = self.enemy.held_item.take();
     }
@@ -13845,7 +14031,8 @@ if status_cure
         // `BattleScript_BerryConfuseHealEnd2`'s "…became confused!" line.
         steps.push(Step::ShowText(format!("{eater} became confused!")));
     }
-}
+    true
+} else { false }
     }
 
     /// ENDTURN_POISON / ENDTURN_BAD_POISON / ENDTURN_BURN (battle_util.c:805-870).
@@ -14698,6 +14885,11 @@ for is_player in [true, false] {
         let player_down = was_alive[0] && self.player.hp == 0;
         let enemy_down = was_alive[1] && self.enemy.hp == 0;
         if !player_down && !enemy_down { return; }
+        if self.single_action_active() {
+            if player_down { self.defer_single_faint(false, false, steps); }
+            if enemy_down { self.defer_single_faint(true, false, steps); }
+            return;
+        }
         if player_down { self.party[0].hp = 0; }
         if enemy_down {
             self.note_enemy_fainted();
@@ -15051,9 +15243,13 @@ for is_player in [true, false] {
     /// apply_step_text only runs once the step advances (the decomp
     /// prints PlayerUsedItem before the foe's action).
     fn item_turn_to_enemy(&mut self, pokedex: &Pokedex) {
-        self.script = self.live_enemy_free_hit(pokedex);
+        let caption = self.message.join("\n");
+        self.script = self.live_enemy_free_hit(pokedex, action_finished::Terminal::End);
+        self.script.insert(0, Step::ShowText(caption));
         self.script_pos = 0;
         self.phase = BattlePhase::Resolving { t: 0 };
+        self.typing = true;
+        self.typed_frames = 0;
     }
 
     /// Max PP and type for the currently active move slots, including the
@@ -15286,7 +15482,7 @@ for is_player in [true, false] {
         self.ball_anim = None;
         if self.ghost_battle {
             let mut steps = vec![Step::ShowText("It dodged the thrown BALL!\nThis POKéMON can't be caught!".into())];
-            steps.extend(self.live_enemy_free_hit(pokedex));
+            steps.extend(self.live_enemy_free_hit(pokedex, action_finished::Terminal::FinishAction));
             self.play_steps(steps);
             return;
         }
@@ -15385,7 +15581,7 @@ for is_player in [true, false] {
                     }
                 } else {
                     // Failed capture: the enemy attacks.
-                    script.extend(self.live_enemy_free_hit(pokedex).drain(..));
+                    script.extend(self.live_enemy_free_hit(pokedex, action_finished::Terminal::FinishAction).drain(..));
                 }
                 self.script = script;
                 self.script_pos = 0;
@@ -15542,9 +15738,11 @@ for is_player in [true, false] {
         }
     }
 
-    fn live_enemy_free_hit(&mut self, dex: &Pokedex) -> Vec<Step> {
-        if self.ghost_concealed { return vec![Step::ShowText("GHOST: Get out... Get out...".into())]; }
-        self.begin_live_turn(dex, &TypeChart::load(), "STRUGGLE", false)
+    fn live_enemy_free_hit(&mut self, dex: &Pokedex, terminal: action_finished::Terminal) -> Vec<Step> {
+        let mut steps = vec![Step::FinishPlayerItemAction {terminal}];
+        if self.ghost_concealed { steps.push(Step::ShowText("GHOST: Get out... Get out...".into())); }
+        else { steps.extend(self.begin_live_turn(dex, &TypeChart::load(), "STRUGGLE", false)); }
+        steps
     }
 
     fn plan_enemy_free_hit(&mut self) -> Vec<Step> { self.plan_enemy_free_hit_with_catalog(Pokedex::shared()) }
@@ -27647,7 +27845,8 @@ mod tests {
         assert_eq!(
             b.script
                 .iter()
-                .any(|s| matches!(s, Step::ShowTextPage(_, t) if *t == label)),
+                .any(|s| matches!(s, Step::ShowTextPage(_, t) if *t == label)
+                    || matches!(s, Step::NativeText {string_id:4,text,..} if text.lines().last()==Some(label.as_str()))),
             attack_string,
             "the attack string {label:?} on this exit"
         );
@@ -27655,7 +27854,8 @@ mod tests {
             b.script
                 .iter()
                 .any(|s| match s { Step::ShowText(t) => t == fail_line,
-                    Step::ShowTextPage(a, b) => format!("{a}\n{b}") == fail_line, _ => false }),
+                    Step::ShowTextPage(a, b) => format!("{a}\n{b}") == fail_line,
+                    Step::NativeText {string_id:229,text,..} => text == fail_line, _ => false }),
             "the ROM's failure line {fail_line:?} (script: {} steps)",
             b.script.len()
         );
@@ -38679,13 +38879,19 @@ mod tests {
         let d = dex();
         let c = chart();
         let water = d.type_id("TYPE_WATER").unwrap_or(0);
-        // The player was last hit by water: the new type resists it.
-        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION_2"])];
+        // A real late Water Gun produces the complete incoming bank. Type0
+        // alone and a stale hit-type cache are not command qualifications.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SPLASH", "CONVERSION_2"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
-        b.enemy_status = StatusCondition::Sleep(3);
-        b.player_last_hit_type = Some(water);
+        b.enemy.moves = vec![("WATER_GUN".into(), 25)];
+        b.player.speed = 200; b.enemy.speed = 1;
+        b.player.ability = None; b.enemy.ability = None;
+        b.plan_turn(&d, &c, "SPLASH");
+        assert_eq!(b.single_history.landed[0].as_deref(),Some("WATER_GUN"));
+        assert_eq!(b.single_history.source[0],Some(1));
+        assert_eq!(b.player_last_hit_type,Some(water));
         b.plan_turn(&d, &c, "CONVERSION_2");
         assert_eq!(b.player.type_ids.len(), 1, "single-typed after conversion");
         assert!(
@@ -38700,7 +38906,7 @@ mod tests {
         b.enemy_status = StatusCondition::Sleep(3);
         b.player.speed = 200;
         let steps = b.plan_turn(&d, &c, "CONVERSION_2");
-        assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "fails with no incoming type");
+        assert!(steps.iter().any(|st| matches!(st, Step::NativeText {string_id:229,text,..} if text == "But it failed!")), "fails with no incoming move, independently of the raw type register");
         assert!(b.player.type_ids.len() > 1 || b.player.type_ids != vec![0], "types untouched on failure");
     }
 
@@ -50582,7 +50788,7 @@ mod tests_single_sketch_rules {
         b.enemy_status = StatusCondition::None; b.enemy.speed = 1000;
         b.enemy.moves = vec![("GROWL".into(), 40)];
         b.plan_turn(&d, &c, "SKETCH");
-        assert!(b.enemy_last_move.is_none());
+        assert_eq!(b.enemy_last_move.as_deref(), Some("UNAVAILABLE"), "Soundproof blocks before OBEYS: original MoveEnd writes FFFF");
         assert_eq!(b.enemy_last_printed_move.as_deref(), Some("GROWL"));
         assert_eq!(b.player.moves[0], ("GROWL".into(), d.move_("GROWL").unwrap().pp));
     }
@@ -51376,16 +51582,22 @@ fn strike_selected_inner(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:&
     if b.defer_action_execution {
         steps.push(Step::ExecuteSingleAction {player:attacker_is_player,move_name:mv_name,rebound,selection});return;
     }
-    if b.ghost_concealed {
-        steps.push(Step::ShowText(if attacker_is_player {
-            format!("{} is too scared\nto move!", b.player.display_name())
-        } else { "GHOST: Get out... Get out...".into() }));
-        return;
-    }
     let mut context=if let Some(input)=selection {
         let mut context=native_action::ActionContext::selected_input(b,attacker_is_player,mv_name,input);
         context.begin_selected_execution(b,pokedex,input);context
     } else {native_action::ActionContext::selected(b,attacker_is_player,mv_name,rebound)};
+    let current_type=b.studio_moves.get(&context.current).map(|(m,_)|m.type_id)
+        .or_else(||pokedex.move_(&context.current).map(|m|m.type_id)).unwrap_or(0);
+    b.native_single_move_begin(current_type);
+    b.native_single_move_context(&context);
+    if b.ghost_concealed {
+        steps.push(Step::ShowText(if attacker_is_player {
+            format!("{} is too scared\nto move!", b.player.display_name())
+        } else { "GHOST: Get out... Get out...".into() }));
+        if b.live_strike_execution {steps.push(Step::FinishChosenAction(Box::new(context)));}
+        else {context.finish(b);}
+        return;
+    }
     strike_action_sequence(b,pokedex,chart,steps,&mut context);
 }
 fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:&mut Vec<Step>,context:&mut native_action::ActionContext) {
@@ -51397,6 +51609,7 @@ fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:
     if !matches!(move_effect(&mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. }) {
         let start = steps.len();
         dispatch_effect(b, pokedex, chart, steps, attacker_is_player, mv_name, rebound, None,context);
+        b.native_single_move_context(context);
         if steps[start..].iter().any(|s|matches!(s,Step::ArmSinglePresent(_))) {return;}
         if !context.call_pending && !steps[start..].iter().any(|s|matches!(s,Step::ArmSingleDamage(_)|Step::FinishSubstituteMove(_)|Step::ResumeCalledAction(_))) {
             b.own_tempo_cures(steps);
@@ -51509,6 +51722,7 @@ fn dispatch_effect(
     }
     let Some(mv0) = pokedex.move_(&mv_name).cloned() else { return };
     let mut mv = mv0;
+    b.native_single_move_type(mv.type_id);
     if let Some(power)=context.present_power {mv.power=power as u8;}
     let followup = series.as_ref().is_some_and(|s| s.index > 0);
     if mv.effect == "EFFECT_TRIPLE_KICK" {
@@ -51712,6 +51926,7 @@ fn dispatch_effect(
         {
             let mon = if attacker_is_player { &b.player } else { &b.enemy };
             if context.current_has_no_pp(b) {
+                b.native_single_move_flag(1);
                 steps.extend(context.attack_string(b));
                 steps.push(Step::ShowText("But there was no PP left for the move!".into()));
                 return;
@@ -51857,7 +52072,7 @@ fn dispatch_effect(
             }}
             if pool.is_empty(){None}else{let i=((b.rng.next(256)*pool.len()as u32)>>8)as usize;Some(pool[i].clone())}
         } else {Some(firered_data::battle::nature_power_move(b.terrain).to_string())};
-        let Some(called)=called else{context.pp(b,&mv,false);steps.push(Step::ShowText("But it failed!".into()));return;};
+        let Some(called)=called else{context.pp(b,&mv,false);b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;};
         if mv_name!="NATURE_POWER" {
             steps.push(Step::CallerAnimation{player:attacker_is_player,target:context.target,move_name:mv_name.clone()});
         } else {steps.push(Step::ShowText(format!("NATURE POWER turned into {}!",called)));}
@@ -51866,6 +52081,12 @@ fn dispatch_effect(
     if matches!(move_effect(&mv),MoveEffect::Present) && mv.move_type=="TYPE_NORMAL" && context.present_power.is_none() {
         if b.live_strike_execution {steps.push(Step::ArmSinglePresent(Box::new(present::Present::new(b,context.clone()))));}
         else {b.eager_present(pokedex,chart,steps,context);}
+        return;
+    }
+    if matches!(move_effect(&mv), MoveEffect::Conversion2) {
+        if b.live_strike_execution {
+            steps.push(Step::ArmSinglePresent(Box::new(present::Present::conversion2(b, context.clone()))));
+        } else { b.eager_conversion2(pokedex, steps, context); }
         return;
     }
     // Called scripts now have their own actual attackcanceler/attackstring/PP
@@ -51888,7 +52109,7 @@ fn dispatch_effect(
         if !rebound && !followup {
             context.pp(b,&mv,false);
         }
-        steps.push(Step::ShowText("But it failed!".into()));
+        b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         return;
     }
 
@@ -52039,7 +52260,7 @@ fn dispatch_effect(
             dyn_power: None,
         });
         if b.weather == w {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(1); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
         b.weather = w;
@@ -52183,7 +52404,7 @@ fn dispatch_effect(
             };
             if target_cursed {
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             } else {
                 // `BattleScript_GhostCurse` (data/battle_scripts_1.s:
                 // 1507-1526): `cursetarget BattleScript_ButItFailed`
@@ -52233,7 +52454,7 @@ fn dispatch_effect(
                 // at :1485 is ahead of `BattleScript_CurseTrySpeed`'s
                 // `attackanimation` (:1489).
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             }
         }
         return;
@@ -52254,7 +52475,7 @@ fn dispatch_effect(
             // BattleScript_ButItFailed`) turns the move away ahead of
             // :2358's `attackanimation`.
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52270,7 +52491,7 @@ fn dispatch_effect(
             // `BattleScript_EffectSkillSwap` (:2497
             // `tryswapabilities BattleScript_ButItFailed` < :2498).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52295,7 +52516,7 @@ fn dispatch_effect(
             // `BattleScript_EffectRolePlay` (:2346
             // `trycopyability BattleScript_ButItFailed` < :2347).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52332,7 +52553,7 @@ fn dispatch_effect(
             // `forcerandomswitch BattleScript_ButItFailed` (:603) —
             // no `attackanimation` on the turn-away trip.
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         } else {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
@@ -52440,7 +52661,7 @@ fn dispatch_effect(
             // `BattleScript_EffectPerishSong` (:1567
             // `trysetperishsong BattleScript_ButItFailed` < :1568).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52507,7 +52728,7 @@ fn dispatch_effect(
             // `BattleScript_EffectConversion` (:662
             // `tryconversiontypechange BattleScript_ButItFailed` < :663).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52516,7 +52737,7 @@ fn dispatch_effect(
         let copied=if attacker_is_player{b.enemy_last_move.clone()}else{b.player_last_move.clone()};
         if let Some(m)=copied.and_then(|n|pokedex.move_(&n)).filter(|m|m.mirror_move) {
             context.set_called(b,pokedex,m.name.clone(),None,false);context.activate_called();
-        } else {context.pp(b,&mv,true);steps.push(Step::ShowText("But it failed!".into()));}
+        } else {context.pp(b,&mv,true);b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));}
         return;
     }
     // MUD_SPORT / WATER_SPORT: 5-turn field halvers (the side
@@ -52543,7 +52764,7 @@ fn dispatch_effect(
             // `BattleScript_EffectWaterSport` (:2625
             // `settypebasedhalvers BattleScript_ButItFailed` < :2626).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52560,7 +52781,7 @@ fn dispatch_effect(
             // `BattleScript_EffectImprison` (:2508
             // `tryimprison BattleScript_ButItFailed` < :2509).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52582,7 +52803,7 @@ fn dispatch_effect(
             // `trysetsnatch BattleScript_ButItFailedAtkStringPpReduce`
             // < :2543).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52605,7 +52826,7 @@ fn dispatch_effect(
             // `trysetmagiccoat BattleScript_ButItFailedAtkStringPpReduce`
             // < :2392).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52622,7 +52843,7 @@ fn dispatch_effect(
             // prints the attack string and fails; the `attackanimation`
             // stands after it, on the layer-laid path alone.
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         } else {
             *l += 1;
             push_attack!(b, steps, Step::Attack {
@@ -52643,6 +52864,7 @@ fn dispatch_effect(
         spend_copy_pp(b,context,&mv,rebound || followup);
         let sub=if attacker_is_player {b.enemy_sub} else {b.player_sub};
         if sub>0 {
+            b.native_single_move_flag(0x20);
             steps.extend(context.attack_string(b));
             let protected=context.protected;
             if protected && mv.protect_affected {
@@ -52661,13 +52883,16 @@ fn dispatch_effect(
             let chance=firered_data::battle::status_accuracy(actor,acc,target,evasion,foresight,b.eff_weather(),90,false);
             move_hits(chance,b.rng.next(100))
         };
+        if !hit { b.native_single_move_flag(1); b.native_single_clear_incoming(context.target); }
         let (target,seeded)=if attacker_is_player {(&b.enemy,&mut b.enemy_seeded)} else {(&b.player,&mut b.player_seeded)};
         let name=target.display_name().to_string();
         if !hit || *seeded {
+            b.native_single_move_flag(1);
             steps.extend(context.attack_string(b));
             steps.push(Step::ShowTextPage(format!("{name} evaded"),"the attack!".into()));return;
         }
         if target.type_ids.contains(&grass_id(pokedex)) {
+            b.native_single_move_flag(1);
             steps.extend(context.attack_string(b));
             steps.push(Step::ShowTextPage("It doesn't affect".into(),format!("{name}…")));return;
         }
@@ -52682,6 +52907,7 @@ fn dispatch_effect(
         let protected=context.protected;
         let target_name=if attacker_is_player {b.foe_name()} else {b.player.display_name().to_string()};
         if protected && mv.protect_affected {
+            b.native_single_move_flag(1); b.native_single_clear_incoming(context.target);
             steps.extend(context.attack_string(b));
             steps.push(Step::ShowTextPage(target_name,"protected itself!".into()));return;
         }
@@ -52695,6 +52921,7 @@ fn dispatch_effect(
             move_hits(chance,b.rng.next(100))
         };
         if !hit {
+            b.native_single_move_flag(1); b.native_single_clear_incoming(context.target);
             steps.extend(context.attack_string(b));
             let actor=if attacker_is_player {b.player.display_name().to_string()} else {b.foe_name()};
             steps.push(Step::ShowTextPage(format!("{actor}'s"),"attack missed!".into()));return;
@@ -52707,7 +52934,7 @@ fn dispatch_effect(
         }
         if *love>0 || !matches!((actor.female,target.female),(Some(a),Some(d)) if a!=d) {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));return;
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }
         *love=1;
         push_attack!(b,steps,Step::Attack {attacker_is_player,move_name:mv_name.clone(),damage:0,eff_x10:10,missed:false,dyn_power:None});
@@ -52726,7 +52953,7 @@ fn dispatch_effect(
             if !semi && protected && mv.protect_affected {
                 let name=if attacker_is_player {b.foe_name()} else {b.player.display_name().to_string()};
                 steps.push(Step::ShowTextPage(name,"protected itself!".into()));
-            } else {steps.push(Step::ShowText("But it failed!".into()));}
+            } else {b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));}
             return;
         }
         if attacker_is_player {b.enemy_locked=true;} else {b.player_locked=true;}
@@ -52744,7 +52971,7 @@ fn dispatch_effect(
         let sub=if attacker_is_player {b.enemy_sub} else {b.player_sub};
         if sub>0 {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));return;
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }
         let protected=context.protected;
         if protected && mv.protect_affected {
@@ -52768,7 +52995,7 @@ fn dispatch_effect(
         }
         if !b.trick_allowed || !attacker_is_player {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));return;
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }
         let (actor,target)=if attacker_is_player {(&b.player,&b.enemy)} else {(&b.enemy,&b.player)};
         match firered_data::battle::trick_item_check(actor,target) {
@@ -52780,7 +53007,7 @@ fn dispatch_effect(
             }
             firered_data::battle::TrickItemCheck::Failed => {
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             }
             firered_data::battle::TrickItemCheck::StickyHold => {
                 steps.extend(context.attack_string(b));
@@ -52853,7 +53080,7 @@ fn dispatch_effect(
             // `cureifburnedparalysedorpoisoned BattleScript_ButItFailed`
             // < :2520).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52871,7 +53098,7 @@ fn dispatch_effect(
             // `BattleScript_EffectIngrain` (:2376
             // `trysetroots BattleScript_ButItFailed` < :2377).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52880,10 +53107,10 @@ fn dispatch_effect(
         if asleep {steps.push(Step::ShowText(format!("{} is fast asleep!",if attacker_is_player{b.player.display_name().to_string()}else{b.foe_name()})));}
         steps.extend(context.attack_string(b));
         context.pp(b,&mv,false);
-        if !asleep {steps.push(Step::ShowText("But it failed!".into()));return;}
+        if !asleep {b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;}
         context.marker|=native_pp::NO_PP;
         if !native_action::choose_sleep_talk(b,pokedex,context) {
-            steps.push(Step::ShowText("But it failed!".into()));return;
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }
         steps.push(Step::Attack{attacker_is_player,move_name:mv_name,damage:0,eff_x10:10,missed:false,dyn_power:None});
         return;
@@ -52921,7 +53148,7 @@ fn dispatch_effect(
             
         }
         steps.extend(context.attack_string(b));
-        steps.push(Step::ShowText("But it failed!".into()));
+        b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         return;
     }
     // TORMENT: the target may not repeat its previous move.
@@ -52937,7 +53164,7 @@ fn dispatch_effect(
             // `BattleScript_EffectTorment` (:2140
             // `settorment BattleScript_ButItFailed` < :2141).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -52968,7 +53195,7 @@ fn dispatch_effect(
                 // `disablelastusedattack BattleScript_ButItFailed`
                 // < :1185).
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             }
         }
         return;
@@ -53028,7 +53255,7 @@ fn dispatch_effect(
                 // `BattleScript_EffectEncore` (:1228
                 // `trysetencore BattleScript_ButItFailed` < :1229).
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             }
         }
         return;
@@ -53052,7 +53279,7 @@ fn dispatch_effect(
                 else { "The team became protected by a REFLECT!".into() },
             ));
         } else {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(1); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53087,7 +53314,7 @@ fn dispatch_effect(
             // `BattleScript_NightmareWorked`'s `attackanimation`
             // (:1464)).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53102,7 +53329,7 @@ fn dispatch_effect(
         // fleeing path alone).
         if b.is_trainer {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         } else {
             push_attack!(b, steps, Step::Attack {
                 attacker_is_player,
@@ -53144,7 +53371,7 @@ fn dispatch_effect(
             // `BattleScript_EffectPsychUp` (:1790 `copyfoestats
             // BattleScript_ButItFailed` < :1791).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53174,7 +53401,7 @@ fn dispatch_effect(
             // `BattleScript_EffectRecycle` (:2402
             // `tryrecycleitem BattleScript_ButItFailed` < :2403).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53191,7 +53418,7 @@ fn dispatch_effect(
             // `BattleScript_EffectGrudge` (:2531
             // `trysetgrudge BattleScript_ButItFailed` < :2532).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53205,7 +53432,7 @@ fn dispatch_effect(
             *armed = true;
             steps.push(Step::ShowText("The foe is trying to take its attacker with it!".into()));
         } else {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53220,7 +53447,7 @@ fn dispatch_effect(
             *count += 1;
             steps.push(Step::ShowText("It stockpiled!".into()));
         } else {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(1); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53296,7 +53523,7 @@ fn dispatch_effect(
             // `BattleScript_EffectYawn` (:2452/:2454/:2455/:2456 — every
             // gate jumps to `BattleScript_ButItFailed`, `< :2457`).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53317,7 +53544,7 @@ fn dispatch_effect(
         let protected=context.protected;
         if !b.memento_pre_faint_allowed(attacker_is_player,protected) {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
         let target_sub = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
@@ -53350,7 +53577,7 @@ fn dispatch_effect(
             // exit (`BattleScript_AbilityNoStatLoss`, :4079-4084) is a
             // bare print too.
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         if attacker_is_player {
             b.player.hp = 0;
@@ -53445,7 +53672,7 @@ fn dispatch_effect(
             // `BattleScript_EffectTaunt` (:2307 `accuracycheck`, :2308
             // `settaunt`, both `BattleScript_ButItFailed`, `< :2309`).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53459,7 +53686,7 @@ fn dispatch_effect(
             *t = 5;
             steps.push(Step::ShowText("A mist shrouded the team!".into()));
         } else {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(1); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53473,7 +53700,7 @@ fn dispatch_effect(
             *t = 5;
             steps.push(Step::ShowText("The team became cloaked in a mystical veil!".into()));
         } else {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(1); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53510,7 +53737,7 @@ fn dispatch_effect(
             // :1350 `tryspiteppreduce`, both `BattleScript_ButItFailed`,
             // `< :1351`'s `attackanimation`).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53552,7 +53779,7 @@ fn dispatch_effect(
         let copy_hit=is_sketch||locked||(!context.protected&&semi_target_move(b,attacker_is_player).is_none());
         if subbed||!copy_hit {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));return;
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }
         context.chosen_unavailable(); // first statement in both actual copy commands
         let copy = last.filter(|name| {
@@ -53567,7 +53794,7 @@ fn dispatch_effect(
             // and this one target `BattleScript_ButItFailed`, all ahead
             // of :1137's `attackanimation`).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         };
         let base_pp = pokedex.move_(&copy).unwrap().pp;
@@ -53582,7 +53809,7 @@ fn dispatch_effect(
             // Already knows it: `Cmd_mimicattackcopy` takes the same
             // failure exit, so nothing animates here either.
             steps.extend(failed_used);
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
         if let Some(slot) = context.current_slot {
@@ -53605,7 +53832,7 @@ fn dispatch_effect(
             }
         } else {
             steps.extend(failed_used);
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53630,7 +53857,7 @@ fn dispatch_effect(
             // :1240 `painsplitdmgcalc`, both `BattleScript_ButItFailed`,
             // `< :1241`'s `attackanimation`).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53667,7 +53894,7 @@ fn dispatch_effect(
             // `BattleScript_EffectBellyDrum` (:1776 `maxattackhalvehp
             // BattleScript_ButItFailed` < :1778).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         }
         return;
     }
@@ -53763,7 +53990,7 @@ fn dispatch_effect(
             firered_data::pokedex::species_display_name(&b.player.species).to_string()
         };
         if target_transformed || target_hidden {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
         if attacker_is_player {
@@ -53803,51 +54030,11 @@ fn dispatch_effect(
             // `BattleScript_EffectCamouflage` (:2794
             // `settypetoterrain BattleScript_ButItFailed` < :2795).
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         } else {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
-            if attacker_is_player {
-                b.player.type_ids = vec![t];
-            } else {
-                b.enemy.type_ids = vec![t];
-            }
-            let actor = if attacker_is_player {
-                b.player.display_name().to_string()
-            } else {
-                b.enemy.display_name().to_string()
-            };
-            steps.push(Step::ShowText(format!("{actor} changed its type!")));
-        }
-        return;
-    }
-    // EFFECT_CONVERSION_2: the user becomes a random type that
-    // resists the last type that hit it (decomp
-    // Cmd_settypetorandomresistance); fails if it has never been
-    // hit or no resisting type is left.
-    if matches!(move_effect(&mv), MoveEffect::Conversion2) {
-        let incoming =
-            if attacker_is_player { b.player_last_hit_type } else { b.enemy_last_hit_type };
-        let owned =
-            if attacker_is_player { b.player.type_ids.clone() } else { b.enemy.type_ids.clone() };
-        let candidates: Vec<u8> = incoming
-            .map(|t| chart.resisting_defense_types(pokedex, t))
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|t| !owned.contains(t))
-            .collect();
-        if candidates.is_empty() {
-            // `BattleScript_EffectConversion2` (:1275
-            // `settypetorandomresistance BattleScript_ButItFailed`
-            // < :1276).
-            steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
-        } else {
-            push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                dyn_power: None,
-            });
-            let t = candidates[b.rng.next(candidates.len() as u32) as usize];
             if attacker_is_player {
                 b.player.type_ids = vec![t];
             } else {
@@ -53885,6 +54072,7 @@ fn dispatch_effect(
         }
         push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(),
             damage: 0, eff_x10: 10, missed: false, dyn_power: None });
+        if !success { b.native_single_move_flag(1); }
         steps.push(Step::ShowText(if !success { "But it failed!" }
             else if move_effect(&mv) == MoveEffect::Endure { "Braced itself!" }
             else { "Protected itself!" }.into()));
@@ -53950,6 +54138,12 @@ fn dispatch_effect(
             } else {
                 *phase += 1;
             }
+            if bide_continuing {
+                // CANCELLER_BIDE's storing return precedes the original
+                // attackcanceler OBEYS assignment. The release re-enters it.
+                context.obeyed = false;
+                context.marker &= !native_action::OBEYS;
+            }
             if !bide_continuing {
                 push_attack!(b, steps, Step::Attack { attacker_is_player,
                     move_name: mv_name.clone(), damage: 0, eff_x10: 10,
@@ -53964,7 +54158,7 @@ fn dispatch_effect(
         *lock = None;
         steps.push(Step::ShowText("The bide attack returned!".into()));
         if damage == 0 {
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
         damage
@@ -53987,7 +54181,7 @@ fn dispatch_effect(
         let target_hp = if attacker_is_player { b.enemy.hp } else { b.player.hp };
         if taken == 0 || target_hp == 0 {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
     }
@@ -53999,7 +54193,7 @@ fn dispatch_effect(
             else { (&b.enemy, &b.player) };
         if target.hp <= user.hp {
             steps.extend(context.attack_string(b));
-            steps.push(Step::ShowText("But it failed!".into()));
+            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
             return;
         }
     }
@@ -54046,6 +54240,8 @@ fn dispatch_effect(
     // pass through, Gen3 rules).
     let defender_protected=context.protected;
     if defender_protected && mv.protect_affected && (!mv.target_user || bide_damage > 0) {
+        b.native_single_move_flag(1);
+        b.native_single_clear_incoming(context.target);
         rampage_miss_pp(b,context,&mv, rampage_continuing && !rebound);
         if matches!(move_effect(&mv), MoveEffect::Rollout | MoveEffect::Rampage) { b.cancel_multi_turn(attacker_is_player); }
         // `Cmd_attackcanceler` (src/battle_script_commands.c:896-906)
@@ -54073,6 +54269,8 @@ fn dispatch_effect(
     }
     // attackstring/ppreduce and Protect precede the accuracy miss.
     if semi_miss {
+        b.native_single_move_flag(1);
+        b.native_single_clear_incoming(context.target);
         rampage_miss_pp(b,context,&mv, rampage_continuing && !rebound);
         push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(),
             damage: 0, eff_x10: 10, missed: true, dyn_power: None });
@@ -54139,6 +54337,7 @@ fn dispatch_effect(
     // COLOR_CHANGE tables); `mv_dmg_class` is `Cmd_datahpupdate`'s
     // narrower one (see below).
     let mv_use = mv_dyn.clone().unwrap_or_else(|| mv.clone());
+    b.native_single_move_type(mv_use.type_id);
     // `Cmd_datahpupdate` (battle_script_commands.c:1751-1756) splits
     // damage into the physical/special buckets Counter and Mirror Coat
     // read — through the dynamic type, *except* when
@@ -54241,7 +54440,7 @@ fn dispatch_effect(
             let target_sub = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
             if delta < 0 && target_sub {
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
                 return;
             }
             // Native self boosts do not execute accuracycheck.
@@ -54262,6 +54461,7 @@ fn dispatch_effect(
                     let (target_stages, _) =
                         if is_player_target { (&mut b.player_stages, true) } else { (&mut b.enemy_stages, false) };
                     let changed = target_stages.modify(stat, delta);
+                    if !changed { b.native_single_move_flag(1); }
                     let stat_name = stat_label(stat);
                     let text = if changed {
                         if delta < 0 { format!("{} fell!", stat_name) } else { format!("{} rose!", stat_name) }
@@ -54273,6 +54473,8 @@ fn dispatch_effect(
                     riders.push(Step::ShowText("The mist protected it!".into()));
                 }
             } else {
+                b.native_single_move_flag(1);
+                b.native_single_clear_incoming(context.target);
                 push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
                     dyn_power: None,
                 });
@@ -54301,9 +54503,12 @@ fn dispatch_effect(
                         text: format!("{} and {} fell!", stat_label(da), stat_label(db)),
                     });
                 } else {
+                    b.native_single_move_flag(1);
                     riders.push(Step::ShowText("But it failed!".into()));
                 }
             } else {
+                b.native_single_move_flag(1);
+                b.native_single_clear_incoming(context.target);
                 push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
                     dyn_power: None,
                 });
@@ -54328,6 +54533,7 @@ fn dispatch_effect(
                         text: format!("{} and {} rose!", stat_label(sa), stat_label(sb)),
                     });
                 } else {
+                    b.native_single_move_flag(1);
                     riders.push(Step::ShowText("But it failed!".into()));
                 }
             } else {
@@ -54349,6 +54555,7 @@ fn dispatch_effect(
                 *focus = true;
                 riders.push(Step::ShowText("is getting pumped!".into()));
             } else if hit {
+                b.native_single_move_flag(1);
                 riders.push(Step::StatChange {
                     is_player_target,
                     text: "is already pumped!".into(),
@@ -54372,6 +54579,7 @@ fn dispatch_effect(
             // EffectConfuse checks ability, substitute and existing
             // confusion before accuracy; Safeguard comes after it.
             if own_tempo || subbed || already {
+                if subbed {b.native_single_move_flag(0x20);}
                 steps.extend(context.attack_string(b));
                 steps.push(Step::ShowText(if own_tempo { "It's immune through OWN TEMPO!" }
                     else if subbed { "The substitute took the status!" }
@@ -54380,6 +54588,12 @@ fn dispatch_effect(
             }
             let hit = b.native_accuracy_hits(acc_pct);
             if !hit || safeguard {
+                if !hit {
+                    b.native_single_move_flag(0x21);
+                    b.native_single_clear_incoming(context.target);
+                } else {
+                    b.native_single_move_skip(true);
+                }
                 steps.extend(context.attack_string(b));
                 steps.push(Step::ShowText(if !hit { "But it failed!" }
                     else { "The safeguard protected it!" }.into()));
@@ -54393,6 +54607,16 @@ fn dispatch_effect(
         }
         MoveEffect::InflictStatus(status) => {
             let hit = b.native_accuracy_hits(acc_pct);
+            if !hit { b.native_single_move_flag(0x21); b.native_single_clear_incoming(context.target); }
+            let target_player = !attacker_is_player;
+            let (old_status, sub, safeguard) = if target_player {
+                (b.player_status, b.player_sub, b.player_safeguard)
+            } else { (b.enemy_status, b.enemy_sub, b.enemy_safeguard) };
+            if sub > 0 || (!old_status.is_none() && std::mem::discriminant(&old_status) != std::mem::discriminant(&status)) {
+                b.native_single_move_flag(0x20);
+            } else if hit && safeguard > 0 && old_status.is_none() {
+                b.native_single_move_skip(true);
+            }
             let (target_status, is_player_target) =
                 if attacker_is_player { (&mut b.enemy_status, false) } else { (&mut b.player_status, true) };
             // OWN_TEMPO never gets confused; other abilities block
@@ -54475,7 +54699,7 @@ fn dispatch_effect(
             let stages = if target_player { &mut b.player_stages } else { &mut b.enemy_stages };
             if already && stage_of(stages, stat) == 6 {
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
                 return;
             }
             if stages.modify(stat, delta) {
@@ -54499,6 +54723,7 @@ fn dispatch_effect(
             // then `Cmd_setforesight` marks the *target* — the mark
             // rides on whoever was identified.
             let hit = b.native_accuracy_hits(acc_pct);
+            if !hit {b.native_single_move_flag(1); b.native_single_clear_incoming(context.target);}
             if hit {
                 if attacker_is_player {
                     b.enemy_foresight = true;
@@ -54521,7 +54746,7 @@ fn dispatch_effect(
             // the failure text are the whole beat.
             if b.has_future_attack(attacker_is_player) {
                 steps.extend(context.attack_string(b));
-                steps.push(Step::ShowText("But it failed!".into()));
+                b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
                 return;
             }
             // The damage is *stored*, not fixed: `CalculateBaseDamage`
@@ -54600,6 +54825,9 @@ fn dispatch_effect(
                 else if firered_data::wonder_guard_blocks(pokedex, chart, &mv, &target) {
                     let name = if attacker_is_player { b.foe_name() }
                         else { b.player.display_name().to_string() };
+                    // Cmd_typecalc2 clears only LastLanded on this arm.
+                    b.native_single_move_flag(1);
+                    b.single_history.landed[context.target] = None;
                     push_attack!(b, steps, Step::Attack { attacker_is_player,
                         move_name: mv_name.clone(), damage: 0, eff_x10: 0,
                         missed: false, dyn_power: None });
@@ -54627,12 +54855,15 @@ fn dispatch_effect(
                 (0, 0, false, false)
             } else if firered_data::wonder_guard_blocks(pokedex, chart, &mv, &target) {
                 let name = if attacker_is_player { b.foe_name() } else { b.player.display_name().to_string() };
+                b.native_single_move_flag(1);
+                b.native_single_clear_incoming(context.target);
                 steps.extend(context.attack_string(b));
                 steps.push(Step::ShowTextPage(format!("{name} avoided"), "damage with WONDER GUARD!".into()));
                 return;
             } else {
                 let band = target.held_behavior() == Some("FOCUS_BAND") && b.rng.next(100) < 10;
                 if abilities::blocks_ohko(target.ability.as_deref()) {
+                    b.native_single_move_flag(1);
                     steps.extend(context.attack_string(b));
                     steps.push(Step::ShowText(format!("{} was protected by STURDY!", target.display_name())));
                     return;
@@ -54644,6 +54875,7 @@ fn dispatch_effect(
                     (draw as i32) < i32::from(mv.accuracy) + level - target_level && level >= target_level
                 };
                 if !hit {
+                    b.native_single_move_flag(1);
                     steps.extend(context.attack_string(b));
                     if level < target_level {
                         let defender = if attacker_is_player { b.foe_name() } else { b.player.display_name().to_string() };
@@ -54755,11 +54987,14 @@ fn dispatch_effect(
                     | MoveEffect::FixedDamage(_) | MoveEffect::LevelDamage | MoveEffect::HalfTargetHp
                     | MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::Rampage)
                     && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon) {
+                    let defender_name = def_mon.display_name().to_string();
+                    b.native_single_move_flag(1);
+                    b.native_single_clear_incoming(context.target);
                     push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
                         dyn_power: None,
                     });
                     steps.push(Step::ShowText(
-                        format!("{} can only be hit\nby super effective moves!", def_mon.display_name()),
+                        format!("{} can only be hit\nby super effective moves!", defender_name),
                     ));
                     if mv.effect == "EFFECT_ROLLOUT" { b.cancel_multi_turn(attacker_is_player); }
                     return;
@@ -54820,6 +55055,9 @@ fn dispatch_effect(
                     return;
                 }
                 if absorbed {
+                    // Both MoveHPDrain and MonMadeMoveUseless explicitly
+                    // OR DOESNT_AFFECT after the ability's healing/result.
+                    b.native_single_move_flag(8);
                     push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
                         dyn_power: None,
                     });
@@ -54858,6 +55096,8 @@ fn dispatch_effect(
             let missed = if context.present_power.is_some() || followup && mv.effect != "EFFECT_TRIPLE_KICK" { false }
                 else { !b.native_accuracy_hits(acc_pct) };
             if missed {
+                b.native_single_move_flag(1);
+                b.native_single_clear_incoming(context.target);
                 rampage_miss_pp(b,context,&mv, rampage_continuing && !rebound);
                 // FURY_CUTTER: a miss resets the consecutive-hit streak.
                 if matches!(move_effect(&mv), MoveEffect::FuryCutter) {
@@ -55024,6 +55264,8 @@ fn dispatch_effect(
                 {
                     let name = if attacker_is_player { b.foe_name() }
                         else { b.player.display_name().to_string() };
+                    b.native_single_move_flag(1);
+                    b.native_single_clear_incoming(context.target);
                     push_attack!(b, steps, Step::Attack { attacker_is_player,
                         move_name: mv_name.clone(), damage: 0, eff_x10: 0,
                         missed: false, dyn_power: None });
@@ -55167,6 +55409,8 @@ fn dispatch_effect(
                         if !immune && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon) {
                             let name = if attacker_is_player { b.foe_name() }
                                 else { b.player.display_name().to_string() };
+                            b.native_single_move_flag(1);
+                            b.native_single_clear_incoming(context.target);
                             push_attack!(b, steps, Step::Attack { attacker_is_player,
                                 move_name: mv_name.clone(), damage: 0, eff_x10: 0,
                                 missed: false, dyn_power: None });
@@ -55241,6 +55485,8 @@ fn dispatch_effect(
                             && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon) {
                             let name = if attacker_is_player { b.foe_name() }
                                 else { b.player.display_name().to_string() };
+                            b.native_single_move_flag(1);
+                            b.native_single_clear_incoming(context.target);
                             push_attack!(b, steps, Step::Attack { attacker_is_player,
                                 move_name: mv_name.clone(), damage: 0, eff_x10: 0,
                                 missed: false, dyn_power: None });
@@ -55405,14 +55651,21 @@ fn dispatch_effect(
                     dmg = (firered_data::damage_spread(dmg as u32, b.rng.next(16) as u8)
                         .min(u16::MAX as u32)) as u16;
                 }
+                let rampage_wg = move_effect(&mv) == MoveEffect::Rampage
+                    && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon);
                 let rampage_no_effect = move_effect(&mv) == MoveEffect::Rampage
-                    && (e == 0 || firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon));
+                    && (e == 0 || rampage_wg);
                 if crit && !rampage_no_effect {
                     riders.insert(0, Step::ShowText("A critical hit!".into()));
                 }
                 if rampage_no_effect {
                     if def_mon.held_behavior() == Some("FOCUS_BAND") { b.rng.next(100); }
-                    if e != 0 {
+                    if e == 0 { b.native_single_move_flag(8); }
+                    if rampage_wg {
+                        // This is the delayed rampage typecalc WG arm;
+                        // pure matrix immunity below retains the old type.
+                        b.native_single_move_flag(1);
+                        b.native_single_clear_incoming(context.target);
                         let name = if attacker_is_player { b.foe_name() }
                             else { b.player.display_name().to_string() };
                         riders.push(Step::ShowTextPage(format!("{name} avoided"),
@@ -55432,6 +55685,28 @@ fn dispatch_effect(
         }
     }};
 
+    // Command-produced typecalc immunity is distinct from JumpIfMoveFailed:
+    // a pure matrix immunity retains the previous incoming type. Levitate's
+    // explicit command arm clears the incoming pair before MoveEnd.
+    if !missed && (mv.power != 0 || matches!(move_effect(&mv), MoveEffect::Bide)) {
+        let mut target = if context.target == 0 { b.player.clone() } else { b.enemy.clone() };
+        let foresight = if context.target == 0 { b.player_foresight } else { b.enemy_foresight };
+        if foresight && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING") {
+            target.type_ids.retain(|t| Some(*t) != pokedex.type_id("TYPE_GHOST"));
+        }
+        if chart.effectiveness(pokedex, mv_use.type_id, &target) == 0 {
+            b.native_single_move_flag(8);
+        }
+        if mv_use.move_type == "TYPE_GROUND" && target.ability.as_deref() == Some("LEVITATE") {
+            b.native_single_move_flag(8);
+            b.native_single_move_flag(1);
+            b.native_single_clear_incoming(context.target);
+        }
+    }
+    if missed {
+        b.native_single_move_flag(1);
+        b.native_single_clear_incoming(context.target);
+    }
     if let Some(sound_eff)=ohko_sound {steps.push(Step::PlannedAttackResult {sound_eff});}
     if let Some(p)=&context.present_damage {steps.push(Step::AnimationDamage(p.animation_damage));}
     push_attack!(b, steps, Step::Attack {
@@ -55520,7 +55795,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
             // `Cmd_datahpupdate`'s buckets (`IS_TYPE_PHYSICAL(moveType)`
             // :1827/1841) — through the dynamic type except for
             // HIDDEN_POWER's `F_DYNAMIC_TYPE_1`.
-            b.enemy_last_hit_type = Some(mv_use.type_id);
+            // Cmd_moveend owns incoming move/type history after all hit controllers.
             if b.enemy.hp == 0 && b.enemy_endure && mv.effect != "EFFECT_SUPER_FANG" {
                 b.enemy.hp = 1;
                 steps.push(Step::ShowText("The foe's mon endured the hit!".into()));
@@ -55663,7 +55938,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                 )));
             }
             // DESTINY_BOND: the dying side takes the attacker too.
-            if b.enemy.hp == 0 && b.enemy_destiny {
+            if b.enemy.hp == 0 && b.enemy_destiny && !b.single_action_active() {
                 b.enemy_destiny = false;
                 b.player.hp = 0;
                 steps.push(Step::ShowText("The foe took its attacker with it!".into()));
@@ -55739,7 +56014,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                     steps.push(Step::End(BattleOutcome::Lost));
                 }
             }
-            if b.enemy.hp == 0 && !exploding {
+            if b.enemy.hp == 0 && !exploding && !b.defer_single_faint(true, !target_faint_announced, steps) {
                 b.note_enemy_fainted();
                 if !target_faint_announced {steps.push(Step::Faint { enemy_fainted: true });}
                 // `Cmd_getexp` runs at the faint, inside the battle (M824).
@@ -55859,7 +56134,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                 }
                 b.player.hp = b.player.hp.saturating_sub(dmg_eff);
             }
-            b.player_last_hit_type = Some(mv_use.type_id);
+            // Cmd_moveend owns incoming move/type history after all hit controllers.
             if b.player.hp == 0 && b.player_endure && mv.effect != "EFFECT_SUPER_FANG" {
                 b.player.hp = 1;
                 steps.push(Step::ShowText("The foe's mon endured the hit!".into()));
@@ -55982,7 +56257,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                     move_label(&mv_name)
                 )));
             }
-            if b.player.hp == 0 && b.player_destiny {
+            if b.player.hp == 0 && b.player_destiny && !b.single_action_active() {
                 b.player_destiny = false;
                 b.enemy.hp = 0;
                 steps.push(Step::ShowText("The player's mon took its attacker with it!".into()));
@@ -55992,7 +56267,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                 steps.extend(b.grant_faint_exp(pokedex));
                 steps.push(Step::End(BattleOutcome::Won));
             }
-            if b.player.hp == 0 && !exploding {
+            if b.player.hp == 0 && !exploding && !b.defer_single_faint(false, !target_faint_announced, steps) {
                 if !target_faint_announced {steps.push(Step::Faint { enemy_fainted: false });}
                 // A healthy backup takes over instead of a whiteout
                 // (FRLG: the next party mon is sent out).
@@ -56101,15 +56376,14 @@ mod single_live_action_tests {
         b.obedience.exempt=true;b.player.hp=177;b.player.max_hp=180;b
     }
     fn advance_command(b:&mut Battle,d:&Pokedex,c:&TypeChart) {
-        if b.pending_single_post.is_some() {
-            single_test_tick_until(b,d,c,|b|b.pending_single_post.is_none());
-        }
-        loop {
-            let at=b.script.iter().enumerate().skip(b.script_pos).find(|(_,s)|matches!(s,Step::ExecuteSingleAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::FinishSingleTurn|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteSingleRun)).map(|(i,_)|i).unwrap();
-            let same_action=matches!(b.script[at],Step::ResumeCalledAction(_)|Step::FinishChosenAction(_));
-            b.script_pos=at;assert!(b.execute_deferred_single_step(d,c));
-            if !same_action {break;}
-        }
+        // Wait through the actual current script and its MM/AF/faint/EXP
+        // children. Jumping script_pos to the next selection would bypass
+        // ActionFinished and leave the preceding selected ticket pending.
+        single_test_tick_until(b,d,c,|b|matches!(b.script.get(b.script_pos),
+            Some(Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}
+                |Step::FinishSingleTurn|Step::ExecutePursuitSingle {..}
+                |Step::ExecutePlayerSwitch {..}|Step::ExecuteSingleRun)));
+        assert!(b.execute_deferred_single_step(d,c));
     }
     #[test]
     fn single_live_action_minimize_holds_enemy_hp_pp_and_rng_until_its_handler() {
@@ -56155,16 +56429,34 @@ mod single_live_action_tests {
             if hp==1 {
                 assert!(b.live_switch_cancelled);
                 single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_post.is_none());
-                // Target faint is now actually played before move-end. Its
-                // mandatory replacement is distinct from the cancelled switch.
+                assert_eq!(b.player.species,"CHARIZARD");assert_eq!(b.player.hp,0);
+                let outgoing_origin=b.origin.clone();
+                assert!(b.live_switch_cancelled);advance_command(&mut b,&d,&c);
+                assert!(!b.live_switch_cancelled,"the cancelled voluntary-switch command is consumed");
+                assert_eq!(b.player.species,"CHARIZARD");assert_eq!(b.origin,outgoing_origin,
+                    "consuming the cancelled voluntary switch cannot swap the party");
+                // Original TryFinish admits the compulsory party controller
+                // after the faint/MM and the cancelled switch child return.
+                single_test_tick_until(&mut b,&d,&c,|b|b.single_required_switch
+                    && matches!(b.phase,BattlePhase::SwitchMenu));
+                assert_eq!(b.single_action_owner.completed(),0);
+                for button in [GbButton::Up,GbButton::Down,GbButton::A] {
+                    let mut input=InputState::new();input.begin_frame();input.press(button);
+                    b.update(&d,&c,&input);
+                    b.update(&d,&c,&InputState::new());
+                }
                 assert_eq!(b.player.species,"ODDISH");
                 assert_eq!(b.party[1].species,"CHARIZARD");assert_eq!(b.party[1].hp,0);
                 let before=(b.player.hp,b.origin.clone());
-                assert!(b.live_switch_cancelled);advance_command(&mut b,&d,&c);
+                advance_command(&mut b,&d,&c); // the pursuing battler's later TRY_FINISH slot
+                single_test_tick_until(&mut b,&d,&c,|b|b.single_action_owner.completed()==2);
                 assert_eq!(b.player.species,"ODDISH");assert_eq!((b.player.hp,b.origin.clone()),before);
-                assert!(!b.live_switch_cancelled,"the cancelled voluntary-switch command is consumed");
             }
-            else {advance_command(&mut b,&d,&c);assert_eq!(b.player.species,"ODDISH");}
+            else {
+                advance_command(&mut b,&d,&c);assert_eq!(b.player.species,"ODDISH");
+                single_test_tick_until(&mut b,&d,&c,|b|b.single_action_owner.completed()==2);
+            }
+            assert_eq!(b.enemy.moves[0].1,19,"the child never repeats Pursuit's PP charge");
         }
     }
 }
@@ -56542,7 +56834,7 @@ fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepared:&mut Sing
             // `Cmd_datahpupdate`'s buckets (`IS_TYPE_PHYSICAL(moveType)`
             // :1827/1841) — through the dynamic type except for
             // HIDDEN_POWER's `F_DYNAMIC_TYPE_1`.
-            b.enemy_last_hit_type = Some(mv_use.type_id);
+            // Cmd_moveend owns incoming move/type history after all hit controllers.
             if b.enemy.hp == 0 && b.enemy_endure && mv.effect != "EFFECT_SUPER_FANG" {
                 b.enemy.hp = 1;
                 steps.push(Step::ShowText("The foe's mon endured the hit!".into()));
@@ -56599,7 +56891,7 @@ fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepared:&mut Sing
                 }
                 b.player.hp = b.player.hp.saturating_sub(dmg_eff);
             }
-            b.player_last_hit_type = Some(mv_use.type_id);
+            // Cmd_moveend owns incoming move/type history after all hit controllers.
             if b.player.hp == 0 && b.player_endure && mv.effect != "EFFECT_SUPER_FANG" {
                 b.player.hp = 1;
                 steps.push(Step::ShowText("The foe's mon endured the hit!".into()));
@@ -58550,6 +58842,12 @@ mod owned_trigger_runtime_tests {
 
 #[path="battle/present.rs"]
 mod present;
+#[path="battle/move_end.rs"]
+mod move_end;
+#[path="battle/action_finished.rs"]
+mod action_finished;
+#[path="battle/single_flow.rs"]
+mod single_flow;
 #[cfg(test)]
 #[path="battle/present_tests.rs"]
 mod present_native_tests;

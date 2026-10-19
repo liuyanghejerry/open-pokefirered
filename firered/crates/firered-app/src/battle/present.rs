@@ -3,272 +3,766 @@
 use super::*;
 use crate::battle_sendout::Controller as SharedController;
 
-const NO_EFFECT:u8=0x29;
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
-enum Pc {Accuracy,AttackString,Pp,TypeCalc,Choice,CritCalc,DamageCalc,DamageType,AdjustDamage,DamageReady,
-    NoEffectAnimation,NoEffectPause,NoEffectReturn,NoEffectCommands,MissPause,MissString,WaitMessage,Finish}
-#[derive(Clone,Debug)]
-pub(super) struct Damage {pub damage:u16,pub animation_damage:i32,pub eff_x10:u16,pub crit:bool,pub band:Option<bool>}
-#[derive(Clone,Debug)]
-enum Controller {Idle,Print(u16,String),WaitPrinter,PartyPp(usize,u8)}
+#[path = "present/conversion2.rs"]
+mod conversion2;
+
+const NO_EFFECT: u8 = 0x29;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pc {
+    Accuracy,
+    AttackString,
+    Pp,
+    TypeCalc,
+    Choice,
+    CritCalc,
+    DamageCalc,
+    DamageType,
+    AdjustDamage,
+    DamageReady,
+    NoEffectAnimation,
+    NoEffectPause,
+    NoEffectReturn,
+    NoEffectCommands,
+    MissPause,
+    MissString,
+    WaitMessage,
+    Finish,
+}
+#[derive(Clone, Debug)]
+pub(super) struct Damage {
+    pub damage: u16,
+    pub animation_damage: i32,
+    pub eff_x10: u16,
+    pub crit: bool,
+    pub band: Option<bool>,
+}
+#[derive(Clone, Debug)]
+enum Controller {
+    Idle,
+    Print(u16, String),
+    WaitPrinter,
+    PartyPp(usize, u8),
+    HandleMove,
+    DoMove(u8),
+}
 #[derive(Clone)]
 pub struct Present {
-    context:native_action::ActionContext,pc:Pc,controllers:[Controller;2],local_exec:u32,
-    flags:u8,immune:bool,miss:Option<u8>,counter:u16,
-    critical:bool,damage:u32,enemy_party_pp:[u8;4],
+    context: native_action::ActionContext,
+    pc: Pc,
+    controllers: [Controller; 2],
+    local_exec: u32,
+    flags: u8,
+    immune: bool,
+    miss: Option<u8>,
+    counter: u16,
+    critical: bool,
+    damage: u32,
+    enemy_party_pp: [u8; 4],
+    conversion2: Option<conversion2::Conversion2>,
 }
 impl Present {
-    pub(super) fn new(b:&Battle,context:native_action::ActionContext)->Self {
-        Self {context,pc:Pc::Accuracy,controllers:[Controller::Idle,Controller::Idle],local_exec:0,
-            flags:0,immune:false,miss:None,counter:0,critical:false,damage:0,enemy_party_pp:std::array::from_fn(|i|b.enemy_party_mon().moves.get(i).map_or(0,|(_,pp)|*pp))}
+    pub(super) fn new(b: &Battle, context: native_action::ActionContext) -> Self {
+        Self {
+            context,
+            pc: Pc::Accuracy,
+            controllers: [Controller::Idle, Controller::Idle],
+            local_exec: 0,
+            flags: 0,
+            immune: false,
+            miss: None,
+            counter: 0,
+            critical: false,
+            damage: 0,
+            enemy_party_pp: std::array::from_fn(|i| {
+                b.enemy_party_mon().moves.get(i).map_or(0, |(_, pp)| *pp)
+            }),
+            conversion2: None,
+        }
     }
 }
 impl Battle {
-    fn present_name(&self,player:bool)->String {
-        if player {self.player.display_name().to_owned()}else {self.foe_name()}
+    fn present_name(&self, player: bool) -> String {
+        if player {
+            self.player.display_name().to_owned()
+        } else {
+            self.foe_name()
+        }
     }
-    fn present_accuracy(&mut self,dex:&Pokedex,chart:&TypeChart,ctx:&mut native_action::ActionContext)->Result<(),(u8,u8)> {
-        if ctx.protected {return Err((1,1));}
-        if self.pokedude.is_some() {return Ok(());}
-        match self.future_accuracy_gate(dex,ctx.player,&ctx.current) {
-            FutureAccuracyGate::Hit=>Ok(()),
-            FutureAccuracyGate::Miss=>Err((0,1)),
-            FutureAccuracyGate::Roll(calc)=>{
-                if self.rng.next(100)+1<=calc {Ok(())}
-                else {
-                    // CheckWonderGuardAndLevitate runs only after an actual
-                    // failed Random comparison. Its Ghost flag is separate
-                    // from typecalc, and it does not clear LastHitByType.
-                    let flags=1|(self.present_type_flags(dex,chart,ctx)&8);
-                    let target=if ctx.target==0 {&self.player}else {&self.enemy};
-                    let kind=if target.ability.as_deref()==Some("WONDER_GUARD") {
-                        self.native_last_used_ability=native_action::ability_id(Some("WONDER_GUARD"));
-                        ctx.last_used_ability=self.native_last_used_ability;3
-                    }else {0};
-                    Err((kind,flags))
+    fn present_accuracy(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        ctx: &mut native_action::ActionContext,
+    ) -> Result<(), (u8, u8)> {
+        let result = if ctx.protected {
+            Err((1, 1))
+        } else if self.pokedude.is_some() {
+            Ok(())
+        } else {
+            match self.future_accuracy_gate(dex, ctx.player, &ctx.current) {
+                FutureAccuracyGate::Hit => Ok(()),
+                FutureAccuracyGate::Miss => Err((0, 1)),
+                FutureAccuracyGate::Roll(calc) => {
+                    if self.rng.next(100) + 1 <= calc {
+                        Ok(())
+                    } else {
+                        // CheckWonderGuardAndLevitate runs only after an actual
+                        // failed Random comparison. JumpIfMoveFailed below also
+                        // runs on Protect/semi misses, after this optional check.
+                        let flags = 1 | (self.present_type_flags(dex, chart, ctx) & 8);
+                        let target = if ctx.target == 0 {
+                            &self.player
+                        } else {
+                            &self.enemy
+                        };
+                        let kind = if target.ability.as_deref() == Some("WONDER_GUARD") {
+                            self.native_last_used_ability =
+                                native_action::ability_id(Some("WONDER_GUARD"));
+                            ctx.last_used_ability = self.native_last_used_ability;
+                            3
+                        } else {
+                            0
+                        };
+                        Err((kind, flags))
+                    }
                 }
             }
+        };
+        if let Err((_, flags)) = result {
+            // Literal JumpIfMoveFailed, not merely CheckWonderGuardAndLevitate:
+            // every failed accuracy exit clears the incoming pair immediately.
+            self.native_single_clear_incoming(ctx.target);
+            self.native_single_move_result(flags);
+        } else {
+            self.native_single_move_result(0);
+        }
+        result
+    }
+    fn present_record_type(&mut self, ctx: &mut native_action::ActionContext, flags: u8) {
+        self.native_single_move_result(flags);
+        // Cmd_typecalc's matrix immunity only sets bit8. Its explicit Wonder
+        // Guard MISSED arm clears both registers; a successful typecalc does
+        // not produce an incoming move/type before UPDATE_LAST_MOVES.
+        if flags & 1 != 0 {
+            self.native_single_clear_incoming(ctx.target);
+            self.native_last_used_ability = native_action::ability_id(Some("WONDER_GUARD"));
+            ctx.last_used_ability = self.native_last_used_ability;
         }
     }
-    fn present_record_type(&mut self,ctx:&mut native_action::ActionContext,flags:u8) {
-        if flags&9!=0 {
-            if ctx.target==0 {self.player_last_hit_type=None;}else {self.enemy_last_hit_type=None;}
+    fn present_type_flags(
+        &self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        ctx: &native_action::ActionContext,
+    ) -> u8 {
+        let mut target = if ctx.target == 0 {
+            self.player.clone()
+        } else {
+            self.enemy.clone()
+        };
+        let foresight = if ctx.target == 0 {
+            self.player_foresight
+        } else {
+            self.enemy_foresight
+        };
+        if foresight {
+            target
+                .type_ids
+                .retain(|t| Some(*t) != dex.type_id("TYPE_GHOST"));
         }
-        if flags&1!=0 {
-            self.native_last_used_ability=native_action::ability_id(Some("WONDER_GUARD"));
-            ctx.last_used_ability=self.native_last_used_ability;
+        let mv = dex.move_(&ctx.current).expect("Present move");
+        let eff = chart.effectiveness(dex, mv.type_id, &target);
+        let mut flags = if eff == 0 {
+            8
+        } else if eff < 10 {
+            4
+        } else if eff > 10 {
+            2
+        } else {
+            0
+        };
+        if target.ability.as_deref() == Some("WONDER_GUARD") && eff <= 10 {
+            flags |= 1;
         }
-    }
-    fn present_type_flags(&self,dex:&Pokedex,chart:&TypeChart,ctx:&native_action::ActionContext)->u8 {
-        let mut target=if ctx.target==0 {self.player.clone()}else {self.enemy.clone()};
-        let foresight=if ctx.target==0 {self.player_foresight}else {self.enemy_foresight};
-        if foresight {target.type_ids.retain(|t|Some(*t)!=dex.type_id("TYPE_GHOST"));}
-        let mv=dex.move_(&ctx.current).expect("Present move");
-        let eff=chart.effectiveness(dex,mv.type_id,&target);
-        let mut flags=if eff==0 {8}else if eff<10 {4}else if eff>10 {2}else {0};
-        if target.ability.as_deref()==Some("WONDER_GUARD") && eff<=10 {flags|=1;}
         flags
     }
-    fn present_choice(&mut self,ctx:&native_action::ActionContext,flags:u8)->(u16,u16,u8,bool) {
-        let draw=self.rng.next(256);let mon=if ctx.target==0 {&self.player}else {&self.enemy};
-        let power=if draw<102 {40}else if draw<178 {80}else if draw<204 {120}else {0};
-        let amount=if power==0 {(mon.max_hp/4).max(1)}else {0};
-        let full=power==0&&mon.hp==mon.max_hp;
-        let final_flags=if power==0&&!full {flags&!8}else {flags};
-        self.present_trace=Some(serde_json::json!({"draw":draw,"power":power,"flags":final_flags,
+    fn present_choice(
+        &mut self,
+        ctx: &native_action::ActionContext,
+        flags: u8,
+    ) -> (u16, u16, u8, bool) {
+        let draw = self.rng.next(256);
+        let mon = if ctx.target == 0 {
+            &self.player
+        } else {
+            &self.enemy
+        };
+        let power = if draw < 102 {
+            40
+        } else if draw < 178 {
+            80
+        } else if draw < 204 {
+            120
+        } else {
+            0
+        };
+        let amount = if power == 0 {
+            (mon.max_hp / 4).max(1)
+        } else {
+            0
+        };
+        let full = power == 0 && mon.hp == mon.max_hp;
+        let final_flags = if power == 0 && !full {
+            flags & !8
+        } else {
+            flags
+        };
+        self.native_single_move_result(final_flags);
+        self.present_trace = Some(
+            serde_json::json!({"draw":draw,"power":power,"flags":final_flags,
             "target":ctx.target,"actor":usize::from(!ctx.player),"target_not_affected":flags&8!=0,
             "raw_damage":if power==0 {Some(-i32::from(amount))}else {None},
             "branch":if power!=0 {"Damage"}else if full {"FullHp"}else {"Heal"},
-            "rng_state":self.rng.state(),"rng_calls":self.rng.calls()}));
-        (power,amount,final_flags,full)
+            "rng_state":self.rng.state(),"rng_calls":self.rng.calls()}),
+        );
+        (power, amount, final_flags, full)
     }
-    fn present_critical(&mut self,player:bool)->bool {
-        let (actor,target,focus)=if player {(&self.player,&self.enemy,self.player_focus)}else {(&self.enemy,&self.player,self.enemy_focus)};
-        if abilities::crit_immune(target.ability.as_deref())||self.old_man {return false;}
-        let item=match actor.held_behavior() {Some("SCOPE_LENS")=>1,
-            Some("LUCKY_PUNCH") if actor.species=="CHANSEY"=>2,
-            Some("STICK") if actor.species=="FARFETCHD"=>2,_=>0};
-        let stage=crit_stage(focus,false).saturating_add(item).min(4);
-        crit_rolls(stage,self.rng.next(65536))&&self.pokedude.is_none()
-    }
-    fn present_damage_type(&self,dex:&Pokedex,chart:&TypeChart,ctx:&native_action::ActionContext,mut damage:u32)->(u32,u16) {
-        let actor=if ctx.player {&self.player}else {&self.enemy};
-        let mut target=if ctx.target==0 {self.player.clone()}else {self.enemy.clone()};
-        if if ctx.target==0 {self.player_foresight}else {self.enemy_foresight} {
-            target.type_ids.retain(|t|Some(*t)!=dex.type_id("TYPE_GHOST"));
+    fn present_critical(&mut self, player: bool) -> bool {
+        let (actor, target, focus) = if player {
+            (&self.player, &self.enemy, self.player_focus)
+        } else {
+            (&self.enemy, &self.player, self.enemy_focus)
+        };
+        if abilities::crit_immune(target.ability.as_deref()) || self.old_man {
+            return false;
         }
-        let mv=dex.move_(&ctx.current).unwrap();
-        if actor.type_ids.contains(&mv.type_id) {damage=damage.wrapping_mul(15)/10;}
-        damage=chart.modulate_damage(dex,mv.type_id,&target,damage);
-        if damage!=0 {
+        let item = match actor.held_behavior() {
+            Some("SCOPE_LENS") => 1,
+            Some("LUCKY_PUNCH") if actor.species == "CHANSEY" => 2,
+            Some("STICK") if actor.species == "FARFETCHD" => 2,
+            _ => 0,
+        };
+        let stage = crit_stage(focus, false).saturating_add(item).min(4);
+        crit_rolls(stage, self.rng.next(65536)) && self.pokedude.is_none()
+    }
+    fn present_damage_type(
+        &self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        ctx: &native_action::ActionContext,
+        mut damage: u32,
+    ) -> (u32, u16) {
+        let actor = if ctx.player {
+            &self.player
+        } else {
+            &self.enemy
+        };
+        let mut target = if ctx.target == 0 {
+            self.player.clone()
+        } else {
+            self.enemy.clone()
+        };
+        if if ctx.target == 0 {
+            self.player_foresight
+        } else {
+            self.enemy_foresight
+        } {
+            target
+                .type_ids
+                .retain(|t| Some(*t) != dex.type_id("TYPE_GHOST"));
+        }
+        let mv = dex.move_(&ctx.current).unwrap();
+        if actor.type_ids.contains(&mv.type_id) {
+            damage = damage.wrapping_mul(15) / 10;
+        }
+        damage = chart.modulate_damage(dex, mv.type_id, &target, damage);
+        if damage != 0 {
             // Preserve the ordinary pipeline's owned extension order after
             // native STAB/typecalc. Native ability/item arithmetic already
             // ran in present_base_damage; never apply ability_dmg_mult again.
-            damage=firered_data::battle::apply_authored_damage_rules(damage,actor,&target,mv);
-            let physical=is_physical(mv);let weather=self.eff_weather();
-            let percent=firered_data::studio_abilities::damage_percent(100,actor,&target,mv,physical,weather);
-            let percent=firered_data::studio_items::held_damage_percent(percent,actor,&target,mv,physical,weather);
-            damage=(u64::from(damage)*u64::from(percent)/100).min(u64::from(u32::MAX)) as u32;
+            damage = firered_data::battle::apply_authored_damage_rules(damage, actor, &target, mv);
+            let physical = is_physical(mv);
+            let weather = self.eff_weather();
+            let percent = firered_data::studio_abilities::damage_percent(
+                100, actor, &target, mv, physical, weather,
+            );
+            let percent = firered_data::studio_items::held_damage_percent(
+                percent, actor, &target, mv, physical, weather,
+            );
+            damage = (u64::from(damage) * u64::from(percent) / 100).min(u64::from(u32::MAX)) as u32;
         }
-        (damage,chart.effectiveness(dex,mv.type_id,&target))
+        (damage, chart.effectiveness(dex, mv.type_id, &target))
     }
-    fn present_adjust_damage(&mut self,ctx:&mut native_action::ActionContext,damage:u32,eff_x10:u16,crit:bool) {
-        let raw_damage=firered_data::damage_spread(damage,self.rng.next(16) as u8);
-        let damage=raw_damage.min(u32::from(u16::MAX)) as u16;
-        let target=if ctx.target==0 {&self.player}else {&self.enemy};
-        let band=(target.held_behavior()==Some("FOCUS_BAND")).then(||self.rng.next(100)<10);
-        let sub=if ctx.target==0 {self.player_sub}else {self.enemy_sub};
-        let endure=if ctx.target==0 {self.player_endure}else {self.enemy_endure};
-        let animation_damage=if sub==0&&(endure||band==Some(true))&&u32::from(target.hp)<=raw_damage {i32::from(target.hp.wrapping_sub(1))}else {raw_damage as i32};
+    fn present_adjust_damage(
+        &mut self,
+        ctx: &mut native_action::ActionContext,
+        damage: u32,
+        eff_x10: u16,
+        crit: bool,
+    ) {
+        let raw_damage = firered_data::damage_spread(damage, self.rng.next(16) as u8);
+        let damage = raw_damage.min(u32::from(u16::MAX)) as u16;
+        let target = if ctx.target == 0 {
+            &self.player
+        } else {
+            &self.enemy
+        };
+        let band = (target.held_behavior() == Some("FOCUS_BAND")).then(|| self.rng.next(100) < 10);
+        let sub = if ctx.target == 0 {
+            self.player_sub
+        } else {
+            self.enemy_sub
+        };
+        let endure = if ctx.target == 0 {
+            self.player_endure
+        } else {
+            self.enemy_endure
+        };
+        let animation_damage =
+            if sub == 0 && (endure || band == Some(true)) && u32::from(target.hp) <= raw_damage {
+                i32::from(target.hp.wrapping_sub(1))
+            } else {
+                raw_damage as i32
+            };
         // The shared data owner applies survival and its result text. The
         // animation packet keeps the native signed 32-bit register, including
         // adjustnormaldamage's hp-1 clamp, before the shared u16 HP adapter.
-        ctx.present_damage=Some(Damage {damage,animation_damage,eff_x10,crit,band});
-        if let Some(p)=&mut self.present_trace {p["animation_damage"]=serde_json::json!(animation_damage);p["rng_after_adjust"]=serde_json::json!(self.rng.calls());}
-    }
-    fn present_failure_text(&self,p:&Present)->(u16,String) {
-        let target=p.context.target==0;
-        if p.miss==Some(1) {(24,format!("{}\nprotected itself!",self.present_name(target)))}
-        else if p.miss==Some(3) || p.miss.is_none()&&p.flags&1!=0 {
-            (26,format!("{} avoided\ndamage with WONDER GUARD!",self.present_name(target)))
-        }else if p.flags&8!=0 {(27,format!("It doesn't affect\n{}…",self.present_name(target)))}
-        else {(23,format!("{}'s\nattack missed!",self.present_name(p.context.player)))}
-    }
-    pub(super) fn eager_present(&mut self,dex:&Pokedex,chart:&TypeChart,steps:&mut Vec<Step>,ctx:&mut native_action::ActionContext) {
-        self.present_trace=None;let miss=self.present_accuracy(dex,chart,ctx).err();
-        steps.extend(ctx.attack_string(self));ctx.pp(self,dex.move_(&ctx.current).unwrap(),false);
-        if let Some((kind,flags))=miss {
-            let mut p=Present::new(self,ctx.clone());p.flags=flags;p.immune=flags&8!=0;p.miss=Some(kind);
-            let(id,text)=self.present_failure_text(&p);steps.push(Step::NativeText {string_id:id,text,suffix:Vec::new()});return;
+        ctx.present_damage = Some(Damage {
+            damage,
+            animation_damage,
+            eff_x10,
+            crit,
+            band,
+        });
+        if let Some(p) = &mut self.present_trace {
+            p["animation_damage"] = serde_json::json!(animation_damage);
+            p["rng_after_adjust"] = serde_json::json!(self.rng.calls());
         }
-        let flags=self.present_type_flags(dex,chart,ctx);self.present_record_type(ctx,flags);
-        let(power,amount,flags,full)=self.present_choice(ctx,flags);
-        if power!=0 {
-            ctx.present_power=Some(power);let critical=self.present_critical(ctx.player);
-            let base=self.present_base_damage(ctx.player,power,critical).wrapping_mul(if critical {2}else {1});
-            let(damage,eff)=self.present_damage_type(dex,chart,ctx,base);self.present_adjust_damage(ctx,damage,eff,critical);
-            if flags&NO_EFFECT!=0 {
-                let mut p=Present::new(self,ctx.clone());p.flags=flags;
-                let(id,text)=self.present_failure_text(&p);steps.push(Step::NativeText {string_id:id,text,suffix:Vec::new()});
-            }else {
+    }
+    fn present_failure_text(&self, p: &Present) -> (u16, String) {
+        let target = p.context.target == 0;
+        if p.miss == Some(1) {
+            (
+                24,
+                format!("{}\nprotected itself!", self.present_name(target)),
+            )
+        } else if p.miss == Some(3) || p.miss.is_none() && p.flags & 1 != 0 {
+            (
+                26,
+                format!(
+                    "{} avoided\ndamage with WONDER GUARD!",
+                    self.present_name(target)
+                ),
+            )
+        } else if p.flags & 8 != 0 {
+            (
+                27,
+                format!("It doesn't affect\n{}…", self.present_name(target)),
+            )
+        } else {
+            (
+                23,
+                format!("{}'s\nattack missed!", self.present_name(p.context.player)),
+            )
+        }
+    }
+    pub(super) fn eager_present(
+        &mut self,
+        dex: &Pokedex,
+        chart: &TypeChart,
+        steps: &mut Vec<Step>,
+        ctx: &mut native_action::ActionContext,
+    ) {
+        self.present_trace = None;
+        let miss = self.present_accuracy(dex, chart, ctx).err();
+        steps.extend(ctx.attack_string(self));
+        ctx.pp(self, dex.move_(&ctx.current).unwrap(), false);
+        if let Some((kind, flags)) = miss {
+            let mut p = Present::new(self, ctx.clone());
+            p.flags = flags;
+            p.immune = flags & 8 != 0;
+            p.miss = Some(kind);
+            let (id, text) = self.present_failure_text(&p);
+            steps.push(Step::NativeText {
+                string_id: id,
+                text,
+                suffix: Vec::new(),
+            });
+            return;
+        }
+        let flags = self.present_type_flags(dex, chart, ctx);
+        self.present_record_type(ctx, flags);
+        let (power, amount, flags, full) = self.present_choice(ctx, flags);
+        if power != 0 {
+            ctx.present_power = Some(power);
+            let critical = self.present_critical(ctx.player);
+            let base = self
+                .present_base_damage(ctx.player, power, critical)
+                .wrapping_mul(if critical { 2 } else { 1 });
+            let (damage, eff) = self.present_damage_type(dex, chart, ctx, base);
+            self.present_adjust_damage(ctx, damage, eff, critical);
+            if flags & NO_EFFECT != 0 {
+                let mut p = Present::new(self, ctx.clone());
+                p.flags = flags;
+                let (id, text) = self.present_failure_text(&p);
+                steps.push(Step::NativeText {
+                    string_id: id,
+                    text,
+                    suffix: Vec::new(),
+                });
+            } else {
                 steps.push(Step::AttackStringComplete);
-                dispatch_effect(self,dex,chart,steps,ctx.player,ctx.current.clone(),ctx.entry==native_action::Entry::Replay,None,ctx);
+                dispatch_effect(
+                    self,
+                    dex,
+                    chart,
+                    steps,
+                    ctx.player,
+                    ctx.current.clone(),
+                    ctx.entry == native_action::Entry::Replay,
+                    None,
+                    ctx,
+                );
             }
             return;
         }
-        let target=ctx.target==0;let name=self.present_name(target);
-        if full {steps.push(Step::NativeText {string_id:76,text:format!("{name}'s\nHP is full!"),suffix:Vec::new()});return;}
-        if flags&NO_EFFECT==0 {
-            let mon=if target {&mut self.player}else {&mut self.enemy};let before=mon.hp;
-            mon.hp=mon.hp.wrapping_add(amount).min(mon.max_hp);let after=mon.hp;
-            if target {self.party[0].hp=after;}else if let Some(mon)=&mut self.enemy_transform_original {mon.hp=after;}
-            steps.push(Step::HoldHp {enemy:!target,hp:before});
-            steps.push(Step::AnimationDamage(-i32::from(amount)));
-            steps.push(Step::CallerAnimation {player:ctx.player,target:ctx.target,move_name:ctx.current.clone()});
-            steps.push(Step::ChangeHp {enemy:!target,before,after});
+        let target = ctx.target == 0;
+        let name = self.present_name(target);
+        if full {
+            steps.push(Step::NativeText {
+                string_id: 76,
+                text: format!("{name}'s\nHP is full!"),
+                suffix: Vec::new(),
+            });
+            return;
         }
-        steps.push(Step::NativeText {string_id:75,text:format!("{name} regained\nhealth!"),suffix:Vec::new()});
+        if flags & NO_EFFECT == 0 {
+            let mon = if target {
+                &mut self.player
+            } else {
+                &mut self.enemy
+            };
+            let before = mon.hp;
+            mon.hp = mon.hp.wrapping_add(amount).min(mon.max_hp);
+            let after = mon.hp;
+            if target {
+                self.party[0].hp = after;
+            } else if let Some(mon) = &mut self.enemy_transform_original {
+                mon.hp = after;
+            }
+            steps.push(Step::HoldHp {
+                enemy: !target,
+                hp: before,
+            });
+            steps.push(Step::AnimationDamage(-i32::from(amount)));
+            steps.push(Step::CallerAnimation {
+                player: ctx.player,
+                target: ctx.target,
+                move_name: ctx.current.clone(),
+            });
+            steps.push(Step::ChangeHp {
+                enemy: !target,
+                before,
+                after,
+            });
+        }
+        steps.push(Step::NativeText {
+            string_id: 75,
+            text: format!("{name} regained\nhealth!"),
+            suffix: Vec::new(),
+        });
     }
-    fn present_exec(&self,p:&Present)->u32 {self.native_sendout.as_ref().map_or(p.local_exec,|n|n.owner.state.exec_mask)}
-    fn present_register(&mut self,p:&mut Present,c:Controller,shared:SharedController) {
-        let id=usize::from(!p.context.player);assert!(matches!(p.controllers[id],Controller::Idle));p.controllers[id]=c;
-        if let Some(n)=&mut self.native_sendout {n.owner.state.exec_mask|=1<<id;n.owner.state.completed_mask&=!(1<<id);n.owner.state.controllers[id]=shared;}
-        else {p.local_exec|=1<<id;}
+    fn present_exec(&self, p: &Present) -> u32 {
+        self.native_sendout
+            .as_ref()
+            .map_or(p.local_exec, |n| n.owner.state.exec_mask)
     }
-    fn present_ack(&mut self,p:&mut Present,id:usize) {
-        p.controllers[id]=Controller::Idle;
-        if let Some(n)=&mut self.native_sendout {n.owner.state.exec_mask&=!(1<<id);n.owner.state.completed_mask|=1<<id;n.owner.state.controllers[id]=SharedController::RunCommand;}
-        else {p.local_exec&=!(1<<id);}
+    fn present_register(&mut self, p: &mut Present, c: Controller, shared: SharedController) {
+        let id = usize::from(!p.context.player);
+        assert!(matches!(p.controllers[id], Controller::Idle));
+        p.controllers[id] = c;
+        if let Some(n) = &mut self.native_sendout {
+            n.owner.state.exec_mask |= 1 << id;
+            n.owner.state.completed_mask &= !(1 << id);
+            n.owner.state.controllers[id] = shared;
+        } else {
+            p.local_exec |= 1 << id;
+        }
     }
-    fn present_pp(&mut self,p:&mut Present,dex:&Pokedex) {
-        let slot=p.context.current_slot;
-        let before=if p.context.player {slot.and_then(|i|self.party[0].moves.get(i)).map(|(_,v)|*v)}
-            else if !self.enemy_transformed {slot.and_then(|i|p.enemy_party_pp.get(i)).copied()}else {None};
-        p.context.pp(self,dex.move_(&p.context.current).unwrap(),false);
+    fn present_ack(&mut self, p: &mut Present, id: usize) {
+        p.controllers[id] = Controller::Idle;
+        if let Some(n) = &mut self.native_sendout {
+            n.owner.state.exec_mask &= !(1 << id);
+            n.owner.state.completed_mask |= 1 << id;
+            n.owner.state.controllers[id] = SharedController::RunCommand;
+        } else {
+            p.local_exec &= !(1 << id);
+        }
+    }
+    fn present_pp(&mut self, p: &mut Present, dex: &Pokedex) {
+        let slot = p.context.current_slot;
+        let before = if p.context.player {
+            slot.and_then(|i| self.party[0].moves.get(i))
+                .map(|(_, v)| *v)
+        } else if !self.enemy_transformed {
+            slot.and_then(|i| p.enemy_party_pp.get(i)).copied()
+        } else {
+            None
+        };
+        p.context
+            .pp(self, dex.move_(&p.context.current).unwrap(), false);
         // The command changes BattlePokemon; its emitted permanent party byte
         // is consumed by the ascending controller callback in this same CB1.
-        if let Some((slot,before))=slot.zip(before) {
-            let value=if p.context.player {self.party[0].moves[slot].1}else {self.enemy.moves[slot].1};
-            if value!=before {
-                if p.context.player {self.party[0].moves[slot].1=before;}
-                self.present_register(p,Controller::PartyPp(slot,value),SharedController::SetMonData);
+        if let Some((slot, before)) = slot.zip(before) {
+            let value = if p.context.player {
+                self.party[0].moves[slot].1
+            } else {
+                self.enemy.moves[slot].1
+            };
+            if value != before {
+                if p.context.player {
+                    self.party[0].moves[slot].1 = before;
+                }
+                self.present_register(
+                    p,
+                    Controller::PartyPp(slot, value),
+                    SharedController::SetMonData,
+                );
             }
         }
     }
-    fn present_script(&mut self,p:&mut Present,dex:&Pokedex,chart:&TypeChart)->Option<Vec<Step>> {
-        if self.present_exec(p)!=0 {return None;}
+    fn present_script(
+        &mut self,
+        p: &mut Present,
+        dex: &Pokedex,
+        chart: &TypeChart,
+    ) -> Option<Vec<Step>> {
+        if p.conversion2.is_some() {
+            return self.conversion2_script(p, dex);
+        }
+        if self.present_exec(p) != 0 {
+            return None;
+        }
         match p.pc {
-            Pc::Accuracy=>{
-                if let Err((kind,flags))=self.present_accuracy(dex,chart,&mut p.context) {p.miss=Some(kind);p.flags=flags;p.immune=flags&8!=0;}
-                p.pc=Pc::AttackString;
-            },
-            Pc::AttackString=>{
-                if p.context.marker&(native_pp::NO_ATTACK_STRING|native_action::ATTACKSTRING_PRINTED)==0 {
-                    p.context.marker|=native_action::ATTACKSTRING_PRINTED;
-                    let text=format!("{} used\n{}!",self.present_name(p.context.player),self.move_label(&p.context.current));
-                    self.present_register(p,Controller::Print(4,text),SharedController::WaitTextPrinter);
+            Pc::Accuracy => {
+                if let Err((kind, flags)) = self.present_accuracy(dex, chart, &mut p.context) {
+                    p.miss = Some(kind);
+                    p.flags = flags;
+                    p.immune = flags & 8 != 0;
                 }
-                p.pc=Pc::Pp;
+                p.pc = Pc::AttackString;
             }
-            Pc::Pp=>{self.present_pp(p,dex);p.pc=if p.miss.is_some(){Pc::MissPause}else {Pc::TypeCalc};},
-            Pc::TypeCalc=>{p.flags=self.present_type_flags(dex,chart,&p.context);p.immune=p.flags&8!=0;
-                self.present_record_type(&mut p.context,p.flags);p.pc=Pc::Choice;},
-            Pc::Choice=>{
-                let(power,amount,flags,full)=self.present_choice(&p.context,p.flags);p.flags=flags;
-                if power==0 {
-                    let heal=move_heal::MoveHeal::present(self,&mut p.context,amount,flags,full);
-                    return Some(vec![Step::ArmSingleMoveHeal(Box::new(heal)),Step::FinishChosenAction(Box::new(p.context.clone()))]);
+            Pc::AttackString => {
+                if p.context.marker
+                    & (native_pp::NO_ATTACK_STRING | native_action::ATTACKSTRING_PRINTED)
+                    == 0
+                {
+                    p.context.marker |= native_action::ATTACKSTRING_PRINTED;
+                    let text = format!(
+                        "{} used\n{}!",
+                        self.present_name(p.context.player),
+                        self.move_label(&p.context.current)
+                    );
+                    self.present_register(
+                        p,
+                        Controller::Print(4, text),
+                        SharedController::WaitTextPrinter,
+                    );
                 }
-                p.context.present_power=Some(power);p.pc=Pc::CritCalc;
+                p.pc = Pc::Pp;
             }
-            Pc::CritCalc=>{p.critical=self.present_critical(p.context.player);p.pc=Pc::DamageCalc;},
-            Pc::DamageCalc=>{p.damage=self.present_base_damage(p.context.player,p.context.present_power.unwrap(),p.critical)
-                .wrapping_mul(if p.critical {2}else {1});p.pc=Pc::DamageType;},
-            Pc::DamageType=>{let(damage,_)=self.present_damage_type(dex,chart,&p.context,p.damage);p.damage=damage;p.pc=Pc::AdjustDamage;},
-            Pc::AdjustDamage=>{
-                let(_,eff)=self.present_damage_type(dex,chart,&p.context,0);
-                self.present_adjust_damage(&mut p.context,p.damage,eff,p.critical);
-                p.pc=if p.flags&NO_EFFECT!=0 {Pc::NoEffectAnimation}else {Pc::DamageReady};
+            Pc::Pp => {
+                self.present_pp(p, dex);
+                p.pc = if p.miss.is_some() {
+                    Pc::MissPause
+                } else {
+                    Pc::TypeCalc
+                };
             }
-            Pc::DamageReady=>{
-                let mut steps=vec![Step::AttackStringComplete];self.live_strike_execution=true;
-                dispatch_effect(self,dex,chart,&mut steps,p.context.player,p.context.current.clone(),p.context.entry==native_action::Entry::Replay,None,&mut p.context);
-                self.live_strike_execution=false;
-                steps.push(Step::FinishChosenAction(Box::new(p.context.clone())));return Some(steps);
+            Pc::TypeCalc => {
+                p.flags = self.present_type_flags(dex, chart, &p.context);
+                p.immune = p.flags & 8 != 0;
+                self.present_record_type(&mut p.context, p.flags);
+                p.pc = Pc::Choice;
             }
-            Pc::NoEffectAnimation=>{p.counter=0;p.pc=Pc::NoEffectPause;},
-            Pc::NoEffectPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::NoEffectReturn;}},
-            Pc::NoEffectReturn=>{p.pc=Pc::NoEffectCommands;},
+            Pc::Choice => {
+                let (power, amount, flags, full) = self.present_choice(&p.context, p.flags);
+                p.flags = flags;
+                if power == 0 {
+                    let heal =
+                        move_heal::MoveHeal::present(self, &mut p.context, amount, flags, full);
+                    return Some(vec![
+                        Step::ArmSingleMoveHeal(Box::new(heal)),
+                        Step::FinishChosenAction(Box::new(p.context.clone())),
+                    ]);
+                }
+                p.context.present_power = Some(power);
+                p.pc = Pc::CritCalc;
+            }
+            Pc::CritCalc => {
+                p.critical = self.present_critical(p.context.player);
+                p.pc = Pc::DamageCalc;
+            }
+            Pc::DamageCalc => {
+                p.damage = self
+                    .present_base_damage(
+                        p.context.player,
+                        p.context.present_power.unwrap(),
+                        p.critical,
+                    )
+                    .wrapping_mul(if p.critical { 2 } else { 1 });
+                p.pc = Pc::DamageType;
+            }
+            Pc::DamageType => {
+                let (damage, _) = self.present_damage_type(dex, chart, &p.context, p.damage);
+                p.damage = damage;
+                p.pc = Pc::AdjustDamage;
+            }
+            Pc::AdjustDamage => {
+                let (_, eff) = self.present_damage_type(dex, chart, &p.context, 0);
+                self.present_adjust_damage(&mut p.context, p.damage, eff, p.critical);
+                p.pc = if p.flags & NO_EFFECT != 0 {
+                    Pc::NoEffectAnimation
+                } else {
+                    Pc::DamageReady
+                };
+            }
+            Pc::DamageReady => {
+                // The generic continuation may add survival/contact result
+                // bits. Supply this prefix now, never overwrite those later.
+                self.native_single_move_result(p.flags);
+                let mut steps = vec![Step::AttackStringComplete];
+                self.live_strike_execution = true;
+                dispatch_effect(
+                    self,
+                    dex,
+                    chart,
+                    &mut steps,
+                    p.context.player,
+                    p.context.current.clone(),
+                    p.context.entry == native_action::Entry::Replay,
+                    None,
+                    &mut p.context,
+                );
+                self.live_strike_execution = false;
+                steps.push(Step::FinishChosenAction(Box::new(p.context.clone())));
+                return Some(steps);
+            }
+            Pc::NoEffectAnimation => {
+                p.counter = 0;
+                p.pc = Pc::NoEffectPause;
+            }
+            Pc::NoEffectPause => {
+                p.counter += 1;
+                if p.counter >= 32 {
+                    p.counter = 0;
+                    p.pc = Pc::NoEffectReturn;
+                }
+            }
+            Pc::NoEffectReturn => {
+                p.pc = Pc::NoEffectCommands;
+            }
             // waitanimation/effectivenesssound/hitanimation/waitstate/bar/data/
             // critmessage/waitmessage each dispatch once without a controller.
-            Pc::NoEffectCommands=>{p.counter+=1;if p.counter>=8 {p.counter=0;p.pc=Pc::MissString;}},
-            Pc::MissPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::MissString;}},
-            Pc::MissString=>{let(id,text)=self.present_failure_text(p);self.present_register(p,Controller::Print(id,text),SharedController::WaitTextPrinter);p.pc=Pc::WaitMessage;},
-            Pc::WaitMessage=>{p.counter+=1;if p.counter>=64 {p.counter=0;p.pc=Pc::Finish;}},
-            Pc::Finish=>return Some(vec![Step::FinishChosenAction(Box::new(p.context.clone()))]),
+            Pc::NoEffectCommands => {
+                p.counter += 1;
+                if p.counter >= 8 {
+                    p.counter = 0;
+                    p.pc = Pc::MissString;
+                }
+            }
+            Pc::MissPause => {
+                p.counter += 1;
+                if p.counter >= 32 {
+                    p.counter = 0;
+                    p.pc = Pc::MissString;
+                }
+            }
+            Pc::MissString => {
+                let (id, text) = self.present_failure_text(p);
+                self.present_register(
+                    p,
+                    Controller::Print(id, text),
+                    SharedController::WaitTextPrinter,
+                );
+                p.pc = Pc::WaitMessage;
+            }
+            Pc::WaitMessage => {
+                p.counter += 1;
+                if p.counter >= 64 {
+                    p.counter = 0;
+                    p.pc = Pc::Finish;
+                }
+            }
+            Pc::Finish => {
+                self.native_single_move_result(p.flags);
+                return Some(vec![Step::FinishChosenAction(Box::new(p.context.clone()))]);
+            }
         }
         None
     }
-    pub(super) fn tick_present(&mut self,dex:&Pokedex,chart:&TypeChart)->bool {
-        let Some(mut p)=self.single_present.take() else {return false;};self.frame+=1;
-        if let Some(steps)=self.present_script(&mut p,dex,chart) {
-            self.script.splice(self.script_pos..=self.script_pos,steps);self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;
+    pub(super) fn tick_present(&mut self, dex: &Pokedex, chart: &TypeChart) -> bool {
+        let Some(mut p) = self.single_present.take() else {
+            return false;
+        };
+        self.frame += 1;
+        if let Some(steps) = self.present_script(&mut p, dex, chart) {
+            self.script.splice(self.script_pos..=self.script_pos, steps);
+            self.phase = BattlePhase::Resolving { t: 0 };
+            self.apply_step_text();
+            return true;
         }
-        for id in 0..2 {match p.controllers[id].clone() {
-            Controller::Idle=>{},
-            Controller::Print(id,text)=>{self.put_native_message(id,text,&[]);p.controllers[usize::from(!p.context.player)]=Controller::WaitPrinter;},
-            Controller::WaitPrinter=>{
-                if let Some(text)=&mut self.native_text {text.controller();}
-                if self.native_text.as_ref().is_some_and(|v|v.complete()) {self.present_ack(&mut p,id);}
+        for id in 0..2 {
+            match p.controllers[id].clone() {
+                Controller::Idle => {}
+                Controller::Print(id, text) => {
+                    self.put_native_message(id, text, &[]);
+                    p.controllers[usize::from(!p.context.player)] = Controller::WaitPrinter;
+                }
+                Controller::WaitPrinter => {
+                    if let Some(text) = &mut self.native_text {
+                        text.controller();
+                    }
+                    if self.native_text.as_ref().is_some_and(|v| v.complete()) {
+                        self.present_ack(&mut p, id);
+                    }
+                }
+                Controller::PartyPp(slot, value) => {
+                    if p.context.player {
+                        self.party[0].moves[slot].1 = value;
+                    } else {
+                        p.enemy_party_pp[slot] = value;
+                    }
+                    self.present_ack(&mut p, id);
+                }
+                Controller::HandleMove | Controller::DoMove(_) => {
+                    self.conversion2_controller(&mut p, id)
+                }
             }
-            Controller::PartyPp(slot,value)=>{if p.context.player {self.party[0].moves[slot].1=value;}else {p.enemy_party_pp[slot]=value;}self.present_ack(&mut p,id);},
-        }}
-        self.single_present=Some(p);true
+        }
+        if p.conversion2.is_some() {
+            self.conversion2_animation_tail(&mut p);
+        }
+        self.single_present = Some(p);
+        true
     }
-    pub(super) fn present_projection(&self)->Option<serde_json::Value> {
-        self.single_present.as_ref().map(|p|serde_json::json!({"pc":format!("{:?}",p.pc),"exec":self.present_exec(p),
+    pub(super) fn present_projection(&self) -> Option<serde_json::Value> {
+        self.single_present.as_ref().map(|p|{let mut value=serde_json::json!({"pc":format!("{:?}",p.pc),"exec":self.present_exec(p),
             "controllers":p.controllers.iter().map(|v|format!("{v:?}")).collect::<Vec<_>>(),"actor":usize::from(!p.context.player),
             "target":p.context.target,"flags":p.flags,"target_not_affected":p.immune,"counter":p.counter,
-            "chosen":p.context.chosen,"current":p.context.current,"slot":p.context.current_slot,"miss_type":p.miss,"enemy_party_pp":p.enemy_party_pp}))
+            "chosen":p.context.chosen,"current":p.context.current,"slot":p.context.current_slot,"miss_type":p.miss,"enemy_party_pp":p.enemy_party_pp});
+            if let Some(c)=&p.conversion2 {value["script"]="Conversion2".into();value["pc"]=c.pc_name().into();value["conversion2"]=c.projection();
+                value["counter"]=c.counter().into();value["movie"]=c.movie_name().into();value["sound_timer"]=serde_json::json!(c.sound_timer());
+                value["animation_state"]=p.controllers.iter().find_map(|v|if let Controller::DoMove(n)=v{Some(*n)}else{None}).into();
+                value["raw_damage"]=0.into();value["power"]=0.into();value["bar"]=serde_json::Value::Null;
+                value["physical_pp"]=p.context.current_slot.and_then(|cell|if p.context.player {self.player.moves.get(cell)}else{self.enemy.moves.get(cell)}).map(|(_,pp)|*pp).into();
+                value["party_pp"]=p.context.current_slot.and_then(|cell|if p.context.player {self.party[0].moves.get(cell).map(|(_,pp)|*pp)}else{p.enemy_party_pp.get(cell).copied()}).into();
+                value["native_chosen"]=p.context.native_chosen.clone().into();value["chosen_slot"]=p.context.chosen_slot.into();
+                value["history"]=serde_json::json!({"landed":self.single_history.landed,"resulting":self.single_history.resulting,
+                    "source":self.single_history.source,"hit_type":[u16::from(self.player_last_hit_type.unwrap_or(0)),u16::from(self.enemy_last_hit_type.unwrap_or(0))]});
+                value["types"]=serde_json::json!([self.player.type_ids,self.enemy.type_ids]);
+                value["battle_hp"]=serde_json::json!([self.player.hp,self.enemy.hp]);value["party_hp"]=serde_json::json!([self.party[0].hp,self.enemy_party_mon().hp]);
+                value["native_text"]=self.native_text_debug().into();value["rng_state"]=self.rng.state().into();value["rng_calls"]=self.rng.calls().into();
+            }value})
     }
 }

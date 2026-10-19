@@ -399,15 +399,90 @@ PP／64 次等待和命令返回独立核验通过，后因验证脚本截图重
 详细边界、哈希和原失败记录见 `docs/regression-double-conversion2/acceptance.json`，
 原始运行材料在相邻 `firered-recreation-validation-20261019/double-conversion2-director-runtime-001`。
 
-这批仍没有完成全部 raw battle-script 寄存器／栈、SpecialStatus 字节 ABI 或一般入场
+上述双打批次仍没有完成全部 raw battle-script 寄存器／栈、SpecialStatus 字节 ABI 或一般入场
 道具／特性脚本对原全局 attacker 的副作用。单打仍缺独立 LastLanded／source 与统一
 行动结束所有权，其 Conversion2 仍使用旧简化选择流程，须继续迁移；网页本批新进度
 SAVE 的自然倒下后完整清场验证亦未完成。未发布远端，完整复刻目标仍在推进。
 
+### 单打行动收尾与 Conversion2（2026-10-19）
+
+在上述双打基线上，本批已接单打 LastLanded／LastResulting／source、
+真实结果标志与动态属性，以及独立 selected-action 所有权。MoveEnd 先于经验和替补；
+叫招沿用同一行动，Pursuit 只走切换子脚本的部分 MoveEnd，随后保留追击者的 TryFinish
+行动槽。玩家倒下后走真实方向键／A/B 必选队伍菜单。Conversion2 已转入原生 used4／
+物理 PP 与永久队伍 ACK／完整原表选型／真实动画／73 或 229 打印／64 回调等待流程。
+
+首轮候选 004 的全应用回归为 **4141 通过、14 失败、11 忽略、2 项既有 PC 穷举过滤**；
+原失败记录仍保存在相邻验证目录 `healing-controller-runtime/single-moveend-c2-full-004`。
+随后已补 Present 实际前缀／失败标志，旧夹具改为真实命令 pass、行动结束和必选替补
+回调，并明确区分 NONE／UNAVAILABLE。旧 C2 用真实 Water Gun 提供 incoming 历史；
+golden 只补原介绍阶段的构造空闲字段，不由实际回放生成预期。
+
+候选 `single-moveend-c2-candidate-006` 编译通过，30944 文件构建前后相同；二进制
+SHA256 为 `e4091843a9b65ac5c7ae563c4b00e60e225c4812ac7d841e5d2fadaf416b86f1`。
+10 项 MoveEnd（含完整原 C 的 24／10／40 行两 bank 对照）、9 项行动 owner 已通过；
+本轮 9 项原生单打／6 项双打 Conversion2，以及真实 Game 倒下／必选替补／Revive
+回归通过。全应用回归为 **4158 通过、1 失败、11 忽略、2 项既有 PC 穷举过滤**。
+唯一失败是新增真实 AI 道具用例暴露的永久队伍持物提交遗漏；现已仅同步真实消费的
+持物与治疗的主状态字段，保留 Transform／临时招式和物理 PP。普通道具的 End／
+TryFinish 与投球失败、幽灵躲球的 FinishAction 已明确分开。候选 007 全应用回归
+**4160 通过、0 失败、11 忽略、2 项既有 PC 穷举过滤**，Linux 调试／默认与网页
+构建通过且均使用同一 `b5af376d…` 输入快照。
+
+007 实际网页走通自然 C2 失败（264 回调）和 BITE／DARK 入击后的 FIGHT 成功
+（516 回调），完整原 C 选型、LCG、PP、电影、32／64 等待、各自 MM／AF 已独立
+审计；全 raw 为 5355 次首载与 500 次冷载连续发布，实际 FPS 56／60／59。
+Linux 首次脚本只按一帧方向键而停在转身，原失败保留；仅修脚本保持方向至实际移动
+后的第二次运行走通失败／STEEL 成功、胜利、新普通 SAVE 和冷读。两端新存档分别为
+`7d2abffc…`／`a64f2aa8…`，HP／物理 PP 与保存经验字节核对通过，个人存档和源
+fixture 均未变；未据未公开的 live XP 字段宣称实时经验观测。
+
+实际终场审查又发现 007 仅记录 9 次 AF：最后一击后提前进入胜利；原作还会对剩余
+敌方 selected slot 执行保留 actual attacker 的 Outcome override AF，之后才交给
+BattleWon。008 已补独立 pending outcome 与实际队列收尾，并增加玩家／敌方先手
+最终 KO、末位 KO、Pursuit 后替补踩 Spikes 最终倒下四项真实队列回归；不会向旧记录
+捏造第 10 次回调。原 007 C2 局部链路通过与这一终场修复验收分开记录。
+
+最终 `single-moveend-c2-candidate-008` 全应用回归 **4164 通过、0 失败、11 忽略、
+2 项既有 PC 穷举过滤**；45 项新增单打模块测试包含 MoveEnd10／owner9／flow17／
+C2单打9，原双打 C2 六项同时保留。测试、Linux 调试／默认与 Web 构建均实际退出 0，
+30944 文件输入初末相同，集合 SHA `fc5b06c7…`；测试二进制 `781c18e7…`，
+Linux 调试 `980a2873…`，默认 `344b180a…`，Web gzip `8cbe7132…`。
+
+新 Web002 实际标题 CONTINUE、方向键／A/B 到 Paige 单打，自然走 C2 失败264回调，
+DOUBLE_KICK／FIGHT 命中后成功变 BUG508回调；完整原 C 选择器恰为2次随机抽取。
+5586 次首载与503次冷载发布连续，10次 AF 均真实记录；第9→10次仅两次VBlank随机
+推进，没有再次使用敌方招式、改写历史或重复扣玩家PP，之后才交胜利流程。
+实际清场／SAVE／页面冷载后的标题 CONTINUE 成功，新普通槽 `8475ad1c…`，
+Porygon HP43、物理PP[28,27,20,16]，Paige已击败；六HTTP与实际首／冷载gzip核对
+通过，实测FPS49／58／60。报告中的5355次是FPS采样前截点，不冒充完整raw总数。
+
+新 Linux003 使用同一008不可变产物，实际 C2 失败264回调、BITE／DARK 后变 STEEL
+516回调，原C选择与全LCG流独立核对；4254条warm记录包含1条起点快照及4253次
+真实input_frame，另1条新进程cold只读快照不称输入回调或网页发布。真实第9次AF
+frame11980434，第10次frame11980436保留attacker0并收尾selected enemy1，再进胜利。
+普通SAVE `a64f2aa8…`、HP52／PP[28,27,20,16]与冷读一致；两个实际子进程分别捕获
+`/proc/PID/limits` 原文，栈soft均8388608字节，没有提高Native栈。Native使用普通槽
+调试host入口，未据此宣称原生标题交棒；清场末截图为fade黑帧，不冒充可见回场画面。
+
+两端新SAVE中的Porygon经验27337→28202已核保存字节；运行时未公开live EXP，
+不以等级代替经验观察。敌方普通PP未在Single调试wire公开，直接不扣敌方PP的证据
+来自真实队列单测；运行审计覆盖其余可见的无额外行动／历史／HP／RNG／动画副作用。
+原229、属性73、方块动画与实际冷读PNG均已目视；独立原C／打印器ACK及全局AF／
+SAVE审计通过，个人存档、ROM、原检查点和c172源fixture保持。详见
+`docs/regression-single-conversion2/acceptance.json`，原始失败与实跑证据留在相邻
+`firered-recreation-validation-20261019/single-conversion2-director-runtime-001`。
+最终验收后只更新文档，编译过的源码／资产／测试输入逐字节保持。未发布远端。
+
+原 case6 特性的 pending-flags／逐个脚本回调、全部原始寄存器／脚本栈 ABI、其他
+历史读取者仍需后续迁移；训练师挡球的消费、动画和行动入口仍是独立缺口，本批没有
+补齐。完整主线、支线、活动剧情连续通关及全部 dotzuki 平台交付
+仍保持原范围，完整复刻目标尚未完成。
+
 仍需完成的实质工作包括：完整主线、支线和活动剧情的连续通关；原生 Main、地图加载、
 门与回场的完整回调／资源所有权（轮渡仍有固定 160 帧替代）；
-双打 Present 剩余自然分支验收、单打 incoming history／ActionFinished 与 Conversion2
-迁移、独立敌方队伍 bank、完整共享伤害寄存器 ABI、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
+双打 Present 剩余自然分支验收、单打其余历史读取者与完整入场／道具脚本迁移、
+独立敌方队伍 bank、完整共享伤害寄存器 ABI、治疗其余失败／前缀的逐帧交接、Refresh／Pain Split 等其余 PP 前缀，
 Sleep Talk／Assist／Mirror Move 等其他叫招与历史记录读取者；活动菜单其余 prompt
 分拍、新闻箭头／stamp 与原堆／主回调接入；其余活动岛解谜与传奇遭遇的连续验收；其余 dotzuki
 平台交付。活动 RAM 的其他生产指令与新闻内容也未据此宣称完整。

@@ -26,15 +26,20 @@ fn board(called: &str, selected: usize, pressure: bool, seed: u32) -> Battle {
     b
 }
 fn act(b: &mut Battle, live: bool) -> Vec<Step> {
+    act_observe(b, live, |_| {})
+}
+fn act_observe(b: &mut Battle, live: bool, mut observe: impl FnMut(&Battle)) -> Vec<Step> {
     let d = Pokedex::shared(); let c = TypeChart::load();
     if !live {
         let mut steps = Vec::new();
         strike_inner(b, d, &c, &mut steps, true, "SPLASH".into(), false);
+        observe(b);
         return steps;
     }
     b.script = vec![Step::ExecuteSingleAction { player: true, move_name: "SPLASH".into(), rebound: false, selection: None }];
     b.script_pos = 0; b.phase = BattlePhase::Resolving { t: 0 }; b.apply_step_text();
     for _ in 0..16000 {
+        observe(b);
         if matches!(b.phase, BattlePhase::Menu) { return b.script.clone(); }
         b.update(d, &c, &InputState::new());
     }
@@ -143,14 +148,25 @@ fn disobedient_original_15172_rows_preserve_rng_slots_jump0_markers_and_pp() {
 fn disobedient_actual_eager_live_status_and_damage_use_random_slot_and_target() {
     for called in ["WISH", "INGRAIN", "PERISH_SONG", "TACKLE"] { for selected in [0, 2] { for live in [false, true] { for pressure in [false, true] {
         let mut b = board(called, selected, pressure, 23);
-        let hp = b.enemy.hp; let steps = act(&mut b, live);
+        let hp = b.enemy.hp; let mut saw_obeys = false;
+        let steps = act_observe(&mut b, live, |b| {
+            if !live {saw_obeys = b.current_move_obeyed;}
+            else if let Some(Step::FinishChosenAction(ctx)) = b.script.get(b.script_pos) {
+                assert!(ctx.obeyed && ctx.marker & native_action::OBEYS != 0,
+                    "native return2 OBEYS is not linguistic obedience");
+                assert!(b.current_move_obeyed, "the real move still owns OBEYS before ActionFinished");
+                assert_eq!(ctx.current, called); assert_eq!(ctx.native_chosen.as_deref(), Some(called));
+                saw_obeys = true;
+            }
+        });
         assert!(steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, z) if z == "orders!")));
         let cost = 1 + u8::from(pressure && matches!(called, "PERISH_SONG" | "TACKLE"));
         assert_eq!(b.player.moves.iter().map(|(_, p)| *p).collect::<Vec<_>>(), [7, 7 - cost, 7]);
         assert_eq!(b.party[0].moves, b.player.moves);
         assert_eq!(b.player_last_move.as_deref(), Some(called));
         assert_eq!(b.player_last_printed_move.as_deref(), Some(called));
-        assert!(b.current_move_obeyed, "native return2 OBEYS is not linguistic obedience");
+        assert!(saw_obeys, "observe actual OBEYS at MoveEnd, not after its ActionFinished cleanup");
+        assert_eq!(b.current_move_obeyed, !live, "only the real selected ActionFinished clears OBEYS");
         match called {
             "WISH" => assert_eq!(b.player_wish, 2),
             "INGRAIN" => assert!(b.player_ingrain),

@@ -418,6 +418,23 @@ mod tests {
                 assert_eq!(mon["sp"], json!("CHARMANDER"));
                 assert!(mon.as_object_mut().unwrap().insert("national".into(), json!(4)).is_none());
             }
+            if let Some(battle) = state.get_mut("battle").and_then(Value::as_object_mut) {
+                // Sight's three battle records stop in the intro, before any
+                // selected action. These are literal constructor defaults;
+                // never obtain an expected history from the replay itself.
+                assert_eq!(battle["phase"], json!("intro"));
+                let substitute = battle.get_mut("substitute_state").unwrap().as_object_mut().unwrap();
+                assert!(substitute.insert("action_finished".into(),
+                    json!({"pending":null,"completed":0,"last":null})).is_none());
+                assert!(substitute.insert("history".into(), json!({
+                    "last_moves":[null,null],"printed":[null,null],
+                    "resulting":[null,null],"landed":[null,null],
+                    "source":[null,null],"types":[null,null],
+                    "pending_faints":[false,false],"experience_due":false,
+                    "required_switch":false,"absent":[false,false],
+                    "selected_absent":[false,false]
+                })).is_none());
+            }
         }
         trace
     }
