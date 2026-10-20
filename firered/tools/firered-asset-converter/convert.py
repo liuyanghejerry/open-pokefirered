@@ -5936,15 +5936,17 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
 
     `gBallSpriteSheets` (src/pokeball.c) holds the twelve 16x16 ball sheets as
     three frames each: the closed ball, the ball's own opening frame, and the
-    lid-off shell `LoadBallGfx` decompresses from `gOpenPokeballGfx`
-    (graphics/interface/ball_open.png) over the sheet's third frame. Each
+    lid-off shell. `LoadBallGfx` preserves the third frame for Dive, Luxury
+    and Premier; for the other nine kinds it decompresses indices from
+    `gOpenPokeballGfx` (graphics/interface/ball_open.png) over that frame,
+    retaining the ball kind's own palette. Each
     <kind>.bin keeps those three frames in that order as 16x16 RGBA, index 0
     transparent — the frames the send-out plays (closed -> open -> shell,
     SpriteCB_ReleaseMonFromBall's sBallAnimSeq1).
 
     The decomp palettes hold 8-bit colours; the GBA stores 5-bit ones, and the
-    emulator expands them as (v5 << 3) | (v5 >> 2) — 213 rather than the
-    sheet's 214 for the ball's red. Re-expanding here keeps the port's frames
+    emulator expands them as (v5 << 3) | (v5 >> 2) — the Poké Ball PNG's red
+    213 becomes RGB5 26, then 214. Re-expanding here keeps the port's frames
     pixel-identical to the ROM's (docs/regression-m449).
     """
     src = ref / "graphics" / "interface"
@@ -5973,7 +5975,6 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
     shell = Image.open(src / "ball_open.png")
     if shell.mode != "P":
         raise ValueError("ball_open.png: expected indexed PNG")
-    shell_pal = shell.getpalette() or []
 
     for kind in BATTLE_BALLS:
         img = Image.open(src / "ball" / f"{kind}.png")
@@ -5983,11 +5984,12 @@ def extract_battle_balls(ref: Path, out_root: Path) -> None:
         frames = [
             img.crop((0, fy * 16, 16, fy * 16 + 16)) for fy in range(3)
         ]
-        # The sheet's third frame is blank in the decomp PNG: its art is the
-        # separately-loaded open shell.
-        frames[2] = shell
+        # Literal LoadBallGfx exclusions, not a test for a blank third frame:
+        # Timer has nonblank source art but still receives the shared indices.
+        if kind not in ("dive", "luxury", "premier"):
+            frames[2] = shell
         (dest / f"{kind}.bin").write_bytes(
-            frames_rgba(frames[:2], pal) + frames_rgba(frames[2:], shell_pal)
+            frames_rgba(frames, pal)
         )
 
     # The ball-open burst's own sprite (`gBattleAnimSpriteGfx_Particles` +
