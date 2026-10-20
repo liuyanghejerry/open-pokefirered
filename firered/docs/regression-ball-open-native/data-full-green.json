@@ -1,0 +1,14 @@
+{
+  "selection": "",
+  "command": [
+    "/home/jerry/develop/firered-recreation-validation-20261019/ball-open-native-fixture-001/data-green-001/firered-data-tests",
+    "",
+    "--nocapture"
+  ],
+  "exit_code": 0,
+  "binary_sha256": "bfd18bb8f2be74720b5d0ae71912954d7d50a037c3ed6d62c2b12e76a29d30b3",
+  "seconds": 5.289169220952317,
+  "summaries": [
+    "test result: ok. 753 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.65s"
+  ]
+}

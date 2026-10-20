@@ -1,0 +1,89 @@
+{
+  "balls": [
+    {
+      "kind": "poke",
+      "changed": false,
+      "sha256": "ccf5e643a1adf37bbed7c1d12dd887cce8a7b593a276a94073961f83c555d3a4",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "great",
+      "changed": true,
+      "sha256": "473f4365c5eea59ba5ac35963bb886a2d3456c10c0e3538694e2c64e031497d3",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "ultra",
+      "changed": true,
+      "sha256": "195a7e031e20f8c07c8297cf4cbb88e77df9aaef1bbc719fd0209cdf76bb9692",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "master",
+      "changed": true,
+      "sha256": "045b187d4770fd8ab962e2c1def9fe77bc737234655ffe97a5855ab3ddfbed18",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "safari",
+      "changed": true,
+      "sha256": "ab51c1e356ea76d512ce5f7606c8d04f29659aab32968f1d2c3ab55f0db4ea5b",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "net",
+      "changed": true,
+      "sha256": "66615a1443f0526bae8c13762b88c46754b873a6be506dd92f51740c0e3e218f",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "dive",
+      "changed": true,
+      "sha256": "6eea879da966a5c85d8c65717d5e2f4284eca737c1e361785fe1c43762caa5b9",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "nest",
+      "changed": true,
+      "sha256": "a3f1cb9a77366c113e76a1e72e012895a2fa7c7e2a2f6968f87a6e9589d09bc1",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "repeat",
+      "changed": true,
+      "sha256": "965a62327846d2b1ebfbd5b1af416c63dbb5ac0d085f3ff0ee1b31998e9df003",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "timer",
+      "changed": true,
+      "sha256": "b1d923916b85fa4c447d632f6d469950b1fd69e79a767d4c9acdcfbe25113dbd",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "luxury",
+      "changed": true,
+      "sha256": "4045ee0ee8293adb0814f5efc4de7cbf95a3169927f96e1d92e7cda5e42862b6",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    },
+    {
+      "kind": "premier",
+      "changed": true,
+      "sha256": "bde897baab4c0e145a272a8e291b6946f1a697ae38d2e545552176f372d21344",
+      "all_three_frames_match_original_C": true,
+      "first_two_frames_unchanged": true
+    }
+  ],
+  "particles_unchanged": true
+}

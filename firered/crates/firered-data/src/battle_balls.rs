@@ -3,8 +3,9 @@
 //!
 //! The frames are the ones the ROM's ball sprite plays: 0 is the closed ball,
 //! 1 the sheet's own opening frame (`StartSpriteAnim(sprite, 1)` when the ball
-//! opens) and 2 the lid-off shell `LoadBallGfx` decompresses over the sheet's
-//! third frame from `gOpenPokeballGfx` (graphics/interface/ball_open.png).
+//! opens). Frame 2 retains the sheet's own art for Dive, Luxury and Premier;
+//! for the other nine kinds `LoadBallGfx` overlays `gOpenPokeballGfx` indices
+//! (graphics/interface/ball_open.png), retaining that kind's own palette.
 //! Frames are RGBA, index 0 transparent, 16x16.
 
 pub const FRAME_W: usize = 16;
@@ -93,21 +94,34 @@ mod tests {
         assert_eq!(px(1, 8), (0, 0, 0, 0), "the disc's edge is transparent");
     }
 
-    /// Every kind ships three distinct 16x16 frames, and the shell frame is
-    /// the same art on each sheet (the ROM loads one open shell for all of
-    /// them).
+    /// Complete sheets produced by executing the original LoadBallGfx with
+    /// decoded GBA tile/palette resources, independently of the converter.
+    /// This covers all 36 frames, including the three overlay exceptions and
+    /// each kind's palette. See the fixture README for declared host leaves.
     #[test]
-    fn all_kinds_share_the_shell_frame() {
-        let names = [
-            "poke", "great", "ultra", "master", "safari", "net", "dive", "nest", "repeat",
-            "timer", "luxury", "premier",
+    fn all_ball_frames_match_original_load_ball_gfx() {
+        macro_rules! golden {
+            ($name:literal) => {
+                ($name, include_bytes!(concat!(
+                    "../../../assets/recreation-battle-pp/ball-open-native/expected/",
+                    $name, ".rgba"
+                )) as &[u8])
+            };
+        }
+        let cases = [
+            golden!("poke"), golden!("great"), golden!("ultra"), golden!("master"),
+            golden!("safari"), golden!("net"), golden!("dive"), golden!("nest"),
+            golden!("repeat"), golden!("timer"), golden!("luxury"), golden!("premier"),
         ];
-        let shell = frame("poke", 2);
-        for name in names {
+        for (name, expected) in cases {
             let a = art(name);
             assert_eq!(a.len(), FRAME_BYTES * FRAMES);
             assert_ne!(frame(name, 0), frame(name, 1), "{name}: closed vs opening");
-            assert_eq!(frame(name, 2), shell, "{name}: the shared open shell");
+            for index in 0..FRAMES {
+                let start = index * FRAME_BYTES;
+                assert_eq!(frame(name, index), &expected[start..start + FRAME_BYTES],
+                    "{name}: frame {index} must match original LoadBallGfx");
+            }
         }
         // An unknown name is the Poké Ball (`ItemIdToBallId`'s default).
         assert_eq!(art("nonsense"), art("poke"));
