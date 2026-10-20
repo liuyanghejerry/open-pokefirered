@@ -1,0 +1,14 @@
+{
+  "selection": "battle_balls::",
+  "command": [
+    "/home/jerry/develop/firered-recreation-validation-20261019/ball-open-native-fixture-001/data-green-001/firered-data-tests",
+    "battle_balls::",
+    "--nocapture"
+  ],
+  "exit_code": 0,
+  "binary_sha256": "bfd18bb8f2be74720b5d0ae71912954d7d50a037c3ed6d62c2b12e76a29d30b3",
+  "seconds": 0.6126593790249899,
+  "summaries": [
+    "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 751 filtered out; finished in 0.00s"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "reference_verified_this_run": false,
+  "literal_hashes": {
+    "original-function.c": "5acaa1100b9f766ba82551d262a391554b9c76069c31cac9a4d3523f9634f591",
+    "original-tables.h": "db0997e673b881a46ec4a8d1fef5fc8f878bdc2513e05af9992f5451f1d0788f",
+    "original-ball-ids.h": "83f903662d64eb0ba9d833dde20feac264955e811ed1cf50bbae09724c250680"
+  },
+  "PNG_inputs": {
+    "graphics/interface/ball/poke.png": "7e8e78babd958f24d282a647f0ea9dfe41b20b6cd49800c7a7b2cffa8bd01450",
+    "graphics/interface/ball/great.png": "f26dcd3a1a3d98248d2005887ffb681832b8ea5fd765b7835c24126d9ba31843",
+    "graphics/interface/ball/safari.png": "50ec94a370c0d89f2be6b14a04803717a0b0db87d8947048cdd2e0c88433bc57",
+    "graphics/interface/ball/ultra.png": "8442efe603aad83b193fd5633ea5958d1136e26ce5398d3a36d9800debb2f8fa",
+    "graphics/interface/ball/master.png": "30d59915711139adcb3fc43ae01e993367c9f332fea2649a42d0cc0000540521",
+    "graphics/interface/ball/net.png": "bfded953145856d9f71ee64db66d38a108f254ab7963f8d6ee377d08becfad29",
+    "graphics/interface/ball/dive.png": "758681f7fecdb5525238aec41445fe8a1b35fc93adac2eb59fcd88023b3f79dc",
+    "graphics/interface/ball/nest.png": "3ff994b7b4b78be481582173f6063e7f1f818c72183b7bf1df1856b7cb189988",
+    "graphics/interface/ball/repeat.png": "6a02d1e55005cfdf877eadca717c1bb7689aa7d6dffe482b3ac42a53e22b7ddb",
+    "graphics/interface/ball/timer.png": "5752bfc60f55a4dd0b0b1e1981be4fa4eea5d1765cdbf5d71b050e028dbe0fb3",
+    "graphics/interface/ball/luxury.png": "819f3ce368ee4617f57e2b4cca5140528f342240327dca34ce8e3ebcb3b302ba",
+    "graphics/interface/ball/premier.png": "fa318258aa03178e9d280fb0a9b370d8ec25f15bf76f6fbbf3256c5fafc8ccd9",
+    "graphics/interface/ball_open.png": "b987127a398492a7a19bcda5b11dcd26c7cb89086cfce4fdadefd1f7cd511cd0"
+  },
+  "decoded_resource_sha256": "89add3b27788ef18f5c9c7bfd1ecdde911afbe0d67ee930941b721ed6e6312fe",
+  "rows": 24,
+  "results": [
+    {
+      "optimization": "O0",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "trace_sha256": "8c778df088e1e39848b2bdc116457ffcf81666716eaf689c9f23af9f53d0bb7c"
+    },
+    {
+      "optimization": "O2",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "trace_sha256": "8c778df088e1e39848b2bdc116457ffcf81666716eaf689c9f23af9f53d0bb7c"
+    }
+  ],
+  "expected_sheets": {
+    "dive.rgba": "6eea879da966a5c85d8c65717d5e2f4284eca737c1e361785fe1c43762caa5b9",
+    "great.rgba": "473f4365c5eea59ba5ac35963bb886a2d3456c10c0e3538694e2c64e031497d3",
+    "luxury.rgba": "4045ee0ee8293adb0814f5efc4de7cbf95a3169927f96e1d92e7cda5e42862b6",
+    "master.rgba": "045b187d4770fd8ab962e2c1def9fe77bc737234655ffe97a5855ab3ddfbed18",
+    "nest.rgba": "a3f1cb9a77366c113e76a1e72e012895a2fa7c7e2a2f6968f87a6e9589d09bc1",
+    "net.rgba": "66615a1443f0526bae8c13762b88c46754b873a6be506dd92f51740c0e3e218f",
+    "poke.rgba": "ccf5e643a1adf37bbed7c1d12dd887cce8a7b593a276a94073961f83c555d3a4",
+    "premier.rgba": "bde897baab4c0e145a272a8e291b6946f1a697ae38d2e545552176f372d21344",
+    "repeat.rgba": "965a62327846d2b1ebfbd5b1af416c63dbb5ac0d085f3ff0ee1b31998e9df003",
+    "safari.rgba": "ab51c1e356ea76d512ce5f7606c8d04f29659aab32968f1d2c3ab55f0db4ea5b",
+    "timer.rgba": "b1d923916b85fa4c447d632f6d469950b1fd69e79a767d4c9acdcfbe25113dbd",
+    "ultra.rgba": "195a7e031e20f8c07c8297cf4cbb88e77df9aaef1bbc719fd0209cdf76bb9692"
+  },
+  "scope": "One complete literal original LoadBallGfx, literal sheet/palette tables and enum. Declared decoded PNG-to-GBA4bpp/RGB5 resource and immediate-tag/heap/LZ-copy leaves; no raw ROM decompression/VRAM timing/OAM/animation/GPU/ABI/device equivalence."
+}
