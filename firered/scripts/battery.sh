@@ -27,7 +27,7 @@
 #     battery log came back reading "oracle exit: 0" on a run that had died
 #     (docs/regression-m859/notes.md §4).
 #
-# Stage ids for --only: app_tests data_tests web_check content oracle
+# Stage ids for --only: architecture app_tests data_tests web_check content oracle
 #   playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -89,7 +89,7 @@ done
 
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
-STAGES="app_tests data_tests web_check content oracle playthrough \
+STAGES="architecture app_tests data_tests web_check content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
@@ -108,6 +108,7 @@ DEFAULT_SKIP="playthrough_full"
 
 desc_for() {
     case "$1" in
+        architecture) echo "模块依赖、默认输入与兼容入口大小" ;;
         app_tests)  echo "firered-app 单测（0 failed 是硬要求；M892 时 1364 passed / 10 ignored）" ;;
         data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
@@ -137,6 +138,7 @@ desc_for() {
 
 est_for() {
     case "$1" in
+        architecture) echo 1 ;;
         app_tests)  echo 60 ;;
         data_tests) echo 5 ;;
         web_check)  echo 20 ;;
@@ -191,6 +193,7 @@ est_for() {
 run_stage() {
     local id=$1
     case "$id" in
+        architecture) python3 tools/check_architecture.py ;;
         app_tests)   cargo test -p firered-app --lib ;;
         data_tests)  cargo test -p firered-data --lib ;;
         web_check)   cargo check -p firered-web ;;

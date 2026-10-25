@@ -4,6 +4,27 @@ If `.codegraph/` exists, use `codegraph explore` or the CodeGraph MCP tool befor
 grep/find or reading source to understand or locate code. Do not create an index
 unless requested.
 
+## 模块设计与新增代码
+
+开始游戏实现或重构前，先读 [模块设计](firered/docs/ARCHITECTURE.md)，按需查
+[场地导航](firered/docs/GAME_MODULES.md) 和 [战斗导航](firered/docs/battle-modules.md)。
+修改前定位现有功能所有者、调用链与状态写入点；常规归属选择自行完成。
+
+- `game.rs`、`battle.rs`、`double_battle.rs` 是兼容入口；业务进入对应职责模块。
+  不按批次/编号新增正式实现，不另造重复的规则或工具专用游戏流程。
+- 平台壳 → 共享 app → data；data 不反向依赖 app，平台壳不实现玩法。
+  新组件优先窄接口和自有状态，不把所有临时字段继续散放进 `FireRedGame`。
+- 保留原作帧阶段、提前返回、输入锁快照、RNG 调用顺序及存档兼容。
+  绘制不得推进玩法；结构迁移与玩法修正分开验证。传统方向键和 A/B 为默认，
+  `click-navigation` 保持默认关闭。
+- 新 Rust 实现放 crate 的 `src/`，测试放所属测试模块；不再把实现藏进
+  `assets/recreation-*` 后用路径接入。已有资源/夹具被编译引用时不能当缓存删。
+- 变更模块、依赖、feature 或入口后运行 `python3 firered/tools/check_architecture.py`；
+  修改检查器时同时运行 `python3 -B firered/tools/test_check_architecture.py`。
+  根据影响补充功能回归和 Linux/Web 检查，不以目录拆分代替行为验证。
+- 只保留代码、正式素材、维护中的测试/夹具、必要存档和简短待办；临时截图、
+  日志、重复构建和源树快照用完清理。模块文档写当前设计，不追加回归流水账。
+
 ## 网页发布
 
 本项目正式网页是 https://liuyanghejerry.github.io/open-pokefirered/ 。
