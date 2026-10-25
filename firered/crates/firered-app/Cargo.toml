@@ -2,7 +2,7 @@
 name = "firered-app"
 version.workspace = true
 edition.workspace = true
-description = "FireRed/LeafGreen color demo app — showcases GBA-style 16-color rendering"
+description = "Shared FireRed game runtime and native app built on dotzuki"
 
 [[bin]]
 name = "firered-app"

@@ -1,5 +1,15 @@
 # 测试回归体系(M356)——对照 open-pokered 的测试手段
 
+模块设计规则统一见 [游戏模块设计](ARCHITECTURE.md)。在 `firered/` 运行
+`python3 tools/check_architecture.py` 可独立检查依赖方向、默认输入和兼容入口
+大小，不构建游戏、不写回归产物；修改检查器时运行
+`python3 -B tools/test_check_architecture.py` 验证故障检出。
+同一检查已接入常规电池的 `architecture` 阶段，默认和 `--quick` 都会执行，
+也可通过 `--only architecture` 单独运行。
+
+回归日志、截图和重复构建属于临时产物，用完清理；保留维护中的测试/夹具、
+必要存档和简短未完成事项。以下历史运行记录不构成长期保留每轮产物的要求。
+
 > 参考 `~/develop/open-pokered` 的三条测试路线(TCP debug server 内容回归 /
 > 原版视觉 oracle / 攻略驱动 playtest),把其中与本仓库架构匹配的部分落地到
 > 火红重制版。本轮交付:**TCP debug server + 闭环 Python 驱动 + 内容回归
