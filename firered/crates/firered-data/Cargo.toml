@@ -2,7 +2,7 @@
 name = "firered-data"
 version.workspace = true
 edition.workspace = true
-description = "FireRed/LeafGreen color palette data for GBA-style rendering"
+description = "FireRed game models, deterministic rules, and resources for the dotzuki recreation"
 
 [dependencies]
 dotzuki-engine = { workspace = true }

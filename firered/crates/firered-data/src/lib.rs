@@ -1,10 +1,10 @@
-//! FireRed/LeafGreen color palette data for GBA-style rendering.
+//! Shared FireRed models, deterministic rules, and extracted game resources.
 //!
-//! This crate provides GBA-style 16-color palettes that demonstrate
-//! the color rendering capabilities of the dotzuki engine framework.
-//! Unlike the pokered example which uses 4-shade DMG palettes,
-//! this crate defines full 16-color palettes for backgrounds,
-//! sprites, and UI elements.
+//! Owns models such as `Mon` and `SaveState`, content tables, original-game
+//! data interpreters, and reusable rule calculations. Resource and drawing
+//! primitives use dotzuki types; application scene scheduling and platform
+//! lifecycle belong to firered-app and its hosts, never back in this crate.
+//! See `firered/docs/ARCHITECTURE.md` in the repository for module boundaries.
 
 pub mod map_music;
 pub mod abilities;

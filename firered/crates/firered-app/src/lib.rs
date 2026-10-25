@@ -1,9 +1,10 @@
-//! firered-app's library face: the game itself plus its screens, exposed so
-//! the native CLI (`main.rs`) and the web build (`firered-web`) drive the
-//! identical `FireRedGame` + `TitleScreen` flow. All platform-specific
-//! wiring (window loop, PNG/trace harness, TCP debug server) stays in the
-//! bin or behind features; on wasm32 the `window`/`debug_srv`/`audio`
-//! pieces drop out per the same gating dotzuki-app uses.
+//! Shared FireRed runtime and screens for the native CLI, web and mobile hosts.
+//!
+//! Hosts drive the same `FireRedGame` and title/boot flow. Gameplay belongs to
+//! feature owners; `game`, `battle` and `double_battle` retain compatibility
+//! facades. Platform wiring stays in host entry points or existing adapters
+//! such as `storage` and feature-gated audio/debug services.
+//! See `firered/docs/ARCHITECTURE.md` in the repository for module boundaries.
 
 // `debug_state`'s snapshot is one deeply nested `json!` literal; the default
 // macro recursion limit (128) is one field short of what the protocol carries.
