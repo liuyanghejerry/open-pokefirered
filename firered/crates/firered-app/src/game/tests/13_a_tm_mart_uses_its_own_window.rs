@@ -2470,21 +2470,10 @@
             Some("ThreeIsland_BerryForest_EventScript_Lostelle"),
             "the compiled scene owns the talk"
         );
-        let mut seen = Vec::new();
-        for _ in 0..900 {
-            if let Some(d) = g.dialogue.as_ref() {
-                let t = d.text().to_string();
-                if !seen.contains(&t) {
-                    seen.push(t);
-                }
-            }
-            if g.battle.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        assert!(seen.iter().any(|t| t.contains("scary POKéMON")), "{seen:?}");
-        assert!(seen.iter().any(|t| t.contains("Here it comes again")), "{seen:?}");
+        let seen = field029_drive_until(&mut g, "Lostelle's original plea and Hypno encounter", |g|
+            g.battle.is_some()).join(" ").replace('\n', " ");
+        assert!(seen.contains("scary POKéMON"), "{seen}");
+        assert!(seen.contains("Here it comes again"), "{seen}");
         let b = g.battle.as_ref().expect("hypno battle");
         assert_eq!(b.enemy.species, "HYPNO");
         assert_eq!(b.enemy.level, 30);
@@ -2514,7 +2503,9 @@
         // The scene warped straight home to the game corner (FRLG warp 6,6),
         // where its OnFrame row 2 plays the reunion and moves the var to 3.
         assert_eq!(g.map.name(), "TwoIsland_JoyfulGameCorner");
-        settle_field(&mut g);
+        field029_drive_until(&mut g, "Lostelle's destination OnFrame reunion", |g|
+            g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 3);
+        field082_finish(&mut g, "Lostelle reunion releases the field");
         assert!(
             on_field(&g).any(|n| n.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"),
             "Lostelle waits at home"

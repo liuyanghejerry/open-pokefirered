@@ -1485,6 +1485,7 @@
         g.teleport(7, 14);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Koga's introduction reaches battle", |g| g.battle.is_some());
         let b = g.battle.as_ref().expect("Koga battle");
         assert_eq!(b.trainer_id.as_deref(), Some("LEADER_KOGA"));
         // Win it.
@@ -1586,6 +1587,7 @@
         }
         press(&mut g, GbButton::A);
         pump_trainer_intro(&mut g);
+        field029_drive_until(&mut g, "Koga's maze route reaches his battle", |g| g.battle.is_some());
         assert_eq!(
             g.battle.as_ref().and_then(|b| b.trainer_id.as_deref()),
             Some("LEADER_KOGA"),
@@ -1643,6 +1645,7 @@
         g.teleport(6, 5);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Erika's introduction reaches battle", |g| g.battle.is_some());
         let b = g.battle.as_ref().expect("Erika battle");
         assert_eq!(b.trainer_id.as_deref(), Some("LEADER_ERIKA"));
         if let Some(b) = g.battle.as_mut() {

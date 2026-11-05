@@ -1443,6 +1443,7 @@
         // High-level interaction helpers wait for the initial lock and its
         // following bytecode callback. Exact frame tests use update directly.
         for _ in 0..256 {
+            if g.script_debug_paused { return; }
             if g.script_run.as_ref().is_some_and(|r| matches!(r.wait,ScriptWait::Freeze {..})) {
                 idle_frames(g,1);
                 continue;
@@ -1585,15 +1586,20 @@
         assert_eq!(g.actor.facing(), dotzuki_engine::overworld::types::Direction::Right);
         press(&mut g, GbButton::A);
         assert!(field082_registered_text(&g).is_some(), "dialogue should open");
-        // Typewriter reveals one char per update; a few frames in, partially shown.
-        for _ in 0..5 {
-            press(&mut g, GbButton::Select); // neutral key, ticks dialogue
-        }
-        let d = g.dialogue.as_ref().unwrap();
-        assert!(d.revealed > 0 && d.revealed < d.page_len, "partial reveal");
-        // A completes the page; further A pages through / closes.
-        press(&mut g, GbButton::A);
-        assert!(g.dialogue.as_ref().unwrap().finished_page());
+        field082_read_text(&mut g, "Daisy's original message publication");
+        idle_frames(&mut g, 5);
+        let printer = g.native_field_message.debug()["printer"].clone();
+        let offset = printer["offset"].as_u64().unwrap();
+        assert!(offset > 0 && offset < printer["raw"].as_array().unwrap().len() as u64,
+            "the native printer has only revealed part of the message: {printer}");
+        assert_eq!(printer["active"], true);
+        // Original text.c accelerates held A after a fresh edge during a
+        // glyph delay. It does not finish a whole page on one press.
+        field029_wait_until(&mut g, "Daisy glyph delay", |g|
+            g.native_field_message.debug()["printer"]["delay"].as_u64().unwrap_or(0) > 0);
+        field029_tap(&mut g, GbButton::A);
+        assert_eq!(g.native_field_message.debug()["printer"]["sped_up"], true);
+        field082_finish(&mut g, "Daisy releases the field after acknowledgement");
     }
 
     #[test]
@@ -2033,6 +2039,32 @@
             g.update(&InputState::new());
         }
         panic!("live battle Summary did not finish its fade and Reshow");
+    }
+
+    /// Story drivers keep their declared attacking moves and select another
+    /// move when its PP is spent. Every choice is ordinary pad input; no live
+    /// battle state, learning result or script flag is overwritten.
+    fn story_battle_step(g: &mut FireRedGame) {
+        story_battle_step_with_move(g, None);
+    }
+
+    fn story_battle_step_with_move(g: &mut FireRedGame, preferred: Option<&str>) {
+        let mut button = GbButton::A;
+        if g.native_battle_learn.as_ref().is_some_and(|p| p.projection()["phase"] == "DeleteInput") {
+            button = GbButton::B;
+        } else if let Some(b) = g.battle.as_ref().filter(|b| b.debug_phase() == "moves") {
+            let target = preferred.and_then(|name| b.player.moves.iter().position(|(id, pp)| id == name && *pp > 0))
+                .or_else(|| b.player.moves.iter().position(|(_, pp)| *pp > 0));
+            if let Some(target) = target {
+                let current = b.debug_move_cursor();
+                if current % 2 != target % 2 {
+                    button = if target % 2 == 0 { GbButton::Left } else { GbButton::Right };
+                } else if current / 2 != target / 2 {
+                    button = if target < 2 { GbButton::Up } else { GbButton::Down };
+                }
+            }
+        }
+        mash_frame(g, button);
     }
 
     fn run_battle_to_completion(g: &mut FireRedGame) {

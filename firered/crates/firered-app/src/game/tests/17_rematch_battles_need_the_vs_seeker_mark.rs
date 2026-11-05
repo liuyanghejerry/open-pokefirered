@@ -475,7 +475,8 @@
                 serde_json::json!(firered_data::field_text_native::source(text).unwrap()));
         } else {
             let expected=Dialogue::with_names(firered_data::text_lines::line(text).unwrap(),&g.player_name,&g.rival_name);
-            assert_eq!(g.dialogue.as_ref().expect("the admitted legacy message appears after its lock task").text(),expected.text());
+            assert_eq!(field082_registered_text(&g),Some(expected.text()),
+                "the admitted decoded script publishes its message through the native printer");
         }
         assert!(g.script_trace_sequence > 0);
         g.control_script_debugger("detach").unwrap();
@@ -1106,12 +1107,7 @@
         press(&mut g2, GbButton::A);
         let intro = field082_registered_text(&g2).unwrap_or_default();
         assert!(intro.contains("I am LORELEI"), "Lorelei's intro: {intro:?}");
-        for _ in 0..40 {
-            if g2.battle.is_some() {
-                break;
-            }
-            press(&mut g2, GbButton::A);
-        }
+        field029_drive_until(&mut g2, "Lorelei's original introduction reaches battle", |g| g.battle.is_some());
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
     }
 
@@ -1133,12 +1129,7 @@
         // 房主的脚本从自己的介绍框开始（M1066：脚本是权威）。
         let intro = field082_registered_text(&g).unwrap_or_default();
         assert!(intro.contains("LANCE the dragon"), "LANCE's intro: {intro:?}");
-        for _ in 0..60 {
-            if g.battle.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        field029_drive_until(&mut g, "Lance's original introduction reaches battle", |g| g.battle.is_some());
         let b = g.battle.as_ref().expect("LANCE challenges");
         assert_eq!(b.trainer_id.as_deref(), Some("ELITE_FOUR_LANCE"));
         // Win it the way the other boss-room tests do: the weaken lands last,
@@ -1887,6 +1878,7 @@
         let mut g = game_on("ViridianCity_Gym", 2, 3);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Giovanni's introduction reaches battle", |g| g.battle.is_some());
         let b = g.battle.as_ref().expect("Giovanni battle");
         assert_eq!(b.trainer_id.as_deref(), Some("LEADER_GIOVANNI"));
         if let Some(b) = g.battle.as_mut() {
@@ -1907,16 +1899,7 @@
             }
         }
         assert!(g.battle.is_none(), "Giovanni battle must finish");
-        for _ in 0..120 {
-            if g.dialogue.is_none() && g.script_run.is_none() {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 4);
-            }
-        }
+        field082_finish(&mut g, "Giovanni's Earth Badge and TM26 hand-over");
         assert!(g.has_flag("FLAG_DEFEATED_LEADER_GIOVANNI"),
                 "the defeat flag");
         assert!(g.has_flag("FLAG_BADGE08_GET"), "the Earth Badge");
@@ -2187,10 +2170,10 @@
         press(&mut g2, GbButton::Up); // heal woman at (2,16)
         press(&mut g2, GbButton::A);
         let before = field082_registered_text(&g2).unwrap_or_default();
-        g2.dialogue = None;
+        field082_finish(&mut g2, "Silph nurse's original healing scene");
         g2.vars.set("VAR_MAP_SCENE_SILPH_CO_11F", 1);
         press(&mut g2, GbButton::A);
-        let after = field082_registered_text(&g2).unwrap_or_default();
+        let after = field082_read_text(&mut g2, "Silph nurse after the Rocket takeover").replace('\n', " ");
         assert_ne!(before, after, "the rockets' departure switches her line");
     }
 

@@ -780,11 +780,21 @@
                 idle_frames(&mut g,1);
                 assert_eq!(g.vars.get("VAR_RESULT"),choice as u16,"{root} native result");
                 assert_eq!((g.rng.state(),g.rng.calls()),(target,2),"{root}: one VBlank then one Random before the branch; run={:?}",g.script_run.as_ref().map(|r|(&r.frames,&r.wait)));
-                let raw=firered_data::text_lines::line(text_label).unwrap();
-                let expected=Dialogue::with_names(&g.expand_text(raw),&g.player_name,&g.rival_name).text();
-                assert_eq!(field082_registered_text(&g),Some(expected),"{root} branch {choice}: {text_label}");
+                let raw=firered_data::field_text_native::source(text_label).unwrap();
+                let context=firered_data::field_text_native::Context {
+                    player:firered_data::field_text_native::literal(&g.player_name).unwrap(),
+                    rival:firered_data::field_text_native::literal(&g.rival_name).unwrap(),
+                    strings:[vec![255],vec![255],vec![255]],female:g.player_female,
+                };
+                let expected=firered_data::field_text_native::expand(&raw,&context).unwrap();
+                assert_eq!(g.native_field_message.debug()["printer"]["raw"],serde_json::json!(expected),
+                    "{root} branch {choice}: {text_label}");
                 if root.contains("Celio") {
-                    assert_eq!((g.vars.get("VAR_0x8004"),g.vars.get("VAR_0x8005")),(13,3+choice as u16),"Bill fact flag's native topic/index");
+                    // SetFlavorTextFlagFromSpecialVars grants the selected
+                    // page, then overwrites VAR8005 with SILHOUETTE (original
+                    // fame_checker.c:1222-1229).
+                    assert_eq!((g.vars.get("VAR_0x8004"),g.vars.get("VAR_0x8005")),(13,1));
+                    assert_eq!(g.fame_checker_bank.flavors(13),1 << (3+choice));
                 } else { assert_eq!(g.vars.get("VAR_0x8008"),choice as u16); }
                 seen+=1;
             }
