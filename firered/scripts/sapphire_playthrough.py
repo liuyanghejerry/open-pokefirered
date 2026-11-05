@@ -625,6 +625,37 @@ def celio_handover(g, checkpoint, texts, braille):
 
 
 
+def cave_ladder(g, tile, dest):
+    """Approach a native cave ladder from a reachable live-grid side."""
+    from icefall_playthrough import surf_walk
+    from playthrough_frlg import step_off_warp
+    # The native stair's surrounding tiles vary; select a reachable side
+    # from the live grid rather than inventing a fixed south approach.
+    step_off_warp(g)
+    grid = g.grid()
+    start = g.pos()[1:]
+    blocked = {(n["x"], n["y"]) for n in g.d.npcs()}
+    choices = []
+    for dx, dy, direction in ((0,1,"up"),(0,-1,"down"),(1,0,"left"),(-1,0,"right")):
+        goal = (tile[0]+dx, tile[1]+dy)
+        if not (0 <= goal[0] < grid["w"] and 0 <= goal[1] < grid["h"]):
+            continue
+        if grid["grid"][goal[1]][goal[0]] not in ".g":
+            continue
+        try:
+            path = g.bfs(grid, start, goal, blocked=blocked, elev_aware=True, water=True)
+        except AssertionError:
+            continue
+        choices.append((len(path), goal, direction, path))
+    require(choices, f"no reachable native ladder side at {tile}: {g.pos()}")
+    _, goal, direction, path = min(choices)
+    if any(grid["grid"][y][x] == "~" for x,y in path):
+        surf_walk(g, *goal, elev_aware=True)
+    else:
+        quest_walk(g, *goal)
+    enter_warp(g, tile, direction, expect_map=dest, item=road_item(g))
+
+
 def cerulean_cave_mewtwo(g, checkpoint, texts, braille):
     """Reach and catch the static Mewtwo using the genuine entry party/bag."""
     from icefall_playthrough import surf_walk
@@ -653,39 +684,13 @@ def cerulean_cave_mewtwo(g, checkpoint, texts, braille):
         cerulean_mart(g, potions=0, balls=0, repels=12)
         checkpoint("cerulean_cave_resupplied")
         cerulean_cave_entry(g, checkpoint, texts, braille)
-    def ladder(tile, dest):
-        # The native stair's surrounding tiles vary; select a reachable side
-        # from the live grid rather than inventing a fixed south approach.
-        step_off_warp(g)
-        grid = g.grid()
-        start = g.pos()[1:]
-        blocked = {(n["x"], n["y"]) for n in g.d.npcs()}
-        choices = []
-        for dx, dy, direction in ((0,1,"up"),(0,-1,"down"),(1,0,"left"),(-1,0,"right")):
-            goal = (tile[0]+dx, tile[1]+dy)
-            if not (0 <= goal[0] < grid["w"] and 0 <= goal[1] < grid["h"]):
-                continue
-            if grid["grid"][goal[1]][goal[0]] not in ".g":
-                continue
-            try:
-                path = g.bfs(grid, start, goal, blocked=blocked, elev_aware=True, water=True)
-            except AssertionError:
-                continue
-            choices.append((len(path), goal, direction, path))
-        require(choices, f"no reachable native ladder side at {tile}: {g.pos()}")
-        _, goal, direction, path = min(choices)
-        if any(grid["grid"][y][x] == "~" for x,y in path):
-            surf_walk(g, *goal, elev_aware=True)
-        else:
-            quest_walk(g, *goal)
-        enter_warp(g, tile, direction, expect_map=dest, item=road_item(g))
 
     spray_repel(g)
-    ladder((24, 11), "CeruleanCave_2F")
+    cave_ladder(g, (24, 11), "CeruleanCave_2F")
     checkpoint("cerulean_cave_2f")
-    ladder((5, 6), "CeruleanCave_1F")
+    cave_ladder(g, (5, 6), "CeruleanCave_1F")
     checkpoint("cerulean_cave_west_ladder")
-    ladder((1, 7), "CeruleanCave_B1F")
+    cave_ladder(g, (1, 7), "CeruleanCave_B1F")
     checkpoint("cerulean_cave_b1f")
     step_off_warp(g)
     surf_walk(g, 7, 13, elev_aware=True)
