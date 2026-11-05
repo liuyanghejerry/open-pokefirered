@@ -1,5 +1,6 @@
 """Field drivers must spend actual bag items below their fractional HP floor."""
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import playthrough_frlg as driver
@@ -33,6 +34,21 @@ class FieldCourse:
 
 
 class FieldHealing(unittest.TestCase):
+    def test_center_recovery_includes_status_and_fainted_backups(self):
+        for status, backup_hp, expected in [('None', 30, False),
+                                            ('Paralysis', 30, True),
+                                            ('None', 0, True)]:
+            with self.subTest(status=status, backup_hp=backup_hp):
+                party = [{'sp': 'CHARIZARD', 'hp': 162, 'max': 210, 'status': status},
+                         {'hp': backup_hp, 'max': 30, 'status': 'None'}]
+                game = SimpleNamespace(st=lambda: {'party': party},
+                                       pp_frac=lambda: 1.0, pp_left=lambda: 100)
+                with patch.object(driver, 'heal_at_center') as heal, \
+                        patch.object(driver, 'leave_center') as leave:
+                    self.assertEqual(driver.center_restock(game, (6, 5), 'Center'), expected)
+                    self.assertEqual(heal.call_count, int(expected))
+                    self.assertEqual(leave.call_count, int(expected))
+
     def test_restoration_observation_does_not_write_a_checkpoint(self):
         g = FieldCourse(125)
         g.lead.update(status='Poison', moves=['STRENGTH', 'METAL_CLAW'], pp=[0, 12])
