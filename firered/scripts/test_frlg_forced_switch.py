@@ -71,6 +71,21 @@ class Course:
 
 
 class RequiredParty(unittest.TestCase):
+    def test_wild_use_next_waits_for_the_native_decision_input(self):
+        actions = []
+        g = SimpleNamespace(tap=lambda key, gap: actions.append(key),
+                            step=lambda frames: actions.append(('wait', frames)))
+        decision = {'phase': 'Text', 'cursor': 1}
+        battle = {'phase': 'resolving', 'hp': 0, 'replacement': {
+            'player': True, 'reason': 'UseNext', 'phase': 'Decision', 'decision': decision}}
+        self.assertEqual(driver.required_party_input(g, battle, {}), (True, None))
+        self.assertEqual(actions, [('wait', 4)])
+        decision['phase'] = 'Input'
+        driver.required_party_input(g, battle, {})
+        decision['cursor'] = 0
+        driver.required_party_input(g, battle, {})
+        self.assertEqual(actions, [('wait', 4), 'up', 'a'])
+
     def test_navigation_battle_cancels_optional_shift_instead_of_reselecting_active(self):
         state = {'mode': 'battle', 'battle': {'phase': 'switch', 'hp': 186,
                  'party': [{'sp': 'CHARIZARD', 'hp': 186, 'max': 210}],
