@@ -1762,6 +1762,41 @@
         assert!(!g.has_flag("FLAG_STOPPED_SEAFOAM_B3F_CURRENT"), "clearing the native bit clears its mirror");
     }
 
+    #[test]
+    fn seafoam_debug_state_observes_legacy_currents_and_real_drains_without_writes() {
+        for (floor, current, marker, rocks) in [
+            ("b3f", "FLAG_STOPPED_SEAFOAM_B3F_CURRENT", "seafoam_b3f_current_stopped",
+                ["FLAG_HIDE_SEAFOAM_B3F_BOULDER_1", "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2"]),
+            ("b4f", "FLAG_STOPPED_SEAFOAM_B4F_CURRENT", "seafoam_b4f_current_stopped",
+                ["FLAG_HIDE_SEAFOAM_B4F_BOULDER_1", "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2"]),
+        ] {
+            let mut g = game_on("PalletTown", 10, 10);
+            g.enter_map("Route20", 100, 12);
+            assert_eq!(g.debug_state()["seafoam"][floor], serde_json::json!({
+                "current_stopped": false, "drain_boulders": 0,
+            }));
+            g.story_flags.push(marker.into());
+            for present in 0..=2 {
+                if present > 0 { g.clear_flag(rocks[present - 1]); }
+                let saved = serde_json::to_value(g.to_save()).unwrap();
+                let rng = (g.rng.state(), g.rng.calls());
+                let snapshot = g.debug_state();
+                assert_eq!(snapshot["seafoam"][floor], serde_json::json!({
+                    "current_stopped": true, "drain_boulders": present,
+                }));
+                assert_eq!(g.debug_state(), snapshot, "observation is repeatable");
+                assert_eq!(serde_json::to_value(g.to_save()).unwrap(), saved);
+                assert_eq!((g.rng.state(), g.rng.calls()), rng);
+            }
+            // Native-only saves need no readable mirror to report a solution.
+            g.set_flag(current);
+            g.story_flags.retain(|flag| flag != current && flag != marker);
+            assert_eq!(g.debug_state()["seafoam"][floor], serde_json::json!({
+                "current_stopped": true, "drain_boulders": 2,
+            }));
+        }
+    }
+
     /// Continue must not solve unvisited current puzzles from orphan aliases.
     #[test]
     fn seafoam_continue_discards_only_unvisited_orphan_current_markers() {

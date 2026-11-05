@@ -1039,7 +1039,8 @@ class Game:
             # The embedded registration page has no battle text printer.
             self.tap("a")
 
-    def catch_mon(self, ball="POKE_BALL", tries=700, balls=6, weaken=True):
+    def catch_mon(self, ball="POKE_BALL", tries=700, balls=6, weaken=True,
+                  heal_item=None, hp_floor=0.5):
         """Throw `ball` at the wild foe until it lands: BAG -> ball -> USE,
         letting each throw resolve. Returns "caught", "broke" (the balls ran
         out) or "ended" (the encounter finished some other way — the round
@@ -1048,7 +1049,10 @@ class Game:
         goes at the foe as it stands: at these levels one FIGHT round ends the
         encounter outright, so softening first would throw the chance away.
         Only a foe that shrugs a ball off gets softened (`weaken`), and only
-        while it is still above a third of its bar."""
+        while it is still above a third of its bar. With `heal_item`, assess
+        the live active mon before every throw, after intro/replacement input
+        has finished. Return "unsafe" if medicine cannot improve its HP; the
+        caller can flee without spending the rest of the ball budget."""
         caught0 = self.st()["dex"][1]
         replacement_memo = {}
         for throw in range(balls):
@@ -1084,6 +1088,20 @@ class Game:
                     break
                 if not self.battle_state():
                     return "ended"     # the round finished it off
+            if heal_item:
+                self.battle_menu_to(0)
+                active = self.battle_state() or {}
+                hp, mx = active.get("hp"), active.get("max")
+                if hp is not None and mx and 0 < hp < mx * hp_floor:
+                    if not self.bag_count(heal_item):
+                        return "unsafe"
+                    restored = self.use_item_in_battle(heal_item)
+                    if not self.battle_state():
+                        return "ended"
+                    self.battle_menu_to(0)
+                    after = self.battle_state() or {}
+                    if restored <= 0 or after.get("hp", 0) <= hp:
+                        return "unsafe"
             self.battle_action("BAG")
             self.bag_use(ball)
             for _ in range(tries):
