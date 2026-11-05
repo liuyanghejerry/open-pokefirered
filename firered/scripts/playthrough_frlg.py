@@ -16808,6 +16808,11 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
             b = g.battle_state()
             if b.get("phase") == "menu":
                 break
+            if b.get("phase") == "switch":
+                # A faint or an opponent's replacement can hand input to
+                # the native party screen during an item turn. Let the road
+                # driver choose/cancel it; A here selects the fallen lead.
+                return g.st()
             if not g.in_battle_chain():
                 raise Whiteout(g.last_whiteout)
             g.tap("a")
@@ -16836,6 +16841,8 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
             b = g.battle_state()
             if not b:
                 break
+            if b.get("phase") == "switch":
+                return g.st()
             flat = " ".join((b.get("msg") or "").split())
             if "won't have any" in flat:
                 raise AssertionError(f"{name} refused: {flat}")
@@ -16849,6 +16856,8 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
                       f"{(g.battle_state() or {}).get('msg')!r}")
         for _ in range(12):
             b = g.battle_state()
+            if b.get("phase") == "switch":
+                return g.st()
             if not b or (b.get("phase") == "menu" and not b.get("cursor")):
                 break
             if b.get("phase") != "menu":

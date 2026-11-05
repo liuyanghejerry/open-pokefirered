@@ -1,6 +1,6 @@
 # 复刻回归待办
 
-更新：2026-11-06；当前剩余 **53 项已知失败**。关闭的条目删除，不追加每轮运行日志。
+更新：2026-11-06；当前剩余 **45 项已知失败**。关闭的条目删除，不追加每轮运行日志。
 推进顺序见 [当前审计](FIDELITY_AUDIT.md)：全部剧情 → OW 动效 → 战斗招式与效果。
 
 ## 当前验证边界
@@ -12,11 +12,15 @@
 另外三个自启动子进程用例曾受运行中重建测试程序影响，使用最终程序独立复测均通过，
 不列为存档或游戏缺陷。
 
-2026-11-06 先隔离复现全部 39 项剧情失败，再校正原生打印、输入确认、剧情交接
-及原作预期。最终定向运行这 39 项与 10 项关联回归，结果为 **28 通过、21 失败**，
-其中关闭旧失败 18 项。其余领域未重跑，已知失败清单由 71 项降为 53 项；
-这是定向复测后的待办数量，不是一次新的全量测试结果。
-Python `test_frlg_*.py` 的 78 项测试及架构检查通过。
+2026-11-06 隔离复现原有 39 项剧情失败，按原生打印、输入确认、剧情交接及原作
+预期逐项核查，两批定向复测累计关闭 26 项。后一批覆盖当时剩余的 21 项及 6 项
+关联回归：修正后 14 项通过、13 项仍失败（含 HM01／HM04 的末轮定向复测）。
+其余领域未重跑，已知失败清单由 71 项降为 45 项；这是定向复测后的待办数量，
+不是一次新的全量测试结果。Python `test_frlg_*.py` 的 80 项及架构检查通过。
+
+本批补齐博物馆门票／带路／琥珀、华蓝市 TM28、火箭队基地、常青市教学、金珠桥、
+精灵笛与 HM01／HM04 的回归。秘传机从 START、背包与学习器盒进入，经过选择队员、
+必要的换招确认，再返回场地；HM04 还验证推石及取走后方糖果，未用直接写招式代替。
 
 这些失败已保留原断言，但尚未全部区分过时测试驱动与真实玩法缺陷。
 下面按入口初分优先级，不能仅凭测试名断言对应剧情未实现。
@@ -32,24 +36,19 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 联盟回归现使用声明的 100 级超梦队伍夹具，以按键打完四天王和冠军的原作完整队伍，
 验证房间开门、名人堂、一次强制存档与通关旗标；未直接改写对手能力或战斗结果。
 这验证剧情交接，不代表普通存档全流程通关。
-普通检查点 `m29d_lance` 续跑已修正强制换人拒绝提示的确认输入；再次尝试仍未完成
-`m29_game_clear`，两次全队战败后停在希巴房间的换人界面。还需区分后续驱动与玩法
-问题，并验证结局后的继续游戏与冷读档，不能将此段登记为通过。
+普通检查点续跑已修正强制换人拒绝提示的确认，以及强化道具阶段交接换人界面。
+`m28_indigo → m29_game_clear` 再跑未出现原来的强化循环卡死，但旧自动策略耗尽
+补给，以 24 次全队战败结束，未完成通关。还需复核队伍／战斗状态观测和正常输入
+策略，并验证结局后的继续游戏与冷读档；不据此判定游戏剧情缺失或登记本段通过。
 下列 special 白名单测试仍在旧入口报告 `EggHatch` 未识别；需沿实际入口核查，
 不能据此撤销已有原生孵化实现的结论。
 
-## 剧情与脚本（21）
+## 剧情与脚本（13）
 
 - `game::tests::a_harbor_sailor_sails_to_the_port_you_pick`
-- `game::tests::cerulean_grunt_returns_tm28`
 - `game::tests::diploma_shows_on_complete_kanto_dex`
 - `game::tests::every_whitelisted_special_has_an_implementation`
-- `game::tests::museum_guide_and_the_old_amber`
-- `game::tests::pewter_museum_ticket_gate`
-- `game::tests::rocket_hideout_giovanni_and_scope`
-- `game::tests::route24_rocket_nugget_and_flute`
 - `game::tests::ruby_path_gate_and_pickup`
-- `game::tests::ssanne_captain_teaches_cut`
 - `game::tests::the_coin_commands_guard_and_change_the_purse`
 - `game::tests::the_dex_count_and_goto_if_lt_route_the_aides_gift`
 - `game::tests::the_game_corner_opens_with_the_fathers_plea`
@@ -58,8 +57,6 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 - `game::tests::the_sevii_ferries_reach_six_and_seven_island`
 - `game::tests::the_warp_command_moves_the_player_to_the_named_map`
 - `game::tests::three_island_bikers_gang`
-- `game::tests::viridian_triggers_road_and_gym`
-- `game::tests::warden_trades_hm04_for_the_gold_teeth`
 - `game::tests::warehouse_sapphire_and_move_tutor`
 
 ## 剧情依赖的菜单、道具与队伍（15）

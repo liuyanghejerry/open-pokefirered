@@ -2250,23 +2250,7 @@
         press(&mut g3, GbButton::Down);
         press(&mut g3, GbButton::A); // NO
         // The row's refusal (`Come again!`) and its own exit walk.
-        let mut said: Vec<String> = Vec::new();
-        for _ in 0..600 {
-            if let Some(d) = g3.dialogue.as_ref() {
-                let t = d.text().to_string();
-                if said.last() != Some(&t) {
-                    said.push(t);
-                }
-            }
-            if g3.script_run.is_none() && g3.dialogue.is_none() {
-                break;
-            }
-            if g3.dialogue.is_some() {
-                press(&mut g3, GbButton::A);
-            } else {
-                idle_frames(&mut g3, 1);
-            }
-        }
+        let said = field082_finish(&mut g3, "museum ticket refusal and exit walk");
         assert!(
             said.iter().any(|t| t.contains("Come again!")),
             "{said:?}"
