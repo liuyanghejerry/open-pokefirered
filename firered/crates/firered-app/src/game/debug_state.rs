@@ -222,6 +222,7 @@ impl FireRedGame {
             "coins": self.coins,
             "party": self.party.iter().map(|m| json!({
                 "sp": m.species, "lv": m.level, "hp": m.hp, "max": m.max_hp,
+                "identity": [m.ot_id, m.personality, m.species],
                 "status": m.status.map(|status| format!("{status:?}"))
                     .unwrap_or_else(|| "None".into()),
                 // Native MON_DATA_SPECIES id, matching the ROM decrypted field.
@@ -565,10 +566,7 @@ impl FireRedGame {
                 // field's `party` above is frozen at the battle's start, so a
                 // driver that has to switch a *particular* mon in reads the
                 // row from here (M1079 — the m29 ladder's own aim).
-                "party": b.debug_party_rows_dbg()
-                    .into_iter()
-                    .map(|(name, hp, max)| json!({"sp": name, "hp": hp, "max": max}))
-                    .collect::<Vec<_>>(),
+                "party": b.debug_party_rows_dbg(),
                 "bag": (b.debug_phase() == "bag").then(|| {
                     let rows: Vec<&str> = b
                         .bag_state

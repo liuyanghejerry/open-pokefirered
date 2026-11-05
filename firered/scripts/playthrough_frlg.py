@@ -4806,36 +4806,20 @@ def best_move(g, foe, style=None, skip=(), active=None):
 
 
 class BattleRoster:
-    """The battle's own party order, as far as the driver can follow it
-    (M1061).
+    """Map the current battle rows to the original field party identities.
 
-    A trainer battle runs on a **clone** of the party (`game.rs`'s
-    `Battle::new_trainer(&self.pokedex, self.party.clone(), …)`), so the
-    `party` rows the debug state carries are frozen for the battle's whole
-    length — and both a faint's `AutoSwitchBackup` and any switch
-    (`try_switch_with`) move mons **inside the clone** with
-    `self.party.swap(0, i)` (`battle.rs`).  `order[0]` is the active mon's
-    game slot; `hp[slot]` is its bar.
-
-    That swap is what makes the port's in-battle REVIVE reach the fallen
-    lead at all (M1061): `use_item`'s REVIVE arm revives
-    `party.iter().skip(1).position(|m| m.hp == 0)` — the first fainted
-    **backup** — and the lead that just fainted was swapped into the incoming
-    mon's slot, i.e. into that range.  The ROM opens a party chooser there;
-    the port auto-targets, so the driver's job is to know where the lead went.
-
-    The bar's own `max` names who is up (`hp`/`max` are the active's), so a
-    reading whose `max` does not match the modelled active is a swap the
-    driver has to follow — a self-correcting model rather than a prediction
-    of the port's pick.
+    Read actual HP and order after every input. Neither equal max HP,
+    nicknames, level-ups nor a requested switch proves which member is up.
+    Identity uses the untransformed party species, OT and personality; an
+    ambiguous artificial fixture fails explicitly instead of guessing.
     """
 
     def __init__(self, party):
-        self.sp = [m.get("sp") for m in party]
-        self.max = [m.get("max") for m in party]
+        self.identities = [tuple(m["identity"]) for m in party]
+        require(len(set(self.identities)) == len(party), "ambiguous party identities")
+        self.max = [m["max"] for m in party]
         self.hp = [m.get("hp") or 0 for m in party]
         self.order = list(range(len(party)))
-        self.pending = None
 
     def __len__(self):
         return len(self.order)
@@ -4848,48 +4832,15 @@ class BattleRoster:
         """The party-screen row the battle shows for a game slot."""
         return self.order.index(game_index)
 
-    def first_fainted(self):
-        """What the port's own REVIVE would target: `party.iter().skip(1)`
-        (the battles own order), first fainted — or None."""
-        for pos in range(1, len(self.order)):
-            if self.hp[self.order[pos]] == 0:
-                return self.order[pos]
-        return None
-
-    def expect_switch(self, slot):
-        """Tell the model a switch is coming, so the next reading's swap is
-        read as the driver's own (`try_switch_with`) rather than a faint."""
-        self.pending = slot
-
     def observe(self, b):
         """Follow one battle reading; returns the active mon's game slot."""
-        cur = self.order[0]
-        bar = b.get("hp")
-        m = b.get("max")
-        if self.max[cur] != m:
-            # someone else is up.  A switch the driver asked for is its own
-            # swap; anything else is a faint — the only other way the port
-            # moves the mon in slot 0, and the only proof of a faint the
-            # driver needs (the bar itself can read 0 for a *live* mon,
-            # M1044's VENOMOTH stretch).
-            if self.pending is not None:
-                j = self.pending
-                self.pending = None
-            else:
-                self.hp[cur] = 0
-                j = next((i for i in range(1, len(self.order))
-                          if self.max[self.order[i]] == m
-                          and self.hp[self.order[i]] > 0), None)
-            if j is not None and j > 0:
-                self.order[0], self.order[j] = self.order[j], self.order[0]
-        # Native required replacement leaves the fallen mon in row0 until
-        # the real chooser accepts another row. Record that actual zero
-        # before expect_switch: otherwise a requested faint replacement is
-        # mistaken for a voluntary switch and REVIVE sees a living lead.
-        rows = b.get("party") or []
-        native_faint = bar == 0 and rows and rows[0].get("hp") == 0
-        if isinstance(bar, int) and (bar > 0 or native_faint):
-            self.hp[self.order[0]] = bar
+        rows = b["party"]
+        identities = [tuple(m["identity"]) for m in rows]
+        require(len(rows) == len(self.identities)
+                and set(identities) == set(self.identities), "battle party identities changed")
+        self.order = [self.identities.index(identity) for identity in identities]
+        for slot, row in zip(self.order, rows):
+            self.hp[slot], self.max[slot] = row["hp"], row["max"]
         return self.order[0]
 
 
@@ -4998,47 +4949,22 @@ def required_party_input(g, battle, memo):
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
-                avoid_disable=False):
-    """Play a road battle the way a player does: every turn take the lead's
-    best answer to the mon in front (`best_move`), and drink when the bar drops
-    under `floor`. `fight()` takes a *script* of picks and cannot follow a
-    four-mon trainer party; this re-asks the tables each turn.
+                avoid_disable=False, cure_status=False):
+    """Drive a battle through its actual menus, text and live party state.
 
-    `style` rides through to `best_move` (M1044): a caller that has just
-    stacked a *physical* stage (the X ATTACK prelude) wants the fight swung
-    with the half of the split that stage pays for.
+    Choose usable moves against the current opponent; `style` can favor the
+    physical or special type split after the caller's X-item preparation.
+    `avoid_disable` remembers refused choices until the lock expires.
 
-    `lead_only` spends the bottle on the **lead** alone (the active mon is the
-    lead when the HP bar the debug state carries is the lead's `max`): a boss
-    room's bottle belongs to the mon that can win it, and m20 measured the
-    other habit — the alternates drank four of them in the 7F rival fight while
-    dealing nothing (M1043 §4.2).
+    `revive` explicitly selects the original lead in the medicine chooser and
+    reads its resulting HP before switching it back in. `follow_lead` keeps
+    healing attached to that identity across party swaps and level-ups;
+    `lead_only` reserves HP medicine for that member.
 
-    `revive` is the boss rooms' own second life (M1061): the bag's REVIVEs are
-    spent on the lead when it falls, and the lead is switched back in once it
-    is on its feet (`BattleRoster` follows the battle's own copy of the party,
-    which is where the faint's swap puts it).  A lesson of the alternates — the
-    L13..23 bodies the road carries cannot finish a L35+ boss room.
-
-    `follow_lead` is M1062's own, and it is opt-in on purpose: with it the
-    "is the bar the lead's?" answer comes from the roster, so a **mid-battle
-    level-up** (which moves the battle's `max` while the frozen party row keeps
-    the pre-battle one) no longer reads the lead as an alternate and stops the
-    bottles — the m25 segment's attempt 1 drank none of its four bottles that
-    way.  The m20 rooms keep the old comparison: measured against the same
-    fixed dice stream, the follow-lead rule drank **5 extra HYPER POTIONs** in
-    the 7F rival fight and turned the next room (Giovanni, one attempt in the
-    M1061 capture) into five straight losses (`/tmp/m1061/m1062/capture3.log`)
-    — their archives are the state the earlier captures were made from, and the
-    m25 fight is the one that needs the rule.
-
-    `avoid_disable` (M1064) walks around the battle's own DISABLE: the move a
-    foe locks keeps failing with "It was disabled!" until "…is disabled no
-    more!", and a driver that re-picks it each turn deals nothing — the
-    Route 22 rival's ALAKAZAM locked the prelude's STRENGTH and sat at 117/117
-    through four dead turns.  Opt-in like `follow_lead`: the m20/m21/m25
-    rooms' archives come from runs without it, and a pick list that changes
-    changes their dice."""
+    `cure_status` enables normal bag cures from the active battle status and
+    confusion, including Toxic's poison condition. This is driver strategy,
+    not an extra game rule, and each medicine still consumes a real turn.
+    """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
     # warp lands the player at a Center, and a walk that read that as "the hop
@@ -5053,10 +4979,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     locked_owner = None
     refused = set()
     active_identity = None
-    # The boss rooms' own second life (M1061): `revive` follows the battle's
-    # copy of the party (`BattleRoster`) so that a fallen lead can be brought
-    # back — the port's REVIVE reaches the first fainted *backup*, which is
-    # where the faint's own swap left the lead — and then switched back in.
+    # Keep the original lead's identity while reading the current battle order.
     roster = None
     lead_slot = None
     revive_refused = False
@@ -5098,10 +5021,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 lead_slot = 0
             if roster is not None:
                 roster.observe(b)
-            handled, replacement = required_party_input(g, b, required_party)
+            handled, _ = required_party_input(g, b, required_party)
             if handled:
-                if roster is not None and replacement is not None:
-                    roster.expect_switch(replacement)
                 continue
             if phase == "nickname_ask":
                 # `trygivecaughtmonnick` (M817): row 0 is YES, step to NO
@@ -5123,34 +5044,16 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 continue
             if phase != "moves":
                 retry = 0
-            # The battle's **own** party order (M1079): the top-level `party`
-            # is frozen at the battle's start, so "is the lead up / benched?"
-            # is answered here — `rows[0]` is the active mon, and a row's name
-            # is the same one the party screen and its refusals print.
             rows = b.get("party") or []
             lead_name = (st.get("party") or [{}])[0].get("sp")
-
-            def lead_row():
-                """(row, hp) of the lead in the battle clone, or None."""
-                if not rows or lead_name is None:
-                    return None
-                for i, r in enumerate(rows):
-                    if i > 0 and r.get("sp") == lead_name:
-                        return i, r.get("hp", 0)
-                return None
-
             if (roster is not None and phase == "menu" and not revive_refused
                     and roster.hp[lead_slot] == 0
-                    and roster.first_fainted() == lead_slot
+                    and roster.active() != lead_slot
                     and g.bag_count("REVIVE") > 0):
-                # the fight's own mon is down *and* it is what the port's
-                # REVIVE would pick up: spend one on it.  The half-HP bar the
-                # port writes is its own rule (`battle.rs`'s REVIVE arm:
-                # `max_hp / 2`, floor 1) — the battle's copy of the bench is
-                # not readable from here, and the model needs it to know the
-                # mon is on its feet for the switch back in.
+                # The real medicine chooser can target any fainted member,
+                # including a lead behind other fainted reserves.
                 try:
-                    line = g.revive_in_battle("REVIVE")
+                    line = g.revive_in_battle("REVIVE", slot=roster.slot_of(lead_slot))
                 except AssertionError as e:
                     # a walk that did not land (a bag the port kept open, a
                     # line the box did not clear): the arm is off for this
@@ -5160,59 +5063,41 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                     revive_refused = True
                     continue
                 if line:
-                    roster.hp[lead_slot] = max(1, roster.max[lead_slot] // 2)
                     print(f"  [road] the lead is down — {line} (REVIVE "
                           f"x{g.bag_count('REVIVE')} left)", flush=True)
                 else:
-                    print(f"  [road] the bag's REVIVE has nothing the port "
-                          f"would pick up ({roster.order}, "
-                          f"{roster.hp}) — the fight goes on without it",
+                    print(f"  [road] REVIVE returned no result for the lead "
+                          f"({roster.order}, {roster.hp})",
                           flush=True)
                     revive_refused = True
                 continue
-            active_name = rows[0].get("sp") if rows else None
             if (roster is not None and phase == "menu" and not revive_refused
-                    and (lead_row()[1] > 0 if lead_row() is not None
-                         else roster.hp[lead_slot] > 0)
-                    and (active_name != lead_name if active_name is not None
-                         else roster.active() != lead_slot)):
-                # it is back on its feet and on the bench: send it back in.
-                # `switch_in` answers with the row that *went in* — the row the
-                # model asked for can be refused by the screen (M1079's m29
-                # hang) and a player then picks another, so the model is told
-                # where the swap really landed.  The **row** comes from the
-                # battle's own party order when it is there: the model's own
-                # bookkeeping can drift (the ladder's run had it aiming at the
-                # fainted ODDISH's row for the lead, one refusal per turn).
-                bench = lead_row()
-                target = (bench[0] if bench is not None and bench[1] > 0
-                          else roster.slot_of(lead_slot))
+                    and roster.hp[lead_slot] > 0 and roster.active() != lead_slot):
+                target = roster.slot_of(lead_slot)
                 try:
                     went_in = g.switch_in(target)
-                    roster.expect_switch(went_in)
                     print(f"  [road] the lead is back in (party row {went_in})",
                           flush=True)
                 except AssertionError as e:
                     print(f"  [road] the lead never came back ({e})", flush=True)
                     revive_refused = True
                 continue
+            if cure_status and phase == "menu" and rows and rows[0]["hp"] > 0:
+                active = rows[0]
+                condition = str(active.get("status", "None")).split("(")[0]
+                single = {"Poison": "ANTIDOTE", "Burn": "BURN_HEAL",
+                          "Paralysis": "PARALYZE_HEAL", "Freeze": "ICE_HEAL",
+                          "Sleep": "AWAKENING"}.get(condition)
+                candidates = (["FULL_HEAL"] if active.get("confusion", 0) > 0
+                              else [single, "FULL_HEAL"] if single else [])
+                cure = next((name for name in candidates if name and g.bag_count(name) > 0), None)
+                if cure:
+                    g.use_item_in_battle(cure)
+                    continue
             lead = (st.get("party") or [{}])[0]
-            # The battle's own `hp` reading can fall to 0 while the mon is
-            # alive: M1044's Sabrina fight read `hp 0 / max 143` for the whole
-            # stretch after her second mon switched in — VENOMOTH's own entry
-            # — with the lead's party row still at 143.  A driver that only
-            # read the battle field then never drank again (two bottles spent,
-            # the fight lost at the third mon, eight in the bag).  When the
-            # box is the lead's (`max` matches) the party row is the same mon,
-            # and the larger of the two readings is the live one.
-            hp = b.get("hp", 0)
-            if hp == 0 and b.get("max") == lead.get("max"):
-                hp = lead.get("hp", 0)
-            # `lead_only` asks "is the bar the lead's?".  `follow_lead` (M1062)
-            # answers it through the roster, so a mid-battle level-up does not
-            # stop the lead's bottles; every other caller keeps the frozen
-            # max comparison (`follow_lead`'s doc for the m20 measurement that
-            # keeps it opt-in).
+            hp = rows[0]["hp"] if rows else b.get("hp", 0)
+            # Preserve the existing opt-in strategy for older callers. League
+            # healing follows the original lead's actual identity across swaps.
             lead_bar = ((roster.active() == lead_slot)
                         if (roster is not None and follow_lead)
                         else (b.get("max") == lead.get("max")))
@@ -5224,7 +5109,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 continue
             if phase == "moves":
                 known = b.get("moves") or st["party"][0]["moves"]
-                active_moves = {"sp": active_name or lead_name, "moves": known,
+                active_moves = {"sp": b.get("player_species") or lead_name, "moves": known,
                                 "pp": b.get("pp") or st["party"][0].get("pp", [])}
                 pick = best_move(g, b.get("foe"), style=style,
                                  skip=refused | (locked if avoid_disable else set()),
@@ -5267,13 +5152,16 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                     # Required faint replacement was serviced above. This is
                     # an optional chooser left by an abandoned voluntary
                     # switch; B really can return to the action menu here.
-                    print(f"  [road] a party screen is up (cursor "
-                          f"{b.get('switch_cursor')}, "
-                          f"{(b.get('switch_msg') or '').splitlines()[:1]}) — "
-                          f"backing out", flush=True)
                     g.d.press("b")
                     g.step(6)
                     continue
+                if phase == "bag":
+                    g.tap("b")
+                    continue
+                if phase == "menu":
+                    # An item turn can end at SHIFT/replacement before the
+                    # medicine helper resets BAG. Select FIGHT explicitly.
+                    g.battle_menu_to(0)
                 g.tap("a")
         elif mode == "sight":
             # Approach still owns a real field message and button wait.
@@ -16582,147 +16470,22 @@ def m28_indigo(g, ev, resume=None):
 
 
 # ── m29: the Elite Four, the Champion, the Hall of Fame and the credits ──
-#
-# m28 left the party in the league's own Center with LORELEI's door the next
-# tile over; this leg is the cartridge's ending: the four rooms' ladder
-# (LORELEI -> BRUNO -> AGATHA -> LANCE), the champion's room, the Hall of
-# Fame, and the staff roll the plateau's own scene plays out.
-#
-# **The ladder is a one-way gauntlet** (M1065 measured the walls): each room's
-# `OnFrame` runs `PokemonLeague_EventScript_EnterRoom` — the player's own
-# `Common_Movement_WalkUp5` up the entry platform, then `CloseEntry`'s
-# metatiles, which stay `collision=1` — so the Center behind the first door is
-# gone the moment the party walks in, and a loss is the only way out.  The
-# room's own `OnLoad` reads `VAR_MAP_SCENE_POKEMON_LEAGUE` (0 -> 1 -> 2 -> 3 ->
-# 4) and the leader's `FLAG_DEFEATED_*` opens the door north ((6,1)/(6,2) in
-# the first three rooms, (6,4)/(6,5) in LANCE's).  There is **no heal between
-# the rooms** — no nurse, no shop, no way back — so everything the gauntlet
-# eats is carried through LORELEI's door, and a whiteout is the ladder's own
-# reset: `EventScript_ResetEliteFour` (`clearflag`s + the var back to 0,
-# M1065's second engine fix) drops the party back at the Center with the four
-# leaders standing again (m30's ladder relies on that).
-#
-# **The bag the gauntlet wants** (M1066's own measurements, see
-# `docs/regression-m1066/notes.md`): the lead is CHARIZARD L60 with
-# SCRATCH / CUT / STRENGTH / METAL_CLAW (all physical, 0 IVs), and the league's
-# own counter is the only shelf left — FULL_RESTORE ¥3000 / MAX_POTION ¥2500 /
-# REVIVE ¥1500.  A HYPER POTION (¥1200, +200 HP) heals the lead's 170-190 whole
-# and the road sells it at Saffron and Cinnabar, so that is the bottle this leg
-# spends; the X ITEMS are what makes the fights short enough to afford
-# (X_ATTACK x3 is +3 stages = x2.5 STRENGTH, X_DEFEND x1-2 halves the incoming
-# half of the damage), and both are bought at Celadon's 5F counter before the
-# league.  `M29_BOOST`/`M29_FLOOR` are the policy; the items are topped up by
-# the bag's own leftovers when a capture carries fewer.
-#
-# **Status (M1067): the ladder is walkable end to end, and the milestone is
-# still NOT in `MILESTONES` — the wall is the **budget**, now measured with the
-# money leg in place.**  This片 fixed the three engine gaps the first real walk
-# found (below) and built the purse (`m27e_seeker`: Route 13's VS SEEKER farm),
-# but a *clean* pass through the five rooms costs ~35-50 HYPER POTIONs
-# (~¥45,000-60,000) and a retry ladder multiplies that: the probes ran the whole
-# leg with 30 / 60 / 99 / 120 bottles —
-#
-#   * 30 bottles + 12 X ATTACK: 8 whiteouts, out of items in LORELEI's room;
-#   * 60 + 24 X ATTACK + 10 X DEFEND: 8 attempts, the EXP took the lead
-#     L60 -> L67, and BRUNO/LANCE killed it every time;
-#   * 99 (the M1066 policy): reaches the **champion's room** at L70 with 11
-#     bottles left — the champion alone wants ~10-15 more;
-#   * 120 + 40 X ATTACK + 24 X DEFEND: still 8 whiteouts — a run spends ~15-20
-#     bottles an attempt, and `EventScript_ResetEliteFour` resets the ladder's
-#     flags on every loss, so each retry pays for the rooms again.
-#
-# At ¥3,528 a `BEAUTY_SHEILA_2` round that is **~35-45 rounds** of farm — the
-# measured round is ~60 s of wall clock, so 35-45 minutes — for a coin flip at
-# the end, and the farm's own EXP (~2,300 a round) buys less than one attempt's
-# worth of levels.  Registering it would put a red milestone in the capture, the
-# parallel gate and the battery, so it stays out; `docs/regression-m1067/
-# notes.md` has the numbers, the per-room account and the next片's options (a
-# smaller gauntlet policy, more levels, or the ETHER/MAX_ETHER pickups M1066
-# listed).
-#
-# **The three gaps this片 fixed** (all with unit tests): LANCE's own script was
-# held out of the runnable set by one unimplemented `special`
-# (`Script_TryGainNewFanFromCounter` — his `setflag` and `OpenDoorLance` live
-# behind it, so the ladder stopped dead in his room); the champion's room's
-# `OnFrame` scene (the walk-in off the entry platform, the intro and the fight
-# on the starter-matched team) was held out by `special GetStarterSpecies`, and
-# the hand-written story binding fought the wrong team besides; and a **beaten**
-# trainer used to re-challenge on sight once the VS SEEKER had marked them,
-# which the ROM's own `CheckTrainer` guard refuses.
-LEAGUE_DOOR_STAND = (4, 2)               # the Center's (4,1) door, faced from below
-M29_ITEM = "HYPER_POTION"                # ¥1200 for 200 HP: the road's own bottle
-# M1068 measured this four ways, and the trace says what the number has to
-# beat: the champion's BLASTOISE (L63, iv 255) lands **HYDRO PUMP for
-# ~130-160 on a fire/flying lead** (`It's super effective!`), i.e. up to 78% of
-# the lead's 204-HP bar — and every traced loss is the same shape: the lead
-# sat at 116-124 (above whatever floor was in force), the driver *attacked*
-# instead of drinking, and one Hydro Pump took it from there to zero.
-#   0.45 → that exact death;
-#   0.65/0.70 → it drinks after *every* hit and the kit burns out (~15
-#   bottles a room, and a traced probe emptied 128 in one attempt);
-#   0.80 → keeps the bar above the biggest single hit, which is the only band
-#   where the bottle is ahead of the burst.  It costs bottles, and that is
-#   affordable exactly once: the **first** attempt carries the ELIXIR (the
-#   only PP restore) and ~100 bottles, so the first attempt is the one that
-#   has to win — `docs/regression-m1068/notes.md` §4.7.
-# The rooms' own floor: cheap (the rooms' hits are ~60-90, so a low floor
-# keeps the bottle for the *next* fight) — `M29_CHAMPION_FLOOR` below is the
-# one the champion's burst needs.
-M29_FLOOR = 0.45                         # drink under this much of the bar
-# M1068: the champion's room wants its own, higher floor.  The trace says why:
-# BLASTOISE (L63, iv 255) lands **HYDRO PUMP for ~130-160** on a fire/flying
-# lead — up to 78% of its 204-HP bar — and every traced loss is the same shape,
-# the lead sitting at 116-124 (above the rooms' 0.45 floor), attacking instead
-# of drinking, and dying to that one hit.  A floor above the burst (0.80) is
-# the band where the fight is survivable: the lead attacks whenever the bar is
-# over it and drinks under it, one hit and one drink a cycle, and with
-# `M29_BOOST`'s X ATTACK stages each strike ends a mon in one hit.  The
-# same floor across the *rooms* stalls instead (their hits are smaller, so the
-# bar never climbs back over it: the four rooms' fights never end).
-M29_CHAMPION_FLOOR = 0.8
-# M1068: PP is the champion's room's own wall, and the answer is the bag's
-# **ELIXIR** (the Tower 4F ball, m19's leg) — +10 PP to every move, no move
-# menu, so a field use is one page walk.  The four rooms drink the lead dry
-# (STRENGTH's 15 PP is gone by LORELEI's room; M1068's numbers in
-# `docs/regression-m1068/notes.md` §2), and the champion's six-mon row then
-# cannot be out-damaged by the leftovers.  `M29_PP_KEEP` is the floor the
-# restore tops the *weakest* move back over before the door.
+# The League rooms close behind the player. Carry medicine/PP supplies through
+# each room and verify its native victory flag before walking through the door.
+# The ending resets those flags, writes the Hall of Fame save and runs credits;
+# a fresh process must load that save to observe the Pallet continue warp.
+LEAGUE_DOOR_STAND = (4, 2)
+M29_ITEM = "HYPER_POTION"
+M29_FLOOR = 0.45
+M29_CHAMPION_FLOOR = 0.7
 M29_PP_ITEM = "ELIXIR"
 M29_PP_KEEP = 10
-# The ladder's own length: a clean pass is ~15-25 bottles and every attempt
-# that dies in the rooms ~10-20, so the farm's kit is the real bound — the
-# count is one more than the kit can pay for, kept as a safety rail.
-# M1074: 16 -> 24 — the ladder's pass rate is the room's own dice, and
-# take-13 spent all sixteen (the rooms' reset replays LORELEI every time).
-# The kit above is sized for the longer ladder.
-M29_ATTEMPTS = 24
-# The prelude's own order: **defense first** — every use spends the turn, so
-# the stages that cut the free hits' damage come before the ones that shorten
-# the fight (M1067 measured the order's own worth: the same kit goes further
-# with it).  M1068: **six** X ATTACKs, not three — the traced champion probe
-# has the lead's STRENGTH landing ~134 at +3 stages: one shot for every
-# champion mon except BLASTOISE (192 HP), and the one that survives answers
-# with HYDRO PUMP (~124 on the lead's 202, which is how the room kept being
-# lost).  +6 stages (x4, the cap) makes the hit ~215 and every mon a one-shot,
-# so the room's whole turn count — and with it the burst damage and the PP
-# bill — falls; the kit's 55 X ATTACKs pay for nine armed attempts.
-# M1068: **GUARD_SPEC first** — the champion's RHYDON opens with SCARY FACE
-# and ROCK TOMB (`CHARIZARD | SPEED fell!` in every traced fight) and a
-# slowed lead lets BLASTOISE's HYDRO PUMP land before its own one-shot does;
-# GUARD_SPEC's MIST blocks the drop (`battle.rs`'s `mist_blocked`, the same
-# rule m20's boss prelude uses), so the X ATTACK stages and the lead's speed
-# both hold for the room.
-# M1074: **four** X ATTACKs, not six.  The prelude's uses are *free hits* for
-# the champion, and on the battery's own m29 stream (a fresh process from
-# `m28_indigo`: the save carries no rng, so that stream is fixed) six of them
-# left the lead too low to survive BLASTOISE's HYDRO PUMP — the ladder lost
-# all 24 attempts with the room never cleared.  Measured on that stream with
-# `/tmp/m1074/ladder_tune.py` (one attempt a run): 6, 5 and 3 X ATTACKs lose
-# the champion's room at floors 0.8/0.9/0.95, **4 wins it at 0.8, 0.85 and
-# 0.9** (5 battles, no whiteout, ~45 s).  The four stages still take most of
-# the champion's team in one hit — the lead enters the fight two free hits
-# healthier, which is what the room was actually short of.
+# These are input strategies for the retained party, not gameplay rules.
 M29_BOOST = (("GUARD_SPEC", 1), ("X_DEFEND", 2), ("X_ATTACK", 4))
+# A long prelude lets PIDGEOT stack accuracy drops and force away the boosts.
+M29_CHAMPION_BOOST = (("X_ATTACK", 2),)
+# Inspect a failed run before retrying; do not spend the kit on 24 blind loops.
+M29_ATTEMPTS = 1
 LEAGUE_ROOMS = [                          # the ladder, in the order it is walked
     # (room, leader, the leader's own stand, the door north, the flag, the cut)
     ("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6), (6, 3),
@@ -16938,12 +16701,10 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     require(started,
             f"{who} never challenged the party: {g.pos()} {texts[-2:]}")
     league_boost(g, mark, boost)
-    # `style="physical"` keeps the pick on the half M29_BOOST's stages pay for
-    # (M1067 taught the lead EARTHQUAKE next to STRENGTH — the same physical
-    # half, ten more PP of it; `best_move` re-asks the tables every turn).
+    # Favor the physical moves strengthened by the X ATTACK preparation.
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
                 style="physical", revive=True, follow_lead=True,
-                avoid_disable=True)
+                avoid_disable=True, cure_status=True)
     # The win's own script (`setflag FLAG_DEFEATED_<leader>` + the door) runs on
     # the field *after* the battle hands it back, and the driver can read the
     # quiet field one frame before it starts: the loop waits for the flag
@@ -17053,7 +16814,7 @@ def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
 
 
 def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
-                    boost=M29_BOOST):
+                    boost=M29_CHAMPION_BOOST):
     """The champion's room: its own OnFrame scene walks the party in and starts
     the fight by itself (`trainerbattle_no_intro`, no A press to give), so the
     scene is paged until the battle opens."""
@@ -17071,12 +16832,10 @@ def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
         g.step(4)
     require(started, f"the champion never challenged the party: {g.pos()}")
     league_boost(g, mark, boost)
-    # `style="physical"` keeps the pick on the half M29_BOOST's stages pay for
-    # (M1067 taught the lead EARTHQUAKE next to STRENGTH — the same physical
-    # half, ten more PP of it; `best_move` re-asks the tables every turn).
+    # Favor the physical moves strengthened by the X ATTACK preparation.
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
                 style="physical", revive=True, follow_lead=True,
-                avoid_disable=True)
+                avoid_disable=True, cure_status=True)
     st = g.st()
     print(f"  [league] the champion is down: party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
@@ -17084,24 +16843,14 @@ def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
 
 
 def league_pp(g, slot=0):
-    """The lead's move PP, as the **save file** carries it: the debug state's
-    party rows keep the move *names* only (`game.rs`'s `"moves": … n.clone()`),
-    and the PP is what `league_restore` has to read.  `g.save()` then the
-    archive's own `party[slot]["moves"]` rows — `[[name, pp], …]` — the same
-    round trip `_saved_boulders` makes."""
-    g.save()
-    saved = json.loads(g.save_path.read_text())
-    return [(n, pp) for n, pp in saved["party"][slot]["moves"]]
+    """Read field PP without overwriting the player's checkpoint."""
+    mon = g.st()["party"][slot]
+    return list(zip(mon["moves"], mon["pp"]))
 
 
 def league_status(g, slot=0):
-    """The lead's status condition, as the **save file** carries it (the same
-    round trip `league_pp` makes: the debug state's party rows have neither PP
-    nor a condition field).  `StatusCondition`'s own names — `Poison`,
-    `Burn`, `Paralysis`, `Freeze`, `Sleep(n)`, `Confusion(n)` — or `None`."""
-    g.save()
-    saved = json.loads(g.save_path.read_text())
-    return saved["party"][slot].get("status")
+    """Read the current field condition, not a stale save or battle snapshot."""
+    return g.st()["party"][slot]["status"]
 
 
 def league_cure(g):
@@ -17198,6 +16947,15 @@ def league_ending(g, mark=None, budget=8000):
             return st
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
+        if st["mode"] == "hall_of_fame":
+            screen = st.get("hof_screen") or {}
+            require(screen.get("save_failed_state") is None,
+                    f"Hall of Fame SAVE failed: {screen.get('last_save_error')}")
+            if screen.get("phase") == "ExitInput":
+                g.tap("a", gap=1)
+            else:
+                g.step(4)
+            continue
         if clear_prompts(g):
             continue
         if st["map"] == HOF_ROOM and st["mode"] == "overworld" \
@@ -17208,20 +16966,22 @@ def league_ending(g, mark=None, budget=8000):
     raise AssertionError(f"the credits never came: {g.pos()} {g.st()['mode']}")
 
 
-def league_credits(g):
-    """Skip the staff roll the way a player does: A advances a page (`THE END`
-    page: A closes it) — the roll's own `CREDITS_PAGE_HOLD` is 150 frames a
-    page otherwise.  Returns the field's state once the roll is done."""
-    for _ in range(900):
+def league_credits(g, budget=60000):
+    """Wait for the native staff roll, acknowledge THE END and observe reset.
+
+    This headless Game does not own Root/Title. The caller must cold-load the
+    actual Hall of Fame save after the reset; RAM is not a continued game.
+    """
+    for _ in range((budget + 59) // 60):
         st = g.st()
-        if st["mode"] != "credits":
-            break
-        g.tap("a")
-        g.step(4)
-    require(g.st()["mode"] != "credits",
-            f"the roll never ended: {g.st()['mode']}")
-    st = settle_field(g)
-    return st
+        if st["mode"] == "soft_reset":
+            return st
+        require(st["mode"] == "credits", f"unexpected credits exit: {st['mode']}")
+        if st.get("credits_at_end"):
+            g.tap("a", gap=1)
+        else:
+            g.step(60)
+    raise AssertionError(f"the roll did not request reset: {g.st()['mode']}")
 
 
 def m29_game_clear(g, ev, resume=None):
@@ -17234,9 +16994,15 @@ def m29_game_clear(g, ev, resume=None):
     with that leader already down and the door north open.  The milestone
     itself is the ending's own save-level marks: `FLAG_SYS_GAME_CLEAR`, the
     Hall of Fame record (`hof`), the roll run out, the continue-warp reset to
-    Pallet Town (`lastheal`) and the party still standing on the plateau."""
+    Pallet Town and the preserved party after a cold load."""
     mark = g.whiteouts
-    trainers0 = g.st()["trainers"]
+    # Preserve a concrete pre-run checkpoint and verify non-League victories
+    # survive induction. ResetEliteFour legitimately clears the League rows,
+    # including leaders already defeated in a resumed checkpoint.
+    g.save()
+    before = json.loads(g.save_path.read_text())
+    trainers0 = {name for name in before.get("defeated_trainers", [])
+                 if not name.startswith(("ELITE_FOUR_", "CHAMPION_FIRST_", "CHAMPION_REMATCH_"))}
 
     def beat(room, who, stand, flag, cut):
         league_climb(g, room, item=road_item(g), mark=mark)
@@ -17283,12 +17049,7 @@ def m29_game_clear(g, ev, resume=None):
 
     parts = [("m29a_lorelei", the_lorelei), ("m29b_bruno", the_bruno),
              ("m29c_agatha", the_agatha), ("m29d_lance", the_lance)]
-    # M1068: the retry ladder's own length is a *budget* question now, not a
-    # coin flip — with the PP restore in place a clean pass costs ~15-25
-    # bottles, an attempt that dies in the rooms ~10-20, and the farm that
-    # pays for the whole leg is sized for `M29_ATTEMPTS × ~20 + the pass`
-    # (`docs/regression-m1068/notes.md` §3).  The ladder stops when the items
-    # do; a capture that runs it out fails honestly.
+    # The default is one attempt; retain a failed outcome for investigation.
     attempts = M29_ATTEMPTS
     for attempt in range(1, attempts + 1):
         try:
@@ -17317,25 +17078,24 @@ def m29_game_clear(g, ev, resume=None):
                   f"money {diag['money']}, bag {bag}, "
                   f"whiteouts {g.whiteouts}", flush=True)
             mark = g.whiteouts
-    st = league_credits(g)
+    league_credits(g)
+    g.continue_after_reset()
+    st = settle_field(g)
     require("FLAG_SYS_GAME_CLEAR" in st["flags"],
             f"the game-clear flag never came: {[f for f in st['flags'] if 'CLEAR' in f]}")
     require(st.get("hof", 0) >= 1,
             f"the Hall of Fame record never landed: hof={st.get('hof')}")
-    require(st.get("lastheal") == map_id("PalletTown"),
-            f"the continue warp is {st.get('lastheal')}, expected "
-            f"{map_id('PalletTown')}")
-    # M1074: the roll's own end drops the player on the **continue warp** —
-    # `CB2_Credits` closes with `SoftReset(RESET_ALL)` (src/credits.c:745-750)
-    # and the cartridge's continue lands on the warp
-    # `post_battle_event_funcs.c:31-33` parked at Pallet Town's heal point, so
-    # the port's field does the same (game.rs's credits-end note).  That is the
-    # tile m30's own leg starts from — the walk back down Route 23 is a dead
-    # end in this map data (the maze's only southward join is Victory Road's
-    # one-way drop), which is why the ending has to place the player here.
+    # setrespawn PALLET_TOWN assigns the house's whiteout recovery location;
+    # the separately saved continue warp lands outside at (6, 8).
+    require(st.get("lastheal") == map_id("PalletTown_PlayersHouse_1F"),
+            f"the whiteout respawn is {st.get('lastheal')}, expected the player's house")
+    require(st.get("continue_warp_status") is False,
+            "the saved continue warp was not consumed by the cold load")
+    # The Hall of Fame forced save sets the native Pallet continue warp.
+    # This state is from a fresh process; credits never directly warp RAM.
     require(st["map"] == "PalletTown",
             f"the ending left the party at {g.pos()}")
-    require((st["x"], st["y"]) == (4, 8),
+    require((st["x"], st["y"]) == (6, 8),
             f"the continue warp's own tile: {g.pos()}")
     # The ladder's own flags are **gone** by now — and that is the cartridge's
     # own ending: the Hall of Fame's scene calls
@@ -17357,10 +17117,8 @@ def m29_game_clear(g, ev, resume=None):
                         "FLAG_DEFEATED_CHAMP") if f in st["flags"]]
     require(not left,
             f"the Hall of Fame's own reset clears the ladder: {left}")
-    # The reset's other half is the League's own scene var, and only the *save
-    # file* carries the variable block (the debug state's snapshot has no
-    # `vars`): `g.save()` then the archive's `vars` rows, the same round trip
-    # `league_pp` makes for PP.
+    # Save the continued field as a checkpoint, then verify its League scene
+    # variable and non-League victories survived the actual forced-save load.
     g.save()
     saved = json.loads(g.save_path.read_text())
     league_var = dict(saved.get("vars", [])).get("VAR_MAP_SCENE_POKEMON_LEAGUE")
@@ -17370,9 +17128,8 @@ def m29_game_clear(g, ev, resume=None):
                 and f.endswith("_GET")) == 8,
             f"the eight badges still stand: "
             f"{[f for f in st['flags'] if 'BADGE' in f]}")
-    require(st["trainers"] >= trainers0,
-            f"the league's own trainers are not lost ({trainers0} -> "
-            f"{st['trainers']})")
+    require(trainers0 <= set(saved.get("defeated_trainers", [])),
+            "non-League trainer victories were lost after the cold load")
     print(f"  [league] GAME CLEAR: money {st['money']}, party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, hof "
           f"{st.get('hof')}, lastheal {st.get('lastheal')}", flush=True)

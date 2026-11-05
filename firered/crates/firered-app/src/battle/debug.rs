@@ -324,21 +324,27 @@ impl Battle {
         self.switch_msg.clone()
     }
 
-    /// The battle's **own** copy of the party, in the party screen's order
-    /// (M1079): `(name, hp, max)` per row.  The debug state's top-level
-    /// `party` is the *field's* frozen pre-battle order — a faint's
-    /// `AutoSwitchBackup` and every switch permute this clone
-    /// (`Battle::new_trainer(&self.pokedex, self.party.clone(), …)`), so a
-    /// driver that has to send a particular mon in can only read the row from
-    /// here.  Without it the m29 ladder's driver kept aiming at the row its
-    /// own bookkeeping thought held the lead, hit "… has no energy left to
-    /// battle!" every time, and either hung (take‑1) or spent a turn per
-    /// attempt switching in the wrong body (the loop).
+    /// Current party order, with identity from the untransformed party mon.
+    /// Nicknames and max HP cannot identify a member across swaps/level-ups.
+    /// The active HP/status live in the battle controller, not its field copy.
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub(crate) fn debug_party_rows_dbg(&self) -> Vec<(String, u16, u16)> {
+    pub(crate) fn debug_party_rows_dbg(&self) -> Vec<serde_json::Value> {
         self.party
             .iter()
-            .map(|m| (m.display_name().to_string(), m.hp, m.max_hp))
+            .enumerate()
+            .map(|(slot, m)| {
+                let active = slot == 0;
+                serde_json::json!({
+                    "sp": m.display_name(), "species": m.species,
+                    "identity": [m.ot_id, m.personality, m.species],
+                    "hp": if active { self.player.hp } else { m.hp },
+                    "max": if active { self.player.max_hp } else { m.max_hp },
+                    "status": format!("{:?}", if active { self.player_status }
+                        else { m.status.unwrap_or(StatusCondition::None) }),
+                    "confusion": if active { self.player_confusion } else { 0 },
+                    "is_egg": m.is_egg, "is_bad_egg": m.is_bad_egg,
+                })
+            })
             .collect()
     }
 
@@ -490,5 +496,44 @@ impl Battle {
             _ => 0,
         };
         (t, self.step_beat)
+    }
+}
+
+#[cfg(test)]
+mod party_observation_tests {
+    use super::*;
+
+    #[test]
+    fn snapshots_keep_identity_through_transform_level_and_party_order_changes() {
+        let dex = Pokedex::load();
+        let mut lead = Mon::new(&dex, "DITTO", 30, &["TRANSFORM"]);
+        lead.personality = 17;
+        lead.nickname = "SAME".into();
+        let mut backup = lead.clone();
+        backup.personality = 29;
+        let mut b = Battle::new(&dex, vec![lead, backup], "PIDGEY", 20, 5);
+        b.player.species = "PIDGEY".into(); // battle image/species can transform
+        b.player.max_hp += 2;
+        b.player.hp = 7;
+        b.player_status = StatusCondition::Poison;
+        b.player_confusion = 3;
+        let rng = (b.rng.state(), b.rng.calls());
+        let first = b.debug_party_rows_dbg();
+        assert_eq!(first[0]["identity"], serde_json::json!([0, 17, "DITTO"]));
+        assert_eq!(first[0]["sp"], "SAME");
+        assert_eq!(first[0]["species"], "DITTO");
+        assert_eq!(first[0]["hp"], 7);
+        assert_eq!(first[0]["max"], b.player.max_hp);
+        assert_eq!(first[0]["status"], "Poison");
+        assert_eq!(first[0]["confusion"], 3);
+        assert_eq!(first[1]["status"], "None");
+        b.party.swap(0, 1);
+        b.player = b.party[0].clone();
+        b.player_status = StatusCondition::None;
+        b.player_confusion = 0;
+        let second = b.debug_party_rows_dbg();
+        assert_eq!(second[0]["identity"], first[1]["identity"]);
+        assert_eq!(second[1]["identity"], first[0]["identity"]);
+        assert_eq!((b.rng.state(), b.rng.calls()), rng, "observations do not advance RNG");
     }
 }
