@@ -44,6 +44,21 @@ class Course:
                 menu['refusal'] = False
                 self.battle['switch_msg'] = None
             return
+        if 'action' in menu:
+            action = menu['action']
+            if action is not None:
+                self.keys.append(key)
+                if key == 'b':
+                    menu['action'] = None
+                elif key == 'up':
+                    menu['action'] = max(0, action - 1)
+                elif key == 'a' and action == 0:
+                    self.selected = self.battle['switch_cursor']
+                return
+            if key == 'a':
+                self.keys.append(key)
+                menu['action'] = 0
+                return
         self.press(key)
         if key == 'a':
             row = self.battle['switch_cursor']
@@ -54,6 +69,42 @@ class Course:
 
 
 class RequiredParty(unittest.TestCase):
+    def test_wrong_members_action_menu_is_closed_before_party_navigation(self):
+        g = Course()
+        g.battle['switch_cursor'] = 0
+        menu = g.battle['party_menu'] = {
+            'phase': 'Picking', 'purpose': 'Required', 'refusal': False, 'action': 2,
+        }
+        memo = {}
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, None))
+        self.assertEqual(g.keys, ['b'])
+        self.assertIsNone(menu['action'], 'B only closes the member actions, not required replacement')
+        for _ in range(6):
+            driver.required_party_input(g, g.battle, memo)
+            if g.selected is not None:
+                break
+        self.assertEqual(g.selected, 2)
+        self.assertEqual(g.keys, ['b', 'down', 'down', 'a', 'a'])
+
+    def test_correct_member_actions_select_send_out_before_confirming(self):
+        g = Course()
+        g.battle['switch_cursor'] = 2
+        g.battle['party_menu'] = {
+            'phase': 'Picking', 'purpose': 'Required', 'refusal': False, 'action': 2,
+        }
+        memo = {}
+        for _ in range(3):
+            driver.required_party_input(g, g.battle, memo)
+        self.assertEqual(g.selected, 2)
+        self.assertEqual(g.keys, ['up', 'up', 'a'])
+
+    def test_accepted_member_waits_for_reshow_without_more_selection_input(self):
+        g = Course()
+        g.battle['party_menu'] = {'phase': 'Rebuild', 'purpose': 'Required',
+                                  'response': 'Member(2)', 'action': None}
+        self.assertEqual(driver.required_party_input(g, g.battle, {}), (True, None))
+        self.assertEqual(g.keys, [])
+
     def test_native_refusal_must_be_acknowledged_before_moving_off_fainted_lead(self):
         g = Course()
         g.battle['switch_cursor'] = 0
