@@ -59,6 +59,34 @@ class NationalDexResume(unittest.TestCase):
                 driver.m33_national_dex(game, None, resume='m33b_shore')
 
 
+class RubySupplies(unittest.TestCase):
+    def test_post_capture_stock_can_fund_repels_without_overselling_or_spending_reserves(self):
+        bag = {'X_ATTACK': 8, 'X_DEFEND': 4, 'GUARD_SPEC': 2, 'HYPER_POTION': 13}
+        money = 3352
+        game = SimpleNamespace(bag_count=lambda item: bag.get(item, 0),
+                               st=lambda: {'money': money})
+        sales = driver.ruby_repel_sales(game)
+        for item, quantity in sales.items():
+            self.assertGreater(quantity, 0)
+            self.assertLessEqual(quantity, bag[item])
+            bag[item] -= quantity
+            money += quantity * driver.item_price(item) // 2
+        self.assertGreaterEqual(money - 18 * driver.item_price('REPEL'), 500)
+        for item, reserve in [('X_ATTACK', 4), ('X_DEFEND', 2), ('GUARD_SPEC', 1), ('HYPER_POTION', 8)]:
+            self.assertGreaterEqual(bag[item], reserve)
+
+    def test_existing_repels_avoid_selling_supplies_again(self):
+        game = SimpleNamespace(bag_count=lambda item: 18 if item == 'REPEL' else 0,
+                               st=lambda: {'money': 500})
+        self.assertEqual(driver.ruby_repel_sales(game), {})
+
+    def test_unfunded_cave_trip_stops_before_mart_input(self):
+        game = SimpleNamespace(bag_count=lambda item: 8 if item == 'HYPER_POTION' else 0,
+                               st=lambda: {'money': 0})
+        with self.assertRaisesRegex(AssertionError, 'REPEL supply plan still needs'):
+            driver.ruby_repel_sales(game)
+
+
 class SeafoamCurrent(unittest.TestCase):
     def test_crossing_requires_effective_current_flag_and_both_drain_rocks(self):
         for stopped in (False, True):
