@@ -1157,7 +1157,7 @@
             .iter()
             .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP"));
         assert!(g.map_banner.is_none(), "no name banner for this arrival");
-        assert!(g.cutscene.is_some(), "the ending scene is queued");
+        assert!(g.warp_anim.is_some(), "the original map load and door exit still own arrival");
         assert!(g.credits.is_none(), "credits wait for the scene");
 
         assert_eq!(g.hall_of_fame.len(), 1, "the record is written first");
@@ -1172,8 +1172,8 @@
         }
         // Run it out: the scene's own beats and delays (~1500 frames).
         let mut frames = 0;
-        while (g.cutscene.is_some() || g.credits.is_none()) && frames < 4000 {
-            idle_frames(&mut g, 1);
+        while g.credits.is_none() && frames < 4000 {
+            field029_text_step(&mut g);
             frames += 1;
         }
         assert!(g.credits.is_some(), "the staff roll starts after the scene");
@@ -1207,7 +1207,8 @@
             "…and it is a four-minute piece: {} bytes",
             credits.bytes
         );
-        assert_eq!(g.actor.tile(), (11, 14), "the player ran six tiles off");
+        assert_eq!(g.actor.tile(), (11, 15),
+            "door exit to y=7, PlayerBeginLeave's two steps, then six running steps");
         assert_eq!(
             g.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR"),
             0,

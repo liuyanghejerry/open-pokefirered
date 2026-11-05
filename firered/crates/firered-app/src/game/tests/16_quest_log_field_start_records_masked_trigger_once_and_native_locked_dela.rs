@@ -1530,100 +1530,84 @@
     /// Champion (Blue story fight) -> Hall of Fame.
     #[test]
     fn league_ladder_to_champion() {
+        fn fight_frame(g: &mut FireRedGame) {
+            // A declared walkthrough strategy for the original first-clear
+            // rosters, expressed only as ordinary move-list choices.
+            let attack = match g.battle.as_ref().map(|b| b.enemy.species.as_str()) {
+                Some("DEWGONG" | "CLOYSTER" | "SLOWBRO" | "LAPRAS" | "GYARADOS" | "BLASTOISE") => "THUNDERBOLT",
+                Some("ONIX" | "HITMONCHAN" | "HITMONLEE" | "MACHAMP" | "GENGAR" | "GOLBAT" | "HAUNTER" | "ARBOK") => "PSYCHIC",
+                _ => "ICE_BEAM",
+            };
+            story_battle_step_with_move(g, Some(attack));
+        }
         let mut g = game_on("IndigoPlateau_Exterior", 11, 2);
-        // M1065：房间的入场戏是一次性的（见 `the_league_rooms_walk_the_player_in
-        // _from_data`）；这一条测的是房里的对局，所以先把「已经进过这间房」记上。
-        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
-        // Face up at the gate tile (11,1): bridge into Lorelei's room.
+        // Declared endgame party fixture. Opponents retain their original
+        // teams, HP and stats; no battle result or room flag is injected.
+        let mut lead = Mon::new(&g.pokedex, "MEWTWO", 100,
+            &["ICE_BEAM", "PSYCHIC", "FLAMETHROWER", "THUNDERBOLT"]);
+        lead.ot_id = g.trainer_id;
+        lead.ot_name = g.player_name.clone();
+        lead.ot_female = Some(g.player_female);
+        lead.held_item = Some("LEFTOVERS".into());
+        g.party = vec![lead];
         press(&mut g, GbButton::Up);
-        assert_eq!(g.map.name(), "PokemonLeague_LoreleisRoom");
-        // Lorelei battle via A. M1066: the room's own script is the authority
-        // now (`PokemonLeague_LoreleisRoom_EventScript_Lorelei`), so the press
-        // opens her intro box first and the battle follows once it is paged —
-        // exactly what the cartridge's own talk does.
-        g.teleport(6, 6);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        for _ in 0..40 {
-            if g.battle.is_some() {
-                break;
+
+        for (room, trainer, flag, scene, talk_y, exit_y) in [
+            ("LoreleisRoom", "ELITE_FOUR_LORELEI", "FLAG_DEFEATED_LORELEI", 1, 6, 2),
+            ("BrunosRoom", "ELITE_FOUR_BRUNO", "FLAG_DEFEATED_BRUNO", 2, 6, 2),
+            ("AgathasRoom", "ELITE_FOUR_AGATHA", "FLAG_DEFEATED_AGATHA", 3, 6, 2),
+            ("LancesRoom", "ELITE_FOUR_LANCE", "FLAG_DEFEATED_LANCE", 4, 9, 5),
+        ] {
+            assert_eq!(g.map.name(), format!("PokemonLeague_{room}"));
+            field029_wait_until(&mut g, "original League room entrance releases", |g|
+                g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE") == scene
+                    && g.script_run.is_none() && !g.script_lock && !g.has_active_movements());
+            assert!(!g.has_flag(flag));
+            assert!(g.map.is_blocked(6, exit_y), "{room}: the unopened exit blocks passage");
+            // Position at the leader, then use the normal interaction and
+            // battle callbacks. Map transfers below still walk the real door.
+            g.teleport(6, talk_y);
+            field029_tap(&mut g, GbButton::Up);
+            field029_tap(&mut g, GbButton::A);
+            field029_drive_until(&mut g, "original League leader introduction", |g| g.battle.is_some());
+            assert_eq!(g.battle.as_ref().unwrap().trainer_id.as_deref(), Some(trainer));
+            for _ in 0..48000 {
+                if g.battle.is_none() { break; }
+                fight_frame(&mut g);
             }
-            press(&mut g, GbButton::A);
+            assert!(g.battle.is_none(), "{trainer}: battle must finish: {}", g.debug_state());
+            field082_finish(&mut g, "League leader's original victory and door script");
+            assert!(g.defeated_trainers.iter().any(|id| id == trainer));
+            assert!(g.has_flag(flag), "{trainer}: the victory script sets its own flag");
+            assert!(!g.map.is_blocked(6, exit_y), "{room}: the actual script opens its exit");
+            assert!(g.party[0].hp > 0);
+            g.teleport(6, exit_y + 1);
+            step(&mut g, GbButton::Up, STEP);
         }
-        let b = g.battle.as_ref().expect("Lorelei battle");
-        assert_eq!(b.trainer_id.as_deref(), Some("ELITE_FOUR_LORELEI"));
-        // Just leave the battle (run isn't allowed in trainer fights — boost
-        // and win fast instead).
-        if let Some(b) = g.battle.as_mut() {
-            b.player.level = 70;
-            b.player.max_hp = 200;
-            b.player.hp = 200;
-            b.player.attack = 200;
-            b.player.sp_atk = 200;
-            b.player.speed = 200;
-            b.debug_weaken_enemies(1);
-        }
-        let mut input = InputState::new();
-        for _ in 0..48000 {
-            mash_frame(&mut g, GbButton::A);
-            if g.battle.is_none() {
-                break;
-            }
-        }
-        assert!(g.battle.is_none(), "Lorelei battle must finish");
-        settle_field(&mut g);
-        // North ladder (6,2): Bruno room.  Each room's entry scene is armed by
-        // the *next* value of `VAR_MAP_SCENE_POKEMON_LEAGUE` (M1065), so a test
-        // that teleports instead of walking steps the ladder along by hand.
-        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
-        g.teleport(6, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "PokemonLeague_BrunosRoom");
-        win_current_battle(&mut g);
-        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 2);
-        g.teleport(6, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "PokemonLeague_AgathasRoom");
-        win_current_battle(&mut g);
-        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 3);
-        g.teleport(6, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "PokemonLeague_LancesRoom");
-        win_current_battle(&mut g);
-        // Lance room: east exit (23,13) -> Agatha?? no — Lances' (23,13) goes
-        // back; Champions door is at (6,5)? its warp list says (6,5)->Champion.
-        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 4);
-        g.teleport(6, 6);
-        step(&mut g, GbButton::Up, STEP);
+
         assert_eq!(g.map.name(), "PokemonLeague_ChampionsRoom");
-        // M1067: the room's own scene is the authority now — the walk-in, the
-        // intro box and the fight (`VAR_STARTER_MON` picks Blue's team), then
-        // `setflag FLAG_DEFEATED_CHAMP`, OAK's scene and the warp into the Hall
-        // of Fame, whose own scene writes the record and rolls the credits.
-        // The ladder's last stop is that ending.
         champion_room_to_battle(&mut g);
-        // Win it with the harness's own bar: the weaken lands last, so the
-        // player keeps `debug_weaken_enemies`'s 3000 HP and the six-mon team
-        // cannot outlast the mash (`win_current_battle` re-pins the bar to 300
-        // afterwards and loses this room — measured).
-        if let Some(b) = g.battle.as_mut() {
-            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
-            b.debug_weaken_enemies(1);
+        assert_eq!(g.battle.as_ref().unwrap().trainer_id.as_deref(), Some("CHAMPION_FIRST_CHARMANDER"));
+        for _ in 0..48000 {
+            if g.battle.is_none() { break; }
+            fight_frame(&mut g);
         }
-        run_battle_to_completion(&mut g);
+        assert!(g.battle.is_none(), "champion's original full team must finish: {}", g.debug_state());
+        assert!(g.defeated_trainers.iter().any(|id| id == "CHAMPION_FIRST_CHARMANDER"),
+            "the full original champion team was defeated: {}", g.debug_state());
         for _ in 0..60000 {
-            if g.credits.is_some() {
-                break;
-            }
-            if g.hall_of_fame_screen.is_some() {
-                mash_frame(&mut g, GbButton::A);
-            } else if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 1);
-            }
+            if g.credits.is_some() { break; }
+            if g.hall_of_fame_screen.is_some() { mash_frame(&mut g, GbButton::A); }
+            else { field029_text_step(&mut g); }
         }
-        assert!(g.credits.is_some(), "the champion's fall rolls the staff roll");
+        assert!(g.credits.is_some(), "the champion's fall rolls the staff roll: {}", field029_state(&g));
+        assert!(g.has_flag("FLAG_SYS_GAME_CLEAR"));
+        assert_eq!(g.hall_of_fame.len(), 1);
+        assert_eq!(g.hof_test_saves.len(), 1, "Hall of Fame commits one forced SAVE");
+        for flag in ["FLAG_DEFEATED_LORELEI", "FLAG_DEFEATED_BRUNO", "FLAG_DEFEATED_AGATHA",
+            "FLAG_DEFEATED_LANCE", "FLAG_DEFEATED_CHAMP"] {
+            assert!(!g.has_flag(flag), "induction resets {flag} for the next League visit");
+        }
     }
 
     /// Game Corner: the coin counter's three-row `multichoice` (50 coins,
