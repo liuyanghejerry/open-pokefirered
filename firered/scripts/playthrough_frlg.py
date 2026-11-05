@@ -267,7 +267,8 @@ MILESTONES = [
                          "Vermilion, Route 9/10's VOLTORB and Rock Tunnel, "
                          "Lavender's road west and Route 12..15 down to "
                          "Fuchsia, and the sea home over the Seafoam Islands "
-                         "(SEEL, GOLBAT, GOLDUCK, DEWGONG) — then Pallet "
+                         "(SEEL, GOLBAT, GOLDUCK, DEWGONG), Cinnabar's fossil "
+                         "revival when the Dome Fossil is still held — then Pallet "
                          "Town's lab, OAK's own `TryStartNationalDexScene` "
                          "(the 60-caught gate), the two dex units and "
                          "`EnableNationalPokedex`: flag, var 0x6258 and magic "
@@ -11856,6 +11857,135 @@ def cinnabar_center(g, item=None):
     return g.st()
 
 
+def fossil_scientist_talk(g, stop_at_choice=False):
+    """Follow the wandering scientist and start his original object script."""
+    require(g.st()["map"] == "CinnabarIsland_PokemonLab_ExperimentRoom",
+            f"the fossil scientist is in the experiment room: {g.pos()}")
+    for _ in range(12):
+        npc = next((n for n in g.d.npcs()
+                    if n["script"].endswith("_EventScript_FossilScientist")), None)
+        require(npc, "the fossil scientist is not in the loaded room")
+        for dx, dy, facing in ((0, 1, "up"), (-1, 0, "right"),
+                               (1, 0, "left"), (0, -1, "down")):
+            stand = (npc["x"] + dx, npc["y"] + dy)
+            if not reachable(g, stand, npcs=True):
+                continue
+            walk(g, *stand, tries=180)
+            g.face(facing)
+            target = g.npc_at(npc["x"], npc["y"])
+            if not target or target["script"] != npc["script"]:
+                break  # he walked away during the approach; follow again
+            g.tap("a", gap=1)
+            if g.st().get("script"):
+                return g.interact(stop_at_choice=stop_at_choice)
+            break
+    raise AssertionError("the scientist never accepted the interaction")
+
+
+def cinnabar_revive_fossil(g, fossil="DOME_FOSSIL"):
+    """Deposit, leave the room, collect and recheck a fossil using pad input."""
+    species, receipt, kind = {
+        "HELIX_FOSSIL": ("OMANYTE", "FLAG_REVIVED_HELIX", 1),
+        "DOME_FOSSIL": ("KABUTO", "FLAG_REVIVED_DOME", 2),
+        "OLD_AMBER": ("AERODACTYL", "FLAG_REVIVED_AMBER", 3),
+    }[fossil]
+    state_var = "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_REVIVE_STATE"
+    kind_var = "VAR_MAP_SCENE_CINNABAR_ISLAND_POKEMON_LAB_EXPERIMENT_ROOM_WHICH_FOSSIL"
+    entrance = "CinnabarIsland_PokemonLab_Entrance"
+    room = "CinnabarIsland_PokemonLab_ExperimentRoom"
+
+    def saved():
+        g.save()
+        return json.loads(g.save_path.read_text())
+
+    def owned(save):
+        return save["party"] + [mon for box in save["pc_boxes"] for mon in box["mons"]]
+
+    def identity(mon):
+        # Walking can change friendship and field status; acquisition must
+        # preserve the actual existing individuals and their levels.
+        return tuple(mon[key] for key in ("species", "personality", "ot_id", "level"))
+
+    def identities(save):
+        return [identity(mon) for mon in owned(save)]
+
+    def confirm_ready():
+        choice = (g.st().get("field_interaction") or {}).get("yes_no") or {}
+        require(choice.get("input_ready"), "the fossil YES/NO task is not input-ready")
+
+    require(g.bag_count(fossil) > 0, f"no acquired {fossil} to revive")
+    if g.st()["map"] == "CinnabarIsland":
+        take_door(g, (8, 10), "up", entrance)
+    if g.st()["map"] == entrance:
+        take_door(g, (25, 6), "up", room)
+    before = saved()
+    require(receipt not in before.get("flags", []), "this fossil was already revived")
+    require(dict(before.get("vars", [])).get(state_var, 0) == 0,
+            "another fossil revival is already pending")
+    fossil_count = g.bag_count(fossil)
+    fossil_scientist_talk(g, stop_at_choice=True)
+    label = fossil.replace("_", " ")
+    require(g.st().get("mchoice"), "the original fossil selection list did not open")
+    for _ in range(60):
+        menu = g.st().get("mchoice")
+        if not menu:
+            break
+        require(label in menu["items"], f"the scientist did not offer {label}: {menu}")
+        row = menu["items"].index(label)
+        cur = menu["cursor"]
+        g.tap("down" if cur < row else "up" if cur > row else "a", gap=1)
+    text = g.interact(stop_at_choice=True)
+    confirm_ready()
+    require(species in text, f"the fossil confirmation names the wrong species: {text}")
+    require(g.bag_count(fossil) == fossil_count, "the question consumed the fossil")
+    g.tap("a", gap=1)
+    g.interact()
+    pending = saved()
+    require(g.bag_count(fossil) == fossil_count - 1, "the handover did not spend one fossil")
+    require(dict(pending["vars"]).get(state_var) == 1
+            and dict(pending["vars"]).get(kind_var) == kind,
+            "the scientist did not start the original revival wait")
+    require(identities(pending) == identities(before), "handover delivered a Pokemon before leaving")
+    print(f"  [fossil] deposited {fossil}; original revival state 1", flush=True)
+    fossil_scientist_talk(g)
+    require(dict(saved()["vars"]).get(state_var) == 1,
+            "talking again must not complete the revival")
+    leave_map_by_warp(g, entrance)
+    require(saved_var(g, state_var) == 2, "leaving the room did not finish the revival")
+    print("  [fossil] left the experiment room; original revival state 2", flush=True)
+    take_door(g, (25, 6), "up", room)
+    text = fossil_scientist_talk(g, stop_at_choice=True)
+    confirm_ready()
+    require("nickname" in text.lower(), f"the revived Pokemon nickname question is missing: {text}")
+    g.tap("b", gap=1)
+    g.interact()
+    received = saved()
+    delivered = owned(received)
+    for previous in identities(before):
+        index = next((i for i, mon in enumerate(delivered) if identity(mon) == previous), None)
+        require(index is not None, "an existing Pokemon changed identity during revival")
+        delivered.pop(index)
+    require(len(delivered) == 1 and delivered[0]["species"] == species
+            and delivered[0]["level"] == 5 and delivered[0]["met_level"] == 5,
+            f"the scientist did not deliver one level-5 {species}")
+    require(receipt in received["flags"] and dict(received["vars"]).get(state_var) == 0,
+            "the original receipt and cleared revival wait did not persist")
+    require(species in received["dex_caught"], "the revived species was not registered")
+    if len(before["party"]) == 6:
+        require([identity(mon) for mon in received["party"]]
+                == [identity(mon) for mon in before["party"]],
+                "full-party revival did not go to PC")
+    fossil_scientist_talk(g, stop_at_choice=True)
+    if g.st().get("mchoice"):
+        g.tap("b", gap=1)  # another acquired fossil can still be offered
+        g.interact()
+    require(identities(saved()) == identities(received), "the scientist gave the same fossil twice")
+    leave_map_by_warp(g, entrance)
+    leave_map_by_warp(g, "CinnabarIsland")
+    print(f"  [fossil] {fossil} revived as {species}; dex {g.st()['dex'][1]}", flush=True)
+    return g.st()
+
+
 def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
                   sell=(), repels=0, poke_balls=0, great_balls=0,
                   ultra_balls=0):
@@ -19269,6 +19399,8 @@ def m33_national_dex(g, ev, resume=None):
                  water=True, elev_aware=True)
         route20_to_cinnabar(g, road_item(g), mark)
         cinnabar_land(g, road_item(g), mark)
+        if g.bag_count("DOME_FOSSIL"):
+            cinnabar_revive_fossil(g)
         at_boundary(g, "m33k_sea")
 
     parts = [
