@@ -82,6 +82,55 @@ fn tm_field_summary_ready(g:&FireRedGame)->bool {
             &&!m.summary_palette_fade.as_ref().is_some_and(|fade|fade.active()))
 }
 
+/// Story reward fixtures have one machine. Use START, the real key pocket,
+/// TM CASE and the tutor callbacks, including the full-moveset confirmation.
+fn teach_story_hm(g: &mut FireRedGame, item: &str, name: &str) {
+    let machines: Vec<_> = g.bag.slots.iter()
+        .filter(|(n, q)| *q > 0 && (n.starts_with("HM") || (n.starts_with("TM") && n != "TM_CASE")))
+        .map(|(n, _)| n.as_str()).collect();
+    assert_eq!(machines, [item], "the story fixture selects its only machine");
+    let count = g.bag.count(item);
+    press(g, GbButton::Start);
+    tm_field_wait(g, "story START ready", |g| g.menu.as_ref().is_some_and(|m|
+        m.state == crate::battle::MenuState::Root) && g.debug_server_state()["menu"]["locked"] == false);
+    for _ in 0..10 {
+        let menu = g.menu.as_ref().unwrap();
+        if menu.root_items()[menu.cursor] == "BAG" { break; }
+        press(g, GbButton::Down);
+    }
+    assert_eq!(g.menu.as_ref().unwrap().root_items()[g.menu.as_ref().unwrap().cursor], "BAG");
+    press(g, GbButton::A);
+    field_bag_ready(g); field_bag_select(g, "TM_CASE"); field_bag_choice(g, "OPEN");
+    tm_field_ready(g); tm_field_action(g, 0); tm_field_picker(g);
+    let full = g.party[0].moves.len() == 4;
+    press(g, GbButton::A);
+    if full {
+        tm_field_question(g, "Task_HandleReplaceMoveYesNoInput");
+        press(g, GbButton::A);
+        tm_field_drive(g, "story HM replacement Summary", tm_field_summary_ready);
+        let menu = g.menu.as_ref().unwrap();
+        assert_eq!(menu.summary_page, crate::summary::Page::MovesInfo);
+        assert_eq!(menu.move_select.as_ref().map(|s|s.name.as_str()), Some(name));
+        press(g, GbButton::A);
+    }
+    tm_animation_drive(g, "story HM learned confirmation", |g| {
+        let printer = tm_animation_state(g)["printer"].clone();
+        let raw: Vec<u8> = serde_json::from_value(printer["raw"].clone()).unwrap_or_default();
+        let text = field082_decode(&raw);
+        text.contains("learned") && text.contains(name)
+    });
+    tm_field_ack_to_list(g);
+    assert!(g.party[0].moves.iter().any(|(m, _)| m == name), "learned {name}");
+    assert_eq!(g.bag.count(item), count, "the HM is reusable");
+    press(g, GbButton::B); field_bag_ready(g); press(g, GbButton::B);
+    tm_field_wait(g, "story Bag returns to START", |g| g.native_party_bag_parent.is_none()
+        && g.menu.as_ref().is_some_and(|m|m.state == crate::battle::MenuState::Root)
+        && g.debug_server_state()["menu"]["locked"] == false);
+    press(g, GbButton::B);
+    tm_field_wait(g, "story START releases the field", |g|g.menu.is_none()
+        && g.screen_fade.is_none() && !g.field_controls_locked());
+}
+
 #[test]
 fn tm_field_replacement_cancel_retries_and_selected_slot_only_is_written() {
     let mut g=tm_field_fixture("TM03","SQUIRTLE",&["TACKLE","GROWL","BUBBLE","WITHDRAW"]);

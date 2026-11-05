@@ -487,7 +487,8 @@
     }
 
     fn field029_close_box(g: &mut FireRedGame, label: &str) {
-        field029_drive_until(g, label, |g|g.dialogue.is_none());
+        field029_drive_until(g, label, |g|g.dialogue.is_none()
+            &&g.native_field_message.debug()["frame_visible"].is_null());
     }
 
     fn field029_keyboard(g: &mut FireRedGame, label: &str) {
@@ -948,10 +949,7 @@
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         until_choice(&mut g);
-        assert!(
-            g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice()),
-            "the WARDEN mumbles a question"
-        );
+        assert!(field082_choice_ready(&g), "the WARDEN mumbles a question");
         press(&mut g, GbButton::A); // YES
         // The source YES/NO task answers in RunTasks. The script resumes on
         // its next callback, then calls WardenYes and prints the reply; the
@@ -986,27 +984,8 @@
         drive_scene_pressing(&mut g, 1200);
         assert_eq!(g.bag.count("HM04"), 1, "the original completion flag prevents duplicates");
 
-        // Teach HM04 from the bag (TMs tab) and push the boulder aside —
-        // the Rare Candy behind it becomes reachable.
-        open_bag(&mut g);
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A); // the bag's A menu
-        press(&mut g, GbButton::A); // USE
-        press(&mut g, GbButton::A); // the party chooser's lead
-        assert!(
-            g.party[0].moves.iter().any(|(m, _)| m == "STRENGTH"),
-            "HM04 taught STRENGTH: {:?}",
-            g.party[0].moves
-        );
-        // Leave the bag/START menu: it swallows overworld input otherwise.
-        for _ in 0..12 {
-            if g.menu.is_none() && g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::B);
-        }
-        assert!(g.menu.is_none(), "the START menu is closed");
+        // Use the reward through the actual native Bag/TM CASE/tutor chain.
+        teach_story_hm(&mut g, "HM04", "STRENGTH");
         assert!(
             on_field(&g).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (11, 6)),
             "the boulder starts at (11,6)"
@@ -1018,7 +997,9 @@
         g.teleport(10, 6);
         press(&mut g, GbButton::Right);
         press(&mut g, GbButton::A);
-        page_out(&mut g, 200);
+        field082_wait_choice(&mut g, "Warden's boulder offers STRENGTH");
+        field082_tap(&mut g, GbButton::A);
+        field082_finish(&mut g, "STRENGTH banner and original field flag");
         assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
         step(&mut g, GbButton::Right, 3); // the push starts (M810)
         wait_for_the_push(&mut g);
@@ -1671,31 +1652,9 @@
         assert_eq!(g.bag.count("HM01"), 1, "captain gives HM01");
         assert!(g.has_flag("FLAG_GOT_HM01"));
         assert!(!g.party[0].moves.iter().any(|(n, _)| n == "CUT"));
-        // Use HM01 from the BAG menu: the lead learns CUT; the HM stays.
-        open_bag(&mut g);
-        // HM01 lives in the TMs tab (ITEMS -> BALLS -> TMs): switch twice.
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A); // the bag's A menu
-        press(&mut g, GbButton::A); // USE
-        press(&mut g, GbButton::A); // target the lead in the party chooser
-        // Four slots are full: the summary opens on its move page in
-        // PSS_MODE_SELECT_MOVE (`ShowSelectMovePokemonSummaryScreen`), with
-        // CUT in the fifth slot. A takes the highlighted slot.
-        {
-            let m = g.menu.as_ref().unwrap();
-            assert!(matches!(m.state, crate::battle::MenuState::Summary),
-                    "a full moveset opens the summary's select-move mode");
-            assert_eq!(m.summary_page, crate::summary::Page::MovesInfo);
-            assert_eq!(m.move_select.as_ref().map(|s| s.name.as_str()), Some("CUT"));
-        }
-        press(&mut g, GbButton::A);
-        assert!(g.party[0].moves.iter().any(|(m, _)| m == "CUT"), "HM01 taught CUT");
-        assert_eq!(g.bag.count("HM01"), 1, "HM is never consumed");
-        if let Some(m) = &g.menu {
-            // gText_PkmnLearnedMove (the forget flow's combined message).
-            assert!(m.message.contains("learned CUT"), "{}", m.message);
-        }
+        // A full moveset follows the original tutor question and Summary.
+        assert_eq!(g.party[0].moves.len(), 4, "the ship battle filled the lead's moveset");
+        teach_story_hm(&mut g, "HM01", "CUT");
     }
 
     /// Cut tree: blocked without CUT, falls with it — and grows back on the
