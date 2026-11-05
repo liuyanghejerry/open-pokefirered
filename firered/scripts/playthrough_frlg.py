@@ -299,6 +299,10 @@ MILESTONES = [
                   "Surf through the opened cave door, the three-floor native "
                   "ladder route, and the original level-70 Mewtwo captured "
                   "with the Master Ball earned at Silph"),
+    ("m37_zapdos", "leave Cerulean Cave, fund capture supplies through ordinary "
+                 "VS Seeker rematches, retrieve Magneton/Mewtwo through PC; "
+                 "buy the native Saffron/Fuchsia stock, walk and Surf to Power "
+                 "Plant, catch level-50 Zapdos and verify physical reentry"),
 ]
 
 
@@ -620,6 +624,13 @@ SUB_BOUNDARIES = {
     "m36_mewtwo": [
         ("m36a_cerulean", "native ferry and roads returned from CELIO to Cerulean"),
         ("m36b_cave", "Surf river crossed and the native unlocked cave door entered"),
+    ],
+    "m37_zapdos": [
+        ("m37a_cerulean", "Cerulean Cave's three-floor exit and the river returned to town"),
+        ("m37b_funds", "ordinary VS Seeker rematches funded the kit; healed in Saffron"),
+        ("m37c_kit", "actual PC party changes and Saffron/Fuchsia purchases completed"),
+        ("m37d_plant", "north gate, Route 9 and Surf river crossed to Zapdos's own approach"),
+        ("m37e_caught", "original level-50 Zapdos captured with ordinary balls and sent to PC"),
     ],
 }
 
@@ -20384,6 +20395,35 @@ def m36_mewtwo(g, ev, resume=None):
     ev("m36_mewtwo", g.st())
 
 
+def m37_zapdos(g, ev, resume=None):
+    """Continue the ordinary Mewtwo save through Zapdos's capture and reentry."""
+    import legendary_playthrough as legendary
+    cuts = {"cerulean_return": "m37a_cerulean", "capture_supplies_city": "m37b_funds",
+            "capture_kit_ready": "m37c_kit", "zapdos_approach": "m37d_plant",
+            "zapdos_caught": "m37e_caught"}
+
+    def checkpoint(name):
+        if name in cuts:
+            settle_field(g, frames=1600)
+            at_boundary(g, cuts[name])
+
+    def kit():
+        legendary.prepare_capture_party(g, checkpoint)
+        legendary.buy_capture_supplies(g, checkpoint)
+
+    parts = [
+        ("m37a_cerulean", lambda: legendary.leave_cerulean_cave(g, checkpoint)),
+        ("m37b_funds", lambda: legendary.raise_capture_funds(g, checkpoint)),
+        ("m37c_kit", kit),
+        ("m37d_plant", lambda: legendary.saffron_to_zapdos(g, checkpoint)),
+        ("m37e_caught", lambda: legendary.catch_zapdos(g, checkpoint)),
+    ]
+    for part in leg_parts(resume, parts, "m37"):
+        part()
+    legendary.revisit_zapdos(g, checkpoint)
+    ev("m37_zapdos", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20672,6 +20712,7 @@ MILESTONE_FNS = {
     "m34_ruby": m34_ruby,
     "m35_sapphire": m35_sapphire,
     "m36_mewtwo": m36_mewtwo,
+    "m37_zapdos": m37_zapdos,
 }
 
 
