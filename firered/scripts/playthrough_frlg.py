@@ -18807,20 +18807,33 @@ def the_cerulean_cave(g, tour, item=None, mark=None):
     return g.st()
 
 
-def national_dex_ball_sales(g, target=218, reserve=500):
-    """Fund the catch tour from actual surplus items, keeping healing supplies."""
-    cost = max(0, target - g.bag_count("POKE_BALL")) * item_price("POKE_BALL")
+def supply_sales(g, supply, target, reserve, surplus):
+    """Plan only affordable, actually owned surplus sales before opening a mart."""
+    cost = max(0, target - g.bag_count(supply)) * item_price(supply)
     shortfall = max(0, cost + reserve - g.st()["money"])
     sales = {}
-    for name, keep in (("X_ATTACK", 8), ("X_DEFEND", 4),
-                       ("GUARD_SPEC", 2), ("HYPER_POTION", 8)):
+    for name, keep in surplus:
         price = item_price(name) // 2
         qty = min(max(0, g.bag_count(name) - keep), (shortfall + price - 1) // price)
         if qty:
             sales[name] = qty
             shortfall = max(0, shortfall - qty * price)
-    require(shortfall == 0, f"catch tour still needs ¥{shortfall} after surplus sales")
+    require(shortfall == 0, f"{supply} supply plan still needs ¥{shortfall} after surplus sales")
     return sales
+
+
+def national_dex_ball_sales(g, target=218, reserve=500):
+    """Fund the catch tour from actual surplus items, keeping healing supplies."""
+    return supply_sales(g, "POKE_BALL", target, reserve,
+                        (("X_ATTACK", 8), ("X_DEFEND", 4),
+                         ("GUARD_SPEC", 2), ("HYPER_POTION", 8)))
+
+
+def ruby_repel_sales(g, target=18, reserve=500):
+    """Fund cave repels without assuming the pre-capture tour's old item stock."""
+    return supply_sales(g, "REPEL", target, reserve,
+                        (("X_ATTACK", 4), ("X_DEFEND", 2),
+                         ("GUARD_SPEC", 1), ("HYPER_POTION", 8)))
 
 
 def m33_national_dex(g, ev, resume=None):
@@ -19604,9 +19617,7 @@ def vermilion_sail(g, item=None, mark=None):
             raise Whiteout(g.last_whiteout)
         if st.get("mchoice"):
             break
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] in ("menu", "name", "evolution", "warp"):
             clear_prompts(g)
             continue
@@ -19641,9 +19652,7 @@ def vermilion_sail(g, item=None, mark=None):
             raise Whiteout(g.last_whiteout)
         if st["map"] == "OneIsland_Harbor":
             break
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] in ("menu", "name", "evolution", "warp"):
             clear_prompts(g)
             continue
@@ -20027,12 +20036,10 @@ def celio_ruby_scene(g, item=None, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if ("FLAG_SYS_SEVII_MAP_4567" in st["flags"]
                 and st["mode"] == "overworld" and not st.get("script")
-                and not st.get("locked")):
+                and not st.get("locked") and not st.get("locked_all")):
             break
         if st.get("dchoice_live") and not said_yes:
             # `MayIAskOneMoreFavor`'s own grid: YES is row 0
@@ -20057,7 +20064,7 @@ def celio_ruby_scene(g, item=None, mark=None):
     return " ".join(" ".join(texts).split())
 
 
-def m34_ruby(g, ev, resume=None):
+def m34_ruby(g, ev, resume=None, attempts=1):
     """Mt. Ember's RUBY and CELIO's RAINBOW PASS — the post-game's fourth leg.
 
     Run from **m33**'s own checkpoint (Pallet Town's lab, the National Dex
@@ -20065,7 +20072,9 @@ def m34_ruby(g, ev, resume=None):
     its stations: the harbour (the Kanto road, the pier's Tri Pass menu, One
     Island's street and CELIO's ask), Kindle Road, Mt. Ember's rocks (the
     password row and the two grunts), the RubyPath (down for the gem and
-    back up), and the road home to CELIO's own hand-over."""
+    back up), and the road home to CELIO's own hand-over. Each section stops
+    on its first whiteout by default, preserving the failure for investigation."""
+    require(attempts >= 1, "Ruby traversal needs at least one attempt")
     item = road_item(g)
 
     def the_harbor():
@@ -20073,7 +20082,7 @@ def m34_ruby(g, ev, resume=None):
         whatever map the party wakes on, and takes its own baseline for the
         faint count (`mark` — a stale one would read the last faint as this
         pass's own)."""
-        for pass_ in range(1, 5):
+        for pass_ in range(1, attempts + 1):
             mark = g.whiteouts
             try:
                 st = g.st()
@@ -20096,16 +20105,13 @@ def m34_ruby(g, ev, resume=None):
                                    "VermilionCity_PokemonCenter_1F")
                     if g.st()["map"] == "VermilionCity_PokemonCenter_1F":
                         leave_center(g)
-                    # the harbour's own shelf, the last counter before the
-                    # islands: the RubyPath's floor is one long encounter
-                    # table and its GEODUDE/GRAVELER carry SELFDESTRUCT —
-                    # M1088's captures of this leg fainted three whole trips
-                    # in the cave, and the purse the cover is bought with is
-                    # the m27 farm's surplus X ATTACKs (sixteen of them, the
-                    # whole trip's own budget: the cave is ~900 steps and the
-                    # shelf's REPEL is 100)
-                    vermilion_mart(g, potions=0, balls=0, repels=18,
-                                   sell={"X_ATTACK": 16})
+                    # The capture tour has already spent part of the old
+                    # surplus. Budget the cave's cover from today's bag.
+                    sales = ruby_repel_sales(g)
+                    missing = max(0, 18 - g.bag_count("REPEL"))
+                    vermilion_mart(g, potions=0, balls=0, repels=missing, sell=sales)
+                    require(g.bag_count("REPEL") >= 18,
+                            "the RubyPath repel kit did not reach the bag")
                     vermilion_sail(g, item=item, mark=mark)
                 if g.st()["map"] == "OneIsland_Harbor":
                     # the harbour's own scene is behind the party (the var
@@ -20115,9 +20121,9 @@ def m34_ruby(g, ev, resume=None):
                 one_island_celio_ask(g, item=item, mark=mark)
                 break
             except Whiteout as e:
-                print(f"  [ruby] the harbour pass {pass_} fainted at {e} — "
-                      f"replanning", flush=True)
-                if pass_ == 4:
+                print(f"  [ruby] the harbour attempt {pass_}/{attempts} "
+                      f"fainted at {e}", flush=True)
+                if pass_ == attempts:
                     raise
         st = g.st()
         require(st["map"] == "OneIsland_PokemonCenter_1F",
@@ -20145,7 +20151,7 @@ def m34_ruby(g, ev, resume=None):
         # a heal at the island's own counter first: it re-arms the whiteout
         # point to this Center, which is the only one near the road
         nurse_heal(g, "OneIsland_PokemonCenter_1F", stand=(5, 4))
-        for pass_ in range(1, 4):
+        for pass_ in range(1, attempts + 1):
             mark = g.whiteouts
             try:
                 enter_warp(g, (9, 9), "down", expect_map="OneIsland",
@@ -20153,9 +20159,9 @@ def m34_ruby(g, ev, resume=None):
                 kindle_road_to_ember(g, item=item, mark=mark)
                 break
             except Whiteout as e:
-                print(f"  [ruby] the road pass {pass_} fainted at {e} — "
-                      f"replanning", flush=True)
-                if pass_ == 3:
+                print(f"  [ruby] the road attempt {pass_}/{attempts} "
+                      f"fainted at {e}", flush=True)
+                if pass_ == attempts:
                     raise
         at_boundary(g, "m34b_kindle")
 
@@ -20170,7 +20176,7 @@ def m34_ruby(g, ev, resume=None):
         takes the nurse's heal there and walks the road and the cave again —
         the lanes it replays find the boulders back on their templates (a
         reload resets them) and push on."""
-        for pass_ in range(1, 4):
+        for pass_ in range(1, attempts + 1):
             mark = g.whiteouts
             try:
                 st = g.st()
@@ -20182,9 +20188,9 @@ def m34_ruby(g, ev, resume=None):
                 the_ruby_path(g, item=item, mark=mark)
                 break
             except Whiteout as e:
-                print(f"  [ruby] the cave pass {pass_} fainted at {e} — the "
-                      f"road again", flush=True)
-                if pass_ == 3:
+                print(f"  [ruby] the cave attempt {pass_}/{attempts} "
+                      f"fainted at {e}", flush=True)
+                if pass_ == attempts:
                     raise
         at_boundary(g, "m34d_ruby")
 
@@ -20193,7 +20199,7 @@ def m34_ruby(g, ev, resume=None):
         # of ladder: a faint here wakes the party at One Island's Center —
         # which is the leg's own destination — and the pass simply walks the
         # last stretch again.
-        for _ in range(4):
+        for attempt in range(attempts):
             mark = g.whiteouts
             try:
                 for _ in range(20):
@@ -20213,8 +20219,10 @@ def m34_ruby(g, ev, resume=None):
                 at_boundary(g, "m34e_celio")
                 return
             except Whiteout as e:
-                print(f"  [ruby] the way home fainted at {e} — the Center's "
-                      f"own tile again", flush=True)
+                print(f"  [ruby] the return attempt {attempt + 1}/{attempts} "
+                      f"fainted at {e}", flush=True)
+                if attempt + 1 == attempts:
+                    raise
         raise AssertionError(f"the way home never settled: {g.pos()}")
 
     parts = [
