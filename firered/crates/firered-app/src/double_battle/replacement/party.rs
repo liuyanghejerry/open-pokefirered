@@ -428,6 +428,14 @@ impl DoubleBattle {
         Some(serde_json::json!({
             "phase": format!("{:?}", menu.phase),
             "purpose": format!("{:?}", menu.purpose),
+            "cursor": self.cursor,
+            "rows": self.bench_order().into_iter().map(|index| {
+                let mon = self.slot_party_index.iter().position(|&i| i == index)
+                    .map(|slot| &self.player[slot].mon).unwrap_or(&self.player_party[index]);
+                serde_json::json!({"index": index, "sp": mon.species,
+                    "hp": mon.hp, "max": mon.max_hp, "is_egg": mon.is_egg,
+                    "eligible": self.player_bench_candidate(index)})
+            }).collect::<Vec<_>>(),
             "selected": menu.response.and_then(|r| match r {Response::Member(i)=>Some(i),Response::Cancel=>None}),
             "cancelled": matches!(menu.response, Some(Response::Cancel)),
             "action_cursor": self.required_action_cursor, "refusal": self.required_refusal,

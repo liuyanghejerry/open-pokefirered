@@ -2209,6 +2209,7 @@ class Game:
                 steps += 1
             direction = {(0, 1): "down", (0, -1): "up", (1, 0): "right", (-1, 0): "left"}[(dx, dy)]
             before = cur
+            field_interrupted = False
             for _ in range(steps):
                 if self.in_battle_chain():
                     break
@@ -2222,6 +2223,8 @@ class Game:
                 # refused tile still reports (the caller's `learned_blocks`).
                 for _ in range(40 if water else 3):
                     was = self.st()
+                    if was["mode"] == "dialog" or script_dialogue_active(was):
+                        break
                     self.d.press(direction)
                     self.step(1 if water else 18)
                     if self.in_battle_chain():
@@ -2237,6 +2240,12 @@ class Game:
                         # and hands the state back.
                         break
                 state = self.st()
+                if state["mode"] == "dialog" or script_dialogue_active(state):
+                    # A step can start REPEL's expiry (or another field box).
+                    # Let the outer loop finish that owner, then re-plan;
+                    # acknowledging it is not a failed Surf confirmation.
+                    field_interrupted = True
+                    break
                 behavior_rows = grid.get("behaviors")
                 enters_arrow = (behavior_rows is not None and
                                 0 <= ny < grid["h"] and 0 <= nx < grid["w"] and
@@ -2281,6 +2290,8 @@ class Game:
                 # after reaching a goal, entering an arrow, or being displaced.
                 if enters_arrow or (state["x"], state["y"]) != (nx, ny) or (nx, ny) == (x, y):
                     break
+            if field_interrupted:
+                continue  # no refused collision was observed or learned
             after_state = self.st()
             if after_state["map"] == map_at_start:
                 after = (after_state["x"], after_state["y"])

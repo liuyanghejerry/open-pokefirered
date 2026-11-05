@@ -436,6 +436,41 @@ class DirectedNavigation(unittest.TestCase):
         self.assertEqual(prompts, [(2, 0)])
         self.assertIn(2, attempts, 'shore water graphics are crossed on foot')
 
+    def test_native_repel_expiry_at_shore_finishes_before_new_surf_interaction(self):
+        from types import SimpleNamespace
+        game = object.__new__(frlg.Game)
+        game.whiteouts = 0
+        grid = {'map': 'OneIsland_KindleRoad', 'w': 3, 'h': 1, 'grid': ['~..']}
+        pos, pending, riding, interactions = [2], [False], [False], []
+        def press(direction):
+            self.assertEqual(direction, 'left')
+            self.assertFalse(pending[0], 'field text still owns directional input')
+            if pos[0] == 2:
+                pos[0] = 1
+                pending[0] = True
+        def interact(budget=None):
+            if pending[0]:
+                interactions.append('repel')
+                pending[0] = False
+            else:
+                self.assertEqual(pos[0], 1)
+                interactions.append('surf')
+                riding[0] = True
+                pos[0] = 0
+        game.st = lambda: {'map': grid['map'], 'x': pos[0], 'y': 0,
+                           'mode': 'overworld', 'surfing': riding[0],
+                           'script': 'EventScript_RepelWoreOff' if pending[0] else None,
+                           'native_field_message': {'script_owner': pending[0]}}
+        game.grid = lambda: grid
+        game.step = lambda frames: None
+        game.face = lambda direction: None
+        game.interact = interact
+        game.d = SimpleNamespace(npcs=lambda: [], press=press)
+        result = game.nav_to(0, 0, water=True)
+        self.assertEqual(interactions, ['repel', 'surf'])
+        self.assertTrue(result['surfing'])
+        self.assertEqual(result['x'], 0)
+
     def test_edge_layer_shape_must_match_the_grid(self):
         game=object.__new__(frlg.Game)
         with self.assertRaisesRegex(AssertionError,'directional edge layer'):
@@ -577,6 +612,74 @@ class SafariGiftCompletion(unittest.TestCase):
 
 
 class DoubleRoadInputs(unittest.TestCase):
+    def party(self):
+        from types import SimpleNamespace
+        actions = []
+        game = SimpleNamespace(tap=lambda key: actions.append(key),
+                               step=lambda frames: actions.append(('wait', frames)))
+        # Physical row 0 can be back on the bench after a real switch. The
+        # field's stale HP and the menu's display row are not its identity.
+        menu = {'phase': 'Picking', 'purpose': 'Replacement', 'cursor': 0,
+                'action_cursor': None, 'refusal': False, 'rows': [
+                    {'index': 2, 'hp': 200, 'eligible': False},
+                    {'index': 1, 'hp': 0, 'eligible': False},
+                    {'index': 0, 'hp': 90, 'eligible': True},
+                    {'index': 3, 'hp': 20, 'eligible': True},
+                    {'index': 4, 'hp': 100, 'eligible': False},
+                ]}
+        state = {'dbattle': {'phase': 'party', 'party_menu': menu}}
+        return game, state, menu, actions
+
+    def test_required_double_replacement_selects_live_bench_then_send_out(self):
+        from playthrough_frlg import road_double_input
+        game, state, menu, actions = self.party()
+        for cursor in (0, 1, 2):
+            menu['cursor'] = cursor
+            road_double_input(game, state)
+        menu['action_cursor'] = 0
+        road_double_input(game, state)
+        self.assertEqual(actions, ['down', 'down', 'a', 'a'])
+
+    def test_required_double_replacement_leaves_wrong_member_actions(self):
+        from playthrough_frlg import road_double_input
+        game, state, menu, actions = self.party()
+        menu['action_cursor'] = 0
+        road_double_input(game, state)
+        menu.update(cursor=2, action_cursor=1)
+        road_double_input(game, state)
+        self.assertEqual(actions, ['b', 'up'])
+
+    def test_double_replacement_waits_for_load_reshow_and_refusal_printer(self):
+        from playthrough_frlg import road_double_input
+        game, state, menu, actions = self.party()
+        for phase in ('PartyIn', 'PartyOut', 'Reshow', 'BattleIn'):
+            menu['phase'] = phase
+            road_double_input(game, state)
+        menu.update(phase='Picking', refusal=True,
+                    backgrounds={'menus': {'printer': {'waiting_new_ab': False}}})
+        road_double_input(game, state)
+        menu['backgrounds']['menus']['printer']['waiting_new_ab'] = True
+        road_double_input(game, state)
+        self.assertEqual(actions, [('wait', 4)] * 5 + ['a'])
+
+    def test_double_party_summary_and_voluntary_switch_can_be_cancelled(self):
+        from playthrough_frlg import road_double_input
+        game, state, menu, actions = self.party()
+        state['dbattle']['phase'] = 'summary'
+        road_double_input(game, state)
+        state['dbattle']['phase'] = 'party'
+        menu['purpose'] = 'Switch { slot: 0, block: None, already_selected: None }'
+        road_double_input(game, state)
+        self.assertEqual(actions, ['b', 'b'])
+
+    def test_double_party_missing_observation_stops_instead_of_hammering_b(self):
+        from playthrough_frlg import road_double_input
+        game, state, _, actions = self.party()
+        del state['dbattle']['party_menu']
+        with self.assertRaisesRegex(AssertionError, 'double party menu observations missing'):
+            road_double_input(game, state)
+        self.assertEqual(actions, [])
+
     def test_depleted_first_move_reads_live_battler_and_walks_move_grid(self):
         from playthrough_frlg import road_double_input
         keys = []

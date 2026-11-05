@@ -4840,7 +4840,36 @@ def road_double_input(g, state, style=None):
     """
     b = state.get("dbattle") or {}
     phase = b.get("phase")
-    if phase in ("bag", "party", "item_target"):
+    menu = b.get("party_menu")
+    if menu:
+        if phase == "summary":
+            g.tap("b")
+        elif menu["phase"] != "Picking" or phase != "party":
+            g.step(4)
+        elif menu["purpose"] != "Replacement":
+            g.tap("b")  # an abandoned voluntary switch can still be cancelled
+        elif menu.get("refusal"):
+            printer = ((menu.get("backgrounds") or {}).get("menus") or {}).get("printer") or {}
+            if printer.get("waiting_new_ab"):
+                g.tap("a")
+            else:
+                g.step(4)
+        else:
+            # These rows already follow the native double-party permutation,
+            # with live active HP and native bench eligibility, not field rows.
+            rows = menu["rows"]
+            choices = [i for i, row in enumerate(rows) if row["eligible"]]
+            require(choices, "double replacement has no eligible bench member")
+            target = max(choices, key=lambda i: (rows[i]["hp"], -i))
+            cursor = menu["cursor"]
+            action = menu.get("action_cursor")
+            if action is not None:
+                g.tap("b" if cursor != target else "up" if action else "a")
+            else:
+                g.tap("a" if cursor == target else "down")
+        return
+    require(phase != "party", "double party menu observations missing")
+    if phase in ("bag", "item_target"):
         g.tap("b")
         return
     if phase not in ("choose0", "choose1") or b.get("selection_page"):
@@ -5106,8 +5135,9 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                     # that played them must say so
                     g.battles += 1
                 return s
+    st = g.st()
     raise AssertionError(
-        f"the road battle did not finish: {json.dumps(g.st().get('battle'))}")
+        f"the road battle did not finish: {json.dumps(st.get('dbattle') or st.get('battle'))}")
 
 
 def cure_poison(g):
@@ -16617,8 +16647,8 @@ def league_heal_lead(g, floor=0.8):
     return g.st()
 
 
-def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
-    """The room's own prelude: the X items the bag carried in, one stage each.
+def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7, item=M29_ITEM):
+    """Shared X-item preparation, with the league's plan and medicine as defaults.
 
     Every use spends the turn — the leader strikes free — so the lead is topped
     up whenever the bar drops under `floor`, and **DEFENSE goes up before
@@ -16654,12 +16684,12 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
                 break
             if b.get("hp", 0) * 100 >= b.get("max", 1) * floor * 100:
                 break
-            if g.bag_count(M29_ITEM) == 0:
+            if not item or g.bag_count(item) == 0:
                 break
-            g.use_item_in_battle(M29_ITEM)
+            g.use_item_in_battle(item)
         b = g.battle_state()
         if b.get("phase") != "menu" or b.get("hp", 0) <= 0:
-            print(f"  [league] the lead went down under the {name} prelude — "
+            print(f"  [boost] the lead went down under the {name} prelude — "
                   f"the fight's own loop takes it", flush=True)
             return g.st()
         n0 = g.bag_count(name)
@@ -16696,7 +16726,7 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
             g.d.press("up" if (cur & 2) else "left")
             g.step(4)
     st = g.st()
-    print(f"  [league] the prelude: party "
+    print(f"  [boost] the prelude: party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, bag "
           f"{[r for r in st['bag'] if r.split('x')[0] in ('HYPER_POTION', 'REVIVE', 'X_ATTACK', 'X_DEFEND')]}",
           flush=True)

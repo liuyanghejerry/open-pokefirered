@@ -718,6 +718,7 @@ impl FireRedGame {
                 "target_cursor": d.target_cursor,
                 "action_list": d.action_list,
                 "selection_page": d.debug_selection_page(),
+                "party_menu": d.required_party_debug(),
                 "players": d.player.iter().map(|p| json!({
                     "sp": p.mon.species, "hp": p.mon.hp, "max": p.mon.max_hp,
                     "moves": p.mon.moves.iter().map(|(n, _)| n).collect::<Vec<_>>(),
