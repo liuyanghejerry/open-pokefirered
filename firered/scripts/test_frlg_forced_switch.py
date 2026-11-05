@@ -1,6 +1,8 @@
 """Actual required-party input ownership must precede optional-screen cancel."""
 import unittest
+from types import SimpleNamespace
 import playthrough_frlg as driver
+from frlg import Game
 
 
 class Course:
@@ -69,6 +71,36 @@ class Course:
 
 
 class RequiredParty(unittest.TestCase):
+    def test_optional_switch_uses_current_party_hp_after_an_earlier_revive(self):
+        battle = {'phase': 'menu', 'party': [{'hp': 10}, {'hp': 101}], 'switch_cursor': 1}
+        def field():
+            self.fail('field party is frozen and may still show the revived member as fainted')
+        g = SimpleNamespace(st=field, battle_state=lambda: battle,
+                            battle_action=lambda action: battle.update(phase='switch'),
+                            tap=lambda key: battle.update(phase='menu'))
+        self.assertEqual(Game.switch_in(g, 1), 1)
+
+    def test_road_selects_fight_after_shift_returns_with_bag_highlighted(self):
+        battle = {'phase': 'bag', 'cursor': 1, 'party': [{'sp': 'CHARIZARD', 'hp': 183, 'max': 208}]}
+        state = {'mode': 'battle', 'battle': battle, 'party': [{'sp': 'CHARIZARD', 'max': 205}]}
+        actions = []
+        def tap(key):
+            actions.append(key)
+            if battle['phase'] == 'bag':
+                self.assertEqual(key, 'b', 'a closed medicine task leaves an optional bag page')
+                battle['phase'] = 'menu'
+            else:
+                self.assertEqual((key, battle['cursor']), ('a', 0))
+                state['mode'] = 'overworld'
+        def menu_to(cursor):
+            actions.append(('menu', cursor))
+            battle['cursor'] = cursor
+        g = SimpleNamespace(whiteouts=0, battles=0, st=lambda: state,
+                            steer_level_up_learning=lambda s: False, tap=tap,
+                            battle_menu_to=menu_to, wait=lambda *a, **kw: None)
+        driver.road_battle(g, max_iters=4)
+        self.assertEqual(actions, ['b', ('menu', 0), 'a'])
+
     def test_wrong_members_action_menu_is_closed_before_party_navigation(self):
         g = Course()
         g.battle['switch_cursor'] = 0
@@ -149,20 +181,80 @@ class RequiredParty(unittest.TestCase):
         party = [{'sp': 'CHARIZARD', 'hp': 195, 'max': 221},
                  {'sp': 'GLOOM', 'hp': 59, 'max': 59},
                  {'sp': 'RATICATE', 'hp': 64, 'max': 64}]
+        for i, mon in enumerate(party):
+            mon['identity'] = [0, i, mon['sp']]
         roster = driver.BattleRoster(party)
         g = Course()
+        g.battle['party'] = [dict(mon) for mon in party]
+        g.battle['party'][0]['hp'] = 0
         roster.observe(g.battle)
         self.assertEqual(roster.hp[0], 0, 'read the native fallen row before selecting backup')
-        roster.expect_switch(2)
         roster.observe({'hp': 64, 'max': 64, 'party': [party[2], party[1],
-                        {'sp': 'CHARIZARD', 'hp': 0, 'max': 221}]})
+                        {**party[0], 'hp': 0}]})
         self.assertEqual(roster.active(), 2)
-        self.assertEqual(roster.first_fainted(), 0, 'REVIVE must target the actual fallen lead')
+        self.assertEqual(roster.slot_of(0), 2, 'REVIVE must target the actual fallen lead')
+        self.assertEqual(roster.hp[0], 0)
 
     def test_legacy_zero_bar_does_not_override_a_live_party_row(self):
-        roster = driver.BattleRoster([{'sp': 'VENOMOTH', 'hp': 50, 'max': 100}])
-        roster.observe({'hp': 0, 'max': 100, 'party': [{'sp': 'VENOMOTH', 'hp': 50, 'max': 100}]})
+        row = {'identity': [0, 10, 'VENOMOTH'], 'sp': 'VENOMOTH', 'hp': 50, 'max': 100}
+        roster = driver.BattleRoster([row])
+        roster.observe({'hp': 0, 'max': 100, 'party': [row]})
         self.assertEqual(roster.hp, [50])
+
+    def test_equal_names_and_max_hp_do_not_hide_a_swap_or_level_up(self):
+        a = {'identity': [0, 11, 'DITTO'], 'sp': 'SAME', 'hp': 50, 'max': 100}
+        b = {**a, 'identity': [0, 12, 'DITTO']}
+        roster = driver.BattleRoster([a, b])
+        roster.observe({'party': [b, {**a, 'hp': 0}]})
+        self.assertEqual((roster.active(), roster.slot_of(0), roster.hp[0]), (1, 1, 0))
+        roster.observe({'party': [{**b, 'max': 102, 'hp': 52}, {**a, 'hp': 50}]})
+        self.assertEqual(roster.order, [1, 0])
+        self.assertEqual(roster.hp, [50, 52], 'read the actual revived HP without predicting it')
+        self.assertEqual(roster.max, [100, 102])
+
+    def test_ambiguous_fixture_identity_is_not_guessed_from_hp(self):
+        mon = {'identity': [0, 0, 'DITTO'], 'hp': 50, 'max': 100}
+        with self.assertRaisesRegex(AssertionError, 'ambiguous party identities'):
+            driver.BattleRoster([mon, mon])
+
+    def test_second_fainted_member_can_be_the_explicit_revive_target(self):
+        party = [
+            {'identity': [0, 1, 'CHARIZARD'], 'sp': 'NICK', 'hp': 200, 'max': 200},
+            {'identity': [0, 2, 'ODDISH'], 'sp': 'NICK', 'hp': 50, 'max': 50},
+            {'identity': [0, 3, 'PIDGEY'], 'sp': 'NICK', 'hp': 50, 'max': 50},
+        ]
+        state = {'mode': 'battle', 'party': party,
+                 'battle': {'phase': 'menu', 'hp': 50, 'max': 50,
+                            'party': [party[2], {**party[1], 'hp': 0}, {**party[0], 'hp': 0}]}}
+        uses = []
+        def revive(item, slot=None):
+            uses.append((item, slot))
+            state['mode'] = 'overworld'
+            return 'NICK\'s HP was restored by 100 point(s).'
+        g = SimpleNamespace(whiteouts=0, battles=0, st=lambda: state,
+                            steer_level_up_learning=lambda s: False,
+                            bag_count=lambda name: int(name == 'REVIVE'),
+                            revive_in_battle=revive, wait=lambda *a, **kw: None)
+        driver.road_battle(g, revive=True, max_iters=3)
+        self.assertEqual(uses, [('REVIVE', 2)])
+
+    def test_cure_reads_live_battle_status_despite_healthy_field_copy(self):
+        for status, confusion in [('Poison', 0), ('None', 3)]:
+            with self.subTest(status=status, confusion=confusion):
+                state = {'mode': 'battle', 'party': [{'sp': 'CHARIZARD', 'status': 'None'}],
+                         'battle': {'phase': 'menu', 'hp': 100, 'max': 200,
+                                    'party': [{'sp': 'NICK', 'hp': 100, 'max': 200,
+                                               'status': status, 'confusion': confusion}]}}
+                uses = []
+                def use(item):
+                    uses.append(item)
+                    state['mode'] = 'overworld'
+                g = SimpleNamespace(whiteouts=0, battles=0, st=lambda: state,
+                                    steer_level_up_learning=lambda s: False,
+                                    bag_count=lambda name: int(name == 'FULL_HEAL'),
+                                    use_item_in_battle=use, wait=lambda *a, **kw: None)
+                driver.road_battle(g, cure_status=True, max_iters=3)
+                self.assertEqual(uses, ['FULL_HEAL'])
 
     def test_road_driver_selects_live_battle_row_despite_stale_field_hp(self):
         g = Course()

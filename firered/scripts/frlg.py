@@ -388,8 +388,13 @@ class Game:
         # Whiteouts this session, read from the game's own counter (M589):
         # the one signal that says "that jump was a fainted party".
         self.whiteouts = 0
+        self._whiteout_base = 0
         self.last_whiteout = None
         self.traced = trace.open("w") if trace else None
+        self._trace_commands()
+        self._grids = {}
+
+    def _trace_commands(self):
         if self.traced is not None:
             raw = self.d.cmd
             # Polling reads are the bulk of a long session's traffic (a grind
@@ -406,7 +411,6 @@ class Game:
                     self.traced.flush()
                 return r
             self.d.cmd = traced_cmd
-        self._grids = {}
 
     def _reap_failed_start(self):
         """Tear one un-answered start down and hand back what its stderr said
@@ -439,7 +443,10 @@ class Game:
 
     def _sync_whiteout(self, s):
         count = s.get("whiteouts")
-        if isinstance(count, int) and count > self.whiteouts:
+        if not isinstance(count, int):
+            return
+        count += getattr(self, "_whiteout_base", 0)
+        if count > self.whiteouts:
             self.whiteouts = count
             self.last_whiteout = (s["map"], s["x"], s["y"])
 
@@ -737,7 +744,7 @@ class Game:
         *every* row fails. The `slot` argument is the row the caller wants
         **first**; the return value is the row that actually went in."""
         require(slot > 0, "slot 0 is already in battle")
-        party = self.st()["party"]
+        party = self.battle_state().get("party") or []
         require(slot < len(party) and party[slot]["hp"] > 0,
                 f"slot {slot} has no energy left to battle")
         self.battle_action("POKEMON")
@@ -1045,6 +1052,7 @@ class Game:
         Slots address the battle party's current order. Wait for the owned
         HP animation and read its real result before acknowledging the page;
         a completed use spends the turn and may be followed by enemy damage.
+        Returns recovered HP, or zero for a successful status-only medicine.
         """
         b0 = self.battle_state()
         require(b0, f"no battle to use {item} in")
@@ -1059,6 +1067,7 @@ class Game:
         # refused and took the fight down with it).
         msg0 = " ".join((b0.get("msg") or "").split())
         heal = 0
+        used = False
         self.battle_action("BAG")
         self.bag_use(item)
         for _ in range(tries):
@@ -1080,13 +1089,16 @@ class Game:
             # the line wraps in the port's own text ("…was restored\nby 20
             # point(s)"), so match on the flattened string
             flat = " ".join(msg.split())
+            if target and target.get("used"):
+                used = True
+                self.last_battle_item_message = flat
             if "restored by" in flat:
                 tail = flat.split("restored by", 1)[1].split()
                 heal = max(heal, int(tail[0]) if tail and tail[0].isdigit() else 1)
                 self.last_battle_item_message = flat
             if (target or b.get("bag")) and "won't have any" in msg and flat != msg0:
                 raise AssertionError(f"{item} refused: {msg}")
-            if heal == 0 and self.bag_count(item) < n0:
+            if not used and self.bag_count(item) < n0:
                 # spent, effect in flight: let the crawl land under its own
                 # clock (a press now would swallow the line — see the
                 # docstring)
@@ -1112,7 +1124,7 @@ class Game:
             self.d.press("up" if (cur & 2) else "left")
             self.step(4)
         require(self.bag_count(item) < n0, f"{item} was not consumed")
-        require(heal > 0,
+        require(used,
                 f"{item} gained nothing: {(self.battle_state() or b0).get('msg')}")
         return heal
 
@@ -2321,6 +2333,33 @@ class Game:
     # ── persistence ─────────────────────────────────────────────────
     def save(self):
         self.cmd(cmd="save")
+
+    def continue_after_reset(self):
+        """Cold-load the existing forced SAVE in a fresh owned headless process.
+
+        The debug server owns Game, not the Root/Title UI. Never save the old
+        post-credits RAM here. Title's actual Continue is verified separately.
+        """
+        require(self.proc is not None, "cannot restart an attached game process")
+        require(self.st()["mode"] == "soft_reset", "credits have not requested reset")
+        require(self.save_path is not None and self.save_path.is_file(), "forced SAVE is missing")
+        path, persistent = self.save_path, self.persistent
+        frame0, battles, whiteouts, last_whiteout = (
+            self.frame0, self.battles, self.whiteouts, self.last_whiteout)
+        trace_path = Path(self.traced.name) if self.traced is not None else None
+        old_dirs = getattr(self, "previous_run_dirs", []) + [self.run_dir]
+        self.close()
+        fresh = Game(save_path=path)
+        self.__dict__.update(fresh.__dict__)
+        self.persistent = persistent
+        self.frame0, self.battles = frame0, battles
+        self._whiteout_base = self.whiteouts = whiteouts
+        self.last_whiteout = last_whiteout
+        self.previous_run_dirs = old_dirs
+        if trace_path is not None:
+            self.traced = trace_path.open("a")
+            self._trace_commands()
+        return self.st()
 
     def close(self):
         try:
