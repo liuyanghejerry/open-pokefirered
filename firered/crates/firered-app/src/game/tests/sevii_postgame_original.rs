@@ -1,4 +1,56 @@
 const SEVII_NUGGET_FLAG: &str = "FLAG_GOT_NUGGET_FROM_DUNSPARCE_TUNNEL";
+
+#[test]
+fn sevii_postgame_original_oak_requires_sixty_kanto_and_one_island_after_game_clear() {
+    // Original ProfOak / TryStartNationalDexScene: Game Clear, at least 60
+    // caught Kanto species (VAR_0x8009), and the One Island map flag.
+    // Counts here are declared fixtures, not normal-play checkpoint evidence.
+    let dex = firered_data::Pokedex::load();
+    let kanto: Vec<_> = dex.species_names().into_iter()
+        .filter(|name| dex.national_no(name).is_some_and(|no| (1..=151).contains(&no)))
+        .collect();
+    for (count, visited, cleared) in [(59, true, true), (60, false, true),
+                                    (60, true, false), (60, true, true)] {
+        let mut g = game_on("PalletTown_ProfessorOaksLab", 6, 4);
+        g.text_speed = 2;
+        g.set_flag("FLAG_SYS_POKEDEX_GET");
+        g.vars.set("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB", 6);
+        if visited { g.set_flag("FLAG_WORLD_MAP_ONE_ISLAND"); }
+        if cleared { g.set_flag("FLAG_SYS_GAME_CLEAR"); }
+        g.dex_caught = kanto[..count].to_vec();
+        // A 60th species from outside Kanto must not satisfy Oak's count.
+        if count == 59 { g.dex_caught.push("CHIKORITA".into()); }
+        g.dex_seen = g.dex_caught.clone();
+        g.actor.set_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
+        assert!(g.script_run.is_some());
+        let text = field082_finish(&mut g, "Oak National Dex gate and complete scene").join(" ");
+        let upgraded = count == 60 && visited && cleared;
+        assert_eq!(g.national_dex_enabled(), upgraded,
+                   "caught={count}, One Island={visited}, cleared={cleared}: {text}");
+        assert_eq!(g.has_flag("FLAG_SYS_NATIONAL_DEX"), upgraded);
+        assert_eq!(g.vars.get("VAR_NATIONAL_DEX"), if upgraded { 0x6258 } else { 0 });
+        assert_eq!(g.national_dex_magic, if upgraded { 0xB9 } else { 0 });
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB"),
+                   if upgraded { 8 } else { 6 });
+        assert!(!g.story_flags.iter().any(|flag| flag == "national_dex_ready"));
+        if upgraded {
+            assert!(text.contains("upgraded"), "{text}");
+            let mut loaded = FireRedGame::new("PalletTown").unwrap();
+            loaded.load_save(&g.to_save());
+            assert!(loaded.national_dex_enabled());
+            loaded.enter_map("PalletTown", 16, 14);
+            loaded.enter_map("PalletTown_ProfessorOaksLab", 6, 4);
+            assert_eq!(loaded.vars.get("VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB"), 9);
+            loaded.actor.set_facing(Direction::Up);
+            field082_tap(&mut loaded, GbButton::A);
+            let again = field082_finish(&mut loaded, "Oak rating after cold load and re-entry").join(" ");
+            assert!(!again.contains("upgraded"), "upgrade must not replay: {again}");
+            assert!(loaded.national_dex_enabled());
+        }
+    }
+}
+
 fn sevii_prospector_fixture(dex:bool,count:u16)->FireRedGame {
     let mut g=game_on("ThreeIsland_DunsparceTunnel",5,3);g.text_speed=2;
     if dex {g.vars.set("VAR_NATIONAL_DEX",0x6258);g.set_flag("FLAG_SYS_NATIONAL_DEX");g.national_dex_magic=0xB9;}

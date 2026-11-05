@@ -307,6 +307,17 @@ def component_size(rows, start, passable=NAV_PASSABLE):
 
 def required_party_input(g, battle, memo):
     """Answer the real faint replacement chooser; B cannot cancel this owner."""
+    replacement = battle.get("replacement") or {}
+    decision = replacement.get("decision") or {}
+    if (replacement.get("player") and replacement.get("reason") == "UseNext"
+            and replacement.get("phase") == "Decision"):
+        # Wild battles ask whether to use the next mon before opening Party.
+        # Its native chooser owns A after the caption has finished printing.
+        if decision.get("phase") == "Input":
+            g.tap("up" if decision.get("cursor") else "a", gap=1)
+        else:
+            g.step(4)
+        return True, None
     rows = battle.get("party") or []
     history = (battle.get("substitute_state") or {}).get("history") or {}
     required = history.get("required_switch")
@@ -629,10 +640,14 @@ class Game:
         column, bit 1 the row — and UP/LEFT are refused where their bit is
         already clear, so each axis is stepped only where it has to change
         (`HandleInputChooseAction`, battle_controller_player.c:246-285)."""
+        replacement_memo = {}
         for _ in range(tries):
             b = self.battle_state()
             if not b:
                 raise AssertionError("no battle to walk the action menu in")
+            handled, _ = required_party_input(self, b, replacement_memo)
+            if handled:
+                continue
             if b.get("phase") != "menu":
                 if b.get("phase") == "bag":
                     # The bag is a page of its own and A drives *it* (it would
@@ -1035,6 +1050,7 @@ class Game:
         Only a foe that shrugs a ball off gets softened (`weaken`), and only
         while it is still above a third of its bar."""
         caught0 = self.st()["dex"][1]
+        replacement_memo = {}
         for throw in range(balls):
             if self.bag_count(ball) == 0:
                 # The pocket is dry: "the balls ran out" is this call's own
@@ -1073,6 +1089,9 @@ class Game:
             for _ in range(tries):
                 st = self.st()
                 b = st.get("battle") or {}
+                handled, _ = required_party_input(self, b, replacement_memo)
+                if handled:
+                    continue
                 if st["dex"][1] > caught0:
                     # A wild catch ends the battle — but the catch's own
                     # screens are *inside* it: `trysetcaughtmondexflags` writes

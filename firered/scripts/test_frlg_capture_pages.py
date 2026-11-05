@@ -77,6 +77,26 @@ class CapturePages(unittest.TestCase):
         game.bag_use.assert_called_once_with("POKE_BALL")
         game.tap.assert_not_called()
 
+    def test_fainted_catch_answers_native_use_next_before_retrying(self):
+        game = self.game()
+        def prompt(cursor):
+            return {"dex": [10, 8], "battle": {
+                "phase": "resolving", "hp": 0,
+                "printer": {"waiting_new_ab": False, "input_ready": False},
+                "replacement": {"player": True, "reason": "UseNext", "phase": "Decision",
+                                "decision": {"phase": "Input", "cursor": cursor}},
+            }}
+        game.st = Mock(side_effect=[{"dex": [10, 8]}, prompt(1), prompt(0),
+                                  {"dex": [10, 8], "battle": {"phase": "menu"}},
+                                  {"dex": [10, 8]}])
+        game.bag_count = Mock(return_value=1)
+        game.battle_state = Mock(return_value={"phase": "menu"})
+        game.battle_action, game.bag_use = Mock(), Mock()
+        self.assertEqual(game.catch_mon(tries=3, balls=1, weaken=False), "broke")
+        self.assertEqual(game.tap.call_args_list,
+                         [unittest.mock.call("up", gap=1), unittest.mock.call("a", gap=1)])
+        game.bag_use.assert_called_once_with("POKE_BALL")
+
 
 if __name__ == "__main__":
     unittest.main()
