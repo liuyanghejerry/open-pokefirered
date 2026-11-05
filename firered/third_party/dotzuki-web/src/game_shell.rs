@@ -27,7 +27,9 @@ use pixels::{PixelsBuilder, SurfaceTexture};
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::PhysicalKey;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::keyboard::KeyCode;
 use winit::window::Window;
 
 use dotzuki_renderer::input::{BufferedInput, InputState};
@@ -305,6 +307,9 @@ pub async fn run_game<G: GameLoop + 'static>(
             } => {
                 if let PhysicalKey::Code(keycode) = key_event.physical_key {
                     let pressed = key_event.state == ElementState::Pressed;
+                    // Browsers keep the canvas after loop exit, appearing frozen.
+                    // Only native windows should use Escape as a quit shortcut.
+                    #[cfg(not(target_arch = "wasm32"))]
                     if pressed && keycode == KeyCode::Escape {
                         elwt.exit();
                         return;
