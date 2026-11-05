@@ -1063,8 +1063,10 @@ class Game:
         self.bag_use(item)
         for _ in range(tries):
             b = self.battle_state()
-            if not b or b.get("phase") == "menu":
-                break                     # the turn went through
+            if not b or b.get("phase") in ("menu", "switch"):
+                # The enemy's reply may faint the active member. The real
+                # replacement chooser owns input from this point onward.
+                break
             target = b.get("item_target")
             if target and not target.get("line") and target.get("hp") is None:
                 require(not target.get("move_choice"), "medicine unexpectedly opened move selection")
@@ -1100,7 +1102,8 @@ class Game:
         # exactly where BAG sits.
         for _ in range(12):
             b = self.battle_state()
-            if not b or (b.get("phase") == "menu" and not b.get("cursor")):
+            if (not b or b.get("phase") == "switch"
+                    or (b.get("phase") == "menu" and not b.get("cursor"))):
                 break
             if b.get("phase") != "menu":
                 self.tap("a")

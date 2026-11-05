@@ -4946,6 +4946,10 @@ def required_party_input(g, battle, memo):
     cursor = int(battle.get("switch_cursor") or 0)
     refused = memo.setdefault("refused", set())
     menu = battle.get("party_menu")
+    if menu and menu.get("phase") not in (None, "Picking"):
+        # Entry, accepted-member fade and battle reshow are not input pages.
+        g.step(4)
+        return True, None
     if menu and menu.get("refusal"):
         if memo.get("attempt") == cursor:
             refused.add(cursor)
@@ -4965,9 +4969,27 @@ def required_party_input(g, battle, memo):
     live = [i for i, row in enumerate(rows) if i > 0 and row.get("hp", 0) > 0 and i not in refused]
     require(live, "required replacement has no accepted live party row")
     target = max(live, key=lambda i: (rows[i]["hp"], -i))
+    if menu and menu.get("summary") is not None:
+        g.tap("b", gap=1)
+        return True, None
+    if menu and menu.get("action") is not None:
+        # A on a member opens SEND OUT / SUMMARY / CANCEL. Directions now
+        # move that submenu, not the party cursor; leave a wrong member first.
+        if cursor != target:
+            g.tap("b", gap=1)
+            return True, None
+        if menu["action"] != 0:
+            g.tap("up", gap=1)
+            return True, None
+        memo["attempt"] = target
+        g.tap("a", gap=1)
+        return True, target
     if cursor != target:
         g.d.press("down")
         g.step(4)
+        return True, None
+    if menu and "action" in menu:
+        g.tap("a", gap=1)  # open member actions; SEND OUT is a separate input
         return True, None
     memo["attempt"] = target
     g.tap("a", gap=1)
@@ -14924,7 +14946,7 @@ def seeker_heal_lead(g, floor=0.8, item=None):
             else:
                 return st
             continue
-        if lead["hp"] * 100 >= lead["max"] * floor:
+        if lead["hp"] >= lead["max"] * floor:
             return st
         bottle = item or road_item(g)
         if g.bag_count(bottle) == 0:
@@ -16782,7 +16804,7 @@ def league_heal_lead(g, floor=0.8):
             else:
                 return st
             continue
-        if lead["hp"] * 100 >= lead["max"] * floor or g.bag_count(M29_ITEM) == 0:
+        if lead["hp"] >= lead["max"] * floor or g.bag_count(M29_ITEM) == 0:
             return st
         g.field_use_item(M29_ITEM, slot=0)
     return g.st()
