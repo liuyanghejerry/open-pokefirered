@@ -71,6 +71,25 @@ class Course:
 
 
 class RequiredParty(unittest.TestCase):
+    def test_navigation_battle_cancels_optional_shift_instead_of_reselecting_active(self):
+        state = {'mode': 'battle', 'battle': {'phase': 'switch', 'hp': 186,
+                 'party': [{'sp': 'CHARIZARD', 'hp': 186, 'max': 210}],
+                 'party_menu': {'purpose': 'Shift', 'phase': 'Picking', 'refusal': True}}}
+        keys = []
+        def tap(key):
+            self.assertEqual(key, 'b', 'A repeatedly selects the already active member')
+            keys.append(key)
+            state['mode'] = 'overworld'
+        g = SimpleNamespace(st=lambda: state, steer_level_up_learning=lambda s: False,
+                            tap=tap, battles=0)
+        self.assertEqual(Game.battle_loop(g, max_iters=3)['mode'], 'overworld')
+        self.assertEqual((keys, g.battles), (['b'], 1))
+
+    def test_navigation_battle_answers_required_party_selection(self):
+        g = Course()
+        self.assertEqual(Game.battle_loop(g, max_iters=8)['mode'], 'overworld')
+        self.assertEqual(g.selected, 2)
+
     def test_optional_switch_uses_current_party_hp_after_an_earlier_revive(self):
         battle = {'phase': 'menu', 'party': [{'hp': 10}, {'hp': 101}], 'switch_cursor': 1}
         def field():
