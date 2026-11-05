@@ -242,7 +242,9 @@ def network_to_cerulean(g, checkpoint, texts, braille):
     """Return from the genuine final handover through the ferry and roads."""
     from playthrough_frlg import road_to_cerulean, cerulean_center
     require(g.st()["map"] == "OneIsland_PokemonCenter_1F", "start after CELIO")
-    require(saved_var(g, "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 6,
+    # The handover ends at 6; the original OnTransition advances to 7 after
+    # leaving and reentering the center. Both are completed Network saves.
+    require(saved_var(g, "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") in (6, 7),
             "the Network Machine scene must be complete")
     require("FLAG_HIDE_CERULEAN_CAVE_GUARD" in g.st()["flags"], "CELIO opened the cave")
     nurse_heal(g, "OneIsland_PokemonCenter_1F", stand=(5, 4))
