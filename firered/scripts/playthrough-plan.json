@@ -226,5 +226,29 @@
   {
     "from": "m36b_cave",
     "until": "m36_mewtwo"
+  },
+  {
+    "from": "m36_mewtwo",
+    "until": "m37a_cerulean"
+  },
+  {
+    "from": "m37a_cerulean",
+    "until": "m37b_funds"
+  },
+  {
+    "from": "m37b_funds",
+    "until": "m37c_kit"
+  },
+  {
+    "from": "m37c_kit",
+    "until": "m37d_plant"
+  },
+  {
+    "from": "m37d_plant",
+    "until": "m37e_caught"
+  },
+  {
+    "from": "m37e_caught",
+    "until": "m37_zapdos"
   }
 ]
