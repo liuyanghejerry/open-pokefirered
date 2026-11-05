@@ -220,30 +220,15 @@
     /// （`DoSeagallopFerryScene`）→ `sSeag` 的坞口。
     #[test]
     fn a_harbor_sailor_sails_to_the_port_you_pick() {
-        let mut g = game_on("FiveIsland_Harbor", 8, 6);
+        let mut g = game_on("FiveIsland_Harbor", 8, 5);
         // The Rainbow Pass path (`EventScript_SeviiDestinationsPage1`): the
         // menu the ROM's own `DrawSeagallopDestinationMenu` paints.
         g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
-        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-            label: "FiveIsland_Harbor_EventScript_Sailor".to_string(),
-            owner: None,
-            frames: vec![("FiveIsland_Harbor_EventScript_Sailor".to_string(), 0)],
-            last_trainer: None, text_pointer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        // "Where do you want to sail?" (a plain box: A closes it), then the
-        // list.
-        for _ in 0..60 {
-            if g.script_overlay_kind() == Some("seagallop") {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 1);
-            }
-        }
+        press(&mut g, GbButton::Down); // face the sailor at (8,6)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()), Some("FiveIsland_Harbor_EventScript_Sailor"));
+        field029_drive_until(&mut g, "Five Island sailor's destination list", |g|
+            g.script_overlay_kind() == Some("seagallop"));
         assert_eq!(g.script_overlay_kind(), Some("seagallop"), "the list is up");
         assert_eq!(g.vars.get("VAR_0x8004"), 5, "SEAGALLOP_FIVE_ISLAND");
         let rows = g.seagallop_rows_for_test(0);
@@ -258,18 +243,9 @@
             press(&mut g, GbButton::Down);
         }
         press(&mut g, GbButton::A);
-        for _ in 0..600 {
-            if g.map.name() == "ThreeIsland_Harbor" {
-                break;
-            }
-            // The departure line ("All aboard SEAGALLOP HI-SPEED 6!") is a
-            // plain box; the crossing itself takes the scene's own frames.
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 1);
-            }
-        }
+        field029_drive_until(&mut g, "Five to Three Island voyage and field return", |g|
+            g.map.name() == "ThreeIsland_Harbor" && g.script_run.is_none()
+                && !g.field_controls_locked() && g.warp_anim.is_none());
         assert_eq!(g.vars.get("VAR_0x8006"), 3, "the pick became THREE ISLAND");
         assert_eq!(g.map.name(), "ThreeIsland_Harbor", "the ship docked");
         assert_eq!(g.actor.tile(), (8, 5), "at `sSeag`'s own dock tile");
@@ -283,6 +259,9 @@
         // The names the executor handles inline (the rest must answer through
         // `value_special`).
         const INLINE: &[&str] = &[
+            // Dispatches to start_egg_hatch; the actual script/loader/return
+            // path is covered by egg_hatch_field_message_loader_commit_and_return_follow_the_actual_script.
+            "EggHatch",
             "DoSSAnneDepartureCutscene",
             "ShouldTryRematchBattle",
             "CloseLink",
@@ -463,18 +442,13 @@
     #[test]
     fn the_dex_count_and_goto_if_lt_route_the_aides_gift() {
         let drive = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-                label: "Route10_PokemonCenter_1F_EventScript_Aide".to_string(),
-                owner: None,
-                frames: vec![("Route10_PokemonCenter_1F_EventScript_Aide".to_string(), 0)],
-                last_trainer: None, text_pointer: None,
-                wait: ScriptWait::None,
-                delay: 0,
-            });
+            press(g, GbButton::Up); // aide at (12,5)
+            press(g, GbButton::A);
+            assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()), Some("Route10_PokemonCenter_1F_EventScript_Aide"));
         };
         // Nothing caught: `goto_if_lt VAR_0x8006, 20` takes the "not enough"
         // branch.
-        let mut g = game_on("Route10_PokemonCenter_1F", 5, 6);
+        let mut g = game_on("Route10_PokemonCenter_1F", 12, 6);
         drive(&mut g);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
@@ -488,34 +462,22 @@
         }
         let text = field082_registered_text(&g).unwrap_or_default();
         assert!(text.contains("Uh-oh"), "the shortfall line: {text}");
+        field082_finish(&mut g, "aide's insufficient-dex branch releases the field");
         assert_eq!(g.bag.count("EVERSTONE"), 0, "no gift yet");
         // 20 kinds caught: the branch falls through to the gift.
-        let mut g = game_on("Route10_PokemonCenter_1F", 5, 6);
+        let mut g = game_on("Route10_PokemonCenter_1F", 12, 6);
         for name in firered_data::Pokedex::load().species_names().iter().skip(1).take(20) {
             g.dex_catch(name);
         }
         drive(&mut g);
         until_choice(&mut g);
         press(&mut g, GbButton::A); // YES
-        for _ in 0..40 {
-            if g.bag.count("EVERSTONE") > 0 {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 2);
-            }
-        }
+        field082_finish(&mut g, "aide's original Everstone hand-over");
         assert_eq!(g.bag.count("EVERSTONE"), 1, "the gift lands in the bag");
-        // The script's own flag goes up right after the hand-over.
-        for _ in 0..600 {
-            if g.has_flag("FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE") {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
         assert!(g.has_flag("FLAG_GOT_EVERSTONE_FROM_OAKS_AIDE"));
+        drive(&mut g);
+        field082_finish(&mut g, "aide remembers giving the Everstone");
+        assert_eq!(g.bag.count("EVERSTONE"), 1, "the gift is not repeated");
     }
 
     /// M577：`givemon` 两档 + PC 箱子族 —— Eevee 球（屋顶）。队伍有空位时进
@@ -1000,58 +962,29 @@
     /// **反向**答复，以及 9990 上限的守卫分支。
     #[test]
     fn the_coin_commands_guard_and_change_the_purse() {
-        const FISHER: &str = "CeladonCity_GameCorner_EventScript_Fisher";
         let run = |g: &mut FireRedGame| {
-            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-                label: FISHER.to_string(),
-                owner: None,
-                frames: vec![(FISHER.to_string(), 0)],
-                last_trainer: None, text_pointer: None,
-                wait: ScriptWait::None,
-                delay: 0,
-            });
+            press(g, GbButton::Left); // fisher at (4,7)
+            press(g, GbButton::A);
+            assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()), Some("CeladonCity_GameCorner_EventScript_Fisher"));
         };
         // Walking up with 100 coins and a Coin Case: the man gives 10.
-        let mut g = game_on("CeladonCity_GameCorner", 5, 6);
+        let mut g = game_on("CeladonCity_GameCorner", 5, 7);
         g.set_flag("FLAG_GOT_COIN_CASE");
         g.coins = 100;
         run(&mut g);
-        for _ in 0..60 {
-            if g.coins > 100 {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 2);
-            }
-        }
+        field082_finish(&mut g, "fisher's ten-coin gift");
         assert_eq!(g.coins, 110, "`addcoins 10`");
         assert_eq!(g.vars.get("VAR_TEMP_1"), 100, "`checkcoins` read the purse");
-        for i in 0..40 {
-            if g.has_flag("FLAG_GOT_10_COINS_FROM_GAMBLER") {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
         assert!(g.has_flag("FLAG_GOT_10_COINS_FROM_GAMBLER"));
+        run(&mut g);
+        field082_finish(&mut g, "fisher remembers giving ten coins");
+        assert_eq!(g.coins, 110, "the gift is not repeated");
         // At 9990 coins the guard branch fires instead: nothing is added.
-        let mut g = game_on("CeladonCity_GameCorner", 5, 6);
+        let mut g = game_on("CeladonCity_GameCorner", 5, 7);
         g.set_flag("FLAG_GOT_COIN_CASE");
         g.coins = 9990;
         run(&mut g);
-        let mut seen = String::new();
-        for _ in 0..60 {
-            if let Some(d) = &g.dialogue {
-                if seen != d.text() {
-                    seen = d.text().to_string();
-                }
-            }
-            if seen.contains("don't need") {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        let seen = field082_finish(&mut g, "fisher's full-purse refusal").join(" ");
         assert!(
             seen.contains("don't need"),
             "the full-purse guard line: {seen}"
@@ -1214,27 +1147,13 @@
     /// MAP_LAVENDER_TOWN_VOLUNTEER_POKEMON_HOUSE, 4, 7`）。
     #[test]
     fn the_warp_command_moves_the_player_to_the_named_map() {
-        let mut g = game_on("PokemonTower_7F", 10, 8);
-        let fuji = g.npcs.iter().position(|n| n.active && n.script.contains("MrFuji")).unwrap();
-        g.select_object_event(fuji);
-        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-            label: "PokemonTower_7F_EventScript_MrFuji".to_string(),
-            owner: Some(fuji),
-            frames: vec![("PokemonTower_7F_EventScript_MrFuji".to_string(), 0)],
-            last_trainer: None, text_pointer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        for _ in 0..200 {
-            if g.map.name() == "LavenderTown_VolunteerPokemonHouse" {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
-            } else {
-                idle_frames(&mut g, 1);
-            }
-        }
+        let mut g = game_on("PokemonTower_7F", 11, 5);
+        press(&mut g, GbButton::Up); // Mr Fuji at (11,4)
+        press(&mut g, GbButton::A);
+        assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()), Some("PokemonTower_7F_EventScript_MrFuji"));
+        field029_drive_until(&mut g, "Mr Fuji's original warp home", |g|
+            g.map.name() == "LavenderTown_VolunteerPokemonHouse" && g.warp_anim.is_none());
+        field082_finish(&mut g, "Mr Fuji's destination field return");
         assert_eq!(
             g.map.name(),
             "LavenderTown_VolunteerPokemonHouse",
@@ -1334,50 +1253,27 @@
     /// SIX ISLAND、Six Island 出发的第 3 行是 SEVEN ISLAND（`sSeag` 的坞口）。
     #[test]
     fn the_sevii_ferries_reach_six_and_seven_island() {
-        let drive = |g: &mut FireRedGame, label: &str| {
-            g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-                label: label.to_string(),
-                owner: None,
-                frames: vec![(label.to_string(), 0)],
-                last_trainer: None, text_pointer: None,
-                wait: ScriptWait::None,
-                delay: 0,
-            });
-        };
-        let open_menu = |g: &mut FireRedGame| {
-            for _ in 0..60 {
-                if g.script_overlay_kind() == Some("seagallop") {
-                    return;
-                }
-                if g.dialogue.is_some() {
-                    press(g, GbButton::A);
-                } else {
-                    idle_frames(g, 1);
-                }
-            }
-            panic!("the destination list never opened");
-        };
-        let sail = |g: &mut FireRedGame, downs: usize| {
-            for _ in 0..downs {
-                press(g, GbButton::Down);
-            }
+        let drive = |g: &mut FireRedGame| {
+            assert_eq!(g.actor.tile(), (8, 5));
+            press(g, GbButton::Down); // the sailor is immediately south of the dock
             press(g, GbButton::A);
-            for _ in 0..600 {
-                if g.map.name().ends_with("_Harbor") && g.script_run.is_none() {
-                    return;
-                }
-                if g.dialogue.is_some() {
-                    press(g, GbButton::A);
-                } else {
-                    idle_frames(g, 1);
-                }
-            }
+            let label = format!("{}_EventScript_Sailor", g.map.name());
+            assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()), Some(label.as_str()));
+        };
+        let open_menu = |g: &mut FireRedGame, page: u16| {
+            field029_drive_until(g, "sailor's requested destination page", |g|
+                g.script_overlay_kind() == Some("seagallop") && g.vars.get("VAR_0x8005") == page);
+        };
+        let sail = |g: &mut FireRedGame, destination: &str| {
+            field029_drive_until(g, "voyage reaches the selected harbor and releases input", |g|
+                g.map.name() == destination && g.script_run.is_none()
+                    && !g.field_controls_locked() && g.warp_anim.is_none());
         };
         // Five Island -> Six Island.
-        let mut g = game_on("FiveIsland_Harbor", 8, 6);
+        let mut g = game_on("FiveIsland_Harbor", 8, 5);
         g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 5);
-        drive(&mut g, "FiveIsland_Harbor_EventScript_Sailor");
-        open_menu(&mut g);
+        drive(&mut g);
+        open_menu(&mut g, 0);
         assert_eq!(g.vars.get("VAR_0x8005"), 0, "page 1's own list first");
         // OTHER is the row before EXIT: its `SEAGALLOP_MORE` opens page 2.
         let rows = g.seagallop_rows_for_test(0);
@@ -1386,32 +1282,33 @@
             press(&mut g, GbButton::Down);
         }
         press(&mut g, GbButton::A);
-        open_menu(&mut g);
+        open_menu(&mut g, 1);
         assert_eq!(g.vars.get("VAR_0x8005"), 1, "page 2 is up");
         // Origin FIVE: page 2's rows are (FOUR), SIX, SEVEN, OTHER, EXIT.
         press(&mut g, GbButton::Down);
         press(&mut g, GbButton::A);
-        sail(&mut g, 0);
+        sail(&mut g, "SixIsland_Harbor");
         assert_eq!(g.map.name(), "SixIsland_Harbor", "Five Island -> Six Island");
         assert_eq!(g.actor.tile(), (8, 5), "`sSeag`'s own dock");
         // Six Island -> Seven Island: page 2 row 3 is the last island pair's
         // far end (origin SIX skips Six itself).
-        drive(&mut g, "SixIsland_Harbor_EventScript_Sailor");
-        open_menu(&mut g);
+        drive(&mut g);
+        open_menu(&mut g, 0);
         let rows = g.seagallop_rows_for_test(0);
         let other = rows.iter().position(|r| r == "OTHER").expect("OTHER row");
         for _ in 0..other {
             press(&mut g, GbButton::Down);
         }
         press(&mut g, GbButton::A);
-        open_menu(&mut g);
+        open_menu(&mut g, 1);
         assert_eq!(g.vars.get("VAR_0x8005"), 1, "page 2 again");
         for _ in 0..2 {
             press(&mut g, GbButton::Down);
         }
         press(&mut g, GbButton::A);
-        sail(&mut g, 0);
+        sail(&mut g, "SevenIsland_Harbor");
         assert_eq!(g.map.name(), "SevenIsland_Harbor", "Six Island -> Seven Island");
+        assert_eq!(g.actor.tile(), (8, 5), "the second voyage docks at its own port");
     }
 
     /// South loop: Vermilion -> Route11 -> Route12 -> Lavender Town (and back).
