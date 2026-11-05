@@ -410,15 +410,9 @@
         let mut g = game_on("CeladonCity_Condominiums_3F", 3, 9);
         press(&mut g, GbButton::Up); // face the designer (3,8)
         press(&mut g, GbButton::A);
-        assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("game designer"))
-                .unwrap_or(false),
-            "incomplete dex: pep talk, got {:?}",
-            g.dialogue.map(|d| d.text())
-        );
-        press(&mut g, GbButton::A);
+        let text = field082_read_text(&mut g, "designer's incomplete-dex pep talk");
+        assert!(text.contains("game designer"), "incomplete dex: {text}");
+        field082_finish(&mut g, "designer's first interaction releases");
         // Complete the Kanto dex: 150 entries (skip MEW, national 151).
         let dex = firered_data::Pokedex::load();
         let names: Vec<String> = dex
@@ -433,21 +427,12 @@
         for n in &names {
             g.dex_caught.push(n.clone());
         }
-        // Talk again: advance pages until the dialogue closes, then re-open.
-        for _ in 0..600 {
-            if g.dialogue.is_none()&&g.script_run.is_none(){break;}
-            press(&mut g,GbButton::A);
-            idle_frames(&mut g,1);
-        }
+        // Talk again after the first interaction has fully released.
         assert!(g.script_run.is_none(),"the first interaction fully released");
         press(&mut g,GbButton::A);
         until_dialogue(&mut g,120);
         assert!(field082_registered_text(&g).is_some_and(|text|text.contains("Congratulations")), "native congratulations precedes the diploma");
-        for _ in 0..600 {
-            if g.diploma.is_some() { break; }
-            if g.dialogue.is_some() { press(&mut g, GbButton::A); }
-            else { g.update(&InputState::new()); }
-        }
+        field029_drive_until(&mut g, "designer's congratulations opens the diploma", |g|g.diploma.is_some());
         // The complete dex opens the full-screen certificate (decomp
         // special ShowDiploma).
         assert!(g.diploma.is_some(), "complete dex: diploma screen opens; trace={:?} dialogue={:?}",g.script_trace_snapshot(),field082_registered_text(&g));
