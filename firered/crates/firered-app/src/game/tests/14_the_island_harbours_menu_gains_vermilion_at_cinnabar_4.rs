@@ -1385,23 +1385,7 @@
         // `EventScript_GaveProfile` reads it back out (two words to a line),
         // waits out an 80-frame `delay`, and closes on
         // `Text_ProfileSaysSomethingAboutYou`.
-        let mut said: Vec<String> = Vec::new();
-        for _ in 0..240 {
-            if let Some(d) = g.dialogue.as_ref() {
-                let t = d.text().to_string();
-                let closing = t.starts_with("Hmhm");
-                if said.last() != Some(&t) {
-                    said.push(t);
-                }
-                if closing {
-                    break;
-                }
-            }
-            if g.script_run.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        let said = field082_finish(&mut g, "profile read-back, delay and closing message");
         let laid_out = format!("{first} {first}\n{first} {first}");
         assert!(
             said.iter().any(|t| t.contains(&laid_out)),

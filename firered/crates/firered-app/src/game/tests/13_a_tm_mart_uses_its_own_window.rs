@@ -2065,47 +2065,39 @@
     fn warehouse_sapphire_and_move_tutor() {
         // Gideon (27,4): A-key battle -> sapphire reward.
         let mut g = game_on("FiveIsland_RocketWarehouse", 27, 5);
+        // Controlled story fixture; the trainer keeps his original full team.
+        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC", "SWIFT"])];
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Gideon's introduction reaches his original battle", |g|g.battle.is_some());
         let b = g.battle.as_ref().expect("Gideon battle");
         assert_eq!(b.trainer_id.as_deref(), Some("SCIENTIST_GIDEON"));
-        if let Some(b) = g.battle.as_mut() {
-            b.player.level = 55;
-            b.player.max_hp = 160;
-            b.player.hp = 160;
-            b.player.attack = 160;
-            b.player.defense = 160;
-            b.player.speed = 160;
-            b.player.sp_atk = 160;
-            b.player.sp_def = 160;
-            b.debug_weaken_enemies(1);
-        }
-        let mut input = InputState::new();
-        for _ in 0..48000 {
-            mash_frame(&mut g, GbButton::A);
+        for _ in 0..24000 {
+            story_battle_step(&mut g);
             if g.battle.is_none() {
-                drain_evolutions(&mut g);
                 break;
             }
         }
         assert!(g.battle.is_none(), "Gideon battle must finish");
+        assert!(g.defeated_trainers.iter().any(|id|id == "SCIENTIST_GIDEON"));
         // The reward is the **compiled** `…_DefeatedGideon` (M1090's G4): its
         // `msgbox` + `setflag` + `giveitem` run as the battle's aftermath, so
         // drive them out before reading the bag — and assert **exactly one**
         // gem, which is the point of the fix (the port's hand-written twin
         // used to hand a second one over on the frame above).
-        talk_and_drive(&mut g, 900);
-        assert!(g.story_flags.iter().any(|f| f == "got_sapphire"));
+        field082_finish(&mut g, "Gideon's original Sapphire hand-over");
         assert_eq!(g.bag.count("SAPPHIRE"), 1, "sapphire obtained — once");
         // …and the ROM's own flag rides with it
         // (`FiveIsland_RocketWarehouse_EventScript_DefeatedGideon`'s
         // `setflag FLAG_RECOVERED_SAPPHIRE`): Celio's compiled scene branches
         // on it (M1074).
         assert!(g.has_flag("FLAG_RECOVERED_SAPPHIRE"));
-        // Celio (FRLG order, his own compiled scene since M1074): the RUBY
-        // comes first and earns the RAINBOW PASS; the SAPPHIRE only completes
-        // the machine afterwards — and neither branch opens without the ROM's
-        // own flag (the item alone is refused, which is the "poor host" line).
+        press(&mut g, GbButton::A);
+        field082_finish(&mut g, "Gideon's already-defeated response");
+        assert_eq!(g.bag.count("SAPPHIRE"), 1, "talking again cannot award another gem");
+        // Celio's original branches read the recovery flags, not possession
+        // alone: an injected Sapphire without its flag gets the "poor host"
+        // line. Then exercise the Ruby/pass and Sapphire/network branches.
         let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
         // Past the meeting (see the m30 tests): the OnFrame row is quiet.
         g2.vars
@@ -2115,7 +2107,7 @@
         talk_and_drive(&mut g2, 900);
         assert!(
             !g2.story_flags.iter().any(|f| f == "sapphire_given"),
-            "sapphire refused before the ruby"
+            "possession alone cannot start the Sapphire hand-over"
         );
         assert!(g2.bag.count("SAPPHIRE") == 1, "sapphire kept");
         // The ruby scene: `FLAG_GOT_RUBY` is what opens it, the ask is
@@ -2141,12 +2133,33 @@
         assert!(g2.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"));
         assert!(g2.bag.count("SAPPHIRE") == 0, "sapphire consumed");
         assert!(g2.bag.count("RAINBOW_PASS") == 1, "no third gem reward");
-        // Dept Store 3F tutor machine: COUNTER once on the lead.
+        // Dept Store 3F tutor: both original confirmations, then the real
+        // Party picker and return callback. COUNTER is taught only once.
         let mut g3 = game_on("CeladonCity_DepartmentStore_3F", 10, 10);
         press(&mut g3, GbButton::Up);
         press(&mut g3, GbButton::A);
-        assert!(g3.party[0].moves.iter().any(|(n, _)| n == "COUNTER"));
+        field082_wait_choice(&mut g3, "Counter tutor offers his move");
+        field082_tap(&mut g3, GbButton::A);
+        field082_wait_choice(&mut g3, "Counter can only be taught once");
+        field082_tap(&mut g3, GbButton::A);
+        field029_drive_until(&mut g3, "Counter tutor's Party picker", |g| {
+            let d = g.debug_server_state()["field_tutor_native"].clone();
+            d["ready"] == true && d["task"] == "Task_HandleChooseMonInput"
+        });
         press(&mut g3, GbButton::A);
+        tm_field_drive(&mut g3, "Counter learned message and fanfare finish", |g|
+            g.debug_server_state()["field_tutor_native"]["task"] == "Task_LearnNextMoveOrClosePartyMenu"
+                && !g.sfx.fanfare_task_active());
+        let raw: Vec<u8> = serde_json::from_value(g3.debug_server_state()["field_tutor_native"]["printer"]["raw"].clone()).unwrap();
+        let text = field082_decode(&raw);
+        assert!(text.contains("learned") && text.contains("COUNTER"), "{text}");
+        press(&mut g3, GbButton::A); // the result task waits for a fresh key after the fanfare
+        tm_field_wait(&mut g3, "Counter lesson returns to its field script", |g|g.native_field_tutor.is_none());
+        field082_finish(&mut g3, "Counter tutor's completion message");
+        assert!(g3.party[0].moves.iter().any(|(n, _)| n == "COUNTER"));
+        assert!(g3.has_flag("FLAG_TUTOR_COUNTER"));
+        press(&mut g3, GbButton::A);
+        field082_finish(&mut g3, "Counter tutor remembers the lesson");
         assert_eq!(
             g3.party[0].moves.iter().filter(|(n, _)| n == "COUNTER").count(),
             1,
@@ -2175,18 +2188,20 @@
         assert!(said.contains("GOLDEEN"), "the first password is actually heard: {}", said);
         assert_eq!(g.vars.get("VAR_MAP_SCENE_MT_EMBER_EXTERIOR"), 2);
         assert!(g.script_run.is_none() && !g.script_lock_all);
-        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC"])];
+        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC", "SWIFT"])];
         for (x, tid) in [(41, "TEAM_ROCKET_GRUNT_43"), (42, "TEAM_ROCKET_GRUNT_44")] {
             g.teleport(x, 41);
             g.actor.set_facing(Direction::Up);
             press(&mut g, GbButton::A);
-            for _ in 0..3000 {
-                if g.battle.is_some() { break; }
-                if g.dialogue.is_some() { press(&mut g, GbButton::A); }
-                else { idle_frames(&mut g, 4); }
-            }
+            field029_drive_until(&mut g, "Mt Ember grunt's introduction reaches battle", |g|g.battle.is_some());
             assert_eq!(g.battle.as_ref().and_then(|b| b.trainer_id.as_deref()), Some(tid));
-            win_current_battle(&mut g);
+            for _ in 0..24000 {
+                if g.battle.is_none() { break; }
+                story_battle_step(&mut g);
+            }
+            assert!(g.battle.is_none(), "Mt Ember grunt battle must finish");
+            assert!(g.defeated_trainers.iter().any(|id|id == tid));
+            field082_finish(&mut g, "Mt Ember grunt's original post-battle scene");
         }
         assert!(g.has_flag("FLAG_HIDE_MT_EMBER_EXTERIOR_ROCKETS"));
         assert!(!on_field(&g).any(|n| n.script.starts_with("MtEmber_Exterior_EventScript_Grunt")));
@@ -2199,17 +2214,29 @@
         assert_eq!(g.map.name(), "MtEmber_RubyPath_1F", "cave opens: tile {:?}, block {:x}, notice {:?}", g.actor.tile(), g.map.block_at(42, 39), g.notice);
         // The ruby waits at the end of the dig (RubyPath B5F).
         let mut g2 = game_on("MtEmber_RubyPath_B5F", 7, 8);
+        let ruby = on_field(&g2).find(|n|n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby").unwrap();
+        assert_eq!(ruby.local_id.as_deref(), Some("LOCALID_RUBY"));
+        assert_eq!(ruby.local_id_num, 1);
         assert!(
             on_field(&g2).any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
             "ruby present"
         );
         press(&mut g2, GbButton::Up); // face the gem (7,7)
         press(&mut g2, GbButton::A);
+        field082_finish(&mut g2, "Ruby pickup, fanfare and removal");
         assert_eq!(g2.bag.count("RUBY"), 1, "ruby picked up");
+        assert!(g2.has_flag("FLAG_GOT_RUBY"));
+        assert!(g2.has_flag("FLAG_HIDE_RUBY"), "removeobject persists the object's original flag");
         assert!(
             !on_field(&g2).any(|n| n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"),
             "gem removed"
         );
+        g2.enter_map("MtEmber_RubyPath_B5F", 7, 8);
+        idle_frames(&mut g2, 20);
+        assert!(!on_field(&g2).any(|n|n.script == "MtEmber_RubyPath_B5F_EventScript_Ruby"));
+        press(&mut g2, GbButton::Up);
+        press(&mut g2, GbButton::A);
+        assert_eq!(g2.bag.count("RUBY"), 1, "re-entry cannot duplicate the gem");
         // Persistence: the pickup survives a save round-trip.
         let save = g2.to_save();
         let mut g3 = FireRedGame::new("MtEmber_RubyPath_B5F").unwrap();
@@ -2533,6 +2560,9 @@
     #[test]
     fn three_island_bikers_gang() {
         let mut g = game_on("ThreeIsland", 8, 25);
+        // The four original opposing teams remain intact; only the declared
+        // player fixture is overleveled so this test focuses on story handoff.
+        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC", "SWIFT"])];
         // Fresh town: 7 biker objects around (six in town + Biker6 south).
         let bikers = |g: &FireRedGame| {
             on_field(g)
@@ -2563,34 +2593,28 @@
         let mut fought: Vec<String> = Vec::new();
         let mut seen: Vec<String> = Vec::new();
         for _ in 0..40000 {
-            if let Some(b) = g.battle.as_mut() {
+            if let Some(b) = g.battle.as_ref() {
                 let tid = b.trainer_id.clone().unwrap_or_default();
                 if !fought.contains(&tid) {
                     fought.push(tid);
                 }
-                b.player.level = 50;
-                b.player.max_hp = 180;
-                b.player.hp = 180;
-                b.player.attack = 180;
-                b.player.defense = 140;
-                b.player.speed = 140;
-                b.player.sp_atk = 180;
-                b.debug_weaken_enemies(1);
                 // PaxtonDefeat is a battle page, while PaxtonPostBattle is
                 // field dialogue. Observe both surfaces of the real script.
-                run_battle_to_completion_recording(&mut g,&mut seen);
+                let text = b.message.join(" ");
+                if !text.is_empty() && !seen.contains(&text) { seen.push(text); }
+                story_battle_step(&mut g);
                 continue;
             }
-            if let Some(d) = g.dialogue.as_ref() {
-                let t = d.text().to_string();
+            if let Some(t) = field082_text_now(&g).map(|text|text.replace('\n', " ")) {
                 if !seen.contains(&t) {
                     seen.push(t);
                 }
             }
-            if g.script_run.is_none() && g.dialogue.is_none() && g.movements.is_empty() {
+            if g.script_run.is_none() && !g.field_controls_locked()
+                && g.native_field_message.debug()["frame_visible"].is_null() {
                 break;
             }
-            press(&mut g, GbButton::A);
+            scene_text_step(&mut g);
         }
         assert_eq!(
             fought,
@@ -2653,8 +2677,7 @@
                     biker_seen = true;
                 }
             }
-            if let Some(d) = g.dialogue.as_ref() {
-                let t = d.text().to_string();
+            if let Some(t) = field082_text_now(&g).map(|text|text.replace('\n', " ")) {
                 if !seen.contains(&t) {
                     seen.push(t);
                 }
@@ -2662,10 +2685,11 @@
             if g.script_run.is_some() || !g.movements.is_empty() {
                 started = true;
             }
-            if started && g.script_run.is_none() && g.dialogue.is_none() && g.movements.is_empty() {
+            if started && g.script_run.is_none() && !g.field_controls_locked()
+                && g.native_field_message.debug()["frame_visible"].is_null() {
                 break;
             }
-            press(&mut g, GbButton::A);
+            scene_text_step(&mut g);
         }
         assert!(started, "the OnFrame row started the scene");
         assert!(
@@ -2718,24 +2742,8 @@
         g.teleport(6, 3);
         press(&mut g, GbButton::Up); // face him (6,2)
         press(&mut g, GbButton::A);
-        let mut seen: Vec<String> = Vec::new();
-        let mut started = false;
-        for _ in 0..600 {
-            if let Some(d) = g.dialogue.as_ref() {
-                let t = d.text().to_string();
-                if !seen.contains(&t) {
-                    seen.push(t);
-                }
-            }
-            if g.script_run.is_some() {
-                started = true;
-            }
-            if started && g.script_run.is_none() && g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        assert!(started, "his own talk started");
+        assert!(g.script_run.is_some(), "his own talk started");
+        let seen = field082_finish(&mut g, "Joyful Game Corner's no-adapter branch");
         assert!(
             seen.iter().any(|t| t.to_lowercase().contains("wireless adapter")),
             "the ROM's own no-adapter line: {seen:?}"

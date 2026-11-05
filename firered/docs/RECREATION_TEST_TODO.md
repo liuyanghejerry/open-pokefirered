@@ -1,6 +1,6 @@
 # 复刻回归待办
 
-更新：2026-11-06；当前剩余 **45 项已知失败**。关闭的条目删除，不追加每轮运行日志。
+更新：2026-11-06；当前剩余 **32 项已知失败**。关闭的条目删除，不追加每轮运行日志。
 推进顺序见 [当前审计](FIDELITY_AUDIT.md)：全部剧情 → OW 动效 → 战斗招式与效果。
 
 ## 当前验证边界
@@ -12,18 +12,21 @@
 另外三个自启动子进程用例曾受运行中重建测试程序影响，使用最终程序独立复测均通过，
 不列为存档或游戏缺陷。
 
-2026-11-06 隔离复现原有 39 项剧情失败，按原生打印、输入确认、剧情交接及原作
-预期逐项核查，两批定向复测累计关闭 26 项。后一批覆盖当时剩余的 21 项及 6 项
-关联回归：修正后 14 项通过、13 项仍失败（含 HM01／HM04 的末轮定向复测）。
-其余领域未重跑，已知失败清单由 71 项降为 45 项；这是定向复测后的待办数量，
-不是一次新的全量测试结果。Python `test_frlg_*.py` 的 80 项及架构检查通过。
+2026-11-06 隔离复现并分批核查原有 39 项剧情失败，现均已通过定向复测；本次
+剩余的 13 项及关联孵化用例共 14 项通过（分批运行，COUNTER 教学最后单项复测）。
+其余领域未重跑，已知失败清单由 71 项降为 32 项；这是定向复测后的待办数量，
+不是一次新的全量测试结果。Python `test_frlg_*.py` 的 80 项、架构检查及最新
+Linux app bins／Web wasm32 `cargo check --locked` 通过。
 
-本批补齐博物馆门票／带路／琥珀、华蓝市 TM28、火箭队基地、常青市教学、金珠桥、
-精灵笛与 HM01／HM04 的回归。秘传机从 START、背包与学习器盒进入，经过选择队员、
-必要的换招确认，再返回场地；HM04 还验证推石及取走后方糖果，未用直接写招式代替。
+本次修复了真实的红宝石拾取缺陷：重新生成地图事件，补回原作 `LOCALID_RUBY`，
+使 `removeobject` 能移除宝石并写隐藏旗标；领取、重返、不能重复领取与存档往返均通过。
+其余用例校正旧对话对象、过早的输入／结果检查及旧内部标记，保留原作分支、奖励、
+场景顺序与返回控制的检查。渡船经实际 NPC 交互验证五岛→三岛、五岛→六岛→七岛；
+蓝宝石／网络机器、COUNTER 教学、三岛飞车党、图鉴奖励、个人介绍及富士传送已通过。
+七岛战斗使用声明的 80 级超梦夹具，保留对手原队伍，不能代替正常存档剧情验收。
 
-这些失败已保留原断言，但尚未全部区分过时测试驱动与真实玩法缺陷。
-下面按入口初分优先级，不能仅凭测试名断言对应剧情未实现。
+下列剩余失败尚未全部区分过时测试驱动与真实玩法缺陷。
+按入口初分优先级，不能仅凭测试名断言对应剧情未实现。
 主线依赖的菜单、道具及队伍流程同步处理；Studio 的独立预览问题不计入火红完成度。
 
 独立复现一项（在 `firered/` 中，将 `完整测试名` 换成下列名称）：
@@ -40,24 +43,13 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 `m28_indigo → m29_game_clear` 再跑未出现原来的强化循环卡死，但旧自动策略耗尽
 补给，以 24 次全队战败结束，未完成通关。还需复核队伍／战斗状态观测和正常输入
 策略，并验证结局后的继续游戏与冷读档；不据此判定游戏剧情缺失或登记本段通过。
-下列 special 白名单测试仍在旧入口报告 `EggHatch` 未识别；需沿实际入口核查，
-不能据此撤销已有原生孵化实现的结论。
+`EggHatch` 已核对到实际分发器，修正旧测试的漏登记；白名单检查和原生孵化的
+场地消息、载入、提交、返回脚本回归均通过。
 
-## 剧情与脚本（13）
+## 剧情与脚本（既有失败已关闭；整体验收未完成）
 
-- `game::tests::a_harbor_sailor_sails_to_the_port_you_pick`
-- `game::tests::diploma_shows_on_complete_kanto_dex`
-- `game::tests::every_whitelisted_special_has_an_implementation`
-- `game::tests::ruby_path_gate_and_pickup`
-- `game::tests::the_coin_commands_guard_and_change_the_purse`
-- `game::tests::the_dex_count_and_goto_if_lt_route_the_aides_gift`
-- `game::tests::the_game_corner_opens_with_the_fathers_plea`
-- `game::tests::the_minigame_attendant_answers_without_a_wireless_adapter`
-- `game::tests::the_profile_woman_writes_the_profile_through`
-- `game::tests::the_sevii_ferries_reach_six_and_seven_island`
-- `game::tests::the_warp_command_moves_the_player_to_the_named_map`
-- `game::tests::three_island_bikers_gang`
-- `game::tests::warehouse_sapphire_and_move_tutor`
+继续处理下节 15 项剧情依赖，并完成普通存档通关、结局继续游戏／冷读档，以及
+全部主线、支线、七岛和活动剧情的逐段验收。旧失败清单清空不代表剧情阶段完成。
 
 ## 剧情依赖的菜单、道具与队伍（15）
 
