@@ -1,16 +1,22 @@
 # 复刻回归待办
 
-更新：2026-11-05；与本次累计实现整理一起维护。关闭的条目删除，不追加每轮运行日志。
+更新：2026-11-06；当前剩余 **53 项已知失败**。关闭的条目删除，不追加每轮运行日志。
 推进顺序见 [当前审计](FIDELITY_AUDIT.md)：全部剧情 → OW 动效 → 战斗招式与效果。
 
 ## 当前验证边界
 
-从待提交索引导出的独立目录编译，app 测试启用 `studio-preview,debug-server`，
+2026-11-05 全量基线从待提交索引导出的独立目录编译，app 测试启用 `studio-preview,debug-server`，
 使用 32 MiB 测试线程栈；剩余用例分到三个隔离存档的单线程进程。
 完整清单包含 5,072 条注册记录、5,068 个唯一测试名。修正并复测明确过时的
 8 项驱动／快照后，最终为 **4,985 通过、71 失败、12 个既有忽略项**。
 另外三个自启动子进程用例曾受运行中重建测试程序影响，使用最终程序独立复测均通过，
 不列为存档或游戏缺陷。
+
+2026-11-06 先隔离复现全部 39 项剧情失败，再校正原生打印、输入确认、剧情交接
+及原作预期。最终定向运行这 39 项与 10 项关联回归，结果为 **28 通过、21 失败**，
+其中关闭旧失败 18 项。其余领域未重跑，已知失败清单由 71 项降为 53 项；
+这是定向复测后的待办数量，不是一次新的全量测试结果。
+Python `test_frlg_*.py` 的 78 项测试及架构检查通过。
 
 这些失败已保留原断言，但尚未全部区分过时测试驱动与真实玩法缺陷。
 下面按入口初分优先级，不能仅凭测试名断言对应剧情未实现。
@@ -23,38 +29,27 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
   --features studio-preview,debug-server 完整测试名 -- --exact --test-threads=1
 ```
 
-已额外单独复现 Erika、Lostelle、冠军结局返回、背包行与 special 白名单五项。
-例如结局测试停留在冠军房间，未到预期的联盟外部；白名单测试在旧入口报告
-`EggHatch` 未识别。需沿实际剧情入口核查，不能据此撤销已有原生孵化实现的结论。
+联盟回归现使用声明的 100 级超梦队伍夹具，以按键打完四天王和冠军的原作完整队伍，
+验证房间开门、名人堂、一次强制存档与通关旗标；未直接改写对手能力或战斗结果。
+这验证剧情交接，不代表普通存档全流程通关。
+普通检查点 `m29d_lance` 续跑已修正强制换人拒绝提示的确认输入；再次尝试仍未完成
+`m29_game_clear`，两次全队战败后停在希巴房间的换人界面。还需区分后续驱动与玩法
+问题，并验证结局后的继续游戏与冷读档，不能将此段登记为通过。
+下列 special 白名单测试仍在旧入口报告 `EggHatch` 未识别；需沿实际入口核查，
+不能据此撤销已有原生孵化实现的结论。
 
-## 剧情与脚本（39）
+## 剧情与脚本（21）
 
 - `game::tests::a_harbor_sailor_sails_to_the_port_you_pick`
-- `game::tests::celadon_city_erika`
 - `game::tests::cerulean_grunt_returns_tm28`
-- `game::tests::champion_credits_timeout_uses_all_six_hundred_wait_callbacks_without_resaving`
-- `game::tests::champion_rolls_credits`
 - `game::tests::diploma_shows_on_complete_kanto_dex`
 - `game::tests::every_whitelisted_special_has_an_implementation`
-- `game::tests::fan_club_regulars_trade_barbs_once_each`
-- `game::tests::fuchsia_city_gym_maze_is_collision_only`
-- `game::tests::fuchsia_city_koga`
-- `game::tests::lance_rooms_script_sets_the_flag_and_opens_the_door`
-- `game::tests::league_and_plateau_lines_follow_the_story_flags`
-- `game::tests::league_ladder_to_champion`
-- `game::tests::lostelle_rescue_chain`
-- `game::tests::mr_psychic_hands_over_tm29_once`
 - `game::tests::museum_guide_and_the_old_amber`
-- `game::tests::npc_dialogue_opens_and_types`
 - `game::tests::pewter_museum_ticket_gate`
 - `game::tests::rocket_hideout_giovanni_and_scope`
 - `game::tests::route24_rocket_nugget_and_flute`
 - `game::tests::ruby_path_gate_and_pickup`
-- `game::tests::script_debugger_stops_actual_npc_before_first_instruction`
-- `game::tests::script_random_reaches_all_thirteen_imported_dialogue_branches`
 - `game::tests::ssanne_captain_teaches_cut`
-- `game::tests::story_reactive_npcs_switch_their_lines`
-- `game::tests::the_champion_warps_to_the_league_door_and_the_scene_rolls`
 - `game::tests::the_coin_commands_guard_and_change_the_purse`
 - `game::tests::the_dex_count_and_goto_if_lt_route_the_aides_gift`
 - `game::tests::the_game_corner_opens_with_the_fathers_plea`
@@ -63,8 +58,6 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 - `game::tests::the_sevii_ferries_reach_six_and_seven_island`
 - `game::tests::the_warp_command_moves_the_player_to_the_named_map`
 - `game::tests::three_island_bikers_gang`
-- `game::tests::vermilion_city_lieutenant_surge`
-- `game::tests::viridian_gyms_giovanni_hands_over_the_earth_badge_and_the_tm26`
 - `game::tests::viridian_triggers_road_and_gym`
 - `game::tests::warden_trades_hm04_for_the_gold_teeth`
 - `game::tests::warehouse_sapphire_and_move_tutor`

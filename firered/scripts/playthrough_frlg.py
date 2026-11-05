@@ -4945,7 +4945,21 @@ def required_party_input(g, battle, memo):
         return False, None
     cursor = int(battle.get("switch_cursor") or 0)
     refused = memo.setdefault("refused", set())
-    if battle.get("switch_msg") and memo.get("attempt") == cursor:
+    menu = battle.get("party_menu")
+    if menu and menu.get("refusal"):
+        if memo.get("attempt") == cursor:
+            refused.add(cursor)
+            memo.pop("attempt", None)
+        # Native party refusals own input until their printer has received a
+        # fresh A/B at WAIT. Direction keys cannot dismiss this window; it may
+        # also have been opened before this driver first observed the chooser.
+        printer = ((menu.get("video") or {}).get("menus") or {}).get("printer") or {}
+        if printer.get("waiting_new_ab"):
+            g.tap("a", gap=1)
+        else:
+            g.step(4)
+        return True, None
+    if menu is None and battle.get("switch_msg") and memo.get("attempt") == cursor:
         refused.add(cursor)
         memo.pop("attempt", None)
     live = [i for i, row in enumerate(rows) if i > 0 and row.get("hp", 0) > 0 and i not in refused]

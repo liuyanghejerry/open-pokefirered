@@ -2533,6 +2533,7 @@
         g.teleport(5, 3);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "Surge's introduction reaches battle", |g| g.battle.is_some());
         let b = g.battle.as_ref().expect("Surge battle");
         assert_eq!(b.trainer_id.as_deref(), Some("LEADER_LT_SURGE"));
         // Class + name, like every other trainer (battle_message.c:388).

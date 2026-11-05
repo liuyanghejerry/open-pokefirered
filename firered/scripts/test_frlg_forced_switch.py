@@ -36,6 +36,14 @@ class Course:
             self.battle['switch_msg'] = None
 
     def tap(self, key, gap=1):
+        menu = self.battle.get('party_menu') or {}
+        if menu.get('refusal'):
+            self.keys.append(key)
+            printer = menu['video']['menus']['printer']
+            if key in ('a', 'b') and printer['waiting_new_ab']:
+                menu['refusal'] = False
+                self.battle['switch_msg'] = None
+            return
         self.press(key)
         if key == 'a':
             row = self.battle['switch_cursor']
@@ -46,6 +54,46 @@ class Course:
 
 
 class RequiredParty(unittest.TestCase):
+    def test_native_refusal_must_be_acknowledged_before_moving_off_fainted_lead(self):
+        g = Course()
+        g.battle['switch_cursor'] = 0
+        g.battle['switch_msg'] = 'CHARIZARD has no energy left to battle!'
+        menu = g.battle['party_menu'] = {
+            'phase': 'Picking', 'purpose': 'Required', 'refusal': True,
+            'video': {'menus': {'printer': {'waiting_new_ab': False}}},
+        }
+        memo = {}
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, None))
+        self.assertEqual(g.keys, [], 'printing owns input; navigation cannot dismiss it')
+        menu['video']['menus']['printer']['waiting_new_ab'] = True
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, None))
+        self.assertEqual(g.keys, ['a'], 'acknowledge an already-open refusal without selecting a row')
+        self.assertIsNone(g.selected)
+        menu['refusal'] = False
+        g.battle['switch_msg'] = None
+        g.keys.clear()
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, None))
+        self.assertEqual(g.keys, ['down'], 'only after dismissal may the chooser navigate')
+
+    def test_native_refused_attempt_is_skipped_after_its_acknowledgement(self):
+        g = Course()
+        g.battle['switch_cursor'] = 2
+        g.battle['switch_msg'] = 'An EGG cannot battle!'
+        menu = g.battle['party_menu'] = {
+            'phase': 'Picking', 'refusal': True,
+            'video': {'menus': {'printer': {'waiting_new_ab': True}}},
+        }
+        memo = {'attempt': 2}
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, None))
+        self.assertEqual(memo['refused'], {2})
+        self.assertNotIn('attempt', memo)
+        menu['refusal'] = False
+        # The compatibility line can outlive the modal window. It must not
+        # make a later, otherwise valid selection into another refusal.
+        g.battle['switch_cursor'] = 1
+        self.assertEqual(driver.required_party_input(g, g.battle, memo), (True, 1))
+        self.assertEqual(memo['refused'], {2})
+
     def test_required_replacement_keeps_native_fainted_lead_eligible_for_revive(self):
         party = [{'sp': 'CHARIZARD', 'hp': 195, 'max': 221},
                  {'sp': 'GLOOM', 'hp': 59, 'max': 59},

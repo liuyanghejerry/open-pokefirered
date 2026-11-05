@@ -1395,9 +1395,8 @@
         assert_eq!(g2.hall_of_fame.len(), 1);
     }
 
-    /// A game with the champion beaten: the A-mash that wins the fight also
-    /// opens the START menu, which would freeze the field — close it, like a
-    /// player would.
+    /// A game with the champion beaten. Decline replacement moves through
+    /// the actual learning prompt so the fixture retains its attack.
     fn champion_beaten() -> FireRedGame {
         let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 19);
         champion_room_to_battle(&mut g);
@@ -1416,13 +1415,15 @@
         // and CHARMANDER's own level-ups page on A, so the budget is a whole
         // fight's — and every turn now runs both strikes' chains to their end
         // (M867's `waitanimation` and the bar), not the message clock's beat.
-        for _ in 0..12000 {
-            mash_frame(&mut g, GbButton::A);
+        for _ in 0..48000 {
+            story_battle_step(&mut g);
             if g.battle.is_none() {
                 drain_evolutions(&mut g);
                 break;
             }
         }
+        assert!(g.battle.is_none(), "champion battle did not return: {}", g.debug_state());
+        assert!(g.defeated_trainers.iter().any(|t| t == "CHAMPION_FIRST_CHARMANDER"));
         // The win's own scenes run on (M1067): OAK's walk-in, the warp into the
         // Hall of Fame, the record effect and `special EnterHallOfFame`, which
         // is what puts the player on the League door with the ending scene
@@ -1438,7 +1439,7 @@
                 field029_text_step(&mut g);
             }
         }
-        assert_eq!(g.map.name(), "IndigoPlateau_Exterior", "induction returns through the real credits warp");
+        assert_eq!(g.map.name(), "IndigoPlateau_Exterior", "induction returns through the real credits warp: {}", g.debug_state());
         assert!(g.cutscene.is_none(), "original map callback replaces the hand-written scene");
         assert_eq!(g.vars.get("VAR_MAP_SCENE_INDIGO_PLATEAU_EXTERIOR"), 1);
         assert!(g.menu.is_none() && g.dialogue.is_none(), "no UI owner is cleared by the fixture");
@@ -1938,7 +1939,7 @@
         press(&mut g, GbButton::A);
         let own = field082_registered_text(&g).unwrap();
         assert!(own.contains("I just adore my SEEL"), "{own}");
-        page_out(&mut g, 60); // the `setflag` lands after the box and the turn
+        field082_finish(&mut g, "fan club woman's brag and flag");
         assert!(g.has_flag("FLAG_TEMP_2"), "SPOKE_TO_WOMAN_LAST set");
         assert!(!g.has_flag("FLAG_TEMP_3"), "the fat man has not spoken");
 
@@ -1949,7 +1950,7 @@
         press(&mut g, GbButton::A);
         let barb = field082_registered_text(&g).unwrap();
         assert!(barb.contains("My PIKACHU is twice as cute"), "{barb}");
-        page_out(&mut g, 60);
+        field082_finish(&mut g, "fan club man's retort clears the woman's flag");
         assert!(!g.has_flag("FLAG_TEMP_2"), "SPOKE_TO_WOMAN_LAST cleared");
         assert!(!g.has_flag("FLAG_TEMP_3"), "the barb is not a brag");
 
@@ -1958,7 +1959,7 @@
         press(&mut g, GbButton::A);
         let brag = field082_registered_text(&g).unwrap();
         assert!(brag.contains("Won't you admire my PIKACHU's"), "{brag}");
-        page_out(&mut g, 60);
+        field082_finish(&mut g, "fan club man's own brag sets his flag");
         assert!(g.has_flag("FLAG_TEMP_3"), "SPOKE_TO_FAT_MAN_LAST set");
 
         // …so she answers him in kind, clearing his marker.
@@ -1967,7 +1968,7 @@
         press(&mut g, GbButton::A);
         let answer = field082_registered_text(&g).unwrap();
         assert!(answer.contains("My SEEL is far more attractive"), "{answer}");
-        page_out(&mut g, 60);
+        field082_finish(&mut g, "fan club woman's retort clears the man's flag");
         assert!(!g.has_flag("FLAG_TEMP_3"), "SPOKE_TO_FAT_MAN_LAST cleared");
 
         // A map load wipes the temp block (`ClearTempFieldEventData`), so

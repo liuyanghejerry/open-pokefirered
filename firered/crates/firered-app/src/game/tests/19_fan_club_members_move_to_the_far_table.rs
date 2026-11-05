@@ -692,7 +692,7 @@
         press(&mut g, GbButton::A);
         // His own script (M778): the ask, `checkitemspace`, `giveitem_msg` and
         // the explanation — the TM lands after those boxes.
-        let all = page_out(&mut g, 200).join(" | ");
+        let all = field082_finish(&mut g, "Mr. Psychic's original gift and explanation").join(" | ").replace('\n', " ");
         assert_eq!(g.bag.count("TM29"), 1, "TM29 handed over");
         assert!(g.story_flags.iter().any(|f| f == "got_tm29"));
         assert!(g.has_flag("FLAG_GOT_TM29_FROM_MR_PSYCHIC"));
