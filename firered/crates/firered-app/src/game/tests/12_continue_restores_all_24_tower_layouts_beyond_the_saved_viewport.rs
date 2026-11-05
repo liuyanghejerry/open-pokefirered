@@ -1337,59 +1337,36 @@
         let mut g = game_on("PalletTown", 8, 9);
         press(&mut g, GbButton::Start);
         menu_cursor_to(&mut g, "BAG");
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
-        let entry = |g: &FireRedGame| g.menu.as_ref().and_then(|m| m.menu_entry);
-        assert_eq!(
-            entry(&g),
-            Some(crate::battle::MenuEntry::FadeOut(crate::battle::EntryPage::Bag)),
-            "the START menu's own fade-out starts"
-        );
-        // The whole ladder, sampled before each frame: the fade-out's 16 steps
-        // of `deltaY` 2, the bag's own black hold, then the fade-in's eight
-        // steps of `deltaY` 2. B is held down on every one of those frames —
-        // the ROM's gate is `gPaletteFade.active` itself, so none of it lands.
-        let mut ladder = vec![g.menu.as_ref().unwrap().fade_y()];
-        let mut states = Vec::new();
+        tap_frame(&mut g, GbButton::A);
+        assert_eq!(field_bag_state(&g)["field_bag"]["stage"], "Entry");
+        let mut ladder = Vec::new();
         let mut black = 0;
-        for _ in 0..90 {
-            let Some(m) = g.menu.as_ref() else { break };
-            let (y, state) = (m.fade_y(), m.state);
-            if y == 16 {
-                black += 1;
-            }
-            if *ladder.last().unwrap() != y {
-                ladder.push(y);
-            }
-            states.push(state);
-            if entry(&g).is_none() {
-                break;
-            }
-            input.begin_frame();
+        let mut saw_bag_fade = false;
+        let mut fb = fb240();
+        for _ in 0..256 {
+            let h = field_bag_state(&g);
+            assert!(!h.is_null(), "B cannot close a Bag that is loading");
+            g.draw(&mut fb);
+            // Sample the published picture during loader/initial WIN0 cover;
+            // the new palette's coefficient is not valid before its first copy.
+            let y = if fb.data.chunks_exact(4).all(|p| p[..3] == [0, 0, 0]) { 16 }
+                else if h["field_bag"]["stage"] == "Entry" { h["field_bag"]["transition_fade"][0].as_u64().unwrap() }
+                else { h["resources"]["fade"]["visible_bg"].as_u64().unwrap() };
+            if y == 16 { black += 1; }
+            if ladder.last() != Some(&y) { ladder.push(y); }
+            saw_bag_fade |= h["callback"] == "RunBag" && (1..16).contains(&y);
+            if h["field_bag"]["stage"] == "Active" && h["ready"] == true { break; }
+            let mut input = InputState::new();
             input.press(GbButton::B);
             g.update(&input);
         }
-        assert_eq!(
-            ladder,
-            vec![0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10, 8, 6, 4, 2, 0],
-            "the fade-out, the black hold and the fade-in run in that order"
-        );
-        assert!(
-            (14..=17).contains(&black),
-            "the loaders hold the screen black for the ROM's 14 frames ({black} here)"
-        );
-        assert!(
-            states.iter().any(|s| matches!(s, crate::battle::MenuState::Bag)),
-            "the page itself is up under the fade-in"
-        );
-        assert_eq!(
-            g.menu.as_ref().map(|m| m.state),
-            Some(crate::battle::MenuState::Bag),
-            "the B presses never reached the page: the menu is open on BAG"
-        );
+        assert_eq!(ladder, vec![0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10, 8, 6, 4, 2, 0]);
+        assert!((14..=17).contains(&black), "original Bag loader black hold: {black}");
+        assert!(saw_bag_fade, "native Bag resources own the fade-in");
+        let h = field_bag_state(&g);
+        assert_eq!(h["ready"], true);
+        assert_eq!(h["task"], "BagInput");
+        assert_eq!(h["bag_row"][0], 0, "loading pads do not change the list");
     }
 
     /// The monitor's anim table and the loop length must agree: `sAnim_Flicker`'s

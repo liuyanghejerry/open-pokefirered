@@ -265,63 +265,39 @@
     fn bag_context_menu_tosses_and_registers() {
         let mut g = game_on("Route1", 12, 6);
         g.bag.add("POTION", 5);
-        press(&mut g, GbButton::Start);
-        pump_menu(&mut g);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
-        // the bag page (ITEMS is its first tab)
-        // The starter bag's own POTION sits on the first row.
-        assert_eq!(g.menu.as_ref().unwrap().cursor, 0);
-        press(&mut g, GbButton::A); // the A menu
-        assert_eq!(
-            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
-            Some("menu"),
-            "A opens the bag's context menu"
-        );
-        assert_eq!(g.bag.count("POTION"), 8, "five more on top of the starter three");
-        press(&mut g, GbButton::Down); // GIVE
-        press(&mut g, GbButton::Down); // TOSS
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
-            Some("toss-how-many")
-        );
-        press(&mut g, GbButton::Right); // +10 clamps to the stack's eight
-        press(&mut g, GbButton::A); // "Throw away 8 of this item?"
-        assert_eq!(
-            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.stage_name()),
-            Some("toss-confirm")
-        );
-        assert_eq!(g.bag.count("POTION"), 8, "nothing goes before the answer");
-        press(&mut g, GbButton::A); // YES
-        press(&mut g, GbButton::A); // the stack goes
-        assert_eq!(g.bag.count("POTION"), 0, "the whole stack went");
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_none(), "the menu closed");
-        assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
-        // The KEY ITEMS pocket: REGISTER then DESELECT.
         g.bag.add("BERRY_POUCH", 1);
-        for _ in 0..4 {
-            press(&mut g, GbButton::Right);
-        }
-        assert_eq!(g.menu.as_ref().unwrap().bag_pocket, 4, "KEY ITEMS");
-        press(&mut g, GbButton::A); // the A menu
-        press(&mut g, GbButton::Down); // REGISTER
+        field_bag_root(&mut g);
+        assert_eq!(field_bag_state(&g)["bag_row"][0], 0);
+        field_bag_select(&mut g, "POTION");
+        assert_eq!(field_bag_state(&g)["field_bag"]["panel"], "Context");
+        assert_eq!(g.bag.count("POTION"), 8, "five more on top of the starter three");
+        field_bag_choice(&mut g, "TOSS");
+        assert_eq!(field_bag_state(&g)["field_bag"]["panel"], "Quantity");
+        press(&mut g, GbButton::Right);
+        assert_eq!(field_bag_state(&g)["field_bag"]["quantity"], 8, "+10 clamps to the stack");
         press(&mut g, GbButton::A);
+        assert_eq!(field_bag_state(&g)["field_bag"]["panel"], "Confirm");
+        assert_eq!(g.bag.count("POTION"), 8, "nothing goes before the answer");
+        press(&mut g, GbButton::A);
+        assert_eq!(field_bag_state(&g)["field_bag"]["panel"], "Receipt");
+        assert_eq!(g.bag.count("POTION"), 8, "receipt acknowledgement commits the toss");
+        press(&mut g, GbButton::A);
+        field_bag_ready(&mut g);
+        assert_eq!(g.bag.count("POTION"), 0, "the whole stack went");
+        field_bag_select(&mut g, "BERRY_POUCH");
+        assert_eq!(field_bag_state(&g)["bag_pocket"], 1, "native KEY ITEMS pocket");
+        field_bag_choice(&mut g, "REGISTER");
+        field_bag_ready(&mut g);
         assert_eq!(g.registered_item.as_deref(), Some("BERRY_POUCH"));
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
-        // …and back in, the row reads DESELECT and clears it.
-        press(&mut g, GbButton::A); // the A menu
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A);
+        field_bag_select(&mut g, "BERRY_POUCH");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"], serde_json::json!(["OPEN", "DESELECT", "CANCEL"]));
+        field_bag_choice(&mut g, "DESELECT");
+        field_bag_ready(&mut g);
         assert_eq!(g.registered_item, None);
-        // CANCEL drops the menu without acting.
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down); // CANCEL
-        press(&mut g, GbButton::A);
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
-        assert!(g.bag.count("BERRY_POUCH") == 1, "the pouch stayed put");
+        field_bag_select(&mut g, "BERRY_POUCH");
+        field_bag_choice(&mut g, "CANCEL");
+        field_bag_ready(&mut g);
+        assert_eq!(g.bag.count("BERRY_POUCH"), 1, "the pouch stayed put");
     }
 
     /// `OpenContextMenu`'s per-item rows: mail gets CHECK, the TM case / BERRY
@@ -333,43 +309,29 @@
         g.bag.add("ORANGE_MAIL", 1);
         g.bag.add("BICYCLE", 1);
         g.bag.add("BERRY_POUCH", 1);
-        press(&mut g, GbButton::Start);
-        pump_menu(&mut g);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
-        // the bag page
-        // Mail sits in the ITEMS pocket: its first row is CHECK.
-        let mail_row = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0)
-            .iter()
-            .position(|(n, _)| n == "ORANGE_MAIL")
-            .expect("mail in the ITEMS pocket");
-        for _ in 0..mail_row {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.rows_name()),
-            Some("CHECK"),
-            "mail's own first row"
-        );
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "ORANGE_MAIL");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"], serde_json::json!(["CHECK", "GIVE", "TOSS", "CANCEL"]));
         press(&mut g, GbButton::B);
-        // The KEY ITEMS pocket: BERRY POUCH opens, the bicycle walks.
-        for _ in 0..4 {
-            press(&mut g, GbButton::Right);
-        }
-        let keys = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 4);
-        let pouch_row = keys.iter().position(|(n, _)| n == "BERRY_POUCH").unwrap();
-        for _ in 0..pouch_row {
-            press(&mut g, GbButton::Down);
-        }
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.menu.as_ref().unwrap().bag_menu.as_ref().map(|m| m.rows_name()),
-            Some("OPEN")
-        );
-        press(&mut g, GbButton::A); // OPEN runs the item's own use: the pouch
-        assert!(g.pouch.is_some(), "the BERRY POUCH opened through OPEN");
+        field_bag_ready(&mut g);
+        field_bag_select(&mut g, "BICYCLE");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"][0], "USE");
+        field_bag_choice(&mut g, "USE");
+        tm_field_wait(&mut g, "bicycle field return", |g| g.native_party_bag_parent.is_none());
+        assert!(g.bike_riding);
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "BICYCLE");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"][0], "WALK");
+        field_bag_choice(&mut g, "WALK");
+        tm_field_wait(&mut g, "dismount field return", |g| g.native_party_bag_parent.is_none());
+        assert!(!g.bike_riding);
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "BERRY_POUCH");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"][0], "OPEN");
+        field_bag_choice(&mut g, "OPEN");
+        tm_field_wait(&mut g, "BERRY POUCH through OPEN", |g| g.pouch.is_some() && g.native_field_bag_yields());
+        press(&mut g, GbButton::B);
+        field_bag_ready(&mut g);
     }
 
     /// Native box naming starts empty, caps input at eight, and DEL pops.

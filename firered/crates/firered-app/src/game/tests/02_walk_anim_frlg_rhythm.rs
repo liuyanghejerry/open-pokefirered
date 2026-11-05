@@ -2534,6 +2534,7 @@
     fn parent029_start_ready(g: &mut FireRedGame) {
         parent029_wait(g, "START return callback and input task", |g|
             g.pokedex_entry.is_none() && g.pokedex_screen.is_none() && g.pokedex_return.is_none()
+                && g.native_party_bag_parent.is_none()
                 && g.menu.as_ref().is_some_and(|m|
                     m.state == crate::battle::MenuState::Root && !m.root_locked()));
     }
@@ -2560,17 +2561,15 @@
             assert_eq!(g.menu.as_ref().unwrap().cursor,0);
             for cancel in [false,true] {
                 menu_cursor_to(&mut g,"BAG");let row=g.menu.as_ref().unwrap().cursor;
-                press(&mut g,GbButton::A);pump_menu_entry(&mut g);
-                assert_eq!(g.menu.as_ref().unwrap().state,MenuState::Bag);
+                press(&mut g,GbButton::A);field_bag_ready(&mut g);
                 press(&mut g,GbButton::Down);
                 if cancel {
-                    let n=crate::battle::StartMenu::pocket_items(&g.bag,&g.items,0).len();
+                    let n=field_bag_state(&g)["resources"]["published_bag"]["rows"].as_array().unwrap().len();
                     for _ in 0..n + 1 { tap_frame(&mut g,GbButton::Down); }
-                    assert_eq!(g.menu.as_ref().unwrap().cursor,n,"the physical CANCEL row");
+                    let h=field_bag_state(&g);
+                    assert_eq!(h["bag_row"][0].as_u64().unwrap()+h["bag_scroll"][0].as_u64().unwrap(),n as u64,"the physical CANCEL row");
                     tap_frame(&mut g,GbButton::A);
-                    assert_eq!(g.menu.as_ref().unwrap().state,MenuState::Bag);
-                    idle_frames(&mut g,1);
-                    assert!(g.menu.as_ref().unwrap().fade_y()>0);
+                    assert!(g.native_party_bag_parent.is_some(),"exit waits for Bag's fade callback");
                     parent029_start_ready(&mut g);
                 } else {tap_frame(&mut g,GbButton::B);parent029_start_ready(&mut g);}
                 assert_eq!(g.menu.as_ref().unwrap().state,MenuState::Root);
@@ -2608,28 +2607,40 @@
 
     #[test]
     fn start_menu_return_lifts_black_and_blocks_input_through_redraw_and_fade() {
-        let mut g=game_on("Route1",12,6);g.set_flag("FLAG_SYS_POKEDEX_GET");
-        press(&mut g,GbButton::Start);menu_cursor_to(&mut g,"BAG");
-        press(&mut g,GbButton::A);pump_menu_entry(&mut g);
-        let mut input=InputState::new();input.press(GbButton::B);g.update(&input);
-        let mut saw_black=false;let mut saw_return_fade=false;let mut frames=0;
-        while g.menu.as_ref().unwrap().state!=crate::battle::MenuState::Root
-                || g.menu.as_ref().unwrap().root_locked() {
-            let m=g.menu.as_ref().unwrap();
-            saw_black|=m.fade_y()==16;
-            saw_return_fade|=m.state==crate::battle::MenuState::Root && (1..16).contains(&m.fade_y());
-            let mut up=InputState::new();up.press(GbButton::Up);g.update(&up);
-            if g.menu.as_ref().unwrap().state==crate::battle::MenuState::Root {
-                assert_eq!(g.menu.as_ref().unwrap().cursor,2,"input waits for the return callback");
+        let mut g = game_on("Route1", 12, 6);
+        g.set_flag("FLAG_SYS_POKEDEX_GET");
+        field_bag_root(&mut g);
+        let position = g.actor.tile();
+        tap_frame(&mut g, GbButton::B);
+        let mut saw_black = false;
+        let mut saw_return_fade = false;
+        let mut frames = 0;
+        while g.native_party_bag_parent.is_some() || g.menu.as_ref().is_none_or(|m|
+            m.state != crate::battle::MenuState::Root || m.root_locked()) {
+            let h = field_bag_state(&g);
+            let returning = h["field_bag"]["stage"] == "Returning";
+            let y = if returning { h["field_bag"]["transition_fade"][0].as_u64() }
+                else { h["resources"]["fade"]["visible_bg"].as_u64() };
+            saw_black |= y == Some(16);
+            saw_return_fade |= returning && y.is_some_and(|y| (1..16).contains(&y));
+            let mut up = InputState::new();
+            up.press(GbButton::Up);
+            g.update(&up);
+            if let Some(m) = g.menu.as_ref().filter(|m| m.state == crate::battle::MenuState::Root) {
+                assert_eq!(m.root_items()[m.cursor], "BAG", "input waits for the return callback");
             }
-            frames+=1;assert!(frames<100);
+            assert_eq!(g.actor.tile(), position, "held direction cannot move the field under a return");
+            frames += 1;
+            assert!(frames < 200);
         }
-        assert!(saw_black && saw_return_fade);assert_eq!(g.menu.as_ref().unwrap().fade_y(),0);
-        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(
-            SCREEN_W as u32,SCREEN_H as u32),Rgba::BLACK);g.draw(&mut fb);
-        assert!(fb.data.chunks_exact(4).filter(|p|p[..3]!=[0,0,0]).count()>5000,
-                "field and root must be visible after returning");
-        press(&mut g,GbButton::Up);assert_eq!(g.menu.as_ref().unwrap().cursor,1);
+        assert!(saw_black && saw_return_fade);
+        assert_eq!(g.menu.as_ref().unwrap().fade_y(), 0);
+        let mut fb = fb240();
+        g.draw(&mut fb);
+        assert!(fb.data.chunks_exact(4).filter(|p| p[..3] != [0, 0, 0]).count() > 5000,
+            "field and root are visible after returning");
+        press(&mut g, GbButton::Up);
+        assert_eq!(g.menu.as_ref().unwrap().cursor, 1);
     }
 
     #[test]

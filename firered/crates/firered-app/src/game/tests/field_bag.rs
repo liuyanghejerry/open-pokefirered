@@ -9,9 +9,9 @@ fn field_bag_fixture()->FireRedGame{
 fn field_bag_state(g:&FireRedGame)->serde_json::Value{g.debug_server_state()["native_party_bag_parent"].clone()}
 fn field_bag_ready(g:&mut FireRedGame){tm_field_wait(g,"native field Bag ready",|g|{let h=field_bag_state(g);h["field_bag"]["stage"]=="Active"&&h["callback"]=="RunBag"&&h["task"]=="BagInput"&&h["ready"]==true});}
 fn field_bag_root(g:&mut FireRedGame){
-    g.menu=Some(g.new_start_menu());
+    if g.menu.is_none() { press(g,GbButton::Start); }
     tm_field_wait(g,"START ready",|g|{let d=g.debug_server_state();d["menu"]["state"]=="root"&&d["menu"]["locked"]==false});
-    let m=g.menu.as_mut().unwrap();m.cursor=m.root_items().iter().position(|r|*r=="BAG").unwrap();press(g,GbButton::A);field_bag_ready(g);
+    menu_cursor_to(g,"BAG");press(g,GbButton::A);field_bag_ready(g);
 }
 fn field_bag_pocket(g:&mut FireRedGame,pocket:u8){
     for _ in 0..4{let current=field_bag_state(g)["bag_pocket"].as_u64().unwrap()as u8;if current==pocket{return;}press(g,if current<pocket{GbButton::Right}else{GbButton::Left});field_bag_ready(g);}
