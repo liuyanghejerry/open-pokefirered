@@ -1,0 +1,74 @@
+{
+  "assets_sha256": "8d0fd7d14b32cf9e4e20606f9fec041f6b3114f6c357717c3c0c5fd33220f970",
+  "files": {
+    "expected.csv": "fe409e5f28cc9b28e6ec0ef3b43a19e93e5c46bdc139c0b62f750567cb085531",
+    "hp.inc": "c4b015ae67031f54bfa7362960f8e324e20423490186cf086703da80d1f51bf7",
+    "menu.inc": "ef600c1e32c0c53b445aa0441afbfbc4b0b7ad2055b8208d5988144c432bc819",
+    "party.inc": "ac72800b2006158cccd48da2da2a6f1950136e992c0cca08ee3d460feaee808e",
+    "runner.c": "6b743a5de7b21853b2e5acaf5078d0125fd4ff8c8b0f1c38845bdbf18b78ad27",
+    "tables.inc": "9256174724505e2d52020b08ccb7bb0fcaad89fbab65804ea1447c8695ce9f05"
+  },
+  "functions": {
+    "BlitBitmapToPartyWindow": "054243897aa8f118ba2604c4b090626398b624748c23249830839ca2a14b3333",
+    "BlitBitmapToPartyWindow_LeftColumn": "cb517f9a6730125f35768087b587d5fa541fff61f66399945d6613def8bebbe9",
+    "BlitBitmapToPartyWindow_RightColumn": "7cca3ac5cce0b8971550914cf4870994b886bc334c8d2b1f8c3befb64b3dd5a3",
+    "ClearStdWindowAndFrameToTransparent": "81b7820792417dd09a8335b855406bc7894e30acacf1b0dccc678091b5958c11",
+    "DisplayPartyPokemonHPBar": "2871ae4aa004b6149c0ce1f382863662615a0b9f3366bbf4e514c01ec9159499",
+    "DrawEmptySlot": "02314052771b2c8f1a4b712f68aed5b8e4b06c12e28d637d28b84fa483b9e782",
+    "DrawStdFrameWithCustomTileAndPalette": "57e47e898b5bda7ea72bac0cc9eb49f543eba51d103c92e947708aaa741c2574",
+    "GetHPBarLevel": "9a19074d43f77ac24a2dc8ba8b8973a26b58ef11b6f274212e06774db9b9bbd6",
+    "GetScaledHPFraction": "b4681573a72a38814edf778a56875ee7ac2348866e1725fbb0369dc3dbd21867",
+    "LoadPartyBoxPalette": "7d9611dc260ff88d0129486ae28e6aab80c38b2d000b785f07140bee313d57c9",
+    "PartyPaletteBufferCopy": "60771e0e24dd850d9c8ad1c475d5b09abb7662602617a537c7130d3b939cfcea",
+    "WindowFunc_ClearStdWindowAndFrameToTransparent": "c22a1ed3a3ef29041c9b5085eb62abf8e584cfed7254cace0cf7ac019b945e8d",
+    "WindowFunc_DrawStdFrameWithCustomTileAndPalette": "26630e819587b87551ca8ba57046295c0df85abca5f83c667d1db1f593d7aec1"
+  },
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original party box bitmaps, HP window fills, and palette writes.\n\nNative source functions are unchanged. Window services provide clipped 4bpp\nstorage; text glyph interpretation has its own shared printer tests. Fixture\nassets are verified against hashes of the pinned original indexed PNG/binaries.\n",
+  "window_frames": {
+    "std": {
+      "fnv1a32": 3450601285,
+      "sha256": "0ea0e7f3bbf80639610e517221e447c38b3ac61b4edb7a8105071e45633cc1ad"
+    },
+    "type1": {
+      "fnv1a32": 1710952916,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86"
+    },
+    "type10": {
+      "fnv1a32": 981700489,
+      "sha256": "674af2789b5e4d1d7a29908beffd2ec9525170eddf62642c0b9983e2f312bc9c"
+    },
+    "type2": {
+      "fnv1a32": 2895133637,
+      "sha256": "e2c4914710051c9ead03068db3921cbd3c2fb3838497f9ac847e7d6d09b2dba6"
+    },
+    "type3": {
+      "fnv1a32": 1710952916,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86"
+    },
+    "type4": {
+      "fnv1a32": 1710952916,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86"
+    },
+    "type5": {
+      "fnv1a32": 1710952916,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86"
+    },
+    "type6": {
+      "fnv1a32": 213284354,
+      "sha256": "a3ea6e4c02f07b8939230e49c4b5f369c01dbd6366e32f29da9dcd4484d496e2"
+    },
+    "type7": {
+      "fnv1a32": 213284354,
+      "sha256": "a3ea6e4c02f07b8939230e49c4b5f369c01dbd6366e32f29da9dcd4484d496e2"
+    },
+    "type8": {
+      "fnv1a32": 2879531171,
+      "sha256": "014121cc35a8ff7e3854886f1566fc22b21565593d027eaa03763eb4e001e3c6"
+    },
+    "type9": {
+      "fnv1a32": 1973498121,
+      "sha256": "fed3d85a3cca28ef9632485eef26be8a9832839aab6a22fbbcb65ba9a5cf9cd2"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "script_menu_sha256": "7b4771c440fd45f4c7c375308d45cc1bc88eba30c6c7ff9c634f838cf2bebad8",
+  "scrcmd_sha256": "898dad5a07ce0a125731b998654d86808885a8d48163d607478a5e70c1cac553",
+  "commands": [
+    "ScrCmd_showmonpic",
+    "ScrCmd_hidemonpic"
+  ],
+  "functions": [
+    "Task_ScriptShowMonPic",
+    "ScriptMenu_ShowPokemonPic",
+    "ScriptMenu_HidePokemonPic",
+    "PicboxWait",
+    "PicboxCancel",
+    "Task_WaitMuseumFossilPic",
+    "OpenMuseumFossilPic",
+    "CloseMuseumFossilPic",
+    "CreateWindowFromRect",
+    "DestroyScriptMenuWindow"
+  ],
+  "boundary": "Original C service/task code; recording stubs for tasks, sprites, windows, palette and QL. Not a ROM frame or VRAM oracle."
+}

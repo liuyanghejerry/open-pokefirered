@@ -1,0 +1,18 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "sources": {
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "include/pokemon.h": "a6881fee07ae10f57ebf3ec7af1cabd2e900d8ba8d3da644313c087d16e1617e",
+    "include/constants/pokemon.h": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5"
+  },
+  "function_sha256": "8dc79dab31b2b73b1f4fb77f4e86677651b0d25233206f7ca7394d416ec0eeaa",
+  "record_struct_sha256": "a15079c2c9c7c9e10301edcaafc58bd45f325001d07a40abd92cabd38c39fab2",
+  "records": 16068,
+  "primitive_calls_per_record": 23,
+  "trace_bytes_per_record": 91,
+  "raw_bytes": 2169188,
+  "compressed_bytes": 480169,
+  "raw_sha256": "f0077564d311d268dff04f22ab5bff4f22e3bbcf404790a2f6b0cbf2a8205b7c",
+  "compressed_sha256": "f393f7c54047d30af4740a0435e84f07e20e70dc4b1d9008ec171bb47cc49f54",
+  "scope": "Original CreateBattleTowerMon with verbatim struct, checked native offsets, all byte values at every position, all single-bit flips under zero/FF and random records. Captures CreateMon args, move writes, all field writes and final CalculateMonStats order; not engine primitive implementations, RNG/stat values or battle callback."
+}

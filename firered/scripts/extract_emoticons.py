@@ -5,14 +5,17 @@
 (`src/event_object_movement.c:7068-7100`), whose sprite template is
 `sSpriteTemplate_Emoticons` (`src/trainer_see.c:647-655`) with
 `sGfx_Emoticons` = `graphics/misc/emoticons.png` (`:46`). The sheet is 3 × 5
-16×16 frames — exclamation (0-2), X (3-5), double exclamation (6-8), smile
-(9-11), question mark (12-14) — and each emote's animation is three frames of
+16×16 frames — exclamation (0-2), double exclamation (3-5), X (6-8), smile
+(9-11), question mark (12-14). The native sprite image table swaps the middle
+two rows; the runtime resolves that table before sampling this raw sheet.
+Each emote's animation is three frames of
 4 / 4 / 52 (`sAnimCmd_ExclamationMark1` and its four siblings, `:604-638`), so
 a bubble lives 60 frames.
 
 Usage:  python3 scripts/extract_emoticons.py [decomp] [--check]
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -48,14 +51,16 @@ def main():
                     out += bytes((pal[o], pal[o + 1], pal[o + 2], 255))
         frames.append(bytes(out))
     blob = b"".join(frames)
+    table = (ref / "src/trainer_see.c").read_text().split("sSpriteImages_Emoticons[] =", 1)[1].split("};", 1)[0]
+    sprite_frames = [int(n) for n in re.findall(r"overworld_frame\(sGfx_Emoticons,\s*2,\s*2,\s*(\d+)\)", table)]
+    assert len(sprite_frames) == len(frames)
     index = {
         "source": "graphics/misc/emoticons.png",
         "frame_px": FRAME,
         "frames": len(frames),
         "bytes": len(blob),
-        # `sSpriteImages_Emoticons` order: the sheet is read column-major in
-        # the ROM's own index list (`:581-598`), but the emotes' animations
-        # use the plain row-major frames 0-2 / 3-5 / 6-8 / 9-11 / 12-14.
+        "sprite_frame_sources": sprite_frames,
+        # Animation slots, resolved through sprite_frame_sources at runtime.
         "emotes": {
             "exclamation": [0, 1, 2],
             "x": [3, 4, 5],

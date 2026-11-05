@@ -30,7 +30,16 @@ impl Opening {
             let words:Vec<_>=SUBSTITUTE_PAL.chunks_exact(2).map(|v|u16::from_le_bytes([v[0],v[1]])).collect();
             self.palettes.load(256+i*16,&words);
         }else{
-            let image=assets::mon(&graphics);let colors=assets::mon(&palette).palette;
+            let icons=self.state.icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared());
+            let mut image=assets::mon_with_icons(&graphics,icons);let colors=assets::mon_with_icons(&palette,icons).palette;
+            // BattleLoadPlayerMonSpriteGfx -> DuplicateDeoxysTiles copies
+            // FireRed's second back frame to frame0. Transform explicitly
+            // calls the DontHandleDeoxys loader and retains the normal back.
+            if graphics.side==0 && !transformed && !self.state.flags.multi()
+                && icons.graphics_source(&graphics.species_name)=="DEOXYS"
+                && icons.battle_override(&graphics.species_name,true).is_none() {
+                image.frames[0]=image.frames.get(1).expect("original Deoxys back frame1").clone();
+            }
             if self.state.forms[i]!=0&&image.frames.len()<=usize::from(self.state.forms[i]){return Err("Reshow needs actual form-indexed image bank; no fabricated frame completion".into());}
             self.sprites.image_banks[position]=image.frames;self.palettes.load(256+i*16,&colors);
             self.palettes.load(128+i*16,&colors);
@@ -62,37 +71,16 @@ impl Opening {
     }
 }
 impl Host<'_>{
-    pub fn reshow_load_healthbox_gfx(&mut self,step:u8)->Result<bool,String>{
-        if step==0{return Ok(false);}
-        if step==1{
-            self.state.healthbox_palette=self.load_palette(55039,&assets::palette("interface/healthbox"));
-            self.state.healthbar_palette=self.load_palette(55044,&assets::palette("interface/healthbar"));return Ok(false);
-        }
-        let double=self.state.flags.double();
-        if !double{
-            match step{
-                2=>{let safari=self.state.flags.safari();let tag=if safari{55051}else{55039};let key=if safari{"interface/healthbox_safari"}else{"interface/healthbox_singles_player"};
-                    let start=self.load_tagged_sheet_reserved(tag,assets::art(key),0x1000);self.state.healthbox_tiles[0]=Some((start,128));},
-                3=>{let start=self.load_tagged_sheet_reserved(55041,assets::art("interface/healthbox_singles_opponent"),0x1000);self.state.healthbox_tiles[1]=Some((start,128));},
-                4|5=>self.reshow_load_healthbar(step-4),_=>return Ok(true),
-            }
-        }else{
-            match step{
-                2..=5=>{
-                    let b=[0u8,2,1,3][usize::from(step-2)];let player=self.side(b)==0;
-                    let tag=[55039u16,55041,55040,55042][usize::from(b)];
-                    let key=if player{"interface/healthbox_doubles_player"}else{"interface/healthbox_doubles_opponent"};
-                    let start=self.load_tagged_sheet_reserved(tag,assets::art(key),0x800);self.state.healthbox_tiles[usize::from(b)]=Some((start,64));
-                },
-                6..=9=>self.reshow_load_healthbar(step-6),_=>return Ok(true),
-            }
-        }Ok(false)
+    pub fn reshow_create_healthbox_from(&mut self,b:u8,mon:&firered_data::Mon)->Result<(),String>{
+        self.reshow_create_healthbox(b)?;
+        self.update_healthbox_from(b,mon);
+        Ok(())
     }
-    fn reshow_load_healthbar(&mut self,b:u8){
-        let position=self.position(b);let size=if position&1!=0{0x120}else{0x100};
-        // gBlankGfxCompressed whole source/ROM-qualified payload is all zero;
-        // LoadSpriteSheet copies declared .size, not all decompressed2048B.
-        let start=self.load_tagged_sheet(55044+u16::from(position),&vec![0;size]);self.state.healthbar_tiles[usize::from(b)]=Some(start);
+    pub fn reshow_battler_coords(&self,b:u8,substitute:bool)->(i16,i16){
+        let x=self.coord(b,ball::Coord::X2);
+        let y=if substitute{self.coord(b,ball::Coord::Y)+if self.side(b)==0{17}else{16}}
+            else{self.coord(b,ball::Coord::DefaultY)};
+        (x,y)
     }
     pub fn reshow_create_healthbox(&mut self,b:u8)->Result<(),String>{
         if b>=self.state.battler_count{return Ok(());}

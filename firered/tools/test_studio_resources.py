@@ -73,7 +73,7 @@ class ResourcesTest(unittest.TestCase):
 
     def test_every_exposed_route_exists_in_engine_and_previews_first_direction(self):
         import studio_npcs
-        source=(ROOT/'crates/firered-app/src/game.rs').read_text()
+        source=(ROOT/'crates/firered-app/src/game/npc_state.rs').read_text()
         routes=[m for m in studio_npcs.MOVEMENTS if m.startswith('MOVEMENT_TYPE_WALK_SEQUENCE_')]
         self.assertEqual(len(routes),24)
         for route in routes:

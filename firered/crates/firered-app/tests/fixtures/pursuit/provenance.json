@@ -1,0 +1,25 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "Cmd_jumpifnopursuitswitchdmg": "42c471ee3e87cf6b43fbaaa8508dfb61e2317a82ea5b2ce49533cada53081625",
+    "ModulateDmgByType": "20db473e8141feed1360e9e856bd8433db39aa9446b19b872aba273c3bbd7d3d",
+    "Cmd_typecalc": "669f91a1dd0748c64876eb937b73034bc89b18d5ceed0b77c816edbf291e53dd",
+    "AttacksThisTurn": "8a660762d61b66421916a44d904ca96c672c85019a2fc424700838ba91a19b12",
+    "gTypeEffectiveness": "473670c16979d9df6a2ccd1e17a28b21e055d3b8e8c33dfc10e71ed8ba084623",
+    "CalculateBaseDamage": "bf20a4481918bd14924a689a6fe11c42b7c4cb3dd7e77d46c7333268f6a7a4c1",
+    "Cmd_damagecalc": "a32c1bb37d7c901188456e2c629f50a4f982ea9181e2f45215c9952b867e863e"
+  },
+  "base_harness": "bea2aea9dc753041f00e55f0892d05546155b31edb1ae3f1512786866e93fed2",
+  "type_harness": "6725791e1e135f0d713919de01034f3124c35461b01e406f18a980f215f7645d",
+  "scope": "Reproduce original Pursuit admission, damagecalc and Cmd_typecalc.\n\nAdmission executes the unchanged command twice, with its actual selected-action\nand turn-order registers. Damage reuses the maintained original C base harness;\nthese Dark cases have no Cloud Nine/Air Lock/Plus/Minus or Enigma overrides.\nThis is a command/arithmetic oracle, not a whole battle/audio emulator.\n",
+  "files": {
+    "admission.c": "e4966300d61b3da5ed46fd266f02690cfb84bd937152153cb36dd8a5457f42e4",
+    "admission.csv": "bf265b22557ad377df7029806a1e0dc45c1cb8bc276ca9f15dde783eb423487a",
+    "admission.inc": "08126fd2ca58bf068d727ab1e9bff9e39d3079340cef716c9e35cec71065b26a",
+    "damage.c": "381287460cfee66f85644d0cb89663ee74749fa86041d962f79446467e708fc7",
+    "damage.csv": "007234e87bfa0573fc47ae7c775cca9ed74f56a846ff81a2099bd6b9165711b5",
+    "type.c": "02098a0192441320b6a2494f1ded8e772a889e5f2660a12a580ebcd09c28084a",
+    "type.csv": "1b3be70dbad273dc65b4f42d62102e5d14fe670d6841540120a40b9ac86ae3f6",
+    "type.inc": "fd47e908d5ff966ba7026ac106d68ef8e407835c4b5961317606c141b542690e"
+  }
+}

@@ -18,6 +18,10 @@ pub(super) struct NativeMailView {
 impl FireRedGame {
     pub(super) fn mail_mon_snapshot(&self, mon: usize) -> Option<MailMon> {
         let member = self.party.get(mon)?;
+        self.mail_mon_snapshot_for(member)
+    }
+
+    pub(super) fn mail_mon_snapshot_for(&self, member: &firered_data::Mon) -> Option<MailMon> {
         Some(MailMon {
             species: self.pokedex.native_species_id(&member.species)?,
             personality: member.personality,
@@ -54,6 +58,7 @@ impl FireRedGame {
                     .iter()
                     .chain(self.pc_boxes.iter().flat_map(|stored| stored.mons.iter()))
                     .chain(self.daycare.iter().map(|slot| &slot.mon))
+                    .chain(self.daycare_four_island.iter().map(|slot| &slot.mon))
                     .chain(self.daycare2.iter().map(|slot| &slot.mon))
                     .chain(self.daycare_egg.iter())
                     .any(|member| member.mail_id.is_some_and(|id| id != NO_MAIL))))

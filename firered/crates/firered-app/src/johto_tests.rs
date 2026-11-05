@@ -7,6 +7,16 @@ fn idle(game: &mut FireRedGame, frames: usize) {
     }
 }
 
+fn wait_for(game: &mut FireRedGame, label: &str, ready: impl Fn(&FireRedGame) -> bool) {
+    for _ in 0..2000 {
+        if ready(game) {
+            return;
+        }
+        idle(game, 1);
+    }
+    panic!("{label}: {}", game.script_trace_snapshot());
+}
+
 fn hold(game: &mut FireRedGame, button: GbButton, frames: usize) {
     let mut input = InputState::new();
     input.press(button);
@@ -484,29 +494,52 @@ fn johto_center_shop_berry_and_ledge_use_real_interactions() {
     assert!(game.shop.is_some(), "clerk opens the real shop");
     let money = game.money;
     let balls = game.bag.count("POKE_BALL");
-    for _ in 0..12 {
-        act(&mut game);
-        idle(&mut game, 20);
-        if game.money < money {
-            break;
-        }
-    }
+    act(&mut game); // BUY, followed by its actual loader and fade.
+    wait_for(&mut game, "BUY list", |g| g.shop.as_ref().is_some_and(|s| s.buy_ready()));
+    let shop = game.shop.as_ref().unwrap();
+    assert_eq!(shop.debug_stock()[shop.debug_cursor()], "POKE_BALL");
+    act(&mut game);
+    wait_for(&mut game, "quantity message", |g| g.shop.as_ref().unwrap().buy_text.is_none());
+    assert_eq!(game.shop.as_ref().unwrap().debug_prompt().unwrap().1, 1);
+    act(&mut game);
+    wait_for(&mut game, "purchase confirmation", |g| g.shop.as_ref().unwrap().buy_text.is_none());
+    act(&mut game); // YES adds the item; the receipt callback charges later.
+    assert_eq!(game.bag.count("POKE_BALL"), balls + 1);
+    assert_eq!(game.money, money);
+    wait_for(&mut game, "receipt and charge", |g| g.shop.as_ref().unwrap().await_ack);
     assert_eq!(game.money, money - 200);
     assert_eq!(game.bag.count("POKE_BALL"), balls + 1);
-    game.shop = None;
-    game.dialogue = None;
+    act(&mut game);
+    hold(&mut game, GbButton::B, 1);
+    idle(&mut game, 1);
+    wait_for(&mut game, "shop return inquiry", |g| {
+        g.shop.as_ref().is_some_and(|s| s.phase == shop_menu::ShopPhase::Entry)
+    });
+    hold(&mut game, GbButton::B, 1);
+    idle(&mut game, 1);
+    wait_for(&mut game, "leave shop", |g| g.shop.is_none() && g.exploration_menu_available());
     enter(&mut game, "Johto_Route29", 25, 7);
     game.actor.place(25, 7, Direction::Up);
     act(&mut game);
     assert_eq!(game.bag.count("ORAN_BERRY"), 1);
-    game.dialogue = None;
+    for _ in 0..300 {
+        if !game.debug_dialogue_open() { break; }
+        act(&mut game);
+        idle(&mut game, 8);
+    }
+    assert!(!game.debug_dialogue_open());
     act(&mut game);
     assert_eq!(
         game.bag.count("ORAN_BERRY"),
         1,
         "tree cannot be farmed by repeated A"
     );
-    game.dialogue = None;
+    for _ in 0..300 {
+        if !game.debug_dialogue_open() { break; }
+        act(&mut game);
+        idle(&mut game, 8);
+    }
+    assert!(!game.debug_dialogue_open());
     enter(&mut game, "Johto_Route29", 10, 9);
     game.actor.place(10, 9, Direction::Down);
     hold(&mut game, GbButton::Down, 40);

@@ -1,0 +1,17 @@
+{
+  "status": "pass",
+  "rows": 172,
+  "runs": [
+    {
+      "optimization": "0",
+      "exit_code": 0,
+      "sha256": "98b98195340f403355902c376ab31221cfe116ac0a0fb915f10cef8eb19e42b3"
+    },
+    {
+      "optimization": "2",
+      "exit_code": 0,
+      "sha256": "98b98195340f403355902c376ab31221cfe116ac0a0fb915f10cef8eb19e42b3"
+    }
+  ],
+  "scope": "Original trainer throw startup/release/reset plus actual original finite image engine. Projectile motion/affine, whole VM, graphics and full movie/ROM ABI excluded; native image frames and tasks are observed, not timed by a substitute duration."
+}

@@ -30,6 +30,8 @@ fn roamer_capture_original_intro_seen_precedes_effective_caught_snapshot() {
         g.dex_seen = vec!["MAGIKARP".into()];
         if owned_suicune { g.dex_caught.push("SUICUNE".into()); }
         g.start_roamer_battle();
+        assert!(!g.dex_seen.iter().any(|s| s == "SUICUNE"), "admission precedes DrawTrainers");
+        march_to_menu(&mut g);
         let b = g.battle.as_ref().unwrap();
         assert!(b.roamer);
         assert!(g.dex_seen.iter().any(|s| s == "SUICUNE"));
@@ -51,6 +53,7 @@ fn roamer_capture_original_suicune_registers_before_real_delivery() {
     input.begin_frame();
     g.update(&input);
     pump_encounter(&mut g);
+    march_to_menu(&mut g);
     let b = g.battle.as_ref().expect("real pending encounter selected the roamer");
     assert!(b.roamer);
     assert_eq!(b.enemy.species, "SUICUNE");

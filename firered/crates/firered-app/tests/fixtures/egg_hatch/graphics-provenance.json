@@ -1,0 +1,73 @@
+{
+  "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "state_sha256": "b8880af2b50968c32856672e30021c01cce1c6ee55eb5ca8df49940170c21e2b",
+  "probe_sha256": "21aadb3872f585e539ea9bac3653d22a7bd407bd826977caf33fe13a71bf9aeb",
+  "graphics_sha256": "85a6944276bf2481845ce74434a12bda496ceea5e0c271bafa89591cd8fa9382",
+  "scope": "Four species/seeds; all 307 full 240x160 RGB555 frames from CB2_EggHatch_1 entry through its first cry, plus each hatched message and nickname-choice window after three callbacks in that phase. No excluded pixels. The latter snapshots do not prove matching post-cry timing: the ROM's instant printer may overrun a VBlank. Field loader, naming keyboard, return and audio output are outside these image checks.",
+  "timings": [
+    {
+      "species": "FEAROW",
+      "seed": 0,
+      "phase_entry_frames": {
+        "1": 1,
+        "2": 23,
+        "3": 54,
+        "4": 307,
+        "5": 358,
+        "6": 360,
+        "7": 581,
+        "8": 582,
+        "9": 583,
+        "10": 635
+      }
+    },
+    {
+      "species": "PIKACHU",
+      "seed": 1,
+      "phase_entry_frames": {
+        "1": 1,
+        "2": 23,
+        "3": 54,
+        "4": 307,
+        "5": 356,
+        "6": 358,
+        "7": 579,
+        "8": 580,
+        "9": 581,
+        "10": 634
+      }
+    },
+    {
+      "species": "SQUIRTLE",
+      "seed": 305419896,
+      "phase_entry_frames": {
+        "1": 1,
+        "2": 23,
+        "3": 54,
+        "4": 307,
+        "5": 350,
+        "6": 352,
+        "7": 573,
+        "8": 574,
+        "9": 575,
+        "10": 629
+      }
+    },
+    {
+      "species": "WINGULL",
+      "seed": 4294967295,
+      "phase_entry_frames": {
+        "1": 1,
+        "2": 23,
+        "3": 54,
+        "4": 307,
+        "5": 344,
+        "6": 346,
+        "7": 567,
+        "8": 568,
+        "9": 569,
+        "10": 622
+      }
+    }
+  ]
+}

@@ -40,8 +40,8 @@ impl Emote {
         }
     }
 
-    /// The three sheet frames (`sSpriteImages_Emoticons`, `:581-598` and the
-    /// animations' own 0-2 / 3-5 / 6-8 / 9-11 / 12-14).
+    /// The three native animation slots. EmoteSheet::frame resolves the
+    /// sSpriteImages_Emoticons indirection before reading the PNG frame.
     pub fn frames(self) -> [usize; 3] {
         match self {
             Emote::Exclamation => [0, 1, 2],
@@ -92,14 +92,41 @@ impl EmoteSheet {
         if index >= self.frames {
             return None;
         }
+        // trainer_see.c sSpriteImages_Emoticons swaps the X and double-!
+        // rows relative to the PNG. Custom sheets retain the same PNG layout.
+        const SOURCES: [usize; 15] = [0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11, 12, 13, 14];
+        let source = *SOURCES.get(index)?;
         let stride = self.frame_px * self.frame_px * 4;
-        self.pixels.get(index * stride..(index + 1) * stride)
+        self.pixels.get(source * stride..(source + 1) * stride)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_sprite_image_table_and_every_emote_frame_match_png_pixels() {
+        let data: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../assets/vs_seeker_native/emotes.json"
+        )).unwrap();
+        let sheet = EmoteSheet { pixels: SHEET, frame_px: 16, frames: 15 };
+        for (name, emote) in [("Exclamation", Emote::Exclamation),
+            ("DoubleExclamation", Emote::DoubleExclamation), ("X", Emote::X),
+            ("Smile", Emote::Smile), ("Question", Emote::Question)] {
+            let expected = &data["animations"][name];
+            for tick in 0..Emote::LIFETIME {
+                let phase = if tick < 4 {0} else if tick < 8 {1} else {2};
+                let frame = emote.frame_at(tick);
+                assert_eq!(frame as u64, expected[phase][0].as_u64().unwrap());
+                assert_eq!(Emote::FRAME_TICKS[phase] as u64, expected[phase][1].as_u64().unwrap());
+                let hash = sheet.frame(frame).unwrap().iter().fold(2166136261u32,
+                    |hash, byte| (hash ^ u32::from(*byte)).wrapping_mul(16777619));
+                assert_eq!(format!("{hash:08x}"), data["frames"][frame]["rgba_fnv32"].as_str().unwrap(),
+                    "{name} tick {tick}: native frame {frame}");
+            }
+        }
+    }
 
     /// The sheet is the ROM's own 3 × 5 layout, and every emote's three
     /// frames are inside it.

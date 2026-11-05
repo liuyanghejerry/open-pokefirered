@@ -44,7 +44,7 @@ pub fn mon_with_icons(request:&PictureRequest,icons:&firered_data::IconDb)->Pict
     }
     let mut source=request.clone();source.species_name=icons.graphics_source(&request.species_name).to_owned();mon(&source)
 }
-fn indexed_picture(rgba:&[u8])->Picture {
+pub(super) fn indexed_picture(rgba:&[u8])->Picture {
     assert_eq!(rgba.len(),64*64*4,"battle replacement dimensions");
     let mut palette=vec![0u16];let mut tiles=vec![0u8;2048];
     for (pixel,color) in rgba.chunks_exact(4).enumerate(){
@@ -63,10 +63,19 @@ pub fn mon(request:&PictureRequest)->Picture {
     let mut name=species.clone();
     if species=="unown" {name=unown_name(request.personality);}
     if species=="castform" {name=format!("castform/{}",["normal","sunny","rainy","snowy"][usize::from(request.form)]);}
-    let palname=if species=="unown" {"unown".to_owned()}else if species=="castform" {"castform/normal".to_owned()}else{species.clone()};
+    let palname=if species=="unown" {"unown".to_owned()}else if species=="castform" {name.clone()}else{species.clone()};
     let shiny=((request.ot_id>>16)^(request.ot_id&0xffff)^(request.personality>>16)^(request.personality&0xffff))<8;
     let p=&palettes(shiny)[&palname];let data=if shiny{SHINY_PALS}else{NORMAL_PALS};
     let palette=words(&data[p.offset..p.offset+p.bytes]);
+    if species=="castform" {
+        // The original decompressor loads all four forms into one image bank;
+        // the active form chooses both an image index and its palette.
+        let frames=["normal","sunny","rainy","snowy"].map(|form| {
+            if request.side==0 {art(&format!("back/castform/{form}")).to_vec()}
+            else {let c=&fronts()[&format!("castform/{form}")];FRONTS[c.offset..c.offset+c.bytes].to_vec()}
+        }).into_iter().collect();
+        return Picture{frames,palette};
+    }
     let bytes=if request.side==0 {art(&format!("back/{name}")).to_vec()}
         else {let c=&fronts()[&name];FRONTS[c.offset..c.offset+c.bytes].to_vec()};
     let mut frames=bytes.chunks_exact(2048).map(<[u8]>::to_vec).collect::<Vec<_>>();
@@ -96,6 +105,19 @@ pub const BALL_NAMES:[&str;12]=["poke","great","safari","ultra","master","net","
     fn request(name:&str,side:u8)->PictureRequest{PictureRequest{species:25,species_name:name.into(),kind:PictureKind::RealMon,ot_id:100,personality:50,form:0,side}}
     #[test]fn original_indexed_sheets_and_palettes_are_unchanged(){
         for side in [0,1]{let request=request("PIKACHU",side);let native=mon(&request);let owned=mon_with_icons(&request,firered_data::IconDb::shared());assert_eq!(native.frames,owned.frames);assert_eq!(native.palette,owned.palette);}
+    }
+    #[test]fn castform_forms_select_original_image_slots_and_their_own_palette(){
+        for side in [0,1] {
+            for (form,name) in ["normal","sunny","rainy","snowy"].into_iter().enumerate() {
+                let mut r=request("CASTFORM",side);r.form=form as u8;
+                let picture=mon(&r);assert_eq!(picture.frames.len(),4);
+                let expected=if side==0 {art(&format!("back/castform/{name}"))}
+                    else {let c=&fronts()[&format!("castform/{name}")];&FRONTS[c.offset..c.offset+c.bytes]};
+                assert_eq!(picture.frames[form],expected);
+                let p=&palettes(false)[&format!("castform/{name}")];
+                assert_eq!(picture.palette,words(&NORMAL_PALS[p.offset..p.offset+p.bytes]));
+            }
+        }
     }
     #[test]fn owned_front_and_back_use_native_obj_tiles_and_palette_without_global_registration(){
         let dex=firered_data::Pokedex::load();

@@ -239,6 +239,7 @@ impl FireRedGame {
                     if self.text_speed > 2 {
                         self.text_speed = 1;
                     }
+                    self.native_enable_text_speedup(); // DisplayMessageAndContinueTask
                     match MailMessage::new(bytes, font, self.text_speed) {
                         Ok(mut message) => {
                             if let Some(previous) = &host.message {
@@ -400,6 +401,7 @@ impl FireRedGame {
         } else {
             crate::party_mail_give_text::transferred_message()
         };
+        self.native_enable_text_speedup(); // PartyMenuPrintText
         let mut message = match MailMessage::party(bytes.to_vec(), self.text_speed) {
             Ok(message) => message,
             Err(_) => return,

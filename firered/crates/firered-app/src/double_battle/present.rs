@@ -933,7 +933,7 @@ impl DoubleBattle {
         actor: usize,
         target: usize,
     ) {
-        anim.preview_icons = self.studio_icons.clone();
+        anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
         anim.bind_double_participants(
             actor,
             target,

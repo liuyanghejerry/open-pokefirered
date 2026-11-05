@@ -71,6 +71,27 @@ fn tap(pc: &mut StorageRuntime, g: &mut FireRedGame, mask: u16) {
 }
 
 #[test]
+fn bag_navigation_storage_uses_global_positions_updates_them_live_and_keeps_other_pockets() {
+    use crate::storage_item_bag::BagPosition;
+    let (mut g,mut pc)=fixture();
+    g.bag.add("ANTIDOTE",1);g.bag.add("SUPER_POTION",1);
+    g.bag_menu_memory.pocket=2;
+    g.bag_menu_memory.main[0]=BagPosition {row:1,scroll:0};
+    g.bag_menu_memory.tm=BagPosition {row:3,scroll:5};
+    g.bag_menu_memory.berry=BagPosition {row:4,scroll:6};
+    let tm=g.bag_menu_memory.tm;let berry=g.bag_menu_memory.berry;
+    select(&mut pc,&mut g,Area::Party,1);pc.party_steps=20;bag_open(&mut pc,&mut g);
+    let d=pc.item_bag.as_ref().unwrap().debug();
+    assert_eq!(d["pocket"],0,"storage explicitly requests OPEN_BAG_ITEMS");assert_eq!(d["row"],1);
+    tap(&mut pc,&mut g,128);
+    assert_eq!(g.bag_menu_memory.main[0],BagPosition {row:2,scroll:0},"live global must track the owner");
+    tap(&mut pc,&mut g,2);wait(&mut pc,&mut g,|r|matches!(r.task,Task::ItemReopen(0,_)));
+    assert_eq!(g.bag_menu_memory.main[0],BagPosition {row:2,scroll:0});
+    assert_eq!((g.bag_menu_memory.tm,g.bag_menu_memory.berry),(tm,berry));
+    assert!(!g.bag_menu_memory.bag_open);
+}
+
+#[test]
 fn storage_items_real_take_switch_give_preserves_full_sparse_mons_and_stale_id_cannot_revive() {
     let (mut g, mut pc) = fixture();
     let mut expected = serde_json::to_value(g.to_save()).unwrap();
@@ -131,8 +152,8 @@ fn storage_items_bag_commit_is_on_reopen_zero_and_cancel_keeps_payload_and_curso
     tap(&mut pc, &mut g, 2);
     wait(&mut pc, &mut g, |r| r.task == Task::Main);
     assert_eq!(serde_json::to_value(g.to_save()).unwrap(), after);
-    assert!(!g.pc_item_bag_memory.bag_open, "CloseBag returns Win0 ownership and clears bagOpen");
-    assert_eq!(g.pc_item_bag_memory.main[0].row, 1);
+    assert!(!g.bag_menu_memory.bag_open, "CloseBag returns Win0 ownership and clears bagOpen");
+    assert_eq!(g.bag_menu_memory.main[0].row, 1);
     assert_eq!(serde_json::to_value(firered_data::SaveState::from_json(&g.to_save().to_json()).unwrap()).unwrap(), after);
 }
 

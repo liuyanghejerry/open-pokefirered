@@ -1,0 +1,134 @@
+[
+  {
+    "case": "QL_terminal_pause_EOS_fast",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 56
+  },
+  {
+    "case": "QL_terminal_pause_EOS_speed1",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 1,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 58
+  },
+  {
+    "case": "QL_terminal_pause_EOS_mid",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 3,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 58
+  },
+  {
+    "case": "QL_terminal_pause_EOS_speed7",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 7,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 58
+  },
+  {
+    "case": "QL_final_glyph_EOS_fast",
+    "raw": [
+      187,
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 4
+  },
+  {
+    "case": "QL_final_glyph_EOS_mid",
+    "raw": [
+      187,
+      255
+    ],
+    "native_text_speed": 3,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 5
+  },
+  {
+    "case": "QL_empty_pause_EOS_fast",
+    "raw": [
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 55
+  },
+  {
+    "case": "ordinary_terminal_pause_actual_A",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": false,
+    "quest_log_playback": false,
+    "fresh_A_frame": 70,
+    "rows": 73
+  },
+  {
+    "case": "ordinary_terminal_pause_auto120",
+    "raw": [
+      187,
+      252,
+      9,
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": true,
+    "quest_log_playback": false,
+    "fresh_A_frame": 0,
+    "rows": 126
+  },
+  {
+    "case": "QL_EOS_only_no_wait",
+    "raw": [
+      255
+    ],
+    "native_text_speed": 0,
+    "auto_scroll": true,
+    "quest_log_playback": true,
+    "fresh_A_frame": 0,
+    "rows": 3
+  }
+]

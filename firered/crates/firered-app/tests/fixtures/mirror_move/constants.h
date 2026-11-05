@@ -1,0 +1,24 @@
+#define MOVEEND_MIRROR_MOVE 15
+#define MAX_BATTLERS_COUNT  4
+#define HITMARKER_ATTACKSTRING_PRINTED  (1 << 10)
+#define HITMARKER_OBEYS                 (1 << 25)
+#define HITMARKER_FAINTED(battler)      (gBitTable[battler] << 28)
+#define MOVE_RESULT_MISSED             (1 << 0)
+#define MOVE_RESULT_DOESNT_AFFECT_FOE  (1 << 3)
+#define MOVE_RESULT_FAILED             (1 << 5)
+#define MOVE_RESULT_NO_EFFECT          (MOVE_RESULT_MISSED | MOVE_RESULT_DOESNT_AFFECT_FOE | MOVE_RESULT_FAILED)
+#define FLAG_MAKES_CONTACT          (1 << 0)
+#define FLAG_PROTECT_AFFECTED       (1 << 1)
+#define FLAG_MAGIC_COAT_AFFECTED    (1 << 2)
+#define FLAG_MIRROR_MOVE_AFFECTED   (1 << 4)
+#define FLAG_KINGS_ROCK_AFFECTED    (1 << 5)
+#define MOVE_NONE 0
+#define MOVE_POUND 1
+#define MOVE_GROWL 45
+#define MOVE_MIRROR_MOVE 119
+#define MOVE_WATER_PULSE 352
+#define MOVE_UNAVAILABLE 0xFFFF
+#define RAND_MULT 1103515245
+#define ISO_RANDOMIZE1(val)(RAND_MULT * (val) + 24691)
+#define NO_TARGET_OVERRIDE 0
+#define TRUE  1

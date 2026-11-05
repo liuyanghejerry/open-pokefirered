@@ -217,6 +217,11 @@ fn finish_actual_capture(g: &mut FireRedGame) {
     );
 }
 
+fn native_ball_movie(g: &FireRedGame) -> bool {
+    g.battle.as_ref().and_then(|b| b.native_sendout_debug())
+        .is_some_and(|n| n["capture"]["active"] == true && n["capture"]["controller_pending"] == true)
+}
+
 #[test]
 fn a_single_hole_in_the_last_box_admits_and_delivers_the_caught_mon_there() {
     let mut g = fixture(6, Some((13, 29)), false);
@@ -224,7 +229,9 @@ fn a_single_hole_in_the_last_box_admits_and_delivers_the_caught_mon_there() {
     let party = g.party.clone();
     let boxes = g.pc_boxes.clone();
     use_ball_from_bag(&mut g);
-    assert!(g.battle.as_ref().unwrap().ball_anim.is_some());
+    wait(&mut g, "admitted ball launches shared Special after printer ACK", native_ball_movie);
+    assert!(native_ball_movie(&g));
+    assert!(g.battle.as_ref().unwrap().ball_anim.is_none(), "aggregate movie must not run alongside native callbacks");
     assert_eq!(g.bag.count("MASTER_BALL"), 1);
     finish_actual_capture(&mut g);
     assert_eq!(g.battle_outcome, 7);
@@ -259,19 +266,25 @@ fn party_space_or_one_physical_pc_hole_still_allows_real_ball_admission() {
                         "available storage must never print the full-BOX refusal");
                     saw_status_icon |= p["action"]["pc"] == "StatusIcon"
                         || p["action"]["controller"] == "Icon";
-                    if b.ball_anim.is_some() { break; }
+                    if native_ball_movie(&g) { break; }
                     tick(&mut g, None);
                 }
                 assert!(saw_used, "the actual used257 printer precedes the ball movie");
                 assert!(saw_status_icon, "the actual status-icon command precedes the ball movie");
             } else {
                 use_ball_from_bag(&mut g);
+                wait(&mut g, "admitted ball launches shared Special after printer ACK", native_ball_movie);
             }
             assert!(
-                g.battle.as_ref().unwrap().ball_anim.is_some(),
+                native_ball_movie(&g),
                 "party={party_count}, hole={hole:?}, safari={safari}"
             );
             assert_eq!(g.bag.count(ball), count - 1);
+            if safari {
+                let n=g.battle.as_ref().unwrap().native_sendout_debug().unwrap();
+                assert_eq!(n["safari_balls"],count-1,"actual Safari healthbox count written before movie");
+                assert_eq!(n["safari_count_pending"],false);
+            }
             assert_eq!(permanent(&g), before, "admission has not yet awarded a mon");
         }
     }

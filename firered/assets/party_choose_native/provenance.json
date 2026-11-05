@@ -1,0 +1,36 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "DrawCancelConfirmButtons": "492586d9bf43e5359bd26be19ac4ae41b33cbb04904174a932db9802d19906cc",
+    "CreateCancelConfirmPokeballSprites": "136e90631c3315313fa0549b91c3de19140ee8f336246c5c21d19288d59dfd7f",
+    "AnimatePartySlot": "ced482e6578c0e17c0171ad6a937596549fbd56e548efa146439b68acbdce783",
+    "CreateCancelConfirmWindows": "cbc30c70ea81bc821d110e1776d29cdc44fb7c273c94d829f04c06d697bf05ad",
+    "DisplayPartyPokemonDescriptionText": "c2ce8f4c03ed533aab619630055defa152ae5bfcac1ceda46b0dc920aa9bdf91"
+  },
+  "sources": {
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+    "src/data/party_menu.h": "cfd30a7b5fdc0026da999a62d3ff72159cad88d9a921730c179d804ee026a9f7",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "include/characters.h": "6787db76f83c4f8426c5adbfa7aa061c46585db9522f1fef00ad888616199b98",
+    "tools/gbagfx/font.c": "51bb0669069f65b8426c3dc5f61fae245fb5fde7f98304f4e5fbd581451fe0b9",
+    "graphics/party_menu/bg.png": "f0368128b3d96fe78ee68f01745c251c60d2a51ff5625516bae16b833d6095f8",
+    "graphics/party_menu/bg.bin": "a14ed626ff3008b23714aff36ecccddf37c6fe994dad0b83b66be99f2c85c462",
+    "graphics/party_menu/confirm_button.bin": "d0dbe39e1a8d1d28866c21f19ebf2b1c95597a47c1740ed7776d5f4b1b974790",
+    "graphics/party_menu/cancel_button.bin": "bc3679bb432083cd18662e1d72e91b0e166c0190a027428434ee85bd19dc5dac",
+    "graphics/party_menu/pokeball.png": "7edae3f63ec923bcd25c771174b2de7ac8b555658f5e2df1d06ed0faa745d397",
+    "graphics/party_menu/pokeball_small.png": "7a179afb2dd889e437101bc8c671b7d8528c9885943bab461dabe51d12507870",
+    "graphics/fonts/latin_small.png": "6523b1cb5055f71bb705d6b687343a94494d439646aca94c73a024f4a96fe10a",
+    "graphics/fonts/latin_normal.png": "ab9bc0e79857c1584b267c8955beb0422e40ca52cc081a5455ad8a328edde324"
+  },
+  "cases": 5,
+  "background_bytes_per_case": 153600,
+  "button_region": [
+    184,
+    128,
+    56,
+    32
+  ],
+  "scope": "Original C tilemap/palette writes, sprite placement/frame and button window/text calls. Raster original indexed assets; does not cover chooser controller, summary or field return."
+}

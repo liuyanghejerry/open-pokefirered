@@ -1792,6 +1792,7 @@ impl TitleScreen {
     }
 
     pub fn update(&mut self, input: &InputState) {
+        if self.started && self.game.resume_naming_callback() { return; }
         let pointer_input=if self.started {self.game.prepare_pointer_input(input)} else {None};
         let input=pointer_input.as_ref().unwrap_or(input);
         crate::game::set_input_button_mode(self.game.button_mode);
@@ -2144,6 +2145,60 @@ mod help_title_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_naming_loading_and_redraw_preserve_held_keys_and_discard_unsampled_pulses() {
+        for hold in [false, true] {
+            let mut title = TitleScreen::new(crate::game::pc_naming_loading_game());
+            title.started = true;
+            let naming = |t: &TitleScreen| {
+                t.game.debug_server_state()["pc_storage"]["naming"].clone()
+            };
+            let mut a = InputState::new();
+            a.press(GbButton::A);
+            // Original box-template loader: InitBGs spans frames 3..4,
+            // MainState_FadeIn spans 12..19. Held A cannot type at entry.
+            for frame in 2..=41 {
+                let keys = crate::game::input_keys_snapshot();
+                let clocks = (title.frame, title.game.rng.calls(), title.game.sfx.frame());
+                title.update(&a);
+                if [4, 13, 14, 15, 16, 17, 18, 19].contains(&frame) {
+                    assert_eq!(crate::game::input_keys_snapshot(), keys, "ReadKeys at {frame}");
+                    assert_eq!(title.frame, clocks.0);
+                } else {
+                    assert_eq!(title.frame, clocks.0 + 1);
+                }
+                assert_eq!(title.game.rng.calls(), clocks.1 + 1);
+                assert_eq!(title.game.sfx.frame(), clocks.2 + 1);
+                assert_eq!(naming(&title)["name"], "");
+                assert_eq!(naming(&title)["ready"], frame == 41);
+            }
+            title.update(&InputState::new());
+            let mut select = InputState::new();
+            select.press(GbButton::Select);
+            title.update(&select);
+            for _ in 0..80 {
+                if naming(&title)["phase"].as_str().unwrap().starts_with("DeckRedraw") { break; }
+                title.update(&InputState::new());
+            }
+            assert_eq!(naming(&title)["phase"], "DeckRedraw(1)");
+            let keys = crate::game::input_keys_snapshot();
+            let clocks = (title.frame, title.game.play_frames, title.game.rng.calls(), title.game.sfx.frame());
+            title.update(&a);
+            assert_eq!(crate::game::input_keys_snapshot(), keys);
+            assert_eq!(title.frame, clocks.0, "resume the same title-shell callback");
+            assert_eq!(title.game.play_frames, clocks.1 + 1);
+            assert_eq!(title.game.rng.calls(), clocks.2 + 1);
+            assert_eq!(title.game.sfx.frame(), clocks.3 + 1);
+            assert_eq!(naming(&title)["ready"], true);
+            assert_eq!(naming(&title)["name"], "");
+            let released = InputState::new();
+            title.update(if hold { &a } else { &released });
+            assert_eq!(naming(&title)["name"], if hold { "a" } else { "" });
+            title.update(&a);
+            assert_eq!(naming(&title)["name"], "a");
+        }
+    }
 
     #[test]
     fn vblank_rng_survives_boot_title_and_game_handoffs_once_per_frame() {
@@ -2964,3 +3019,91 @@ mod input_runtime_integration_tests;
 #[cfg(test)]
 #[path = "../../../../assets/recreation-quest-log-playback/tests/title_continue.rs"]
 mod quest_log_continue_tests;
+
+#[cfg(test)]
+mod root_soft_reset_handoff_tests {
+    use super::*;
+    use crate::boot::Root;
+
+    #[test]
+    fn root_consumes_the_real_credits_reset_then_installs_an_unticked_cold_boot() {
+        // Declared original THEENDGFX boundary, exactly the existing credits
+        // integration entry. No test writes a pending SoftReset or Root phase.
+        let mut game = FireRedGame::new("PalletTown").unwrap();
+        game.money = 123_456;
+        let map = crate::credits_roll_map::CreditsMapScene::new(
+            firered_data::GameMap::load("PalletTown").unwrap(), 0, 0,
+        );
+        game.credits = Some(crate::credits_roll::CreditsRoll::closing_entry_for_test(false, map));
+        game.sfx.enable_external_audio();
+        let mut title = TitleScreen::new(game);
+        title.started = true;
+        let mut root = Root::Title(Box::new(title));
+        let mut input = InputState::new();
+
+        let mut reached_wait = false;
+        for _ in 0..3000 {
+            input.begin_frame();
+            root.tick(&input);
+            let Root::Title(t) = &root else { panic!("cannot reset before original WAITBUTTON"); };
+            if t.game.credits.as_ref().is_some_and(crate::credits_roll::CreditsRoll::at_the_end) {
+                reached_wait = true;
+                break;
+            }
+        }
+        assert!(reached_wait, "actual credits callbacks reach WAITBUTTON");
+        input.begin_frame();
+        input.press(GbButton::B);
+        root.tick(&input);
+        assert!(matches!(&root, Root::Title(t) if t.game.credits.is_some()),
+            "original B does not exit the credits WAITBUTTON");
+        input.begin_frame();
+        input.release(GbButton::B);
+
+        let mut reset = false;
+        for _ in 0..602 {
+            let before = match &root {
+                Root::Title(t) => (t.game.rng.state(), t.game.rng.calls(), t.game.sfx.frame()),
+                _ => unreachable!(),
+            };
+            root.tick(&input);
+            input.begin_frame();
+            match &mut root {
+                Root::Title(t) => {
+                    assert_eq!((t.game.rng.state(), t.game.rng.calls()),
+                        (before.0.wrapping_mul(0x41c64e6d).wrapping_add(0x6073), before.1+1));
+                    assert_eq!(t.game.sfx.frame(), before.2+1, "title delegates only one sound frame");
+                }
+                Root::Boot(b) => {
+                    assert_eq!(b.sound_bus_mut().frame(), 0, "new Boot has not updated on the reset callback");
+                    let commands = b.sound_bus_mut().take_audio_commands();
+                    assert!(commands.iter().any(|c|matches!(c,crate::sfx::AudioCommand::StopAll)),
+                        "actual SoftReset stops output while preserving its attached backend");
+                    reset = true;
+                    break;
+                }
+            }
+        }
+        assert!(reset, "original600-frame WAITBUTTON timeout must reach real SoftReset");
+        let mut fb = FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        );
+        root.draw_frame(&mut fb);
+        assert!(fb.data.chunks_exact(4).all(|p|p[..3]==[255,255,255]),
+            "cold reset starts Bootup white, not the idle restart's inherited black");
+        let mut expected = 0u32;
+        for frame in 1..=1458u64 {
+            root.tick(&input);
+            input.begin_frame();
+            expected = expected.wrapping_mul(0x41c64e6d).wrapping_add(0x6073);
+            if frame<1458 { assert!(matches!(root,Root::Boot(_))); }
+        }
+        let Root::Title(t) = &root else {panic!("cold boot again hands over exactly1458 callbacks later");};
+        assert_eq!(t.frame, 0, "fresh Title is installed but not ticked");
+        assert!(!t.started);
+        assert_eq!((t.game.rng.state(),t.game.rng.calls()),(expected,1458));
+        assert_eq!(t.game.sfx.frame(),1458);
+        assert_ne!(t.game.money,123_456,"SoftReset does not retain the old live RAM");
+    }
+}

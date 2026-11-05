@@ -601,33 +601,21 @@ def extract_font(ref: Path, out_root: Path) -> None:
         bytes(int(x) for x in re.findall(r"\d+", seg))
     )
 
-    # FONT_SMALL (graphics/fonts/latin_small.png): the battle screens' font.
-    # Its .latfont holds 512 codes x 32 bytes = an 8x16 glyph whose 16 rows are
-    # split across the sheet cell's two 8-px columns (rows 0..7 = the left
-    # column, 8..15 = the right column; code k = cell k//2, column k%2) —
-    # verified byte-for-byte against the ROM image and pixel-for-pixel against
-    # the ROM's own battle text.
+    # FONT_SMALL uses .hwlatfont, not .latfont. Original gbagfx/font.c
+    # ConvertToHalfWidthLatinFont walks 32 columns of 8x16 glyphs; text.c
+    # DecompressGlyph_Small reads the two consecutive 8x8 tiles per code.
     small = Image.open(ref / "graphics" / "fonts" / "latin_small.png")
-    if small.mode != "P":
-        raise ValueError("latin_small.png: expected indexed PNG")
+    if small.mode != "P" or small.size != (256, 256):
+        raise ValueError("latin_small.png: expected indexed 32x16 glyph sheet")
     spx = small.load()
     out = bytearray()
     for code in range(512):
-        cell = code // 2
-        row, col = cell // 16, cell % 16
-        base_x, base_y = col * 16, row * 16
-        half = code % 2  # the sheet cell holds two codes, stacked vertically
+        base_x, base_y = (code % 32) * 8, (code // 32) * 16
         for gy in range(16):
-            # glyph rows 0..7 come from the cell's left 8-px column, 8..15 from
-            # the right one; both at the code's own half of the cell's rows.
-            src_y = base_y + half * 8 + (gy % 8)
-            src_x = base_x + (0 if gy < 8 else 8)
             b0 = b1 = 0
             for x in range(4):
-                v = spx[src_x + x, src_y] & 3
-                b0 |= v << ((3 - x) * 2)
-                v = spx[src_x + 4 + x, src_y] & 3
-                b1 |= v << ((3 - x) * 2)
+                b0 |= (spx[base_x + x, base_y + gy] & 3) << ((3 - x) * 2)
+                b1 |= (spx[base_x + 4 + x, base_y + gy] & 3) << ((3 - x) * 2)
             out += bytes((b0, b1))
     assert len(out) == 512 * 32, len(out)
     (fdir / "latin_small.bin").write_bytes(bytes(out))
@@ -2172,6 +2160,24 @@ def extract_move_anim_bgs(ref: Path, out_root: Path) -> None:
     (out_root / "move_anim_bgs_indexed.bin").write_bytes(bytes(indexed_blob))
     (out_root / "move_anim_bgs_screen.bin").write_bytes(bytes(screen_blob))
     (out_root / "move_anim_bgs.json").write_text(json.dumps(index, indent=1) + "\n")
+    # The General ghost animation uses the same physical BG VRAM, including
+    # tile offsets and palette relocation. Retain its native indexed sources.
+    native = out_root / "battle_anim_native"
+    native.mkdir(parents=True, exist_ok=True)
+    source = ref / "graphics/battle_anims/backgrounds"
+    for name, map_name in [("ghost", "ghost"), ("scary_face", "scary_face_player")]:
+        png = source / (name + ".png")
+        image = Image.open(png)
+        pixels = png_tiles(png, image.width * image.height // 64)
+        (native / (name + ".4bpp")).write_bytes(bytes(pixels[i] | (pixels[i+1] << 4) for i in range(0, len(pixels), 2)))
+        palfile = source / (name + ".pal")
+        if palfile.exists():
+            palette = jasc_pal_all(palfile)[:16]
+        else:
+            values = image.getpalette()[:48]
+            palette = [values[i:i+3] for i in range(0,48,3)]
+        (native / (name + ".gbapal")).write_bytes(b"".join(((r>>3)|((g>>3)<<5)|((b>>3)<<10)).to_bytes(2,"little") for r,g,b in palette))
+        (native / (name + ".bin")).write_bytes((source / (map_name + ".bin")).read_bytes())
     print(f"move_anim_bgs: {len(index)} backgrounds, {len(blob)} bytes")
 
 
@@ -2713,7 +2719,9 @@ def extract_scroll_arrows(ref: Path, out_root: Path) -> None:
         for line in path.read_text().split("\n"):
             parts = line.split()
             if len(parts) == 3 and all(x.isdigit() for x in parts):
-                out.append(tuple(int(x) for x in parts))
+                # JASC stores approximations of RGB5. Compile the palette as
+                # GBA does (channel>>3), then expand the actual5bit value.
+                out.append(tuple(((int(x) >> 3) << 3) | (int(x) >> 5) for x in parts))
         return out
 
     pal = jasc(ref / "graphics" / "interface" / "red_arrow.pal")
@@ -3091,6 +3099,123 @@ BATTLE_IFACE_ELEMENTS = [
     # (TryAddPokeballIconToHealthbox).
     ("ball_caught", 70, 1),
 ]
+
+
+def extract_battle_entry(ref: Path, out_root: Path) -> None:
+    """Original BG1 entry tiles/maps and the degree sine table, without RGBA conversion."""
+    dest = out_root / "battle_entry"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("grass", "longgrass", "sand", "underwater", "water", "pond", "mountain", "cave", "building"):
+        source = ref / "graphics/battle_terrain" / name
+        image = Image.open(source / "anim.png")
+        # Existing UI exporter stores the opposite nibble order. Hardware
+        # BG VRAM needs the left pixel in the low nibble.
+        tiles = bytes((b >> 4) | ((b & 15) << 4) for b in _png_4bpp_tiles(image))
+        (dest / (name + ".4bpp")).write_bytes(tiles)
+        (dest / (name + ".bin")).write_bytes((source / "anim.bin").read_bytes())
+    source = (ref / "src/trig.c").read_text().split("const s16 gSineDegreeTable[]", 1)[1].split("};", 1)[0]
+    values = [int(float(v) * 4096) for v in re.findall(r"Q_4_12\(([^)]+)\)", source)]
+    assert len(values) == 180
+    (dest / "sine_degrees.u16le").write_bytes(b"".join(v.to_bytes(2, "little") for v in values))
+
+
+def extract_battle_opening(ref: Path, out_root: Path) -> None:
+    """Native trainer identity/coordinates and non-link opening texts."""
+    tables = (ref / "src/data/trainer_graphics/front_pic_tables.h").read_text()
+    graphics = (ref / "src/data/graphics/trainers.h").read_text()
+    constants = (ref / "include/constants/trainers.h").read_text()
+    ids = {name: int(value) for name, value in re.findall(
+        r"^#define\s+(TRAINER_PIC_\w+)\s+(\d+)\s*$", constants, re.M)}
+    sizes = [int(value) for value in re.findall(r"\.size\s*=\s*(\d+)", tables.split("};", 1)[0])]
+    symbols = dict(re.findall(r'(gTrainerFrontPic_\w+)\[\]\s*=\s*INCBIN_U32\("([^"]+)"\)', graphics))
+    trainers = {}
+    for suffix, symbol in re.findall(r"TRAINER_SPRITE\((\w+),\s*(gTrainerFrontPic_\w+),", tables):
+        name = "TRAINER_PIC_" + suffix
+        ident = ids[name]
+        stem = Path(symbols[symbol]).name.removesuffix("_front_pic.4bpp.lz")
+        trainers[name] = {"id": ident, "key": "trainer_front/" + stem, "size": sizes[ident]}
+    dest = out_root / "battle_sendout_native"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "trainers.json").write_text(json.dumps(trainers, sort_keys=True, indent=1) + "\n")
+
+    # Trainer Tower uses facility IDs rather than either of the trainer IDs.
+    # Keep the retail (non-BUGFIX) lookup, not a guessed symbolic-name match.
+    lookups = (ref / "src/data/pokemon/trainer_class_lookups.h").read_text()
+    lookups = re.sub(r"#ifdef BUGFIX\n.*?#else\n(.*?)#endif", r"\1", lookups, flags=re.S)
+    pictures = dict(re.findall(r"\[FACILITY_CLASS_(\w+)\]\s*=\s*(TRAINER_PIC_\w+)", lookups))
+    classes = dict(re.findall(r"\[FACILITY_CLASS_(\w+)\]\s*=\s*(TRAINER_CLASS_\w+)", lookups))
+    labels = dict(re.findall(r'\[(TRAINER_CLASS_\w+)\]\s*=\s*_\("([^"]*)"\)',
+                            (ref / "src/data/text/trainer_class_names.h").read_text()))
+    appearances = {key: {"picture": picture, "class_display": labels[classes[key]]}
+                   for key, picture in pictures.items()}
+    assert all(row["picture"] in trainers for row in appearances.values())
+    (out_root / "trainer_tower_appearance.json").write_text(json.dumps(appearances, sort_keys=True, indent=1) + "\n")
+
+    extract_battle_native_text(ref, out_root)
+
+
+def extract_battle_native_text(ref: Path, out_root: Path) -> None:
+    """Original battle strings, preserving placeholders and printer controls."""
+    charmap = {}
+    for line in (ref / "charmap.txt").read_text().splitlines():
+        match = re.match(r"^'((?:\\.|[^'\\])*)'\s*=\s*([0-9A-Fa-f ]+)", line)
+        if match:
+            charmap[match[1].replace("\\'", "'")] = bytes(int(b, 16) for b in match[2].split())
+            continue
+        match = re.match(r"^([A-Z_][A-Z_0-9]*)\s*=\s*([0-9A-Fa-f ]+)", line)
+        if match:
+            charmap[match[1]] = bytes(int(b, 16) for b in match[2].split())
+    source = (ref / "src/battle_message.c").read_text()
+    dest = out_root / "battle_native_text"
+    dest.mkdir(parents=True, exist_ok=True)
+    for output, label in [("intro_trainer", "sText_Trainer1WantsToBattle"),
+                          ("intro_wild", "sText_WildPkmnAppeared"),
+                          ("intro_ghost_concealed", "sText_GhostAppearedCantId"),
+                          ("intro_ghost", "sText_TheGhostAppeared"),
+                          ("ghost_unveiled", "sText_SilphScopeUnveil"),
+                          ("ghost_marowak", "sText_TheGhostWas"),
+                          ("ghost_scared", "sText_TooScaredToMove"),
+                          ("ghost_get_out", "sText_GetOutGetOut"),
+                          ("escape_speed", "sText_GotAwaySafely"),
+                          ("escape_item", "sText_PkmnFledUsingIts"),
+                          ("escape_ability", "sText_PkmnFledUsing"),
+                          ("escape_forbidden", "sText_CantEscape"),
+                          ("escape_prevented", "sText_PreventsEscape"),
+                          ("escape_trainer", "sText_NoRunningFromTrainers"),
+                          ("escape_tutorial", "sText_DontLeaveBirch"),
+                          ("escape_opponent", "sText_WildPkmnFled"),
+                          ("escape_opponent_failed", "sText_AttackerCantEscape"),
+                          ("oak_no_running", "gText_OakNoRunningFromATrainer"),
+                          ("learn_intro", "sText_TryToLearnMove1"),
+                          ("learn_full", "sText_TryToLearnMove2"),
+                          ("learn_replace", "sText_TryToLearnMove3"),
+                          ("learn_stop", "sText_StopLearningMove"),
+                          ("learn_hm", "sText_HMMovesCantBeForgotten"),
+                          ("learn_poof", "sText_123Poof"),
+                          ("learn_forgot", "sText_PkmnForgotMove"),
+                          ("learn_and", "sText_AndEllipsis"),
+                          ("learn_learned", "sText_PkmnLearnedMove"),
+                          ("learn_declined", "sText_DidNotLearnMove"),
+                          ("go_opponent_single", "sText_Trainer1SentOutPkmn"),
+                          ("go_player_double", "sText_GoTwoPkmn"),
+                          ("go_opponent_double", "sText_Trainer1SentOutTwoPkmn")]:
+        literal = re.search(r"(?:static )?const u8 " + label + r'\[\] = _\("(.*?)"\);', source)[1]
+        raw = bytearray()
+        for token in re.findall(r"\{[^}]+\}|\\.|.", literal):
+            if token.startswith("{"):
+                name, *args = token[1:-1].split()
+                raw += charmap[name]
+                if name == "PLAY_SE":
+                    assert len(args) == 1
+                    sounds = (ref / "include/constants/songs.h").read_text()
+                    sound = int(re.search(r"^#define\s+" + args[0] + r"\s+(\d+)", sounds, re.M)[1])
+                    raw += sound.to_bytes(2, "little")
+                else:
+                    raw += bytes(int(value) for value in args)
+            else:
+                raw += charmap[token]
+        raw += b"\xff"
+        (dest / (output + ".bin")).write_bytes(raw)
 
 
 def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
@@ -4164,7 +4289,7 @@ def write_ss_anne_gen(gen_dir: Path, out_root: Path) -> None:
     src = "\n".join([
         "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
         "",
-        "/// `sWakeTiles` (graphics/ss_anne/wake.4bpp): two 16x32 frames, 0x200",
+        "/// `sWakeTiles` (graphics/ss_anne/wake.4bpp): two 16x32 frames, 0x100",
         "/// bytes each (`sWakeAnim` plays sprite images 0 and 8, 12 frames each).",
         f"pub const WAKE_TILES: &[u8] = include_bytes!(\"{rel}/wake.bin\");",
         "",
@@ -4332,6 +4457,8 @@ def write_text_window_gen(gen_dir: Path, out_root: Path) -> None:
     frame_pal_rust.append("];")
     src = "\n".join([
         "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
+        "// Packed image rasters, high nibble first; these are not GBA tile bytes.",
+        "// Native BG consumers use text_window_native; raster blitters use image coordinates.",
         "",
         "/// `gMenuMessageWindow_Gfx`: `graphics/text_window/menu_message.png`",
         "/// as 18 8x8 4bpp tiles — the field dialogue box's frame art.",
@@ -5423,6 +5550,7 @@ def extract_party_menu(ref: Path, out_root: Path) -> None:
         return bytes(out)
 
     (dest / "pokeball.bin").write_bytes(sheet_rgba(src / "pokeball.png", 32, 32))
+    (dest / "pokeball_small.bin").write_bytes(sheet_rgba(src / "pokeball_small.png", 16, 16))
     (dest / "hold_icons.bin").write_bytes(sheet_rgba(src / "hold_icons.png", 8, 8))
     (dest / "status_icons.bin").write_bytes(
         sheet_rgba(ref / "graphics" / "interface" / "status_icons.png", 32, 8)
@@ -5920,6 +6048,12 @@ def extract_battle_interface(ref: Path, out_root: Path) -> None:
         r, g, b = hpal[pi] if pi else (0, 0, 0)
         bbytes += bytes((r, g, b, 255 if pi else 0))
     (dest / "party_summary_bar.bin").write_bytes(bytes(bbytes))
+    # Native OBJ VRAM uses tile order and the left pixel in the LOW nibble.
+    # The older UI helper returns the opposite nibble order for its decoder.
+    tiled = _png_4bpp_tiles(bar)
+    (dest / "party_summary_bar.4bpp").write_bytes(
+        bytes(((value & 15) << 4) | (value >> 4) for value in tiled)
+    )
 
 
 # The twelve battle balls (ItemIdToBallId, src/battle_anim_special.c) and the
@@ -8608,6 +8742,8 @@ def main() -> None:
     extract_trainers(args.ref, args.out)
     extract_battle_terrain(args.ref, args.out)
     extract_trainer_pics(args.ref, args.out)
+    extract_battle_opening(args.ref, args.out)
+    extract_battle_entry(args.ref, args.out)
     extract_trainer_back_pics(args.ref, args.out)
     extract_battle_interface(args.ref, args.out)
     extract_battle_balls(args.ref, args.out)

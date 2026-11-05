@@ -1,0 +1,28 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "cases": 1951,
+  "timeline_cases": 33,
+  "frames": 4521,
+  "O0_O2_equal": true,
+  "ASan_UBSan_diagnostics": [],
+  "scope": "Run verbatim itemfinder.c searches/tasks/sprite callbacks with explicit services.\n\nThe host supplies map records, flags, printer readiness and sprite allocation.\nIt does not emulate ARM, full OAM allocation, audio mixing or the text printer.\n",
+  "sources": {
+    "src/itemfinder.c": "7f240eea2f57ac87d922e18fa960be8ec0a7d39c65c3c7cbb9c09222eaed9a30",
+    "src/fieldmap.c": "bbe15c7af1059a9f796dddaca28bdaaf206b715895029e189fa6ae012272ce68",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "graphics/itemfinder/spr_tiles.png": "c81b7b444cf201c16cd2eeac1ca5712cb739438e4a8b63b4512e82367e57388e",
+    "data/scripts/itemfinder.inc": "77d2a26829dc39ad5b22a07387363de1eb7ba0cc231c345295f86997b437b345",
+    "data/scripts/obtain_item.inc": "11b0900307e6c83225abd205f0073528921c81c4e101eed14d4515a022b3c30d",
+    "src/item_use.c": "035ca3bdb70f5708dc8771d2bc6cc5450e775e3144278e7683aacba218cb9c98"
+  },
+  "sha256": {
+    "NoResponse.bin": "17886732408b3cf24c06f4e861df225e16da3b775351c21655593d488e8caa7f",
+    "Responding.bin": "38dd4bc38b95d77a2cda341579c808a6736ab50f1eef9e2ceb572b40f4cee006",
+    "Underfoot.bin": "65a9f7afe0a2a14dcd1936b4ab485cc72460ba9193237c378db0eb8868989f28",
+    "cases.json": "1ddb609238f38ff33986c6970aa5ef8e4940bedef86f9a21c8cfff30d2bb7628",
+    "host-oracle.c": "2ae0a06f1106806c49af7b8cdd01020b74247c46e674d48ef7e936370b8adac4",
+    "original-functions.c": "85a63c430753ec72f55098b73c0f49b68cbe6d652d0f886e4c5c6c6692ceb0d3",
+    "sprites.bin": "c06cb61781a4b1f207615e68b12451ad695456c6ff2768d5acc675510420bdab"
+  }
+}

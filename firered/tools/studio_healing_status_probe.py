@@ -57,9 +57,13 @@ MEDICINE = r'''
 def install(root: Path):
     names=[]
     for module,suffix,probe in [('battle','single',SINGLE),('double_battle','double',DOUBLE),('bag_use','medicine',MEDICINE)]:
-        path=root/'crates/firered-app/src'/f'{module}.rs'
-        source=path.read_text()
-        if source.count('mod tests {')!=1:raise ValueError(f'Cannot locate test module: {module}')
-        path.write_text(source.replace('mod tests {','mod tests {\n'+probe,1))
+        if module in ('battle', 'double_battle'):
+            path=root/'crates/firered-app/src'/module/'tests/core.rs'
+            path.write_text(path.read_text()+'\n'+probe)
+        else:
+            path=root/'crates/firered-app/src'/f'{module}.rs'
+            source=path.read_text()
+            if source.count('mod tests {')!=1:raise ValueError(f'Cannot locate test module: {module}')
+            path.write_text(source.replace('mod tests {','mod tests {\n'+probe,1))
         names.append(f'{module}::tests::studio_proposal_healing_{suffix}')
     return names

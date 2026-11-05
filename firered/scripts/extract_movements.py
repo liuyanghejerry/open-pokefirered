@@ -47,6 +47,7 @@ MAPS_EXCLUDED = {
 # floor cutscenes keep theirs with the tower's own scripts (M579).
 SHARED_FILES = [
     ("data", "scripts", "movement.inc"),
+    ("data", "scripts", "trainer_battle.inc"),
     ("data", "scripts", "move_tutors.inc"),
     ("data", "scripts", "trainer_tower.inc"),
     # The nurse's `Movement_Bow` (`nurse_joy_bow` + `delay_4` + `step_end`,
@@ -86,7 +87,7 @@ UNSUPPORTED = (
     "acro_", "ride_water_current", "init_affine", "clear_affine", "walk_down_affine",
     "walk_down_start_affine", "glide_", "spin_", "fly_", "raise_hand",
     "jump_special_with_effect",
-    "reveal_trainer", "shake_head_or_walk_in_place", "start_anim_in_direction",
+    "shake_head_or_walk_in_place", "start_anim_in_direction",
 )
 
 

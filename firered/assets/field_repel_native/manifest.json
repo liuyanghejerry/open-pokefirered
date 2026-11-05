@@ -1,0 +1,18 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    "FieldUseFunc_Repel",
+    "Task_UseRepel",
+    "RemoveUsedItem"
+  ],
+  "cases": 768,
+  "callback_rows": 5376,
+  "source_sha256": {
+    "src/item_use.c": "035ca3bdb70f5708dc8771d2bc6cc5450e775e3144278e7683aacba218cb9c98",
+    "src/data/items.json": "d962ec3ea31391f9a30fa7d12bfb47f6519407bc2aad395c99baec52430c1489",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1"
+  },
+  "scope": "Original task branch/effect ordering under explicit SE-playing inputs; original text bytes and item parameters. No mixer duration, GPU or full item subsystem claim."
+}

@@ -1,0 +1,30 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_sha256": "b22b822e1cc78f7b670755606b79aefbd6f44bf45b6c559ecfa055e4e5861e67",
+  "rows": 11,
+  "O0_exit": 0,
+  "O2_exit": 0,
+  "entry_codes": {
+    "1": "DoNoIntroTrainerBattle",
+    "2": "TryDoDoubleTrainerBattle",
+    "3": "TryDoNormalTrainerBattle",
+    "4": "TryDoDoubleRematchBattle",
+    "5": "TryDoRematchBattle"
+  },
+  "parameter_specs": {
+    "1": "OrdinaryNoIntro",
+    "2": "Double",
+    "3": "ContinueScript",
+    "4": "ContinueScriptDouble",
+    "5": "Ordinary",
+    "6": "EarlyRival"
+  },
+  "call_codes": {
+    "1": "InitTrainerBattleVariables",
+    "2": "TrainerBattleLoadArgs",
+    "3": "SetMapVarsToTrainer",
+    "4": "QL_FinishRecordingScene",
+    "5": "GetRematchTrainerId"
+  },
+  "scope": "Literal original ConfigureTrainerBattle branch routing and leaf call order only. Argument parsing, variable reset, map updates, rematch selection and QuestLog finish are explicit host leaves; no full battle or common-script execution claim."
+}

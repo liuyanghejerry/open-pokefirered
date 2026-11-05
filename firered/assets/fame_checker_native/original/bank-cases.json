@@ -1,0 +1,24 @@
+{
+  "reset": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "pick_digest": "dbe43d9cc6f3a325",
+  "pick_cases": 1048576,
+  "grant_digest": "7102d9c3dbd81325",
+  "grant_cases": 1048576
+}

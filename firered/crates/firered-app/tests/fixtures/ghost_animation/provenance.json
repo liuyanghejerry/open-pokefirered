@@ -1,0 +1,50 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unchanged GhostGetOut, wave, ShakeMon2 and sweat callbacks from the pinned C.\n\nThe harness supplies Sprite/Task/GPU/palette service boundaries. It is a callback\noracle, not a ROM/whole-animation emulator; real asset composition and controller\nlifetimes are independently exercised by native host and Game tests.\n",
+  "functions": {
+    "commands": {
+      "Cmd_printstring": "052d4686afbe452e6474d27c019bb4ab79249a8cd594da431c8c2c2be4d2c426",
+      "Cmd_waitmessage": "54be9d4b965a923415f99f2d3caef9ce091193c2c8e08d4a2f0544bc4495f537",
+      "Cmd_playanimation": "ea0474d7e2e29260738a17360cd2b7301dc984ea019a124af2097afafc9cffe1",
+      "Cmd_pause": "04bcda11c52e9888f2e674ac872a6ce44a95e09bd40a88358055db46743d56f6",
+      "Cmd_return": "778c46c82c8e73ff8fbe640c979a0f4161cfedbea9655c280db152619fb71e6b",
+      "Cmd_goto": "5b6c5002da0d3b41738b354675575fc221311f979c93929cc60554ae9f1da6e3"
+    },
+    "dispatch": {
+      "RunBattleScriptCommands": "11d7c665b69347b460f1393c2a61000e1be3719fbc0dee795b7e2d70d2ef6eeb"
+    },
+    "ghost": {
+      "AnimTask_GhostGetOut": "4d4982a554b16129b3ccb593a9e95277d578c3bd2bbba1aeedd394e0e5555eca",
+      "AnimTask_GhostGetOut_Step1": "09d708920d02423a0dfa345544d11e91b392361deecb71f4f7f0bb93fca24ecb",
+      "AnimTask_GhostGetOut_Step2": "a027baf3a9138709af7068fcdc7d15c16f84cf9639bca47cd504fb9bf92a11bb",
+      "AnimTask_GhostGetOut_Step3": "9294cd754be02738ca1480ef90b8ebfca32c05e1f308b97386d603b00cc85f93"
+    },
+    "wave": {
+      "TaskFunc_UpdateWavePerFrame": "e3eeb3b80b5f963e395a83b8f2db03d683c4887ebe1c97ce220fa79b7c8f0c85",
+      "GenerateWave": "d94927a1882ae18c8d13795c3b402e1b6285e12eb6a8a658901cc43b14ebe9f2",
+      "ScanlineEffect_InitWave": "69a81918ee1f46f9cb5a3d25fc145304c9deac1ec096e32b1f4a60044af24077"
+    },
+    "fear": {
+      "AnimTask_ShakeMon2": "33b01e4550b5c3c66c4034dea94d7a861dc6d8ed27dbee9f23461f24ca0455c9",
+      "AnimTask_ShakeMon2Step": "b9739466c42749b5b49201f3a2fd80d2af3bc4db56b9dc88cae9fa03039f3a7b"
+    },
+    "sweat": {
+      "AnimSprayWaterDroplet": "5b3595207fbee6c722a9458b291588aebdde26293c70b9a02c030ed1e1177bad",
+      "AnimSprayWaterDroplet_Step": "3ecf000d775f694b3363afae935a961e071c2bb4e8d4fce65691aabbeefa502c"
+    }
+  },
+  "files": {
+    "commands.inc": "6fdee9d1bb740b356c2823f60e646aee8d96708c8ea7ad91b1ceaceac5798d81",
+    "dispatch.inc": "0f5c10d8a06227d95b6fe5485770b6f37dc0eba213e65c19240e48d4cc92ee6f",
+    "expected.txt": "df2cb344d0a3f7c1d57a938ab84493726d21cf5d406a790ca8521b689197ccbc",
+    "fear.inc": "f44a7bc234f7375edca43032304b09208d367af0497c98497820845f2a11ff02",
+    "ghost.inc": "675f1fc77d5dded8d59d276b9f8dfbe86a383cad09a144564e6d2449a24449bd",
+    "host.c": "11d531ae63a4063ed853994e9ff0ac6841af917061bc9784beb2930068b5a153",
+    "script.c": "6b6eafd9826f431d19bac00839aba433d3666210a5dd0a1b0ced2942a49d6345",
+    "script.s": "7f4c608095d175879930f71c2bfdd30231ee0f012f9e37194f76522e141ac9a9",
+    "script.txt": "e60d5ec3ee9fa26106c14f0cb168ebca868496b53079795578d122bafd8b6368",
+    "sine.inc": "61e5a2088abd7e99539deeba27991d5ea54431cbc7e7babc5dc97d7288b7fd32",
+    "sweat.inc": "90abf10d532f52ac6cc1b1dbd339dc9b7296c6b124ffa790996d26ade60a26ab",
+    "wave.inc": "1a60fd04524c79dc735b5559ace0ac7c17171a1208048e4eb3b7066a07fd8047"
+  }
+}

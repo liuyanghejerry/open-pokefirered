@@ -90,6 +90,7 @@ impl FireRedGame {
 
     pub(super) fn apply_pending_help_effects(&mut self) {
         for effect in std::mem::take(&mut self.pending_help_effects) {
+            self.native_fame_checker_help_effect(effect);
             match effect {
                 Effect::StopSePlayer(player) => { self.sfx.stop_player(player); }
                 Effect::PlaySe(song) => { self.sfx.play(song); }
@@ -101,6 +102,8 @@ impl FireRedGame {
                         if !save.flags.iter().any(|name| name == flag) { save.flags.push(flag.into()); }
                     }
                 }
+                // Fame consumes these video services above. Other owners
+                // still use the independent HELP tile/text renderer below.
                 // The software renderer owns independent HELP tile/text
                 // state. Callback exclusion and the exact last underlay
                 // implement restoration of portable display ownership;
@@ -111,6 +114,7 @@ impl FireRedGame {
                 | Effect::RestoreMapTextColors | Effect::RestoreGpuRegs | Effect::RestoreCallbacks => {}
             }
         }
+        self.native_fame_checker_help_commit();
     }
 
     fn field_help_context(&self) -> u8 {
@@ -132,7 +136,7 @@ impl FireRedGame {
     pub(crate) fn refresh_help_context(&mut self) {
         // HOF sets PC_MISC explicitly. ReturnToFieldLocal then sets the map
         // context; RestoreHelpContext runs after the rebuilt selector's reply.
-        if self.native_mail_view.is_some() || self.native_party_bag_parent.is_some() || self.native_mailbox_field_owned() || self.teachy_tv.is_some() || self.hall_of_fame_pc.is_some() || self.pc_menu.as_ref().is_some_and(|pc| pc.hof_return_wait)
+        if self.native_fame_checker.is_some() || self.native_mail_view.is_some() || self.native_party_bag_parent.is_some() || self.native_mailbox_field_owned() || self.teachy_tv.is_some() || self.hall_of_fame_pc.is_some() || self.pc_menu.as_ref().is_some_and(|pc| pc.hof_return_wait)
             || self.pokedex_screen.is_some() || self.pokedex_return.is_some()
             || self.trainer_card.is_some() || self.trainer_card_return.is_some()
             || self.slot_machine_script_suspended() { return; }
@@ -182,17 +186,13 @@ impl FireRedGame {
             intro.name_entry.is_some()
                 && !matches!(intro.naming_transition, Some(IntroNamingTransition::Load { .. }))
         });
-        let caught_naming = matches!(self.script_overlay.as_ref(),
-            Some(ScriptOverlay::Naming { entry: Some(_), .. }
-                | ScriptOverlay::CaughtNamingFadeIn { .. }
-                | ScriptOverlay::CaughtNamingPressedOk { .. }
-                | ScriptOverlay::CaughtPcMessage { .. }
-                | ScriptOverlay::CaughtNamingFadeStart { .. }
-                | ScriptOverlay::CaughtNamingFadeOut { .. }));
         if self.name_entry.is_some() || intro_naming
-            || self.egg_hatch.as_ref().is_some_and(|hatch| hatch.name_entry.is_some())
-            || self.pc_menu.as_ref().is_some_and(|pc| pc.renaming.is_some())
-            || caught_naming {
+            || self.caught_naming.as_ref().and_then(|host| host.screen.help_context()).is_some()
+            || self.field_naming.as_ref().and_then(|host| host.naming())
+                .and_then(|naming| naming.help_context()).is_some()
+            || self.egg_hatch.as_ref().and_then(|hatch| hatch.naming.as_ref())
+                .and_then(|naming| naming.help_context()).is_some()
+            || self.pc_menu.as_ref().is_some_and(|pc| pc.renaming.is_some()) {
             requested = 3;
             key = "naming".into();
         }

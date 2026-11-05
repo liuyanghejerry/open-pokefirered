@@ -1,0 +1,108 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/blend_palette.c",
+      "name": "BlendPalette",
+      "sha256": "7bf5c4b388a8b43be80caa807fda7dbde21c33ad7443d6093675fd25385fbde0"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "IsSoftwarePaletteFadeFinishing",
+      "sha256": "7e00dd43e709f3b6c4afb5981ad7fb873d2f29b2e273237f3357810f6b8466a0"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "UpdateNormalPaletteFade",
+      "sha256": "5e0d8268a71232da98fef505e12b8cb7b9591e46e5ea0c6192fe4cc309a961a6"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "UpdatePaletteFade",
+      "sha256": "b2cf162e018952e83fc2043afdd38725b333c40ae06d7d56ac8c9c9b60448186"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "BeginNormalPaletteFade",
+      "sha256": "dc2601259c18a6d0c6932ffc6438e23a4b4aeceb3f34e2285227df8ea7bb735a"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "TransferPlttBuffer",
+      "sha256": "55d7583002a6966873e7ea54a7fdd0f17ffa94a25371077530712caa2e709091"
+    },
+    {
+      "path": "src/palette.c",
+      "name": "BlendPalettes",
+      "sha256": "30ebd6ab026b5ea29f54e99cf2b481bb511255042c0a9d6fb4fc59575794d2b4"
+    },
+    {
+      "path": "src/field_fadetransition.c",
+      "name": "palette_bg_faded_fill_black",
+      "sha256": "8c9d81508bc225126f965c784a4ac7bcf0b887f2b09b3331159b006e3a39ea7f"
+    },
+    {
+      "path": "src/field_fadetransition.c",
+      "name": "FadeInFromBlack",
+      "sha256": "b06a16507d30cce04f4653a80512db1550e0cd1670837184cd9dd10f268f792c"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "SetFieldCallback2ForItemUse",
+      "sha256": "066725ab667931da05e900179a0b452d158130fceb2827429584543dcd0cd0a6"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "FieldCB2_UseItemFromField",
+      "sha256": "3402dff3e1b7a056019cbccb1bd13a7e1fd76f286b90cab8559cdc0645a8b4b6"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "Task_ItemUseWaitForFade",
+      "sha256": "365ce99bc5c5f315b3cea1fb74321664eb07f690fbc4106e6511497462b59a3a"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "FieldUseFunc_FameChecker",
+      "sha256": "13799692e2709e47a19f1be956c5133c2ccc7ac1a10d213f4b3c6065ce395b05"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "UseFameCheckerFromBag",
+      "sha256": "061380211c88645c03d6a88457f5a78989fd671d9d64459838b788b35034c90b"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "Task_UseFameCheckerFromField",
+      "sha256": "fa208232879bef37c87ad2ffeb402254f2ccbe6f0719ccd2046d3b731c88af21"
+    },
+    {
+      "path": "src/item_use.c",
+      "name": "ItemUse_SetQuestLogEvent",
+      "sha256": "04b95f4a714a94060bc4fad07800ff5cfb9c1cd4c22c9468a6da3c26303b653d"
+    },
+    {
+      "path": "src/overworld.c",
+      "name": "RunFieldCallback",
+      "sha256": "fcc63df054bd0235118c76211e3ce584a5a36690f7b878eed054df68eb77e2d8"
+    },
+    {
+      "path": "src/overworld.c",
+      "name": "ReturnToFieldLocal",
+      "sha256": "653e16891a34d04e797ac4a508a14975de532e8af3b8081356c499f23f9a3b98"
+    },
+    {
+      "path": "src/overworld.c",
+      "name": "CB2_ReturnToField",
+      "sha256": "ca0442e7c9b7f50e7284aaf50c1b59ee9b748a7b7c9d11d0a17c75e20e43b2cf"
+    },
+    {
+      "path": "src/overworld.c",
+      "name": "CB2_ReturnToFieldLocal",
+      "sha256": "15488cf8cf0ee56e0bc409bf6e4131ad919af8f44d0aa091003dfbc207995dda"
+    }
+  ],
+  "host_sha256": "260ed42142b3cc8ba7ea2c70972bb663a6931e7db8340325fbf5d11e2f2f7c54",
+  "cases_sha256": "25d97d90add7ba0ec586806a3a66ca67e0efb81204530fe0965868602e3fa937",
+  "scope": "Original Fame registered item tasks, ReturnToFieldLocal and normal palette functions. Host simulates non-link indoor WeatherInit/Main active-flag gate; not a weather pixel, field resource or Fame controller oracle."
+}

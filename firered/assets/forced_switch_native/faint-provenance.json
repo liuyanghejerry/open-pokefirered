@@ -1,0 +1,27 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "sprite": {
+      "SpriteCB_FaintOpponentMon": "89621787ff0035b670fbf90fdec30ed375cdc9ed192032d817a20f6c91405b6c",
+      "SpriteCB_AnimFaintOpponent": "7f05b66e99542a8a690b600942a93cb7cca23622d316d5c8082120685420584a",
+      "SpriteCB_FaintSlideAnim": "fa7a7317c9aaf6ff6c72943d716c668610039745ba1db1fb677cc9da2abf80ee"
+    },
+    "player": {
+      "PlayerHandleFaintAnimation": "bc027c6715c642df5e79f0cc4e2d307c5f9e59bed5ed932cc3866dfe4ec0825d",
+      "FreeMonSpriteAfterFaintAnim": "89964c1cebfeeb6c193bfcf2402788e47e0a3009fbdaac0509c58d585b8cd12f"
+    },
+    "opponent": {
+      "OpponentHandleFaintAnimation": "b9437777d1fd787775fde0236df36a79a12ce819f44828ebe8c5bb4c06e3f858",
+      "HideHealthboxAfterMonFaint": "5654bbf826a1de2a161ed15b2dce1d71cdecb434c97d1e4fea4b1fae1aba7eba"
+    }
+  },
+  "scope": "Reproduce original faint callbacks in a disposable C process, without audio.\n\n--write --reference PATH extracts unchanged functions at the pinned revision.\nThis checks controllers, sprite/row writes and release, not an entire ROM run.\n",
+  "files": {
+    "faint.c": "1de18a33c91aba0ebc5716a0c2272afea84e54595acc51a829ebcfc502d49dee",
+    "faint_coordinates.h": "aa771181a48cc20c5348d9f3b36326e3a71cfe17ba477d242b03c688bc1955c5",
+    "faint_sprite.inc": "6a7328123b2cd3ff528d4a7e783d04087f44927122036c3fb74085c768dd8cb4",
+    "faint_player.inc": "759a15b3b3383369258b71929f8e53db9c6fc3f0b475737e25d14290951bfb88",
+    "faint_opponent.inc": "9b809f50c90ca57ea39f4f9093b07693b7a33ea5c8b9ecc996c9932ae6d33578",
+    "faint.csv": "32c2359e7ce29e11ced34cb2173af4724d39b78a637db50b15a4d005d6f5d61e"
+  }
+}

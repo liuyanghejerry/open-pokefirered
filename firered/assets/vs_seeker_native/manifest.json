@@ -1,0 +1,58 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "gates": 210,
+  "flows": 1089,
+  "frames": 75636,
+  "O0_O2_equal": true,
+  "ASan_UBSan_diagnostics": [],
+  "scope": "Original VS Seeker entry gate, item tasks and field-effect callbacks.\n\nTrainer eligibility/responses, sprite movement readiness, field-message printing,\nallocation and hardware are explicit host services. This is not full ROM emulation.\n",
+  "functions": {
+    "src/item_use.c": [
+      "FieldUseFunc_VsSeeker"
+    ],
+    "src/vs_seeker.c": [
+      "VsSeekerResetInBagStepCounter",
+      "Task_VsSeeker_0",
+      "Task_VsSeeker_1",
+      "Task_VsSeeker_2",
+      "Task_VsSeeker_3",
+      "CanUseVsSeeker"
+    ],
+    "src/field_effect.c": [
+      "FldEff_UseVsSeeker",
+      "Task_FldEffUseVsSeeker",
+      "UseVsSeekerEffect_1",
+      "UseVsSeekerEffect_2",
+      "UseVsSeekerEffect_3",
+      "UseVsSeekerEffect_4"
+    ],
+    "src/menu_helpers.c": [
+      "Task_ContinueTaskAfterMessagePrints"
+    ]
+  },
+  "source_sha256": {
+    "src/item_use.c": "035ca3bdb70f5708dc8771d2bc6cc5450e775e3144278e7683aacba218cb9c98",
+    "src/vs_seeker.c": "35fae0cd75989534e25c463a21e1c5c74f5688b57d8b73b2ee58e03c5db4509d",
+    "src/field_effect.c": "87a44c0a6411a2a51092928971346f24cb71183824f095533394357dfbc2344a",
+    "src/menu_helpers.c": "ac404f7061de3041529435f0a5012f263846ed9514e6c39575aa9bc0654191c7",
+    "include/constants/map_types.h": "21b9dc465effd752f859c25d22fee121da8f56e245b1f65ad022af0f9a8008fa",
+    "include/constants/items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "include/text.h": "ca0d1447747d042d92da4df693be353a5af5a26a6c9dcfdf1e3bbc0d01530299",
+    "data/maps/map_groups.json": "ce296c9b54c8bb85cc35870b30a533ab017e72107fd40cf471224a42127af79a",
+    "data/text/trainers.inc": "19ab9b20224496a17229ffecd140414f66809537200e7c26504fd539d866734c",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "src/trainer_see.c": "a76f1c34613e7badbe4beffa4dbc31f6e7233f3e33a0d03e4a3ebc64d2746a9c",
+    "graphics/misc/emoticons.png": "dbef1279a0a97ee0703e78a98a43c0ef80c42869cb2024a0708c252244f3c659",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "sha256": {
+    "Battery.bin": "2a815d7322a78a7f01ef9056f8f141659e73e55283e24d6a6f384a771448a3d9",
+    "NoRange.bin": "f1ad46e9e8484f9e3437368940e42e18d2988c451dac217ad553d72da283f03a",
+    "NoResponse.bin": "b37a0cb56a4c17a6be83691f6bbbf1f483ae8a47da71b277a06f53bae9210b13",
+    "Oak.bin": "aa2db683dd45ec713fb6605d2c6b1c2dcd83a38c903cf3c38be05960864f9de3",
+    "cases.json": "549e609fcc6b6562265a342c625b4959680f1a3dfd55c83ae11894d4b249f1f5",
+    "emotes.json": "811a5faf4e937a0f7c36b9ed13241a21b7e115220890c22c3b98db8fca3b6f1c",
+    "host-oracle.c": "dc5f678c84b46ecb38fedfeb7502adbb6841bd458b9639a7553bd63750460f82",
+    "original-functions.c": "5fa24f0fadbf583614ebc178aecc93ecc3a7dbdbfe57b4103125c4728d1969f5"
+  }
+}

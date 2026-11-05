@@ -59,7 +59,7 @@ impl FireRedGame {
             badges: std::array::from_fn(|i| {
                 // trainer_card.c reads FlagGet, independently of the trainer
                 // defeat bit. Retain old spellings of this same flag without
-                // has_flag's compatibility inference from defeated leaders.
+                // inferring an award from defeated leaders.
                 let flag = format!("FLAG_BADGE{:02}_GET", i + 1);
                 let lower = format!("badge{:02}_get", i + 1);
                 let hidden = format!("hidden:{flag}");
@@ -198,5 +198,5 @@ impl FireRedGame {
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/field-root-compile-fix-001/trainer_card_customization_tests.rs"]
+#[path = "trainer_card_game/customization_tests.rs"]
 mod customization_tests;

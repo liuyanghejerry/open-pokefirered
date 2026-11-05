@@ -1,0 +1,22 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source": "src/party_menu.c",
+  "source_sha256": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+  "constants_sha256": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+  "functions": {
+    "ClearSelectedPartyOrder": "d891b15b671aaab3b7549b6f821943b4c6fb24bd458af2bf8759ac85430bbcea",
+    "HasPartySlotAlreadyBeenSelected": "84db0ed5d67820d13fd146c70bdc4629a1d837597bb4c674133fef86528a7d4e",
+    "GetBattleEntryEligibility": "8bd9061542603874501d1494204e4f044b8d367c849b28947e24dfd67d8e3ab1",
+    "GetPartySlotEntryStatus": "1f4599c9207d427370ec5344477124842e8263f73c12236e9e909408cd27862d",
+    "MoveCursorToConfirm": "e532b78b68ec2c78ef73c1276532e04ecfee160b16d8f7ac7421096917225856",
+    "CursorCB_Enter": "fa7ddbacc804cf363026f1a4ae2d25d22eb828653bf4fc41abc51bb4e04f33c1",
+    "CursorCB_NoEntry": "fddd01eaaf15ff412820a987f5195b6efefea467d086d21c6f84ee8c96ee4307",
+    "CheckBattleEntriesAndGetMessage": "13efef2b9be4fbf303b2b3d26dc5d35da7fe731ce904bf33300202d3b9abfac5",
+    "Task_ValidateChosenMonsForBattle": "2affd6ea687300c8f62a8cafe1a0f7d4f1e94a87e626b5a5944560501ac491eb",
+    "Task_HandleCancelChooseMonYesNoInput": "5d575601ced593fb06fc7a8533890a222c1d0a04008e737deb2eebdd5a01604d"
+  },
+  "scenarios": 173,
+  "callbacks": 2991,
+  "fixture_sha256": "cfdbcdb49d8b044b3f919e81cd83597b2abb064505f8733361c47f80e2c6f1e7",
+  "scope": "Cable Club eligibility, selected order, removal, capacity, confirmation and cancel YES/NO/B; not menu rendering, input timing or field callback."
+}

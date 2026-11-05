@@ -1,0 +1,133 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/sprite.c",
+      "name": "AnimateSprites",
+      "sha256": "82fda73fd380d14bc045daa395e9f39820135b81032e7e0709e7127f6f7c45ae"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimateSprite",
+      "sha256": "0e55bdc932a33135ce44d5020c428eac3fadbdc543da6c914919528f91172001"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAnim",
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAnim",
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_frame",
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_end",
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_jump",
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_loop",
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAnimLoop",
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAnimLoop",
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "JumpToTopOfAnimLoop",
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "DecrementAnimDelayCounter",
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "SetSpriteOamFlipBits",
+      "sha256": "2adda931ac8a415321531f241b56b9ac00c5663f11cbd1cdb5fce1a6b7c5886e"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "DoSSAnneDepartureCutscene",
+      "sha256": "b878d18b3af0c6d0b8def995df084fb0119b806c1d5cae434e63526a6492fbd1"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "Task_SSAnneInit",
+      "sha256": "c4ba0c9be7fa60da267fcc480e2e7003eaa3f7eb2813c6994fee2cfdf80eb3c6"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "Task_SSAnneRun",
+      "sha256": "71092fd0213146238c5935cf38306e57246fa5a66911e605a60ab7f7e3b98cd8"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "Task_SSAnneFinish",
+      "sha256": "b9ba3a8f2712dc5880318fb49b73d2988d07b68e499b24c8859af34ae5e814f1"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "CreateWakeBehindBoat",
+      "sha256": "9e436ffc96ef5ade10f04413b3c21fbcdce031754300331d71892ef3adf58e17"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "WakeSpriteCallback",
+      "sha256": "7379e70bd36438361ea1721ad95147fcbb7657d7031de71ca671babe47595588"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "CreateSmokeSprite",
+      "sha256": "279f264bce8d0aaedc2a91dff1d1b6430f023cf7a93f9a20d7d8ac0736220581"
+    },
+    {
+      "path": "src/ss_anne.c",
+      "name": "SmokeSpriteCallback",
+      "sha256": "57bbd30bae5f7623b10e35e4c4c33d1f8dce631068fec215f7445efd13aba138"
+    }
+  ],
+  "animation_templates_sha256": "75d4de6fdb929fc3073afaa245ea529bae428b047d93729f86c8a77695d51f03",
+  "cases": 12,
+  "frames": 8412,
+  "O0_O2_identical": true,
+  "fixture_sha256": "86d413faf8327c04ded29071fd42c3a782430a50048aed8e734c399351f474ef",
+  "render_fixtures": [
+    {
+      "frame": 130,
+      "file": "effects-frame-130.rgba",
+      "sha256": "91cf79a76514b6e9e6c8eba69dd0d4b456e4b9d3d4e01beded476b1bbfc16c00"
+    },
+    {
+      "frame": 170,
+      "file": "effects-frame-170.rgba",
+      "sha256": "d270acb4c1649e842f814d152f958ade0fec13fac0bf041413b3ab39b88f145c"
+    },
+    {
+      "frame": 201,
+      "file": "effects-frame-201.rgba",
+      "sha256": "2fa107f5f976d5e65d44a4653bfe6e544eadeba48958a34bc0dbe135375eb7cf"
+    }
+  ],
+  "scope": "Original ship tasks, wake/smoke callbacks and image animation interpreter. Six fixed hull screen coordinates and two occupancies (successful wake allocation; smoke allocation can fail). Typed task/64-slot sprite services; tile resource calls counted, no VRAM/DMA, audio waveform, full map rendering or ROM subframe oracle."
+}

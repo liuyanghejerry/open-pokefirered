@@ -721,7 +721,8 @@ fn selected_capture_outcome_overrides_both_slots_with_retained_actual_actor() {
     b.pending_ball_safari_generation = Some(1);
     b.safari_selection.as_mut().unwrap().mode = Mode::LegacyCapture;
     let rng = (b.rng.state(), b.rng.calls());
-    b.safari_caught_terminal();
+    b.script = vec![Step::CaughtOutcome];
+    b.script_pos = 0;
     until(&mut b, &d, &c, |b| b.is_over());
     assert_eq!(b.outcome, Some(BattleOutcome::Caught));
     assert_eq!(b.single_action_owner.completed(), 2);
@@ -731,4 +732,5 @@ fn selected_capture_outcome_overrides_both_slots_with_retained_actual_actor() {
     assert_eq!(af["last"]["terminal"], "Outcome");
     assert_eq!((b.rng.state(), b.rng.calls()), rng);
     assert_eq!(b.safari_projection().unwrap()["generation"], 1);
+    assert_eq!(b.safari_projection().unwrap()["cursor"], 2);
 }

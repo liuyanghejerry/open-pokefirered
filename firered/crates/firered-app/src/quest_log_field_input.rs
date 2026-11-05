@@ -10,10 +10,7 @@ impl FireRedGame {
         self.vars.set("VAR_TEXT_COLOR",255);
         self.msg_signpost = false;
         if let Some((npc,tid,remaining))=self.check_sight_trainer() {
-            self.select_object_event(npc);
-            self.sight_anim=Some(SightAnim {npc,tid,phase:0,frame:0,remaining});
-            self.raise_emote(Some(npc),firered_data::emotes::Emote::Exclamation);
-            return true;
+            return self.begin_trainer_sight(npc,tid,remaining);
         }
         self.try_run_on_frame_map_script();
         if self.script_run.is_some() {return true;}

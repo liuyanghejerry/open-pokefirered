@@ -1,0 +1,328 @@
+//! Animation render for single battles and field menus.
+
+use super::*;
+
+/// 12px four-point star burst for the hit-splat sprites (gBasicHitSplat*
+/// family render as a white flash on the victim in the decomp).
+/// Draw an AnimSprite's real sheet graphics (decomp anim variant 0, frame
+/// picked by age, hFlip/vFlip per frame).  Returns false when the template
+/// has no sheet so the caller can fall back to the mote.
+pub fn draw_anim_sprite(
+    fb: &mut FrameBuffer,
+    gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
+    sp: &crate::move_anim::AnimSprite,
+    x: i32,
+    y: i32,
+) -> bool {
+    draw_anim_sprite_blended(fb, gfx, sp, x, y, None)
+}
+
+pub(crate) fn draw_studio_particle(fb:&mut FrameBuffer,sp:&crate::move_anim::AnimSprite,x:i32,y:i32,preview:Option<&firered_data::studio_graphics::PreviewSprites>)->bool {
+    let Some(binding)=sp.template.strip_prefix("StudioSprite:") else{return false;};
+        let fields:Vec<_>=binding.split(':').collect();
+        if fields.len()!=3{return false;}
+        let Some(ticks)=fields[2].parse::<usize>().ok().filter(|n|(1..=60).contains(n)) else{return false;};
+        let frame=sp.age as usize/ticks;
+        let art=match preview {Some(library)=>library.particle_frame(fields[0],fields[1],frame),None=>firered_data::studio_graphics::particle_frame(fields[0],fields[1],frame)};
+        let Some((w,h,pixels))=art else{return false;};
+        for sy in 0..h {for sx in 0..w {let i=(sy*w+sx)*4;
+            let px=x-w as i32/2+sx as i32;let py=y-h as i32/2+sy as i32;
+            if pixels[i+3]!=0 && (0..240).contains(&px) && (0..160).contains(&py) {
+                fb.set_pixel(px as u32,py as u32,Rgba::new(pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]));
+            }
+        }}
+    true
+}
+
+/// The same blit with the animation layer's BLDALPHA in force (`setalpha`):
+/// the blend registers put the whole animation layer over what is underneath,
+/// so `eva` sixteenths of the sprite mix with the destination pixel
+/// (src/battle_anim.c Cmd_setalpha).
+pub(crate) fn draw_anim_sprite_blended(
+    fb: &mut FrameBuffer,
+    gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
+    sp: &crate::move_anim::AnimSprite,
+    x: i32,
+    y: i32,
+    blend: Option<(u8, u8)>,
+) -> bool {
+    draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,blend,|color|color)
+}
+
+pub(super) fn draw_anim_sprite_blended_with_mix(
+    fb:&mut FrameBuffer,gfx:&firered_data::move_anim_gfx::MoveAnimGfx,
+    sp:&crate::move_anim::AnimSprite,x:i32,y:i32,blend:Option<(u8,u8)>,
+    mix:impl Fn(Rgba)->Rgba,
+)->bool {
+    if sp.template.starts_with("StudioSprite:"){return draw_studio_particle(fb,sp,x,y,None);}
+    let Some(tg) = gfx.template(&sp.template) else {
+        return false;
+    };
+    // The anim table's own variant (`StartSpriteAnim` picks another one for
+    // the roar's noise line and a few others).
+    let Some(frames) = tg.variants.get(sp.variant).or_else(|| tg.variants.first()) else {
+        return false;
+    };
+    if frames.is_empty() {
+        return false;
+    }
+    // Walk the frame list by age; looped tables wrap, others clamp on the
+    // last frame (the sprite is destroyed by its own callback anyway).
+    let mut t = sp.age as i32;
+    let total: i32 = frames.iter().map(|f| f.dur.max(0)).sum();
+    if tg.loops && total > 0 {
+        t %= total;
+    }
+    let mut acc = 0i32;
+    let mut frame = &frames[frames.len() - 1];
+    if let Some(command) = crate::move_anim::MoveAnim::sprite_image_frame(sp) {
+        let Some(native_frame) = frames.get(command) else { return false; };
+        frame = native_frame;
+    } else {
+        for f in frames {
+            if t < acc + f.dur.max(0) {
+                frame = f;
+                break;
+            }
+            acc += f.dur.max(0);
+        }
+    }
+    let Some(pal) = gfx.palette(&tg.tag) else {
+        return false;
+    };
+    let (w, h) = (tg.w as i32, tg.h as i32);
+    let tw = tg.w / 8;
+    // Only the semi-transparent OAM templates take the animation layer's
+    // BLDALPHA coefficients: an `ST_OAM_OBJ_NORMAL` sprite draws its palette
+    // outright, whether or not a `setalpha` is in force (M857: the ROM's own
+    // needle frame carries the raw palette values while SCRATCH's slash, an
+    // ObjBlend sheet, is visibly mixed).
+    let blend = if tg.blend { blend } else { None };
+    // Native AffineDouble expands the OAM canvas, not the source texture.
+    // Only C2 opts into this ported flag; all other templates keep their bounds.
+    let (draw_w, draw_h) = if crate::move_anim::MoveAnim::sprite_double_size(sp) {
+        (w * 2, h * 2)
+    } else { (w, h) };
+    let (left, top) = (x - draw_w / 2, y - draw_h / 2);
+    // AnimTranslateStinger rotates its needle onto the flight path with
+    // `TrySetSpriteRotScale`: the OAM's affine matrix makes every pixel of the
+    // sprite's own box sample the sheet at `((a*dx + b*dy) >> 8) + w/2` with
+    // dx/dy taken from the box's centre — which is the pivot `CalcCenterToCornerVec`
+    // gives the sprite (battle_anim_mons.c:1244-1267 + the hardware's own
+    // sampling).  Every other ported template carries no rotation.
+    // The sprite's OAM matrix: its affine animation's own per-frame scales and
+    // rotation (M866), or the fixed rotation a callback set.
+    let matrix = crate::move_anim::MoveAnim::sprite_matrix(sp);
+    for ry in 0..draw_h {
+        for rx in 0..draw_w {
+            let (bx, by) = match matrix {
+                Some((a, b, c, d)) => {
+                    let (dx, dy) = (rx - draw_w / 2, ry - draw_h / 2);
+                    let sx = ((a * dx + b * dy) >> 8) + w / 2;
+                    let sy = ((c * dx + d * dy) >> 8) + h / 2;
+                    if !(0..w).contains(&sx) || !(0..h).contains(&sy) {
+                        continue;
+                    }
+                    (sx, sy)
+                }
+                None => (rx, ry),
+            };
+            // The sprite's own `hFlip`/`vFlip` compose with the frame's.
+            let sx = if frame.hf ^ sp.flip.0 { w - 1 - bx } else { bx };
+            let sy = if frame.vf ^ sp.flip.1 { h - 1 - by } else { by };
+            let tile = (frame.off + (sy / 8) * tw as i32 + sx / 8) as usize;
+            let Some(tdata) = gfx.tile(&tg.tag, tile) else {
+                continue;
+            };
+            let idx = tdata[((sy % 8) * 8 + (sx % 8)) as usize] as usize;
+            if idx == 0 {
+                continue;
+            }
+            let Some(c) = pal.get(idx) else {
+                continue;
+            };
+            let (px, py) = (left + rx, top + ry);
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                let src = mix(Rgba::rgb(c[0], c[1], c[2]));
+                let c = match blend {
+                    Some((eva, evb)) => {
+                        // BLDALPHA: `(src * EVA + dst * EVB) / 16`, each
+                        // channel saturating at 31 in the hardware's 5-bit
+                        // space (so an EVA+EVB over 16 clamps, it does not
+                        // wrap).
+                        let (a, b) = (eva.min(16) as u32, evb.min(16) as u32);
+                        // Both operands are re-expanded from their 5-bit
+                        // channels the way mGBA — the oracle's own reference
+                        // renderer — expands a palette: `(v << 3) | (v >> 2)`.
+                        // The port's art carries gbagfx's `v * 255 / 31`, one
+                        // 8-bit unit lower for most values, which the oracle's
+                        // 5-bit quantization absorbs everywhere except where
+                        // this truncating divide lands on a bucket edge: M866's
+                        // droplet is 8 px red without the re-expansion and 0 px
+                        // with it (docs/regression-m866/notes.md has the
+                        // arithmetic, and every one of the 8 pixels solves).
+                        let src = expand5(src);
+                        match fb.get_pixel(px as u32, py as u32) {
+                            Some(dst) => {
+                                let dst = expand5(dst);
+                                Rgba::new(
+                                    blend_alpha(src.r, dst.r, a, b),
+                                    blend_alpha(src.g, dst.g, a, b),
+                                    blend_alpha(src.b, dst.b, a, b),
+                                    255,
+                                )
+                            }
+                            None => src,
+                        }
+                    }
+                    None => src,
+                };
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
+    true
+}
+
+/// One channel of the OAM alpha blend: `EVA` sixteenths of the source plus
+/// `EVB` sixteenths of what is already on screen, truncated.  The hardware does
+/// the sum in 5-bit space (and so clamps at 31, which in this 8-bit model is
+/// the 255 floor no sum of two 8-bit operands can pass anyway).
+pub(super) fn blend_alpha(src: u8, dst: u8, eva: u32, evb: u32) -> u8 {
+    ((src as u32 * eva + dst as u32 * evb) / 16).min(255) as u8
+}
+
+/// A colour whose channels are read back as the 5-bit values a GBA palette
+/// holds and expanded again the way mGBA does it, `(v << 3) | (v >> 2)` — the
+/// convention the oracle's ROM screenshots carry through a blend, where the
+/// port's own art carries gbagfx's `v * 255 / 31` (M866).
+pub(crate) fn expand5(c: Rgba) -> Rgba {
+    let e = |v: u8| -> u8 {
+        let v5 = ((v as u32 * 31 + 127) / 255) & 0x1F;
+        ((v5 << 3) | (v5 >> 2)) as u8
+    };
+    Rgba::new(e(c.r), e(c.g), e(c.b), c.a)
+}
+
+/// The OAM affine matrix `ObjAffineSet` leaves for a sprite's rotation (BIOS
+/// SWI 0Fh): `(cos, -sin, sin, cos) * scale / 0x100`, the ROM's own sine table
+/// (`trig.c`'s gSineTable) indexed by the rotation's *high* byte — the
+/// hardware only ever reads `rot >> 8`, so 256 quarter-percent-free buckets of
+/// 1.41° are the whole resolution.  `scale` is 8.8 (`0x100` = 1:1).
+pub(super) fn obj_affine_matrix(rot: u16) -> (i32, i32, i32, i32) {
+    let table = firered_data::trig::sine_table();
+    let index = (rot >> 8) as usize & 0xFF;
+    let sin = table[index] as i32;
+    let cos = table[(index + 64) & 0xFF] as i32;
+    let scale = 0x100;
+    (
+        (cos * scale) >> 8,
+        (-sin * scale) >> 8,
+        (sin * scale) >> 8,
+        (cos * scale) >> 8,
+    )
+}
+
+/// `SetSpriteRotScale(sprite, scale, scale, rot)`'s matrix: the rotation above
+/// composed with `ConvertScaleParam`'s `0x10000 / scale`.  A uniform scale
+/// commutes with the rotation, so this is the BIOS's own product whatever the
+/// order it does the two in — and at `rot >> 8 == 0` it is exactly the `pa` the
+/// scale-only blit used (`(256 * pa) >> 8 == pa`), which is what keeps the
+/// frozen frames frozen (M1029).
+pub(super) fn mon_affine_matrix(scale: i32, rot: u16) -> (i32, i32, i32, i32) {
+    let (a, b, c, d) = obj_affine_matrix(rot);
+    let pa = 65_536 / scale.max(1);
+    ((a * pa) >> 8, (b * pa) >> 8, (c * pa) >> 8, (d * pa) >> 8)
+}
+
+/// Particle colour keyed by the loadspritegfx tag.  Exact per-tag palettes
+/// are a documented gap; well-known tag ranges get thematic colours and the
+/// tail falls back to a soft white.
+pub(super) fn move_anim_tag_color(tag: i32) -> Rgba {
+    let t = tag - 10000;
+    if t == 135 {
+        return Rgba::rgb(0xF8, 0xE0, 0xA0); // ANIM_TAG_IMPACT
+    }
+    match t {
+        12..=33 => Rgba::rgb(0xF8, 0x58, 0x38),   // fire family
+        34..=57 => Rgba::rgb(0x70, 0xC0, 0xF8),   // water/ice family
+        58..=77 => Rgba::rgb(0x88, 0xD8, 0x60),   // grass family
+        78..=97 => Rgba::rgb(0xF8, 0xD8, 0x58),   // electric family
+        _ => Rgba::rgb(0xE8, 0xE8, 0xC0),
+    }
+}
+
+/// Role Play's extra white OBJ samples its full 64x64 mask through ObjAffineSet's
+/// direct Q8 matrix. Double-size limits the destination canvas to 128x128.
+/// Semi-transparent OBJ reads the BG below the entire OBJ layer.
+pub(crate) struct MinimizeOccluder<'a> {pub rank:i32,pub origin:(i32,i32),pub matrix:i32,pub art:&'a[u8]}
+
+/// Only the top OBJ contributes: blend its clone against BG, not another OBJ.
+pub(crate) fn draw_minimize_clones(fb:&mut FrameBuffer,anim:&crate::move_anim::MoveAnim<'_>,origin:(i32,i32),art:&[u8],background:&[u8],blockers:&[MinimizeOccluder<'_>]) {
+    let Some(view)=anim.drawn_minimize() else {return;};
+    let (eva,evb)=anim.alpha_blend().unwrap_or((10,8));
+    let mut clones:Vec<_>=view.clones.iter().collect();clones.sort_by_key(|c|std::cmp::Reverse((c.subpriority,c.serial)));
+    for c in clones {
+        let cx=origin.0+32+c.offset[0];let cy=origin.1+32+c.offset[1];let rank=512+c.subpriority;
+        for dy in -32..32 {for dx in -32..32 {
+            let sx=32+((dx*c.matrix)>>8);let sy=32+((dy*c.matrix)>>8);
+            if !(0..64).contains(&sx)||!(0..64).contains(&sy)||art[((sy*64+sx)*4+3) as usize]==0 {continue;}
+            let x=cx+dx;let y=cy+dy;if !(0..240).contains(&x)||!(0..112).contains(&y) {continue;}
+            if blockers.iter().any(|b| {
+                if b.rank>rank {return false;}
+                let sx=32+(((x-b.origin.0-32)*b.matrix)>>8);let sy=32+(((y-b.origin.1-32)*b.matrix)>>8);
+                (0..64).contains(&sx)&&(0..64).contains(&sy)&&b.art[((sy*64+sx)*4+3) as usize]!=0
+            }) {continue;}
+            let i=((sy*64+sx)*4) as usize;let c=expand5(anim.mon_palette_pixel(Rgba::rgb(art[i],art[i+1],art[i+2]),view.actor));
+            let o=((y*240+x)*4) as usize;let dst=expand5(Rgba::rgb(background[o],background[o+1],background[o+2]));
+            fb.set_pixel(x as u32,y as u32,Rgba::rgb(blend_alpha(c.r,dst.r,eva as u32,evb as u32),blend_alpha(c.g,dst.g,eva as u32,evb as u32),blend_alpha(c.b,dst.b,eva as u32,evb as u32)));
+        }}
+    }
+}
+
+/// BG1 is visible only inside the nontransparent OBJ-window sprite copy.
+pub(crate) fn draw_stat_change_mask(fb:&mut FrameBuffer,anim:&crate::move_anim::MoveAnim<'_>,mask:&crate::move_anim::StatChangeMask,origin:(i32,i32),art:&[u8],occluder:Option<(i32,i32,&[u8])>) {
+    if !mask.enabled {return;}
+    for py in 0..64usize {for px in 0..64usize {
+        if art[(py*64+px)*4+3]==0 {continue;}
+        let x=origin.0+px as i32;let y=origin.1+py as i32;
+        if !(0..240).contains(&x) || !(0..112).contains(&y) {continue;}
+        if let Some((ox,oy,other))=occluder {
+            let sx=x-ox;let sy=y-oy;
+            if (0..64).contains(&sx) && (0..64).contains(&sy) && other[((sy*64+sx)*4+3) as usize]!=0 {continue;}
+        }
+        if let Some(color)=anim.stat_mask_color(mask,x,y) {blend_pixel(fb,x,y,color,mask.alpha as u32,None);}
+    }}
+}
+
+pub(crate) fn draw_role_play_silhouette(fb: &mut FrameBuffer, picture: &crate::move_anim::RolePlaySilhouette, background: &[u8]) {
+    let icons=firered_data::IconDb::shared();
+    let art=if picture.back { icons.back_for(&picture.species,0).map(std::borrow::Cow::Borrowed) }
+        else { icons.front_for(&picture.species,0) };
+    let Some(art)=art else {return;};
+    let half=if picture.double_size {64} else {32};
+    for dy in -half..half {for dx in -half..half {
+        let sx=32+((dx*picture.x_scale)>>8);let sy=32+((dy*picture.y_scale)>>8);
+        if !(0..64).contains(&sx) || !(0..64).contains(&sy) {continue;}
+        if art[(sy as usize*64+sx as usize)*4+3]==0 {continue;}
+        blend_pixel(fb,picture.x+dx,picture.y+dy,Rgba::WHITE,picture.alpha as u32,Some(background));
+    }}
+}
+
+pub(crate) fn draw_mon_bg_copy(fb: &mut FrameBuffer,anim: &crate::move_anim::MoveAnim<'_>,copy:&crate::move_anim::MonBgCopy,art:&[u8]) {
+    let (dx,dy)=if copy.follow {anim.drawn_battler_offset(copy.id)}else{(0,0)};
+    if let Some(view)=anim.drawn_castform().filter(|v|v.actor==copy.id && v.mosaic>0) {
+        let size=i32::from(view.mosaic)+1;
+        let (ox,oy)=(copy.x+dx-32,copy.y+dy-32);
+        // BG mosaic samples on screen-space multiples, including transparent
+        // pixels and blocks which extend past the original 64x64 picture.
+        for y in 0..160i32 {for x in 0..240i32 {
+            let sx=x-x.rem_euclid(size)-ox;let sy=y-y.rem_euclid(size)-oy;
+            if !(0..64).contains(&sx) || !(0..64).contains(&sy) {continue;}
+            let p=&art[((sy*64+sx)*4) as usize..];
+            if p[3]!=0 {fb.set_pixel(x as u32,y as u32,anim.mon_bg_pixel(Rgba::new(p[0],p[1],p[2],p[3]),copy));}
+        }}
+        return;
+    }
+    blit_rgba_tinted(fb,art,64,64,copy.x+dx-32,copy.y+dy-32,None,|c|anim.mon_bg_pixel(c,copy));
+}

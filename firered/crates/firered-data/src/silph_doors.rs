@@ -4,15 +4,15 @@
 //! Each locked door is a set of bg-event tiles with a Close/Open script pair.
 //! The decomp writes `metatile_id | MAPGRID_COLLISION_MASK` while locked and
 //! the bare id when unlocked; any door requires `FLAG_HIDE_SILPH_CO_5F_CARD_KEY`
-//! to open. The story flag stored here is the door's own `FLAG_SILPH_<F>F_DOOR*`
-//! mirror (in `FireRedGame.story_flags`), which gives persistence.
+//! to open. The original scripts execute the edits and persist each door's
+//! own numeric `FLAG_SILPH_<F>F_DOOR*`; this table supplies reference metadata.
 
 use serde::Deserialize;
 
 const SILPH_DOORS_JSON: &str = include_str!("../../../assets/silph_doors.json");
 
 /// Collision-bits mask for a locked tile (MAPGRID_COLLISION_MASK).
-pub const DOOR_COLLISION_MASK: u16 = 0x400;
+pub const DOOR_COLLISION_MASK: u16 = 0xC00;
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct DoorTile {
@@ -29,7 +29,7 @@ pub struct DoorTile {
 #[derive(Deserialize, Debug, Clone)]
 pub struct SilphDoor {
     pub map: String,
-    /// Door flag (`FLAG_SILPH_*F_DOOR*`); set in `story_flags` after opening.
+    /// Door flag (`FLAG_SILPH_*F_DOOR*`), set by SetHiddenItemFlag after opening.
     pub flag: String,
     /// The bg-event script that locks the door (`SilphCo_*F_EventScript_Door*`).
     pub lock_script: String,
@@ -40,10 +40,11 @@ pub struct SilphDoor {
 }
 
 impl SilphDoor {
-    /// Block value written by the decomp for this tile in the given state
-    /// (locked: `id | 0x400`, unlocked: bare id).
-    pub fn block(&self, tile: &DoorTile, locked: bool) -> u16 {
-        if locked && tile.imp == 1 {
+    /// Lower block bits for this source setmetatile. Open tables can retain
+    /// impassable wall tiles; the command's own imp argument is authoritative.
+    /// The map setter preserves the existing elevation separately.
+    pub fn block(&self, tile: &DoorTile) -> u16 {
+        if tile.imp != 0 {
             tile.id | DOOR_COLLISION_MASK
         } else {
             tile.id
@@ -79,13 +80,15 @@ mod tests {
         assert_eq!(d1.map, "SilphCo_2F");
         let closed = d1.close[0].clone();
         assert_eq!(closed.imp, 1);
-        assert!(d1.block(&closed, true) & DOOR_COLLISION_MASK != 0);
-        assert_eq!(d1.block(&closed, true) & 0x3FF, closed.id);
-        // Unlocked: no collision mask.
-        assert_eq!(d1.block(&closed, false), closed.id);
+        assert!(d1.block(&closed) & DOOR_COLLISION_MASK != 0);
+        assert_eq!(d1.block(&closed) & 0x3FF, closed.id);
         // Open tiles are plain floor (imp 0).
         let open_tile = &d1.open[0];
-        assert_eq!(d1.block(open_tile, true), open_tile.id);
+        assert_eq!(d1.block(open_tile), open_tile.id);
+        // Open3FDoor1 retains two impassable wall-edge tiles (silphco_doors.inc).
+        let vertical = door_by_script("SilphCo_3F_EventScript_Door1").unwrap();
+        assert_eq!(vertical.block(&vertical.open[0]), 839 | 0xC00);
+        assert_eq!(vertical.block(&vertical.open[2]), 821);
     }
 
     #[test]

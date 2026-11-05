@@ -1,0 +1,144 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAnim",
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAnim",
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_frame",
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_end",
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_jump",
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "DecrementAnimDelayCounter",
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "SetSpriteOamFlipBits",
+      "sha256": "2adda931ac8a415321531f241b56b9ac00c5663f11cbd1cdb5fce1a6b7c5886e"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "StartSpriteAnim",
+      "sha256": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAffineAnim",
+      "sha256": "27f93aff6daf87206127f00aecf7d98a5ab6b6f8129df3a9c4cc5c1d0b91c65d"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAffineAnim",
+      "sha256": "108d6e7f363ed485a34e777863f89212c67af6c1f0a8798bfc97c210986c1ba7"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimDelay",
+      "sha256": "a492b77d332f9b83b4d1c0d01d7d058e562fbd090f169e53a654104b4ce3ae3e"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimCmd_jump",
+      "sha256": "9a884fd59c169f7cc0dcb29eef20d823aafef19aa14cec2ff6bfb9cfb4f415a3"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimCmd_end",
+      "sha256": "0bebb765c30c81adf992dfd2f1adcfb6e5f7e9f5e94b8c42b6c2c1cff7d15817"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimCmd_frame",
+      "sha256": "11148fffc0567cd527433f20b1d9672581d1e2ceb6f987765129f2d1fe240a01"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "GetSpriteMatrixNum",
+      "sha256": "e203565d5b66a62bb253d5edb347cbc65f4388f46532f0c3057997a3a18114d2"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimStateRestartAnim",
+      "sha256": "8a364ff6eab12b49aa2cc5862820759373573ce8169e406c9562d5776eec5822"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AffineAnimStateReset",
+      "sha256": "80363f568a6cff7e8d8e1e442cccc3f07e72477dfde2628dbd7347368235ce2c"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ApplyAffineAnimFrameAbsolute",
+      "sha256": "b020a738ad9587ddce3071967647df5ea0789c52592aaf55ffe5b9b58ed69dfe"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "DecrementAffineAnimDelayCounter",
+      "sha256": "40ca756420a2b4db28a7d20afd1c72afb3550ecadded63048ab0390711b900a6"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ApplyAffineAnimFrameRelativeAndUpdateMatrix",
+      "sha256": "fe6ee24bd2e8d18d25b4929eaacbebc840b52b5493147fca14acb1b41446a57e"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ConvertScaleParam",
+      "sha256": "4a34cce590e91b9a0b2d825806c166f531bd357341e27239fd4c47107aa98a6c"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "GetAffineAnimFrame",
+      "sha256": "b9ec599674dff7f327a6c9c56fb082ef1f2f264796529b5156be80f33c7ec473"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ApplyAffineAnimFrame",
+      "sha256": "f581239f1ea4f68df1ffe3e2d8b0655521066dad6a9a4937cfd5cdc227ded4ce"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "CopyOamMatrix",
+      "sha256": "ee36e7b77bd85e6602f951c1bf6665a9c553b06186bbf73a83eb6bce6699d2a2"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BuildSpritePriorities",
+      "sha256": "becd9ff9da0247d51f703acd1fa9a24abbfd4726e8df7dbef8b045b9086e86d8"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "SortSprites",
+      "sha256": "259f8dfd6200a63acd3d936674566daa525f827bbd38be3cbfbbf63c822b68ff"
+    },
+    {
+      "path": "src/menu_indicators.c",
+      "name": "SpriteCallback_ScrollIndicatorArrow",
+      "sha256": "1598a2614127a768ae84ea69683c041421a0160b03af1c508e172aed9dcce4a3"
+    }
+  ],
+  "facade_sha256": "9387ff8badafda6ec5c70f0ad0744b65d58f4a994faa676d9c4615920d8a2b95",
+  "scope": "Fame sprite animation and stable OAM ordering from pinned original C.\n\nObjAffineSet records its input rotation/scales only: no BIOS matrix/pixel claim.\nSortSprites' documented read at order[-1] uses allocated facade padding, keeping\nthe function verbatim and avoiding host UB. Double-size affine sprites are not\nused by Fame and are excluded from these sort fixtures.\n",
+  "animation_frames": 192,
+  "sort_frames": 96
+}

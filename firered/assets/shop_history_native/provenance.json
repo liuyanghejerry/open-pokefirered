@@ -1,0 +1,10 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "upstream": "pret/pokefirered",
+  "source_sha256": {
+    "src/shop.c": "d326d1498cad7fc610f483237a3ff17b0d27836dcf8213960b41bbd2b58844f8",
+    "src/quest_log_events.c": "e6cade44e4c41d0c2a0b27a718ffaee16a9485d36e7f09d6adc9da752b7b7e36",
+    "include/quest_log.h": "0bfe5b360ea2a888534d25c00a0084781821b975fd01475b0d1074021c89ffb5"
+  },
+  "extraction": "verbatim named struct and four functions; only engine services stubbed by harness"
+}

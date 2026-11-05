@@ -9,7 +9,7 @@ Reports (and checks):
   * the text labels the corpus holds, and how many the runnable scripts can
     reach through `msgbox` / `message` / `giveitem_msg`;
   * how many `runnable` object scripts the port *already* answered by hand
-    (`game.rs` mentions the label) — those keep their hand-written behaviour,
+    (the game modules mention the label) — those keep their hand-written behaviour,
     the executor only decides who runs them;
   * the hand-written branch rows (`story_text.rs`) that the corpus channel can
     reproduce byte for byte (the `verify_story_text.py` phase, counted here).
@@ -109,11 +109,24 @@ def control_targets(cmd, args):
     return []
 
 
+def read_game_source():
+    """Read the entry point and extracted implementation, excluding test files.
+
+    Label presence is only the legacy-implementation hint used by this audit;
+    tests mentioning a label must not count as an implemented story branch.
+    """
+    modules = [path for path in sorted(GAME.with_suffix("").rglob("*.rs"))
+               if "tests" not in path.relative_to(GAME.with_suffix("")).parts
+               and path.name != "tests.rs" and not path.stem.endswith("_tests")
+               and not path.stem.endswith("_regression")]
+    return "\n".join(path.read_text() for path in [GAME, *modules])
+
+
 def check(scripts=None, texts=None, rows=None, game_src=None):
     """Returns (numbers, problems)."""
     scripts = scripts if scripts is not None else json.loads(SCRIPTS.read_text())
     texts = texts if texts is not None else json.loads(TEXTS.read_text())
-    game_src = game_src if game_src is not None else GAME.read_text()
+    game_src = game_src if game_src is not None else read_game_source()
     supported = set(scripts["supported"])
     lines = texts["lines"]
 
@@ -332,7 +345,7 @@ def main():
         # 4: an early-game script regains a gap (the scope check M739 added):
         # take one the port can run and mark it declined.
         bad = json.loads(json.dumps(scripts))
-        game_src = GAME.read_text()
+        game_src = read_game_source()
         victim = next(
             k
             for k, v in bad["scripts"].items()
@@ -399,7 +412,7 @@ def main():
         print("specials that write gSpecialVar_Result: %d" % len(specials))
     print(
         "runnable scripts reach %d text labels; %d of the runnable scripts are "
-        "already answered by hand in game.rs"
+        "already answered by hand in the game modules"
         % (numbers["runnable_text_labels"], numbers["runnable_hand_written"])
     )
     # M566: scripts held back because a `call`/`goto` leaves the table (the

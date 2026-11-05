@@ -5,10 +5,10 @@ use crate::teachy_demo::Menu;
 use firered_data::{LatinFont,TextWindow};
 
 macro_rules! tvasset {($name:literal)=>{include_bytes!(concat!("../../../assets/teachy_tv_native/",$name))};}
-const STD_FRAME:&[u8]=tvasset!("standard_frame.4bpp");
-const STD_FRAME_PAL:&[u8]=tvasset!("standard_frame.gbapal");
-const USER_FRAMES:[&[u8];10]=[tvasset!("userframe_0.4bpp"),tvasset!("userframe_1.4bpp"),tvasset!("userframe_2.4bpp"),tvasset!("userframe_3.4bpp"),tvasset!("userframe_4.4bpp"),tvasset!("userframe_5.4bpp"),tvasset!("userframe_6.4bpp"),tvasset!("userframe_7.4bpp"),tvasset!("userframe_8.4bpp"),tvasset!("userframe_9.4bpp")];
-const USER_PALS:[&[u8];10]=[tvasset!("userframe_0.gbapal"),tvasset!("userframe_1.gbapal"),tvasset!("userframe_2.gbapal"),tvasset!("userframe_3.gbapal"),tvasset!("userframe_4.gbapal"),tvasset!("userframe_5.gbapal"),tvasset!("userframe_6.gbapal"),tvasset!("userframe_7.gbapal"),tvasset!("userframe_8.gbapal"),tvasset!("userframe_9.gbapal")];
+pub(super) const STD_FRAME:&[u8]=tvasset!("standard_frame.4bpp");
+pub(super) const STD_FRAME_PAL:&[u8]=tvasset!("standard_frame.gbapal");
+pub(super) const USER_FRAMES:[&[u8];10]=[tvasset!("userframe_0.4bpp"),tvasset!("userframe_1.4bpp"),tvasset!("userframe_2.4bpp"),tvasset!("userframe_3.4bpp"),tvasset!("userframe_4.4bpp"),tvasset!("userframe_5.4bpp"),tvasset!("userframe_6.4bpp"),tvasset!("userframe_7.4bpp"),tvasset!("userframe_8.4bpp"),tvasset!("userframe_9.4bpp")];
+pub(super) const USER_PALS:[&[u8];10]=[tvasset!("userframe_0.gbapal"),tvasset!("userframe_1.gbapal"),tvasset!("userframe_2.gbapal"),tvasset!("userframe_3.gbapal"),tvasset!("userframe_4.gbapal"),tvasset!("userframe_5.gbapal"),tvasset!("userframe_6.gbapal"),tvasset!("userframe_7.gbapal"),tvasset!("userframe_8.gbapal"),tvasset!("userframe_9.gbapal")];
 const MALE:&[u8]=tvasset!("male.shades");
 const MALE_WIDTHS:&[u8]=tvasset!("male.widths");
 const DOWN_ARROW:&[u8]=tvasset!("down_arrows.shades");
@@ -57,7 +57,7 @@ pub(crate) fn draw(fb:&mut FrameBuffer,view:&BagView<'_>,sprites:&BagSprites,_it
     }
 }
 fn native(text:&str)->Vec<u8> {let mut b:Vec<u8>=text.chars().filter_map(|c|LatinFont::code_char(c).map(|c|c as u8)).collect();b.push(255);b}
-fn box_frame(fb:&mut FrameBuffer,bounds:(i32,i32,i32,i32),tiles:&[u8],palette:&[u8],fade:u8) {
+pub(super) fn box_frame(fb:&mut FrameBuffer,bounds:(i32,i32,i32,i32),tiles:&[u8],palette:&[u8],fade:u8) {
     let(l,t,w,h)=bounds;
     for ty in -1..=h/8 {for tx in -1..=w/8 {
         if ty>=0&&ty<h/8&&tx>=0&&tx<w/8{continue;}

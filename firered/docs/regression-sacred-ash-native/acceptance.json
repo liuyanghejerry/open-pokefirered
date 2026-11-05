@@ -1,0 +1,244 @@
+{
+  "date": "2026-10-24",
+  "status": "verified_ordinary_field_sacred_ash_callbacks_with_controlled_runtime_fixture",
+  "scope": "Automatic per-mon Sacred Ash Party flow, source HP task/effect, delayed single consumption and Bag return; complete recreation remains incomplete",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/sacred-ash-native-20261024",
+  "repository": {
+    "branch": "main",
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 475,
+    "commit_created": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_comparison": {
+    "cases": 762,
+    "frames": 111057,
+    "comparison": "64-bit fingerprints of every callback state, party HP and ordered host service trace per complete sequence",
+    "validation": {
+      "independent_reproduction": {
+        "original-functions.c": true,
+        "NoEffect.bin": true,
+        "cases.json": true,
+        "manifest.json": true,
+        "Restored.bin": true,
+        "host-oracle.c": true
+      },
+      "O0_O2_equal": true,
+      "ASan_UBSan_diagnostics": [],
+      "compile_warning": "Original unreachable ResetHPTaskData case5 casts u32 to TaskFunc on 64-bit host; retained verbatim. Only original case0 is exercised."
+    },
+    "scope": "Verbatim source callbacks, HP tasks and HP item-effect branch with explicit field host services; not full GBA machine or battle fidelity"
+  },
+  "tests": {
+    "unique_passed": 110,
+    "failed": 0,
+    "sacred_ash_filter_passed": 7,
+    "inventory": 4574,
+    "full_suite_run": false,
+    "single_thread": true,
+    "RUST_MIN_STACK": 33554432,
+    "isolated_cwd": true,
+    "details": "test-results.json",
+    "first_frame_status_pixel_assertion": true,
+    "prior_seven_failures_retested": false
+  },
+  "builds": {
+    "native_exit": 0,
+    "web_exit": 0,
+    "test_build_exit": 0,
+    "binary_sha256": "c3198410fc53de9b13d9c51b331f863e4c95db3823f8b8252213cd5bebbcef5c",
+    "wasm_gzip_sha256": "d7904865572511d80f128effc0252133b4265fcc47eb173e4a33e539b7711fd4"
+  },
+  "runtime_reports": {
+    "native": {
+      "passed": true,
+      "controlled_fixture": true,
+      "source_sha256": "6e07f954977514e1eab418a39348e314f32eb793a5cd64cea03c072676a18ea0",
+      "binary_sha256": "c3198410fc53de9b13d9c51b331f863e4c95db3823f8b8252213cd5bebbcef5c",
+      "restored_slots": [
+        1,
+        3
+      ],
+      "restored_hp": [
+        59,
+        39
+      ],
+      "quantity": [
+        2,
+        1,
+        1
+      ],
+      "no_target_input": true,
+      "no_movie": true,
+      "b_during_hp_did_not_cancel": true,
+      "per_mon_confirmation": true,
+      "all_other_party_fields_preserved": true,
+      "no_effect_with_no_fainted": true,
+      "saves": [
+        8,
+        9,
+        10
+      ]
+    },
+    "web": {
+      "passed": true,
+      "controlled_fixture": true,
+      "source_sha256": "6e07f954977514e1eab418a39348e314f32eb793a5cd64cea03c072676a18ea0",
+      "wasm_sha256": "d7904865572511d80f128effc0252133b4265fcc47eb173e4a33e539b7711fd4",
+      "served": [
+        "d7904865572511d80f128effc0252133b4265fcc47eb173e4a33e539b7711fd4",
+        "d7904865572511d80f128effc0252133b4265fcc47eb173e4a33e539b7711fd4"
+      ],
+      "restored_slots": [
+        1,
+        3
+      ],
+      "restored_hp": [
+        59,
+        39
+      ],
+      "quantity": [
+        2,
+        1,
+        1
+      ],
+      "no_target_input": true,
+      "no_movie": true,
+      "b_during_hp_did_not_cancel": true,
+      "per_mon_confirmation": true,
+      "all_other_party_fields_preserved": true,
+      "no_effect_with_no_fainted": true,
+      "saves": [
+        8,
+        9,
+        10
+      ],
+      "errors": []
+    }
+  },
+  "fixture": {
+    "source": "/home/jerry/develop/firered-recreation-validation-20261019/berry-pouch-use-native-20261024/acquire-7/save.json",
+    "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+    "fixture_sha256": "6e07f954977514e1eab418a39348e314f32eb793a5cd64cea03c072676a18ea0",
+    "changed_fields": {
+      "bag.slots appended": [
+        "SACRED_ASH",
+        2
+      ],
+      "party[1].hp": [
+        59,
+        0
+      ],
+      "party[3].hp": [
+        39,
+        0
+      ]
+    },
+    "purpose": "Controlled Sacred Ash UI/transaction fixture; not ordinary-play acquisition or fainting evidence",
+    "source_unchanged": true
+  },
+  "cross_platform": {
+    "fields": [
+      "party",
+      "bag",
+      "pc_boxes",
+      "money",
+      "map",
+      "x",
+      "y",
+      "registered_item",
+      "repel_steps",
+      "flags",
+      "vars",
+      "game_stats"
+    ],
+    "snapshots": {
+      "ordinary-save.json": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      },
+      "cold-ordinary-save.json": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      }
+    },
+    "optional_absent_fields": [
+      "registered_item"
+    ]
+  },
+  "hp_input_observation": {
+    "native": {
+      "first-hp-start": 0,
+      "first-hp-progress": 14
+    },
+    "web": {
+      "first-hp-start": 4,
+      "first-hp-progress": 19
+    }
+  },
+  "visual_review": {
+    "reviewed": true,
+    "images": {
+      "native/first-hp-start.png": "01d54214f65f7b2b0dbf8032c95a1087a7dbc9c5905c28b4494b1415589b70c2",
+      "native/first-restored.png": "5a4c6d54542517aa521ad7dd0d5a5c0d55498573f61005b14fbaeabe2974d9a4",
+      "native/second-restored.png": "aa2795a992100efa424f8835ae42afdfcb5ef6e8785509812958ac369be5cd9f",
+      "native/no-effect.png": "2d39250a62ab3795a3ae33605c5337f3816429e6046faed6e9bd70c98af146da",
+      "web/first-restored.png": "50e9cb20452a4e793e7b6b72d1439fb6b79575a79ac08ef3ad729e0596aaa862",
+      "web/second-restored.png": "f78afbb41207ca71d556b2630c9c066e97c5fa0b7d2af3030374dd32ba81a5e4",
+      "web/returned-bag.png": "d2d65dc852eae93112e550db9851d4578aca752a68006cc32a40653d76072b26",
+      "web/no-effect.png": "c7049afe1381a8f5d036a7222729a43b0001689837ca4b8a8dba895aed88825f",
+      "web/cold-ordinary-save-field.png": "b622ee6750c3a8b478201ab88f17c24b276ee1c8f07c7a1326ff1516df0ac34b"
+    },
+    "scope": "Manual review of actual frames; first-frame ailment/level, two per-mon messages, no-effect text, bag return and cold SAVE field. No whole-ROM pixel parity claim."
+  },
+  "protected": {
+    "before": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "after": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "unchanged": true,
+    "original_check_point_unchanged": true,
+    "controlled_fixture_unchanged": true,
+    "root_saves": {
+      "save.json": false,
+      "firered/save.json": false
+    }
+  },
+  "first_attempts": [
+    "Generator first run: escaped apostrophe in original charmap was not unescaped; corrected before final generation and independent reproduction",
+    "First test compile: SfxBus.play returns an event, and ScriptStrings is not a String slice; call adaptation corrected before the successful builds/tests"
+  ],
+  "remaining": [
+    "Normal-play acquisition of Sacred Ash at Navel Rock and underfoot Itemfinder flow not validated in this batch; existing Itemfinder compatibility path needs further audit",
+    "Save-dependent Enigma effects, full Party/Pouch resource and audiovisual timing, all remaining story/events and other delivery platforms",
+    "Full Studio authoring workflow and complete ordinary medicine numeric/friendship proof beyond these flows",
+    "Seven prior unrelated center/whiteout/Johto/Studio failures not retested",
+    "Prior evolution-stone Web cold START page crash root cause unresolved; current successful runs do not prove it repaired"
+  ],
+  "source_manifest": "source-sha256.json"
+}

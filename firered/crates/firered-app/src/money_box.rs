@@ -2,7 +2,7 @@
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use firered_data::{LatinFont, SmallFont, TextWindow};
 
-fn amount_text(mut money: u32) -> String {
+pub(crate) fn amount_text(mut money: u32) -> String {
     // Original six-place ConvertIntToDecimalStringN LEFT_ALIGN. Legal money
     // is 0..999999; an oversized first digit uses the original '?' glyph.
     let mut digits = String::new();
@@ -36,13 +36,16 @@ fn print(window: &mut TextWindow, x: i32, y: i32, text: &str, small: bool) {
 
 /// Script coordinates are tiles; DrawMoneyBox's content starts at (x+1,y+1).
 pub(crate) fn draw(fb: &mut FrameBuffer, x: i32, y: i32, money: u32) {
+    draw_amount_window(fb, x, y, "MONEY", &amount_text(money));
+}
+
+/// Shared native 8x3 content window used by money.c and coins.c. The
+/// standard frame lies outside the content; text is clipped to the window.
+pub(crate) fn draw_amount_window(fb: &mut FrameBuffer, x: i32, y: i32,
+                                 label: &str, amount: &str) {
     let (wx, wy) = ((x + 1) * 8, (y + 1) * 8);
     crate::game::draw_std_tiles_window(fb, wx, wy, 64, 24);
-    let mut window = TextWindow::new(64, 24, 1);
-    print(&mut window, 0, 0, "MONEY", false);
-    let amount = amount_text(money);
-    let left = 64 - SmallFont::text_width(&amount);
-    print(&mut window, left, 12, &amount, true);
+    let window = amount_window(label, amount);
     for py in 0..24 {
         for px in 0..64 {
             let color = firered_data::text_codes::WINDOW_PALETTE[window.at(px, py) as usize];
@@ -50,6 +53,15 @@ pub(crate) fn draw(fb: &mut FrameBuffer, x: i32, y: i32, money: u32) {
                          Rgba::rgb(color[0], color[1], color[2]));
         }
     }
+}
+
+/// CPU pixels for an owned money window; the caller schedules its upload.
+pub(crate) fn amount_window(label: &str, amount: &str) -> TextWindow {
+    let mut window = TextWindow::new(64, 24, 1);
+    print(&mut window, 0, 0, label, false);
+    let left = 64 - SmallFont::text_width(amount);
+    print(&mut window, left, 12, amount, true);
+    window
 }
 
 #[cfg(test)]

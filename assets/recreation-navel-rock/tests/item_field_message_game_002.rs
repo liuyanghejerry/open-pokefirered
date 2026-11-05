@@ -121,7 +121,7 @@ fn quest_log_item_uses_dialogue_geometry_and_clear_commits_the_real_bottom_bar()
     show(&mut g,"A",4);
     assert_eq!(g.native_field_message.cpu_frame,Some(Frame::Dialogue));
     assert_eq!(g.native_field_message.cpu_gfx,Some(Frame::QuestLog));
-    assert!(g.native_field_message.auto_scroll);
+    assert!(g.native_text_flags().auto_scroll);
     assert_eq!(g.native_field_message.printer.as_ref().unwrap().battle_projection()["auto_scroll"],true);
     g.native_item_message_clear_window();
     assert_eq!(pixels(&g,true),before,"Quest Log bottom map copy is pending until VBlank");
@@ -129,7 +129,7 @@ fn quest_log_item_uses_dialogue_geometry_and_clear_commits_the_real_bottom_bar()
     assert_eq!(&after[..144*240*4],&before[..144*240*4]);
     assert_ne!(&after[144*240*4..],&before[144*240*4..],
         "CommitQuestLogWindow1 must reach the existing bottom-bar graphics owner");
-    assert!(g.native_field_message.auto_scroll);
+    assert!(g.native_text_flags().auto_scroll);
 }
 
 #[test]

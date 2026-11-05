@@ -41,6 +41,10 @@ impl Template {
     pub fn flag_id(self) -> u16 {
         u16::from_le_bytes([self.0[20], self.0[21]])
     }
+    /// normal.trainerType also stores a falling boulder's reveal flag.
+    pub fn trainer_type(self) -> u16 {
+        u16::from_le_bytes([self.0[12], self.0[13]])
+    }
     pub fn set_position(&mut self, x: i16, y: i16) {
         self.0[4..6].copy_from_slice(&x.to_le_bytes());
         self.0[6..8].copy_from_slice(&y.to_le_bytes());

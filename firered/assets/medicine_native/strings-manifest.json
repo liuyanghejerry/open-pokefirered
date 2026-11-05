@@ -1,0 +1,8 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "strings_c_sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+  "files": {
+    "WasUsedOn.bin": "1b5acdc18541a9fa8d4e03666ba08b894331ee35e17f11e7cb9eaefd3f6d8216",
+    "Period.bin": "edd4cd525cf53010a028eb4a8b7f403d23564e4b36c571f4ea426314490287d1"
+  }
+}

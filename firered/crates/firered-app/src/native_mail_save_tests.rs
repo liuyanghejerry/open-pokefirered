@@ -256,12 +256,14 @@ fn missing_native_bank_never_rebinds_an_existing_reference_in_any_saved_mon_cont
             "box" => game.pc_boxes[0].mons.push(foreign),
             "daycare" => {
                 game.daycare = Some(firered_data::DaycareSlot {
+                    mail: None,
                     mon: foreign,
                     steps: 0,
                 })
             }
             "daycare2" => {
                 game.daycare2 = Some(firered_data::DaycareSlot {
+                    mail: None,
                     mon: foreign,
                     steps: 0,
                 })

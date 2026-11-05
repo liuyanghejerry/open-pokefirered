@@ -1,0 +1,94 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "name": "SpriteCB_ThrowBall_InitialFall",
+      "source": "src/battle_anim_special.c",
+      "start_line": 921,
+      "end_line": 935,
+      "sha256": "14303d1c4a09fd47760904bff8e1a6b40b56c6cf1ad0ab82ffb33740615f6820",
+      "text": "static void SpriteCB_ThrowBall_InitialFall(struct Sprite *sprite)\n{\n    int angle;\n\n    if (sprite->animEnded)\n    {\n        sprite->data[3] = 0;\n        sprite->data[4] = 40;\n        sprite->data[5] = 0;\n        angle = 0;\n        sprite->y += Cos(angle, 40);\n        sprite->y2 = -Cos(angle, sprite->data[4]);\n        sprite->callback = SpriteCB_ThrowBall_Bounce;\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_Bounce",
+      "source": "src/battle_anim_special.c",
+      "start_line": 937,
+      "end_line": 1003,
+      "sha256": "25c60753529f45e1584d6b7e493ae43bb4f1e17d280f1b450dd64463ceb9db0d",
+      "text": "static void SpriteCB_ThrowBall_Bounce(struct Sprite *sprite)\n{\n    bool8 lastBounce;\n    int bounceCount;\n\n    lastBounce = FALSE;\n    switch (sprite->data[3] & 0xFF)\n    {\n    case 0:\n        sprite->y2 = -Cos(sprite->data[5], sprite->data[4]);\n        sprite->data[5] += (sprite->data[3] >> 8) + 4;\n        if (sprite->data[5] >= 64)\n        {\n            sprite->data[4] -= 10;\n            sprite->data[3] += 257;\n\n            bounceCount = sprite->data[3] >> 8;\n            if (bounceCount == 4)\n                lastBounce = TRUE;\n\n            // Play a different sound effect for each pokeball bounce.\n            switch (bounceCount)\n            {\n            case 1:\n                PlaySE(SE_BALL_BOUNCE_1);\n                break;\n            case 2:\n                PlaySE(SE_BALL_BOUNCE_2);\n                break;\n            case 3:\n                PlaySE(SE_BALL_BOUNCE_3);\n                break;\n            default:\n                PlaySE(SE_BALL_BOUNCE_4);\n                break;\n            }\n        }\n        break;\n    case 1:\n        sprite->y2 = -Cos(sprite->data[5], sprite->data[4]);\n        sprite->data[5] -= (sprite->data[3] >> 8) + 4;\n        if (sprite->data[5] <= 0)\n        {\n            sprite->data[5] = 0;\n            sprite->data[3] &= -0x100;\n        }\n        break;\n    }\n\n    if (lastBounce)\n    {\n        sprite->data[3] = 0;\n        sprite->y += Cos(64, 40);\n        sprite->y2 = 0;\n        if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_NO_SHAKES)\n        {\n            sprite->data[5] = 0;\n            sprite->callback = SpriteCB_ThrowBall_DelayThenBreakOut;\n        }\n        else\n        {\n            sprite->callback = SpriteCB_ThrowBall_InitShake;\n            sprite->data[4] = 1;\n            sprite->data[5] = 0;\n        }\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_InitShake",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1005,
+      "end_line": 1016,
+      "sha256": "136a99ea3a41e0fb46370024ee9ee16e6f27d88292c4127f62e5a3cc22303da7",
+      "text": "static void SpriteCB_ThrowBall_InitShake(struct Sprite *sprite)\n{\n    if (++sprite->data[3] == 31)\n    {\n        sprite->data[3] = 0;\n        sprite->affineAnimPaused = TRUE;\n        StartSpriteAffineAnim(sprite, 1);\n        gBattleSpritesDataPtr->animationData->ballSubpx = 0;\n        sprite->callback = SpriteCB_ThrowBall_DoShake;\n        PlaySE(SE_BALL);\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_DoShake",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1018,
+      "end_line": 1160,
+      "sha256": "74e844055d966badc7e9ba5557596af0d324142fd6174af148da4290cd686e74",
+      "text": "static void SpriteCB_ThrowBall_DoShake(struct Sprite *sprite)\n{\n    s8 state;\n    u16 var0;\n\n    switch (sprite->data[3] & 0xFF)\n    {\n    case 0:\n        if (gBattleSpritesDataPtr->animationData->ballSubpx > 0xFF)\n        {\n            sprite->x2 += sprite->data[4];\n            gBattleSpritesDataPtr->animationData->ballSubpx &= 0xFF;\n        }\n        else\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx += 0xB0;\n        }\n\n        sprite->data[5]++;\n        sprite->affineAnimPaused = FALSE;\n        var0 = sprite->data[5] + 7;\n        if (var0 > 14)\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx = 0;\n            sprite->data[3]++;\n            sprite->data[5] = 0;\n        }\n        break;\n    case 1:\n        if (++sprite->data[5] == 1)\n        {\n            sprite->data[5] = 0;\n            sprite->data[4] = -sprite->data[4];\n            sprite->data[3]++;\n            sprite->affineAnimPaused = FALSE;\n            if (sprite->data[4] < 0)\n                ChangeSpriteAffineAnim(sprite, 2);\n            else\n                ChangeSpriteAffineAnim(sprite, 1);\n        }\n        else\n        {\n            sprite->affineAnimPaused = TRUE;\n        }\n        break;\n    case 2:\n        if (gBattleSpritesDataPtr->animationData->ballSubpx > 0xFF)\n        {\n            sprite->x2 += sprite->data[4];\n            gBattleSpritesDataPtr->animationData->ballSubpx &= 0xFF;\n        }\n        else\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx += 0xB0;\n        }\n\n        sprite->data[5]++;\n        sprite->affineAnimPaused = FALSE;\n        var0 = sprite->data[5] + 12;\n        if (var0 > 24)\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx = 0;\n            sprite->data[3]++;\n            sprite->data[5] = 0;\n        }\n        break;\n    case 3:\n        if (sprite->data[5]++ < 0)\n        {\n            sprite->affineAnimPaused = TRUE;\n            break;\n        }\n\n        sprite->data[5] = 0;\n        sprite->data[4] = -sprite->data[4];\n        sprite->data[3]++;\n        sprite->affineAnimPaused = FALSE;\n        if (sprite->data[4] < 0)\n            ChangeSpriteAffineAnim(sprite, 2);\n        else\n            ChangeSpriteAffineAnim(sprite, 1);\n        // fall through\n    case 4:\n        if (gBattleSpritesDataPtr->animationData->ballSubpx > 0xFF)\n        {\n            sprite->x2 += sprite->data[4];\n            gBattleSpritesDataPtr->animationData->ballSubpx &= 0xFF;\n        }\n        else\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx += 0xB0;\n        }\n\n        sprite->data[5]++;\n        sprite->affineAnimPaused = FALSE;\n        var0 = sprite->data[5] + 4;\n        if (var0 > 8)\n        {\n            gBattleSpritesDataPtr->animationData->ballSubpx = 0;\n            sprite->data[3]++;\n            sprite->data[5] = 0;\n            sprite->data[4] = -sprite->data[4];\n        }\n        break;\n    case 5:\n        sprite->data[3] += 0x100;\n        state = sprite->data[3] >> 8;\n        if (state == gBattleSpritesDataPtr->animationData->ballThrowCaseId)\n        {\n            sprite->affineAnimPaused = TRUE;\n            sprite->callback = SpriteCB_ThrowBall_DelayThenBreakOut;\n        }\n        else\n        {\n            if (gBattleSpritesDataPtr->animationData->ballThrowCaseId == BALL_3_SHAKES_SUCCESS && state == 3)\n            {\n                sprite->callback = SpriteCB_ThrowBall_InitClick;\n                sprite->affineAnimPaused = TRUE;\n            }\n            else\n            {\n                sprite->data[3]++;\n                sprite->affineAnimPaused = TRUE;\n            }\n        }\n        break;\n    case 6:\n    default:\n        if (++sprite->data[5] == 31)\n        {\n            sprite->data[5] = 0;\n            sprite->data[3] &= -0x100;\n            StartSpriteAffineAnim(sprite, 3);\n            if (sprite->data[4] < 0)\n                StartSpriteAffineAnim(sprite, 2);\n            else\n                StartSpriteAffineAnim(sprite, 1);\n\n            PlaySE(SE_BALL);\n        }\n        break;\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_DelayThenBreakOut",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1162,
+      "end_line": 1169,
+      "sha256": "992b95546a64c3c74aeb34aada99b886b07acd4ae374ed3f5007827b12775437",
+      "text": "static void SpriteCB_ThrowBall_DelayThenBreakOut(struct Sprite *sprite)\n{\n    if (++sprite->data[5] == 31)\n    {\n        sprite->data[5] = 0;\n        sprite->callback = SpriteCB_ThrowBall_BeginBreakOut;\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_InitClick",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1171,
+      "end_line": 1178,
+      "sha256": "08611e1cd445f9ecbabfffa7f6d616ba15fa755025d260fc7f3e6e3b2f289bc3",
+      "text": "static void SpriteCB_ThrowBall_InitClick(struct Sprite *sprite)\n{\n    sprite->animPaused = TRUE;\n    sprite->callback = SpriteCB_ThrowBall_DoClick;\n    sprite->data[3] = 0;\n    sprite->data[4] = 0;\n    sprite->data[5] = 0;\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_DoClick",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1180,
+      "end_line": 1209,
+      "sha256": "370b4a848f2ca69b0a2a4edc2bfb9f86256fa503b80a088078b0e586ebb09dfa",
+      "text": "static void SpriteCB_ThrowBall_DoClick(struct Sprite *sprite)\n{\n    u8 *battler = &gBattleAnimTarget;\n\n    sprite->data[4]++;\n    if (sprite->data[4] == 40)\n    {\n        PlaySE(SE_BALL_CLICK);\n        BlendPalettes(0x10000 << sprite->oam.paletteNum, 6, RGB_BLACK);\n        CreateStarsWhenBallClicks(sprite);\n    }\n    else if (sprite->data[4] == 60)\n    {\n        BeginNormalPaletteFade(0x10000 << sprite->oam.paletteNum, 2, 6, 0, RGB_BLACK);\n    }\n    else if (sprite->data[4] == 95)\n    {\n        gDoingBattleAnim = FALSE;\n        UpdateOamPriorityInAllHealthboxes(1);\n        m4aMPlayAllStop();\n        PlaySE(MUS_CAUGHT_INTRO);\n    }\n    else if (sprite->data[4] == 315)\n    {\n        FreeOamMatrix(gSprites[gBattlerSpriteIds[*battler]].oam.matrixNum);\n        DestroySprite(&gSprites[gBattlerSpriteIds[*battler]]);\n        sprite->data[0] = 0;\n        sprite->callback = SpriteCB_ThrowBall_FinishClick;\n    }\n}"
+    },
+    {
+      "name": "SpriteCB_ThrowBall_FinishClick",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1211,
+      "end_line": 1251,
+      "sha256": "7c6be891ebb86e6a3808580b8c7809194afc74ddf40092fcbcf0a8853fce56bd",
+      "text": "static void SpriteCB_ThrowBall_FinishClick(struct Sprite *sprite)\n{\n    u8 paletteIndex;\n\n    switch (sprite->data[0])\n    {\n    case 0:\n        sprite->data[1] = 0;\n        sprite->data[2] = 0;\n        sprite->oam.objMode = ST_OAM_OBJ_BLEND;\n        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_ALL);\n        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));\n        paletteIndex = IndexOfSpritePaletteTag(sprite->template->paletteTag);\n        BeginNormalPaletteFade(1 << (paletteIndex + 0x10), 0, 0, 16, RGB_WHITE);\n        sprite->data[0]++;\n        break;\n    case 1:\n        if (sprite->data[1]++ > 0)\n        {\n            sprite->data[1] = 0;\n            sprite->data[2]++;\n            SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16 - sprite->data[2], sprite->data[2]));\n            if (sprite->data[2] == 16)\n                sprite->data[0]++;\n        }\n        break;\n    case 2:\n        sprite->invisible = TRUE;\n        sprite->data[0]++;\n        break;\n    default:\n        if (!gPaletteFade.active)\n        {\n            SetGpuReg(REG_OFFSET_BLDCNT, 0);\n            SetGpuReg(REG_OFFSET_BLDALPHA, 0);\n            sprite->data[0] = 0;\n            sprite->callback = BattleAnimObj_SignalEnd;\n        }\n        break;\n    }\n}"
+    },
+    {
+      "name": "BattleAnimObj_SignalEnd",
+      "source": "src/battle_anim_special.c",
+      "start_line": 1253,
+      "end_line": 1264,
+      "sha256": "43bfa56517747974fd3873ff787f2ec09d25292d780efa079949d5401d2701cc",
+      "text": "static void BattleAnimObj_SignalEnd(struct Sprite *sprite)\n{\n    if (sprite->data[0] == 0)\n    {\n        sprite->data[0] = -1;\n    }\n    else\n    {\n        FreeSpriteOamMatrix(sprite);\n        DestroySprite(sprite);\n    }\n}"
+    },
+    {
+      "name": "Sin",
+      "source": "src/trig.c",
+      "start_line": 514,
+      "end_line": 517,
+      "sha256": "fb98f14cb85ecea4fd9d6e3ada5192834fbfb8f5864c3c6cca2792b561d1f853",
+      "text": "s16 Sin(s16 index, s16 amplitude)\n{\n    return (amplitude * gSineTable[index]) >> 8;\n}"
+    },
+    {
+      "name": "Cos",
+      "source": "src/trig.c",
+      "start_line": 520,
+      "end_line": 523,
+      "sha256": "e0a9181bba56fe53bfc5e9a76f4fc7c4f42b44c6765b0d60010a62273a1c500e",
+      "text": "s16 Cos(s16 index, s16 amplitude)\n{\n    return (amplitude * gSineTable[index + 64]) >> 8;\n}"
+    }
+  ],
+  "scope": "Literal bounce, shake and success cleanup callbacks with explicit boundary inputs; image/affine/GPU/audio/allocation leaves are bounded records. Not entire game/movie/ROM ABI proof."
+}

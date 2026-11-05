@@ -1,0 +1,10 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unchanged AnimBatonPassPokeball callback with explicit sprite/matrix services.\n\nThis proves callback state, scale, visibility and lifetime, not full-ROM raster\nor the timing of the battle/menu controller. Game tests exercise those owners.\n",
+  "callback_sha256": "bb85b9ccc19181f8ed8eaf3e464b28a18fed6937ee8c82d2708752b8e991030e",
+  "files": {
+    "callback.inc": "55a21e6349a4428b460d06034b3e87c7139f2aee0a208a13638e5c19d16128ba",
+    "oracle.c": "9d93c7d4d0ea1ebf103696f10fb368c68627e2362a93f17d40b955666fb5aa4d",
+    "trace.csv": "be872b76d9237dac909ed1a9b4f599c6c441a00b2ee37c7aee610726c6d3d827"
+  }
+}

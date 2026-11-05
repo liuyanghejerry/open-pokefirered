@@ -6,7 +6,7 @@ use log::error;
 use pixels::{PixelsBuilder, SurfaceTexture};
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Event, WindowEvent};
-use winit::event_loop::EventLoop;
+use winit::event_loop::{ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 
@@ -138,10 +138,10 @@ pub fn run<G: GameLoop + 'static>(
                     next_frame_time = now + FRAME_DURATION;
                 }
             }
-            let sleep_duration = next_frame_time.saturating_duration_since(Instant::now());
-            if !sleep_duration.is_zero() {
-                std::thread::sleep(sleep_duration);
-            }
+            // Let queued redraws and input run immediately. Sleeping here
+            // delays the redraw requested above until the *next* deadline,
+            // and a slow draw can then incur another complete frame of sleep.
+            elwt.set_control_flow(ControlFlow::WaitUntil(next_frame_time));
         }
         _ => {}
     });

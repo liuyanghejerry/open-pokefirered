@@ -1,0 +1,23 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "sources": {
+    "src/party_menu_specials.c": "72faa4aa41f1b8f4798a509250fe2180511809d429a47f2439d94520ce5561e5",
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+    "include/constants/party_menu.h": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4"
+  },
+  "functions": {
+    "src/party_menu_specials.c": [
+      "ChoosePartyMon",
+      "ChooseMonForMoveRelearner",
+      "Task_ChoosePartyMon"
+    ],
+    "src/party_menu.c": [
+      "ChoosePartyMonByMenuType",
+      "HandleChooseMonSelection",
+      "HandleChooseMonCancel",
+      "Task_ClosePartyMenu"
+    ]
+  },
+  "boundary": "Original script Party entry tasks and CHOOSE_AND_CLOSE selection callbacks.\n\nTask allocation, palette, loader and relearnable-move counting are explicit\nservice stubs. Observations prove callback gates/arguments/writes, not full ROM\ngraphics timing or the move-count algorithm.\n"
+}

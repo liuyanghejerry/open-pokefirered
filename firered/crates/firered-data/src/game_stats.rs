@@ -80,11 +80,10 @@ impl GameStats {
         }
     }
 
-    /// `IncrementGameStat` (with the reference's 999999 wrap and its
-    /// per-stat cap where one applies — the cap is 999999 for every counter
-    /// the scripts here touch).
+    /// `IncrementGameStat` (overworld.c): saturate the stored statistic at
+    /// 0xFFFFFF. Display-specific decimal limits belong to their callers.
     pub fn increment(&mut self, name: &str) {
-        let v = self.get(name).saturating_add(1).min(999_999);
+        let v = self.get(name).saturating_add(1).min(0xFF_FFFF);
         self.set(name, v);
     }
 

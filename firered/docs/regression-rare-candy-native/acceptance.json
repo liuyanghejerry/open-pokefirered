@@ -1,0 +1,214 @@
+{
+  "date": "2026-10-24",
+  "scope": "Field RARE_CANDY Party/PSA/stat pages/level-move callbacks and existing EvolutionScene return integration",
+  "functional_flow_verified": true,
+  "full_recreation_complete": false,
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019/rare-candy-native-20261024",
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_c": {
+    "stat_window_cases": 1998,
+    "party_parent_cases": 1792,
+    "independent_regenerated_files": 17,
+    "variants": [
+      "O0",
+      "O2",
+      "ASan+UBSan"
+    ],
+    "result": "passed"
+  },
+  "tests": {
+    "unique_passed": 62,
+    "final_rare_candy_filter_passed": 12,
+    "thread_stack_bytes": 33554432,
+    "isolated_cwd": true,
+    "full_suite_run": false,
+    "prior_unresolved_failures": 7
+  },
+  "builds": {
+    "linux_log": "/home/jerry/develop/firered-recreation-validation-20261019/rare-candy-native-20261024/native-final-build.log",
+    "web_log": "/home/jerry/develop/firered-recreation-validation-20261019/rare-candy-native-20261024/web-final-build.log",
+    "native_sha256": "5c250c925a04caf936e9b90c489c759b6cddb6000b2ba3312784aac858d1b5d1",
+    "web_wasm_gzip_sha256": "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+    "note": "Only explanatory comments in evolution_scene/debug_state changed after these builds; gameplay source is unchanged."
+  },
+  "runtime": {
+    "native-final": {
+      "passed": true,
+      "source_sha256": "4a77471665f5ec198bbcfe14eebe6a1fe20aa91a1fa1c3db781f1cace5dd595e",
+      "binary_sha256": "5c250c925a04caf936e9b90c489c759b6cddb6000b2ba3312784aac858d1b5d1",
+      "movie_frames": 268,
+      "native_stats_pages": 2,
+      "fainted_revived_hp": 2,
+      "friendship": [
+        106,
+        109
+      ],
+      "normal_save": 13,
+      "cold_save": 14
+    },
+    "web-final": {
+      "ok": true,
+      "source_sha256": "4a77471665f5ec198bbcfe14eebe6a1fe20aa91a1fa1c3db781f1cace5dd595e",
+      "wasm_sha256": "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+      "served": [
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd"
+      ],
+      "normal_save": 13,
+      "cold_save": 14,
+      "fainted_revived_hp": 2,
+      "friendship": [
+        106,
+        109
+      ],
+      "errors": []
+    },
+    "native-evolution-accept": {
+      "passed": true,
+      "cancel": false,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        16
+      ],
+      "source_sha256": "8bca9744e956b8a19f28fe6ebd6e250d1b27dca0770116eff4a597bf7088a210",
+      "binary_sha256": "5c250c925a04caf936e9b90c489c759b6cddb6000b2ba3312784aac858d1b5d1",
+      "species": "GLOOM",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "bag_uses": 1,
+      "normal_save": 2
+    },
+    "native-evolution-cancel": {
+      "passed": true,
+      "cancel": true,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        18,
+        19,
+        20,
+        21,
+        16
+      ],
+      "source_sha256": "8bca9744e956b8a19f28fe6ebd6e250d1b27dca0770116eff4a597bf7088a210",
+      "binary_sha256": "5c250c925a04caf936e9b90c489c759b6cddb6000b2ba3312784aac858d1b5d1",
+      "species": "ODDISH",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "bag_uses": 1,
+      "normal_save": 2
+    },
+    "web-evolution-accept": {
+      "passed": true,
+      "cancel": false,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        12,
+        14,
+        15,
+        16
+      ],
+      "source_sha256": "8bca9744e956b8a19f28fe6ebd6e250d1b27dca0770116eff4a597bf7088a210",
+      "wasm_sha256": "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+      "served": [
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd"
+      ],
+      "species": "GLOOM",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "bag_uses": 1,
+      "normal_save": 2,
+      "cold_save": 3,
+      "errors": []
+    },
+    "web-evolution-cancel": {
+      "passed": true,
+      "cancel": true,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        19,
+        20,
+        21,
+        16
+      ],
+      "source_sha256": "8bca9744e956b8a19f28fe6ebd6e250d1b27dca0770116eff4a597bf7088a210",
+      "wasm_sha256": "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+      "served": [
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd",
+        "a66ee4bd02904acfa69d6f4f8b0b5aa607f3bbbb65e3b6e8aa51eaaa14756bbd"
+      ],
+      "species": "ODDISH",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "bag_uses": 1,
+      "normal_save": 2,
+      "cold_save": 3,
+      "errors": []
+    }
+  },
+  "cross_platform": {
+    "basic_save_and_cold_save_fields": 12,
+    "evolution_accept_and_cancel_save_fields": 12,
+    "result": "passed"
+  },
+  "text_review": {
+    "original_native_consecutive_frames": 16,
+    "headless_screenshot_text_regions_identical": 12,
+    "headed_screenshots": 4,
+    "webgl_uploads": 156,
+    "each_upload_native_text_ink_pixels": 344,
+    "conclusion": "Original PNG pixel equality and uploads contradict the earlier visual blank-text interpretation; no production rendering change."
+  },
+  "protected_files": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "click_navigation_enabled": false,
+  "commit_created": false,
+  "deployed": false,
+  "limitations": [
+    "Full Rare Candy numeric matrix is not independently compared with original PokemonUseItemEffects.",
+    "Fanfare/printer readiness, learning result, evolution availability and decimal text encoding are explicit original-C service facade boundaries.",
+    "Real Summary replacement and multi-move edge cases are verified in controlled Game fixtures, not this unmodified-save browser sequence.",
+    "EvolutionScene hardware/resource/audio/full-ROM-pixel timing remains unverified; this batch reuses the existing scene.",
+    "Resource failure, Quest Log playback fanfare guard, Berry Pouch USE, evolution stones, Sacred Ash, hidden-item callback and full story/event completion remain open."
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original party object creation, visibility, templates and image commands.\n\nCreateSprite/MonIcon supply a deterministic empty allocator; native party\nfunctions choose every template, position, priority, visibility and animation.\nThe shared sprite pool and icon callbacks have separate original-C fixtures.\n",
+  "functions": {
+    "CreatePartyMonSprites": "7b93debdacdbbca6146219760bf76478ee5eacd283dfd55ceb57507bf425b96a",
+    "CreatePartyMonIconSprite": "867044a18cac62f289c07a326666de536f567b6c336cd430c445fa36fef41efa",
+    "CreatePartyMonIconSpriteParameterized": "fa8bd556d910526197a2828da9e11310506e4d609692e795328d5e3bf04904f6",
+    "CreatePartyMonHeldItemSprite": "c2a38523e5aed4be271d90d28dfe1b8de2bc65489af3cbe8c4b38f797fa66d0c",
+    "CreatePartyMonHeldItemSpriteParameterized": "ff136a28b0a5b32810a3117d487f8a2642caf63c39978da2cbaa022b9f0d3957",
+    "UpdatePartyMonHeldItemSprite": "244eceb51b3d6cd6ef80fbc7ddbea1dbdad937c56f3a99cb7128badc3c042a6b",
+    "ShowOrHideHeldItemSprite": "be0257cc92224850a4d7b9d611188dad5265211387e51c2af40ad721b7a7aaef",
+    "CreatePartyMonPokeballSprite": "a7bfc2970bcaac0c7002da646cf4aa56948c279cedee76f179ef299492810611",
+    "CreatePartyMonPokeballSpriteParameterized": "1a46e7c763473eb585b379eb88ae7fa58adcb76cbd00566e0cc91c74538617c8",
+    "CreatePokeballButtonSprite": "41fc0e812271fddd768fc6db4f966f70752bd5b99fbece38d6b8e36bf4f4f29b",
+    "CreateSmallPokeballButtonSprite": "f061397247b54ccb34e76c39b12e08d87306a21ba4d21719417e46a1df8d87ba",
+    "PartyMenuStartSpriteAnim": "8676bac1bd2cde92a64614ebb2e0c6499c048a00dd917f2a4871383ae537319e",
+    "CreatePartyMonStatusSprite": "7bbb8385049cffe92eeebb4fabbfe2d41f0c562942593f6af1b198ef43521d69",
+    "CreatePartyMonStatusSpriteParameterized": "ad25883afe178dcea3c126f5f505967fb4acb4508f2915d6bb315f3aa4c79d4c",
+    "SetPartyMonAilmentGfx": "ed8ba24f7c0ca877cf9699c689e220e8c2c39fd73f3f4a82feb0907af52a795e",
+    "UpdatePartyMonAilmentGfx": "c1ceb3c2b742e813df30911ccae364efc8dbdc573bb61d1224ec80c7617eeac4",
+    "GetMonAilment": "1f80b236a06de34064adb47d51daba5c3f3b38f4b2176db07e088ed251b926c0",
+    "GetAilmentFromStatus": "5e10b3e5d4b5e0ac0a399fa8f36e22791da6e40aee6dcee71a252af59a5ec912",
+    "CreateCancelConfirmPokeballSprites": "136e90631c3315313fa0549b91c3de19140ee8f336246c5c21d19288d59dfd7f",
+    "AnimatePartySlot": "ced482e6578c0e17c0171ad6a937596549fbd56e548efa146439b68acbdce783",
+    "StartSpriteAnim": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071",
+    "BeginAnim": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+  },
+  "files": {
+    "coords.inc": "962f1b781796825c365c00346db277659add9a467267d4b9cb59bd221d919e60",
+    "expected.csv": "39724b53257e274d4e4aa4fda4b362a009a474f13a1da4067fbcc765f22793cc",
+    "party.inc": "d12cf3b428920ad7df3a78b72de0ed71072c733b644cda1a86416861d334ccd7",
+    "runner.c": "210663c38637f9d7bf53e456401c70e650d9ca03492a4b519d584afd43d2a84a",
+    "sprite.inc": "a4d838deca74bd38554a863e84c0d16fb3a0d7cbfd002ae53c103c2e13ddbc78",
+    "tables.inc": "56cfdc716c2c953042e67609007850237575037c7d089e4b66469b541de24771"
+  }
+}

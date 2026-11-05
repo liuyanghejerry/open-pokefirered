@@ -1,0 +1,27 @@
+{
+  "status": "pass",
+  "cases": 16,
+  "O0_O2_identical": true,
+  "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "function_sha256": "12cb4d8df1e2f8670bd9f3f56d30582f1fe64bf873050bfcb74cf52c4a3453d3",
+  "windows_sha256": "ae4050af74473b6f99512ad718304d84ff215b3db8e963a4016bd0965f838bed",
+  "labels": [
+    "gText_B4F",
+    "gText_B3F",
+    "gText_B2F",
+    "gText_B1F",
+    "gText_1F",
+    "gText_2F",
+    "gText_3F",
+    "gText_4F",
+    "gText_5F",
+    "gText_6F",
+    "gText_7F",
+    "gText_8F",
+    "gText_9F",
+    "gText_10F",
+    "gText_11F",
+    "gText_Rooftop"
+  ],
+  "scope": "Complete original DrawElevatorCurrentFloorWindow/RenderText and glyph decompression; indexed contents only. Typed window registration/copy/frame leaves validate template and frame parameters; simple NORMAL width leaf reads qualified original width table. No resource allocation/ABI/BG/DMA proof."
+}

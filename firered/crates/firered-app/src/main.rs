@@ -15,7 +15,6 @@ use dotzuki_renderer::input::{GbButton, InputState};
 #[path = "../../../../assets/recreation-input-platform/app-tests/main.rs"]
 mod input_platform_boot_input_tests;
 use firered_app::debug_proto;
-use firered_app::title::TitleScreen;
 use firered_app::game::FireRedGame;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
@@ -776,137 +775,52 @@ fn run_loaded_screenshot(sp: &str, path: &PathBuf) {
 
 #[inline(never)]
 fn run_boot_screenshot(cli: &Cli, path: &PathBuf) {
-    // The boot chain's headless capture: the same frame the windowed
-    // run shows at startup. `--frames` addresses boot frames — the
-    // chain up to the movie's hand-over (1458), then the title's own
-    // startup, which is what the ROM's title screen spends its first
-    // frames on.
-    let game = match FireRedGame::new(&cli.map) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("Unknown map '{}': {}.", cli.map, e);
-            std::process::exit(1);
-        }
-    };
-    let mut boot = firered_app::boot::BootScreens::new(game);
-    let mut title: Option<TitleScreen> = None;
-    // `--boot-input` 的按键：帧号 → 该帧按住哪些键。和 `--frames` 共
-    // 用一个开机帧时钟（1 起数：第 1 帧就是开机后第一次 update）。
-    let taps = match cli.boot_input.as_deref() {
-        Some(spec) => parse_boot_input(spec),
-        None => BootInput { frames: Vec::new() },
-    };
-    let mut input = InputState::new();
-    for frame in 1..=cli.frames {
-        // 一帧的 `JOY_NEW`：这一帧按住、下一帧松开（`begin_frame` 把
-        // 上一帧的按下变成 previous，正是 `is_just_pressed` 要的）。
-        input.begin_frame();
-        input.set_from_bitmask(taps.at(frame));
-        update_boot_screenshot(&mut boot, &mut title, &input);
-    }
-    let mut fb = FrameBuffer::new(
-        RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
-        Rgba::BLACK,
-    );
-    match &mut title {
-        Some(ts) => ts.draw(&mut fb),
-        None => boot.draw(&mut fb),
-    }
-    return finish_screenshot(&path, &fb);
-}
-
-// A transition moves the complete game between screens. Isolate its
-// temporary copies from the capture loop's persistent screen values.
-#[inline(never)]
-fn update_boot_screenshot(
-    boot: &mut firered_app::boot::BootScreens,
-    title: &mut Option<TitleScreen>,
-    input: &InputState,
-) {
-    if let Some(ts) = title.as_mut() {
-        ts.update(input);
-    }
-    // RESTART 的 case 4 把屏幕交回开机链（版权页起）—— 这一帧还是标题屏
-    // 自己的最后一帧，下一帧才是版权页。
-    if let Some(game) = title.as_mut().and_then(|ts| ts.take_soft_reset()) {
-        *boot = firered_app::boot::BootScreens::new(game);
-        *title = None;
-    } else if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
-        *boot = firered_app::boot::BootScreens::after_title(game);
-        *title = None;
-    } else if title.is_none() {
-        if let Some(game) = boot.update(input) {
-            *title = Some(TitleScreen::new(game));
-        }
-    }
+    run_startup_screenshot(cli, path, false);
 }
 
 #[inline(never)]
 fn run_title_screenshot(cli: &Cli, path: &PathBuf) {
-    // Headless title-screen render: the same frame the windowed TUI
-    // shows at startup, before NEW GAME/CONTINUE is confirmed.
-    // --frames counts the title's own frames from the hand-over, so
-    // the startup's first visible frame (the sprite flash) is 7 and
-    // the settled title is a few hundred in.
-    let game = match FireRedGame::new(&cli.map) {
-        Ok(g) => g,
+    run_startup_screenshot(cli, path, true);
+}
+
+// Keep the persistent owner small in both the CLI and the real window loop.
+// Large Game/Title construction and ownership handoffs live in cold callees;
+// they must not reserve their temporary stack slots while Game is updating.
+#[inline(never)]
+fn run_startup_screenshot(cli: &Cli, path: &PathBuf, from_title: bool) {
+    let mut root = match firered_app::boot::Root::for_map(&cli.map, from_title) {
+        Ok(root) => root,
         Err(e) => {
             eprintln!("Unknown map '{}': {}.", cli.map, e);
             std::process::exit(1);
         }
     };
-    let mut ts = TitleScreen::new(game);
-    // `--boot-input` 在这条路上也照用（帧号是标题屏自己的）。
     let taps = match cli.boot_input.as_deref() {
         Some(spec) => parse_boot_input(spec),
         None => BootInput { frames: Vec::new() },
     };
     let mut input = InputState::new();
-    // `--title` 从标题屏的交棒帧起算。RESTART（2700 帧）之后屏幕同样交回
-    // 开机链（`BootScreens::after_title`），这里要接着把它推下去 ——
-    // 否则第 2700 帧往后就停在黑屏上。
-    let mut ts: Option<TitleScreen> = Some(ts);
-    let mut boot = None;
     for frame in 1..=cli.frames {
         input.begin_frame();
         input.set_from_bitmask(taps.at(frame));
-        update_title_screenshot(&mut boot, &mut ts, &input);
+        root.tick(&input);
     }
     let mut fb = FrameBuffer::new(
         RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
         Rgba::BLACK,
     );
-    match (&mut boot, &mut ts) {
-        (Some(b), _) => b.draw(&mut fb),
-        (None, Some(t)) => t.draw(&mut fb),
-        (None, None) => {}
-    }
-    return finish_screenshot(&path, &fb);
+    root.draw_frame(&mut fb);
+    finish_screenshot(path, &fb);
 }
 
+// Audio setup remains before BootScreens::new, just as in run_windowed.
 #[inline(never)]
-fn update_title_screenshot(
-    boot: &mut Option<firered_app::boot::BootScreens>,
-    title: &mut Option<TitleScreen>,
-    input: &InputState,
-) {
-    if let Some(t) = title.as_mut() {
-        t.update(input);
-    }
-    // 交棒那一帧：换成开机链，由它画这一帧（`inherited_frame` ——
-    // 上一屏的最后一张，与 `--boot` 那条路一致）。
-    if let Some(game) = title.as_mut().and_then(|t| t.take_soft_reset()) {
-        *boot = Some(firered_app::boot::BootScreens::new(game));
-        *title = None;
-    } else if let Some(game) = title.as_mut().and_then(|t| t.take_boot_restart()) {
-        *boot = Some(firered_app::boot::BootScreens::after_title(game));
-        *title = None;
-    } else if let Some(b) = boot.as_mut() {
-        if let Some(game) = b.update(input) {
-            *title = Some(TitleScreen::new(game));
-            *boot = None;
-        }
-    }
+fn new_window_root(map: &str) -> Result<firered_app::boot::Root, String> {
+    #[cfg_attr(not(feature = "audio"), allow(unused_mut))]
+    let mut game = FireRedGame::new(map)?;
+    #[cfg(feature = "audio")]
+    println!("audio: {}", game.enable_audio());
+    Ok(firered_app::boot::Root::new(game))
 }
 
 #[inline(never)]
@@ -919,23 +833,14 @@ fn run_windowed(cli: &Cli) {
         height: GBA_SCREEN_HEIGHT,
     };
 
-    // `mut` is for the audio hand-off below, which only exists with the
-    // feature on (M512).
-    #[cfg_attr(not(feature = "audio"), allow(unused_mut))]
-    let mut game = match FireRedGame::new(&cli.map) {
-        Ok(g) => g,
+    let root = match new_window_root(&cli.map) {
+        Ok(root) => root,
         Err(e) => {
             eprintln!("Unknown map '{}': {}.\nAvailable: {:?}", cli.map, e, firered_data::GameMap::available());
             std::process::exit(1);
         }
     };
-    // The windowed run is the only path that opens the sound device (M512):
-    // it needs the `audio` feature, and without a device it stays silent
-    // instead of failing.
-    #[cfg(feature = "audio")]
-    println!("audio: {}", game.enable_audio());
-
-    match run(config, firered_app::boot::Root::new(game)) {
+    match run(config, root) {
         Ok(()) => println!("FireRed overworld exited normally"),
         Err(e) => eprintln!("Error: {}", e),
     }

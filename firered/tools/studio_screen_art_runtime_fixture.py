@@ -14,6 +14,7 @@ def expected(studio,output):
 TEST=r'''
 #[cfg(test)] mod studio_authored_dialogue_runtime_screen_art {
  use super::*;
+ use dotzuki_engine::render::Rgba;
  #[test] fn saved_berry_art_reaches_the_real_screen_renderer(){
   let output=std::path::PathBuf::from(std::env::var("STUDIO_DIALOGUE_OUTPUT").unwrap());
   let bg=std::fs::read(output.join("berry_pouch_bg.rgba")).unwrap();
@@ -26,10 +27,13 @@ TEST=r'''
   let mut background_checked=0;let mut sprite_checked=0;
   for y in 0..160 {for x in 0..240 {
    let offset=(y*240+x)*4;
-   if (40..104).contains(&x)&&(76..140).contains(&y){
-    let p=((y-76)*64+x-40)*4;
+   if (8..72).contains(&x)&&(44..108).contains(&y){
+    let p=((y-44)*64+x-8)*4;
     if pouch[p+3]!=0{assert_eq!(&fb.data[offset..offset+4],&pouch[p..p+4],"pouch ({x},{y})");sprite_checked+=1;continue}
    }
+   // CreateBerryPouchItemIcon centers a 32x32 OBJ at (24,147); its 24x24
+   // image begins at the OBJ top-left (8,131), without a four-pixel inset.
+   if (8..32).contains(&x)&&(131..155).contains(&y){continue}
    if (8..80).contains(&x)&&(8..24).contains(&y)||(88..232).contains(&x)&&(8..120).contains(&y)||(40..240).contains(&x)&&(128..160).contains(&y){continue}
    assert_eq!(&fb.data[offset..offset+4],&bg[offset..offset+4],"background ({x},{y})");background_checked+=1;
   }}

@@ -1,0 +1,287 @@
+{
+  "scope": "Field TM CASE context and learning transaction/UI integration; full FireRed recreation and original PSA animation are not complete",
+  "passed": true,
+  "full_game_complete": false,
+  "full_test_suite_run": false,
+  "input_transport": {
+    "linux": "Debug protocol press/press_sequence through the real game input handlers; step_frames advances callbacks. No OS-level manual keyboard claim.",
+    "web": "Playwright keyboard events into the focused canvas; ordinary title Continue and SAVE."
+  },
+  "source_files_verified_unchanged": 647,
+  "regression_tests": {
+    "passed": 207,
+    "failed": 0,
+    "new_field_context_cases": 840,
+    "test_list": "/home/jerry/develop/firered-recreation-validation-20261019/tm-case-field-native-20261022/selected-tests.json",
+    "log": "/home/jerry/develop/firered-recreation-validation-20261019/tm-case-field-native-20261022/regression-tests.log"
+  },
+  "original_c": {
+    "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": {
+      "menu.c": [
+        "Menu_MoveCursorNoWrapAround",
+        "Menu_ProcessInputNoWrapAround"
+      ],
+      "tm_case.c": [
+        "Action_Use",
+        "Action_Give",
+        "Action_Exit",
+        "Task_ContextMenu_HandleInput"
+      ]
+    },
+    "cases": 840,
+    "scope": "Context action outcomes, cursor bounds, NEW-key priority and SE_SELECT calls; no renderer/printer/fade/PSA proof",
+    "source_sha256": {
+      "menu.c": "19158e25455ffed14afa516f0aa89c3412b3243dd11b5d7050cd41402db2a8ad",
+      "tm_case.c": "3dad9224df99f5432f37ca80b752da0f41a0d60dabeddc839309588c188a324c"
+    },
+    "extracted_sha256": "08817ac85750db0eef8463e1762cdab233584aa3702b863560f6a5d81dc8fa5f"
+  },
+  "native_binary_sha256": "e548f54ec2325ed292aa490fb5399bab11cb768a1ef08da8a7f4a8f5db24479a",
+  "wasm_gzip_sha256": "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d",
+  "reports": {
+    "genuine_tm28_acquisition": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/shop-history-native-20261022/live/save.json",
+      "source_sha256": "5c3b5c831f207ea232333c553bce8c2697a11aebe89c99101e4d31bdcc76d16e",
+      "binary_sha256": "e548f54ec2325ed292aa490fb5399bab11cb768a1ef08da8a7f4a8f5db24479a",
+      "ordinary_save_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "battles": 1,
+      "whiteouts": 0,
+      "saved_stat": 7,
+      "scope": "Unedited genuine source, directional keys and A/B/START only; Cerulean robbed-house Rocket battle and ordinary SAVE. No state setters, teleport, or debug save."
+    },
+    "linux_keyboard": {
+      "passed": true,
+      "source_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "binary_sha256": "e548f54ec2325ed292aa490fb5399bab11cb768a1ef08da8a7f4a8f5db24479a",
+      "ordinary_save_sha256": "980e34c8bf5565a8532d984f0119cddc239b52bd78680447e4c8c0790bd9eb99",
+      "context_exit": true,
+      "use_and_give_cancel_preserve_data": true,
+      "give_and_take_tm03": true,
+      "tm28_replacement": "CHARMELEON / SCARY_FACE -> DIG",
+      "tm28_consumed": true,
+      "friendship_delta": 1,
+      "other_party_members_unchanged": true,
+      "saved_stat": 8,
+      "scope": "Unedited genuine source, physical keyboard only, ordinary SAVE. No runtime setters or teleport. PSA machine/forget animation remains incomplete; this is transaction and UI flow evidence.",
+      "cold_payload_preserved": true,
+      "cold_tm_list_rebuilt": true
+    },
+    "linux_cold_roundtrip": {
+      "passed": true,
+      "source_sha256": "980e34c8bf5565a8532d984f0119cddc239b52bd78680447e4c8c0790bd9eb99",
+      "saved_sha256": "6c30f32edecf5a6912adc38a9720155cd05096a0cb4d9da71c47ea6e82aab156",
+      "party_pc_boxes_bag_money_flags_vars_preserved": true,
+      "game_stats_only_save_increment": true,
+      "saved_stat": 9,
+      "scope": "Cold process load of genuine learned ordinary SAVE, then START SAVE; complete serialized party/PC/bag comparison, no debug save or setters."
+    },
+    "web_keyboard": {
+      "passed": true,
+      "viewport": [
+        900,
+        800
+      ],
+      "source_save_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "wasm_gzip_sha256": "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d",
+      "served_wasm": [
+        "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d",
+        "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d"
+      ],
+      "fps": "27 FPS",
+      "click_navigation_hidden": true,
+      "context_exit": true,
+      "use_and_give_cancel_preserve_data": true,
+      "give_and_take_tm03": true,
+      "tm28_replacement": "CHARMELEON / SCARY_FACE -> DIG",
+      "tm28_consumed": true,
+      "friendship_delta": 1,
+      "other_party_members_unchanged": true,
+      "saved_stat": 8,
+      "cold_payload_preserved": true,
+      "cold_tm_list_rebuilt": true,
+      "errors": [],
+      "scope": "Unedited genuine ordinary source save; title Continue with B skipping Quest Log, keyboard only, ordinary SAVE and cold Continue. No runtime setters. PSA machine/forget animation remains incomplete; transaction and UI flow evidence only."
+    },
+    "web_cold_roundtrip": {
+      "passed": true,
+      "source_sha256": "1bf59d4fd14bbccb00fe550499f6e9e13549ca7c5143560f8c9297160fa4b801",
+      "saved_sha256": "cdd22009e102b664f7b555d93943feb73036c69e72a995fec14be837528393de",
+      "wasm_gzip_sha256": "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d",
+      "served_wasm": [
+        "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d"
+      ],
+      "party_pc_boxes_bag_money_flags_vars_preserved": true,
+      "game_stats_only_save_increment": true,
+      "saved_stat": 9,
+      "errors": [],
+      "scope": "Fresh isolated browser title Continue of genuine learned ordinary SAVE, then START SAVE; complete serialized party/PC/bag comparison. Physical keyboard only, no runtime setters."
+    },
+    "web_stop_prompt_visual_followup": {
+      "passed": true,
+      "source_save_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "wasm_gzip_sha256": "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d",
+      "served_wasm": [
+        "d07df29f34ca6db9f3392882d74abed184e4b7befb26161d5d290ff4829bdf8d"
+      ],
+      "stop_yesno_visible_in_debug_state": true,
+      "settled_without_input_ms": 1000,
+      "errors": [],
+      "scope": "Read-only visual follow-up: same genuine pre-learning source, wait at STOP yes/no without further input, capture immediate and settled frames. No SAVE or state setters."
+    }
+  },
+  "native_trace_command_counts": {
+    "acquire-tm28": {
+      "step_frames": 1533,
+      "capture_frame": 5,
+      "press": 96,
+      "wait_until": 3,
+      "press_sequence": 693
+    },
+    "live-tm28": {
+      "step_frames": 1079,
+      "capture_frame": 18,
+      "press_sequence": 214,
+      "press": 11
+    },
+    "cold-roundtrip": {
+      "step_frames": 34,
+      "capture_frame": 2,
+      "press_sequence": 15,
+      "press": 4
+    }
+  },
+  "default_save_and_rom_unchanged": {
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b"
+  },
+  "native_complete_bag_slot_comparison": {
+    "passed": true,
+    "kind_unchanged": true,
+    "all_slots_equal_except_tm28_removed": true,
+    "before_slots": [
+      [
+        "TEACHY_TV",
+        1
+      ],
+      [
+        "ANTIDOTE",
+        3
+      ],
+      [
+        "TM_CASE",
+        1
+      ],
+      [
+        "TM39",
+        1
+      ],
+      [
+        "DOME_FOSSIL",
+        1
+      ],
+      [
+        "FAME_CHECKER",
+        1
+      ],
+      [
+        "SS_TICKET",
+        1
+      ],
+      [
+        "POKE_BALL",
+        2
+      ],
+      [
+        "TM03",
+        1
+      ],
+      [
+        "TM28",
+        1
+      ]
+    ],
+    "after_slots": [
+      [
+        "TEACHY_TV",
+        1
+      ],
+      [
+        "ANTIDOTE",
+        3
+      ],
+      [
+        "TM_CASE",
+        1
+      ],
+      [
+        "DOME_FOSSIL",
+        1
+      ],
+      [
+        "FAME_CHECKER",
+        1
+      ],
+      [
+        "SS_TICKET",
+        1
+      ],
+      [
+        "POKE_BALL",
+        2
+      ],
+      [
+        "TM03",
+        1
+      ],
+      [
+        "TM39",
+        1
+      ]
+    ],
+    "note": "Post-run complete bag object/slot comparison corrects the probe originally comparing object keys only; genuine saves retained."
+  },
+  "visual_review": {
+    "native": [
+      "context-0",
+      "use-picker",
+      "summary-before-choice",
+      "tm-after-learn",
+      "stop-question",
+      "cold-roundtrip/after-save"
+    ],
+    "web": [
+      "context-0",
+      "tm28-compatible-picker",
+      "replace-question",
+      "stop-question",
+      "summary-chosen-row",
+      "tm-after-learn",
+      "cold-tm",
+      "cold-continue-menu",
+      "cold-roundtrip/after-save",
+      "visual-stop/stop-immediate",
+      "visual-stop/stop-settled"
+    ],
+    "stop_prompt_settled_window_observed": true
+  },
+  "failed_attempts_retained": [
+    "Linux wrong debug field",
+    "Linux invalid TM39 species choice, correctly refused",
+    "Web text timeout while still printing",
+    "Web probe bag serialization assertion error after SAVE"
+  ],
+  "remaining": [
+    "Original pokemon_special_anim machine/forget scene and callback timing",
+    "Native three-pocket START Bag and its loader/return transitions",
+    "Full VRAM/OAM and ROM full-frame comparison",
+    "Broader complete story and event recreation audit"
+  ],
+  "committed": false,
+  "deployed": false,
+  "evidence_directories": [
+    "/home/jerry/develop/firered-recreation-validation-20261019/tm-case-field-native-20261022",
+    "/home/jerry/develop/firered-recreation-validation-20261019/tm-case-field-web-20261022"
+  ]
+}

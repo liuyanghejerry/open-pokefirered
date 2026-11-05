@@ -1,0 +1,127 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "literal_compiled_function_count": 15,
+  "literal_entered_function_count": 13,
+  "entered_functions": [
+    "TextPrinterWaitAutoMode",
+    "TextPrinterWait",
+    "RenderText",
+    "FontFunc_Normal",
+    "RenderFont",
+    "IsTextPrinterActive",
+    "RunTextPrinters",
+    "RunTextPrinters_CheckPrinter0Active",
+    "Task_DrawFieldMessageBox",
+    "IsFieldMessageBoxHidden",
+    "SetupNativeScript",
+    "RunScriptCommand",
+    "ScrCmd_waitmessage"
+  ],
+  "compiled_only_functions": [
+    "TextPrinterInitDownArrowCounters",
+    "TextPrinterWaitWithDownArrow"
+  ],
+  "all_literal_bodies_reference_verified": true,
+  "header_scope": {
+    "text.h": "original full header copied from prior frozen package",
+    "characters.h": "original full header copied unchanged",
+    "script.h": "full pinned original include/script.h",
+    "global.h": "declared host fixed integer types, not GBA ABI layout"
+  },
+  "real_execution_scope": [
+    "Ten declared raw TextPrinter inputs run the complete original RenderText/FontFunc_Normal/RenderFont/RunTextPrinters.",
+    "Existing field task admitted at data0=2 (render loop). Complete Task_DrawFieldMessageBox original body immediately observes active result and clears message flag.",
+    "Literal ScrCmd_waitmessage/SetupNativeScript/RunScriptCommand native predicate and next bytecode dispatch execute in declared ScriptContext-before-RunTasks order.",
+    "Host successor opcode is only an observable counter/stop leaf, not a reimplemented original opcode."
+  ],
+  "host_leaves": [
+    "Glyph output counts only, fixed admitted font2 geometry; no real pixels or font compression.",
+    "Window/DMA/frame loading/sprite/audio leaves counted or no-op, no GBA scheduling equivalence.",
+    "Task_Destroy marks one host live flag; no entire shared task pool simulated.",
+    "Only never-entered original gNullScriptPtr ARM HALT assembly is disabled by a host macro; all test bytecode pointers are distinct."
+  ],
+  "not_executed": [
+    "ShowFieldMessage registration/AddTextPrinter speed conversion/Task create/draw states0and1",
+    "Std_waitbuttonpress120 or complete default msgbox callstd",
+    "Whole actual Game/Legacy Rust product behavior",
+    "All arrow/scroll branches in this new trace (covered only in separate old scoped package)"
+  ],
+  "reproduction": {
+    "path": "/home/jerry/develop/firered-recreation-validation-20261019/quest-log-terminal-eos-review-001/reproduction-final-001/receipt.json",
+    "sha256": "effcc0c3040d5cd8f9af982bb1a341e3eb8139ee6d25ccb722b86947a45c1004"
+  },
+  "trace_sha256": "7c7b1e08383ff8dd880e40b5ceeeee2d42b2fdda9c6002f9ec7821da9cf380ea",
+  "trace_rows": 496,
+  "cases": [
+    {
+      "case": "QL_terminal_pause_EOS_fast",
+      "WAIT_success": 53,
+      "EOS_FINISH": 54,
+      "native_success_poll": 55,
+      "successor_bytecode": 56
+    },
+    {
+      "case": "QL_terminal_pause_EOS_speed1",
+      "WAIT_success": 54,
+      "EOS_FINISH": 56,
+      "native_success_poll": 57,
+      "successor_bytecode": 58
+    },
+    {
+      "case": "QL_terminal_pause_EOS_mid",
+      "WAIT_success": 54,
+      "EOS_FINISH": 56,
+      "native_success_poll": 57,
+      "successor_bytecode": 58
+    },
+    {
+      "case": "QL_terminal_pause_EOS_speed7",
+      "WAIT_success": 54,
+      "EOS_FINISH": 56,
+      "native_success_poll": 57,
+      "successor_bytecode": 58
+    },
+    {
+      "case": "QL_final_glyph_EOS_fast",
+      "WAIT_success": null,
+      "EOS_FINISH": 2,
+      "native_success_poll": 3,
+      "successor_bytecode": 4
+    },
+    {
+      "case": "QL_final_glyph_EOS_mid",
+      "WAIT_success": null,
+      "EOS_FINISH": 3,
+      "native_success_poll": 4,
+      "successor_bytecode": 5
+    },
+    {
+      "case": "QL_empty_pause_EOS_fast",
+      "WAIT_success": 52,
+      "EOS_FINISH": 53,
+      "native_success_poll": 54,
+      "successor_bytecode": 55
+    },
+    {
+      "case": "ordinary_terminal_pause_actual_A",
+      "WAIT_success": 70,
+      "EOS_FINISH": 71,
+      "native_success_poll": 72,
+      "successor_bytecode": 73
+    },
+    {
+      "case": "ordinary_terminal_pause_auto120",
+      "WAIT_success": 123,
+      "EOS_FINISH": 124,
+      "native_success_poll": 125,
+      "successor_bytecode": 126
+    },
+    {
+      "case": "QL_EOS_only_no_wait",
+      "WAIT_success": null,
+      "EOS_FINISH": 1,
+      "native_success_poll": 2,
+      "successor_bytecode": 3
+    }
+  ]
+}

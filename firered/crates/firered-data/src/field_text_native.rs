@@ -16,6 +16,27 @@ pub fn literal(value:&str)->Result<Vec<u8>,String> {
 pub fn source(label:&str)->Result<&'static [u8],String> {
     tables().templates.get(label).map(Vec::as_slice).ok_or_else(||format!("unqualified original field text {label}"))
 }
+/// Current built Studio source has precedence over original raw bytes when it
+/// was actually edited. Comparing an encoding to raw would be wrong: old
+/// extraction concatenated conditional branches for 1122 untouched labels.
+fn original_decoded_sources()->&'static BTreeMap<String,String> {
+    static SOURCES:OnceLock<BTreeMap<String,String>>=OnceLock::new();
+    SOURCES.get_or_init(||serde_json::from_str(include_str!(
+        "../../../assets/field_message_native/original-source-baseline.json"))
+        .expect("qualified original decoded source identity"))
+}
+fn select_current_source(label:&str,current:Option<&str>)->Result<Vec<u8>,String> {
+    match (current,original_decoded_sources().get(label)) {
+        (Some(current),Some(original)) if current==original=>source(label).map(<[u8]>::to_vec),
+        (Some(authored),_)=>authored_source(authored)
+            .map_err(|error|format!("{label}: saved authored source: {error}")),
+        (None,Some(_))=>Err(format!("removed built field text {label}")),
+        (None,None)=>source(label).map(<[u8]>::to_vec), // raw-only original resource
+    }
+}
+pub fn current_source(label:&str)->Result<Vec<u8>,String> {
+    select_current_source(label,crate::text_lines::get(label))
+}
 fn placeholder(id:u8,ctx:&Context)->Result<&[u8],String> {
     Ok(match id {
         0=>return Err("unconnected gUnknownStringVar native buffer".into()),
@@ -51,3 +72,132 @@ pub fn expand(raw:&[u8],ctx:&Context)->Result<Vec<u8>,String> {
     let mut out=Vec::new();append(raw,ctx,&mut out,0)?;out.push(255);Ok(out)
 }
 pub fn line(label:&str,ctx:&Context)->Result<Vec<u8>,String> {expand(source(label)?,ctx)}
+
+
+/// Encode an explicitly authored source string. Original labels use `source`
+/// directly; literal names/buffers use `literal_buffer`, never this grammar.
+/// Every token is exact charmap data. Unknown syntax is rejected, not skipped.
+pub fn authored_source(value:&str)->Result<Vec<u8>,String> {
+    let value=value.strip_suffix('$').unwrap_or(value);
+    let mut out=Vec::new();let chars:Vec<char>=value.chars().collect();let mut i=0;
+    while i<chars.len() {
+        match chars[i] {
+            '{'=>{
+                let begin=i+1;let end=(begin..chars.len()).find(|&at|chars[at]=='}')
+                    .ok_or("unterminated authored text token")?;
+                let token:String=chars[begin..end].iter().collect();
+                if token.trim().is_empty(){return Err("empty authored text token".into());}
+                for part in token.split_whitespace() {
+                    if let Some(bytes)=tables().charmap.get(part){out.extend(bytes);}
+                    else {
+                        let number=if part.starts_with("0x")||part.starts_with("0X") {
+                            u8::from_str_radix(&part[2..],16).ok()
+                        }else if part.bytes().all(|b|b.is_ascii_digit()) {part.parse::<u8>().ok()}
+                        else {None};
+                        out.push(number.ok_or_else(||format!("unknown/invalid authored token {part:?}"))?);
+                    }
+                }
+                i=end+1;
+            },
+            '}'=>return Err("unmatched authored text closing brace".into()),
+            '\\'=>{
+                let next=*chars.get(i+1).ok_or("truncated authored escape")?;
+                let key=format!("\\{next}");
+                let literal=next.to_string();
+                let bytes=tables().charmap.get(&key).or_else(||
+                    matches!(next,'\\'|'\''|'"').then(||tables().charmap.get(&literal)).flatten())
+                    .ok_or_else(||format!("unknown authored escape {key:?}"))?;
+                out.extend(bytes);i+=2;
+            },
+            ch=>{
+                out.extend(tables().charmap.get(&ch.to_string())
+                    .ok_or_else(||format!("unencoded authored character {ch:?}"))?);i+=1;
+            },
+        }
+    }
+    out.push(255);validate_encoded_source(&out)?;Ok(out)
+}
+
+/// Literal buffers do not interpret `{PLAYER}`, source escapes or commands.
+/// Their content is copied as glyph bytes; an embedded EOS/control cannot be
+/// smuggled in through a Unicode-to-charmap conversion.
+pub fn literal_buffer(value:&str)->Result<Vec<u8>,String> {
+    let out=literal(value)?;
+    if out[..out.len()-1].iter().any(|b|*b>=0xf7){
+        return Err("literal field buffer contains a text control/terminator".into());
+    }
+    Ok(out)
+}
+
+/// Validate a complete encoded source before StringExpandPlaceholders or any
+/// field task/window mutation. This is syntax only; the selected printer's
+/// complete expanded glyph/resource closure is admitted separately.
+pub fn validate_encoded_source(raw:&[u8])->Result<(),String> {validate_source(raw,false)}
+/// RenderText input must already be completely expanded. Parameters that happen
+/// to equal FD are data; only an actual placeholder opcode is rejected.
+pub fn validate_expanded_source(raw:&[u8])->Result<(),String> {validate_source(raw,true)}
+fn validate_source(raw:&[u8],expanded:bool)->Result<(),String> {
+    let mut i=0;
+    while let Some(&op)=raw.get(i) {
+        i+=1;
+        let arguments=match op {
+            255=>return if i==raw.len(){Ok(())}else{Err("source data follows EOS".into())},
+            0xfd if expanded=>return Err("unexpanded placeholder in field RenderText input".into()),
+            0xfd|0xf8|0xf9=>1,
+            0xfc=>{
+                let code=*raw.get(i).ok_or("truncated source control")?;i+=1;
+                match code {
+                    1|2|3|5|6|8|12|13|14|17|18|19|20=>1,
+                    4=>3,11|16=>2,7|9|10|15|21|22|23|24=>0,
+                    _=>return Err(format!("unsupported source control {code:02x}")),
+                }
+            },
+            _=>0,
+        };
+        i=i.checked_add(arguments).ok_or("source control size overflow")?;
+        if i>raw.len(){return Err("truncated source control parameters".into());}
+    }
+    Err("encoded source lacks EOS".into())
+}
+
+#[cfg(test)]
+mod strict_authored_source_tests {
+    use super::*;
+    #[test]
+    fn authored_control_source_and_literal_buffers_have_distinct_semantics() {
+        assert_eq!(authored_source("A{PAUSE_UNTIL_PRESS}B$").unwrap(),
+            [literal("A").unwrap()[0],0xfc,9,literal("B").unwrap()[0],255]);
+        assert_eq!(authored_source("{COLOR RED}A\\nB").unwrap(),
+            [0xfc,1,4,literal("A").unwrap()[0],254,literal("B").unwrap()[0],255]);
+        assert!(literal_buffer("{PLAYER}").is_err());
+        assert!(literal_buffer("$").is_err());
+    }
+    #[test]
+    fn authored_errors_are_complete_before_admission() {
+        for source in ["{NO_SUCH_TOKEN}","{PAUSE 256}","{PAUSE}","{COLOR}",
+            "{PLAY_SE 1}","A$B","{PLAYER","}","\\q","🙂"] {
+            assert!(authored_source(source).is_err(),"{source:?}");
+        }
+        for raw in [&[255,187][..],&[252,8][..],&[253][..],&[187][..]] {
+            assert!(validate_encoded_source(raw).is_err(),"{raw:?}");
+        }
+    }
+    #[test]
+    fn saved_authored_override_is_not_hidden_by_a_matching_original_label() {
+        const LABEL:&str="PalletTown_RivalsHouse_Text_ThereYouGoAllDone";
+        assert_eq!(current_source(LABEL).unwrap(),source(LABEL).unwrap());
+        assert_eq!(select_current_source(LABEL,Some("SAVED OVERRIDE!$")).unwrap(),
+            authored_source("SAVED OVERRIDE!$").unwrap());
+        assert!(select_current_source(LABEL,Some("{UNKNOWN_OVERRIDE}")).is_err());
+        assert!(select_current_source(LABEL,None).is_err());
+        assert_eq!(select_current_source("Studio_New_Label",Some("NEW!$")).unwrap(),
+            authored_source("NEW!$").unwrap());
+    }
+    #[test]
+    fn raw_original_labels_are_not_reencoded_from_legacy_decoded_text() {
+        let raw=source("PalletTown_RivalsHouse_Text_ThereYouGoAllDone").unwrap();
+        assert_eq!(&raw[..3],&[252,6,2]); // actual qualified template FONT_NORMAL
+        let old=crate::text_lines::line("PalletTown_RivalsHouse_Text_ThereYouGoAllDone").unwrap();
+        assert_ne!(authored_source(old).unwrap(),raw); // old conditional extraction differs
+    }
+}

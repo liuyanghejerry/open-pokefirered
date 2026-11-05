@@ -316,6 +316,15 @@ def verify_interface(ref, diffs):
         want += bytes((r, g, b, 255 if pi else 0))
     if bytes(want) != (iface / "party_summary_bar.bin").read_bytes():
         diffs.append("party_summary_bar.bin differs from party_summary_bar.png")
+    native = bytearray()
+    for ty in range(0, bar.height, 8):
+        for tx in range(0, bar.width, 8):
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    native.append(bar.getpixel((tx + x, ty + y))
+                                  | bar.getpixel((tx + x + 1, ty + y)) << 4)
+    if bytes(native) != (iface / "party_summary_bar.4bpp").read_bytes():
+        diffs.append("native party_summary_bar.4bpp differs from source indices")
     tb = bytes(c for r, g, b in pal for c in (r, g, b, 255))
     if tb != (iface / "textbox_pal.bin").read_bytes():
         diffs.append("textbox_pal.bin differs from textbox1+2.pal")
@@ -428,6 +437,83 @@ def verify_shiny(ref, diffs):
             diffs.append(f"{dir_name}: map matches none of the baked sprite's colours")
         checked += 1
     print(f"shiny maps: {len(maps)} ({checked} checked against the baked fronts)")
+
+
+def verify_opening(ref, diffs):
+    """Native trainer IDs, real indexed portraits/palettes and Tower lookups."""
+    native = ASSETS / "battle_sendout_native"
+    trainers = json.loads((native / "trainers.json").read_text())
+    catalog = json.loads((native / "catalog.json").read_text())
+    tiles = (native / "graphics.4bpp").read_bytes()
+    palettes = (native / "palettes.u16le").read_bytes()
+    constants = (ref / "include/constants/trainers.h").read_text()
+    tables = (ref / "src/data/trainer_graphics/front_pic_tables.h").read_text()
+    graphics = (ref / "src/data/graphics/trainers.h").read_text()
+    symbols = dict(re.findall(r'(gTrainer\w+)\[\] = INCBIN_U32\("([^"]+)"\)', graphics))
+    pictures = dict(re.findall(r"TRAINER_SPRITE\((\w+),\s*(gTrainer\w+),", tables))
+    colors = dict(re.findall(r"TRAINER_PAL\((\w+),\s*(gTrainer\w+)\)", tables))
+    coords = re.findall(r"\.size\s*=\s*(\d+)", tables.split("};", 1)[0])
+    if set(trainers) != {"TRAINER_PIC_" + name for name in pictures}:
+        diffs.append("native opening portrait coverage")
+    for name, entry in trainers.items():
+        suffix = name.removeprefix("TRAINER_PIC_")
+        ident = int(re.search(r"^#define\s+" + name + r"\s+(\d+)\s*$", constants, re.M)[1])
+        if entry["id"] != ident or entry["size"] != int(coords[ident]):
+            diffs.append(f"native opening identity/size: {name}")
+        source = Image.open(ref / (symbols[pictures[suffix]].removesuffix(".4bpp.lz") + ".png"))
+        packed = catalog[entry["key"]]
+        raw = tiles[packed["offset"]:packed["offset"] + packed["bytes"]]
+        for y in range(source.height):
+            for x in range(source.width):
+                offset = ((y//8)*(source.width//8) + x//8)*32 + (y%8)*4 + (x%8)//2
+                if (raw[offset] >> ((x%2)*4)) & 15 != source.getpixel((x, y)):
+                    diffs.append(f"native opening indexed pixel: {name} at {x},{y}")
+                    break
+        color_path = symbols[colors[suffix]].removesuffix(".gbapal.lz") + ".pal"
+        expected = b"".join(((r//8) | (g//8)<<5 | (b//8)<<10).to_bytes(2, "little")
+                            for r, g, b in jasc(ref / color_path))
+        packed = catalog["palette/" + entry["key"]]
+        if palettes[packed["offset"]:packed["offset"] + packed["bytes"]] != expected:
+            diffs.append(f"native opening palette: {name}")
+    # Repeated designators in the #else branch override BUGFIX entries here,
+    # independently selecting the original retail lookup.
+    lookups = (ref / "src/data/pokemon/trainer_class_lookups.h").read_text()
+    pics = dict(re.findall(r"\[FACILITY_CLASS_(\w+)\]\s*=\s*(TRAINER_PIC_\w+)", lookups))
+    classes = dict(re.findall(r"\[FACILITY_CLASS_(\w+)\]\s*=\s*(TRAINER_CLASS_\w+)", lookups))
+    labels = dict(re.findall(r'\[(TRAINER_CLASS_\w+)\]\s*=\s*_\("([^"]*)"\)',
+                            (ref / "src/data/text/trainer_class_names.h").read_text()))
+    appearances = json.loads((ASSETS / "trainer_tower_appearance.json").read_text())
+    if appearances != {key: {"picture": pic, "class_display": labels[classes[key]]} for key, pic in pics.items()}:
+        diffs.append("native Trainer Tower appearance table")
+    print(f"native opening: {len(trainers)} indexed portraits and {len(appearances)} facility identities")
+
+
+def verify_entry_backgrounds(ref: Path, diffs: list) -> None:
+    from fractions import Fraction
+    dest = ASSETS / "battle_entry"
+    names = ("grass", "longgrass", "sand", "underwater", "water", "pond", "mountain", "cave", "building")
+    for name in names:
+        source = ref / "graphics/battle_terrain" / name
+        image = Image.open(source / "anim.png")
+        tiles = (dest / (name + ".4bpp")).read_bytes()
+        assert image.mode == "P"
+        if len(tiles) != image.width * image.height // 2:
+            diffs.append(f"entry tile count: {name}")
+            continue
+        for y in range(image.height):
+            for x in range(image.width):
+                tile = (y // 8) * (image.width // 8) + x // 8
+                at = tile * 32 + (y % 8) * 4 + (x % 8) // 2
+                if (tiles[at] >> ((x % 2) * 4)) & 15 != image.getpixel((x, y)):
+                    diffs.append(f"entry index: {name} at {x},{y}")
+        if (dest / (name + ".bin")).read_bytes() != (source / "anim.bin").read_bytes():
+            diffs.append(f"entry map: {name}")
+    source = (ref / "src/trig.c").read_text().split("const s16 gSineDegreeTable[]", 1)[1].split("};", 1)[0]
+    values = [int(Fraction(v) * 4096) for v in re.findall(r"Q_4_12\(([^)]+)\)", source)]
+    raw = (dest / "sine_degrees.u16le").read_bytes()
+    if len(raw) != 360 or [int.from_bytes(raw[i:i+2], "little") for i in range(0, len(raw), 2)] != values:
+        diffs.append("entry degree sine table")
+    print("native entry: nine indexed sheets/maps and 180 degree samples")
 
 
 def main():
@@ -544,6 +630,8 @@ def main():
 
     # ── battle interface chrome ──
     verify_interface(ref, diffs)
+    verify_opening(ref, diffs)
+    verify_entry_backgrounds(ref, diffs)
 
     # ── palette coverage ──
     used = sorted({row["pic"] for row in roster})

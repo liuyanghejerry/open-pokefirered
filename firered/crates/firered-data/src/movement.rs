@@ -129,6 +129,8 @@ pub enum Emote {
 /// One movement instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
+    /// Original reveal_trainer action; ordinary trainers finish without sprite writes.
+    RevealTrainer,
     /// `face_<dir>` / `face_<dir>_fast`: turn, no motion.
     Face(Dir),
     /// `walk_<dir>` and its speed variants: one tile in that direction.
@@ -339,6 +341,7 @@ impl Instruction {
                 _ => None,
             };
         }
+        if name == "reveal_trainer" { return Some(RevealTrainer); }
         if name == "step_end" {
             return Some(StepEnd);
         }

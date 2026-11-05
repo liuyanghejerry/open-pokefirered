@@ -1,0 +1,58 @@
+//! Player/OpponentHandleBattleAnimation share the SE gate and completion bit.
+use super::{Controller, Host};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Animation {
+    MonScared,
+    GhostGetOut,
+    SilphScoped,
+    SmokeBallEscape,
+}
+
+impl Animation {
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::MonScared => "General_MonScared",
+            Self::GhostGetOut => "General_GhostGetOut",
+            Self::SilphScoped => "General_SilphScoped",
+            Self::SmokeBallEscape => "General_SmokeballEscape",
+        }
+    }
+}
+
+impl Host<'_> {
+    pub fn command_general_animation(&mut self, b: u8, animation: Animation) {
+        self.state.exec_mask |= 1 << b;
+        self.state.completed_mask &= !(1 << b);
+        self.state.controllers[usize::from(b)] = Controller::GeneralAnimationStart(animation, 0);
+        self.general_animation_controller(b);
+    }
+
+    pub(super) fn general_animation_controller(&mut self, b: u8) {
+        match self.state.controllers[usize::from(b)] {
+            Controller::GeneralAnimationStart(animation, timer) => {
+                if self.sfx.native_se_playing() {
+                    let timer = timer.wrapping_add(1);
+                    if timer < 30 {
+                        self.state.controllers[usize::from(b)] =
+                            Controller::GeneralAnimationStart(animation, timer);
+                        return;
+                    }
+                    self.sfx.request(crate::sfx::SfxRequest::stop_se_players());
+                }
+                if self.state.behind_substitute[usize::from(b)] {
+                    self.buffer_exec_completed(b);
+                    return;
+                }
+                self.start_general(animation.label(), b, 0);
+                self.state.controllers[usize::from(b)] = Controller::GeneralAnimationWait;
+            }
+            Controller::GeneralAnimationWait => {
+                if self.state.reaction.as_ref().is_some_and(|r| !r.active) {
+                    self.buffer_exec_completed(b);
+                }
+            }
+            _ => unreachable!("BattleAnimation controller"),
+        }
+    }
+}

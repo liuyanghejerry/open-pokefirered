@@ -1,0 +1,30 @@
+{
+  "source": "src/region_map.c",
+  "source_sha256": "b761f02803a1c5aada4465b9a93bf2b02c5ef1118432e677a30a5a4a4b78e0cb",
+  "functions": [
+    "SpriteCB_MapCursor",
+    "HandleRegionMapInput",
+    "MoveMapCursor",
+    "SnapToIconOrButton"
+  ],
+  "records": 30497,
+  "record_i16": [
+    "reset",
+    "x",
+    "y",
+    "held",
+    "new",
+    "repeat",
+    "event",
+    "x_after",
+    "y_after",
+    "sprite_x",
+    "sprite_y",
+    "dx",
+    "dy",
+    "remaining",
+    "moving",
+    "snap"
+  ],
+  "scope": "Original cursor task and SpriteCB with FLY permissions (no switch button); host mocks section queries, not rendering or Fly field effects."
+}

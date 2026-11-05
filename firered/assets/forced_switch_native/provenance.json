@@ -1,0 +1,22 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "TryDoForceSwitchOut": "61e14748fd0a056328386492d2eba1e9a5180e887100c3ee0ea98f0c6b779697",
+    "Cmd_forcerandomswitch": "c4d9be7fa9e7b5d0ea5361ee2678cc9f6cae87fdea178456cd0f4644ca2fcb4d",
+    "Random": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5"
+  },
+  "scope": "Unchanged original Cmd_forcerandomswitch, TryDoForceSwitchOut and Random; non-link trainer singles/doubles and wild singles, both sides, HP/egg/empty-party gates, level checks and rejection sampling over physical party slots. Host projects party access and no-op controller bookkeeping. These command traces exclude accuracy, animation and full-ROM execution; see the separate accuracy trace.",
+  "accuracy_source_sha256": "7423018edf0d268f807188341c84583460d6e223a274aba9ea1eb0090818694a",
+  "accuracy_scope": "Frozen original accuracy commands, every first draw for 720 Normal/zero-power/100-accuracy modifier profiles; CSV retains hit/miss boundaries. Reuses the host PRESENT table slot with EFFECT_ROAR operands, not a complete Roar script or controller.",
+  "files": {
+    "oracle.c": "a5ed3c3208fc1466c35f2fff55d32cd000ee0403c107ac6b91a8894de6ad4ec7",
+    "single.c": "1eade145351e6f9c9cc223f12632c1cdba0833321fddf1e9a1184cbbdf9b1774",
+    "accuracy.c": "a93c7112901e701b878c557e1c38e97055006b0ae721aef2b9bf06be0b7d98a1",
+    "constants.h": "e11df438199f6d30f91ea474883737c359e90f40dcd548e524d9400ccb722b63",
+    "commands.inc": "526e3f3a7378e44f9f6c04b78b163e2bc2d523972b4e453803ba9212dee42a6a",
+    "random.inc": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+    "trace.csv": "48e9151c54380c8f708c6aa5ee3c2fd1057c4606f33e3109654ceacd7e710072",
+    "single.csv": "6c029c39943363d704a5514fd4dcc9d81b5f6d31771e04c7f0867778cc0c3f96",
+    "accuracy.csv": "ffb717d14ed06a0f0e4d8b3eae570bfbd457360afed6d9e03a4138a46eeaff14"
+  }
+}

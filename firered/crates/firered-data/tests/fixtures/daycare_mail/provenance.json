@@ -1,0 +1,9 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unmodified StorePokemonInDaycare/TakeSelectedPokemonFromDaycare and native mail functions. 12 stationery IDs, six old party slots, seven later allocation states including full. Explicit byte hashes cover all 16 bank records and DayCareMail names/payload/language; pickup also includes held item/mail ID. Box/stat/party-compaction services are stubs and mon level is 100, so this does not validate growth, RNG, field script or frame scheduling. C uses a normal Pikachu allocation snapshot; Unown conversion is outside this oracle.",
+  "files": {
+    "oracle.c": "0fef4f2c2ca780d12921759ec9430eac84c5487e2a2121ccc59f64d947bfa978",
+    "original.inc": "1d7ad838758dc31474572acc0c16a7252e3e59201a94ea2f92861b91d997291d",
+    "cases.csv": "ffeb27cb31ace97de43ca1e7c7663e65239ca7e1fb295244b3d8839ca7c42c57"
+  }
+}

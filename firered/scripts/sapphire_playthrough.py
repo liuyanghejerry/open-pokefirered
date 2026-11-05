@@ -15,7 +15,8 @@ import time
 from pathlib import Path
 
 from frlg import Game, require
-from content_regression import WAREHOUSE_MAZE
+from field_text_snapshot import decode_field_text
+from spin_route import plan as plan_spin_route
 from playthrough_frlg import (
     boss_boost, enter_warp, nurse_heal, pick_field_move, road_battle, road_item, saved_var,
     seeker_heal_lead, settle_field, walk,
@@ -48,8 +49,11 @@ def quest_battle(g, item=None, revive=True):
         if b.get("hp", 0) < b.get("max", 1) * 0.5:
             g.use_item_in_battle(road_item(g))
         boss_boost(g, item="X_ATTACK", times=1, mark=g.whiteouts)
-    admin2 = (g.st().get("script_pos") or [""])[0] == "FiveIsland_RocketWarehouse_EventScript_Admin2"
-    if admin2:
+    state = g.st()
+    owners = {state.get("script"), (state.get("script_pos") or [""])[0]}
+    admin1 = "FiveIsland_RocketWarehouse_EventScript_Admin1" in owners
+    admin2 = "FiveIsland_RocketWarehouse_EventScript_Admin2" in owners
+    if admin1 or admin2:
         for item in ("X_DEFEND", "X_DEFEND", "X_ATTACK", "X_ATTACK"):
             b = g.battle_state()
             if b.get("hp", 0) < b.get("max", 1) * 0.7:
@@ -77,9 +81,16 @@ def cross_land(g, stand, direction, dest):
 
 
 def scene(g, texts, braille, budget=1600):
-    for _ in range(budget):
+    # Observe real printer ownership, including raw original-script messages.
+    # Braille remains a separate screen and must still be sampled each callback.
+    for _ in range(budget * 8):
         st = g.st()
-        for line in st.get("dtext") or []:
+        owner = st.get("native_field_message") or {}
+        printer = owner.get("printer") or {}
+        lines = ([decode_field_text(printer["raw"])]
+                 if owner.get("script_owner") and printer.get("raw") is not None
+                 else st.get("dtext") or [])
+        for line in lines:
             if line not in texts:
                 texts.append(line)
         if st.get("braille") and st["braille"] not in braille:
@@ -94,9 +105,30 @@ def scene(g, texts, braille, budget=1600):
         elif st["mode"] in ("menu", "name", "evolution"):
             g.tap("b")
         else:
-            g.tap("a")
-            g.step(6)
+            interaction = st.get("field_interaction")
+            require(interaction is not None, "scene requires actual field interaction ownership")
+            require(not interaction.get("error"),
+                    f"field script error: {interaction.get('error')}")
+            dialogue = interaction.get("dialogue") or {}
+            choice = interaction.get("yes_no") or dialogue.get("yes_no")
+            ack = (choice.get("input_ready", False) if choice is not None else
+                   bool(interaction.get("terminal_button") or dialogue.get("ack_ready")
+                        or dialogue.get("awaiting_choice")
+                        or (owner.get("script_owner") and printer.get("waiting_new_ab"))))
+            if ack:
+                g.tap("a", gap=1)
+            else:
+                g.step(1)
     raise AssertionError(f"the scene did not finish at {g.pos()}")
+
+
+def examine(g, texts, braille, *, budget=1600):
+    # Walking onto the stand can first start an unrelated field script (e.g.
+    # Repel wore off). Finish that owner before issuing the examination A.
+    scene(g, texts, braille, budget=budget)
+    g.face("up")
+    g.tap("a", gap=1)
+    scene(g, texts, braille, budget=budget)
 
 
 def sapphire_theft(g, checkpoint, texts, braille):
@@ -122,9 +154,7 @@ def sapphire_theft(g, checkpoint, texts, braille):
     quest_walk(g, 24, 25)
     checkpoint("ruin_valley_door")
     require(g.npc_at(24, 25) is None, "Lorelei's result clears the scientist")
-    g.face("up")
-    g.tap("a")
-    scene(g, texts, braille)
+    examine(g, texts, braille)
     require("CUT" in braille, "the original door clue must read CUT")
     require("FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE" not in g.st()["flags"],
             "examining the dots must not open the door")
@@ -149,10 +179,8 @@ def sapphire_theft(g, checkpoint, texts, braille):
                 "SixIsland_DottedHole_B3F": "RIGHT", "SixIsland_DottedHole_B4F": "DOWN"}.get(dest)
         if clue:
             walk(g, 6, 6, tries=120)
-            g.face("up")
-            g.tap("a")
             old = len(braille)
-            scene(g, texts, braille)
+            examine(g, texts, braille)
             require(clue in braille[old:], f"the original braille clue must read {clue}")
     theft_scene(g, checkpoint, texts, braille)
 
@@ -162,9 +190,7 @@ def theft_scene(g, checkpoint, texts, braille):
     require("FLAG_LEARNED_YES_NAH_CHANSEY" not in g.st()["flags"],
             "arrival at the gem must not skip the thief scene")
     walk(g, 7, 8, tries=300, item=road_item(g))
-    g.face("up")
-    g.tap("a")
-    scene(g, texts, braille, budget=2400)
+    examine(g, texts, braille, budget=2400)
     require("FLAG_LEARNED_YES_NAH_CHANSEY" in g.st()["flags"],
             "the last thief dialogue must teach the second password")
     require(g.bag_count("SAPPHIRE") == 0, "the thief takes the gem before the bag")
@@ -172,7 +198,7 @@ def theft_scene(g, checkpoint, texts, braille):
         "SixIsland_DottedHole_SapphireRoom_EventScript_Sapphire",
         "SixIsland_DottedHole_SapphireRoom_EventScript_Thief") for n in g.d.npcs()),
         "gem and thief must leave through their original scene")
-    joined = " ".join(texts)
+    joined = " ".join(" ".join(texts).split())
     require("found a SAPPHIRE" in joined, "original pickup text")
     require("tailing you" in joined, "original thief taunt")
     require("Yes, nah, CHANSEY" in joined, "original second password text")
@@ -384,34 +410,74 @@ def warehouse_leg(g, checkpoint, texts, braille):
     enter_warp(g, (12, 21), "up", expect_map="FiveIsland_RocketWarehouse")
     require(g.pos() == ("FiveIsland_RocketWarehouse", 24, 25), "native warehouse landing")
     checkpoint("warehouse_entry")
-    for i, (stand, pad, want) in enumerate(WAREHOUSE_MAZE):
+    warehouse_maze(g, checkpoint, texts, braille)
+
+
+def spin_walk(g, goal, texts, braille, budget=512, checkpoint=None):
+    """Issue real Dpad inputs between controllable, source-derived endpoints."""
+    for _ in range(budget):
         scene(g, texts, braille)
-        require(g.pos() == ("FiveIsland_RocketWarehouse", *stand), f"maze step {i} start: {g.pos()}")
-        for _ in range(4):
-            g.face(pad)
-            g.d.press(pad)
-            g.step(20)
+        grid = g.grid()
+        require(not grid['forced_movement'], 'finish the preceding spin before planning')
+        state = g.st()
+        require(state['map'] == 'FiveIsland_RocketWarehouse', 'spin route stays in warehouse')
+        start = state['x'], state['y']
+        if start == goal:
+            return
+        blocked = {(npc['x'], npc['y']) for npc in g.d.npcs()}
+        route = plan_spin_route(grid, start, goal, blocked)
+        _, pad, wanted = route[0]
+        battles_before = g.battles
+        g.face(pad)
+        require(g.pos() == ('FiveIsland_RocketWarehouse', *start),
+                'turn must finish without leaving the source stand')
+        g.d.press(pad)
+        g.step(24)
+        for _ in range(2048):
             scene(g, texts, braille)
-            g.step(100)
-            scene(g, texts, braille)
-            if g.pos() == ("FiveIsland_RocketWarehouse", *want):
+            if not g.grid()['forced_movement']:
                 break
-        require(g.pos() == ("FiveIsland_RocketWarehouse", *want), f"maze step {i} landing: {g.pos()}, expected {want}")
-        if want == (24, 12) and g.bag_count("FULL_RESTORE") < 4:
-            # Restock before entering the native admin-2 trigger row. Once
-            # the coordinate scene turns him, his sight owns the next input.
-            warehouse_resupply(g, checkpoint, texts, braille)
-            quest_walk(g, 24, 12)
-        if want == (24, 11):
-            require("FLAG_DEFEATED_ROCKETS_IN_WAREHOUSE" in g.st()["flags"],
-                    "the native coordinate turn and sight must complete ADMIN_2 without talking")
-            checkpoint("warehouse_rockets_departed")
-        if (i + 1) % 10 == 0:
-            print("warehouse maze", i + 1, g.pos(), flush=True)
+            g.step(8)
+        else:
+            raise AssertionError(f'forced spin did not release after input {start} {pad}')
+        require(g.pos() == ('FiveIsland_RocketWarehouse', *wanted),
+                f'spin landing after {start} {pad}: {g.pos()}, expected {wanted}')
+        if checkpoint is not None and g.battles > battles_before:
+            checkpoint(f'warehouse_after_battle_{g.battles:02d}')
+    raise AssertionError(f'spin route did not reach {goal}: {g.pos()}')
+
+
+def wait_warehouse_admin2(g, texts, braille, callbacks=120):
+    # The coordinate script releases during ScriptContext, after this frame's
+    # CB1 already ran. Original ProcessPlayerFieldInput checks trainer sight
+    # on the following callback, even without a fresh direction or talk A.
+    for _ in range(callbacks):
+        state = g.st()
+        if "FLAG_DEFEATED_ROCKETS_IN_WAREHOUSE" in state["flags"]:
+            return
+        if g.in_battle_chain(state) or state.get("script") or state.get("locked"):
+            scene(g, texts, braille, budget=6000)
+        else:
+            g.step(1)
+    require(False, "the native coordinate turn and sight must complete ADMIN_2 without talking")
+
+
+def warehouse_maze(g, checkpoint, texts, braille):
+    """Follow full original spin chains, then the mandatory admin scene."""
+    require(g.st()["map"] == "FiveIsland_RocketWarehouse", "real warehouse entry")
+    spin_walk(g, (24, 12), texts, braille, checkpoint=checkpoint)
+    checkpoint("warehouse_admin_approach")
+    if g.bag_count("FULL_RESTORE") < 4:
+        warehouse_resupply(g, checkpoint, texts, braille)
+        spin_walk(g, (24, 12), texts, braille, checkpoint=checkpoint)
+    spin_walk(g, (24, 11), texts, braille, checkpoint=checkpoint)
+    wait_warehouse_admin2(g, texts, braille)
+    require("FLAG_DEFEATED_ROCKETS_IN_WAREHOUSE" in g.st()["flags"],
+            "the native coordinate turn and sight must complete ADMIN_2 without talking")
+    checkpoint("warehouse_rockets_departed")
+    spin_walk(g, (27, 5), texts, braille, checkpoint=checkpoint)
     checkpoint("gideon_approach")
-    g.face("up")
-    g.tap("a")
-    scene(g, texts, braille, budget=6000)
+    examine(g, texts, braille, budget=6000)
     require("FLAG_RECOVERED_SAPPHIRE" in g.st()["flags"], "GIDEON's defeat script recovers the gem")
     require(g.bag_count("SAPPHIRE") == 1, "GIDEON gives exactly one SAPPHIRE")
     g.save()
@@ -424,13 +490,7 @@ def warehouse_to_five(g, checkpoint, texts, braille):
     if g.st()["map"] == "FiveIsland_RocketWarehouse":
         # Admin 1 reverses the east shaft's entry. The western shaft retains its
         # south-facing arrows and carries the player toward the exit side.
-        quest_walk(g, 23, 19)
-        g.face("down")
-        g.d.press("down")
-        g.step(240)
-        scene(g, texts, braille)
-        require(g.pos() == ("FiveIsland_RocketWarehouse", 23, 21),
-                f"the west shaft must stop at its native brake tile: {g.pos()}")
+        spin_walk(g, (24, 24), texts, braille)
         enter_warp(g, (24, 25), "down", expect_map="FiveIsland_Meadow")
         checkpoint("warehouse_exit")
     require(g.st()["map"] == "FiveIsland_Meadow", "start on the genuine warehouse exit")
@@ -506,13 +566,7 @@ def warehouse_resupply(g, checkpoint, texts, braille):
     quest_walk(g, 12, 22)
     require("FLAG_UNLOCKED_ROCKET_WAREHOUSE" in g.st()["flags"], "the door stays unlocked")
     enter_warp(g, (12, 21), "up", expect_map="FiveIsland_RocketWarehouse")
-    quest_walk(g, 26, 21)
-    g.face("up")
-    g.d.press("up")
-    g.step(240)
-    scene(g, texts, braille)
-    require(g.st()["map"] == "FiveIsland_RocketWarehouse" and g.st()["y"] <= 19,
-            "the admin's reversed east shaft allows normal re-entry")
+    spin_walk(g, (24, 12), texts, braille)
     checkpoint("warehouse_resupplied")
 
 
@@ -556,7 +610,10 @@ def celio_handover(g, checkpoint, texts, braille):
     for flag in ("FLAG_SYS_CAN_LINK_WITH_RS", "FLAG_HIDE_CERULEAN_CAVE_GUARD",
                  "FLAG_HIDE_LORELEI_IN_HER_HOUSE"):
         require(flag in g.st()["flags"], f"the original final scene sets {flag}")
-    joined = " ".join(texts)
+    # Original raw strings retain their authored line breaks (including
+    # "handed the SAPPHIRE\nto CELIO"). Compare the words while keeping the
+    # unmodified pages in the captured transcript.
+    joined = " ".join(" ".join(texts).split())
     for line in ("handed the SAPPHIRE to CELIO", "linked up with LANETTE",
                  "Network Machine is fully operational"):
         require(line in joined, f"the original handover dialogue includes {line}")
@@ -622,7 +679,7 @@ def cerulean_cave_mewtwo(g, checkpoint, texts, braille):
         require(choices, f"no reachable native ladder side at {tile}: {g.pos()}")
         _, goal, direction, path = min(choices)
         if any(grid["grid"][y][x] == "~" for x,y in path):
-            surf_walk(g, *goal)
+            surf_walk(g, *goal, elev_aware=True)
         else:
             quest_walk(g, *goal)
         enter_warp(g, tile, direction, expect_map=dest, item=road_item(g))
@@ -635,7 +692,7 @@ def cerulean_cave_mewtwo(g, checkpoint, texts, braille):
     ladder((1, 7), "CeruleanCave_B1F")
     checkpoint("cerulean_cave_b1f")
     step_off_warp(g)
-    surf_walk(g, 7, 13)
+    surf_walk(g, 7, 13, elev_aware=True)
     checkpoint("mewtwo_approach")
     g.face("up")
     g.tap("a")

@@ -1,0 +1,38 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    "GetSpriteMatrixNum",
+    "AffineAnimStateRestartAnim",
+    "AffineAnimStateStartAnim",
+    "ApplyAffineAnimFrameAbsolute",
+    "DecrementAffineAnimDelayCounter",
+    "ApplyAffineAnimFrameRelativeAndUpdateMatrix",
+    "ConvertScaleParam",
+    "GetAffineAnimFrame",
+    "ApplyAffineAnimFrame",
+    "StartSpriteAffineAnim",
+    "BeginAffineAnim",
+    "ContinueAffineAnim",
+    "AffineAnimDelay",
+    "AffineAnimCmd_end",
+    "AffineAnimCmd_frame",
+    "PSA_SetUpZoomAnim",
+    "Task_ZoomAnim",
+    "SetSpriteWithCloseness",
+    "IsZoomSpriteCBActive",
+    "GetSpriteOffsetByScale",
+    "GetYPosByScale",
+    "MonSpriteZoom_UpdateYPos",
+    "ItemSpriteZoom_UpdateYPos",
+    "Task_ItemUseOnMonAnim",
+    "CreateSprites_UseItem_OutwardSpiralDots",
+    "SpriteCB_OutwardSpiralDots"
+  ],
+  "frames": 1617,
+  "source_sha256": {
+    "src/pokemon_special_anim_scene.c": "55e0a52b1283ddb53a32542262cce49143162196f2aed3145ab311513f2cbe48",
+    "src/sprite.c": "2a804302eb5a89d31c3ec2f33dc645a80a0c645113d4b33b9bd571064c0286ae",
+    "src/trig.c": "4144065a90e5376ce0259796a01ebaae33c6cc6c7ef716de95b9d9a13c85a810"
+  },
+  "scope": "Original zoom/item child tasks, dot sprite callbacks and affine command interpreter. Successful allocation and explicit task ordering; palette/audio calls and BIOS matrix calculation are facades, not pixel or audio proof."
+}

@@ -1,0 +1,158 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/task.c",
+      "name": "TaskDummy",
+      "sha256": "31e7e054dfbf29ddde771113bdcea288fb263e1fa3bd7efcf0b288e8e01cd1c0"
+    },
+    {
+      "path": "src/task.c",
+      "name": "ResetTasks",
+      "sha256": "5b46f40f2a5584008e7d73d2b1abe42817dc605d28708c1f8690b22c01368cb8"
+    },
+    {
+      "path": "src/task.c",
+      "name": "FindFirstActiveTask",
+      "sha256": "fa70931dc6d35f551734a10d0d5870d2b57bae148fdf60db63d35b067cf83cb3"
+    },
+    {
+      "path": "src/task.c",
+      "name": "InsertTask",
+      "sha256": "ebbf36a26dad43c68074b07d135d5b011ce00e43f5db36717978cb2b8f201074"
+    },
+    {
+      "path": "src/task.c",
+      "name": "CreateTask",
+      "sha256": "301d1cfb69024d98f9716a9afb31e1fc03466c0081b90ad599fc0291c3626586"
+    },
+    {
+      "path": "src/task.c",
+      "name": "DestroyTask",
+      "sha256": "67ffbd8ab028bd18252cc93b5c120134774c2fdffabcc84f28d5e99f38141370"
+    },
+    {
+      "path": "src/task.c",
+      "name": "RunTasks",
+      "sha256": "13a8224027c46ac5d8ee89f7686f9c699e3e5d5616fcad352db5db71808a241f"
+    },
+    {
+      "path": "src/task.c",
+      "name": "FindTaskIdByFunc",
+      "sha256": "25c332e4493017443f157f85e02b0eb806d5772df71c7c2aedeb38fcbbd5cb86"
+    },
+    {
+      "path": "src/list_menu.c",
+      "name": "ListMenuUpdateSelectedRowIndexAndScrollOffset",
+      "sha256": "8e2f914c28bc1a2dd3ebd5bc8c833a6970242f3d90bb81dd9b3b7443220a1c77"
+    },
+    {
+      "path": "src/list_menu.c",
+      "name": "ListMenuCallSelectionChangedCallback",
+      "sha256": "780946d350656c14e955f5f45fffe7ac782f912815d627de8eac0bbcc0a501b0"
+    },
+    {
+      "path": "src/list_menu.c",
+      "name": "ListMenuChangeSelection",
+      "sha256": "8caa2e27d9fedfb4ad654340a731e9897b2224351d9224fc1917c2945ce5ab25"
+    },
+    {
+      "path": "src/list_menu.c",
+      "name": "ListMenu_ProcessInput",
+      "sha256": "f07172d76332990bb892bd190f74b163ca71c102a91c2637568e110add59ee59"
+    },
+    {
+      "path": "src/list_menu.c",
+      "name": "ListMenuGetScrollAndRow",
+      "sha256": "3e8bf1a62593fe44dd68de68147e19f84ea0cbb464b7bd06e3de71a75aee90b3"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_TopMenuHandleInput",
+      "sha256": "0264f564340966fde323232b4822e00890a295f41c9cacc7db8363af82374967"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "TryExitPickMode",
+      "sha256": "31b23861d3f5440c46a3b1e116c66593f8725bf392783f3500ddb6ac71ea1949"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_EnterPickMode",
+      "sha256": "e6a8bfdaa5201fb44cb2b0c045af37e3832de55aef6657623319047596cb7880"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_ExitPickMode",
+      "sha256": "7fbf330731da5ddada815a901ffb9a2e28fcc73742f43109a548f5188fb7906a"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_FlavorTextDisplayHandleInput",
+      "sha256": "07de39969e219e2c4934edac94b81264bb9c5861a11dbeba98f503e588be3019"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FC_MoveSelectorCursor",
+      "sha256": "590d72a6852a73079d93ce1773be0321fda8d2e3a283d6ec32dce7ec66701769"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "GetPickModeText",
+      "sha256": "a0e413b113273f52a165b55ea6db2e4d37977d5366ad43daf27683975cb4cab7"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "PrintSelectedNameInBrightGreen",
+      "sha256": "ee7b0317a9416d01b69dca71e87035ad6486ba1a55105bc20fbd1c013af388e6"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "CreateAllFlavorTextIcons",
+      "sha256": "6e70e2fcc2ef4e6a4bf596e06b75bc9d1a1cf160537f9b46d3b1bbd60428475c"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "HasUnlockedAllFlavorTextsForCurrentPerson",
+      "sha256": "e1934965a65f07c4f703056e4a2c720aed5f0b19dbe9e0a65c93bd0fc85df2bd"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "SpriteCB_FCSpinningPokeball",
+      "sha256": "5d809b6dd9749131a6b0e87e9e0600c5187278e0a1edf703c8a4be5b0f816be4"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FC_MoveCursorFunc",
+      "sha256": "44fae138f5c21e34a74bf0eabf9149e27ddfaa87271ab2cd8d80f89cce62dff3"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_SwitchToPickMode",
+      "sha256": "5bad44c3cb0c06ae5987c69fdc176be503ab23a224e776a7c6c3129dd4e4ddba"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FC_DoMoveCursor",
+      "sha256": "395dc25b0e3c379a3c1e8cbb5023136392a82553f2995841d4c0e54a531a4686"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FameCheckerGetCursorY",
+      "sha256": "b6be7e8b41de211499206b2d568dd78235e8a396d01f864c6c4d8584cdcd30f8"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "HandleFlavorTextModeSwitch",
+      "sha256": "f8c36491ad756d64278d3726f580310f4f51577e82bbd0f041bc00d75c5a59d5"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "Task_FCOpenOrCloseInfoBox",
+      "sha256": "74f3d6e8e01cd8739a88ba0066fcb46230d4948a0d62187e9e48a90c823549a8"
+    }
+  ],
+  "facade_sha256": "189b64c0068d18c46059c25deffba1adad860380e55401a43be445413a30985e",
+  "frames": 5595,
+  "scope": "Original Fame input/controller, task-list scheduler and ListMenu navigation.\n\nStart after loading. Printing activity is an explicit post-RunTextPrinters\ninput; allocation succeeds. Resource and printer pixel services are facades.\n"
+}

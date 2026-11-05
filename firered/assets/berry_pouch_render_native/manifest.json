@@ -1,0 +1,25 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_inputs": {
+    "src/berry_pouch.c": "5f2342a22627549c6554a5df7ced1d966bfe61f53038ccc26540304036cad094",
+    "tools/gbagfx/convert_png.c": "c542d1cffe83516d8b644ec04be507d3fa376231083f03f2001be15152da2965",
+    "graphics_file_rules.mk": "bd56e518ab9527f844642230673ce27a5bae73c7208d917d3288b073859fb685",
+    "graphics/berry_pouch/background.png": "e8ba33f60226c6cbb7f8a85adfdb90678c80969c310553786b03f552c402d654",
+    "graphics/berry_pouch/berry_pouch.png": "2027a156e8eabd6ebae252dd69c80c43f8496e11e5fbbc07906352f0237a4e8e",
+    "graphics/berry_pouch/background.bin": "777f6bdf2e43c7adf4494ec360a8ed4189777d92e0e64f1cc7bbe3f0ff3aea59",
+    "graphics/berry_pouch/background_female.pal": {
+      "git_sha256": "d5f84f5b4005d173bbc599ca7303d9e2872b65fcee0b42bb696d3dfd9b5579d3",
+      "disk_sha256": "9952c7f178d520e19f765f2e879f4fd5607752f1044eeea21588537802c53aac",
+      "checkout_difference": "CRLF only"
+    }
+  },
+  "verified_native_art": {
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchBgGfx.4bpp": "2afeed33cb1f2eca0331b9999f33966de8aa95cd2a2b84005cd5e4041dbdce4a",
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchBgPals.gbapal": "909d7e70700232464456d2ce892820546b9a0003e75ab9fcc3c05fed5278a64d",
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchSpriteTiles.4bpp": "b8c16d185bc822d2e23839766e94d71bcda08001a5041c3b53934aec538bc72f",
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchSpritePalette.gbapal": "843ae06b5af16f73f9a240d3971ed217804dc81dc2a0322675dc86b6df4b2579",
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchBg1Tilemap.bin": "777f6bdf2e43c7adf4494ec360a8ed4189777d92e0e64f1cc7bbe3f0ff3aea59",
+    "assets/recreation-storage-items/effects/baggraphics/assets/gBerryPouchBgPal0FemaleOverride.gbapal": "4e64e278d1a33ba305023f3d15dfa76dacdcd0de19effa0b20b2062eb22f37dc"
+  },
+  "scope": "Original window and print-call geometry with explicit service stubs; PNG/palette-to-indexed art equality, not a GBA machine or full-frame oracle"
+}

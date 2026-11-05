@@ -12,9 +12,7 @@ impl Host<'_> {
                 ball::begin_trainer_throw(self,b,kind);
                 let task=self.create_task(if kind==Kind::Player{TaskFunction::StartPlayerSendout}else{TaskFunction::StartOpponentSendout},5);
                 self.tasks.pool.slots[usize::from(task)].data[0]=i16::from(b);
-                // Honest scope gate, not an empty Task_HidePartyStatusSummary.
-                // Its actual bar/ball tasks are the next trainer integration.
-                assert!(!self.state.health[i].party_summary_shown,"party summary resources not connected yet");
+                self.request_hide_party_summary(b);
                 self.state.animation.intro_active=true;self.state.controllers[i]=Controller::Dummy;
             }
         }
@@ -26,12 +24,12 @@ impl Host<'_> {
         }
         let saved=self.state.active;let b=data[0]as u8;self.state.active=b;
         self.state.buffer_party_indexes[usize::from(b)]=self.state.party_indexes[usize::from(b)];
-        ball::start_send_out(self,b,kind);
+        ball::start_send_out(self,b,kind,false);
         if self.state.flags.double()&&!self.state.flags.multi(){
             let flank=b^2;self.state.active=flank;
             self.state.buffer_party_indexes[usize::from(flank)]=self.state.party_indexes[usize::from(flank)];
             if kind==Kind::Player{self.load_mon_picture(flank);}
-            ball::start_send_out(self,flank,kind);self.state.active=b;
+            ball::start_send_out(self,flank,kind,false);self.state.active=b;
         }
         self.state.controllers[usize::from(b)]=Controller::TryShinyHealthbox;
         self.state.active=saved;self.tasks.pool.destroy(id);
@@ -41,7 +39,7 @@ impl Host<'_> {
         self.update_healthbox(b);self.start_healthbox_slide(b);self.show_healthbox(b);
         if kind==Kind::Opponent{self.set_shadow(b);}
     }
-    fn buffer_exec_completed(&mut self,b:u8) {
+    pub(super) fn buffer_exec_completed(&mut self,b:u8) {
         let i=usize::from(b);self.state.controllers[i]=Controller::RunCommand;
         self.state.exec_mask&=!(1u32<<b);self.state.completed_mask|=1u32<<b;
     }
@@ -53,11 +51,27 @@ impl Host<'_> {
     pub fn run_controller(&mut self,b:u8) {
         let i=usize::from(b);let other=b^2;let j=usize::from(other);let kind=self.state.kinds[i];
         match self.state.controllers[i] {
+            Controller::Initialize=>{
+                self.state.controllers[i]=Controller::RunCommand;
+                if kind==Kind::Player{self.state.doing_animation=false;}
+            },
+            Controller::GetMonData=>self.get_mon_data_controller(b),
             Controller::RunCommand|Controller::Dummy=>{},
             // Actual Message lives in Battle and samples last CB2's active
             // flag at this CB1 controller site; never complete it here.
             Controller::WaitTextPrinter=>{},
             Controller::MoveAnimation|Controller::HealthBarUpdate|Controller::SetMonData|Controller::StatusIcon=>{},
+            Controller::SwitchIn(phase)=>super::switch_in::step(self,b,kind,phase),
+            Controller::ReturnToBall(phase)=>self.step_return_to_ball(b,phase),
+            Controller::HpBarStep=>self.step_health_bar(b),
+            Controller::Faint(phase)=>self.step_faint(b,phase),
+            Controller::DrawPartySummary=>self.draw_party_summary_controller(b),
+            Controller::WaitPartySummary=>self.wait_party_summary_controller(b),
+            Controller::TrainerSlide=>{
+                if self.sprites.slot(self.state.mon_sprites[i]).callback==SpriteFunction::Dummy {self.buffer_exec_completed(b);}
+            }
+            Controller::WildMonShiny=>self.wild_intro_controller(b),
+            Controller::GeneralAnimationStart(..)|Controller::GeneralAnimationWait=>self.general_animation_controller(b),
             Controller::SafariHealthbox=>{if self.healthbox_callback_dummy(b){self.buffer_exec_completed(b);}}
             Controller::TryShinyHealthbox=>{
                 if kind==Kind::Opponent {
@@ -93,7 +107,7 @@ impl Host<'_> {
         }
     }
     pub fn healthbox_callback_dummy(&self,b:u8)->bool {self.sprites.slot(self.state.healthbox_sprites[usize::from(b)]).callback==SpriteFunction::Dummy}
-    fn low_hp_music(&mut self,b:u8) {
+    pub(super) fn low_hp_music(&mut self,b:u8) {
         let i=usize::from(b);let j=usize::from(b^2);let m=self.mon(self.party_mon(b));
         let pixels=if m.max_hp==0{0}else{(u32::from(m.hp)*48/u32::from(m.max_hp)).max(u32::from(m.hp>0))};
         if m.hp>0&&pixels<=9 {

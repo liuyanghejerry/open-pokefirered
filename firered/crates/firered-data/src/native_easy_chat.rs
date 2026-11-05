@@ -38,6 +38,22 @@ pub fn copy_word(word: u16) -> &'static [u8] {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConvertError { EmptyDimensions, WordCountMismatch }
 
+/// Original EC_DoesEasyChatStringFitOnLine returns TRUE when a row is TOO
+/// LONG, despite its name. This measures native StringLength bytes, not pixels
+/// or Unicode display characters; even undefined columns reserve a separator.
+pub fn exceeds_line_length(words: &[u16], columns: u8, rows: u8, max_length: u16) -> Result<bool, ConvertError> {
+    if columns == 0 || rows == 0 { return Err(ConvertError::EmptyDimensions); }
+    if words.len() != usize::from(columns) * usize::from(rows) {
+        return Err(ConvertError::WordCountMismatch);
+    }
+    Ok(words.chunks_exact(usize::from(columns)).any(|row| {
+        let length = row.iter().fold(u16::from(columns) - 1, |length, &word| {
+            length.wrapping_add((copy_word(word).len() - 1) as u16)
+        });
+        length > max_length
+    }))
+}
+
 /// Native ConvertEasyChatWordsToString ordering, including trailing spaces.
 /// This API rejects dimensions that would make the original C read outside src.
 pub fn convert(words: &[u16], columns: u16, rows: u16) -> Result<Vec<u8>, ConvertError> {

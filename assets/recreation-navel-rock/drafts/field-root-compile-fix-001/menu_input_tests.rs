@@ -100,15 +100,29 @@ fn physical_edge(game: &mut FireRedGame, buttons: &[GbButton]) {
     }
     game.update_processed(&input);
 }
+
+// Original bare message->waitmessage does not ask the player for a final
+// EOS acknowledgement. A fresh A on the later multichoice creation callback
+// legitimately selects NORMAL in its same RunTasks pass, so do not invent it.
+fn photo_text_acknowledgement_due(g: &FireRedGame) -> bool {
+    if g.multichoice.is_some() { return false; }
+    crate::game::tests::field029_text_ack_due(g)
+}
+
+// Full registered CPU source, as the old Dialogue::text assertions read it.
+// This does not assert the new glyphs have reached VRAM on that callback.
+fn registered_photo_text(g:&FireRedGame)->String {
+ let p=g.native_field_message.debug();
+ let raw=p["printer"]["raw"].as_array().expect("actual registered printer")
+  .iter().map(|b|b.as_u64().unwrap() as u8).collect::<Vec<_>>();
+ crate::game::tests::field082_decode(&raw)
+}
 fn wait_natural(game: &mut FireRedGame, ready: impl Fn(&FireRedGame) -> bool) {
     for _ in 0..4000 {
         if ready(game) {
             return;
         }
-        if game
-            .dialogue
-            .as_ref()
-            .is_some_and(|d| d.waiting_press() && !d.awaiting_choice())
+        if photo_text_acknowledgement_due(game)
         {
             physical_edge(game, &[GbButton::A]);
             empty_callback(game);
@@ -162,7 +176,7 @@ fn photo_multichoice_original_C_next_callback_resumes_real_BG_printer_bytecode()
     physical_edge(&mut game, &[GbButton::A]);
     empty_callback(&mut game);
     wait_natural(&mut game, |g| {
-        g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice())
+        crate::game::tests::field082_choice_ready(g)
     });
     physical_edge(&mut game, &[GbButton::A]);
     empty_callback(&mut game);
@@ -171,11 +185,7 @@ fn photo_multichoice_original_C_next_callback_resumes_real_BG_printer_bytecode()
     physical_edge(&mut game, &[GbButton::Down]);
     empty_callback(&mut game);
     assert_eq!(game.multichoice.as_ref().unwrap().row_cursor(), 1);
-    assert!(game
-        .dialogue
-        .as_ref()
-        .unwrap()
-        .text()
+    assert!(registered_photo_text(&game)
         .contains("choose the print type"));
     game.vars.set("VAR_0x8004", 3); // distinguish old scratch value from BLACK.
     physical_edge(&mut game, &[GbButton::A, GbButton::B]);
@@ -190,10 +200,7 @@ fn photo_multichoice_original_C_next_callback_resumes_real_BG_printer_bytecode()
         "source callback0 has not run selected PrintTypeBlack bytecode"
     );
     assert!(
-        game.dialogue
-            .as_ref()
-            .unwrap()
-            .text()
+        registered_photo_text(&game)
             .contains("choose the print type"),
         "source callback0 still shows previous message, not BigSmile"
     );
@@ -205,8 +212,8 @@ fn photo_multichoice_original_C_next_callback_resumes_real_BG_printer_bytecode()
         "source callback1 executes real PrintTypeBlack"
     );
     assert!(
-        game.dialogue.as_ref().unwrap().text().contains("big smile"),
-        "source callback1 has replaced window0 with BigSmile source text"
+        registered_photo_text(&game).contains("big smile"),
+        "source callback1 registered BigSmile CPU source; visible upload is separate"
     );
     assert_eq!(
         game.photo_flash_starts, 0,
@@ -247,16 +254,16 @@ fn photo_multichoice_original_C_controlled_creation_callback_polls_once_and_owns
         game.multichoice = None;
         game.script_lock = true;
         game.script_lock_all = true;
-        let text = firered_data::text_lines::line(
-            "CeladonCity_GameCorner_Text_ChoosePrintType",
-        )
-        .unwrap();
-        let mut message = Dialogue::new(text);
-        assert_eq!(message.pages.len(), 1, "source entry message is one page");
-        message.box_age = FIELD_BOX_DRAW_FRAMES;
-        message.printer_started = true;
-        message.revealed = message.page_len;
-        game.dialogue = Some(message);
+        // Declared controlled prelude: register qualified source, then let
+        // real Game callbacks finish its Task80 before the measured VM entry.
+        // No synthetic completed Dialogue or direct task/printer tick.
+        game.text_speed=2;
+        let label="CeladonCity_GameCorner_Text_ChoosePrintType";
+        let raw=firered_data::field_text_native::line(label,&game.script_field_text_context().unwrap()).unwrap();
+        assert!(game.show_script_field_message(raw,false,ScriptEngine::Legacy,Some(label.into())).unwrap());
+        wait_natural(&mut game,|g|g.native_field_message.hidden()
+            &&g.native_field_message.debug()["frame_visible"].is_string());
+        assert!(game.dialogue.is_none());
         game.vars.set("VAR_RESULT", 93);
         game.vars.set("VAR_0x8004", 3);
         game.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
@@ -273,7 +280,7 @@ fn photo_multichoice_original_C_controlled_creation_callback_polls_once_and_owns
         assert_eq!(game.vars.get("VAR_RESULT"), source[7] as u16, "keys={keys}");
         assert_eq!(game.vars.get("VAR_0x8004"), 3, "birth callback may not run the selected branch");
         assert_eq!(game.photo_flash_starts, 0);
-        assert!(game.dialogue.as_ref().is_some_and(|d| d.text().contains("choose the print type")),
+        assert!(registered_photo_text(&game).contains("choose the print type"),
             "the task's birth-frame A must not dismiss the existing message: keys={keys}");
         let run = game.script_run.as_ref().unwrap();
         assert_eq!(run.frames.last().unwrap(), &(ROOT.to_string(), menu_pc + 1));
@@ -283,7 +290,7 @@ fn photo_multichoice_original_C_controlled_creation_callback_polls_once_and_owns
             assert_eq!(source[20], 1, "C callback1 resumes only after selection");
             empty_callback(&mut game);
             assert_eq!(game.vars.get("VAR_0x8004"), 0);
-            assert!(game.dialogue.as_ref().unwrap().text().contains("big smile"));
+            assert!(registered_photo_text(&game).contains("big smile"));
         } else {
             assert_eq!(run.wait, ScriptWait::Multichoice);
             assert_eq!(game.multichoice.as_ref().unwrap().row_cursor(), source[5] as usize,

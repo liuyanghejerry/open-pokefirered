@@ -1,0 +1,11 @@
+static void SpriteCB_ThrowBall_InitialFall(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_Bounce(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_InitShake(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_DoShake(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_DelayThenBreakOut(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_InitClick(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_DoClick(struct Sprite *sprite);
+static void SpriteCB_ThrowBall_FinishClick(struct Sprite *sprite);
+static void BattleAnimObj_SignalEnd(struct Sprite *sprite);
+s16 Sin(s16 index, s16 amplitude);
+s16 Cos(s16 index, s16 amplitude);

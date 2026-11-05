@@ -50,6 +50,32 @@ pub struct TTTrainer {
     pub mons: Vec<TTMon>,
 }
 
+/// Facility identity is distinct from both trainer class and portrait ID.
+/// GetTrainerTowerOpponentClass/GetTrainerTowerTrainerFrontSpriteId use the
+/// two original gFacilityClassTo* tables, including their retail quirks.
+#[derive(Deserialize)]
+pub struct TrainerAppearance {
+    pub picture: String,
+    pub class_display: String,
+}
+
+pub fn trainer_appearance(facility: &str) -> Option<&'static TrainerAppearance> {
+    static TABLE: OnceLock<std::collections::BTreeMap<String, TrainerAppearance>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/trainer_tower_appearance.json"))
+            .expect("native facility appearance table")
+    })
+        .get(facility.trim_end_matches(','))
+}
+
+/// GetPartyMaxLevel counts fainted mons but excludes Eggs and empty records.
+/// Keep its SPECIES and SPECIES_OR_EGG reads distinct, including Bad Eggs.
+pub fn party_max_level(party: &[Mon]) -> u8 {
+    party.iter().take(6)
+        .filter(|m| !m.species_data().is_empty() && m.species_data() != "NONE" && m.species_or_egg() != "EGG")
+        .map(|m|m.level).max().unwrap_or(0)
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct FloorSet {
     /// 1..=8 in the source; the unused tails sit at 8 too.

@@ -1,4 +1,4 @@
-//! WIP unregistered host implementation. Every task/sprite word below is the
+//! Shared host implementation. Every task/sprite word below is the
 //! actual Game-owned pool word; no particle age evaluator or count surrogate.
 use super::{Host, SpriteFunction, TaskFunction};
 

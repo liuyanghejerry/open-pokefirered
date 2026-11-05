@@ -447,7 +447,7 @@ fn live_fatal_pass_completes_faints_exp_replacements_and_native_combined_team_re
         b.party[0] = b.player.clone();
         b.is_trainer = backups & 2 != 0;
         if backups & 2 != 0 {
-            b.enemy_queue.push(Mon::new(&d, "RATTATA", 4, &["SPLASH"]));
+            b.admit_test_enemy(Mon::new(&d, "RATTATA", 4, &["SPLASH"]));
         }
         b.player_perish = if mask & 1 != 0 { 1 } else { 0 };
         b.enemy_perish = if mask & 2 != 0 { 1 } else { 0 };
