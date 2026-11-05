@@ -6,6 +6,14 @@ impl FireRedGame {
         menu.set_button_mode(self.button_mode);
         menu.frame_type = self.frame_type;
         menu.battle_style_set = self.battle_style_set;
+        // Every field return rebuilds START from the current save flags,
+        // including the native Bag callback, not only a fresh START press.
+        menu.safari_menu = self.safari_active;
+        menu.has_pokedex = self.has_flag("FLAG_SYS_POKEDEX_GET");
+        menu.has_pokemon = self.has_flag("FLAG_SYS_POKEMON_GET");
+        if self.safari_active {
+            menu.safari_stats = Some((self.safari_steps, self.bag.count("SAFARI_BALL")));
+        }
         menu
     }
 

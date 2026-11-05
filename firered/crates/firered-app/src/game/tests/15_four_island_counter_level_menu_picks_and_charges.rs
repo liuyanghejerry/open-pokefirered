@@ -33,74 +33,63 @@
     /// delay, flute sound and two acknowledged bag-message paragraphs.
     #[test]
     fn native_black_white_flute_bag_use_switches_encounter_flags() {
-        use dotzuki_engine::render_config::RenderConfig;
         for (name, active, opposite) in [
-            ("WHITE_FLUTE","FLAG_SYS_WHITE_FLUTE_ACTIVE","FLAG_SYS_BLACK_FLUTE_ACTIVE"),
-            ("BLACK_FLUTE","FLAG_SYS_BLACK_FLUTE_ACTIVE","FLAG_SYS_WHITE_FLUTE_ACTIVE"),
+            ("WHITE_FLUTE", "FLAG_SYS_WHITE_FLUTE_ACTIVE", "FLAG_SYS_BLACK_FLUTE_ACTIVE"),
+            ("BLACK_FLUTE", "FLAG_SYS_BLACK_FLUTE_ACTIVE", "FLAG_SYS_WHITE_FLUTE_ACTIVE"),
         ] {
-            let mut g = game_on("PalletTown",8,9);
+            let mut g = game_on("PalletTown", 8, 9);
             g.bag = firered_data::Bag::default();
-            g.bag.add(name,1);
+            g.bag.add(name, 1);
             g.set_flag(opposite);
+            g.set_flag("FLAG_SYS_CAN_LINK_WITH_RS");
             if name == "BLACK_FLUTE" { g.party.clear(); }
-            open_bag(&mut g);
-            press(&mut g,GbButton::A);
-            init_keys();
-            let mut input = InputState::new();
-            input.begin_frame(); input.press(GbButton::A);
-            g.update(&input);
-            assert_eq!(g.flags.get(active),Some(true),"actual bag USE must activate {name}");
-            assert_eq!(g.flags.get(opposite),Some(false));
-            assert_eq!(g.bag.count(name),1,"the flute is never consumed");
+            field_bag_root(&mut g);
+            field_bag_select(&mut g, name);
+            field_bag_choice(&mut g, "USE");
+            assert_eq!(g.flags.get(active), Some(true));
+            assert_eq!(g.flags.get(opposite), Some(false));
+            assert_eq!(g.bag.count(name), 1);
+            assert!(g.encounter_flute_message.is_none(), "the active Bag owns the printer");
             let use_frame = g.sfx.frame();
-            assert_eq!(g.encounter_flute_message.as_ref().unwrap().0,0);
-            for _ in 0..7 {
+            assert_eq!(field_bag_state(&g)["field_bag"]["encounter_flute_delay"], 0);
+            for elapsed in 1..8 {
                 let mut blocked = InputState::new();
-                blocked.begin_frame(); blocked.press(GbButton::B);
+                blocked.press(GbButton::B);
                 g.update(&blocked);
+                assert_eq!(field_bag_state(&g)["field_bag"]["encounter_flute_delay"], elapsed);
+                assert!(g.native_party_bag_parent.is_some());
+                assert!(!g.sfx.recent().iter().any(|e| e.name == "SE_GLASS_FLUTE"));
             }
-            assert!(g.menu.is_some(),"B cannot exit during the native delay");
-            assert!(!g.sfx.recent().iter().any(|e| e.name == "SE_GLASS_FLUTE"));
             g.update(&InputState::new());
-            let flute = g.sfx.recent().iter().find(|e|e.name == "SE_GLASS_FLUTE").unwrap();
-            assert_eq!(flute.frame,use_frame+8);
-            let dialogue = &g.encounter_flute_message.as_ref().unwrap().1;
-            assert!(dialogue.revealed > 0 && dialogue.revealed < dialogue.page_len,
-                "the bag printer types, rather than showing an instant text page");
-            idle_frames(&mut g,400);
-            assert_eq!(g.encounter_flute_message.as_ref().unwrap().1.page,0);
-            assert_eq!(g.encounter_flute_message.as_ref().unwrap().1.current().lines,
-                vec![format!("{} used the",g.player_name),format!("{}.",g.items.display_name(name))],
-                "the original explicit line break must remain in the bag message");
-            if let Ok(dir) = std::env::var("FRLG_FLUTE_CAPTURE_DIR") {
-                let mut fb = FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
-                g.draw(&mut fb);
-                fb.save_png(std::path::Path::new(&dir).join(format!("{name}-used.png")).as_path()).unwrap();
-            }
-            press(&mut g,GbButton::A);
-            idle_frames(&mut g,400);
-            let dialogue = &g.encounter_flute_message.as_ref().unwrap().1;
-            assert_eq!(dialogue.page,1,"the original paragraph break needs acknowledgement");
-            assert!(dialogue.current().join(" ").contains(if name == "WHITE_FLUTE" {"lured"} else {"repelled"}));
-            if let Ok(dir) = std::env::var("FRLG_FLUTE_CAPTURE_DIR") {
-                let mut fb = FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
-                g.draw(&mut fb);
-                fb.save_png(std::path::Path::new(&dir).join(format!("{name}-effect.png")).as_path()).unwrap();
-            }
-            for _ in 0..4 {
-                if g.encounter_flute_message.is_none() { break; }
-                press(&mut g,GbButton::A);
-                idle_frames(&mut g,20);
-            }
-            assert!(g.encounter_flute_message.is_none());
-            assert_eq!(g.bag.count(name),1);
+            let flute = g.sfx.recent().iter().find(|e| e.name == "SE_GLASS_FLUTE").expect("eighth Bag callback plays the flute");
+            assert_eq!(flute.frame, use_frame + 8);
+            assert_eq!(field_bag_state(&g)["resources"]["printer"]["active"], true);
+            tm_field_wait(&mut g, "flute first paragraph", |g| field_bag_state(g)["resources"]["printer"]["state"] == "Clear");
+            let painted: Vec<u8> = serde_json::from_value(field_bag_state(&g)["resources"]["printer"]["painted"].clone()).unwrap();
+            let text = field082_decode(&painted);
+            assert!(text.contains(&format!("{} used the", g.player_name)), "{text}");
+            assert!(text.contains(&g.items.display_name(name)), "{text}");
+            assert!(!text.contains("Wild"), "paragraph two requires acknowledgement");
+            idle_frames(&mut g, 400);
+            assert_eq!(field_bag_state(&g)["resources"]["printer"]["state"], "Clear");
+            press(&mut g, GbButton::A);
+            tm_field_wait(&mut g, "flute effect paragraph", |g| field_bag_state(g)["resources"]["printer"]["state"] == "Wait");
+            let painted: Vec<u8> = serde_json::from_value(field_bag_state(&g)["resources"]["printer"]["painted"].clone()).unwrap();
+            let text = field082_decode(&painted);
+            assert!(text.contains(if name == "WHITE_FLUTE" { "lured" } else { "repelled" }), "{text}");
+            press(&mut g, GbButton::B);
+            field_bag_ready(&mut g);
+            assert_eq!(g.bag.count(name), 1, "the flute is never consumed");
+            assert_eq!(field_bag_used_item_events(&g), vec![firered_data::quest_log::UsedItem {
+                item: g.items.index_of(name).unwrap() as u16, species: 0xffff, param: 0xffff,
+            }]);
             let saved = g.to_save();
-            let mut restored = game_on("PalletTown",8,9);
+            let mut restored = game_on("PalletTown", 8, 9);
             restored.load_save(&saved);
             let mods = restored.encounter_rate_modifiers();
-            assert_eq!(mods.flute,if name == "WHITE_FLUTE" {1} else {2});
-            assert_eq!(restored.wild_encounter.adjusted_rate(21,mods,false),
-                if name == "WHITE_FLUTE" {504} else {168},"actual bag flags reach the rate engine after restoring a save");
+            assert_eq!(mods.flute, if name == "WHITE_FLUTE" { 1 } else { 2 });
+            assert_eq!(restored.wild_encounter.adjusted_rate(21, mods, false),
+                if name == "WHITE_FLUTE" { 504 } else { 168 }, "saved flags reach the encounter engine");
         }
     }
 

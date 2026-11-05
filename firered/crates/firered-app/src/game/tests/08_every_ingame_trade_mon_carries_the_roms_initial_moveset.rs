@@ -1028,85 +1028,33 @@
     /// `showcoinsbox 0, 5`、`checkmoney`、`removemoney`、`addcoins`…）。
     #[test]
     fn the_money_and_coin_boxes_ride_the_script() {
-        const CLERK: &str = "CeladonCity_GameCorner_EventScript_CoinsClerk";
-        // A far corner: an A tap next to an NPC would start their
-        // hand-written interaction instead of driving the script's menu.
-        let mut g = game_on("CeladonCity_GameCorner", 14, 14);
-        g.set_flag("FLAG_GOT_COIN_CASE");
-        g.money = 3000;
-        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-            label: CLERK.to_string(),
-            owner: None,
-            frames: vec![(CLERK.to_string(), 0)],
-            last_trainer: None, text_pointer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        // The two boxes come up with the script's own (x, y).
-        for _ in 0..40 {
-            if g.money_box.is_some() && g.coins_box.is_some() {
-                break;
-            }
-            if g.dialogue.is_some() {
-                press(&mut g, GbButton::A);
+        for (money, success) in [(3000, true), (500, false)] {
+            // Actual counter interaction across the clerk's counter tile.
+            let mut g = game_on("CeladonCity_GameCorner", 6, 4);
+            g.set_flag("FLAG_GOT_COIN_CASE");
+            g.money = money;
+            g.coins = 100;
+            field029_tap(&mut g, GbButton::Up);
+            field029_tap(&mut g, GbButton::A);
+            field029_multichoice(&mut g, "coin clerk price list");
+            assert_eq!(g.money_box, Some((0, 0)), "showmoneybox 0, 0");
+            assert_eq!(g.coins_box, Some((0, 5)), "showcoinsbox 0, 5");
+            assert!(g.multichoice.as_ref().unwrap().rows()[0].contains("50"));
+            field029_tap(&mut g, GbButton::A);
+            let said = field082_finish(&mut g, "coin clerk receipt and box cleanup");
+            if success {
+                assert_eq!(g.coins, 150, "one purchase gives exactly 50 coins");
+                assert_eq!(g.money, money - 1000);
+                assert!(said.join(" ").contains("Here are your"), "{said:?}");
             } else {
-                idle_frames(&mut g, 2);
+                assert_eq!(g.coins, 100, "no coins without enough money");
+                assert_eq!(g.money, money, "refusal leaves the purse unchanged");
+                assert!(said.join(" ").contains("afford"), "{said:?}");
             }
+            assert!(g.money_box.is_none());
+            assert!(g.coins_box.is_none());
+            assert!(!g.script_lock);
         }
-        assert_eq!(g.money_box, Some((0, 0)), "`showmoneybox 0, 0`");
-        assert_eq!(g.coins_box, Some((0, 5)), "`showcoinsbox 0, 5`");
-        // Buy 50 coins for ¥1,000: `checkmoney` passes, `removemoney` takes
-        // the money and `addcoins` adds the coins.
-        // The save starts with 200 coins (the port's own default purse), so
-        // the purchases are checked as a delta.
-        let coins_before = g.coins;
-        for _ in 0..80 {
-            if g.coins > coins_before {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        let bought = (g.coins - coins_before) / 50;
-        assert!(bought >= 1, "at least one 50-coin purchase: {}", g.coins - coins_before);
-        assert_eq!(
-            g.money,
-            3000 - bought * 1000,
-            "¥1,000 per 50 coins (`removemoney`)"
-        );
-        // The clerk's own `hidecoinsbox`/`hidemoneybox` tail closes both.
-        for _ in 0..80 {
-            if g.money_box.is_none() && g.coins_box.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        assert!(g.money_box.is_none(), "the money box is put away");
-        assert!(g.coins_box.is_none(), "the coins box is put away");
-        // With the purse too thin the `checkmoney` branch refuses instead.
-        let mut g = game_on("CeladonCity_GameCorner", 14, 14);
-        g.set_flag("FLAG_GOT_COIN_CASE");
-        g.money = 500;
-        g.coins = 100;
-        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-            label: CLERK.to_string(),
-            owner: None,
-            frames: vec![(CLERK.to_string(), 0)],
-            last_trainer: None, text_pointer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        let mut text = String::new();
-        for _ in 0..80 {
-            if let Some(d) = &g.dialogue {
-                text = d.text().to_string();
-            }
-            if text.contains("don't have enough") || text.contains("You don't have") {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        assert_eq!(g.coins, 100, "no coins bought without the money ({text})");
-        assert_eq!(g.money, 500, "the purse is untouched");
     }
 
     /// M578：`checkitem` + `msgreceiveditem` —— 枯叶的钓竿老人（钓竿入包、

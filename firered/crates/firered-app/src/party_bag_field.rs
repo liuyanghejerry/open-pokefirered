@@ -38,11 +38,12 @@ pub(super) struct FieldBag {
     repel_task: Option<repel::Task>,
     repel_steps: u16,
     flute_task: Option<super::super::poke_flute::Task>,
+    encounter_flute: Option<(u8, Vec<u8>)>,
     callback_message: bool,
 }
 impl FieldBag {
     pub(super) fn debug(&self) -> serde_json::Value {
-        serde_json::json!({"stage":format!("{:?}",self.stage),"panel":format!("{:?}",self.ui.panel),"visible_panel":format!("{:?}",self.visible.panel),"cursor":self.ui.cursor,"choices":self.ui.choices.iter().map(|c|c.label()).collect::<Vec<_>>(),"quantity":self.ui.quantity,"selected_count":self.selected_count,"item":self.ui.item,"moving_source":self.ui.source,"text":self.ui.text,"repel_task":self.repel_task.map(|t|format!("{t:?}")),"flute_task":self.flute_task.map(|t|format!("{:?}",t.phase))})
+        serde_json::json!({"stage":format!("{:?}",self.stage),"panel":format!("{:?}",self.ui.panel),"visible_panel":format!("{:?}",self.visible.panel),"cursor":self.ui.cursor,"choices":self.ui.choices.iter().map(|c|c.label()).collect::<Vec<_>>(),"quantity":self.ui.quantity,"selected_count":self.selected_count,"item":self.ui.item,"moving_source":self.ui.source,"text":self.ui.text,"repel_task":self.repel_task.map(|t|format!("{t:?}")),"flute_task":self.flute_task.map(|t|format!("{:?}",t.phase)),"encounter_flute_delay":self.encounter_flute.as_ref().map(|(delay,_)|delay),"transition_fade":self.visible_fade})
     }
     pub(super) fn inherit_pouch_give(&mut self) {
         self.stage = Stage::PouchGive;
@@ -336,6 +337,19 @@ impl Services for FieldServices<'_> {
     }
     fn run_ready_task(&mut self, task: Task) -> Action {
         if task == Task::BagWaitMessage {
+            // Task_UsedBlackWhiteFlute increments once per Bag callback. The
+            // eighth callback starts the sound and original two-page printer;
+            // neither the field callback nor the list consumes these pads.
+            if let Some((elapsed, text)) = self.field.encounter_flute.take() {
+                if elapsed + 1 == 8 {
+                    self.game.sfx.play(firered_data::sfx::SE_GLASS_FLUTE);
+                    self.field.callback_message = true;
+                    self.adapter().field_callback_message(text, 2);
+                } else {
+                    self.field.encounter_flute = Some((elapsed + 1, text));
+                }
+                return Action::None;
+            }
             if self.field.callback_message {
                 if self.adapter().field_callback_printer(true) {return Action::None;}
                 self.field.callback_message=false;self.field.clear();self.adapter().field_callback_return();
@@ -565,6 +579,20 @@ impl PartyBagHost {
             };
             let party = crate::battle::StartMenu::item_needs_target(&game.items, &name);
             let function = game.items.get(&name).and_then(|i| i.field_use_func.as_deref()).unwrap_or("").to_owned();
+            if function == "FieldUseFunc_BlackWhiteFlute" {
+                let payload = firered_data::quest_log::UsedItem {
+                    item, species: 0xffff, param: 0xffff,
+                }.payload();
+                game.record_quest_log_event(firered_data::quest_log::USED_ITEM_EVENT, &payload);
+                let text = game.prepare_encounter_flute(&name);
+                match firered_data::field_text_native::authored_source(&text) {
+                    Ok(raw) => field.encounter_flute = Some((0, raw)),
+                    Err(error) => self.resources.error = Some(error),
+                }
+                field.clear();
+                self.core.task = Task::BagWaitMessage;
+                return;
+            }
             if function == "FieldUseFunc_VsSeeker" {
                 if game.vs_seeker_allowed_here() {
                     field.field_use_after_return=Some(item);
@@ -835,6 +863,7 @@ impl FireRedGame {
             repel_task: None,
             repel_steps: 0,
             flute_task: None,
+            encounter_flute: None,
             callback_message: false,
         });
         self.native_party_bag_parent = Some(host);

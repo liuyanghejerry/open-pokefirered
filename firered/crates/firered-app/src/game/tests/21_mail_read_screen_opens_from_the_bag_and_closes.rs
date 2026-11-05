@@ -9,11 +9,11 @@
         let mut g = game_on("PalletTown", 8, 9);
         g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
         g.bag.add("ORANGE_MAIL", 1);
-        open_bag(&mut g); // the bag page
-        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
-        press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
-        assert_eq!(g.menu.as_ref().unwrap().bag_menu.as_ref().unwrap().rows_name(), "CHECK");
-        press(&mut g, GbButton::A); // CHECK
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "ORANGE_MAIL");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"][0], "CHECK");
+        field_bag_choice(&mut g, "CHECK");
+        tm_field_wait(&mut g, "blank mail reader", |g| g.mail_view.is_some());
         let view = g.mail_view.as_ref().expect("the mail view is up");
         assert_eq!(view.item, "ORANGE_MAIL");
         assert!(!view.message, "the bag's read carries no message");
@@ -31,7 +31,7 @@
             press(&mut g, GbButton::A);
         }
         assert!(g.mail_view.is_none(), "the screen closed");
-        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
+        field_bag_ready(&mut g);
         assert_eq!(g.bag.count("ORANGE_MAIL"), 1, "reading consumes nothing");
         // …and the bag page draws the mail again (not the stationery).
         let mut fb = fb240();
@@ -192,7 +192,9 @@
     }
     fn finish_mail_receipt(g: &mut FireRedGame) {
         for _ in 0..4096 {
-            if g.native_party_item_give.is_none() && g.native_party_bag_parent.is_none() { return; }
+            let bag = field_bag_state(g);
+            if g.native_party_item_give.is_none() && (g.native_party_bag_parent.is_none()
+                || (bag["field_bag"]["stage"] == "Active" && bag["task"] == "BagInput" && bag["ready"] == true)) { return; }
             let wait=g.debug_server_state()["party_item_native"]["message"]["state"]=="Wait";
             if wait {tap_frame(g,GbButton::A);}
             else {g.update(&InputState::from_explicit_channels(0,0,0));}
@@ -229,11 +231,9 @@
         g.bag = firered_data::Bag::default(); // the mail is the pocket's only row
         g.bag.add("ORANGE_MAIL", 1);
         // START → BAG → the mail's A menu → GIVE → the party chooser → the mon.
-        open_bag(&mut g);
-        give_menu_press(&mut g, GbButton::A); // the A menu (CHECK / GIVE / TOSS / CANCEL)
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_some(),"{}",g.debug_server_state());
-        give_menu_press(&mut g, GbButton::Down); // GIVE
-        give_menu_press(&mut g, GbButton::A); // the chooser
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "ORANGE_MAIL");
+        field_bag_choice(&mut g, "GIVE");
         wait_native_give_menu(&mut g, crate::battle::MenuState::Party);
         assert!(g.menu.as_ref().unwrap().party_pick.is_some(),"{}",g.debug_server_state());
         tap_frame(&mut g, GbButton::A); // hand it to the lead
@@ -305,7 +305,8 @@
             "all nine original slots, including holes, landed in the mail"
         );
         finish_mail_receipt(&mut g);
-        assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag));
+        field_bag_ready(&mut g);
+        assert_eq!(g.bag.count("ORANGE_MAIL"), 0, "exactly one letter handed over");
         // The read screen prints them (`ReadMail(…, TRUE)`): two words on the
         // first line, the mail's own ink over the BEAD MAIL's dark print.
         g.party[0].held_item = Some("ORANGE_MAIL".into());
@@ -2373,35 +2374,24 @@
 
     #[test]
     fn bag_list_and_pocket_fire_their_own_se() {
-        // The bag's list has its own cue: `BagListMenuMoveCursorFunc` plays
-        // SE_BAG_CURSOR (src/item_menu.c:678-683) while the L/R pocket flip
-        // plays SE_BAG_POCKET (src/item_menu.c:1130-1143); A opens the item's
-        // context menu with SE_SELECT (src/item_menu.c:1082-1086).
+        // Assert requests only; library tests never open an audio backend.
         let mut g = game_on("Route1", 12, 6);
-        press(&mut g, GbButton::Start);
-        pump_menu(&mut g);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
-        // the bag page (ITEMS is its first tab)
-        assert_eq!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::Bag);
+        g.bag.add("ANTIDOTE", 1);
+        field_bag_root(&mut g);
         g.sfx.clear();
-
         let f = tap_frame(&mut g, GbButton::Down);
         assert_eq!(g.sfx.names_on(f), vec!["SE_BAG_CURSOR"]);
-        assert_eq!(g.menu.as_ref().unwrap().cursor, 1, "cursor moved");
-
+        assert_eq!(field_bag_state(&g)["bag_row"][0], 1);
         let f = tap_frame(&mut g, GbButton::A);
         assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"], "the context menu");
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
-
+        tm_field_wait(&mut g, "Bag context task", |g| field_bag_state(g)["field_bag"]["panel"] == "Context");
         let f = tap_frame(&mut g, GbButton::B);
         assert_eq!(g.sfx.names_on(f), vec!["SE_SELECT"], "the menu's B");
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_none());
-
+        field_bag_ready(&mut g);
         let f = tap_frame(&mut g, GbButton::Right);
         assert_eq!(g.sfx.names_on(f), vec!["SE_BAG_POCKET"]);
-        assert_eq!(g.menu.as_ref().unwrap().bag_pocket, 1, "next pocket");
+        field_bag_ready(&mut g);
+        assert_eq!(field_bag_state(&g)["bag_pocket"], 1, "native KEY ITEMS pocket");
     }
 
     #[test]
