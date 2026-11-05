@@ -1096,19 +1096,9 @@
         idle_frames(&mut g, 40);
         assert!(g.pc_anim.is_none(), "five states is the whole flicker");
         assert_eq!(g.map.block_at(1, 1) & 0x3FF, 0x28A, "and it ends lit");
-        // 开机那句之后 `BedroomPC` 开存储屏，脚本被 `waitstate` 按住。
-        until_dialogue(&mut g, 120);
-        let mut said = Vec::new();
-        for _ in 0..400 {
-            if g.pc_menu.is_some() { break; }
-            if let Some(d) = &g.dialogue { said.push(d.text().to_string()); }
-            if g.dialogue.is_some() { press(&mut g, GbButton::A); }
-            else { idle_frames(&mut g, 1); }
-        }
-        assert!(
-            said.iter().any(|t| t.contains("booted up")),
-            "the boot line: {said:?}"
-        );
+        // Observe the published native field printer before BedroomPC takes input.
+        let said = field029_drive_until(&mut g, "bedroom PC boot and storage", |g| g.pc_menu.is_some());
+        assert!(said.iter().any(|t| t.contains("booted up")), "the boot line: {said:?}");
         assert!(g.pc_menu.is_some(), "the item storage screen is up");
         assert!(
             matches!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Overlay)),

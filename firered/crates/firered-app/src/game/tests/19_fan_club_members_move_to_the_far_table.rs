@@ -1496,55 +1496,50 @@
     #[test]
     fn bag_tabs_filter_and_remap() {
         let mut g = game_on("Route1", 12, 6);
-        g.bag.slots = vec![
-            ("POTION".into(), 3),
-            ("REPEL".into(), 2),
-            ("POKE_BALL".into(), 5),
-            ("TM01".into(), 1),
-            ("CHERI_BERRY".into(), 4),
-            ("SILPH_SCOPE".into(), 1),
-        ];
-        g.party[0].hp = g.party[0].max_hp.saturating_sub(10);
-        open_bag(&mut g);
-        // Default tab = ITEMS: POTION + REPEL.
-        let list = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 0);
-        assert_eq!(list.len(), 2);
-        assert_eq!(list[0].0, "POTION");
-        // Down -> second item (REPEL); A opens the A menu and USE applies it
-        // via the remapped index.
+        g.bag = firered_data::Bag::default();
+        for (name, count) in [("POTION", 3), ("REPEL", 2), ("POKE_BALL", 5),
+                              ("TM01", 1), ("CHERI_BERRY", 4), ("SILPH_SCOPE", 1)] {
+            assert!(g.bag.add(name, count));
+        }
+        field_bag_root(&mut g);
+        let rows = field_bag_state(&g)["resources"]["published_bag"]["rows"].clone();
+        let potion = g.items.index_of("POTION").unwrap();
+        let repel = g.items.index_of("REPEL").unwrap();
+        assert_eq!(rows, serde_json::json!([[potion, 3], [repel, 2]]));
         press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A); // the A menu
-        press(&mut g, GbButton::A); // USE
+        press(&mut g, GbButton::A);
+        tm_field_wait(&mut g, "REPEL context task", |g| field_bag_state(g)["field_bag"]["panel"] == "Context");
+        field_bag_choice(&mut g, "USE");
+        tm_field_wait(&mut g, "repel sound and effect", |g| field_bag_state(g)["task"] == "BagWaitMessage");
         assert_eq!(g.repel_steps, 100, "REPEL consumed through pocket cursor");
+        assert_eq!(g.bag.count("REPEL"), 1);
         assert_eq!(g.bag.count("POTION"), 3, "POTION untouched");
-        // Right -> POKE_BALLS tab.
-        press(&mut g, GbButton::Right);
-        let m = g.menu.as_ref().unwrap();
-        assert_eq!(m.bag_pocket, 1);
-        let balls = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 1);
-        assert_eq!(balls.len(), 1);
-        assert_eq!(balls[0].0, "POKE_BALL");
-        // A on the ball opens the A menu; USE is refused outside battle and
-        // the count stays: the POKé BALLS pocket's own table has no USE row
-        // (`sContextMenuItems_Field[2]`: GIVE / TOSS / CANCEL), so A opens the
-        // menu and B drops it again.
-        press(&mut g, GbButton::A); // the A menu
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
+        tm_field_wait(&mut g, "repel message acknowledgement", |g| field_bag_state(g)["resources"]["printer"]["state"] == "Wait");
+        press(&mut g, GbButton::A);
+        tm_field_wait(&mut g, "repel printer finished", |g| field_bag_state(g)["resources"]["printer"]["active"] == false);
+        press(&mut g, GbButton::A);
+        field_bag_ready(&mut g);
+        field_bag_select(&mut g, "POKE_BALL");
+        assert_eq!(field_bag_state(&g)["bag_pocket"], 2);
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"], serde_json::json!(["GIVE", "TOSS", "CANCEL"]));
         press(&mut g, GbButton::B);
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_none(), "B drops the menu");
+        field_bag_ready(&mut g);
         assert_eq!(g.bag.count("POKE_BALL"), 5);
-        // Left wraps backward to KEY_ITEMS.
+        field_bag_pocket(&mut g, 0);
         press(&mut g, GbButton::Left);
-        press(&mut g, GbButton::Left);
-        let m = g.menu.as_ref().unwrap();
-        assert_eq!(m.bag_pocket, 4);
-        let keys = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 4);
-        assert_eq!(keys[0].0, "SILPH_SCOPE");
-        // TM and BERRY tabs hold their own items (data-level check).
-        let tms = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 2);
-        assert_eq!(tms[0].0, "TM01");
-        let berries = crate::battle::StartMenu::pocket_items(&g.bag, &g.items, 3);
-        assert_eq!(berries[0].0, "CHERI_BERRY");
+        field_bag_ready(&mut g);
+        assert_eq!(field_bag_state(&g)["bag_pocket"], 0, "native pockets do not wrap");
+        field_bag_select(&mut g, "TM_CASE");
+        field_bag_choice(&mut g, "OPEN");
+        tm_field_ready(&mut g);
+        assert_eq!(g.bag.count("TM01"), 1);
+        press(&mut g, GbButton::B);
+        field_bag_ready(&mut g);
+        field_bag_select(&mut g, "BERRY_POUCH");
+        field_bag_choice(&mut g, "OPEN");
+        tm_field_wait(&mut g, "berry list", |g| g.pouch.is_some() && g.native_field_bag_yields());
+        assert_eq!(PouchMenu::rows(&g.bag, &g.items)[0].0, "CHERI_BERRY");
+        assert_eq!(g.bag.count("CHERI_BERRY"), 4);
     }
 
     /// RUNNING SHOES: the Pewter aide hands them over once; afterwards
@@ -1652,24 +1647,28 @@
             g2.update(&input);
         }
         assert_eq!(g2.dialogue.as_ref().unwrap().revealed, 4, "page complete");
-        // Battle effect: a battle spawned with anim off decrements ticks by 2.
-        g2.battle_anim = false;
+        // Use the saved option through an actual battle turn. The old test
+        // injected a retired dash timer while the encounter still owned CB2.
+        press(&mut g2, GbButton::A);
         g2.pending_encounter = Some(("PIDGEY".to_string(), 5));
-        input.begin_frame();
-        g2.update(&input);
+        g2.update(&InputState::new());
         pump_encounter(&mut g2);
-        assert!(
-            g2.battle.as_ref().map(|b| !b.anim_on).unwrap_or(false),
-            "battle inherits anim setting"
-        );
-        g2.battle.as_mut().unwrap().dash_anim = Some((4, true));
-        input.begin_frame();
-        g2.update(&input);
-        assert_eq!(
-            g2.battle.as_ref().and_then(|b| b.dash_anim),
-            Some((2, true)),
-            "anim off: 2 ticks per frame"
-        );
+        assert!(g2.battle.as_ref().is_some_and(|b| !b.anim_on), "battle inherits saved animation setting");
+        march_to_menu(&mut g2);
+        let pp = g2.battle.as_ref().unwrap().player.moves[0].1;
+        assert!(choose_move(&mut g2, 0));
+        let mut returned = false;
+        for _ in 0..2000 {
+            let battle = g2.battle.as_ref().expect("one SCRATCH turn leaves both combatants alive");
+            assert!(battle.move_anim.is_none(), "BATTLE SCENE OFF skips move animation");
+            if battle.debug_phase_is_menu() {
+                assert_eq!(battle.player.moves[0].1, pp - 1, "ordinary move still executes");
+                returned = true;
+                break;
+            }
+            mash_frame(&mut g2, GbButton::A);
+        }
+        assert!(returned, "the animation-disabled turn returns to the action menu");
     }
 
     #[test]
@@ -2502,54 +2501,24 @@
     fn bag_menu_uses_items() {
         let mut g = game_on("Route1", 12, 6);
         g.party[0].hp = g.party[0].max_hp.saturating_sub(12);
-        // Open the menu, go to BAG.
-        open_bag(&mut g);
-        let st = g.menu.as_ref().unwrap();
-        assert_eq!(st.cursor, 0, "BAG page opens at the first slot");
-        // First slot is POTION (x3): use it on the lead (hp was max-12).
-        // A opens the bag's own A menu, USE takes the potion, and the
-        // mon-targeted item opens the party chooser.
-        press(&mut g, GbButton::A); // the A menu
-        press(&mut g, GbButton::A); // USE
-        assert!(matches!(
-            g.menu.as_ref().unwrap().state,
-            crate::battle::MenuState::Party
-        ), "potion routes to the party target chooser");
+        field_bag_root(&mut g);
+        field_bag_select(&mut g, "POTION");
+        field_bag_choice(&mut g, "USE");
+        medicine_picker(&mut g);
         press(&mut g, GbButton::A);
-        idle_frames(&mut g, 14); // the party page's closing fade
+        medicine_skip(&mut g);
         assert_eq!(g.bag.count("POTION"), 2, "potion consumed");
         assert_eq!(g.party[0].hp, g.party[0].max_hp, "potion caps at max hp");
-        assert!(g.menu.is_some(), "menu stays open after use");
-        if let Some(m) = &g.menu {
-            assert!(m.message.contains("HP was restored"), "{}", m.message);
-        }
-        // B leaves the party page (back to root, through its closing fade);
-        // idle out the root draw lock, walk to the BAG row and re-open it.
+        assert!(medicine_state(&g)["message"].as_str().unwrap().contains("HP was restored"));
+        medicine_ack(&mut g);
+        field_bag_select(&mut g, "POKE_BALL");
+        assert_eq!(field_bag_state(&g)["field_bag"]["choices"], serde_json::json!(["GIVE", "TOSS", "CANCEL"]));
         press(&mut g, GbButton::B);
-        idle_frames(&mut g, 14); // the party page's closing fade
-        pump_menu(&mut g);
-        menu_cursor_to(&mut g, "BAG");
-        press(&mut g, GbButton::A);
-        pump_menu_entry(&mut g); // the bag's own entry gates input (M651)
-        // POKE_BALL lives in the BALLS tab (cursor 0 now): switch, open the
-        // menu and USE it.
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A); // the A menu (GIVE / TOSS / CANCEL: no USE)
-        assert!(g.menu.as_ref().unwrap().bag_menu.is_some());
-        press(&mut g, GbButton::B);
+        field_bag_ready(&mut g);
         assert_eq!(g.bag.count("POKE_BALL"), 5, "ball not consumed");
-        // B goes back to root; B again leaves the bag — its own closing fade
-        // (`ItemMenu_StartFadeToExitCallback`, `delay -2`) runs first and the
-        // ROM returns to the field with the START menu open, so one more B
-        // closes the menu itself.
         press(&mut g, GbButton::B);
-        press(&mut g, GbButton::B);
-        idle_frames(&mut g, 12); // the closing fade runs half a step a frame
-        assert!(matches!(
-            g.menu.as_ref().unwrap().state,
-            crate::battle::MenuState::Root
-        ));
-        pump_menu(&mut g); // the root draw ritual locks input again
+        parent029_start_ready(&mut g);
+        assert_eq!(g.menu.as_ref().unwrap().root_items()[g.menu.as_ref().unwrap().cursor], "BAG");
         press(&mut g, GbButton::B);
         assert!(g.menu.is_none());
     }

@@ -498,14 +498,7 @@ impl FireRedGame {
             }
             if !field_actions_were_locked && !field_movement_owned_input && input.is_just_pressed(GbButton::Start) && self.dialogue.is_none() {
                 self.record_quest_log_field_trigger(0x04,Self::held_direction(input),true);
-                let mut menu = self.new_start_menu();
-                menu.safari_menu = self.safari_active;
-                menu.has_pokedex = self.has_flag("FLAG_SYS_POKEDEX_GET");
-                menu.has_pokemon = self.has_flag("FLAG_SYS_POKEMON_GET");
-                if self.safari_active {
-                    menu.safari_stats = Some((self.safari_steps, self.bag.count("SAFARI_BALL")));
-                }
-                self.menu = Some(menu);
+                self.menu = Some(self.new_start_menu());
                 // FLAG_OPENED_START_MENU: PalletTown's OnTransition arms the
                 // sign lady's scene off this flag (PalletTown/scripts.inc:15-19),
                 // and the ROM sets it right here — the first field frame with

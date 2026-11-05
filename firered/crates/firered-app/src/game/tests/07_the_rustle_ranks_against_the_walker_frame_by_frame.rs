@@ -2854,35 +2854,20 @@
     /// 跟着走的那只）。
     #[test]
     fn an_in_game_trade_swaps_the_mons_the_table_asks_for() {
-        let mut g = game_on("CinnabarIsland_PokemonLab_ExperimentRoom", 5, 6);
+        let mut g = game_on("CinnabarIsland_PokemonLab_ExperimentRoom", 11, 7);
         let dex = firered_data::Pokedex::load();
         g.party.push(firered_data::Mon::new(&dex, "PONYTA", 22, &["EMBER", "TAIL_WHIP"]));
-        g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
-            label: "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett".to_string(),
-            owner: None,
-            frames: vec![(
-                "CinnabarIsland_PokemonLab_ExperimentRoom_EventScript_Garett".to_string(),
-                0,
-            )],
-            last_trainer: None, text_pointer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        // The ask box ("Do you have a PONYTA…?") is a YES/NO.
-        until_choice(&mut g);
-        press(&mut g, GbButton::A); // YES
-        // The party page: pick the PONYTA (slot 1).
-        for _ in 0..40 {
-            if g.menu.is_some() {
-                break;
-            }
-            idle_frames(&mut g, 2);
-        }
-        assert!(g.menu.is_some(), "the party page is up");
-        pump_menu_entry(&mut g); // the page's own load + fade-in (M650)
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A);
-        idle_frames(&mut g, 4);
+        let lead = g.party[0].clone();
+        field029_tap(&mut g, GbButton::Down);
+        field029_tap(&mut g, GbButton::A);
+        field082_wait_choice(&mut g, "Garett offers SEEL for PONYTA");
+        field082_tap(&mut g, GbButton::A);
+        parent029_wait(&mut g, "trade Party chooser", |g| g.native_party_choose.as_ref()
+            .is_some_and(|h| h.debug()["ready"] == true && h.debug()["task"] == "Picker"));
+        field029_tap(&mut g, GbButton::Down);
+        assert_eq!(g.native_party_choose.as_ref().unwrap().debug()["slot"], 1);
+        field029_tap(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "chosen slot returns to trade script", |g| g.script_overlay_kind() == Some("trade"));
         // `EventScript_ChooseMonForInGameTrade` copies the slot into
         // `VAR_0x800A`; `VAR_0x8004` is later reused for the trade id.
         assert_eq!(g.vars.get("VAR_0x800A"), 1, "the PONYTA's slot");
@@ -2891,9 +2876,9 @@
             dex.native_species_id("PONYTA").unwrap(),
             "the table asked for native SPECIES_PONYTA"
         );
-        // The trade scene owns the field until it ends (260 frames).
+        // The trade scene owns the field until its original callback returns.
         let mut saw_scene = false;
-        for _ in 0..600 {
+        for _ in 0..2000 {
             if g.script_overlay_kind() == Some("trade") {
                 saw_scene = true;
             }
@@ -2903,6 +2888,10 @@
             idle_frames(&mut g, 1);
         }
         assert!(saw_scene, "the trade scene ran");
+        let said = field082_finish(&mut g, "trade thank-you and release");
+        assert!(said.join(" ").contains("Hey, thanks!"), "{said:?}");
+        assert!(g.has_flag("FLAG_DID_SEELOR_TRADE"));
+        assert_eq!(g.party[0], lead, "the unselected lead is unchanged");
         assert_eq!(g.party.len(), 2);
         let traded = g.party.last().unwrap();
         assert_eq!(traded.species, "SEEL");

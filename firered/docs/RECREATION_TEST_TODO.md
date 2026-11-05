@@ -1,6 +1,6 @@
 # 复刻回归待办
 
-更新：2026-11-06；当前剩余 **32 项已知失败**。关闭的条目删除，不追加每轮运行日志。
+更新：2026-11-06；当前剩余 **19 项已知失败**。关闭的条目删除，不追加每轮运行日志。
 推进顺序见 [当前审计](FIDELITY_AUDIT.md)：全部剧情 → OW 动效 → 战斗招式与效果。
 
 ## 当前验证边界
@@ -12,18 +12,23 @@
 另外三个自启动子进程用例曾受运行中重建测试程序影响，使用最终程序独立复测均通过，
 不列为存档或游戏缺陷。
 
-2026-11-06 隔离复现并分批核查原有 39 项剧情失败，现均已通过定向复测；本次
-剩余的 13 项及关联孵化用例共 14 项通过（分批运行，COUNTER 教学最后单项复测）。
-其余领域未重跑，已知失败清单由 71 项降为 32 项；这是定向复测后的待办数量，
-不是一次新的全量测试结果。Python `test_frlg_*.py` 的 80 项、架构检查及最新
-Linux app bins／Web wasm32 `cargo check --locked` 通过。
+2026-11-06 定向复测已关闭原有 39 项剧情失败和 13 项剧情依赖的菜单／道具／队伍
+失败；清单由 71 项降为 19 项。这是逐项复核后的待办数量，不是新的 app 全量结果。
+最新关联回归覆盖 95 项，93 项通过，2 项仍失败：背包进场黑场时序和关闭战斗动画，
+分别列入 OW、战斗阶段；没有删除或放宽它们的断言。Linux app bins／Web wasm32
+`cargo check --locked` 和架构检查通过，全部验证无音频输出。此前 Python
+`test_frlg_*.py` 的 80 项通过，本批未改动该驱动。
 
-本次修复了真实的红宝石拾取缺陷：重新生成地图事件，补回原作 `LOCALID_RUBY`，
-使 `removeobject` 能移除宝石并写隐藏旗标；领取、重返、不能重复领取与存档往返均通过。
-其余用例校正旧对话对象、过早的输入／结果检查及旧内部标记，保留原作分支、奖励、
-场景顺序与返回控制的检查。渡船经实际 NPC 交互验证五岛→三岛、五岛→六岛→七岛；
-蓝宝石／网络机器、COUNTER 教学、三岛飞车党、图鉴奖励、个人介绍及富士传送已通过。
-七岛战斗使用声明的 80 级超梦夹具，保留对手原队伍，不能代替正常存档剧情验收。
+已修复的真实问题包括：红宝石事件漏失 `LOCALID_RUBY`，使领取后对象不能正常移除；
+黑／白笛切换遇敌旗标后，旧任务被原生背包回调挡住；原生背包返回 START 时使用默认
+解锁状态，导致图鉴／宝可梦选项提前出现或狩猎区菜单丢失。对应验证覆盖宝石重返与
+防重复领取、笛子 8 帧延时／两段原作提示／道具不消耗／存档后遇敌效果、各解锁组合
+及狩猎区的返回行和输入锁。
+
+其余校正使用实际 NPC、按键和当前原生菜单／文字状态，保留分支、奖励、道具消耗
+与返回控制检查。交换、邮件、电脑、代币柜台、背包三个口袋及技能机／树果容器均已
+复测；七岛宝石、渡船、COUNTER 教学、飞车党和奖励等专项也已通过。七岛战斗使用
+声明的 80 级超梦夹具，保留对手原队伍，不能代替正常存档剧情验收。
 
 下列剩余失败尚未全部区分过时测试驱动与真实玩法缺陷。
 按入口初分优先级，不能仅凭测试名断言对应剧情未实现。
@@ -48,28 +53,15 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 
 ## 剧情与脚本（既有失败已关闭；整体验收未完成）
 
-继续处理下节 15 项剧情依赖，并完成普通存档通关、结局继续游戏／冷读档，以及
-全部主线、支线、七岛和活动剧情的逐段验收。旧失败清单清空不代表剧情阶段完成。
+继续完成普通存档通关、结局继续游戏／冷读档，以及全部主线、支线、七岛和活动
+剧情的逐段验收。旧失败清单清空不代表剧情阶段完成。菜单依赖的 13 项已关闭；
+另外两项现已定位到 OW 入场时序和战斗动画，保留在相应阶段处理。
 
-## 剧情依赖的菜单、道具与队伍（15）
+## OW 动效与交接（9）
 
-- `game::tests::an_in_game_trade_swaps_the_mons_the_table_asks_for`
-- `game::tests::bag_context_menu_tosses_and_registers`
-- `game::tests::bag_list_and_pocket_fire_their_own_se`
-- `game::tests::bag_menu_rows_follow_the_items_own_table`
-- `game::tests::bag_menu_uses_items`
-- `game::tests::bag_tabs_filter_and_remap`
-- `game::tests::mail_read_screen_opens_from_the_bag_and_closes`
-- `game::tests::mail_write_screen_writes_the_message`
-- `game::tests::native_black_white_flute_bag_use_switches_encounter_flags`
-- `game::tests::option_menu_adjusts_speed_and_anim`
-- `game::tests::start_menu_return_lifts_black_and_blocks_input_through_redraw_and_fade`
-- `game::tests::start_menu_wraps_and_returns_to_the_native_action_row`
-- `game::tests::the_bag_page_fades_in_over_its_own_load`
-- `game::tests::the_bedroom_pc_flickers_on_and_opens_the_storage`
-- `game::tests::the_money_and_coin_boxes_ride_the_script`
-
-## OW 动效与交接（8）
+- `game::tests::the_bag_page_fades_in_over_its_own_load`：原生回调下淡变阶梯及输入锁
+  已恢复验证；当前全黑画面持续 18 帧，超出旧 ROM 记录对应的 14～17 帧预期。
+  需在同场景对照装载、调色板发布和 WIN0 擦除，尚未验收。
 
 - `game::tests::cave_darkness_draws_mask`
 - `game::tests::fadescreen_blends_the_whole_screen_and_holds_the_script`
@@ -80,7 +72,11 @@ RUST_MIN_STACK=33554432 cargo test --locked -p firered-app --lib \
 - `game::tests::surf_water_route_to_seafoam`
 - `game::tests::the_signs_l_scroll_paints_the_scrolled_box`
 
-## 战斗交接（2）
+## 战斗交接与动画（3）
+
+- `game::tests::option_menu_adjusts_speed_and_anim`：菜单修改、存读档、文字速度及
+  战斗继承 OFF 标志均已通过；实际 SCRATCH 回合仍启动招式动画。现用真实回合
+  复现该缺陷，保留失败断言，第三阶段处理。
 
 - `game::tests::faint_auto_switch_and_revive`
 - `game::tests::switch_replaces_active_mon`

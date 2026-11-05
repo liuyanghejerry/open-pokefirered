@@ -398,12 +398,16 @@ impl FireRedGame {
         }
     }
 
-    pub(super) fn begin_encounter_flute(&mut self, name: &str) -> String {
+    pub(super) fn prepare_encounter_flute(&mut self, name: &str) -> String {
         let white = name == "WHITE_FLUTE";
         self.set_flag(if white { "FLAG_SYS_WHITE_FLUTE_ACTIVE" } else { "FLAG_SYS_BLACK_FLUTE_ACTIVE" });
         self.clear_flag(if white { "FLAG_SYS_BLACK_FLUTE_ACTIVE" } else { "FLAG_SYS_WHITE_FLUTE_ACTIVE" });
-        let text = format!("{} used the\\n{}.\\pWild POKéMON will be {}.{{PAUSE_UNTIL_PRESS}}",
-            self.player_name, self.items.display_name(name), if white { "lured" } else { "repelled" });
+        format!("{} used the\\n{}.\\pWild POKéMON will be {}.{{PAUSE_UNTIL_PRESS}}",
+            self.player_name, self.items.display_name(name), if white { "lured" } else { "repelled" })
+    }
+
+    pub(super) fn begin_encounter_flute(&mut self, name: &str) -> String {
+        let text = self.prepare_encounter_flute(name);
         let mut dialogue = Dialogue::new(&text);
         dialogue.box_age = FIELD_BOX_DRAW_FRAMES;
         self.encounter_flute_message = Some((0, dialogue));
