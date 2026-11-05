@@ -18,7 +18,7 @@ from frlg import Game, require
 from field_text_snapshot import decode_field_text
 from spin_route import plan as plan_spin_route
 from playthrough_frlg import (
-    boss_boost, enter_warp, nurse_heal, pick_field_move, road_battle, road_item, saved_var,
+    enter_warp, league_boost, nurse_heal, pick_field_move, road_battle, road_item, saved_var,
     seeker_heal_lead, settle_field, walk,
 )
 
@@ -33,32 +33,26 @@ PITS = (
 
 
 def quest_battle(g, item=None, revive=True):
-    # The existing party is a Fire/Flying lead with physical moves. Onix's
-    # Rock attacks punish it fourfold: prepare through the real bag, rather
-    # than changing party levels, enemy damage or the save's battle state.
+    # Rock attacks punish the Fire/Flying lead fourfold. Use the shared
+    # preparation driver: each item gives the opponent a turn, so a faint
+    # must hand control to the replacement/revival driver before another use.
     for _ in range(300):
         st = g.st()
         b = st.get("battle") or {}
-        if b.get("phase") == "menu":
+        if b.get("phase") in ("menu", "switch") or st["mode"] == "dbattle":
             break
         g.tap("a")
+    plan = ()
     if (g.st().get("battle") or {}).get("trainer") == "RUIN MANIAC STANLY":
-        boss_boost(g, item="X_DEFEND", times=2, mark=g.whiteouts)
-        # Check the actual HP before spending another setup turn.
-        b = g.battle_state()
-        if b.get("hp", 0) < b.get("max", 1) * 0.5:
-            g.use_item_in_battle(road_item(g))
-        boss_boost(g, item="X_ATTACK", times=1, mark=g.whiteouts)
+        plan = (("X_DEFEND", 2), ("X_ATTACK", 1))
     state = g.st()
     owners = {state.get("script"), (state.get("script_pos") or [""])[0]}
     admin1 = "FiveIsland_RocketWarehouse_EventScript_Admin1" in owners
     admin2 = "FiveIsland_RocketWarehouse_EventScript_Admin2" in owners
     if admin1 or admin2:
-        for item in ("X_DEFEND", "X_DEFEND", "X_ATTACK", "X_ATTACK"):
-            b = g.battle_state()
-            if b.get("hp", 0) < b.get("max", 1) * 0.7:
-                g.use_item_in_battle(road_item(g))
-            boss_boost(g, item=item, times=1, mark=g.whiteouts)
+        plan = (("X_DEFEND", 2), ("X_ATTACK", 2))
+    if plan:
+        league_boost(g, boost=plan, mark=g.whiteouts, item=road_item(g))
     road_battle(g, item=road_item(g), floor=0.6 if admin2 else 0.3,
                 revive=True, follow_lead=True)
 

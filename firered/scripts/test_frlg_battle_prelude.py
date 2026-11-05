@@ -85,6 +85,36 @@ class LeagueCourse:
 
 
 class LeaguePrelude(unittest.TestCase):
+    def test_custom_medicine_turn_that_faints_the_lead_stops_before_boost(self):
+        g = LeagueCourse()
+        original = g.battle_state
+        g.battle_state = lambda: dict(original(), hp=0 if g.phase == 'switch' else 50)
+        g.bag_count = lambda name: 1 if name in ('X_ATTACK', 'FULL_RESTORE') else 0
+        def medicine(item):
+            g.actions.append(item)
+            g.phase = 'switch'
+        g.use_item_in_battle = medicine
+        result = driver.league_boost(g, boost=(('X_ATTACK', 1),), item='FULL_RESTORE')
+        self.assertEqual(result['battle']['phase'], 'switch')
+        self.assertEqual(g.actions, ['FULL_RESTORE'])
+
+    def test_sapphire_preparation_hands_faint_to_shared_battle_driver(self):
+        from unittest.mock import patch
+        import sapphire_playthrough as sapphire
+        g = LeagueCourse()
+        original = g.battle_state
+        g.battle_state = lambda: dict(original(), trainer='RUIN MANIAC STANLY')
+        def finish(game, **kwargs):
+            self.assertEqual(game.phase, 'switch')
+            self.assertTrue(kwargs['revive'])
+            self.assertTrue(kwargs['follow_lead'])
+        with patch.object(sapphire, 'road_item', return_value='HYPER_POTION'), \
+                patch.object(sapphire, 'road_battle', side_effect=finish) as battle:
+            sapphire.quest_battle(g)
+        battle.assert_called_once()
+        self.assertEqual(g.actions, ['BAG', 'X_ATTACK', 'a'])
+        self.assertEqual(g.items, 1)
+
     def test_existing_required_choice_is_not_mashed_while_waiting_for_next_item(self):
         g = LeagueCourse(already_choosing=True)
         result = driver.league_boost(g, boost=(('X_ATTACK', 2),))

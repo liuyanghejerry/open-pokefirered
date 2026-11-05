@@ -38,6 +38,42 @@ fn action_cursor(g: &FireRedGame) -> serde_json::Value {
 }
 
 #[test]
+fn double_party_debug_exposes_native_order_and_eligibility_without_advancing_state() {
+    let mut g = fixture();
+    wait_for(&mut g, "party");
+    let save = g.to_save().to_json();
+    let rng = (g.rng.state(), g.rng.calls());
+    let b = g.double_battle.as_ref().unwrap();
+    let battle_rng = (b.rng.state(), b.rng.calls());
+    let before = b.studio_snapshot();
+    let state = g.debug_state();
+    assert_eq!(state, g.debug_state());
+    let menu = &state["dbattle"]["party_menu"];
+    assert_eq!(menu, &b.required_party_debug().unwrap());
+    assert_eq!(menu["purpose"], "Replacement");
+    assert_eq!(menu["cursor"], 0);
+    let rows = menu["rows"].as_array().unwrap();
+    assert_eq!(rows.iter().map(|row| row["index"].as_u64().unwrap() as usize)
+        .collect::<Vec<_>>(), b.bench_order());
+    assert_eq!(rows.iter().map(|row| row["eligible"].as_bool().unwrap())
+        .collect::<Vec<_>>(), [false, false, true, true, false, false]);
+    assert_eq!(rows[0]["hp"], b.player[0].mon.hp);
+    assert_eq!(rows[1]["hp"], b.player[1].mon.hp);
+    assert_eq!(rows[4]["is_egg"], true);
+    assert_eq!(rows[5]["hp"], 0);
+    assert_eq!(before, b.studio_snapshot());
+    assert_eq!(battle_rng, (b.rng.state(), b.rng.calls()));
+    assert_eq!(rng, (g.rng.state(), g.rng.calls()));
+    assert_eq!(save, g.to_save().to_json());
+    tap(&mut g, GbButton::Down);
+    tap(&mut g, GbButton::Down);
+    tap(&mut g, GbButton::A);
+    let menu = &g.debug_state()["dbattle"]["party_menu"];
+    assert_eq!(menu["cursor"], 2);
+    assert_eq!(menu["action_cursor"], 0);
+}
+
+#[test]
 fn game_party_input_keeps_row_memory_obeys_button_priority_and_uses_readkeys_repeat() {
     let mut g = fixture();
     wait_for(&mut g, "party");
