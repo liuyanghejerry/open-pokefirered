@@ -229,7 +229,8 @@ class LiveMoves(unittest.TestCase):
         battle = {"foe": "HYPNO", "phase": "moves", "move_count": 4,
                   "move_cursor": 0, "moves": ["SLASH", "CUT", "EMBER", "METAL_CLAW"],
                   "pp": [13, 30, 23, 35], "msg": "CHARIZARD's SLASH\nis disabled!",
-                  "party": [{"sp": "CHARIZARD", "max": 150}]}
+                  "party": [{"sp": "NICKNAME", "max": 150, "hp": 100}],
+                  "player_species": "CHARIZARD"}
         state = {"mode": "battle", "battle": battle,
                  "party": [{"sp": "CHARIZARD", "max": 140,
                             "moves": ["WING_ATTACK", "CUT", "EMBER", "METAL_CLAW"]}]}
@@ -256,6 +257,7 @@ class LiveMoves(unittest.TestCase):
         self.assertEqual(actions, [("dismiss", "a"), ("move", 1, 4), ("confirm", "a")])
         self.assertEqual(choose.call_args.kwargs["skip"], {"SLASH"})
         self.assertEqual(choose.call_args.kwargs["active"]["moves"], battle["moves"])
+        self.assertEqual(choose.call_args.kwargs["active"]["sp"], 'CHARIZARD')
         # A status move must remain usable when the only attack is disabled.
         actions.clear()
         state["mode"] = "battle"

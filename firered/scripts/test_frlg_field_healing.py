@@ -33,6 +33,13 @@ class FieldCourse:
 
 
 class FieldHealing(unittest.TestCase):
+    def test_restoration_observation_does_not_write_a_checkpoint(self):
+        g = FieldCourse(125)
+        g.lead.update(status='Poison', moves=['STRENGTH', 'METAL_CLAW'], pp=[0, 12])
+        g.save = lambda: self.fail('reading status or PP must not save the game')
+        self.assertEqual(driver.league_status(g), 'Poison')
+        self.assertEqual(driver.league_pp(g), [('STRENGTH', 0), ('METAL_CLAW', 12)])
+
     def healers(self):
         return (driver.league_heal_lead,
                 lambda g, **kw: driver.seeker_heal_lead(g, item="HYPER_POTION", **kw))
