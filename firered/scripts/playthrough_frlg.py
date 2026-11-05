@@ -119,7 +119,7 @@ import time
 from pathlib import Path
 
 from frlg import (FIELD_MOVES, Game, Replan, Whiteout, component_size,
-                  item_price, m01_boot, pocket_of, require, script_dialogue_active)
+                  item_price, m01_boot, pocket_of, require, required_party_input, script_dialogue_active)
 from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1362,6 +1362,19 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
             return st
     raise AssertionError(
         f"battle did not finish: {json.dumps(g.st().get('battle'))}")
+
+
+def remember_field_text(state, texts):
+    """Collect the real field printer's expanded text without advancing input."""
+    owner = state.get("native_field_message") or {}
+    printer = owner.get("printer") or {}
+    if owner.get("script_owner") and printer.get("raw") is not None:
+        current = [decode_field_text(printer["raw"])]
+    else:
+        current = state.get("dtext") or []
+    for text in current:
+        if text not in texts:
+            texts.append(text)
 
 
 def clear_prompts(g):
@@ -4883,68 +4896,6 @@ def road_double_input(g, state, style=None):
         g.tap("down" if desired & 2 else "up")
     else:
         g.tap("right" if desired & 1 else "left")
-
-
-def required_party_input(g, battle, memo):
-    """Answer the real faint replacement chooser; B cannot cancel this owner."""
-    rows = battle.get("party") or []
-    history = (battle.get("substitute_state") or {}).get("history") or {}
-    required = history.get("required_switch")
-    required = required or (battle.get("hp") == 0 and rows and rows[0].get("hp") == 0)
-    if battle.get("phase") != "switch" or not required:
-        memo.clear()
-        return False, None
-    cursor = int(battle.get("switch_cursor") or 0)
-    refused = memo.setdefault("refused", set())
-    menu = battle.get("party_menu")
-    if menu and menu.get("phase") not in (None, "Picking"):
-        # Entry, accepted-member fade and battle reshow are not input pages.
-        g.step(4)
-        return True, None
-    if menu and menu.get("refusal"):
-        if memo.get("attempt") == cursor:
-            refused.add(cursor)
-            memo.pop("attempt", None)
-        # Native party refusals own input until their printer has received a
-        # fresh A/B at WAIT. Direction keys cannot dismiss this window; it may
-        # also have been opened before this driver first observed the chooser.
-        printer = ((menu.get("video") or {}).get("menus") or {}).get("printer") or {}
-        if printer.get("waiting_new_ab"):
-            g.tap("a", gap=1)
-        else:
-            g.step(4)
-        return True, None
-    if menu is None and battle.get("switch_msg") and memo.get("attempt") == cursor:
-        refused.add(cursor)
-        memo.pop("attempt", None)
-    live = [i for i, row in enumerate(rows) if i > 0 and row.get("hp", 0) > 0 and i not in refused]
-    require(live, "required replacement has no accepted live party row")
-    target = max(live, key=lambda i: (rows[i]["hp"], -i))
-    if menu and menu.get("summary") is not None:
-        g.tap("b", gap=1)
-        return True, None
-    if menu and menu.get("action") is not None:
-        # A on a member opens SEND OUT / SUMMARY / CANCEL. Directions now
-        # move that submenu, not the party cursor; leave a wrong member first.
-        if cursor != target:
-            g.tap("b", gap=1)
-            return True, None
-        if menu["action"] != 0:
-            g.tap("up", gap=1)
-            return True, None
-        memo["attempt"] = target
-        g.tap("a", gap=1)
-        return True, target
-    if cursor != target:
-        g.d.press("down")
-        g.step(4)
-        return True, None
-    if menu and "action" in menu:
-        g.tap("a", gap=1)  # open member actions; SEND OUT is a separate input
-        return True, None
-    memo["attempt"] = target
-    g.tap("a", gap=1)
-    return True, target
 
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
@@ -17288,6 +17239,23 @@ def cinnabar_bill_sails(g, item=None, mark=None):
             raise Whiteout(g.last_whiteout)
         if st["map"] == "OneIsland_Harbor":
             break
+        remember_field_text(st, texts)
+        owner = st.get("native_field_message") or {}
+        field = st.get("field_interaction") or {}
+        require(not field.get("error"), f"BILL's invitation: {field.get('error')}")
+        choice = field.get("yes_no")
+        if choice is not None:
+            require(owner.get("source") ==
+                    "CinnabarIsland_PokemonCenter_1F_Text_ReadyToSailToOneIsland",
+                    f"BILL's invitation: unexpected choice {owner.get('source')}")
+            if not choice.get("input_ready"):
+                g.step(4)
+                continue
+            cursor = (owner.get("yes_no") or {}).get("cursor")
+            require(cursor in (0, 1), "BILL's invitation: missing YES/NO cursor")
+            g.tap("a" if cursor == 0 else "up", gap=1)
+            said_yes = cursor == 0
+            continue
         if st.get("dchoice_live") and not said_yes:
             # `Ready to sail to ONE ISLAND?` -> YES is the grid's first row
             for _ in range(6):
@@ -17299,9 +17267,6 @@ def cinnabar_bill_sails(g, item=None, mark=None):
             g.step(10)
             said_yes = True
             continue
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
         if st["mode"] == "dialog":
             g.tap("a")
             continue
@@ -17342,9 +17307,7 @@ def one_island_arrival(g, item=None, mark=None):
             raise Whiteout(g.last_whiteout)
         if st["map"] == "OneIsland_PokemonCenter_1F":
             break
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] == "dialog":
             g.tap("a")
             continue
@@ -17378,9 +17341,7 @@ def celio_meet_scene(g, item=None, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] == "dialog":
             g.tap("a")
             continue
@@ -17404,8 +17365,8 @@ def m30_sevii_first_trip(g, ev, resume=None):
     """The post-game first trip to One Island: Cinnabar's Center, BILL's YES,
     the seagallop crossing, One Island's own street and the CELIO meeting.
 
-    The leg starts on m29's continue warp (Pallet Town's shore, (4,8) — the
-    roll's own end places the player there).
+    The leg starts after loading m29's forced save at the Pallet Town
+    continue warp (6,8), with the post-game Oak scene still pending.
 
     The leg has **no sub-boundary of its own** (M1074 §5.6).  Every step of it
     from the ferry on is a *map script that fires by itself* the moment the
@@ -18119,9 +18080,7 @@ def one_island_center_exit(g, item=None, mark=None):
             raise Whiteout(g.last_whiteout)
         if st["map"] == "CinnabarIsland":
             break
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] in ("menu", "name", "evolution", "warp"):
             clear_prompts(g)
             continue
@@ -18167,9 +18126,7 @@ def cinnabar_return_scene(g, item=None, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if (st["mode"] == "overworld" and not st.get("script")
                 and not st.get("locked")
                 and saved_var(g, "VAR_MAP_SCENE_CINNABAR_ISLAND") == 4):

@@ -2432,6 +2432,9 @@
     #[test]
     fn lostelle_rescue_chain() {
         let mut g = game_on("ThreeIsland_BerryForest", 4, 9);
+        // Declared player fixture; retain the original level-30 Hypno and
+        // resolve the encounter through the battle's real inputs.
+        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC", "SWIFT"])];
         press(&mut g, GbButton::Up); // face Lostelle (4,8)
         press(&mut g, GbButton::A);
         // The plea's own two boxes, then the HYPNO the script wakes.
@@ -2447,19 +2450,8 @@
         let b = g.battle.as_ref().expect("hypno battle");
         assert_eq!(b.enemy.species, "HYPNO");
         assert_eq!(b.enemy.level, 30);
-        if let Some(b) = g.battle.as_mut() {
-            b.player.level = 50;
-            b.player.max_hp = 180;
-            b.player.hp = 180;
-            b.player.attack = 180;
-            b.player.defense = 140;
-            b.player.speed = 140;
-            b.player.sp_atk = 180;
-            b.debug_weaken_enemies(1);
-        }
-        let mut input = InputState::new();
         for _ in 0..12000 {
-            mash_frame(&mut g, GbButton::A);
+            story_battle_step(&mut g);
             if g.battle.is_none() {
                 break;
             }
@@ -2503,8 +2495,11 @@
         );
         // Re-entering Berry Forest: Lostelle's forest spot is empty.
         let save = g.to_save();
-        let mut g3 = FireRedGame::new("ThreeIsland_BerryForest").unwrap();
+        let mut g3 = FireRedGame::new("PalletTown").unwrap();
         g3.load_save(&save);
+        assert_eq!(g3.map.name(), "TwoIsland_JoyfulGameCorner", "load restores the saved map");
+        g3.enter_map("ThreeIsland_BerryForest", 4, 9);
+        assert_eq!(g3.map.name(), "ThreeIsland_BerryForest", "inspect the actual revisited forest");
         assert!(
             !on_field(&g3).any(|n| n.script == "ThreeIsland_BerryForest_EventScript_Lostelle"),
             "forest spot empty after rescue"
