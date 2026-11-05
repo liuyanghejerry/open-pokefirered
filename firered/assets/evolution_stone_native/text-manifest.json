@@ -1,0 +1,13 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "files": {
+    "NoUse.bin": "3df7ffc2c7fdbf31e654993d21e5f9273254857f065dfe3ff5be2d3e24bac5e1",
+    "Huh.bin": "b068e01f01675e432f962c51c270696bb4419a3e986c60c2c4956e8ec51b5718"
+  },
+  "scope": "Original NoUse and Huh text bytes only; no evolution behavior or rendering validation.",
+  "generator": "firered/tools/compare/extract_evolution_stone_text.py"
+}

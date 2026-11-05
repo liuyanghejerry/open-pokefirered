@@ -1,0 +1,48 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "cases": 1272,
+  "frames": 421354,
+  "O0_O2_equal": true,
+  "ASan_UBSan_diagnostics": [],
+  "scope": "Original field Poke Flute tasks and status mask, with explicit host services.\n\nThe Awakening table has only ITEM3_SLEEP, so its out-of-battle item-effect\nservice calls the verbatim HealStatusConditions. Printers/windows/party storage\nand music hardware are host services; this is not a complete GBA emulation.\n",
+  "functions": {
+    "src/pokemon.c": [
+      "CalculatePlayerPartyCount",
+      "HealStatusConditions"
+    ],
+    "src/sound.c": [
+      "PlayFanfareByFanfareNum",
+      "WaitFanfare"
+    ],
+    "src/item_use.c": [
+      "FieldUseFunc_PokeFlute",
+      "Task_PlayPokeFlute",
+      "Task_DisplayPokeFluteMessage"
+    ],
+    "src/menu_helpers.c": [
+      "Task_ContinueTaskAfterMessagePrints"
+    ]
+  },
+  "source_sha256": {
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "src/sound.c": "851313931ebdbf2f0933b52295707f82e948735813fac84fdba74c0446ada958",
+    "src/item_use.c": "035ca3bdb70f5708dc8771d2bc6cc5450e775e3144278e7683aacba218cb9c98",
+    "src/menu_helpers.c": "ac404f7061de3041529435f0a5012f263846ed9514e6c39575aa9bc0654191c7",
+    "src/data/pokemon/item_effects.h": "d249420ab4751c60b1ae246895dcee5bdfb5bae18f52a9c37975c6f7fb5d0d25",
+    "include/constants/items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "include/constants/item_effects.h": "71075ef690c612f81cb68d5fae62874e39d452208cc1e94890c3973f774fd0f9",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4",
+    "include/constants/sound.h": "20db92775546c49cc2ef4fa5d1f9f068c58f469d16017d9166b98e3bd6ad02e2",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "sha256": {
+    "Awakened.bin": "54b26b15f1f4c350fff6800cf3bce7ab24426b737524a1272752a2caa872b77c",
+    "Catchy.bin": "832fb4f2336c4efb524b9fe14f734e35355e6b16ba247f0b9d147f6cd961ac20",
+    "Played.bin": "7f1a124d014d8f1653831096016166bdbe12bb803c811ffff1dbbe10bbf6a95f",
+    "awakening-effect-source.c": "5d73c3df4e814ce79ea65dba59eabb8104faa7c98f67c7d6726e0cc935d2b077",
+    "cases.json": "a8ab719b0d314a0e06b01a81d771a3728590cb8c801dbd35b344c12ec1931636",
+    "host-oracle.c": "e2ac4e561928042161a98a1cb32bede1a1c6f07a5738a0aceef9d869896a8843",
+    "original-functions.c": "41e2e36d5769fba9e202f2e1f9d5a4fe1dc888c2421528ad9775afdae6b7a5a4"
+  }
+}

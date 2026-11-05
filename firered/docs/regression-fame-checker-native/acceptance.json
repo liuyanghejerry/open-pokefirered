@@ -1,0 +1,1448 @@
+{
+  "status": "progress_native_fame_inherited_text_flags",
+  "overall_recreation_complete": false,
+  "native": {
+    "passed": true,
+    "cold_speedup_disabled": true,
+    "bag_message_speedup_inherited": true,
+    "field_return_resets_flags": true,
+    "help_contexts": {
+      "bag-top": 9,
+      "flavor-printing": 9,
+      "flavor-paused": 9,
+      "pick": 9,
+      "registered": 17,
+      "cold": 17
+    },
+    "help_first_intro_persisted": true,
+    "source_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "binary_sha256": "231143dfd5e1b7dbd11cba4be9b278462556f0d05ab24518c98f351a1a699637",
+    "bag_return": true,
+    "direct_pick_cancel_return": true,
+    "retired_video_phases_verified": true,
+    "registered_return": true,
+    "cold_bank_preserved": true,
+    "scope": "Unedited genuine save; actual input handlers via debug protocol, original-page dialogue and PICK, REGISTER, ordinary SAVE and cold load. Registered field entry/return callbacks exercised, with per-frame phase/fade trace. Quest Log is still story-gated in this genuine source; event payload/count proven separately with controlled fixtures. No ROM pixel/audio equivalence claim."
+  },
+  "web": {
+    "passed": true,
+    "cold_speedup_disabled": true,
+    "bag_message_speedup_inherited": true,
+    "field_return_resets_flags": true,
+    "help_contexts": {
+      "bag-top": 9,
+      "flavor-printing": 9,
+      "flavor-paused": 9,
+      "pick": 9,
+      "registered": 17,
+      "cold": 17
+    },
+    "help_first_intro_persisted": true,
+    "source_save_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "wasm_gzip_sha256": "3f16574f8bd4ac015824376e93c573a3b7fb7dfaf119886a7215a7113a5cf80a",
+    "served_wasm": [
+      "3f16574f8bd4ac015824376e93c573a3b7fb7dfaf119886a7215a7113a5cf80a",
+      "3f16574f8bd4ac015824376e93c573a3b7fb7dfaf119886a7215a7113a5cf80a"
+    ],
+    "fps": "40 FPS",
+    "click_navigation_hidden": true,
+    "bag_return": true,
+    "direct_pick_cancel_return": true,
+    "registered_return": true,
+    "cold_bank_preserved": true,
+    "ordinary_saved_stat": 9,
+    "cold_saved_stat": 10,
+    "errors": [],
+    "scope": "Unedited genuine source; browser keyboard only, native Fame flavor/PICK and registered entry, ordinary SAVE twice and cold load. Registered field entry/return sampled and visually captured; isolated ordinary SAVE/cold load. Early-story Quest Log admission remains gated. No runtime setters or ROM pixel/audio equivalence claim."
+  },
+  "original_controller_oracle": {
+    "passed": true,
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      {
+        "path": "src/task.c",
+        "name": "TaskDummy",
+        "sha256": "31e7e054dfbf29ddde771113bdcea288fb263e1fa3bd7efcf0b288e8e01cd1c0"
+      },
+      {
+        "path": "src/task.c",
+        "name": "ResetTasks",
+        "sha256": "5b46f40f2a5584008e7d73d2b1abe42817dc605d28708c1f8690b22c01368cb8"
+      },
+      {
+        "path": "src/task.c",
+        "name": "FindFirstActiveTask",
+        "sha256": "fa70931dc6d35f551734a10d0d5870d2b57bae148fdf60db63d35b067cf83cb3"
+      },
+      {
+        "path": "src/task.c",
+        "name": "InsertTask",
+        "sha256": "ebbf36a26dad43c68074b07d135d5b011ce00e43f5db36717978cb2b8f201074"
+      },
+      {
+        "path": "src/task.c",
+        "name": "CreateTask",
+        "sha256": "301d1cfb69024d98f9716a9afb31e1fc03466c0081b90ad599fc0291c3626586"
+      },
+      {
+        "path": "src/task.c",
+        "name": "DestroyTask",
+        "sha256": "67ffbd8ab028bd18252cc93b5c120134774c2fdffabcc84f28d5e99f38141370"
+      },
+      {
+        "path": "src/task.c",
+        "name": "RunTasks",
+        "sha256": "13a8224027c46ac5d8ee89f7686f9c699e3e5d5616fcad352db5db71808a241f"
+      },
+      {
+        "path": "src/task.c",
+        "name": "FindTaskIdByFunc",
+        "sha256": "25c332e4493017443f157f85e02b0eb806d5772df71c7c2aedeb38fcbbd5cb86"
+      },
+      {
+        "path": "src/list_menu.c",
+        "name": "ListMenuUpdateSelectedRowIndexAndScrollOffset",
+        "sha256": "8e2f914c28bc1a2dd3ebd5bc8c833a6970242f3d90bb81dd9b3b7443220a1c77"
+      },
+      {
+        "path": "src/list_menu.c",
+        "name": "ListMenuCallSelectionChangedCallback",
+        "sha256": "780946d350656c14e955f5f45fffe7ac782f912815d627de8eac0bbcc0a501b0"
+      },
+      {
+        "path": "src/list_menu.c",
+        "name": "ListMenuChangeSelection",
+        "sha256": "8caa2e27d9fedfb4ad654340a731e9897b2224351d9224fc1917c2945ce5ab25"
+      },
+      {
+        "path": "src/list_menu.c",
+        "name": "ListMenu_ProcessInput",
+        "sha256": "f07172d76332990bb892bd190f74b163ca71c102a91c2637568e110add59ee59"
+      },
+      {
+        "path": "src/list_menu.c",
+        "name": "ListMenuGetScrollAndRow",
+        "sha256": "3e8bf1a62593fe44dd68de68147e19f84ea0cbb464b7bd06e3de71a75aee90b3"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_TopMenuHandleInput",
+        "sha256": "0264f564340966fde323232b4822e00890a295f41c9cacc7db8363af82374967"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "TryExitPickMode",
+        "sha256": "31b23861d3f5440c46a3b1e116c66593f8725bf392783f3500ddb6ac71ea1949"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_EnterPickMode",
+        "sha256": "e6a8bfdaa5201fb44cb2b0c045af37e3832de55aef6657623319047596cb7880"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_ExitPickMode",
+        "sha256": "7fbf330731da5ddada815a901ffb9a2e28fcc73742f43109a548f5188fb7906a"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_FlavorTextDisplayHandleInput",
+        "sha256": "07de39969e219e2c4934edac94b81264bb9c5861a11dbeba98f503e588be3019"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_MoveSelectorCursor",
+        "sha256": "590d72a6852a73079d93ce1773be0321fda8d2e3a283d6ec32dce7ec66701769"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "GetPickModeText",
+        "sha256": "a0e413b113273f52a165b55ea6db2e4d37977d5366ad43daf27683975cb4cab7"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "PrintSelectedNameInBrightGreen",
+        "sha256": "ee7b0317a9416d01b69dca71e87035ad6486ba1a55105bc20fbd1c013af388e6"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "CreateAllFlavorTextIcons",
+        "sha256": "6e70e2fcc2ef4e6a4bf596e06b75bc9d1a1cf160537f9b46d3b1bbd60428475c"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "HasUnlockedAllFlavorTextsForCurrentPerson",
+        "sha256": "e1934965a65f07c4f703056e4a2c720aed5f0b19dbe9e0a65c93bd0fc85df2bd"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "SpriteCB_FCSpinningPokeball",
+        "sha256": "5d809b6dd9749131a6b0e87e9e0600c5187278e0a1edf703c8a4be5b0f816be4"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_MoveCursorFunc",
+        "sha256": "44fae138f5c21e34a74bf0eabf9149e27ddfaa87271ab2cd8d80f89cce62dff3"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_SwitchToPickMode",
+        "sha256": "5bad44c3cb0c06ae5987c69fdc176be503ab23a224e776a7c6c3129dd4e4ddba"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_DoMoveCursor",
+        "sha256": "395dc25b0e3c379a3c1e8cbb5023136392a82553f2995841d4c0e54a531a4686"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FameCheckerGetCursorY",
+        "sha256": "b6be7e8b41de211499206b2d568dd78235e8a396d01f864c6c4d8584cdcd30f8"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "HandleFlavorTextModeSwitch",
+        "sha256": "f8c36491ad756d64278d3726f580310f4f51577e82bbd0f041bc00d75c5a59d5"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_FCOpenOrCloseInfoBox",
+        "sha256": "74f3d6e8e01cd8739a88ba0066fcb46230d4948a0d62187e9e48a90c823549a8"
+      }
+    ],
+    "facade_sha256": "189b64c0068d18c46059c25deffba1adad860380e55401a43be445413a30985e",
+    "frames": 5595,
+    "scope": "Original Fame input/controller, task-list scheduler and ListMenu navigation.\n\nStart after loading. Printing activity is an explicit post-RunTextPrinters\ninput; allocation succeeds. Resource and printer pixel services are facades.\n"
+  },
+  "original_sprite_oracle": {
+    "passed": true,
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      {
+        "path": "src/sprite.c",
+        "name": "BeginAnim",
+        "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ContinueAnim",
+        "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AnimCmd_frame",
+        "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AnimCmd_end",
+        "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AnimCmd_jump",
+        "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "DecrementAnimDelayCounter",
+        "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "SetSpriteOamFlipBits",
+        "sha256": "2adda931ac8a415321531f241b56b9ac00c5663f11cbd1cdb5fce1a6b7c5886e"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "StartSpriteAnim",
+        "sha256": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "BeginAffineAnim",
+        "sha256": "27f93aff6daf87206127f00aecf7d98a5ab6b6f8129df3a9c4cc5c1d0b91c65d"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ContinueAffineAnim",
+        "sha256": "108d6e7f363ed485a34e777863f89212c67af6c1f0a8798bfc97c210986c1ba7"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimDelay",
+        "sha256": "a492b77d332f9b83b4d1c0d01d7d058e562fbd090f169e53a654104b4ce3ae3e"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimCmd_jump",
+        "sha256": "9a884fd59c169f7cc0dcb29eef20d823aafef19aa14cec2ff6bfb9cfb4f415a3"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimCmd_end",
+        "sha256": "0bebb765c30c81adf992dfd2f1adcfb6e5f7e9f5e94b8c42b6c2c1cff7d15817"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimCmd_frame",
+        "sha256": "11148fffc0567cd527433f20b1d9672581d1e2ceb6f987765129f2d1fe240a01"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "GetSpriteMatrixNum",
+        "sha256": "e203565d5b66a62bb253d5edb347cbc65f4388f46532f0c3057997a3a18114d2"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimStateRestartAnim",
+        "sha256": "8a364ff6eab12b49aa2cc5862820759373573ce8169e406c9562d5776eec5822"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "AffineAnimStateReset",
+        "sha256": "80363f568a6cff7e8d8e1e442cccc3f07e72477dfde2628dbd7347368235ce2c"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ApplyAffineAnimFrameAbsolute",
+        "sha256": "b020a738ad9587ddce3071967647df5ea0789c52592aaf55ffe5b9b58ed69dfe"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "DecrementAffineAnimDelayCounter",
+        "sha256": "40ca756420a2b4db28a7d20afd1c72afb3550ecadded63048ab0390711b900a6"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ApplyAffineAnimFrameRelativeAndUpdateMatrix",
+        "sha256": "fe6ee24bd2e8d18d25b4929eaacbebc840b52b5493147fca14acb1b41446a57e"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ConvertScaleParam",
+        "sha256": "4a34cce590e91b9a0b2d825806c166f531bd357341e27239fd4c47107aa98a6c"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "GetAffineAnimFrame",
+        "sha256": "b9ec599674dff7f327a6c9c56fb082ef1f2f264796529b5156be80f33c7ec473"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "ApplyAffineAnimFrame",
+        "sha256": "f581239f1ea4f68df1ffe3e2d8b0655521066dad6a9a4937cfd5cdc227ded4ce"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "CopyOamMatrix",
+        "sha256": "ee36e7b77bd85e6602f951c1bf6665a9c553b06186bbf73a83eb6bce6699d2a2"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "BuildSpritePriorities",
+        "sha256": "becd9ff9da0247d51f703acd1fa9a24abbfd4726e8df7dbef8b045b9086e86d8"
+      },
+      {
+        "path": "src/sprite.c",
+        "name": "SortSprites",
+        "sha256": "259f8dfd6200a63acd3d936674566daa525f827bbd38be3cbfbbf63c822b68ff"
+      },
+      {
+        "path": "src/menu_indicators.c",
+        "name": "SpriteCallback_ScrollIndicatorArrow",
+        "sha256": "1598a2614127a768ae84ea69683c041421a0160b03af1c508e172aed9dcce4a3"
+      }
+    ],
+    "facade_sha256": "9387ff8badafda6ec5c70f0ad0744b65d58f4a994faa676d9c4615920d8a2b95",
+    "scope": "Fame sprite animation and stable OAM ordering from pinned original C.\n\nObjAffineSet records its input rotation/scales only: no BIOS matrix/pixel claim.\nSortSprites' documented read at order[-1] uses allocated facade padding, keeping\nthe function verbatim and avoiding host UB. Double-size affine sprites are not\nused by Fame and are excluded from these sort fixtures.\n",
+    "animation_frames": 192,
+    "sort_frames": 96
+  },
+  "tests": {
+    "selected": 368,
+    "passed": 365,
+    "failed": 3,
+    "previously_recorded_failures": [
+      {
+        "test": "game::johto_mvp_tests::johto_center_shop_berry_and_ledge_use_real_interactions",
+        "baseline": "/home/jerry/develop/firered-recreation-validation-20261019/fame-checker-native-20261023/text-flags/johto-baseline-test.log",
+        "assertion": "assertion `left == right` failed\n  left: 3000\n right: 2800"
+      },
+      {
+        "test": "game::tests::quest_log_center_native_nurse_records_later_visit_but_drops_same_index_repeat",
+        "baseline": "/home/jerry/develop/firered-recreation-validation-20261019/game-module-split-20261022/baseline-tests.log",
+        "assertion": "assertion failed: g.multichoice.is_some()"
+      },
+      {
+        "test": "game::tests::quest_log_center_refusal_and_plain_party_heal_do_not_record_center_use",
+        "baseline": "/home/jerry/develop/firered-recreation-validation-20261019/game-module-split-20261022/baseline-tests.log",
+        "assertion": "assertion failed: g.multichoice.is_some()"
+      }
+    ],
+    "filters": [
+      "fame_",
+      "help_",
+      "field_bag",
+      "field_message",
+      "party_bag",
+      "party_item_give",
+      "party_mail",
+      "party_choose",
+      "field_tutor",
+      "shop_",
+      "save_dialog",
+      "quest_log",
+      "mail_message"
+    ],
+    "threads": 4,
+    "stack_bytes": 33554432,
+    "baseline_binary_sha256": "4849ce0799aac99820079d9bf735734f30967408ce6d06f2d0274aa12ec769b1",
+    "scope": "Selected app filters; two identical center failures in pre-split log, Johto failure independently reproduced with preserved pre-split executable. No full suite or default-stack pass claim.",
+    "log": "regression-tests.log",
+    "default_stack_failure_previous_batch": "/home/jerry/develop/firered-recreation-validation-20261019/fame-checker-native-20261023/exit/fame-tests-default-stack.log",
+    "new_integration_tests": 5,
+    "new_oracle_tests": 1
+  },
+  "same_native_web_fields": [
+    "party",
+    "pc_boxes",
+    "bag",
+    "money",
+    "registered_item",
+    "repel_steps",
+    "fame_checker",
+    "flags",
+    "vars",
+    "story_flags"
+  ],
+  "roundtrips": [
+    {
+      "native": "ordinary-save",
+      "web": "browser-save",
+      "saved_game_stat": 9,
+      "fame_checker": [
+        10,
+        0,
+        9,
+        9,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        0
+      ],
+      "save_sha256": {
+        "live/ordinary-save.json": "faa9b4e132f1d6b27a7f8d5a08d683eece3a644512eb5eca21a689847f532623",
+        "web/browser-save.json": "b08efebb8edee1f728e532e76580d92d77f2af63b9ad15198aaeae729ed6feae"
+      }
+    },
+    {
+      "native": "cold-ordinary-save",
+      "web": "browser-cold-save",
+      "saved_game_stat": 10,
+      "fame_checker": [
+        10,
+        0,
+        9,
+        9,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        0
+      ],
+      "save_sha256": {
+        "live/cold-ordinary-save.json": "aa9a5c548b8c6436ff77c8236b110557aed02e2866fbd7a7008f53f1932782bb",
+        "web/browser-cold-save.json": "45c8a933d5ec3052a948db2b151e5e01ca16aef210c48bc71bd42a8eb98c350a"
+      }
+    }
+  ],
+  "protected": {
+    "player_save": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "rom": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "root_save_exists": false,
+    "firered_save_exists": false
+  },
+  "viewed": [
+    "live/cold-no-speedup.png",
+    "live/inherited-speedup.png",
+    "live/bag-refusal.png",
+    "live/flavor-printing-restored.png",
+    "web/cold-no-speedup.png",
+    "web/inherited-speedup.png",
+    "web/bag-refusal.png",
+    "web/flavor-printing-restored.png"
+  ],
+  "retained_attempts": [
+    "initial-fame-tests.log: two stale private auto_scroll field references; accessors updated before successful compilation",
+    "live-no-pokeball-use/: harness assumed POKE_BALL has USE outside battle; corrected to the genuine owned SS_TICKET without modifying production code",
+    "regression-tests.log and johto-baseline-test.log retain all three existing failing assertions"
+  ],
+  "remaining": [
+    "Other text-service callers/flag combinations, CPU palette/tint inheritance, and unmodeled window/glyph service boundaries",
+    "Allocator failures, tagged tile/palette resource pools and expanded subsprite OAM/BIOS affine quantization",
+    "Original-ROM subframe interrupt timing, heap reuse before DMA and whole-screen/audio equivalence",
+    "All-person/all-six-flavor live route validation beyond the four genuinely unlocked people",
+    "Original weather details and HELP video ownership outside the active/retiring Fame owner",
+    "Three existing selected regressions: Johto shop money and two center Quest Log tests",
+    "Previously observed default test-thread stack overflow"
+  ],
+  "deployed": false,
+  "committed": false,
+  "evidence": "/home/jerry/develop/firered-recreation-validation-20261019/fame-checker-native-20261023/text-flags",
+  "date": "2026-10-24",
+  "original_help_oracle": {
+    "passed": true,
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      {
+        "path": "src/help_system_util.c",
+        "name": "RunHelpSystemCallback",
+        "sha256": "05ccde51c89c7c1262f33624a8aa4e0a5525f32d0d3f7a4e1f1610543bb8402e"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "SaveCallbacks",
+        "sha256": "72affacdfab7c21b063299ced7bc2cd8c45d2a9d1720313ac6a8968a55a2a69f"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "SaveMapGPURegs",
+        "sha256": "1849011606d926f1cd4b396b35bef5699c76ec1895c945300d4579d667219f4e"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "SaveMapTiles",
+        "sha256": "3d59013f0ef8d7f88fe85ad118e74633f70ba5d806fdf63c33657d57a9bd3597"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "SaveMapTextColors",
+        "sha256": "ce45b3e6cfb175d6fd89f64e447fd1000de043d5863a8fc9f5b796e2bd22702b"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "RestoreCallbacks",
+        "sha256": "b915701b6fe2def43bfdee46f8469b81854fce62efdba33275a722e0719402ff"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "RestoreGPURegs",
+        "sha256": "d6a519dc215afeb54eb91b0f4ae1fb2894e7451ca69f64e2f1444f9a40035798"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "RestoreMapTiles",
+        "sha256": "c8e755a9b97a7600df15ec9d2a215a8d02d10f6372629296b79a307ec82cc2d2"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "RestoreMapTextColors",
+        "sha256": "2f4fbfdd205c270cba2c1fc6889ce6b2ea1326f6ade005f32d4d4060a466215b"
+      },
+      {
+        "path": "src/help_system_util.c",
+        "name": "CommitTilemap",
+        "sha256": "d831701b0b8d37c3a5e1e29b996d65087715bd7192d80119455d1b842fea81bc"
+      },
+      {
+        "path": "src/gpu_regs.c",
+        "name": "InitGpuRegManager",
+        "sha256": "7575c4e21d469cc521b3d6fbd6bb39213f65b6b2dc298429218000db4eadc93c"
+      },
+      {
+        "path": "src/gpu_regs.c",
+        "name": "CopyBufferedValueToGpuReg",
+        "sha256": "99e8090c4df5c7ff68dab36fa0c0cbb8f403c609138805273020db63ad5053db"
+      },
+      {
+        "path": "src/gpu_regs.c",
+        "name": "CopyBufferedValuesToGpuRegs",
+        "sha256": "9bdd6d7ca1fc287d71990e3ef7099618a70adcce61f28b1b101fda12987ca79e"
+      },
+      {
+        "path": "src/gpu_regs.c",
+        "name": "SetGpuReg",
+        "sha256": "514dd74826b70ed74489e0b795a7e6f498aa33b75142069ce64a227f192afe20"
+      },
+      {
+        "path": "src/gpu_regs.c",
+        "name": "GetGpuReg",
+        "sha256": "4757727c3756e218a3a2c6ea5e1b0c1a7e13f6e1125b42d4be32b11d657f0707"
+      },
+      {
+        "path": "src/main.c",
+        "name": "CallCallbacks",
+        "sha256": "df99a64a1401e960d9f086d71855f653499e0af97c63a1357fc35b69b7ff2120"
+      },
+      {
+        "path": "src/main.c",
+        "name": "VBlankIntr",
+        "sha256": "7d76eb2f721202b92f199fedb6c2e5ec1a5d6f501f928eee8bb369bd76eaf01d"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_VBlankCallback",
+        "sha256": "f81e896b352d76a707b7d23d855558a808f1bdcd21794538f8fdc3c9985e9bcb"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "MainCB2_FameCheckerMain",
+        "sha256": "b20ccdf8ea8ebed1c3be4a1aba9873cf81e354a2bd90cd5e64ab7bb3d9152a52"
+      }
+    ],
+    "callbacks": 13,
+    "scope": "Original HELP, CallCallbacks, VBlank interrupt and buffered GPU registers.\n\nUses the non-link visible-scanline SetGpuReg path and a synchronous VBlank DMA\nqueue. Menu text is a resource facade and the root HELP B decision is supplied;\nFame's task counter stands for an in-progress PICK slide. Not a ROM pixel oracle.\n",
+    "facade_sha256": "a64436d370b07c9ec6e206c687004712d8f6ad19f701c63d99f585cd88e09d7d"
+  },
+  "source_hashes": {
+    "source_sha256": {
+      "firered/crates/firered-app/src/mail_message.rs": "0214cf4e38b7280b4cebe66c5bff1134cf2495ae44989ad4dd9354a2088fc68e",
+      "firered/crates/firered-app/src/fame_checker_scene_printer_tests.rs": "0c7460c04be5426a807eacb8c8ec503874ccabc3b98234d071589094efed386d",
+      "firered/tools/compare/reproduce_fame_checker_printer_original.py": "cccaed2e02c80f9f3305f2248aed4cae2d0e0db7f73869dab01398fb27609abb",
+      "firered/assets/fame_checker_native/printer/printer-host-oracle.c": "4bc562bc12e10ee03cc84cb8d065910d3d6775aa2731bde34464856254e22a5e",
+      "firered/assets/fame_checker_native/printer/printer-cases.json": "c6cc867358c2558706d2561415ae61d0317dc02c43243a4529e5f5c4776f58af",
+      "firered/assets/fame_checker_native/printer/printer-manifest.json": "6907c39ea8338717b497b6af1d98dc5b38a883e1a24cbf6ece46fc1c53bea154",
+      "firered/crates/firered-app/src/fame_checker_scene_exit_tests.rs": "af3a21fe0112429a8cf4bc870fa99e692aaa62f4350f16e5df5e3c6f376e3e21",
+      "firered/crates/firered-app/src/game/tests/fame_checker_exit.rs": "59d2f0724fe4343211961aacab0b02b52934f123e8d4041e86dfbe64eac80d10",
+      "firered/tools/compare/reproduce_fame_checker_exit_original.py": "9924fb6e434adfee27f8bc5e1a74d9dcf8172a2f7d0ce22da48ce6729c6bc786",
+      "firered/assets/fame_checker_native/original/exit-host-oracle.c": "09c7f0e9463bb96dd7eebe6a447b46a5c22a8938c035242d8fd88d7937d7871f",
+      "firered/assets/fame_checker_native/original/exit-cases.json": "1e8804a0360f208f74bda4ee29ce9305b206c9703e46167481f291bff3dcecb4",
+      "firered/assets/fame_checker_native/original/exit-manifest.json": "8810e44d34b8922f8039d48c9d7696f6900806a3bea302f70e70b7f4de91ed76",
+      "firered/crates/firered-app/src/fame_checker_video.rs": "4988c6cca85ac54cf49ee54972b61b7ca4ec440ab8491928baf3d091dd906134",
+      "firered/crates/firered-app/src/fame_checker_scene.rs": "86dfdd9ed4463a9c371cab8f950ebf273c245473f094a2bb0ce484263dd27e8e",
+      "firered/crates/firered-app/src/fame_checker_scene_controller_tests.rs": "a771615e839d22c56ff686e9b6463aac5a09f6c52315bf4dc37f53458ff6c7f5",
+      "firered/crates/firered-app/src/fame_checker_game.rs": "996b3342b98f77a5b41201e443a33fad390666b14a12071bd60de414f33a1307",
+      "firered/crates/firered-app/src/help_game.rs": "ea22eaddf93252ed411e503a0d63f1d021c5b91a8c80500abb6bc33c82d7a367",
+      "firered/crates/firered-app/src/game/frame_callback.rs": "e7505b6db79c5974afc8a90c614aba7054f8a8763e6f9b937c93ea1cc93e88d2",
+      "firered/crates/firered-app/src/game/frame_render.rs": "5b4c9e5b435a66d8034b9116fe86730090455d841b2e80410daa4866b95d5534",
+      "firered/crates/firered-app/src/game/debug_state.rs": "eaaf0e89a6f831270329d8ceac46d237bc2c9443c40ef863984359f99e1babd2",
+      "firered/crates/firered-app/src/game/tests.rs": "6078b35ddbbab841b4d676766d63487791a80ef758d3f6eb5e36b7d00229c148",
+      "firered/crates/firered-app/src/game/tests/fame_checker_help.rs": "7e6a6f4fcad9dfa41235bd60a1a04a020bc36fba11e705f2d1fe9972c06937e5",
+      "firered/tools/compare/reproduce_fame_checker_help_original.py": "3237fd17b97f28c9c1afcfc4e991904384d15f1962809b5f38a4f65efed6d998",
+      "firered/assets/fame_checker_native/original/help-host-oracle.c": "a64436d370b07c9ec6e206c687004712d8f6ad19f701c63d99f585cd88e09d7d",
+      "firered/assets/fame_checker_native/original/help-cases.json": "6086f719780e3cbeec0a741bc12a4409b31875d08d15529fb9b0470791b5fdf1",
+      "firered/assets/fame_checker_native/original/help-manifest.json": "dd8c0e838d59ee25ce5a38fdb7a5e1484ddb9e9c9540e909913446d0c496fb1b",
+      "firered/crates/firered-app/src/fame_checker_scene_loader_tests.rs": "906f13a92f3f2cb203973be56bfe1d6f55d8576d511f39753660a1a31d500fcf",
+      "firered/tools/compare/reproduce_fame_checker_loader_original.py": "22c8b03dce41c5fb7ae1b48bf6853da78378479dd518829d032f79b91ba9da05",
+      "firered/tools/compare/extract_fame_checker.py": "0c899252816424ff01226cb496bf378cc6bbadfdede055b8b6848d23c4d16a30",
+      "firered/assets/fame_checker_native/ui-data.json": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+      "firered/assets/fame_checker_native/ui-manifest.json": "8e54727f0fd4d5cefa652710401a9a418e5bdb25f04ff98c9bb6b5466e63d0d9",
+      "firered/assets/fame_checker_native/ui-rom-text-check.json": "57b99350855517039b1ef22eefe6a86cbd696cec10d01fd8d12e46b499e3133a",
+      "firered/assets/fame_checker_native/original/loader-host-oracle.c": "6476f7545bbae21dfad7f3d63ed309d0e35ff9fdc24a4d5f5f76c703f11120e2",
+      "firered/assets/fame_checker_native/original/loader-cases.json": "710d82c23527a2484bd9f240f07ac9d6b733dbe2c7ef9273570440fab6e210a4",
+      "firered/assets/fame_checker_native/original/loader-manifest.json": "84dd0477c1e4f04d1d1b13f7ada7fad6d9bf50871e39612f8473bdda1b70965f",
+      "firered/crates/firered-app/src/field_message_game.rs": "ae9462fb14310a5cb44293e9c347d50931547df9d2461c7416332fca2d5b43ab",
+      "firered/crates/firered-app/src/field_tutor_game.rs": "cfa7f74e403c888bef54566ea48fedccc23e5ef242c8eb669c66471984987a09",
+      "firered/crates/firered-app/src/mailbox_game.rs": "1af0f87fc310f78fda628e1256a87286fe8e297b23c20f12803e08b506136281",
+      "firered/crates/firered-app/src/party_bag_resources.rs": "8a8eda25e4024d7991c086fa1c025bb7d367781739e6e2c02b86dafd40b276a2",
+      "firered/crates/firered-app/src/party_bag_tm_game.rs": "89539f76b5236d057971061c62e7aa19ab44b08498def302ab2607de2a8a796c",
+      "firered/crates/firered-app/src/party_item_give.rs": "6df5ff9f3d433dd3fe4d89d3a567c60ee8e7ce3e5b3ff41e17bc37dfd75dd233",
+      "firered/crates/firered-app/src/party_mail_game.rs": "dac0450383f64d7160ffd8cdceedbdbcdd152051e01785c1e4253b5d509759b2",
+      "firered/crates/firered-app/src/party_choose_game.rs": "e078ce7282dc469c0704e7ffb565f3e5a192f3ba288c7348cd27c0f9dc0aec90",
+      "firered/crates/firered-app/src/quest_log_game.rs": "5effa959c9c19dd2a987ba20628e8f41fe3dc3491e2e2e2596fe890da800aa11",
+      "firered/crates/firered-app/src/game/shop_buy.rs": "891edc6e4b24e87b9469eb119d1ec7b21146682c1138cea98e79ce92c1db3a1f",
+      "firered/crates/firered-app/src/game/shop_sell.rs": "00e686951db8641f909fd79e48ff70b4ca119c916019caf1e70c64aea0d15d59",
+      "firered/crates/firered-app/src/game/save_dialog.rs": "3dd006f58c8fbcdac772db268dd533be93ae61406f630dd69f2eff8cdcb91d83",
+      "firered/crates/firered-app/src/game/start_menu_frame.rs": "4aac086c855a9baf1bce0277021b77dcf587306aa3f92cd6260a475bd9643d16",
+      "firered/crates/firered-app/src/game/script_special_dispatch.rs": "9e857a65ca1cbdcb4043ae4bd0227179907b411fb377b329e5f1f089123e54b1",
+      "firered/crates/firered-app/src/game/tests/fame_checker_text_flags.rs": "01eb68c9ef5d02e9ed98f2306ae379344b0bf689f1179235165539d4e1b81ba5",
+      "assets/recreation-navel-rock/tests/item_field_message_game_002.rs": "2e559f383edab9e4f7f1fe8536d685b97613f79621c7f6cd2538d37e3c6a4afc",
+      "firered/tools/compare/reproduce_fame_checker_text_flags_original.py": "60b412697730a8101cc692115e48dc393ab1fb5d0d0bce81a38a7daf53d73ac8",
+      "firered/docs/LEDGER.md": "4b6be50535f73e327fcc56f517fa85533c6d878decd326a2b2e05f8455d45253",
+      "firered/docs/GAME_MODULES.md": "b06c799d0b8692ad0a37a39191971acf21a0a06b12d70acdedcd05fd06bc5303",
+      "firered/docs/regression-fame-checker-native/README.md": "11f2d5685c9d09d9708adac5721c0400626c1900b010980c9a932855e2bf9aaa",
+      "firered/assets/fame_checker_native/original/message-frame-case.json": "6f7864f57de3733b7c2d33d8bb599cf96cee4e2afead178882fd9cdd626b7fd6",
+      "firered/assets/fame_checker_native/original/message-frame-manifest.json": "d88c31eccd2a08d0f6195efac8ba12a32d47f06ee3f2efc571055ed77705b376",
+      "firered/assets/fame_checker_native/original/flavor-manifest.json": "112788c47c1223928cbc71f4a153017a5f3c7a635ad9bce23393642ff2455d8c",
+      "firered/assets/fame_checker_native/original/task-cases.json": "c187d42d7b894ad9160a747fa02e8e9cfb0cba2ac38d53913759dd62df7263ed",
+      "firered/assets/fame_checker_native/original/sprite-host-oracle.c": "9387ff8badafda6ec5c70f0ad0744b65d58f4a994faa676d9c4615920d8a2b95",
+      "firered/assets/fame_checker_native/original/field-manifest.json": "710b2c31e3bb1a2ac6f1260d56b0d36ad2bed803c5a2354c524b05fac39dfc47",
+      "firered/assets/fame_checker_native/original/original-field-functions.c": "98b28c96b1536e32f5763dbd6add5caf6f48e34823f3edc0032577fd4ad8610e",
+      "firered/assets/fame_checker_native/original/original-tile-entry.c": "6e3679baf049da03f6a4c3d0eeb75d64130a681be7b0e4c6ed375312f35a9708",
+      "firered/assets/fame_checker_native/original/original-message-frame.c": "5c314835418bde67f756952dfbb7365eeb62f0dabb41a1b6d70f0a27fe121ed0",
+      "firered/assets/fame_checker_native/original/sprite-cases.json": "3952c2a7379897fdab2b23308d1c2fc84565b75f9903798cfdba7d7ac998f05b",
+      "firered/assets/fame_checker_native/original/sprite-manifest.json": "6d9fbfb1a3d2000e803f87d8ce7e7e806e406330f9742a96f0c7f8db18fdfb24",
+      "firered/assets/fame_checker_native/original/original-bank-struct.h": "3cb9c1714a373dfcbf78de6a511a423367d889a58aaa00158a528e92ecc25afe",
+      "firered/assets/fame_checker_native/original/original-info-box.c": "762664210b107e6ea452aed94604ac6f5340eaa88bfa8e4c158392eb8fb25097",
+      "firered/assets/fame_checker_native/original/original-flavor-functions.c": "f6036e81d3e971031cf5dfe8d7068da557a19a0a90400ab6ce89c4841045669c",
+      "firered/assets/fame_checker_native/original/info-box-host-oracle.c": "716d08ae13d800a9e950d992dc232b88d27776a3ee39762f7397d2a8e15d8582",
+      "firered/assets/fame_checker_native/original/flavor-cases.json": "61ea53b54c509a26468dc1294bd665b1a707abe0644382efd11248a58dc3ef45",
+      "firered/assets/fame_checker_native/original/original-task-functions.c": "0f29bedc70dec4f46cf252bcbcd76d69c74f5d93d9e0522fe9defb21db6f20d7",
+      "firered/assets/fame_checker_native/original/bank-cases.json": "e5a399f8fd1924dbe3d0327fb3880d30306d13904c099f33323f26d99a5e0ce6",
+      "firered/assets/fame_checker_native/original/bank-host-oracle.c": "471d22b04e93bf6147f6dd9f2fe2bab43ffe10a90dbe1fdcf999c9ccf286ec00",
+      "firered/assets/fame_checker_native/original/controller-manifest.json": "8c173928cf0fb14d13877b616f1f1604fd92118a3ec411544456c05763abe17c",
+      "firered/assets/fame_checker_native/original/controller-cases.json": "2ccc9cb5505802de2624f239c792c1fdfffc4311fd9cf3f4dd1aadb0f27f8023",
+      "firered/assets/fame_checker_native/original/flavor-host-oracle.c": "f44dc481201aaa0acabb713bf1bd5465b40a90151fc8f6d8ec27242a32472683",
+      "firered/assets/fame_checker_native/original/task-host-oracle.c": "06d584ef552d87519f11082976649e93a317f8b5ed2cef2f11afa87514532515",
+      "firered/assets/fame_checker_native/original/message-frame-host-oracle.c": "b615dec5c26901a54c94b73324e679c8dcefab088ef828299c261e714a3cc3de",
+      "firered/assets/fame_checker_native/original/task-manifest.json": "eb532dd7c3c223a6bb7f0e3cd818ef447d8032bcf50f48f4b593d9f311a27647",
+      "firered/assets/fame_checker_native/original/field-cases.csv": "25d97d90add7ba0ec586806a3a66ca67e0efb81204530fe0965868602e3fa937",
+      "firered/assets/fame_checker_native/original/info-box-cases.json": "0e582163f23d25753da53b4b65d82ba2359b9686d96811bd2a7a50dd3d88aac3",
+      "firered/assets/fame_checker_native/original/bank-manifest.json": "2fe229d268390718ef8307329b9c09c54f78c20dbed8a63acb5b086fb06f3ada",
+      "firered/assets/fame_checker_native/original/controller-host-oracle.c": "189b64c0068d18c46059c25deffba1adad860380e55401a43be445413a30985e",
+      "firered/assets/fame_checker_native/original/field-host-oracle.c": "260ed42142b3cc8ba7ea2c70972bb663a6931e7db8340325fbf5d11e2f2f7c54",
+      "firered/assets/fame_checker_native/original/info-box-manifest.json": "3e2bc8fcdc0545c0543edc40e3ce05f0afac2442389ac4c8f278fb194878350d",
+      "firered/assets/fame_checker_native/original/original-bank-functions.c": "4eb77120bbd405a977dbe625eecd0a3b8a189f557a6d5cf6177ec570b6df343f",
+      "firered/assets/fame_checker_native/text-flags/text-flags-cases.json": "4aa9c9d3649e3c8651146545b4569e12104b8a4dc8f00cad5a796acd9e4e2e36",
+      "firered/assets/fame_checker_native/text-flags/text-flags-host-oracle.c": "e79a2904629d9470e79b608a4e011e01fb43d801f557d523e81aac86c0f73ad1",
+      "firered/assets/fame_checker_native/text-flags/text-flags-manifest.json": "df10fb62c50fea1ee51f695c59724d09c1aecea8b42db4d8388292ea3ac51f7d",
+      "firered/assets/fame_checker_native/printer/text.h": "ca0d1447747d042d92da4df693be353a5af5a26a6c9dcfdf1e3bbc0d01530299",
+      "firered/assets/fame_checker_native/printer/down-arrow.4bpp": "d1864b3b71cc0c7a9f1e5ae237065ee81d77b348e1cb68b2edfdf04b1d842743",
+      "firered/assets/fame_checker_native/printer/quest_log_constants.h": "90cceec5883201c3d3d2bdb420d1f7b3ebef21f4716eef0760bba507559be2dc",
+      "firered/assets/fame_checker_native/printer/global.h": "6df107966900cf5f9186c867156439179d22a87491f2b7986dcb38ef450e8de3",
+      "firered/assets/fame_checker_native/printer/inputs.bin": "9312357ff612205d18ef64169150185198effc501346842dc4aea46d6fd9c40a",
+      "firered/assets/fame_checker_native/printer/characters.h": "6787db76f83c4f8426c5adbfa7aa061c46585db9522f1fef00ad888616199b98"
+    },
+    "binary_sha256": "231143dfd5e1b7dbd11cba4be9b278462556f0d05ab24518c98f351a1a699637",
+    "wasm_gzip_sha256": "3f16574f8bd4ac015824376e93c573a3b7fb7dfaf119886a7215a7113a5cf80a"
+  },
+  "builds": {
+    "passed": true,
+    "native": "native-build.log",
+    "web": "web-build.log"
+  },
+  "save_comparison": {
+    "passed": true,
+    "source_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "same_native_web_fields": [
+      "party",
+      "pc_boxes",
+      "bag",
+      "money",
+      "registered_item",
+      "repel_steps",
+      "fame_checker",
+      "flags",
+      "vars",
+      "story_flags"
+    ],
+    "normalization": {
+      "flags": "sorted",
+      "story_flags": "sorted",
+      "vars": "key/value mapping"
+    },
+    "baseline_unchanged_fields": [
+      "party",
+      "pc_boxes",
+      "bag",
+      "money",
+      "repel_steps",
+      "vars"
+    ],
+    "expected_changes": [
+      "registration to FAME_CHECKER",
+      "migration to original Fame bank",
+      "FLAG_SYS_SAW_HELP_SYSTEM_INTRO set through actual HELP input in both flags and legacy story_flags",
+      "GAME_STAT_SAVED_GAME 8 to 9 to 10"
+    ],
+    "roundtrips": [
+      {
+        "native": "ordinary-save",
+        "web": "browser-save",
+        "saved_game_stat": 9,
+        "fame_checker": [
+          10,
+          0,
+          9,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "save_sha256": {
+          "live/ordinary-save.json": "faa9b4e132f1d6b27a7f8d5a08d683eece3a644512eb5eca21a689847f532623",
+          "web/browser-save.json": "b08efebb8edee1f728e532e76580d92d77f2af63b9ad15198aaeae729ed6feae"
+        }
+      },
+      {
+        "native": "cold-ordinary-save",
+        "web": "browser-cold-save",
+        "saved_game_stat": 10,
+        "fame_checker": [
+          10,
+          0,
+          9,
+          9,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "save_sha256": {
+          "live/cold-ordinary-save.json": "aa9a5c548b8c6436ff77c8236b110557aed02e2866fbd7a7008f53f1932782bb",
+          "web/browser-cold-save.json": "45c8a933d5ec3052a948db2b151e5e01ca16aef210c48bc71bd42a8eb98c350a"
+        }
+      }
+    ],
+    "protected": {
+      "player_save": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "rom": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+      "root_save_exists": false,
+      "firered_save_exists": false
+    }
+  },
+  "previous_batch": "/home/jerry/develop/firered-recreation-validation-20261019/fame-checker-native-20261023/printer/acceptance.json",
+  "original_loader_oracle": {
+    "passed": true,
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      {
+        "path": "src/fame_checker.c",
+        "name": "UseFameChecker",
+        "sha256": "065d2fdeb1a73dd67cc0682a82b1f8dd2e2dd6269ebea97771ba0d0a25e54dcb"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "MainCB2_LoadFameChecker",
+        "sha256": "d9901519a568c1eeb580a7bbcc63a8dd820659cd3799c8ee7476bbff6a8ce554"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "LoadUISpriteSheetsAndPalettes",
+        "sha256": "66ff84b44fa9bb6ba101fa3e2dada01bc7e60579570fc3648201a03e6d3f3e48"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FCSetup_ClearVideoRegisters",
+        "sha256": "fa5df747ebb55ab370f972b2a61c1edbc1d2849ce9b6dc0333cf7b90e18ae83f"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FCSetup_ResetTasksAndSpriteResources",
+        "sha256": "311147b0b21e55520927fa32cf71e356a2b4df5f7fd3a556fa51434451ee2ed3"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FCSetup_TurnOnDisplay",
+        "sha256": "1c6098e7a234f0691e28cd8bb3d786c76ab6e9d6e65d9e5ac04075a0b7c21a6d"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FCSetup_ResetBGCoords",
+        "sha256": "0a9eb5b536f41cfd3a4a65f21dd1de6d568c9a360985c82e839008dff8cc2d3f"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_CreateScrollIndicatorArrowPair",
+        "sha256": "8a434c4c92cf3e4f7c928d251472375714a5f8b9f72c86d0d6e91bed3e5ac718"
+      }
+    ],
+    "callbacks": 84,
+    "scenarios": 8,
+    "scope": "Original Fame loader with successful allocations and delayed background DMA.\n\nVerbatim loader/setup functions drive resource allocation, palette loads, display\ngates and map publication. Services use extracted original art, zero initial CPU\npalette buffers and untinted object palettes. Window/text/sprite creation are\nresource facades: this is not a loader pixel, allocation-failure or ROM timing\noracle. Register writes use the previously tested visible-scanline queue model.\n",
+    "asset_sha256": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+    "facade_sha256": "6476f7545bbae21dfad7f3d63ed309d0e35ff9fdc24a4d5f5f76c703f11120e2",
+    "address_sanitizer_passed": true,
+    "trace_stability": {
+      "passed": true,
+      "full_original_vram_bytes": 98304,
+      "loader_cases_sha256": "710d82c23527a2484bd9f240f07ac9d6b733dbe2c7ef9273570440fab6e210a4",
+      "unchanged_from_tested_cases": true,
+      "scope": "Final facade allocates full 96 KiB original VRAM; observations compare the 64 KiB background region. OBJ tile allocation remains a service facade."
+    }
+  },
+  "assets": {
+    "changed_this_batch": false,
+    "previous_verification": "/home/jerry/develop/firered-recreation-validation-20261019/fame-checker-native-20261023/loader/asset-comparison.json"
+  },
+  "original_exit_oracle": {
+    "passed": true,
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      {
+        "path": "src/fame_checker.c",
+        "name": "Task_DestroyAssetsAndCloseFameChecker",
+        "sha256": "11bf50d5202dd43ee14976db46dd056a6f1b93251c293f3304ce3ef4f486824f"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_DestroyWindow",
+        "sha256": "6ee445ec8d5ea92a8139f637ecc8d620ce13b0a46a7a22998c6c431ef4e1176f"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "DestroyPersonPicSprite",
+        "sha256": "31f55d9068b3c5db922ca5337b3f5733fbcbf97ce0dea5e06c5ffece42d5e582"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FreeNonTrainerPicTiles",
+        "sha256": "34650ae9c5d1c4e792cecbf902b27895e460baa6e8ba9aa37ccbeea52b807d7b"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FreeSpinningPokeballSpriteResources",
+        "sha256": "4f37e0b3c18f88e1a30bdf7689ab401e4b291a7082f02626b2d61420d6c78959"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FreeSelectionCursorSpriteResources",
+        "sha256": "db0008752a98cc1643e72e69ab52f02ecd95357192dcdba3c10290fdc08c0f30"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FreeQuestionMarkSpriteResources",
+        "sha256": "a3670937d50d19fcd44bf28c682468b9100efdd33e1a966506cd3daacd1d6693"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FreeListMenuSelectorArrowPairResources",
+        "sha256": "a1b0d6ac9e1e0424b0fcf07247e5f9eb5d866b9990c9de8ed9e1a503c551fedf"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "MainCB2_FameCheckerMain",
+        "sha256": "b20ccdf8ea8ebed1c3be4a1aba9873cf81e354a2bd90cd5e64ab7bb3d9152a52"
+      },
+      {
+        "path": "src/fame_checker.c",
+        "name": "FC_VBlankCallback",
+        "sha256": "f81e896b352d76a707b7d23d855558a808f1bdcd21794538f8fdc3c9985e9bcb"
+      },
+      {
+        "path": "src/window.c",
+        "name": "FillWindowPixelBuffer",
+        "sha256": "8f8099eca0cefa4ba28edd1b93e376772598fdac1b1500bfb7f576ebd597cc14"
+      },
+      {
+        "path": "src/window.c",
+        "name": "ClearWindowTilemap",
+        "sha256": "d2ad244e21d2676b48bd65a2c8017606832426a77308086862ef6c3476c9dcad"
+      },
+      {
+        "path": "src/window.c",
+        "name": "CopyWindowToVram",
+        "sha256": "7a067e0006dddae6e6e2b3907db867de090cd66d826b745289cf6f05a558ea3f"
+      },
+      {
+        "path": "src/window.c",
+        "name": "RemoveWindow",
+        "sha256": "4fde596aa116f54ce53e6e05c38b6a5bed8cc7fba6a7f75f7b89163c4e192f40"
+      },
+      {
+        "path": "src/window.c",
+        "name": "FreeAllWindowBuffers",
+        "sha256": "189356aa8aeab82dd762f143eb81194c68de3235f8e704a0c66312812645cb7e"
+      },
+      {
+        "path": "src/window.c",
+        "name": "GetNumActiveWindowsOnBg",
+        "sha256": "b8a100652918b513d548311bb5f22c9141283467af1edfba119698424d5501ea"
+      },
+      {
+        "path": "src/item_menu.c",
+        "name": "CB2_BagMenuFromStartMenu",
+        "sha256": "d98d049457c40d5d772137f3d8d79c88d301f7341e08412d87d853f984f53564"
+      },
+      {
+        "path": "src/item_menu.c",
+        "name": "GoToBagMenu",
+        "sha256": "c6b609bfe39a2e8c189b274aa854fcf917c26978c507fb56b4f5bde16cd324bc"
+      },
+      {
+        "path": "src/overworld.c",
+        "name": "CB2_ReturnToField",
+        "sha256": "ca0442e7c9b7f50e7284aaf50c1b59ee9b748a7b7c9d11d0a17c75e20e43b2cf"
+      }
+    ],
+    "observations": 48,
+    "scenarios": 8,
+    "scope": "Original Fame cleanup, window services and saved-callback handoff.\n\nSuccessful post-loader resources, non-link field return, synchronous DMA and\nno intervening heap reuse. Original window teardown queues pointers before\nfreeing them; the host arena retains bytes until the run ends. Sprite/allocator,\npalette and parent-loader services are facades, not an OAM/heap/ROM timing oracle.\n",
+    "facade_sha256": "09c7f0e9463bb96dd7eebe6a447b46a5c22a8938c035242d8fd88d7937d7871f",
+    "asset_sha256": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+    "rust_compared_fields": [
+      "CPU map/window allocation sizes",
+      "pending window transfer order/destination/size/FNV1a",
+      "published window bytes",
+      "CPU/built/published sprite counts",
+      "saved Bag/field callback boundaries and VBlank lifetime"
+    ],
+    "facade_only_fields": [
+      "tag allocator bookkeeping",
+      "trainer versus custom sprite free leaf",
+      "OAM matrix allocation leaf"
+    ],
+    "extra_game_cases": [
+      "HELP suspended in registered ReturnCallback",
+      "HELP suspended in Bag ReturnCallback",
+      "HELP suspended in ReturnBagLoader"
+    ]
+  },
+  "original_printer_oracle": {
+    "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "cases": 768,
+    "frames": 252480,
+    "O0_O2_identical": true,
+    "literal_functions": [
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterInitDownArrowCounters",
+        "sha256": "08495229e507c64a252dc6148ee57df8b7abb0500c927f28425703804ccc7e86"
+      },
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterDrawDownArrow",
+        "sha256": "9b135d64e129fefe0de1ff0d4f798ec4b633cad1b50ef659f6fd7abe4a89a35b"
+      },
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterClearDownArrow",
+        "sha256": "0026f25c6fbf54dce5c09fe107007214837385efcb34f43c1520bbbe3fdb9779"
+      },
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterWaitAutoMode",
+        "sha256": "c8638107b8a45cf0706fb9609e9d8e877a9920f1f53b2efe16cbd8035babe1d8"
+      },
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterWaitWithDownArrow",
+        "sha256": "b41815f2ad670715b6b2989c42026dc5dde9020cc534c647e2bba6789d4d84b0"
+      },
+      {
+        "source": "src/text.c",
+        "name": "TextPrinterWait",
+        "sha256": "8ada1cfa1d1c6868e4867413249c0ebe7afa47e85f5fd2aa534f805456c40dc7"
+      },
+      {
+        "source": "src/text.c",
+        "name": "RenderText",
+        "sha256": "01ca2bee8d4f39ad8242194fe65671c44659c3ae0063b751766f71f29c54016e"
+      },
+      {
+        "source": "src/text.c",
+        "name": "FontFunc_Normal",
+        "sha256": "f1e9b5aa7ec4d5fe77306d672615fc2c252b6f6826a4db4eb9638b8a79a9ec80"
+      },
+      {
+        "source": "src/text_printer.c",
+        "name": "AddTextPrinter",
+        "sha256": "30bce2278cca0de0940ada7c633a8388fc2f1e5a382d6f26b2470e2a78f3d51b"
+      },
+      {
+        "source": "src/text_printer.c",
+        "name": "RunTextPrinters",
+        "sha256": "12be05d605eb988e70df3ff93ea54ca60337e6f7b44f7d1a9f985a10ce916aba"
+      },
+      {
+        "source": "src/text_printer.c",
+        "name": "RenderFont",
+        "sha256": "69c90f49e8f499a6349e56106322674aff7eb3df0cc345f22958cca7e472add3"
+      },
+      {
+        "source": "src/new_menu_helpers.c",
+        "name": "AddTextPrinterParameterized2",
+        "sha256": "9588ba073c2a8dab5640236af9dc40de75af4ee4aad2ea2c34061df113220ecd"
+      }
+    ],
+    "ui_sha256": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+    "font_provenance": {
+      "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+      "source_sha256": {
+        "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+        "src/text_printer.c": "075af562bb87de25773e9dcee93d8180c84083209aede0ed6f02343f94f5823e"
+      },
+      "functions": [
+        {
+          "path": "src/text_printer.c",
+          "symbol": "GenerateFontHalfRowLookupTable",
+          "start_line": 156,
+          "end_line": 173
+        },
+        {
+          "path": "src/text_printer.c",
+          "symbol": "DecompressGlyphTile",
+          "start_line": 187,
+          "end_line": 196
+        },
+        {
+          "path": "src/text_printer.c",
+          "symbol": "GetLastTextColor",
+          "start_line": 198,
+          "end_line": 211
+        },
+        {
+          "path": "src/text.c",
+          "symbol": "DecompressGlyph_Small",
+          "start_line": 1366,
+          "end_line": 1386
+        },
+        {
+          "path": "src/text.c",
+          "symbol": "DecompressGlyph_Normal",
+          "start_line": 1430,
+          "end_line": 1486
+        },
+        {
+          "path": "src/text.c",
+          "symbol": "DecompressGlyph_Male",
+          "start_line": 1546,
+          "end_line": 1602
+        },
+        {
+          "path": "src/text.c",
+          "symbol": "DecompressGlyph_Female",
+          "start_line": 1617,
+          "end_line": 1673
+        }
+      ],
+      "glyph_records": 3400,
+      "record_layout": "font u8, japanese u8, code u16LE, width u8,height u8,bg u8,fg u8,shadow u8,128 packed4bpp output bytes",
+      "colors": {
+        "0": [
+          0,
+          1,
+          2
+        ],
+        "2": [
+          1,
+          2,
+          3
+        ],
+        "4": [
+          1,
+          8,
+          3
+        ],
+        "5": [
+          1,
+          4,
+          3
+        ]
+      },
+      "coverage": "Every font0 Latin/Japanese code0..511 and font2/4/5 Latin0..511/Japanese0..279 available in the native width tables. C glyphInfo is zero-initialized between calls, so unused right tiles in <=8px fonts have controlled zero input. Width-cropped visible pixels are separately compared.",
+      "input_sha256": {
+        "firered/assets/field_message_native/fonts/latin_male.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+        "firered/assets/field_message_native/fonts/japanese_small.fwjpnfont": "c242b3131d866c9a6b55e81f1b1a526a25f6c7428848806c64f3428c9bc93514",
+        "firered/assets/field_message_native/fonts/japanese_tall.fwjpnfont": "5cc76c4dfc194e3abff0e56d1b997b55f1c8ad344233a53a8a897384881d70ff",
+        "firered/assets/field_message_native/fonts/japanese_female.widths": "eee23eef6d80921433f81eb25931e105508d3911a3c575a02048ef4fbaece434",
+        "firered/assets/field_message_native/fonts/japanese_female.fwjpnfont": "838798419ab5380d628a9f85ad567ba8190e2d5f7d9329520d545393f46caddb",
+        "firered/assets/field_message_native/fonts/latin_female.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+        "firered/assets/field_message_native/fonts/japanese_male.widths": "74785158819c24eb09b2ff1fc35c34f34e0833a846da6e4936b5ca3f86b2a736",
+        "firered/assets/field_message_native/fonts/latin_male.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+        "firered/assets/field_message_native/fonts/latin_small.hwlatfont": "99c434006cd29126db79ca5c90e094520b8008fc5e8c334c00a864b57b804f7d",
+        "firered/assets/field_message_native/fonts/latin_female.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+        "firered/assets/field_message_native/fonts/latin_small.widths": "05747649f437c258b680814757f22a0245701772a8b6bfec6493c8427c3f2a1d",
+        "firered/assets/field_message_native/fonts/japanese_male.fwjpnfont": "974d64545e135a1ca9f5dfd0b1ff2533ce1895ecebde34ed640be4a519db7407",
+        "firered/assets/mailbox_native/latin-normal.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+        "firered/assets/mailbox_native/japanese-normal.fwjpnfont": "84dd7a77f2804d3b1483f6a9a8c1545be4c276947ffb81c5efe9f58a0a0fb3c5",
+        "firered/assets/mailbox_native/latin-normal.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+        "firered/assets/mailbox_native/japanese-normal.widths": "4f576dfcce554476f0f45c12b44b81e208be87fdc6d8f152790fef0dbcd17ef1"
+      },
+      "oracle_sha256": "e840de9df9004d609e1181281f7a489ff683ad8ca97665c3304cb05a5fa74734",
+      "output_sha256": "9bfc2280cfa933ade9d4a44c515d62dcf1df20604fdf5a33e65efa50e9227b40",
+      "scope": "Literal original LUT/DecompressGlyphTile and original font dispatch functions; host file-loading/output adapters. No Rust glyph algorithm produces expected output; no game-save, whole ROM or mGBA frame included."
+    },
+    "arrow_shades_sha256": "d3cfb7dbeeec2f01997034fa09e75178d55c7285e62e9746551466403ed7c07f",
+    "host_sha256": "4bc562bc12e10ee03cc84cb8d065910d3d6775aa2731bde34464856254e22a5e",
+    "host_input_sha256": {
+      "text.h": "ca0d1447747d042d92da4df693be353a5af5a26a6c9dcfdf1e3bbc0d01530299",
+      "global.h": "6df107966900cf5f9186c867156439179d22a87491f2b7986dcb38ef450e8de3",
+      "characters.h": "6787db76f83c4f8426c5adbfa7aa061c46585db9522f1fef00ad888616199b98",
+      "quest_log_constants.h": "90cceec5883201c3d3d2bdb420d1f7b3ebef21f4716eef0760bba507559be2dc",
+      "inputs.bin": "9312357ff612205d18ef64169150185198effc501346842dc4aea46d6fd9c40a",
+      "down-arrow.4bpp": "d1864b3b71cc0c7a9f1e5ae237065ee81d77b348e1cb68b2edfdf04b1d842743"
+    },
+    "trace_sha256": "8fbf213aa2d2e8f65cf70e2656fcaea9a9cf9b5a7b68e79f4e86d6bbaa86816e",
+    "fixture_sha256": "c6cc867358c2558706d2561415ae61d0317dc02c43243a4529e5f5c4776f58af",
+    "scope": "128 ROM-extracted Fame streams, 3 options, idle/prompt and held/fresh A. Literal registration, RenderFont/RunTextPrinters, RenderText and arrow/wait callbacks; qualified original glyph decompression. Typed 208x32 window/blit/scroll and deferred live-source DMA host leaves. Controlled RED/BLUE placeholder expansion; canAB=true, autoScroll=false, QL=0. Second input mode holds DMA and gates scene VBlank independently. No parent flag inheritance, full-screen, audio, ABI or ROM subframe proof. Unused glyph/icon/music leaves abort.",
+    "passed": true,
+    "asan_ubsan_passed": true,
+    "independent_reproduction_identical": true
+  },
+  "viewed_sha256": {
+    "live/cold-no-speedup.png": "7998255ed61323f374031c34056ec28cdfd800a8592f0d3acf38ca80e5d1f9a4",
+    "live/inherited-speedup.png": "d1dbe97d40a0bc8b8323dfe2c6a4038ed788434b2cbc7d51be5cb9bc8d6e2acc",
+    "live/bag-refusal.png": "68584d08bd19e62029405af3288bd20584a70ed42c6b757220012b23c438b73a",
+    "live/flavor-printing-restored.png": "ea0752f84f0cf4dde1adfdeed55d4bcb6183040ddc3dc376f06c8e442ee106d6",
+    "web/cold-no-speedup.png": "7e2b39c8884ff6e935b2caa199ce534f95d4ab484dc57193d9682779fc7e47b8",
+    "web/inherited-speedup.png": "2c7d39ed8e4223992ff86511ebe7f86fdb958d2e3189d5b400ca7185f62b0aee",
+    "web/bag-refusal.png": "47f3ed9adc074a176b611ed304a2f8ff46d65bda6c4fc183bb450a1aec6a599e",
+    "web/flavor-printing-restored.png": "d0b95d3637f814f77358afcdf1f82d6a134a95644260a4b3ef8f5d3cbd6b5ad8"
+  },
+  "flag_observations": {
+    "live": {
+      "cold-no-speedup": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": false
+        },
+        "sped_up": false
+      },
+      "inherited-speedup": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": true
+        },
+        "sped_up": true
+      },
+      "registered-open": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": false
+        },
+        "sped_up": null
+      }
+    },
+    "web": {
+      "cold-no-speedup": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": false
+        },
+        "sped_up": false
+      },
+      "inherited-speedup": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": true
+        },
+        "sped_up": true
+      },
+      "registered-open": {
+        "flags": {
+          "auto_scroll": false,
+          "can_ab_speed_up": false
+        },
+        "sped_up": null
+      }
+    }
+  },
+  "original_text_flags_oracle": {
+    "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "cases": 96,
+    "frames": 33937,
+    "O0_O2_identical": true,
+    "base_printer_provenance": {
+      "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+      "cases": 768,
+      "frames": 252480,
+      "O0_O2_identical": true,
+      "literal_functions": [
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterInitDownArrowCounters",
+          "sha256": "08495229e507c64a252dc6148ee57df8b7abb0500c927f28425703804ccc7e86"
+        },
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterDrawDownArrow",
+          "sha256": "9b135d64e129fefe0de1ff0d4f798ec4b633cad1b50ef659f6fd7abe4a89a35b"
+        },
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterClearDownArrow",
+          "sha256": "0026f25c6fbf54dce5c09fe107007214837385efcb34f43c1520bbbe3fdb9779"
+        },
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterWaitAutoMode",
+          "sha256": "c8638107b8a45cf0706fb9609e9d8e877a9920f1f53b2efe16cbd8035babe1d8"
+        },
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterWaitWithDownArrow",
+          "sha256": "b41815f2ad670715b6b2989c42026dc5dde9020cc534c647e2bba6789d4d84b0"
+        },
+        {
+          "source": "src/text.c",
+          "name": "TextPrinterWait",
+          "sha256": "8ada1cfa1d1c6868e4867413249c0ebe7afa47e85f5fd2aa534f805456c40dc7"
+        },
+        {
+          "source": "src/text.c",
+          "name": "RenderText",
+          "sha256": "01ca2bee8d4f39ad8242194fe65671c44659c3ae0063b751766f71f29c54016e"
+        },
+        {
+          "source": "src/text.c",
+          "name": "FontFunc_Normal",
+          "sha256": "f1e9b5aa7ec4d5fe77306d672615fc2c252b6f6826a4db4eb9638b8a79a9ec80"
+        },
+        {
+          "source": "src/text_printer.c",
+          "name": "AddTextPrinter",
+          "sha256": "30bce2278cca0de0940ada7c633a8388fc2f1e5a382d6f26b2470e2a78f3d51b"
+        },
+        {
+          "source": "src/text_printer.c",
+          "name": "RunTextPrinters",
+          "sha256": "12be05d605eb988e70df3ff93ea54ca60337e6f7b44f7d1a9f985a10ce916aba"
+        },
+        {
+          "source": "src/text_printer.c",
+          "name": "RenderFont",
+          "sha256": "69c90f49e8f499a6349e56106322674aff7eb3df0cc345f22958cca7e472add3"
+        },
+        {
+          "source": "src/new_menu_helpers.c",
+          "name": "AddTextPrinterParameterized2",
+          "sha256": "9588ba073c2a8dab5640236af9dc40de75af4ee4aad2ea2c34061df113220ecd"
+        }
+      ],
+      "ui_sha256": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+      "font_provenance": {
+        "source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+        "source_sha256": {
+          "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+          "src/text_printer.c": "075af562bb87de25773e9dcee93d8180c84083209aede0ed6f02343f94f5823e"
+        },
+        "functions": [
+          {
+            "path": "src/text_printer.c",
+            "symbol": "GenerateFontHalfRowLookupTable",
+            "start_line": 156,
+            "end_line": 173
+          },
+          {
+            "path": "src/text_printer.c",
+            "symbol": "DecompressGlyphTile",
+            "start_line": 187,
+            "end_line": 196
+          },
+          {
+            "path": "src/text_printer.c",
+            "symbol": "GetLastTextColor",
+            "start_line": 198,
+            "end_line": 211
+          },
+          {
+            "path": "src/text.c",
+            "symbol": "DecompressGlyph_Small",
+            "start_line": 1366,
+            "end_line": 1386
+          },
+          {
+            "path": "src/text.c",
+            "symbol": "DecompressGlyph_Normal",
+            "start_line": 1430,
+            "end_line": 1486
+          },
+          {
+            "path": "src/text.c",
+            "symbol": "DecompressGlyph_Male",
+            "start_line": 1546,
+            "end_line": 1602
+          },
+          {
+            "path": "src/text.c",
+            "symbol": "DecompressGlyph_Female",
+            "start_line": 1617,
+            "end_line": 1673
+          }
+        ],
+        "glyph_records": 3400,
+        "record_layout": "font u8, japanese u8, code u16LE, width u8,height u8,bg u8,fg u8,shadow u8,128 packed4bpp output bytes",
+        "colors": {
+          "0": [
+            0,
+            1,
+            2
+          ],
+          "2": [
+            1,
+            2,
+            3
+          ],
+          "4": [
+            1,
+            8,
+            3
+          ],
+          "5": [
+            1,
+            4,
+            3
+          ]
+        },
+        "coverage": "Every font0 Latin/Japanese code0..511 and font2/4/5 Latin0..511/Japanese0..279 available in the native width tables. C glyphInfo is zero-initialized between calls, so unused right tiles in <=8px fonts have controlled zero input. Width-cropped visible pixels are separately compared.",
+        "input_sha256": {
+          "firered/assets/field_message_native/fonts/latin_male.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+          "firered/assets/field_message_native/fonts/japanese_small.fwjpnfont": "c242b3131d866c9a6b55e81f1b1a526a25f6c7428848806c64f3428c9bc93514",
+          "firered/assets/field_message_native/fonts/japanese_tall.fwjpnfont": "5cc76c4dfc194e3abff0e56d1b997b55f1c8ad344233a53a8a897384881d70ff",
+          "firered/assets/field_message_native/fonts/japanese_female.widths": "eee23eef6d80921433f81eb25931e105508d3911a3c575a02048ef4fbaece434",
+          "firered/assets/field_message_native/fonts/japanese_female.fwjpnfont": "838798419ab5380d628a9f85ad567ba8190e2d5f7d9329520d545393f46caddb",
+          "firered/assets/field_message_native/fonts/latin_female.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+          "firered/assets/field_message_native/fonts/japanese_male.widths": "74785158819c24eb09b2ff1fc35c34f34e0833a846da6e4936b5ca3f86b2a736",
+          "firered/assets/field_message_native/fonts/latin_male.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+          "firered/assets/field_message_native/fonts/latin_small.hwlatfont": "99c434006cd29126db79ca5c90e094520b8008fc5e8c334c00a864b57b804f7d",
+          "firered/assets/field_message_native/fonts/latin_female.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+          "firered/assets/field_message_native/fonts/latin_small.widths": "05747649f437c258b680814757f22a0245701772a8b6bfec6493c8427c3f2a1d",
+          "firered/assets/field_message_native/fonts/japanese_male.fwjpnfont": "974d64545e135a1ca9f5dfd0b1ff2533ce1895ecebde34ed640be4a519db7407",
+          "firered/assets/mailbox_native/latin-normal.fwlatfont": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+          "firered/assets/mailbox_native/japanese-normal.fwjpnfont": "84dd7a77f2804d3b1483f6a9a8c1545be4c276947ffb81c5efe9f58a0a0fb3c5",
+          "firered/assets/mailbox_native/latin-normal.widths": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+          "firered/assets/mailbox_native/japanese-normal.widths": "4f576dfcce554476f0f45c12b44b81e208be87fdc6d8f152790fef0dbcd17ef1"
+        },
+        "oracle_sha256": "e840de9df9004d609e1181281f7a489ff683ad8ca97665c3304cb05a5fa74734",
+        "output_sha256": "9bfc2280cfa933ade9d4a44c515d62dcf1df20604fdf5a33e65efa50e9227b40",
+        "scope": "Literal original LUT/DecompressGlyphTile and original font dispatch functions; host file-loading/output adapters. No Rust glyph algorithm produces expected output; no game-save, whole ROM or mGBA frame included."
+      },
+      "arrow_shades_sha256": "d3cfb7dbeeec2f01997034fa09e75178d55c7285e62e9746551466403ed7c07f",
+      "host_sha256": "4bc562bc12e10ee03cc84cb8d065910d3d6775aa2731bde34464856254e22a5e",
+      "host_input_sha256": {
+        "text.h": "ca0d1447747d042d92da4df693be353a5af5a26a6c9dcfdf1e3bbc0d01530299",
+        "global.h": "6df107966900cf5f9186c867156439179d22a87491f2b7986dcb38ef450e8de3",
+        "characters.h": "6787db76f83c4f8426c5adbfa7aa061c46585db9522f1fef00ad888616199b98",
+        "quest_log_constants.h": "90cceec5883201c3d3d2bdb420d1f7b3ebef21f4716eef0760bba507559be2dc",
+        "inputs.bin": "9312357ff612205d18ef64169150185198effc501346842dc4aea46d6fd9c40a",
+        "down-arrow.4bpp": "d1864b3b71cc0c7a9f1e5ae237065ee81d77b348e1cb68b2edfdf04b1d842743"
+      },
+      "trace_sha256": "8fbf213aa2d2e8f65cf70e2656fcaea9a9cf9b5a7b68e79f4e86d6bbaa86816e",
+      "fixture_sha256": "c6cc867358c2558706d2561415ae61d0317dc02c43243a4529e5f5c4776f58af",
+      "scope": "128 ROM-extracted Fame streams, 3 options, idle/prompt and held/fresh A. Literal registration, RenderFont/RunTextPrinters, RenderText and arrow/wait callbacks; qualified original glyph decompression. Typed 208x32 window/blit/scroll and deferred live-source DMA host leaves. Controlled RED/BLUE placeholder expansion; canAB=true, autoScroll=false, QL=0. Second input mode holds DMA and gates scene VBlank independently. No parent flag inheritance, full-screen, audio, ABI or ROM subframe proof. Unused glyph/icon/music leaves abort."
+    },
+    "additional_literal_functions": [
+      {
+        "source": "src/field_message_box.c",
+        "name": "InitFieldMessageBox",
+        "sha256": "d2f6dfa5e06f93d93366c27271623ce055d8e252580bf497fdf7fac99308f0c8"
+      },
+      {
+        "source": "src/new_menu_helpers.c",
+        "name": "AddTextPrinterForMessage",
+        "sha256": "2600b5fa1ac42b19160c49013ee9cb2ea02f71ef5bec91350cd7a79ea326bd77"
+      }
+    ],
+    "host_sha256": "e79a2904629d9470e79b608a4e011e01fb43d801f557d523e81aac86c0f73ad1",
+    "fixture_sha256": "4aa9c9d3649e3c8651146545b4569e12104b8a4dc8f00cad5a796acd9e4e2e36",
+    "trace_sha256": "777d86a367a309f5feacd0d50554f1407b4dbcc32321806bbd258cad330d5c45",
+    "scope": "Four representative original Fame streams, three speeds, two input/DMA schedules and all four canAB/autoScroll combinations. Literal InitFieldMessageBox clears retained flags; the canAB=true branch invokes literal AddTextPrinterForMessage(TRUE) with an empty, retired field printer before the Fame registration. autoScroll is a controlled input, not a claim of all combinations being reachable through ordinary Fame controls. The qualified printer oracle window/DMA/font and fixture-name boundaries still apply.",
+    "passed": true,
+    "independent_reproduction_identical": true,
+    "asan_ubsan_passed": true
+  }
+}

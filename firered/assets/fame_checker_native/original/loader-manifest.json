@@ -1,0 +1,50 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/fame_checker.c",
+      "name": "UseFameChecker",
+      "sha256": "065d2fdeb1a73dd67cc0682a82b1f8dd2e2dd6269ebea97771ba0d0a25e54dcb"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "MainCB2_LoadFameChecker",
+      "sha256": "d9901519a568c1eeb580a7bbcc63a8dd820659cd3799c8ee7476bbff6a8ce554"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "LoadUISpriteSheetsAndPalettes",
+      "sha256": "66ff84b44fa9bb6ba101fa3e2dada01bc7e60579570fc3648201a03e6d3f3e48"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FCSetup_ClearVideoRegisters",
+      "sha256": "fa5df747ebb55ab370f972b2a61c1edbc1d2849ce9b6dc0333cf7b90e18ae83f"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FCSetup_ResetTasksAndSpriteResources",
+      "sha256": "311147b0b21e55520927fa32cf71e356a2b4df5f7fd3a556fa51434451ee2ed3"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FCSetup_TurnOnDisplay",
+      "sha256": "1c6098e7a234f0691e28cd8bb3d786c76ab6e9d6e65d9e5ac04075a0b7c21a6d"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FCSetup_ResetBGCoords",
+      "sha256": "0a9eb5b536f41cfd3a4a65f21dd1de6d568c9a360985c82e839008dff8cc2d3f"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FC_CreateScrollIndicatorArrowPair",
+      "sha256": "8a434c4c92cf3e4f7c928d251472375714a5f8b9f72c86d0d6e91bed3e5ac718"
+    }
+  ],
+  "callbacks": 84,
+  "scenarios": 8,
+  "scope": "Original Fame loader with successful allocations and delayed background DMA.\n\nVerbatim loader/setup functions drive resource allocation, palette loads, display\ngates and map publication. Services use extracted original art, zero initial CPU\npalette buffers and untinted object palettes. Window/text/sprite creation are\nresource facades: this is not a loader pixel, allocation-failure or ROM timing\noracle. Register writes use the previously tested visible-scanline queue model.\n",
+  "asset_sha256": "0614121a1159702ec34e506dd11cc7b64d0dd2dbe6c04535ea1892c4a97ac4da",
+  "facade_sha256": "6476f7545bbae21dfad7f3d63ed309d0e35ff9fdc24a4d5f5f76c703f11120e2"
+}

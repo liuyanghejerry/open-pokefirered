@@ -1,0 +1,11 @@
+{"mode":0,"entry":3,"parameter_spec":5,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":1,"entry":3,"parameter_spec":3,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":2,"entry":3,"parameter_spec":3,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":3,"entry":1,"parameter_spec":1,"mapvars":0,"quest_log_finish":0,"opponent":42,"calls":[1,2]}
+{"mode":4,"entry":2,"parameter_spec":2,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":5,"entry":5,"parameter_spec":5,"mapvars":1,"quest_log_finish":1,"opponent":1042,"calls":[1,4,2,3,5]}
+{"mode":6,"entry":2,"parameter_spec":4,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":7,"entry":4,"parameter_spec":2,"mapvars":1,"quest_log_finish":1,"opponent":1042,"calls":[1,4,2,3,5]}
+{"mode":8,"entry":2,"parameter_spec":4,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}
+{"mode":9,"entry":1,"parameter_spec":6,"mapvars":0,"quest_log_finish":0,"opponent":42,"calls":[1,2]}
+{"mode":255,"entry":3,"parameter_spec":5,"mapvars":1,"quest_log_finish":0,"opponent":42,"calls":[1,2,3]}

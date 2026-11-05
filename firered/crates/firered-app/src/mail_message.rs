@@ -12,6 +12,9 @@ pub(crate) enum Error {
     PrinterStillActive,
     WindowGeometry,
     PrinterAlreadyStarted,
+    TrailingData,
+    AdmissionBudget,
+    Source(String),
 }
 impl From<crate::mailbox_render::FontError> for Error {
     fn from(error: crate::mailbox_render::FontError) -> Self {
@@ -36,6 +39,14 @@ pub(crate) enum Sound {
     Se(u16),
     PauseMusic,
     ResumeMusic,
+}
+
+/// The inherited gTextFlags bits used by field/menu message printers. Arrow
+/// style is set separately by AddTextPrinterParameterized2 and battle helpers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TextFlags {
+    pub can_ab_speed_up: bool,
+    pub auto_scroll: bool,
 }
 
 pub(crate) struct MailMessage {
@@ -78,8 +89,89 @@ impl MailMessage {
     pub(crate) fn new(raw: Vec<u8>, font: u8, option: u8) -> Result<Self, Error> {
         Self::with_width(raw, font, option, 208, true)
     }
+    /// DisplayMessageAndContinueTask's NPC font over an initialized menu window.
+    pub(crate) fn npc_menu(raw: Vec<u8>, font: u8, option: u8) -> Result<Self, Error> {
+        // menu_helpers.c supplies DARK_GRAY/WHITE/LIGHT_GRAY explicitly;
+        // the NPC font does not inherit field-dialogue gender colors.
+        let mut p = Self::field_register(raw,font,option,2,None)?;
+        p.field_draw_window();
+        Ok(p)
+    }
     pub(crate) fn party(raw: Vec<u8>, option: u8) -> Result<Self, Error> {
         Self::with_width(raw, 2, option, 224, false)
+    }
+    /// learn_move.c PrintTextOnWindow(7): FONT_NORMAL_COPY_2, (0,2),
+    /// colors1/2/3 and spacing1/1. Only the list prompt uses speed0; other
+    /// texts retain the inherited gTextFlags and their raw paragraph/SE codes.
+    pub(crate) fn relearner(raw: Vec<u8>, option: u8, instant: bool,
+        flags: TextFlags, previous: Option<&Self>) -> Result<Self, Error> {
+        let mut p = Self::with_width(raw, 2, option, 208, false)?;
+        p.glyph_font = 3;
+        p.origin = (0, 2); p.pen = p.origin;
+        p.inherited_flags(flags, false);
+        if let Some(previous) = previous { p.reuse_window(previous)?; }
+        if instant {
+            for _ in 0..1024 {
+                if p.run(&InputState::new(), false)? { break; }
+            }
+            if p.active { return Err(Error::AdmissionBudget); }
+            p.copy();
+        }
+        Ok(p)
+    }
+    /// PrintWhiteOutRecoveryMessage: a 30x11 window, FONT_NORMAL at (2,8),
+    /// spacing 1/0, transparent/white/dark-gray, literal speed 1 (stored 0).
+    /// Disabling speed-up does not disable the source's terminal \p prompt.
+    pub(crate) fn whiteout(raw: Vec<u8>) -> Result<Self, Error> {
+        let mut p = Self::with_width(raw, 2, 2, 240, false)?;
+        p.buffer = TextWindow::new(240, 88, 0);
+        p.origin = (2, 8);
+        p.pen = p.origin;
+        p.line_height = 14;
+        p.colors = [0, 1, 2];
+        p.can_ab_speed_up = false;
+        Ok(p)
+    }
+    /// EggHatchPrintMessage: FONT_NORMAL_COPY_2, 26x4 tiles, spacing1/1,
+    /// colors0/5/6, literal speed1 or TEXT_SKIP_DRAW followed by COPYWIN_FULL.
+    pub(crate) fn hatch(raw: Vec<u8>, y: u8, instant: bool, flags: TextFlags,
+        previous: Option<&Self>) -> Result<Self, Error> {
+        let mut p = Self::with_width(raw, 2, 2, 208, false)?;
+        p.glyph_font = 3;
+        p.buffer.fill(15);
+        p.origin = (0, y);
+        p.pen = p.origin;
+        p.colors = [0, 5, 6];
+        p.inherited_flags(flags, false);
+        if let Some(previous) = previous { p.reuse_window(previous)?; }
+        if instant {
+            // AddTextPrinter's TEXT_SKIP_DRAW renders synchronously. These
+            // source strings have no user waits; only the caller publishes.
+            for _ in 0..1024 {
+                if p.run(&InputState::new(), false)? { break; }
+            }
+            if p.active { return Err(Error::AdmissionBudget); }
+            p.copy();
+        }
+        Ok(p)
+    }
+    /// PSA's AddTextPrinterParameterized5: FONT_NORMAL, (x,0), spacing0/4.
+    /// The counting printers append to the same CPU window; registration
+    /// must preserve its pixels as well as its not-yet-published copy.
+    pub(crate) fn special_anim(raw: Vec<u8>, option: u8, x: u8,
+        previous: Option<&Self>) -> Result<Self, Error> {
+        let mut p = Self::with_width(raw, 2, option, 224, false)?;
+        p.origin = (x, 0); p.pen = p.origin;
+        p.letter_spacing = 0; p.line_height = 18;
+        if let Some(previous) = previous {
+            if (previous.buffer.width(), previous.buffer.height()) != (224, 32) {
+                return Err(Error::WindowGeometry);
+            }
+            p.buffer = previous.buffer.clone();
+            p.visible = previous.visible.clone();
+            p.pending_copy = previous.pending_copy;
+        }
+        Ok(p)
     }
     /// B_WIN_MSG: the original window is 28x4 tiles at (1,15), with
     /// FONT_NORMAL at (2,2), lineSpacing2 and colors15/1/6.
@@ -93,6 +185,16 @@ impl MailMessage {
         printer.auto_scroll=(link || pokedude).then_some(if quest_log_playback {50} else {120});
         printer.quest_log_playback=quest_log_playback;
         if link {printer.speed=0;} // AddTextPrinter(speed1) subtracts one.
+        printer.copy();
+        Ok(printer)
+    }
+
+    /// B_WIN_OAK_OLD_MAN: FONT_MALE, (0,1), lineSpacing1, normal down arrow.
+    pub(crate) fn oak(raw: Vec<u8>, option: u8) -> Result<Self, Error> {
+        let mut printer = Self::with_width(raw, 2, option, 208, false)?;
+        printer.glyph_font = 4;
+        printer.letter_spacing = 0;
+        printer.buffer.fill(1);
         printer.copy();
         Ok(printer)
     }
@@ -115,6 +217,10 @@ impl MailMessage {
     pub(crate) fn field_auto_scroll(&mut self,enabled:bool,quest_log:bool) {
         self.auto_scroll=enabled.then_some(if quest_log {50}else {120});
         self.quest_log_playback=quest_log;
+    }
+    pub(crate) fn inherited_flags(&mut self, flags: TextFlags, quest_log: bool) {
+        self.can_ab_speed_up = flags.can_ab_speed_up;
+        self.field_auto_scroll(flags.auto_scroll, quest_log);
     }
     pub(crate) fn field_draw_window(&mut self) {self.buffer.fill(1);self.copy();}
     pub(crate) fn field_clear_window(&mut self) {self.buffer.fill(1);self.copy();}
@@ -297,6 +403,26 @@ impl MailMessage {
             if self.auto_scroll_delay==delay {true}
             else {self.auto_scroll_delay=self.auto_scroll_delay.wrapping_add(1);false}
         } else if fresh_ab {self.sounds.push(Sound::Se(5));true} else {false}
+    }
+
+    /// Complete resource/syntax admission on a private printer. This never
+    /// publishes a window, emits game sounds or advances a live callback.
+    /// Wait conditions are satisfied only on this disposable local probe so
+    /// every later raw glyph/control is checked before registration. The real
+    /// owner retains its unmodified original WAIT/delay/EOS execution.
+    pub(crate) fn admit_field_raw(raw:&[u8],font:u8,fg:u8)->Result<(),Error> {
+        firered_data::field_text_native::validate_expanded_source(raw).map_err(Error::Source)?;
+        let mut probe=Self::field_register(raw.to_vec(),font,2,fg,None)?;
+        probe.auto_scroll=Some(0);
+        let budget=raw.len().checked_mul(512).and_then(|v|v.checked_add(1024))
+            .ok_or(Error::AdmissionBudget)?;
+        let idle=InputState::new();
+        for _ in 0..budget {
+            if probe.run(&idle,false)? {
+                return if probe.at==raw.len(){Ok(())}else{Err(Error::TrailingData)};
+            }
+        }
+        Err(Error::AdmissionBudget)
     }
 
     /// One RunTextPrinters call. RenderFont loops only on RENDER_REPEAT;
@@ -520,6 +646,17 @@ impl MailMessage {
         // FALSE draw/reuse carries the request without adding a new copy.
         if std::mem::take(&mut self.pending_copy) {self.visible=Some(self.buffer.clone());}
     }
+    /// CPU pixels may change without a new transfer (e.g. clearing a page).
+    /// Owners with their own DMA queue must synchronize this source in main,
+    /// then enqueue only the requests added by that RunTextPrinters callback.
+    pub(crate) fn cpu_window(&self) -> &TextWindow { &self.buffer }
+    /// FreeAllWindowBuffers releases tileData, not the pixels already in
+    /// VRAM or the printer's control state. The retiring owner calls this
+    /// after its final text and transfer have completed.
+    pub(crate) fn free_window_buffer(&mut self) {
+        self.buffer = TextWindow::new(0, 0, 0);
+    }
+    pub(crate) fn copy_count(&self) -> u64 { self.copies }
     #[cfg(test)]
     pub(crate) fn battle_window_hashes(&self)->(u32,u32) {
         let hash=|window:Option<&TextWindow>| {let mut h=2166136261u32;
@@ -532,6 +669,7 @@ impl MailMessage {
         let state=match self.state {State::Glyph=>0,State::Wait=>1,State::Clear=>2,
             State::ScrollStart=>3,State::Scroll=>4,State::WaitSe=>5,State::Pause=>6};
         serde_json::json!({"state":state,"offset":self.at,"active":self.active,
+            "window_allocated":self.buffer.width()!=0,
             "waiting_new_ab":self.active && self.auto_scroll.is_none()
                 && matches!(self.state,State::Wait|State::Clear|State::ScrollStart),
             "delay_counter":self.delay,"sped_up":self.sped_up,"pen":[self.pen.0,self.pen.1],
@@ -550,7 +688,10 @@ impl MailMessage {
             "delay":self.delay,"sped_up":self.sped_up,"state":format!("{:?}",self.state),
             "pen":[self.pen.0,self.pen.1],"copies":self.copies,"visible":self.visible.is_some(),
             "raw":self.raw,"painted":self.painted,"glyph_font":self.glyph_font,
-            "arrow_delay":self.arrow_delay,"arrow_phase":self.arrow_phase,"scroll_distance":self.scroll_distance})
+            "arrow_delay":self.arrow_delay,"arrow_phase":self.arrow_phase,"scroll_distance":self.scroll_distance,
+            "auto_scroll":self.auto_scroll,"auto_scroll_delay":self.auto_scroll_delay,
+            "waiting_new_ab":self.active&&self.auto_scroll.is_none()&&matches!(self.state,State::Wait|State::Clear|State::ScrollStart),
+            "pending_copy":self.pending_copy})
     }
 }
 
@@ -573,3 +714,7 @@ mod live_window_original;
 #[cfg(test)]
 #[path = "../../../../assets/recreation-navel-rock/drafts/region-map-printer-fix-next-001/tests.rs"]
 mod keypad_icon_original;
+
+#[cfg(test)]
+#[path="mail_message_terminal_eos_tests.rs"]
+mod field_terminal_eos_original;

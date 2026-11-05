@@ -1,0 +1,15 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Replay the original AtkCanceller prefix in concealed-ghost encounters.\n\nThe full C function and constants are copied unchanged from the pinned source.\nScript-return services resume wake/thaw/confusion notices; damage, animation,\ncontroller timing and MoveEnd are outside this prefix oracle.\n",
+  "functions": {
+    "AtkCanceller_UnableToUseMove": "b8e1de04f1f2b456979e6a2a5cc768e1c7887894c910f79fba039d97976fd032",
+    "Random": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5"
+  },
+  "files": {
+    "canceller.inc": "0e05f7f99e60f3a07f20b78e7a1da37ca9d90c048b027a009c930c2cb26646fa",
+    "constants.inc": "eda119d9525758694925b6cfc74aa6041dd8e6e7aeb45bc9bb36a76a864a91c2",
+    "expected.txt": "aa620ea85ff85d7ff9ca76cbef6158721b9a525aee24c13406d88dd08609e1b2",
+    "host.c": "80c9227b6e17fcfdf38a4bc4aea8a4539c30277ca3b1d069d7f4faf4939f291b",
+    "random.inc": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87"
+  }
+}

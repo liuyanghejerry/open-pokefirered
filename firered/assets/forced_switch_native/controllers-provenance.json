@@ -1,0 +1,23 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "player": {
+      "SwitchIn_TryShinyAnimShowHealthbox": "17f307c8a85a154fb79894d541f6c9d73509439fc30a48c705b8c3ddcfaa0bc3",
+      "SwitchIn_CleanShinyAnimShowSubstitute": "f0c50be873f901cd14e38011dd731fab70da23720430dd45d89105fde966691f",
+      "SwitchIn_HandleSoundAndEnd": "97b2d01f06733c4f09f4b3f6d187294dd814c4a4834d8717acaf03a0d5155bf7"
+    },
+    "opponent": {
+      "SwitchIn_TryShinyAnim": "eb696dcdb1a7b3345a1b7366874ebe558911c9d1cd8e190a12c73f1de06a4035",
+      "SwitchIn_ShowHealthbox": "71768ede94fc82ae3f1e84c6d9ac47da4ca2fdfac675b58ce94e7ad2cbdd50ee",
+      "SwitchIn_ShowSubstitute": "fa8b9723f9231e7f22587984fc63317515a5e4fdff117130333f8687c73ec655",
+      "SwitchIn_HandleSoundAndEnd": "224681a40e8ccdc053a29279fb6a7fceab676553ff2c053993beb4f77018702d"
+    }
+  },
+  "scope": "Seven unchanged original switch-in callbacks; all four battlers and 256 flag combinations per reachable phase. Checks callback transitions and ordered service requests, including cry short-circuiting. Services are recorded, not simulated: this is not a full ball/shiny/audio/ROM trace.",
+  "files": {
+    "controllers.c": "4d64e7cb08fc76f92acfd1a1a3f1ba3d5542a7379ddb7edfbab2590e3d3fbfbc",
+    "player_switch_in.inc": "628b10446dfbab66e0cad241ae61e777cf846dfff69514faba3543a514e7f0f7",
+    "opponent_switch_in.inc": "25d69b6678d176d1504c8130eca3b0aaba616d6188ef8cada066224d4ff16d67",
+    "controllers.csv": "8f8c4866284240caef11dd39cd7d403a2cf30c8e03faf6bbfea9f7eb5b4d1f89"
+  }
+}

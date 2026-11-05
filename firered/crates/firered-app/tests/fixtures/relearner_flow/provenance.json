@@ -1,0 +1,6 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "function": "src/learn_move.c::MoveRelearnerStateMachine",
+  "sha256": "092d9080d93fec87b5ae27a597619aa7b753505410a22e9b9528b3d4e853d34d",
+  "scope": "Unchanged MoveRelearnerStateMachine C with declared host service stubs.\n\nExercises state/print/fanfare/fade/result/overwrite gates. List input has a\nseparate original-C oracle. Printer, palette, Summary and GiveMoveToMon are\ncontrolled services here; this is not a full ROM rendering/timing trace.\n"
+}

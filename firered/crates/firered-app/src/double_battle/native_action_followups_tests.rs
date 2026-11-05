@@ -736,7 +736,7 @@ fn metronome_called_roar_does_not_restore_the_departed_targets_history_into_its_
     let chart = TypeChart::load();
     let mut b = board(&dex, &chart, &["METRONOME", "SPLASH", "ROAR"]);
     b.player[0].mon.moves[0].1 = 10;
-    b.enemy_bench.push(actor(&dex, "ABRA", &["SPLASH"], 20));
+    b.admit_test_enemy(actor(&dex, "ABRA", &["SPLASH"], 20));
     // Establish incumbent history by a genuine preceding complete turn.
     pick(&mut b, &dex, &chart, 0, 1, None);
     finish_selection(&mut b, &dex, &chart);
@@ -755,6 +755,16 @@ fn metronome_called_roar_does_not_restore_the_departed_targets_history_into_its_
     select_metronome(&mut b, &dex, &chart);
     // Original chooser58925 calls Roar46, target40067 selects native foe3.
     resume_to_metronome(&mut b, &dex, &chart, 1428);
+    assert_eq!(b.enemy[1].mon.species, "RATTATA", "a called move also waits for its animation");
+    assert!(b.live_strike.as_ref().is_some_and(|page|page.roar.is_some()));
+    // The caller is suspended until the actual Roar owner returns. Keep
+    // driving ordinary controller input; do not install a replacement or
+    // rewrite either history array to bypass that boundary.
+    for _ in 0..8_000 {
+        if b.enemy[1].mon.species == "ABRA" { break; }
+        key(&mut b, &dex, &chart, GbButton::A);
+    }
+    assert!(b.live_strike.is_none(), "the called animation returned to MoveEnd");
     assert_eq!(
         b.enemy[1].mon.species, "ABRA",
         "the real called Roar switched its target"

@@ -1,0 +1,27 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Replay unchanged non-link startup, sprite loading and initial data directors.\n\nServices supply DMA readiness, sprite allocation and controller responses; the\noriginal callbacks decide when each service runs. This is not a ROM CPU model.\n",
+  "functions": {
+    "startup": {
+      "CB2_HandleStartBattle": "a32fc282f20d8b161a4e685ef7637c979a9f7ebe5924ba04f945b837c033e01b"
+    },
+    "graphics": {
+      "BattleLoadAllHealthBoxesGfx": "5a9dcb597149cac298328ed18f18d5b42725f7147fc36910665cb04e14360683",
+      "BattleInitAllSprites": "5228832b6b90822285309b7ffb580ef24089f072b5d9147793047277b3d3d66b"
+    },
+    "data": {
+      "BeginBattleIntro": "19ddf00924f20cbe62799462ce7e3971f9e51669f8166f1e2a808c6604f92d72",
+      "BattleIntroGetMonsData": "5c5efda9a89d784c0869aa95670e6dc74a5d73311ebc1063287caba9583ce328",
+      "BattleMainCB1": "183b67f77db3432e6f220a71552a74ec3a891938eda132df04b8a177792a6a50"
+    }
+  },
+  "tables_sha256": "4c57df62febbfcf08054acb67d5300f026def0c3e2f09d22f42aba1ff61de4f7",
+  "files": {
+    "data.inc": "2fd7fb9cec627c3c4213c87a3b3b5d8c1d691421bc78aee223b942ae4e73b091",
+    "expected.csv": "433cb1ac363aa6ca27860eafd55135670994fa3c08efead2097ccb29e1074ebd",
+    "graphics.inc": "4515fbc8ffab8bb731649e95513bebd7b020ec36deed2ff9db44a8b29a572467",
+    "runner.c": "bfad2ea6bb04e7a3c5f2d3717658bcb40de8eda772913154aec512116e251b3d",
+    "startup.inc": "a0aae3f63b1cba4dc1b1afada58efeae71a94144f5871e1ae161936874f8985b",
+    "tables.inc": "4c57df62febbfcf08054acb67d5300f026def0c3e2f09d22f42aba1ff61de4f7"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "interface": {
+      "CreatePartyStatusSummarySprites": "76c4df269c5e84d3d7636b44b6ca6c21668d5b4aa6765bb9a628e09ea6fe23e8",
+      "Task_HidePartyStatusSummary": "14fd83b94dcbaae0b0056afb3038af35004426fe8406caa75d3c40f114500dc5",
+      "Task_HidePartyStatusSummary_BattleStart_1": "d504b36f0269c537f30d4f2c104d4f8f86ce31f652eda03ec74924647d47f081",
+      "Task_HidePartyStatusSummary_BattleStart_2": "a89c38020c9da589f68a7dae0297d488801333551472e4a7338a1a0c8934df8f",
+      "Task_HidePartyStatusSummary_DuringBattle": "4e455e9883aac5428ea37a25dcabcd85520e96441d53074b3550e9d03abd8094",
+      "SpriteCB_PartySummaryBar": "3b1897429e432c9469b6538fde6f6348c55bc83cb68e7ebcf21fb4d806f284a9",
+      "SpriteCB_PartySummaryBar_Exit": "e820a23c3db0923321d672d535a831f137a0d8a7b454d73c947caa63d4b76a3f",
+      "SpriteCB_PartySummaryBall_OnBattleStart": "ae8ae9f11f6ce35499869c98393e290e14b1c52b447de0c2f10e0e2536748b83",
+      "SpriteCB_PartySummaryBall_Exit": "0d5b264125a77031af126877dd243d81a898eb62dd4962196e785748534961e6",
+      "SpriteCB_PartySummaryBall_OnSwitchout": "95670dd2db27b67cab5d898ad12fbbadf82871707767948be36e7da35d775541"
+    },
+    "player": {
+      "PlayerHandleDrawPartyStatusSummary": "beebde779445fa465904fd17d12cc5132113a6982e0706aa78236287ce6b1115",
+      "EndDrawPartyStatusSummary": "780fac80cbae12aeff6024224ebcf7667f010bb3520c3763256e1140498647a9",
+      "PlayerHandleHidePartyStatusSummary": "96104de5c72bd24a2260d90020d67524a82a8a86c47295516c7f736dcc9fd3ca"
+    },
+    "opponent": {
+      "OpponentHandleDrawPartyStatusSummary": "7afc352e07befdddd8df64fbdff42953fffeaa80c21121eee7094fa3eaadb390",
+      "EndDrawPartyStatusSummary": "68489f054213cfb2eceed82b84f001abda17c4be6bacef6d52432b47e9e63af7",
+      "OpponentHandleHidePartyStatusSummary": "78caa9252c0e0b1bd073da826bb8fb332807a3971311c34d55fa91d34fa01e79"
+    }
+  },
+  "scope": "Check unchanged party-summary C callbacks, controllers and resource writes.\n\nThe service harness supplies sprite/task allocation and records register writes;\nit does not emulate OAM scanout, audio playback or full battle scripts. Game\ntests exercise the actual replacement command path and native raster separately.\n",
+  "files": {
+    "expected.csv": "dad341d9becf92b481164455a9090a1a0044d11521cb4073d80f8273b7699867",
+    "interface.inc": "2ff5f6b7ba91637e7eed993149fd1aad65a3d86ddab6986bf19d5b5f47b843d3",
+    "opponent.inc": "b943838af0eb7303bd9e020a025fe8c003909aaa363735de76eea2b70f2fb1eb",
+    "player.inc": "4bd8b4d72a5869ccf32e63b899c6d7bf4356c5ba9bfe2bbf83c69ca42551d691",
+    "runner.c": "53d91675e299a8bc985e3d1176d97e6c423eb3325b18d85aeaf51dd16682ea6b"
+  }
+}

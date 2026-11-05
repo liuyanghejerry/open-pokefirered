@@ -1,0 +1,23 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source": "src/party_menu.c",
+  "source_sha256": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+  "functions": {
+    "Task_HandleChooseMonInput": "f189c0954001cedaa794db6de9cbd157a92de9e06b6be4eb7da7c395ce88a0f2",
+    "GetCurrentPartySlotPtr": "c100e8a502a68415fca095ec51bebf745b926a014c3a462d6553be60cb46101a",
+    "PartyMenuButtonHandler": "122d656b6727b22a0e65d32b8c1d89f2e09d93d4c53a2679815d28db354fcb8e",
+    "UpdateCurrentPartySelection": "9bcedfc0baad3ec02a710e7cf33981a3b18e8abf52ba0c4854ca9df76df758d9",
+    "UpdatePartySelectionSingleLayout": "cf6560c47e3ef0a6f404d7e380da3a2876be13031128e5bd2299a23890fcd5b5",
+    "MoveCursorToConfirm": "e532b78b68ec2c78ef73c1276532e04ecfee160b16d8f7ac7421096917225856"
+  },
+  "constants_sha256": {
+    "party_menu.h": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+    "songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4"
+  },
+  "callbacks": 383040,
+  "raw_bytes": 6511688,
+  "compressed_bytes": 858870,
+  "raw_sha256": "8dc439a37186db3d3aaeac5d6727489496837258642f682b2d5fa87dd161e397",
+  "compressed_sha256": "a55c7915655cb35750fe3b56a13f7df64f07431a20f53d7441eca5754cb5b24c",
+  "scope": "Original ready input task, button handler, Single cursor, START and fade/link gates. Selection/validation/cancel dispatched at task boundary; no downstream action, printer, Summary, rendering or field-return claim."
+}

@@ -32,6 +32,53 @@ TABLE_ROW = re.compile(r"\[(MULTICHOICE_\w+)\]\s*=\s*MULTICHOICE\((sMultichoiceL
 C_TEXT = re.compile(r'const\s+u8\s+(\w+)\[\]\s*=\s*_\("((?:[^"\\]|\\.)*)"\);')
 
 
+def firered_rev0_source(source: str) -> str:
+    """Select BPRE rev0 C branches before extracting list rows.
+
+    Unknown conditions are an extraction error: concatenating version or
+    revision alternatives changes menu answers, not just their labels.
+    """
+    def condition(kind, argument, number):
+        if kind in ("ifdef", "ifndef") and argument in ("FIRERED", "LEAFGREEN"):
+            take = argument == "FIRERED"
+            return take if kind == "ifdef" else not take
+        match = re.fullmatch(r"defined\s*\(\s*(FIRERED|LEAFGREEN)\s*\)", argument)
+        if match:
+            return match.group(1) == "FIRERED"
+        if re.fullmatch(r"REVISION\s*>=\s*0xA", argument):
+            return False  # BPRE U revision 0, not the Sloop re-release.
+        raise ValueError(f"Unsupported menu condition at line {number}: {argument}")
+
+    output, stack, active = [], [], True
+    for number, line in enumerate(source.splitlines(), 1):
+        directive = re.fullmatch(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)", line)
+        if directive is None:
+            if active:
+                output.append(line)
+            continue
+        kind, argument = directive.group(1), directive.group(2).strip()
+        if kind in ("if", "ifdef", "ifndef"):
+            take = condition(kind, argument, number)
+            stack.append((active, take, False))
+            active = active and take
+        elif kind == "elif" and stack and not stack[-1][2]:
+            parent, taken, _ = stack[-1]
+            take = condition(kind, argument, number)
+            active = parent and not taken and take
+            stack[-1] = (parent, taken or take, False)
+        elif kind == "else" and not argument and stack and not stack[-1][2]:
+            parent, taken, _ = stack[-1]
+            active = parent and not taken
+            stack[-1] = (parent, True, True)
+        elif kind == "endif" and not argument and stack:
+            active = stack.pop()[0]
+        else:
+            raise ValueError(f"Invalid menu directive at line {number}: {line}")
+    if stack:
+        raise ValueError("Unclosed menu version/revision condition")
+    return "\n".join(output)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
@@ -42,7 +89,7 @@ def main():
         if m:
             ids[m.group(1)] = int(m.group(2))
 
-    src = (decomp / "src" / "script_menu.c").read_text()
+    src = firered_rev0_source((decomp / "src" / "script_menu.c").read_text())
     lists = {
         name: LIST_ROW.findall(body) for name, body in LIST_DEF.findall(src)
     }

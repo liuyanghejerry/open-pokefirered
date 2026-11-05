@@ -30,6 +30,8 @@ const EGG_ICON_BIN: &[u8] = include_bytes!("../../../assets/egg_icon.bin");
 /// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
 /// index matches crate::unown::letter_glyph (a=0 .. z=25, 26=`!`, 27=`?`).
 const UNOWN_ICONS_BIN: &[u8] = include_bytes!("../../../assets/unown_icons.bin");
+const UNOWN_ICONS_FRAME1: &[u8] = include_bytes!("../../../assets/unown_icons_frame1.bin");
+const DEOXYS_ICON_ATTACK: &[u8] = include_bytes!("../../../assets/deoxys_icon_attack.bin");
 /// Unown battle front sprites (graphics/pokemon/unown/<letter>/front.png,
 /// 64×64 RGBA × 28 letters).
 const UNOWN_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/unown_fronts.bin");
@@ -162,19 +164,25 @@ impl IconDb {
 
         /// RGBA pixels for the Unown letter form (a=0 .. ?=27).
     pub fn unown_icon(letter: u8) -> Option<&'static [u8]> {
+        Self::unown_icon_frame(letter, 0)
+    }
+
+    pub fn unown_icon_frame(letter: u8, frame: usize) -> Option<&'static [u8]> {
         let off = letter as usize * ICON_BYTES;
-        UNOWN_ICONS_BIN.get(off..off + ICON_BYTES)
+        let sheet = if frame == 0 { UNOWN_ICONS_BIN } else { UNOWN_ICONS_FRAME1 };
+        sheet.get(off..off + ICON_BYTES)
     }
 
     /// 64×64 battle front sprite RGBA pixels for a species (M339:
     /// graphics/pokemon/<species>/front.png top frame). UNOWN letter
-    /// forms live in unown_front(); castform has no front sheet.
+    /// forms live in unown_front(); Castform defaults to its normal form.
     pub fn front(&self, species: &str) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("battle_front",species,0) {return Some(image)}
         if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.front_sprite.as_deref()) {
             if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
         }
         let species=self.graphics_source(species);
+        if species == "CASTFORM" { return Some(crate::castform::pixels(crate::castform::Form::Normal, false, false)); }
         if species == "UNOWN" {
             return None;
         }
@@ -197,6 +205,7 @@ impl IconDb {
             if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
         }
         let species=self.graphics_source(species);
+        if species == "CASTFORM" { return Some(crate::castform::pixels(crate::castform::Form::Normal, true, false)); }
         if species == "UNOWN" {
             return None;
         }
@@ -260,16 +269,36 @@ impl IconDb {
 
     /// Form-aware menu icon (M348) — the icon counterpart of front_for.
     pub fn icon_for(&self, species: &str, personality: u32) -> Option<&[u8]> {
-        if let Some(image)=self.bound_image("species_icon",species,0){return Some(image)}
-        let species=self.graphics_source(species);
-        if species == "UNOWN" {
-            if let Some(key)=Pokedex::shared().species(species).and_then(|s|s.icon_sprite.as_deref()) {
-                if let Some(pixels)=crate::studio_species_art::frame(key,32,0){return Some(pixels);}
-            }
-            Self::unown_icon(crate::unown::unown_letter(personality))
-        } else {
-            self.icon(species)
+        self.icon_frame_for(species, personality, 0, true)
+    }
+
+    /// GetMonIconPtr's personality/FireRed form selection, retaining the
+    /// frame requested by UpdateMonIconFrame. Trainer/Wonder Cards pass false
+    /// for the original extra/handleDeoxys flag; player party/PC pass true.
+    /// Authored images take priority.
+    pub fn icon_frame_for(&self, species: &str, personality: u32, frame: usize, handle_deoxys: bool) -> Option<&[u8]> {
+        let frame = frame.min(1);
+        if let Some(image) = self.icon_override_frame(species, frame) { return Some(image); }
+        let source = self.graphics_source(species);
+        match source {
+            "UNOWN" => Self::unown_icon_frame(crate::unown::unown_letter(personality), frame),
+            "DEOXYS" if handle_deoxys => DEOXYS_ICON_ATTACK.get(frame * ICON_BYTES..(frame + 1) * ICON_BYTES),
+            _ => self.icon_frame(species, frame),
         }
+    }
+
+    /// The native OBJ loader packs authored images into its own palette;
+    /// untouched icons retain their source indices and shared palette bank.
+    pub fn icon_override_frame(&self, species: &str, frame: usize) -> Option<&[u8]> {
+        let frame = frame.min(1);
+        if let Some(image) = self.bound_image("species_icon", species, frame) { return Some(image); }
+        let source = self.graphics_source(species);
+        if let Some(key) = Pokedex::shared().species(species)
+            .or_else(|| Pokedex::shared().species(source)).and_then(|s| s.icon_sprite.as_deref())
+        {
+            if let Some(pixels) = crate::studio_species_art::frame(key, 32, frame) { return Some(pixels); }
+        }
+        None
     }
 
 
@@ -419,6 +448,21 @@ mod tests {
             assert!(opaque > 32, "letter {letter} icon has {opaque} px");
         }
         assert!(IconDb::unown_icon(28).is_none(), "only 28 forms");
+        for letter in 0..28u8 {
+            let personality = u32::from(letter & 3) | (u32::from(letter & 12) << 6)
+                | (u32::from(letter & 48) << 12);
+            for frame in 0..2 {
+                let art = IconDb::unown_icon_frame(letter,frame).unwrap();
+                assert_eq!(art.len(),ICON_BYTES);
+                assert_eq!(IconDb::shared().icon_frame_for("UNOWN",personality,frame,true),Some(art));
+            }
+        }
+        assert!(IconDb::unown_icon_frame(28,1).is_none());
+        assert_ne!(IconDb::shared().icon_for("DEOXYS",0),IconDb::shared().icon("DEOXYS"));
+        for frame in 0..2 {
+            assert_eq!(IconDb::shared().icon_frame_for("DEOXYS",0,frame,false),
+                IconDb::shared().icon_frame("DEOXYS",frame));
+        }
         // Front sprites: every letter form carries opaque pixels.
         for letter in 0..28u8 {
             let front = IconDb::unown_front(letter).expect("front sprite");
@@ -451,6 +495,7 @@ mod owned_preview_tests {
         let a=IconDb::with_preview(&dex,sources.clone(),sprites);let b=IconDb::with_preview(&dex,sources,make("#992244"));
         assert_eq!(&a.front_for("STUDIO_ALIAS",12).unwrap()[..8],&[0,0,0,0,17,34,51,255]);assert_eq!(&b.front_for("STUDIO_ALIAS",12).unwrap()[4..8],&[153,34,68,255]);
         assert_eq!(&a.back_for("STUDIO_ALIAS",12).unwrap()[..4],&[171,205,239,255]);assert_eq!(&a.icon_for("STUDIO_ALIAS",12).unwrap()[..4],&[17,34,51,255]);assert_eq!(&a.icon_frame("STUDIO_ALIAS",1).unwrap()[..4],&[171,205,239,255]);
+        assert_eq!(&a.icon_frame_for("STUDIO_ALIAS",12,1,true).unwrap()[..4],&[171,205,239,255]);
         assert_eq!(a.front_for("STUDIO_TEMPLATE",42).unwrap(),native);assert_eq!(a.front_for("STUDIO_FORM",1).as_deref(),IconDb::unown_front(1));assert_eq!(a.back_for("STUDIO_FORM",1),IconDb::unown_back(1));assert_eq!(a.icon_for("STUDIO_FORM",1),IconDb::unown_icon(1));
         assert!(IconDb::shared().front_for("STUDIO_ALIAS",0).is_none());assert_eq!(IconDb::shared().front("PIDGEY").unwrap(),native);drop(a);assert!(weak.upgrade().is_none());
     }

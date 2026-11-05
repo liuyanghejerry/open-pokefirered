@@ -1,0 +1,20 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original Cmd_moveend command-level switch-tail fixtures.\n\nThe unchanged command runs with Current=NONE, no pending damage/Synchronize,\nno changed items and no active item/ability child. Hooks are explicit no-op\nstubs, so rows prove history gates and visibility requests, not those hooks'\nrules, controller timing, complete scripts, audio or ROM equivalence. Actual\nGame tests cover immune/berry children and EXP-before-replacement ordering.\nThe separate item oracle runs the unchanged King's Rock/Shell Bell case\nand Random with Current=NONE. It proves bank gates, RNG and child dispatch,\nnot the dispatched child's animation or controller timing.\nThe restoration oracle executes the unchanged MOVE_END item scan in two\nbanks, including fainted holders, combined status and non-restoration items.\n",
+  "command_sha256": "ab67fd155a81d91ae4e4f09a7ca232224870e6ecb6473e9c853d28cb0dfd5730",
+  "files": {
+    "command.inc": "ee2fb109cb9e9bf7e7e569a7591be3029a1ac5e84a6f65138e197b1d17bc299a",
+    "constants.h": "d2724c8173baf31af821cbd6aaabefb6a8e15a8aaed2640a2a32766427357bbc",
+    "item.inc": "6f699ff0a170d27c6ac141930097c55c86728c5fa52cadd30748255a6337850a",
+    "item_oracle.c": "23e3af58f0835de2231c2280ee79885763ce77f3ec3f5fed2ed7f618584eb6f6",
+    "items.csv": "e87afb347dbf767e4e0dd1bf8e40f9f3311a0639e6bc670b05a172de0d9a7a4c",
+    "moves.inc": "efb1e29598841d46475a82d828bc669a2e07517eccb63eac658b49d06893333c",
+    "oracle.c": "892baf983f8f426f90e995bb0915dca35745aec90c8c804000418fff8421f4cb",
+    "random.inc": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+    "restore.inc": "33ec1ba872d46501afef4c21fae64d9d58e954c5f1e92017eb321ead3c064a97",
+    "restore_oracle.c": "b1276d24fdbd323b50634e253ba304ad6a7bd0c606641d5204e05c474ca5f3dd",
+    "restores.csv": "460ba1576bf7fa8094cad53ce24225ab027880c2f0a70a7544dae7916058cccc",
+    "scripts.s": "18e0f406a866f40ae75d990f5492871a5a753554fe51af0b6bebca247a3731b7",
+    "trace.csv": "de9d1f395f831406b332fd699aaa287bb2538e73eef860d41f149c9842f953e5"
+  }
+}

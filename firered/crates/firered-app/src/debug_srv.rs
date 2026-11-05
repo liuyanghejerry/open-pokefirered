@@ -472,8 +472,8 @@ impl FireRedGame {
                 self.debug_step(count);
                 DebugResponse::ok()
             }
-            DebugCommand::Core(CoreDebugCommand::Save) => match &self.debug_save_path {
-                Some(path) => match self.save_to_file(path) {
+            DebugCommand::Core(CoreDebugCommand::Save) => match self.debug_save_path.clone() {
+                Some(path) => match self.save_to_file(&path) {
                     Ok(()) => DebugResponse::ok_with_data(json!({ "saved": path })),
                     Err(e) => DebugResponse::err(format!("save failed: {e}")),
                 },

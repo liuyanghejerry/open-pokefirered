@@ -237,6 +237,7 @@ enum Controller {
     Icon,
     Animation,
     General,
+    SharedGeneral,
 }
 #[derive(Debug)]
 struct Script {
@@ -640,6 +641,7 @@ impl Battle {
                 // SafariHandleStatusIconUpdate writes HEALTHBOX_SAFARI_BALLS_TEXT
                 // and ACKs; it does not run ordinary status-icon animation.
                 p.shown_balls = self.bag.count("SAFARI_BALL") as u32;
+                self.publish_native_safari_count(p.shown_balls as u8);
                 self.safari_script_ack(s);
             }
             Controller::Animation => {
@@ -662,6 +664,10 @@ impl Battle {
                     Action::Watch => "General_SafariReaction",
                     _ => unreachable!(),
                 };
+                if self.queue_native_safari_general(label,s.reaction) {
+                    s.controller=Controller::SharedGeneral;
+                    return;
+                }
                 let mut anim = crate::move_anim::MoveAnim::from_label(
                     firered_data::move_anims::MoveAnimsDb::shared(),
                     label,
@@ -670,7 +676,7 @@ impl Battle {
                     0,
                 )
                 .expect("original Safari general animation");
-                anim.preview_icons = self.studio_icons.clone();
+                anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
                 anim.bind_safari(s.reaction);
                 self.move_anim = Some(anim);
@@ -681,6 +687,9 @@ impl Battle {
                 if !s.movie {
                     self.safari_script_ack(s);
                 }
+            }
+            Controller::SharedGeneral=>{
+                if self.native_safari_general_done(){self.safari_script_ack(s);}
             }
             Controller::Idle => {}
         }
@@ -791,6 +800,19 @@ impl Battle {
                 };
             }
             Mode::Order => {
+                self.turn_actions.select(std::array::from_fn::<_, 2, _>(|id| {
+                    use turn_actions::Action as NativeAction;
+                    (id, match p.selection.chosen[id] {
+                        Action::UseMove => NativeAction::Move,
+                        Action::Flee => NativeAction::Run,
+                        Action::Watch => NativeAction::Watch,
+                        Action::Ball => NativeAction::Ball,
+                        Action::Bait => NativeAction::Bait,
+                        Action::Rock => NativeAction::Rock,
+                        Action::Run => NativeAction::SafariRun,
+                        Action::None => unreachable!("both Safari controllers selected actions"),
+                    })
+                }));
                 p.mode = Mode::CheckFocusPunch;
                 self.phase = BattlePhase::Resolving { t: 0 };
             }
@@ -845,7 +867,7 @@ impl Battle {
                         s.exec,
                         [
                             if s.actor == 0 && s.exec != 0 {
-                                if s.movie {
+                                if s.movie || s.controller==Controller::SharedGeneral {
                                     SharedController::MoveAnimation
                                 } else {
                                     SharedController::WaitTextPrinter
@@ -854,7 +876,7 @@ impl Battle {
                                 SharedController::RunCommand
                             },
                             if s.actor == 1 && s.exec != 0 {
-                                if s.movie {
+                                if s.movie || s.controller==Controller::SharedGeneral {
                                     SharedController::MoveAnimation
                                 } else {
                                     SharedController::WaitTextPrinter
@@ -870,20 +892,8 @@ impl Battle {
             Mode::Outcome => {
                 // One actual outer-runner AF per callback. Even the unused
                 // scheduled enemy slot retains the preceding actual actor.
-                if !self.single_action_active() {
-                    self.begin_single_action(p.cursor, action_finished::Kind::ForcedFinished);
-                }
-                if self
-                    .single_action_owner
-                    .pending()
-                    .is_some_and(|t| t.terminal.is_none())
-                {
-                    self.single_action_owner
-                        .script_end(action_finished::Terminal::Outcome);
-                }
-                if self.poll_single_action_finished() {
-                    p.cursor += 1;
-                }
+                self.finish_single_outcome_action(p.cursor);
+                p.cursor += 1;
                 p.mode = if p.cursor == 2 {
                     Mode::End
                 } else {
@@ -975,17 +985,22 @@ impl Battle {
         });
         true
     }
-    pub(super) fn safari_caught_terminal(&mut self) {
-        let p = self
-            .safari_selection
-            .as_mut()
-            .expect("Safari caught belongs to an actual selected action");
+    pub(super) fn safari_caught_outcome(&mut self) {
+        let Some(p) = self.safari_selection.as_mut() else { return; };
         assert_eq!(
             self.pending_ball_safari_generation.take(),
             Some(p.generation)
         );
         p.outcome = Some(BattleOutcome::Caught);
-        p.mode = Mode::Outcome;
+        // The shared capture ending owns both ActionFinished callbacks and
+        // HandleEndTurn_FinishBattle; Safari's watch/flee choice never runs.
+    }
+    pub(super) fn safari_caught_action_finished(&mut self, slot: usize) {
+        if let Some(p) = &mut self.safari_selection {
+            assert_eq!(p.outcome, Some(BattleOutcome::Caught));
+            assert_eq!(p.cursor, slot);
+            p.cursor += 1;
+        }
     }
     pub(super) fn safari_shown_balls(&self) -> u32 {
         self.safari_selection

@@ -1,0 +1,12 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "rows": 6,
+  "O0_exit": 0,
+  "O2_exit": 0,
+  "source_sha256": {
+    "original-setup.c": "c7ba973dbdaaf541452e2121e324736e24fd34b1bfea310ccf15dd997f3fdc00",
+    "original-waitmovement.c": "c09bd31b123fe071418875fab303bd8d849350ce711fd2358591204a4c36c4ed",
+    "original-run.c": "62ef41d3fa1f806d07cbf28398b77de4a0af2422ae14a5e1ac92ea50f8fd40e6"
+  },
+  "scope": "Complete original SetupNativeScript, waitmovement predicate/command and RunScriptCommand. Operand reads, VarGet, location and movement-complete query are explicit host leaves; no object task or graphics emulation."
+}

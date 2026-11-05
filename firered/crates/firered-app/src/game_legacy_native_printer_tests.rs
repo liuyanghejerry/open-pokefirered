@@ -1,0 +1,1032 @@
+//! Actual shared FieldMessageBox/Task80 with two outer ScriptEngines.
+//! Declared initial scripts/messages are command-domain fixtures. All printing,
+//! callbacks, physical edges, waits, CPU/VBlank publication and continuations
+//! below execute production services; no live printer/ScriptWait is rewritten.
+use super::*;
+use crate::field_tasks::Function;
+use firered_data::{
+    field_text_native as text,
+    object_scripts::{Script, Stmt},
+};
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+};
+
+const ENTRY: &str = "FieldPrinterFixture";
+fn game() -> FireRedGame {
+    let mut g = FireRedGame::new("FuchsiaCity_SafariZone_Entrance").unwrap();
+    g.teleport(4, 6);
+    g.text_speed = 2;
+    for f in ["oak_intro_seen", "pika_intro_seen", "starter_chosen"] {
+        g.story_flags.push(f.into());
+    }
+    g.set_flag("FLAG_SYS_POKEMON_GET");
+    g.party = vec![Mon::new(&g.pokedex, "CHARIZARD", 40, &["TACKLE"])];
+    let _ = read_keys(&InputState::new()); // declared initial hardware state
+    g
+}
+fn fixture() -> &'static Script {
+    static SCRIPT: OnceLock<Script> = OnceLock::new();
+    SCRIPT.get_or_init(|| Script {
+        runnable: true,
+        stmts: HashMap::from([
+            ("Observe", vec![
+                Stmt {cmd:"message",args:vec!["gStringVar4"]},
+                Stmt {cmd:"waitmessage",args:vec![]},
+                Stmt {cmd:"waitbuttonpress",args:vec![]},
+                Stmt {cmd:"delay",args:vec!["5"]},
+                Stmt {cmd:"releaseall",args:vec![]},
+                Stmt {cmd:"end",args:vec![]},
+            ]),
+            (
+                "Printer",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "waitmessage",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "Cancel",
+                vec![
+                    Stmt {
+                        cmd: "special",
+                        args: vec!["SetWalkingIntoSignVars"],
+                    },
+                    Stmt {
+                        cmd: "msgbox",
+                        args: vec!["gStringVar4", "MSGBOX_SIGN"],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "Release",
+                vec![
+                    Stmt {
+                        cmd: "release",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "2"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "BusySpecial",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gDaycareText_GetAlong"],
+                    },
+                    Stmt {
+                        cmd: "special",
+                        args: vec!["ShowFieldMessageStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "waitmessage",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "BattleReturn",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "waitmessage",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "waitbuttonpress",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "setwildbattle",
+                        args: vec!["SPECIES_RATTATA", "2", "ITEM_NONE"],
+                    },
+                    Stmt {
+                        cmd: "dowildbattle",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "EarlyRivalReturn",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "waitmessage",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "waitbuttonpress",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "trainerbattle_earlyrival",
+                        args: vec![
+                            "TRAINER_RIVAL_OAKS_LAB_SQUIRTLE",
+                            "RIVAL_BATTLE_TUTORIAL",
+                            "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+                            "Text_RivalVictory",
+                        ],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "DoubleEntry",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "trainerbattle_no_intro",
+                        args: vec!["TRAINER_YOUNG_COUPLE_GIA_JES", "gDaycareText_GetAlong"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+            (
+                "YesNo",
+                vec![
+                    Stmt {
+                        cmd: "message",
+                        args: vec!["gStringVar4"],
+                    },
+                    Stmt {
+                        cmd: "waitmessage",
+                        args: vec![],
+                    },
+                    Stmt {
+                        cmd: "yesnobox",
+                        args: vec!["20", "8"],
+                    },
+                    Stmt {
+                        cmd: "setvar",
+                        args: vec!["VAR_TEMP_4", "1"],
+                    },
+                    Stmt {
+                        cmd: "end",
+                        args: vec![],
+                    },
+                ],
+            ),
+        ]),
+    })
+}
+fn declare(g: &mut FireRedGame, engine: ScriptEngine, entry: &str, source: &str, playback: bool) {
+    if playback {
+        let mut q = crate::quest_log_playback::QuestLogPlayback::new([1, 0, 0, 0]).unwrap();
+        let _ = q.take_effects();
+        q.install_scene_commands(&[firered_data::quest_log::Command::Action {
+            header: 39,
+            duration: 0,
+            data: [0; 4],
+        }])
+        .unwrap();
+        q.scene_started();
+        g.quest_log_playback = Some(q);
+    }
+    g.string_var4 = source.into();
+    let script = fixture();
+    let branches = script
+        .stmts
+        .iter()
+        .map(|(label, rows)| {
+            (
+                (*label).to_owned(),
+                rows.iter()
+                    .map(|row| {
+                        (
+                            row.cmd.into(),
+                            row.args.iter().map(|s| (*s).into()).collect(),
+                        )
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    g.studio_scene_draft = Some(Arc::new(studio_scene_preview::DraftScene {
+        map_movements: Default::default(),
+        rematch_overrides: Default::default(),
+        rematches: g.rematch_table(),
+        interfaces: Default::default(),
+        animations: Default::default(),
+        moves: vec![],
+        trainers: vec![],
+        entry: entry.into(),
+        branches,
+        texts: Default::default(),
+        movements: Default::default(),
+    }));
+    g.native_script.fixture = Some((ENTRY, script));
+    g.script_run = Some(ScriptRun {
+        ram: Default::default(),
+        engine,
+        label: if engine == ScriptEngine::Legacy {
+            studio_scene_preview::DRAFT_LABEL.into()
+        } else {
+            ENTRY.into()
+        },
+        owner: None,
+        frames: vec![(entry.into(), 0)],
+        last_trainer: None,
+        text_pointer: None,
+        wait: ScriptWait::None,
+        delay: 0,
+    });
+    g.script_lock = true;
+    g.script_lock_all = true;
+    if engine == ScriptEngine::Native {
+        g.native_script_setup();
+    }
+}
+fn p(g: &FireRedGame) -> serde_json::Value {
+    g.native_field_message.debug()
+}
+fn wait(g: &FireRedGame) -> Option<ScriptWait> {
+    g.script_run.as_ref().map(|r| r.wait.clone())
+}
+fn task(g: &FireRedGame, function: Function) -> Option<&crate::field_tasks::Task<Function>> {
+    g.native_field_tasks
+        .pool
+        .slots
+        .iter()
+        .find(|t| t.active && t.function == function)
+}
+fn native_bank(g: &FireRedGame) -> (native_script_game::Mode, native_script_game::Status, u16) {
+    (
+        g.native_script.primary.mode,
+        g.native_script.status,
+        g.native_script.pause,
+    )
+}
+fn idle(g: &mut FireRedGame) {
+    g.update(&InputState::new());
+    assert!(g.dialogue.is_none());
+}
+
+#[test]
+fn both_engines_release_wait_then_execute_real_eos_then_native_poll_then_bytecode() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for option in [0, 1, 2] {
+            // actual saved options map to native speed7/3/0
+            let mut g = game();
+            g.text_speed = option;
+            declare(&mut g, engine, "Printer", "A{PAUSE_UNTIL_PRESS}", true);
+            let mut release = None;
+            let mut eos = None;
+            let mut poll = None;
+            let mut opcode = None;
+            let mut previous = serde_json::Value::Null;
+            for frame in 1..250 {
+                let before = p(&g);
+                let before_wait = wait(&g);
+                let old_runs = before["printer_runs"].as_u64().unwrap();
+                let old_reg = before["registrations"].as_u64().unwrap();
+                idle(&mut g);
+                let after = p(&g);
+                if after["registrations"].as_u64().unwrap() == old_reg {
+                    assert!(
+                        after["printer_runs"].as_u64().unwrap() - old_runs <= 1,
+                        "one actual Task80 RunTextPrinters per callback"
+                    );
+                }
+                if before["printer"]["state"] == "Wait" && after["printer"]["state"] == "Glyph" {
+                    release = Some(frame);
+                    assert_eq!(after["printer"]["auto_scroll_delay"], 50);
+                    assert_eq!(after["printer"]["offset"], before["printer"]["offset"]);
+                    assert_eq!(after["printer"]["active"], true);
+                    assert!(!g.native_field_message.hidden());
+                    assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+                }
+                if before["printer"]["active"] == true && after["printer"]["active"] == false {
+                    eos = Some(frame);
+                    assert!(g.native_field_message.hidden());
+                    assert!(task(&g, Function::DrawFieldMessage).is_none());
+                    assert!(
+                        after["frame_visible"].is_string(),
+                        "EOS retains the actual window"
+                    );
+                    assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+                    assert_eq!(
+                        wait(&g),
+                        if engine == ScriptEngine::Legacy {
+                            Some(ScriptWait::FieldPrinter)
+                        } else {
+                            Some(ScriptWait::None)
+                        }
+                    );
+                }
+                if let Some(eos_frame) = eos {
+                    if frame == eos_frame + 1 {
+                        poll = Some(frame);
+                        assert_eq!(
+                            g.vars.get("VAR_TEMP_4"),
+                            0,
+                            "native TRUE only restores bytecode"
+                        );
+                        assert_eq!(wait(&g), Some(ScriptWait::None));
+                        if engine == ScriptEngine::Native {
+                            assert_eq!(
+                                g.native_script.primary.mode,
+                                native_script_game::Mode::Bytecode
+                            );
+                        }
+                    }
+                }
+                if g.vars.get("VAR_TEMP_4") == 1 {
+                    opcode = Some(frame);
+                    break;
+                }
+                previous = after;
+                let _ = before_wait;
+            }
+            let release = release.expect("actual WAIT auto50 succeeded");
+            let eos = eos.expect("actual EOS finished");
+            assert_eq!(
+                eos - release,
+                if option == 2 { 1 } else { 2 },
+                "retained RenderText delay, option{option}: {previous}"
+            );
+            assert_eq!(poll, Some(eos + 1));
+            assert_eq!(opcode, Some(eos + 2));
+        }
+    }
+}
+
+#[test]
+fn native_yesno_ignored_five_callbacks_then_resumes_only_its_actual_engine() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "YesNo", "QUESTION?", false);
+        // A non-running native bank is deliberate Legacy initial state. Task80
+        // must neither Enable it nor mutate its native-predicate scratch.
+        if engine == ScriptEngine::Legacy {
+            g.native_script.pause = 73;
+        }
+        let initial_native = native_bank(&g);
+        for _ in 0..300 {
+            if task(&g, Function::FieldYesNo).is_some() {
+                break;
+            }
+            idle(&mut g);
+        }
+        assert!(task(&g, Function::FieldYesNo).is_some());
+        assert_eq!(g.debug_field_interaction()["yes_no"]["input_ready"],false);
+        while task(&g, Function::FieldYesNo).unwrap().data[2] < 5 {
+            let old = task(&g, Function::FieldYesNo).unwrap().data[2];
+            let mut a = InputState::new();
+            a.press(GbButton::A);
+            g.update(&a);
+            assert_eq!(g.vars.get("VAR_RESULT"), 255, "ignored timer{old}");
+            g.update(&InputState::new());
+            if task(&g, Function::FieldYesNo).is_none() {
+                panic!("early ignored A answered");
+            }
+        }
+        let mut b = InputState::new();
+        assert_eq!(g.debug_field_interaction()["yes_no"]["input_ready"],true);
+        b.press(GbButton::B);
+        g.update(&b);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0);
+        assert!(task(&g, Function::FieldYesNo).is_none());
+        assert_eq!(
+            g.vars.get("VAR_TEMP_4"),
+            0,
+            "answer task occurs after ScriptContext"
+        );
+        assert!(g.script_lock);
+        assert!(g.script_field_display_present());
+        if engine == ScriptEngine::Legacy {
+            assert_eq!(native_bank(&g), initial_native);
+        }
+        idle(&mut g);
+        assert_eq!(
+            g.vars.get("VAR_TEMP_4"),
+            1,
+            "next callback executes actual continuation"
+        );
+        if engine == ScriptEngine::Legacy {
+            assert_eq!(native_bank(&g), initial_native);
+        }
+    }
+}
+
+#[test]
+fn field_interaction_snapshot_never_polls_or_spends_a_real_script_wait() {
+    for engine in [ScriptEngine::Native,ScriptEngine::Legacy] {
+        let mut g=game();
+        declare(&mut g,engine,"Observe","ACTUAL RAW TEXT!",false);
+        for _ in 0..500 {
+            if g.debug_field_interaction()["terminal_button"]==true {break;}
+            idle(&mut g);
+        }
+        assert_eq!(g.debug_field_interaction()["terminal_button"],true);
+        let before=g.debug_server_state();
+        for _ in 0..100 {assert_eq!(g.debug_server_state(),before);}
+        let mut a=InputState::new();a.press(GbButton::A);g.update(&a);
+        assert_eq!(g.debug_field_interaction()["terminal_button"],false);
+        g.update(&InputState::new());
+        let before=g.debug_server_state();
+        for _ in 0..100 {assert_eq!(g.debug_server_state(),before);}
+        for _ in 0..30 {idle(&mut g);}
+        assert!(g.script_run.is_none() && !g.script_lock);
+    }
+}
+
+#[test]
+fn completed_printer_is_hidden_but_window_and_pixels_wait_for_actual_close_and_vblank() {
+    let mut g = game();
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "Printer",
+        "VISIBLE WINDOW",
+        false,
+    );
+    for _ in 0..200 {
+        if g.script_run.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert!(g.native_field_message.hidden());
+    assert!(g.script_field_display_present());
+    let before = p(&g);
+    assert!(before["frame_visible"].is_string());
+    let hashes = g.native_field_window_hashes();
+    g.native_hide_field_message();
+    let cpu = p(&g);
+    assert!(cpu["frame_cpu"].is_null());
+    assert_eq!(cpu["map_pending"], true);
+    assert!(
+        !g.script_field_display_present(),
+        "logical source ownership retired, not PPU visibility"
+    );
+    assert_eq!(
+        cpu["frame_visible"], before["frame_visible"],
+        "CPU clear has not reached PPU copy"
+    );
+    assert_eq!(g.native_field_window_hashes().1, hashes.1);
+    g.native_field_message_vblank();
+    assert!(p(&g)["frame_visible"].is_null());
+    assert!(!g.script_field_display_present());
+    assert!(g.dialogue.is_none());
+}
+
+#[test]
+fn invalid_owned_override_and_late_control_fail_before_replacing_existing_window() {
+    const ORIGINAL: &str = "PalletTown_RivalsHouse_Text_ThereYouGoAllDone";
+    let mut g = game();
+    declare(&mut g, ScriptEngine::Legacy, "Printer", "FIRST", false);
+    for _ in 0..200 {
+        if g.script_run.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    let original = p(&g);
+    let hashes = g.native_field_window_hashes();
+    let tasks = g.native_field_tasks.pool.slots.clone();
+    let draft = Arc::get_mut(g.studio_scene_draft.as_mut().unwrap()).unwrap();
+    draft
+        .texts
+        .insert(ORIGINAL.into(), "OWNED {UNKNOWN_MACRO}".into());
+    let run = ScriptRun {
+        ram: Default::default(),
+        engine: ScriptEngine::Legacy,
+        label: ENTRY.into(),
+        owner: None,
+        frames: vec![("Printer".into(), 0)],
+        last_trainer: None,
+        text_pointer: Some(ORIGINAL.into()),
+        wait: ScriptWait::None,
+        delay: 0,
+    };
+    let error = g.prepare_script_field_message(&run, "0").unwrap_err();
+    assert!(
+        error.contains(ORIGINAL) && error.contains("UNKNOWN_MACRO"),
+        "{error}"
+    );
+    assert_eq!(p(&g), original);
+    assert_eq!(g.native_field_window_hashes(), hashes);
+    for (actual, before) in g.native_field_tasks.pool.slots.iter().zip(tasks.iter()) {
+        assert_eq!(
+            (
+                actual.active,
+                actual.function,
+                actual.prev,
+                actual.next,
+                actual.priority,
+                actual.data
+            ),
+            (
+                before.active,
+                before.function,
+                before.prev,
+                before.next,
+                before.priority,
+                before.data
+            )
+        );
+    }
+    assert!(g
+        .show_script_field_message(
+            vec![0xbb, 255, 0xbb],
+            false,
+            ScriptEngine::Legacy,
+            Some("Trailing".into())
+        )
+        .is_err());
+    assert_eq!(p(&g), original);
+    assert!(g
+        .show_script_field_message(
+            vec![0xbb, 0xfc, 6, 254, 255],
+            false,
+            ScriptEngine::Legacy,
+            None
+        )
+        .is_err());
+    assert_eq!(p(&g), original);
+    assert_eq!(g.native_field_window_hashes(), hashes);
+}
+
+#[test]
+fn raw_original_override_and_dynamic_buffers_are_strict_and_never_reencoded_as_each_other() {
+    const ORIGINAL: &str = "PalletTown_RivalsHouse_Text_ThereYouGoAllDone";
+    let mut g = game();
+    declare(&mut g, ScriptEngine::Legacy, "Printer", "DECLARED", false);
+    let mut run = g.script_run.take().unwrap();
+    let (_, raw) = g.prepare_script_field_message(&run, ORIGINAL).unwrap();
+    assert_eq!(
+        raw,
+        text::line(ORIGINAL, &g.script_field_text_context().unwrap()).unwrap()
+    );
+    assert_eq!(&raw[..3], &[252, 6, 2]);
+    Arc::get_mut(g.studio_scene_draft.as_mut().unwrap())
+        .unwrap()
+        .texts
+        .insert(ORIGINAL.into(), "OVERRIDE {PLAYER}!$".into());
+    let (_, owned) = g.prepare_script_field_message(&run, ORIGINAL).unwrap();
+    let ctx = g.script_field_text_context().unwrap();
+    assert_eq!(
+        owned,
+        text::expand(&text::authored_source("OVERRIDE {PLAYER}!$").unwrap(), &ctx).unwrap()
+    );
+    assert_ne!(owned, raw);
+    g.legacy_set_buffer4_original("gDaycareText_GetAlong")
+        .unwrap();
+    run.text_pointer = Some("gStringVar4".into());
+    assert_eq!(
+        g.prepare_script_field_message(&run, "0").unwrap().1,
+        text::line(
+            "gDaycareText_GetAlong",
+            &g.script_field_text_context().unwrap()
+        )
+        .unwrap()
+    );
+    let old = g.string_var4.clone();
+    assert!(g
+        .legacy_set_buffer4_authored("BAD {NO_SUCH_TOKEN}".into())
+        .is_err());
+    assert_eq!(g.string_var4, old);
+    g.script_strings[0] = "{PLAYER}".into();
+    assert!(
+        g.prepare_script_field_message(&run, "gStringVar4").is_err(),
+        "literal producer cannot smuggle source syntax"
+    );
+}
+
+#[test]
+fn missing_message_zero_names_resolved_label_and_preserves_legacy_caller_as_fault() {
+    let mut g = game();
+    declare(&mut g, ScriptEngine::Legacy, "Printer", "A", false);
+    let mut run = g.script_run.take().unwrap();
+    run.text_pointer = Some("Text_NotInTheCorpus".into());
+    let before = p(&g);
+    let native = native_bank(&g);
+    assert!(matches!(
+        g.legacy_field_message_command(&mut run, "message", &["0"]),
+        Some(ScriptFlow::Wait)
+    ));
+    assert_eq!(run.wait, ScriptWait::FieldTextFault);
+    assert!(g.script_debug_paused);
+    assert!(g
+        .legacy_field_text
+        .fault
+        .as_ref()
+        .unwrap()
+        .contains("Text_NotInTheCorpus"));
+    assert!(!g.script_gaps.iter().any(|gap| gap == "0"));
+    assert_eq!(p(&g), before);
+    assert_eq!(native_bank(&g), native);
+    assert_eq!(run.engine, ScriptEngine::Legacy);
+    assert_eq!(run.text_pointer.as_deref(), Some("Text_NotInTheCorpus"));
+}
+
+#[test]
+fn serialized_menu_retirement_rejects_active_task_and_never_enables_another_engine() {
+    let mut g = game();
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "Printer",
+        "A{PAUSE_UNTIL_PRESS}",
+        false,
+    );
+    idle(&mut g);
+    let before = p(&g);
+    let native = native_bank(&g);
+    assert!(g.native_retire_inactive_field_message_window().is_err());
+    assert_eq!(p(&g), before);
+    // Real physical edge only once the actual printer is waiting.
+    for _ in 0..100 {
+        if p(&g)["printer"]["waiting_new_ab"] == true {
+            break;
+        }
+        idle(&mut g);
+    }
+    let mut a = InputState::new();
+    a.press(GbButton::A);
+    g.update(&a);
+    for _ in 0..100 {
+        if g.script_run.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert!(g.native_field_message.hidden());
+    assert_eq!(native_bank(&g), native);
+    g.native_retire_inactive_field_message_window().unwrap();
+    assert!(p(&g)["printer"].is_null());
+    assert!(p(&g)["frame_visible"].is_null());
+    assert_eq!(native_bank(&g), native);
+}
+
+#[test]
+fn physical_walkaway_runs_the_original_cancel_context_instead_of_faking_button_success() {
+    let mut g = game();
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "Cancel",
+        "SIGN MESSAGE",
+        false,
+    );
+    g.actor.set_facing(Direction::Down); // initial orientation before any callback
+    let tile = g.actor.tile();
+    for _ in 0..100 {
+        if g.legacy_field_window_owned() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert!(g.legacy_field_window_owned() && g.msgbox_cancelable);
+    assert!(g.walkaway_inhibit > 0);
+    let mut right = InputState::new();
+    right.press(GbButton::Right);
+    while g.walkaway_inhibit > 0 {
+        g.update(&right);
+        right.begin_frame();
+        assert!(g.script_run.is_some(), "original inhibit did not cancel");
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+    }
+    g.update(&right);
+    assert!(
+        g.script_run.is_none(),
+        "real three-command CancelMessageBox terminated"
+    );
+    assert_eq!(
+        g.vars.get("VAR_TEMP_4"),
+        0,
+        "the suspended caller was replaced, not its Button satisfied"
+    );
+    assert!(g.native_field_message.hidden());
+    assert!(p(&g)["frame_cpu"].is_null());
+    assert!(task(&g, Function::DrawFieldMessage).is_none());
+    assert!(!g.script_lock);
+    assert_eq!(
+        g.actor.tile(),
+        tile,
+        "the canceling direction is spent in CB1"
+    );
+}
+
+#[test]
+fn legacy_release_closes_native_previous_window_as_the_same_global_hide_primitive() {
+    let mut g = game();
+    declare(
+        &mut g,
+        ScriptEngine::Native,
+        "Printer",
+        "PREVIOUS NATIVE",
+        false,
+    );
+    for _ in 0..200 {
+        if g.script_run.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(p(&g)["script_owner"], "Native");
+    assert!(g.script_field_display_present());
+    declare(&mut g, ScriptEngine::Legacy, "Release", "UNUSED", false);
+    idle(&mut g);
+    assert_eq!(g.vars.get("VAR_TEMP_4"), 2);
+    assert!(p(&g)["frame_cpu"].is_null());
+    assert!(p(&g)["script_owner"].is_null());
+    assert!(g.native_field_message.hidden());
+    assert!(!g.script_lock);
+}
+
+#[test]
+fn busy_show_string_var4_ignores_invalid_unused_source_before_any_expansion() {
+    let mut g = game();
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "BusySpecial",
+        "BAD{UNKNOWN_UNUSED}",
+        false,
+    );
+    idle(&mut g);
+    assert_eq!(p(&g)["source"], "gDaycareText_GetAlong");
+    assert!(g.legacy_field_text.fault.is_none() && !g.script_debug_paused);
+    assert_eq!(
+        p(&g)["registrations"],
+        1,
+        "ignored ShowStringVar4 did not register or retry"
+    );
+    assert_eq!(wait(&g), Some(ScriptWait::FieldPrinter));
+    for _ in 0..400 {
+        if g.script_run.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+    assert!(g.legacy_field_text.fault.is_none());
+    assert_eq!(p(&g)["registrations"], 1);
+}
+
+#[test]
+fn actual_scripted_wild_battle_return_initializes_old_field_window_before_caller_resumes() {
+    let mut g = game();
+    let mut mon = Mon::new(&g.pokedex, "CHARIZARD", 100, &["FLAMETHROWER"]);
+    mon.ot_id = g.trainer_id;
+    g.party = vec![mon]; // declared owned initial party
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "BattleReturn",
+        "BEFORE BATTLE",
+        false,
+    );
+    for _ in 0..400 {
+        if wait(&g) == Some(ScriptWait::Button) {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(wait(&g), Some(ScriptWait::Button));
+    assert!(p(&g)["frame_visible"].is_string());
+    assert!(g.native_field_message.hidden());
+    let mut saw_battle = false;
+    let mut returned = false;
+    for callback in 0..12000 {
+        let mut input = InputState::new();
+        if callback % 2 == 0 {
+            input.press(GbButton::A);
+        }
+        g.update(&input);
+        saw_battle |= g.battle.is_some();
+        if saw_battle
+            && g.battle.is_none()
+            && g.pending_encounter.is_none()
+            && g.encounter_intro.is_none()
+        {
+            returned = true;
+            break;
+        }
+    }
+    assert!(
+        saw_battle && returned,
+        "real battle/return required, not a synthetic resource reset"
+    );
+    assert_eq!(g.battle_outcome, 1, "actual ordinary victory");
+    let after = p(&g);
+    assert_eq!(after["box_type"], 0);
+    assert!(
+        after["printer"].is_null()
+            && after["frame_visible"].is_null()
+            && after["frame_cpu"].is_null(),
+        "{after}"
+    );
+    assert!(task(&g, Function::DrawFieldMessage).is_none());
+    for _ in 0..50 {
+        if g.vars.get("VAR_TEMP_4") == 1 {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(
+        g.vars.get("VAR_TEMP_4"),
+        1,
+        "same actual waiting caller resumed"
+    );
+}
+
+#[test]
+fn actual_double_transition_retires_active_field_task_only_at_callback_handoff() {
+    let mut g = game();
+    g.party = vec![
+        Mon::new(&g.pokedex, "CHARIZARD", 100, &["FLAMETHROWER"]),
+        Mon::new(&g.pokedex, "BLASTOISE", 100, &["SURF"]),
+    ];
+    for mon in &mut g.party {
+        mon.ot_id = g.trainer_id;
+    }
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "DoubleEntry",
+        "A{PAUSE_UNTIL_PRESS}",
+        false,
+    );
+    // The original no-intro common script still executes reveal_trainer and
+    // waitmovement. Even a missing selected object yields through the native
+    // success callback before bytecode can start the transition.
+    let mut saw_movement_wait=false;
+    for _ in 0..120 {
+        if g.trainer_intro.is_some() {break;}
+        idle(&mut g);
+        saw_movement_wait|=g.script_run.as_ref().is_some_and(|r|
+            matches!(r.wait,ScriptWait::Movement {..}));
+        if saw_movement_wait && g.trainer_intro.is_none() {
+            assert_eq!(p(&g)["callback_scope"],"Overworld");
+            assert!(task(&g,Function::DrawFieldMessage).is_some());
+        }
+    }
+    assert!(saw_movement_wait,"real original waitmovement was observed");
+    assert!(g.double_battle.is_some() && g.trainer_intro.is_some());
+    assert_eq!(p(&g)["callback_scope"], "Overworld");
+    assert!(
+        task(&g, Function::DrawFieldMessage).is_some(),
+        "constructor did not eat field transition tasks"
+    );
+    for _ in 0..2000 {
+        if g.trainer_intro.is_none() {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert!(g.trainer_intro.is_none() && g.double_battle.is_some());
+    idle(&mut g); // actual first DB callback
+    let after = p(&g);
+    assert_eq!(after["callback_scope"], "DoubleBattle");
+    assert!(after["printer"].is_null() && after["frame_visible"].is_null());
+    assert!(task(&g, Function::DrawFieldMessage).is_none());
+    for _ in 0..5 {
+        idle(&mut g);
+        assert_eq!(
+            p(&g),
+            after,
+            "no per-frame reset or old field printer tick inside DB"
+        );
+    }
+}
+
+#[test]
+fn actual_early_rival_return_initializes_old_field_window_before_waiting_caller() {
+    let mut g = game();
+    let mut mon = Mon::new(&g.pokedex, "CHARIZARD", 100, &["FLAMETHROWER"]);
+    mon.ot_id = g.trainer_id;
+    g.party = vec![mon]; // declared owned party, before starting any script/battle
+    declare(
+        &mut g,
+        ScriptEngine::Legacy,
+        "EarlyRivalReturn",
+        "BEFORE RIVAL",
+        false,
+    );
+    for _ in 0..400 {
+        if wait(&g) == Some(ScriptWait::Button) {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(wait(&g), Some(ScriptWait::Button));
+    assert!(p(&g)["frame_visible"].is_string());
+    assert!(g.native_field_message.hidden());
+    let mut saw_battle = false;
+    let mut returned = false;
+    for callback in 0..12000 {
+        let mut input = InputState::new();
+        if callback % 2 == 0 {
+            input.press(GbButton::A);
+        }
+        g.update(&input);
+        saw_battle |= g
+            .battle
+            .as_ref()
+            .is_some_and(|battle| battle.trainer_id.as_deref() == Some("RIVAL_OAKS_LAB_SQUIRTLE"));
+        if saw_battle && g.battle.is_none() && g.trainer_intro.is_none() {
+            returned = true;
+            break;
+        }
+    }
+    assert!(
+        saw_battle && returned,
+        "actual early-rival fight/return required"
+    );
+    assert_eq!(g.battle_outcome, 1);
+    assert_eq!(
+        g.vars.get("VAR_RESULT"),
+        0,
+        "real early-rival win, not beaten"
+    );
+    assert!(g
+        .defeated_trainers
+        .iter()
+        .any(|id| id == "RIVAL_OAKS_LAB_SQUIRTLE"));
+    assert!(g.whiteout_blackout.is_none());
+    assert!(g.early_rival_battle.is_none());
+    let after = p(&g);
+    assert_eq!(after["box_type"], 0);
+    assert!(
+        after["printer"].is_null()
+            && after["frame_visible"].is_null()
+            && after["frame_cpu"].is_null(),
+        "early-rival returns before the normal-single return block: {after}"
+    );
+    assert!(task(&g, Function::DrawFieldMessage).is_none());
+    for _ in 0..50 {
+        if g.vars.get("VAR_TEMP_4") == 1 {
+            break;
+        }
+        idle(&mut g);
+    }
+    assert_eq!(g.vars.get("VAR_TEMP_4"), 1, "same waiting caller resumed");
+}

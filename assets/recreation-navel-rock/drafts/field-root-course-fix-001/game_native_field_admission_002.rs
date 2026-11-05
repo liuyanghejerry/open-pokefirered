@@ -109,14 +109,30 @@ fn whole_source_admission_rejects_unowned_encoded_buffers_keypad_and_producers_b
     assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()),Some(label));
     // Original move_tutors.inc:105-109 starts with lock. Its real freeze task
     // must finish before the existing compiled owner may reach the question.
-    // Only idle updates follow admission; no repeated A or state edits.
-    for _ in 0..120 {
-        if g.dialogue.is_some() {break;}
-        idle(&mut g);
+    // The compiled script now shares FieldMessageBox/Task80; it must not
+    // create a second Dialogue or execute this closure in the Native VM.
+    wait(&mut g,"compiled tutor question pages",|g| {
+        g.native_field_tasks.pool.slots.iter().any(|t|t.active
+            &&t.function==crate::field_tasks::Function::FieldYesNo&&t.data[2]>=5)
+    });
+    assert_eq!(raw(&g),expected("Text_MegaPunchTeach"));
+    assert!(g.dialogue.is_none());assert_eq!(g.native_script.primary.native,None);
+    assert_eq!(g.native_field_message.debug()["script_owner"],"Legacy");
+    assert_eq!(g.native_field_message.debug()["registrations"],1);
+    press(&mut g,GbButton::B);idle(&mut g);
+    wait(&mut g,"original tutor decline branch",|g|raw(g)==expected("Text_MegaPunchDeclined"));
+    assert!(!g.has_flag("FLAG_TUTOR_MEGA_PUNCH"));
+    for _ in 0..2400 {
+        if g.script_run.is_none()&&!g.script_lock{break;}
+        let p=g.native_field_message.debug();
+        let page=p["printer"]["active"]==true&&matches!(p["printer"]["state"].as_str(),Some("Wait"|"Clear"|"ScrollStart"));
+        let button=g.script_run.as_ref().is_some_and(|r|r.wait==ScriptWait::Button);
+        if page||button{press(&mut g,GbButton::A);idle(&mut g);}else{idle(&mut g);}
     }
-    assert!(g.dialogue.is_some(),"the real preexisting tutor question retains its owner");
-    assert!(g.dialogue.as_ref().unwrap().text().contains("MEGA PUNCH"));
-    assert_eq!(g.native_field_message.debug()["registrations"],0);
+    assert!(g.script_run.is_none()&&!g.script_lock,"decline returns physical field control");
+    assert_eq!(g.native_field_message.debug()["registrations"],2);
+    assert_eq!(g.legacy_field_text.fault,None);
+
 }
 #[test]
 fn explicitly_native_runtime_failure_never_retries_legacy_dialogue_or_marks_completion() {

@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "cases": 427,
+  "O0_O2_identical": true,
+  "function_sha256": "95b436de3ff52580fac7cd3be31938f947f0b8f612d8f97b2342642b396b4f00",
+  "trace_sha256": "9bb6a921daef3e4b16eaa34e3940931f5a3eccdb0a2135f655e3f9eb3c680420",
+  "scope": "Literal original InitElevatorFloorSelectMenuPos with original JSON map IDs, seeded prior globals9. Host Save/warp leaf is typed, not native ABI or Task8/allocation/timing proof."
+}

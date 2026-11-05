@@ -8,6 +8,12 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 mod data;
 #[path = "teachy_bag_render.rs"]
 pub(crate) mod teachy;
+#[path = "tm_context_render.rs"]
+pub(crate) mod tm_context;
+#[path="field_bag_context_render.rs"]
+pub(crate) mod field_context;
+#[path="pouch_context_render.rs"]
+pub(crate) mod pouch_context;
 macro_rules! asset {
     ($name:literal) => {
         include_bytes!(concat!(
@@ -224,6 +230,13 @@ impl BagSprites {
     }
     pub fn scroll_arrows_removed(&mut self) {
         self.arrows_present = false;
+    }
+    pub(crate) fn refresh_pouch(&mut self, item: u16, cursor_moved: bool, arrows: bool) {
+        debug_assert_eq!(self.screen, BagScreen::BerryPouch);
+        if cursor_moved { self.item_changed(item); }
+        else { self.item_initialized(item); }
+        if arrows && !self.arrows_present { self.scroll_arrows_created(); }
+        else if !arrows { self.scroll_arrows_removed(); }
     }
     fn set_disc_position(&mut self, item: u16) {
         if item == 0 {
@@ -546,6 +559,15 @@ fn draw_bg(fb: &mut FrameBuffer, view: &BagView<'_>, tiles: &[u8], map: &[u8], f
 }
 fn draw_bg_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>, tiles: &[u8], map: &[u8], foreground: bool,
     fades:Option<&[u8;32]>,description_shade:Option<bool>) {
+    if view.screen==BagScreen::BerryPouch && !foreground {
+        if let Some(pixels)=firered_data::studio_screen_art::layer("berry_pouch_bg") {
+            for y in 0..160usize {for x in 0..240usize {
+                let at=(y*240+x)*4;
+                put(fb,x as i32,y as i32,authored_rgb(&pixels[at..at+4],view.fade_bg));
+            }}
+            return;
+        }
+    }
     for y in 0..160usize {
         for x in 0..240usize {
             let mut entry = word(map, (y / 8) * 32 + x / 8);
@@ -641,6 +663,24 @@ fn draw_obj(
             }
         }
     }
+}
+fn authored_rgb(pixel: &[u8], fade: u8) -> Rgba {
+    let scale=16-u16::from(fade.min(16));
+    Rgba::new((u16::from(pixel[0])*scale/16) as u8,
+        (u16::from(pixel[1])*scale/16) as u8,(u16::from(pixel[2])*scale/16) as u8,pixel[3])
+}
+fn draw_pouch_sprite(fb: &mut FrameBuffer, matrix: (i32,i32,i32,i32), fade: u8) {
+    let Some(pixels)=firered_data::studio_screen_art::layer("berry_pouch_sprite") else {
+        draw_obj(fb,POUCH_OBJ,POUCH_OBJ_PAL,64,0,(40,76),matrix,fade);return;
+    };
+    let (a,b,c,d)=matrix;
+    for dy in -32..32 {for dx in -32..32 {
+        let sx=(a*dx+b*dy+(32<<8))>>8;
+        let sy=(c*dx+d*dy+(32<<8))>>8;
+        if !(0..64).contains(&sx)||!(0..64).contains(&sy) {continue;}
+        let at=(sy as usize*64+sx as usize)*4;
+        if pixels[at+3]!=0 {put(fb,40+dx,76+dy,authored_rgb(&pixels[at..at+4],fade));}
+    }}
 }
 fn draw_item(fb: &mut FrameBuffer, item: u16, cy: i32, fade: u8) {
     let item = if item == 0 { 375 } else { item };
@@ -792,6 +832,9 @@ pub(crate) fn draw(
     sprites: &BagSprites,
     _items: &firered_data::ItemDb,
 ) {
+    draw_registered(fb,view,sprites,0);
+}
+pub(crate) fn draw_registered(fb:&mut FrameBuffer,view:&BagView<'_>,sprites:&BagSprites,registered:u16){
     match view.screen {
         BagScreen::Main => draw_bg(fb, view, BAG_TILES, BAG_MAP, false),
         BagScreen::TmCase => draw_bg(fb, view, TM_TILES, TM_BACK_MAP, false),
@@ -811,16 +854,7 @@ pub(crate) fn draw(
                 view.fade_obj,
             );
         }
-        BagScreen::BerryPouch => draw_obj(
-            fb,
-            POUCH_OBJ,
-            POUCH_OBJ_PAL,
-            64,
-            0,
-            (40, 76),
-            sprites.wobble.matrix(),
-            view.fade_obj,
-        ),
+        BagScreen::BerryPouch => draw_pouch_sprite(fb,sprites.wobble.matrix(),view.fade_obj),
         BagScreen::TmCase => {
             let type_ = tm_info(sprites.disc_item).map_or(0, |t| t.2);
             const OFFSETS: [usize; 18] =
@@ -862,7 +896,7 @@ pub(crate) fn draw(
         );
     }
     if view.pocket_switch_revealed_rows.is_none() {
-        draw_windows(fb, view);
+        draw_windows_with_fades(fb,view,None,registered);
     }
     draw_arrows(fb, view, sprites);
     if view.screen == BagScreen::Main {
@@ -1179,39 +1213,8 @@ fn draw_message(fb: &mut FrameBuffer, view: &BagView<'_>, message: &BagMessage) 
         }
     }
     text.push(255);
+    draw_message_frame(fb, view.fade_bg);
     let (left, top, width) = (16, 120, 208);
-    for y in 0..32 {
-        for x in 0..width {
-            put(
-                fb,
-                left + x,
-                top + y,
-                rgb(word(MESSAGE_PAL, 1), view.fade_bg),
-            );
-        }
-    }
-    // Original20-tile dialogue border, width26 andheight4 at(2,15).
-    for col in -2..28 {
-        let tile = match col {
-            -2 => 0,
-            -1 => 1,
-            26 => 3,
-            27 => 4,
-            _ => 2,
-        };
-        draw_border_tile(fb, tile, left + col * 8, top - 8, false, view.fade_bg);
-        draw_border_tile(fb, tile, left + col * 8, top + 32, true, view.fade_bg);
-    }
-    for (row, tiles, flip) in [
-        (0, [5, 6, 8, 9], false),
-        (1, [10, 11, 12, 13], false),
-        (2, [10, 11, 12, 13], true),
-        (3, [5, 6, 8, 9], true),
-    ] {
-        for (col, tile) in [-2, -1, 26, 27].into_iter().zip(tiles) {
-            draw_border_tile(fb, tile, left + col * 8, top + row * 8, flip, view.fade_bg);
-        }
-    }
     print(
         fb,
         (left, top, width, 32),
@@ -1225,6 +1228,42 @@ fn draw_message(fb: &mut FrameBuffer, view: &BagView<'_>, message: &BagMessage) 
         view.fade_bg,
         view.message_chars,
     );
+}
+/// Native B_WIN_MESSAGE border shared by SELL and other bag messages.
+pub(crate) fn draw_message_frame(fb: &mut FrameBuffer, fade: u8) {
+    let (left, top, width) = (16, 120, 208);
+    for y in 0..32 {
+        for x in 0..width {
+            put(
+                fb,
+                left + x,
+                top + y,
+                rgb(word(MESSAGE_PAL, 1), fade),
+            );
+        }
+    }
+    // Original20-tile dialogue border, width26 andheight4 at(2,15).
+    for col in -2..28 {
+        let tile = match col {
+            -2 => 0,
+            -1 => 1,
+            26 => 3,
+            27 => 4,
+            _ => 2,
+        };
+        draw_border_tile(fb, tile, left + col * 8, top - 8, false, fade);
+        draw_border_tile(fb, tile, left + col * 8, top + 32, true, fade);
+    }
+    for (row, tiles, flip) in [
+        (0, [5, 6, 8, 9], false),
+        (1, [10, 11, 12, 13], false),
+        (2, [10, 11, 12, 13], true),
+        (3, [5, 6, 8, 9], true),
+    ] {
+        for (col, tile) in [-2, -1, 26, 27].into_iter().zip(tiles) {
+            draw_border_tile(fb, tile, left + col * 8, top + row * 8, flip, fade);
+        }
+    }
 }
 fn draw_border_tile(fb: &mut FrameBuffer, tile: usize, x: i32, y: i32, flip: bool, fade: u8) {
     for py in 0..8 {

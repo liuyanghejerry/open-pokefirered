@@ -764,7 +764,7 @@ fn selected_slot_fainted_then_replaced_cannot_execute_the_departed_action() {
     b.player[0].party_moves = b.player[0].mon.moves.clone();
     b.player_party[0].moves = b.player[0].mon.moves.clone();
     b.enemy[1].mon.hp = 1;
-    b.enemy_bench.push(mon(&d, "NATU", &["TELEPORT"], 50));
+    b.admit_test_enemy(mon(&d, "NATU", &["TELEPORT"], 50));
     let actions = [
         action(0, "SWIFT", 3),
         action(1, "AGILITY", 1),

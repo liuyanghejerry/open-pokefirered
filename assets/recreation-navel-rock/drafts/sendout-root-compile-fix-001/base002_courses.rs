@@ -22,10 +22,11 @@ fn sprites<'a>(view:&'a serde_json::Value,name:&str)->Vec<&'a serde_json::Value>
 }
 fn arrive_at_native_handoff(game:&mut FireRedGame) {
     for n in 0..2500 {
-        // Only the inherited pre-handoff greeting receives AB. The new
-        // director must proceed through Go and sendout with NO further key.
+        // Drive initialization, slide and the actual wild greeting. Once Go
+        // has started, sendout must complete without another key.
         update(game,if n&1==0{&[GbButton::A]}else{&[]});
-        if observe(game).is_some(){return;}
+        if game.battle.as_ref().and_then(|b|b.single_opening_debug())
+            .is_some_and(|o|o["stage"]=="PlayerThrow"){return;}
     }panic!("no ordinary-single native handoff: {}",game.debug_server_state());
 }
 #[test]
@@ -70,7 +71,7 @@ fn sendout_game_all_twelve_balls_use_original_task_and_real_sprite_completion() 
             }
             if view["controllers"][0]=="DelayEnd" {delay_counts.push(view["health"][0]["intro_delay"].as_u64().unwrap());}
             if view["stage"]=="Done" {
-                assert_eq!(view["exec"],0);assert_eq!(view["completed"],1);
+                assert_eq!(view["exec"],0);assert_eq!(view["completed"],3);
                 assert!(!view["health"][0]["ball"].as_bool().unwrap());
                 assert!(!g.sfx.native_cry_primary_active(),"native primary cry must release controller gate");
                 assert!(g.battle.as_ref().unwrap().debug_phase()=="menu");completed=true;break;

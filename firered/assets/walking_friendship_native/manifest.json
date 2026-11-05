@@ -1,0 +1,36 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Complete original UpdateHappinessStepCounter, AdjustFriendship and Random with native ISO_RANDOMIZE1 macro; Get/SetMonData and current map section are declared typed facades, no ARM memory/timing proof.",
+  "original_sha256": {
+    "counter": "326fa03b29c30f5633b744df099eff5cc24e024987c99f704bf19399ce8221a2",
+    "adjust": "fc1162c2a84ae0472f687769014978eeb4956ea4f892d0ac045144301e11d785",
+    "table": "eca7faecd6e4c5cae8d30d14a464a88ff137dd5e5e04139a1d8de626cd377fdc",
+    "random": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+    "random_macros": "8d849a280aa15427f57aa0c6233fd4fb476bf5061adbf67ecfbdd2b6e5c82ebe"
+  },
+  "harness_sha256": "fcf1b4921157618a4bcbd2f901833174580ae17f2ff927e2b514cbdcee1b9d08",
+  "items": {
+    "soothe_bell": 184,
+    "enigma_berry": 175
+  },
+  "cases": {
+    "counters": {
+      "count": 65536,
+      "row_bytes": 10,
+      "raw_sha256": "5f579b732e867924326dd3dc25b81ae0703810ded40a5c68a7a4b5b25d51a714",
+      "gzip_sha256": "e4c6267a15e06c25fe74de97ce99c815bb9e097f350cf1c1f6e531279157c0c1"
+    },
+    "individual": {
+      "count": 65536,
+      "row_bytes": 15,
+      "raw_sha256": "59adc37eff0172fa9514a2c61ca86f5fa362cb56f1cfe9ec0951559c85f89282",
+      "gzip_sha256": "6b703098ef0e1845c9e280153804166a61085a86e2bb3167601414bfacbe87a2"
+    },
+    "parties": {
+      "count": 49152,
+      "row_bytes": 21,
+      "raw_sha256": "4560adc6440a5eb4ec30e979e97fc63c86c52a4f203d37661bc20fd19f3d4d98",
+      "gzip_sha256": "a84aad66049b48cac4acec81492fc161b33be36e255844ce05603ead64c50568"
+    }
+  }
+}

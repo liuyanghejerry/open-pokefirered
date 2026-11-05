@@ -1,0 +1,24 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Complete original field_poison.c and AdjustFriendship. Mon/save/task/message facades; no ARM or printer/render timing claim.",
+  "original_sha256": {
+    "field_poison.c": "14c5df5e3c74ab643fb1165a90506843d44523c3decd427f55255b0f5b02203d",
+    "AdjustFriendship": "fc1162c2a84ae0472f687769014978eeb4956ea4f892d0ac045144301e11d785",
+    "friendship_table": "eca7faecd6e4c5cae8d30d14a464a88ff137dd5e5e04139a1d8de626cd377fdc"
+  },
+  "harness_sha256": "7fccb72257171f28d91a993fb78e0ae893c5fbe2abf5ca636121e1268d532a16",
+  "cases": {
+    "damage": {
+      "count": 117649,
+      "row_bytes": 14,
+      "raw_sha256": "ee6734ec956cd1a9f763671e8f50a943541f29bb36910a9b8fbc9ecc2bb57072",
+      "gzip_sha256": "17a8214e60e2e6748212b52c81997c06a77d9b219dde515144aa514fd94a07cf"
+    },
+    "tasks": {
+      "count": 8192,
+      "row_bytes": 483,
+      "raw_sha256": "9a3d26fe7757dc222fcb91f5d3ac1b4d7eda48c9fbdfba5580b839990ab68a57",
+      "gzip_sha256": "41c059af242346c69c812b1a345e70b87df9de51ea83d1d772be20e471079fee"
+    }
+  }
+}

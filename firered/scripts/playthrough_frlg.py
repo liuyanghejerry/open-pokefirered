@@ -119,7 +119,8 @@ import time
 from pathlib import Path
 
 from frlg import (FIELD_MOVES, Game, Replan, Whiteout, component_size,
-                  item_price, m01_boot, pocket_of, require)
+                  item_price, m01_boot, pocket_of, require, script_dialogue_active)
+from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -726,9 +727,27 @@ def full_milestone_id(short):
 
 def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     """nav_to the tile in front of `tile`, step onto it, wait for control.
-    `item` rides through to `nav_to` for the walk's own battles."""
+    `item` rides through to `nav_to` for the walk's own battles. A directional
+    stair can be approached from another side; its required LEFT/RIGHT press
+    happens while standing on it, even if that side's approach is a wall."""
     x, y = tile
-    dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[direction]
+    grid = g.grid()
+    behaviors = grid.get("behaviors") or []
+    stair_direction = None
+    if 0 <= y < len(behaviors) and 0 <= x < len(behaviors[y]):
+        stair_direction = {0x6C: "right", 0x6D: "left", 0x6E: "right", 0x6F: "left"}.get(
+            behaviors[y][x])
+    delta = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+    if stair_direction:
+        rows = grid.get("grid") or []
+        for approach in dict.fromkeys((direction, stair_direction, "up", "down", "left", "right")):
+            dx, dy = delta[approach]
+            ax, ay = x - dx, y - dy
+            if 0 <= ay < len(rows) and 0 <= ax < len(rows[ay]) and rows[ay][ax] in ".gi":
+                direction = approach
+                break
+    source_map = g.st()["map"]
+    dx, dy = delta[direction]
     g.nav_to(x - dx, y - dy, item=item)
     g.face(direction)
     g.d.press(direction)
@@ -736,6 +755,13 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     # the arrival may immediately open a scene dialogue (parcel scene):
     # reaching the map is enough, dialogue handling is the caller's job
     g.wait("control_ready", 600, must=False)
+    if stair_direction:
+        for _ in range(2):
+            if g.pos() != (source_map, x, y):
+                break
+            g.d.press(stair_direction)
+            g.step(steps)
+            g.wait("control_ready", 600, must=False)
     if expect_map is not None and g.st()["map"] != expect_map:
         # An arrow mat answers only the pad held its own way (`TryArrowWarp`,
         # src/field_control_avatar.c:826-853) while the step onto it is
@@ -790,13 +816,14 @@ def m02_starter(g, ev):
     texts = []
     for _ in range(600):
         st = g.st()
-        if st["map"] == "PalletTown_ProfessorOaksLab" and not st.get("script"):
+        if (st["map"] == "PalletTown_ProfessorOaksLab" and not st.get("script")
+                and (st["x"], st["y"]) == (6, 4)
+                and st["mode"] == "overworld" and not st.get("locked")):
             break
         if st["mode"] == "dialog":
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
-            g.interact()
+            text = g.interact()
+            if text:
+                texts.append(text)
         else:
             g.step(4)
     joined = " ".join(" ".join(texts).split())
@@ -822,28 +849,22 @@ def m02_starter(g, ev):
     g.step(6)
     # The ball's `showmonpic` + MSGBOX_YESNO (scripts.inc:1085-1093): the
     # question pages out, then YES is the cursor's default answer.
-    texts = []
-    for _ in range(60):
-        s = g.st()
-        if s.get("dchoice_live"):
-            texts = list(s.get("dtext") or [])
-            break
-        if s.get("dtext"):
-            texts = list(s["dtext"])
-        g.tap("a")
-    require(g.st().get("dchoice_live"), "starter confirm never asked")
-    g.tap("a")                       # YES to "you're claiming CHARMANDER?"
-    require("CHARMANDER is your choice" in " ".join(texts),
-            f"starter confirm: {texts!r}")
-    # `Text_GiveNicknameToThisMon` follows the gift: a real player says NO
-    # (the naming keyboard would take the run somewhere else).
-    for _ in range(60):
-        s = g.st()
-        if s.get("dchoice_live"):
-            break
-        g.tap("a")
-    require(g.st().get("dchoice_live"), "the nickname question never asked")
-    g.tap("b")                       # NO -> the rival picks his own
+    def choice_ready(st):
+        owner = st.get("field_interaction") or {}
+        dialogue = owner.get("dialogue") or {}
+        choice = owner.get("yes_no") or dialogue.get("yes_no")
+        return bool(choice and choice.get("input_ready") or dialogue.get("awaiting_choice"))
+
+    text = g.interact(stop_at_choice=True)
+    require(choice_ready(g.st()), "starter confirm never became input-ready")
+    require("CHARMANDER is your choice" in text, f"starter confirm: {text!r}")
+    g.tap("a", gap=1)                  # YES on the original confirmation task
+    # Stop at the next task's own input-ready callback; an A held to advance
+    # the receipt must not silently answer the nickname question.
+    nickname = g.interact(stop_at_choice=True)
+    require(choice_ready(g.st()), f"the nickname question never asked: {nickname!r}")
+    require("nickname" in nickname.lower(), f"nickname question: {nickname!r}")
+    g.tap("b", gap=1)                  # NO -> the rival picks his own
     # `…_RivalPicksStarter`: the rival walks to the ball that beats ours, takes
     # it and leaves the map var at 3; the scene ends on its own.
     page_scene(g)
@@ -1039,36 +1060,37 @@ def m04_parcel(g, ev):
     ev("m04", st)
 
 
-def page_scene(g, budget=400):
+def page_scene(g, budget=400, *, accelerate=False):
     """Tap A through a scripted scene to its own `release`, collecting every
     box's text — the ROM's cutscenes are chains of `msgbox` + movement, so a
     milestone that only pages one box leaves the next one standing in a box
     it did not expect (`ReceiveDexScene` alone is a dozen).
 
-    A scene held with **no box up** (`lock`/`lockall` and nothing shown) gets
-    its A taps too (M1064): a `waitbuttonpress` there is the ROM's own "press
-    to go on", and the port spends the press that closed the box on the box
-    (`tick_script_run`), so a scene that ends on one — Route 23's badge-guard
-    recognitions are exactly that shape — would otherwise hold the field
-    forever.  The press cannot start anything else: the field controls are
-    locked while a script holds them."""
+    A bare waitbuttonpress is acknowledged only when the read-only field
+    owner publishes that predicate. Movement and delay callbacks receive idle
+    frames; they must not manufacture an A edge for a later-created menu.
+    Native and decoded scripts share the actual printer transcript.
+    """
     texts = []
     for _ in range(budget):
         st = g.st()
-        if st["mode"] == "dialog":
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
-            g.tap("a")
+        # The trainer script remains suspended with its intro window while
+        # the battle callback owns the pad. Return to the battle driver rather
+        # than idling until a scene budget expires or acknowledging old text.
+        if st["mode"] in ("battle", "dbattle", "encounter", "trainer_intro"):
+            break
+        if st["mode"] == "dialog" or script_dialogue_active(st):
+            text = g.interact(accelerate=True) if accelerate else g.interact()
+            if text:
+                texts.append(text)
         elif st["mode"] == "menu":
             # A level-up "learn this move?" prompt (or the field menu) stands
             # between the boxes: a player backs out with B and reads on.
             g.d.press("b")
             g.step(6)
         elif st.get("script") or st.get("locked"):
-            if st["mode"] == "overworld" and st.get("locked") \
-                    and not st.get("moving"):
-                g.tap("a")      # the scene's own waitbuttonpress
+            if (st.get("field_interaction") or {}).get("terminal_button"):
+                g.tap("a", gap=1)  # genuine waitbuttonpress, not movement
             else:
                 g.step(4)       # movement / delay beats between the boxes
         else:
@@ -1097,9 +1119,11 @@ def m05_dex(g, ev):
     g.face("up")
     g.d.press("a")
     g.step(6)
-    text = page_scene(g)
+    text = page_scene(g, accelerate=True)  # original held-A text speed-up
     require("POKéDEX" in text, f"dex handout text: {text[:120]!r}")
-    require("OAK'S PARCEL" in text, f"parcel not handed over in the scene: {text[:160]!r}")
+    # Original glyph 0xB4 is decoded as a curly apostrophe in the raw printer.
+    require("OAK'S PARCEL" in text.replace("’", "'"),
+            f"parcel not handed over in the scene: {text[:160]!r}")
     st = g.st()
     require("got_pokedex" in st["flags"], "got_pokedex flag missing")
     require(any(b.startswith("POKE_BALLx5") for b in st["bag"]),
@@ -1318,7 +1342,12 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                 # the picked move is dry: the refusal stays up until another
                 # slot is taken, so the next pass walks to the slot after it
                 retry += 1
-        elif mode in ("encounter", "sight", "trainer_intro"):
+        elif mode == "sight":
+            # The original approach ends in field speech + waitbuttonpress.
+            # Idle callbacks cannot acknowledge it. Use the shared reader's
+            # actual printer/script ownership before the battle handoff.
+            g.interact()
+        elif mode in ("encounter", "trainer_intro"):
             g.wait("battle", 600)
         elif mode == "evolution":
             # The level-up evolution the win owes (M822): A takes the confirm
@@ -1349,7 +1378,7 @@ def clear_prompts(g):
         g.d.press("b")
         g.step(8)
         return True
-    if st["mode"] == "dialog":
+    if st["mode"] == "dialog" or script_dialogue_active(st):
         g.interact()
         return True
     if st["mode"] == "evolution":
@@ -3212,29 +3241,40 @@ def m12_bill_ticket(g, ev):
     st = g.st()
     require("FLAG_HELPED_BILL_IN_SEA_COTTAGE" in st["flags"],
             "the separator never ran")
-    # 5. The sprite swap lands on the next map load (the separator's own scene
-    #    leaves the fused shape standing), so step out and back in — a player
-    #    walks out of the cottage and returns.
-    g.nav_to(7, 8, tries=200)
-    enter_warp(g, (7, 9), "down", expect_map="Route25")
-    g.nav_to(51, 5, tries=300)
-    enter_warp(g, (51, 4), "up", expect_map="Route25_SeaCottage")
-    # …then his thanks: the human BILL stands at (7,5), so the talk is from
-    #    (7,6) — not from the spot the POKéMON-shape held.
-    for _ in range(6):
-        if g.bag_count("SS_TICKET") >= 1:
-            break
-        g.nav_to(7, 6, tries=200)
-        g.face("up")
-        g.d.press("a")
-        g.step(10)
-        page_scene(g, 900)
+    # The original exit movement leaves human BILL at (7,6) in this room.
+    # Talk from an adjacent tile; re-entering would reset his template and
+    # hide a broken live sprite transition.
+    bill_receive_ticket(g)
     st = g.st()
     require(g.bag_count("SS_TICKET") >= 1,
             f"BILL's ticket never came: {st['bag']}")
     require("got_ss_ticket" in st["flags"] or "FLAG_GOT_SS_TICKET" in st["flags"],
             "the ticket's own flag")
     ev("m12", st)
+
+
+def bill_receive_ticket(g):
+    """Receive Bill's ticket from his actual human position without a reload."""
+    st = g.st()
+    require(st["map"] == "Route25_SeaCottage"
+            and "FLAG_HELPED_BILL_IN_SEA_COTTAGE" in st["flags"],
+            "Bill's original cell separation scene must finish first")
+    texts = []
+    for _ in range(6):
+        if g.bag_count("SS_TICKET"):
+            return " ".join(texts)
+        people = [n for n in g.d.npcs()
+                  if n.get("script") == "Route25_SeaCottage_EventScript_Bill"
+                  and n.get("sprite") == "bill" and not n.get("sprite_invisible")]
+        require(len(people) == 1, "human Bill is not visible after cell separation")
+        bill = people[0]
+        g.nav_to(bill["x"], bill["y"] + 1, tries=120)
+        g.face("up")
+        text = g.interact(accelerate=True)
+        if text:
+            texts.append(text)
+    require(g.bag_count("SS_TICKET") == 1, "Bill did not give the S.S. TICKET")
+    return " ".join(texts)
 
 
 def m13_cerulean_south_lane(g):
@@ -3849,7 +3889,9 @@ def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0, sell=()):
     n = min(balls, money // item_price("POKE_BALL"))
     if n:
         g.shop_buy("POKE_BALL", n)
-    for _ in range(6):
+    # Native BuyExitFade, FieldReturn and the goodbye prompt span more than
+    # six short taps. Wait for the real field owner before walking to the door.
+    for _ in range(240):
         if g.st()["mode"] == "overworld":
             break
         if g.st()["mode"] == "dialog":
@@ -3903,12 +3945,10 @@ def pick_field_move(g, move, slot=0, tries=60):
             g.step(6)
             continue
         if state == "party":
-            for _ in range(8):          # pin to the lead, then walk to `slot`
-                g.d.press("up")
-                g.step(2)
-            for _ in range(slot):
-                g.d.press("down")
-                g.step(2)
+            cursor = menu.get("party_cursor", 0)
+            if cursor != slot:
+                g.tap("up" if cursor > slot else "down")
+                continue
             g.tap("a")                  # the member's action window
             g.step(6)
             continue
@@ -4460,8 +4500,12 @@ def cerulean_clear_tree(g, item=ROAD_POTION):
     burgled house's hole, which is why its legs never felled it). The flag is
     `FLAG_TEMP_13`, so a map reload — the whiteout's trip to a Center and back
     — grows it again: the cut belongs to the walk, not to the leg's setup."""
-    if g.npc_at(26, 32) is not None:
-        cut_tree(g, (26, 32), item=item)
+    # Native object slots unload outside the camera. Querying the tree from
+    # the north edge cannot distinguish an uncut tree from an absent one.
+    # Reuse the known-tree approach from either connected side before testing.
+    for goal in ((26, 31), (26, 33)):
+        if cut_if_blocking(g, (26, 32), goal, item=item):
+            return
 
 
 def route5_to_cerulean(g, item=ROAD_POTION):
@@ -4838,7 +4882,13 @@ class BattleRoster:
                           and self.hp[self.order[i]] > 0), None)
             if j is not None and j > 0:
                 self.order[0], self.order[j] = self.order[j], self.order[0]
-        if isinstance(bar, int) and bar > 0:
+        # Native required replacement leaves the fallen mon in row0 until
+        # the real chooser accepts another row. Record that actual zero
+        # before expect_switch: otherwise a requested faint replacement is
+        # mistaken for a voluntary switch and REVIVE sees a living lead.
+        rows = b.get("party") or []
+        native_faint = bar == 0 and rows and rows[0].get("hp") == 0
+        if isinstance(bar, int) and (bar > 0 or native_faint):
             self.hp[self.order[0]] = bar
         return self.order[0]
 
@@ -4882,6 +4932,32 @@ def road_double_input(g, state, style=None):
         g.tap("down" if desired & 2 else "up")
     else:
         g.tap("right" if desired & 1 else "left")
+
+
+def required_party_input(g, battle, memo):
+    """Answer the real faint replacement chooser; B cannot cancel this owner."""
+    rows = battle.get("party") or []
+    history = (battle.get("substitute_state") or {}).get("history") or {}
+    required = history.get("required_switch")
+    required = required or (battle.get("hp") == 0 and rows and rows[0].get("hp") == 0)
+    if battle.get("phase") != "switch" or not required:
+        memo.clear()
+        return False, None
+    cursor = int(battle.get("switch_cursor") or 0)
+    refused = memo.setdefault("refused", set())
+    if battle.get("switch_msg") and memo.get("attempt") == cursor:
+        refused.add(cursor)
+        memo.pop("attempt", None)
+    live = [i for i, row in enumerate(rows) if i > 0 and row.get("hp", 0) > 0 and i not in refused]
+    require(live, "required replacement has no accepted live party row")
+    target = max(live, key=lambda i: (rows[i]["hp"], -i))
+    if cursor != target:
+        g.d.press("down")
+        g.step(4)
+        return True, None
+    memo["attempt"] = target
+    g.tap("a", gap=1)
+    return True, target
 
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
@@ -4948,6 +5024,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     roster = None
     lead_slot = None
     revive_refused = False
+    required_party = {}
     for _ in range(max_iters):
         st = g.st()
         if g.steer_level_up_learning(st):
@@ -4985,6 +5062,11 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 lead_slot = 0
             if roster is not None:
                 roster.observe(b)
+            handled, replacement = required_party_input(g, b, required_party)
+            if handled:
+                if roster is not None and replacement is not None:
+                    roster.expect_switch(replacement)
+                continue
             if phase == "nickname_ask":
                 # `trygivecaughtmonnick` (M817): row 0 is YES, step to NO
                 g.d.press("down")
@@ -5146,13 +5228,9 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                         # to the attempt's own line
                         locked.clear()
                 if phase == "switch":
-                    # A party screen the driver did not open (a switch walk
-                    # that bailed out and left it up): mashing A on a refused
-                    # row does nothing at all — M1079's m29 died on exactly
-                    # that (`switch_cursor` parked, `phase: switch`, 8000 A
-                    # presses).  B backs out to the action menu, which is what
-                    # a driver that is *not* switching wants; the switch paths
-                    # above are the ones that mean to use the screen.
+                    # Required faint replacement was serviced above. This is
+                    # an optional chooser left by an abandoned voluntary
+                    # switch; B really can return to the action menu here.
                     print(f"  [road] a party screen is up (cursor "
                           f"{b.get('switch_cursor')}, "
                           f"{(b.get('switch_msg') or '').splitlines()[:1]}) — "
@@ -5161,7 +5239,10 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                     g.step(6)
                     continue
                 g.tap("a")
-        elif mode in ("encounter", "sight", "trainer_intro"):
+        elif mode == "sight":
+            # Approach still owns a real field message and button wait.
+            g.interact()
+        elif mode in ("encounter", "trainer_intro"):
             g.wait("battle", 600)
         elif mode in ("evolution", "dialog"):
             g.tap("a")
@@ -5305,7 +5386,13 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
                 g.step(12)
             else:
                 g.tap("a")
-        elif mode in ("encounter", "sight", "trainer_intro"):
+        elif mode == "sight":
+            # A trainer's approach still waits for the player's field speech
+            # acknowledgement before the battle transition can start.
+            g.interact()
+        elif mode == "dialog":
+            g.tap("a")
+        elif mode in ("encounter", "trainer_intro"):
             g.wait("battle", 600)
         else:
             g.wait("control_ready", 600, must=False)
@@ -6574,10 +6661,11 @@ def hideout_hop(g, frm, press, landing, item=ROAD_POTION, mark=None):
             f"wants {frm} (press {press} -> {landing})")
     g.face(press)
     g.d.press(press)
-    for _ in range(50):
+    for _ in range(256):
         g.step(4)
         st = hideout_field(g, item, mark)
-        if (st["x"], st["y"]) == landing and not st.get("moving"):
+        if ((st["x"], st["y"]) == landing and not st.get("moving")
+                and not g.grid()["forced_movement"]):
             return st
     raise AssertionError(f"the {press} press at {frm} never landed on "
                          f"{landing}: at {g.pos()}; the tile ahead reads "
@@ -6587,8 +6675,8 @@ def hideout_hop(g, frm, press, landing, item=ROAD_POTION, mark=None):
 
 def hideout_stair(g, frm, press, dest, landing, item=ROAD_POTION, mark=None):
     """The stair the lane presses onto: `frm` is the tile in front of it and the
-    press walks the player onto the stair tile, whose own behavior fires on
-    arrival (`TryStartWarpEventScript`; `MB_*_STAIR_WARP`s are standing warps).
+    press walks the player onto the stair tile. Directional stairs then need
+    their own LEFT/RIGHT input while standing on that tile (`TryArrowWarp`).
     The map change is the proof, and `landing` is the tile the destination's own
     warp hands the player to.  Booting a segment at a boundary can leave the
     lane short of `frm`, so the walk to it is a plain `walk`."""
@@ -6600,8 +6688,9 @@ def hideout_stair(g, frm, press, dest, landing, item=ROAD_POTION, mark=None):
         require((st["x"], st["y"]) == frm,
                 f"the hideout lane is off its own stair: at {g.pos()}, the lane "
                 f"wants {frm} (press {press} -> {dest} {landing})")
-        g.face(press)
-        g.d.press(press)
+        dx, dy = {"up": (0, -1), "down": (0, 1),
+                  "left": (-1, 0), "right": (1, 0)}[press]
+        enter_warp(g, (frm[0] + dx, frm[1] + dy), press, dest, item=item)
     for _ in range(120):
         st = hideout_field(g, item, mark)
         if st["map"] == dest:
@@ -6614,44 +6703,46 @@ def hideout_stair(g, frm, press, dest, landing, item=ROAD_POTION, mark=None):
     return st
 
 
-def hideout_lane(g, lane, item=ROAD_POTION, mark=None):
-    """Walk one of the hideout's lanes: hops and stairs in the order a player
-    walks them, every landing verified.
+def hideout_walk(g, goal, item=ROAD_POTION, mark=None):
+    """Plan real Dpad inputs between controllable stops, retaining spin inertia."""
+    from spin_route import plan
+    source_map = g.st()["map"]
+    for _ in range(512):
+        st = hideout_field(g, item, mark)
+        require(st["map"] == source_map, f"hideout walk left {source_map}: {g.pos()}")
+        grid = g.grid()
+        if st.get("moving") or grid["forced_movement"]:
+            g.step(8)
+            continue
+        start = st["x"], st["y"]
+        if start == goal:
+            return st
+        blocked = {(npc["x"], npc["y"]) for npc in g.d.npcs()}
+        _, pad, landing = plan(grid, start, goal, blocked)[0]
+        hideout_hop(g, start, pad, landing, item, mark)
+    raise AssertionError(f"hideout walk never reached {goal}: {g.pos()}")
 
-    A hop's own landing can be *occupied*: B2F's `Grunt` is a
-    `MOVEMENT_TYPE_LOOK_AROUND` whose home tile is (20,6), and a sight line
-    walks him toward the player — he then stays where he stopped (his row is
-    `trainerbattle_single` + a box + `end`, no `removeobject`, and a beaten
-    trainer keeps his tile in the port too, M568).  A raw press cannot walk
-    through an object and `nav_to` will not path *onto* one (M1042: the first
-    version of this fix aimed the walk at the occupied tile and the lane died
-    with `nav_to(21,6) failed after 40 replans`), so that hop **and the one
-    after it** are replaced by a `walk` to the next landing — the corridor's
-    rows are wide enough for the one tile around, which is what a player does:
-    (22,6) -> (22,5) -> (21,5) instead of (22,6) -> (21,6) -> (21,5)."""
+
+def hideout_lane(g, lane, item=ROAD_POTION, mark=None):
+    """Visit each map/stair boundary, planning complete native spin chains.
+
+    The old lane tables include intermediate tiles within forced movement.
+    Those are not input stops: ordinary floor retains the previous arrow until
+    STOP_SPINNING or collision. Plan each map segment from its current field
+    state and NPC occupancy, then verify every controllable landing.
+    """
     idx = 0
     while idx < len(lane):
         entry = lane[idx]
         if entry[0] == "warp":
             _, tile, press, dest, landing = entry
             hideout_stair(g, tile, press, dest, landing, item, mark)
+            idx += 1
         else:
-            _, frm, press, landing = entry
-            nxt = lane[idx + 1] if idx + 1 < len(lane) else None
-            if (nxt is not None and nxt[0] == "hop" and nxt[1] == landing
-                    and g.npc_at(*landing) is not None):
-                after = nxt[3]
-                walk(g, after[0], after[1], tries=40, item=item)
-                st = hideout_field(g, item, mark)
-                npcs = [(n.get("x"), n.get("y"), n.get("script")) for n in g.d.npcs()]
-                require((st["x"], st["y"]) == after and not st.get("moving"),
-                        f"the lane's hop {frm} -> {landing} is held by an NPC "
-                        f"and the way around to {after} never came: {g.pos()}; "
-                        f"npcs {npcs}")
-                idx += 2
-                continue
-            hideout_hop(g, frm, press, landing, item, mark)
-        idx += 1
+            while idx < len(lane) and lane[idx][0] == "hop":
+                landing = lane[idx][3]
+                idx += 1
+            hideout_walk(g, landing, item, mark)
     return hideout_field(g, item, mark)
 
 
@@ -6752,13 +6843,14 @@ def gamecorner_poster(g, item=ROAD_POTION):
     screen (`removeobject LOCALID_GAME_CORNER_GRUNT`) — so a player fights him
     by talking (his `sight` is 0), then stands on the tile he held and pushes
     the switch.  The proof is the map itself: the (15,2) block becomes
-    `Floor_StairsTop` (`MB_DOWN_RIGHT_STAIR_WARP`), the only 'w' in the grid's
-    row 2."""
+    `Floor_StairsTop` (`MB_DOWN_RIGHT_STAIR_WARP`). It remains walkable in the
+    navigation grid: the native behavior, not a standing-warp glyph, identifies
+    this directional stair."""
     for _ in range(12):
         st = hideout_field(g, item)
         guard = g.npc_at(*GAMECORNER_GRUNT)
-        if (guard is None
-                and g.grid()["grid"][GAMECORNER_STAIRS[1]][GAMECORNER_STAIRS[0]] == "w"):
+        if (guard is None and "FLAG_OPENED_ROCKET_HIDEOUT" in st["flags"]
+                and g.grid()["behaviors"][GAMECORNER_STAIRS[1]][GAMECORNER_STAIRS[0]] == 0x6E):
             print(f"  [hideout] the poster's switch is thrown at {g.pos()}; "
                   f"money {st['money']}", flush=True)
             return st
@@ -7444,10 +7536,8 @@ def tower_gate(g, item=ROAD_POTION):
 
 
 def tower_stair(g, approach, press, dest, landing, item=ROAD_POTION, mark=None):
-    """One of the tower's staircases: walk to `approach`, `press` onto the
-    stair (a standing warp — the step *is* the ride), and check both the map
-    and the landing."""
-    stair = (approach[0], approach[1] + {"up": 1, "down": -1}[press])
+    """Approach a Tower stair, then issue its native directional warp input."""
+    stair = (approach[0], approach[1] + {"up": -1, "down": 1}[press])
     for _ in range(30):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
@@ -7455,9 +7545,7 @@ def tower_stair(g, approach, press, dest, landing, item=ROAD_POTION, mark=None):
         if st["map"] == dest:
             break
         tower_step(g, *approach, item=item, mark=mark)
-        g.face(press)
-        g.d.press(press)
-        g.step(16)
+        enter_warp(g, stair, press, dest, item=item)
         tower_field(g, item, mark)
     st = g.st()
     require(st["map"] == dest,
@@ -8613,12 +8701,12 @@ def silph_nap(g, item=ROAD_POTION, mark=None):
 
 
 def silph_door(g, stand, face, tile, item=ROAD_POTION, mark=None):
-    """One of Silph Co's locked doors.  The CARD KEY is the bag's own key and
-    the door is a bg event: the player stands on the tile beside it, faces it
-    and presses A — the grid's own read is the proof (`silph_doors.rs` writes
-    the bare metatile id over the collision-masked one, so the tile reads floor
-    afterwards and the walk crosses it for real).  Idempotent: an open door
-    walks nothing."""
+    """Read a Silph door's original background script with real input.
+
+    Its card-pickup flag gates the fanfare, message, map edits and numeric
+    door flag. Wait for the script to release input before trusting the open
+    passage; upper wall tiles in a vertical door remain impassable.
+    A resumed course skips an already open passage."""
     for _ in range(12):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
@@ -8916,15 +9004,7 @@ def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=(),
         chunk = min(n, MART_MAX_PER_BUY)
         g.shop_buy("FULL_HEAL", chunk)
         n -= chunk
-    for _ in range(8):
-        if g.st()["mode"] == "overworld":
-            break
-        if g.st()["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
-    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.shop_close()
     bottles = (g.bag_count("HYPER_POTION") + g.bag_count("SUPER_POTION")
                + g.bag_count("POTION"))
     # A visit that only *sold* (M1044's `sell=` errand: the gym's kit raises its
@@ -9234,10 +9314,11 @@ def m20_silph_co(g, ev, resume=None):
             "the building's own world-map flag (1F's `OnTransition`)")
     require(g.bag_count("CARD_KEY") == 1, f"the CARD KEY in the bag: {st['bag']}")
     # The two doors the walk opened (their flags are what the map loads read).
-    require("FLAG_SILPH_3F_DOOR_2" in st["flags"],
-            f"3F's own door flag: {[f for f in st['flags'] if 'SILPH' in f]}")
-    require("FLAG_SILPH_11F_DOOR" in st["flags"],
-            f"11F's own door flag: {[f for f in st['flags'] if '11F' in f]}")
+    native_flags = st["native_flags"]
+    require("FLAG_SILPH_3F_DOOR_2" in native_flags,
+            f"3F's own door flag: {[f for f in native_flags if 'SILPH' in f]}")
+    require("FLAG_SILPH_11F_DOOR" in native_flags,
+            f"11F's own door flag: {[f for f in native_flags if '11F' in f]}")
     # GIOVANNI's defeat is the story's own pair, and the street is what reads it.
     require("FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"],
             f"the rockets' own flag (GIOVANNI's `setflag`): "
@@ -10236,10 +10317,9 @@ def safari_enter(g, item=None, mark=None):
     """Fuchsia's Safari Zone house (`FuchsiaCity`'s (24,5)) and the ¥500: the
     counter row (4,3) lands the cartridge's own ask ("For just ¥500, you can
     play the SAFARI GAME."), YES moves the purse and the house hands over 30
-    `SAFARI_BALL`s and the 600-step visit (`try_enter_safari`, the port's
-    `safari` state).  The house's inner gate (4,1) is the way in — the warp
-    carries the fee too, so a player who never answered the counter still pays
-    at the mat."""
+    `SAFARI_BALL`s and the 600-step visit. The original counter script owns
+    the entrance movement and warp to SafariZone_Center; wait for it to
+    finish before planning another walk."""
     if g.st()["map"] == "FuchsiaCity_PokemonCenter_1F":
         # a resumed segment can boot at the city's Center (the leg's own heal
         # is what re-arms the respawn): the door's walk-out is the first step
@@ -10296,7 +10376,6 @@ def safari_enter(g, item=None, mark=None):
     require(g.bag_count("SAFARI_BALL") >= 30,
             f"the 30 SAFARI BALLs: {st['bag'][-5:]}")
     page_scene(g)
-    take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center", item=item)
     st = g.st()
     require(st["map"] == "SafariZone_Center",
             f"the zone's own CENTER never came: {g.pos()}")
@@ -10884,16 +10963,7 @@ def fuchsia_mart(g, super_potions=8, revives=1, item=None):
                 g.st()["money"] // item_price("REVIVE"))
         if n:
             g.shop_buy("REVIVE", n)
-        for _ in range(8):
-            if g.st()["mode"] == "overworld":
-                break
-            if g.st()["mode"] == "dialog":
-                g.interact()
-            else:
-                g.d.press("b")
-                g.step(6)
-        require(g.st()["mode"] == "overworld",
-                f"still in the shop: {g.st()['mode']}")
+        g.shop_close()
     g.nav_to(4, 6, tries=60)
     g.face("down")
     g.d.press("down")
@@ -11593,10 +11663,9 @@ def surf_water(g, item=None, slot=None, mark=None, facing=None):
     show-mon beat, the jump onto the water tile in front and the blob, which
     is what leaves the player *standing on the water* (the port's `surfing`,
     `player_riding` and `surf_blob`).  The row the page needs is the surf
-    mon's own (`pick_field_move` walks the party page to `slot`); the port
-    also lets a party that merely *knows* SURF walk onto water without the
-    scene (M370's model), so this call is the faithful half of the pair — the
-    legs that follow only need the water."""
+    mon's own (`pick_field_move` walks the party page to `slot`). Merely
+    knowing SURF does not permit walking onto water; the field move must
+    complete its animation and water landing first."""
     st = g.st()
     if st.get("surfing"):
         return st
@@ -11629,9 +11698,8 @@ def surf_water(g, item=None, slot=None, mark=None, facing=None):
     st = g.st()
     require((st["x"], st["y"]) != before,
             f"the surf scene never moved the player: {g.pos()}")
-    # The ride is the *tile*: the debug state's own `riding` is the bike's,
-    # and the surf flags (`surfing`/`player_riding`) are not exported, so the
-    # proof is the landing tile the snapshot calls water.
+    # `riding` reports the bike, while `surfing` reports the water ride.
+    # Also verify the actual landing tile, independently of the ride flag.
     grid = g.grid()
     ch = grid["grid"][st["y"]][st["x"]]
     require(ch == "~",
@@ -11727,8 +11795,12 @@ def seafoam_stop_b3_current(g, item=None, mark=None):
     boulder_push_lane(g, lane=[((22,13),"up"), ((22,12),"up"),
         ((22,11),"up"), ((22,10),"up"), ((23,8),"left"),
         ((33,9),"left"), ((32,9),"left"), ((30,10),"up")], item=item, flee=True)
-    require(all(flag in g.st()["flags"] for flag in
-                ("FLAG_HIDE_SEAFOAM_1F_BOULDER_1", "FLAG_HIDE_SEAFOAM_1F_BOULDER_2")),
+    # RemoveObjectEvent records these original numeric flag operands in the
+    # live debug mirror; ordinary SAVE canonicalizes them back to names.
+    flags = g.st()["flags"]
+    require(all(name in flags or str(number) in flags for name, number in
+                (("FLAG_HIDE_SEAFOAM_1F_BOULDER_1", 0x40),
+                 ("FLAG_HIDE_SEAFOAM_1F_BOULDER_2", 0x41))),
             "both 1F rocks actually fell")
     take_door(g, SEAFOAM_1F_STAIR_APPROACH, "right", "SeafoamIslands_B1F", item=item, elev_aware=True)
     boulder_push_lane(g, lane=[((21,8),"right")], item=item, flee=True)
@@ -12596,12 +12668,10 @@ def mansion_leave(g, item=None, mark=None):
                                flee=True)
                 continue
             mansion_hop(g, *MANSION_B1F_STAIR_APPROACH, item=item, mark=mark)
-            g.face("right")
-            g.d.press("right")
-            g.step(24)
-            g.wait("control_ready", 600, must=False)
-            require(g.st()["map"] == "PokemonMansion_1F",
-                    f"the B1F stair never came: {g.pos()}")
+            # First step onto (34,29), then continue right on its directional
+            # staircase. A single press only reaches the stair's warp tile.
+            take_door(g, MANSION_B1F_STAIR_APPROACH, "right", "PokemonMansion_1F",
+                      item=item, elev_aware=True)
         elif m == "PokemonMansion_1F":
             step_off_warp(g)
             mansion_hop(g, *MANSION_1F_EXIT_STAND, item=item, mark=mark)
@@ -12620,9 +12690,9 @@ def mansion_leave(g, item=None, mark=None):
 
 def cinnabar_gym_enter(g, item=None, mark=None):
     """Cinnabar's street to the gym's own floor: the door at (20,4), whose only
-    approach is (20,5) — the tile the locked-door row refuses from while the
-    bag has no SECRET KEY (the port's `CinnabarIsland` block reads the bag;
-    decomp arms it through `CheckUnlockGym`).  The landing is the mat row
+    approach is (20,5) — CheckUnlockGym arms the locked-door coordinate script
+    until the Mansion's found-SECRET-KEY event flag is set. The original script
+    prints its message before walking the player back. The landing is the mat row
     (24..26,23); it is stepped off (it is a standing warp)."""
     for _ in range(12):
         st = g.st()
@@ -12661,52 +12731,51 @@ def cinnabar_quiz(g, quiz, stand, answer, item=None, mark=None):
         return ""
     row = 0 if answer == "yes" else 1
     texts = []
-    for _ in range(240):
+    observed = False
+    for _ in range(1600):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        # The answer's own box rides the *same* frame the flag lands (the
-        # port's `cinnabar_quiz_answer` sets both), so the page is read before
-        # the flag is believed — otherwise the flag check below skips the very
-        # box the caller asserts on (M1057's first run: quiz 2 opened its door
-        # and the walk still reported the rules page alone).
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
-        if flag in st["flags"]:
-            break
+        owner = st.get("native_field_message") or {}
+        printer = owner.get("printer") or {}
+        field = st.get("field_interaction") or {}
+        require(not field.get("error"), f"quiz {quiz}: {field.get('error')}")
+        if owner.get("script_owner") and printer.get("raw") is not None:
+            text = decode_field_text(printer["raw"])
+            if text not in texts:
+                texts.append(text)
+        busy = bool(st.get("script") or st.get("locked") or st.get("locked_all"))
+        observed = observed or busy
+        if flag in st["flags"] and not busy and st["mode"] == "overworld":
+            return " ".join(" ".join(texts).split())
         if g.in_battle_chain(st):
             road_battle(g, item=item)
             continue
-        if st.get("dchoice_live"):
-            for _ in range(6):
-                if g.st().get("dchoice_cursor", 0) == row:
-                    break
-                g.d.press("down" if row else "up")
-                g.step(6)
-            g.d.press("a")
-            g.step(10)
+        choice = field.get("yes_no")
+        if choice is not None:
+            require(owner.get("source") == f"CinnabarIsland_Gym_Text_QuizQuestion{quiz}",
+                    f"quiz {quiz}: unexpected choice owner {owner.get('source')}")
+            if not choice.get("input_ready"):
+                g.step(4)
+                continue
+            cursor = (owner.get("yes_no") or {}).get("cursor")
+            require(cursor in (0, 1), f"quiz {quiz}: missing actual YES/NO cursor")
+            g.tap("a" if cursor == row else ("down" if row else "up"), gap=1)
             continue
-        if st["mode"] == "dialog":
-            g.tap("a")
+        if (printer.get("waiting_new_ab") and owner.get("script_owner")
+                or field.get("terminal_button")):
+            g.tap("a", gap=1)
             continue
-        if clear_prompts(g):
+        if busy:
+            g.step(8)
             continue
+        require(not observed, f"quiz {quiz} returned without opening its door")
         if (st["x"], st["y"]) != stand:
             walk(g, *stand, tries=900, item=item, avoid=False)
             continue
         g.face("up")
-        g.d.press("a")
-        g.step(10)
-    require(flag in g.st()["flags"],
-            f"quiz {quiz}'s own door never opened: {g.pos()}")
-    # The answer's box ("You're absolutely correct!…", or the wrong answer's
-    # "Bad call!" when no trainer was owed) can still be up: page it out so the
-    # next sign's walk does not start on a box.
-    tail = page_scene(g)
-    if tail:
-        texts.append(tail)
-    return " ".join(" ".join(texts).split())
+        g.tap("a", gap=1)
+    raise AssertionError(f"quiz {quiz}'s original script never returned: {g.pos()}")
 
 
 def cinnabar_gym_quizzes(g, item=None, mark=None):
@@ -12722,9 +12791,8 @@ def cinnabar_gym_quizzes(g, item=None, mark=None):
         open_now = f"FLAG_CINNABAR_GYM_QUIZ_{quiz}" not in g.st()["flags"]
         text = cinnabar_quiz(g, quiz, stand, play, item, mark)
         if not open_now:
-            # a ladder's second pass: the door is already open and the sign is
-            # silent — there is no box to assert on (M1057's leg10, whose
-            # attempt 2 answered nothing and still had to walk the ring)
+            # The driver skips completed doors on a resumed course. The
+            # original game still lets a player revisit their questions.
             print(f"  [gym] door {quiz}: already open, nothing to answer",
                   flush=True)
             continue
@@ -13506,9 +13574,10 @@ def viridian_gym_to_giovanni(g, item=None, mark=None):
     only way in is his column), and afterwards he is standing *in* it, so the
     way on is the pads and row 2 (`VIRIDIAN_GYM_PAD_*`).  A ladder pass (a
     whiteout put the party back on the street) re-enters the room with him
-    already beaten and standing on his own map-data seat (10,2) again — the
-    port re-spawns the room's objects per map load, the ROM keeps his moved
-    template (see the notes §4.2) — and then his sight is off
+    already beaten and standing on his own map-data seat (10,2) again.
+    Original LoadMapFromWarp calls LoadObjEventTemplatesFromHeader, so a
+    cross-map re-entry reloads the seat; same-map Continue instead restores
+    the saved moved template. His sight is off
     (`GetTrainerFlagFromScriptPointer` skips the beaten), so the column walks
     straight past him to (10,3) and row 3's corridor west is the lane
     (`VIRIDIAN_GYM_BEHIND`)."""
@@ -16092,11 +16161,8 @@ def arm_strength(g, direction, item=None):
     """Arm the field (`FLAG_SYS_USE_STRENGTH`) by **asking the boulder in
     front**: the object's own `EventScript_StrengthBoulder` (badge 4, the
     party's STRENGTH, the YES/NO ask `Text_UseStrength` and the field effect
-    that sets the flag).  M1064 measured both of the ROM's roads here: the
-    party page's FIELD MOVES row (`pick_field_move` -> the engine script
-    `EventScript_FldEffStrength`) leaves the flag unset on Victory Road's
-    floors — its `dofieldeffect`/`waitstate` beat never hands the field back —
-    while the boulder's own ask sets it in one scene.  The flag survives
+    that sets the flag). The party page also supports STRENGTH; this helper
+    uses the boulder's contextual prompt at the current stand. The flag survives
     inside a map and `ClearTempFieldEventData` wipes it on the way out, so
     each floor arms its own push."""
     if "FLAG_SYS_USE_STRENGTH" in g.st()["flags"]:

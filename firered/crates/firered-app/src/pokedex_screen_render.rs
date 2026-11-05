@@ -574,8 +574,8 @@ impl DexGraphics {
         let dex=firered_data::Pokedex::shared();dex.species(Self::native_name(species)).map(|s|s.types.iter().filter_map(|t|dex.type_id(t)).collect()).unwrap_or_default()
     }
     fn menu_info(&mut self,id:u8,element:usize,x:i32,y:i32) {
-        const OFF:[usize;19]=[0,0x20,0x64,0x60,0x80,0x48,0x44,0x6c,0x68,0x88,0xa4,0x24,0x28,0x2c,0x40,0x84,0x4c,0xa0,0x8c];
-        let bytes=&MENU_INFO[OFF[element]*32..];let width=if element==0 {12}else{32};
+        let offset=if element==0 {0}else{firered_data::learn_move::menu_info::type_tile_offset(element-1).expect("native type icon")};
+        let bytes=&MENU_INFO[offset*32..];let width=if element==0 {12}else{32};
         for yy in 0..12 {for xx in 0..width {let q=native_pixel(bytes,128,xx,yy);if q!=0 {self.put_window_pixel(id,x+xx as i32,y+yy as i32,q);}}}
     }
     fn unown_letter(pid:u32)->usize {(((pid&0x3000000)>>18)|((pid&0x30000)>>12)|((pid&0x300)>>6)|(pid&3)) as usize%28}
@@ -702,20 +702,41 @@ impl DexGraphics {
     /// Source priority/window composition. CPU writes are never implicitly
     /// copied here; the owner invokes VBlank separately.
     pub(crate) fn draw(&self, fb: &mut FrameBuffer, visible_palette: &[u16; 512]) {
-        fb.clear(rgb(visible_palette[0]));
+        let palette=visible_palette.map(rgb);
+        if fb.width!=240 || fb.height!=160 {fb.clear(palette[0]);}
         let mask=self.area_mask();
-        for y in 0..160 {for x in 0..240 {
-            let inside=mask[y*240+x];let mut layers=[(9u8,0usize,255u8);6];let mut count=0;
-            for bg in 0..4 {if bg==1&&self.objwin&&!inside {continue;}if let Some(p)=self.bg_pixel(bg,x,y) {layers[count]=(bg as u8*2+1,p,bg as u8);count+=1;}}
-            if !(self.objwin&&inside) {for o in self.oam.iter().flatten() {if let Some(p)=Self::object_pixel(o,x,y) {layers[count]=(o.priority*2,p,4);count+=1;break;}}}
-            layers[count]=(9,0,5);count+=1;layers[..count].sort_by_key(|p|p.0);
-            let (_,p,bg)=layers[0];let mut color=rgb(visible_palette[p]);
+        // Preserve committed OAM order, but do not walk all64 empty/hidden
+        // slots again for each of the38400 screen pixels.
+        let objects:Vec<_>=self.oam.iter().flatten().filter(|o|o.visible).collect();
+        for y in 0..fb.height.min(160) as usize {
+          let start=y*fb.width as usize*4;
+          let width=fb.width.min(240) as usize;
+          for (x,pixel) in fb.data[start..start+width*4].chunks_exact_mut(4).enumerate() {
+            let inside=mask[y*240+x];
+            // BGs are already visited in priority order. Composition needs
+            // only the nearest two layers (the second is the OBJWIN blend
+            // source), then insertion of the first opaque OAM pixel.
+            let mut layers=[(9u8,0usize,5u8);2];let mut count=0;
+            for bg in 0..4 {
+                if bg==1&&self.objwin&&!inside {continue;}
+                if let Some(p)=self.bg_pixel(bg,x,y) {
+                    layers[count]=(bg as u8*2+1,p,bg as u8);count+=1;
+                    if count==2 {break;}
+                }
+            }
+            if !(self.objwin&&inside) {for o in &objects {if let Some(p)=Self::object_pixel(o,x,y) {
+                let object=(o.priority*2,p,4);
+                if object.0<layers[0].0 {layers[1]=layers[0];layers[0]=object;}
+                else if object.0<layers[1].0 {layers[1]=object;}
+                break;
+            }}}
+            let (_,p,bg)=layers[0];let mut color=palette[p];
             if self.objwin&&inside&&bg==1&&layers[1].2!=4 {
-                let next=rgb(visible_palette[layers[1].1]);
+                let next=palette[layers[1].1];
                 let blend=|a:u8,b:u8|(((u16::from(a)*12+u16::from(b)*8)>>4).min(255))as u8;
                 color=Rgba::rgb(blend(color.r,next.r),blend(color.g,next.g),blend(color.b,next.b));
             }
-            fb.set_pixel(x as u32,y as u32,color);
+            pixel.copy_from_slice(&[color.r,color.g,color.b,color.a]);
         }}
     }
 }

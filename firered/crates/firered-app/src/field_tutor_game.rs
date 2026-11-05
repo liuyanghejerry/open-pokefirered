@@ -4,6 +4,7 @@
 //! generic pending-learns writer participates in the transaction.
 use super::party_bag_resources::{Adapter, Resources};
 use super::*;
+use super::field_party_return::{FieldReturn, reset_field_palette_projection};
 use crate::fade::{FadeColor, PaletteFade, WeatherFadeIn};
 use crate::mail_message::{MailMessage, Sound};
 use crate::mailbox_party_input::{self, Cursor};
@@ -11,6 +12,8 @@ use crate::party_bag_parent::{
     Action, Callback, Context, Effect, Owner, Query, Screen, Services, Task,
 };
 use firered_data::TextWindow;
+#[path="tm_learning_animation.rs"]
+pub(in crate::game) mod tm_animation;
 
 #[cfg(test)]
 #[path = "field_tutor_observation.rs"]
@@ -40,6 +43,9 @@ enum Scene {
     Party,
     Summary,
     SummaryReturn,
+    MachineStart,
+    Machine,
+    MachineReturn,
     FieldReturn,
 }
 
@@ -57,6 +63,8 @@ enum TutorTask {
     FanfareAfterText,
     LearnedKey,
     CloseAfterText,
+    MachineEnter,
+    MachineSkipped,
 }
 impl TutorTask {
     fn name(self) -> &'static str {
@@ -73,12 +81,15 @@ impl TutorTask {
             Self::FanfareAfterText => "Task_DoLearnedMoveFanfareAfterText",
             Self::LearnedKey => "Task_LearnNextMoveOrClosePartyMenu",
             Self::CloseAfterText => "Task_ClosePartyMenuAfterText",
+            Self::MachineEnter => "Task_DoUseItemAnim",
+            Self::MachineSkipped => "Task_SetSacredAshCB",
         }
     }
 }
 
 struct TutorState {
     tutor: u8,
+    tm_item: Option<u16>,
     move_name: String,
     task: TutorTask,
     slot: u8,
@@ -90,6 +101,7 @@ struct TutorState {
     yesno_visible: Option<TextWindow>,
     descriptions: [Option<&'static [u8]>; 6],
     close_for_summary: bool,
+    close_for_machine: bool,
     handoff: Option<u16>,
     result: u16,
     fanfare_active: bool,
@@ -98,6 +110,22 @@ struct TutorState {
     task_observation: Option<serde_json::Value>,
 }
 impl TutorState {
+    fn compatible(&self, game: &FireRedGame, mon: &Mon) -> bool {
+        if let Some(item) = self.tm_item {
+            let Some(item) = game.items.iter().nth(usize::from(item)) else {return false;};
+            crate::bag_use::machine_no(&item.name).is_some_and(|number|
+                game.pokedex.growth().can_learn_machine(mon.species_data(), number))
+        } else {
+            firered_data::tutor_learnsets::TutorDb::load().can_learn(mon.species_data(), self.tutor)
+        }
+    }
+    fn record_tm_use(&self, game: &mut FireRedGame, old_move: u16) {
+        let Some(item)=self.tm_item else {return;};
+        let Some(mon)=game.party.get(usize::from(self.slot)) else {return;};
+        let species=game.pokedex.native_species_id(mon.species_data()).unwrap_or(0);
+        let payload=firered_data::quest_log::UsedItem {item,species,param:old_move}.payload();
+        game.record_quest_log_event(firered_data::quest_log::USED_ITEM_EVENT,&payload);
+    }
     fn printer_active(&self) -> bool {
         self.printer.as_ref().is_some_and(MailMessage::active)
     }
@@ -118,6 +146,7 @@ impl TutorState {
         game.script_strings[0] = nickname.clone();
         game.script_strings[1] = label.to_string();
         let raw = expand(template, &encode(&nickname), &encode(&label));
+        game.native_enable_text_speedup(); // PartyMenuPrintText
         match MailMessage::party(raw, game.text_speed) {
             Ok(mut next) => {
                 if let Some(previous) = &self.printer {
@@ -136,7 +165,18 @@ impl TutorState {
             Err(e) => self.error = Some(format!("Tutor party printer: {e:?}")),
         }
     }
+    fn finish_tm_transaction(&self, game: &mut FireRedGame) {
+        if let Some(item)=self.tm_item {
+            game.adjust_friendship(usize::from(self.slot),FriendshipEvent::LearnTmHm);
+            if item<339 {
+                if let Some(name)=game.items.iter().nth(usize::from(item)).map(|i|i.name.clone()) {
+                    game.bag.take(&name);
+                }
+            }
+        }
+    }
     fn learned(&mut self, game: &mut FireRedGame, res: &mut Resources) {
+        self.finish_tm_transaction(game);
         let name = self.move_name.clone();
         self.named_message(game, res, LEARNED, &name);
         self.task = TutorTask::FanfareAfterText;
@@ -191,13 +231,12 @@ impl TutorState {
             ));
             return;
         };
-        let db = firered_data::tutor_learnsets::TutorDb::load();
         let known = mon
             .moves
             .iter()
             .take(4)
             .any(|(name, _)| *name == self.move_name);
-        let compatible = db.can_learn(mon.species_data(), self.tutor);
+        let compatible = self.compatible(game,mon);
         // Normal selection has already rejected Eggs, exactly like
         // IsSelectedMonNotEgg. Cape's original script supplies its non-Egg lead.
         if !compatible {
@@ -219,9 +258,12 @@ impl TutorState {
                 mon.moves.push(("NONE".into(), 0));
             }
             mon.moves[slot] = (self.move_name.clone(), pp);
+            self.record_tm_use(game,0xffff);
             // GiveMoveToBoxMon writes MOVE/PP only. A stale free-slot PP bonus,
             // known_moves and every other metadata field remain untouched.
-            self.learned(game, res);
+            if self.tm_item.is_some() {
+                self.replace_slot=None;self.close_for_machine=true;self.task=TutorTask::MachineEnter;
+            } else {self.learned(game,res);}
         } else {
             self.needs_replace(game, res);
         }
@@ -254,8 +296,9 @@ impl TutorState {
                         res.context.party.slot = self.slot;
                         if let Some(menu) = &mut game.menu {
                             menu.party_cursor = usize::from(self.slot);
-                            menu.party_pick =
-                                Some(crate::battle::PartyPick::ScriptTutor(self.tutor));
+                            menu.party_pick = if self.tm_item.is_none() {
+                                Some(crate::battle::PartyPick::ScriptTutor(self.tutor))
+                            } else {None};
                         }
                         match outcome.action {
                             mailbox_party_input::Action::Choose(_) => {
@@ -311,6 +354,9 @@ impl TutorState {
             TutorTask::ReplaceAfterText if !self.printer_active() => {
                 let slot = usize::from(self.replace_slot.expect("native Summary replacement slot"));
                 let pp = game.pokedex.move_(&self.move_name).map_or(0, |m| m.pp);
+                let old_move=game.party.get(usize::from(self.slot)).and_then(|m|m.moves.get(slot))
+                    .and_then(|m|game.pokedex.all_moves().position(|entry|entry.name==m.0)).unwrap_or(0) as u16;
+                self.record_tm_use(game,old_move);
                 if let Some(mon) = game.party.get_mut(usize::from(self.slot)) {
                     if slot >= mon.moves.len() || slot >= 4 {
                         self.error = Some("Tutor Summary returned a nonphysical move slot".into());
@@ -327,7 +373,7 @@ impl TutorState {
                         let name = self.move_name.clone();
                         self.named_message(game, res, NOT_LEARNED, &name);
                         self.result = 0;
-                        game.vars.set("VAR_RESULT", 0);
+                        if self.tm_item.is_none() {game.vars.set("VAR_RESULT", 0);}
                         self.task = TutorTask::CloseAfterText;
                     } else {
                         self.needs_replace(game, res);
@@ -345,13 +391,27 @@ impl TutorState {
                         || input.is_just_pressed(GbButton::B)) =>
             {
                 self.result = 1;
-                game.vars.set("VAR_RESULT", 1);
+                if self.tm_item.is_none() {game.vars.set("VAR_RESULT", 1);}
                 return Action::CloseParty;
+            }
+            TutorTask::MachineSkipped if !res.fade_active() => {
+                if let Some(slot)=self.replace_slot {
+                    let old=self.replace_machine_slot(game,slot);self.record_tm_use(game,old);
+                }
+                self.learned(game,res);
             }
             TutorTask::CloseAfterText if !self.printer_active() => return Action::CloseParty,
             _ => {}
         }
-        Action::None
+        if self.close_for_machine {Action::CloseParty} else {Action::None}
+    }
+    fn replace_machine_slot(&self, game:&mut FireRedGame, slot:u8)->u16 {
+        let slot=usize::from(slot);
+        let old=game.party.get(usize::from(self.slot)).and_then(|m|m.moves.get(slot))
+            .and_then(|m|game.pokedex.all_moves().position(|entry|entry.name==m.0)).unwrap_or(0)as u16;
+        let pp=game.pokedex.move_(&self.move_name).map_or(0,|m|m.pp);
+        let mon=&mut game.party[usize::from(self.slot)];
+        mon.pp_ups[slot]=0;mon.moves[slot]=(self.move_name.clone(),pp);old
     }
     fn printer_task(&mut self, game: &mut FireRedGame, input: &InputState) {
         let Some(printer) = &mut self.printer else {
@@ -406,16 +466,16 @@ impl Services for TutorServices<'_> {
     fn effect(&mut self, effect: Effect) {
         match effect {
             Effect::ResetPaletteFade => reset_field_palette_projection(self.game),
-            Effect::RenderPartyBox(slot) if self.resources.context.party.action == 12 => {
+            Effect::RenderPartyBox(slot) if self.resources.context.party.action == 12
+                || (self.resources.context.party.action == 1 && self.state.tm_item.is_some()) => {
                 if let Some(mon) = self.game.party.get(usize::from(slot)) {
                     // This write precedes the >=TUTOR_MOVE_COUNT early return.
-                    self.game.vars.set("VAR_RESULT", 0);
+                    if self.state.tm_item.is_none() {self.game.vars.set("VAR_RESULT", 0);}
                     self.state.result = 0;
-                    self.state.descriptions[usize::from(slot)] = if self.state.tutor >= 15 {
+                    self.state.descriptions[usize::from(slot)] = if self.state.tm_item.is_none() && self.state.tutor >= 15 {
                         None
                     } else if mon.is_egg
-                        || !firered_data::tutor_learnsets::TutorDb::load()
-                            .can_learn(mon.species_data(), self.state.tutor)
+                        || !self.state.compatible(self.game,mon)
                     {
                         Some(NOT_ABLE)
                     } else if mon
@@ -485,34 +545,14 @@ impl Services for TutorServices<'_> {
     }
 }
 
-struct FieldReturn {
-    state: u8,
-    fade: Option<PaletteFade>,
-    weather: Option<WeatherFadeIn>,
-    weather_main_ready: bool,
-    weather_fading_in: bool,
-    weather_coefficient: u8,
-    visible: (u8, u8),
-}
-
-fn reset_field_palette_projection(game: &mut FireRedGame) {
-    // The original has one gPaletteFade. The port's script/field shortcuts
-    // must relinquish that state when the native loader resets it; otherwise
-    // a completed script FADE_TO_BLACK would blend the restored map twice.
-    // Party/return drawing remains owned by its independently published
-    // palette, so clearing the retired projection cannot expose the field.
-    game.screen_fade = None;
-    game.field_fade_in = None;
-    game.fade_level = 0.0;
-    game.fade_color = (0.0, 0.0, 0.0);
-}
-
 pub(super) struct FieldTutorHost {
     owner: Owner,
     resources: Resources,
     state: TutorState,
     scene: Scene,
     returning: Option<FieldReturn>,
+    machine: Option<tm_animation::Animation>,
+    machine_outcome: Option<bool>,
     callbacks: u64,
     vblanks: u64,
     #[cfg(test)]
@@ -532,9 +572,9 @@ impl FieldTutorHost {
         self.owner.init_party(
             0,
             Some(0),
-            if returning { 0 } else { 12 },
-            returning,
-            if returning || services.state.tutor >= 15 {
+            if returning { 0 } else if services.state.tm_item.is_some() {1} else { 12 },
+            returning || services.state.tm_item.is_some(),
+            if returning || (services.state.tm_item.is_none() && services.state.tutor >= 15) {
                 127
             } else {
                 4
@@ -545,6 +585,7 @@ impl FieldTutorHost {
         );
         // ChooseMonForMoveTutor assigns 8007 AFTER InitPartyMenu resets cursor.
         self.owner.context.party.slot = slot;
+        self.state.cursor.slot = slot;
         self.resources.context = self.owner.context;
     }
     fn summary(&mut self, game: &mut FireRedGame, input: &InputState) {
@@ -627,122 +668,11 @@ impl FieldTutorHost {
         });
     }
     fn field_return(&mut self, game: &mut FireRedGame) -> bool {
-        let returning = self.returning.as_mut().expect("Tutor field-return owner");
-        match returning.state {
-            // ReturnToFieldLocal states0..4, overworld.c1936. Actual engine
-            // field objects/scripts/camera/tiles are rebuilt; resource work
-            // remains the existing host renderer's projection, not ARM VRAM.
-            0 => {
-                let map = game.map.name().to_string();
-                // ResumeMap calls ResetPaletteFade. Retire the former script
-                // fade projection here; this owner still publishes black
-                // until FieldCB starts the field's own palette fade.
-                reset_field_palette_projection(game);
-                // ResumeMap's ResetTasks retires the former forest task.
-                // Local return never creates a new forest preview. The port
-                // stores that task inside its warp presentation context.
-                if let Some(warp) = &mut game.warp_anim {
-                    warp.forest = None;
-                }
-                game.return_field_tileset_copies.clear();
-                // ReturnToFieldLocal: InitOverworldBgs before ResumeMap.
-                game.native_init_field_message_box();
-                game.native_field_tasks.reset();
-                // ResetTasks retires the former Task_ScriptMovement. New
-                // movements created by the on_resume script below survive.
-                game.movements.clear();
-                game.reset_field_sprites();
-                game.run_map_script_now(&map, "on_resume");
-                game.recreate_field_object_sprites();
-                game.run_map_script_now(&map, "on_return_to_field");
-                game.init_field_camera_helper();
-                game.seed_return_ground_effects();
-                game.camera_locked = false;
-                game.center_camera();
-                game.camera.update(0.0);
-            }
-            1 => {}
-            2 => {
-                game.reset_return_field_tilesets();
-                game.set_help_context_for_map();
-            }
-            3 => {
-                // FieldCB_ContinueScriptHandleMusic, field_fadetransition.c155.
-                game.play_special_map_music();
-                returning.weather = WeatherFadeIn::for_weather(crate::field_weather::weather_name(
-                    game.field_weather,
-                ));
-                // FadeScreen(FADE_FROM_BLACK) chooses ONE palette processor.
-                // Weather palettes use fadeScreenCounter, without starting
-                // BeginNormalPaletteFade (field_weather.c735-754).
-                returning.fade = returning
-                    .weather
-                    .is_none()
-                    .then(|| PaletteFade::begin(0, 16, 0, FadeColor::Black, false));
-                returning.weather_fading_in = true;
-            }
-            4 => {} // Return TRUE / install field VBlank and CB2_Overworld.
-            _ => {
-                // RunTasks: Task_ContinueScript (priority10) observes the
-                // weather palProcessingState before WeatherInit/Main (80).
-                // The VM already ran while stopped, so enabling it here only
-                // resumes it on the following callback.
-                let continue_script = !returning.weather_fading_in
-                    && game
-                        .warp_anim
-                        .as_ref()
-                        .is_none_or(|warp| warp.forest.is_none());
-                if !returning.weather_main_ready {
-                    // StartWeather created Task_WeatherInit in ResumeMap.
-                    // FadeScreen made readyForInit TRUE. Changing its task
-                    // pointer does not recursively execute WeatherMain.
-                    returning.weather_main_ready = true;
-                } else if returning.weather_fading_in {
-                    if let Some(weather) = &mut returning.weather {
-                        // The helper returns the preceding visible value;
-                        // its advanced counter is this callback's CPU palette.
-                        returning.weather_coefficient = weather.tick().saturating_sub(1);
-                        if !weather.active() {
-                            returning.weather_fading_in = false;
-                        }
-                    } else if returning.fade.as_ref().is_none_or(|fade| !fade.active()) {
-                        // FadeInScreenWithWeather's ordinary-palette branch
-                        // observes the old gPaletteFade.active at priority80,
-                        // before UpdatePaletteFade later in this callback.
-                        returning.weather_fading_in = false;
-                    }
-                }
-                if returning.weather.is_none() {
-                    returning.weather_coefficient = 0;
-                }
-                // OverworldBasic keeps AnimateSprites and camera/arrival
-                // callbacks running while ContinueScript waits for weather.
-                // Include the final enabling callback; the VM starts next CB.
-                game.tick_restored_field_sprites();
-                // OverworldBasic's UpdatePaletteFade follows RunTasks and
-                // the sprite/camera/OAM tail. Do not use its newly inactive
-                // result as this callback's ContinueScript predicate.
-                if let Some(fade) = &mut returning.fade {
-                    fade.tick();
-                }
-                // Native tileset callbacks queue real graphics after the
-                // palette tail. Field VBlank transfers them on the next CB.
-                game.queue_return_field_tileset_copies();
-                if continue_script {
-                    if game.script_run.as_ref().is_some_and(|run|run.engine==super::ScriptEngine::Native) {
-                        game.native_script_enable();
-                    }
-                    game.script_overlay = None;
-                }
-                return continue_script;
-            }
-        }
-        returning.state += 1;
-        false
+        self.returning.as_mut().expect("Tutor field-return owner").step(game)
     }
     pub(super) fn debug(&self) -> serde_json::Value {
         serde_json::json!({"scene":format!("{:?}",self.scene),"task":self.state.task.name(),
-            "tutor":self.state.tutor,"move":self.state.move_name,"party_slot":self.state.slot,
+            "tutor":self.state.tutor,"tm_item":self.state.tm_item,"move":self.state.move_name,"party_slot":self.state.slot,
             "replace_slot":self.state.replace_slot,"result":self.state.result,
             "ready":self.scene==Scene::Party && !self.resources.fade_active() && self.state.error.is_none()
                 && match self.state.task {
@@ -756,6 +686,7 @@ impl FieldTutorHost {
             "fanfare_active":self.state.fanfare_active,"callbacks":self.callbacks,"vblanks":self.vblanks,
             "owner":{"callback":format!("{:?}",self.owner.callback),"task":format!("{:?}",self.owner.task),"main_state":self.owner.main_state,"sub_state":self.owner.sub_state},
             "resources":self.resources.debug(),"error":self.state.error,
+            "machine":self.machine.as_ref().map(tm_animation::Animation::debug),
             "return":self.returning.as_ref().map(|r|serde_json::json!({"state":r.state,"visible":[r.visible.0,r.visible.1],
                 "fade_active":r.fade.as_ref().is_some_and(PaletteFade::active),"weather_active":r.weather.as_ref().is_some_and(WeatherFadeIn::active),
                 "weather_task":if r.weather_main_ready {"Task_WeatherMain"} else {"Task_WeatherInit"},
@@ -765,38 +696,53 @@ impl FieldTutorHost {
 
 impl FireRedGame {
     pub(super) fn begin_native_field_tutor(&mut self, tutor: u8) {
+        self.begin_native_learning(tutor,None);
+    }
+    pub(super) fn begin_native_tm_learning(&mut self, item: u16) {
+        self.begin_native_learning(0,Some(item));
+    }
+    fn begin_native_learning(&mut self, tutor: u8, tm_item: Option<u16>) {
         if self.native_field_tutor.is_some() {
             return;
         }
-        let name = firered_data::tutor_learnsets::TutorDb::load()
+        let name = if let Some(item)=tm_item {
+            self.items.iter().nth(usize::from(item)).and_then(|i|i.teach.clone())
+        } else {firered_data::tutor_learnsets::TutorDb::load()
             .move_for(tutor)
-            .map(str::to_string);
-        let slot = if tutor >= 15 {
+            .map(str::to_string)};
+        let slot = if tm_item.is_some() {
+            self.menu.as_ref().map_or(0,|menu|menu.party_cursor.min(self.party.len().saturating_sub(1)) as u8)
+        } else if tutor >= 15 {
             self.vars.get("VAR_0x8007") as u8
         } else {
             0
         };
         let result = self.vars.get("VAR_RESULT");
-        self.script_overlay = Some(ScriptOverlay::PartyPick);
-        self.dialogue = None;
-        self.multichoice = None;
+        if tm_item.is_none() {
+            self.script_overlay = Some(ScriptOverlay::PartyPick);
+            self.dialogue = None;
+            self.multichoice = None;
+        }
         if self.menu.is_none() {
             self.menu = Some(self.new_start_menu());
         }
         let mut context = Context::default();
         context.party.slot = slot;
-        context.party.action = 12;
+        context.party.action = if tm_item.is_some() {1} else {12};
         let mut host = Box::new(FieldTutorHost {
             owner: Owner::new(context, Callback::Host(0)),
             resources: Resources::new(Screen::Party, context),
             scene: Scene::Party,
             returning: None,
+            machine: None,
+            machine_outcome: None,
             callbacks: 0,
             vblanks: 0,
             #[cfg(test)]
             summary_return_event: None,
             state: TutorState {
                 tutor,
+                tm_item,
                 move_name: name.clone().unwrap_or_default(),
                 task: if tutor >= 15 {
                     TutorTask::TryTutor
@@ -812,6 +758,7 @@ impl FireRedGame {
                 yesno_visible: None,
                 descriptions: [None; 6],
                 close_for_summary: false,
+                close_for_machine: false,
                 handoff: None,
                 result,
                 fanfare_active: false,
@@ -847,6 +794,8 @@ impl FireRedGame {
                 host.owner.context.party.slot = host.state.slot;
                 if host.state.close_for_summary {
                     host.owner.exit_override = Some(Callback::Host(1));
+                } else if host.state.close_for_machine {
+                    host.owner.exit_override=Some(Callback::Host(2));
                 }
                 if let Some(target) = host.state.handoff.take() {
                     if target == 1 {
@@ -861,12 +810,50 @@ impl FireRedGame {
                         );
                         host.owner.vblank = None;
                         host.scene = Scene::Summary;
+                    } else if target==2 {
+                        host.state.printer=None;host.state.yesno_visible=None;host.state.yesno_queued=None;
+                        host.owner.vblank=None;host.scene=Scene::MachineStart;
+                    } else if host.state.tm_item.is_some() {
+                        self.resume_native_field_tm();
+                        retired=true;
                     } else {
                         host.begin_field_return(self);
                     }
                 }
             }
             Scene::Summary => host.summary(self, input),
+            Scene::SummaryReturn if host.state.tm_item.is_some() && host.state.replace_slot.is_some() => {
+                host.scene=Scene::MachineStart;
+            }
+            Scene::MachineStart => {
+                let old=host.state.replace_slot.and_then(|slot|self.party.get(usize::from(host.state.slot))
+                    .and_then(|m|m.moves.get(usize::from(slot))).map(|m|m.0.clone()));
+                host.machine=Some(tm_animation::Animation::new(self,host.state.slot,
+                    host.state.tm_item.expect("TM animation item"),&host.state.move_name,old.as_deref()));
+                host.state.close_for_machine=false;host.state.close_for_summary=false;host.scene=Scene::Machine;
+            }
+            Scene::Machine => {
+                if let Some(done)=host.machine.as_mut().expect("TM animation owner").tick(self,input) {
+                    host.machine_outcome=Some(done);host.scene=Scene::MachineReturn;
+                }
+            }
+            Scene::MachineReturn => {
+                host.machine=None;
+                if host.machine_outcome.take().expect("PSA callback result") {
+                    if let Some(slot)=host.state.replace_slot {
+                        let old=host.state.replace_machine_slot(self,slot);
+                        self.adjust_friendship(usize::from(host.state.slot),FriendshipEvent::LearnTmHm);
+                        host.state.record_tm_use(self,old);
+                        if let Some(item)=host.state.tm_item.filter(|id|*id<339) {
+                            if let Some(name)=self.items.iter().nth(usize::from(item)).map(|i|i.name.clone()){self.bag.take(&name);}
+                        }
+                    } else {host.state.finish_tm_transaction(self);}
+                    host.state.result=1;self.resume_native_field_tm();retired=true;
+                } else {
+                    host.state.task=TutorTask::MachineSkipped;host.state.descriptions=[None;6];
+                    host.initialize_party(self,true);host.scene=Scene::Party;
+                }
+            }
             Scene::SummaryReturn => {
                 host.state.task = TutorTask::ReturnSummary;
                 host.state.close_for_summary = false;
@@ -902,6 +889,8 @@ impl FireRedGame {
                 input: &input,
             };
             host.owner.vblank_callback(&mut services);
+        } else if matches!(host.scene,Scene::Machine|Scene::MachineReturn) {
+            if let Some(machine)=&mut host.machine {machine.vblank();}
         } else if let Some(returning) = &mut host.returning {
             if returning.state >= 5 {
                 self.publish_return_field_tileset_copies();
@@ -919,7 +908,10 @@ impl FireRedGame {
         let Some(host) = self.native_field_tutor.take() else {
             return false;
         };
-        if host.scene == Scene::Party {
+        if matches!(host.scene,Scene::Machine|Scene::MachineReturn) {
+            if let Some(machine)=&host.machine{machine.draw(self,fb);}
+        } else if host.scene==Scene::MachineStart {fb.clear(Rgba::BLACK);
+        } else if host.scene == Scene::Party {
             if !host.resources.initialized {
                 fb.clear(Rgba::BLACK);
             } else if let Some(menu) = &self.menu {
@@ -992,7 +984,7 @@ fn expand(template: &[u8], name: &[u8], move_name: &[u8]) -> Vec<u8> {
     }
     out
 }
-fn blend_layer(fb: &mut FrameBuffer, layer: &FrameBuffer, coefficient: u8) {
+pub(super) fn blend_layer(fb: &mut FrameBuffer, layer: &FrameBuffer, coefficient: u8) {
     for (to, from) in fb.data.chunks_exact_mut(4).zip(layer.data.chunks_exact(4)) {
         if from[3] != 0 {
             let color = crate::fade::blend_rgb(
@@ -1004,7 +996,7 @@ fn blend_layer(fb: &mut FrameBuffer, layer: &FrameBuffer, coefficient: u8) {
         }
     }
 }
-fn blend_field(fb: &mut FrameBuffer, coefficients: (u8, u8)) {
+pub(super) fn blend_field(fb: &mut FrameBuffer, coefficients: (u8, u8)) {
     // Field renderer currently supplies one composited host surface. The
     // native fade and weather gates are real, but separate GBA BG/OBJ field
     // planes and cycle-exact VRAM/scanline effects are outside this adapter.

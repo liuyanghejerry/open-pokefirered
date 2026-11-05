@@ -1,0 +1,97 @@
+"""Physical stairs keep a walkable approach, then trigger their original LEFT/RIGHT pad."""
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+import playthrough_frlg as driver
+
+class FakeGame:
+    def __init__(self, behavior, direction):
+        self.behavior=behavior;self.direction=direction;self.map='Source';self.xy=(0,0)
+        self.nav_calls=[];self.presses=[];self.floor=[['.']*5 for _ in range(5)];self.d=SimpleNamespace(press=self.press)
+    def grid(self):
+        rows=[[0]*5 for _ in range(5)];rows[2][2]=self.behavior
+        return {'behaviors':rows,'grid':self.floor}
+    def nav_to(self,x,y,**kwargs):
+        assert self.floor[y][x]!='#','blocked approach'
+        self.xy=(x,y);self.nav_calls.append((x,y,kwargs))
+    def face(self,direction):pass
+    def press(self,direction):
+        self.presses.append(direction)
+        if self.xy==(2,2) and direction==self.direction:self.map='Destination';return
+        dx,dy={'up':(0,-1),'down':(0,1),'left':(-1,0),'right':(1,0)}[direction]
+        self.xy=(self.xy[0]+dx,self.xy[1]+dy)
+        if self.behavior not in (0x6c,0x6d,0x6e,0x6f) and self.xy==(2,2):self.map='Destination'
+    def step(self,count):pass
+    def wait(self,*args,**kwargs):return self.map=='Destination'
+    def st(self):return {'map':self.map}
+    def pos(self):return (self.map,*self.xy)
+
+class PhysicalWarpApproach(unittest.TestCase):
+    def test_tower_stair_approaches_then_uses_its_native_direction(self):
+        for hint,stand in [('up',(2,3)),('down',(2,1))]:
+            for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:
+                with self.subTest(hint=hint,behavior=behavior):
+                    g=FakeGame(behavior,direction);g.xy=stand
+                    g.st=lambda:{'map':g.map,'x':g.xy[0],'y':g.xy[1],'mode':'overworld'}
+                    with patch.object(driver,'tower_field'):
+                        driver.tower_stair(g,stand,hint,'Destination',(2,2),item=None)
+                    self.assertEqual(g.presses,[hint,direction])
+                    self.assertEqual(g.map,'Destination')
+
+    def test_hideout_lane_waits_for_the_directional_stair_input(self):
+        for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:
+            with self.subTest(behavior=behavior):
+                g=FakeGame(behavior,direction)
+                g.xy=(2,3)
+                g.st=lambda: {'map':g.map,'x':g.xy[0],'y':g.xy[1],
+                              'mode':'overworld','moving':False}
+                g.in_battle_chain=lambda state:False
+                driver.hideout_stair(g,(2,3),'up','Destination',(2,2),item=None)
+                self.assertEqual(g.presses,['up',direction])
+                self.assertEqual(g.map,'Destination')
+
+    def test_open_poster_stair_is_not_required_to_be_a_standing_warp_glyph(self):
+        rows=[['.']*18 for _ in range(4)]
+        behaviors=[[0]*18 for _ in range(4)];behaviors[2][15]=0x6e
+        state={'map':'CeladonCity_GameCorner','x':11,'y':2,'mode':'overworld',
+               'flags':['FLAG_OPENED_ROCKET_HIDEOUT'],'money':1000}
+        g=SimpleNamespace(st=lambda:state,in_battle_chain=lambda state:False,
+                          npc_at=lambda x,y:None,pos=lambda:('CeladonCity_GameCorner',11,2),
+                          grid=lambda:{'grid':rows,'behaviors':behaviors})
+        self.assertIs(driver.gamecorner_poster(g,item=None),state)
+
+    def test_all_four_original_stairs_allow_another_approach_then_require_their_own_pad(self):
+        delta={'up':(0,-1),'down':(0,1),'left':(-1,0),'right':(1,0)}
+        for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:
+            for hint in ('up','down','left','right'):
+                with self.subTest(behavior=behavior,hint=hint):
+                    g=FakeGame(behavior,direction)
+                    driver.enter_warp(g,(2,2),hint,expect_map='Destination',item='POTION')
+                    dx,dy=delta[hint]
+                    self.assertEqual(g.nav_calls,[(2-dx,2-dy,{'item':'POTION'})])
+                    self.assertEqual(g.presses,[hint,direction])
+                    self.assertEqual(g.map,'Destination')
+    def test_captain_stair_both_side_walls_still_allows_the_south_approach(self):
+        # Observed SSAnne_2F_Corridor (30,2): (29,2) is a wall even though
+        # the stair requires RIGHT. Physical approach is from (30,3).
+        for hint in ('up','down','left','right'):
+            with self.subTest(hint=hint):
+                g=FakeGame(0x6c,'right')
+                for x,y in [(1,2),(3,2),(2,1)]:g.floor[y][x]='#'
+                driver.enter_warp(g,(2,2),hint,expect_map='Destination')
+                self.assertEqual(g.nav_calls,[(2,3,{'item':None})])
+                self.assertEqual(g.presses,['up','right'])
+    def test_stair_press_also_runs_without_an_expected_map_hint(self):
+        g=FakeGame(0x6d,'left')
+        driver.enter_warp(g,(2,2),'up')
+        self.assertEqual(g.presses,['up','left'])
+        self.assertEqual(g.map,'Destination')
+    def test_other_warp_behaviors_keep_the_route_approach(self):
+        for hint,stand in [('up',(2,3)),('down',(2,1)),('left',(3,2)),('right',(1,2))]:
+            with self.subTest(hint=hint):
+                g=FakeGame(0x69,hint)
+                driver.enter_warp(g,(2,2),hint,expect_map='Destination')
+                self.assertEqual(g.nav_calls,[(stand[0],stand[1],{'item':None})])
+                self.assertEqual(g.presses,[hint])
+
+if __name__=='__main__':unittest.main()

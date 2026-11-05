@@ -829,7 +829,7 @@ pub struct TerrainContext<'a> {
 
 /// `BattleSetup_GetTerrainId` (battle_setup.c:466): the terrain implied by
 /// where the player is standing.
-fn terrain_by_location(ctx: &TerrainContext) -> BattleTerrain {
+pub fn terrain_by_location(ctx: &TerrainContext) -> BattleTerrain {
     let b = ctx.tile_behavior;
     if is_tall_grass(b) {
         return BattleTerrain::Grass;

@@ -3,6 +3,23 @@
  "frame_px": 16,
  "frames": 15,
  "bytes": 15360,
+ "sprite_frame_sources": [
+  0,
+  1,
+  2,
+  6,
+  7,
+  8,
+  3,
+  4,
+  5,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
  "emotes": {
   "exclamation": [
    0,

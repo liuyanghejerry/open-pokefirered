@@ -98,21 +98,28 @@ fn approach(g: &mut FireRedGame) {
     assert_eq!(g.field_weather,0);
     assert_eq!(g.vars.get("VAR_TEMP_1"),1);
     assert!(g.has_flag("FLAG_SYS_SPECIAL_WILD_BATTLE"));
-    assert!(g.dex_seen.iter().any(|s|s=="HO_OH"),"raw0x42000 hits original UNVEILED alias branch; current hook timing remains compatibility-only");
+    assert_eq!(g.dex_seen.iter().any(|s|s=="HO_OH"),initially_seen,"admission precedes the actual DrawTrainers callback");
+    idle_frames(g,1);
     assert_eq!(g.native_field_tasks.active_count(),0,"CB2_InitBattle resets field tasks");
+    for _ in 0..1000 {
+        if g.battle.as_ref().and_then(|b|b.single_opening_debug())
+            .is_some_and(|o|o["stage"]=="DrawSummary") { break; }
+        idle_frames(g,1);
+    }
+    assert_eq!(g.battle.as_ref().unwrap().single_opening_debug().unwrap()["stage"],"DrawSummary");
+    assert!(g.dex_seen.iter().any(|s|s=="HO_OH"),"raw0x42000 hits original UNVEILED alias branch at DrawTrainers");
     assert_eq!(g.game_stats.get("GAME_STAT_TOTAL_BATTLES"),stats.0+1);
     assert_eq!(g.game_stats.get("GAME_STAT_WILD_BATTLES"),stats.1+1);
-    assert!(g.story_battle.is_none(),"the old manual author is retired");
+    // The retired manual story_battle field no longer exists.
 }
 
 fn settle_and_read(g: &mut FireRedGame) -> Vec<String> {
     let mut texts = Vec::new();
     for _ in 0..3000 {
         if let Some(dialogue) = &g.dialogue { texts.push(dialogue.text().to_string()); }
-        if g.script_run.is_none() && g.dialogue.is_none() && g.field_fade_in.is_none() { return texts; }
-        if g.dialogue.is_some() || g.script_run.as_ref().is_some_and(|run|run.wait==ScriptWait::Button) {
-            mash_frame(g,GbButton::A);
-        } else { idle_frames(g,1); }
+        if let Some(text) = field082_registered_text(g) { texts.push(text); }
+        if g.script_run.is_none() && g.dialogue.is_none() && g.native_field_message.hidden() && g.field_fade_in.is_none() { return texts; }
+        field082_text_step(g);
     }
     panic!("HoOh return script did not end: {}",g.debug_server_state());
 }
@@ -252,7 +259,7 @@ fn hooh_native_caught_getter_checks_mirrors_then_intro_repairs_seen_before_snaps
         // Unit bridge probe before the first physical callback: preserve the
         // negative GET_CAUGHT mirror contract independently of the intro write.
         let mut probe=Battle::new(&g.pokedex,g.party.clone(),"HO_OH",70,0);
-        g.initialize_capture_dex(&mut probe);
+        FireRedGame::initialize_capture_dex(&mut probe, &g.dex_seen, &g.dex_caught);
         assert_eq!(probe.caught_new_dex,!seen);
         assert_eq!(probe.caught_species.contains(&"HO_OH".to_string()),seen);
         if !seen {approach(&mut g);} else {

@@ -1,0 +1,21 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "src/pokemon_special_anim_scene.c": "55e0a52b1283ddb53a32542262cce49143162196f2aed3145ab311513f2cbe48",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "files": {
+    "MaxHP.bin": "748c01e8dde8c534ebd9d9bde197cc07fd798b744fae46383ae86d39ce4b4495",
+    "Attack.bin": "00718d85922922e9d232de7c7e5fa4d816e66f0314665c5f3e4b7556fe079cfe",
+    "Defense.bin": "2388b34269e5ae684a27c390edaccc9399d119e2309c08f7f0da0de91eecd5b4",
+    "SpAtk.bin": "7867eafe1289300f0fde3c30dd412350fac1f8cbfe8a2b5f35a21d640e141621",
+    "SpDef.bin": "a7094edd72de7b42b606ae7e21d4cdb6f59d10506bb2da60ab09cd73e780d207",
+    "Speed.bin": "7c74bf03c921c9a698f5d324ea411f6002dd7171ef5bfa7bc842e526a1ea1213",
+    "Plus.bin": "2dfcf85718d32d637a88baf7a137834556c18fe145db1e121c399b81ef87efbe",
+    "Minus.bin": "56710342108706fe4dd02dfd87b143be7005e58a53c83de19a0cae65cab324d3",
+    "elevated.bin": "b5442031c58fe51ab4a1c3d41349b15e6511235f8b227da1a5d0eca56b053791"
+  },
+  "window_cases": 1998,
+  "scope": "Original strings and stat draw-call positions/bytes. Decimal conversion and text/video services are facade boundaries."
+}

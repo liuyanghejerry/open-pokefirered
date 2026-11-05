@@ -43,43 +43,62 @@ class DebugClient:
         """Drop the (possibly wedged) connection and re-open one. The
         server reads requests one line at a time, so closing our side
         makes its reader hit EOF and accept the new connection fast."""
-        try:
-            if self.sock:
-                self.sock.close()
-        except OSError:
-            pass
+        self.close()
         self._connect(60)
         self.sock.settimeout(180.0)
         self.f = self.sock.makefile("rw")
 
     def cmd(self, **kw):
         """Send one JSON-line command, return the parsed response.
-        Retries once on a transport stall (deadlocked round trip):
-        commands are effectively idempotent for a closed-loop driver —
-        a doubled queue entry or extra stepped frames self-correct."""
+        Only read-only observations may retry after a lost response. Gameplay
+        input and frame advances might already have executed server-side; their
+        outcome must be inspected without silently issuing the command again."""
         line = json.dumps(kw) + "\n"
         for attempt in range(2):
             try:
                 self.f.write(line)
                 self.f.flush()
+                # The server writes JSON and its newline separately. On Linux,
+                # delayed ACK + Nagle otherwise adds ~40 ms to each request.
+                # Arm after sending: sending first can reset quick-ACK mode.
+                quick_ack = getattr(socket, "TCP_QUICKACK", None)
+                if quick_ack is not None:
+                    try:
+                        self.sock.setsockopt(socket.IPPROTO_TCP, quick_ack, 1)
+                    except OSError:
+                        pass  # Optional transport optimization, no command retry.
                 resp = self.f.readline()
                 if not resp:
                     raise OSError("connection closed by peer")
                 return json.loads(resp)
             except OSError as e:
+                if kw.get("cmd") not in {"get_state", "get_map", "get_npcs"}:
+                    self.close()
+                    raise OSError(
+                        f"outcome of {kw.get('cmd')!r} is unknown after transport "
+                        "failure; command was not replayed") from e
                 if attempt:
+                    self.close()
                     raise
                 print(f"[debug-drive] transport stall ({e!r}), "
-                      f"reconnecting and retrying: {kw.get('cmd')}",
+                      f"reconnecting and retrying read-only request: {kw.get('cmd')}",
                       flush=True)
                 self._reconnect()
 
     def close(self):
+        # A makefile retains its own socket reference. Closing only sock
+        # leaves the old server reader connected and blocks the next client.
         try:
-            self.f.close()
-            self.sock.close()
+            if self.f is not None:
+                self.f.close()
         except OSError:
             pass
+        finally:
+            try:
+                if self.sock is not None:
+                    self.sock.close()
+            except OSError:
+                pass
 
     # ── convenience helpers ─────────────────────────────────────────
     def press(self, button):

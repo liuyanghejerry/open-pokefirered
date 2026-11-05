@@ -1,0 +1,36 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Verbatim PP-specific branches and macro; field-only host facade. Menu input functions verbatim. No parent rendering/PSA claim.",
+  "base_pp": [
+    0,
+    1,
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40
+  ],
+  "sources": {
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "src/menu.c": "19158e25455ffed14afa516f0aa89c3412b3243dd11b5d7050cd41402db2a8ad",
+    "src/data/pokemon/item_effects.h": "d249420ab4751c60b1ae246895dcee5bdfb5bae18f52a9c37975c6f7fb5d0d25",
+    "src/data/battle_moves.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+    "include/constants/item_effects.h": "71075ef690c612f81cb68d5fae62874e39d452208cc1e94890c3973f774fd0f9"
+  },
+  "cases": {
+    "numeric": 69376,
+    "menu": 10240
+  },
+  "sha256": {
+    "menu-expected.bin": "20887d6e5e5f61edfd577667298dbba1107a77c6238adb8b22c446516d94a65c",
+    "menu-inputs.bin": "90f7ff7a7a57265370cc7638052010fb333bbd316ba57a95528472b80bdd1082",
+    "menu-oracle.c": "731b1634fcb8174cf11e74420815d85924e1d940933ff819d9d097bdb18490da",
+    "numeric-expected.bin": "92a5a46b501586a2f9e78ada25c18c9a7ddf27d55fd19cb892c3a18e9187111f",
+    "numeric-inputs.bin": "6f1c9bdd1fb7be53a994c07a756b1efe9bfac07642a3827a6a1b75fe4113e951",
+    "numeric-oracle.c": "ec8dba5f8d264c13a78b478172b8ad36224742371ce931da1d6684a9afbd67dc",
+    "original-pokemon-functions.c": "c92a5cdaa06cc33969452662add0df80e85116e25a11d66a4e7ab92adcc00382"
+  }
+}

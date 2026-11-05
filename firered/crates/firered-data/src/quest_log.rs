@@ -4,6 +4,8 @@
 
 #[path = "quest_log_text.rs"]
 pub mod text;
+#[path = "quest_log_shop.rs"]
+pub mod shop;
 
 pub const SCENE_COUNT: usize = 4;
 pub const SCENE_BYTES: usize = 0x668;

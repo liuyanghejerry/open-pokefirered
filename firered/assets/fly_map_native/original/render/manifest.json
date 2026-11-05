@@ -1,0 +1,23 @@
+{
+  "functions": [
+    "RegionMap_DarkenPalette",
+    "TintMapEdgesPalette",
+    "BufferRegionMapBg",
+    "GetSelectedMapSection",
+    "GetMapsecType",
+    "GetDungeonMapsecType",
+    "GetMapsecUnderCursor",
+    "GetDungeonMapsecUnderCursor",
+    "DisplayCurrentMapName",
+    "DisplayCurrentDungeonName",
+    "PrintTopBarTextLeft",
+    "PrintTopBarTextRight",
+    "CreateFlyIconSprite",
+    "CreateDungeonIconSprite",
+    "CreateFlyIcons",
+    "CreateDungeonIcons"
+  ],
+  "source_sha256": "b761f02803a1c5aada4465b9a93bf2b02c5ef1118432e677a30a5a4a4b78e0cb",
+  "cases": 44,
+  "scope": "Execute original map buffer/icon/window calls, raster their source assets.\n\nThis is a settled-frame oracle, not an emulator or a flight-animation oracle.\nThe source C decides tile writes, flags, icon positions, name colours and text\ncalls. Python implements the GBA tile/OBJ/window raster using original PNGs.\n"
+}

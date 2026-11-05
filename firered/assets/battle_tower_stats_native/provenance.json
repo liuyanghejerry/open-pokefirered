@@ -1,0 +1,36 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "sources": {
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "include/pokemon.h": "a6881fee07ae10f57ebf3ec7af1cabd2e900d8ba8d3da644313c087d16e1617e",
+    "include/constants/pokemon.h": "9cabd203100ae7246bc595b7295e7e04145f6292abfab83c3bd0597a2cfbcfb5",
+    "include/constants/species.h": "ec3f9f9c2717dcd453aa7a27506c32e1e6ca067864534dee494695d74344c51a",
+    "src/data/pokemon/species_info.h": "9c2da1284f7859700b315abda0499334c422f2c6776d576c788fcd1e4050f71e",
+    "src/data/pokemon/experience_tables.h": "9a236761640676e251b76b7950b86e5881ee23dfe920ca27bbe47b4541542731",
+    "src/data/battle_moves.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384"
+  },
+  "functions": {
+    "CreateBattleTowerMon": "8dc79dab31b2b73b1f4fb77f4e86677651b0d25233206f7ca7394d416ec0eeaa",
+    "SetMonMoveSlot": "aab7f406567906bff62b88c4df51faa54610dc820f66cc991a71ec4599745233",
+    "CalculateMonStats": "a3d6412e6866e750a09d9cfd3242457b03b59daf4e2adb146bede4ebf5d6f2b1",
+    "GetLevelFromMonExp": "1e55bf23854a0b1fd937b01b7f840f6061fc77a8f4cfe5bbf483fab878d68ff3",
+    "GetNature": "f37929add617fea7e55cd9a48fe5b090b05ef4dd78f3e0dac3810ebfb95dc303",
+    "ModifyStatByNature": "6c3d339a2131bc619a5a0d7dfeb59e54f2f424afecf82aa918a503f8f2bcf287",
+    "GetDeoxysStat": "6697706197eebdf5bac341f746478e1a784fda925cd13371cfbbecdc774be128"
+  },
+  "cases": 96750,
+  "species": 387,
+  "natures": 25,
+  "levels": [
+    0,
+    1,
+    5,
+    50,
+    100
+  ],
+  "profiles": 2,
+  "raw_sha256": "8df10e15e91d212cec7e54a8ec9f0b512348fb9d8748cefa3eebb197466fdcfe",
+  "compressed_sha256": "fd95ea5cf92fc7352aa589af7aa816a6858832d0aef04236dc1cd2fded12d3be",
+  "experience_sha256": "6f153914ffef4c04b9f358ed7941ae51d143639b6eb1de4baf29cffa5d5e56b6",
+  "scope": "Original final and initial CalculateMonStats, GetLevelFromMonExp, nature including unpatched u16 arithmetic, FireRed Deoxys getter, SetMonMoveSlot and CreateBattleTowerMon. Native source tables. Metadata/encryption/CreateMon wrapper I/O are adapters; no battle/field callback claim."
+}

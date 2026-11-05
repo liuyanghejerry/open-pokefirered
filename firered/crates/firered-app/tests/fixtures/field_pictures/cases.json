@@ -1,0 +1,1178 @@
+[
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "tick",
+      "tick",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "hide",
+      "close_fossil",
+      "cancel"
+    ],
+    "states": [
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "show",
+      "tick",
+      "show",
+      "hide",
+      "tick",
+      "show",
+      "tick",
+      "show"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "hide",
+      "tick",
+      "tick",
+      "hide",
+      "tick",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "invalid_fossil",
+      "fossil",
+      "fossil",
+      "tick",
+      "close_fossil",
+      "tick",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": -1,
+        "fossil_state": 0,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": 0,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": 1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": -1,
+        "fossil_state": 2,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": 3,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "fossil",
+      "tick",
+      "cancel",
+      "close_fossil",
+      "tick",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": 0,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": 1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": 1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "S-W-T-",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": -1,
+        "fossil_state": 2,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 1,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": 3,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 1,
+        "wait": 1,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "cancel",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "S-W-T-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "cancel",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "S-W-T-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "hide",
+      "cancel",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "hide",
+      "hide",
+      "cancel",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 4,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 4,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 4,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "hide",
+      "hide",
+      "hide",
+      "cancel",
+      "tick"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 4,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 5,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 5,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 5,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "cancel"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "S-W-T-",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "show",
+      "tick",
+      "hide",
+      "tick",
+      "cancel"
+    ],
+    "states": [
+      {
+        "answer": 1,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S-",
+        "cries": 0
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 0
+      }
+    ]
+  },
+  {
+    "operations": [
+      "hide_command",
+      "show_command",
+      "show_command",
+      "tick",
+      "hide_command",
+      "tick",
+      "tick",
+      "hide_command"
+    ],
+    "states": [
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 0
+      },
+      {
+        "answer": 0,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S+T+W+",
+        "cries": 1
+      },
+      {
+        "answer": 0,
+        "mon_state": 0,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 2
+      },
+      {
+        "answer": -1,
+        "mon_state": 1,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 2
+      },
+      {
+        "answer": 1,
+        "mon_state": 2,
+        "fossil_state": -1,
+        "mon_sprite": 1,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "",
+        "cries": 2
+      },
+      {
+        "answer": -1,
+        "mon_state": 3,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 1,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 0,
+        "events": "S-",
+        "cries": 2
+      },
+      {
+        "answer": -1,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "W-T-",
+        "cries": 2
+      },
+      {
+        "answer": 0,
+        "mon_state": -1,
+        "fossil_state": -1,
+        "mon_sprite": 0,
+        "mon_window": 0,
+        "fossil_sprite": 0,
+        "fossil_window": 0,
+        "wait": 1,
+        "events": "",
+        "cries": 2
+      }
+    ]
+  }
+]

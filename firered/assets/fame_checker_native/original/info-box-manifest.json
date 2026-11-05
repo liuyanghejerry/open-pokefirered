@@ -1,0 +1,9 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/fame_checker.c": "b09dc1fcbc1f8d1649df0f0be4f5a332135ba3d0f7041f1b2c784b0a0e35080c",
+    "src/bg.c": "4813ff7fb1b9bcc952d3973d05a46d31c9fee57342c7957165a76a136ccd57da"
+  },
+  "cases": 8,
+  "scope": "All info-box states and two invalid states; full 2048-word map and copy count. No task animation or DMA scheduling claim."
+}

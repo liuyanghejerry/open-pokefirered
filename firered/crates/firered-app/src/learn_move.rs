@@ -13,6 +13,10 @@
 
 use crate::battle;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
+use firered_data::TextWindow;
+
+pub(crate) mod list;
+pub(crate) mod flow;
 
 const TILE: i32 = 8;
 
@@ -69,9 +73,11 @@ fn blit_indicator(fb: &mut FrameBuffer, up: bool, x: i32, y: i32) {
 /// What the screen prints: the list rows, the cursor and the selected move's
 /// own figures.
 pub struct LearnMoveScreen<'a> {
-    /// The selectable rows (the relearnable moves plus CANCEL).
+    /// Relearnable moves; the renderer appends the original CANCEL row.
     pub rows: &'a [String],
     pub cursor: usize,
+    /// ListMenu.cursorPos, retained independently of its visible row.
+    pub scroll: usize,
     /// The selected move's name (None on the CANCEL row).
     pub move_name: Option<&'a str>,
     /// Its type id (255 = none), power, accuracy and PP.
@@ -83,9 +89,8 @@ pub struct LearnMoveScreen<'a> {
     pub description: &'a str,
     /// The script's message line.
     pub message: &'a str,
-    /// The screen's own clock (`SpriteCB_ListMenuScrollIndicators`'
-    /// `data[1]`, whose sine advances ten units a frame) — the scroll
-    /// indicators bob on it.
+    /// Frame counter (`SpriteCB_ListMenuScrollIndicators`' data[1]); the
+    /// renderer multiplies by ten once to obtain the sine-table phase.
     pub phase: u8,
     /// A live YES/NO row over the screen (`sMoveRelearnerYesNoMenuTemplate` at
     /// (21,8) = (168,64) 48x32): the options and the cursor's row.
@@ -120,7 +125,26 @@ fn draw_background(fb: &mut FrameBuffer) {
     }
 }
 
-pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
+fn window_text(window: &mut TextWindow, x: u8, y: u8, text: &str) {
+    // The list's FONT_NORMAL and the prompts' FONT_NORMAL_COPY_2 use the
+    // same original glyphs. Keep window clipping and palette indices.
+    let raw = firered_data::quest_log::text::encode_name(text);
+    crate::mailbox_render::paint(window, &raw, x, y, 1, 1)
+        .expect("relearner menu glyphs");
+}
+
+pub(crate) fn draw_window(fb: &mut FrameBuffer, window: &TextWindow, x: i32, y: i32) {
+    battle::draw_user_window(fb, x, y, window.width() as i32, window.height() as i32);
+    for py in 0..window.height() {
+        for px in 0..window.width() {
+            let c = firered_data::text_codes::WINDOW_PALETTE[usize::from(window.at(px, py))];
+            fb.set_pixel((x + px as i32) as u32, (y + py as i32) as u32,
+                Rgba::rgb(c[0], c[1], c[2]));
+        }
+    }
+}
+
+pub(crate) fn draw_base(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
     draw_background(fb);
     // The info chips (`sMenuInfoIcons`): the type chip and the four labels
     // with the values beside them (`LoadMoveInfoUI` / `PrintMoveInfo`).
@@ -129,22 +153,11 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
     // — palId 1 is `gMenuInfoElements2_Pal`, the one every chip in this
     // screen's windows 0-2 draws with (white on the chips' dark plates).
     let chip_pal = firered_data::learn_move::menu_info::pal2();
-    // The move's own type chip (`BlitMenuInfoIcon(0, type + 1, 1, 4)`).
-    if screen.move_name.is_some() && screen.type_id < 32 {
-        let art = firered_data::summary::type_icon(screen.type_id as usize);
-        for y in 0..firered_data::summary::TYPE_ICON_H as usize {
-            for x in 0..firered_data::summary::TYPE_ICON_W as usize {
-                let k = (y * firered_data::summary::TYPE_ICON_W as usize + x) * 4;
-                if art[k + 3] == 0 {
-                    continue;
-                }
-                fb.set_pixel(
-                    (1 + x) as u32,
-                    (4 + y) as u32,
-                    Rgba::new(art[k], art[k + 1], art[k + 2], 255),
-                );
-            }
-        }
+    blit_chip(fb, chips, chip_pal, 0xA8, 40, 12, 1, 4); // TYPE, window 0
+    // PrintMoveInfo uses window 2 at tile (5,0), with this same palette13.
+    if let Some(offset) = screen.move_name.and_then(|_|
+        firered_data::learn_move::menu_info::type_tile_offset(usize::from(screen.type_id))) {
+        blit_chip(fb, chips, chip_pal, offset, 32, 12, 41, 4);
     }
     blit_chip(fb, chips, chip_pal, 0xE0, 40, 12, 1, 19); // PP
     blit_chip(fb, chips, chip_pal, 0xE8, 40, 12, 1, 34); // EFFECT
@@ -176,16 +189,18 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
     // metrics — maxShowed 7, upText_Y 0, item_X 8, cursor_X 0, letterSpacing 1
     // and `itemVerticalPadding` 0 (so FONT_NORMAL's maxLetterHeight, 14, is
     // the whole row pitch).
-    const VISIBLE: usize = 7;
-    let start = screen.cursor.saturating_sub(VISIBLE - 1);
+    const VISIBLE: usize = list::VISIBLE_ROWS as usize;
+    let start = screen.scroll;
+    let mut list_window = TextWindow::new(80, 96, 1);
     for (i, row) in screen.rows.iter().enumerate().skip(start).take(VISIBLE) {
-        let y = 8 + (i - start) as i32 * 14;
+        let y = ((i - start) * 14) as u8;
         if i == screen.cursor {
-            battle::draw_cursor(fb, 152, y + 2);
+            crate::mailbox_render::paint(&mut list_window, &[0xef, 255], 0, y, 1, 0)
+                .expect("original list cursor");
         }
         // The list carries engine identifiers; the ROM's own names print
         // here (`gMoveNames`), so `TAIL WHIP` does not come out `TAILWHIP`.
-        battle::draw_text(fb, 160, y, battle::move_label(row), ink);
+        window_text(&mut list_window, 8, y, battle::move_label(row));
     }
     // The two scroll indicators (`SpawnListMenuScrollIndicatorSprites`: 16x8
     // sprites at (200, 4) and (200, 108), i.e. the art at (192, 0) and
@@ -198,12 +213,25 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
     // own, it just sits after the moves.
     let cancel_row = screen.rows.len();
     if cancel_row >= start && cancel_row < start + VISIBLE {
-        let y = 8 + (cancel_row - start) as i32 * 14;
+        let y = ((cancel_row - start) * 14) as u8;
         if screen.cursor == cancel_row {
-            battle::draw_cursor(fb, 152, y + 2);
+            crate::mailbox_render::paint(&mut list_window, &[0xef, 255], 0, y, 1, 0)
+                .expect("original list cursor");
         }
-        battle::draw_text(fb, 160, y, "CANCEL", ink);
+        window_text(&mut list_window, 8, y, "CANCEL");
     }
+    draw_window(fb, &list_window, 152, 8);
+    battle::draw_user_window(fb, 16, 120, 208, 32);
+}
+
+pub(crate) fn draw_indicators(fb: &mut FrameBuffer, phase: u8, show_down: bool) {
+    if show_down {
+        blit_indicator(fb, false, 192, 104 + battle::sin_scaled(phase.wrapping_mul(10), 1));
+    }
+}
+
+pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
+    draw_base(fb, screen);
     let (up_indicator, down_indicator) = screen.indicators();
     if up_indicator || down_indicator {
         let bob = |up: bool| -> i32 {
@@ -219,15 +247,21 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
         }
     }
     // The script's message box (window 7 at (16, 120), its text at (0, 2)).
-    battle::draw_panel(fb, 16, 120, 208, 32, Rgba::new(0xF8, 0xF8, 0xF8, 255), Rgba::new(0x40, 0x40, 0x40, 255));
+    let mut message_window = TextWindow::new(208, 32, 1);
     for (i, line) in screen.message.split('\n').take(2).enumerate() {
-        battle::draw_text(fb, 16, 122 + i as i32 * 14, line, ink);
+        window_text(&mut message_window, 0, 2 + i as u8 * 15, line);
     }
+    draw_window(fb, &message_window, 16, 120);
     // …and the YES/NO row the flow may be asking for, at this screen's own
     // window (21,8).
     if let Some((choices, cursor)) = &screen.choice {
-        let labels: Vec<&str> = choices.iter().map(|s| s.as_str()).collect();
-        battle::draw_yes_no_at(fb, 168, 64, &labels, *cursor);
+        let mut window = TextWindow::new(48, 32, 1);
+        for (row, text) in choices.iter().take(2).enumerate() {
+            window_text(&mut window, 8, 2 + row as u8 * 14, text);
+        }
+        crate::mailbox_render::paint(&mut window, &[0xef, 255], 0, 2 + *cursor as u8 * 14, 1, 0)
+            .expect("original YES/NO cursor");
+        draw_window(fb, &window, 168, 64);
     }
 }
 
@@ -258,6 +292,7 @@ mod tests {
         LearnMoveScreen {
             rows,
             cursor,
+            scroll: 0,
             move_name: None,
             type_id: 255,
             power: 0,
@@ -337,7 +372,7 @@ mod tests {
             for y in 8..18usize {
                 for x in 160..240usize {
                     let i = (y * 240 + x) * 4;
-                    if fb.data[i..i + 4] != [0, 0, 0, 255] {
+                    if fb.data[i..i + 4] == [99, 99, 99, 255] {
                         n += 1;
                         last = last.max(x);
                     }

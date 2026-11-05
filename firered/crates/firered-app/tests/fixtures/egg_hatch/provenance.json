@@ -1,0 +1,10 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unmodified CB2_EggHatch_1 through its first PlayCry_Normal, Task_EggHatchPlayBGM, all egg/shard callbacks, Random, Sin and normal palette fade functions. Four seeds/front-picture offsets; one original VBlank Random per callback, native sprite-slot callback ordering and s16 shard integration. Graphics/VRAM, affine matrices, text, audio players, mon creation, naming and field return are explicit service stubs or outside this trace; Game tests exercise those boundaries separately. This is not full ROM execution.",
+  "files": {
+    "oracle.c": "d26adbb8ce39da28ae6ff3d53f3e040b4a7058f85ef96719ac0dc742f1f3c464",
+    "original.inc": "cbb79175c755dcc445c1b9f503236ec060be28a0afd4de7574f7475747255a0c",
+    "tables.inc": "3146d03101cda1ceea801ae868f91ec533f9b8fc6771398541e0e698725efb8e",
+    "frames.csv": "892beeadc5a4b5597acc5fcf61bc657e01e287cd77ddf37a3bc235f8c56def7e"
+  }
+}

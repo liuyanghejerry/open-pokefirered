@@ -172,7 +172,7 @@ impl Battle {
             let mut a=crate::move_anim::MoveAnim::from_owned(owned.clone(),"PREVIEW",p.actor,p.target,p.anim_turn).expect("owned healing move animation");
             a.preview_sprites=Some(sprites.clone());a
         }else {crate::move_anim::MoveAnim::new(db,self.move_animation_source(&p.move_name),p.actor,p.target,p.anim_turn).expect("original healing move animation")};
-        anim.preview_icons=self.studio_icons.clone();anim.species=[self.player.species.clone(),self.enemy.species.clone()];
+        anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());anim.species=[self.player.species.clone(),self.enemy.species.clone()];
         anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
         anim.move_power=p.move_power.min(255) as u8;anim.move_damage=p.raw_damage;anim
     }

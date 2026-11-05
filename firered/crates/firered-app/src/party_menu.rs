@@ -7,6 +7,11 @@ use firered_data::party_menu as pm;
 use firered_data::pokedex::Mon;
 use firered_data::IconDb;
 
+pub(crate) mod sprites;
+pub(crate) mod input;
+pub(crate) mod video;
+pub(crate) mod battle_summary;
+
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 const TILE: i32 = 8;
@@ -32,8 +37,8 @@ pub struct PartyScreen<'a> {
     /// Slots the battle already has out: their box takes the "picked for
     /// action" bank (`sPartyBoxSelectedForActionPalIds*`).
     pub on_field: &'a [usize],
-    /// Frames since the screen opened: the selected slot's icon bounces on a
-    /// 12-frame cycle (`SpriteCB_BouncePartyMonIcon` + `sMonIconAnim_Fast`).
+    /// Compatibility clock for callers without a live icon owner. Native
+    /// party callbacks pass a published `sprites::Snapshot` instead.
     pub age: u32,
     /// Message printed in the bottom window (`PARTY_MSG_CHOOSE_MON`'s
     /// "Choose a POKéMON." until a refusal replaces it).
@@ -186,13 +191,30 @@ fn glyph_small_clipped(
 
 /// The party background: the sheet's 32x32 u16 tilemap shown from its top-left
 /// 30x20 tiles, each entry picking the bank the tile's nibbles read from.
-fn draw_background(fb: &mut FrameBuffer) {
+fn draw_background(fb: &mut FrameBuffer, cancel_selected: bool, multiple: Option<u8>) {
     let map = pm::bg_map();
     let tiles = pm::bg_tiles();
+    // Resolve palette/style lookups once per draw, not for every screen pixel.
+    // Keep all 16 tilemap banks, including colour()'s native bank wrapping.
+    let palette: [[u8; 3]; 256] =
+        std::array::from_fn(|index| crate::studio_ui::party_colour(pm::colour(index)));
     for ty in 0..SCREEN_H / TILE {
         for tx in 0..SCREEN_W / TILE {
             let e = ((ty * 32 + tx) * 2) as usize;
-            let entry = u16::from_le_bytes([map[e], map[e + 1]]);
+            let mut entry = u16::from_le_bytes([map[e], map[e + 1]]);
+            if (23..30).contains(&tx) {
+                if let Some(cursor) = multiple {
+                    let button = if (16..18).contains(&ty) { Some((pm::confirm_button_tiles(), 16, 6)) }
+                        else if (18..20).contains(&ty) { Some((pm::cancel_button_tiles(), 18, 7)) } else { None };
+                    if let Some((tiles, top, slot)) = button {
+                        let offset = (((ty - top) * 7 + tx - 23) * 2) as usize;
+                        entry = u16::from_le_bytes([tiles[offset], tiles[offset + 1]]) & 0x0FFF;
+                        entry |= (if cursor == slot { 2 } else { 1 }) << 12;
+                    }
+                } else if (17..19).contains(&ty) {
+                    entry = (entry & 0x0FFF) | (if cancel_selected { 2 } else { 1 }) << 12;
+                }
+            }
             let (idx, bank) = ((entry & 0x3FF) as usize, ((entry >> 12) & 0xF) as u8);
             for y in 0..TILE {
                 for x in 0..TILE {
@@ -203,7 +225,7 @@ fn draw_background(fb: &mut FrameBuffer) {
                         fb,
                         tx * TILE + x,
                         ty * TILE + y,
-                        crate::studio_ui::party_colour(pm::colour(bank as usize * 16 + nibble as usize)),
+                        palette[bank as usize * 16 + nibble as usize],
                     );
                 }
             }
@@ -223,6 +245,11 @@ fn blit_slot(
     let (w, h) = kind.size();
     let map = kind.tiles();
     let tiles = pm::bg_tiles();
+    let palette: [[u8; 3]; 16] = std::array::from_fn(|nibble| {
+        crate::studio_ui::party_colour(pm::colour(
+            state.bank_of(nibble as u8) as usize * 16 + nibble,
+        ))
+    });
     for ty in 0..h {
         for tx in 0..w {
             let idx = map[(ty * w + tx) as usize] as usize;
@@ -238,7 +265,7 @@ fn blit_slot(
                         fb,
                         ox + tx * TILE + x,
                         oy + ty * TILE + y,
-                        crate::studio_ui::party_colour(pm::colour(state.bank_of(nibble) as usize * 16 + nibble as usize)),
+                        palette[nibble as usize],
                     );
                 }
             }
@@ -292,7 +319,7 @@ fn status_frame(status: &firered_data::battle::StatusCondition) -> Option<usize>
 }
 
 /// GetMonAilment prioritizes zero HP over the saved primary status. PKRS
-/// shares the no-icon/visible-level branch, but Mon currently has no PKRS field.
+/// shares the no-icon/visible-level branch, including retained raw PKRS bytes.
 fn party_status_frame(mon: &Mon) -> Option<usize> {
     if mon.hp == 0 { Some(6) }
     else { mon.status.as_ref().and_then(status_frame) }
@@ -312,25 +339,138 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
 
 /// Draw the whole screen for `layout`: background, the six boxes, the CANCEL
 /// button, then the per-box content (the icons last, on the sprite layer).
-pub fn draw_with_icons(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen){draw_layers_with_descriptions(icons,fb,layout,screen,None,true,None);}
+pub fn draw_with_icons(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen){draw_layers_with_descriptions(icons,fb,layout,screen,None,true,None,None);}
 
 pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {draw_layers(fb,layout,screen,None);}
+
+/// PARTY_MENU_TYPE_CHOOSE_MULTIPLE_MONS for Cable Club / the visiting trainer.
+/// The caller owns input/tasks and returns; this view preserves native BG/OBJ
+/// fade ownership and renders the selected order rather than ordinary HP.
+pub(crate) fn draw_choose_multiple(
+    fb: &mut FrameBuffer, party: &[&Mon], cursor: u8,
+    order: firered_data::party_battle_selection::SelectedPartyOrder,
+    age: u32, message: &str, actions: Option<ActionMenu<'_>>, std_message_visible: bool,
+    fade: &crate::fade::PaletteFade,
+) {
+    assert!(party.len() <= 6 && cursor <= 7, "original physical party slots and buttons");
+    let indices = order.native_indices();
+    let labels: Vec<Vec<u8>> = party.iter().enumerate().map(|(slot, mon)| {
+        let label = if !firered_data::party_battle_selection::SelectedPartyOrder::eligible(mon) {
+            "NOT ABLE"
+        } else if let Some(rank) = indices.iter().position(|&chosen| chosen as usize == slot + 1) {
+            ["FIRST", "SECOND", "THIRD"][rank]
+        } else { "ABLE" };
+        firered_data::field_text_native::literal_buffer(label).expect("original party entry label")
+    }).collect();
+    let descriptions: Vec<_> = labels.iter().map(|bytes| Some(bytes.as_slice())).collect();
+    let screen = PartyScreen {
+        party, slot_id: (usize::from(cursor) < party.len()).then_some(usize::from(cursor)),
+        on_field: &[], age, message, action_menu: actions, move_window: None, field_move_desc: None,
+    };
+    draw_palette_faded_with_icons_and_descriptions(IconDb::shared(),fb,pm::Layout::Single,
+        &screen,fade,std_message_visible,&descriptions,Some(cursor));
+}
+
+#[cfg(test)]
+mod choose_buttons_original_tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Case { multiple: u8, cursor: u8 }
+
+    #[test]
+    fn original_c_description_font_and_colors_match_all_five_entry_labels() {
+        #[derive(serde::Deserialize)]
+        struct Label { codes: Vec<u8> }
+        let labels:Vec<Label>=serde_json::from_str(include_str!("../../../assets/party_choose_native/descriptions.json")).unwrap();
+        let frames=include_bytes!("../../../assets/party_choose_native/descriptions.rgba");
+        assert_eq!(labels.len(),5);
+        for (index,label) in labels.into_iter().enumerate() {
+            let mut bytes=label.codes;bytes.push(255);
+            let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(17,33,51));
+            draw_party_description(&mut fb,pm::Layout::Single,0,&bytes);
+            let expected=&frames[index*64*16*4..(index+1)*64*16*4];
+            let mut differences=0;
+            for y in 0..16 {for x in 0..64 {
+                let actual=((y+58)*240+x+20)*4;let offset=(y*64+x)*4;
+                differences+=usize::from(fb.data[actual..actual+4]!=expected[offset..offset+4]);
+            }}
+            assert_eq!(differences,0,"original FONT_NORMAL_COPY_1 label {index}");
+        }
+    }
+
+    #[test]
+    fn original_c_bg_tilemap_palette_sprite_and_window_calls_match_all_five_button_states() {
+        let cases: Vec<Case> = serde_json::from_str(include_str!("../../../assets/party_choose_native/cases.json")).unwrap();
+        let backgrounds = include_bytes!("../../../assets/party_choose_native/backgrounds.rgba");
+        let buttons = include_bytes!("../../../assets/party_choose_native/buttons.rgba");
+        assert_eq!(cases.len(), 5);
+        assert_eq!(pm::small_pokeball(), include_bytes!("../../../assets/party_choose_native/small_pokeball.rgba"));
+        for (index, case) in cases.iter().enumerate() {
+            let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::BLACK);
+            let multiple = (case.multiple != 0).then_some(case.cursor);
+            draw_background(&mut fb, case.cursor == 7, multiple);
+            let expected = &backgrounds[index*240*160*4..(index+1)*240*160*4];
+            let differences = fb.data.chunks_exact(4).zip(expected.chunks_exact(4)).filter(|(a,b)| a != b).count();
+            assert_eq!(differences,0,"original BG1 edits state {index}");
+            // Isolate button planes: empty party slots end above y128, and
+            // the message frame ends left of x184.
+            let screen = PartyScreen { party:&[], slot_id:(case.cursor<6).then_some(0), on_field:&[], age:0,
+                message:"", action_menu:None, move_window:None, field_move_desc:None };
+            draw_layers_with_descriptions(IconDb::shared(),&mut fb,pm::Layout::Single,&screen,None,false,None,multiple);
+            let expected = &buttons[index*56*32*4..(index+1)*56*32*4];
+            let mut differences = 0;
+            for y in 0..32 { for x in 0..56 {
+                let actual = ((y+128)*240+x+184)*4;
+                let offset = (y*56+x)*4;
+                differences += usize::from(fb.data[actual..actual+4] != expected[offset..offset+4]);
+            }}
+            assert_eq!(differences,0,"original BG1/OBJ/window composition state {index}");
+        }
+    }
+
+    #[test]
+    fn choose_multiple_view_renders_order_and_ineligible_members_with_original_buttons() {
+        let dex = firered_data::Pokedex::load();
+        let mut party = ["CHARMANDER","SQUIRTLE","BULBASAUR","PIKACHU","PIDGEY","MEOWTH"]
+            .map(|species| Mon::new(&dex,species,50,&["TACKLE"]));
+        party[4].is_egg=true;party[5].hp=0;
+        let mut order = firered_data::party_battle_selection::SelectedPartyOrder::default();
+        for slot in [2,0,3] {order.enter(&party,slot).unwrap();}
+        let refs:Vec<_>=party.iter().collect();
+        let fade=crate::fade::PaletteFade::begin(0,0,0,crate::fade::FadeColor::Black,false);
+        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
+        draw_choose_multiple(&mut fb,&refs,6,order,0,"Choose POKéMON and confirm.",None,true,&fade);
+        // The same original C button region remains intact on the complete
+        // populated screen, after description labels, icons and message.
+        let expected=include_bytes!("../../../assets/party_choose_native/buttons.rgba");
+        let expected=&expected[3*56*32*4..4*56*32*4];
+        for y in 0..32 {for x in 0..56 {
+            let actual=((y+128)*240+x+184)*4;let offset=(y*56+x)*4;
+            assert_eq!(&fb.data[actual..actual+4],&expected[offset..offset+4],"full chooser button ({x},{y})");
+        }}
+        if let Some(path)=std::env::var_os("FIRERED_CHOOSE_RENDER_CAPTURE") {
+            fb.save_png(std::path::Path::new(&path)).unwrap();
+        }
+    }
+}
 
 fn draw_layers(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>) {
     draw_layers_with_std_message(fb,layout,screen,objects,true);
 }
 
 fn draw_layers_with_std_message(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>,std_message_visible:bool) {
-    draw_layers_with_descriptions(IconDb::shared(),fb,layout,screen,objects,std_message_visible,None);
+    draw_layers_with_descriptions(IconDb::shared(),fb,layout,screen,objects,std_message_visible,None,None);
 }
 
-fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,mut objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>) {
-    // The CANCEL/confirm buttons live on BG1 *behind* the page's own BG0, whose
-    // opaque tiles cover the button's edges (its tilemap leaves a hole only
-    // where the button's middle shows through) — so the button goes down
-    // first, docs/regression-m462.
-    blit_cancel_button(fb, screen.slot_id.is_none());
-    draw_background(fb);
+fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>,multiple:Option<u8>) {
+    draw_layers_with_sprites(icons,fb,layout,screen,objects,std_message_visible,descriptions,multiple,None);
+}
+
+fn draw_layers_with_sprites(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,mut objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>,multiple:Option<u8>,native:Option<&sprites::PartySprites>) {
+    // These are edits to BG1's tilemap/palette, not a layer hidden behind
+    // its opaque base image (party_menu.c DrawCancelConfirmButtons).
+    draw_background(fb, screen.slot_id.is_none(), multiple);
     let (ink, shadow) = pm::box_ink();
     let (ink,shadow)=(crate::studio_ui::party_colour(ink),crate::studio_ui::party_colour(shadow));
     let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
@@ -386,7 +526,8 @@ fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm:
         };
         // The icon getter is SPECIES_OR_EGG, separately from the raw egg
         // flag used by the window above (a bad-only mon also uses egg art).
-        sprite_layer.push((mon.species_or_egg(), mon.personality, ix, iy, frame));
+        if native.is_none() {
+            sprite_layer.push((mon.species_or_egg(), mon.personality, ix, iy, frame));
         // The marks are sprites too: the ball (open on the cursor's slot),
         // the held-item mark (frame 1 for mail) and the ailment icon.
         let ball = if screen.slot_id == Some(slot) { 1 } else { 0 };
@@ -430,6 +571,7 @@ fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm:
                 coords[5],
             );
         }
+        }
         draw_party_box_values_with_description(fb,layout,slot,mon,description);
         if let Some(bg)=background_after_objects.as_mut() {
             bg.clear(Rgba::new(0,0,0,0));draw_party_box_values_with_description(bg,layout,slot,mon,description);
@@ -437,10 +579,16 @@ fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm:
         }
     }
     for (species, personality, x, y, frame) in sprite_layer {
-        if let Some(art) = icons.icon_frame(species, frame) {
+        if let Some(art) = icons.icon_frame_for(species, personality, frame, true) {
             // Sprites carry their *centre*; a 32x32 icon spans centre-16.
             blit_icon_layer(fb,objects.as_deref_mut(),art,x - ICON_HALF,y - ICON_HALF);
         }
+    }
+    if let Some(native) = native {
+        // The original OAM sort puts held/status before mon icons and balls.
+        // These pixels come from published OAM/OBJ VRAM, including CANCEL.
+        native.draw(fb);
+        if let Some(objects) = objects.as_deref_mut() { native.draw(objects); }
     }
     // The bottom window's own message (the ROM prints it at the window's
     // (2, 2) with the message-box palette).
@@ -451,21 +599,20 @@ fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm:
     // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
     // The CANCEL button's own ball sits at (198, 148) — open while the
     // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
-    let (bx, by) = pm::CANCEL_BALL;
-    blit_frame_layer(
-        fb,objects.as_deref_mut(),
-        pm::pokeball(),
-        pm::POKEBALL_W,
-        pm::POKEBALL_H,
-        1,
-        if screen.slot_id.is_none() { 1 } else { 0 },
-        bx,
-        by,
-    );
-    draw_party_foreground_with_std_message(fb,layout,screen,std_message_visible);
+    if native.is_none() { if let Some(cursor) = multiple {
+        for (slot, y) in [(6, 136), (7, 152)] {
+            blit_frame_layer(fb, objects.as_deref_mut(), pm::small_pokeball(),
+                16, 16, 1, usize::from(cursor == slot), 191, y);
+        }
+    } else {
+        let (bx, by) = pm::CANCEL_BALL;
+        blit_frame_layer(fb, objects.as_deref_mut(), pm::pokeball(), pm::POKEBALL_W,
+            pm::POKEBALL_H, 1, if screen.slot_id.is_none() { 1 } else { 0 }, bx, by);
+    } }
+    draw_party_foreground_with_std_message(fb,layout,screen,std_message_visible,multiple);
     if let Some(objects)=objects {
         let mut foreground=background_after_objects.unwrap();foreground.clear(Rgba::new(0,0,0,0));
-        draw_party_foreground_with_std_message(&mut foreground,layout,screen,std_message_visible);clear_covered_objects(objects,&foreground);
+        draw_party_foreground_with_std_message(&mut foreground,layout,screen,std_message_visible,multiple);clear_covered_objects(objects,&foreground);
     }
 }
 
@@ -560,7 +707,7 @@ fn draw_party_box_values_with_description(fb:&mut FrameBuffer,layout:pm::Layout,
         // sits on the bar rect's first row, the other two rows below.
         let (bar_x, bar_y, bar_w, _) = rects[5];
         let width = bar_w.max(1) as u32;
-        let frac = ((mon.hp as u32 * width) / mon.max_hp.max(1) as u32).min(width);
+        let frac = firered_data::battle::scaled_hp_fraction(mon.hp, mon.max_hp).min(width);
         let (fill_top, fill_low, empty_top, empty_low) =
             pm::hp_bar_colours(mon.hp, mon.max_hp.max(1));
         for dx in 0..width as i32 {
@@ -583,7 +730,7 @@ fn draw_party_description(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,bytes
     let (ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or_else(||layout.window_origin(slot));
     let (x,y)=if layout.is_left_column(slot) {(12,34)} else {(77,4)};
     let mut window=firered_data::TextWindow::new(64,16,0);
-    crate::mail_read_render::print(&mut window,bytes,0,0,[0,2,3])
+    crate::mail_read_render::print(&mut window,bytes,0,0,[0,3,2])
         .expect("original native Party description label");
     for gy in 0..16 {for gx in 0..64 {
         let color=window.at(gx,gy);
@@ -593,26 +740,24 @@ fn draw_party_description(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,bytes
 }
 
 fn draw_party_foreground(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen) {
-    draw_party_foreground_with_std_message(fb,layout,screen,true);
+    draw_party_foreground_with_std_message(fb,layout,screen,true,None);
 }
 
-fn draw_party_foreground_with_std_message(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,std_message_visible:bool) {
+fn draw_party_foreground_with_std_message(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,std_message_visible:bool,multiple:Option<u8>) {
     let (ink,shadow)=pm::box_ink();let (ink,shadow)=(crate::studio_ui::party_colour(ink),crate::studio_ui::party_colour(shadow));let ink=Rgba::new(ink[0],ink[1],ink[2],255);let shadow=Rgba::new(shadow[0],shadow[1],shadow[2],255);
-    let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
-    let (cx, cy) = (cw * TILE, ch * TILE);
-    let cancel_w = cww * TILE;
-    // The label prints in the window (not the art): FONT_SMALL at the
-    // window's own (3 + centring, 1) — `CreateCancelConfirmWindows`.
-    let label = "CANCEL";
-    text_small_clipped(
-        fb,
-        Clip(cx, cy, cx + cancel_w, cy + chh * TILE),
-        cx + 3 + (cancel_w - text_width(label)) / 2,
-        cy + 1,
-        label,
-        ink,
-        shadow,
-    );
+    let labels: &[(i32, i32, &str)] = if multiple.is_some() {
+        &[(128, 0, "OK"), (144, 0, "CANCEL")]
+    } else { &[(136, 3, "CANCEL")] };
+    for &(y, offset, label) in labels {
+        text_small_clipped(fb, Clip(192, y, 240, y + 16),
+            192 + offset + (48 - text_width(label)) / 2, y + 1, label, ink, shadow);
+    }
+    draw_party_prompt(fb, layout, screen, std_message_visible);
+}
+
+// The native video owner already owns the CANCEL window in BG0. The prompt
+// and action/refusal printers remain with the current foreground owner.
+fn draw_party_prompt(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,std_message_visible:bool) {
     // The message window: the party menu's own (sDefaultPartyMsgWindow
     // Template: bg 2, tiles (1, 17), 21x2) with the standard frame drawn
     // around its content area — measured off the ROM's own field party frame
@@ -802,41 +947,8 @@ fn draw_field_move_desc(fb: &mut FrameBuffer, text: &str) {
 /// The party message window's standard frame (`DrawStdFrameWithCustomTile
 /// AndPalette`: two dark rows, one light row, then the white field, with the
 /// corners cut — measured off the ROM's own frame, docs/regression-m461).
-fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
+pub(crate) fn draw_message_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
     crate::battle::draw_std_window(fb, x0, y0, x1, y1);
-}
-
-/// The CANCEL button's art: the 7x2 tilemap `DrawCancelConfirmButtons` sticks
-/// onto BG1 at (23, 18). Its palette bits read bank 1, or bank 2 while the
-/// cursor is on the button (`SetBgTilemapPalette` swaps them).
-fn blit_cancel_button(fb: &mut FrameBuffer, highlighted: bool) {
-    let map = pm::cancel_button_tiles();
-    let tiles = pm::bg_tiles();
-    // The ROM copies the button to BG1's map at tile (23, 18); the party
-    // screen's BG1 carries an 8-px scroll, so it lands at (184, 136) on
-    // screen (measured off the ROM's own field party frame, M446/M447).
-    let (ox, oy) = (23 * TILE, 17 * TILE);
-    let bank = if highlighted { 2 } else { 1 };
-    for ty in 0..2i32 {
-        for tx in 0..7i32 {
-            let e = ((ty * 7 + tx) * 2) as usize;
-            let entry = u16::from_le_bytes([map[e], map[e + 1]]);
-            let idx = (entry & 0x3FF) as usize;
-            for y in 0..TILE {
-                for x in 0..TILE {
-                    let gx = if entry & 0x400 != 0 { TILE - 1 - x } else { x };
-                    let gy = if entry & 0x800 != 0 { TILE - 1 - y } else { y };
-                    let nibble = tiles[idx * 64 + (gy * TILE + gx) as usize];
-                    put(
-                        fb,
-                        ox + tx * TILE + x,
-                        oy + ty * TILE + y,
-                        crate::studio_ui::party_colour(pm::colour(bank as usize * 16 + nibble as usize)),
-                    );
-                }
-            }
-        }
-    }
 }
 
 /// FONT_SMALL text width (the printers centre the CANCEL label in its box).
@@ -1349,14 +1461,30 @@ pub(crate) fn draw_palette_faded_with_std_message(fb:&mut FrameBuffer,layout:pm:
 /// DisplayPartyPokemonDescriptionData replaces the ordinary HP fields with
 /// original encoded labels. Existing draw APIs keep their ordinary behavior.
 pub(crate) fn draw_palette_faded_with_icons(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade) {
-    draw_palette_faded_with_icons_and_descriptions(icons,fb,layout,screen,fade,true,&[]);
+    draw_palette_faded_with_icons_and_descriptions(icons,fb,layout,screen,fade,true,&[],None);
 }
 pub(crate) fn draw_palette_faded_with_descriptions(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool,descriptions:&[Option<&[u8]>]) {
-    draw_palette_faded_with_icons_and_descriptions(IconDb::shared(),fb,layout,screen,fade,std_message_visible,descriptions);
+    draw_palette_faded_with_icons_and_descriptions(IconDb::shared(),fb,layout,screen,fade,std_message_visible,descriptions,None);
 }
-fn draw_palette_faded_with_icons_and_descriptions(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool,descriptions:&[Option<&[u8]>]) {
+fn draw_palette_faded_with_icons_and_descriptions(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool,descriptions:&[Option<&[u8]>],multiple:Option<u8>) {
     let mut objects=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0));
-    draw_layers_with_descriptions(icons,fb,layout,screen,Some(&mut objects),std_message_visible,Some(descriptions));
+    draw_layers_with_descriptions(icons,fb,layout,screen,Some(&mut objects),std_message_visible,Some(descriptions),multiple);
+    apply_palette_fade(fb,&objects,fade);
+}
+
+/// A real menu callback supplies the entire published party OBJ owner.
+/// The background/window compositor remains shared with other party callers.
+pub(crate) fn draw_with_sprites(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:Option<&crate::fade::PaletteFade>,snapshot:&sprites::PartySprites) {
+    if let Some(fade) = fade {
+        let mut objects=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0));
+        draw_layers_with_sprites(icons,fb,layout,screen,Some(&mut objects),true,None,None,Some(snapshot));
+        apply_palette_fade(fb,&objects,fade);
+    } else {
+        draw_layers_with_sprites(icons,fb,layout,screen,None,true,None,None,Some(snapshot));
+    }
+}
+
+fn apply_palette_fade(fb:&mut FrameBuffer,objects:&FrameBuffer,fade:&crate::fade::PaletteFade) {
     for (pixel,obj) in fb.data.chunks_exact_mut(4).zip(objects.data.chunks_exact(4)) {
         let coeff=if obj[3]!=0 {fade.obj_coeff()} else {fade.bg_coeff()};
         let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),coeff);

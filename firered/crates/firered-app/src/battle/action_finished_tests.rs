@@ -46,7 +46,7 @@ impl Services for Host {
         }
     }
     fn action_finished(&mut self, attacker: usize, terminal: Terminal) -> Value {
-        assert!(!self.busy);
+        assert!(!self.busy || terminal == Terminal::Outcome);
         self.finish_calls.push((attacker, terminal));
         if self.receipt.is_null() {
             json!({})
@@ -54,6 +54,31 @@ impl Services for Host {
             self.receipt.clone()
         }
     }
+}
+
+#[test]
+fn an_outcome_overrides_the_script_and_finishes_each_slot_without_controller_waits() {
+    let mut owner = Owner::default();
+    let mut host = Host {
+        busy: true,
+        ..Host::default()
+    };
+    owner.begin(0, Kind::Item);
+    owner.actor(0);
+    owner.finish_outcome(0, &mut host);
+    assert_eq!(owner.completed(), 1);
+    assert!(owner.pending().is_none());
+    assert_eq!(owner.projection()["last"]["kind"], "Item");
+    owner.finish_outcome(1, &mut host);
+    assert_eq!(owner.completed(), 2);
+    assert_eq!(owner.projection()["last"]["scheduled_actor"], 1);
+    assert_eq!(owner.projection()["last"]["native_attacker"], 0);
+    assert_eq!(owner.projection()["last"]["kind"], "ForcedFinished");
+    assert_eq!(
+        host.finish_calls,
+        [(0, Terminal::Outcome), (0, Terminal::Outcome)]
+    );
+    assert_eq!(host.try_calls, 0);
 }
 
 #[test]

@@ -29,7 +29,7 @@ impl BattleExit {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/field-root-remaining-courses-001/teachy_game_tests.rs"]
+#[path = "teachy_game_tests.rs"]
 mod tests;
 pub(super) struct TeachyOwner {
     tv: TeachyTv,
@@ -184,6 +184,7 @@ impl FireRedGame {
                     debug_assert_eq!(battle.rng.state(), self.rng.state());
                     battle.rng = self.rng.clone();
                     battle.set_text_speed(self.text_speed);
+                    battle.turn_actions = std::mem::take(&mut self.battle_actions);
                     owner.battle = Some(battle);
                 }
                 Effect::StartBattleTransition(kind) => {
@@ -216,7 +217,9 @@ impl FireRedGame {
                 // The player's real party is retained by FireRedGame for the
                 // whole demonstration; only the independent battle is freed.
                 Effect::RestorePlayerParty => {
-                    owner.battle = None;
+                    if let Some(mut battle) = owner.battle.take() {
+                        self.battle_actions = std::mem::take(&mut battle.turn_actions);
+                    }
                     owner.battle_started = false;
                     owner.battle_exit = None;
                 }

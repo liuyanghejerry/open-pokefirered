@@ -1,0 +1,14 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    "SetUseItemAnimCallback",
+    "Task_UseTM_NoForget",
+    "Task_ForgetMove",
+    "Task_MachineSet",
+    "Task_CleanUp"
+  ],
+  "cases": 12960,
+  "source_sha256": "3234e6edf11b2743453327c0c4a1d88287240e6721dfa60cb35c3269fb9485ca",
+  "extracted_sha256": "a05eca511f39b561633ba5ff761e3e94735097526a19de3a188061e77a8eeac3",
+  "scope": "Single callback decisions, delay boundaries and service call order of original TM PSA parent tasks; renderer, child tasks, loading and audio are not stub evidence."
+}

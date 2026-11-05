@@ -127,7 +127,27 @@ pub struct StudioFly { #[serde(default="default_fly_enabled")] pub enabled: bool
 pub fn authored_fly(id: &str) -> Option<&'static StudioFly> {
     worlds().iter().flat_map(|w| &w.locations).find(|l| l.id==id).and_then(|l| l.fly.as_ref())
 }
+#[derive(serde::Deserialize)]
+pub struct NativeFlyDestination {
+    pub section: String,
+    pub visit_flag: String,
+}
+/// `sMapFlyDestinations` intersected with `GetMapsecType`'s visit checks.
+pub fn native_fly_destinations() -> &'static [NativeFlyDestination] {
+    static ROWS: std::sync::OnceLock<Vec<NativeFlyDestination>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { destinations: Vec<NativeFlyDestination> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/region_map_fly.json"))
+            .expect("original fly destination table").destinations
+    })
+}
 pub fn fly_unlocked(id: &str, has_flag: impl Fn(&str)->bool) -> bool {
+    if let Some(destination) = native_fly_destinations().iter().find(|row| row.section == id) {
+        if !has_flag(&destination.visit_flag) {
+            return false;
+        }
+    }
     authored_fly(id).map(|f| f.enabled && f.flag.as_deref().map(has_flag).unwrap_or(true)).unwrap_or(true)
 }
 #[derive(serde::Deserialize)]
@@ -187,6 +207,25 @@ pub fn native_section_name_for_section(section: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_fly_destinations_require_their_own_visit_flag() {
+        let original: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../assets/region_map_fly.json")).unwrap();
+        let rows = original["destinations"].as_array().unwrap();
+        assert_eq!(rows.len(), 20);
+        for destination in rows {
+            let id = destination["section"].as_str().unwrap();
+            let flag = destination["visit_flag"].as_str().unwrap();
+            assert!(!fly_unlocked(id, |_| false), "unvisited {id}");
+            assert!(fly_unlocked(id, |visited| visited == flag), "visited {id}");
+            for other in rows {
+                let other_flag = other["visit_flag"].as_str().unwrap();
+                assert_eq!(fly_unlocked(id, |visited| visited == other_flag),
+                    flag == other_flag, "{id} with only {other_flag}");
+            }
+        }
+    }
 
     #[test]
     fn studio_worlds_bind_locations_without_granting_new_flight() {

@@ -18,12 +18,35 @@ fn setup(money:u32)->FireRedGame {
 fn until(g:&mut FireRedGame,label:&str,ready:impl Fn(&FireRedGame)->bool) {
  for _ in 0..4000 {if ready(g){return;}idle(g,1);}panic!("PhotoPrinter boundary {label}: {}",g.debug_server_state());
 }
+
+// Original bare message->waitmessage does not ask the player for a final
+// EOS acknowledgement. A fresh A on the later multichoice creation callback
+// legitimately selects NORMAL in its same RunTasks pass, so do not invent it.
+fn photo_text_acknowledgement_due(g: &FireRedGame) -> bool {
+    if g.multichoice.is_some() { return false; }
+    crate::game::tests::field029_text_ack_due(g)
+}
+
+// These observations never advance a printer, task or VM. The early-input
+// course below still stops on the first VBlank-visible YESNO, before timer5.
+fn photo_text(g:&FireRedGame)->Option<String> {crate::game::tests::field082_text_now(g)}
+fn question_ready(g:&FireRedGame)->bool {crate::game::tests::field082_choice_ready(g)}
+fn question_visible(g:&FireRedGame)->bool {
+ g.native_field_message.debug()["yes_no"]["visible_shown"]==true
+}
+fn question_created(g:&FireRedGame)->bool {
+ g.native_field_message.debug()["yes_no"]["shown"]==true
+  &&g.native_field_tasks.pool.slots.iter().any(|t|t.active&&t.function==crate::field_tasks::Function::FieldYesNo)
+}
+fn question_cursor(g:&FireRedGame)->u64 {
+ g.native_field_message.debug()["yes_no"]["cursor"].as_u64().expect("actual YESNO window")
+}
 fn advance_dialogue_until(g:&mut FireRedGame,label:&str,ready:impl Fn(&FireRedGame)->bool) {
  let mut release=false;
  for _ in 0..4000 {
   if ready(g){return;}
   if release {idle(g,1);release=false;}
-  else if g.dialogue.as_ref().is_some_and(|d|d.waiting_press()&&!d.awaiting_choice()){press(g,GbButton::A);release=true;}
+  else if photo_text_acknowledgement_due(g){press(g,GbButton::A);release=true;}
   else {idle(g,1);}
  }
  panic!("PhotoPrinter dialogue boundary {label}: {}",g.debug_server_state());
@@ -31,8 +54,8 @@ fn advance_dialogue_until(g:&mut FireRedGame,label:&str,ready:impl Fn(&FireRedGa
 fn question(g:&mut FireRedGame) {
  assert!(g.script_run.is_none());assert_eq!(g.actor.tile(),(16,13));assert_eq!(g.actor.facing(),Direction::Right);
  tap(g,GbButton::A);assert!(g.script_run.is_some(),"real A on BG17,13 starts the original root, without direct start_script");assert_eq!(g.script_run.as_ref().unwrap().label,PHOTO);
- advance_dialogue_until(g,"three-paragraph initial YESNO",|g|g.dialogue.as_ref().is_some_and(|d|d.awaiting_choice()));
- assert!(g.dialogue.as_ref().unwrap().text().contains("50"));assert_eq!(g.dialogue.as_ref().unwrap().cursor,0,"source defaultYES");assert!(g.money_box.is_some());
+ advance_dialogue_until(g,"three-paragraph initial YESNO",question_ready);
+ assert!(photo_text(g).unwrap().contains("50"));assert_eq!(question_cursor(g),0,"source defaultYES");assert!(g.money_box.is_some());
 }
 fn cleanup(g:&mut FireRedGame) {
  advance_dialogue_until(g,"ready/refusal acknowledged and releaseall",|g|g.script_run.is_none());
@@ -54,7 +77,7 @@ fn flash_and_commit(g:&mut FireRedGame,selection:usize,expected:[u16;6]) {
  // capture executes on the following callback (not the last decrement).
  for elapsed in 1..=60 {idle(g,1);assert_eq!(icons(g),old,"no earlycapture atdelay{elapsed}");assert_eq!(tint(g),old_tint);assert_eq!(g.script_run.as_ref().unwrap().delay,60-elapsed);}
  idle(g,1);assert_eq!(icons(g),expected);assert_eq!(tint(g),selection as u16);assert_eq!(g.money,money);assert_eq!(g.photo_flash_starts,starts+1);assert!(g.photo_flash.is_none(),"native flash's ownpalette/task is complete before the separate60tick script resumes");
- assert!(g.dialogue.as_ref().is_some_and(|d|d.text().contains("print is ready")));cleanup(g);
+ until(g,"published ready message",|g|photo_text(g).is_some_and(|t|t.contains("print is ready")));cleanup(g);
 }
 #[test]
 fn photo_script_original_trigger_menu_and_complete_closure_are_declared_runnable() {
@@ -75,7 +98,7 @@ fn photo_script_initial_no_and_B_cancel_without_payment_or_photo_change() {
 fn photo_script_zero_and_49yen_refuse_with_source_line_and_preserve_existing_photo() {
  for money in [0,49] {
   let mut g=setup(money);question(&mut g);tap(&mut g,GbButton::A);
-  until(&mut g,"insufficient money message",|g|g.dialogue.as_ref().is_some_and(|d|d.text().contains("enough money")));
+  until(&mut g,"insufficient money message",|g|photo_text(g).is_some_and(|t|t.contains("enough money")));
   assert_eq!(g.money,money);assert_eq!(icons(&g),OLD);assert_eq!(tint(&g),3);assert_eq!(g.photo_flash_starts,0);cleanup(&mut g);
  }
 }
@@ -93,7 +116,7 @@ fn photo_script_all_four_tints_B_ignored_wrap_cost_delay_snapshot_and_cleanup() 
 #[test]
 fn photo_script_exact_50_prints_then_reprint_is_insufficient_without_second_capture() {
  let mut g=setup(50);paid_menu(&mut g);flash_and_commit(&mut g,0,[6,43,20,16,116,0]);assert_eq!(g.money,0);
- question(&mut g);tap(&mut g,GbButton::A);until(&mut g,"second print funds",|g|g.dialogue.as_ref().is_some_and(|d|d.text().contains("enough money")));cleanup(&mut g);assert_eq!(g.photo_flash_starts,1);assert_eq!(icons(&g),[6,43,20,16,116,0]);assert_eq!(tint(&g),0);
+ question(&mut g);tap(&mut g,GbButton::A);until(&mut g,"second print funds",|g|photo_text(g).is_some_and(|t|t.contains("enough money")));cleanup(&mut g);assert_eq!(g.photo_flash_starts,1);assert_eq!(icons(&g),[6,43,20,16,116,0]);assert_eq!(tint(&g),0);
 }
 #[test]
 fn photo_script_real_six_slot_capture_handles_unown_egg_bad_egg_and_reprint_ownership() {
@@ -106,31 +129,33 @@ fn photo_script_real_six_slot_capture_handles_unown_egg_bad_egg_and_reprint_owne
 fn photo_script_natural_yes_no_delay_bounds_ignored_axes_and_source_button_priority() {
  // script_menu.c Task_HandleYesNoInput: its first five RunTasks calls
  // increment tTimer without reading input. Creation already runs call one;
- // stop on the real window, not the later awaiting_choice/input-ready gate.
+ // stop at CPU creation, before its queued window upload reaches VBlank.
+ // The following physical callback publishes it before task timer1 runs.
  let early_inputs = [
   vec![GbButton::A], vec![GbButton::B], vec![GbButton::Down],
   vec![GbButton::A,GbButton::B,GbButton::Up,GbButton::Down],
  ];
  for buttons in early_inputs {
   let mut g=setup(200);tap(&mut g,GbButton::A);
-  advance_dialogue_until(&mut g,"natural visible YESNO before task input delay",|g|g.dialogue.as_ref().is_some_and(|d|d.choice_window_visible()));
-  assert!(!g.dialogue.as_ref().unwrap().awaiting_choice());
+  advance_dialogue_until(&mut g,"natural YESNO creation before task input delay",question_created);
+  assert!(!question_visible(&g),"CPU-created window is not uploaded before the next VBlank");
+  assert!(!question_ready(&g));
   assert_eq!(g.vars.get("VAR_RESULT"),255,"source ScriptMenu_YesNo sets SCR_MENU_UNSET when the window is created");
   let mut ignored=0;
-  while g.dialogue.as_ref().is_some_and(|d|d.choice_window_visible()&&!d.awaiting_choice()) {
+  while question_created(&g)&&!question_ready(&g) {
    let mut input=InputState::new();for button in &buttons {input.press(*button);}g.update_processed(&input);ignored+=1;
-   let d=g.dialogue.as_ref().unwrap();assert!(d.choice_window_visible(),"early A/B cannot answer");assert_eq!(d.cursor,0,"early Down cannot move default YES");
+   assert!(question_visible(&g),"early A/B cannot answer");assert_eq!(question_cursor(&g),0,"early Down cannot move default YES");
    assert_eq!(g.money,200);assert_eq!(icons(&g),OLD);assert_eq!(g.photo_flash_starts,0);assert!(ignored<=5);
    assert_eq!(g.vars.get("VAR_RESULT"),255,"warmup cannot publish an answer");
   }
   assert_eq!(ignored,4,"creation consumed timer0->1; four more callbacks finish the five-call guard without reading keys");
   idle(&mut g,1);
-  tap(&mut g,GbButton::Up);assert_eq!(g.dialogue.as_ref().unwrap().cursor,0,"YES upper bound does not wrap");
-  tap(&mut g,GbButton::Left);tap(&mut g,GbButton::Right);assert_eq!(g.dialogue.as_ref().unwrap().cursor,0);
-  tap(&mut g,GbButton::Down);tap(&mut g,GbButton::Down);assert_eq!(g.dialogue.as_ref().unwrap().cursor,1,"NO lower bound does not wrap");
+  tap(&mut g,GbButton::Up);assert_eq!(question_cursor(&g),0,"YES upper bound does not wrap");
+  tap(&mut g,GbButton::Left);tap(&mut g,GbButton::Right);assert_eq!(question_cursor(&g),0);
+  tap(&mut g,GbButton::Down);tap(&mut g,GbButton::Down);assert_eq!(question_cursor(&g),1,"NO lower bound does not wrap");
   let mut diagonal=InputState::new();diagonal.press(GbButton::Up);diagonal.press(GbButton::Down);g.update_processed(&diagonal);idle(&mut g,1);
-  assert_eq!(g.dialogue.as_ref().unwrap().cursor,0,"source Up has priority over Down");
-  tap(&mut g,GbButton::Down);tap(&mut g,GbButton::Left);tap(&mut g,GbButton::Right);assert_eq!(g.dialogue.as_ref().unwrap().cursor,1,"horizontal keys leave NO unchanged");
+  assert_eq!(question_cursor(&g),0,"source Up has priority over Down");
+  tap(&mut g,GbButton::Down);tap(&mut g,GbButton::Left);tap(&mut g,GbButton::Right);assert_eq!(question_cursor(&g),1,"horizontal keys leave NO unchanged");
   tap(&mut g,GbButton::B);cleanup(&mut g);assert_eq!(g.money,200);assert_eq!(icons(&g),OLD);
  }
  // A is tested before B and both direction bits. At default YES, the full

@@ -1,0 +1,617 @@
+{
+  "date": "2026-10-24",
+  "status": "scoped_functional_pass_with_unresolved_browser_crash",
+  "scope": "VS Seeker field callbacks, text, map gate, Quest Log entry and native emote image indices; game module split remains in place",
+  "goal_complete": false,
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/vs-seeker-native-20261024",
+  "repository": {
+    "root": "/home/jerry/develop/open-pokefirered",
+    "branch": "main",
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 478,
+    "head_game_rs_lines": 113105
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_comparison": {
+    "gates": 210,
+    "flows": 1089,
+    "frames": 75636,
+    "O0_O2_equal": true,
+    "ASan_UBSan_diagnostics": []
+  },
+  "original_independent_files": 9,
+  "emote_pixel_frames": 300,
+  "tests": {
+    "passed": 73,
+    "app": 68,
+    "data": 5,
+    "full_suite_run": false,
+    "results": "test-results-final.json"
+  },
+  "builds": {
+    "native": {
+      "sha256": "72e2b589987287562d9e7e966965fa52a02a76a8c0a5cb9c3573ccb23d62abea",
+      "log": "native-build-final.log"
+    },
+    "web": {
+      "sha256_gz": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+      "log": "web-build-final.log"
+    }
+  },
+  "runtime": {
+    "native/report.json": {
+      "sha256": "514e48983ba3ce2a064b92bf57436029d32fb69486f8c0c496fc6811168b6c01",
+      "result": {
+        "passed": true,
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/native/bag/cold-ordinary-save.json",
+        "source_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+        "binary_sha256": "72e2b589987287562d9e7e966965fa52a02a76a8c0a5cb9c3573ccb23d62abea",
+        "input": "actual directional/A/B/START/SELECT; normal Bag USE/registration; SAVE and cold Continue; no runtime setters",
+        "hugo_rematch_wins": 1,
+        "registered_scans": 0,
+        "entry_and_refusal": [
+          "Bag charged",
+          "registered battery",
+          "cold registered battery",
+          "Bag NoRange",
+          "Bag Oak",
+          "registered Oak"
+        ],
+        "saves": [
+          13,
+          17
+        ]
+      }
+    },
+    "native/registered/report.json": {
+      "sha256": "cf40236e05e023a0ccfaf845bfb67663c598c27fc203e1894eee26b63244adfc",
+      "result": {
+        "passed": true,
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/native/bag/cold-ordinary-save.json",
+        "source_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+        "binary_sha256": "72e2b589987287562d9e7e966965fa52a02a76a8c0a5cb9c3573ccb23d62abea",
+        "response": 2,
+        "input": "actual keyboard inputs; exact ordinary save; no setters",
+        "saves": [
+          13,
+          14
+        ]
+      }
+    },
+    "web/bag/report.json": {
+      "sha256": "a2b76f2ba85ba5077c85746a272cbe7f68f569fce7fa45ab8e6b8cd89992bdde",
+      "result": {
+        "passed": true,
+        "mode": "bag",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/native/bag/cold-ordinary-save.json",
+        "source_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+        "wasm_sha256": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+        "served": [
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184"
+        ],
+        "errors": [],
+        "response": 2,
+        "party_unchanged": true,
+        "bag_unchanged": true,
+        "saves": [
+          13,
+          14
+        ],
+        "input": "actual keyboard only after loading exact ordinary save into private context; no runtime setters"
+      }
+    },
+    "web/registered/report.json": {
+      "sha256": "93886cf412cbccd11e83ccbf0e77bb15dcfbd3bd227570e800ab94e119e9fa78",
+      "result": {
+        "passed": true,
+        "mode": "registered",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/native/bag/cold-ordinary-save.json",
+        "source_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+        "wasm_sha256": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+        "served": [
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184"
+        ],
+        "errors": [],
+        "response": 2,
+        "party_unchanged": true,
+        "bag_unchanged": true,
+        "saves": [
+          13,
+          14
+        ],
+        "input": "actual keyboard only after loading exact ordinary save into private context; no runtime setters"
+      }
+    },
+    "web/city/report.json": {
+      "sha256": "52c6fd39e572f5ff6a7374114ca0b2ec8edd687cf48c0c0f14deb32b9af2e668",
+      "result": {
+        "passed": true,
+        "mode": "city",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/vs-seeker-native-20261024/native/city-input-save.json",
+        "source_sha256": "c0c4cef140f98f503472650897737ef643ce35bb72a245e781b865f071a1fb00",
+        "wasm_sha256": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+        "served": [
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184"
+        ],
+        "errors": [],
+        "response": null,
+        "party_unchanged": true,
+        "bag_unchanged": true,
+        "saves": [
+          16,
+          17
+        ],
+        "input": "actual keyboard only after loading exact ordinary save into private context; no runtime setters"
+      }
+    },
+    "web/indoor/report.json": {
+      "sha256": "927967fcf10c0423a30e8de08a2b4869ec1401a9a79fbb2dcf520c105fb329fe",
+      "result": {
+        "passed": true,
+        "mode": "indoor",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/vs-seeker-native-20261024/native/indoor-input-save.json",
+        "source_sha256": "f653e5d9b015a84ecea6143a8b97892d1f1cd2a7f6eaeae5121074204d8eea9c",
+        "wasm_sha256": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+        "served": [
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184"
+        ],
+        "errors": [],
+        "response": null,
+        "party_unchanged": true,
+        "bag_unchanged": true,
+        "saves": [
+          17,
+          18
+        ],
+        "input": "actual keyboard only after loading exact ordinary save into private context; no runtime setters"
+      }
+    },
+    "web/rematch/report.json": {
+      "sha256": "794df4e7cc557c529f32f0505e2d44f88dde2f22a8f89db130e19099eeb6f4c4",
+      "result": {
+        "passed": true,
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/vs-seeker-native-20261024/native/ordinary-save.json",
+        "source_sha256": "7cacb9f49809e8774009a4111ff6f54e1db8f930e251e87ae84d0d77515712ae",
+        "wasm_sha256": "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+        "served": [
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184",
+          "86939a23a9fd142b3c0bcf16dceead4e692ea8f517d820e11052c7e46e127184"
+        ],
+        "errors": [],
+        "hugo_rematch_wins": 1,
+        "saves": [
+          14,
+          15
+        ],
+        "input": "actual keyboard inputs; exact normal save from native acceptance; no setters"
+      }
+    }
+  },
+  "save_comparison": [
+    {
+      "native": "native/ordinary-save.json",
+      "web": "web/bag/ordinary-save.json",
+      "equal_selected": [
+        "party",
+        "bag",
+        "pc_boxes",
+        "money",
+        "map",
+        "x",
+        "y",
+        "registered_item",
+        "repel_steps",
+        "flags",
+        "vars",
+        "game_stats",
+        "vs_seeker_steps",
+        "vs_seeker_ready_steps",
+        "rematch_wins"
+      ],
+      "different_selected": [
+        "trainer_rematches"
+      ],
+      "different_top_level": [
+        "field_objects",
+        "object_animation_pause_backups",
+        "object_templates",
+        "play_frames",
+        "quest_log_object_components",
+        "trainer_rematches"
+      ]
+    },
+    {
+      "native": "native/registered/ordinary-save.json",
+      "web": "web/registered/ordinary-save.json",
+      "equal_selected": [
+        "party",
+        "bag",
+        "pc_boxes",
+        "money",
+        "map",
+        "x",
+        "y",
+        "registered_item",
+        "repel_steps",
+        "flags",
+        "vars",
+        "game_stats",
+        "vs_seeker_steps",
+        "vs_seeker_ready_steps",
+        "rematch_wins"
+      ],
+      "different_selected": [
+        "trainer_rematches"
+      ],
+      "different_top_level": [
+        "field_objects",
+        "object_animation_pause_backups",
+        "object_templates",
+        "play_frames",
+        "quest_log_object_components",
+        "trainer_rematches"
+      ]
+    },
+    {
+      "native": "native/registered/cold-ordinary-save.json",
+      "web": "web/registered/cold-ordinary-save.json",
+      "equal_selected": [
+        "party",
+        "bag",
+        "pc_boxes",
+        "money",
+        "map",
+        "x",
+        "y",
+        "registered_item",
+        "repel_steps",
+        "flags",
+        "vars",
+        "game_stats",
+        "vs_seeker_steps",
+        "vs_seeker_ready_steps",
+        "rematch_wins"
+      ],
+      "different_selected": [
+        "trainer_rematches"
+      ],
+      "different_top_level": [
+        "field_objects",
+        "object_animation_pause_backups",
+        "object_templates",
+        "play_frames",
+        "quest_log_object_components",
+        "trainer_rematches"
+      ]
+    }
+  ],
+  "browser_crash": {
+    "status": "unresolved",
+    "scenario": "city cold Continue then registered SELECT NoRange",
+    "record": "web/city/first-final-attempt/crash.json",
+    "failure": "web/city/first-final-attempt/failure-report.json",
+    "javascript_console_errors": [],
+    "kernel_oom_or_segfault_matches": [],
+    "memory_after": "30 GiB total, 16 GiB available, 8 GiB swap full",
+    "inference": "No root cause established; retry is verification only, not a product fix",
+    "identical_source_retry_passed": true
+  },
+  "visual_review": {
+    "files": [
+      {
+        "file": "native/bag-animation.png",
+        "sha256": "7b6d454f9ee9313ae2c79c72a0ba48041eb7581a15872a48b1d278243d2e006c"
+      },
+      {
+        "file": "native/bag-responses.png",
+        "sha256": "02497fb89d0b5b00bf0b81a04376508f5e2de323946ded025c4d2bca04261332"
+      },
+      {
+        "file": "native/bag-returned.png",
+        "sha256": "e16545c6a4690bfb20b9da137b933c927751d0d8222322cf550979c1fd23ca1b"
+      },
+      {
+        "file": "native/battery-final.png",
+        "sha256": "6f835d1ca083dfeab781470834925b1934f55bb224261f62f08314be30125a41"
+      },
+      {
+        "file": "native/battery-first.png",
+        "sha256": "2804abcda2295f36d15738aa82bfcfdb87660feac8470088084ee08d7a46e348"
+      },
+      {
+        "file": "native/city-input-save-field.png",
+        "sha256": "828e852e76b248adcf9efdb52d8f8883de0b9fb2332d5cc559041d94a55a5ec6"
+      },
+      {
+        "file": "native/cold-field.png",
+        "sha256": "ecaf6c79744f7d241b7064ed922b3e411be2d0ff98b582658f849188d2db7ab0"
+      },
+      {
+        "file": "native/final-ordinary-save-field.png",
+        "sha256": "32341bc40b062195baf94fe3d6d9c55985e3533363901f88cca53845c6faf9b2"
+      },
+      {
+        "file": "native/hugo-rematch.png",
+        "sha256": "4080f01b5078586af2df3f86057837030caaa2bb89504a949b99e39a408236da"
+      },
+      {
+        "file": "native/indoor-input-save-field.png",
+        "sha256": "32341bc40b062195baf94fe3d6d9c55985e3533363901f88cca53845c6faf9b2"
+      },
+      {
+        "file": "native/initial.png",
+        "sha256": "d45c3da0675df46c6070860b67a740c27064b9bdd0bee82b821a9d3b2a93ee82"
+      },
+      {
+        "file": "native/no-range-final.png",
+        "sha256": "3ac11a89ef5a05716bc1654eb1cde89d4c9bf9cf0686e7ea5b9ac21cc92f44d6"
+      },
+      {
+        "file": "native/no-range-first.png",
+        "sha256": "402708f9aae467375828d82ebf0330880facb6bab0e8fefb72b641256cc68395"
+      },
+      {
+        "file": "native/oak-bag.png",
+        "sha256": "20549209763a37960e04c9a497d2257889444f2dd7c1c15ee7ee596b558eefe8"
+      },
+      {
+        "file": "native/oak-select.png",
+        "sha256": "9531b3d28dd59831333db5d3f981d70385fc8b32d0b325d2e86ffa7fd841957c"
+      },
+      {
+        "file": "native/ordinary-save-field.png",
+        "sha256": "bce581084dce47c13ae2ee7f2716af9eb99b9deafcb5addf259d06e766be39b7"
+      },
+      {
+        "file": "native/rematch-save-field.png",
+        "sha256": "ed21435f01c079791f2e79aac9d029253c967fad5c23acc9df30f0336e4e957d"
+      },
+      {
+        "file": "native/rematch-won.png",
+        "sha256": "c1e3e6294d131d788a01c27a3d76ce8cadc32cc8ede9010496920c5db1116c80"
+      },
+      {
+        "file": "native/registered/battery-final.png",
+        "sha256": "63d2f30118978d292859d78205c2c452252e2e8323d4e0de8231ab4648b80d27"
+      },
+      {
+        "file": "native/registered/battery-first.png",
+        "sha256": "a5e5cd2857f96de9a482f12a9f47e4365c6526c5e2d429ffe6bd159227a37dbf"
+      },
+      {
+        "file": "native/registered/cold-ordinary-save-field.png",
+        "sha256": "7870f8d849cfacb2a30f2e91760cb5bcdb972330c8d371b3b22a649c06ffb286"
+      },
+      {
+        "file": "native/registered/ordinary-save-field.png",
+        "sha256": "0bdd2d534fc016d1d097274e532e96fe7fe2918383efc66a21247b53ec844177"
+      },
+      {
+        "file": "native/registered/registered-animation.png",
+        "sha256": "308e304e3bb111d8eb7f5325f6bb3f3ae702171d21a4fdb2d41b1e7651775a80"
+      },
+      {
+        "file": "native/registered/registered-responses.png",
+        "sha256": "2f6b1f21509b4517c40755cd6d639a3d81069ec4688d1cf4ff794e84a87ef69f"
+      },
+      {
+        "file": "native/registered/registered-returned.png",
+        "sha256": "52d86be1a04682de2e665104e1791e4283fbfa61ce0633d905647e2dae89cbd8"
+      },
+      {
+        "file": "web/bag/battery-final.png",
+        "sha256": "e0e3f9200ea73ccd9d92edc8a28c2e2aba980817f1eddb88db0988adbef39051"
+      },
+      {
+        "file": "web/bag/battery-first.png",
+        "sha256": "3786d83bf86f7ac5adb0e274c2175148bfbcd97a6c230b3b2bffd0137d70e50b"
+      },
+      {
+        "file": "web/bag/cold-continue-menu.png",
+        "sha256": "372f0875ab14c45ac937b85d2f1a4c32f57200b3a57f64b45d9945b2e0005ece"
+      },
+      {
+        "file": "web/bag/cold-field.png",
+        "sha256": "737c3cb4b9a698cefb8a5007c1a4651532304564ff74f66858c83ad045e428b7"
+      },
+      {
+        "file": "web/bag/cold-ordinary-save-field.png",
+        "sha256": "f134123ee9f37ed8288d2619d0b72ee2b650490aac2c8a4eb9cd3a843104f9ab"
+      },
+      {
+        "file": "web/bag/initial-continue-menu.png",
+        "sha256": "372f0875ab14c45ac937b85d2f1a4c32f57200b3a57f64b45d9945b2e0005ece"
+      },
+      {
+        "file": "web/bag/initial-field.png",
+        "sha256": "02f7d0a5782f396acd2bf172ce41d63c0337eb46b3c13d176909649606b1bda1"
+      },
+      {
+        "file": "web/bag/ordinary-save-field.png",
+        "sha256": "513a0a94fceb2341c6f27a8d4a585c913756bd78afd40b292e4bfae40cf83bba"
+      },
+      {
+        "file": "web/bag/returned.png",
+        "sha256": "2a0c1149303ade303fffd26e42ba66b36075cc63fa9a2ebdd643d50ab48c8ab0"
+      },
+      {
+        "file": "web/bag/seeker-animation.png",
+        "sha256": "bc52507c8f622ea229a2a08ee212f8a001709e7249fbb07fc7f459e2347469c3"
+      },
+      {
+        "file": "web/bag/seeker-responses.png",
+        "sha256": "c210e3a9cb064c5254f457c45889ad7e60c8df795a2d02c19738ef438b8c11ee"
+      },
+      {
+        "file": "web/registered/battery-final.png",
+        "sha256": "f93214d8f68df6522a349ef6d5edd9c0f5960d4a68fe1173e5c8b91fe85ce7d0"
+      },
+      {
+        "file": "web/registered/battery-first.png",
+        "sha256": "ac0fc270425ac56ef0eb04bf52b5cb22abbc1dfff09ed3f43f9aed47dfbb3ea2"
+      },
+      {
+        "file": "web/registered/cold-continue-menu.png",
+        "sha256": "372f0875ab14c45ac937b85d2f1a4c32f57200b3a57f64b45d9945b2e0005ece"
+      },
+      {
+        "file": "web/registered/cold-field.png",
+        "sha256": "de8c79c9f9894f9eb8a08a6e05f8099698259d0849304a0722d85b656dce9c70"
+      },
+      {
+        "file": "web/registered/cold-ordinary-save-field.png",
+        "sha256": "f9da2e81d7694242462a9c22e792762d8d744c3ddad1e872095182a2e604d4e4"
+      },
+      {
+        "file": "web/registered/initial-continue-menu.png",
+        "sha256": "02a0ffedd1a5ccb5dc9fb739b4f6bcf6c6c5a84b34afb4c32474980e1eb1c5d9"
+      },
+      {
+        "file": "web/registered/initial-field.png",
+        "sha256": "32b51389d4ad2e4a573ac6ec1d0a788cfc181ee5d00f7c05c35bbda6f1c015cd"
+      },
+      {
+        "file": "web/registered/ordinary-save-field.png",
+        "sha256": "6a8b0e54effc50980931bb76c03bd3a239fa016b5586d0398d1130b48a25aac2"
+      },
+      {
+        "file": "web/registered/returned.png",
+        "sha256": "a854415e94f78747c00f754d446426de59ddb83455b62fe0e08b3a3d1742810a"
+      },
+      {
+        "file": "web/registered/seeker-animation.png",
+        "sha256": "d97412823f15fb911994673692bd1f776aa21eaf6ae928675c7ffbd1416d2918"
+      },
+      {
+        "file": "web/registered/seeker-responses.png",
+        "sha256": "4654c16571cffd0c4531611a996fc8ae56d324374adbf729a37fdc6bc81529d8"
+      },
+      {
+        "file": "web/city/NoRange-bag-first.png",
+        "sha256": "866b3e0b7f610591101608960484942be57d24a3103eb517d2a594257e31ad43"
+      },
+      {
+        "file": "web/city/NoRange-final.png",
+        "sha256": "2f6d70dd4f9c9689428876d5a00476c11f4d508410f1cbf6e5bcda03fa83c32c"
+      },
+      {
+        "file": "web/city/NoRange-select-first.png",
+        "sha256": "b68877fb6b732d808063a400799a5cb1cc0338a0b3babc7ff5d9ab224720b2f7"
+      },
+      {
+        "file": "web/city/cold-continue-menu.png",
+        "sha256": "00f34f70051390a1f5927ec1c62e7f731c17cbcefd63ee6eea74b827363e39a0"
+      },
+      {
+        "file": "web/city/cold-field.png",
+        "sha256": "06e4b4c6aeccd4de7d1c30d8399bef90774d0deec307575d4c9c536886b4cd97"
+      },
+      {
+        "file": "web/city/cold-ordinary-save-field.png",
+        "sha256": "914cf4b19923e9e7b2b2c361f93b76c71399c4e35b5fb138cecc07786fcbf620"
+      },
+      {
+        "file": "web/city/initial-continue-menu.png",
+        "sha256": "00f34f70051390a1f5927ec1c62e7f731c17cbcefd63ee6eea74b827363e39a0"
+      },
+      {
+        "file": "web/city/initial-field.png",
+        "sha256": "ea796c7d543030064f8afafbb578d2084115d53f73951d211a410ca9fe794cda"
+      },
+      {
+        "file": "web/city/ordinary-save-field.png",
+        "sha256": "7fce61a76df9294b5bd30a2a0eac6c4755445a551fd96f5c4135795b20a7ea7e"
+      },
+      {
+        "file": "web/indoor/Oak-bag-first.png",
+        "sha256": "9a84844c586c8b10cbfd6742c6c40fde6423a1bfc7546ff41a8d95f31f9e2220"
+      },
+      {
+        "file": "web/indoor/Oak-select-first.png",
+        "sha256": "3d69afea25e158774f1926916df11ac8090020ba80ca9fd793c643b892b106d2"
+      },
+      {
+        "file": "web/indoor/cold-continue-menu.png",
+        "sha256": "00f34f70051390a1f5927ec1c62e7f731c17cbcefd63ee6eea74b827363e39a0"
+      },
+      {
+        "file": "web/indoor/cold-field.png",
+        "sha256": "3c1a88c82f5bb2bf0fd414368158436e741c4a77c3006735ed117ec185503466"
+      },
+      {
+        "file": "web/indoor/cold-ordinary-save-field.png",
+        "sha256": "87cdcb8921d0b5f03b051baf931ebdd86071fb902d4ff857f3a549795b8e8746"
+      },
+      {
+        "file": "web/indoor/initial-continue-menu.png",
+        "sha256": "00f34f70051390a1f5927ec1c62e7f731c17cbcefd63ee6eea74b827363e39a0"
+      },
+      {
+        "file": "web/indoor/initial-field.png",
+        "sha256": "e344cb3425da3dd445f483868857ef00b6c477049780018ceb121037187bb691"
+      },
+      {
+        "file": "web/indoor/ordinary-save-field.png",
+        "sha256": "cbf72dfc5bb6d8231b52b8b40662adb677576423e55368da336d20aea2d776ec"
+      },
+      {
+        "file": "web/rematch/cold-continue-menu.png",
+        "sha256": "68dc81a2386117010b21fbfaca214c29b87365322d4a33981eaddd5229d73bcd"
+      },
+      {
+        "file": "web/rematch/cold-field.png",
+        "sha256": "53f4ede20ceba2564967a44b9308326fdfa0799d417327a0c4003e3023021d38"
+      },
+      {
+        "file": "web/rematch/cold-ordinary-save-field.png",
+        "sha256": "0a7153e9c35af9671a3c3ac9b49b25a33af3fc39df84c0a987ff5c50380ec19d"
+      },
+      {
+        "file": "web/rematch/hugo-rematch.png",
+        "sha256": "ea8e487351bad8a5a14676727e12cc9a7065aefc177bd2740608a688b0d036fa"
+      },
+      {
+        "file": "web/rematch/initial-continue-menu.png",
+        "sha256": "372f0875ab14c45ac937b85d2f1a4c32f57200b3a57f64b45d9945b2e0005ece"
+      },
+      {
+        "file": "web/rematch/initial-field.png",
+        "sha256": "c313d151d435bab724dfd4b2a13802859a47d2c43cae7d1a8081e50ce61b08a1"
+      },
+      {
+        "file": "web/rematch/ordinary-save-field.png",
+        "sha256": "e21419347f3177b2cd055397772f5ea4fd43c369c9d506dd80c3b45142265aa9"
+      },
+      {
+        "file": "web/rematch/rematch-won.png",
+        "sha256": "e43aaadb92853b33b56e03fe1b435dd24073b44fb86f8746d3620dc90c89fb4e"
+      }
+    ],
+    "notes": "All 72 final screenshots inspected in contact sheets; transition stills explicitly excluded from stable picture claims; accepted !! / rejected X verified; not full ROM pixels/audio/performance"
+  },
+  "protected": {
+    "sha256": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "root_saves_absent": true
+  },
+  "first_attempts": [
+    "Unsupported(0) Oak font fixed to FONT_MALE=4 with NPC menu printer",
+    "test fixture, async post-battle/printing completion and observability corrections",
+    "native driver curly apostrophe, terminal button and displayed trainer name corrections",
+    "emote image index reversal found by screenshot review; prior reports and binary preserved",
+    "one final Web city cold SELECT page crash; identical source retry passed; root cause unresolved"
+  ],
+  "remaining": [
+    "intermittent Chromium page crash",
+    "full resource, OAM and audio timing",
+    "all gameplay branches and remaining FireRed recreation",
+    "previous ledger failures outside scope"
+  ],
+  "source_manifest": "source-sha256.json"
+}

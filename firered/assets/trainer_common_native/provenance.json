@@ -1,0 +1,10 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "trainer_rows": 742,
+  "sources": {
+    "src/data/trainers.h": "b2105a3b1d1baec02d8f6a89f44bcdf6a05cbaac1d6d8872766eec49aa8555bc",
+    "src/battle_setup.c": "f33e6cdd3ff22ab9fe0f43219dfc795a9abfcc5f01c04e96809b98ddf5b952fd",
+    "data/scripts/trainer_battle.inc": "409fdc28f13423f602cb2428208693a4c467a1f5785bc487bafb5ab0fce8c96c"
+  },
+  "scope": "Complete common trainer script text; encounter-music selection from each original row and PlayTrainerEncounterMusic switch. No whole-battle parity claim."
+}

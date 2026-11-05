@@ -1,0 +1,15 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "src/list_menu.c": {
+      "ListMenuUpdateSelectedRowIndexAndScrollOffset": "8e2f914c28bc1a2dd3ebd5bc8c833a6970242f3d90bb81dd9b3b7443220a1c77",
+      "ListMenuChangeSelection": "8caa2e27d9fedfb4ad654340a731e9897b2224351d9224fc1917c2945ce5ab25",
+      "ListMenu_ProcessInput": "f07172d76332990bb892bd190f74b163ca71c102a91c2637568e110add59ee59"
+    },
+    "src/learn_move.c": {
+      "MoveRelearnerMenu_MoveCursorFunc": "4e1875b7b03e6fc0b26e0f8631e712beec02e294ff6da5d3037b31d89d8a1ce8",
+      "MoveRelearnerMenuHandleInput": "2914e1315ca972edec386322ac37f9a9d3bd002b23e20387de5951a7d0aa0fee"
+    }
+  },
+  "scope": "Unchanged C input and selection callbacks; text/sound/sprite/VRAM services are stubs. No rendering or frame timing claim."
+}

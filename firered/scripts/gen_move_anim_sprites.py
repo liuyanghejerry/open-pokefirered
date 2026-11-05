@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-DECOMP = Path("/Users/liuyanghe02/develop/pokefirered")
+DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", "/Users/liuyanghe02/develop/pokefirered"))
 ROOT = Path(__file__).resolve().parent.parent
 SPRITES_DIR = DECOMP / "graphics/battle_anims/sprites"
 TILE_W = 8
@@ -271,6 +271,18 @@ def main(check=False):
 
     for name, meta in db["moves"].items():
         walk(meta["entry"], used)
+    # General/Special/status scripts are also animation entry points. Their
+    # sprites (including Safari bait and rocks) need the same original sheets
+    # and template tables even though no move points at those labels.
+    for stream in labels.values():
+        for cmd in stream:
+            if cmd[0] == "createsprite":
+                used.add(cmd[1])
+    # This visual task creates its orb from C rather than a createsprite
+    # command (battle_anim_psychic.c:AnimTask_SkillSwap_Step).
+    if any(cmd[:2] == ["createvisualtask", "AnimTask_SkillSwap"]
+           for stream in labels.values() for cmd in stream):
+        used.add("sSkillSwapOrbSpriteTemplate")
     print(f"used templates: {len(used)}")
 
     pic, pal = parse_pic_and_pal_tables()

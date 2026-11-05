@@ -1,0 +1,114 @@
+{
+  "date": "2026-10-23",
+  "scope": "ordinary START Bag three-pocket runtime integration",
+  "goal": "完成复刻",
+  "goal_complete": false,
+  "previous_goal_turn_classification": "progress",
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019/field-bag-native-20261023",
+  "original_revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_cases": {
+    "field_context": 432,
+    "toss_quantity": 768
+  },
+  "checks": {
+    "native_build": true,
+    "web_build": true,
+    "test_build": true,
+    "targeted_tests": 226,
+    "targeted_failed": 0,
+    "new_game_integration_tests": 12,
+    "original_c_comparison_tests": 2,
+    "driver_unit_tests": 71,
+    "full_suite_run": false,
+    "art_regeneration_byte_identical": true
+  },
+  "native": {
+    "passed": true,
+    "source_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+    "binary_sha256": "6456b22582cc83963c305c6fbba63e9991a8e25a82b85c7ccb952db87d67a8e7",
+    "ordinary_saved_stat": 8,
+    "cold_saved_stat": 9,
+    "three_nonwrapping_pockets": true,
+    "give_and_medicine_cancel_preserve_data": true,
+    "toss_before_ack_count": 3,
+    "toss_after_ack_count": 1,
+    "key_order": [
+      "TEACHY_TV",
+      "DOME_FOSSIL",
+      "FAME_CHECKER",
+      "SS_TICKET",
+      "TM_CASE"
+    ],
+    "registered_item": "TM_CASE",
+    "tm28_driver_teaching": "CHARMELEON / SCARY_FACE -> DIG",
+    "cold_party_pc_bag_money_flags_vars_preserved": true,
+    "scope": "Unedited genuine source, debug-protocol real input handlers and frame stepping, ordinary SAVE twice; no OS/manual keyboard, setters, teleport or debug save. Pouch tested separately with controlled fixtures. No full ROM pixel/audio equivalence claim."
+  },
+  "web": {
+    "passed": true,
+    "source_save_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+    "wasm_gzip_sha256": "56cff5cf86540dee9e3d7f7b17254f0e2cf53aefd554e4eb6d6cbf1170ce2c7b",
+    "served_wasm": [
+      "56cff5cf86540dee9e3d7f7b17254f0e2cf53aefd554e4eb6d6cbf1170ce2c7b",
+      "56cff5cf86540dee9e3d7f7b17254f0e2cf53aefd554e4eb6d6cbf1170ce2c7b"
+    ],
+    "fps": "44 FPS",
+    "click_navigation_hidden": true,
+    "three_nonwrapping_pockets": true,
+    "give_and_medicine_cancel_preserve_data": true,
+    "toss_before_ack_count": 3,
+    "toss_after_ack_count": 1,
+    "key_order": [
+      "TEACHY_TV",
+      "DOME_FOSSIL",
+      "FAME_CHECKER",
+      "SS_TICKET",
+      "TM_CASE"
+    ],
+    "registered_item": "TM_CASE",
+    "tm28_replacement": "CHARMELEON / SCARY_FACE -> DIG",
+    "ordinary_saved_stat": 8,
+    "cold_saved_stat": 9,
+    "cold_party_pc_bag_money_flags_vars_preserved": true,
+    "psa_stages": [
+      "psa-poof-stars",
+      "psa-spiral-dots",
+      "psa-learned-fanfare"
+    ],
+    "errors": [],
+    "scope": "Unedited genuine ordinary source; title Continue, Playwright keyboard only, original PSA scene, ordinary SAVE and cold Continue then SAVE. No runtime setters. Pouch covered separately by controlled fixtures; no full ROM pixel/audio equivalence claim."
+  },
+  "native_web_payload_match": {
+    "party": true,
+    "pc_boxes": true,
+    "bag": true,
+    "money": true,
+    "registered_item": true,
+    "flags": true,
+    "vars": true,
+    "game_stats": true
+  },
+  "protected_unchanged": true,
+  "rust_sources_unchanged_during_validation": 652,
+  "committed": false,
+  "deployed": false,
+  "remaining": [
+    "Per-item original FieldUse callback/effect audit",
+    "Native migration/timing validation for compatibility subpages",
+    "Full GBA temp tile/DMA/VRAM/OAM allocation and failure paths",
+    "ROM full-frame pixel/audio comparison",
+    "Full game main/side/event and platform acceptance"
+  ],
+  "artifacts": {
+    "builds.json": "8dbd17b866e1c01bcbd77a108b9516898286ddbc0e71d4bd45ee572d66c917a6",
+    "selected-recovery.json": "0589d39bfd2fd2d37da4f371b7bc3d48f6e9e2113843f9a7b82fdd841717c729",
+    "tests-recovery.log": "1461b5bd7c598087e58d233a1698b96af21d2a054679e12b2d4bad40a847269f",
+    "driver-tests-004.log": "7e148a6c31ccde74a6548f600b0c73167e509adef30b6083ca31c8d298258d42",
+    "live/report.json": "1356ae5189d0822210ed09fa24a2d06590cddd011ce1c666d134eb2fc270c4c6",
+    "web/report.json": "cc5d9ce9129abedf52aae7466e4053c3285db03ec15dd04cfc481c26b3123c8e",
+    "native-web-payload-comparison.json": "06da662ce9f7615546f101e81e3e94ce27f96c781227e0d1a233dda47fc90de1",
+    "validated-sources.json": "542d83d540a8cc52adc454a69e74eefaaefb84a1ee566b756bd4a1635e06d829",
+    "verification-extra-sources.json": "d3e8539748b712078840b080ec9033bae4b93d8044d2c0fc1cfe8ff50ea3dcb1",
+    "protected-after.json": "a85cd81f4b6876a00e652a53e4a3516c82fc45e7449f667aa2aa84199484f6ab"
+  }
+}

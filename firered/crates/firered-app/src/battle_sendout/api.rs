@@ -1,4 +1,4 @@
-//! WIP shared host API. No product registration or runtime acceptance yet.
+//! Shared battle resources; single and double bridges declare live admissions.
 use super::particles::Pattern;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,36 +38,64 @@ pub struct AppliedPicture {
 pub enum SpriteFunction {
     #[default] Dummy,
     PlayerThrowStart,PlayerThrowTranslate,OpponentThrowStart,LinearTranslate,
+    TrainerSlideIn,
+    WildMonStart,WildMonSlide,WildMonHealthbox,
     FreePlayerLoadMon,FreeOpponent,WaitBattlerRelease,IdleMon,
     PlayerBallStart,PlayerBallArc,OpponentBallWait,SecondBallWait,ReleaseMon,BallEnd,
     HealthboxSlide,HealthboxDelay,HealthbarFollow,HealthboxOtherFollow,
     ShinyOrbit,ShinyDiagonal,
     EnemyShadow,SetInvisible,
     ParticlePokeDelay,ParticlePoke,ParticleFan,ParticleRepeat,ParticlePremier,
+    Capture(super::capture::Callback),
+    CapturePlayerInit,CapturePlayerUpdate,
+    SafariAnger,
+    SimplePaletteBlend,SprayWaterDroplet,SmokeCloud,
+    SafariProjectile(super::safari_throw::Projectile),
+    FaintPlayerSlide,FaintOpponentStart,FaintOpponentErase,
+    PartySummaryBar,PartySummaryBarExit,PartySummaryBallEnter,PartySummaryBallExit,PartySummaryBallFollow,
 }
 /// Wrap in field_tasks::Function::Battle(TaskFunction), living in the same
 /// Game-owned TaskPool as Wing/ScriptMovement/Boulder/etc. No local Task Vec.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TaskFunction {
+    IntroSlide,
     StartPlayerSendout,StartOpponentSendout,DoBall,PlayCry,
     ShinySpawn,ShinyWaitChildren,Particles(Pattern),
     FadeMonToColor,FadeMonToNormal,FadeMonToNormalStep,
+    RecallScript,RecallBallEffect,RecallShrink,RecallSubstitute,
+    CaptureScript,CaptureWait,CaptureLoad,CaptureFree,CaptureCheck,
+    CaptureSpecialRelease,CaptureResetPlayer,
+    SafariReactionScript,SafariReactionRotate,SafariReactionImmediate,
+    SafariSway,SafariLoopSe,SafariWaitSe,SafariMonBgUpdate,SafariMonBgClear,
+    GhostTransform,ShakeMon,StretchMon,AttackerFade,
+    FadeToBackground,StaticMonBgClear,GhostGetOut(u8),GhostWave,
+    PartySummaryHide,PartySummaryIntroFade,PartySummaryIntroFree,PartySummaryBattleFade,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Kind {Player,Opponent,Safari}
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub enum Controller {
     #[default] RunCommand,
+    Initialize,GetMonData,
     Dummy,TryShinyHealthbox,WaitShinyHealthbox,DelayEnd,SafariHealthbox,
     // The actual Battle Message controller owns this command's exec bit.
     WaitTextPrinter,
     // Normal-battle callbacks are owned by Battle's actual healing director.
     MoveAnimation,HealthBarUpdate,SetMonData,StatusIcon,
+    SwitchIn(super::switch_in::Phase),
+    ReturnToBall(super::return_to_ball::Phase),
+    HpBarStep,
+    Faint(super::faint::Phase),
+    DrawPartySummary,WaitPartySummary,
+    TrainerSlide,
+    WildMonShiny,
+    GeneralAnimationStart(super::GeneralAnimation,u8),GeneralAnimationWait,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Healthbox {
-    pub ball_active:bool,pub tried_shiny:bool,pub finished_shiny:bool,
+    pub ball_active:bool,pub tried_shiny:bool,pub finished_shiny:bool,pub special_active:bool,
     pub intro_delay:u8,pub party_summary_shown:bool,
+    pub party_summary_delay:u8,pub opponent_party_summary_delay:u8,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AnimationData {pub intro_active:bool,pub num_ball_particles:u8}

@@ -500,6 +500,12 @@ pub enum Gender {
     Genderless,
 }
 
+/// CalculatePPWithBonus, shared by boarding, healing and item use.
+pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
+    let base = base as u16;
+    (base + (base * 20 * ups.min(3) as u16) / 100) as u8
+}
+
 /// A battle-ready Pokémon: species + level + computed stats + moves.
 /// The met/OT data a debug or capture path can hand a new mon (the fields
 /// the summary's INFO page prints but the engine's own flows never set).

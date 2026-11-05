@@ -1,0 +1,30 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/task.c": "8bdd5205ec396be7b66d6e384a82309b3cab59783d46fb8c4c991b2172d4868b",
+    "src/scanline_effect.c": "c008e49265f57ddc7370a416c4217f410c85de7cf6816f6b7deb1e78904eb755",
+    "src/field_screen_effect.c": "2b4e9e17b4528008ce36a38bab6108cb396f0aff2ef35cf6028bad49820c88e6"
+  },
+  "harness_sha256": "5c77abb4024350c560f590dcab773d92e8fafba73f7ff7d12d58433e0a8a546b",
+  "fixture_sha256": "0d9ae68c26cac96ca12d73f43f5610ab6fc6979b9c9cc9c2a1e91b99ab3b214d",
+  "circle_cases": 201,
+  "level_pairs": 25,
+  "snapshots_per_pair": 201,
+  "snapshot_words": [
+    "frame",
+    "srcBuffer",
+    "dmaState",
+    "scriptEnableCount",
+    "lockCount",
+    "updateTaskId",
+    "taskState",
+    "radius",
+    "waitTaskActive",
+    "buffer0Hash",
+    "buffer1Hash",
+    "visibleRowsHash",
+    "lastWIN0H"
+  ],
+  "hardware_leaves": "CpuFill16/CpuFastCopy use host memory; DMA stops/starts and performs one 16-bit WIN0H write after each visible row, including row160; ScriptContext_Enable and LockPlayerFieldControls counted.",
+  "scope": "Original circle writer, Flash update/wait tasks, real original task linked list, scanline buffer swaps/stop/clear. Does not verify Party return or ShowMon."
+}

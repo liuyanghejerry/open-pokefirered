@@ -96,8 +96,8 @@ mod tests {
         assert_eq!(g.actor.facing(), Direction::Up);
         key(g, GbButton::A);
         for _ in 0..600 {
-            if g.dialogue.as_ref().is_some_and(|d|d.awaiting_choice()) { return; }
-            if g.dialogue.is_some() { key(g, GbButton::A); } else { idle(g, 1); }
+            if crate::game::tests::field082_choice_ready(g) { return; }
+            crate::game::tests::scene_text_step(g);
         }
         panic!("MB_QUESTIONNAIRE must start the original YES/NO prompt: {}", g.debug_server_state());
     }
@@ -152,11 +152,11 @@ mod tests {
     }
     fn finish(g: &mut FireRedGame) -> Vec<String> {
         let mut said=Vec::new();
-        for frame in 0..4000 {
-            if let Some(d)=g.dialogue.as_ref() { let s=d.text();if !said.contains(&s){said.push(s);} }
+        for _ in 0..4000 {
+            if let Some(s)=crate::game::tests::field082_text_now(g) {if !said.contains(&s){said.push(s);}}
             if g.profile_chat.is_none() && g.script_run.is_none() && g.dialogue.is_none()
                 && !g.script_lock && !g.script_lock_all {return said;}
-            if g.dialogue.is_some() || frame%2==0 {key(g,GbButton::A);}else{idle(g,1);}
+            crate::game::tests::scene_text_step(g);
         }
         panic!("original questionnaire must release: {}",g.debug_server_state());
     }

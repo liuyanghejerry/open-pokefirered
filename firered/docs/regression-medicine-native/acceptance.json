@@ -1,0 +1,445 @@
+{
+  "date": "2026-10-24",
+  "scope": "Native field Medicine callbacks, normal item PSA, Party HP redraw and return to native Bag; full replication remains incomplete.",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/medicine-native-20261024",
+  "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+  "source_sha256": {
+    "firered/crates/firered-app/src/party_medicine.rs": "430711806a5e3add636e28ceeab8864153d083920846c4c6e3a2b283e46b78cd",
+    "firered/crates/firered-app/src/medicine_animation.rs": "fff3829c60263eb8707f7897e60934c022e407fee05bbed43f161720c9faf937",
+    "firered/crates/firered-app/src/medicine_animation_tasks.rs": "5a3ae0cafaf338b9edc0e96e5cd8a2b083a987d1c127bde71ca41469b2d29bb4",
+    "firered/crates/firered-app/src/tm_learning_animation.rs": "60eb5a850fe521670fced6b7fa4c0fc6d0e861b0eb3b9d5a7d54660b222168c3",
+    "firered/crates/firered-app/src/field_tutor_game.rs": "8f4142eb5d0bfa54c8310b09ecc9dda7a29e593da6c02297ccbcf0c2e2a4ed7c",
+    "firered/crates/firered-app/src/party_bag_game.rs": "32eb077921d55251fcc5f2701682318e5223a16e7162fa3b154d7ee12598a68f",
+    "firered/crates/firered-app/src/party_bag_field.rs": "85e407adfe4ab550698374ce9619e152cca821f725a67553d43e714e4268d228",
+    "firered/crates/firered-app/src/game/tests/medicine_original.rs": "97645c2b7e2018bcbc5788a346d55058f6150490239e53dd308330d5b2bed1b6",
+    "firered/crates/firered-app/src/game/tests/field_bag.rs": "7687e35df78176190b4a981b43072137c566ca182bbe5bb908cf01a1b69a67c4",
+    "firered/crates/firered-app/src/game/tests/19_fan_club_members_move_to_the_far_table.rs": "ef6e38015bc813f39617e647ae15c5df0d05c2480e3707dad3f774c9120e6ef6",
+    "firered/crates/firered-app/src/game/tests.rs": "a6302520b7f900626cc2005277557f9fd5bb461ea3dbe9e02f4eb8e74548fa3e",
+    "firered/tools/compare/reproduce_medicine_parent_original.py": "a5bfaaecb7fdb74ab672fe347743a43837b2e4c02a1163bef5c4eab5a551d364",
+    "firered/tools/compare/reproduce_medicine_motion_original.py": "dfa05acad4d6b27d4aa4316ac6b534bf32eb3fa6c559f9ee86abe297a809043c",
+    "firered/assets/medicine_native/parent/cases.json": "677b60ecf068eaaa99b4642b06d201d6dd7dd3ceacb5390e4b1f8fac7737b658",
+    "firered/assets/medicine_native/parent/host-oracle.c": "e6b410df456dd61947e1f518ba1e5f0961fee34edb243a6724b0f4492e246cf8",
+    "firered/assets/medicine_native/parent/manifest.json": "0bf24f54530d1e4a39806a7a13a95230fbd9567669b1df908550d61b022f94da",
+    "firered/assets/medicine_native/parent/original-constants.h": "a4264a5723588646984b4013e9fe8da052fb6a61d6a6fdd7ee9d92ec7e739499",
+    "firered/assets/medicine_native/parent/original-functions.c": "0022dc0c631c1aab020a17c1e1f66a1879188a5d40591716cb1babdc9da53b56",
+    "firered/assets/medicine_native/motion/frames.json": "5ba870633440cadc3d1ff179fb8fd395d48366a9b7dea874468d0cfe3827bbf9",
+    "firered/assets/medicine_native/motion/host-oracle.c": "fe4e9d296e51505f865e5fa4c9d95ab164668e26eaafa911c68c2e597be4a48a",
+    "firered/assets/medicine_native/motion/manifest.json": "a4b2eceace52d5b445d38d2ace7c8fc3da30373c87d94761e98c73732aa34daa",
+    "firered/assets/medicine_native/motion/original-functions.c": "f62f87b2a3be43d7e3ede52680fbcd48d7c331616f68faaccbec2da76a08977a",
+    "firered/assets/medicine_native/Period.bin": "edd4cd525cf53010a028eb4a8b7f403d23564e4b36c571f4ea426314490287d1",
+    "firered/assets/medicine_native/WasUsedOn.bin": "1b5acdc18541a9fa8d4e03666ba08b894331ee35e17f11e7cb9eaefd3f6d8216",
+    "firered/assets/medicine_native/strings-manifest.json": "69ce00973c5a608c17f31ff7256fe15e50e89e81f28d6ba296d0678f82599120"
+  },
+  "tests": {
+    "selected": 43,
+    "passed": 43,
+    "failed": 0,
+    "thread_stack_bytes": 33554432,
+    "full_suite": false
+  },
+  "original_c": {
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "parent_cases": 15232,
+    "motion_frames": 1617,
+    "O0_O2_and_regeneration_equal": true,
+    "sanitizer": "ASan/UBSan excluding original signed shifts; no stderr"
+  },
+  "purchase": {
+    "passed": true,
+    "source_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "acquired_save_sha256": "58ef064a16d7c0ee6936c7118c48f7d495e60841dac2fe95693e9f0b073813fb",
+    "binary_sha256": "cf43e86adea0ccb8eb64cd6bb49afce40483737b1fcdab6235f5a2de5294c58a",
+    "acquired": "POTION x3",
+    "money_delta": -900,
+    "ordinary_saved_stat": 9,
+    "party_unchanged_except_walking_friendship": true,
+    "friendship_delta": [
+      0,
+      0,
+      0
+    ],
+    "pc_unchanged": true,
+    "scope": "Unedited genuine source; keyboard input handlers for Cerulean Mart clerk BUY, exit and ordinary SAVE. No setters, teleport or debug save."
+  },
+  "linux": {
+    "passed": true,
+    "source_sha256": "58ef064a16d7c0ee6936c7118c48f7d495e60841dac2fe95693e9f0b073813fb",
+    "binary_sha256": "cf43e86adea0ccb8eb64cd6bb49afce40483737b1fcdab6235f5a2de5294c58a",
+    "fainted_and_full_refused": true,
+    "skip_applies_once": true,
+    "normal_movie_and_hp_recovery": true,
+    "hp": [
+      [
+        0,
+        1,
+        80
+      ],
+      [
+        0,
+        21,
+        80
+      ],
+      [
+        0,
+        39,
+        80
+      ]
+    ],
+    "potion": [
+      3,
+      2,
+      1
+    ],
+    "ordinary_saved_stat": 10,
+    "cold_saved_stat": 11,
+    "scope": "Unedited genuine purchased save; real input handlers via debug protocol and frame stepping; normal SAVE and cold reload. No runtime setters, teleport, synthetic mon, or debug save."
+  },
+  "web": {
+    "ok": true,
+    "source_sha256": "58ef064a16d7c0ee6936c7118c48f7d495e60841dac2fe95693e9f0b073813fb",
+    "wasm_sha256": "07cf00c5155aafe1747e3ce7089c89157a5d13574daf6f18a511d9015eea00f3",
+    "served": [
+      "07cf00c5155aafe1747e3ce7089c89157a5d13574daf6f18a511d9015eea00f3",
+      "07cf00c5155aafe1747e3ce7089c89157a5d13574daf6f18a511d9015eea00f3"
+    ],
+    "normal_movie_frames": 294,
+    "hp_frames": [
+      {
+        "display_hp": 21,
+        "party_hp": [
+          0,
+          39,
+          80
+        ]
+      },
+      {
+        "display_hp": 22,
+        "party_hp": [
+          0,
+          22,
+          80
+        ]
+      },
+      {
+        "display_hp": 23,
+        "party_hp": [
+          0,
+          23,
+          80
+        ]
+      },
+      {
+        "display_hp": 24,
+        "party_hp": [
+          0,
+          24,
+          80
+        ]
+      },
+      {
+        "display_hp": 25,
+        "party_hp": [
+          0,
+          25,
+          80
+        ]
+      },
+      {
+        "display_hp": 26,
+        "party_hp": [
+          0,
+          26,
+          80
+        ]
+      },
+      {
+        "display_hp": 27,
+        "party_hp": [
+          0,
+          27,
+          80
+        ]
+      },
+      {
+        "display_hp": 28,
+        "party_hp": [
+          0,
+          28,
+          80
+        ]
+      },
+      {
+        "display_hp": 29,
+        "party_hp": [
+          0,
+          29,
+          80
+        ]
+      },
+      {
+        "display_hp": 30,
+        "party_hp": [
+          0,
+          30,
+          80
+        ]
+      },
+      {
+        "display_hp": 31,
+        "party_hp": [
+          0,
+          31,
+          80
+        ]
+      },
+      {
+        "display_hp": 32,
+        "party_hp": [
+          0,
+          32,
+          80
+        ]
+      },
+      {
+        "display_hp": 33,
+        "party_hp": [
+          0,
+          33,
+          80
+        ]
+      },
+      {
+        "display_hp": 34,
+        "party_hp": [
+          0,
+          34,
+          80
+        ]
+      },
+      {
+        "display_hp": 35,
+        "party_hp": [
+          0,
+          35,
+          80
+        ]
+      },
+      {
+        "display_hp": 36,
+        "party_hp": [
+          0,
+          36,
+          80
+        ]
+      },
+      {
+        "display_hp": 37,
+        "party_hp": [
+          0,
+          37,
+          80
+        ]
+      },
+      {
+        "display_hp": 38,
+        "party_hp": [
+          0,
+          38,
+          80
+        ]
+      }
+    ],
+    "party_hp": [
+      0,
+      39,
+      80
+    ],
+    "potion": 1,
+    "stats": {
+      "GAME_STAT_SAVED_GAME": 11,
+      "GAME_STAT_STEPS": 5595,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 25,
+      "GAME_STAT_SHOPPED": 2,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "errors": []
+  },
+  "cross_platform": [
+    {
+      "save": "ordinary-save",
+      "equal_fields": [
+        "party",
+        "pc_boxes",
+        "pc_current_box",
+        "pc_items",
+        "pc_mons",
+        "bag",
+        "money",
+        "registered_item",
+        "repel_steps",
+        "last_heal",
+        "vars",
+        "game_stats",
+        "flags"
+      ],
+      "whole_save_equal": false
+    },
+    {
+      "save": "cold-ordinary-save",
+      "equal_fields": [
+        "party",
+        "pc_boxes",
+        "pc_current_box",
+        "pc_items",
+        "pc_mons",
+        "bag",
+        "money",
+        "registered_item",
+        "repel_steps",
+        "last_heal",
+        "vars",
+        "game_stats",
+        "flags"
+      ],
+      "whole_save_equal": false
+    }
+  ],
+  "protected": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "viewed_screenshots": [
+    "live-probe-null-item/first-result.png",
+    "live-probe-start-entry/movie-item.png",
+    "live-probe-start-entry/movie-spiral.png",
+    "live-probe-start-entry/movie-message.png",
+    "live/target-fainted.png",
+    "live/cold-load.png",
+    "web/movie-item.png",
+    "web/second-result.png",
+    "web/bag-after-two-potions.png",
+    "web/cold-field.png"
+  ],
+  "deployed": false,
+  "committed": false,
+  "click_navigation_enabled": false,
+  "limitations": [
+    "Existing bag_use data-effect evaluator retained; not a fresh oracle for every medicine effect or friendship adjustment.",
+    "Ether/PP, Rare Candy, evolution stones, Sacred Ash and Berry Pouch USE retain separate paths.",
+    "PSA initializer, allocations, global task/sprite pool, VRAM/DMA/BIOS/OAM and audio are not fully emulated by the C facades.",
+    "Full ROM pixel/audio and whole-game regression not verified.",
+    "Headless debug Web screenshot FPS was 26–39; no release performance acceptance.",
+    "Seven previously documented Center/Johto/draft/whiteout test failures remain outside this batch."
+  ],
+  "evidence_sha256": {
+    "live/bag-after-two-potions.json": "d05ccbc77557d3d3b8bf6dc60634df2fe47e7997d37c18a727d2bdd5487d7958",
+    "live/bag-after-two-potions.png": "9c6bc3dfa23c330073a11aeebce834d09170fde0655de13b6ed807035a870515",
+    "live/before.json": "ba818b5961b531e6170ef200c3ba813682ef50af0f4eb6480df9fdff34c5bf3f",
+    "live/before.png": "b24f468d2c51bc9a3ec4b4979c77bd1cc6e735ddccc06bca0a1208816d1fdb79",
+    "live/branch-input.json": "58ef064a16d7c0ee6936c7118c48f7d495e60841dac2fe95693e9f0b073813fb",
+    "live/cold-commands.jsonl": "606400e326450c9f16876909513ff44716e68bd01b519443d46c4c0c842cbc21",
+    "live/cold-input.json": "da50e6eb53c6e92fa330d6843f8e27592830f1bf3ea1a18d3b10c144f9644c27",
+    "live/cold-load.json": "9c735c5fb37bb4aa5de0eb630c656101ae92cad7c26ba3672d9b54f9c4ac2ed7",
+    "live/cold-load.png": "b24f468d2c51bc9a3ec4b4979c77bd1cc6e735ddccc06bca0a1208816d1fdb79",
+    "live/cold-ordinary-save-field.json": "5d7202c8d6bcacd8c3a6c07f1cd9b215a9c397abba4dc3e3fb13e948ca2b5589",
+    "live/cold-ordinary-save-field.png": "3171995979cef973a70cae727a49c0a31c14a262891c109cd8468a726526c014",
+    "live/cold-ordinary-save.json": "7fdf692e38f1f8e202a6a1ecaa9799f2690d163abd24089fac7593b9d460be2e",
+    "live/cold-runtime.log": "a18e52fc3f30cf00088b09e79089369bc8425e84c8274ceac98f949faaab90ef",
+    "live/commands.jsonl": "3483cae70b26e68e011f88e1a7c0732ddd448f63cb356038278e4b58e5b977cc",
+    "live/fainted-refused.json": "a02f155ac881d5c0525cb74f8c0feb30abf7faf4d90adfb6362190a6a5e3d36c",
+    "live/fainted-refused.png": "03afed9204794139ca1de512ae63aeda69a42a88b51f9d4454a6410b9be17883",
+    "live/first-result.json": "dfa2d5cf592d826b8135dddc93ba48198a631166ac3da53459ab5ee1c453aaee",
+    "live/first-result.png": "96a6f75a7a62ed21c9933fdd481dca9154e961d50b258d4206bd1e0dc82c06ce",
+    "live/full-hp-refused.json": "f2df8c63f2b237520286a7411ca9281b90034b68f5a273c294879d01d8752458",
+    "live/full-hp-refused.png": "f448f4f103a159af96f4fab152a28c5f5a1575120ddf4c923eb1f85301b69109",
+    "live/hp-frames.json": "a964e2d895d1baaa39fbe677594d5334cd94cd3b832213c62b6082dbe2abb8ec",
+    "live/movie-before-skip.json": "e64d87ed0bd951b18c99dbe73fa94d30a4c1f2bbb9a4811ba4ae937b0f3bcf63",
+    "live/movie-before-skip.png": "4e5a6d6efc404b470832a0ade594ddbd2296a9a970645ee026f01bdd11322f12",
+    "live/movie-frames.json": "51da127c10bf3acc88e14ea537c151e37bcaa801210e22d5ddcdbe91cef249bd",
+    "live/movie-item.json": "69cbcf9d6391002e7f10255cf4a5e6a9ff948824ff49ff2b824b5fc9443d5508",
+    "live/movie-item.png": "8d26e374f2c26f35a72b3369f4b7d699fcd2894a01560cfc77d77346b2321f6e",
+    "live/movie-message.json": "06ea00fab8394d8d7cd4f9ec1fa1dd2786b0eead6334d14303ebb4b9b0bbc6da",
+    "live/movie-message.png": "aa33456c69b37ba267776b9ad06fc55e585199e81140648025c78ba22bddc5e1",
+    "live/movie-spiral.json": "9a47a2aa070af703d0eb9097eccdf31f42a2e2207fffca49cb7ccc5f70b3268d",
+    "live/movie-spiral.png": "1ed1949585d3c50c78714e0452e3b8ff99bfb4d6a44a7284b727f9ca20e3e145",
+    "live/ordinary-save-field.json": "28a57a6dc58ba448b5af17f832d5647d0f0c3fd2b29c9af898c359b5e0c874d9",
+    "live/ordinary-save-field.png": "3171995979cef973a70cae727a49c0a31c14a262891c109cd8468a726526c014",
+    "live/ordinary-save.json": "da50e6eb53c6e92fa330d6843f8e27592830f1bf3ea1a18d3b10c144f9644c27",
+    "live/probe.log": "1e1938ed07ea789c76592ef734b085fbd08ea03eec78176e77420cfe99b34bc3",
+    "live/probe.py": "3d4b21f23493690a5b71666cff082634d39660852d4dd5e09ce219bc8746de37",
+    "live/report.json": "d81d96cfa39429ed6a066c9a884642fd19fad9712b089b5f5ae67a6e24cdace0",
+    "live/runtime.log": "db58cb4dde3a02a78edc6498c03e3fe20bc6fa81c3e040c139d4d442d646c734",
+    "live/save.json": "7fdf692e38f1f8e202a6a1ecaa9799f2690d163abd24089fac7593b9d460be2e",
+    "live/second-result.json": "d6dbca089277dc909bae9d700e119b6d6d3523c0c35ea79c311c97f16376829a",
+    "live/second-result.png": "a2c76fc036087d93252b38113058fad3fa74a9fe05e899b87a7a97d1ddefa4ec",
+    "live/target-backup.json": "6e882b1fa20364e45fc3a9308d45c3aa65051e6aaceee020a4de9d2a07bc3960",
+    "live/target-backup.png": "e9ce05399230c345b113518c69544192e06409647645ace2983b92b804d70ed4",
+    "live/target-fainted.json": "ba07e208f8c9c4408f8ca1f6d4a5baabf4d10e655ca4271c831368d67c8c0c2e",
+    "live/target-fainted.png": "e9ce05399230c345b113518c69544192e06409647645ace2983b92b804d70ed4",
+    "web/actions.json": "e9a73363df6cb3df9013d27e36d208383a9d4902c7686237f9704e23bee187f6",
+    "web/bag-after-two-potions.json": "b45bb6f850a4d547eea8c2966f9347ce3be069098fd1dfedbf958a216f4be019",
+    "web/bag-after-two-potions.png": "606f1aef76bf7dfd716e1b1c5afef5efbf260ff472e691fa7740c24294bf824a",
+    "web/cold-continue-menu.json": "aabac2eb5f929be6f56179a844ed76b530995a6410d84e0d379a0ea754307267",
+    "web/cold-continue-menu.png": "8e68daa662e5039357c63ae4bbfa7395df845f1dbcc8b6511d10cc8ae51b6b96",
+    "web/cold-field.json": "1b6497da7ca9a859d30999592182f96c7250872adc5b1d893c2df8211441c946",
+    "web/cold-field.png": "e6742880eba60f33654445ab833d7cd8e38bded58ddc4e6e1ea65fdb7b7c63e1",
+    "web/cold-ordinary-save-field.json": "30d45dc66666e0fe557fbb8fba9bfe76053bdb6362f8a2a1993ff748ef911db9",
+    "web/cold-ordinary-save-field.png": "3aef708f9cd8e932fa7e2117d2c60c08e81edcb16b158c8205326b0d687c4b5f",
+    "web/cold-ordinary-save.json": "3cc075d7990cdda125aa71f9f93653e7e49e6abd498c27ea3eb5b6b181dfcf07",
+    "web/errors.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "web/fainted-refused.json": "ffe86b6ea4f37e3021c2c32a33e08fe409583c76d2d1198f95e850420c0329c2",
+    "web/fainted-refused.png": "31c0bd66276ba322cdaf0f813ae53a4197243a9b115588c8c4ee3f2f0e924268",
+    "web/first-result.json": "40aab930f079fef2f5acd9163c2ccf2d7a919cf63a99108b8ac3a0547ca0702c",
+    "web/first-result.png": "8fbeb5ee97aa3e946c9d3ec4b5396c9002849805f6201003ed405ce69888d7ad",
+    "web/full-hp-refused.json": "64be2e6917cf2b623d2b18489ca9507dc139d154c840cf4e764bec560f59780a",
+    "web/full-hp-refused.png": "722a74dc06e484cbfe9e16483ffb8c409d0623d3109d858cd52bf1f00a906e26",
+    "web/hp-frames.json": "020ef759d4b069aded63113d3cb545c46e4d66106f1acade8e31728690ec9863",
+    "web/initial-continue-menu.json": "f05409abdddf5a2fe336a170a01a9f3121b2c6060dcf464cf920e47118839640",
+    "web/initial-continue-menu.png": "2050e5f782d1333b17c969e00e2b5298f13afbcfc3e4e126c31d47960a0045f4",
+    "web/initial-field.json": "8a79c1fe11bcf01f277414eb64c5fb9f2723bfa5ebeaa43786dd633bc5e632b6",
+    "web/initial-field.png": "75043581c4be3a28a3bfa17fd1ec9382f5752c01b2bc9bec5997584d2c99cbb0",
+    "web/movie-end-message.json": "806285495461d5765422aac0e12dab133e382c12bb45e088e33678261e46ece2",
+    "web/movie-end-message.png": "c4f90e7f341d54690ca9618b82bac7e8df284a57046781aa2357a27254c5b7d1",
+    "web/movie-frames.json": "5afcdcbe2bd928fdd975e854401ce40507a6d9e150e41463f8da3e8e171bd8cd",
+    "web/movie-item.json": "ea3aef839f08f1f5e31c13ec89143d6b31987e83741dc42d6f1a29957c8cd680",
+    "web/movie-item.png": "0254073fd6167f9a07dad95ad567bf2cbb64738a9cac69fc65f6af899bebd0fa",
+    "web/movie-message.json": "a2a1428e4b7657d8fc90c713c310fd390b4b55d652ebab588836cdfcb75821fc",
+    "web/movie-message.png": "20a09ee470e946a04ce3d51877e85f64f40600fc9475a5f0818d8e7650a9c192",
+    "web/movie-spiral.json": "3d9df4029e56ac4130acff2762c7b0031e2f43a32eebae47d6e1ddb69787de81",
+    "web/movie-spiral.png": "30ce92f74a12ca6379378d279eb270bd39ad370c9652ee35f0217b21e9163328",
+    "web/ordinary-save-field.json": "ea7cc232024e9dcaa4fc5aba507619ad8e01e0c2c9e6e3c1d4d7d325b5fde5dc",
+    "web/ordinary-save-field.png": "380e6c8028aecb6e6e97f45702bc631b2b6ef8b012675fa6cedf7693d13a3527",
+    "web/ordinary-save.json": "f01c71fcaa9d83820ef7e0ef58631d3e7b6cfe378dc251b739826027b5ea4846",
+    "web/probe.cjs": "e25c46f5b1089c30317d4edff74b40f63169a016b099cc7537b3f65ba11fe832",
+    "web/probe.log": "3e180f7d0b7cc0d2cf294c55be79b593e5883728ae2d97c1464c99b9a7422aa2",
+    "web/result.json": "909d14a6a29f153990db369d555fee9e98a9ea327a46c46ba9797b1e200f0f39",
+    "web/second-result.json": "d7b74f9d29c359e45c12f9799179ae64f4c3453406a42cb8aed034201ee8da2f",
+    "web/second-result.png": "832d688d3b8714daf3e068176c15f74b3e8e3fab2db5d12873598ac4996dbc60",
+    "web/target-fainted.json": "d0a206be9e375364e37f08066b19ad2eebfb0c5f73bf771df68d165a4852e07b",
+    "web/target-fainted.png": "6303b22f3c4b3bcda5e7d68bdb03cc3d98b511772c7f832f3cde085eeae7826c",
+    "acquire-potion/after-save.png": "3171995979cef973a70cae727a49c0a31c14a262891c109cd8468a726526c014",
+    "acquire-potion/after.json": "9079509aae48de691f48bc4c87c684c1d5ccf2481db8d6fd61a596fd3d9e8fc4",
+    "acquire-potion/branch-input.json": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "acquire-potion/commands.jsonl": "216947caaad00a9b3ecfb95ce171a681f5f2c3a299706c6fb0ee92ae765ab460",
+    "acquire-potion/probe.log": "a853517a685c7fc3fdfc47da8958da8d373278bb3325a5baa930b89f38ebdcba",
+    "acquire-potion/probe.py": "c3812846d4cb90501bf6f33abd0cfcd046aeb7dde06e6ee4e6f88da4d66280f2",
+    "acquire-potion/purchase.png": "ca6000fc25d1d94a76f3620c49c48864ff89289481bb62f10ec6e466961bb293",
+    "acquire-potion/report.json": "4625a656151edb0d3e44c09167472035c23b904a08b9cc153fe89740ec4c3df6",
+    "acquire-potion/runtime.log": "671541e66d339c86fdce5281e990d67148a014c1b090ee4dbd06f2e5d4cc64c4",
+    "acquire-potion/save.json": "58ef064a16d7c0ee6936c7118c48f7d495e60841dac2fe95693e9f0b073813fb",
+    "original-check/report.json": "e7958bd5ef2ad1277e4e31035a07bae968ab74477967966f9aee9367a294886e",
+    "before-target-test.log": "73a3a3eab499af937b25f4f71dd0b6e9859766037844404e0dd8c151318e1dd5",
+    "build-native.log": "1475e1d37b266990c82d173a261391e6550d4f30fae1ff6db3a1f7e042aebceb",
+    "build-web.log": "a785c47ccc0df73b2b8c46a1894a045982cac50ccbb65f04f1a06660ddb224cf",
+    "build-tests-final.log": "64b611ed856e6f5f5368daca2b8b4393475de247e823dfa230e465ed66ac0c65",
+    "selected-tests.json": "70661d6bd76cbac35353a44ee941f7c0caf2f891a612856728d966bc14f51e74",
+    "selected-tests.log": "40c7d1f1f4908d838ecf82ba533165ccfcf61d9bac528164b9570ca263c93265",
+    "selected-results.json": "bfc8e87cc2b0531d07e3148c450965bacc228b9bd5f135fd90794b33795350ce",
+    "native-web-comparison.json": "563bf0966dd5924de067202fadc78c4ed2cf392dd3783d16134d8189540d0ffc"
+  }
+}

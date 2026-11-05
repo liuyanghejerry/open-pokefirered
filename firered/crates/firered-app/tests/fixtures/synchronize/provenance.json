@@ -1,0 +1,11 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Verbatim Synchronize cases and primary-status SetMoveEffect. Poison/burn/paralysis/toxic; both cases/roles, status/sub/HP/type/ability/marker gates. Services only observe controller data and script selection; no animation or full emulator claim.",
+  "files": {
+    "oracle.c": "d49c07fe92e5ee71748c97da117ca1803b5a583bd53ba287cf730ed8ae742d6b",
+    "primary.inc": "2fd656946538893d66312b28434a9b260f4cc9c289ba20e2e5d36c2857002bb6",
+    "cases.inc": "a70b9c54fdc2d9cb48fa12dba759441ef7671d34ab5e0b5ff3086a1b079cc693",
+    "constants.h": "78ed988530fb2ec9a93db524055880754377723a0a9b47be77dd2f8303b27181",
+    "trace.csv": "e0c3b2a4a51d0accfc734eadda8cb456f6adccbde12665018afd6d367a259342"
+  }
+}

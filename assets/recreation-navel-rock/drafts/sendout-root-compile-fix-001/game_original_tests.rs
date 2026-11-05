@@ -22,10 +22,10 @@ fn sendout_game_actual_task_owner_handoff_and_legendary_flags_persist_across_cal
         assert!(g.sfx.fired_on(g.sfx.frame()).iter().any(|s|s.id==150));
         arrive_at_native_handoff(&mut g);
         assert!(!g.legendary_battle,"real builder consumed the setup flag");
-        let flags=if legendary{0x42000}else{0};
+        let flags=(if legendary{0x42000}else{0})|4; // real non-link initialization sets IS_MASTER
         assert_eq!(observe(&g).unwrap()["flags"],flags);
         // All field task records were really retired at InitBattle, before
-        // bootstrap. Not a reset invented by the native handoff itself.
+        // the wild slide. The same pool remains owned by BattleMainCB2.
         assert_eq!(g.native_field_tasks.active_count(),0);
         let mut first_task=None;
         for _ in 0..1000 {
@@ -48,7 +48,7 @@ fn sendout_game_actual_task_owner_handoff_and_legendary_flags_persist_across_cal
             if v["stage"]=="Done"{done=Some(v);break;}
         }
         let done=done.expect("native controller did not complete");
-        assert_eq!(done["exec"],0);assert_eq!(done["completed"],1);
+        assert_eq!(done["exec"],0);assert_eq!(done["completed"],3);
         let mut previous=done["task_passes"].as_u64().unwrap();
         // StageDone does not release the shared task scheduler to field while
         // the native Battle callback still owns resource tails. Even an empty

@@ -1,0 +1,19 @@
+{
+  "source": "pret/pokefirered BPRE rev0",
+  "oracle": "Original coins.c and ConvertIntToDecimalStringN compiled as C; original font PNGs and native width tables; standard frame from original money oracle",
+  "sources": {
+    "src/coins.c": "ac223117abbde9e09abd13d75810e5f84d0fa7b03723b7a103655b55d7096b7f",
+    "src/string_util.c": "ed9519d4eaf51ed660a522915366dc0ebf2916d592a91a1d7fc2a012e4f3f17e",
+    "src/menu.c": "19158e25455ffed14afa516f0aa89c3412b3243dd11b5d7050cd41402db2a8ad",
+    "src/text.c": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c",
+    "graphics/fonts/latin_small.png": "6523b1cb5055f71bb705d6b687343a94494d439646aca94c73a024f4a96fe10a",
+    "graphics/fonts/latin_normal.png": "ab9bc0e79857c1584b267c8955beb0422e40ca52cc081a5455ad8a328edde324"
+  },
+  "money_raster_sanity_cases": 32,
+  "cases": 52,
+  "window_rgba_size": [
+    80,
+    40
+  ],
+  "windows_sha256": "97dc96de27e35a89aac4b7d8a63c829230f1251bb911b0e68bbe5d631499ef18"
+}

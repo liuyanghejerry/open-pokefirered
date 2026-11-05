@@ -170,6 +170,46 @@ class BlaineApproach(unittest.TestCase):
         self.assertEqual(events,['walk','npc'])
 
 class TrainerSight(unittest.TestCase):
+    def test_road_acknowledges_field_intro_before_waiting_for_actual_battle(self):
+        from playthrough_frlg import road_battle, road_flee, fight
+
+        class Course:
+            whiteouts = battles = 0
+
+            def __init__(self, mode):
+                self.mode = mode
+                self.calls = []
+
+            def st(self):
+                return {'mode': self.mode}
+
+            def steer_level_up_learning(self, state):
+                return False
+
+            def interact(self):
+                self.calls.append('read actual field speech')
+                self.mode = 'trainer_intro'
+
+            def tap(self, button):
+                assert self.mode == 'dialog' and button == 'a'
+                self.interact()
+
+            def wait(self, condition, frames, **kwargs):
+                self.calls.append((condition, self.mode))
+                if condition == 'battle':
+                    assert self.mode == 'trainer_intro', 'idle wait cannot acknowledge field speech'
+                    # This control isolates ownership handoff, not battle AI.
+                    self.mode = 'overworld'
+
+        for run in (road_battle, road_flee, fight):
+            for mode in ('sight', 'dialog'):
+                with self.subTest(driver=run.__name__, initial_mode=mode):
+                    g = Course(mode)
+                    self.assertEqual(run(g, max_iters=4)['mode'], 'overworld')
+                    self.assertEqual(g.calls, ['read actual field speech',
+                                              ('battle', 'trainer_intro'), ('control_ready', 'overworld')])
+                    self.assertEqual(g.battles, 0, 'a handoff alone does not count as a victory')
+
     def test_beaten_trainer_stays_an_obstacle_without_a_sight_cone(self):
         from playthrough_frlg import sight_tiles
         rows=[{'x':7,'y':10,'facing':'left','sight':3,'defeated':True},
@@ -477,6 +517,34 @@ class NavigationNpcAndSight(unittest.TestCase):
         self.assertNotIn((9,40),visits,"the stationary trainer remains a physical obstacle")
 
 class SafariGiftCompletion(unittest.TestCase):
+    def test_entry_script_owns_the_automatic_warp_after_payment(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import playthrough_frlg as driver
+
+        state = {'map': 'FuchsiaCity_SafariZone_Entrance', 'x': 4, 'y': 4,
+                 'mode': 'overworld', 'safari': [0, 0], 'money': 1500, 'bag': []}
+        def press(button):
+            self.assertEqual(button, 'up')
+            state.update(mode='dialog', y=3)
+        def tap(button):
+            self.assertEqual(button, 'a')
+            state.update(safari=[1, 600], money=1000, bag=['SAFARI_BALLx30'])
+        def finish_script(game):
+            # EnterSafariMode is followed by the script's warp, not a walk
+            # planned against the entrance coordinates on the Center map.
+            state.update(map='SafariZone_Center', x=26, y=30, mode='overworld')
+        game = SimpleNamespace(st=lambda: state, pos=lambda: (state['map'], state['x'], state['y']),
+            whiteouts=0, face=lambda direction: None, d=SimpleNamespace(press=press),
+            tap=tap, step=lambda frames: None, bag_count=lambda item: 30 if state['safari'][0] else 0)
+        with patch.object(driver, 'take_door') as door, \
+             patch.object(driver, 'page_scene', side_effect=finish_script):
+            result = driver.safari_enter(game)
+        self.assertEqual((result['map'], result['x'], result['y']), ('SafariZone_Center', 26, 30))
+        self.assertEqual(result['safari'], [1, 600])
+        self.assertEqual(result['money'], 1000)
+        self.assertEqual(door.call_count, 1, 'only the street-to-entrance walk is player controlled')
+
     def test_item_arrival_does_not_end_locked_fanfare_and_explanation(self):
         from playthrough_frlg import safari_hm03
         field = {'mode': 'overworld', 'flags': [], 'script': 'Attendant', 'locked': True,
@@ -564,6 +632,7 @@ class FieldMoveRootSelection(unittest.TestCase):
                 return {'mode': 'overworld', 'party': [{'sp': 'CHARIZARD', 'moves': ['CUT','SURF']}],
                         'menu': {'state': self.state, 'root_items': self.rows,
                                  'cursor': self.cursor, 'locked': self.delay > 0,
+                                 'sub_cursor': self.sub,
                                  'entry': 'load' if self.entry else None}}
             def step(self, frames):
                 self.delay = max(0, self.delay - frames)

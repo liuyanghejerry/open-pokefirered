@@ -1,0 +1,34 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "source": "src/battle_anim_mons.c",
+      "start_line": 841,
+      "end_line": 858,
+      "text": "bool8 IsBattlerSpritePresent(u8 battlerId)\n{\n    if (gBattlerPositions[battlerId] == 0xFF)\n    {\n        return FALSE;\n    }\n    else if (GetBattlerSide(battlerId) != B_SIDE_PLAYER)\n    {\n        if (GetMonData(&gEnemyParty[gBattlerPartyIndexes[battlerId]], MON_DATA_HP) != 0)\n            return TRUE;\n    }\n    else\n    {\n        if (GetMonData(&gPlayerParty[gBattlerPartyIndexes[battlerId]], MON_DATA_HP) != 0)\n            return TRUE;\n    }\n    return FALSE;\n}",
+      "sha256": "bab63d5224825f79495cc9ff918d88072e0ff11c7f12bcdd440ca6ead026d37a"
+    },
+    {
+      "source": "src/battle_anim.c",
+      "start_line": 617,
+      "end_line": 628,
+      "text": "bool8 IsBattlerSpriteVisible(u8 battlerId)\n{\n    u8 battler = battlerId;\n    \n    if (!IsBattlerSpritePresent(battler))\n        return FALSE;\n\n    if (!gBattleSpritesDataPtr->battlerData[battler].invisible || !gSprites[gBattlerSpriteIds[battler]].invisible)\n        return TRUE;\n\n    return FALSE;\n}",
+      "sha256": "a52a945d39549e3bd2800a4345b2799ebc6bec73631db2925a46a4f5b8575718"
+    },
+    {
+      "source": "src/battle_anim_mons.c",
+      "start_line": 1908,
+      "end_line": 1922,
+      "text": "u8 GetBattlerSpriteSubpriority(u8 battlerId)\n{\n    u8 subpriority;\n    u8 position = GetBattlerPosition(battlerId);\n\n    if (position == B_POSITION_PLAYER_LEFT)\n        subpriority = 30;\n    else if (position == B_POSITION_PLAYER_RIGHT)\n        subpriority = 20;\n    else if (position == B_POSITION_OPPONENT_LEFT)\n        subpriority = 40;\n    else\n        subpriority = 50;\n    return subpriority;\n}",
+      "sha256": "592c8cfe6b44d2b9da8ff0767c88a52784c7ce84118d6c92ef73f61a246d1d37"
+    },
+    {
+      "source": "src/battle_anim_mons.c",
+      "start_line": 1894,
+      "end_line": 1906,
+      "text": "void InitPrioritiesForVisibleBattlers(void)\n{\n    s32 i;\n\n    for (i = 0; i < gBattlersCount; ++i)\n    {\n        if (IsBattlerSpriteVisible(i))\n        {\n            gSprites[gBattlerSpriteIds[i]].subpriority = GetBattlerSpriteSubpriority(i);\n            gSprites[gBattlerSpriteIds[i]].oam.priority = 2;\n        }\n    }\n}",
+      "sha256": "c6e188d9b3548a054e9ac100eb7a9601e7b40490d824b549ed7c966552a45c15"
+    }
+  ],
+  "scope": "Four complete original presence/visibility/subpriority/reset functions; declared HP accessor/position/side leaves. Includes freed slots, zero HP, absent flags, invisible flags and position255. No movie/ABI/GPU proof."
+}

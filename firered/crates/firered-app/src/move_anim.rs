@@ -64,8 +64,12 @@
 //!   ordered by covered frames in `--move-anim-lifetime-audit`.
 
 mod conversion2;
+mod baton_pass;
 mod ball_throw;
 mod safari;
+mod form_change;
+pub(crate) use form_change::State as MonMosaicChange;
+mod picture_anchors;
 #[cfg(test)]
 mod safari_tests;
 #[cfg(test)]
@@ -433,6 +437,20 @@ impl AffineAnim {
 
     /// Advance the actual sprite matrix owner during AnimateSprite.
     pub(crate) fn native_tick(&mut self) { self.tick(); }
+
+    /// ChangeSpriteAffineAnim keeps accumulated scale/rotation; Start resets
+    /// them. Both restart the command cursor on the next AnimateSprite pass.
+    pub(crate) fn native_change(&mut self, ops: Vec<firered_data::move_anim_gfx::AffineOp>, number: usize) {
+        self.ops = ops;
+        self.anim_num = number;
+        self.beginning = true;
+        self.ended = false;
+    }
+    pub(crate) fn native_tick_writes_matrix(&mut self) -> bool {
+        let writes = self.beginning || !self.paused;
+        self.tick();
+        writes
+    }
 
     fn tick(&mut self) {
         if self.beginning {
@@ -996,6 +1014,7 @@ struct AnimCtx<'a> {
     raw_bg_base: &'a mut RawBgPalettes, raw_bg_faded: &'a mut RawBgPalettes, drawn_raw_bg: &'a mut RawBgPalettes,
     minimize:&'a mut Option<MinimizeAnimation>,
     stat_change: &'a mut Option<StatChangeMask>,
+    form_change: &'a mut Option<form_change::State>,
     frame:u32,sfx: &'a mut Vec<SfxEvent>,
     arg7: i32,
     bg_scroll: &'a mut [i16;2],
@@ -1518,6 +1537,7 @@ impl PresentBag {
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    BatonPass(baton_pass::Ball),
     SafariProjectile(safari::Projectile),
     AngerMark { init: (i16, i16) },
     Conversion2 { sprite: conversion2::Sprite, image: PresentImage, init: (i16, i16), actor_pic_delta: i16 },
@@ -1974,6 +1994,7 @@ impl SpriteMachine {
     /// result).
     fn step(&mut self, ctx: &mut AnimCtx, affine_ended: bool) -> bool {
         match self {
+            SpriteMachine::BatonPass(ball) => ball.step(ctx),
             SpriteMachine::SafariProjectile(projectile) => projectile.step(ctx.safari.as_mut().expect("Safari projectile owner")),
             SpriteMachine::AngerMark {..} => !affine_ended,
             SpriteMachine::Conversion2 {sprite,image,actor_pic_delta,..} => {
@@ -2549,6 +2570,7 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::BatonPass(_) => Some((0, 0)),
             SpriteMachine::SafariProjectile(projectile) => Some(projectile.init),
             SpriteMachine::AngerMark {init} => Some(*init),
             SpriteMachine::Conversion2 {init,..} => Some(*init),
@@ -3772,6 +3794,7 @@ enum TaskMachine {
     TrainerBallWait,
     Sway(safari::Sway),
     Conversion2Alpha(conversion2::Alpha),
+    Castform,
     Minimize,
     StatsChange {phase:u8,counter:u16,held:u16},
     PsychicPalette { counter:u8, rotate_base:bool },
@@ -3880,6 +3903,7 @@ impl TaskMachine {
                 let view=ctx.minimize.as_mut().expect("minimize owner");let actor=view.actor;
                 if !view.step(&mut ctx.battlers[actor]) {*ctx.minimize=None;return false;}true
             }
+            TaskMachine::Castform => ctx.form_change.as_mut().expect("Castform graphics task").step(),
             TaskMachine::StatsChange {phase,counter,held} => {
                 let mask=ctx.stat_change.as_mut().expect("stat change mask owner");
                 if *phase==1 {*phase=2;return true;}
@@ -4326,6 +4350,8 @@ pub struct MoveAnim<'a> {
     next_task_serial: u64, current_task_priority: u8,
     minimize:Option<MinimizeAnimation>,drawn_minimize:Option<MinimizeAnimation>,
     battle_animation_arg:u16,battler_visible:[bool;4],stat_change:Option<StatChangeMask>,drawn_stat_change:Option<StatChangeMask>,
+    form_change:Option<form_change::State>,drawn_form_change:Option<form_change::State>,
+    picture_forms: [firered_data::castform::Form; 4],
     bg_scroll:[i16;2], drawn_bg_scroll:[i16;2], bg_small_screen:bool, drawn_bg_small_screen:bool,
     raw_bg_base: Box<RawBgPalettes>, raw_bg_faded: Box<RawBgPalettes>, drawn_raw_bg: Box<RawBgPalettes>,
     /// Each battler sprite's own rotation, `[slot]` indexed 0 the player's
@@ -4726,6 +4752,8 @@ impl<'a> MoveAnim<'a> {
             next_task_serial: 0, current_task_priority: 0,
             minimize:None,drawn_minimize:None,
             battle_animation_arg:0,battler_visible:[true;4],stat_change:None,drawn_stat_change:None,
+            form_change:None,drawn_form_change:None,
+            picture_forms: [firered_data::castform::Form::Normal; 4],
             bg_scroll:[0;2],drawn_bg_scroll:[0;2],bg_small_screen:false,drawn_bg_small_screen:false,
             raw_bg_base:Box::new([None;16]),raw_bg_faded:Box::new([None;16]),drawn_raw_bg:Box::new([None;16]),
             sprite_rot: [None; 4],
@@ -5106,13 +5134,16 @@ impl<'a> MoveAnim<'a> {
     /// path).
     pub fn pic_offset_y_side(&self, side: i32) -> i32 {
         let slot=self.battler_slot_of(side);
-        self.battlers[slot].pic_offset_y_of(self.species_at(slot),slot & 1==0)
+        (self.battlers[slot].y + self.picture_y_delta(slot, true) + if slot & 1 == 0 {8} else {0}).min(MON_PIC_BOTTOM_CAP)
     }
 
     /// Native picture attributes come from the named battler, including
     /// self-targeted animations whose target is on the attacker's side.
     pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
         let slot=self.battler_slot_of(side);
+        if slot & 1 != 0 && self.species_at(slot) == "CASTFORM" {
+            return [(32,32),(48,48),(32,48),(64,48)][self.picture_form(slot) as usize];
+        }
         let (c,_)=firered_data::battle_bg::mon_coords(self.species_at(slot));
         if slot & 1==0 {(c.back_w as i32,c.back_h as i32)} else {(c.front_w as i32,c.front_h as i32)}
     }
@@ -5290,6 +5321,7 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::BatonPass(ball) => (0, i32::from(ball.y2)),
             SpriteMachine::SafariProjectile(projectile) => (i32::from(projectile.raw.x2), i32::from(projectile.raw.y2)),
             SpriteMachine::Conversion2 {sprite,..} => (i32::from(sprite.offset[0]), i32::from(sprite.offset[1])),
             SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
@@ -5488,6 +5520,7 @@ impl<'a> MoveAnim<'a> {
         self.drawn_mon_palette_blend = self.mon_palette_blend;
         self.drawn_role_play = self.role_play.clone();
         self.drawn_stat_change=self.stat_change;
+        self.drawn_form_change=self.form_change;
         self.drawn_bg_palette_blend = self.bg_palette_blend;
         *self.drawn_raw_bg=*self.raw_bg_faded;
         self.drawn_bg_scroll=self.bg_scroll;self.drawn_bg_small_screen=self.bg_small_screen;
@@ -5606,6 +5639,7 @@ impl<'a> MoveAnim<'a> {
                 raw_bg_base:&mut self.raw_bg_base,raw_bg_faded:&mut self.raw_bg_faded,drawn_raw_bg:&mut self.drawn_raw_bg,
                 minimize:&mut self.minimize,
                 stat_change:&mut self.stat_change,frame,sfx:&mut self.sfx_log,
+                form_change:&mut self.form_change,
                 arg7:self.args[7],bg_scroll:&mut self.bg_scroll,bg_small_screen:&mut self.bg_small_screen,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
@@ -6191,7 +6225,7 @@ impl<'a> MoveAnim<'a> {
         // AnimWaterGunDroplet sits on the *target* although Water Gun's
         // createsprite flags the attacker (battle_anim_water.c:771).
         let anchor_override = match template.as_str() {
-            "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" => Some(ANIM_ATTACKER),
+            "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" | "gBatonPassPokeballSpriteTemplate" => Some(ANIM_ATTACKER),
             "gAngerMarkSpriteTemplate" => Some(if argv.first() == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}),
             "gLinearStingerSpriteTemplate" => Some(ANIM_ATTACKER),
             "gWaterGunDropletSpriteTemplate" => Some(ANIM_TARGET),
@@ -6426,6 +6460,11 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gBatonPassPokeballSpriteTemplate" => {
+                let id = self.battler_slot_of(ANIM_ATTACKER);
+                self.picture_matrix[id] = Some((256, 0, 0, 256));
+                SpriteMachine::BatonPass(baton_pass::Ball::new(self.pic_offset_y_side(ANIM_ATTACKER) as i16))
+            }
             "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" => {
                 let actor = self.anchor(ANIM_ATTACKER);
                 let start = [(actor.coord_x() + self.initial_x_offset(arg(0))) as i16,
@@ -7443,6 +7482,7 @@ impl<'a> MoveAnim<'a> {
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        if self.castform_task(&name,arg(0)) {return;}
         if matches!(name.as_str(), "AnimTask_SafariOrGhost_DecideAnimSides" | "AnimTask_LoadBaitGfx" | "AnimTask_FreeBaitGfx" | "AnimTask_SafariGetReaction") {
             for (slot, value) in self.args.iter_mut().zip(&argv) {*slot = *value as i16 as i32;}
             match name.as_str() {
@@ -7502,8 +7542,7 @@ impl<'a> MoveAnim<'a> {
             self.pc += 1; return;
         }
         if name=="AnimTask_Minimize" {
-            let actor=self.attacker_slot();let (coords,_)=firered_data::battle_bg::mon_coords(self.species_at(actor));
-            let delta=if actor&1==0 {coords.back_y}else{coords.front_y} as i32;
+            let actor=self.attacker_slot();let delta=self.picture_y_delta(actor,false);
             let mut view=MinimizeAnimation {actor,matrix:256,clones:Vec::new(),phase:0,counter:0,cycles:0,born:0,height:64-delta*2,base_subpriority:[30,40,20,50][actor]};
             // Ordinary move controller (CB1) creates it before CB2 RunTasks.
             view.step(&mut self.battlers[actor]);self.minimize=Some(view);

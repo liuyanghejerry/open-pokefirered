@@ -64,7 +64,12 @@ fn until(g: &mut FireRedGame, limit: usize, predicate: impl Fn(&FireRedGame) -> 
         }
         frame(g);
     }
-    assert!(predicate(g), "Game writer callback bound: {}", observed(g));
+    let parent = g.native_party_bag_parent.as_ref()
+        .map_or(serde_json::Value::Null, |host| host.debug());
+    assert!(predicate(g),
+        "Game writer callback bound: writer={}, parent={}/{}/{}, menu={:?}",
+        observed(g), parent["callback"], parent["task"], parent["ready"],
+        g.menu.as_ref().map(|menu| &menu.state));
 }
 fn ready(g: &mut FireRedGame) {
     until(g, 4096, |g| {
@@ -78,6 +83,16 @@ fn chat_tap(g: &mut FireRedGame, button: GbButton) {
     ready(g);
     tap(g, button);
     ready(g);
+}
+fn bag_ready(g: &FireRedGame) -> bool {
+    g.native_party_bag_parent.as_ref().is_some_and(|host| {
+        let parent = host.debug();
+        parent["ready"] == true && parent["callback"] == "RunBag"
+            && parent["task"] == "BagInput"
+    }) && g.menu.as_ref().is_some_and(|menu| {
+        matches!(menu.state, crate::battle::MenuState::Bag)
+            && menu.menu_entry.is_none() && menu.fade_y() == 0
+    })
 }
 fn open_writer(g: &mut FireRedGame) -> NativeMailBank {
     // Real START -> BAG -> paper context GIVE -> lead -> native close fade ->
@@ -102,13 +117,7 @@ fn open_writer(g: &mut FireRedGame) -> NativeMailBank {
     }
     assert_eq!(g.menu.as_ref().unwrap().cursor, bag);
     tap(g, GbButton::A);
-    until(g, 512, |g| {
-        g.menu.as_ref().is_some_and(|m| {
-            matches!(m.state, crate::battle::MenuState::Bag)
-                && m.menu_entry.is_none()
-                && m.fade_y() == 0
-        })
-    });
+    until(g, 512, bag_ready);
     frame(g);
     frame(g);
     tap(g, GbButton::A);
@@ -271,14 +280,8 @@ fn mail_write_commit_game_cancel_never_copies_edits_and_only_clears_item_after_r
     assert_eq!(g.party[0].mail_id, Some(NO_MAIL));
     assert!(g.party[0].held_item.is_none());
     assert_eq!(g.bag.count("ORANGE_MAIL"), 1);
-    until(&mut g, 512, |g| {
-        g.native_party_bag_parent.is_none()
-            && g.menu.as_ref().is_some_and(|m| {
-                matches!(m.state, crate::battle::MenuState::Bag)
-                    && m.menu_entry.is_none()
-                    && m.fade_y() == 0
-            })
-    });
+    // The native Bag parent remains the owner after writer cancellation.
+    until(&mut g, 512, bag_ready);
     assert_eq!(g.native_mail, Some(cancelled));
     assert_eq!(g.party[0].hp, 1);
     assert_eq!(g.party[0].moves[0].1, 0);

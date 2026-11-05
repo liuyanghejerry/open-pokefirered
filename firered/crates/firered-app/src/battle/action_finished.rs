@@ -161,7 +161,26 @@ impl Owner {
             return false;
         }
 
+        self.complete(services);
+        true
+    }
+
+    /// RunTurnActionsFunctions overrides the current action before dispatch.
+    /// ActionFinished itself has no exec-mask or TryFinish/controller wait.
+    pub(super) fn finish_outcome(&mut self, scheduled_actor: usize, services: &mut impl Services) {
+        if self.ticket.is_none() {
+            self.begin(scheduled_actor, Kind::ForcedFinished);
+        }
+        let ticket = self.ticket.as_mut().unwrap();
+        assert_eq!(ticket.scheduled_actor, scheduled_actor);
+        ticket.terminal = Some(Terminal::Outcome);
+        ticket.stage = Stage::Ready;
+        self.complete(services);
+    }
+
+    fn complete(&mut self, services: &mut impl Services) {
         let ticket = self.ticket.unwrap();
+        let terminal = ticket.terminal.expect("selected action terminal");
         let Value::Object(mut receipt) = services.action_finished(ticket.native_attacker, terminal)
         else {
             panic!("ActionFinished service receipt must be an object");
@@ -176,7 +195,6 @@ impl Owner {
         self.completed = ticket.serial;
         self.last = Some(Value::Object(receipt));
         self.ticket = None;
-        true
     }
 
     pub(super) fn native_attacker(&self)->usize {self.native_attacker}

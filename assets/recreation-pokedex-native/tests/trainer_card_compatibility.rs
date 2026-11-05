@@ -62,7 +62,7 @@ fn trainer_card_game_snapshot_uses_real_flags_native_dex_mapping_stats_and_saved
     game.set_flag("FLAG_SYS_NATIONAL_DEX");
     game.vars.set("VAR_NATIONAL_DEX", 0x6258);
     game.national_dex_magic = 0xB9;
-    game.defeated_trainers = FireRedGame::BADGE_CHECKPOINTS.iter().map(|(_, leader)| (*leader).into()).collect();
+    game.defeated_trainers = badge_flags_game::BADGES.iter().map(|(leader, _)| (*leader).into()).collect();
     game.set_flag("FLAG_BADGE01_GET");
     game.dex_caught = vec!["BULBASAUR".into(), "DEOXYS".into(), "BULBASAUR".into()];
     game.dex_seen = game.dex_caught.clone();

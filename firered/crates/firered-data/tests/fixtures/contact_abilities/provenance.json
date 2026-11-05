@@ -1,0 +1,10 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Verbatim ON_DAMAGE switch: seven abilities, both actors, 24 gate profiles and 16 RNG seeds. Records raw type/infatuation/damage/marker/effect-byte writes and child script choice; gender/stack services are stubs. No animation or complete ROM claim.",
+  "files": {
+    "oracle.c": "e9a918999a7829f7647f79274bcedfec9ccc40e26f5ac47d4f5a8fed2f535c96",
+    "cases.inc": "b8c10f58714256dc9dcc2b52a9edd0a0ab2843455b4aa7471b536bb42f6f94e5",
+    "constants.h": "28e109630f05d580b063443ca70eaf2c646113e136f1125b53882f099ffc8570",
+    "trace.csv": "27f4fedf874c3c555b5630dc691bc9515314b02a90ac199d36939a070e5e72a3"
+  }
+}

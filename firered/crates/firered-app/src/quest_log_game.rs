@@ -509,7 +509,14 @@ impl FireRedGame {
         if self.quest_log_playback.is_none() || self.quest_log_field.sprite_ran {return;}
         self.quest_log_field.sprite_ran=true;
         self.queue_quest_log_actions();
-        if !self.movements.is_empty() || !self.dust.is_empty() {
+        // OverworldBasic still runs the live object's SpriteId callback while
+        // Quest Log owns CB1. Task50-held movement is not in `movements`.
+        if !self.movements.is_empty()
+            || self.native_held_actions.iter().any(Option::is_some)
+            || !self.dust.is_empty()
+            || self.object_priority_ground_pending.iter().any(|p| *p)
+            || self.camera_events.iter().any(|c| c.active && c.ground_spawn_pending)
+        {
             let running=std::mem::take(&mut self.movements);
             self.movements=self.tick_movement_sprite_pass(running);
         }
@@ -521,14 +528,22 @@ impl FireRedGame {
         if self.quest_log_field.wait_button==120 {return true;}
         self.quest_log_field.wait_button+=1;false
     }
-    pub(super) fn quest_log_auto_scroll(&mut self) {
-        if self.quest_log_state()!=2 {return;}
-        let waiting=self.dialogue.as_ref().is_some_and(|d|d.box_landed() && d.printer_waits_with_arrow());
-        if !waiting {self.quest_log_field.auto_scroll_timer=0;return;}
+    /// True only when this callback returned from no-arrow RENDER_STATE_WAIT.
+    /// The later Dialogue printer pass must not also consume its next glyph.
+    pub(super) fn quest_log_auto_scroll(&mut self) -> bool {
+        if self.quest_log_state()!=2 {return false;}
+        let waiting=self.dialogue.as_ref().is_some_and(|d|d.box_landed()
+            && (d.printer_waits_with_arrow() || d.wait_press));
+        if !waiting {self.quest_log_field.auto_scroll_timer=0;return false;}
         if self.quest_log_field.auto_scroll_timer==50 {
-            if let Some(d)=&mut self.dialogue {d.advance();}
+            let mut returned_no_arrow_wait=false;
+            if let Some(d)=&mut self.dialogue {
+                returned_no_arrow_wait=d.wait_press;
+                d.advance();
+            }
             self.quest_log_field.auto_scroll_timer=0;
-        }else{self.quest_log_field.auto_scroll_timer+=1;}
+            returned_no_arrow_wait
+        }else{self.quest_log_field.auto_scroll_timer+=1;false}
     }
 
     pub(super) fn quest_log_avoid_display(&mut self) -> bool {
@@ -599,8 +614,8 @@ impl FireRedGame {
                 Effect::RestorePaletteTint{tone}=>self.quest_log_field.tone=tone,
                 Effect::RestoreUnfadedPaletteBackup=>{self.quest_log_field.tone=0;self.quest_log_field.weather_darken=false;},
                 Effect::SlightlyDarkenSomePals=>self.quest_log_field.weather_darken=true,
-                Effect::SetAutoScroll(_)=>{},
-                Effect::DestroyAbortedDisplay=>{self.quest_log_field.aborted_display=false;self.script_run=None;self.script_lock=false;self.unfreeze_npcs();},
+                Effect::SetAutoScroll(enabled)=>self.native_set_text_auto_scroll(enabled),
+                Effect::DestroyAbortedDisplay=>{self.abort_field_picture_display();self.quest_log_field.aborted_display=false;self.script_run=None;self.script_lock=false;self.unfreeze_npcs();},
                 Effect::UnreadableEvent{reason,..}=>self.note_script_gap(&format!("quest_log_event_{reason}")),
             }
         }
@@ -631,11 +646,14 @@ impl FireRedGame {
         if self.quest_log_field.tint==2 {color} else {crate::field_weather::colour(color,kind,gamma)}
     }
 
-    pub(super) fn quest_log_fade_color(&self,color:Rgba,is_obj:bool) -> Option<Rgba> {
+    pub(super) fn quest_log_fade_coeffs(&self) -> Option<(u8,u8)> {
         self.quest_log_playback.as_ref()?;
-        Some(crate::fade::blend_rgb(color,FadeColor::Black,if is_obj {
-            self.quest_log_field.visible_obj_fade
-        }else{self.quest_log_field.visible_fade}))
+        Some((self.quest_log_field.visible_fade,self.quest_log_field.visible_obj_fade))
+    }
+
+    pub(super) fn quest_log_fade_color(&self,color:Rgba,is_obj:bool) -> Option<Rgba> {
+        let (bg,obj)=self.quest_log_fade_coeffs()?;
+        Some(crate::fade::blend_rgb(color,FadeColor::Black,if is_obj {obj}else{bg}))
     }
 
     #[cfg(test)]

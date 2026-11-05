@@ -1,0 +1,704 @@
+{
+  "date": "2026-10-24",
+  "status": "scoped-pass",
+  "scope": "Field Poke Flute status effect, original message/fanfare callbacks, Bag and registered SELECT return, ordinary SAVE and cold Continue. Full recreation remains active.",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024",
+  "repository": {
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "branch": "main",
+    "game_rs_lines": 477,
+    "committed": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_comparison": {
+    "cases": 1272,
+    "frames": 421354,
+    "verification": {
+      "independent_generation": {
+        "original-functions.c": true,
+        "Awakened.bin": true,
+        "cases.json": true,
+        "manifest.json": true,
+        "awakening-effect-source.c": true,
+        "Catchy.bin": true,
+        "Played.bin": true,
+        "host-oracle.c": true
+      },
+      "compiled_variants": [
+        "O0",
+        "O2",
+        "ASan+UBSan"
+      ],
+      "output_identical": true,
+      "runtime_diagnostics": []
+    },
+    "boundary": "Original field Poke Flute tasks and status mask, with explicit host services.\n\nThe Awakening table has only ITEM3_SLEEP, so its out-of-battle item-effect\nservice calls the verbatim HealStatusConditions. Printers/windows/party storage\nand music hardware are host services; this is not a complete GBA emulation.\n"
+  },
+  "tests": {
+    "passed_unique": 128,
+    "total_inventory": 4599,
+    "full_suite_run": false,
+    "results_sha256": "cc3ee0e4da030f285f937e21c6025175e49b6dd8f11b0d0f118c4c32f540820e",
+    "inventory_sha256": "fb3e2a35cc90501900db631b677aadcd20e0a74a1e91467312c37c6e86e2749c",
+    "log_sha256": "9c5ef9a60c24ef5e68b5ebe823d5704a08e0c0a5736411b1db442a463ad83ed6",
+    "first_test_build_failure": "Wildcard StatusCondition import shadowed Option::None; fixed in test imports. Failure retained in test-build.log."
+  },
+  "builds": {
+    "linux": {
+      "command": "cargo build --profile mobile --features debug-server",
+      "pass": true,
+      "binary_sha256": "1a750206dbdd424bf6bb58efc1e824ba3e0d8ec70524f77fd6b133b92575a28b",
+      "log_sha256": "7d8c31094b59c875d9cc52dc522ded7dcf84a5f4a1ff05ce660cb5c043cb2c95"
+    },
+    "web": {
+      "command": "make -C firered/crates/firered-web debug",
+      "pass": true,
+      "compressed_wasm_sha256": "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8",
+      "log_sha256": "67471eddd4676459160ecddbd2f0ff9035c99b3cf80401e7fd1ab4e9e7b023cd"
+    }
+  },
+  "runtime": {
+    "native": {
+      "bag": {
+        "passed": true,
+        "mode": "bag",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/acquire-sleep/asleep-ordinary-save.json",
+        "source_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+        "binary_sha256": "1a750206dbdd424bf6bb58efc1e824ba3e0d8ec70524f77fd6b133b92575a28b",
+        "input": "actual directional/A/B/START/SELECT; normal Bag USE or registration; SAVE and cold Continue; no runtime setters",
+        "sleep_before": {
+          "Sleep": 2
+        },
+        "sleep_after": null,
+        "party_other_fields_unchanged": true,
+        "bag_items_unchanged": true,
+        "bag_loader_compacted_holes": [
+          {
+            "index": 0,
+            "pocket": "POKE_BALLS"
+          }
+        ],
+        "full_fanfare_polls": 450,
+        "saves": [
+          11,
+          12
+        ]
+      },
+      "registered": {
+        "passed": true,
+        "mode": "registered",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/acquire-sleep/asleep-ordinary-save.json",
+        "source_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+        "binary_sha256": "1a750206dbdd424bf6bb58efc1e824ba3e0d8ec70524f77fd6b133b92575a28b",
+        "input": "actual directional/A/B/START/SELECT; normal Bag USE or registration; SAVE and cold Continue; no runtime setters",
+        "sleep_before": {
+          "Sleep": 2
+        },
+        "sleep_after": null,
+        "party_other_fields_unchanged": true,
+        "bag_items_unchanged": true,
+        "bag_loader_compacted_holes": [
+          {
+            "index": 0,
+            "pocket": "POKE_BALLS"
+          }
+        ],
+        "full_fanfare_polls": 450,
+        "saves": [
+          11,
+          12
+        ]
+      }
+    },
+    "web": {
+      "bag": {
+        "passed": true,
+        "mode": "bag",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/acquire-sleep/asleep-ordinary-save.json",
+        "source_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+        "wasm_sha256": "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8",
+        "served": [
+          "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8",
+          "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8"
+        ],
+        "errors": [],
+        "sleep_before": {
+          "Sleep": 2
+        },
+        "sleep_after": null,
+        "party_other_fields_unchanged": true,
+        "bag_items_unchanged": true,
+        "bag_loader_compacted_holes": [
+          {
+            "index": 0,
+            "pocket": "POKE_BALLS"
+          }
+        ],
+        "saves": [
+          11,
+          12
+        ]
+      },
+      "registered": {
+        "passed": true,
+        "mode": "registered",
+        "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/acquire-sleep/asleep-ordinary-save.json",
+        "source_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+        "wasm_sha256": "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8",
+        "served": [
+          "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8",
+          "ef0527876d9b363ae55061a2408f8759a3f03e97d2a0e1bbaa9cd22c14c14ca8"
+        ],
+        "errors": [],
+        "sleep_before": {
+          "Sleep": 2
+        },
+        "sleep_after": null,
+        "party_other_fields_unchanged": true,
+        "bag_items_unchanged": true,
+        "bag_loader_compacted_holes": [
+          {
+            "index": 0,
+            "pocket": "POKE_BALLS"
+          }
+        ],
+        "saves": [
+          11,
+          12
+        ]
+      }
+    }
+  },
+  "provenance": {
+    "scope": "Normal-play continuation of an existing late-story SAVE, not a fresh NEW GAME run or new verification of obtaining the flute.",
+    "acquisition_report": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-5/before-ferry.json",
+      "source_sha256": "7025e15c367eea903c921a314e6fd7a5596fc5a4808f270e4f410107ef424bb2",
+      "binary_sha256": "8fa12d7c849be981311b3ea27a89f7e05a0a181c4244caf62e6836a335e959fc",
+      "input": "actual walking, wild encounter, X item turns and RUN, then ordinary SAVE; no state setters",
+      "encounters": [
+        "SPEAROW",
+        "EKANS",
+        "SPEAROW",
+        "SPEAROW",
+        "DROWZEE"
+      ],
+      "save_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+      "party": [
+        {
+          "evs": [
+            35,
+            94,
+            52,
+            255,
+            68,
+            6
+          ],
+          "hp": 182,
+          "id": 6,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 78,
+          "markings": 0,
+          "max": 215,
+          "moves": [
+            "SCRATCH",
+            "CUT",
+            "STRENGTH",
+            "METAL_CLAW"
+          ],
+          "national": 6,
+          "pokerus": 0,
+          "pp": [
+            28,
+            29,
+            0,
+            34
+          ],
+          "sp": "CHARIZARD",
+          "status": "Sleep(2)"
+        },
+        {
+          "evs": [
+            11,
+            1,
+            7,
+            14,
+            4,
+            0
+          ],
+          "hp": 51,
+          "id": 43,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 20,
+          "markings": 0,
+          "max": 51,
+          "moves": [
+            "ABSORB",
+            "SWEET_SCENT",
+            "POISON_POWDER",
+            "STUN_SPORE"
+          ],
+          "national": 43,
+          "pokerus": 0,
+          "pp": [
+            20,
+            20,
+            35,
+            30
+          ],
+          "sp": "ODDISH",
+          "status": "None"
+        },
+        {
+          "evs": [
+            0,
+            41,
+            0,
+            99,
+            4,
+            1
+          ],
+          "hp": 64,
+          "id": 20,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 24,
+          "markings": 0,
+          "max": 64,
+          "moves": [
+            "TACKLE",
+            "TAIL_WHIP",
+            "QUICK_ATTACK",
+            "HYPER_FANG"
+          ],
+          "national": 20,
+          "pokerus": 0,
+          "pp": [
+            35,
+            30,
+            30,
+            15
+          ],
+          "sp": "RATICATE",
+          "status": "None"
+        },
+        {
+          "evs": [
+            0,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "hp": 39,
+          "id": 16,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 15,
+          "markings": 0,
+          "max": 39,
+          "moves": [
+            "TACKLE",
+            "SAND_ATTACK",
+            "GUST",
+            "QUICK_ATTACK"
+          ],
+          "national": 16,
+          "pokerus": 0,
+          "pp": [
+            35,
+            15,
+            35,
+            30
+          ],
+          "sp": "PIDGEY",
+          "status": "None"
+        },
+        {
+          "evs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "hp": 18,
+          "id": 98,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 5,
+          "markings": 0,
+          "max": 18,
+          "moves": [
+            "BUBBLE",
+            "LEER",
+            "SURF"
+          ],
+          "national": 98,
+          "pokerus": 0,
+          "pp": [
+            30,
+            30,
+            15
+          ],
+          "sp": "KRABBY",
+          "status": "None"
+        },
+        {
+          "evs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "hp": 33,
+          "id": 116,
+          "is_bad_egg": false,
+          "is_egg": false,
+          "item": null,
+          "lv": 13,
+          "markings": 0,
+          "max": 33,
+          "moves": [
+            "BUBBLE",
+            "SMOKESCREEN"
+          ],
+          "national": 116,
+          "pokerus": 0,
+          "pp": [
+            30,
+            20
+          ],
+          "sp": "HORSEA",
+          "status": "None"
+        }
+      ]
+    },
+    "acquisition_report_sha256": "a4bd8de77909ebdcf6ae7251e2d839257c29597abfc7763065556d4ffe132670",
+    "sleep_checkpoint_sha256": "7e86f853c7743673aba1468793c8cdaa137833c29cc7384c5b13645adac756a3",
+    "private_native_inputs_exact": true,
+    "command_inventory": [
+      {
+        "file": "acquire-sleep/commands.jsonl",
+        "sha256": "5d245ea0ba5e263e762f1b7b06af5c259a0fa1fba1f395f10c47c9101d1a5048",
+        "commands": {
+          "wait_until": 7,
+          "capture_frame": 11,
+          "press": 169,
+          "step_frames": 368,
+          "press_sequence": 180
+        }
+      },
+      {
+        "file": "native/bag/commands.jsonl",
+        "sha256": "28f2e2ed9ab14f031e2d23d140f8986459602c24412e36ead9f3fe802aadbf8d",
+        "commands": {
+          "wait_until": 2,
+          "step_frames": 584,
+          "capture_frame": 8,
+          "press_sequence": 36,
+          "press": 6
+        }
+      },
+      {
+        "file": "native/bag/cold-commands.jsonl",
+        "sha256": "e560cb66a01bc28b53ce7fc813731d67217c2ba2d49a8bbd547a01a23ddfb656",
+        "commands": {
+          "wait_until": 1,
+          "press_sequence": 14,
+          "step_frames": 225,
+          "press": 4,
+          "capture_frame": 1
+        }
+      },
+      {
+        "file": "native/registered/commands.jsonl",
+        "sha256": "a8c783862a81bcb18c961b248252e5bdf50da7c76b2e0af34304b0f32c850528",
+        "commands": {
+          "wait_until": 2,
+          "step_frames": 602,
+          "capture_frame": 8,
+          "press_sequence": 34,
+          "press": 6
+        }
+      },
+      {
+        "file": "native/registered/cold-commands.jsonl",
+        "sha256": "bc8a1875f966bfeb9ee0f6f530a070e8cc5d651ecc4c1f9cc453251a016a0587",
+        "commands": {
+          "wait_until": 1,
+          "press_sequence": 14,
+          "step_frames": 225,
+          "press": 4,
+          "capture_frame": 1
+        }
+      },
+      {
+        "file": "web/bag/actions.json",
+        "sha256": "b8a3c9432db38c9af52c8c035871f584b0b42d982d63b671f3645640448b7221",
+        "keys": {
+          "KeyZ": 36,
+          "KeyX": 25,
+          "Enter": 4,
+          "ArrowDown": 19,
+          "ArrowRight": 1,
+          "ShiftRight": 1
+        }
+      },
+      {
+        "file": "web/registered/actions.json",
+        "sha256": "089e62ab85b6980922e5b4c7d7eeadf12c73d8b99ba0ad172fe11d452e4c8aa1",
+        "keys": {
+          "KeyZ": 33,
+          "KeyX": 23,
+          "Enter": 4,
+          "ArrowDown": 19,
+          "ArrowRight": 1,
+          "ShiftRight": 3
+        }
+      },
+      {
+        "file": "native/return-visual/commands.jsonl",
+        "sha256": "d4b8df950070163730fdc66ac4df6f91852f588dd59719dbe2cf13559aa69062",
+        "commands": {
+          "wait_until": 1,
+          "press_sequence": 14,
+          "step_frames": 247,
+          "press": 2,
+          "capture_frame": 1
+        }
+      }
+    ]
+  },
+  "save_comparison": [
+    {
+      "case": "bag/ordinary-save",
+      "native_sha256": "34c0f2651ba1c5de20ca03c69160ade950d1ffeaa9169768afd008aedfd69520",
+      "web_sha256": "a64fdca614e26f409ffa762d20015d0830c0a242b69ade439c4dc9f7e401f2ee",
+      "key_fields_equal": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      },
+      "other_differences": {
+        "field_objects": 1,
+        "object_animation_pause_backups": 1,
+        "play_frames": 1,
+        "quest_log_object_components": 4
+      }
+    },
+    {
+      "case": "bag/cold-ordinary-save",
+      "native_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+      "web_sha256": "663a9be789a7865ba6969bb28385cbb5be4678d2b2530878c192fa7150e0c8af",
+      "key_fields_equal": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      },
+      "other_differences": {
+        "object_animation_pause_backups": 1,
+        "play_frames": 1,
+        "quest_log_object_components": 3
+      }
+    },
+    {
+      "case": "registered/ordinary-save",
+      "native_sha256": "1ea9ccfb2d4b313d81c18067c7119c373034c1f622785c53be75a2141e5d5475",
+      "web_sha256": "7c7602c42edcec11ae92b34e04574696d43deecd4bb265cc7ef0098d153a8bfd",
+      "key_fields_equal": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      },
+      "other_differences": {
+        "object_animation_pause_backups": 1,
+        "play_frames": 1,
+        "quest_log_object_components": 1
+      }
+    },
+    {
+      "case": "registered/cold-ordinary-save",
+      "native_sha256": "e3cd5b2763b9bd8f4c155a4981c5982065958e4adf4b54cef2c2af56604b5be9",
+      "web_sha256": "c99a92aa4bda73dd6504e867844a47b0dce63466a3b490151fb6f255d0cd74a4",
+      "key_fields_equal": {
+        "party": true,
+        "bag": true,
+        "pc_boxes": true,
+        "money": true,
+        "map": true,
+        "x": true,
+        "y": true,
+        "registered_item": true,
+        "repel_steps": true,
+        "flags": true,
+        "vars": true,
+        "game_stats": true
+      },
+      "other_differences": {
+        "object_animation_pause_backups": 1,
+        "play_frames": 1,
+        "quest_log_object_components": 3
+      }
+    }
+  ],
+  "save_differences_sha256": "393c2c972dcbfe4c51774146439c753819ddb1190c10abfe3c0dd0ea23bad350",
+  "save_comparison_boundary": "12 gameplay fields equal in each of four cross-platform comparisons. Full saves differ in play time, object facing, animation pause backups and Quest Log object components; causes not adjudicated in this batch.",
+  "visual_review": {
+    "reviewed": [
+      {
+        "file": "native/return-visual/returned-stable.png",
+        "sha256": "acff92a711e172e1494649b98eff8fb544b71ad797c41203a155f2a21c9faddf"
+      },
+      {
+        "file": "acquire-sleep/drowzee-turn-5-1.png",
+        "sha256": "3f84ce7e4e31879daa4a15f9d5ccdda86b99537dc122bcd11c99c76b91aef637"
+      },
+      {
+        "file": "native/bag/fanfare-held.png",
+        "sha256": "1b3f461b74b742a1b27b696a89b1b0e4ef398fa408ae0c0406c475f67d2d0c9e"
+      },
+      {
+        "file": "native/bag/awakened.png",
+        "sha256": "e62f74abb8ba6cb295e22dbf9796521d5549d2fc8cd3afde55432c04100208d8"
+      },
+      {
+        "file": "native/bag/catchy-final.png",
+        "sha256": "d59833b8dfe04fa236c3c96e21e5f466da4970bdbead0735416950b67a00d28a"
+      },
+      {
+        "file": "native/bag/returned.png",
+        "sha256": "5cd28691a9672e4535848bed88a0aaab8181e3e1e492db76c48baf567c00af17"
+      },
+      {
+        "file": "native/registered/awakened.png",
+        "sha256": "f8cc57b13b13ecf7f538e6465d51631aeafd00b3359682009f7954d4af9f03ce"
+      },
+      {
+        "file": "native/registered/cold-ordinary-save-field.png",
+        "sha256": "9c1dafe366a99b37caaf0c49f0f459aee39b88a22dc1ab228cea28f97ae6d72d"
+      },
+      {
+        "file": "web/bag/awakened.png",
+        "sha256": "525ae711173c0a1baa2c46a3f5b3dcb34137a1a6da9601054c9ccc2bc90adc98"
+      },
+      {
+        "file": "web/bag/catchy-final.png",
+        "sha256": "846b09bc994c70e48479baf641f4850878315db152b4e0bbd7f409c735dc1cbe"
+      },
+      {
+        "file": "web/bag/returned.png",
+        "sha256": "04ae6e2760668418784b1b78da1bb4a5283312268050988ef997f0b928b2b95b"
+      },
+      {
+        "file": "web/registered/awakened.png",
+        "sha256": "403119cf84f4f98277f5576259392ca74f3b69cb7ad4ac362e518fb06d2ce480"
+      },
+      {
+        "file": "web/registered/catchy-final.png",
+        "sha256": "9c5ccb3da44ae5135ddcada7b608a0bb6013de75d55efb74ae7c0751081cd31f"
+      },
+      {
+        "file": "web/registered/cold-ordinary-save-field.png",
+        "sha256": "ac15e15739047e2b76d2275d281a66263b79f3c5ce5f3f57569822cbe9a1748b"
+      }
+    ],
+    "finding": "Messages fit their Bag or field windows; Web Bag return restores the item icon and description; field clears after the final page. The native immediate return frame is transient; a supplementary ordinary Bag use verified the restored icon and description 12 frames after return.",
+    "boundary": "No ROM pixel, complete OAM/audio, or performance comparison."
+  },
+  "supplemental_native_return": {
+    "passed": true,
+    "source": "/home/jerry/develop/firered-recreation-validation-20261019/poke-flute-native-20261024/native/bag/cold-ordinary-save.json",
+    "source_sha256": "ac3c18ebb8b7a2d9912ddbb9e772dc24c476c4895c7d7661f8ee96497d16af83",
+    "binary_sha256": "1a750206dbdd424bf6bb58efc1e824ba3e0d8ec70524f77fd6b133b92575a28b",
+    "frames_after_return": 12,
+    "input": "ordinary Bag USE, B, wait; no state setters or SAVE"
+  },
+  "protected": {
+    "firered/crates/firered-app/save.json": {
+      "sha256": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "unchanged": true
+    },
+    "assets/Pokemon - Fire Red.GBA": {
+      "sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+      "unchanged": true
+    },
+    "save.json": {
+      "absent": true
+    },
+    "firered/save.json": {
+      "absent": true
+    }
+  },
+  "first_attempts": {
+    "acquisition": "Initial driver failed to advance the encounter prelude. Added an explicit encounter wait; retained first script, trace and failure. A separate read-only attach was rejected; no step command was sent.",
+    "bag_inventory": {
+      "difference": "First runtime comparison expected serialized physical holes to survive opening Bag",
+      "original": "src/item_menu.c case 10 -> All_CalculateNItemsAndMaxShowed -> Pocket_CalculateNItemsAndMaxShowed -> BagPocketCompaction",
+      "port": "party_bag_resources.rs CalculateAllBagListSizes clears holes for ITEMS/KEY_ITEMS/POKE_BALLS",
+      "result": "Expected original compaction; item sequence and counts unchanged. Revised expectation explicitly compacts only these three pockets; retains complete equality on every other Bag field.",
+      "source_before": [
+        {
+          "index": 0,
+          "pocket": "POKE_BALLS"
+        }
+      ],
+      "observed_after": []
+    },
+    "native_save_detection": {
+      "product_change": false,
+      "finding": "The second deterministic native run wrote exactly the same valid SAVE bytes as the first run. A content-hash-only new-save detector therefore timed out after successful saving.",
+      "evidence": "native/bag/attempt-save-hash",
+      "fix": "Detect a new ordinary SAVE by the output file modification timestamp; retain party, Bag, registration and source checks."
+    },
+    "failed_samples_count_as_pass": false
+  },
+  "remaining": [
+    "Full recreation remains active.",
+    "No full 4599-test run; seven previously recorded unrelated failures are not claimed fixed.",
+    "Previous Web cold-load START crash is not claimed fixed.",
+    "No new Snorlax story or flute-acquisition playthrough in this batch.",
+    "Full ROM graphics/audio/OAM timing, complete Quest Log playback and remaining field items are outside this acceptance."
+  ],
+  "source_manifest": "source-sha256.json"
+}

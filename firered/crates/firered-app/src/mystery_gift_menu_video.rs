@@ -23,7 +23,7 @@ impl Window {
     }
     fn fill(&mut self,value:u8) {self.pixels.write().unwrap().fill(value);}
     fn text(&mut self,source:&[u8],x:i32,y:i32,font:u8,colors:[u8;3]) {
-        render::walk_text(source,font,colors,|xx,yy,q|self.pixel(x+xx,y+yy,q)).expect("admitted original menu text");
+        crate::native_menu_text::walk_text(source,font,colors,|xx,yy,q|self.pixel(x+xx,y+yy,q)).expect("admitted original menu text");
     }
 }
 enum Source {Map(usize),Window(Arc<RwLock<Vec<u8>>>),Bytes(Vec<u8>)}
@@ -187,7 +187,7 @@ impl Video {
     fn load_icon_palettes(&mut self) {self.pal.load(256,asset!("icon-palette-0.gbapal"));}
     fn icon(&mut self,species:u16,x:i32,y:i32) {
         if species==0{return;}
-        let dex=firered_data::Pokedex::shared();let pixels=dex.native_species_name(species).and_then(|name|firered_data::IconDb::shared().icon_for(name,0));
+        let dex=firered_data::Pokedex::shared();let pixels=dex.native_species_name(species).and_then(|name|firered_data::IconDb::shared().icon_frame_for(name,0,0,false));
         let mut indices=vec![0u8;1024];let mut colors=vec![0u16];
         if let Some(raw)=pixels {
             for i in 0..1024 {let p=&raw[i*4..i*4+4];if p[3]!=0 {let c=(u16::from(p[0])>>3)|((u16::from(p[1])>>3)<<5)|((u16::from(p[2])>>3)<<10);let q=colors.iter().position(|v|*v==c).unwrap_or_else(||{colors.push(c);colors.len()-1});indices[i]=q as u8;}}

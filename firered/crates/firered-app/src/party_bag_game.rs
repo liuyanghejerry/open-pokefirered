@@ -9,12 +9,25 @@ use crate::party_bag_parent::{
 
 const NATIVE_POCKETS: [usize; 3] = [0, 4, 1];
 
+#[path = "party_bag_field_tm.rs"]
+mod field_tm;
+#[path="party_bag_field.rs"]
+mod field_bag;
+#[path="party_medicine.rs"]
+mod medicine;
+#[path="party_pouch_use.rs"]
+mod pouch_use;
+
 pub(super) struct PartyBagHost {
     pub(super) core: Owner,
     pub(super) resources: Resources,
     callbacks: u64,
     tm: Option<Box<super::party_bag_tm_game::GameTm>>,
     parked_tm: Option<Box<super::party_bag_tm_game::GameTm>>,
+    field_tm: Option<field_tm::FieldTm>,
+    field_bag: Option<field_bag::FieldBag>,
+    medicine: Option<Box<medicine::Medicine>>,
+    pouch_use: Option<pouch_use::PouchUse>,
 }
 
 impl PartyBagHost {
@@ -32,6 +45,10 @@ impl PartyBagHost {
             callbacks: 0,
             tm: None,
             parked_tm: None,
+            field_tm: None,
+            field_bag: None,
+            medicine: None,
+            pouch_use: None,
         }
     }
 
@@ -60,6 +77,7 @@ impl PartyBagHost {
         {
             self.resources.returned = true;
         }
+        game.remember_native_bag_context(self.core.context);
         game.native_party_bag_memory = self.core.context;
         game.native_party_give_origin = self.core.context.origin;
         if let Some(menu) = &mut game.menu {
@@ -112,13 +130,17 @@ impl PartyBagHost {
             "win0":self.core.win0.map(|win|[win.position,win.speed]),
             "resources":self.resources.debug(),
             "tm":self.tm.as_ref().map(|tm|tm.debug()),
+            "field_tm":self.field_tm.as_ref().map(|field|field.debug()),
+            "field_bag":self.field_bag.as_ref().map(|field|field.debug()),
+            "medicine":self.medicine.as_ref().map(|m|m.debug()),
+            "pouch_use":self.pouch_use.as_ref().map(|p|p.debug()),
         })
     }
 }
 
 impl FireRedGame {
     fn give_parent_context(&self) -> Context {
-        let mut context = self.native_party_bag_memory;
+        let mut context = self.native_bag_context();
         context.origin = None;
         if let Some(menu) = &self.menu {
             context.party.menu_type = 0;
@@ -126,9 +148,9 @@ impl FireRedGame {
             context.party.action = 0;
             context.party.slot = menu.party_cursor.min(5) as u8;
             context.party.exit_callback = Callback::Host(0);
-            if let Some(pocket) = NATIVE_POCKETS.iter().position(|p| *p == menu.bag_pocket) {
-                context.bag.pocket = pocket as u8;
-                if menu.state == crate::battle::MenuState::Bag {
+            if menu.state == crate::battle::MenuState::Bag {
+                if let Some(pocket) = NATIVE_POCKETS.iter().position(|p| *p == menu.bag_pocket) {
+                    context.bag.pocket = pocket as u8;
                     context.bag.scroll[pocket] = menu.bag_first as u16;
                     context.bag.cursor[pocket] = menu.cursor.saturating_sub(menu.bag_first) as u16;
                 }
@@ -143,6 +165,7 @@ impl FireRedGame {
         screen: Screen,
         action: Action,
         input: &InputState,
+        pouch_sprites: Option<&crate::storage_item_bag_render::BagSprites>,
     ) {
         if self.menu.is_none() {
             self.menu = Some(self.new_start_menu());
@@ -159,8 +182,11 @@ impl FireRedGame {
                 menu.state = old_state;
             }
         }
+        let inherited=self.native_party_bag_parent.as_mut().and_then(|old|old.field_bag.take());
         let mut host = Box::new(PartyBagHost::new(context, screen, action));
+        if let Some(mut field)=inherited{field.inherit_pouch_give();host.field_bag=Some(field);}
         host.resources.adopt_existing_screen(self);
+        if let Some(sprites)=pouch_sprites {host.resources.adopt_pouch_sprites(sprites);}
         self.native_party_bag_parent = Some(host);
         // This replaces the rest of the originating menu's current callback.
         // Its ready task consumes the already selected action once, then runs
@@ -175,7 +201,7 @@ impl FireRedGame {
         let mut context = self.give_parent_context();
         context.party.slot = mon as u8;
         context.bag.bag_open = false;
-        self.install_give_parent(context, Screen::Party, Action::PartyItemGive, input);
+        self.install_give_parent(context, Screen::Party, Action::PartyItemGive, input, None);
     }
 
     pub(super) fn begin_native_bag_give(&mut self, name: String, _slot: usize, input: &InputState) {
@@ -184,7 +210,7 @@ impl FireRedGame {
         context.bag.location = BagLocation::Field;
         context.bag.callback = Callback::Host(0);
         context.bag.bag_open = true;
-        self.install_give_parent(context, Screen::Bag, Action::NormalBagGive, input);
+        self.install_give_parent(context, Screen::Bag, Action::NormalBagGive, input, None);
     }
 
     pub(super) fn begin_native_pouch_give(
@@ -200,7 +226,7 @@ impl FireRedGame {
         context.pouch.saved_callback = Callback::Host(0);
         context.pouch.row = pouch.row;
         context.pouch.scroll = pouch.scroll;
-        self.install_give_parent(context, Screen::BerryPouch, Action::NormalPouchGive, input);
+        self.install_give_parent(context, Screen::BerryPouch, Action::NormalPouchGive, input, Some(&pouch.sprites));
     }
 
     /// Imported/older callers can already be on the ordinary berry picker.
@@ -239,6 +265,7 @@ impl FireRedGame {
                 Action::SelectMon(mon as u8)
             },
             input,
+            None,
         );
     }
 
@@ -246,17 +273,42 @@ impl FireRedGame {
         let Some(mut host) = self.native_party_bag_parent.take() else {
             return;
         };
+        if host.medicine_tick(self,input) {self.native_party_bag_parent=Some(host);return;}
+        if let Some(finished)=host.pouch_use_tick(self,input) {
+            if !finished {self.native_party_bag_parent=Some(host);}return;
+        }
+        if let Some(finished)=host.field_bag_tick(self,input){
+            if !finished{self.native_party_bag_parent=Some(host);}return;
+        }
+        match host.tick_field_tm_transition(self) {
+            field_tm::Transition::Finished => return,
+            field_tm::Transition::Owned => {
+                self.native_party_bag_parent = Some(host);
+                return;
+            }
+            field_tm::Transition::None => {}
+        }
         if let Some(tm) = &mut host.tm {
+            let field = tm.mode() == crate::party_bag_tm::Mode::Field;
             let outcome = tm.tick(self, input);
             if let Some(outcome) = outcome {
-                host.core.context.selected_item = match outcome {
-                    crate::party_bag_tm::Outcome::Selected(item) => item,
-                    crate::party_bag_tm::Outcome::Cancelled => 0,
+                if field {
+                    host.finish_field_tm(self, outcome);
+                    host.callbacks += 1;
+                    self.native_party_bag_parent = Some(host);
+                    return;
+                }
+                let (item, callback) = match outcome {
+                    crate::party_bag_tm::Outcome::Selected(item) => (item, Callback::GiveHoldItem),
+                    crate::party_bag_tm::Outcome::Cancelled => (0, Callback::ReturnToSelectingBag),
+                    // This owner only creates GiveParty leaves below. Field
+                    // USE must be routed by its own item-use continuation.
+                    crate::party_bag_tm::Outcome::Use(_) => {
+                        unreachable!("Party GIVE cannot produce a TM USE outcome")
+                    }
                 };
-                host.core.callback = match outcome {
-                    crate::party_bag_tm::Outcome::Selected(_) => Callback::GiveHoldItem,
-                    crate::party_bag_tm::Outcome::Cancelled => Callback::ReturnToSelectingBag,
-                };
+                host.core.context.selected_item = item;
+                host.core.callback = callback;
                 host.core.main_state = 0;
                 host.parked_tm = host.tm.take();
             }
@@ -265,21 +317,13 @@ impl FireRedGame {
             return;
         }
         host.resources.context = host.core.context;
-        {
-            let mut services = Adapter {
-                game: self,
-                res: &mut host.resources,
-                input,
-            };
-            host.core.main_callback(&mut services);
+        if host.field_bag.is_some(){host.field_bag_main(self,input);}else{
+            let mut services=Adapter{game:self,res:&mut host.resources,input};host.core.main_callback(&mut services);
         }
+        host.field_bag_after(self);
         if let Some(request) = host.resources.tm_requested.take() {
             if request == Callback::GoToTmCaseGive {
-                let position = host
-                    .parked_tm
-                    .as_ref()
-                    .map(|tm| tm.context().position)
-                    .unwrap_or_default();
+                let position = self.bag_menu_memory.tm;
                 let context = crate::party_bag_tm::TmContext {
                     mode: crate::party_bag_tm::Mode::GiveParty,
                     saved_callback: Callback::ReturnToSelectingBag,
@@ -307,7 +351,7 @@ impl FireRedGame {
         }
         host.callbacks += 1;
         host.synchronize(self);
-        if host.ready_to_release(self) || matches!(host.core.callback, Callback::Host(_)) {
+        if host.field_bag.is_none() && (host.ready_to_release(self) || matches!(host.core.callback, Callback::Host(_))) {
             if host.core.callback == Callback::RunParty {
                 // Standard prompts become the generic Party renderer's normal
                 // band again; its message field is reserved for result ACKs.
@@ -326,6 +370,12 @@ impl FireRedGame {
         let Some(mut host) = self.native_party_bag_parent.take() else {
             return;
         };
+        if host.medicine_vblank(self) {self.native_party_bag_parent=Some(host);return;}
+        if host.field_bag_vblank(self){self.native_party_bag_parent=Some(host);return;}
+        if host.field_tm_vblank(self) {
+            self.native_party_bag_parent = Some(host);
+            return;
+        }
         if let Some(tm) = &mut host.tm {
             tm.vblank(self);
             host.resources.vblank_dma();
@@ -431,9 +481,17 @@ impl FireRedGame {
     }
 
     pub(super) fn draw_native_party_bag(&mut self, fb: &mut FrameBuffer) -> bool {
+        if self.native_party_bag_parent.as_ref().is_some_and(|h| h.medicine_uses_summary()) {
+            return self.draw_active_menu(fb);
+        }
+        if let Some(drawn)=self.draw_field_bag_transition(fb){return drawn;}
+        if let Some(drawn) = self.draw_field_tm_transition(fb) {
+            return drawn;
+        }
         let Some(host) = &self.native_party_bag_parent else {
             return false;
         };
+        if host.medicine_draw(self,fb) {return true;}
         if let Some(tm) = &host.tm {
             tm.draw(fb, &self.items);
             return true;
@@ -445,6 +503,7 @@ impl FireRedGame {
             }
         }
         if host.resources.draw_bag_or_pouch(self, fb) {
+            self.draw_field_bag_overlay(fb);
             return true;
         }
         if !host.resources.initialized {

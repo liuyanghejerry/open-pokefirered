@@ -1,0 +1,30 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "commands": {
+      "Cmd_pause": "04bcda11c52e9888f2e674ac872a6ce44a95e09bd40a88358055db46743d56f6",
+      "Cmd_printstring": "052d4686afbe452e6474d27c019bb4ab79249a8cd594da431c8c2c2be4d2c426",
+      "Cmd_waitstate": "1737d468a6a2c5d6b6f298d42751a8ed0946a40ccfbf5df8bdf1b0f6fcdc211d",
+      "Cmd_playanimation": "ea0474d7e2e29260738a17360cd2b7301dc984ea019a124af2097afafc9cffe1",
+      "Cmd_waitmessage": "54be9d4b965a923415f99f2d3caef9ce091193c2c8e08d4a2f0544bc4495f537",
+      "Cmd_end2": "7a3093c5f84de9ecfc70eb427200c44a7e6beb930058be331c217241edd7c06b"
+    },
+    "callback": {
+      "RunBattleScriptCommands_PopCallbacksStack": "a435b4bb5daf7c98b2ba360d6af5056ac87975543c60615afde225f0c75878ae"
+    },
+    "transform": {
+      "AnimTask_TransformMon": "38828d94d88d2ccb033bc8209c47c34c8f991461653981a8ebf1642380dce653"
+    }
+  },
+  "scope": "Original Silph Scope script/controller gates and TransformMon callback.\n\nThe C bodies are unchanged. Text/animation/graphics services record requests;\ntheir real owners are checked by Game tests, not emulated by this harness.\n",
+  "files": {
+    "callback.inc": "2f753d069dee0f04f7ae5a2e6710bbfaecf4f3a3079163b0d983bda0b17fb296",
+    "commands.inc": "7fa52ffdcb3fa5393d4742f1b1f3631ba0e352670bb3ba55b90ef5d1f15c61d0",
+    "script.c": "8f26ebb8896ea9222577f3ff77c48b6f8ae4038bc15f41a583b52858b95e9bc6",
+    "script.s": "a664561351cee4f46e5f5ea77f95d2e8c073c48eec4c6fb35f2455d949ccabf3",
+    "script.txt": "8e60eac4f58d4c215363bdf9df28489a389fe0babe204722443f26c99f72315c",
+    "transform.c": "f5903545dabe8d57136750b6b1d07ebd92a7a73e7e63254ba6011053a4cb4e84",
+    "transform.inc": "2f08b11a8e768b5763d5939657624c11c45058efe1fb011f26bb47070f9ac58d",
+    "transform.txt": "7883b42b40513f3970c227593e120ad0bae4bc584b70126e0e9b40f33d2eb394"
+  }
+}

@@ -14,6 +14,10 @@
 
 /// `LISTMENU_BADGES` (`include/constants/menu.h:75`).
 pub const LISTMENU_BADGES: u16 = 0;
+/// Original field_specials.c Silph elevator list, eleven floors and EXIT.
+pub const LISTMENU_SILPHCO_FLOORS: u16 = 1;
+pub const SILPH_ROWS: [&str;12] = ["gText_11F","gText_10F","gText_9F","gText_8F",
+    "gText_7F","gText_6F","gText_5F","gText_4F","gText_3F","gText_2F","gText_1F","gOtherText_Exit"];
 
 /// `sListMenuLabels[LISTMENU_BADGES]` (`src/field_specials.c:1257-1269`).
 pub const BADGE_ROWS: [&str; 9] = [
@@ -50,6 +54,9 @@ pub fn spec(id: u16) -> Option<ListSpec> {
             y: 1,
             w: None,
             h: 7,
+        }),
+        LISTMENU_SILPHCO_FLOORS => Some(ListSpec {
+            rows: &SILPH_ROWS, shown: 7, x: 1, y: 1, w: None, h: 12,
         }),
         LISTMENU_BERRY_POWDER => Some(ListSpec {
             rows: &POWDER_ROWS,

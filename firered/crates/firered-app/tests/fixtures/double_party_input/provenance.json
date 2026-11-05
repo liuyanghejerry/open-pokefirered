@@ -1,0 +1,15 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original double-party button handler and slot navigation, without link/multi.\n\nEach row hashes all 714 declared key/LR profiles from one presence/slot/memory\nstate. Sound and both AnimatePartySlot calls are observed, not reimplemented.\n",
+  "functions": {
+    "PartyMenuButtonHandler": "122d656b6727b22a0e65d32b8c1d89f2e09d93d4c53a2679815d28db354fcb8e",
+    "UpdateCurrentPartySelection": "9bcedfc0baad3ec02a710e7cf33981a3b18e8abf52ba0c4854ca9df76df758d9",
+    "UpdatePartySelectionDoubleLayout": "750463db89b051b7d329c14d145c933fdffb927af8259b728058b6c7a8547856",
+    "GetNewSlotDoubleLayout": "cf5642e7eb44439ea299623bc2fb90cc46b7e379779617a2d6988b281a7de415"
+  },
+  "files": {
+    "expected.csv": "b3cdb3909b24a16cf3eb73ccfe0677fdbb07870e73858732e651c6291d238d01",
+    "input.inc": "8ef3ce0de7de6bb9c8d42773f11fc26ab70c2781c18aeb782b08bbdba90999e6",
+    "runner.c": "88d510ca69a5481095d01b0089146ebeec0446a9e438fe11ec7f392563796511"
+  }
+}

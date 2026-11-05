@@ -6,6 +6,15 @@
 
 use crate::encounters::EncounterRng;
 
+include!("unown_coords_gen.rs");
+
+/// GetBattlerSpriteDefault_Y selects the letter's own coordinate record,
+/// including when the displayed Unown belongs to a transformed battler.
+pub fn battle_y_offsets(picture_personality: u32) -> (u8, u8) {
+    let letter = usize::from(unown_letter(picture_personality));
+    (FRONT_Y[letter], BACK_Y[letter])
+}
+
 /// NUM_UNOWN_FORMS (pokemon.h:273): A-Z (26) plus `!` (26) and `?` (27).
 pub const NUM_UNOWN_FORMS: u32 = 28;
 

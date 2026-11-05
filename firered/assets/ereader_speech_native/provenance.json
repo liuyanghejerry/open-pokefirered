@@ -1,0 +1,21 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "sources": {
+    "src/easy_chat.c": "1ec5c2e3b49ae192ffc692b839b5d80f2813544cbd7f76deb5f85e92bac99719",
+    "src/battle_tower.c": "a9d109ee74e0f86387bcfb6716c8476ccda8cf41d97346657a0e2f0935d72f32"
+  },
+  "functions": {
+    "CopyEasyChatWord": "99c71631567d41304e5dcbc45eddf2dcdba7a1dbca06bb6da540b277eec5bae4",
+    "ConvertEasyChatWordsToString": "9d918056a9c1ead544015c38e1ca983df6160cf0bcc37b6a8f343cb903ae8f2a",
+    "GetEasyChatWordStringLength": "7e2b0df03ebc1e4b2e50ad7b84f3210b1ca18921b7aebe0c81b8209c9f1f2874",
+    "EC_DoesEasyChatStringFitOnLine": "96a9589db481ecfc5994c7e9b0a095faa36e73c7e36af592554c44ec265b2d99",
+    "BufferBattleTowerTrainerMessage": "925a29f74fa1c76529954a937beeabd87c36cd28ba7dacb0a33c342c8ac48020"
+  },
+  "dictionary_original_c_sha256": "7d51aa7a8b9525e17411266d168e239daa82d8acc213429b54e4ee8e64494189",
+  "cases": 794624,
+  "raw_bytes": 25837036,
+  "compressed_bytes": 1986290,
+  "raw_sha256": "f6fb79fdce737d4c1c772a9259e2fa23a30a32f98b465ac1c4571ca8fdcf6fb4",
+  "compressed_sha256": "3e86c3a8d4dc654d34c79a184d5defa705dc824a02be0619f0eef0bcaec590e2",
+  "scope": "Original raw Easy Chat message formatting, byte length, undefined/invalid words, separators, 18-byte threshold and PROMPT_SCROLL; all u16 IDs in all six positions under two base phrases plus 8192 mixed phrases. Not battle or field printer timing."
+}

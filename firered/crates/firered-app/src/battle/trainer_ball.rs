@@ -68,9 +68,7 @@ impl Battle {
         // battle_main.c:4155, battle_util.c:3041). This belongs to the actual
         // admitted actor, after choices and before the first ball opcode;
         // neither cancelled Bag input nor capacity refusal reaches it.
-        self.fury_count = 0;
-        self.player_destiny = false;
-        self.player_grudge = false;
+        self.clear_player_fury_destiny_grudge();
         self.phase = BattlePhase::Resolving { t: 0 };
         self.native_text = None;
         self.trainer_ball = Some(TrainerBall {
@@ -227,7 +225,7 @@ impl Battle {
                     crate::move_anim::MoveAnim::from_label(db, "Special_BallThrow", true, false, 0)
                         .expect("original Special_BallThrow");
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
-                anim.preview_icons = self.studio_icons.clone();
+                anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.bind_trainer_ball(p.kind);
                 self.move_anim = Some(anim);
                 p.movie = true;

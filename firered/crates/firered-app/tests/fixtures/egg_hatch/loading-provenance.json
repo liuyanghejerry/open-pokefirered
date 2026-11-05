@@ -1,0 +1,25 @@
+{
+  "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "state_sha256": "b8880af2b50968c32856672e30021c01cce1c6ee55eb5ca8df49940170c21e2b",
+  "probe_sha256": "1e55609023eb8f0abab5b86899a8f77103c437e727f58f0680e3f76519c53234",
+  "trace_sha256": "9b7e019adc144462b7c7333b479a0a015975e9a530e0818f22a98e4555188335",
+  "scope": "All 386 native species enter naming through the original hatch/cry/fanfare/text flow, from the pinned field checkpoint with hatch-animation RNG seed 1. ReadKeys repeat-counter pauses and state transitions measure synchronous CPU work. These are source observations, not proof that the app reproduces the variable extra VBlank. Other incoming CPU/audio phases, personalities and genders are outside this profile.",
+  "timings": {
+    "ready": {
+      "41": 341,
+      "42": 45
+    },
+    "pause_count": {
+      "8": 341,
+      "9": 45
+    },
+    "fade_start": {
+      "18": 63,
+      "19": 323
+    },
+    "loader_ready": {
+      "11": 386
+    }
+  },
+  "hatch_probe_sha256": "21aadb3872f585e539ea9bac3653d22a7bd407bd826977caf33fe13a71bf9aeb"
+}

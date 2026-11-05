@@ -1,0 +1,44 @@
+{
+  "rows": 3745,
+  "giovanni": {
+    "chosen": 4,
+    "completed": 1,
+    "draws": 0,
+    "damage": 2,
+    "move_power": 37,
+    "dynamic_power": 17,
+    "dynamic_type": 64,
+    "damage_multiplier": 3,
+    "critical_multiplier": 2,
+    "result_flags": 66,
+    "last_ability": 255,
+    "pending": [
+      6,
+      4,
+      6,
+      6
+    ],
+    "ai_choice": [
+      6,
+      6
+    ]
+  },
+  "suites": {
+    "giovanni": 2,
+    "residual-current": 2,
+    "caches": 72,
+    "double-absence": 60,
+    "type-": 1744,
+    "wonder-charge": 40,
+    "base-stages": 338,
+    "base-modifiers": 700,
+    "fallback": 336,
+    "selection-records": 450
+  },
+  "files": {
+    "inputs.txt": "c5c8f5ab8cc134bedf115a020761a1a39ed7d7aab8014156b1787c6386d6ff31",
+    "trace.jsonl": "51e982183e8a6b60677ae3cb8ebf07a1e45b18b8ceafdbed210f5794b1126ddc",
+    "cases.json": "57d36b977fa317f3c9775b284a6be5d22050c8ddc52452392ce5c369a70a60df",
+    "cases.py": "8b068ba71571706a55f549b82987a5952af675e8544caec022f4e183724e29f2"
+  }
+}

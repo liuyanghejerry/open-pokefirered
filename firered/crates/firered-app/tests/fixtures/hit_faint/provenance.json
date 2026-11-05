@@ -1,0 +1,16 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Reproduce original tryfaintmon's child admission, stack and physical PP cell.\n\nAlso pins the unchanged Grudge/DB/faint scripts and both controllers' single-PP\nwrite cases. The host projects battle state/emit requests and skips friendship\nbookkeeping. It does not emulate HP controllers, audio, animation or the ROM.\n",
+  "commands": {
+    "TrySetDestinyBondToHappen": "685d8621f846b3c1eab313d00118ea8ef5cde1a830c7fa1eb6e787cc95b0f574",
+    "Cmd_tryfaintmon": "ebcd2d6184fa6337c7f72334ed88762700e7001e5817614b8d9f5217d7915403"
+  },
+  "files": {
+    "commands.inc": "ca266f7eb193e4fffb36a34afcb9c7f5bfb839a7e34c6567c212b786c7829ecc",
+    "constants.h": "20fb03b1eddd2fd3c81d20ff898d5ea5ec848ae7c3653cd50efaf8f894b50b48",
+    "oracle.c": "fae6f33861d6838ebefb881c4baeb3b87c2e2777ec77545a37e64904c76b737f",
+    "party_pp.inc": "c2d4353158730f490956e0644c53703ef56e67410e6d8b4193ff8343afb00a5e",
+    "scripts.s": "712f64d969671587ada626d49f7340a380ec76ecbc1b95dcedcf0c7f801dcf87",
+    "trace.csv": "2c59fe729e730b25dc19bd90340250bd78f5dc3dd7a4537c2dbe10720c67e037"
+  }
+}

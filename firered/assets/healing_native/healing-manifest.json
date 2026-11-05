@@ -1,0 +1,255 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/sprite.c",
+      "name": "AnimateSprites",
+      "sha256": "82fda73fd380d14bc045daa395e9f39820135b81032e7e0709e7127f6f7c45ae"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimateSprite",
+      "sha256": "0e55bdc932a33135ce44d5020c428eac3fadbdc543da6c914919528f91172001"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAnim",
+      "sha256": "6ef1ba51c1874780c3b6d390fcdee7667196ccb5ea2241be8033866e40555200"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAnim",
+      "sha256": "59e08989be245162026aad500e90e9c009d5a5b7d863bdb58164796c02b21003"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_frame",
+      "sha256": "ee7613b134b04894c71303215a2d3082b9321f2602acaf79cc08655a36d89b80"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_end",
+      "sha256": "5a0d175c2b6417b8b2807d4e4af58c4b6f381c6fa5938bee6f20b59aff8aae01"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_jump",
+      "sha256": "7e479e6679fc9c80c4da5004f2e6fd697ad26e879297e25f8aacddfc1406d1c9"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "AnimCmd_loop",
+      "sha256": "639dac502cf6087fff9c41ec5f0a172265b3159a2f1a50cd72fe51406aefa253"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "BeginAnimLoop",
+      "sha256": "00d3beb0aa0a6819befb17ca8090831e9dd8f62b18a301e0a1ea60ee1f034cc9"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "ContinueAnimLoop",
+      "sha256": "0fb115db96f39d07a8e576883a81a7034ea1fdc47c228c69b9748431a008ccc8"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "JumpToTopOfAnimLoop",
+      "sha256": "8c4ca9b91de8e07fe8b8e03f99e7ea308d3010a059bb28bff6d03862266dd311"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "DecrementAnimDelayCounter",
+      "sha256": "d225a6a811bd98aa273a0b98bd8fd541e93f1a8fd30ab628da45a018e6f58260"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "SetSpriteOamFlipBits",
+      "sha256": "2adda931ac8a415321531f241b56b9ac00c5663f11cbd1cdb5fce1a6b7c5886e"
+    },
+    {
+      "path": "src/sprite.c",
+      "name": "StartSpriteAnim",
+      "sha256": "bc07fcc267494e86a5f4b6742cde434abdeada08f7ceb62c64c63de098aee071"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "FldEff_PokecenterHeal",
+      "sha256": "3cb8b359b1ecbf02e59d0e1507a01eb32ba6d2eda6b7e757f100307b601511ad"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "Task_PokecenterHeal",
+      "sha256": "a2958b9f69b2e017182e3dcd02a3a59adc2c30799f3592ff10ba4543c08b3a97"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokecenterHealEffect_Init",
+      "sha256": "427c869d2523f8dc903fc23c4c4be90438780c6b788dbe7153afca17da29fa78"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokecenterHealEffect_WaitForBallPlacement",
+      "sha256": "c0ae9b77f33f24cf969d45cac40e68521988f13de24eb987e5d0f077424e7dfe"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokecenterHealEffect_WaitForBallFlashing",
+      "sha256": "9fd89e72523a37b9e7cd9acf2ebf3c265484c73e47662cb4bf530daddc610246"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokecenterHealEffect_WaitForSoundAndEnd",
+      "sha256": "6372f33d51e04f33a375964171a32a4577ea4ed645762aceb805bc20cc5e9803"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "FldEff_HallOfFameRecord",
+      "sha256": "9d4a14f474f1ee9a864d5eb2412513cc03091f2c73456429cf8711ea4ff4ec58"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "Task_HallOfFameRecord",
+      "sha256": "fac5858af153445c00f131b4cd59ad62c7cf8642bc8a8d3794f906ea35712a56"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "HallOfFameRecordEffect_Init",
+      "sha256": "4d654a25117e705cb897ecc32ae1828b129544f8eafcff47925beb630ba75717"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "HallOfFameRecordEffect_WaitForBallPlacement",
+      "sha256": "cb70e787e966d43849958b75f8be4f8521787b4c2483cefed0210f7a2de46123"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "HallOfFameRecordEffect_WaitForBallFlashing",
+      "sha256": "0b098622621f646ff44e4b461fb15dc04eb2bfcaf0cbe7bad31dcfdd2efd6f88"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "HallOfFameRecordEffect_WaitForSoundAndEnd",
+      "sha256": "426329c53635df857781b7a6c0df552526953e680c56548cf48ec06aee4402d7"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "CreateGlowingPokeballsEffect",
+      "sha256": "1e253a236c5a5442cf98cb676f9ba93d5ef3e3f95a03b59150b45551d8aa6aaa"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "SpriteCB_PokeballGlowEffect",
+      "sha256": "eb012ea6d0c9762a5a562f447d3c934be0f7d641558c4660b7a293719d5d0d60"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_PlaceBalls",
+      "sha256": "11e00822288dedd8b391c1483a315729eeb4002ae7563d188a42d9b3d7cdd2a9"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_TryPlaySe",
+      "sha256": "8c941cc9a5e8c29e044f6816245c98dbcfe1b6d3da04f6f5953e936ebf51e47d"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_FlashFirstThree",
+      "sha256": "e3ca6188b6bcc7224fe850a23c06e8082e15ebb93eedacad95dd1be533101f78"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_FlashLast",
+      "sha256": "d1402ab8a2716b899e62a1a063542218011323e0a8bc4a84ef955bd31c38fd7d"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_WaitAfterFlash",
+      "sha256": "196079a0541136230eb4889ba052358b3f852d5d90cf5f0fc8fe445dd8b870f5"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_Dummy",
+      "sha256": "1f78bcb4b2038f689c38f6506ed8ac7e4a8e0741cb7c91654d3d43e704ff42f6"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_WaitForSound",
+      "sha256": "94e963fbbb9ecd59780c5318ab8089f5cd5547e5feebd5e6aaee9bbc818e57c2"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "PokeballGlowEffect_Idle",
+      "sha256": "798b0eba99bf2df4bb163dd16bfff551925037614079ebe11f20622e1eb170cd"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "SpriteCB_PokeballGlow",
+      "sha256": "b9b5b5b983f08f4a042a2b426d6c95a8eb6776433a421ec3b04f9c3abd1fd2c3"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "CreatePokecenterMonitorSprite",
+      "sha256": "04e09e64b1051b9040a34713887404ae9bbf0cc854c4d6ab9da7aa7fac7a8be0"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "SpriteCB_PokecenterMonitor",
+      "sha256": "a06b511ff79ba4d3ade81374db4491884a43b35e1056c69d441198e2615e19c5"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "CreateHofMonitorSprite",
+      "sha256": "b1e5778bd088ed0b6458a25b620226390468b97ac2f7d8aad16c402a7f959f30"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "SpriteCB_HallOfFameMonitor",
+      "sha256": "ad5f70d02936f06d3fc03b24c9130e733e12a4d3af36caf1489c3d0a24b8a2b4"
+    },
+    {
+      "path": "src/field_effect.c",
+      "name": "MultiplyInvertedPaletteRGBComponents",
+      "sha256": "0115690a3e07dcebeea6690060aba716f8a99194cda64a01d2aa150b19efb6a7"
+    }
+  ],
+  "animation_tables": [
+    {
+      "name": "sAnim_Static",
+      "sha256": "1dd794fb2b0db099e4a3eb1a8a7f0b1f076faf44cf0e56c6e36efb5f9e7175dd"
+    },
+    {
+      "name": "sAnim_Flicker",
+      "sha256": "89811814f9aca3bb3c8b48d6a4d3866d5ae2ceb54f2094d4764d89132f40f9ef"
+    },
+    {
+      "name": "sAnim_HofMonitor",
+      "sha256": "9e325dcd5ec43156163df48b9ca03a0ad4061cef51d543072af4d48618ea94f9"
+    }
+  ],
+  "initial_palette": [
+    0,
+    32767,
+    22227,
+    14797,
+    7399,
+    3187,
+    31,
+    15871,
+    32767,
+    13642,
+    15855,
+    32767,
+    32663,
+    29460,
+    27379,
+    23051
+  ],
+  "cases": 36,
+  "frames": 10044,
+  "O0_O2_identical": true,
+  "palette_source": "graphics/field_effects/pics/pokeball_glow.png",
+  "palette_source_sha256": "0d5be3d6fbfd0dab08e67225fea7fe0f6a72defb4b3ae63777db8a390ec7cb84",
+  "host_sha256": "36d749ab7b4f015c2f0017b8876d90128042da9b2c0170f9871096059038686c",
+  "fixture_sha256": "0e3c86a470f8aa141765882b7e039bb12642d1ef7f64fedbadd669d272f5abbe",
+  "scope": "Original tasks, glow/monitor/ball callbacks, normal image-animation interpreter and RGB555 palette writes. Controlled successful host allocations, one task, 64 sprite slots, image-index requests without VRAM/DMA, and supplied fanfare-inactive observations. Six party sizes, Center/Hall-of-Fame, immediate/160/300-frame audio gates; HoF mode2 has an unrelated active fanfare. Padded animation tables make original loop table[-1] access defined without changing real commands. No full scene OAM/priority, allocation failure, palette-fade/weather or original audio equivalence claim."
+}

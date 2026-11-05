@@ -2,6 +2,7 @@
 //! The map's compiled bytecode owns Ho-Oh's choreography and outcome flags.
 
 use super::{FireRedGame, ScriptRun, ScriptWait, ScriptEngine};
+use super::field_picture_game;
 
 impl FireRedGame {
     /// The existing actor reports its completed step after this callback's
@@ -36,7 +37,10 @@ impl FireRedGame {
         if usize::from(id)==crate::native_tasks::CAPACITY {return;}
         loop {
             match self.native_field_tasks.pool.slots[usize::from(id)].function {
-                Function::Dummy=>{},
+                Function::Dummy|Function::ListMenuDummy=>{},
+                Function::HandleDaycareLevelMenuInput=>self.run_daycare_level_menu_task(id),
+                Function::ChoosePartyMon=>self.run_party_choose_field_task(id),
+                Function::InitMoveRelearner=>self.run_move_relearner_field_task(id),
                 Function::Battle(_)=>unreachable!("battle task reached native field RunTasks"),
                 Function::WingFlapSound=>{
                     let count=self.vars.get("VAR_0x8004");let delay=self.vars.get("VAR_0x8005");
@@ -49,6 +53,16 @@ impl FireRedGame {
                 Function::BoulderPush=>self.native_run_boulder_task(id),
                 Function::DrawFieldMessage=>self.native_run_field_message_task(id),
                 Function::FieldYesNo=>self.native_run_field_yes_no_task(id),
+                Function::ScriptShowMonPic=>self.run_field_picture_task(id,field_picture_game::Kind::Mon),
+                Function::WaitMuseumFossilPic=>self.run_field_picture_task(id,field_picture_game::Kind::Fossil),
+                Function::TrainerApproach=>self.run_native_trainer_approach(id),
+                Function::DestroyTrainerApproach=>self.destroy_native_trainer_approach(id),
+                Function::EggHatch=>self.run_egg_hatch_field_task(id),
+                Function::FieldPoisonWhiteOut=>self.run_field_poison_whiteout_task(id),
+                Function::FlashUpdate|Function::FlashWait=>{
+                    if self.flash_screen.task(&mut self.native_field_tasks.pool,id) {self.native_script_enable();}
+                },
+                Function::FlashShowMon|Function::FieldMoveBanner=>self.run_flash_show_mon_task(id),
             }
             id=self.native_field_tasks.pool.slots[usize::from(id)].next;
             if id==crate::native_tasks::TAIL {break;}
@@ -69,8 +83,7 @@ impl FireRedGame {
         self.sfx.reset_map_music();
         self.sfx.stop_all();
         self.sfx.play_new_map_music(Self::legendary_battle_music(species));
-        self.game_stats.increment("GAME_STAT_TOTAL_BATTLES");
-        self.game_stats.increment("GAME_STAT_WILD_BATTLES");
+        self.record_wild_battle_start();
         true
     }
 

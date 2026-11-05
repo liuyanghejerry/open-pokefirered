@@ -95,6 +95,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn original_firered_prize_rows_exclude_leafgreen_and_keep_all_five_prices() {
+        assert_eq!(items_of_name("MULTICHOICE_GAME_CORNER_POKEMON_PRIZES"), [
+            "ABRA{CLEAR_TO 0x55}{FONT_SMALL} 180 COINS",
+            "CLEFAIRY{CLEAR_TO 0x55}{FONT_SMALL} 500 COINS",
+            "DRATINI{CLEAR_TO 0x4B}{FONT_SMALL} 2,800 COINS",
+            "SCYTHER{CLEAR_TO 0x4B}{FONT_SMALL} 5,500 COINS",
+            "PORYGON{CLEAR_TO 0x4B}{FONT_SMALL} 9,999 COINS",
+            "NO THANKS",
+        ]);
+    }
+
+    #[test]
     fn the_yes_no_list_and_the_counts_are_there() {
         assert_eq!(count(), 65);
         assert_eq!(items_of_id(0), ["YES", "NO"]);

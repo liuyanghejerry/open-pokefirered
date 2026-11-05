@@ -358,87 +358,6 @@ mod tests {
         g
     }
 
-    /// Extend the old trace schema with explicit idle-owner defaults. These
-    /// values come from FireRedGame::new and the three debug projections, not
-    /// from the replay being compared. Both unchanged original scripts were
-    /// actually replayed with the qualified progress009 native binary; every
-    /// old state field and frame matched in all79/138 records. See the new
-    /// full-App029-golden-diagnostic-001 evidence. FB was already excluded by
-    /// this behavioral test and those image hashes are not claimed equal.
-    fn golden_schema_extensions(mut trace: Vec<Value>) -> Vec<Value> {
-        let idle = json!({
-            "continue_warp_status": false,
-            "credits_at_end": false,
-            "credits_closing": null,
-            "credits_page": null,
-            "credits_roll": null,
-            "hof_entries": 0,
-            "hof_pc": null,
-            "hof_pc_pending": false,
-            "hof_pc_resume_choice": null,
-            "hof_pc_return": null,
-            "hof_screen": null,
-            "money_box": null,
-            "photo_dialog": null,
-            "photo_flash": null,
-            "photo_flash_last": null,
-            "photo_flash_starts": 0,
-            "photo_icons": [0, 0, 0, 0, 0, 0],
-            "photo_tint": 0,
-            "pokedex_screen": {
-                "entry": null, "national_enabled": false, "national_magic": 0,
-                "return": null, "screen": null
-            },
-            "quest_log_playback": {
-                "avatar": {"fishing": [], "vs_tasks": 0}, "controller": null,
-                "error": null, "fade": 0, "loads": 0, "music_disabled": false,
-                "obj_fade": 0, "pending": null, "slot_reads": 0, "tint": 0,
-                "tone": 0, "wild_disabled": false
-            },
-            "script_delay": null,
-            "slot_machine": {
-                "callback_started": false, "callbacks": 0,
-                "machine": null, "return": null
-            },
-            "trainer_card": null,
-            "trainer_card_entry": null,
-            "trainer_card_return": null
-        });
-        for record in &mut trace {
-            let Some(state) = record.get_mut("st").and_then(Value::as_object_mut) else {
-                continue;
-            };
-            for (key, value) in idle.as_object().unwrap() {
-                assert!(state.insert(key.clone(), value.clone()).is_none(),
-                    "golden already defines schema extension {key}");
-            }
-            for mon in state.get_mut("party").unwrap().as_array_mut().unwrap() {
-                // Only sight has a lead: fresh_battler's CHARMANDER, whose
-                // native and national identifiers are both4.
-                assert_eq!(mon["sp"], json!("CHARMANDER"));
-                assert!(mon.as_object_mut().unwrap().insert("national".into(), json!(4)).is_none());
-            }
-            if let Some(battle) = state.get_mut("battle").and_then(Value::as_object_mut) {
-                // Sight's three battle records stop in the intro, before any
-                // selected action. These are literal constructor defaults;
-                // never obtain an expected history from the replay itself.
-                assert_eq!(battle["phase"], json!("intro"));
-                let substitute = battle.get_mut("substitute_state").unwrap().as_object_mut().unwrap();
-                assert!(substitute.insert("action_finished".into(),
-                    json!({"pending":null,"completed":0,"last":null})).is_none());
-                assert!(substitute.insert("history".into(), json!({
-                    "last_moves":[null,null],"printed":[null,null],
-                    "resulting":[null,null],"landed":[null,null],
-                    "source":[null,null],"types":[null,null],
-                    "pending_faints":[false,false],"experience_due":false,
-                    "required_switch":false,"absent":[false,false],
-                    "selected_absent":[false,false]
-                })).is_none());
-            }
-        }
-        trace
-    }
-
     #[test]
     fn parse_roundtrip() {
         assert_eq!(parse_line(""), Ok(None));
@@ -545,57 +464,26 @@ tap B
 
     #[test]
     fn typewriter_cadence_matches_decomp() {
-        // sTextSpeedFrameDelays[MID] = 4 frames per character (default
-        // option). Talk to the PalletTown SignLady (home 3,10) from (4,10)
-        // and trace `shown`: the frame the box opens on shows nothing, the
-        // box only reaches the screen four frames later
-        // (`FIELD_BOX_DRAW_FRAMES` — the ROM's `msgbox` reaches
-        // `ShowFieldMessage` two frames after the press and
-        // `Task_DrawFieldMessageBox` draws the box the frame after that, with
-        // its copy landing on screen on the frame after *that*:
-        // docs/regression-m896), the next one shows the first glyph, and each
-        // 4 frames after that one more — the beat the ROM's own pixels show
-        // (the box is drawn a frame before its printer runs,
-        // `Task_DrawFieldMessageBox` case 1 vs case 2,
-        // src/field_message_box.c:38-46; docs/regression-m895).
-        //
-        // Her line is `PalletTown_Text_HmmIsThatRight` — "Hmm…\nIs that
-        // right…" — so the fourth glyph is the first line's last and the
-        // printer's own `\n` sits right after it: that break costs `per - 1` =
-        // 3 frames before the fifth glyph (the second line's first), which is
-        // `2 * 4 - 1` = 7 frames after the fourth and not 4
-        // (docs/regression-m899, the same `CHAR_NEWLINE` /
-        // `RENDER_REPEAT` chain docs/regression-m898 measured on the battle
-        // box).
-        //
-        // `press` + `state` rather than `tap`: a `tap` emits its record after
-        // its two frames, which would hide the frame the box opened on.
-        let script = "teleport 4,10\ntap LEFT\npress A\nstate\nstep 40\n";
+        // Shared printer CPU writes precede uploaded pixels by one VBlank.
+        // The original visible P+5 first glyph is written at P+4; MID then
+        // writes every four frames, with seven frames across CHAR_NEWLINE.
+        // Release the interaction key so it cannot speed up later glyphs.
+        let script = "teleport 4,10\ntap LEFT\npress A\nstate\nrelease A\nstate\nstep 40\n";
         let recs = run_script(&mut fresh(), script).unwrap();
-        let states: Vec<(u64, Value)> = recs
-            .iter()
-            .filter(|r| r["st"].get("dlg").is_some())
-            .map(|r| (r["f"].as_u64().unwrap(), r["st"]["dlg"]["shown"].clone()))
-            .collect();
+        let states: Vec<(u64, Value)> = recs.iter().map(|r| {
+            let painted = r["st"]["legacy_script_field_message"]["resource_owner"]["printer"]["painted"].as_array();
+            let count = painted.map_or(0,|bytes|bytes.iter().filter(|c|c.as_u64()!=Some(254)).count());
+            (r["f"].as_u64().unwrap(),json!(count))
+        }).collect();
         assert!(states.len() >= 30, "dialogue records: {}", states.len());
-        // Lock now yields to its native callback. Anchor the ROM-measured
-        // pixel/printing cadence to the interaction press, not the later
-        // creation of the dialogue object.
         let f0 = recs.iter().find(|r| r["ev"] == "state").unwrap()["f"].as_u64().unwrap();
-        let s0 = states[0].1.clone();
-        assert_eq!(s0.as_u64().unwrap(), 0, "the box's own frame");
-        // …and it stays empty until the box has landed: the arrival window is
-        // `FIELD_BOX_DRAW_FRAMES` frames wide, the last of which is the box's
-        // own draw (still no glyph).
-        for k in 1..=FIELD_BOX_DRAW_FRAMES as u64 {
-            let at = states
-                .iter()
-                .find(|(f, _)| *f == f0 + k)
-                .unwrap_or_else(|| panic!("no record at frame {}", f0 + k));
-            assert_eq!(at.1.as_u64().unwrap(), 0, "frame {} is still the field", f0 + k);
+        for k in 0..4u64 {
+            let at=states.iter().find(|(f,_)|*f==f0+k).unwrap();
+            assert_eq!(at.1.as_u64().unwrap(),0,"CPU printer has not painted at P+{k}");
         }
-        // The first line's four glyphs, four frames apart.
-        let first_glyph = f0 + FIELD_BOX_DRAW_FRAMES as u64 + 1;
+        // CPU writes; Game pixel checks independently require visibility one
+        // VBlank later, preserving the original P+5/P+9/P+13 arrivals.
+        let first_glyph = f0 + 4;
         for k in 1..=4u64 {
             let at = states
                 .iter()
@@ -672,10 +560,10 @@ tap B
             .map(|p| format!("{}#{}", p[0], p[1]))
             .collect();
         assert!(!positions.is_empty(), "the talk runs a script");
-        assert!(
-            positions.iter().any(|p| p.contains("EventScript")),
-            "the position names the corpus label: {positions:?}"
-        );
+        assert!(recs.iter().any(|r|r["st"]["script"]=="PalletTown_EventScript_SignLady"),
+            "the original caller remains identified while a standard script runs");
+        assert!(positions.iter().any(|p|p.contains("Std_MsgboxDefault")),
+            "the position reports the actual standard-script callee: {positions:?}");
         // The statement index only ever moves on (never jumps back), and the
         // RNG's counter is a plain monotone count.
         let calls: Vec<u64> = recs
@@ -750,7 +638,7 @@ tap B
         // MOVE_SPEED_NORMAL (16 frames/tile), then the battle starts
         // (M273). Calvin (Route3 29,10) faces LEFT with sight 5; stepping
         // to (24,10) is 5 tiles away -> he walks 4.
-        let script = "teleport 23,10\nhold RIGHT 16\nstep 120\n";
+        let script = "teleport 23,10\nhold RIGHT 16\nstep 220\n";
         let recs = run_script(&mut fresh_battler("Route3"), script).unwrap();
         let sight: Vec<(u64, u8, u32)> = recs
             .iter()
@@ -761,22 +649,20 @@ tap B
             })
             .collect();
         assert!(!sight.is_empty(), "sight ritual fires");
-        // 59 records carry the exclamation: `TrainerSeeFunc_WaitExclMark`
-        // (src/trainer_see.c:307-310) holds until the icon's own 4/4/52
-        // animation is gone, i.e. 60 frames (M562 made the ritual wear the
-        // real emote bubble), and the 60th advance flips to the walk phase in
-        // the same frame. Then 4 tiles at 16 frames/tile.
-        let exclam = sight.iter().filter(|(_, p, _)| *p == 0).count() as u64;
-        let walk = sight.iter().filter(|(_, p, _)| *p == 1).count() as u64;
-        assert_eq!(exclam, 59, "exclamation records");
-        assert_eq!(walk, 65, "walk frames: 4 tiles x 16 + arrival frame");
-        let first = sight[0].0;
-        let battle = recs
-            .iter()
-            .find(|r| r["st"].get("battle").is_some())
-            .expect("battle starts");
-        assert_eq!(battle["f"].as_u64().unwrap(), first + exclam + walk + 2);
-        // The trainer ended adjacent to the player, facing right (at us).
+        // The original lock/StopPlayerAvatar prefix owns a real task before
+        // EndTrainerApproach begins the 60-frame field effect. The normal
+        // held actions then walk four tiles at 16 callbacks each.
+        let dummy=sight.iter().filter(|(_,p,_)|*p==0).count();
+        let exclam=sight.iter().filter(|(_,p,_)|*p==2).count();
+        let walk=sight.iter().filter(|(_,p,_)|*p==3).count();
+        assert!(dummy>0);assert_eq!(exclam,60);assert_eq!(walk,64);
+        assert!(recs.iter().any(|r|r["st"]["sight"]["phase"]==0&&r["st"]["moving"]==true));
+        assert_eq!(recs.iter().filter(|r|r["st"]["sight"]["function"]=="DestroyTrainerApproach").count(),1);
+        assert!(recs.iter().all(|r|r["st"].get("battle").is_none()),"idle cannot skip the intro's terminal confirmation");
+        let last=&recs.last().unwrap()["st"];
+        assert_eq!(last["legacy_script_field_message"]["resource_owner"]["source"],"Route3_Text_CalvinIntro");
+        assert_eq!((last["x"].as_i64(),last["y"].as_i64()),(Some(24),Some(10)));
+
     }
 
     #[test]
@@ -874,7 +760,7 @@ tap B
         ];
         for (script, baseline, mut setup) in cases {
             let recs = run_script(&mut setup(), script).unwrap();
-            let golden = golden_schema_extensions(parse(baseline));
+            let golden = parse(baseline);
             assert_eq!(recs.len(), golden.len(), "golden record count");
             for (actual, expected) in recs.iter().zip(&golden) {
                 for key in ["i", "f", "ev"] {

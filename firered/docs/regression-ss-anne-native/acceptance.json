@@ -1,0 +1,249 @@
+{
+  "date": "2026-10-24",
+  "scope": "S.S. Anne mainline through HM01 and departure; departure task/effect implementation and validation",
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024",
+  "game_entry_lines": 478,
+  "original": {
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": 21,
+    "cases": 12,
+    "frames": 8412,
+    "fixture_sha256": "86d413faf8327c04ded29071fd42c3a782430a50048aed8e734c399351f474ef",
+    "render_fixtures": [
+      {
+        "frame": 130,
+        "file": "effects-frame-130.rgba",
+        "sha256": "91cf79a76514b6e9e6c8eba69dd0d4b456e4b9d3d4e01beded476b1bbfc16c00"
+      },
+      {
+        "frame": 170,
+        "file": "effects-frame-170.rgba",
+        "sha256": "d270acb4c1649e842f814d152f958ade0fec13fac0bf041413b3ab39b88f145c"
+      },
+      {
+        "frame": 201,
+        "file": "effects-frame-201.rgba",
+        "sha256": "2fa107f5f976d5e65d44a4653bfe6e544eadeba48958a34bc0dbe135375eb7cf"
+      }
+    ],
+    "compiler_validation": {
+      "O0_O2_identical": true,
+      "ASan_UBSan_identical": true,
+      "diagnostics": []
+    },
+    "reference_check": "reference-check.json",
+    "art_check": "art-verification.json",
+    "scope": "Original ship tasks, wake/smoke callbacks and image animation interpreter. Six fixed hull screen coordinates and two occupancies (successful wake allocation; smoke allocation can fail). Typed task/64-slot sprite services; tile resource calls counted, no VRAM/DMA, audio waveform, full map rendering or ROM subframe oracle."
+  },
+  "tests": {
+    "selected": 12,
+    "passed": 12,
+    "failed": [],
+    "names": [
+      "game::ss_anne_scene::tests::ship_effects_use_native_centres_and_join_oam_priority_order",
+      "game::ss_anne_scene::tests::ship_tasks_and_sprite_callbacks_match_original_c_frames",
+      "game::tests::native_ship_bounds_preserve_all_subsprite_pixels_and_priorities",
+      "game::tests::ship_departure_changes_only_integer_sprite_x2_not_object_coordinates",
+      "game::tests::the_ss_anne_departs_on_its_own_clock",
+      "game::tests::dust_sprite_callbacks_match_native_cpu_lifecycle_without_fallback_double_tick",
+      "game::tests::native_ground_cache_is_stable_while_idle_and_updates_on_real_script_walk",
+      "game::tests::native_subsprite_modes_select_primary_or_child_priority_without_changing_table",
+      "game::tests::native_subsprite_npc_draw_uses_cached_table_even_with_fixed_parent_priority",
+      "game::tests::native_subsprite_table_is_callback_owned_for_all_objects_and_recreated_on_continue",
+      "game::tests::the_rustle_ranks_against_the_walker_frame_by_frame",
+      "game::ss_anne_scene::tests::ship_render_matches_original_pngs_at_c_callback_positions"
+    ],
+    "logs": [
+      "ship-tests-final.log",
+      "field-regressions.log",
+      "pixel-golden-test.log"
+    ],
+    "full_suite_run": false
+  },
+  "builds": [
+    {
+      "name": "test-build-final",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "firered-app",
+        "--lib",
+        "--features",
+        "debug-server",
+        "--no-run"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "linux-build-final",
+      "command": [
+        "cargo",
+        "build",
+        "-p",
+        "firered-app",
+        "--features",
+        "debug-server"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "web-build-final",
+      "command": [
+        "make",
+        "debug"
+      ],
+      "exit": 0
+    }
+  ],
+  "final_test_only_build": {
+    "log": "test-build-pixels.log",
+    "exit": 0
+  },
+  "runtime": {
+    "native": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024/before-departure-save.json",
+      "source_sha256": "911b3a455e68a3ab9de0a31bd6a55791bc648dd9d92e6cef9d4e529a1362d32b",
+      "binary": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024/firered-app",
+      "binary_sha256": "3fa54f0080499a14204f3909cac5e12dacb6fa5ccb146f835e7c15dea7a76e5d",
+      "pid": 2598434,
+      "port": 52533,
+      "run_dir": "/tmp/frlg-run-v20xowzy",
+      "cold_pid": 2655169,
+      "cold_port": 55597,
+      "frames": 1136,
+      "shots": [
+        "hold",
+        "slide",
+        "smoke-1",
+        "smoke-11",
+        "smoke-31",
+        "smoke-51",
+        "smoke-81",
+        "tail"
+      ],
+      "gate": "The ship set sail.",
+      "party_money_preserved": true,
+      "cold_save": true
+    },
+    "native_trace": {
+      "passed": true,
+      "frames": 1136,
+      "reference_case": {
+        "boat_x": 88,
+        "occupied": 3
+      },
+      "compared": "Live native task clocks, hull x2, physical sprite IDs, callback data, animation command/delay/tile/end, priorities, palette and centred pixel bounds; read-only observations with actual inputs."
+    },
+    "web": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024/captain-before-gift-save.json",
+      "source_sha256": "21cc0554e6a27cd32619f601d0f56e61267f61db998c0692cc395901364de1bd",
+      "wasm_sha256": "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+      "served": [
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952"
+      ],
+      "errors": [],
+      "hm01_once": true,
+      "departure_samples": 210,
+      "money_preserved": true,
+      "cold_save": true,
+      "input": "Actual keyboard; exact ordinary Captain checkpoint; no runtime setters"
+    },
+    "web_trace": {
+      "passed": true,
+      "observations": 210,
+      "unique_callback_frames": 210,
+      "first_frame": 2,
+      "last_frame": 1133,
+      "reference_case": {
+        "boat_x": 88,
+        "occupied": 3
+      },
+      "compared": "Web read-only task clocks, hull x2, physical sprite IDs, callback/animation data, priorities, palette and centred bounds against original C; sampled, not every frame."
+    }
+  },
+  "mainline": {
+    "rival": {
+      "passed": true,
+      "money": [
+        5176,
+        5896
+      ],
+      "trainer_count": [
+        34,
+        35
+      ],
+      "original_driver_failure": "Repeated disabled TACKLE; resumed same live game, no reload or setters",
+      "foes": [
+        "PIDGEOTTO",
+        "RATICATE",
+        "WARTORTLE",
+        "KADABRA"
+      ]
+    },
+    "captain": {
+      "passed": true,
+      "hm01": [
+        0,
+        1
+      ],
+      "money": 5896,
+      "party_preserved": true,
+      "saved_scene": 1
+    }
+  },
+  "screenshots_reviewed": [
+    "native-fixed/smoke-11.png",
+    "native-fixed/departed-gate.png",
+    "web/departure-smoke.png",
+    "web/cold-ordinary-save-field.png"
+  ],
+  "preserved_failures": [
+    "oracle-first-build/",
+    "oracle-second-build/",
+    "rival-driver-stalled (same live game resumed)",
+    "native-fixed/harness-first-failure.txt",
+    "web/first-run/",
+    "web/second-run/"
+  ],
+  "remaining_regressions": {
+    "selected": 23,
+    "passed": 22,
+    "failed": [
+      "game::studio_scene_preview::tests::unsaved_trainer_roster_drives_party_portrait_prize_and_stays_local"
+    ],
+    "log": "tests-current-completion.log",
+    "known_nonfailing_gap": "shop_quest_log_unknown_map_section on actual Johto shop exit",
+    "full_suite": false
+  },
+  "limitations": [
+    "No full suite run",
+    "No complete ROM frame/pixel/audio or VRAM/DMA proof",
+    "Smoke allocation failure covered; wake allocation failure not covered",
+    "Original PNG pixel fixtures cover only the transparent effect layer",
+    "Web callback observations are sampled",
+    "Web FPS was observed, not performance acceptance",
+    "Historical Chromium page crash remains unlocated",
+    "CUT teaching and Lt. Surge not exercised in this mainline batch"
+  ],
+  "protected_files_unchanged": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "root_save_files_absent": true,
+  "click_navigation_enabled": false,
+  "committed": false,
+  "deployed": false,
+  "failure_inventory": [
+    "oracle-second-build",
+    "rival-driver-stalled.png",
+    "oracle-first-build",
+    "first-bootstrap-exited",
+    "rival-driver-stalled.json",
+    "first-check.log",
+    "native_fixed-first.py"
+  ]
+}

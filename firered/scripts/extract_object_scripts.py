@@ -66,7 +66,7 @@ SUPPORTED = frozenset(
     giveitem giveitem_msg finditem checkitemspace
     trainerbattle_single trainerbattle_double trainerbattle_no_intro
     trainerbattle_rematch trainerbattle_rematch_double
-    waitstate fadeout fadescreen fadescreenspeed
+    waitstate fadeout fadescreen fadescreenspeed animateflash setflashlevel
     random
     checkplayergender copyobjectxytoperm setwildbattle seteventmon dowildbattle
     addobject removeobject
@@ -122,8 +122,11 @@ SUPPORTED = frozenset(
 SPECIALS = frozenset(
     """
     CreateEnemyEventMon DoDeoxysTriangleInteraction SetDeoxysTrianglePalette
-    ShowEasyChatScreen GetMartClerkObjectId ValidateSavedWonderCard
+    ShowEasyChatScreen GetMartClerkObjectId ValidateSavedWonderCard ValidateEReaderTrainer
+    SavePlayerParty LoadPlayerParty ReducePlayerPartyToThree
+    BufferEReaderTrainerName BufferEReaderTrainerGreeting SetEReaderTrainerGfxId
     SetIcefallCaveCrackedIceMetatiles
+    UpdateLoreleiDollCollection
     DoSSAnneDepartureCutscene
     ShowEasyChatMessage
     BufferTMHMMoveName
@@ -206,10 +209,12 @@ SPECIALS = frozenset(
     ChangeBoxPokemonNickname
     DrawWholeMapView
     Script_IsFanClubMemberFanOfPlayer
+    Script_TryLoseFansFromPlayTime
     Script_UpdateTrainerFanClubGameClear
     Script_TryGainNewFanFromCounter
     GetStarterSpecies
     EnterHallOfFame
+    DoCredits
     Script_BufferFanClubTrainerName
     Script_GetNumFansOfPlayerInTrainerFanClub
     GetPokedexCount
@@ -228,6 +233,7 @@ SPECIALS = frozenset(
     HelpSystem_Disable
     CallTrainerTowerFunc
     ReadTrainerTowerAndValidate
+    CheckAddCoins
     SetHiddenItemFlag
     SetSeenMon
     ShakeScreen
@@ -260,6 +266,8 @@ SPECIALS = frozenset(
     GetDaycareMonNicknames
     GetDaycareState
     GiveEggFromDaycare
+    EggHatch
+    ScriptHatchMon
     RejectEggFromDayCare
     SetDaycareCompatibilityString
     ShowFieldMessageStringVar4
@@ -526,9 +534,41 @@ def load_metatile_labels(decomp: Path) -> dict:
 METATILE_LABELS: dict = {}
 
 
+def firered_rev0_asm_source(source: str) -> str:
+    """Resolve conditional assembly for BPRE rev0 before parsing opcodes.
+
+    Both version branches contain valid commands, so checking command support
+    cannot detect accidental concatenation (or two givemon calls).
+    """
+    output, stack, active = [], [], True
+    symbols = {"FIRERED": True, "LEAFGREEN": False, "BUGFIX": False}
+    for number, line in enumerate(source.splitlines(), 1):
+        directive = re.fullmatch(r"\s*\.(ifdef|ifndef|if|elseif|else|endif)\b(.*)", line.split("@", 1)[0])
+        if directive is None:
+            if active:
+                output.append(line)
+            continue
+        kind, argument = directive.group(1), directive.group(2).strip()
+        if kind in ("ifdef", "ifndef") and argument in symbols:
+            take = symbols[argument] if kind == "ifdef" else not symbols[argument]
+            stack.append((active, take, False))
+            active = active and take
+        elif kind == "else" and not argument and stack and not stack[-1][2]:
+            parent, taken, _ = stack[-1]
+            active = parent and not taken
+            stack[-1] = (parent, True, True)
+        elif kind == "endif" and not argument and stack:
+            active = stack.pop()[0]
+        else:
+            raise ValueError(f"Unsupported or malformed event condition at line {number}: {line}")
+    if stack:
+        raise ValueError("Unclosed event version/revision condition")
+    return "\n".join(output)
+
+
 def macros(path: Path):
     out = {}
-    lines = source_text(path).split("\n")
+    lines = firered_rev0_asm_source(source_text(path)).split("\n")
     for i, line in enumerate(lines):
         m = re.match(r"\s*\.macro\s+(\w+)", line)
         if not m:
@@ -569,7 +609,7 @@ def statements(path: Path, consts: dict = {}):
     code: set = set()
     data: set = set()
     local = macros(path)
-    lines = source_text(path).split("\n")
+    lines = firered_rev0_asm_source(source_text(path)).split("\n")
     # `.equ NAME, VALUE` is the assembler's own constant table, per file: the
     # map scripts use it for things like `PLAYER_STARTER_SPECIES  VAR_TEMP_2`
     # (PalletTown_ProfessorOaksLab/scripts.inc:2), and the token has to resolve
@@ -922,8 +962,15 @@ def main():
             # M710: the field-poison chain (`field_control_avatar.c:667` runs it
             # when a step's poison faints someone).
             "EventScript_FieldPoison",
+            # ShouldEggHatch hands the ready party slot to this field script.
+            "EventScript_EggHatch",
             # UpdateRepelCounter owns the step when the last repel step expires.
             "EventScript_RepelWoreOff",
+            "EventScript_HiddenItemScript",
+            "EventScript_ItemfinderDigUpUnderfootItem",
+            # Field PC entry owns the first-Sevii-visit disabled branch,
+            # including Quest Log suppression and lockall before its message.
+            "EventScript_PC",
             # M809: the field moves the *party menu* starts. `CursorCB_FieldMove`
             # (src/party_menu.c:3905-3990) ends in `gPostMenuFieldCallback` →
             # `ScriptContext_SetupScript(EventScript_FldEff…)`
@@ -979,11 +1026,15 @@ def main():
         "compiled": len(kept),
         "runnable": runnable,
         "engine": {
-            "labels": [
+            "labels": sorted([
                 "EventScript_AfterWhiteOutHeal",
                 "EventScript_AfterWhiteOutMomHeal",
                 "EventScript_FieldPoison",
+                "EventScript_EggHatch",
                 "EventScript_RepelWoreOff",
+                "EventScript_HiddenItemScript",
+                "EventScript_ItemfinderDigUpUnderfootItem",
+                "EventScript_PC",
                 "EventScript_FldEffCut",
                 "EventScript_FldEffRockSmash",
                 "EventScript_FldEffStrength",
@@ -997,7 +1048,7 @@ def main():
                 "CableClub_EventScript_MysteryGiftMan",
                 "Std_ObtainItem",
                 "Std_ReceivedItem",
-            ],
+            ]),
             "compiled": len(engine_table),
             "runnable": engine_runnable,
             "scripts": engine_table,

@@ -57,7 +57,11 @@ fn followup_actual_copy_transform_finish_after_animation_uses_native_unavailable
     for name in ["MIMIC","SKETCH","TRANSFORM"] {for player in [true,false] {for live in [false,true] {
         let mut b=board(name,player);if player{b.player.held_item=Some("CHOICE_BAND".into());}else{b.enemy.held_item=Some("CHOICE_BAND".into());}
         let steps=action(&mut b,player,name,live);
-        assert!(steps.iter().any(|s|matches!(s,Step::Attack{attacker_is_player,move_name,..}if *attacker_is_player==player&&move_name==name)));
+        if live && name=="TRANSFORM" {
+            assert!(steps.iter().any(|s|matches!(s,Step::SingleTransform{player:p}if *p==player)));
+        } else {
+            assert!(steps.iter().any(|s|matches!(s,Step::Attack{attacker_is_player,move_name,..}if *attacker_is_player==player&&move_name==name)));
+        }
         assert_eq!(if player{b.player_last_move.as_deref()}else{b.enemy_last_move.as_deref()},Some("UNAVAILABLE"));
         assert_eq!(if player{b.player_last_printed_move.as_deref()}else{b.enemy_last_printed_move.as_deref()},Some("UNAVAILABLE"));
         assert_eq!(if player{b.player_choiced.as_deref()}else{b.enemy_choiced.as_deref()},None,"native unavailable choice fails active-moveset validation");

@@ -1,0 +1,8 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_function_sha256": "62ef41d3fa1f806d07cbf28398b77de4a0af2422ae14a5e1ac92ea50f8fd40e6",
+  "rows": 4,
+  "O0_exit": 0,
+  "O2_exit": 0,
+  "scope": "Literal original RunScriptCommand native-predicate return boundary. Predicate readiness and one bytecode command are explicit host leaves; not the complete freeze task or emulator."
+}

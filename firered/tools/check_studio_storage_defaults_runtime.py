@@ -24,7 +24,9 @@ def main():
    content.save_batch(drafts);pictures.expected(root,out);expected=studio.read_record('new-game','overview')['value'];assert expected==drafts[0]['value'];(out/'expected.json').write_text(json.dumps(expected,indent=2))
    if a.native_intro:
     row=studio.read_record('new-game','overview');row['value']['intro']='native';studio.save_record('new-game','overview',row['value'],row['revision']);(out/'derived-native-config.json').write_text(json.dumps(row['value'],indent=2))
-    target=root/'crates/firered-app/src/game.rs';source=target.read_text();start=source.index('    fn new_game_intro_scene_flow()');end=source.index('\n    /// M550:',start);body=source[start:end].replace('fn new_game_intro_scene_flow()','fn studio_storage_defaults_runtime_native_intro_naming_and_boxes()');at=body.rfind('\n    }');body=body[:at]+'''
+    candidates=[p for p in (root/'crates/firered-app/src/game/tests').glob('*.rs') if '    fn new_game_intro_scene_flow()' in p.read_text()]
+    assert len(candidates)==1, 'Cannot locate the native intro regression'
+    target=candidates[0];source=target.read_text();start=source.index('    fn new_game_intro_scene_flow()');end=source.index('\n    /// M550:',start);body=source[start:end].replace('fn new_game_intro_scene_flow()','fn studio_storage_defaults_runtime_native_intro_naming_and_boxes()');at=body.rfind('\n    }');body=body[:at]+'''
         for (i,row) in firered_data::new_game::settings().storage_boxes.iter().enumerate(){assert_eq!(g.pc_boxes[i].name,row.name);assert_eq!(g.pc_boxes[i].wallpaper,row.wallpaper);assert_eq!(g2.pc_boxes[i].name,row.name);assert_eq!(g2.pc_boxes[i].wallpaper,row.wallpaper);}
 '''+body[at:];target.write_text(source[:start]+body+source[end:])
    else:

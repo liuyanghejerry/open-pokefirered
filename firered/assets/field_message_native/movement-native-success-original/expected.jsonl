@@ -1,0 +1,6 @@
+{"operand":0,"call":0,"active":1,"mode":2,"queries":1,"opcodes":0,"moving_id":19,"pc":2}
+{"operand":0,"call":1,"active":1,"mode":1,"queries":2,"opcodes":0,"moving_id":19,"pc":2}
+{"operand":0,"call":2,"active":1,"mode":1,"queries":2,"opcodes":1,"moving_id":19,"pc":3}
+{"operand":1,"call":0,"active":1,"mode":2,"queries":1,"opcodes":0,"moving_id":1,"pc":2}
+{"operand":1,"call":1,"active":1,"mode":1,"queries":2,"opcodes":0,"moving_id":1,"pc":2}
+{"operand":1,"call":2,"active":1,"mode":1,"queries":2,"opcodes":1,"moving_id":1,"pc":3}

@@ -1,0 +1,21 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original Mirror Move chooser, move-end writer and script-order fixtures.\n\nThe chooser executes the unchanged command and Random. GetMoveTarget is a\nstub, so chooser rows exclude its RNG; the app's target producer is verified\nseparately. The writer is the verbatim Cmd_moveend case. This is not a ROM,\ncontroller, animation or complete battle-script scheduler emulator.\n",
+  "source_hashes": {
+    "chooser": "85834792219a28ed43d2428425a9dc7d3578195270b91167e7fa9b67c1fc0ea2",
+    "writer": "f6dfe5435e97cc58d51245e2882e0d8cb245efc65f581e0dd9c930550c6c9057",
+    "Random": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5"
+  },
+  "files": {
+    "choose.csv": "e881ae6a7f0acb8dc99446182264525f505c962aec0ae28b15baa6745e293ad0",
+    "choose_single.csv": "67f17f0740cf5380daeee32fcf902a90d65ba84ec72a70cacb327c08dd9682a4",
+    "chooser.inc": "728be5922341c8e92c54b73722dafff029cfdcce27a42bf59d13fc394475e2c8",
+    "constants.h": "d93bcd14d45793b701f67d151e7ca8b67bda818b87e1324d112b3bcf9c7c44c5",
+    "moves.inc": "72f5ba5e6ffbc08207b97270101fca95b24f0fd47c6e261988ac7784acc8ddfd",
+    "oracle.c": "9205fc0da7a7391252165c50fcf10b9c975b1f243de92d61fbe950fb8da3b9e8",
+    "random.inc": "1856bffe8ace1399a9af4e30df015eda5ebe8d4158f6de397aa8493c7ba40a87",
+    "script.s": "5393a78e9cb4c88fc09c9b59a51390041ded88cb3f0e58946081a951a7fa6de8",
+    "write.csv": "4ee3316d89e02bc90b971e3506325206ddbf2c46c281ddf1f22717f601440d07",
+    "writer.inc": "3db998e01f1fdfa80212377e99cb086838b88c7aa590c3d2fb3b4494482460e4"
+  }
+}

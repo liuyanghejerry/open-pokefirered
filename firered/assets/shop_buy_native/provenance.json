@@ -1,0 +1,32 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "assets": {
+    "frame.4bpp": {
+      "sha256": "e639f6fb477a66972959326785dc6790320cdd0d941f360b1d627e8fee678206",
+      "rom_lz_offsets": [
+        "0xe85dc8"
+      ]
+    },
+    "frame.gbapal": {
+      "sha256": "b1566a50a9a0bb48abe68ed11975d0cce4002c393b9adb2094aa004001d6ea6f",
+      "rom_lz_offsets": [
+        "0xe86170"
+      ]
+    },
+    "normal.bin": {
+      "sha256": "bad14793aed2357c00b6257c9727b87c05faaa8925eb31374f0f26ec66717060",
+      "rom_lz_offsets": [
+        "0xe85efc"
+      ]
+    },
+    "tm.bin": {
+      "sha256": "a31fe016a6dd07ebf28153985bc66b79a7dd52529c3fd74248fe009b688667c3",
+      "rom_lz_offsets": [
+        "0xe86038"
+      ]
+    }
+  },
+  "scroll_cases": 8646,
+  "oracle": "verbatim src/list_menu.c ListMenuUpdateSelectedRowIndexAndScrollOffset; all valid header-free positions, totals1..32, normal6/TM5, UP/DOWN"
+}

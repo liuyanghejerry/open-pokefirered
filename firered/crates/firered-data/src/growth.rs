@@ -135,6 +135,9 @@ impl Growth {
     /// "GROWTH_ERRATIC"). All curves follow src/data/pokemon/experience_tables.h
     /// with C integer-division order (multiply first, then truncate).
     pub fn exp_for_growth(growth: &str, level: u8) -> u32 {
+        // All eight original experience_tables.h rows explicitly store 1 at
+        // level1, overriding curves whose arithmetic would produce zero.
+        if level == 1 { return 1; }
         let n = level as u32;
         let cube = n * n * n;
         let v = match growth {

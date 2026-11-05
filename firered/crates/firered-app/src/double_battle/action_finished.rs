@@ -7,6 +7,7 @@ use super::*;
 pub(super) enum Terminal {
     End,
     End2,
+    TryFinish,
     FinishAction,
     CancelPartner,
     NothingIsFainted,
@@ -41,10 +42,15 @@ pub(super) struct Owner {
     selected_absent: [bool; 4],
     became_absent: [bool; 4],
     cancel_partner: [bool; 4],
+    pursuit_consumed: [bool; 4],
     last: Option<serde_json::Value>,
 }
 
 impl DoubleBattle {
+    pub(super) fn native_action_attacker(&self) -> usize {
+        self.action_finished.native_attacker
+    }
+
     /// The original BattleStruct absence mask is a selection-time snapshot,
     /// independent of a later faint's HP and the live absence mask.
     pub(super) fn native_selected_absent(&self, actor: usize) -> bool {
@@ -63,6 +69,7 @@ impl DoubleBattle {
         });
         self.action_finished.became_absent = [false; 4];
         self.action_finished.cancel_partner = [false; 4];
+        self.action_finished.pursuit_consumed = [false; 4];
     }
 
     pub(super) fn native_action_begin(&mut self, action: &Action) {
@@ -71,6 +78,8 @@ impl DoubleBattle {
         self.action_finished.next_serial += 1;
         let terminal = if self.action_finished.cancel_partner[scheduled] {
             Terminal::CancelPartner
+        } else if self.action_finished.pursuit_consumed[scheduled] {
+            Terminal::TryFinish
         } else if self.action_finished.selected_absent[scheduled] {
             Terminal::NothingIsFainted
         } else if action.is_switch {
@@ -84,7 +93,7 @@ impl DoubleBattle {
         // left by the preceding script, rather than naming its new mon.
         if !matches!(
             terminal,
-            Terminal::NothingIsFainted | Terminal::CancelPartner
+            Terminal::NothingIsFainted | Terminal::CancelPartner | Terminal::TryFinish
         ) {
             self.action_finished.native_attacker = scheduled;
         }
@@ -101,6 +110,10 @@ impl DoubleBattle {
 
     pub(super) fn native_action_actor(&mut self, action: &Action) {
         let attacker = battler_index(action.side, action.slot);
+        self.native_action_item_actor(attacker);
+    }
+
+    pub(super) fn native_action_item_actor(&mut self, attacker: usize) {
         self.action_finished.native_attacker = attacker;
         if let Some(ticket) = &mut self.action_finished.ticket {
             ticket.attacker = attacker;
@@ -111,6 +124,8 @@ impl DoubleBattle {
         let id = battler_index(action.side, action.slot);
         if self.action_finished.cancel_partner[id] {
             Some(Terminal::CancelPartner)
+        } else if self.action_finished.pursuit_consumed[id] {
+            Some(Terminal::TryFinish)
         } else if self.action_finished.selected_absent[id] {
             Some(Terminal::NothingIsFainted)
         } else if self.action_finished.became_absent[id]
@@ -130,12 +145,18 @@ impl DoubleBattle {
         }
     }
 
+    pub(super) fn consume_pursuit_action(&mut self, side: Side, slot: usize) {
+        self.action_finished.pursuit_consumed[battler_index(side, slot)] = true;
+        self.turn_actions.replace(4, battler_index(side, slot), crate::battle::turn_actions::Action::TryFinish);
+    }
+
     pub(super) fn native_action_replaced(&mut self, side: Side, slot: usize) {
         if self.action_finished.round.is_some() {
             // Cmd_switchineffects changes the bank's frozen action to
             // B_ACTION_CANCEL_PARTNER. This is an alias of FINISHED and
             // does not first install the scheduled bank as native attacker.
             self.action_finished.cancel_partner[battler_index(side, slot)] = true;
+            self.turn_actions.replace(4, battler_index(side, slot), crate::battle::turn_actions::Action::Finished);
         }
     }
 
@@ -154,7 +175,7 @@ impl DoubleBattle {
             return;
         };
         if ticket.stage == Stage::Script
-            || !matches!(ticket.terminal, Terminal::End | Terminal::End2)
+            || !matches!(ticket.terminal, Terminal::End | Terminal::End2 | Terminal::TryFinish)
             || self.live_strike.is_some()
             || self.flute_script.is_some()
             || self.focus_page.is_some()
@@ -211,7 +232,7 @@ impl DoubleBattle {
             self.action_finished.ticket.as_mut().unwrap().terminal = Terminal::Outcome;
         }
         let terminal = self.action_finished.ticket.unwrap().terminal;
-        if matches!(terminal, Terminal::End | Terminal::End2) {
+        if matches!(terminal, Terminal::End | Terminal::End2 | Terminal::TryFinish) {
             // Both Cmd_end and Cmd_end2 dispatch TRY_FINISH. The normal
             // switch script ends with end2, so entry damage and required
             // replacement must return before its ActionFinished cleanup.
@@ -265,6 +286,9 @@ impl DoubleBattle {
                     return false;
                 }
             }
+            // HandleFaintedMonActions case 6: all EXP and replacement
+            // callbacks return before Intimidate, then Trace, can be scanned.
+            if !self.poll_deferred_entry_effects() { return false; }
         }
         let ticket = self.action_finished.ticket.take().unwrap();
         let (side, slot) = battler_at(ticket.attacker);
@@ -272,6 +296,8 @@ impl DoubleBattle {
         let before_type = self.battler(side, slot).last_hit_type;
         let before_source = self.battler(side, slot).last_hit_by;
         if ticket.terminal != Terminal::NothingIsFainted {
+            self.clear_native_action_registers();
+            self.clear_entry_action_flags();
             self.lightning_rod_redirected = [false; 4];
             self.current_move = None;
             let actor = self.battler_mut(side, slot);
@@ -281,6 +307,9 @@ impl DoubleBattle {
             // charging/destiny-bond and per-turn flags are not this mask.
         }
         self.current_move_obeyed = false;
+        self.script_registers.printed = false;
+        self.script_registers.obeyed = false;
+        self.native_switch_hitmarker &= !firered_data::opponent_switch::native::HITMARKER_CHARGING;
         self.rampage_pp_allowed = false;
         self.action_finished.completed += 1;
         self.action_finished.last = Some(serde_json::json!({
@@ -319,6 +348,7 @@ impl DoubleBattle {
             "last":self.action_finished.last,"selected_absent":self.action_finished.selected_absent,
             "became_absent":self.action_finished.became_absent,
             "cancel_partner":self.action_finished.cancel_partner,
+            "pursuit_consumed":self.action_finished.pursuit_consumed,
             "scope":"Scheduled completion, existing incoming-history/current/obeyed/LR channels; complete raw battle-script register bank/stack remains unrepresented."})
     }
 
@@ -334,6 +364,8 @@ impl DoubleBattle {
                 "type_ids":live.mon.type_ids,"speed":live.mon.speed,
                 "speed_stage":live.stages.speed,
                 "last_landed":live.last_hit_move,"last_hit_by_type":live.last_hit_type,
+                "last_chosen":live.last_move,"last_resulting":live.last_resulting_move,
+                "last_printed":live.last_printed_move,
                 "last_hit_by":live.last_hit_by.map(|(side,slot)|battler_index(side,slot)),
                 "multiple_turns":live.multiple_turns
             })

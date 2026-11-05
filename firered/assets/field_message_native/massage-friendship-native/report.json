@@ -1,0 +1,17 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+  "function_sha256": "35af898dcb3dcaa1364f3296116a6d097c17b9424f1e1b7cbc288bf4b95546db",
+  "c_translation_sha256": "fe7159fe803b30c0eaa802352e2ba4da0313339a5f99468f307f5e340b39c885",
+  "cases": 24576,
+  "order": [
+    "friendship=0..255",
+    "ball=1..12",
+    "soothe_bell=0..1",
+    "same_section=0..1",
+    "egg=0..1"
+  ],
+  "O0_O2_equal": true,
+  "result_sha256": "c6713becc174bd30f95caf9735734bb3d672a0c1392d1bf162cba0238be3c822",
+  "scope": "Literal original function/table; typed field access, item hold-effect and location leaves. Massage only, no Enigma Berry, original ABI or full VM claim."
+}

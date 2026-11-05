@@ -6,7 +6,7 @@ use crate::game::BattleLearnPage;
 use crate::teachy_demo::{Demo, Effect, Inputs, Kind, Menu, Outcome};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-teachy-tv/tests/bag.rs"]
+#[path = "teachy_bag_tests.rs"]
 mod tests;
 use dotzuki_renderer::input::InputState;
 

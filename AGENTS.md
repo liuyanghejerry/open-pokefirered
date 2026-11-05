@@ -17,6 +17,8 @@ unless requested.
 - 保留原作帧阶段、提前返回、输入锁快照、RNG 调用顺序及存档兼容。
   绘制不得推进玩法；结构迁移与玩法修正分开验证。传统方向键和 A/B 为默认，
   `click-navigation` 保持默认关闭。
+- 打开游戏预览或运行回归时默认静音或禁用音频输出，避免影响用户使用计算机。
+  只有专门测试音频时才允许发声；优先使用测试进程/页面的设置，不修改系统音量。
 - 新 Rust 实现放 crate 的 `src/`，测试放所属测试模块；不再把实现藏进
   `assets/recreation-*` 后用路径接入。已有资源/夹具被编译引用时不能当缓存删。
 - 变更模块、依赖、feature 或入口后运行 `python3 firered/tools/check_architecture.py`；

@@ -1,0 +1,8 @@
+{
+  "input": "firered/assets/text/lines.json",
+  "input_sha256": "3bb35e4a7c350409d57cf553a3918b2199af33109e85636b9497c6c200ac5708",
+  "entries": 5577,
+  "scope": "Exact decoded original corpus values frozen before Studio edits; used only to distinguish saved authored edits from unchanged labels, never to reconstruct raw original bytes.",
+  "original_raw": "templates.json; unchanged decoded label selects its qualified raw template. A changed/new built label is strictly source encoded; a removed legacy label is not silently resurrected.",
+  "limitation": "This identity map is extraction metadata, not original-C execution or a replacement for raw source bytes. Future qualified source extraction must deliberately update both raw bytes and this identity map."
+}

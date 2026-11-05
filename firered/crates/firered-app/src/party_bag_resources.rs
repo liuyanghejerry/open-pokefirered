@@ -112,6 +112,8 @@ impl BagProjection {
     }
     fn debug(&self) -> serde_json::Value {
         serde_json::json!({"pocket":self.pocket,"visual_pocket":self.visual_pocket,
+            "rows":self.rows.iter().map(|r|[r.item_id,r.quantity]).collect::<Vec<_>>(),
+            "message_visible":self.message.is_some(),
             "row":self.row,"scroll":self.scroll,"selected_item":self.selected,
             "revealed_rows":self.revealed_rows,"windows_visible":self.revealed_rows.is_none(),
             "selected_cursor":self.selected_cursor,"scroll_arrows":self.scroll_arrows,
@@ -153,12 +155,14 @@ pub(super) struct Resources {
     bag_cursor_selected: bool,
     queued_bag: Option<BagProjection>,
     published_bag: Option<BagProjection>,
+    field_message_list: Option<BagProjection>,
     bag_queue_generation: u64,
     bag_published_generation: u64,
     sprites: Option<BagSprites>,
     queued_sprites: Option<BagSprites>,
     visible_sprites: Option<BagSprites>,
     printer: Option<MailMessage>,
+    printer_advanced_in_task: bool,
     scroll_arrows: bool,
     switch_arrows: bool,
     win0_v: u16,
@@ -208,12 +212,14 @@ impl Resources {
             bag_cursor_selected: context.selected_item != 0,
             queued_bag: None,
             published_bag: None,
+            field_message_list: None,
             bag_queue_generation: 0,
             bag_published_generation: 0,
             sprites: None,
             queued_sprites: None,
             visible_sprites: None,
             printer: None,
+            printer_advanced_in_task: false,
             scroll_arrows: true,
             switch_arrows: true,
             win0_v: 0,
@@ -273,6 +279,31 @@ impl Resources {
         self.sprites = Some(sprites);
         self.published_bag = Some(self.projection());
     }
+    pub(super) fn select_shop_item(&mut self, item: u16) {
+        self.context.selected_item = item;
+        self.bag_cursor_selected = true;
+        self.scroll_arrows = false;
+        self.switch_arrows = false;
+        if let Some(sprites) = &mut self.sprites { sprites.scroll_arrows_removed(); }
+    }
+    pub(super) fn adopt_pouch_sprites(&mut self, sprites: &BagSprites) {
+        debug_assert_eq!(self.screen, Screen::BerryPouch);
+        self.sprites=Some(sprites.clone());
+        self.visible_sprites=Some(sprites.clone());
+        self.queued_sprites=None;
+    }
+
+    pub(super) fn hold_shop_selection(&mut self) {
+        self.bag_cursor_selected = true;
+        self.scroll_arrows = false;
+        self.switch_arrows = false;
+        if let Some(sprites) = &mut self.sprites { sprites.scroll_arrows_removed(); }
+    }
+    pub(super) fn restore_shop_navigation(&mut self) {
+        self.context.selected_item = 0;
+        self.bag_cursor_selected = false;
+    }
+
     pub(super) fn fade_active(&self) -> bool {
         self.fade.as_ref().is_some_and(PaletteFade::active)
     }
@@ -428,6 +459,7 @@ impl Resources {
             selected_cursor: self.printer.is_some()
                 || if pouch {
                     self.context.selected_item != 0
+                        || (self.context.bag.location == BagLocation::Shop && self.bag_cursor_selected)
                 } else {
                     self.bag_cursor_selected
                 },
@@ -465,7 +497,16 @@ impl Resources {
         if !matches!(self.screen, Screen::Bag | Screen::BerryPouch) || !self.initialized {
             return;
         }
-        let projection = self.projection();
+        // RemoveUsedItem changes inventory/count metadata, but the original
+        // ListMenu tilemap is rebuilt only by its message's return callback.
+        let mut projection = self.projection();
+        if let Some(list) = &self.field_message_list {
+            projection.rows = list.rows.clone();
+            projection.row = list.row;
+            projection.scroll = list.scroll;
+            projection.max_showed = list.max_showed;
+            projection.selected = list.selected;
+        }
         // Idle callbacks must not manufacture pending DMA that prevents the
         // caller from releasing an already initialized return screen.
         if self.queued_bag.as_ref().or(self.published_bag.as_ref()) != Some(&projection) {
@@ -500,7 +541,10 @@ impl Resources {
             fallback = BagSprites::new(&view);
             &fallback
         };
-        render::draw(fb, &view, sprites, &game.items);
+        if self.context.bag.location==BagLocation::Field {
+            let registered=game.registered_item.as_deref().and_then(|name|game.items.index_of(name)).unwrap_or(0)as u16;
+            render::draw_registered(fb,&view,sprites,registered);
+        }else{render::draw(fb,&view,sprites,&game.items);}
         self.draw_message(fb);
         true
     }
@@ -560,8 +604,11 @@ impl Adapter<'_> {
             .count();
         if let Some(menu) = &mut self.game.menu {
             menu.message = match message {
+                0 if self.res.context.party.menu_type == 4 => "Choose POKéMON and confirm.".into(),
                 0 => firered_data::party_menu::choose_mon_message(usable, false).into(),
                 6 => "Give to which POKéMON?".into(),
+                15 => "Choose a POKéMON.".into(),
+                22 => "Do what with this POKéMON?".into(),
                 _ => String::new(),
             };
         }
@@ -623,7 +670,7 @@ impl Adapter<'_> {
                 m.cursor = usize::from(self.res.bag_row[p] + self.res.bag_scroll[p]);
             }
         }
-        if screen == Screen::BerryPouch {
+        if screen == Screen::BerryPouch && self.res.context.bag.location != BagLocation::Shop {
             if self.game.pouch.is_none() {
                 self.game.pouch = Some(PouchMenu::reopen(0, &self.game.bag, &self.game.items));
             }
@@ -637,10 +684,33 @@ impl Adapter<'_> {
         }
     }
     fn print(&mut self, text: Vec<u8>) {
+        self.game.native_enable_text_speedup(); // DisplayMessageAndContinueTask
         match MailMessage::new(text, 2, self.game.text_speed) {
             Ok(p) => self.res.printer = Some(p),
             Err(e) => self.res.fault(format!("native Bag/Pouch printer: {e:?}")),
         }
+    }
+    pub(super) fn pouch_use_message(&mut self, text: Vec<u8>, font: u8) {
+        self.game.native_enable_text_speedup();
+        match MailMessage::npc_menu(text, font, self.game.text_speed) {
+            Ok(printer) => self.res.printer = Some(printer),
+            Err(e) => self.res.fault(format!("Berry Pouch USE message: {e:?}")),
+        }
+        self.res.scroll_arrows = false;
+    }
+    pub(super) fn finish_pouch_use_message(&mut self, wait_a: bool) -> bool {
+        if !self.res.printer.as_ref().is_some_and(|p|!p.active())
+            || (wait_a && !self.input.is_just_pressed(GbButton::A)) { return false; }
+        if wait_a { self.game.sfx.play(firered_data::sfx::SE_SELECT); }
+        self.res.printer = None;
+        self.game.bag.sort_pocket(&self.game.items, "BERRY_POUCH");
+        self.rebuild();
+        let total = self.res.rows.len() as u16 + 1;
+        crate::party_bag_parent::sanitize_selection(&mut self.res.context.pouch.row,
+            &mut self.res.context.pouch.scroll, total, total.min(7));
+        self.res.scroll_arrows = true;
+        self.project();
+        true
     }
     fn printer_step(&mut self) {
         if let Some(p) = &mut self.res.printer {
@@ -1081,7 +1151,7 @@ impl Services for Adapter<'_> {
                 // sPartyMenuItemId remains persistent; the standard window does not.
                 self.res.std_message_visible = false;
             }
-            SetTextAutoScroll(_) => {} // Native printer below never enables auto-scroll.
+            SetTextAutoScroll(enabled) => self.game.native_set_text_auto_scroll(enabled),
             CalculatePartyCount => {}  // Queries read the real party vector, not a cached count.
             PartyMallocDecompressBg => self.res.queue(
                 Destination::Tiles,
@@ -1132,6 +1202,8 @@ impl Services for Adapter<'_> {
             RenderPartyBox(slot) => {
                 use firered_data::party_menu::SlotTilemap;
                 let map = match self.game.party.get(usize::from(slot)) {
+                    Some(_) if self.res.context.party.menu_type == 4 && slot == 0 => SlotTilemap::MainNoHp,
+                    Some(_) if self.res.context.party.menu_type == 4 => SlotTilemap::WideNoHp,
                     Some(mon) if slot == 0 && mon.is_egg => SlotTilemap::MainNoHp,
                     Some(_) if slot == 0 => SlotTilemap::Main,
                     Some(mon) if mon.is_egg => SlotTilemap::WideNoHp,
@@ -1140,12 +1212,18 @@ impl Services for Adapter<'_> {
                 };
                 self.res.queue(Destination::Map, map.tiles(), false);
             }
+            CreateCancelConfirmSprites if self.res.context.party.menu_type == 4 => self.res.queue(
+                Destination::Objects, firered_data::party_menu::small_pokeball(), false),
             CreateCancelConfirmSprites => self.res.queue(
                 Destination::Objects,
                 firered_data::party_menu::pokeball(),
                 false,
             ),
-            CreateCancelConfirmWindows(_) => self.res.queue(
+            CreateCancelConfirmWindows(true) => {
+                self.res.queue(Destination::Map,firered_data::party_menu::confirm_button_tiles(),false);
+                self.res.queue(Destination::Map,firered_data::party_menu::cancel_button_tiles(),false);
+            }
+            CreateCancelConfirmWindows(false) => self.res.queue(
                 Destination::Map,
                 firered_data::party_menu::cancel_button_tiles(),
                 false,
@@ -1426,7 +1504,7 @@ impl Services for Adapter<'_> {
             }
             RunReadyTask(_) | RunTasks => {} // Source core calls the typed ready-task service separately.
             AnimateSprites => {
-                self.printer_step();
+                if !std::mem::take(&mut self.res.printer_advanced_in_task) { self.printer_step(); }
                 self.res.frame = self.res.frame.wrapping_add(1);
                 if let Some(s) = &mut self.res.sprites {
                     s.animate();
@@ -1451,6 +1529,9 @@ impl Services for Adapter<'_> {
             }
             LoadOam => {
                 if let Some(s) = self.res.queued_sprites.take() {
+                    if self.res.screen==Screen::BerryPouch {
+                        if let Some(pouch)=&mut self.game.pouch {pouch.sprites=s.clone();}
+                    }
                     self.res.visible_sprites = Some(s);
                 }
                 self.res.sprite_loads += 1;
@@ -1551,3 +1632,71 @@ impl Services for Adapter<'_> {
 #[cfg(test)]
 #[path = "../../../../assets/recreation-mailbox/tests/party_bag_pocket_switch_original.rs"]
 mod pocket_switch_original_tests;
+
+impl Resources {
+    pub(super) fn field_rows(&self)->&[BagRow]{&self.rows}
+    pub(super) fn field_projection(&mut self){self.schedule_bag_copy();}
+    pub(super) fn field_moving(&mut self){self.scroll_arrows=true;self.switch_arrows=false;self.schedule_bag_copy();}
+    pub(super) fn draw_field_overlay(&self,game:&FireRedGame,fb:&mut FrameBuffer,ui:&render::field_context::View){
+        if let Some(p)=&self.published_bag{let view=p.view(game.player_female,self.frame,self.visible_fade,self.visible_win0_v);
+            render::field_context::draw(fb,ui,&view,game.frame_type,view.fade_bg);}
+    }
+}
+impl Adapter<'_>{
+    pub(super) fn field_recount(&mut self){
+        self.res.field_message_list=Some(self.res.projection());
+        self.rebuild();
+    }
+    pub(super) fn field_clamp_after_use(&mut self){
+        let p=self.res.bag_pocket as usize;let total=self.res.rows.len()as u16+1;
+        crate::party_bag_parent::sanitize_selection(&mut self.res.bag_row[p],&mut self.res.bag_scroll[p],total,total.min(6));
+        self.project();
+    }
+    pub(super) fn field_native_message(&mut self,text:Vec<u8>){ self.print(text);self.res.schedule_bag_copy(); }
+    pub(super) fn field_callback_message(&mut self, text: Vec<u8>, font: u8) {
+        self.game.native_enable_text_speedup();
+        match MailMessage::npc_menu(text,font,self.game.text_speed) {
+            Ok(printer)=>self.res.printer=Some(printer),
+            Err(e)=>self.res.fault(format!("native field Bag callback message: {e:?}")),
+        }
+        if let Some(printer)=&mut self.res.printer {
+            printer.inherited_flags(self.game.native_text_flags(),self.game.quest_log_state()==2);
+        }
+        self.res.schedule_bag_copy();
+    }
+    pub(super) fn field_callback_printer(&mut self, printing: bool) -> bool {
+        // Task_ContinueTaskAfterMessagePrints runs the printer before its
+        // continuation. Fanfare callbacks do not run it at all.
+        self.res.printer_advanced_in_task = true;
+        if printing { self.printer_step(); }
+        self.res.printer.as_ref().is_some_and(|p| p.active())
+    }
+    pub(super) fn field_callback_return(&mut self) {
+        self.res.printer = None;
+        self.field_refresh();
+    }
+    pub(super) fn field_refresh(&mut self){
+        self.res.field_message_list=None;
+        self.rebuild();let p=self.res.bag_pocket as usize;let total=self.res.rows.len()as u16+1;let max=total.min(6);
+        crate::party_bag_parent::sanitize_selection(&mut self.res.bag_row[p],&mut self.res.bag_scroll[p],total,max);
+        self.res.bag_cursor_selected=false;self.res.scroll_arrows=true;self.res.switch_arrows=true;
+        let index=self.res.bag_row[p]+self.res.bag_scroll[p];let id=self.res.rows.get(index as usize).map_or(375,|r|r.item_id);
+        if let Some(s)=&mut self.res.sprites{s.item_initialized(id);s.scroll_arrows_created();}
+        self.project();self.res.schedule_bag_copy();
+    }
+    pub(super) fn field_move_item(&mut self,from:u16,to:u16){
+        let pocket=["ITEMS","KEY_ITEMS","POKE_BALLS"][self.res.bag_pocket.min(2)as usize];
+        let positions:Vec<_>=self.game.bag.slots.iter().enumerate().filter(|(_, (name,q))|*q>0&&self.game.items.get(name).and_then(|i|i.pocket.as_deref())==Some(pocket)).map(|(i,_)|i).collect();
+        let mut values:Vec<_>=positions.iter().map(|i|self.game.bag.slots[*i].clone()).collect();
+        if usize::from(from)>=values.len(){return;}let row=values.remove(from as usize);let index=usize::from(to).saturating_sub(usize::from(from<to)).min(values.len());values.insert(index,row);
+        for (index,value) in positions.into_iter().zip(values){self.game.bag.slots[index]=value;}
+        self.rebuild();
+    }
+}
+
+impl Adapter<'_>{
+    pub(super) fn field_message(&mut self,text:&str){
+        let raw=text.chars().map(|c|if c=='\n'{254}else{firered_data::LatinFont::code_char(c).unwrap_or(0xac)as u8}).chain([255]).collect();
+        self.print(raw);
+    }
+}

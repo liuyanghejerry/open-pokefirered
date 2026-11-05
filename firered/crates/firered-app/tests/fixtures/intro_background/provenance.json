@@ -1,0 +1,25 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Run unchanged non-link intro tasks and ScanlineEffect VBlank against service stubs.\n\nThe harness supplies Task/GPU/VRAM storage and publishes DMA rows. It does not\nreimplement the slide rules. Ten terrain profiles cover every task callback.\n",
+  "functions": {
+    "slide": {
+      "HandleIntroSlide": "cf00a05fbaaaee8967eeb1761135883ad7a515203842d47f098c512623d7a922",
+      "BattleIntroSlideEnd": "9a23dee54a67f338867307dc6d9dd1273cdd3396b868e740a292e38fe5111ac5",
+      "BattleIntroSlide1": "1d5f6dc2b979c02816ae4bc662d0cd602bc61402a796e5aa3d7ae16cbc8067ed",
+      "BattleIntroSlide2": "1999047aabd3c9119adf5aa733113d17e2b1ac475536c924ed1ee90c94dfb479",
+      "BattleIntroSlide3": "d075d5c4ef074c7b9fcb3aef2f20d7b76a0c3c4e80535e43d947b51d64fdbd0b"
+    },
+    "scanline": {
+      "ScanlineEffect_InitHBlankDmaTransfer": "d3c95d5d5141a26821c0a660eb916abdb447f52c27f943f7e393e954c6312ea8",
+      "CopyValue16Bit": "f39e5f038ad3458fedf6b543db72ad780f1907627324e8bd83324d5ea6f20e55"
+    }
+  },
+  "trig_sha256": "443a36280a945208331be358109f1a0e59c525098f03d7809232b914ff351624",
+  "files": {
+    "expected.csv": "314fb52cab852b9105b3c7ed864db392fd6942d4fec74f998db330c3a7232a85",
+    "runner.c": "bcb1dcf70174a169f1798c93a1d6d17fa72c09b97e3798281c93e8a6cf87745f",
+    "scanline.inc": "d75d2fefe38e7b18d3196d59fc365a9786e7601b57dd9c46906cec15093a3c32",
+    "slide.inc": "e452e5408f50530bcd791a62d2e5dbefea718ca2dc07ffa5e1f356ac79d86efc",
+    "trig.inc": "443a36280a945208331be358109f1a0e59c525098f03d7809232b914ff351624"
+  }
+}

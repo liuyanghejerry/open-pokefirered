@@ -1,0 +1,17 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "BufferBattlePartyOrderBySide": "18e21dcc7d62ea165e3cc2cd425981819a517e62e5c05218526faa29e83919ff",
+    "GetPartyIdFromBattleSlot": "1338d296b21c259d4b46cb61e11d3d1605d612b11b174fba8cebfb14a865e789",
+    "SetPartyIdAtBattleSlot": "004fa192d074d14fb74a1d0438df05230b4526527b55c5329bbe1d503efb2b39",
+    "SwitchPartyMonSlots": "8c473bda7e23dde1bfad6b419587dae6d97f6f28a42459d91a0510ee800663fd",
+    "GetPartyIdFromBattlePartyId": "76eb7529f7c6cdb9d4df044cbd0e71d3b0499df99fe9f9a5b5594708e59a9e80",
+    "UpdatePartyOwnerOnSwitch_NonMulti": "94632715d1f6a32092adfb033007529205c21dac12672cb8ff49d3fbd2f7a8e1"
+  },
+  "scope": "Check non-MULTI party ordering against the original C functions.\n\nThirty starting pairs and every permutation/physical-ID swap on all four\nbattlers are covered. Only permutation digests and reusable source are kept.\n",
+  "files": {
+    "expected.csv": "d1aec8466177b7d7fa11f716a850fe40e09e978d8755773a878e2556d8413bd5",
+    "native.inc": "22d279163fa4fc5c98cd663c60eb894048d44bbc5082efcca0c76b7de0406246",
+    "runner.c": "4ca1798bdc53b4729310fb79c49d3a5902e7806ffd5aa8212e7916b75a22e397"
+  }
+}

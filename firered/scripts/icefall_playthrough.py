@@ -21,23 +21,23 @@ from playthrough_frlg import (
 )
 
 
-def surf_walk(g, x, y):
+def surf_walk(g, x, y, *, elev_aware=False):
     """Enter water through the party-menu SURF scene before crossing it."""
     grid = g.grid()
     st = g.st()
-    path = g.bfs(grid, (st["x"], st["y"]), (x, y), water=True,
+    path = g.bfs(grid, (st["x"], st["y"]), (x, y), water=True, elev_aware=elev_aware,
                  blocked={(n["x"], n["y"]) for n in g.d.npcs()})
     previous = (st["x"], st["y"])
     for tile in path:
         if grid["grid"][tile[1]][tile[0]] == "~":
-            walk(g, *previous, tries=1600, item=road_item(g))
+            walk(g, *previous, tries=1600, item=road_item(g), elev_aware=elev_aware)
             delta = (tile[0] - previous[0], tile[1] - previous[1])
             facing = {(0, -1): "up", (0, 1): "down",
                       (-1, 0): "left", (1, 0): "right"}[delta]
             surf_water(g, facing=facing)
             break
         previous = tile
-    walk(g, x, y, water=True, tries=1600, item=road_item(g))
+    walk(g, x, y, water=True, tries=1600, item=road_item(g), elev_aware=elev_aware)
 
 
 def icefall_leg(g, checkpoint):

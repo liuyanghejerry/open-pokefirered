@@ -188,7 +188,7 @@ fn called_common_dispatch_is_shared_with_other_original_caller_families() {
         b.player.moves=Mon::new(d,"SMEARGLE",50,&[caller]).moves;b.party[0].moves=b.player.moves.clone();b.enemy.ability=Some("PRESSURE".into());
         if caller=="ASSIST"{b.party.push(Mon::new(d,"SMEARGLE",50,&["WISH"]));}
         if caller=="METRONOME"{b.rng=EncounterRng::from_native_state(439);} // unchanged Random: high16=51984, (&511)+1=273 WISH
-        if caller=="MIRROR_MOVE"{b.enemy_last_move=Some("LEECH_SEED".into());}
+        if caller=="MIRROR_MOVE"{b.single_history.mirror.last[0]=Some("LEECH_SEED".into());}
         if caller=="NATURE_POWER"{b.terrain=firered_data::battle::TERRAIN_GRASS;}
         let before=b.player.moves[0].1;let _=act_named(&mut b,true,live,caller);
         if matches!(caller,"METRONOME"|"ASSIST"){assert_eq!(b.player_wish,2);assert_eq!(b.player.moves[0].1,before-1);}

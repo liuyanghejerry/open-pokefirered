@@ -27,10 +27,12 @@ fn native_mail_save_retains_raw_bank_and_independent_references_in_every_mon_con
     state.pc_boxes[0].mons = vec![mon.clone()];
     state.pc_boxes[0].slot_positions = vec![29];
     state.daycare = Some(DaycareSlot {
+        mail: None,
         mon: mon.clone(),
         steps: 9,
     });
     state.daycare2 = Some(DaycareSlot {
+        mail: None,
         mon: mon.clone(),
         steps: 13,
     });

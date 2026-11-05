@@ -1,0 +1,29 @@
+{
+  "source": "pret/pokefirered",
+  "sha256": {
+    "graphics/region_map/region_map.png": "7c402c5461d5547191cbfefb279727964e19c6dd60d33f5b0bb052ea20545184",
+    "graphics/region_map/background.png": "bd4dc43b7b5e6eea379c3f1a57b474d17917aabb0bdac0504cfa514859bdcee7",
+    "graphics/region_map/cursor.png": "4d4aa56523308e7a3d1e2ba06d4a12b35ba4531ef93a60742e5a08954ce2fd6e",
+    "graphics/region_map/player_icon_red.png": "21436cfd27537f034fc57679beaf6d3f980a1df6ef26a7a2c1ff1adda3723b49",
+    "graphics/region_map/player_icon_leaf.png": "899853ac6d71cdea75b4994f266c46a3d509f51a40c9cfaf1f888a81f6918258",
+    "graphics/region_map/fly_icon.png": "d10d4fe0e0d5c1e86ee48b752ca7156e9db9b209c733796e228f77aecf7fc497",
+    "graphics/region_map/dungeon_icon.png": "503b1eebaccccc16d31bfa22d0ef3277c52771892e3fe371f3a031eac82bd9db",
+    "graphics/region_map/region_map.pal": "35fc49a8f807f4d934381dfecd4440b1e5de24f7bab86bcb15859cc6adfcc83e",
+    "graphics/region_map/top_bar.pal": "9d5d7f1a65dbd8c8225d0e310bc86b944fb0a81cd524371eed856ec54a165765",
+    "graphics/region_map/cursor.pal": "c585769024aacb04f1f5e76039d452565336bb55cf127871cf4a1328e815293e",
+    "graphics/region_map/player_icon_red.pal": "60fb0fb7ec2f2a94fb4eb0a132b41b54178b3616a363a6d2994bec03098be3f1",
+    "graphics/region_map/player_icon_leaf.pal": "60fb0fb7ec2f2a94fb4eb0a132b41b54178b3616a363a6d2994bec03098be3f1",
+    "graphics/region_map/misc_icon.pal": "4b4545b67e039d9d43c75373a2546dcdc50d47e42f3d52d548e441cbcff47701",
+    "graphics/region_map/kanto.bin": "c9f38c5d52099958c18efe737a45ba04ce8101b0eb349e9d2243bf8324d82b49",
+    "src/data/region_map/region_map_layout_kanto.h": "62b8f2e60891a97cb44bb16f52c2a1fb45be5f2caff5f0db86dd36dbe3b5c194",
+    "graphics/region_map/sevii_123.bin": "72c0b2615eaf061f5490779a3caf0470dbb88b08dd010c4887b8ed6d61eac124",
+    "src/data/region_map/region_map_layout_sevii_123.h": "fecd5ea843efb1a83d31fdd63bef09bcb5934f3f23526b6cd3b389110d0523a7",
+    "graphics/region_map/sevii_45.bin": "cd68b8a70e21ac1f53344160234d1eabb7221040c62102c3a648faa550eb40db",
+    "src/data/region_map/region_map_layout_sevii_45.h": "1ba1927f2ce698f62afa8101b5c6f2f30d228ee1a5d7005d627b6278094ca524",
+    "graphics/region_map/sevii_67.bin": "2d0f7a665f88f15d28c213f7e490c232c3eeea8ffc12156aafce32499caa2400",
+    "src/data/region_map/region_map_layout_sevii_67.h": "e49a96d1704876948558f27e050fd80838520f6496e631c634bee1e9b9657819",
+    "graphics/region_map/background.bin": "67f4de4dfe5930312482c4a54ef4809ffed8e360078ae86792d9e4bb30579591",
+    "src/region_map.c": "b761f02803a1c5aada4465b9a93bf2b02c5ef1118432e677a30a5a4a4b78e0cb",
+    "src/data/region_map/region_map_sections.json": "82e456cbe86a57ebc4bd0d88d6e000e83e28340895ac038079c38d415bc6de5f"
+  }
+}

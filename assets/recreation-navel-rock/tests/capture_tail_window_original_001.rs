@@ -73,8 +73,11 @@ fn no_nickname_give_and_end_retain_the_actual_published_window() {
     let previous = pixels(&mut b);
     let snapshot = b.caught.clone().unwrap();
     tap(&mut b, GbButton::B);
+    assert!(!b.caught_delivery_pending()); // case4 has only branched.
+    callback(&mut b, &InputState::new()); // givecaughtmon.
     assert!(b.caught_delivery_pending());
-    assert!(b.is_over());
+    assert_eq!(b.outcome, None);
+    assert!(!b.is_over());
     assert_eq!(b.native_text_debug().unwrap()["string_id"], 269);
     assert_eq!(
         pixels(&mut b),
@@ -90,6 +93,8 @@ fn no_nickname_give_and_end_retain_the_actual_published_window() {
         callback(&mut b, &InputState::new());
         assert_eq!(pixels(&mut b), previous);
     }
+    assert_eq!(b.outcome, Some(BattleOutcome::Caught));
+    assert!(b.is_over());
 }
 #[test]
 fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_controller_done() {
@@ -102,7 +107,11 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
             callback(&mut b, &InputState::new());
             let mut no = InputState::new();
             no.press(GbButton::B);
-            callback(&mut b, &no); // host delivery runs before the next release CB
+            callback(&mut b, &no); // case1 records NO.
+            assert!(!b.caught_delivery_pending());
+            callback(&mut b, &InputState::new()); // case4 branches.
+            assert!(!b.caught_delivery_pending());
+            callback(&mut b, &InputState::new()); // givecaughtmon.
             assert_eq!(pixels(&mut b), prior, "host handoff must retain269");
             assert!(b.caught_delivery_pending());
             assert!(!b.is_over());
@@ -176,7 +185,7 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
                 if increments < 64 {
                     assert!(!b.is_over(), "freshAB cannot shortcut original waitmessage");
                 }
-                if b.is_over() {
+                if increments == 64 {
                     break;
                 }
             }
@@ -191,8 +200,13 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
             );
             assert_eq!(b.native_text_debug().unwrap()["string_id"], id);
             let last = pixels(&mut b);
-            callback(&mut b, &InputState::new());
-            assert_eq!(pixels(&mut b), last, "End retains last published PC window");
+            for _ in 0..6 { // goto, setbyte, two AFs, finishturn, finish-battle.
+                assert!(!b.is_over());
+                callback(&mut b, &InputState::new());
+                assert_eq!(pixels(&mut b), last, "ending retains last published PC window");
+            }
+            assert!(b.is_over());
+            assert_eq!(b.outcome, Some(BattleOutcome::Caught));
         }
     }
 }

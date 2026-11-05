@@ -522,8 +522,10 @@ def main():
             test=studio_item_runtime_fixture.TEST
             battle=root/'crates/firered-app/src/battle.rs'
             battle.write_text(battle.read_text()+studio_item_runtime_fixture.BATTLE_TEST)
-            double=root/'crates/firered-app/src/double_battle.rs'
-            double.write_text(double.read_text().replace('mod tests545 {','mod tests545 {'+studio_item_runtime_fixture.DOUBLE_TEST,1).replace('mod tests354 {','mod tests354 {'+studio_item_runtime_fixture.DOUBLE_ACCURACY_TEST,1))
+            double_tests=root/'crates/firered-app/src/double_battle/tests'
+            for filename,fixture in [('bag.rs',studio_item_runtime_fixture.DOUBLE_TEST),('copy_moves.rs',studio_item_runtime_fixture.DOUBLE_ACCURACY_TEST)]:
+                path=double_tests/filename
+                path.write_text(path.read_text()+'\n'+fixture)
         if args.update_npc and not args.custom_ow:
             test=test.replace('let trace=crate::debug_proto::run_script', 'let updated=game.npcs.iter().find(|n|n.script=="Custom_Studio_Runtime_Script").unwrap();\n        assert_eq!(updated.sprite_name,"balding_man");\n        assert!(matches!(updated.facing,Direction::Up));\n        let trace=crate::debug_proto::run_script',1)
         if custom_name:

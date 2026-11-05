@@ -295,7 +295,7 @@ fn party_cures_pay_even_when_no_status_exists_and_only_bell_obeys_soundproof() {
         let mut bench=Mon::new(&d,"LOUDRED",50,&["SPLASH"]);bench.ability=Some("SOUNDPROOF".into());
         if sick {set_status(&mut b,p,StatusCondition::Poison);bench.status=Some(StatusCondition::Burn);}
         if blocked {mon_mut(&mut b,p).ability=Some("SOUNDPROOF".into());}
-        if p {b.party.push(bench);}else {b.enemy_queue.push(bench);b.is_trainer=true;}
+        if p {b.party.push(bench);}else {b.admit_test_enemy(bench);b.is_trainer=true;}
         b.party[0]=b.player.clone();let before=rng(&b);let t=run(&mut b,&d,&c,p,name,live);
         assert_eq!(status(&b,p),if sick&&blocked&&name=="HEAL_BELL" {StatusCondition::Poison}else {StatusCondition::None});
         let bench=if p {&b.party[1]}else {&b.enemy_queue[0]};
@@ -449,9 +449,28 @@ fn weather_heal_native_field_query_preserves_short_circuits_and_last_used_abilit
         let mut b=board(&d,false,"SYNTHESIS");b.weather=weather;
         b.player.ability=Some(ability.into());b.enemy.ability=Some("SOUNDPROOF".into());
         if full {b.enemy.hp=601;}
-        b.party[0]=b.player.clone();run(&mut b,&d,&c,false,"SYNTHESIS",live);
-        assert_eq!(b.native_last_used_ability,expected,"{live}/{weather}/{full}/{ability}: original AbilityBattleEffects prologue and case19");
+        b.party[0]=b.player.clone();
+        // Observe recoverbasedonsunlight before MoveEnd's later ability calls.
+        // In particular case5 then reads the attacker's SOUNDPROOF, even if
+        // there is no pending Synchronize effect. That is a different command.
+        b.live_strike_execution=live;
+        let selected=b.selected_single_action(false,"SYNTHESIS");
+        let mut context=native_action::ActionContext::selected_input(&b,false,"SYNTHESIS".into(),selected);
+        context.begin_selected_execution(&mut b,&d,selected);
+        b.native_single_move_begin(d.move_("SYNTHESIS").unwrap().type_id);
+        b.native_single_move_context(&context);
+        let mut steps=Vec::new();
+        dispatch_effect(&mut b,&d,&c,&mut steps,false,"SYNTHESIS".into(),false,None,&mut context);
+        assert_eq!(b.native_last_used_ability,expected,"{live}/{weather}/{full}/{ability}: original AbilityBattleEffects prologue and case19, before MoveEnd");
         assert_pp(&b,false,0,9);
+        // The actual action's exit must retain the *later* command's value.
+        let mut complete=board(&d,false,"SYNTHESIS");complete.weather=weather;
+        complete.player.ability=Some(ability.into());complete.enemy.ability=Some("SOUNDPROOF".into());
+        if full {complete.enemy.hp=601;}
+        complete.party[0]=complete.player.clone();
+        run(&mut complete,&d,&c,false,"SYNTHESIS",live);
+        assert_eq!(complete.native_last_used_ability,43,"MoveEnd case5 queries the actual attacker");
+        assert_pp(&complete,false,0,9);
     }}
 }
 

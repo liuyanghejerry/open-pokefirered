@@ -1,0 +1,10 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Verbatim SetMoveEffect major-status branch and Tri Attack arm; unrelated secondary arms omitted. Original LCG. Services observe data, script choice and multi-turn cancellation, not animation or full scheduling.",
+  "files": {
+    "oracle.c": "5a3624e0a650f0fb933ded22e67ed2963ead21ff7ddfaf752c7a3e4886f843c0",
+    "command.inc": "d3a55e85ad95ed531aedfbaa4bc287391d075e3054140d0dfb460ce6058ba028",
+    "constants.h": "ae202835126ac26417652de388a91ed297aad7e89758e30f364be24c337625d8",
+    "trace.csv": "063863f839323f5568aa946cb06459729dc9f5e3bb032abb1fc8d62f6949b618"
+  }
+}

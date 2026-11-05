@@ -48,6 +48,7 @@ struct Ranges {
 /// The decomp's flag table (names and the ranges the engine treats specially).
 pub struct Flags {
     by_name: std::collections::HashMap<&'static str, u16>,
+    by_num: std::collections::HashMap<u16, &'static str>,
     temp: (u16, u16),
     temp_cleared: Vec<&'static str>,
     new_game_set: Vec<&'static str>,
@@ -60,8 +61,18 @@ impl Flags {
         TABLE.get_or_init(|| {
             let raw: Raw = serde_json::from_str(FLAGS_JSON).expect("flag table parses");
             let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+            let by_name: std::collections::HashMap<_, _> =
+                raw.flags.into_iter().map(|(k, v)| (leak(k), v)).collect();
+            // Keep the same first alias that the former per-flag scan chose,
+            // but resolve it once. Debug observations also use the save view
+            // every frame, so scanning the whole name table per bit is costly.
+            let mut by_num = std::collections::HashMap::new();
+            for (&name, &num) in &by_name {
+                by_num.entry(num).or_insert(name);
+            }
             Flags {
-                by_name: raw.flags.into_iter().map(|(k, v)| (leak(k), v)).collect(),
+                by_name,
+                by_num,
                 temp: raw.ranges.temp.map(|r| (r[0], r[1])).unwrap_or((0, 0x1F)),
                 temp_cleared: raw.temp_cleared.into_iter().map(leak).collect(),
                 new_game_set: raw.new_game_set.into_iter().map(leak).collect(),
@@ -207,13 +218,7 @@ impl FlagSet {
         let mut out: Vec<String> = self
             .bits
             .iter()
-            .filter_map(|n| {
-                table
-                    .by_name
-                    .iter()
-                    .find(|(_, v)| **v == *n)
-                    .map(|(k, _)| k.to_string())
-            })
+            .filter_map(|n| table.by_num.get(n).map(|name| name.to_string()))
             .collect();
         out.sort();
         out
@@ -240,6 +245,28 @@ impl FlagSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_names_round_trip_all_named_bits_and_skip_unknown_numbers() {
+        let raw: Raw = serde_json::from_str(FLAGS_JSON).unwrap();
+        let mut flags = FlagSet::new();
+        for name in raw.flags.keys() {
+            assert!(flags.set(name));
+        }
+        let named = flags.clone();
+        let unknown = (0..=u16::MAX)
+            .find(|num| !raw.flags.values().any(|value| value == num))
+            .unwrap();
+        flags.set_num(unknown);
+        let names = flags.saved_names();
+        assert_eq!(
+            names.len(),
+            named.len(),
+            "one saved name per bit, including aliases"
+        );
+        assert!(names.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(FlagSet::from_names(&names), named);
+    }
 
     #[test]
     fn native_snapshot_keeps_temp_and_unnamed_bits_but_preserves_special_ewram() {

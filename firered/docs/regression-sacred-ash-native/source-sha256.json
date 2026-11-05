@@ -1,0 +1,23 @@
+{
+  "scope": "Declared batch files, not a complete build dependency closure",
+  "sha256": {
+    "firered/crates/firered-app/src/party_medicine.rs": "a900791338eeb0b7d9a899e74eb3585afbd7be29800bba1d2674d412b4a3f987",
+    "firered/crates/firered-app/src/party_sacred_ash.rs": "0304257e2f1ecc630d5ab0e17b58278e6ae073ec18d6ebd8b6b70bd39637f147",
+    "firered/crates/firered-app/src/party_sacred_ash_tests.rs": "f2de912b884d53d03ad5abd7bd488ef588fbb214f1144b05f328454b2a151889",
+    "firered/crates/firered-app/src/party_bag_field.rs": "7ff99dd27e2f7c3be69e623474b801e14fb3ea29ff9a6a307b08e011d0c420d4",
+    "firered/crates/firered-app/src/party_candy_tests.rs": "df26f2f04e3015f7fa5f05808f0471e004d86a512a6d1b86b0c75cdbb41aad32",
+    "firered/crates/firered-app/src/bag_use.rs": "e4eeb80f2fc2ed234f7610249134ca436390b104f8d41fc4251838056a61bf8b",
+    "firered/crates/firered-app/src/game/tests.rs": "d53e025f48299372fe24197a5d3d99c7e7472342fc057464707ad9c25d551ed5",
+    "firered/crates/firered-app/src/game/tests/sacred_ash_original.rs": "7cbff5763b94cd78108d3c53b1735c73df918e0b7f6d3eb67d7c7f35184efd8e",
+    "firered/tools/compare/reproduce_sacred_ash_original.py": "a0a83c7575d65c826a5e9bd72f1cb107e7c8480750d8fc4cde329af652813d15",
+    "firered/docs/LEDGER.md": "f6e21940f456fb0460da106832f38f7c1dd61b17ea04ebaad47b323dc93c26b5",
+    "firered/docs/GAME_MODULES.md": "d75b68f12422c74a055940ef06bd40117e35d45ecafc786179c14149d3863bb6",
+    "firered/docs/regression-sacred-ash-native/README.md": "55992a175432b77ac7affeb9dfc2f4fc18582fbf428650ce32ded95cacc4bf54",
+    "firered/assets/sacred_ash_native/NoEffect.bin": "23aa1bbaa66c7ad1253f0cdae53be699b5bdc90b69a6ce1add26d872706a456d",
+    "firered/assets/sacred_ash_native/Restored.bin": "40ed4627c16285c40edd8b1eb80efb56ed0a6a753444075c12c77a15819a5ebe",
+    "firered/assets/sacred_ash_native/cases.json": "4780625564f0713f777a1beb66718ad4375032747e04a2ae1d597f20ca2fe57d",
+    "firered/assets/sacred_ash_native/host-oracle.c": "01fa3f8868be29b223de2f96052a8ad386b9bbec485601822de0f18bc328a4f3",
+    "firered/assets/sacred_ash_native/manifest.json": "3a69432b20d7f93ee339c3597f297a415e8fc58c7f0bbd6abbd326024dce064b",
+    "firered/assets/sacred_ash_native/original-functions.c": "9df4abe524246912f711a4130eac923bf98419cc52992a1897d480a62621bc4b"
+  }
+}

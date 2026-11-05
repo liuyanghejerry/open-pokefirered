@@ -345,6 +345,9 @@ pub struct SfxBus {
     map_music: firered_data::map_music::MapMusic,
     bgm_tracks_active: bool,
     fanfare_task_counter: Option<u16>,
+    /// PlayFanfareByFanfareNum without CreateFanfareTask: only WaitFanfare
+    /// advances this counter (Party Rare Candy), including while text prints.
+    polled_fanfare_counter: Option<u16>,
     bgm_fade: BgmFade,
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
@@ -465,6 +468,11 @@ impl SfxBus {
             }
             self.current_bgm=Some(self.map_music.current);
         }
+        self.finish_interrupted_callback_frame();
+    }
+    /// A CPU callback spanning VBlank has not reached MapMusicMain or the
+    /// remaining RunTasks yet. Only the interrupt's SoundMain fade advances.
+    pub(crate) fn finish_interrupted_callback_frame(&mut self) {
         if self.bgm_fade.tick() {
             self.bgm_tracks_active = false;
             self.players[0].current = None;
@@ -717,6 +725,28 @@ impl SfxBus {
     /// `PlayFanfareByFanfareNum(num)`: the `FANFARE_*` table's own song.
     pub fn fanfare_num(&mut self, num: u8) -> Option<SfxEvent> {
         sfx::fanfare(num).map(|f| self.fanfare(f.song_id))
+    }
+
+    pub(crate) fn play_polled_fanfare(&mut self, num: u8) {
+        if let Some(f) = sfx::fanfare(num) {
+            self.pause_bgm();
+            self.fanfare(f.song_id);
+            self.fanfare_task_counter = None;
+            self.polled_fanfare_counter = Some(f.frames);
+        }
+    }
+    /// PlayFanfareByFanfareNum's Quest Log playback branch sets only its
+    /// polled counter. It does not stop BGM or start the fanfare song.
+    pub(crate) fn play_polled_fanfare_context(&mut self, num: u8, playback: bool) {
+        if playback { self.polled_fanfare_counter = Some(255); }
+        else { self.play_polled_fanfare(num); }
+    }
+    /// WaitFanfare(FALSE), not IsFanfareTaskInactive. Zero is observed on
+    /// the call AFTER the final decrement; a held key cannot advance a page.
+    pub(crate) fn wait_polled_fanfare(&mut self) -> bool {
+        if let Some(n) = self.polled_fanfare_counter.as_mut().filter(|n| **n != 0) {
+            *n -= 1; false
+        } else { self.resume_bgm(); true }
     }
 
     /// `m4aMPlayStop(&gMPlayInfo_BGM)` — what `EXT_CTRL_CODE_PAUSE_MUSIC`
@@ -1276,6 +1306,29 @@ mod tests {
         zero.bgm(sfx::MUS_EVOLUTION); zero.fade_out_map_music(0);
         for _ in 0..256 { zero.frame_tick(); }
         assert!(!zero.map_music_stopped(), "native fadeOI=0 does not fade an active song");
+    }
+
+    #[test]
+    fn interrupted_callback_keeps_tasks_and_map_music_waiting_while_sound_main_fades() {
+        let mut bus = SfxBus::new();
+        bus.bgm(sfx::MUS_EVOLUTION);
+        bus.fade_out_map_music(1);
+        bus.cry_task_counter = Some(2);
+        bus.fanfare_task_counter = Some(10);
+        let map_state = bus.map_music.state;
+        for _ in 0..16 {
+            bus.begin_suspended_frame();
+            bus.finish_interrupted_callback_frame();
+            assert_eq!(bus.map_music.state, map_state);
+            assert_eq!(bus.cry_task_counter, Some(2));
+            assert_eq!(bus.fanfare_task_counter, Some(10));
+            assert!(!bus.map_music_stopped());
+        }
+        assert_eq!(bus.frame(), 16);
+        assert!(!bus.bgm_tracks_active, "SoundMain completes the hardware fade");
+        bus.finish_frame();
+        assert!(bus.map_music_stopped(), "MapMusicMain polls only after CB2 returns");
+        assert_eq!(bus.fanfare_task_counter, Some(9));
     }
 
     #[test]

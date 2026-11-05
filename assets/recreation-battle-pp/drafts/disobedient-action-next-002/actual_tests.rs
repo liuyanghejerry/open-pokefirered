@@ -196,7 +196,11 @@ fn disobedient_live_ignored_orders_precedes_jump0_and_choice_move_end() {
         }
         if let Some(Step::FinishChosenAction(ctx)) = b.script.get(b.script_pos) {
             assert!(saw_resume); assert_eq!(ctx.native_chosen.as_deref(), Some("INGRAIN"));
-            assert!(b.player_ingrain); assert!(b.player_choiced.is_none()); saw_finish = true;
+            assert!(b.player_ingrain);
+            // First entry precedes Choice. The same step remains pending
+            // while its later MoveEnd controllers return.
+            if !saw_finish { assert!(b.player_choiced.is_none()); }
+            saw_finish = true;
         }
         if matches!(b.phase, BattlePhase::Menu) { break; }
         b.update(d, &c, &InputState::new());

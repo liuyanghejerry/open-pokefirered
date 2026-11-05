@@ -290,6 +290,10 @@ impl FireRedGame {
             object_epoch:self.object_pool_epoch,object_generation:self.object_slot_generation[slot]});
         false
     }
+    #[cfg(test)]
+    pub(super) fn native_held_action_id(&self,slot:usize)->Option<u8> {
+        self.native_held_actions[slot].as_ref().map(|h|h.action.id)
+    }
     /// Called ONLY from the live ascending SpriteId pass for this object's slot.
     /// The execution record never reads or advances a movement script pointer.
     pub(super) fn native_tick_held_sprite(&mut self,slot:usize) {
@@ -300,6 +304,13 @@ impl FireRedGame {
             || self.object_held[slot].is_none() {return;}
         if self.object_held[slot]==Some(HeldMovement::Finished) {
             if held.action.terminal==Terminal::PauseSpriteAnim {self.set_object_sprite_anim_paused(owner,true);}
+        } else if held.action.id==0x67 {
+            // Original RevealTrainer Step0 has no sprite writes for ordinary
+            // trainers. None of FireRed's map templates uses disguise/buried.
+            let disguised=matches!(owner,ObjectSlotOwner::Npc(i) if matches!(self.npcs[i].movement_type.as_str(),
+                "MOVEMENT_TYPE_BURIED"|"MOVEMENT_TYPE_TREE_DISGUISE"|"MOVEMENT_TYPE_MOUNTAIN_DISGUISE"));
+            if disguised {self.note_script_gap("reveal_trainer: unmigrated disguise/buried callback");}
+            else {self.object_held[slot]=Some(HeldMovement::Finished);}
         } else if (4..=7).contains(&held.action.id) {
             // FaceDirectionFast does not select/restart an animation.
             let direction=match held.action.id {4=>Direction::Down,5=>Direction::Up,

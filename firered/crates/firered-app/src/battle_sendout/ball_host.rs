@@ -27,9 +27,11 @@ impl ball::Services for Host<'_> {
     fn ball_active(&self,b:u8)->bool {self.state.health[usize::from(b)].ball_active}
     fn set_ball_active(&mut self,b:u8,value:bool) {self.state.health[usize::from(b)].ball_active=value;}
     fn clear_temp_species(&mut self,b:u8,dont_clear_substitute:bool) {
-        // Opening has no transform/substitute; later switch controllers must
-        // bind their existing live battler-data owner before using this host.
-        assert!(!dont_clear_substitute);self.state.forms[usize::from(b)]=0;
+        // ClearTemporarySpeciesSpriteData; ordinary forced replacement clears
+        // the picture identity before loading the newly selected party row.
+        let i=usize::from(b);self.state.transform_species[i]=0;
+        if !dont_clear_substitute {self.state.behind_substitute[i]=false;}
+        self.state.forms[i]=0;
     }
     fn accept_buffer_party_index(&mut self,b:u8) {self.state.party_indexes[usize::from(b)]=self.state.buffer_party_indexes[usize::from(b)];}
     fn create_invisible_wait_sprite(&mut self)->u8 {
@@ -74,7 +76,7 @@ impl ball::Services for Host<'_> {
         let s=self.sprites.slot_mut(id);
         let program=if s.image_bank.is_some(){vec![AnimCmd::frame(i16::from(number),1),AnimCmd::End]}
             else if s.width==16&&s.height==16{match number{0=>vec![AnimCmd::frame(0,1),AnimCmd::End],1=>vec![AnimCmd::frame(4,5),AnimCmd::frame(8,5),AnimCmd::End],_=>unreachable!("sendout ball image")}}
-            else{assert_eq!(number,1);vec![AnimCmd::frame(1,20),AnimCmd::frame(2,6),AnimCmd::frame(3,6),AnimCmd::frame(4,24),AnimCmd::frame(0,1),AnimCmd::End]};
+            else{match number {0=>vec![AnimCmd::frame(0,1),AnimCmd::End],1=>vec![AnimCmd::frame(1,20),AnimCmd::frame(2,6),AnimCmd::frame(3,6),AnimCmd::frame(4,24),AnimCmd::frame(0,1),AnimCmd::End],_=>unreachable!("trainer image animation")}};
         s.start_image(program);
     }
     fn start_affine(&mut self,id:u8,which:ball::Affine) {

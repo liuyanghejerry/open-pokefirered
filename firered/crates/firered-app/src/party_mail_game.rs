@@ -273,6 +273,7 @@ impl PartyMailHost {
                 self.menu_removal_pending = true;
             }
             Effect::Message { text, keep_open } => {
+                game.native_enable_text_speedup(); // PartyMenuPrintText
                 if game.text_speed > 2 {
                     game.text_speed = 1;
                 }

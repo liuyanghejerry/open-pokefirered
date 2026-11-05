@@ -1,0 +1,86 @@
+{
+  "revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "source": "src/blend_palette.c",
+      "name": "BlendPalette",
+      "sha256": "a818efb3eb78ecf6c24a5a454d45399011440277e12f63e20efe139c8865d2f7"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "IsSoftwarePaletteFadeFinishing",
+      "sha256": "f4cb98627f74b8093a4d29ca9b01da5a37db79f796688d5b5892a80800a4cfaf"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "UpdateNormalPaletteFade",
+      "sha256": "4a473bec8115aca1e7d84b6b55708f979622501ccda8d51c7ade13b13e77261d"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "UpdatePaletteFade",
+      "sha256": "45a432718987ed648b8d71f47b25a536bd43167ba6f20b2692d66011f5773cc4"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "BeginNormalPaletteFade",
+      "sha256": "0004befe97150c3625c6c707094f2320148ed3d6858cf36eff6a699ed6d84746"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "TransferPlttBuffer",
+      "sha256": "dc23c1a68c629480ee7521d50ec03d539de0dfcc1983429532a733c3e0a13b03"
+    },
+    {
+      "source": "src/palette.c",
+      "name": "BlendPalettes",
+      "sha256": "84c28b14c4f12c20828c640e229b309280636355b0846036a596a1306fbd7efc"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "Task_HandleShopMenuBuy",
+      "sha256": "1d6742130ba18bb03262d1128237f614e3df169e633c5694626886d203c91b29"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "Task_HandleShopMenuSell",
+      "sha256": "7a8d2a0b5a1a779cbba51064c96e030db18f7d1179a6d1e44c5ba79c3fe81467"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "Task_GoToBuyOrSellMenu",
+      "sha256": "947d3e24275a2fe21d87a1151470418a22d3a27722ecc5d4ec54b920dd6eae5f"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "CB2_InitBuyMenu",
+      "sha256": "6deefc054bbac0c2e5ae6f00d1cbea8fc9250e8f76b47fad575bf6d61c63c5b9"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "CB2_BuyMenu",
+      "sha256": "9d429ac8088f1b45e9491f495e0f2c697a14083923b560dfe4ff433860cd389d"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "VBlankCB_BuyMenu",
+      "sha256": "0b25f387cd388270450beb4e2d30730e447f7cf1da2deed7f0b1c8ff35627374"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "Task_BuyMenu",
+      "sha256": "3e82eb919ca0eec20ed3914f85075dadf14114cdcfde9cf6a7382d8fc42ef56c"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "ExitBuyMenu",
+      "sha256": "4c581001a6fab61cef14e69d4505aeb423968165e2ff3c5fc360a393d9078414"
+    },
+    {
+      "source": "src/shop.c",
+      "name": "Task_ExitBuyMenu",
+      "sha256": "1cdc0ed7504fe8620702de2973a2068ee54f070a495745d79f344884791758d7"
+    }
+  ],
+  "cases_sha256": "b6f575e81cc2f13a823bb1e96bf4e5c40fbcdfc41ce842a6c4115aa3adea9e7a"
+}

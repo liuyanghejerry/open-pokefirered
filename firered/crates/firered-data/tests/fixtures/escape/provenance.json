@@ -1,0 +1,10 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unmodified TryRunFromBattle, player bank 0 in singles; item/ability/ghost priority, raw speed, u8 threshold/runTries, controlled Random return and call count. No admission/controller/emulation claim; dynamic Enigma Berry remains outside Rust coverage.",
+  "files": {
+    "oracle.c": "1426d65a911b0075975ecb927c63466b05c14ce28125130dc925f8ded6add4b1",
+    "command.inc": "fa22d2e86adeeeca82f028488dd459aa54f3d7011d33bb453346c6f5cccf8d6d",
+    "constants.h": "56d76a8f3c2a32af43c5be340d1b8911d4c3da6c57894d85458da81bd799fc8b",
+    "trace.csv": "32f469d2a7206040905920bb5eab034f728de46798118a346ea5f381bec23d9c"
+  }
+}

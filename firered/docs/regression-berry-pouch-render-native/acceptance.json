@@ -1,0 +1,302 @@
+{
+  "date": "2026-10-24",
+  "status": "verified_pouch_render_fixes_with_open_lifecycle_and_full_remake_work",
+  "scope": "Ordinary field pouch original art/text/windows and owned sprite handoff; complete FireRed recreation remains incomplete",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/berry-pouch-render-native-20261024",
+  "repository": {
+    "branch": "main",
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 475,
+    "head_game_rs_lines": 113105,
+    "commit_created": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_comparison": {
+    "main_windows": 3,
+    "variable_windows": 14,
+    "berry_description_pixel_cases": 43,
+    "reproduced": {
+      "original-functions.c": true,
+      "cases.json": true,
+      "manifest.json": true,
+      "host-oracle.c": true
+    },
+    "runs": {
+      "O0": {
+        "identical": true,
+        "diagnostics": ""
+      },
+      "sanitizers": {
+        "identical": true,
+        "diagnostics": ""
+      }
+    },
+    "verified_art_files": 6,
+    "description_calls": 44,
+    "scope": "Exact original C with explicit host services; independent PNG/palette conversion; not complete GBA emulation"
+  },
+  "tests": {
+    "unique_passed": 103,
+    "failed_after_fixes": 0,
+    "names": "passed-tests.json",
+    "test_inventory": 4568,
+    "full_suite_run": false,
+    "threads": 1,
+    "RUST_MIN_STACK": 33554432,
+    "isolated_cwd": true,
+    "prior_unrelated_failures_retested": false,
+    "final_log": "related-tests-final.log"
+  },
+  "builds": {
+    "native_exit": 0,
+    "web_exit": 0,
+    "test_build_exit": 0,
+    "binary_sha256": "47ace0b84bad21953683e718a8232f23151c51cd7d772dd5a70443d3ae9c1c13",
+    "wasm_gzip_sha256": "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d"
+  },
+  "ordinary_runtime": {
+    "native": {
+      "passed": true,
+      "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+      "binary_sha256": "47ace0b84bad21953683e718a8232f23151c51cd7d772dd5a70443d3ae9c1c13",
+      "normal_oran": true,
+      "skip_leppa": true,
+      "oak_font": 4,
+      "hp_before": 195,
+      "hp_after": 205,
+      "move": "SCRATCH",
+      "pp_before": 33,
+      "pp_after": 35,
+      "saves": [
+        8,
+        9,
+        10
+      ]
+    },
+    "web": {
+      "passed": true,
+      "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+      "wasm_sha256": "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d",
+      "served": [
+        "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d",
+        "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d"
+      ],
+      "normal_oran": true,
+      "skip_leppa": true,
+      "oak_font": 4,
+      "hp_before": 195,
+      "hp_after": 205,
+      "move": "SCRATCH",
+      "pp_before": 33,
+      "pp_after": 35,
+      "saves": [
+        8,
+        9,
+        10
+      ],
+      "errors": []
+    },
+    "source": "Normal-play Route25 Oran / Route8 CUT+Leppa SAVE from previous batch; no injected party, inventory, map or flags",
+    "cross_platform": {
+      "runs": [
+        "native",
+        "web"
+      ],
+      "fields": [
+        "party",
+        "bag",
+        "pc_boxes",
+        "money",
+        "map",
+        "x",
+        "y",
+        "registered_item",
+        "repel_steps",
+        "flags",
+        "vars",
+        "game_stats"
+      ],
+      "snapshots": {
+        "ordinary-save.json": {
+          "equal": {
+            "party": true,
+            "bag": true,
+            "pc_boxes": true,
+            "money": true,
+            "map": true,
+            "x": true,
+            "y": true,
+            "registered_item": true,
+            "repel_steps": true,
+            "flags": true,
+            "vars": true,
+            "game_stats": true
+          },
+          "absent_optional_fields": [
+            "registered_item"
+          ]
+        },
+        "cold-ordinary-save.json": {
+          "equal": {
+            "party": true,
+            "bag": true,
+            "pc_boxes": true,
+            "money": true,
+            "map": true,
+            "x": true,
+            "y": true,
+            "registered_item": true,
+            "repel_steps": true,
+            "flags": true,
+            "vars": true,
+            "game_stats": true
+          },
+          "absent_optional_fields": [
+            "registered_item"
+          ]
+        }
+      }
+    }
+  },
+  "controlled_ui": {
+    "native": {
+      "passed": true,
+      "controlled_fixture": true,
+      "source_sha256": "9ca9290243f44d711ebd09d7ac083ba143c6e78729bd3af5ef4cd89968c4a009",
+      "binary_sha256": "47ace0b84bad21953683e718a8232f23151c51cd7d772dd5a70443d3ae9c1c13",
+      "gender": "female",
+      "frame": 9,
+      "quantity_input_cancel": true,
+      "confirm_no_preserved_inventory": true,
+      "ordinary_save_run": false
+    },
+    "web": {
+      "passed": true,
+      "controlled_fixture": true,
+      "source_sha256": "9ca9290243f44d711ebd09d7ac083ba143c6e78729bd3af5ef4cd89968c4a009",
+      "wasm_sha256": "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d",
+      "served": [
+        "d2be31e9198ea769c32e33751048e4d2d638ac5dc59a5d101885d5f6f722469d"
+      ],
+      "gender": "female",
+      "frame": 9,
+      "quantity_input_cancel": true,
+      "confirm_no_preserved_inventory": true,
+      "ordinary_save_run": false,
+      "errors": []
+    },
+    "provenance": {
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/berry-pouch-use-native-20261024/acquire-7/save.json",
+      "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+      "fixture_sha256": "9ca9290243f44d711ebd09d7ac083ba143c6e78729bd3af5ef4cd89968c4a009",
+      "purpose": "Controlled UI fixture with consistent trainer identity and saved avatar; not ordinary-play acquisition",
+      "changed_fields": {
+        "player_female": [
+          false,
+          true
+        ],
+        "frame_type": [
+          0,
+          9
+        ],
+        "ORAN_BERRY_quantity": [
+          1,
+          5
+        ],
+        "auxiliary_objects.player_graphics_id": [
+          0,
+          7
+        ],
+        "quest_log_object_components[0].graphics_id": [
+          0,
+          7
+        ]
+      },
+      "source_unchanged": true
+    },
+    "initial_fixture_review": {
+      "ui_actions_passed": true,
+      "female_runtime_coverage": false,
+      "observed_player_graphics": 0,
+      "reason": "The first controlled save changed player_female but retained male saved avatar graphics; restore_saved_player_graphics correctly restored the male identity. Raw report retained; its gender label was an unchecked harness assumption."
+    },
+    "scope": "UI-only female/avatar-consistent copy, frame9 and five Oran; not ordinary-play acquisition or SAVE evidence"
+  },
+  "authored_art": {
+    "passed": true,
+    "returncode": 0,
+    "source_assets_and_save_unchanged": true,
+    "protected_before": {
+      "/home/jerry/develop/open-pokefirered/firered/assets/editor/tilesets.json": "8aebdc005ed787240fd1a53035800a7749045a7d644936dfb15743d7912a1a58",
+      "/home/jerry/develop/open-pokefirered/firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b"
+    },
+    "protected_after": {
+      "/home/jerry/develop/open-pokefirered/firered/assets/editor/tilesets.json": "8aebdc005ed787240fd1a53035800a7749045a7d644936dfb15743d7912a1a58",
+      "/home/jerry/develop/open-pokefirered/firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b"
+    },
+    "test_count": 1,
+    "scope": "Focused actual pouch renderer test with separately composed recolored Studio background and sprite; all opaque sprite pixels and unobscured background pixels compared. Isolated copied crates/editor data. Other Studio UI and dialogue tests are not run.",
+    "details": "authored-pouch-final/",
+    "full_studio_harness_run": false,
+    "first_attempts": [
+      "authored-pouch: copied harness lacked relative third_party dependency",
+      "authored-pouch-retry: isolated tools/docs links missing; injected fixture also needed explicit Rgba import after adapter refactor",
+      "authored-pouch-icon-mask-first: fixture excluded an incorrect inset rectangle for the now-visible item icon; original 32x32 OBJ center (24,147) with 24x24 content starts at (8,131)"
+    ],
+    "corrections": "Isolated harness paths corrected; explicit import added to existing Studio fixture; no production change required"
+  },
+  "visual_review": {
+    "reviewed": true,
+    "scope": "Viewed actual screenshots; no full-ROM framebuffer parity claim",
+    "conclusions": [
+      "Correct original male/female palette, centered pouch and shadow, selected berry icon, readable full description",
+      "Context, quantity and NO confirmation remain inside the screen; cold ordinary SAVE returns to the field",
+      "Recolored Studio background and sprite reach the shared pouch renderer"
+    ],
+    "images": {
+      "native/pouch-list.png": "3be950acf159b5d62233452d91e7ae81af66e317e8f2ba2168fa62f8b2cc5559",
+      "native/context-menu.png": "b55915ed4517d271050de51fc7fcdefcf864cb8877666196e9c4c06c45c3e0fc",
+      "native/oak-return-list.png": "534fd7c5efdc1cf790cc0680ccb1e90eaaa0fe90f95162ce6e3bdc445df65b49",
+      "native/after-leppa.png": "2c34ad97cfc867a64f9d8d8691ce5e5cffac6f624b898d309e94c9ef06c62df0",
+      "web/pouch-list.png": "6b420340582d5b6fc0685829782c1831ed4d35e72d6b14f9045ad319ba0d7af9",
+      "web/after-leppa.png": "b858e94a4cb7d7c8a5723a353682c2db1f0cfdf5f3ad7e14d81f8c8ec251ef5d",
+      "web/cold-ordinary-save-field.png": "766f790d726adafd9aa1ac54c71ff26efa5a9bc161e42695a9bd2128f856ab0d",
+      "native-fixture-consistent/female-list.png": "9cb0a095a54c2b1cf199d314ff9d1c65412c8d757ef341df2998933f6b0ac7c8",
+      "native-fixture-consistent/quantity-002.png": "3ca231ee1cd3272be240024fe95d04020511a9e1f2af64101ef73ef37eccc5f1",
+      "web-fixture-consistent/female-list.png": "4e2246f472d9a1dc3833c71b6aab309c221187d1f9f536e34ca3a9bca0fcff2d",
+      "web-fixture-consistent/toss-confirm-no.png": "450050efabd0d3cd77b8e73012dc664e4eb4b9ac38500282c194e8e8ba61edb4",
+      "authored-pouch-final/berry-pouch.png": "71498de552c3c71fc3b5fd999c5db4629b4160b99c4c8c67bdbd794808ecc6a8"
+    }
+  },
+  "protected": {
+    "before": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "after": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "unchanged": true,
+    "ordinary_source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+    "root_save_files_exist": {
+      "save.json": false,
+      "firered/save.json": false
+    }
+  },
+  "initial_issues_retained": [
+    "First C generator attempts rejected source palette-bank indices, PNG unused tail tiles and CRLF before original gbagfx/build rules were confirmed; original-first through third logs retained",
+    "Initial test compile used unavailable ItemDb name_at and wrong glyph index type; fixed before final tests/builds",
+    "First controlled female fixture had inconsistent saved avatar and its unasserted female report label is invalid; corrected fixture passed on both platforms",
+    "Initial generated Web controlled-fixture script had a syntax error before browser launch; no runtime result claimed"
+  ],
+  "remaining": [
+    "Full original Pouch initialization, task pool, resource lifetime, context/toss printer cadence, VRAM/OAM/DMA and full ROM pixel/audio timing",
+    "Battle USE, save-dependent Enigma effects, Sacred Ash and remaining story/event fidelity",
+    "Complete ordinary medicine numeric/friendship proof beyond the tested flows",
+    "Seven prior unrelated center/whiteout/Johto/Studio failures not retested",
+    "Prior evolution-stone Web cold START page crash root cause unresolved; later passes are not proof of repair"
+  ],
+  "source_manifest": "source-sha256.json"
+}

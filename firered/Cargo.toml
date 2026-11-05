@@ -40,3 +40,4 @@ strip = "debuginfo"
 # Keep the shared 0.10 renderer with FireRed's ten-button and buffered-input additions.
 [patch."https://github.com/liuyanghejerry/dotzuki.git"]
 dotzuki-renderer = { path = "third_party/dotzuki-renderer" }
+dotzuki-web = { path = "third_party/dotzuki-web" }
