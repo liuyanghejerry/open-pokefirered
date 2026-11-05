@@ -2316,7 +2316,7 @@ def hunt(g, targets, patch=None, map_name=None, laps=60, item=None, water=False,
             # is that battle's answer, and asking again is a loop.
             hp, mx = b.get("hp"), b.get("max")
             if (drink and not sipped and hp is not None and mx
-                    and hp * 2 < mx and g.bag_count(drink)):
+                    and 0 < hp * 2 < mx and g.bag_count(drink)):
                 sipped = here
                 try:
                     g.use_item_in_battle(drink)
@@ -2346,6 +2346,7 @@ def hunt(g, targets, patch=None, map_name=None, laps=60, item=None, water=False,
             elif g.in_battle_chain():
                 road_flee(g, item=item)
             continue
+        sipped = None  # a new encounter may have the same species and level
         if heal is not None:
             lead = st["party"][0]
             if lead["max"] and lead["hp"] * 2 < lead["max"]:
@@ -2408,8 +2409,8 @@ def fish_new(g, targets, laps=60, item=None, mark=None, rod="GOOD_ROD",
             if sp not in want:
                 road_flee(g, item=item)
                 continue
-            lead = st["party"][0]
-            if (drink and lead["max"] and lead["hp"] * 2 < lead["max"]
+            hp, mx = b.get("hp"), b.get("max")
+            if (drink and hp is not None and mx and 0 < hp * 2 < mx
                     and g.bag_count(drink)):
                 g.use_item_in_battle(drink)
                 continue
@@ -5236,6 +5237,7 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
     the caller's `item` and those options; `None` keeps the old itemless
     `road_battle(g)` every earlier leg measured."""
     mark = g.whiteouts
+    required_party = {}
     for _ in range(max_iters):
         st = g.st()
         if g.whiteouts > mark:
@@ -5243,6 +5245,9 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
             b = st.get("dbattle" if mode == "dbattle" else "battle") or {}
+            handled, _ = required_party_input(g, b, required_party)
+            if handled:
+                continue
             if b.get("phase") == "nickname_ask":
                 g.d.press("down")
                 g.step(4)
@@ -11381,6 +11386,8 @@ def cast_rod(g, rod="GOOD_ROD", tries=240):
         st = g.st()
         if st.get("fishing") is not None:
             return st["fishing"]
+        if Game._native_field_item_step(g, st, rod):
+            continue
         menu = st.get("menu") or {}
         state = menu.get("state")
         if menu.get("entry") or menu.get("locked"):
@@ -11409,12 +11416,7 @@ def cast_rod(g, rod="GOOD_ROD", tries=240):
                     if pocket_of(row.rpartition("x")[0]) == pocket]
             require(rod in rows, f"{rod} is not in the bag page: {rows}")
             row = rows.index(rod)
-            for _ in range(8):              # pin the cursor to the top row
-                g.d.press("up")
-                g.step(2)
-            for _ in range(row):
-                g.d.press("down")
-                g.step(2)
+            g.menu_cursor_to("cursor", row)
             g.tap("a")                      # the pocket's context menu
             g.step(6)
             g.tap("a")                      # its first row: USE
@@ -11950,15 +11952,7 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
         n = min(max(0, want - have), g.st()["money"] // item_price(name))
         if n:
             g.shop_buy(name, n)
-    for _ in range(8):
-        if g.st()["mode"] == "overworld":
-            break
-        if g.st()["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
-    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.shop_close()
     return leave_mart_cinnabar(g)
 
 
@@ -13290,16 +13284,7 @@ def viridian_mart(g, potions=0, antidotes=0, item=None, balls=0, sell=()):
                 if n <= 0:
                     break
                 g.shop_buy(name, qty=n)
-        for _ in range(8):
-            if g.st()["mode"] == "overworld":
-                break
-            if g.st()["mode"] == "dialog":
-                g.interact()
-            else:
-                g.d.press("b")
-                g.step(6)
-        require(g.st()["mode"] == "overworld",
-                f"still at Viridian's counter: {g.st()['mode']}")
+        g.shop_close()
     g.nav_to(4, 6, tries=60)
     g.face("down")
     g.d.press("down")
@@ -18263,8 +18248,6 @@ def m32_return_to_kanto(g, ev, resume=None):
 # onto this same rule and let the map's compiled `OnTransition` run, so the two
 # spellings are the same state everywhere the field asks.  The control lives in
 # the content case `dunsparce-tunnel-national-dex`.
-M33_ALREADY = ("CHARMANDER", "CHARMELEON", "CHARIZARD", "PIDGEY", "RATTATA",
-               "RATICATE", "ODDISH", "KRABBY")
 M33_LAB_DOOR = (16, 13)          # the lab's own door tile on Pallet's street
 M33_LAB_STAND = (16, 14)         # ...faced from below
 M33_OAK_STAND = (6, 4)           # OAK's desk (6,3), faced from below
@@ -18715,6 +18698,22 @@ def the_cerulean_cave(g, tour, item=None, mark=None):
     return g.st()
 
 
+def national_dex_ball_sales(g, target=218, reserve=500):
+    """Fund the catch tour from actual surplus items, keeping healing supplies."""
+    cost = max(0, target - g.bag_count("POKE_BALL")) * item_price("POKE_BALL")
+    shortfall = max(0, cost + reserve - g.st()["money"])
+    sales = {}
+    for name, keep in (("X_ATTACK", 8), ("X_DEFEND", 4),
+                       ("GUARD_SPEC", 2), ("HYPER_POTION", 8)):
+        price = item_price(name) // 2
+        qty = min(max(0, g.bag_count(name) - keep), (shortfall + price - 1) // price)
+        if qty:
+            sales[name] = qty
+            shortfall = max(0, shortfall - qty * price)
+    require(shortfall == 0, f"catch tour still needs ¥{shortfall} after surplus sales")
+    return sales
+
+
 def m33_national_dex(g, ev, resume=None):
     """Oak's sixty: the catch tour out of Cinnabar and back, and the upgrade
     scene in his lab.
@@ -18726,7 +18725,13 @@ def m33_national_dex(g, ev, resume=None):
     sub-boundaries are the stops' own ends, so the parallel plan can cut the
     long walk the way it cuts m27's seeker farm."""
     mark = g.whiteouts
-    caught = set(M33_ALREADY)
+    # A resumed stop must use the current save's caught species. Reusing the
+    # original eight makes the tour buy and throw balls at duplicate catches,
+    # whose unchanged dex count cannot satisfy catch_mon's new-species check.
+    g.save()
+    caught = set(json.loads(g.save_path.read_text())["dex_caught"])
+    require(len(caught) == g.st()["dex"][1],
+            "the saved caught species disagree with the live dex count")
     ledger = []
 
     def tour(targets, **kw):
@@ -18806,6 +18811,8 @@ def m33_national_dex(g, ev, resume=None):
             walk(g, *PALLET_SEA_EDGE, tries=900, item=road_item(g), water=True,
                  elev_aware=True)
             if g.st()["map"] == "PalletTown":
+                if not g.st().get("surfing"):
+                    surf_water(g, item=road_item(g), mark=mark, facing="down")
                 walk_to_map(g, "down", "Route21_North", presses=12,
                             item=road_item(g))
             tour(["TANGELA"], map_name="Route21_North", laps=160, water=True,
@@ -18829,12 +18836,12 @@ def m33_national_dex(g, ev, resume=None):
         Route 22's grass."""
         pallet_to_viridian(g, road_item(g), mark)
         viridian_center(g, road_item(g))
-        # The counter first: the tour's purse is the seeker farm's own and the
-        # early shelf's POKé BALL is a fifth of Cinnabar's GREAT BALL — the
-        # stack of HYPER POTIONs m27's farm left is what buys the 200-odd
-        # balls the rest of the walk spends.
+        # Budget from the bag actually left by the League and Sevii. The old
+        # fixed sale of 45 Hyper Potions could exceed the remaining quantity.
+        # Keep ¥500 for Safari admission and medicine for the road.
+        sales = national_dex_ball_sales(g)
         viridian_mart(g, potions=0, antidotes=0, item=road_item(g), balls=218,
-                      sell={"HYPER_POTION": 45})
+                      sell=sales)
         st = g.st()
         require(g.bag_count("POKE_BALL") >= 100,
                 f"Viridian's ball shelf never came: {st['bag'][-5:]}")
