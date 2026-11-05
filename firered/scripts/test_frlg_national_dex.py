@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import playthrough_frlg as driver
 
@@ -57,6 +57,83 @@ class NationalDexResume(unittest.TestCase):
             game = self.game(directory, ['CHARMANDER'], count=2)
             with self.assertRaisesRegex(AssertionError, 'saved caught species'):
                 driver.m33_national_dex(game, None, resume='m33b_shore')
+
+
+class SeafoamCurrent(unittest.TestCase):
+    def test_crossing_requires_effective_current_flag_and_both_drain_rocks(self):
+        for stopped in (False, True):
+            for rocks in range(3):
+                with self.subTest(stopped=stopped, rocks=rocks):
+                    state = {'seafoam': {'b3f': {
+                        'current_stopped': stopped, 'drain_boulders': rocks}}}
+                    game = SimpleNamespace(st=lambda: state)
+                    self.assertEqual(driver.seafoam_current_ready(game),
+                                     stopped and rocks == 2)
+
+    def test_old_debug_binary_cannot_silently_skip_or_replay_the_rock_chain(self):
+        game = SimpleNamespace(st=lambda: {'flags': ['FLAG_STOPPED_SEAFOAM_B3F_CURRENT']})
+        with self.assertRaisesRegex(AssertionError, 'rebuild the debug-server'):
+            driver.seafoam_current_ready(game)
+
+
+class OakUpgrade(unittest.TestCase):
+    def scene(self, directory, *, busy=False, magic=0xB9, scene=8):
+        state = {'map': 'PalletTown_ProfessorOaksLab', 'mode': 'overworld',
+                 'flags': ['FLAG_SYS_GAME_CLEAR', 'FLAG_WORLD_MAP_ONE_ISLAND'],
+                 'party': [], 'money': 500}
+        path = Path(directory) / 'play.json'
+
+        def interact(**kwargs):
+            state['flags'].append('FLAG_SYS_NATIONAL_DEX')
+            state['script'] = busy
+            state['locked_all'] = busy
+
+        def save():
+            self.assertFalse(state.get('script'), 'must not save mid-scene')
+            path.write_text(json.dumps({
+                'flags': state['flags'], 'story_flags': [],
+                'national_dex_magic': magic,
+                'vars': [['VAR_NATIONAL_DEX', 0x6258],
+                         ['VAR_MAP_SCENE_PALLET_TOWN_OAK', 3],
+                         ['VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB', scene]],
+            }))
+
+        return SimpleNamespace(
+            st=lambda: state, pos=lambda: (state['map'], 6, 4), save_path=path,
+            bag_count=lambda item: 0, d=SimpleNamespace(press=Mock()), step=Mock(),
+            interact=Mock(side_effect=interact), save=Mock(side_effect=save),
+        )
+
+    def test_original_upgrade_needs_no_port_marker_and_saves_after_the_scene(self):
+        with TemporaryDirectory() as directory:
+            game = self.scene(directory)
+            evidence = Mock()
+            with patch.object(driver, 'walk') as walk:
+                driver.oak_national_dex(game, evidence, set(), [], 0)
+            game.save.assert_called_once()
+            evidence.assert_called_once_with('m33', game.st())
+            self.assertEqual([call.args[1:] for call in walk.call_args_list], [(6, 4)])
+            self.assertEqual(json.loads(game.save_path.read_text())['story_flags'], [])
+
+    def test_upgrade_flag_during_closing_speech_is_not_a_checkpoint(self):
+        with TemporaryDirectory() as directory:
+            game = self.scene(directory, busy=True)
+            evidence = Mock()
+            with patch.object(driver, 'walk'), self.assertRaisesRegex(
+                    AssertionError, 'has not returned field control'):
+                driver.oak_national_dex(game, evidence, set(), [], 0)
+            game.save.assert_not_called()
+            evidence.assert_not_called()
+
+    def test_original_magic_and_rival_exit_must_both_persist(self):
+        for options, message in [({'magic': 0}, 'magic byte'),
+                                 ({'scene': 6}, "rival's exit")]:
+            with self.subTest(options=options), TemporaryDirectory() as directory:
+                game = self.scene(directory, **options)
+                evidence = Mock()
+                with patch.object(driver, 'walk'), self.assertRaisesRegex(AssertionError, message):
+                    driver.oak_national_dex(game, evidence, set(), [], 0)
+                evidence.assert_not_called()
 
 
 if __name__ == '__main__':

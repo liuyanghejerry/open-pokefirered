@@ -179,6 +179,12 @@ impl FireRedGame {
         let r1 = |v: f32| ((v * 10.0).round() / 10.0) as f64;
         let mut flags = self.story_flags.clone();
         flags.sort();
+        // Read the same effective flags as map scripts, including legacy
+        // aliases. A stopped layout alone does not prove both drains are filled.
+        let seafoam_floor = |current: &str, rocks: [&str; 2]| json!({
+            "current_stopped": self.has_flag(current),
+            "drain_boulders": rocks.iter().filter(|flag| !self.has_flag(flag)).count(),
+        });
 
         let mode = self.input_owner_mode(true);
 
@@ -250,6 +256,12 @@ impl FireRedGame {
             // Numeric FlagSet, including writes by SetHiddenItemFlag. The
             // legacy readable mirror above is retained for old clients.
             "native_flags": self.flags.saved_names(),
+            "seafoam": {
+                "b3f": seafoam_floor("FLAG_STOPPED_SEAFOAM_B3F_CURRENT",
+                    ["FLAG_HIDE_SEAFOAM_B3F_BOULDER_1", "FLAG_HIDE_SEAFOAM_B3F_BOULDER_2"]),
+                "b4f": seafoam_floor("FLAG_STOPPED_SEAFOAM_B4F_CURRENT",
+                    ["FLAG_HIDE_SEAFOAM_B4F_BOULDER_1", "FLAG_HIDE_SEAFOAM_B4F_BOULDER_2"]),
+            },
             "trainers": self.defeated_trainers.len(),
             "picked": self.picked_items.len(),
             "dex": [self.dex_seen.len(), self.dex_caught.len()],

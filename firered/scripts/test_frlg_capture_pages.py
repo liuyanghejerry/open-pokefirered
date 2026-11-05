@@ -97,6 +97,72 @@ class CapturePages(unittest.TestCase):
                          [unittest.mock.call("up", gap=1), unittest.mock.call("a", gap=1)])
         game.bag_use.assert_called_once_with("POKE_BALL")
 
+    def capture_with_damage(self, hp=150, medicine=200):
+        game = self.game()
+        state = {'hp': hp, 'throws': 0, 'caught': False}
+        bag = {'POKE_BALL': 6, 'HYPER_POTION': 2 if medicine is not None else 0}
+        actions = []
+        game.battle_state = lambda: (None if state['caught'] else {
+            'phase': 'menu', 'hp': state['hp'], 'max': 210})
+        game.st = lambda: {'dex': [1, int(state['caught'])], 'battle': game.battle_state()}
+        game.bag_count = lambda item: bag.get(item, 0)
+        game.battle_menu_to, game.battle_action, game.wait = Mock(), Mock(), Mock()
+
+        def ball(item):
+            self.assertGreater(state['hp'], 0)
+            actions.append('ball')
+            bag[item] -= 1
+            state['throws'] += 1
+            state['caught'] = state['throws'] == 3
+            if not state['caught']:
+                state['hp'] -= 60
+
+        def heal(item):
+            actions.append('heal')
+            restored = min(medicine, 210 - state['hp'])
+            if restored:
+                bag[item] -= 1
+                state['hp'] += restored - 60  # the opponent still gets its turn
+            return restored
+
+        game.bag_use = Mock(side_effect=ball)
+        game.use_item_in_battle = Mock(side_effect=heal)
+        return game, bag, actions
+
+    def test_rechecks_live_hp_and_can_heal_between_multiple_failed_throws(self):
+        game, bag, actions = self.capture_with_damage()
+        self.assertEqual(game.catch_mon(weaken=False, heal_item='HYPER_POTION'), 'caught')
+        self.assertEqual(actions, ['ball', 'heal', 'ball', 'heal', 'ball'])
+        self.assertEqual(bag, {'POKE_BALL': 3, 'HYPER_POTION': 0})
+
+    def test_intro_hp_is_not_used_for_the_first_throw_decision(self):
+        game, bag, actions = self.capture_with_damage(hp=50)
+        bag['HYPER_POTION'] = 3
+        live = game.battle_state
+        intro = [True]
+        game.battle_state = lambda: ({'phase': 'intro', 'hp': 0, 'max': 210}
+                                    if intro[0] else live())
+        game.battle_menu_to = Mock(side_effect=lambda target: intro.__setitem__(0, False))
+        self.assertEqual(game.catch_mon(weaken=False, heal_item='HYPER_POTION'), 'caught')
+        self.assertEqual(actions, ['heal', 'ball', 'heal', 'ball', 'heal', 'ball'])
+
+    def test_missing_or_non_improving_medicine_stops_before_more_balls(self):
+        for medicine in (None, 0, 30):
+            with self.subTest(medicine=medicine):
+                game, bag, actions = self.capture_with_damage(hp=50, medicine=medicine)
+                self.assertEqual(game.catch_mon(weaken=False, heal_item='HYPER_POTION'), 'unsafe')
+                self.assertEqual(actions, [] if medicine is None else ['heal'])
+                self.assertEqual(bag['POKE_BALL'], 6)
+                game.bag_use.assert_not_called()
+
+    def test_refused_medicine_surfaces_the_input_failure_before_more_balls(self):
+        game, bag, actions = self.capture_with_damage(hp=50)
+        game.use_item_in_battle = Mock(side_effect=AssertionError('HYPER_POTION refused'))
+        with self.assertRaisesRegex(AssertionError, 'HYPER_POTION refused'):
+            game.catch_mon(weaken=False, heal_item='HYPER_POTION')
+        self.assertEqual(bag['POKE_BALL'], 6)
+        game.bag_use.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
