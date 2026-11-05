@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,6 +31,66 @@ class NativeGate(unittest.TestCase):
     def round(self,g):
         with patch.object(self.driver,'seeker_talk',side_effect=g.talk),patch.object(self.driver,'road_battle',side_effect=g.fight):
             return self.driver.seeker_fight(g)
+
+    def test_native_bag_owns_input_while_legacy_root_is_still_visible(self):
+        host = {'callback': 'RunBag', 'task': 'BagInput', 'ready': False,
+                'field_bag': {'stage': 'Active', 'panel': None},
+                'bag_pocket': 0, 'bag_row': [0, 0, 0], 'bag_scroll': [0, 0, 0]}
+        state = {'mode': 'menu', 'vss': 100,
+                 'bag': ['BICYCLEx1', 'VS_SEEKERx1'],
+                 'menu': {'state': 'root', 'cursor': 2},
+                 'native_party_bag_parent': host}
+        events = []
+        test = self
+
+        class NativeBag:
+            def st(self):
+                return deepcopy(state)
+
+            def bag_count(self, item):
+                test.assertEqual(item, 'VS_SEEKER')
+                return 1
+
+            def menu_action_to(self, action):
+                test.fail('a suspended StartMenu must not receive Bag input')
+
+            def step(self, frames):
+                if not host['ready']:
+                    test.assertEqual(frames, 4)
+                    events.append('fade')
+                    host['ready'] = True
+                else:
+                    test.assertEqual(frames, 1)
+                    test.assertEqual(state['vs_seeker_task']['phase'], 0)
+                    events.append('charge drained')
+                    state.update(mode='overworld', vss=0, locked=True,
+                                 vs_seeker_task={'phase': 3})
+
+            def tap(self, key):
+                events.append(key)
+                if state.get('vs_seeker_task'):
+                    test.assertEqual(key, 'a')
+                    state.update(locked=False, vs_seeker_task=None)
+                elif host['bag_pocket'] == 0:
+                    test.assertEqual(key, 'right')
+                    host['bag_pocket'] = 1
+                elif host['bag_row'][1] == 0:
+                    test.assertEqual(key, 'down')
+                    host['bag_row'][1] = 1
+                elif host['field_bag']['panel'] is None:
+                    test.assertEqual(key, 'a')
+                    host['field_bag'].update(panel='Context', cursor=0,
+                                             choices=['USE', 'REGISTER', 'CANCEL'])
+                else:
+                    test.assertEqual(key, 'a')
+                    state['native_party_bag_parent'] = None
+                    state['vs_seeker_task'] = {'phase': 0}
+
+        result = self.driver.seeker_use(NativeBag())
+        self.assertEqual(events, ['fade', 'right', 'down', 'a', 'a', 'charge drained', 'a'])
+        self.assertEqual(result['vss'], 0)
+        self.assertFalse(result['locked'])
+        self.assertEqual(result['bag'], ['BICYCLEx1', 'VS_SEEKERx1'])
     def test_other_trainer_ready_does_not_allow_sheila_talk(self):
         g=Game();g.state['trainer_rematches'][4]=0;g.state['trainer_rematches'][6]=1
         g.state['rematches']=51
