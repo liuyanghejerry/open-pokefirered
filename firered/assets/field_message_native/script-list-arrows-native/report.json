@@ -1,0 +1,8 @@
+{
+  "status": "pass",
+  "rows": 8200,
+  "sha256": "040cf37f9deebe19f1bc23293a0c48951f93322afa4b4ae8ae5074d6ef11e6b2",
+  "optimization_identical": true,
+  "compiled_complete_callback_bodies": 2,
+  "scope": "Motion and visibility only; host Sprite/Task structs are typed leaf harnesses, not native ABI, allocation, palette/tag, GPU or whole ScriptList Task8 proof."
+}

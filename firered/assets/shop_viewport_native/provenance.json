@@ -1,0 +1,20 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_functions": [
+    "BuyMenuDrawMapBg",
+    "BuyMenuDrawMapMetatile",
+    "BuyMenuDrawMapMetatileLayer",
+    "BuyMenuCollectObjectEventData",
+    "BuyMenuDrawObjectEvents",
+    "GetObjectEventIdByPosition",
+    "ObjectEventDoesElevationMatch"
+  ],
+  "cases": 32,
+  "synthetic_inputs": "front(10+n%4,15+n/4); metatile id=(x+5*y)&1023; type=id%3; entries=id*8+q+1; 16 slots, overlapping last slot, active/elevation/facing variants; graphics heights16/32/48",
+  "sha256": {
+    "original.c": "cb51521a81108c4f9df0d71970a7339f096606ee5c9ff1a8bcbc07560ab3e0c4",
+    "maps.bin": "2621b3b110826a309f097dcb42f9b3bcef4efd7922be2865f76178cae151aba4",
+    "objects.bin": "39e377c4e71f9001f4077b2f34653073d5b79201970b37dabef29cb759febce3",
+    "harness.c": "56ab5f6ada68ec16faa3062a60b02e5ad96ceff6ed1d45e64429d0a82e58407b"
+  }
+}

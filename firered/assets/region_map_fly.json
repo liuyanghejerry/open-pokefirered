@@ -1,0 +1,125 @@
+{
+  "source": "pret/pokefirered src/region_map.c: sMapFlyDestinations + GetMapsecType",
+  "destinations": [
+    {
+      "section": "PALLET_TOWN",
+      "map": "MAP_PALLET_TOWN",
+      "heal_location": "HEAL_LOCATION_PALLET_TOWN",
+      "visit_flag": "FLAG_WORLD_MAP_PALLET_TOWN"
+    },
+    {
+      "section": "VIRIDIAN_CITY",
+      "map": "MAP_VIRIDIAN_CITY",
+      "heal_location": "HEAL_LOCATION_VIRIDIAN_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_VIRIDIAN_CITY"
+    },
+    {
+      "section": "PEWTER_CITY",
+      "map": "MAP_PEWTER_CITY",
+      "heal_location": "HEAL_LOCATION_PEWTER_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_PEWTER_CITY"
+    },
+    {
+      "section": "CERULEAN_CITY",
+      "map": "MAP_CERULEAN_CITY",
+      "heal_location": "HEAL_LOCATION_CERULEAN_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_CERULEAN_CITY"
+    },
+    {
+      "section": "LAVENDER_TOWN",
+      "map": "MAP_LAVENDER_TOWN",
+      "heal_location": "HEAL_LOCATION_LAVENDER_TOWN",
+      "visit_flag": "FLAG_WORLD_MAP_LAVENDER_TOWN"
+    },
+    {
+      "section": "VERMILION_CITY",
+      "map": "MAP_VERMILION_CITY",
+      "heal_location": "HEAL_LOCATION_VERMILION_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_VERMILION_CITY"
+    },
+    {
+      "section": "CELADON_CITY",
+      "map": "MAP_CELADON_CITY",
+      "heal_location": "HEAL_LOCATION_CELADON_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_CELADON_CITY"
+    },
+    {
+      "section": "FUCHSIA_CITY",
+      "map": "MAP_FUCHSIA_CITY",
+      "heal_location": "HEAL_LOCATION_FUCHSIA_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_FUCHSIA_CITY"
+    },
+    {
+      "section": "CINNABAR_ISLAND",
+      "map": "MAP_CINNABAR_ISLAND",
+      "heal_location": "HEAL_LOCATION_CINNABAR_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_CINNABAR_ISLAND"
+    },
+    {
+      "section": "INDIGO_PLATEAU",
+      "map": "MAP_INDIGO_PLATEAU_EXTERIOR",
+      "heal_location": "HEAL_LOCATION_INDIGO_PLATEAU",
+      "visit_flag": "FLAG_WORLD_MAP_INDIGO_PLATEAU_EXTERIOR"
+    },
+    {
+      "section": "SAFFRON_CITY",
+      "map": "MAP_SAFFRON_CITY",
+      "heal_location": "HEAL_LOCATION_SAFFRON_CITY",
+      "visit_flag": "FLAG_WORLD_MAP_SAFFRON_CITY"
+    },
+    {
+      "section": "ROUTE_4_POKECENTER",
+      "map": "MAP_ROUTE4",
+      "heal_location": "HEAL_LOCATION_ROUTE4",
+      "visit_flag": "FLAG_WORLD_MAP_ROUTE4_POKEMON_CENTER_1F"
+    },
+    {
+      "section": "ROUTE_10_POKECENTER",
+      "map": "MAP_ROUTE10",
+      "heal_location": "HEAL_LOCATION_ROUTE10",
+      "visit_flag": "FLAG_WORLD_MAP_ROUTE10_POKEMON_CENTER_1F"
+    },
+    {
+      "section": "ONE_ISLAND",
+      "map": "MAP_ONE_ISLAND",
+      "heal_location": "HEAL_LOCATION_ONE_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_ONE_ISLAND"
+    },
+    {
+      "section": "TWO_ISLAND",
+      "map": "MAP_TWO_ISLAND",
+      "heal_location": "HEAL_LOCATION_TWO_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_TWO_ISLAND"
+    },
+    {
+      "section": "THREE_ISLAND",
+      "map": "MAP_THREE_ISLAND",
+      "heal_location": "HEAL_LOCATION_THREE_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_THREE_ISLAND"
+    },
+    {
+      "section": "FOUR_ISLAND",
+      "map": "MAP_FOUR_ISLAND",
+      "heal_location": "HEAL_LOCATION_FOUR_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_FOUR_ISLAND"
+    },
+    {
+      "section": "FIVE_ISLAND",
+      "map": "MAP_FIVE_ISLAND",
+      "heal_location": "HEAL_LOCATION_FIVE_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_FIVE_ISLAND"
+    },
+    {
+      "section": "SEVEN_ISLAND",
+      "map": "MAP_SEVEN_ISLAND",
+      "heal_location": "HEAL_LOCATION_SEVEN_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_SEVEN_ISLAND"
+    },
+    {
+      "section": "SIX_ISLAND",
+      "map": "MAP_SIX_ISLAND",
+      "heal_location": "HEAL_LOCATION_SIX_ISLAND",
+      "visit_flag": "FLAG_WORLD_MAP_SIX_ISLAND"
+    }
+  ]
+}

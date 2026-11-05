@@ -1,0 +1,24 @@
+{
+  "status": "complete_retail_handleballthrow_command_reproduced",
+  "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "command_rom_address": "0x0802D434",
+  "command_rom_span_sha256": "52047f7513ade420ae8d0af7b9e76bdc8c3e5757a011ba2f31c1738bd731fe70",
+  "reference_source_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "tool_sha256": "6de853f81b4a0a0ab7161436d33a6e116bd7cffdc5c7fa2bb41f411007207ead",
+  "fixtures_sha256": "bd0b82627e74e259706b1f7f7142789578df0698ed57895a6203253fdff114ea",
+  "cases": 1061,
+  "native_execution": "Actual ROM instructions for entire command including both division routines, Random, buffer A packet publication, exec marking, encrypted SetMonData and player party counting. No hand-written capture formula used as expected output.",
+  "declared_leaves": [
+    "GetCurrentMapType returns admitted input",
+    "GetSetPokedexFlag returns admitted caught flag",
+    "BIOS Sqrt returns floor integer square root"
+  ],
+  "admissions": "Prepared command-boundary state, valid encrypted zero-personality BoxPokemon records. All counter/factor bytes and species0/level255/overlapping status bits include diagnostic controls, not claims of naturally reachable encounters. Link flag excluded.",
+  "not_proven": [
+    "prefix printer/status-icon ACK timing",
+    "ordinary/Safari controller and movie",
+    "battle VM/result/Dex/naming/delivery/outcome scheduler",
+    "natural battle or pixel equality"
+  ]
+}

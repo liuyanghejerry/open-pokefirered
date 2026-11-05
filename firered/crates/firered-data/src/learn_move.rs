@@ -76,6 +76,15 @@ pub mod menu_info {
     const PAL1: &[u8] = include_bytes!("../../../assets/menu_info/pal1.bin");
     const PAL2: &[u8] = include_bytes!("../../../assets/menu_info/pal2.bin");
 
+    /// sMenuInfoIcons[type + 1], independent of the caller's window palette.
+    pub fn type_tile_offset(type_id: usize) -> Option<usize> {
+        const OFFSETS: [usize; 18] = [
+            0x20, 0x64, 0x60, 0x80, 0x48, 0x44, 0x6c, 0x68, 0x88,
+            0xa4, 0x24, 0x28, 0x2c, 0x40, 0x84, 0x4c, 0xa0, 0x8c,
+        ];
+        OFFSETS.get(type_id).copied()
+    }
+
     /// menu_info.png's 8x8 tiles as nibble bytes (row-major, 4 tiles a row).
     pub fn tiles() -> &'static [u8] {
         crate::studio_ui_tiles::tiles("menu_info").unwrap_or(TILES)

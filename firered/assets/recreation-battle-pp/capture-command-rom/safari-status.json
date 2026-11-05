@@ -1,0 +1,805 @@
+{
+  "scope": "Seven prepared Safari command-boundary status inputs. Complete original ROM command; same explicit query/BIOS leaves as1061 oracle. Nonzero statuses are diagnostics, not a natural Safari encounter claim.",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "tool_sha256": "6de853f81b4a0a0ab7161436d33a6e116bd7cffdc5c7fa2bb41f411007207ead",
+  "cases": [
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 0,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 44,
+      "threshold": 43690,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          379810
+        ],
+        [
+          "bios_sqrt",
+          616
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.none"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 4,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 88,
+      "threshold": 52428,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          189905
+        ],
+        [
+          "bios_sqrt",
+          435
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.sleep"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 32,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 88,
+      "threshold": 52428,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          189905
+        ],
+        [
+          "bios_sqrt",
+          435
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.freeze"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 8,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 66,
+      "threshold": 47661,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          253207
+        ],
+        [
+          "bios_sqrt",
+          503
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.poison"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 16,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 66,
+      "threshold": 47661,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          253207
+        ],
+        [
+          "bios_sqrt",
+          503
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.burn"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 64,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 66,
+      "threshold": 47661,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          253207
+        ],
+        [
+          "bios_sqrt",
+          503
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.paralysis"
+    },
+    {
+      "input": {
+        "item": 5,
+        "species": 25,
+        "hp": 10,
+        "max_hp": 30,
+        "status": 128,
+        "level": 15,
+        "types": [
+          13,
+          13
+        ],
+        "safari_factor": 3,
+        "turn": 0,
+        "map_type": 0,
+        "caught": false,
+        "party_count": 3,
+        "party_index": 0,
+        "attacker": 0,
+        "flags": 0,
+        "exec": 0,
+        "attempts": 0,
+        "seed": 305419896
+      },
+      "odds": 66,
+      "threshold": 47661,
+      "catch_rate": 38,
+      "multiplier": 15,
+      "events": [
+        [
+          "bios_sqrt",
+          253207
+        ],
+        [
+          "bios_sqrt",
+          503
+        ],
+        [
+          "random",
+          305419896
+        ],
+        [
+          "random",
+          192004491
+        ],
+        [
+          "random",
+          2229936802
+        ],
+        [
+          "emit_ball",
+          0,
+          2
+        ],
+        [
+          "mark_exec",
+          0
+        ]
+      ],
+      "script": 136157843,
+      "active": 0,
+      "target": 1,
+      "exec": 1,
+      "chooser": 2,
+      "seed": 3649731437,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "used_master": false,
+      "packet": [
+        13,
+        2
+      ],
+      "buffer_a": [
+        [
+          13,
+          2
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ],
+        [
+          165,
+          165
+        ]
+      ],
+      "enemy_changed_slots": [],
+      "enemy_ball_values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "enemy_before_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "enemy_after_sha256": "446188a35e189a5604ff44f6803b8b7c98c60167fad0981205adfab16c9d0cf7",
+      "label": "safari_status.toxic"
+    }
+  ]
+}

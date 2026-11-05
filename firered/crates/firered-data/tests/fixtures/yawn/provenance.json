@@ -1,0 +1,11 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original end-turn Yawn slot and Uproar function: timer, status, guards, sleep RNG and cancellation/data/script requests; not initial move or controller timing.",
+  "files": {
+    "oracle.c": "43ec5f8885331abdd32b4965292af5d834276a49b32386ba1dafa30c0d32756d",
+    "case.inc": "b667cae26dba6862315ca8acee26bb91772713200d2dd3e68c676fb295b9e1ba",
+    "uproar.inc": "6c9cbd2ef91c4aadbf85af37d77c766a5786f410312b92afee9a7ef047e6ece8",
+    "constants.h": "0904c96c5ea2c976b55a3d6ed8704f745b026f626902a435bc84880dd044cc2f",
+    "trace.csv": "ba643ac10ccc81d818990034e905702bd754dae2126bdb33a508d54d85e50bb0"
+  }
+}

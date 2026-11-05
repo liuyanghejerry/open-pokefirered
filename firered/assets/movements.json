@@ -350,6 +350,10 @@
    "face_right",
    "step_end"
   ],
+  "Movement_RevealTrainer": [
+   "reveal_trainer",
+   "step_end"
+  ],
   "RecordCorner_EventScript_Spot0": [
    "step_end"
   ],

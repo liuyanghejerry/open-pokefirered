@@ -326,12 +326,7 @@ pub(crate) fn pp_up_kind_with_effect(name: &str, effect:Option<&AuthoredEffect>)
     }
 }
 
-/// Max PP with PP-Up bonuses applied (CalculatePPWithBonus,
-/// src/pokemon.c:3898: base + base*20*ups/100).
-pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
-    let base = base as u16;
-    (base + (base * 20 * ups.min(3) as u16) / 100) as u8
-}
+pub use firered_data::pokedex::max_pp_with_bonus;
 
 /// TM/HM machine number of an item name: TM01..TM50 = 1..50,
 /// HM01..HM08 = 51..58. None for non-machines.
@@ -719,15 +714,14 @@ fn item_name_teach(item_name: &str, dex: &Pokedex) -> Option<String> {
 /// (FieldUseFunc_SacredAsh). Returns false (refusal, no consumption) when
 /// nobody has fainted.
 pub fn apply_sacred_ash(party: &mut [Mon]) -> ItemApplyOutcome {
-    if !party.iter().any(|m| m.hp == 0) {
+    if !party.iter().any(|m| m.hp == 0 && m.max_hp > 0) {
         return no_effect();
     }
-    for m in party.iter_mut().filter(|m| m.hp == 0) {
+    for m in party.iter_mut().filter(|m| m.hp == 0 && m.max_hp > 0) {
         m.hp = m.max_hp;
-        m.status = None;
     }
-    // gText_PkmnBecameHealthy style: the original prints the revitalized
-    // message per mon; the wild flow prints one summary line.
+    // Compatibility/Studio callers retain one summary. The native field UI
+    // owns the original per-mon HP callbacks and messages in party_sacred_ash.
     used("All fainted POKéMON\nwere revived!".to_string(), true)
 }
 

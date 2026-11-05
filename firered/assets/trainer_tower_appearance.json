@@ -1,0 +1,602 @@
+{
+ "AQUA_ADMIN_F": {
+  "class_display": "AQUA ADMIN",
+  "picture": "TRAINER_PIC_AQUA_ADMIN_F"
+ },
+ "AQUA_ADMIN_M": {
+  "class_display": "AQUA ADMIN",
+  "picture": "TRAINER_PIC_AQUA_ADMIN_M"
+ },
+ "AQUA_GRUNT_F": {
+  "class_display": "TEAM AQUA",
+  "picture": "TRAINER_PIC_AQUA_GRUNT_F"
+ },
+ "AQUA_GRUNT_M": {
+  "class_display": "TEAM AQUA",
+  "picture": "TRAINER_PIC_AQUA_GRUNT_M"
+ },
+ "AQUA_LEADER_ARCHIE": {
+  "class_display": "AQUA LEADER",
+  "picture": "TRAINER_PIC_AQUA_LEADER_ARCHIE"
+ },
+ "AROMA_LADY": {
+  "class_display": "AROMA LADY",
+  "picture": "TRAINER_PIC_AROMA_LADY"
+ },
+ "BATTLE_GIRL": {
+  "class_display": "BATTLE GIRL",
+  "picture": "TRAINER_PIC_BATTLE_GIRL"
+ },
+ "BEAUTY": {
+  "class_display": "BEAUTY",
+  "picture": "TRAINER_PIC_BEAUTY"
+ },
+ "BIKER": {
+  "class_display": "BIKER",
+  "picture": "TRAINER_PIC_BIKER"
+ },
+ "BIRD_KEEPER": {
+  "class_display": "BIRD KEEPER",
+  "picture": "TRAINER_PIC_BIRD_KEEPER"
+ },
+ "BLACK_BELT": {
+  "class_display": "BLACK BELT",
+  "picture": "TRAINER_PIC_BLACK_BELT"
+ },
+ "BOARDER_F": {
+  "class_display": "BOARDER",
+  "picture": "TRAINER_PIC_RS_YOUNGSTER"
+ },
+ "BOARDER_M": {
+  "class_display": "BOARDER",
+  "picture": "TRAINER_PIC_RS_YOUNGSTER"
+ },
+ "BOSS": {
+  "class_display": "BOSS",
+  "picture": "TRAINER_PIC_LEADER_GIOVANNI"
+ },
+ "BRENDAN": {
+  "class_display": "PLAYER",
+  "picture": "TRAINER_PIC_RS_BRENDAN_2"
+ },
+ "BUG_CATCHER": {
+  "class_display": "BUG CATCHER",
+  "picture": "TRAINER_PIC_BUG_CATCHER"
+ },
+ "BUG_MANIAC": {
+  "class_display": "BUG MANIAC",
+  "picture": "TRAINER_PIC_BUG_MANIAC"
+ },
+ "BURGLAR": {
+  "class_display": "BURGLAR",
+  "picture": "TRAINER_PIC_BURGLAR"
+ },
+ "CAMPER": {
+  "class_display": "CAMPER",
+  "picture": "TRAINER_PIC_CAMPER"
+ },
+ "CHAMPION_RIVAL": {
+  "class_display": "CHAMPION",
+  "picture": "TRAINER_PIC_CHAMPION_RIVAL"
+ },
+ "CHAMPION_RIVAL_2": {
+  "class_display": "CHAMPION",
+  "picture": "TRAINER_PIC_CHAMPION_RIVAL"
+ },
+ "CHAMPION_STEVEN": {
+  "class_display": "CHAMPION",
+  "picture": "TRAINER_PIC_CHAMPION_STEVEN"
+ },
+ "CHANNELER": {
+  "class_display": "CHANNELER",
+  "picture": "TRAINER_PIC_CHANNELER"
+ },
+ "COLLECTOR": {
+  "class_display": "COLLECTOR",
+  "picture": "TRAINER_PIC_COLLECTOR"
+ },
+ "COOLTRAINER_F": {
+  "class_display": "COOLTRAINER",
+  "picture": "TRAINER_PIC_COOLTRAINER_F"
+ },
+ "COOLTRAINER_M": {
+  "class_display": "COOLTRAINER",
+  "picture": "TRAINER_PIC_COOLTRAINER_M"
+ },
+ "COOL_COUPLE": {
+  "class_display": "COOL COUPLE",
+  "picture": "TRAINER_PIC_COOL_COUPLE"
+ },
+ "CRUSH_GIRL": {
+  "class_display": "CRUSH GIRL",
+  "picture": "TRAINER_PIC_CRUSH_GIRL"
+ },
+ "CRUSH_KIN": {
+  "class_display": "CRUSH KIN",
+  "picture": "TRAINER_PIC_CRUSH_KIN"
+ },
+ "CUE_BALL": {
+  "class_display": "CUE BALL",
+  "picture": "TRAINER_PIC_CUE_BALL"
+ },
+ "CYCLING_TRIATHLETE_F": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_CYCLING_TRIATHLETE_F"
+ },
+ "CYCLING_TRIATHLETE_M": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_CYCLING_TRIATHLETE_M"
+ },
+ "DRAGON_TAMER": {
+  "class_display": "DRAGON TAMER",
+  "picture": "TRAINER_PIC_DRAGON_TAMER"
+ },
+ "ELITE_FOUR_AGATHA": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_LORELEI"
+ },
+ "ELITE_FOUR_BRUNO": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_BRUNO"
+ },
+ "ELITE_FOUR_DRAKE": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_DRAKE"
+ },
+ "ELITE_FOUR_GLACIA": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_GLACIA"
+ },
+ "ELITE_FOUR_LANCE": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_BRUNO"
+ },
+ "ELITE_FOUR_LORELEI": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_LORELEI"
+ },
+ "ELITE_FOUR_PHOEBE": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_PHOEBE"
+ },
+ "ELITE_FOUR_SIDNEY": {
+  "class_display": "ELITE FOUR",
+  "picture": "TRAINER_PIC_ELITE_FOUR_SIDNEY"
+ },
+ "ENGINEER": {
+  "class_display": "ENGINEER",
+  "picture": "TRAINER_PIC_ENGINEER"
+ },
+ "EXPERT_F": {
+  "class_display": "EXPERT",
+  "picture": "TRAINER_PIC_EXPERT_F"
+ },
+ "EXPERT_M": {
+  "class_display": "EXPERT",
+  "picture": "TRAINER_PIC_EXPERT_M"
+ },
+ "FISHERMAN": {
+  "class_display": "FISHERMAN",
+  "picture": "TRAINER_PIC_FISHERMAN"
+ },
+ "GAMER": {
+  "class_display": "GAMER",
+  "picture": "TRAINER_PIC_GAMER"
+ },
+ "GENTLEMAN": {
+  "class_display": "GENTLEMAN",
+  "picture": "TRAINER_PIC_GENTLEMAN"
+ },
+ "GUITARIST": {
+  "class_display": "GUITARIST",
+  "picture": "TRAINER_PIC_GUITARIST"
+ },
+ "HEX_MANIAC": {
+  "class_display": "HEX MANIAC",
+  "picture": "TRAINER_PIC_HEX_MANIAC"
+ },
+ "HIKER": {
+  "class_display": "HIKER",
+  "picture": "TRAINER_PIC_HIKER"
+ },
+ "INTERVIEWER": {
+  "class_display": "INTERVIEWER",
+  "picture": "TRAINER_PIC_INTERVIEWER"
+ },
+ "JUGGLER": {
+  "class_display": "JUGGLER",
+  "picture": "TRAINER_PIC_JUGGLER"
+ },
+ "KINDLER": {
+  "class_display": "KINDLER",
+  "picture": "TRAINER_PIC_KINDLER"
+ },
+ "LADY": {
+  "class_display": "LADY",
+  "picture": "TRAINER_PIC_LADY"
+ },
+ "LASS": {
+  "class_display": "LASS",
+  "picture": "TRAINER_PIC_LASS"
+ },
+ "LEADER_BRAWLY": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_BRAWLY"
+ },
+ "LEADER_F": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_MISTY"
+ },
+ "LEADER_FLANNERY": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_FLANNERY"
+ },
+ "LEADER_M": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_BROCK"
+ },
+ "LEADER_NORMAN": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_NORMAN"
+ },
+ "LEADER_ROXANNE": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_ROXANNE"
+ },
+ "LEADER_TATE_AND_LIZA": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_TATE_AND_LIZA"
+ },
+ "LEADER_WALLACE": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_WALLACE"
+ },
+ "LEADER_WATTSON": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_WATTSON"
+ },
+ "LEADER_WINONA": {
+  "class_display": "LEADER",
+  "picture": "TRAINER_PIC_LEADER_WINONA"
+ },
+ "LEAF": {
+  "class_display": "PLAYER",
+  "picture": "TRAINER_PIC_LEAF"
+ },
+ "MAGMA_ADMIN_F": {
+  "class_display": "MAGMA ADMIN",
+  "picture": "TRAINER_PIC_MAGMA_ADMIN_F"
+ },
+ "MAGMA_ADMIN_M": {
+  "class_display": "MAGMA ADMIN",
+  "picture": "TRAINER_PIC_MAGMA_ADMIN_M"
+ },
+ "MAGMA_GRUNT_F": {
+  "class_display": "TEAM MAGMA",
+  "picture": "TRAINER_PIC_MAGMA_GRUNT_F"
+ },
+ "MAGMA_GRUNT_M": {
+  "class_display": "TEAM MAGMA",
+  "picture": "TRAINER_PIC_MAGMA_GRUNT_M"
+ },
+ "MAGMA_LEADER_MAXIE": {
+  "class_display": "MAGMA LEADER",
+  "picture": "TRAINER_PIC_MAGMA_LEADER_MAXIE"
+ },
+ "MAY": {
+  "class_display": "PLAYER",
+  "picture": "TRAINER_PIC_RS_MAY_2"
+ },
+ "NINJA_BOY": {
+  "class_display": "NINJA BOY",
+  "picture": "TRAINER_PIC_NINJA_BOY"
+ },
+ "OLD_COUPLE": {
+  "class_display": "OLD COUPLE",
+  "picture": "TRAINER_PIC_OLD_COUPLE"
+ },
+ "PAINTER": {
+  "class_display": "PAINTER",
+  "picture": "TRAINER_PIC_PAINTER"
+ },
+ "PARASOL_LADY": {
+  "class_display": "PARASOL LADY",
+  "picture": "TRAINER_PIC_PARASOL_LADY"
+ },
+ "PICNICKER": {
+  "class_display": "PICNICKER",
+  "picture": "TRAINER_PIC_PICNICKER"
+ },
+ "PKMN_BREEDER": {
+  "class_display": "{PKMN} BREEDER",
+  "picture": "TRAINER_PIC_POKEMON_BREEDER"
+ },
+ "PKMN_PROF": {
+  "class_display": "{PKMN} PROF.",
+  "picture": "TRAINER_PIC_PROFESSOR_OAK"
+ },
+ "PKMN_RANGER_F": {
+  "class_display": "{PKMN} RANGER",
+  "picture": "TRAINER_PIC_POKEMON_RANGER_F"
+ },
+ "PKMN_RANGER_M": {
+  "class_display": "{PKMN} RANGER",
+  "picture": "TRAINER_PIC_POKEMON_RANGER_M"
+ },
+ "PKMN_TRAINER_BRENDAN": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_BRENDAN_1"
+ },
+ "PKMN_TRAINER_BRENDAN_2": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_BRENDAN_1"
+ },
+ "PKMN_TRAINER_BRENDAN_3": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_BRENDAN_1"
+ },
+ "PKMN_TRAINER_MAY": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_MAY_1"
+ },
+ "PKMN_TRAINER_MAY_2": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_MAY_1"
+ },
+ "PKMN_TRAINER_MAY_3": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_RS_MAY_1"
+ },
+ "PKMN_TRAINER_WALLY": {
+  "class_display": "{PKMN} TRAINER",
+  "picture": "TRAINER_PIC_WALLY"
+ },
+ "POKEFAN_F": {
+  "class_display": "POK\u00e9FAN",
+  "picture": "TRAINER_PIC_POKEFAN_F"
+ },
+ "POKEFAN_M": {
+  "class_display": "POK\u00e9FAN",
+  "picture": "TRAINER_PIC_POKEFAN_M"
+ },
+ "POKEMANIAC": {
+  "class_display": "POK\u00e9MANIAC",
+  "picture": "TRAINER_PIC_POKEMANIAC"
+ },
+ "PSYCHIC_F": {
+  "class_display": "PSYCHIC",
+  "picture": "TRAINER_PIC_PSYCHIC_F"
+ },
+ "PSYCHIC_M": {
+  "class_display": "PSYCHIC",
+  "picture": "TRAINER_PIC_PSYCHIC_M"
+ },
+ "RED": {
+  "class_display": "PLAYER",
+  "picture": "TRAINER_PIC_RED"
+ },
+ "RICH_BOY": {
+  "class_display": "RICH BOY",
+  "picture": "TRAINER_PIC_RICH_BOY"
+ },
+ "RIVAL_EARLY": {
+  "class_display": "RIVAL",
+  "picture": "TRAINER_PIC_RIVAL_EARLY"
+ },
+ "RIVAL_LATE": {
+  "class_display": "RIVAL",
+  "picture": "TRAINER_PIC_RIVAL_LATE"
+ },
+ "ROCKER": {
+  "class_display": "ROCKER",
+  "picture": "TRAINER_PIC_ROCKER"
+ },
+ "ROCKET_GRUNT_F": {
+  "class_display": "TEAM ROCKET",
+  "picture": "TRAINER_PIC_ROCKET_GRUNT_F"
+ },
+ "ROCKET_GRUNT_M": {
+  "class_display": "TEAM ROCKET",
+  "picture": "TRAINER_PIC_ROCKET_GRUNT_M"
+ },
+ "RS_AROMA_LADY": {
+  "class_display": "AROMA LADY",
+  "picture": "TRAINER_PIC_RS_AROMA_LADY"
+ },
+ "RS_BEAUTY": {
+  "class_display": "BEAUTY",
+  "picture": "TRAINER_PIC_RS_BEAUTY"
+ },
+ "RS_BIRD_KEEPER": {
+  "class_display": "BIRD KEEPER",
+  "picture": "TRAINER_PIC_RS_BIRD_KEEPER"
+ },
+ "RS_BLACK_BELT": {
+  "class_display": "BLACK BELT",
+  "picture": "TRAINER_PIC_RS_BLACK_BELT"
+ },
+ "RS_BUG_CATCHER": {
+  "class_display": "BUG CATCHER",
+  "picture": "TRAINER_PIC_RS_BUG_CATCHER"
+ },
+ "RS_CAMPER": {
+  "class_display": "CAMPER",
+  "picture": "TRAINER_PIC_RS_CAMPER"
+ },
+ "RS_COOLTRAINER_F": {
+  "class_display": "COOLTRAINER",
+  "picture": "TRAINER_PIC_RS_COOLTRAINER_F"
+ },
+ "RS_COOLTRAINER_M": {
+  "class_display": "COOLTRAINER",
+  "picture": "TRAINER_PIC_RS_COOLTRAINER_M"
+ },
+ "RS_FISHERMAN": {
+  "class_display": "FISHERMAN",
+  "picture": "TRAINER_PIC_RS_FISHERMAN"
+ },
+ "RS_GENTLEMAN": {
+  "class_display": "GENTLEMAN",
+  "picture": "TRAINER_PIC_RS_GENTLEMAN"
+ },
+ "RS_HIKER": {
+  "class_display": "HIKER",
+  "picture": "TRAINER_PIC_RS_HIKER"
+ },
+ "RS_LADY": {
+  "class_display": "LADY",
+  "picture": "TRAINER_PIC_RS_LADY"
+ },
+ "RS_LASS": {
+  "class_display": "LASS",
+  "picture": "TRAINER_PIC_RS_LASS"
+ },
+ "RS_PICNICKER": {
+  "class_display": "PICNICKER",
+  "picture": "TRAINER_PIC_RS_PICNICKER"
+ },
+ "RS_PKMN_BREEDER_F": {
+  "class_display": "{PKMN} BREEDER",
+  "picture": "TRAINER_PIC_RS_POKEMON_BREEDER_F"
+ },
+ "RS_PKMN_BREEDER_M": {
+  "class_display": "{PKMN} BREEDER",
+  "picture": "TRAINER_PIC_RS_POKEMON_BREEDER_M"
+ },
+ "RS_PKMN_RANGER_F": {
+  "class_display": "{PKMN} RANGER",
+  "picture": "TRAINER_PIC_RS_POKEMON_RANGER_F"
+ },
+ "RS_PKMN_RANGER_M": {
+  "class_display": "{PKMN} RANGER",
+  "picture": "TRAINER_PIC_RS_POKEMON_RANGER_M"
+ },
+ "RS_POKEMANIAC": {
+  "class_display": "POK\u00e9MANIAC",
+  "picture": "TRAINER_PIC_RS_POKEMANIAC"
+ },
+ "RS_PSYCHIC_F": {
+  "class_display": "PSYCHIC",
+  "picture": "TRAINER_PIC_RS_PSYCHIC_F"
+ },
+ "RS_PSYCHIC_M": {
+  "class_display": "PSYCHIC",
+  "picture": "TRAINER_PIC_RS_PSYCHIC_M"
+ },
+ "RS_RUIN_MANIAC": {
+  "class_display": "RUIN MANIAC",
+  "picture": "TRAINER_PIC_RS_RUIN_MANIAC"
+ },
+ "RS_SAILOR": {
+  "class_display": "SAILOR",
+  "picture": "TRAINER_PIC_RS_SAILOR"
+ },
+ "RS_SIS_AND_BRO": {
+  "class_display": "SIS AND BRO",
+  "picture": "TRAINER_PIC_RS_SIS_AND_BRO"
+ },
+ "RS_SWIMMER_F": {
+  "class_display": "SWIMMER\u2640",
+  "picture": "TRAINER_PIC_RS_SWIMMER_F"
+ },
+ "RS_SWIMMER_M": {
+  "class_display": "SWIMMER\u2642",
+  "picture": "TRAINER_PIC_RS_SWIMMER_M"
+ },
+ "RS_TUBER_F": {
+  "class_display": "TUBER",
+  "picture": "TRAINER_PIC_RS_TUBER_F"
+ },
+ "RS_TUBER_M": {
+  "class_display": "TUBER",
+  "picture": "TRAINER_PIC_RS_TUBER_M"
+ },
+ "RS_TWINS": {
+  "class_display": "TWINS",
+  "picture": "TRAINER_PIC_RS_TWINS"
+ },
+ "RS_YOUNGSTER": {
+  "class_display": "YOUNGSTER",
+  "picture": "TRAINER_PIC_RS_YOUNGSTER"
+ },
+ "RS_YOUNG_COUPLE": {
+  "class_display": "YOUNG COUPLE",
+  "picture": "TRAINER_PIC_RS_YOUNG_COUPLE"
+ },
+ "RUIN_MANIAC": {
+  "class_display": "RUIN MANIAC",
+  "picture": "TRAINER_PIC_RUIN_MANIAC"
+ },
+ "RUNNING_TRIATHLETE_F": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_RUNNING_TRIATHLETE_F"
+ },
+ "RUNNING_TRIATHLETE_M": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_RUNNING_TRIATHLETE_M"
+ },
+ "SAILOR": {
+  "class_display": "SAILOR",
+  "picture": "TRAINER_PIC_SAILOR"
+ },
+ "SCHOOL_KID_F": {
+  "class_display": "SCHOOL KID",
+  "picture": "TRAINER_PIC_SCHOOL_KID_F"
+ },
+ "SCHOOL_KID_M": {
+  "class_display": "SCHOOL KID",
+  "picture": "TRAINER_PIC_SCHOOL_KID_M"
+ },
+ "SCIENTIST": {
+  "class_display": "SCIENTIST",
+  "picture": "TRAINER_PIC_SCIENTIST"
+ },
+ "SIS_AND_BRO": {
+  "class_display": "SIS AND BRO",
+  "picture": "TRAINER_PIC_SIS_AND_BRO"
+ },
+ "SR_AND_JR": {
+  "class_display": "SR. AND JR.",
+  "picture": "TRAINER_PIC_SR_AND_JR"
+ },
+ "SUPER_NERD": {
+  "class_display": "SUPER NERD",
+  "picture": "TRAINER_PIC_SUPER_NERD"
+ },
+ "SWIMMER_F": {
+  "class_display": "SWIMMER\u2640",
+  "picture": "TRAINER_PIC_SWIMMER_F"
+ },
+ "SWIMMER_M": {
+  "class_display": "SWIMMER\u2642",
+  "picture": "TRAINER_PIC_SWIMMER_M"
+ },
+ "SWIMMING_TRIATHLETE_F": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_SWIMMING_TRIATHLETE_F"
+ },
+ "SWIMMING_TRIATHLETE_M": {
+  "class_display": "TRIATHLETE",
+  "picture": "TRAINER_PIC_SWIMMING_TRIATHLETE_M"
+ },
+ "TAMER": {
+  "class_display": "TAMER",
+  "picture": "TRAINER_PIC_TAMER"
+ },
+ "TUBER": {
+  "class_display": "TUBER",
+  "picture": "TRAINER_PIC_TUBER_F"
+ },
+ "TWINS": {
+  "class_display": "TWINS",
+  "picture": "TRAINER_PIC_TWINS"
+ },
+ "YOUNGSTER": {
+  "class_display": "YOUNGSTER",
+  "picture": "TRAINER_PIC_YOUNGSTER"
+ },
+ "YOUNG_COUPLE": {
+  "class_display": "YOUNG COUPLE",
+  "picture": "TRAINER_PIC_YOUNG_COUPLE"
+ }
+}

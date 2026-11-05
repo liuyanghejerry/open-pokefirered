@@ -26,7 +26,7 @@ fn tap(b: &mut Battle, d: &Pokedex, c: &TypeChart, button: GbButton) {
     tick(b, d, c, None);
 }
 
-fn until(b: &mut Battle, d: &Pokedex, c: &TypeChart, ready: impl Fn(&Battle) -> bool) {
+fn until(b: &mut Battle, d: &Pokedex, c: &TypeChart, mut ready: impl FnMut(&Battle) -> bool) {
     for frame in 0..32_000 {
         if ready(b) {
             return;
@@ -83,6 +83,38 @@ fn fixture_mon(d: &Pokedex, species: &str, moves: &[&str], speed: u16) -> Mon {
     mon.sp_def = 200;
     mon.speed = speed;
     mon
+}
+
+#[test]
+fn end_turn_poison_replacement_uses_the_cleared_native_current_move() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut player = fixture_mon(&d, "PORYGON", &["SPLASH"], 150);
+    player.hp = 60_000;
+    player.max_hp = 60_000;
+    let mut lead = fixture_mon(&d, "SQUIRTLE", &["WATER_GUN"], 100);
+    lead.hp = 1;
+    lead.sp_atk = 60_000;
+    lead.status = Some(StatusCondition::Poison);
+    let mut b = Battle::new_trainer(&d, vec![player], vec![
+        lead,
+        fixture_mon(&d, "MAGIKARP", &["WATER_GUN"], 90),
+        fixture_mon(&d, "RATTATA", &["TACKLE"], 80),
+    ], "TESTER".into(), 202);
+    b.enemy_status = StatusCondition::Poison;
+    b.obedience.exempt = true;
+    b.text_speed = 2;
+    // No state writes after admission: both selected actions and the poison
+    // faint/replacement run through the real update/controller queue.
+    menu(&mut b, &d, &c);
+    choose(&mut b, &d, &c, 0);
+    menu(&mut b, &d, &c);
+    assert_eq!(b.single_action_owner.completed(), 2);
+    assert_eq!(b.enemy_slot, 1,
+        "original C residual-current-NONE selects slot1; stale Water Gun selects slot2");
+    assert_eq!(b.enemy.species, "MAGIKARP");
+    assert_eq!(b.enemy_queue_slots, vec![2]);
+    assert_eq!(b.native_current_move, None);
 }
 
 fn history_board(d: &Pokedex, fast: bool) -> Battle {
@@ -304,6 +336,8 @@ fn ko_moveend_precedes_real_exp_lesson_and_opponent_replacement_but_af_waits() {
         0,
         "real MM has run, selected AF has not"
     );
+    assert_eq!(b.native_current_move.as_deref(), Some("EMBER"),
+        "GetExp and replacement still see gCurrentMove before ActionFinished");
     assert!(b.single_action_owner.pending().is_some());
     let rng = (b.rng.state(), b.rng.calls());
     for _ in 0..120 {
@@ -328,6 +362,7 @@ fn ko_moveend_precedes_real_exp_lesson_and_opponent_replacement_but_af_waits() {
         "the terminal unexecuted selected slot also completes without UseMove"
     );
     assert!(b.single_action_owner.pending().is_none());
+    assert_eq!(b.native_current_move, None);
 }
 
 #[test]
@@ -357,6 +392,8 @@ fn a_required_player_replacement_owns_the_real_party_menu_before_action_finished
     assert_eq!(b.single_action_owner.completed(), 0);
     assert_eq!(b.enemy_last_move.as_deref(), Some("TACKLE"));
     assert_eq!(b.single_history.resulting[1].as_deref(), Some("TACKLE"));
+    crate::battle::party::tests::wait(&mut b,&d,&c,|b|
+        b.single_party_debug().unwrap()["phase"] == "Picking");
     tap(&mut b, &d, &c, GbButton::B);
     assert!(matches!(b.phase, BattlePhase::SwitchMenu));
     assert!(
@@ -364,10 +401,10 @@ fn a_required_player_replacement_owns_the_real_party_menu_before_action_finished
         "a required replacement cannot cancel to the command menu"
     );
     assert_eq!(
-        b.switch_cursor, 1,
-        "the real menu selected the sole living backup"
+        b.debug_switch_cursor(), 0,
+        "the native menu opens on the outgoing battler"
     );
-    tap(&mut b, &d, &c, GbButton::A);
+    crate::battle::party::tests::choose(&mut b,&d,&c,1);
     menu(&mut b, &d, &c);
     assert_eq!(b.player.species, "ODDISH");
     assert_eq!(b.party[1].species, "PORYGON");
@@ -401,9 +438,7 @@ fn pursuit_is_a_switch_child_with_partial_moveend_and_a_later_try_finish_slot() 
     assert_eq!(b.cursor, 2);
     tap(&mut b, &d, &c, GbButton::A);
     assert!(matches!(b.phase, BattlePhase::SwitchMenu));
-    tap(&mut b, &d, &c, GbButton::Down);
-    assert_eq!(b.switch_cursor, 1);
-    tap(&mut b, &d, &c, GbButton::A);
+    crate::battle::party::tests::choose(&mut b,&d,&c,1);
     menu(&mut b, &d, &c);
     assert_eq!(b.player.species, "ODDISH");
     assert_eq!(b.party[1].species, "PORYGON");
@@ -500,7 +535,7 @@ fn surviving_spikes_runs_entry_ability_but_does_not_eat_an_endturn_pp_berry_earl
     menu(&mut b, &d, &c);
     choose(&mut b, &d, &c, 0);
     until(&mut b, &d, &c, |b| b.single_required_switch);
-    tap(&mut b, &d, &c, GbButton::A);
+    crate::battle::party::tests::choose(&mut b,&d,&c,1);
     until(&mut b, &d, &c, |b| {
         matches!(
             b.script.get(b.script_pos),
@@ -583,8 +618,9 @@ fn selected_enemy_item_and_switch_do_not_apply_their_effect_during_planning() {
         if switching {
             assert!(matches!(
                 b.script.get(b.script_pos),
-                Some(Step::ExecuteEnemySwitch { .. })
+                Some(Step::PrintSingleSwitchOut { player: false })
             ));
+            assert!(matches!(b.script.get(b.script_pos + 1), Some(Step::ExecuteEnemySwitch { .. })));
             assert_eq!(b.enemy_queue[0].species, "NATU");
         } else {
             assert!(
@@ -738,6 +774,7 @@ fn ordinary_item_end_and_failed_ball_finishaction_have_distinct_case6_effects() 
         let player_pp = b.player.moves[0].1;
         let item_count = b.bag.count(item);
         use_real_bag(&mut b, &d, &c, item);
+        b.finish_capture_prefix_for_test(&d);
         assert_eq!(b.bag.count(item), item_count - 1);
         if ball {
             assert!(
@@ -806,8 +843,8 @@ fn ordinary_item_end_and_failed_ball_finishaction_have_distinct_case6_effects() 
         assert_eq!(second_af["last"]["scheduled_actor"], 1);
         assert_eq!(
             second_af["last"]["native_attacker"],
-            if ball { 0 } else { 1 },
-            "only the later ball course reaches a remaining Rawst item child"
+            1,
+            "the later move's case 8 consumes any remaining Rawst without assigning attacker0"
         );
         menu(&mut b, &d, &c);
     }
@@ -873,6 +910,7 @@ fn a_real_player_item_or_failed_ball_finishes_before_the_opponents_pending_move(
         let enemy_pp = b.enemy.moves[0].1;
         let player_pp = b.player.moves[0].1;
         use_real_bag(&mut b, &d, &c, item);
+        b.finish_capture_prefix_for_test(&d);
         assert_eq!(b.bag.count(item), count - 1);
         assert_eq!(b.single_action_owner.completed(), 0);
         assert_eq!(b.enemy.moves[0].1, enemy_pp);
@@ -914,11 +952,14 @@ fn try_finish_normal_true_uses_only_bank_zero_and_retains_its_actual_item_attack
     let mut b = Battle::new_trainer(
         &d,
         vec![player],
-        vec![fixture_mon(&d, "SNORLAX", &["TACKLE"], 100)],
+        vec![fixture_mon(&d, "SNORLAX", &["CONFUSE_RAY"], 100)],
         "TESTER".into(),
         202,
     );
     b.enemy_stages.accuracy = 6;
+    // SafeguardProtected ends with end2, so this move skips MoveEnd's
+    // earlier berry scan. NORMAL(bank0,TRUE) must still cure after it.
+    b.player_safeguard = 5;
     b.obedience.exempt = true;
     b.text_speed = 2;
     menu(&mut b, &d, &c);
@@ -931,8 +972,8 @@ fn try_finish_normal_true_uses_only_bank_zero_and_retains_its_actual_item_attack
         b.player.moves[0].1, pp,
         "the player's selected move is still pending"
     );
-    assert_eq!(b.enemy_last_move.as_deref(), Some("TACKLE"));
-    assert_eq!(b.single_history.resulting[1].as_deref(), Some("TACKLE"));
+    assert_eq!(b.enemy_last_move, None, "end2 does not commit move history");
+    assert_eq!(b.single_history.resulting[1], None);
     let af = b.single_action_owner.projection();
     assert_eq!(af["last"]["scheduled_actor"], 1);
     assert_eq!(
@@ -942,8 +983,8 @@ fn try_finish_normal_true_uses_only_bank_zero_and_retains_its_actual_item_attack
     assert_eq!(b.single_history.landed[0], None);
     assert_eq!(
         b.single_history.source[0],
-        Some(1),
-        "AF preserves LastHitBy despite clearing Landed/type"
+        None,
+        "the blocked confusion move never records an incoming hit"
     );
 }
 
@@ -1145,9 +1186,7 @@ fn pursuit_then_required_backup_spikes_ko_keeps_one_switch_ticket_before_outcome
     tap(&mut b, &d, &c, GbButton::Down);
     tap(&mut b, &d, &c, GbButton::A);
     assert!(matches!(b.phase, BattlePhase::SwitchMenu));
-    tap(&mut b, &d, &c, GbButton::Down);
-    assert_eq!(b.switch_cursor, 1);
-    tap(&mut b, &d, &c, GbButton::A);
+    crate::battle::party::tests::choose(&mut b,&d,&c,1);
     until(&mut b, &d, &c, |b| {
         b.single_required_switch && matches!(b.phase, BattlePhase::SwitchMenu)
     });
@@ -1166,11 +1205,13 @@ fn pursuit_then_required_backup_spikes_ko_keeps_one_switch_ticket_before_outcome
         b.single_pending_outcome, None,
         "the living backup is a real required choice"
     );
-    // The compulsory menu cannot be cancelled; its real A sends out Oddish.
+    // The compulsory menu cannot be cancelled; SEND OUT resumes the child.
+    crate::battle::party::tests::wait(&mut b,&d,&c,|b|
+        b.single_party_debug().unwrap()["phase"] == "Picking");
     tap(&mut b, &d, &c, GbButton::B);
     assert!(matches!(b.phase, BattlePhase::SwitchMenu));
-    assert_eq!(b.switch_cursor, 1);
-    tap(&mut b, &d, &c, GbButton::A);
+    assert_eq!(b.debug_switch_cursor(), 0);
+    crate::battle::party::tests::choose(&mut b,&d,&c,1);
     until(&mut b, &d, &c, |b| b.single_action_owner.completed() == 1);
     assert_eq!(b.player.species, "ODDISH");
     assert_eq!(b.player.hp, 0, "actual entry Spikes KOs the final backup");
@@ -1206,4 +1247,71 @@ fn pursuit_then_required_backup_spikes_ko_keeps_one_switch_ticket_before_outcome
     assert_eq!(b.outcome, Some(BattleOutcome::Lost));
     assert_eq!(b.single_action_owner.completed(), 2);
     assert!(b.single_action_owner.pending().is_none());
+}
+
+
+/// Original OpponentHandleChoosePokemon/GetMostSuitableMonToSwitchInto,
+/// executed by the retained C fixture: Giovanni replaces his fainted slot0
+/// with slot4 (Rhyhorn50) against Fire/Flying Charizard. This goes through the
+/// real selected move, faint, EXP/finish and replacement callbacks.
+#[test]
+fn giovanni_original_c_replacement_uses_the_counter_after_a_real_faint() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    let player=Mon::new(&d,"CHARIZARD",60,&["FLAMETHROWER"]);
+    let mut foes=vec![
+        Mon::new(&d,"RHYHORN",45,&["TAKE_DOWN","ROCK_BLAST","SCARY_FACE","EARTHQUAKE"]),
+        Mon::new(&d,"DUGTRIO",42,&["SLASH","SAND_TOMB","MUD_SLAP","EARTHQUAKE"]),
+        Mon::new(&d,"NIDOQUEEN",44,&["BODY_SLAM","DOUBLE_KICK","POISON_STING","EARTHQUAKE"]),
+        Mon::new(&d,"NIDOKING",45,&["THRASH","DOUBLE_KICK","POISON_STING","EARTHQUAKE"]),
+        Mon::new(&d,"RHYHORN",50,&["TAKE_DOWN","ROCK_BLAST","SCARY_FACE","EARTHQUAKE"]),
+    ];
+    // Declared fixture before admission; no live HP/queue/selection writes.
+    foes[0].hp=1;
+    let mut b=Battle::new_trainer(&d,vec![player],foes,"LEADER GIOVANNI".into(),17);
+    b.anim_on=false;
+    menu(&mut b,&d,&c);choose(&mut b,&d,&c,0);menu(&mut b,&d,&c);
+    assert_eq!((b.enemy.species.as_str(),b.enemy.level),("RHYHORN",50),
+        "original C selected slot4; a first-alive queue pop incorrectly picks Dugtrio42");
+    assert_eq!(b.enemy_queue.iter().map(|m|m.species.as_str()).collect::<Vec<_>>(),
+        vec!["DUGTRIO","NIDOQUEEN","NIDOKING"]);
+}
+
+#[test]
+fn opponent_replacement_keeps_original_slots_after_actual_roar_and_faint() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    let player=Mon::new(&d,"CHARIZARD",60,&["ROAR","FLAMETHROWER"]);
+    let foes=(30..33).map(|level|{let mut m=Mon::new(&d,"MAGIKARP",level,&["SPLASH"]);m.hp=1;m}).collect();
+    let mut b=Battle::new_trainer(&d,vec![player],foes,"TEST".into(),17);b.anim_on=false;
+    menu(&mut b,&d,&c);choose(&mut b,&d,&c,0);menu(&mut b,&d,&c);
+    assert_ne!(b.enemy_slot,0,"Roar samples and rejects the active original slot");
+    assert_eq!(b.enemy_queue.len(),2,"forced-out live member remains in the original party");
+    assert_eq!(b.enemy_queue_slots.last(),Some(&0),"recall appends but does not renumber");
+    choose(&mut b,&d,&c,1);menu(&mut b,&d,&c);
+    assert_eq!((b.enemy_slot,b.enemy.level),(0,30),"native equal-damage scan uses fixed slot0, even at the back of the queue");
+}
+
+#[test]
+fn opponent_replacement_reenters_original_choice_after_spikes_faint() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    let player=Mon::new(&d,"CHARIZARD",60,&["FLAMETHROWER"]);
+    let mut foes=vec![
+        Mon::new(&d,"RHYHORN",45,&["TAKE_DOWN","ROCK_BLAST","SCARY_FACE","EARTHQUAKE"]),
+        Mon::new(&d,"DUGTRIO",42,&["SLASH","SAND_TOMB","MUD_SLAP","EARTHQUAKE"]),
+        Mon::new(&d,"NIDOQUEEN",44,&["BODY_SLAM","DOUBLE_KICK","POISON_STING","EARTHQUAKE"]),
+        Mon::new(&d,"NIDOKING",45,&["THRASH","DOUBLE_KICK","POISON_STING","EARTHQUAKE"]),
+        Mon::new(&d,"RHYHORN",50,&["TAKE_DOWN","ROCK_BLAST","SCARY_FACE","EARTHQUAKE"]),
+    ];
+    foes[0].hp=1;foes[4].hp=1;
+    let mut b=Battle::new_trainer(&d,vec![player],foes,"LEADER GIOVANNI".into(),17);
+    b.anim_on=false;b.player_spikes=1;
+    menu(&mut b,&d,&c);choose(&mut b,&d,&c,0);
+    let mut seen=vec![];
+    until(&mut b,&d,&c,|b|{
+        if seen.last()!=Some(&b.enemy_slot){seen.push(b.enemy_slot);}
+        matches!(b.phase,BattlePhase::Menu)&&b.single_action_owner.pending().is_none()
+    });
+    assert!(seen.windows(2).any(|x|x==[4,1]),"actual first replacement faints on Spikes, then C oracle selects slot1: {seen:?}");
+    assert_eq!((b.enemy.species.as_str(),b.enemy.level),("DUGTRIO",42));
+    assert_eq!(b.enemy_queue_slots,vec![2,3]);
+    assert_eq!(b.native_current_move,None,"SwitchInClearSetData clears the current move before the repeated choice");
 }

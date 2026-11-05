@@ -1033,11 +1033,11 @@ GAME_TEST += r'''
         restored.party[0].hp=0;whiteout_now(&mut restored);
         assert_eq!(restored.map.name(),"PalletTown");assert_eq!(restored.actor.tile(),(11,10));
         assert!(restored.party.iter().all(|m| m.hp>0));
-        let frames=restored.whiteout_text.as_ref().unwrap().1.chars().count() as u32 * WHITEOUT_TEXT_FRAMES_PER_CHAR + WHITEOUT_TEXT_HOLD + 8;idle_frames(&mut restored,frames);
+        for _ in 0..2000{if restored.whiteout_text.is_none()&&restored.whiteout_recovery_fade.is_none(){break;}whiteout_recovery_input(&mut restored);}
         idle_frames(&mut restored,8);assert!(restored.has_flag("FLAG_STUDIO_RECOVERED"));assert!(!restored.script_lock);
         assert!(restored.start_script("Studio_Runtime_OtherCamp",None));idle_frames(&mut restored,8);
         whiteout_now(&mut restored);assert_eq!(restored.actor.tile(),(12,10),"second checkpoint on the same map keeps its own coordinates");
-        let frames=restored.whiteout_text.as_ref().unwrap().1.chars().count() as u32 * WHITEOUT_TEXT_FRAMES_PER_CHAR + WHITEOUT_TEXT_HOLD + 8;idle_frames(&mut restored,frames);
+        for _ in 0..2000{if restored.whiteout_text.is_none()&&restored.whiteout_recovery_fade.is_none(){break;}whiteout_recovery_input(&mut restored);}
         assert!(!restored.script_lock);assert!(restored.script_run.is_none(),"empty recovery script returns control");
         let mut legacy=raw;legacy.as_object_mut().unwrap().remove("last_heal_id");
         let old:firered_data::save::SaveState=serde_json::from_value(legacy).unwrap();assert!(old.last_heal_id.is_none());
@@ -2045,11 +2045,9 @@ def main():
             mon=authoring.record_template('pokemon','PIDGEY','STUDIO_RETIRED_AURA_BIRD');mon['species']['abilities']=[old,old]
             authoring.save(dict(operations=[dict(action='create',table='abilities',id=old,value=ability),dict(action='create',table='pokemon',id='STUDIO_RETIRED_AURA_BIRD',value=mon),dict(action='rename',table='abilities',id=old,new_id=middle),dict(action='delete',table='abilities',id=middle,replacement='BLAZE')]),authoring.read()['revision'])
 
-        source = root / 'crates/firered-app/src/game.rs'
+        source = root / 'crates/firered-app/src/game/tests.rs'
         raw = source.read_text()
-        marker = 'mod tests {\n    use super::*;'
-        assert raw.count(marker) == 1
-        source.write_text(raw.replace(marker, marker + '\n' + GAME_TEST))
+        source.write_text(raw + '\n' + GAME_TEST)
         summary_source=root/'crates/firered-app/src/summary.rs'
         raw=summary_source.read_text()
         test=r'''
@@ -2074,10 +2072,10 @@ def main():
         summary_source.write_text(raw)
         title_source=root/'crates/firered-app/src/title.rs'
         raw=title_source.read_text();title_source.write_text(raw.replace('mod tests {','mod tests {\n'+TITLE_TEST,1))
-        battle_source=root/'crates/firered-app/src/battle.rs'
-        raw=battle_source.read_text();battle_source.write_text(raw.replace('mod tests {','mod tests {\n'+BALL_TEST,1))
-        double_source=root/'crates/firered-app/src/double_battle.rs'
-        raw=double_source.read_text();double_source.write_text(raw.replace('mod tests537 {','mod tests537 {\n'+HUD_DOUBLE_TEST,1))
+        battle_source=root/'crates/firered-app/src/battle/tests/core.rs'
+        battle_source.write_text(battle_source.read_text()+'\n'+BALL_TEST)
+        double_hud_source=root/'crates/firered-app/src/double_battle/tests/sendout_rendering.rs'
+        double_hud_source.write_text(double_hud_source.read_text()+'\n'+HUD_DOUBLE_TEST)
         double_animation_test=r'''
     #[test]
     fn studio_authored_palette_step_reaches_double_renderer() {
@@ -2212,9 +2210,8 @@ def main():
         }
     }
 '''
-        raw=double_source.read_text()
-        assert 'mod tests {' in raw
-        double_source.write_text(raw.replace('mod tests {','mod tests {\n'+double_animation_test,1))
+        double_source=root/'crates/firered-app/src/double_battle/tests/core.rs'
+        double_source.write_text(double_source.read_text()+'\n'+double_animation_test)
         animation_source=root/'crates/firered-app/src/move_anim.rs'
         raw=animation_source.read_text()
         animation_test=r'''

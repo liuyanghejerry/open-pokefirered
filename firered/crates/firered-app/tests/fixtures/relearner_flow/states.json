@@ -1,0 +1,172 @@
+[
+  {
+    "stage": 0,
+    "cases": 384,
+    "fnv1a32": "ffa023c5"
+  },
+  {
+    "stage": 1,
+    "cases": 384,
+    "fnv1a32": "3199f545"
+  },
+  {
+    "stage": 2,
+    "cases": 384,
+    "fnv1a32": "c85076c5"
+  },
+  {
+    "stage": 3,
+    "cases": 384,
+    "fnv1a32": "00c249c5"
+  },
+  {
+    "stage": 4,
+    "cases": 384,
+    "fnv1a32": "da026bc5"
+  },
+  {
+    "stage": 5,
+    "cases": 384,
+    "fnv1a32": "3a7419c5"
+  },
+  {
+    "stage": 6,
+    "cases": 384,
+    "fnv1a32": "0e3c6fc5"
+  },
+  {
+    "stage": 7,
+    "cases": 384,
+    "fnv1a32": "8c0c0dc5"
+  },
+  {
+    "stage": 8,
+    "cases": 384,
+    "fnv1a32": "e07294c5"
+  },
+  {
+    "stage": 9,
+    "cases": 384,
+    "fnv1a32": "8afc1745"
+  },
+  {
+    "stage": 10,
+    "cases": 384,
+    "fnv1a32": "0dac67c5"
+  },
+  {
+    "stage": 11,
+    "cases": 384,
+    "fnv1a32": "8a3499c5"
+  },
+  {
+    "stage": 12,
+    "cases": 384,
+    "fnv1a32": "ddd558c5"
+  },
+  {
+    "stage": 13,
+    "cases": 384,
+    "fnv1a32": "c7a41745"
+  },
+  {
+    "stage": 14,
+    "cases": 384,
+    "fnv1a32": "03e636c5"
+  },
+  {
+    "stage": 15,
+    "cases": 384,
+    "fnv1a32": "d04bf4c5"
+  },
+  {
+    "stage": 16,
+    "cases": 384,
+    "fnv1a32": "1dd4c6c5"
+  },
+  {
+    "stage": 17,
+    "cases": 384,
+    "fnv1a32": "20204fc5"
+  },
+  {
+    "stage": 18,
+    "cases": 384,
+    "fnv1a32": "dba03bc5"
+  },
+  {
+    "stage": 19,
+    "cases": 384,
+    "fnv1a32": "7199c5c5"
+  },
+  {
+    "stage": 20,
+    "cases": 384,
+    "fnv1a32": "879c3245"
+  },
+  {
+    "stage": 21,
+    "cases": 384,
+    "fnv1a32": "4eea24c5"
+  },
+  {
+    "stage": 22,
+    "cases": 384,
+    "fnv1a32": "2001fac5"
+  },
+  {
+    "stage": 23,
+    "cases": 384,
+    "fnv1a32": "64dd1dc5"
+  },
+  {
+    "stage": 24,
+    "cases": 384,
+    "fnv1a32": "754492c5"
+  },
+  {
+    "stage": 25,
+    "cases": 384,
+    "fnv1a32": "dcf197c5"
+  },
+  {
+    "stage": 26,
+    "cases": 384,
+    "fnv1a32": "618a44c5"
+  },
+  {
+    "stage": 27,
+    "cases": 384,
+    "fnv1a32": "41f7efc5"
+  },
+  {
+    "stage": 28,
+    "cases": 384,
+    "fnv1a32": "9ee604c5"
+  },
+  {
+    "stage": 29,
+    "cases": 384,
+    "fnv1a32": "fa702cc5"
+  },
+  {
+    "stage": 30,
+    "cases": 384,
+    "fnv1a32": "732915c5"
+  },
+  {
+    "stage": 31,
+    "cases": 384,
+    "fnv1a32": "3b0477c5"
+  },
+  {
+    "stage": 32,
+    "cases": 384,
+    "fnv1a32": "c3af8445"
+  },
+  {
+    "stage": 33,
+    "cases": 384,
+    "fnv1a32": "9a4e24c5"
+  }
+]

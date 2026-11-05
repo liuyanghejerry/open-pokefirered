@@ -1,0 +1,53 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "director": {
+      "BattleIntroPrepareBackgroundSlide": "093f4c0c14ddb1b7eae441d500d5a2b7016d07cbed22d0da7094d2ef398ba63e",
+      "BattleIntroDrawTrainersOrMonsSprites": "6f2067a6a2236e2373b25a370f189588394f08db193a191d9d91f1275504a628",
+      "BattleIntroDrawPartySummaryScreens": "1ed3943a163d773c7f02aa2690424af13945ea43855e943cd8e8bc3074bcb415",
+      "BattleIntroPrintTrainerWantsToBattle": "b16ce63a27291d72d42b7b4892b11210a05a9592f4661b7bbc27bdf9395b66ba",
+      "BattleIntroPrintWildMonAttacked": "ccf0326c9430f446601bba0791aae21806aa345b01803b5634c6f37a6e349f18",
+      "BattleIntroPrintOpponentSendsOut": "1515996d85724a1ac6c1e5122f28b3b77e0ea74a8011d717fc4cecd2e9bed156",
+      "BattleIntroOpponentSendsOutMonAnimation": "7f43a61000454219af36af978ea0266150268d5b482544dddd4a4cff380b1040",
+      "BattleIntroRecordMonsToDex": "034bd9a66eb4ff3c349bbf2dc6575973bfb5ea58c2989d083721a081f0040a08",
+      "BattleIntroPrintPlayerSendsOut": "df464a36e16c113e2d2f8a3415b5fd6c39e14d814c453a270432443e641cc88c",
+      "BattleIntroPlayerSendsOutMonAnimation": "ea05e5361918f8b6efc3e89c742e893f8e71ac4402f173503c06e8ec6734a717"
+    },
+    "slide": {
+      "SpriteCB_TrainerSlideIn": "0954f308d1f2aac253b376136bcbd0c43f23a64be71680fadf3297369272c75e"
+    },
+    "controller": {
+      "CompleteOnBattlerSpriteCallbackDummy": "dd883d2e8b16b3b072811087fc0eb0acccc1c99ed7deae7fe1cf174a1aafafcf"
+    },
+    "wild_sprite": {
+      "SpriteCB_EnemyMon": "3a7a0379f1995290261aa53e0118c85bad10b894efeb4e9e2adeab8e14990fa2",
+      "SpriteCB_MoveWildMonToRight": "fb02624182f498044885937a9b596799a5b01631fc5ccd4078e0e4f9adf5e8c4",
+      "SpriteCB_WildMonShowHealthbox": "9d28c1ee5e08650add60ede31159c83c7f5622a3ceb4ac1a22bd44e21831b50c"
+    },
+    "wild_controller": {
+      "TryShinyAnimAfterMonAnim": "ff2e321011acf8cdef8168c3c39f41a28df6c5abb31948ca9d1d96d3af15bb69"
+    },
+    "wild_load": {
+      "OpponentHandleLoadMonSprite": "e45c7854d2010bd170eda1119745cefbdd420e76f2eb856193a8bf6eee768b65"
+    }
+  },
+  "scope": "Reproduce original non-link trainer/wild directors and slide callbacks.\n\nThe C service harness records director commands and supplies asynchronous\ncontroller completion; it does not emulate the ball/text implementations.\nTheir real owners are exercised separately through Game and shared-host tests.\n",
+  "files": {
+    "controller.inc": "10f1d9d93d17477a10fd8d40f07da8ba9d0581d33ad6c920c81b6981115cc21a",
+    "director.inc": "7131197b6fa308e5be6a90d9ebced12d6088741a9a0242ffb93ad5cb20227353",
+    "expected.txt": "c2bfd7f8a1b072e26b6b9f352a683e8aaa96faadbfc146a801bad3230ab9e035",
+    "ghost_concealed.txt": "92804d2f8688d63b2f4acb90e7cf223c17b665b287c30ac4f755f076d89f9a0d",
+    "legendary.txt": "8dad7566a0b561ebf616c9518fca4543fd3719aaa1259a44f61731525b7c5b63",
+    "roamer.txt": "8dad7566a0b561ebf616c9518fca4543fd3719aaa1259a44f61731525b7c5b63",
+    "runner.c": "c2cd6e094e12e73a99fb290afad7d29d3020b978867baf48a3a3433a7787975b",
+    "safari.txt": "b0b4f937c742a63c88c25b63acb849aba507dfe3fe4a5004ea481cde4f748009",
+    "single.txt": "f4111865c4d6163d8c7092871399e365fb07cc6c0bd3501e93e2b9956e1d009d",
+    "slide.inc": "c059da74b694c947564694859d904638f6a1082450f30591bf03932be8bc6480",
+    "wild.txt": "8dad7566a0b561ebf616c9518fca4543fd3719aaa1259a44f61731525b7c5b63",
+    "wild_controller.inc": "af52ddc12e52e007f297563206b3fe3fb30490d6ed823fe43a6c50e429f1cd63",
+    "wild_load.inc": "bd95a1cd94d579469a7f96dee91b1378650e63946b8019db95536450591ebe39",
+    "wild_sprite.c": "4772e8b58bfd40158cb174021f66cd2b56a16d7963ee87f47d16bbe068071d28",
+    "wild_sprite.inc": "3135940c92616ec22e3e16cdd775ca599526b3ba76d353392acc0ed2fa018c84",
+    "wild_sprite.txt": "e342594aa29ac3df819d37bceb09dbedd9fc8eb0977656e42debac797ec1fc99"
+  }
+}

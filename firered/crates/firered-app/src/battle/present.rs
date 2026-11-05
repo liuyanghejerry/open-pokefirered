@@ -1,10 +1,25 @@
-//! BattleScript_EffectPresent, through the shared target-healing tail or the
-//! ordinary damaging hit chain. Keep the chooser outside damage calculation.
+//! Single move-script host with shared text, PP and animation controllers.
+//! Present keeps its chooser outside damage calculation; Conversion2, Mirror
+//! Move, direct status and Roar scripts own their distinct command sequences.
 use super::*;
 use crate::battle_sendout::Controller as SharedController;
 
 #[path = "present/conversion2.rs"]
 mod conversion2;
+#[path = "present/mirror.rs"]
+mod mirror;
+#[path = "present/move_animation.rs"]
+mod move_animation;
+#[path = "present/direct_status.rs"]
+mod direct_status;
+#[path = "present/accuracy.rs"]
+mod accuracy;
+#[path = "present/roar.rs"]
+mod roar;
+pub(super) use direct_status::effect as direct_status_effect;
+#[cfg(test)]
+#[path = "present/direct_status_tests.rs"]
+mod direct_status_tests;
 
 const NO_EFFECT: u8 = 0x29;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +74,10 @@ pub struct Present {
     damage: u32,
     enemy_party_pp: [u8; 4],
     conversion2: Option<conversion2::Conversion2>,
+    mirror: Option<mirror::Call>,
+    animation: move_animation::Animation,
+    direct_status: Option<direct_status::Direct>,
+    roar: Option<roar::Roar>,
 }
 impl Present {
     pub(super) fn new(b: &Battle, context: native_action::ActionContext) -> Self {
@@ -77,6 +96,10 @@ impl Present {
                 b.enemy_party_mon().moves.get(i).map_or(0, |(_, pp)| *pp)
             }),
             conversion2: None,
+            mirror: None,
+            animation: move_animation::Animation::default(),
+            direct_status: None,
+            roar: None,
         }
     }
 }
@@ -500,6 +523,9 @@ impl Battle {
         }
     }
     fn present_pp(&mut self, p: &mut Present, dex: &Pokedex) {
+        self.present_pp_with_pressure(p, dex, false);
+    }
+    fn present_pp_with_pressure(&mut self, p: &mut Present, dex: &Pokedex, ignore_pressure: bool) {
         let slot = p.context.current_slot;
         let before = if p.context.player {
             slot.and_then(|i| self.party[0].moves.get(i))
@@ -510,7 +536,7 @@ impl Battle {
             None
         };
         p.context
-            .pp(self, dex.move_(&p.context.current).unwrap(), false);
+            .pp(self, dex.move_(&p.context.current).unwrap(), ignore_pressure);
         // The command changes BattlePokemon; its emitted permanent party byte
         // is consumed by the ascending controller callback in this same CB1.
         if let Some((slot, before)) = slot.zip(before) {
@@ -537,8 +563,15 @@ impl Battle {
         dex: &Pokedex,
         chart: &TypeChart,
     ) -> Option<Vec<Step>> {
+        if p.roar.is_some() { return self.roar_script(p, dex); }
+        if p.direct_status.is_some() {
+            return self.direct_status_script(p, dex, chart);
+        }
         if p.conversion2.is_some() {
             return self.conversion2_script(p, dex);
+        }
+        if p.mirror.is_some() {
+            return self.single_mirror_script(p, dex);
         }
         if self.present_exec(p) != 0 {
             return None;
@@ -736,12 +769,12 @@ impl Battle {
                     self.present_ack(&mut p, id);
                 }
                 Controller::HandleMove | Controller::DoMove(_) => {
-                    self.conversion2_controller(&mut p, id)
+                    self.present_move_controller(&mut p, id)
                 }
             }
         }
-        if p.conversion2.is_some() {
-            self.conversion2_animation_tail(&mut p);
+        if p.conversion2.is_some() || p.direct_status.is_some() || p.roar.is_some() {
+            self.present_animation_tail(&mut p);
         }
         self.single_present = Some(p);
         true
@@ -752,7 +785,7 @@ impl Battle {
             "target":p.context.target,"flags":p.flags,"target_not_affected":p.immune,"counter":p.counter,
             "chosen":p.context.chosen,"current":p.context.current,"slot":p.context.current_slot,"miss_type":p.miss,"enemy_party_pp":p.enemy_party_pp});
             if let Some(c)=&p.conversion2 {value["script"]="Conversion2".into();value["pc"]=c.pc_name().into();value["conversion2"]=c.projection();
-                value["counter"]=c.counter().into();value["movie"]=c.movie_name().into();value["sound_timer"]=serde_json::json!(c.sound_timer());
+                value["counter"]=c.counter().into();value["movie"]=p.animation.movie_name().into();value["sound_timer"]=serde_json::json!(p.animation.sound_timer());
                 value["animation_state"]=p.controllers.iter().find_map(|v|if let Controller::DoMove(n)=v{Some(*n)}else{None}).into();
                 value["raw_damage"]=0.into();value["power"]=0.into();value["bar"]=serde_json::Value::Null;
                 value["physical_pp"]=p.context.current_slot.and_then(|cell|if p.context.player {self.player.moves.get(cell)}else{self.enemy.moves.get(cell)}).map(|(_,pp)|*pp).into();
@@ -763,6 +796,23 @@ impl Battle {
                 value["types"]=serde_json::json!([self.player.type_ids,self.enemy.type_ids]);
                 value["battle_hp"]=serde_json::json!([self.player.hp,self.enemy.hp]);value["party_hp"]=serde_json::json!([self.party[0].hp,self.enemy_party_mon().hp]);
                 value["native_text"]=self.native_text_debug().into();value["rng_state"]=self.rng.state().into();value["rng_calls"]=self.rng.calls().into();
-            }value})
+            }
+            if let Some(call) = &p.mirror {
+                value["script"] = "MirrorMove".into();
+                value["pc"] = call.phase().into();
+            }
+            if let Some(direct) = &p.direct_status {
+                value["script"] = "DirectStatus".into();
+                value["pc"] = direct.phase().into();
+                value["direct_status"] = direct.projection();
+                value["movie"] = p.animation.movie_name().into();
+            }
+            if let Some(roar) = &p.roar {
+                value["script"] = "Roar".into();
+                value["pc"] = roar.phase().into();
+                value["roar"] = roar.projection();
+                value["movie"] = p.animation.movie_name().into();
+            }
+            value})
     }
 }

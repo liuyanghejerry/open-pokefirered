@@ -2,6 +2,7 @@
 //! real selected/called execution, CB1 and printer CB2 advance the action.
 //! C expectations are from action-finished-native's full table/LCG fixture.
 use super::*;
+use super::super::move_animation::Movie;
 
 #[derive(Clone, Copy)]
 enum Incoming {
@@ -135,6 +136,9 @@ fn run(b: &mut Battle, d: &Pokedex, c: &TypeChart, printer: bool, button: bool) 
     if button {
         input.press(GbButton::A);
     }
+    // MoveEnd can now suspend this caller for the shared item/status host.
+    // Keep the split printer control only while the Present carrier owns CB1.
+    if b.single_replacement_standalone(d, &input) { return; }
     b.update_main_callback(d, c, &input);
     if printer {
         b.native_text_printer(&input, b.native_se_playing);
@@ -261,7 +265,7 @@ fn both_single_roles_wait_for_native4_then_pay_the_physical_cell_and_permanent_a
         );
         assert_eq!(rng(&b), (24691, 1));
         until(&mut b, &d, &c, |b| {
-            owner(b).is_some_and(|p| p.conversion2.as_ref().unwrap().movie == Some(Movie::Main))
+            owner(b).is_some_and(|p| p.animation.movie == Some(Movie::Main))
         });
         assert_eq!(
             b.move_anim.as_ref().unwrap().script_label(),
@@ -310,8 +314,7 @@ fn real_substitute_special_main_special_callbacks_keep_hp_and_selector_rng_froze
         let mut states = Vec::new();
         for _ in 0..4000 {
             let p = owner(&b).unwrap();
-            let c2 = p.conversion2.as_ref().unwrap();
-            if let Some(m) = c2.movie {
+            if let Some(m) = p.animation.movie {
                 if movies.last() != Some(&m) {
                     movies.push(m);
                 }
@@ -487,14 +490,14 @@ fn actual_move_sound_gate_waits_twenty_nine_callbacks_then_requests_stop_on_thir
         b.set_native_text_audio_state(true); // Actual bus leaf, no controller acknowledgement.
         tick(&mut b, &d, &chart);
         assert_eq!(
-            owner(&b).unwrap().conversion2.as_ref().unwrap().sound_timer[id],
+            owner(&b).unwrap().animation.sound_timer[id],
             1
         );
         for count in 2..30 {
             tick(&mut b, &d, &chart);
             let p = owner(&b).unwrap();
             assert!(matches!(p.controllers[id], Controller::HandleMove));
-            assert_eq!(p.conversion2.as_ref().unwrap().sound_timer[id], count);
+            assert_eq!(p.animation.sound_timer[id], count);
             assert!(b.move_anim.is_none());
             assert_eq!(hp(&b), old_hp);
             assert_eq!(rng(&b), (24691, 1));
@@ -691,7 +694,7 @@ fn actual_healing_present_moveend_supplies_normal_zero_to_the_later_selected_con
             "the qualified command really executes original rejection draws"
         );
         until(&mut b, &d, &c, |b| {
-            owner(b).is_some_and(|p| p.conversion2.as_ref().unwrap().movie == Some(Movie::Main))
+            owner(b).is_some_and(|p| p.animation.movie == Some(Movie::Main))
         });
         assert_eq!(
             b.move_anim.as_ref().unwrap().script_label(),

@@ -1,0 +1,291 @@
+{
+  "date": "2026-10-24",
+  "scope": "Six evolution stones from native field Bag through Party, PSA and existing forced-evolution scene; full remake remains incomplete",
+  "status": "verified_paths_with_open_browser_crash",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/evolution-stone-native-20261024",
+  "repository": {
+    "branch": "main",
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 475,
+    "commit_created": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "c_comparison": {
+    "target_cases": 18528,
+    "cant_evolve_parent_cases": 10752,
+    "independent_reproduction_files": 14,
+    "O0_O2_equal": true,
+    "ASan_UBSan_diagnostics": [],
+    "details": "oracle-validation.json",
+    "scope": "Original functions with explicit host service inputs; not a complete GBA machine"
+  },
+  "tests": {
+    "unique_passed": 70,
+    "failed": 0,
+    "groups": {
+      "stone-tests-final.log": 8,
+      "related-tests.log": 62
+    },
+    "test_inventory": 4559,
+    "full_suite_run": false,
+    "threads": 1,
+    "RUST_MIN_STACK": 33554432,
+    "isolated_cwd": true,
+    "prior_unrelated_failures_retested": false
+  },
+  "builds": {
+    "test-build-final": 0,
+    "native-build": 0,
+    "web-build": 0
+  },
+  "runtime_reports": {
+    "native-normal": {
+      "passed": true,
+      "skip_movie": false,
+      "forced_B_ignored": true,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        16
+      ],
+      "source_sha256": "fc0db06ee98eea0ea252293125a8e3b0a52c7b4290479798169795a2f22f9fac",
+      "binary_sha256": "6e26c19dd67dfb3c7aa940d805b09e7bcfc59be472c56f89b2919d2a0dfb9a9b",
+      "species": "VILEPLUME",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "friendship": 252,
+      "bag_uses": 1,
+      "normal_save": 5,
+      "cold_save": 6
+    },
+    "native-skip": {
+      "passed": true,
+      "skip_movie": true,
+      "forced_B_ignored": true,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        16
+      ],
+      "source_sha256": "fc0db06ee98eea0ea252293125a8e3b0a52c7b4290479798169795a2f22f9fac",
+      "binary_sha256": "6e26c19dd67dfb3c7aa940d805b09e7bcfc59be472c56f89b2919d2a0dfb9a9b",
+      "species": "VILEPLUME",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "friendship": 252,
+      "bag_uses": 1,
+      "normal_save": 5,
+      "cold_save": 6
+    },
+    "web-normal": {
+      "passed": true,
+      "skip_movie": false,
+      "forced_B_ignored": true,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        12,
+        14,
+        15,
+        16
+      ],
+      "source_sha256": "fc0db06ee98eea0ea252293125a8e3b0a52c7b4290479798169795a2f22f9fac",
+      "wasm_sha256": "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb",
+      "served": [
+        "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb",
+        "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb"
+      ],
+      "species": "VILEPLUME",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "friendship": 252,
+      "bag_uses": 1,
+      "normal_save": 5,
+      "cold_save": 6,
+      "errors": []
+    },
+    "web-skip-retry1": {
+      "passed": true,
+      "skip_movie": true,
+      "forced_B_ignored": true,
+      "phases": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11,
+        12,
+        14,
+        15,
+        16
+      ],
+      "source_sha256": "fc0db06ee98eea0ea252293125a8e3b0a52c7b4290479798169795a2f22f9fac",
+      "wasm_sha256": "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb",
+      "served": [
+        "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb",
+        "a6155c28677edd9356e8bea69c8db4be669d9951a232519cc66f8a2c36b51fbb"
+      ],
+      "species": "VILEPLUME",
+      "nickname": "ODDISHAAAA",
+      "level": 21,
+      "friendship": 252,
+      "bag_uses": 1,
+      "normal_save": 5,
+      "cold_save": 6,
+      "errors": []
+    }
+  },
+  "cross_platform": {
+    "runs": [
+      "native-normal",
+      "native-skip",
+      "web-normal",
+      "web-skip-retry1"
+    ],
+    "fields": [
+      "party",
+      "bag",
+      "pc_boxes",
+      "money",
+      "map",
+      "x",
+      "y",
+      "registered_item",
+      "repel_steps",
+      "flags",
+      "vars",
+      "game_stats"
+    ],
+    "snapshots": {
+      "ordinary-save.json": {
+        "equal": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "absent_optional_fields": [
+          "registered_item"
+        ]
+      },
+      "cold-ordinary-save.json": {
+        "equal": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "absent_optional_fields": [
+          "registered_item"
+        ]
+      }
+    }
+  },
+  "runtime_save_acquisition": {
+    "source": "acquire-5/save.json",
+    "sha256": "fc0db06ee98eea0ea252293125a8e3b0a52c7b4290479798169795a2f22f9fac",
+    "method": "Walked from prior ordinary Rare Candy playthrough save to Celadon Department Store 4F; bought one Leaf Stone for 2100 and used normal SAVE",
+    "state_injection": false
+  },
+  "open_browser_crash": {
+    "status": "open",
+    "symptom": "Page crashed after cold Continue returned to field, when opening START before second SAVE",
+    "failed_run": "web-skip",
+    "successful_full_retry": "web-skip-retry1",
+    "root_cause": "not established",
+    "javascript_errors": [],
+    "core_dump_inspector": "coredumpctl is not installed",
+    "evidence": [
+      "web-skip/crash.json",
+      "web-skip/crash-environment.json",
+      "web-skip/actions.json",
+      "web-skip-retry1/browser.log"
+    ],
+    "fixed": false
+  },
+  "visual_checks": [
+    "native-normal/party-compatibility.png",
+    "native-normal/no-effect.png",
+    "native-normal/movie-message.png",
+    "native-normal/evolution-intro.png",
+    "web-normal/party-compatibility.png",
+    "web-normal/movie-message.png",
+    "web-normal/evolved.png",
+    "web-skip-retry1/evolved.png",
+    "web-skip-retry1/cold-ordinary-save-field.png"
+  ],
+  "remaining": [
+    "Complete evolution entrance, resource initialization, original ROM pixels, audio and timing",
+    "Custom Enigma Berry hold-effect state",
+    "Allocation failure and complete task/sprite/video resource lifetimes",
+    "National Dex failure validated using controlled Game fixture, not an ordinary runtime save",
+    "Browser cold-load START crash needs diagnosis; successful retry does not establish a fix",
+    "Previous seven unrelated center/whiteout/Johto/Studio test failures not revisited",
+    "Full game story, events and overall recreation remain incomplete"
+  ],
+  "protected_files": {
+    "unchanged": true,
+    "sha256": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "root_save_absent": true,
+    "firered_root_save_absent": true
+  },
+  "source_hashes": "source-sha256.json"
+}

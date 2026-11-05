@@ -16,7 +16,7 @@ def schema(root,preview=True):
                 a=min(x,y);b=min(119-x,47-y);d=min(a,b)
                 c='#FFFFFF' if d>=6 else (top if a<=b else bottom)[d]
                 image.putpixel((x,y),(*ImageColor.getrgb(c),255))
-        source=(root/'crates/firered-app/src/battle.rs').read_text()
+        source=(root/'crates/firered-app/src/battle/windows.rs').read_text()
         colors=dict(K='#293131',X='#4A4A6B',A='#8C8CCE',L='#736B84',G='#ADBDAD',s='#DED6DE')
         colors['.']='#FFFFFF'
         for name,ox,oy in [('TL',0,0),('TR',112,0),('BL',0,40),('BR',112,40)]:

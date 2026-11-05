@@ -4,6 +4,11 @@
 use dotzuki_engine::render::{FrameBuffer,Rgba};
 use dotzuki_renderer::input::InputState;
 use crate::mail_message::{MailMessage,Sound,Error};
+pub(crate) mod double_intro;
+pub(crate) mod trainer_intro;
+pub(crate) mod wild_intro;
+pub(crate) mod escape;
+pub(crate) mod learning;
 
 #[derive(Clone,Copy,Debug,Default)]
 pub(crate) struct Policy {
@@ -64,6 +69,7 @@ impl Message {
         self.printer.reuse_window(&previous.printer).expect("same B_WIN_MSG");
     }
     pub(crate) fn vblank(&mut self) {self.printer.vblank();}
+    pub(crate) fn free_window_buffer(&mut self) {self.printer.free_window_buffer();}
     #[cfg(test)]
     pub(crate) fn debug_original_bytes_for_name_test(&self)->Vec<u8> {
         self.printer.debug_snapshot()["raw"].as_array().expect("actual printer bytes")
@@ -87,7 +93,7 @@ impl Message {
 
 /// Consecutive original capture instructions after the nickname printer.
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub(crate) enum NicknameCommand { WaitState, ResetState, CreateChoice, Input }
+pub(crate) enum NicknameCommand { WaitState, ResetState, CreateChoice, Input, DeclineBranch }
 
 
 #[cfg(test)]

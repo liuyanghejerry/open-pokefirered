@@ -1,0 +1,208 @@
+{
+  "scope": "Field PP items: Ether, Max Ether, Elixir, Max Elixir, PP Up, PP Max; Party move picker, shared normal PSA, effect/friendship/Quest Log timing, return Bag",
+  "previous_goal_turn": {
+    "classification": "no_progress",
+    "reason": "Repeated checks of the already completed game.rs split did not advance the recreation. Revalidated the PP legacy-path gap and implemented it this turn."
+  },
+  "goal_complete": false,
+  "game_rs_lines": 475,
+  "original": {
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "scope": "Verbatim PP-specific branches and macro; field-only host facade. Menu input functions verbatim. No parent rendering/PSA claim.",
+    "base_pp": [
+      0,
+      1,
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40
+    ],
+    "sources": {
+      "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+      "src/menu.c": "19158e25455ffed14afa516f0aa89c3412b3243dd11b5d7050cd41402db2a8ad",
+      "src/data/pokemon/item_effects.h": "d249420ab4751c60b1ae246895dcee5bdfb5bae18f52a9c37975c6f7fb5d0d25",
+      "src/data/battle_moves.h": "54e08c749547afaf73eb2f1e4f4e3023f4d8e186d2f608c29bd6419c291b5384",
+      "include/constants/item_effects.h": "71075ef690c612f81cb68d5fae62874e39d452208cc1e94890c3973f774fd0f9"
+    },
+    "cases": {
+      "numeric": 69376,
+      "menu": 10240
+    },
+    "sha256": {
+      "menu-expected.bin": "20887d6e5e5f61edfd577667298dbba1107a77c6238adb8b22c446516d94a65c",
+      "menu-inputs.bin": "90f7ff7a7a57265370cc7638052010fb333bbd316ba57a95528472b80bdd1082",
+      "menu-oracle.c": "731b1634fcb8174cf11e74420815d85924e1d940933ff819d9d097bdb18490da",
+      "numeric-expected.bin": "92a5a46b501586a2f9e78ada25c18c9a7ddf27d55fd19cb892c3a18e9187111f",
+      "numeric-inputs.bin": "6f1c9bdd1fb7be53a994c07a756b1efe9bfac07642a3827a6a1b75fe4113e951",
+      "numeric-oracle.c": "ec8dba5f8d264c13a78b478172b8ad36224742371ce931da1d6684a9afbd67dc",
+      "original-pokemon-functions.c": "c92a5cdaa06cc33969452662add0df80e85116e25a11d66a4e7ab92adcc00382"
+    }
+  },
+  "checks": {
+    "selected_unique_tests": 50,
+    "selected_failures": 0,
+    "after_full_base_pp_matrix_expansion_tests": 2,
+    "after_expansion_failures": 0,
+    "test_stack_bytes": 33554432,
+    "full_suite_run": false,
+    "independent_regeneration_matching_files": 8,
+    "native_build": 0,
+    "web_build": 0,
+    "native_runtime": {
+      "passed": true,
+      "source_sha256": "1899e71e08cb76a02b1bbd05d7ebe11e4601a8e991560bb0f19df5aebd1490b8",
+      "binary_sha256": "abb1fef486451da87a2b9e9a6997dd510a61289ec0610481e68d6c5b2514647b",
+      "movie_frames": 296,
+      "empty_moves_and_wrap": true,
+      "cancel_returns_same_mon": true,
+      "full_pp_and_all_full_refused": true,
+      "ether_normal_movie": true,
+      "pp_up_skip_applies": true,
+      "oddish_friendship": [
+        107,
+        110
+      ],
+      "normal_save": 2,
+      "cold_save": 3
+    },
+    "web_runtime": {
+      "ok": true,
+      "source_sha256": "1899e71e08cb76a02b1bbd05d7ebe11e4601a8e991560bb0f19df5aebd1490b8",
+      "wasm_sha256": "c539745dedf8ee3240616aca5d4c242ceb560d9a6fc7db20dd11e72f4d58852b",
+      "served": [
+        "c539745dedf8ee3240616aca5d4c242ceb560d9a6fc7db20dd11e72f4d58852b",
+        "c539745dedf8ee3240616aca5d4c242ceb560d9a6fc7db20dd11e72f4d58852b"
+      ],
+      "normal_movie_frames": 309,
+      "oddish_friendship": [
+        107,
+        110
+      ],
+      "normal_save": 2,
+      "cold_save": 3,
+      "errors": []
+    },
+    "elixir_separate_branches": "native and Web passed",
+    "cross_platform": {
+      "passed": true,
+      "normal_save_comparisons": [
+        {
+          "native": "native-live",
+          "web": "web",
+          "matching_fields": [
+            "party",
+            "pc_boxes",
+            "bag",
+            "money",
+            "registered_item",
+            "repel_steps",
+            "map",
+            "x",
+            "y",
+            "player_name",
+            "rival_name",
+            "flags",
+            "vars",
+            "game_stats"
+          ]
+        },
+        {
+          "native": "native-elixir",
+          "web": "web-elixir",
+          "matching_fields": [
+            "party",
+            "pc_boxes",
+            "bag",
+            "money",
+            "registered_item",
+            "repel_steps",
+            "map",
+            "x",
+            "y",
+            "player_name",
+            "rival_name",
+            "flags",
+            "vars",
+            "game_stats"
+          ]
+        }
+      ],
+      "cold_save_fields_match": true,
+      "cold_save_stat": 3
+    },
+    "viewed_screenshots": [
+      "native-live/two-moves-and-empty-rows.png",
+      "native-live/boost-move-picker.png",
+      "native-live/boost-result.png",
+      "native-live/ether-movie-spiral.png",
+      "native-live/ether-movie-message.png",
+      "web/restore-move-picker.png",
+      "web/boost-result.png",
+      "web-elixir/elixir-restored.png",
+      "web/cold-field.png"
+    ],
+    "diff_check": 0
+  },
+  "protected_unchanged": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "committed": false,
+  "deployed": false,
+  "click_navigation_enabled": false,
+  "limitations": [
+    "Berry Pouch USE, Rare Candy, evolution items and Sacred Ash remain",
+    "PP arithmetic oracle extracts verbatim branches with explicit field-only service facade; not entire PokemonUseItemEffects or Party/PSA equivalence",
+    "Complete GBA task/resource pools, OAM/VRAM/DMA, original ROM image/audio and full story/event coverage remain",
+    "Existing seven unrelated test failures remain; full suite was not run",
+    "Hidden-item acquisition still showed a legacy notice; no claim its script callback was recreated",
+    "Headless SwiftShader live checks verify functionality, not stable 60 FPS"
+  ],
+  "sha256": {
+    "firered/crates/firered-app/src/party_medicine.rs": "8e999196c5e5a5f353abae795acaf6c7844a3d39f4a87a218e3fdecf8a3c5fd1",
+    "firered/crates/firered-app/src/party_pp_item.rs": "c7134ed0464518534369b8a15cc9d9b92fff069f62500aa3bde4be49961754e7",
+    "firered/crates/firered-app/src/party_pp_item_tests.rs": "0f17d07479ad6c043cd085fc92b3accaff83657080aa6cf5c2c29d3694e25c56",
+    "firered/crates/firered-app/src/party_bag_field.rs": "df94363ad9a150294502ecd0a1e7afd0ad246701a47fb133d54c319cab7f6834",
+    "firered/crates/firered-app/src/party_menu.rs": "934be37e41eb818d921656ca51e19ecba74c6cced1b00d8630b74b8687d95142",
+    "firered/crates/firered-app/src/game/story_data.rs": "1fa35ae399b850ecab1b5ebfe8b1c8b1cdfbc26d1b3cc59b771466c7ded98e2e",
+    "firered/crates/firered-app/src/game/tests.rs": "6627a7d35dfed55f5017b1f0295a6511e627a4aff6692d67635a1f847d1ff2c7",
+    "firered/crates/firered-app/src/game/tests/pp_items_original.rs": "12f2261683c3af805c5a79b1226c70a9d6060b3b1c28552f0be10413991acfda",
+    "firered/tools/compare/reproduce_pp_items_original.py": "90665f6c3d5871b6a258d1e2beb821e532b03fa5349fa1cd84f00892f0a6935f",
+    "firered/docs/LEDGER.md": "bdde9b78917acd8215af58ae0a3c675fd99239a9e5bdf16f4000e88208b1e84d",
+    "firered/docs/GAME_MODULES.md": "f44a0171ee103869a06fb43d6e466e4156b832483c1f9cd4a7161adad5e22c58",
+    "firered/docs/regression-pp-items-native/README.md": "2226262bba849f5f5db20b50d87da83f2e734555b0cbaa95ca114dbfcccc6dda",
+    "firered/assets/pp_items_native/menu-inputs.bin": "90f7ff7a7a57265370cc7638052010fb333bbd316ba57a95528472b80bdd1082",
+    "firered/assets/pp_items_native/menu-expected.bin": "20887d6e5e5f61edfd577667298dbba1107a77c6238adb8b22c446516d94a65c",
+    "firered/assets/pp_items_native/numeric-expected.bin": "92a5a46b501586a2f9e78ada25c18c9a7ddf27d55fd19cb892c3a18e9187111f",
+    "firered/assets/pp_items_native/numeric-oracle.c": "ec8dba5f8d264c13a78b478172b8ad36224742371ce931da1d6684a9afbd67dc",
+    "firered/assets/pp_items_native/numeric-inputs.bin": "6f1c9bdd1fb7be53a994c07a756b1efe9bfac07642a3827a6a1b75fe4113e951",
+    "firered/assets/pp_items_native/original-pokemon-functions.c": "c92a5cdaa06cc33969452662add0df80e85116e25a11d66a4e7ab92adcc00382",
+    "firered/assets/pp_items_native/provenance.json": "150cddb7ad4c004a82716680856816ed4c879e90cf1348bab5064468f894a91b",
+    "firered/assets/pp_items_native/menu-oracle.c": "731b1634fcb8174cf11e74420815d85924e1d940933ff819d9d097bdb18490da"
+  },
+  "evidence_sha256": {
+    "builds.json": "2dbca21ba13ad1c3ee10ec3e8b145c95c558794ac098b03baebb48ac8b0d7434",
+    "selected-tests.json": "fff2f4185bd2791e78ac920212dacfea62b5a04536bcf87daabb2c4dd3ab7628",
+    "selected-tests.log": "98316c42c214d69964a3cbdc65e77f8c552367e34ad6531c83344919642626ca",
+    "final-numeric-tests.log": "b16b7c6b58cc4db0e704f84a16c1bb51595b1eb1c28cae00786941f61fe6caa4",
+    "cross-platform.json": "05ac543cbc9bd38e16abf3278fd8fc8d9facb7eee3399e9d45e1f0f59d895eba",
+    "acquire-3/report.json": "82c9285d4c6ce1033bfb1d687cabbe5cdf18313aacc9b7220994265ebaca5649",
+    "native-live/report.json": "b76ff0e71a278b445ca8da6243cfbd5db18240cc4fc84edce54d6f6665fde95f",
+    "native-elixir/report.json": "5861727d8a57671ffd5f8090113b1dccdaa2e8a1d262b40cecac45059d669572",
+    "web/result.json": "23ed04544ad373794583d8d9781349f33b9d3e4b02a14ab3505665879437e4c5",
+    "web-elixir/result.json": "845396a475b2e91d2a1026895e0cd961e950a4e77a1067ff5f8e484f4ae99371",
+    "native-live/two-moves-and-empty-rows.png": "990d5719232b75eaf823bf67a3fad421a29761e716edcc57415ea351a9802576",
+    "native-live/boost-move-picker.png": "03e7d728b00612c6800f8c20d1a5d724bd83444c00ef0a2e53805bf75e657b69",
+    "native-live/boost-result.png": "10fb9f4e3d5c87aeaa764700905ed9779387523873fc1cb6c2908207609945a3",
+    "native-live/ether-movie-spiral.png": "a26f5353fed893f256dfe8ed537ffc2560af4939836c615999cf32612510502a",
+    "native-live/ether-movie-message.png": "53dee80f3a41d346009b41f995c446514e1c0cbf97822a3db63fc81e9afa39eb",
+    "web/restore-move-picker.png": "05053a7088f35f9f27f43c5dd1dca5ba0db1a32c5297543e3174c67638fef219",
+    "web/boost-result.png": "af486241f9d17681bb04bc103d4d9f14b10f1f09c5c78460888526a63202c447",
+    "web-elixir/elixir-restored.png": "a3c7650b312e2da895fe94363006460eb24a704e09bc7547ea8b1d31a64c909c",
+    "web/cold-field.png": "edf21516c00f6144726d171fa63a85f1dc3df841b044dbf79907fc4e5fd27039"
+  }
+}

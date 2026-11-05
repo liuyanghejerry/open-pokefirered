@@ -66,8 +66,11 @@ impl FireRedGame {
         let mut missing=Vec::new();let mut has_text=false;
         if !script.runnable {missing.push("compiled closure is not runnable".into());}
         if self.quest_log_state()==2 {missing.push("Quest Log field/avoid-display owner not migrated".into());}
-        for buffer in [&self.player_name,&self.rival_name,&self.script_strings[0],&self.script_strings[1],&self.script_strings[2]] {
+        for buffer in [&self.player_name,&self.rival_name] {
             if let Err(e)=firered_data::field_text_native::literal(buffer) {missing.push(e);}
+        }
+        for slot in 0..3 {
+            if let Err(e)=self.script_strings.buffer(slot) {missing.push(e);}
         }
         for (block,rows) in &script.stmts {
             for (index,row) in rows.iter().enumerate() {
@@ -80,8 +83,8 @@ impl FireRedGame {
                 match row.cmd {
                     "msgbox"|"message"|"messageautoscroll"=>{
                         has_text=true;
-                        let text=firered_data::field_text_native::source(arg(0)).and_then(|raw| {
-                            supports_source(raw)?;
+                        let text=firered_data::field_text_native::current_source(arg(0)).and_then(|raw| {
+                            supports_source(&raw)?;
                             let ctx=firered_data::field_text_native::Context {
                                 player:firered_data::field_text_native::literal(&self.player_name)?,
                                 rival:firered_data::field_text_native::literal(&self.rival_name)?,
@@ -89,7 +92,7 @@ impl FireRedGame {
                             };
                             // Producer-dependent vars were rejected above;
                             // check actual expanded player/rival/static bytes.
-                            supports_raw(&firered_data::field_text_native::expand(raw,&ctx)?)
+                            supports_raw(&firered_data::field_text_native::expand(&raw,&ctx)?)
                         });
                         if let Err(error)=text {missing.push(format!("{block}: {error}"));}
                         if row.cmd=="msgbox"&&!matches!(arg(1),""|"2"|"3"|"4"|"5"|"MSGBOX_NPC"|"MSGBOX_SIGN"|"MSGBOX_DEFAULT"|"MSGBOX_YESNO") {
@@ -110,6 +113,7 @@ impl FireRedGame {
                     },
                     "lock"|"lockall"|"faceplayer"|"release"|"releaseall"|"signmsg"|"normalmsg"|"textcolor"
                     |"waitmessage"|"waitbuttonpress"|"closemessage"|"yesnobox"|"goto"|"call"
+                    |"showmonpic"|"hidemonpic"
                     |"setvar"|"copyvar"|"setflag"|"clearflag"
                     |"goto_if_eq"|"goto_if_ne"|"goto_if_set"|"goto_if_unset"|"goto_if_lt"|"goto_if_gt"|"goto_if_ge"|"goto_if_le"
                     |"call_if_eq"|"call_if_ne"|"call_if_set"|"call_if_unset"|"call_if_lt"|"call_if_gt"|"call_if_ge"|"call_if_le"=>{},

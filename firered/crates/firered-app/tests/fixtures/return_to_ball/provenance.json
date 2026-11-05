@@ -1,0 +1,38 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "player": {
+      "PlayerHandleReturnMonToBall": "f20fdf56ee97fa2750915c35feba1f8c98df57ee2f529d1d87849161d4e79f51",
+      "DoSwitchOutAnimation": "819a1e8127cfcebf4c1cd05432add0e951b9abb56057c84110f637e179645dfa",
+      "FreeMonSpriteAfterSwitchOutAnim": "511fc38e651a6bfb50f7b8233a5fe7495ebfd0c64f48dae78c53b3db154efaca"
+    },
+    "opponent": {
+      "OpponentHandleReturnMonToBall": "d6998aa54f6d9cb22c641fe99b279f5a9854044a325989263809610dafdee3f7",
+      "DoSwitchOutAnimation": "b5b304cc4a273270055da86139b2dc3d3f241c921fb7411721e01ebe742117c4",
+      "FreeMonSpriteAfterSwitchOutAnim": "82ea5a7af42d10b86d689a524f14adf257d3e8028e286fa159ba0fc62ac586c7"
+    },
+    "visual": {
+      "AnimTask_SwitchOutShrinkMon": "9dba89d29b94b710018e1bbd136c1f694ab84996761ecf21b96af0f11bf4e598",
+      "AnimTask_SwapMonSpriteToFromSubstitute": "02a45074c50ed156cb1e74ad81293b727efb831e0a06ec3ca9389dd9b7e9e143"
+    },
+    "offset": {
+      "SetBattlerSpriteYOffsetFromYScale": "b1a9b25fb89defe713488fcd908a37d594405a3184ab1fb7cfad29915a36a419"
+    }
+  },
+  "species": [
+    "BULBASAUR",
+    "CHARIZARD",
+    "PORYGON",
+    "CASTFORM"
+  ],
+  "scope": "Reproduce unchanged recall callbacks and visual tasks; no audio/device.\n\nThe C services expose sprite/matrix writes and controller calls. This oracle\ndoes not emulate full particle, palette, sound or animation-script scheduling.\nThose resource lifetimes are exercised through the shared Game tests.\n",
+  "files": {
+    "coordinates.h": "f9db6db6e04a7b44b378cbbeeb489e2caca3132374a2ce7681546776eaed8d99",
+    "expected.csv": "a94ec8abb6638d5c747ad676362f3e450663fcc8a104262f6054ef05ba7a005e",
+    "offset.inc": "4234a7e2a934fdcfa4c29985b5f9062dc34b551cc599f029926c877291391590",
+    "opponent.inc": "1e7509e8c2e603e5e5f55c8d8dfb0cc79a17f447946838507f9f0b145df0d4c1",
+    "player.inc": "80ebac0cf175b0a9be1be1b54b5fe9d5847357bf6567c0774f8e1898c370fc29",
+    "runner.c": "7785d834a2e13735ef77c286108f6e91ca76331681fc71e98ae3f53a5095d6e0",
+    "visual.inc": "14a9542ba48cfeea1022d2c056a624499601f0ac7cb385c5e079ee0d2434b66a"
+  }
+}

@@ -838,7 +838,6 @@ dependencies = [
 [[package]]
 name = "dotzuki-web"
 version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-audio",
  "dotzuki-engine",

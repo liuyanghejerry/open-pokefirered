@@ -1,0 +1,103 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "path": "src/help_system_util.c",
+      "name": "RunHelpSystemCallback",
+      "sha256": "05ccde51c89c7c1262f33624a8aa4e0a5525f32d0d3f7a4e1f1610543bb8402e"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "SaveCallbacks",
+      "sha256": "72affacdfab7c21b063299ced7bc2cd8c45d2a9d1720313ac6a8968a55a2a69f"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "SaveMapGPURegs",
+      "sha256": "1849011606d926f1cd4b396b35bef5699c76ec1895c945300d4579d667219f4e"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "SaveMapTiles",
+      "sha256": "3d59013f0ef8d7f88fe85ad118e74633f70ba5d806fdf63c33657d57a9bd3597"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "SaveMapTextColors",
+      "sha256": "ce45b3e6cfb175d6fd89f64e447fd1000de043d5863a8fc9f5b796e2bd22702b"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "RestoreCallbacks",
+      "sha256": "b915701b6fe2def43bfdee46f8469b81854fce62efdba33275a722e0719402ff"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "RestoreGPURegs",
+      "sha256": "d6a519dc215afeb54eb91b0f4ae1fb2894e7451ca69f64e2f1444f9a40035798"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "RestoreMapTiles",
+      "sha256": "c8e755a9b97a7600df15ec9d2a215a8d02d10f6372629296b79a307ec82cc2d2"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "RestoreMapTextColors",
+      "sha256": "2f4fbfdd205c270cba2c1fc6889ce6b2ea1326f6ade005f32d4d4060a466215b"
+    },
+    {
+      "path": "src/help_system_util.c",
+      "name": "CommitTilemap",
+      "sha256": "d831701b0b8d37c3a5e1e29b996d65087715bd7192d80119455d1b842fea81bc"
+    },
+    {
+      "path": "src/gpu_regs.c",
+      "name": "InitGpuRegManager",
+      "sha256": "7575c4e21d469cc521b3d6fbd6bb39213f65b6b2dc298429218000db4eadc93c"
+    },
+    {
+      "path": "src/gpu_regs.c",
+      "name": "CopyBufferedValueToGpuReg",
+      "sha256": "99e8090c4df5c7ff68dab36fa0c0cbb8f403c609138805273020db63ad5053db"
+    },
+    {
+      "path": "src/gpu_regs.c",
+      "name": "CopyBufferedValuesToGpuRegs",
+      "sha256": "9bdd6d7ca1fc287d71990e3ef7099618a70adcce61f28b1b101fda12987ca79e"
+    },
+    {
+      "path": "src/gpu_regs.c",
+      "name": "SetGpuReg",
+      "sha256": "514dd74826b70ed74489e0b795a7e6f498aa33b75142069ce64a227f192afe20"
+    },
+    {
+      "path": "src/gpu_regs.c",
+      "name": "GetGpuReg",
+      "sha256": "4757727c3756e218a3a2c6ea5e1b0c1a7e13f6e1125b42d4be32b11d657f0707"
+    },
+    {
+      "path": "src/main.c",
+      "name": "CallCallbacks",
+      "sha256": "df99a64a1401e960d9f086d71855f653499e0af97c63a1357fc35b69b7ff2120"
+    },
+    {
+      "path": "src/main.c",
+      "name": "VBlankIntr",
+      "sha256": "7d76eb2f721202b92f199fedb6c2e5ec1a5d6f501f928eee8bb369bd76eaf01d"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "FC_VBlankCallback",
+      "sha256": "f81e896b352d76a707b7d23d855558a808f1bdcd21794538f8fdc3c9985e9bcb"
+    },
+    {
+      "path": "src/fame_checker.c",
+      "name": "MainCB2_FameCheckerMain",
+      "sha256": "b20ccdf8ea8ebed1c3be4a1aba9873cf81e354a2bd90cd5e64ab7bb3d9152a52"
+    }
+  ],
+  "callbacks": 13,
+  "scope": "Original HELP, CallCallbacks, VBlank interrupt and buffered GPU registers.\n\nUses the non-link visible-scanline SetGpuReg path and a synchronous VBlank DMA\nqueue. Menu text is a resource facade and the root HELP B decision is supplied;\nFame's task counter stands for an in-progress PICK slide. Not a ROM pixel oracle.\n",
+  "facade_sha256": "a64436d370b07c9ec6e206c687004712d8f6ad19f701c63d99f585cd88e09d7d"
+}

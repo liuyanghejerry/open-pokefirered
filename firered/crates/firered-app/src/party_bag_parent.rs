@@ -66,6 +66,7 @@ pub enum Task {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BagLocation {
     Field,
+    Shop,
     Party,
     ItemPc,
     OldMan,

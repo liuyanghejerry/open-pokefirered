@@ -1,0 +1,251 @@
+{
+  "scope": "TM/HM PSA scene runtime integration, original C parent decisions and child geometry, genuine Linux/Web UI and persistence; full FireRed recreation remains incomplete",
+  "passed": true,
+  "full_game_complete": false,
+  "full_test_suite_run": false,
+  "regression": {
+    "passed": 212,
+    "failed": 0,
+    "selected_tests": "/home/jerry/develop/firered-recreation-validation-20261019/tm-learning-animation-20261022/selected-regression.json",
+    "log": "/home/jerry/develop/firered-recreation-validation-20261019/tm-learning-animation-20261022/regression.log"
+  },
+  "original_parent_oracle": {
+    "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      "SetUseItemAnimCallback",
+      "Task_UseTM_NoForget",
+      "Task_ForgetMove",
+      "Task_MachineSet",
+      "Task_CleanUp"
+    ],
+    "cases": 12960,
+    "source_sha256": "3234e6edf11b2743453327c0c4a1d88287240e6721dfa60cb35c3269fb9485ca",
+    "extracted_sha256": "a05eca511f39b561633ba5ff761e3e94735097526a19de3a188061e77a8eeac3",
+    "scope": "Single callback decisions, delay boundaries and service call order of original TM PSA parent tasks; renderer, child tasks, loading and audio are not stub evidence."
+  },
+  "original_motion_oracle": {
+    "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "functions": [
+      "Task_ZoomAnim",
+      "SetSpriteWithCloseness",
+      "IsZoomSpriteCBActive",
+      "GetSpriteOffsetByScale",
+      "GetYPosByScale",
+      "MonSpriteZoom_UpdateYPos",
+      "ItemSpriteZoom_UpdateYPos",
+      "StartZoomOutAnimForUseTM",
+      "StartMonWiggleAnim",
+      "StopMonWiggleAnim",
+      "SpriteCallback_MonSpriteWiggle",
+      "MachineSetWobbleInit",
+      "MachineSetWobble_SetCB",
+      "MachineSetWobbleCBIsRunning",
+      "SpriteCB_MachineSetWobble",
+      "PSA_UseTM_SetUpMachineSetWobble",
+      "PSA_UseTM_RunMachineSetWobble",
+      "PSA_UseTM_SetUpZoomOutAnim",
+      "PSA_UseTM_RunZoomOutAnim",
+      "PSAScene_SeedRandomInTask",
+      "Task_UseItem_OutwardSpiralDots",
+      "PSAScene_RandomFromTask",
+      "SpriteCallback_UseItem_OutwardSpiralDots"
+    ],
+    "frames": 1060,
+    "source_sha256": "55e0a52b1283ddb53a32542262cce49143162196f2aed3145ab311513f2cbe48",
+    "scope": "Original child task/sprite callback geometry, with successful synchronous allocations and no palette/audio emulation; attributes cover five distinct coordinate patterns."
+  },
+  "original_asset_manifest": {
+    "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "input_sha256": {
+      "graphics/pokemon_special_anim/bg.png": "c5fbbe38cfcd1e8a6bd0ccac17587beeaf5134a202072143cad7392b786636c0",
+      "graphics/pokemon_special_anim/star.png": "27df4dd610bece8b74548dd679f86330518547b569b7a856e5a18977dabc540f",
+      "graphics/pokemon_special_anim/outward_spiral_dots.png": "577c886cd40df297ec1fdacb8cb76a7a15841e9d532ff5f90092b89a9b6017cd",
+      "graphics/pokemon_special_anim/bg_tm_hm.pal": "775731e6d689f92ab15d8eb4ffc636956bc2f5f3050386407cd831b261067af9",
+      "graphics/pokemon_special_anim/bg.bin": "286cdf81f8424c4f940fe93097c8049608286f7409c43f6840503f981a2edc4d",
+      "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+      "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+      "src/menu2.c": "ee35028ff55a1062fd25df26aa6cb84b8bade79c696e9bc4ac1089a9a3a1a1d3"
+    },
+    "output_sha256": {
+      "And.bin": "84e27c449497244dddd9f9821b05c9ed9cb3800204ef054180f2c8caf8b91918",
+      "Counting_1.bin": "d4da19a6f2838fd13dd44d82923f583b76f5417e746943b2604fd07340746e39",
+      "Counting_2And.bin": "608758dad8727a0efdf62da7fc116670e69df8cd58dc1f516f3f0c94bee16eb9",
+      "MachineSet.bin": "eca2a0c3b7834f2143140892e321698772ae37d1bb5fb68938febbeb5839a749",
+      "MonForgotMove.bin": "2e9985bf96d86b014e8451539c827072ce244fdf147b83069733cf5f468546fe",
+      "MonLearnedTMHM.bin": "eca083100269c757c2c87e316e8dca197737e512894b7f4fea60d413819de1ab",
+      "Poof.bin": "0506ed9e922f695c26219ab9e3442df026fa25395645c9a1833d27e93fa2332a",
+      "bg.idx": "1d374e3d3d97eb5de38e80872eab7bb7f9e4db4d7c3a1c2db1139677448e2a68",
+      "bg.map": "286cdf81f8424c4f940fe93097c8049608286f7409c43f6840503f981a2edc4d",
+      "bg.pal": "8312f16805b4708ca5bcae768e774b7287d61f5cdc77f7311370eda2cd6119ea",
+      "bg_tm_hm.pal": "56ea86fa1793ad84dc6a0b8c02453fc4c61ff06548311a1fd3d2315f0e85eb8f",
+      "mon_attributes.json": "4bef8d22877802d1256aa365296e3934bf2bbcb6dbc1908c6b145b8e0253cdd5",
+      "outward_spiral_dots.idx": "6b6f2f61e1b8524c300a55b45e11d65f4f57a282d0daf1f6dd946da83fe7a587",
+      "outward_spiral_dots.pal": "7afa085bade301d95dcc5f096ac1086bd55ba082a258a6a5bd9c1152a55428b4",
+      "star.idx": "14fa080f05460138189a02793b384fd8dabf8bfa31e86da5ae00161e86f5c0c3",
+      "star.pal": "5fbdb4f9af7c74ed5f09ae44f2d9343942bd866da2b37d63db5a09f1eeeb470f"
+    },
+    "scope": "Original indexed pixels and JASC/PNG RGB555 palettes, native strings, PSA mon coordinate table; no scene timing claim"
+  },
+  "native_binary_sha256": "e07cb11b5127ad03e65f5fab95224681627ca7bde9feaef73a60cb403c35091c",
+  "wasm_gzip_sha256": "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf",
+  "source_files_verified_unchanged": 649,
+  "protected_unchanged": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "reports": {
+    "linux": {
+      "passed": true,
+      "source_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "binary_sha256": "e07cb11b5127ad03e65f5fab95224681627ca7bde9feaef73a60cb403c35091c",
+      "ordinary_save_sha256": "825838052348372d8c8f964987e8442219fcabb215ab2ae545d103b29a950b6f",
+      "context_exit": true,
+      "use_and_give_cancel_preserve_data": true,
+      "give_and_take_tm03": true,
+      "tm28_replacement": "CHARMELEON / SCARY_FACE -> DIG",
+      "tm28_consumed": true,
+      "friendship_delta": 1,
+      "other_party_members_unchanged": true,
+      "saved_stat": 8,
+      "psa_stages": [
+        "psa-learned-fanfare",
+        "psa-machine-set",
+        "psa-mon-before-text",
+        "psa-poof-stars",
+        "psa-spiral-dots",
+        "psa-zoom"
+      ],
+      "scope": "Unedited genuine source; debug-protocol directional/A/B input handlers, original PSA scene, ordinary SAVE and cold load. No runtime setters, teleport or debug save. Separate C decision/motion proof; no full ROM pixel/audio equivalence claim.",
+      "cold_payload_preserved": true,
+      "cold_tm_list_rebuilt": true
+    },
+    "linux_skip": {
+      "passed": true,
+      "source_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "binary_sha256": "e07cb11b5127ad03e65f5fab95224681627ca7bde9feaef73a60cb403c35091c",
+      "saved_sha256": "8ab559df299f24e40dda7b899811d0c9810e97ef00ba0f7282871e229269fa4b",
+      "b_ignored_during_forget": true,
+      "b_skips_machine_to_party_loader": true,
+      "replacement_after_party_loader": true,
+      "only_tm28_consumed_once": true,
+      "friendship_delta": 1,
+      "saved_stat": 8,
+      "scope": "Unedited genuine input; debug-protocol directional/A/B handlers and ordinary SAVE. No state setters, teleport or debug save."
+    },
+    "linux_cold_roundtrip": {
+      "passed": true,
+      "source_sha256": "825838052348372d8c8f964987e8442219fcabb215ab2ae545d103b29a950b6f",
+      "saved_sha256": "6cadc7e8bffd9fdd83f638639865b9c65b031420200cf495f6c7efae5745f841",
+      "party_pc_boxes_bag_money_flags_vars_preserved": true,
+      "game_stats_only_save_increment": true,
+      "saved_stat": 9,
+      "scope": "Cold process load of genuine learned ordinary SAVE, then START SAVE; complete serialized party/PC/bag comparison, no debug save or setters."
+    },
+    "web": {
+      "passed": true,
+      "viewport": [
+        900,
+        800
+      ],
+      "source_save_sha256": "bac769a12f94b8b5072db2fdc7fa0c2698b1f7a887a720ab49a3c1452fb2bf97",
+      "wasm_gzip_sha256": "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf",
+      "served_wasm": [
+        "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf",
+        "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf"
+      ],
+      "fps": "40 FPS",
+      "click_navigation_hidden": true,
+      "context_exit": true,
+      "use_and_give_cancel_preserve_data": true,
+      "give_and_take_tm03": true,
+      "tm28_replacement": "CHARMELEON / SCARY_FACE -> DIG",
+      "tm28_consumed": true,
+      "friendship_delta": 1,
+      "other_party_members_unchanged": true,
+      "saved_stat": 8,
+      "cold_payload_preserved": true,
+      "cold_tm_list_rebuilt": true,
+      "errors": [],
+      "psa_stages": [
+        "psa-learned-fanfare",
+        "psa-machine-set",
+        "psa-mon-before-text",
+        "psa-poof-stars",
+        "psa-spiral-dots",
+        "psa-zoom"
+      ],
+      "scope": "Unedited genuine ordinary source; title Continue, Playwright keyboard only, original PSA scene, ordinary SAVE and cold Continue. No runtime setters. C task and geometry evidence is separate; no full ROM pixel or audio equivalence claim."
+    },
+    "web_cold_roundtrip": {
+      "passed": true,
+      "source_sha256": "0354b85acd266a043e649349401bf08798526dd5dffdc906f35bd662f08a32e4",
+      "saved_sha256": "5ff3c2a6936addfefe70456dec07c5fe27a61d9eded244596fef707999a66e83",
+      "wasm_gzip_sha256": "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf",
+      "served_wasm": [
+        "0ca5d8945e3a06f3cfa84a74679815913ffd9c3a75f29e81c5721dd25f658ecf"
+      ],
+      "party_pc_boxes_bag_money_flags_vars_preserved": true,
+      "game_stats_only_save_increment": true,
+      "saved_stat": 9,
+      "errors": [],
+      "scope": "Fresh isolated browser title Continue of genuine learned ordinary SAVE, then START SAVE; complete serialized party/PC/bag comparison. Physical keyboard only, no runtime setters."
+    }
+  },
+  "native_trace_command_counts": {
+    "live": {
+      "step_frames": 1671,
+      "capture_frame": 24,
+      "press_sequence": 133,
+      "press": 11
+    },
+    "live-skip": {
+      "step_frames": 706,
+      "capture_frame": 5,
+      "press_sequence": 73,
+      "press": 6
+    },
+    "cold-roundtrip": {
+      "step_frames": 34,
+      "capture_frame": 2,
+      "press_sequence": 15,
+      "press": 4
+    }
+  },
+  "visual_review": {
+    "native": [
+      "psa-mon-before-text",
+      "psa-poof-stars",
+      "psa-machine-set",
+      "psa-zoom",
+      "psa-spiral-dots",
+      "psa-learned-fanfare",
+      "live-skip/skip-party-learned"
+    ],
+    "web": [
+      "psa-mon-before-text",
+      "psa-poof-stars",
+      "psa-machine-set",
+      "psa-zoom",
+      "psa-spiral-dots",
+      "psa-learned-fanfare",
+      "cold-tm"
+    ]
+  },
+  "remaining": [
+    "Native three-pocket START Bag and loader/return",
+    "GBA VRAM/OAM allocation, temporary tiles and DMA admission, failed allocation fallbacks",
+    "ROM full-frame pixels, palette publication and audible PCM comparison",
+    "Broader full story/event/system recreation audit"
+  ],
+  "failed_attempts_retained": [
+    "Compilation API errors",
+    "Motion oracle frame76 found unwanted item wiggle, fixed source without altering original expected frames",
+    "First web browser renderer crashed in Summary; no Rust/page error captured"
+  ],
+  "committed": false,
+  "deployed": false,
+  "evidence_directories": [
+    "/home/jerry/develop/firered-recreation-validation-20261019/tm-learning-animation-20261022",
+    "/home/jerry/develop/firered-recreation-validation-20261019/tm-learning-animation-web-20261023"
+  ]
+}

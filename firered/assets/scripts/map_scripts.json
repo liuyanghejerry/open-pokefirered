@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 200,
+ "runnable": 206,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -4767,8 +4767,8 @@
    }
   },
   "FourIsland_LoreleisHouse_OnTransition": {
-   "gap": "special UpdateLoreleiDollCollection",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "FourIsland_LoreleisHouse_OnTransition": [
      [
@@ -5588,8 +5588,8 @@
    }
   },
   "IndigoPlateau_Exterior_OnFrame": {
-   "gap": "special DoCredits",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "IndigoPlateau_Exterior_EventScript_Credits": [
      [
@@ -16225,8 +16225,8 @@
    }
   },
   "SaffronCity_PokemonTrainerFanClub_OnTransition": {
-   "gap": "special Script_TryLoseFansFromPlayTime",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SaffronCity_PokemonTrainerFanClub_EventScript_MoveMember1ToFarTable": [
      [
@@ -17549,8 +17549,8 @@
    }
   },
   "SevenIsland_House_Room1_OnFrame": {
-   "gap": "special LoadPlayerParty",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SevenIsland_House_Room1_EventScript_BattleLostComment": [
      [
@@ -17819,8 +17819,8 @@
    }
   },
   "SevenIsland_House_Room1_OnTransition": {
-   "gap": "special ValidateEReaderTrainer",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SevenIsland_House_Room1_EventScript_MoveOldWomanToDoor": [
      [
@@ -17908,7 +17908,7 @@
    }
   },
   "SevenIsland_House_Room2_OnFrame": {
-   "gap": "special BufferEReaderTrainerGreeting",
+   "gap": "special StartSpecialBattle",
    "runnable": false,
    "stmts": {
     "SevenIsland_House_Room2_EventScript_BattleLost": [
@@ -18273,8 +18273,8 @@
    }
   },
   "SevenIsland_House_Room2_OnTransition": {
-   "gap": "special SetEReaderTrainerGfxId",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SevenIsland_House_Room2_OnTransition": [
      [

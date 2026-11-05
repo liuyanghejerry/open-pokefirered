@@ -12,6 +12,10 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::InputState;
 use firered_data::{ItemDb, TextWindow};
 
+#[cfg(test)]
+#[path = "party_bag_tm_field_tests.rs"]
+mod field_tests;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Field,
@@ -49,6 +53,7 @@ pub struct Input {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Selected(u16),
+    Use(u16),
     Cancelled,
 }
 
@@ -66,6 +71,7 @@ pub enum Task {
     None,
     ListInput,
     Selected,
+    FieldContext,
     ErrorPrinter,
     WaitFade,
 }
@@ -86,6 +92,9 @@ pub enum Query {
     FreeTempTileDataBuffersIfPossible,
     PlayerGender,
     TextSpeed,
+    PartyCount,
+    InUnionRoom,
+    WindowFrame,
     ItemCount,
     ItemAt(usize),
     QuantityAt(usize),
@@ -150,6 +159,11 @@ pub enum Effect {
     PrintSelectedCursor,
     ChangeTask(Task),
     PrintErrorItemCantBeHeld(u16),
+    PrintErrorNoPokemon,
+    OpenFieldContext { restricted: bool },
+    CloseFieldContext,
+    SetTmHmUseCallback,
+    SetUsePartyCallback,
     DestroyListAndSavePosition,
     DestroyBuffers,
     DestroyTask,
@@ -194,6 +208,8 @@ pub struct TmCaseLeaf {
     visible_bg: u8,
     visible_obj: u8,
     visible_position: BagPosition,
+    visible_rows: Vec<BagRow>,
+    visible_max_showed: u16,
     visible_selected_cursor: bool,
     visible_arrows: bool,
     visible_window: Option<TextWindow>,
@@ -203,6 +219,12 @@ pub struct TmCaseLeaf {
     error: Option<Error>,
     outcome: Option<Outcome>,
     exit_override: Option<ParentCallback>,
+    sale_selection: Option<u16>,
+    sale_delegated: bool,
+    field_context: Option<render::tm_context::Context>,
+    visible_field_context: Option<render::tm_context::Context>,
+    field_use: bool,
+    window_frame: u8,
     frame: u32,
 }
 
@@ -227,6 +249,8 @@ impl TmCaseLeaf {
             visible_bg: 16,
             visible_obj: 16,
             visible_position: context.position,
+            visible_rows: Vec::new(),
+            visible_max_showed: 1,
             visible_selected_cursor: false,
             visible_arrows: false,
             visible_window: None,
@@ -236,9 +260,51 @@ impl TmCaseLeaf {
             error: None,
             outcome: None,
             exit_override: None,
+            sale_selection: None,
+            sale_delegated: false,
+            field_context: None,
+            visible_field_context: None,
+            field_use: false,
+            window_frame: 0,
             frame: 0,
         }
     }
+    pub fn take_sale_selection(&mut self) -> Option<u16> { self.sale_selection.take() }
+
+    /// Task_DoSaleOfTMs rebuilds the list but retains the selected cursor and
+    /// removes arrows until Task_AfterSale_ReturnToList receives a fresh A/B.
+    pub fn refresh_after_sale(&mut self, s: &mut impl Services) {
+        s.effect(Effect::CountTms);
+        self.rows.clear();
+        for index in 0..s.query(Query::ItemCount).max(0) as usize {
+            self.rows.push(BagRow { item_id: s.query(Query::ItemAt(index)) as u16,
+                quantity: s.query(Query::QuantityAt(index)) as u16 });
+        }
+        self.max_showed = (self.rows.len() as u16 + 1).min(5);
+        self.sanitize_position(); self.update_visual_offset();
+        s.effect(Effect::InitListItems);
+        s.effect(Effect::InitList { scroll: self.context.position.scroll, row: self.context.position.row });
+        self.selected_cursor = true; self.arrows = false;
+        self.sale_selection = None; self.sale_delegated = true;
+        s.effect(Effect::SetDescriptionShade(true));
+        s.effect(Effect::RemoveScrollArrows);
+        let selected = self.selected();
+        if let Some(sprites) = &mut self.sprites { sprites.scroll_arrows_removed(); sprites.item_changed(selected); }
+        self.set_task(Task::Selected, s);
+        s.effect(Effect::DoScheduledBgCopies);
+    }
+    pub fn resume_sale_list(&mut self, s: &mut impl Services) {
+        self.selected_cursor = false;
+        self.sale_delegated = false; self.sale_selection = None;
+        self.arrows = true;
+        s.effect(Effect::SetDescriptionShade(false));
+        s.effect(Effect::ClearMessageAndRestoreList);
+        s.effect(Effect::CreateScrollArrows);
+        if let Some(sprites) = &mut self.sprites { sprites.scroll_arrows_created(); }
+        self.set_task(Task::ListInput, s);
+        s.effect(Effect::DoScheduledBgCopies);
+    }
+
     pub fn context(&self) -> TmContext {
         self.context
     }
@@ -280,6 +346,10 @@ impl TmCaseLeaf {
         self.selected_cursor = false;
         self.visible_ready = false;
         self.exit_override = None;
+        self.field_context = None;
+        self.visible_field_context = None;
+        self.field_use = false;
+        self.window_frame = if self.context.mode == Mode::Field { s.query(Query::WindowFrame) as u8 } else { 0 };
         self.set_callback(Callback::Init, s);
     }
     pub fn reopen(
@@ -363,6 +433,7 @@ impl TmCaseLeaf {
         }
         s.effect(Effect::LoadOam);
         self.visible_sprites = self.sprites.clone();
+        self.visible_field_context = self.field_context;
         s.effect(Effect::ProcessSpriteCopyRequests);
         s.effect(Effect::TransferPlttBuffer);
         if let Some(fade) = &self.fade {
@@ -378,6 +449,8 @@ impl TmCaseLeaf {
             .and_then(MailMessage::visible)
             .cloned();
         self.visible_position = self.context.position;
+        self.visible_rows = self.rows.clone();
+        self.visible_max_showed = self.max_showed;
         self.visible_selected_cursor = self.selected_cursor;
         self.visible_arrows = self.arrows;
         self.visible_ready = true;
@@ -571,6 +644,18 @@ impl TmCaseLeaf {
                 }
             }
             Task::Selected => match self.context.mode {
+                Mode::Field => {
+                    let restricted = s.query(Query::MenuHelpersIsLinkActive) != 0 || s.query(Query::InUnionRoom) == 1;
+                    self.field_context = Some(render::tm_context::Context { cursor: 0, restricted });
+                    s.effect(OpenFieldContext { restricted });
+                    self.set_task(Task::FieldContext, s);
+                }
+                Mode::Sell => {
+                    if !self.sale_delegated {
+                        self.sale_selection = Some(self.selected_item);
+                        self.sale_delegated = true;
+                    }
+                }
                 Mode::GiveParty => {
                     if (339..=346).contains(&self.selected_item) {
                         self.print_error(s);
@@ -588,6 +673,49 @@ impl TmCaseLeaf {
                     self.error = Some(Error::UnsupportedMode(mode));
                 }
             },
+            Task::FieldContext => {
+                if s.query(Query::IsActiveOverworldLinkBusy) != 0 { return; }
+                let context = self.field_context.as_mut().expect("field context task owns its window");
+                let last = if context.restricted { 1 } else { 2 };
+                // Menu_ProcessInputNoWrapAround: NEW A > B > UP > DOWN.
+                // It plays SELECT on A itself; the caller plays it again.
+                let action = if input.new_keys & 1 != 0 {
+                    s.effect(PlaySelect);
+                    Some(if context.restricted { context.cursor + 1 } else { context.cursor })
+                } else if input.new_keys & 2 != 0 { Some(2) }
+                else {
+                    let next = if input.new_keys & 64 != 0 { context.cursor.saturating_sub(1) }
+                        else if input.new_keys & 128 != 0 { (context.cursor + 1).min(last) }
+                        else { context.cursor };
+                    if next != context.cursor { context.cursor = next; s.effect(PlaySelect); }
+                    None
+                };
+                if let Some(action) = action {
+                    s.effect(PlaySelect);
+                    self.field_context = None;
+                    s.effect(CloseFieldContext);
+                    match action {
+                        0 => {
+                            if s.query(Query::PartyCount) == 0 { self.print_no_pokemon(s); }
+                            else {
+                                self.field_use = true;
+                                s.effect(SetTmHmUseCallback);
+                                self.start_close(s);
+                            }
+                        }
+                        1 => {
+                            if (339..=346).contains(&self.selected_item) { self.print_error(s); }
+                            else if s.query(Query::PartyCount) == 0 { self.print_no_pokemon(s); }
+                            else {
+                                self.exit_override = Some(ParentCallback::ChooseMonToGiveItem);
+                                s.effect(SetExitOverride(ParentCallback::ChooseMonToGiveItem));
+                                self.start_close(s);
+                            }
+                        }
+                        _ => self.resume_sale_list(s),
+                    }
+                }
+            }
             Task::ErrorPrinter => {
                 s.effect(RunTextPrinters);
                 let keys = InputState::from_explicit_channels(input.held_keys, 0, input.new_keys);
@@ -623,9 +751,13 @@ impl TmCaseLeaf {
             Task::WaitFade => {
                 if !self.fade_active() {
                     s.effect(DestroyListAndSavePosition);
-                    s.effect(SetParentCallback(
-                        self.exit_override.unwrap_or(self.context.saved_callback),
-                    ));
+                    if self.field_use {
+                        s.effect(SetUsePartyCallback);
+                    } else {
+                        s.effect(SetParentCallback(
+                            self.exit_override.unwrap_or(self.context.saved_callback),
+                        ));
+                    }
                     s.effect(RemoveScrollArrows);
                     self.arrows = false;
                     s.effect(DestroyBuffers);
@@ -633,6 +765,8 @@ impl TmCaseLeaf {
                     self.task = Task::None;
                     self.outcome = Some(if self.selected_item == 0 {
                         Outcome::Cancelled
+                    } else if self.field_use {
+                        Outcome::Use(self.selected_item)
                     } else {
                         Outcome::Selected(self.selected_item)
                     });
@@ -642,13 +776,16 @@ impl TmCaseLeaf {
             Task::None => {}
         }
     }
+    fn print_no_pokemon(&mut self, s: &mut impl Services) {
+        s.effect(Effect::PrintErrorNoPokemon);
+        self.start_error_printer(render::bag_native_text(render::BagNativeText::NoPokemon).to_vec(), s);
+    }
     fn print_error(&mut self, s: &mut impl Services) {
         s.effect(Effect::PrintErrorItemCantBeHeld(self.selected_item));
-        match MailMessage::new(
-            render::item_cant_be_held_text(self.selected_item),
-            2,
-            self.text_speed,
-        ) {
+        self.start_error_printer(render::item_cant_be_held_text(self.selected_item), s);
+    }
+    fn start_error_printer(&mut self, text: Vec<u8>, s: &mut impl Services) {
+        match MailMessage::new(text, 2, self.text_speed) {
             Ok(printer) => {
                 self.printer = Some(printer);
                 self.set_task(Task::ErrorPrinter, s);
@@ -665,16 +802,16 @@ impl TmCaseLeaf {
         } else {
             self.context.position
         };
-        let selected_item = self
-            .rows
+        let rows = if visible { &self.visible_rows } else { &self.rows };
+        let selected_item = rows
             .get(usize::from(position.scroll + position.row))
             .map_or(0, |row| row.item_id);
         BagView {
             screen: BagScreen::TmCase,
-            rows: &self.rows,
+            rows,
             cursor: position.row,
             items_above: position.scroll,
-            max_showed: self.max_showed,
+            max_showed: if visible { self.visible_max_showed } else { self.max_showed },
             selected_item,
             female: self.female,
             frame: self.frame,
@@ -717,6 +854,9 @@ impl TmCaseLeaf {
         }
         if let Some(sprites) = &self.visible_sprites {
             render::draw(fb, &self.view(true), sprites, items);
+            if let Some(context) = self.visible_field_context {
+                render::tm_context::draw(fb, self.selected_item, context, self.window_frame, self.visible_bg);
+            }
             if let Some(window) = &self.visible_window {
                 render::draw_message_pixels(fb, window, self.visible_bg);
             }
@@ -730,6 +870,8 @@ impl TmCaseLeaf {
             "row":self.context.position.row,"selected_item":self.selected_item,"displayed_item":self.selected(),
             "fade_active":self.fade_active(),"visible_bg":self.visible_bg,"visible_obj":self.visible_obj,
             "vblank_enabled":self.vblank_enabled,"failure":self.error.as_ref().map(|e|format!("{e:?}")),
-            "printer":self.printer.as_ref().map(MailMessage::debug_snapshot)})
+            "field_context":self.field_context.map(|c|serde_json::json!({"cursor":c.cursor,"restricted":c.restricted})),
+            "visible_context":self.visible_field_context.map(|c|serde_json::json!({"cursor":c.cursor,"restricted":c.restricted})),
+            "field_use":self.field_use,"printer":self.printer.as_ref().map(MailMessage::debug_snapshot)})
     }
 }

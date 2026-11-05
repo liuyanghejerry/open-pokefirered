@@ -1,0 +1,28 @@
+{
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "87a44c0a6411a2a51092928971346f24cb71183824f095533394357dfbc2344a",
+  "assets_sha256": {
+    "graphics/field_effects/pics/field_move_streaks_outdoors.bin": "d6b6bc4334b3d32a4937b708237e6f7bcf229328ac503b08d1da0ce9e3020a7f",
+    "graphics/field_effects/pics/field_move_streaks_indoors.bin": "fcae5b76d621ca4094bfd1048192cc0bb4397ffd670e632a25318c6eefd1eb42"
+  },
+  "harness_sha256": "5cb5c7c4ccf094406a0ee9980ca869b5ac6d5f301c5e4949ea8fa7446e313ba1",
+  "fixture_sha256": "9c66faad49f03deba2a3e730b63ea7b015d853c9b3a9428405d1efdba0096060",
+  "cases": 2,
+  "frames_per_case": 130,
+  "snapshot_words": [
+    "data0",
+    "data1",
+    "data2",
+    "data3",
+    "data4",
+    "data5",
+    "spriteCallback",
+    "x",
+    "hold",
+    "done",
+    "cries",
+    "active",
+    "tilemapHash"
+  ],
+  "scope": "Verbatim original task and sprite functions plus original tilemaps. GPU register buffer, callbacks and memory-copy leaves modeled; graphics/palette uploads and ROM pixel composition are not covered."
+}

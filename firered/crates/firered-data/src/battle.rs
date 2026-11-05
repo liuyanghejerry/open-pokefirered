@@ -5,6 +5,11 @@
 //! simulation), which reduces the formulas to their base form.
 
 use crate::pokedex::{Mon, MoveData};
+pub mod party;
+pub mod mirror_move;
+pub mod escape;
+pub mod yawn;
+pub mod forced_switch;
 
 const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
 
@@ -280,8 +285,10 @@ impl MultiHitSpec {
 pub enum MoveEffect {
     /// Pure damage.
     Hit,
-    /// Damage + a chance to inflict a status (chance in %, 0 = certain).
+    /// Damage + status chance; the native command compares Random()%100 <= chance.
     StatusHit { status: StatusCondition, chance: u8 },
+    /// Damage, then select burn/freeze/paralysis when the secondary triggers.
+    TriAttack { chance: u8 },
     /// Damage + a stat stage change on the target.
     StatDownHit { stat: StatKind, stages: i8 },
     /// Direct status infliction (no damage).
@@ -565,15 +572,15 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
     }
     let chance = mv.secondary_effect_chance;
     match mv.effect.as_str() {
-        "EFFECT_POISON_HIT" => MoveEffect::StatusHit {
+        "EFFECT_POISON_HIT" | "EFFECT_POISON_TAIL" => MoveEffect::StatusHit {
             status: StatusCondition::Poison,
             chance,
         },
-        "EFFECT_BURN_HIT" => MoveEffect::StatusHit {
+        "EFFECT_BURN_HIT" | "EFFECT_BLAZE_KICK" => MoveEffect::StatusHit {
             status: StatusCondition::Burn,
             chance,
         },
-        "EFFECT_PARALYZE_HIT" => MoveEffect::StatusHit {
+        "EFFECT_PARALYZE_HIT" | "EFFECT_THUNDER" => MoveEffect::StatusHit {
             status: StatusCondition::Paralysis,
             chance,
         },
@@ -777,12 +784,7 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
             status: StatusCondition::Poison,
             chance,
         },
-        // TRI_ATTACK / POISON_FANG: plain hits with a status secondary
-        // (20% paralysis / 30% poison — battle_moves.h effectChance).
-        "EFFECT_TRI_ATTACK" => MoveEffect::StatusHit {
-            status: StatusCondition::Paralysis,
-            chance,
-        },
+        "EFFECT_TRI_ATTACK" => MoveEffect::TriAttack { chance },
         "EFFECT_POISON_FANG" => MoveEffect::StatusHit {
             status: StatusCondition::Poison,
             chance,
@@ -1022,6 +1024,21 @@ impl TypeChart {
             if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
                 damage = damage * *multiplier as u32 / 10;
                 if *multiplier != 0 { damage = damage.max(1); }
+            }
+        }
+        damage
+    }
+
+    /// Signed script damage register, including status moves' typecalc.
+    /// A negative HP packet remains negative; only zero rounds up to one.
+    pub fn modulate_damage_signed(&self, dex: &crate::pokedex::Pokedex,
+        move_type_id: u8, defender: &Mon, mut damage: i32) -> i32
+    {
+        let Some(atk) = dex.type_name(move_type_id) else { return damage };
+        for (a, d, multiplier) in &self.triples {
+            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
+                damage = damage.wrapping_mul(i32::from(*multiplier)) / 10;
+                if damage == 0 && *multiplier != 0 { damage = 1; }
             }
         }
         damage
@@ -1418,7 +1435,7 @@ pub enum RunCheck {
 /// The foe-ability half of the check, in the ROM's order
 /// (src/battle_main.c:3018-3040).
 pub fn run_check(player: &Mon, enemy: &Mon, state: RunState) -> RunCheck {
-    if crate::abilities::run_away(player.ability.as_deref()) {
+    if player.held_behavior() == Some("SMOKE_BALL") || crate::abilities::run_away(player.ability.as_deref()) {
         return RunCheck::Success;
     }
     match enemy.ability.as_deref() {
@@ -1433,38 +1450,19 @@ pub fn run_check(player: &Mon, enemy: &Mon, state: RunState) -> RunCheck {
     RunCheck::Success
 }
 
-/// The half of `TryRunFromBattle` that resolves *before* the speed formula:
-/// a HOLD_EFFECT_CAN_ALWAYS_RUN item (Smoke Ball) or RUN_AWAY escapes
-/// outright (`battle_main.c:4244-4249`), and so does a runner that is not
-/// slower than its foe (`:4267-4270`) — the ROM returns from those arms
-/// without reading `Random()`, and without reaching the trailing
-/// `++gBattleStruct->runTries` at `:4273`, so a caller must not spend a try
-/// on them.  (The port models no CAN_ALWAYS_RUN item; RUN_AWAY is the
-/// always-run arm it has.)
+/// Whether an admitted ordinary escape needs no RNG. A faster runner still
+/// increments runTries; see [`escape::attempt`] for the command's accounting.
 pub fn run_is_free(player: &Mon, enemy: &Mon) -> bool {
-    crate::abilities::run_away(player.ability.as_deref()) || player.speed >= enemy.speed
+    player.held_behavior() == Some("SMOKE_BALL")
+        || crate::abilities::run_away(player.ability.as_deref())
+        || player.speed >= enemy.speed
 }
 
-/// Escape attempt (`TryRunFromBattle`): faster-or-equal player always escapes;
-/// otherwise `playerSpeed * 128 / enemySpeed + runTries * 30 > rand(0..=255)`.
-/// The blockers are `IsRunningFromBattleImpossible`'s own (see [`run_check`]):
-/// RUN_AWAY short-circuits the whole thing — the ROM tries it before it ever
-/// looks at the foe (battle_main.c:3011-3013).
+/// Compatibility wrapper for ordinary RUN admission plus the speed command.
+/// Faint-replacement NO calls [`escape::attempt`] directly, bypassing traps.
 pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, state: RunState) -> bool {
-    // RUN_AWAY escapes outright — `TryRunFromBattle`'s own first branch
-    // (battle_main.c:4244-4249), tried before the foe is ever consulted.
-    if crate::abilities::run_away(player.ability.as_deref()) {
-        return true;
-    }
-    if run_check(player, enemy, state) != RunCheck::Success {
-        return false;
-    }
-    if player.speed >= enemy.speed {
-        return true;
-    }
-    let speed_var =
-        player.speed as u32 * 128 / enemy.speed as u32 + run_tries as u32 * 30;
-    speed_var > rand256
+    run_check(player, enemy, state) == RunCheck::Success
+        && escape::attempt(player, enemy, run_tries, false, || rand256).escaped
 }
 
 /// One recipient's share of one fainted foe's exp — `Cmd_getexp`'s own
@@ -1716,7 +1714,7 @@ pub enum HpBarLevel {
 }
 
 /// `GetScaledHPFraction(hp, max_hp, 48)`.
-fn scaled_hp_fraction(hp: u16, max_hp: u16) -> u32 {
+pub fn scaled_hp_fraction(hp: u16, max_hp: u16) -> u32 {
     if max_hp == 0 {
         return 0;
     }
@@ -2035,6 +2033,23 @@ mod tests {
     }
 
     use crate::pokedex::Pokedex;
+
+    #[test]
+    fn signed_typecalc_preserves_hp_packets_and_rounds_only_zero() {
+        let c = TypeChart::load();
+        let d = Pokedex::shared();
+        let electric = d.type_id("TYPE_ELECTRIC").unwrap();
+        let mut mon = Mon::new(d, "PIDGEY", 5, &[]);
+        mon.type_ids = vec![d.type_id("TYPE_GRASS").unwrap(), d.type_id("TYPE_DRAGON").unwrap()];
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, -12), -3);
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, -3), 1);
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, 0), 1);
+        mon.type_ids = vec![d.type_id("TYPE_GROUND").unwrap()];
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, -12), 0);
+        mon.type_ids = vec![d.type_id("TYPE_WATER").unwrap(), d.type_id("TYPE_FLYING").unwrap()];
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, -3), -12);
+        assert_eq!(c.modulate_damage_signed(d, electric, &mon, 0), 2);
+    }
 
     #[test]
     fn type_chart_loads_and_matches_decomp_values() {

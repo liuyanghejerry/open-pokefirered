@@ -115,8 +115,7 @@ mod release_flow_tests;
 mod item_flow;
 #[path = "storage_roundtrip.rs"]
 mod roundtrip;
-#[path = "storage_naming.rs"]
-mod naming_screen;
+use crate::naming_screen;
 #[cfg(test)]
 #[path = "storage_item_flow_tests.rs"]
 mod item_flow_tests;
@@ -436,7 +435,7 @@ pub(crate) struct StorageRuntime {
     summary: Option<Box<crate::storage_summary::PcSummary>>,
     owner_name: String,
     owner_id: u32,
-    naming: Option<Box<naming_screen::PcBoxNaming>>,
+    naming: Option<Box<naming_screen::NamingScreen>>,
     // sLastUsedBox survives all screen callbacks but starts on fresh entry.
     entry_box: Option<u8>,
     roundtrip_slot: Option<u8>,
@@ -453,6 +452,12 @@ pub(crate) struct StorageRuntime {
 }
 
 impl StorageRuntime {
+    pub(crate) fn naming_owns_callback(&self) -> bool { self.naming.is_some() }
+
+    pub(crate) fn naming_callback_in_progress(&self) -> bool {
+        self.naming.as_ref().is_some_and(|naming| naming.callback_in_progress())
+    }
+
     /// The active callback can be naming or Summary rather than storage.
     pub(crate) fn help_owner_context(&self) -> Option<u8> {
         if let Some(bag) = &self.item_bag {

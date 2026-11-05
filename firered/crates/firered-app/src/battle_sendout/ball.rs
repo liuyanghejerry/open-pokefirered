@@ -1,4 +1,4 @@
-//! Unregistered callbacks wired by Host to actual shared slots.
+//! Native callbacks wired by Host to actual shared slots.
 use super::api::{Kind,SpriteFunction as Callback};
 use super::sprites::Slot as Sprite;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,8 +100,8 @@ pub fn begin_trainer_throw(s: &mut impl Services, battler: u8, kind: Kind) {
 
 /// Clear/accept party index and CreateSprite order are observable: controller
 /// invisible sprite is allocated BEFORE mon (and ball much later by task5).
-pub fn start_send_out(s: &mut impl Services, battler: u8, kind: Kind) {
-    s.clear_temp_species(battler, false);
+pub fn start_send_out(s: &mut impl Services, battler: u8, kind: Kind, keep_substitute: bool) {
+    s.clear_temp_species(battler, keep_substitute);
     s.accept_buffer_party_index(battler);
     let mon = s.party_mon(battler); let species = s.species(mon);
     let controller = s.create_invisible_wait_sprite();

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from debug_drive import DebugClient
+from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
 # M923: which cargo profile the drives build and run.  `release` by default;
@@ -32,6 +33,21 @@ TAP_GAP = 12
 # held movement swallows the pad for all eight frames — the drives that press a
 # direction to walk (or to face) have to budget it, exactly as the ROM needs it.
 TURN_BEAT_FRAMES = 8
+
+def script_dialogue_active(state):
+    """Field text owns input only while the field callback owns the pad.
+
+    A trainer script and its completed intro window remain resident during
+    ScriptWait::Battle; they must not steal input from the battle driver.
+    """
+    if state.get('mode') not in ('overworld', 'dialog', 'sight'):
+        return False
+    interaction = state.get('field_interaction') or {}
+    owner = state.get('native_field_message') or {}
+    return bool(state.get('script') and (owner.get('script_owner')
+        or interaction.get('terminal_button') or interaction.get('yes_no')
+        or interaction.get('error')))
+
 
 # ── headless mGBA 驱动 ──────────────────────────────────────────────────
 # 每个跑真机的对照脚本都要这份二进制（`tools/mgba/headless.c`），而它传统上
@@ -348,6 +364,23 @@ class Game:
                       f"({error!r}{note}) — starting it again, attempt "
                       f"{attempt + 1}/{self.START_ATTEMPTS}", file=sys.stderr,
                       flush=True)
+        self._begin_session(trace)
+
+    @classmethod
+    def attach(cls, port, trace=None):
+        """Attach a new controller to an existing command-driven game.
+
+        This neither loads a SAVE nor starts, advances or owns the game process.
+        Close only releases this controller's socket and trace.
+        """
+        self = cls.__new__(cls)
+        self.port = port
+        self.proc = self.log = self.run_dir = self.save_path = None
+        self.d = DebugClient(port)
+        self._begin_session(trace)
+        return self
+
+    def _begin_session(self, trace):
         self.frame0 = time.monotonic()
         # Battles actually fought through this session (M588: the playthrough
         # report carries the count).
@@ -428,7 +461,7 @@ class Game:
 
     def settle_whiteout(self, budget=300):
         """Let the wake-up scene finish. `Task_RushInjuredPokemonToCenter`
-        prints its message on its own and holds the field (M705), then the
+        prints without speed-up, waits for the paragraph acknowledgement, then the
         healer's own script pages through its boxes on A presses (M706) —
         MOM's is seven pages long — and the heal inside it (fade + fanfare +
         `HealPlayerParty`) runs on its own clock. The same presses a player
@@ -439,14 +472,16 @@ class Game:
         (`gText_WouldYouLikeToRestYourPkmn`): the wake-up already healed the
         party, so that ask is answered **NO** (B) — answering it yes re-locks
         the field for another heal, and a walker would never leave."""
-        self.wait("whiteout_done", 1200, must=False)
         for _ in range(budget):
             # Raw read: `st()` would see the same whiteout and re-enter here.
             s = self.cmd(cmd="get_state")
             if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
                 # Field-poison faint/messages precede CB2_WhiteOut. The
                 # pending flag remains set while these boxes await input.
-                if s.get("whiteout_pending") and s.get("dlg"):
+                recovery = (s.get("whiteout") or {}).get("printer") or {}
+                if recovery.get("waiting_new_ab"):
+                    self.tap("b")
+                elif s.get("whiteout_pending") and s.get("dlg"):
                     self.tap("a")
                 else:
                     self.step(8)
@@ -751,78 +786,22 @@ class Game:
             continue
         raise AssertionError(f"the party screen never reached slot {slot}")
 
-    def revive_in_battle(self, item="REVIVE", tries=300):
-        """Use a REVIVE from the battle bag (M1061).
+    def revive_in_battle(self, item="REVIVE", tries=300, slot=None):
+        """Select a fainted member through the actual battle medicine chooser.
 
-        The port's own REVIVE arm (`battle.rs`'s `use_item`) does **not** open
-        the ROM's party chooser: it revives the **first fainted backup** —
-        `party.iter().skip(1)`, the battle's own copy — at half HP, in place,
-        and spends the turn.  The driver's `use_item_in_battle` asserts the
-        medicine family's "…was restored by N point(s)" line, which a REVIVE
-        never prints ("… is revitalized!"), so this is its own walk.  The line
-        is the assertion, plus the count the bag lost.
-
-        A bag with nothing for the arm to pick up ("It won't have any
-        effect.") leaves the counter **unspent and the bag open** — no turn is
-        taken — so the bag is closed again on the way out and the answer is
-        the empty string (`BattleRoster` is what says whether the pick was the
-        one the caller wanted; the caller decides what that means).
-
-        Both ways out leave the action menu on FIGHT: an entry left on BAG
-        would open the bag on the driver's next A (`battle_move_to`'s intro
-        paging mashes exactly that A) and the fight would drink whatever row
-        the cursor sat on."""
-        b0 = self.battle_state()
-        require(b0, f"no battle to use {item} in")
-        n0 = self.bag_count(item)
-        # a line left by an earlier refusal is not this use's answer (the same
-        # stale-box rule `use_item_in_battle` carries)
-        msg0 = " ".join((b0.get("msg") or "").split())
-        line = ""
-
-        def back_to_fight():
-            # the action menu keeps its cursor on BAG (the ROM's own
-            # behaviour) — walk it back to FIGHT, exactly as
-            # `use_item_in_battle` does
-            for _ in range(12):
-                b = self.battle_state()
-                if not b or (b.get("phase") == "menu" and not b.get("cursor")):
-                    break
-                if b.get("phase") != "menu":
-                    self.tap("a")
-                    continue
-                cur = b.get("cursor", 0)
-                self.d.press("up" if (cur & 2) else "left")
-                self.step(4)
-
-        self.battle_action("BAG")
-        self.bag_use(item)
-        for _ in range(tries):
-            b = self.battle_state()
-            if not b:
-                break
-            flat = " ".join((b.get("msg") or "").split())
-            if "revitalized" in flat:
-                line = flat
-            if b.get("bag") and "won't have any" in flat and flat != msg0:
-                # the item was refused, not spent: back out of the bag (the
-                # same way `boss_boost` closes a refused prelude)
-                for _ in range(40):
-                    b = self.battle_state()
-                    if not b or b.get("phase") != "bag":
-                        break
-                    self.d.press("b")
-                    self.step(6)
-                back_to_fight()
+        Explicit slots use the battle party's current order. With no slot,
+        this automation chooses the first fainted backup using read-only
+        observations; the game itself never chooses a target automatically.
+        """
+        battle = self.battle_state()
+        require(battle, f"no battle to use {item} in")
+        if slot is None:
+            slot = next((i for i, mon in enumerate(battle.get("party") or [])
+                         if i > 0 and mon.get("hp", 0) == 0), None)
+            if slot is None:
                 return ""
-            if b.get("phase") == "menu" and self.bag_count(item) < n0:
-                break
-            self.tap("a")
-        require(self.bag_count(item) < n0, f"{item} was not consumed")
-        require(line, f"{item}'s own line never came: "
-                      f"{(self.battle_state() or b0).get('msg')!r}")
-        back_to_fight()
-        return line
+        self.use_item_in_battle(item, slot=slot, tries=tries)
+        return self.last_battle_item_message
 
     def party_lead(self, slot, tries=120):
         """Make party[`slot`] the lead: START -> POKéMON -> that row -> A ->
@@ -876,12 +855,11 @@ class Game:
                 mon = next((m for m in st["party"] if m["sp"] == want), None)
                 fields = sum(1 for m in (mon or {}).get("moves", [])
                              if m in FIELD_MOVES)
-                for _ in range(8):
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(1 + fields):
-                    self.d.press("down")
-                    self.step(2)
+                target = 1 + fields
+                cursor = menu.get("sub_cursor", 0)
+                if cursor != target:
+                    self.tap("up" if cursor > target else "down", gap=1)
+                    continue
                 self.tap("a")
                 self.step(6)
                 grabbed = True            # the mon is held for the move
@@ -895,12 +873,11 @@ class Game:
                         self.d.press("b")
                         self.step(6)
                     raise AssertionError("the party page did not close")
-                for _ in range(8):        # pin, then walk to the row we want
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(0 if grabbed else slot):
-                    self.d.press("down")
-                    self.step(2)
+                target = 0 if grabbed else slot
+                cursor = menu.get("party_cursor", 0)
+                if cursor != target:
+                    self.tap("up" if cursor > target else "down", gap=1)
+                    continue
                 self.tap("a")
                 self.step(6)
                 continue
@@ -955,6 +932,28 @@ class Game:
             self.tap("a")                # USE
             return
         raise AssertionError(f"never used {item} from the battle bag")
+
+    def _advance_capture_page(self, battle):
+        """Drive capture pages only when their current input owner is ready."""
+        printer = battle.get("printer") or {}
+        if battle.get("phase") == "nickname_ask":
+            # The phase changes before string 269 reaches EOS. Earlier keys
+            # belong to the printer, not the YES/NO chooser.
+            if printer.get("string_id") == 269 and printer.get("input_ready"):
+                self.tap("down", gap=1)
+                self.tap("a", gap=1)
+            else:
+                self.step(1)
+        elif printer:
+            if printer.get("waiting_new_ab"):
+                self.tap("a")
+            else:
+                # Preserve the old tap cadence while letting animation and
+                # printing advance without sending an unowned A press.
+                self.step(1 + TAP_GAP)
+        else:
+            # The embedded registration page has no battle text printer.
+            self.tap("a")
 
     def catch_mon(self, ball="POKE_BALL", tries=700, balls=6, weaken=True):
         """Throw `ball` at the wild foe until it lands: BAG -> ball -> USE,
@@ -1018,15 +1017,11 @@ class Game:
                     # every *new* species leaving it up).
                     for _ in range(600):
                         b2 = self.battle_state()
-                        if b2 is None:
+                        if not b2:
                             break
-                        if b2.get("phase") == "nickname_ask":
-                            self.d.press("down")
-                            self.step(4)
-                            self.d.press("a")
-                            self.step(4)
-                            continue
-                        self.tap("a")
+                        self._advance_capture_page(b2)
+                    else:
+                        raise AssertionError("capture pages did not return to the field")
                     self.wait("control_ready", 900, must=False)
                     return "caught"
                 if not b:
@@ -1035,42 +1030,27 @@ class Game:
                     # `trygivecaughtmonnick` (M817): keep the species name —
                     # row 0 is YES, so step down to NO and take it (the naming
                     # keyboard would take the run somewhere else).
-                    self.d.press("down")
-                    self.step(4)
-                    self.d.press("a")
-                    self.step(4)
+                    self._advance_capture_page(b)
                     continue
                 if b.get("phase") == "menu":
                     break                 # it broke free: try the next ball
-                self.tap("a")
+                self._advance_capture_page(b)
+            else:
+                raise AssertionError("capture attempt did not resolve before its input budget")
         return "caught" if self.st()["dex"][1] > caught0 else "broke"
 
     def use_item_in_battle(self, item="POTION", slot=0, tries=200):
-        """Use a bag item in battle and page its message out: BAG -> item ->
-        USE. The port's battle items land on the *active* mon (the ROM's
-        use-on-which-mon chooser is not modelled there — battle.rs's
-        in-battle medicine path), so `slot` must be 0. The assertion is the
-        item's own effect line ("…was restored by N point(s)"): the item
-        spends the turn, so the foe strikes inside the same resolving step
-        and the battle's HP reading can be *lower* than before even though
-        the drink landed (M590's PIDGEY: 11 -> "restored by 11" -> 10).
-        Returns the points the line reports.
+        """Use medicine through BAG -> USE -> the actual chosen party member.
 
-        **The drink is waited out, not mashed** (M1016): the medicine's own
-        effect on the screen is the HP crawl (`Task_PartyMenuModifyHP`, one
-        point a frame, `BattlePhase::BagMenu`'s `tick_item_party_hp`), and a
-        press that lands on the crawl's *final* frame is consumed in that
-        same frame — the port ticks the crawl and then runs the screen's
-        input — so the line the assertion reads would never be up for a
-        single poll (measured, `/tmp/m1016/probe`: with the lead at 40/79 the
-        line is swallowed every time, and `battle_loop`'s drink died on
-        "…gained nothing"; the ROM switches the task's followup func instead,
-        so its next press is a *new* edge). Once the medicine has been spent
-        and the line has not been read yet, this waits (no presses) until the
-        crawl lands and the line is standing."""
-        require(slot == 0, "battle items here always land on the active mon")
+        Slots address the battle party's current order. Wait for the owned
+        HP animation and read its real result before acknowledging the page;
+        a completed use spends the turn and may be followed by enemy damage.
+        """
         b0 = self.battle_state()
         require(b0, f"no battle to use {item} in")
+        require(isinstance(slot, int) and 0 <= slot < min(6, len(b0.get("party") or [])),
+                f"invalid battle medicine target {slot}")
+        self.last_battle_item_message = ""
         n0 = self.bag_count(item)
         # A refused item leaves its own line in the box (`use_item`'s
         # "It won't have any effect.") and the port does not clear it until the
@@ -1085,14 +1065,24 @@ class Game:
             b = self.battle_state()
             if not b or b.get("phase") == "menu":
                 break                     # the turn went through
-            msg = b.get("msg", "")
+            target = b.get("item_target")
+            if target and not target.get("line") and target.get("hp") is None:
+                require(not target.get("move_choice"), "medicine unexpectedly opened move selection")
+                cursor = target["cursor"]
+                if cursor != slot:
+                    self.tap("up" if cursor > slot else "down", gap=1)
+                else:
+                    self.tap("a", gap=1)
+                continue
+            msg = (target or {}).get("line") or b.get("msg", "")
             # the line wraps in the port's own text ("…was restored\nby 20
             # point(s)"), so match on the flattened string
             flat = " ".join(msg.split())
             if "restored by" in flat:
                 tail = flat.split("restored by", 1)[1].split()
                 heal = max(heal, int(tail[0]) if tail and tail[0].isdigit() else 1)
-            if b.get("bag") and "won't have any" in msg and flat != msg0:
+                self.last_battle_item_message = flat
+            if (target or b.get("bag")) and "won't have any" in msg and flat != msg0:
                 raise AssertionError(f"{item} refused: {msg}")
             if heal == 0 and self.bag_count(item) < n0:
                 # spent, effect in flight: let the crawl land under its own
@@ -1154,14 +1144,81 @@ class Game:
                 return int(n)
         return 0
 
-    def shop_buy(self, item, qty=1, tries=200):
+    def shop_select(self, sell=False, tries=400):
+        """Choose BUY/SELL through the clerk's three-row entry using keys."""
+        target = 1 if sell else 0
+        for _ in range(tries):
+            shop = self.st().get("shop")
+            require(shop is not None, "no shop is open")
+            phase = shop.get("phase")
+            if phase == "Entry":
+                row = shop["entry_cursor"]
+                self.tap("a" if row == target else "down" if row < target else "up")
+            elif phase == "List":
+                if shop["sell"] == sell:
+                    if not sell and not shop.get("buy_ready", True):
+                        self.step(3)
+                        continue
+                    if sell and not (shop.get("inventory") or {}).get("ready"):
+                        self.step(3)
+                        continue
+                    return
+                require(not shop.get("prompt") and not shop.get("await_ack"),
+                        "finish the current transaction before changing shop menus")
+                self.tap("b")
+            else:
+                self.step(3)  # return printer or callback transition owns input
+        raise AssertionError("shop callback did not reach the requested list")
+
+    def shop_close(self, tries=1200):
+        """Leave through the list, field fade, clerk menu and goodbye text.
+
+        The return-to-field callback can outlast a few B presses. Wait while
+        it owns input; A is only for an existing receipt or field dialogue,
+        never for confirming a pending purchase.
+        """
+        for _ in range(tries):
+            state = self.st()
+            shop = state.get("shop")
+            if shop:
+                phase = shop.get("phase")
+                if shop.get("await_ack"):
+                    self.tap("a")
+                elif shop.get("buy_text") or shop.get("sell_text"):
+                    self.step(3)
+                elif phase == "Entry":
+                    self.tap("b")
+                elif phase == "List":
+                    ready = ((shop.get("inventory") or {}).get("ready")
+                             if shop.get("sell") else shop.get("buy_ready", True))
+                    if ready:
+                        self.tap("b")
+                    else:
+                        self.step(3)
+                else:
+                    self.step(3)
+            elif state["mode"] == "dialog":
+                self.interact()
+            elif (state["mode"] == "overworld" and not state.get("locked")
+                  and not state.get("script")):
+                return state
+            else:
+                self.step(3)
+        raise AssertionError(f"shop did not return control: {self.st().get('shop')}")
+
+    def shop_buy(self, item, qty=1, tries=1200):
         """Buy from the open mart list: walk onto `item`'s row, A (how
         many), walk the amount to `qty`, A (the "…Okay?" row), A (buy, the
         clerk prints the receipt) and A past it. A refusal (not enough
         money) raises. Returns the number the bag gained."""
+        self.shop_select(sell=False)
         have0, money0 = self.bag_count(item), self.st()["money"]
         for _ in range(tries):
             shop = self.st().get("shop") or {}
+            if shop.get("buy_text"):
+                require(shop["buy_text"] != "Refusal", f"the clerk refused: {shop.get('message')!r}")
+                self.step(3)  # printer callback owns input and the pending debit
+                continue
             prompt = shop.get("prompt")
             if shop.get("await_ack"):
                 self.tap("a")             # the receipt
@@ -1179,13 +1236,6 @@ class Game:
                 # ceiling, max + 1 is 1: `adjust_quantity`).
                 self.d.press("up" if prompt["qty"] < qty else "down")
                 self.step(4)
-                continue
-            if shop.get("sell"):
-                # The SELL tab is not the buy list (its rows are the bag's):
-                # a counter visit that sold first (M1044) leaves the tab
-                # flipped, so it is flipped back before the rows are walked.
-                self.d.press("right")
-                self.step(6)
                 continue
             stock = shop.get("stock")
             if stock is None:
@@ -1206,87 +1256,72 @@ class Game:
                 f"{self.st()['money']})")
         return gained
 
-    def shop_sell(self, item, qty=None, tries=400):
-        """Sell from the *open* mart list (FRLG's other tab — L/R flips
-        BUY/SELL, `ShopMenu`'s `sell`).  The SELL list is the bag's own
-        sellable rows (priced, non-key items, `ShopMenu::sellable`'s filter —
-        the two tables are the same items.json, so the driver can compute the
-        row count and stop *before* the trailing CANCEL row: A on that one
-        closes the counter, M1044's first attempt at it proved).  The cursor is
-        pinned at the top (UP saturates at row 0, `field_use_item`'s own
-        trick), then walked down with A — each row's prompt names its item, so
-        a row that is not the target is backed out of with B and the walk goes
-        on.  `qty` `None` sells the whole stack; the proof is the money the
-        clerk paid and the row the bag lost."""
+    def shop_sell(self, item, qty=None, tries=1200):
+        """Sell using the native Bag, TM CASE or BERRY POUCH and real keys."""
         money0, have0 = self.st()["money"], self.bag_count(item)
-        rows = [r.rpartition("x")[0] for r in self.st()["bag"]
-                if POCKETS[pocket_of(r.rpartition("x")[0])] != "KEY_ITEMS"
-                and item_price(r.rpartition("x")[0]) > 0]
-        require(item in rows,
-                f"{item} is not on the counter's SELL list: {rows}")
-        for _ in range(tries):            # the tab first
+        want = min(have0, 99) if qty is None else qty
+        require(0 < want <= min(have0, 99), f"invalid sale quantity {want} for {item}")
+        require(item_price(item) > 0, f"{item} has no sale price")
+        self.shop_select(sell=True)
+        pocket = pocket_of(item)
+        container = "Tm" if pocket == 2 else "Pouch" if pocket == 3 else "Bag"
+        native_pocket = {0: 0, 4: 1, 1: 2, 2: 1, 3: 1}[pocket]
+        case = "TM_CASE" if pocket == 2 else "BERRY_POUCH"
+        for _ in range(tries):
             shop = self.st().get("shop") or {}
+            inventory = shop.get("inventory") or {}
             if shop.get("await_ack"):
                 self.tap("a")
                 continue
-            if shop.get("sell"):
-                break
-            self.d.press("right")         # BUY -> SELL
-            self.step(6)
-        else:
-            raise AssertionError("the counter never switched to SELL")
-        for _ in range(len(rows) + 2):    # pin the cursor at the top
-            self.d.press("up")
-            self.step(3)
-        for _ in range(len(rows)):
-            if self.bag_count(item) < have0:
-                break
-            self.tap("a")                 # open the highlighted row
-            prompt = None
-            for _ in range(40):
+            # Printing owns A/B (including native EOS); never confirm through it.
+            if shop.get("sell_text"):
+                require(shop["sell_text"] != "Reject", f"clerk refused {item}")
                 self.step(3)
-                shop = self.st().get("shop") or {}
-                if shop.get("await_ack"):
+                continue
+            if self.bag_count(item) == have0 - want:
+                paid = self.st()["money"] - money0
+                expected = min(999999, money0 + item_price(item) // 2 * want) - money0
+                require(paid == expected, f"sale payout {paid}, expected {expected}")
+                return paid
+            prompt = shop.get("prompt")
+            if prompt:
+                require(prompt["item"] == item, f"wrong sale selection: {prompt}")
+                if prompt["confirm"]:
+                    self.tap("a" if prompt["yes"] else "up")
+                elif prompt["qty"] == want:
                     self.tap("a")
-                    continue
-                if shop.get("prompt"):
-                    prompt = shop["prompt"]
-                    break
-            if prompt is None:
+                else:
+                    self.tap("up" if prompt["qty"] < want else "down")
                 continue
-            if prompt.get("item") != item:
-                self.d.press("b")         # the wrong row: out, one row down
-                self.step(6)
-                self.d.press("down")
-                self.step(6)
+            if not inventory.get("ready"):
+                self.step(3)
                 continue
-            want = prompt["max"] if qty is None else qty
-            for _ in range(tries):
-                shop = self.st().get("shop") or {}
-                p = shop.get("prompt")
-                if shop.get("await_ack"):
-                    self.tap("a")         # the payout's receipt
+            current = inventory["container"]
+            if current != "Bag" and current != container:
+                self.tap("b")
+                continue
+            resources = inventory["resources"]
+            if current == "Bag":
+                actual = resources["bag_pocket"]
+                if actual != native_pocket:
+                    self.tap("right" if actual < native_pocket else "left")
                     continue
-                if p is None:
-                    break                 # the sale went through
-                if p["confirm"]:
-                    self.tap("a")         # YES pays the half price
-                    continue
-                if p["qty"] != want:
-                    self.d.press("up" if p["qty"] < want else "down")
-                    self.step(4)
-                    continue
-                self.tap("a")             # lock the amount: "…Okay?"
+                label = item if container == "Bag" else case
+                wanted_pocket = [0, 4, 1][actual]
+                row = resources["bag_row"][actual] + resources["bag_scroll"][actual]
+            elif current == "Tm":
+                leaf = inventory["tm"]["leaf"]
+                label, wanted_pocket = item, 2
+                row = leaf["row"] + leaf["scroll"]
             else:
-                raise AssertionError(f"{item}'s SELL dialogue never finished: "
-                                     f"{self.st().get('shop')}")
-            if self.bag_count(item) < have0:
-                break
-        paid = self.st()["money"] - money0
-        require(self.bag_count(item) < have0 and paid > 0,
-                f"{item} was not sold: money {money0} -> {self.st()['money']}, "
-                f"bag {self.st()['bag']}")
-        return paid
+                label, wanted_pocket = item, 3
+                row = resources["pouch_row"] + resources["pouch_scroll"]
+            rows = [r.rpartition("x")[0] for r in self.st()["bag"]
+                    if pocket_of(r.rpartition("x")[0]) == wanted_pocket]
+            require(label in rows, f"{label} absent from native inventory pocket: {rows}")
+            target = rows.index(label)
+            self.tap("a" if row == target else "down" if row < target else "up")
+        raise AssertionError(f"sale did not finish: {self.st().get('shop')}")
 
     def menu_cursor_to(self, key, target, tries=120):
         """Read the visible menu cursor and reach its row with real pad input.
@@ -1317,14 +1352,146 @@ class Game:
         require(action in rows, f"the {action} action is not unlocked")
         self.menu_cursor_to("cursor", rows.index(action))
 
+    def _native_field_item_step(self, st, item, slot=0):
+        """One observed native Bag/TM/learning callback, using input only."""
+        tutor = st.get("field_tutor_native") or {}
+        if tutor:
+            scene = tutor.get("scene")
+            if scene == "Summary":
+                return False  # the caller steers the real Summary selection
+            if scene == "Party" and tutor.get("ready"):
+                task = tutor.get("task")
+                if task == "Task_HandleChooseMonInput":
+                    current = int(tutor.get("party_slot") or 0)
+                    self.tap("down" if current < slot else "up" if current > slot else "a")
+                elif task == "Task_HandleReplaceMoveYesNoInput":
+                    self.tap("a")
+                elif task == "Task_HandleStopLearningMoveYesNoInput":
+                    self.tap("b")
+                elif task == "Task_LearnNextMoveOrClosePartyMenu":
+                    self.tap("a")
+                else:
+                    self.step(4)
+                return True
+            printer = (tutor.get("machine") or {}).get("printer") or tutor.get("printer") or {}
+            if printer.get("active") and printer.get("state") in ("Wait", "Clear", "ScrollStart"):
+                self.tap("a")
+            else:
+                self.step(12)
+            return True
+        pouch = st.get("pouch")
+        if pouch and pocket_of(item) == 3:
+            rows = [row.rpartition("x")[0] for row in st["bag"]
+                    if pocket_of(row.rpartition("x")[0]) == 3]
+            require(item in rows, f"{item} missing from Berry Pouch: {rows}")
+            target = rows.index(item)
+            current = int(pouch.get("cursor") or 0)
+            if current != target:
+                self.tap("down" if current < target else "up")
+            else:
+                self.tap("a")  # first opens the context, second chooses USE
+            return True
+        host = st.get("native_party_bag_parent") or {}
+        medicine = host.get("medicine") or {}
+        if medicine:
+            # Ordinary medicines keep FieldBag in Container while RunParty
+            # owns the chooser, animation and receipt. That suspended bag
+            # cannot advance the active medicine task.
+            if (medicine.get("stage") == "Party"
+                    and medicine.get("task") == "Choose" and host.get("ready")):
+                current = int(medicine.get("slot") or 0)
+                self.tap("down" if current < slot else "up" if current > slot else "a")
+            else:
+                printer = medicine.get("printer") or {}
+                if printer.get("waiting_new_ab"):
+                    self.tap("a")
+                else:
+                    self.step(4)
+            return True
+        tm = (host.get("tm") or {}).get("leaf") or {}
+        if tm and pocket_of(item) == 2:
+            # Host ready describes ListInput only; the context is a separate
+            # input task and deliberately reports ready=False.
+            if tm.get("task") == "FieldContext":
+                self.tap("a")  # ordinary field context begins with USE
+            elif not host.get("ready"):
+                self.step(4)
+            elif tm.get("task") == "ListInput":
+                # TM CASE calls SortPocketAndPlaceHMsFirst, so its visible
+                # rows differ from item-ID order once the first HM is owned.
+                machine_order = lambda name: (not name.startswith("HM"), int(name[2:]))
+                rows = sorted((row.rpartition("x")[0] for row in st["bag"]
+                               if pocket_of(row.rpartition("x")[0]) == 2), key=machine_order)
+                require(item in rows, f"{item} missing from TM CASE: {rows}")
+                current = int(tm.get("row") or 0) + int(tm.get("scroll") or 0)
+                target = rows.index(item)
+                self.tap("down" if current < target else "up" if current > target else "a")
+            else:
+                self.step(4)
+            return True
+        field = host.get("field_bag") or {}
+        if not field or field.get("stage") == "Compatibility":
+            return False
+        if host.get("task") == "BagWaitMessage":
+            printer = (host.get("resources") or {}).get("printer") or {}
+            if not printer.get("active") or printer.get("state") in ("Wait", "Clear", "ScrollStart"):
+                self.tap("a")
+            else:
+                self.step(4)
+            return True
+        if field.get("stage") != "Active" or host.get("callback") != "RunBag":
+            self.step(4)
+            return True
+        panel = field.get("panel")
+        if panel == "Context":
+            choices = field.get("choices") or []
+            target = next((i for i, label in enumerate(choices) if label in ("USE", "OPEN", "CHECK", "WALK")), None)
+            require(target is not None, f"{item} has no field use: {choices}")
+            current = int(field.get("cursor") or 0)
+            self.tap("down" if current < target else "up" if current > target else "a")
+            return True
+        if not host.get("ready"):
+            self.step(4)
+            return True
+        container = "TM_CASE" if pocket_of(item) == 2 else "BERRY_POUCH" if pocket_of(item) == 3 else item
+        pocket = pocket_of(container)
+        target = {0: 0, 4: 1, 1: 2}[pocket]
+        current = int(host.get("bag_pocket") or 0)
+        if current != target:
+            self.tap("right" if current < target else "left")
+            return True
+        rows = [row.rpartition("x")[0] for row in st["bag"]
+                if pocket_of(row.rpartition("x")[0]) == pocket]
+        require(container in rows, f"{container} missing from native Bag: {rows}")
+        target = rows.index(container)
+        current = int(host["bag_row"][current]) + int(host["bag_scroll"][current])
+        self.tap("down" if current < target else "up" if current > target else "a")
+        return True
+
+    def _close_field_item_pages(self):
+        """Close actual owners, including A-only Bag receipts and field reload."""
+        for _ in range(160):
+            st = self.st()
+            host = st.get("native_party_bag_parent") or {}
+            tutor = st.get("field_tutor_native") or {}
+            if st["mode"] == "overworld" and not st.get("menu") and not host and not tutor:
+                return
+            if st["mode"] == "dialog":
+                self.interact()
+            elif host.get("task") in ("BagWaitMessage", "PouchWaitMessage") or tutor:
+                self.tap("a")
+            else:
+                self.tap("b")
+            self.step(12)
+        raise AssertionError(f"field item pages did not close: {self.st()}")
+
     def field_use_item(self, item, slot=0, tries=200):
         """Use a bag item from the *field*: START -> BAG on its current menu
         layout -> the item's pocket -> its row -> A (the pocket's USE row) ->
         the party chooser when the item wants one. This is the REPEL /
         ANTIDOTE flow a player uses on the road; the assertion is the item
-        count, which must fall (the field bag page's cursor is not in the
-        debug state, so the row is walked blind: UP pins the list, then one
-        DOWN per row). Returns 1 (the item spent)."""
+        count, which must fall (the native owner supplies pocket, row and scroll; old menu
+        snapshots remain a compatibility fallback). Returns 1 (the item spent)."""
         require(not self.in_battle_chain(), "field item use during a battle?")
         pocket = pocket_of(item)
         n0 = self.bag_count(item)
@@ -1338,6 +1505,12 @@ class Game:
                 # in fact just gone on). The proof stays the falling count, read
                 # below.
                 break
+            medicine = (st.get("native_party_bag_parent") or {}).get("medicine") or {}
+            if (medicine.get("task") == "AfterText"
+                    and "won't have any effect" in medicine.get("message", "")):
+                break
+            if Game._native_field_item_step(self, st, item, slot):
+                continue
             menu = st.get("menu") or {}
             state = menu.get("state")
             if menu.get("entry") or menu.get("locked"):
@@ -1384,18 +1557,7 @@ class Game:
             # any other page (the summary, a toss chain): back out
             self.d.press("b")
             self.step(6)
-        # back to the field: B closes whatever page is left
-        for _ in range(40):
-            st = self.st()
-            if st["mode"] == "overworld":
-                break
-            if st["mode"] == "dialog":
-                self.interact()
-                continue
-            self.d.press("b")
-            self.step(6)
-        require(self.st()["mode"] == "overworld",
-                f"the bag page did not close: {self.st()['mode']}")
+        Game._close_field_item_pages(self)
         require(self.bag_count(item) < n0,
                 f"{item} was not used: bag {self.st()['bag']}")
         return n0 - self.bag_count(item)
@@ -1419,12 +1581,15 @@ class Game:
         pocket = pocket_of(item)
         for _ in range(tries):
             st = self.st()
-            if move in st["party"][slot]["moves"]:
+            if (move in st["party"][slot]["moves"] and not st.get("field_tutor_native")
+                    and self.bag_count(item) == count_before - (0 if item.startswith("HM") else 1)):
                 # The lesson landed (a four-slot member overwrites its `forget`
                 # slot; a member with room simply gains it). The page the flow
                 # leaves is the bag's, with the "learned …" box over it — the
                 # tail below backs out.
                 break
+            if Game._native_field_item_step(self, st, item, slot):
+                continue
             menu = st.get("menu") or {}
             state = menu.get("state")
             if menu.get("entry") or menu.get("locked"):
@@ -1480,17 +1645,7 @@ class Game:
             # any other page (a toss chain, the dex): back out
             self.d.press("b")
             self.step(6)
-        # The "learned …" box and the bag pages it rides on back out with B,
-        # the way a player closes the bag after a lesson.
-        for _ in range(40):
-            st = self.st()
-            if st["mode"] == "overworld" and not st.get("menu"):
-                break
-            if st["mode"] == "dialog":
-                self.interact()
-                continue
-            self.d.press("b")
-            self.step(6)
+        Game._close_field_item_pages(self)
         moves = self.st()["party"][slot]["moves"]
         require(self.st()["mode"] == "overworld" and not self.st().get("menu"),
                 f"the lesson did not hand the field back: {self.st()['mode']}")
@@ -1575,7 +1730,13 @@ class Game:
                 if elev is not None:
                     here, there = int(elev[y][x], 16), int(elev[ny][nx], 16)
                     if here != 0 and there != 0 and there != 15 and there != here:
-                        if not (water and (g[y][x] == "~" or ch == "~")):
+                        # Native CanStopSurfing requires destination height3;
+                        # IsPlayerFacingSurfableFishableWater boards from3.
+                        # A water picture can itself be a height3 shore tile.
+                        # Water is not permission to climb height4 plateaus.
+                        shore = water and ((g[y][x] == "~" and there == 3)
+                                           or (ch == "~" and here == 3))
+                        if not shore:
                             continue
                 parents[(nx, ny)] = cur
                 if ch == "g" and avoid_grass:
@@ -1668,7 +1829,12 @@ class Game:
                     continue
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight", "trainer_intro"):
-                self.wait("battle", 600)
+                # A sight task can hand off to an owned field introduction.
+                # Re-read that owner instead of waiting through its button
+                # prompt for a battle which cannot start until it is answered.
+                self.step(8)
+            elif s["mode"] == "dialog":
+                self.interact()
             else:
                 if fought:
                     self.battles += 1
@@ -1769,7 +1935,7 @@ class Game:
             # A coord event can stop the walk with a box (the badge gates, the
             # lab's own south row): page it out like a player and re-plan.
             # The boxes' contents are the unit tests' business, not the walk's.
-            if s["mode"] == "dialog":
+            if s["mode"] == "dialog" or script_dialogue_active(s):
                 self.interact()
                 continue
             if s["mode"] == "menu":
@@ -2056,25 +2222,92 @@ class Game:
                     return
             require(s["dir"] == direction, f"face({direction}) failed: {s['dir']}")
 
-    def interact(self, budget=60):
-        """A through the active/next dialogue like a player (each tap skips
-        the typewriter or turns the page), collecting the full text.
-        Requires control before the call; returns when the box closes."""
-        require(not self.in_battle_chain(), "interact during battle")
+    def interact(self, budget=60, *, frame_budget=7200, stop_at_choice=False, accelerate=False):
+        """Read an interaction using actual printer/script input ownership.
+
+        `budget` limits acknowledgements; `frame_budget` separately limits
+        callbacks. The initial A starts the interaction, subsequent A edges
+        only answer real waits. YES is the default for this existing helper.
+        A battle or other owned screen is returned to its dedicated driver.
+        stop_at_choice returns only when the real YES/NO task accepts input;
+        the caller can then choose NO without an automatic YES racing it.
+        accelerate holds physical A only during an active glyph delay. It never
+        edits the printer clock or presses through inactive/menu creation tasks.
+        """
+        require(self.st()['mode'] not in ('battle', 'dbattle', 'encounter', 'trainer_intro'),
+                "interact during battle")
         texts = []
         seen = False
-        for _ in range(budget):
+        started = False
+        previous = None
+        frames = acknowledgements = 0
+        while frames < frame_budget:
             s = self.st()
-            if s["mode"] == "dialog":
+            require('field_interaction' in s,
+                    'interact requires the current read-only field interaction snapshot')
+            state = s['field_interaction']
+            require(not state.get('error'), f"field script error: {state.get('error')}")
+            owner = s.get('native_field_message') or {}
+            printer = owner.get('printer') or {}
+            dialogue = state.get('dialogue') or {}
+            if owner.get('script_owner') and printer.get('raw') is not None:
+                identity = (owner.get('source'), tuple(printer['raw']))
+                if identity != previous:
+                    texts.append(decode_field_text(printer['raw']))
+                previous = identity
                 seen = True
-                if s.get("dtext"):
-                    texts = list(s["dtext"])
-                self.tap("a")
-            elif seen:
-                return " ".join(" ".join(texts).split())
+            elif s.get('dtext'):
+                identity = tuple(s['dtext'])
+                if identity != previous:
+                    texts.append(' '.join(identity))
+                previous = identity
+                seen = True
             else:
-                self.tap("a")
-        raise AssertionError("interaction did not return control")
+                previous = None
+
+            # A script list owns input even while a completed text window
+            # remains visible. Its dedicated driver chooses the row.
+            if state.get('overlay') == 'list_menu':
+                return " ".join(" ".join(texts).split())
+            busy = bool(s.get('script') or s.get('locked') or s.get('locked_all'))
+            seen = seen or busy
+            if (s['mode'] not in ('overworld', 'dialog', 'sight')
+                    or (seen and not busy and not dialogue and s['mode'] == 'overworld')):
+                return " ".join(" ".join(texts).split())
+            choice = state.get('yes_no') or dialogue.get('yes_no')
+            legacy_choice = s.get('mchoice')
+            if legacy_choice and legacy_choice.get('items') != ['YES', 'NO']:
+                require(stop_at_choice,
+                        f"script menu requires explicit selection: {legacy_choice.get('items')}")
+                return " ".join(" ".join(texts).split())
+            if choice is not None:
+                ack = choice.get('input_ready', False)
+            elif legacy_choice or dialogue.get('awaiting_choice'):
+                ack = True
+            else:
+                ack = bool(printer.get('waiting_new_ab') and owner.get('script_owner')
+                           or state.get('terminal_button') or dialogue.get('ack_ready'))
+            if stop_at_choice and ack and (choice is not None or legacy_choice or dialogue.get('awaiting_choice')):
+                return " ".join(" ".join(texts).split())
+            if ack or (not started and not busy and s['mode'] == 'overworld'):
+                require(acknowledgements < budget, f'interaction exceeded {budget} acknowledgements')
+                require(frames + 2 <= frame_budget, 'interaction exhausted callback budget before key release')
+                self.tap('a', gap=1)  # actual down callback, then release
+                acknowledgements += 1
+                frames += 2
+                started = True
+            elif (accelerate and printer.get('active') and printer.get('state') == 'Glyph'
+                  and (printer.get('sped_up') or printer.get('delay', 0) > 0)):
+                # Consecutive one-callback A samples are held input, not fresh
+                # edges. ReadKeys retains the previous physical state. A real
+                # wait/menu callback takes the idle/ack branch above instead.
+                self.d.drive(['a'], frames=1)
+                frames += 1
+            else:
+                self.step(1)
+                frames += 1
+        raise AssertionError(f'interaction did not return control in {frames} callbacks '
+                             f'({acknowledgements} acknowledgements): {s}')
 
     def npc_at(self, x, y):
         for n in self.d.npcs():
@@ -2093,13 +2326,15 @@ class Game:
             self.d.close()
         except OSError:
             pass
-        self.proc.terminate()
-        try:
-            self.proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-        self.log.flush()
-        self.log.close()
+        if self.proc is not None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        if self.log is not None:
+            self.log.flush()
+            self.log.close()
 
 
 POCKETS = ["ITEMS", "POKE_BALLS", "TM_CASE", "BERRY_POUCH", "KEY_ITEMS"]

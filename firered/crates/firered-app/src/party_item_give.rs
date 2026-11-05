@@ -120,10 +120,11 @@ impl PartyItemGive {
     }
     fn message(
         &mut self,
-        game: &FireRedGame,
+        game: &mut FireRedGame,
         bytes: Vec<u8>,
         keep_open: bool,
     ) -> Result<(), String> {
+        game.native_enable_text_speedup(); // PartyMenuPrintText
         let mut printer =
             MailMessage::party(bytes, game.text_speed).map_err(|e| format!("{e:?}"))?;
         if let Some(old) = &self.helper {

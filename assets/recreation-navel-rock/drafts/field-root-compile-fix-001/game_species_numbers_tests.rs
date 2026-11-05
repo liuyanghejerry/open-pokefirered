@@ -165,11 +165,13 @@ fn species_numbers_daycare_withdrawals_return_native_not_national() {
     let mut g = FireRedGame::new("PalletTown").unwrap();
     g.party.clear();
     g.daycare = Some(firered_data::save::DaycareSlot {
+        mail: None,
         mon: firered_data::Mon::new(&g.pokedex, "CHIMECHO", 20, &[]), steps: 0,
     });
     assert_eq!(g.value_special("TakePokemonFromRoute5Daycare"), Some(411));
     assert_eq!(g.party[0].species, "CHIMECHO");
-    g.daycare = Some(firered_data::save::DaycareSlot {
+    g.daycare_four_island = Some(firered_data::save::DaycareSlot {
+        mail: None,
         mon: firered_data::Mon::new(&g.pokedex, "SPINDA", 20, &[]), steps: 0,
     });
     g.vars.set("VAR_0x8004", 0);

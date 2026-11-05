@@ -210,6 +210,10 @@ pub enum ObjectTemplateWrite {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
+    /// SaveBlock2.battleTower.ereaderTrainer. None preserves absent legacy
+    /// data; loading does not validate, clear, or fabricate a visiting trainer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ereader_trainer: Option<crate::ereader_trainer::EReaderTrainer>,
     /// Asset map name (registry key).
     pub map: String,
     /// Native SaveBlock1.location.warpId; absent legacy saves have no identity.
@@ -226,6 +230,9 @@ pub struct SaveState {
     /// or the current player. Explicit records retain all empty/stale bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_mail: Option<crate::native_mail::NativeMailBank>,
+    /// Original sixteen Fame Checker words; absent in legacy host saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fame_checker: Option<crate::fame_checker_bank::Bank>,
     /// Native MysteryGiftSave including padding and all unknown/statistic bytes.
     /// Missing legacy banks stay unknown; deserialization never repairs CRCs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -240,6 +247,11 @@ pub struct SaveState {
     /// Trainer ids defeated so far (map trainers don't rematch).
     #[serde(default)]
     pub defeated_trainers: Vec<String>,
+    /// True for saves whose badge flags are independent of trainer defeat.
+    /// Absent legacy saves used defeated gym leaders as implicit badges;
+    /// the field loader canonicalizes that compatibility state once.
+    #[serde(default)]
+    pub badge_flags_independent: bool,
     /// Object scripts of ground items already picked up (item balls, fossils).
     #[serde(default)]
     pub picked_items: Vec<String>,
@@ -312,14 +324,22 @@ pub struct SaveState {
     /// Route 5 Day-Care slot (deposited mon + accumulated steps).
     #[serde(default)]
     pub daycare: Option<DaycareSlot>,
+    /// Four Island's first slot, separate from route5DayCareMon.
+    /// Always serialized, including null, to distinguish split storage from
+    /// older saves that incorrectly shared the first slot between locations.
+    #[serde(default)]
+    pub daycare_four_island: Option<DaycareSlot>,
     /// Second Day-Care slot (Four Island breeding; DAYCARE_MON_COUNT 2).
     #[serde(default)]
     pub daycare2: Option<DaycareSlot>,
-    /// The egg the counter is holding (`daycare->offspringPersonality`):
-    /// `GiveEggFromDaycare` hands it over, `RejectEggFromDayCare` drops it
-    /// (M769).
+    /// Legacy pre-generated pending egg. New production saves only the low
+    /// personality half in daycare_breeding; old eggs keep their identity.
     #[serde(default)]
     pub daycare_egg: Option<crate::pokedex::Mon>,
+    /// Native pending personality and shared party-egg step counter. Absent
+    /// legacy data starts at zero; a present malformed component is an error.
+    #[serde(default)]
+    pub daycare_breeding: crate::daycare::BreedingState,
     /// Hall of Fame records: (species, level) snapshots per champion run.
     #[serde(default, deserialize_with = "deserialize_hall_of_fame_component")]
     pub hall_of_fame: Vec<Vec<(String, u8)>>,
@@ -380,12 +400,18 @@ pub struct SaveState {
     /// outdoors / teleport / dig / whiteout (overworld.c clears).
     #[serde(default)]
     pub flash_active: bool,
+    /// SaveBlock1.flashLevel. Absent older saves derive it from the cave/flag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flash_level: Option<u8>,
     /// OPTION text speed: 0 SLOW / 1 MID / 2 FAST (chars per tick).
     #[serde(default = "default_text_speed")]
     pub text_speed: u8,
     /// OPTION battle animation on/off (off doubles the hit/dash anim tick).
     #[serde(default = "default_battle_anim")]
     pub battle_anim: bool,
+    /// Battle style: SHIFT by default, including saves predating this option.
+    #[serde(default)]
+    pub battle_style_set: bool,
     /// Raw SaveBlock2.optionsButtonMode: HELP = 0, LR = 1, L=A = 2.
     /// New/legacy saves default to HELP (Sav2_ClearSetDefault). Invalid bytes
     /// survive loading; OPTION sanitizes its local copy and commits on close.
@@ -573,6 +599,10 @@ pub struct BoulderMove {
 pub struct DaycareSlot {
     pub mon: Mon,
     pub steps: u32,
+    /// Native DayCareMail is independent of the boxed mon and party bank.
+    /// None also preserves older saves that kept mail on the complete Mon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mail: Option<crate::daycare::DaycareMail>,
 }
 
 fn default_money() -> u32 {
@@ -797,7 +827,7 @@ impl SaveState {
         for storage in &mut self.pc_boxes {
             for mon in &mut storage.mons { visit(mon); }
         }
-        for slot in [&mut self.daycare, &mut self.daycare2].into_iter().flatten() {
+        for slot in [&mut self.daycare, &mut self.daycare_four_island, &mut self.daycare2].into_iter().flatten() {
             visit(&mut slot.mon);
         }
         if let Some(egg) = &mut self.daycare_egg { visit(egg); }
@@ -989,7 +1019,17 @@ impl SaveState {
     }
 
     pub fn from_json(s: &str) -> Result<Self, String> {
-        serde_json::from_str(s).map_err(|e| e.to_string())
+        let raw: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        let shared_daycare = raw.get("daycare_four_island").is_none();
+        let mut saved: Self = serde_json::from_value(raw).map_err(|e| e.to_string())?;
+        // The old shared record has no location provenance. If breeding
+        // state exists, keep the first parent with Four Island's second
+        // parent/egg; otherwise retain its documented Route 5 location.
+        // Preserve the mon once, with its complete identity and step count.
+        if shared_daycare && (saved.daycare2.is_some() || saved.daycare_egg.is_some()) {
+            saved.daycare_four_island = saved.daycare.take();
+        }
+        Ok(saved)
     }
 }
 
@@ -1379,7 +1419,9 @@ mod tests {
         bag.take("POKE_BALL");
         bag.add("GREAT_BALL", 2);
         SaveState {
+            ereader_trainer: None,
             native_mail: None,
+            fame_checker: None,
             mystery_gift: None,
             ram_script: None,
             berry_powder: 0,
@@ -1399,6 +1441,7 @@ mod tests {
             start_menu_opened: false,
             bag,
             defeated_trainers: vec!["BUG_CATCHER_SAMMY".into()],
+            badge_flags_independent: true,
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
             money: 3000,
             player_name: "RED".into(),
@@ -1412,8 +1455,10 @@ mod tests {
             safari_steps: 0,
             coins: 200,
             daycare: None,
+            daycare_four_island: None,
             daycare2: None,
             daycare_egg: None,
+            daycare_breeding: Default::default(),
             hall_of_fame: Vec::new(),
             trainer_card_photo: None,
             hall_of_fame_records: Vec::new(),
@@ -1429,8 +1474,10 @@ mod tests {
             repel_steps: 0,
             running_shoes: false,
             flash_active: true,
+            flash_level: Some(0),
             text_speed: 1,
             battle_anim: true,
+            battle_style_set: false,
             button_mode: 0,
             // OPTION's window frame (M638): TYPE 1, the default the save block
             // carries until the player picks another.
@@ -1530,8 +1577,8 @@ mod tests {
         let mut mon=saved.party[0].clone();mon.ability=Some("STUDIO_OLD".into());
         saved.party=vec![mon.clone()];saved.pc_mons=vec![mon.clone()];
         saved.pc_boxes[0].mons=vec![mon.clone()];
-        saved.daycare=Some(DaycareSlot{mon:mon.clone(),steps:123});
-        saved.daycare2=Some(DaycareSlot{mon:mon.clone(),steps:456});saved.daycare_egg=Some(mon.clone());
+        saved.daycare=Some(DaycareSlot{mail: None, mon:mon.clone(),steps:123});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:mon.clone(),steps:456});saved.daycare_egg=Some(mon.clone());
         let mut expected=saved.clone();expected.visit_mons_mut(|m|m.ability=Some("STUDIO_NEW".into()));
         let aliases=std::collections::HashMap::from([("STUDIO_OLD".into(),"STUDIO_NEW".into())]);
         saved.migrate_ability_names(&aliases);
@@ -1674,8 +1721,8 @@ mod tests {
         mon.pp_ups=[3,2,1,3];mon.known_moves=vec![old.into(),"TACKLE".into(),"GROWL".into()];mon.nickname=old.into();
         let individual=mon.clone();saved.pc_mons=vec![individual.clone()];
         saved.pc_boxes=vec![PcBox{name:old.into(),wallpaper:2,mons:vec![individual.clone()],slot_positions:vec![0]}];
-        saved.daycare=Some(DaycareSlot{mon:individual.clone(),steps:34});
-        saved.daycare2=Some(DaycareSlot{mon:individual.clone(),steps:56});saved.daycare_egg=Some(individual);
+        saved.daycare=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:34});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:56});saved.daycare_egg=Some(individual);
         let mut expected=saved.clone();expected.visit_mons_mut(|m|{m.moves=vec![("TACKLE".into(),7),("GROWL".into(),0)];m.pp_ups=[2,3,0,0];m.known_moves=vec!["TACKLE".into(),"GROWL".into()];});
         let policies=[(old.into(),RetiredMove{index:999,save_policy:"forget".into()})].into_iter().collect();
         saved.migrate_retired_moves(&policies);assert_eq!(saved,expected);
@@ -1694,8 +1741,8 @@ mod tests {
         let mon=&mut saved.party[0];mon.held_item=Some(old.into());mon.capture_ball=old.into();mon.nickname=old.into();
         let individual=mon.clone();saved.pc_mons=vec![individual.clone()];
         saved.pc_boxes=vec![PcBox{name:old.into(),wallpaper:2,mons:vec![individual.clone()],slot_positions:vec![0]}];
-        saved.daycare=Some(DaycareSlot{mon:individual.clone(),steps:34});
-        saved.daycare2=Some(DaycareSlot{mon:individual.clone(),steps:56});saved.daycare_egg=Some(individual);
+        saved.daycare=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:34});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:56});saved.daycare_egg=Some(individual);
         saved.picked_items.push(old.into());
         let mut expected=saved.clone();expected.bag.slots.pop();expected.pc_items.slots.remove(0);
         expected.visit_mons_mut(|m|{m.held_item=None;m.capture_ball="GREAT_BALL".into();});
@@ -1716,8 +1763,8 @@ mod tests {
         let mon=&mut saved.party[0];mon.held_item=Some(old.into());mon.capture_ball=old.into();mon.nickname=old.into();
         let before_mon=mon.clone();saved.pc_mons=vec![before_mon.clone()];
         saved.pc_boxes=vec![PcBox{name:old.into(),wallpaper:2,mons:vec![before_mon.clone()],slot_positions:vec![0]}];
-        saved.daycare=Some(DaycareSlot{mon:before_mon.clone(),steps:34});
-        saved.daycare2=Some(DaycareSlot{mon:before_mon.clone(),steps:56});
+        saved.daycare=Some(DaycareSlot{mail: None, mon:before_mon.clone(),steps:34});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:before_mon.clone(),steps:56});
         saved.daycare_egg=Some(before_mon.clone());saved.picked_items.push(old.into());
         let mut expected=saved.clone();expected.bag.slots[0].0=new.into();expected.pc_items.slots[1].0=new.into();
         expected.visit_mons_mut(|m|{m.held_item=Some(new.into());m.capture_ball=new.into();});
@@ -1735,8 +1782,8 @@ mod tests {
         mon.nickname=old.into();let before_mon=mon.clone();
         saved.pc_mons=vec![before_mon.clone()];
         saved.pc_boxes=vec![PcBox{name:old.into(),wallpaper:2,mons:vec![before_mon.clone()],slot_positions:vec![0]}];
-        saved.daycare=Some(DaycareSlot{mon:before_mon.clone(),steps:34});
-        saved.daycare2=Some(DaycareSlot{mon:before_mon.clone(),steps:56});
+        saved.daycare=Some(DaycareSlot{mail: None, mon:before_mon.clone(),steps:34});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:before_mon.clone(),steps:56});
         saved.daycare_egg=Some(before_mon.clone());
         let aliases=[(old.into(),new.into())].into_iter().collect();
         let mut expected=before_mon;
@@ -1761,8 +1808,8 @@ mod tests {
         individual.exp=22716;
         saved.party=vec![individual.clone()];saved.pc_mons=vec![individual.clone()];
         saved.pc_boxes[0].mons=vec![individual.clone()];
-        saved.daycare=Some(DaycareSlot{mon:individual.clone(),steps:123});
-        saved.daycare2=Some(DaycareSlot{mon:individual.clone(),steps:456});
+        saved.daycare=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:123});
+        saved.daycare2=Some(DaycareSlot{mail: None, mon:individual.clone(),steps:456});
         let mut egg=individual.clone();egg.is_egg=true;egg.egg_steps=17;
         saved.daycare_egg=Some(egg);
         saved.dex_seen=vec![old.into(),"PIKACHU".into(),"BULBASAUR".into()];
@@ -1838,8 +1885,8 @@ mod tests {
         let before_mon = mon.clone();
         saved.pc_mons = vec![before_mon.clone()];
         saved.pc_boxes = vec![PcBox { name: old.into(), wallpaper: 3, mons: vec![before_mon.clone()], slot_positions: vec![0] }];
-        saved.daycare = Some(DaycareSlot { mon: before_mon.clone(), steps: 123 });
-        saved.daycare2 = Some(DaycareSlot { mon: before_mon.clone(), steps: 456 });
+        saved.daycare = Some(DaycareSlot {mail: None,  mon: before_mon.clone(), steps: 123 });
+        saved.daycare2 = Some(DaycareSlot {mail: None,  mon: before_mon.clone(), steps: 456 });
         saved.daycare_egg = Some(before_mon.clone());
         saved.hall_of_fame = vec![vec![(old.into(), 70), ("PIKACHU".into(), 50)]];
         saved.trainer_card_photo=Some(vec![(old.into(),456,false)]);
@@ -2025,4 +2072,5 @@ mod tests {
 
     include!("../../../../assets/recreation-slot-machine/effects/species-numbers/tests/save_compat_tests.rs");
     include!("save_native_mail_tests.rs");
+    include!("save_daycare_tests.rs");
 }

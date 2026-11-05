@@ -1,0 +1,29 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Run original party icon callbacks, HP selection and animation tables.\n\nThe host provides sprite slots and real queued image copies, and publishes\nOAM/images before each CB2. This tests callback ordering, not a GBA emulator.\n",
+  "functions": {
+    "hp": {
+      "GetScaledHPFraction": "b4681573a72a38814edf778a56875ee7ac2348866e1725fbb0369dc3dbd21867",
+      "GetHPBarLevel": "9a19074d43f77ac24a2dc8ba8b8973a26b58ef11b6f274212e06774db9b9bbd6"
+    },
+    "icon": {
+      "UpdateMonIconFrame": "6eb9d7a394f3c8948ccde9b1e20ba38a8fcc5f866ab4775026e433eba19daf1c",
+      "SetPartyHPBarSprite": "132e804b5433e4831edb94210021b37d811fe520053c0b381d41b3bd8ee0fc0b"
+    },
+    "party": {
+      "UpdateHPBar": "d65dbcf1a5dd1c88aef946cd7dc254e0b2192d7d05d5f3eb79d0a22dbda131a0",
+      "AnimateSelectedPartyIcon": "67a05d700be7ec084f513cd0d570c09d0c9658948108a42b0740bf2ecba3c085",
+      "SpriteCB_BouncePartyMonIcon": "31fe0d503b00355438a5ec094eccd4ede7b104dba537f5fc894cb509346946dc",
+      "SpriteCB_UpdatePartyMonIcon": "104f5cd54320356b2681a8a3d1bfe71609875373db9184b1ab2e7ce18a2048d9"
+    }
+  },
+  "tables_sha256": "4c150bb808ddcd41cb1c426a1062b9806489830a5f720a30787f58d2767fe6ef",
+  "files": {
+    "expected.csv": "9b5468ec40e31d97870d2ad5df4a9f405f9b12def43afb865f3acb702d1ed12c",
+    "hp.inc": "c4b015ae67031f54bfa7362960f8e324e20423490186cf086703da80d1f51bf7",
+    "icon.inc": "3efb78140cb6514dc2e119e091bd7f7e90ec1da4aea2a6ecd9b74096b4ec73b4",
+    "party.inc": "0ef4cc35a1c323acad70ae33f2bd9362573ef3595f6e5a4926fdbde5897a243f",
+    "runner.c": "983458fd9d2180d9e73016329d7325f909afc4b599d446b156d128b304aaf389",
+    "tables.inc": "4c150bb808ddcd41cb1c426a1062b9806489830a5f720a30787f58d2767fe6ef"
+  }
+}

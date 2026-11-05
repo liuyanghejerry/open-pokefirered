@@ -22,29 +22,45 @@ impl FireRedGame {
         }
     }
 
-    pub(super) fn field_palette_color(&self, color: Rgba, is_obj: bool) -> Rgba {
-        if let Some(color)=self.quest_log_fade_color(color,is_obj) {return color;}
+    /// The palette owner is constant throughout a draw. Resolve it once before
+    /// composing the field, while keeping the independent BG/OBJ coefficients.
+    pub(super) fn field_palette_fade(&self) -> (crate::fade::FadeColor, u8, u8) {
+        if let Some((bg, obj)) = self.move_relearner_field_coeffs() {
+            return (crate::fade::FadeColor::Black, bg, obj);
+        }
+        if let Some((bg, obj)) = self.party_choose_field_coeffs() {
+            return (crate::fade::FadeColor::Black, bg, obj);
+        }
+        if let Some((bg,obj)) = self.quest_log_fade_coeffs() {
+            return (crate::fade::FadeColor::Black,bg,obj);
+        }
         if let Some(flash) = &self.photo_flash {
             let (bg, obj) = flash.visual_coeffs();
-            return crate::fade::blend_rgb(color, crate::fade::FadeColor::White, if is_obj { obj } else { bg });
+            return (crate::fade::FadeColor::White, bg, obj);
         }
-        self.hall_of_fame_field_coeffs().map_or(color, |(bg, obj)|
-            crate::fade::blend_rgb(color, crate::fade::FadeColor::Black, if is_obj { obj } else { bg }))
+        let (bg, obj) = self.hall_of_fame_field_coeffs().unwrap_or((0, 0));
+        (crate::fade::FadeColor::Black, bg, obj)
     }
 
-    /// Photo's field objects were already blended by their own OBJ bank in
+    #[cfg(test)]
+    pub(super) fn field_palette_color(&self, color: Rgba, is_obj: bool) -> Rgba {
+        let (target, bg, obj) = self.field_palette_fade();
+        crate::fade::blend_rgb(color, target, if is_obj { obj } else { bg })
+    }
+
+    /// Field objects were already blended by their own OBJ bank in
     /// draw_native_field. Its money/dialogue/menu/banner windows use BG
     /// palettes. Preserve their transparency until this final composition so
     /// an opaque window over an object does not inherit that object's bank.
-    pub(super) fn finish_photo_flash_windows(&self, fb: &mut FrameBuffer, field: Option<Vec<u8>>) {
+    pub(super) fn finish_field_palette_windows(&self, fb: &mut FrameBuffer, field: Option<Vec<u8>>) {
         let Some(field) = field else { return; };
-        let bg = self.photo_flash.as_ref().map_or(0, |flash| flash.visual_coeffs().0);
+        let (target, bg, _) = self.field_palette_fade();
         for (pixel, underlay) in fb.data.chunks_exact_mut(4).zip(field.chunks_exact(4)) {
             if pixel[3] == 0 {
                 pixel.copy_from_slice(underlay);
             } else {
                 let source=Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]);
-                let color = self.quest_log_fade_color(source,false).unwrap_or_else(||crate::fade::blend_rgb(source, crate::fade::FadeColor::White, bg));
+                let color = self.quest_log_fade_color(source,false).unwrap_or_else(||crate::fade::blend_rgb(source, target, bg));
                 pixel.copy_from_slice(&[color.r, color.g, color.b, color.a]);
             }
         }

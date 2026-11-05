@@ -1,0 +1,307 @@
+{
+  "date": "2026-10-24",
+  "scope": "Ordinary mainline from S.S. Anne departure through CUT and the Thunder Badge; Linux continuous play, Web checkpoint replays",
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019/vermilion-gym-mainline-20261024",
+  "game_entry_lines": 478,
+  "native_session": {
+    "source": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024/native-fixed/cold-ordinary-save.json",
+    "source_sha256": "9b8dec0b9063adb208a0f8ddc5e3bac37c0259f74ef4db867e922c369fb5a994",
+    "binary": "/home/jerry/develop/firered-recreation-validation-20261019/ss-anne-mainline-20261024/firered-app",
+    "binary_sha256": "3fa54f0080499a14204f3909cac5e12dacb6fa5ccb146f835e7c15dea7a76e5d",
+    "pid": 3022666,
+    "port": 57925,
+    "run_dir": "/tmp/frlg-run-irde74_0",
+    "cold_pid": 3198868,
+    "cold_port": 58665
+  },
+  "native": {
+    "cut-teaching-report": {
+      "passed": true,
+      "target": "CHARMELEON",
+      "before": [
+        "SCRATCH",
+        "SCARY_FACE",
+        "EMBER",
+        "METAL_CLAW"
+      ],
+      "after": [
+        "CUT",
+        "SCARY_FACE",
+        "EMBER",
+        "METAL_CLAW"
+      ],
+      "HM01": 1,
+      "money_preserved": true,
+      "hp_preserved": true,
+      "screenshots": [
+        "cut-choose",
+        "cut-machine",
+        "cut-summary",
+        "hm01-context"
+      ]
+    },
+    "puzzle-report": {
+      "passed": true,
+      "first": 4,
+      "second": 5,
+      "rounds": 1,
+      "reads": 5,
+      "battles": [
+        [
+          "GENTLEMAN TUCKER",
+          "PIKACHU",
+          23
+        ],
+        [
+          "ENGINEER BAILY",
+          "VOLTORB",
+          21
+        ],
+        [
+          "ENGINEER BAILY",
+          "MAGNEMITE",
+          21
+        ],
+        [
+          "SAILOR DWAYNE",
+          "PIKACHU",
+          21
+        ]
+      ]
+    },
+    "surge-report": {
+      "passed": true,
+      "foes": [
+        [
+          "VOLTORB",
+          21
+        ],
+        [
+          "PIKACHU",
+          18
+        ],
+        [
+          "RAICHU",
+          24
+        ]
+      ],
+      "money": [
+        9232,
+        11632
+      ],
+      "trainer_count": [
+        38,
+        39
+      ],
+      "TM34": [
+        0,
+        1
+      ],
+      "repeat": "A little word of advice, kid! Electricity is sure powerful! But, it’s useless against GROUND- type POKéMON!"
+    },
+    "cold-report": {
+      "passed": true,
+      "party_money_flags_preserved": true,
+      "beams_passed": true,
+      "HM01": 1,
+      "TM34": 1,
+      "pid": 3198868,
+      "port": 58665
+    },
+    "post-gym-report": {
+      "passed": true,
+      "statue": "VERMILION POKéMON GYM LEADER: LT. SURGE WINNING TRAINERS: AAAAAAA, AAAAAAA",
+      "advice": "Whew! That match was electric!",
+      "tree_regrew": true,
+      "fainted_charmeleon_cut": "This tree looks like it can be CUT down! Would you like to CUT it? CHARMELEON used CUT!",
+      "center_healed": true,
+      "map": [
+        "VermilionCity",
+        15,
+        7
+      ]
+    }
+  },
+  "web": {
+    "web": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/vermilion-gym-mainline-20261024/before-surge-save.json",
+      "source_sha256": "9b656cc1953482aaeb8daf9c3fb2ec471f8a70ca567a0790539814efea1e8890",
+      "wasm_sha256": "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+      "served": [
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952"
+      ],
+      "errors": [],
+      "foes": [
+        [
+          "VOLTORB",
+          21
+        ],
+        [
+          "PIKACHU",
+          18
+        ],
+        [
+          "RAICHU",
+          24
+        ]
+      ],
+      "money": [
+        9232,
+        11632
+      ],
+      "trainers": [
+        38,
+        39
+      ],
+      "tm34_once": true,
+      "cold_save": true,
+      "input": "Actual keyboard after exact ordinary before-Surge SAVE; no runtime setters"
+    },
+    "web-hm": {
+      "passed": true,
+      "scenario": "learn",
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/vermilion-gym-mainline-20261024/input.json",
+      "source_sha256": "9b8dec0b9063adb208a0f8ddc5e3bac37c0259f74ef4db867e922c369fb5a994",
+      "wasm_sha256": "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+      "served": [
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952"
+      ],
+      "errors": [],
+      "hm01_retained": true,
+      "learned": true,
+      "summary_verified": true,
+      "cold_save": true,
+      "input": "Actual keyboard after exact ordinary SAVE; no runtime setters"
+    },
+    "web-cut": {
+      "passed": true,
+      "scenario": "field",
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/vermilion-gym-mainline-20261024/before-cut-tree-save.json",
+      "source_sha256": "6fed01d0f28a19103606f41676f4c2561227bdfe653583ed9a9ff343c3364603",
+      "wasm_sha256": "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+      "served": [
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952",
+        "1f522e1f67d883ba33eca1a45c3b30aa4f5cb0227da193c13c6b3ae0bb008952"
+      ],
+      "errors": [],
+      "hm01_retained": true,
+      "learned": false,
+      "summary_verified": false,
+      "cold_save": true,
+      "input": "Actual keyboard after exact ordinary SAVE; no runtime setters"
+    }
+  },
+  "reference": {
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "files": [
+      {
+        "path": "src/field_specials.c",
+        "sha256": "9c49d3702f0f4dcba61ae26bccefce1c26fbd1247475289dd821780bc537d1d9"
+      },
+      {
+        "path": "src/tm_case.c",
+        "sha256": "3dad9224df99f5432f37ca80b752da0f41a0d60dabeddc839309588c188a324c"
+      },
+      {
+        "path": "src/item.c",
+        "sha256": "117c3d29617bd779db7c32332ab75fe5859f02ee6165a047508558977a88d01a"
+      },
+      {
+        "path": "data/maps/VermilionCity_Gym/scripts.inc",
+        "sha256": "3341fb187215a9b961bde55465491fb3b24772fe11b0f801d840dcea3888ed7c"
+      },
+      {
+        "path": "data/maps/VermilionCity_Gym/map.json",
+        "sha256": "01d27c5e20de5459f676ed56cf85d1b8a3aac995ea7c330cf3ed065a476f9576"
+      },
+      {
+        "path": "data/maps/VermilionCity/map.json",
+        "sha256": "b109631c9791cd330d4073ab183a283380ec25e9145c5e6e591b8111a38f1f4c"
+      },
+      {
+        "path": "data/scripts/field_moves.inc",
+        "sha256": "8f1c7850d777b97ceb8779e3b2cb4a30562cd647e3c03192261fb917a42a9bb6"
+      },
+      {
+        "path": "src/scrcmd.c",
+        "sha256": "898dad5a07ce0a125731b998654d86808885a8d48163d607478a5e70c1cac553"
+      }
+    ]
+  },
+  "driver_change": {
+    "path": "scripts/frlg.py",
+    "before_sha256": "d12abcdb6a9b44ec5fa4bb8b3511185ce9bd1d3d6b02c3659b8f9833e693f35a",
+    "after_sha256": "c12dc59fc0ee96b70983f013be13e2dd6554c7a069ff92651fddf5c05ac59700",
+    "patch": "driver-change.patch",
+    "reason": "TM CASE places HMs before TMs; numeric item-ID sorting selected TM39 instead of HM01"
+  },
+  "driver_check": {
+    "command": "python3 -m unittest test_frlg_root_actions",
+    "cwd": "/home/jerry/develop/open-pokefirered/firered/scripts",
+    "exit_code": 0,
+    "tests": 1,
+    "evidence": "Executed during this task; tool output reported Ran 1 test and OK. Actual mixed TM/HM selection also completed in the retained native session."
+  },
+  "current_checkpoint": {
+    "path": "/home/jerry/develop/firered-recreation-validation-20261019/vermilion-gym-mainline-20261024/thunder-badge-healed-checkpoint.json",
+    "sha256": "6dc1d6b40d16a022722809a4379462255f2f2e931331e4c6ed60298f267bdbf0",
+    "map": "VermilionCity",
+    "position": [
+      15,
+      7
+    ],
+    "money": 11632,
+    "badges": [
+      "FLAG_BADGE01_GET",
+      "FLAG_BADGE02_GET",
+      "FLAG_BADGE03_GET"
+    ],
+    "actual_center_healing": true
+  },
+  "screenshots_reviewed": [
+    "web-hm/hm01-context.png",
+    "web-hm/cut-choose-ready.png",
+    "web-hm/cut-summary-ready.png",
+    "web-cut/cut-question.png",
+    "web-cut/gym-entry.png",
+    "beams-passed.png",
+    "surge-raichu.png",
+    "surge-repeat.png",
+    "web/surge-raichu.png",
+    "web/cold-ordinary-save-field.png"
+  ],
+  "preserved_issues": [
+    "teaching-first-failure.json and commands.jsonl: wrong controller TM ordering; same game continued",
+    "cold-first-driver-configuration.json: default build interrupted before game launch",
+    "web-hm/first-run/visual-review.json: Summary screenshot sampled during loader",
+    "web-cut/first-run/terminal-report.json: exit 143, source undetermined, old prompt observation corrected"
+  ],
+  "limits": [
+    "No full test suite run; no new Rust/game-asset edits or rebuild this batch",
+    "No complete ROM frame/pixel/audio differential proof",
+    "Wrong second trash-can reset not reached in actual play",
+    "Web segments use real ordinary checkpoints, not one uninterrupted browser journey",
+    "Native and Web battle RNG/input timing differ; full save equality not claimed",
+    "No performance acceptance; debug Web FPS varied",
+    "Existing Studio roster repeat failure, Johto shop Quest Log map section and historical Chromium issue remain unresolved"
+  ],
+  "protected_files_unchanged": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "root_save_files_absent": true,
+  "click_navigation_enabled": false,
+  "committed": false,
+  "deployed": false,
+  "native_input_commands": {
+    "wait_until": 18,
+    "capture_frame": 38,
+    "press_sequence": 1876,
+    "step_frames": 6734,
+    "press": 477
+  },
+  "owned_game_processes_closed": true
+}

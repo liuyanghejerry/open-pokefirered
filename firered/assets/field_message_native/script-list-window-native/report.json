@@ -1,0 +1,56 @@
+{
+  "status": "pass",
+  "pin": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "cases": 66,
+  "O0_O2_identical": true,
+  "windows_sha256": "fbc8bb89da4cacc59363ceb4749f4c9082496d8831e5c69da8fd17c1da9d4df0",
+  "inputs_sha256": "fe8d2c9007dc945f21a2da330b28532a697b779e92443d0ec1b1808f90cafac0",
+  "literal_functions": [
+    {
+      "source": "src/text.c",
+      "name": "TextPrinterInitDownArrowCounters",
+      "sha256": "08495229e507c64a252dc6148ee57df8b7abb0500c927f28425703804ccc7e86"
+    },
+    {
+      "source": "src/text.c",
+      "name": "TextPrinterWaitAutoMode",
+      "sha256": "c8638107b8a45cf0706fb9609e9d8e877a9920f1f53b2efe16cbd8035babe1d8"
+    },
+    {
+      "source": "src/text.c",
+      "name": "TextPrinterWaitWithDownArrow",
+      "sha256": "b41815f2ad670715b6b2989c42026dc5dde9020cc534c647e2bba6789d4d84b0"
+    },
+    {
+      "source": "src/text.c",
+      "name": "TextPrinterWait",
+      "sha256": "8ada1cfa1d1c6868e4867413249c0ebe7afa47e85f5fd2aa534f805456c40dc7"
+    },
+    {
+      "source": "src/text.c",
+      "name": "RenderText",
+      "sha256": "01ca2bee8d4f39ad8242194fe65671c44659c3ae0063b751766f71f29c54016e"
+    },
+    {
+      "source": "src/text.c",
+      "name": "FontFunc_Normal",
+      "sha256": "f1e9b5aa7ec4d5fe77306d672615fc2c252b6f6826a4db4eb9638b8a79a9ec80"
+    },
+    {
+      "source": "src/list_menu.c",
+      "name": "ListMenuPrint",
+      "sha256": "74003cb9a960038495c976506e3c6e9012dd17d456f9ec923234b1ac63d19746"
+    },
+    {
+      "source": "src/list_menu.c",
+      "name": "ListMenuPrintEntries",
+      "sha256": "adbdb8fe6f6f88d57d1ed6792254b366b6af63bb663c49ce4d204a7a3b3caf82"
+    },
+    {
+      "source": "src/list_menu.c",
+      "name": "ListMenuDrawCursor",
+      "sha256": "4e923696116497da5cb771c8e6f1416982fa1db993fda76a794787f3b110c88b"
+    }
+  ],
+  "scope": "Indexed contents only: literal original ListMenuPrint/PrintEntries/DrawCursor and RenderText plus original glyph decompression. AddTextPrinterParameterized4 immediate registration and CopyGlyphToWindow are typed host leaves; no allocator/ABI/Task8/BG/OAM/VBlank proof."
+}

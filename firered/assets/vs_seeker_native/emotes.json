@@ -1,0 +1,151 @@
+{
+  "frames": [
+    {
+      "index": 0,
+      "png_frame": 0,
+      "rgba_fnv32": "1c965875"
+    },
+    {
+      "index": 1,
+      "png_frame": 1,
+      "rgba_fnv32": "d40559dd"
+    },
+    {
+      "index": 2,
+      "png_frame": 2,
+      "rgba_fnv32": "050aa831"
+    },
+    {
+      "index": 3,
+      "png_frame": 6,
+      "rgba_fnv32": "b8a5f361"
+    },
+    {
+      "index": 4,
+      "png_frame": 7,
+      "rgba_fnv32": "daadd4ed"
+    },
+    {
+      "index": 5,
+      "png_frame": 8,
+      "rgba_fnv32": "a5f10a51"
+    },
+    {
+      "index": 6,
+      "png_frame": 3,
+      "rgba_fnv32": "8a397b85"
+    },
+    {
+      "index": 7,
+      "png_frame": 4,
+      "rgba_fnv32": "954b97a9"
+    },
+    {
+      "index": 8,
+      "png_frame": 5,
+      "rgba_fnv32": "501770f9"
+    },
+    {
+      "index": 9,
+      "png_frame": 9,
+      "rgba_fnv32": "8a397b85"
+    },
+    {
+      "index": 10,
+      "png_frame": 10,
+      "rgba_fnv32": "43620fe1"
+    },
+    {
+      "index": 11,
+      "png_frame": 11,
+      "rgba_fnv32": "0128a591"
+    },
+    {
+      "index": 12,
+      "png_frame": 12,
+      "rgba_fnv32": "3855fd35"
+    },
+    {
+      "index": 13,
+      "png_frame": 13,
+      "rgba_fnv32": "fd29b55d"
+    },
+    {
+      "index": 14,
+      "png_frame": 14,
+      "rgba_fnv32": "a9e74544"
+    }
+  ],
+  "animations": {
+    "Exclamation": [
+      [
+        0,
+        4
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        52
+      ]
+    ],
+    "DoubleExclamation": [
+      [
+        6,
+        4
+      ],
+      [
+        7,
+        4
+      ],
+      [
+        8,
+        52
+      ]
+    ],
+    "X": [
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        4
+      ],
+      [
+        5,
+        52
+      ]
+    ],
+    "Smile": [
+      [
+        9,
+        4
+      ],
+      [
+        10,
+        4
+      ],
+      [
+        11,
+        52
+      ]
+    ],
+    "Question": [
+      [
+        12,
+        4
+      ],
+      [
+        13,
+        4
+      ],
+      [
+        14,
+        52
+      ]
+    ]
+  }
+}

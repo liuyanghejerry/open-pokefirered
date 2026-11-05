@@ -7,8 +7,7 @@
 本文区分**当前结构**与**后续约束**。现有拆分保留了公共路径和大量共享字段，
 并不代表已经完成封装；以下规则用于新增代码和逐步收敛既有实现。
 具体导航见 [场地与流程模块](GAME_MODULES.md) 和 [战斗模块](battle-modules.md)。
-导航描述已在本地工作树完成的拆分布局；本次设计提交不包含此前的游戏拆分
-和玩法修改。尚未纳入拆分的版本，相关实现仍位于原入口文件中。
+导航描述当前源码中的拆分布局；兼容入口继续保留既有公共路径。
 
 ## 1. crate 边界
 
@@ -48,8 +47,8 @@ flowchart TD
 | 会话与调度 | `boot`、`title`、`game/{initialization,frame_callback,frame_update}` | 启动/继续、活动场景、帧阶段和输入交接 |
 | 场地 | `game/{player_movement,field_movement_frame,collision,warps,map_entry,field_objects}` | 人物/NPC、碰撞、出入口、场地任务、相机 |
 | 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发 |
-| 战斗 | `battle/`、`double_battle/`；场地桥在 `game/battle_*` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
-| 菜单与服务 | `party_bag_game`、`party_menu`、`storage_*`、`game/pc_*`、`game/shop_*`、`summary` 等 | 背包、队伍、电脑、商店等各自的进入、输入、退出事务 |
+| 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
+| 菜单与服务 | `party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
 | 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求 |
 | 持久化 | `game/save_state`、`storage`；模型在 data 的 `save` | 游戏状态映射、兼容读档、存储介质 |
 | 内容扩展与预览 | `johto`、`studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
@@ -68,7 +67,7 @@ flowchart TD
 | 状态 | 当前归属 | 写入和交接约束 |
 | --- | --- | --- |
 | 队伍、背包、钱、剧情 flags/vars、图鉴 | `game/state`；存档模型为 `SaveState` | 由负责业务的场地/战斗桥提交；绘制不得扣物品、发奖励或解锁剧情 |
-| 战斗临时状态、出战槽、回合与命中控制器 | `battle/state`、`double_battle/state` | 战斗所有者推进；`game/battle_frame` 在现有同步点接回队伍、背包和结算，避免重复提交 |
+| 战斗临时状态、出战槽、回合与命中控制器 | `battle/state`、`double_battle/state` | 战斗所有者推进；`game/{battle_frame,double_battle_frame}` 在现有同步点接回队伍、背包和结算，避免重复提交 |
 | 随机数序列 | 游戏 RNG，战斗持有同步副本 | 沿用 `battle_frame` 的同步点；不得在绘制/日志中取随机数，不得为新子模块另起随机序列 |
 | 输入、按键重复与本帧锁快照 | `input_dispatch`、`frame_callback`、对应活动场景 | 每帧由当前所有者消费；关闭菜单的同一次按键不能继续移动或选择下一页 |
 | 菜单页、光标、返回来源、进行中的道具事务 | 对应菜单/任务所有者 | 进入时创建，退出回调交还；返回地址和业务来源不能塞进共享导航记忆 |
@@ -88,8 +87,13 @@ flowchart TD
 
 当前场地主入口为：物理输入 → `update`/`update_processed` →
 `advance_vblank_rng` → HELP 门禁 → `update_game_callback` → 当前场景帧逻辑。
-标题已采样的输入直接交给 `update_processed`；宿主随后调用 `draw`。
+Title 自己采样输入并推进同一 VBlank，再把已处理输入交给
+`update_game_callback`；宿主随后调用 `draw`。
 这是入口导航，不可据此重新排列各场景内部的脚本、任务、精灵及 VBlank 阶段。
+电脑盒子／孵化／场地改名／捕获命名的背景初始化或同步窗口绘制跨越 VBlank 时，`game/naming_frame` 在
+Game 和 Title 的输入采样之前续跑未完成回调：继续中断时钟，回调返回后才
+采样下一次按键、运行 HELP／场地逻辑和主循环尾部，不把每次显示刷新都当成
+一次已完成的游戏回调。
 
 - `frame_callback` 管回调/发布顺序，`frame_update` 管活动功能调度，
   `frame_render` 管画面合成。三者新增接线即可，业务实现进入负责模块。

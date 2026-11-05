@@ -1,4 +1,4 @@
-//! Unregistered actual OBJ storage, callback pool, image-copy queue and OAM.
+//! Actual shared OBJ storage, callback pool, image-copy queue and OAM.
 //! The host invokes callbacks on these slots; published drawing reads the same
 //! slots' queued OAM and actual OBJ-VRAM, never a send-out progress evaluator.
 use super::api::SpriteFunction;
@@ -174,6 +174,16 @@ impl Pool {
         // only frame-image requests use the deferred request queue.
         let off=usize::from(start)*32;self.obj_vram[off..off+bytes.len()].copy_from_slice(bytes);Some(start)
     }
+    /// RequestSpriteCopy for callback-owned image animations (mon icons).
+    /// Uses the same bounded queue as ordinary AnimateSprite image requests.
+    pub(crate) fn request_frame_copy(&mut self, id: u8, frame: usize) {
+        if self.copies.len() == MAX_COPIES { return; }
+        let sprite = self.slot(id);
+        assert!(!sprite.using_sheet);
+        let source = CopySource::ImmutableFrame(sprite.frames[frame].clone());
+        let offset = usize::from(sprite.tile_num) * 32;
+        self.copies.push(CopyRequest { offset, source });
+    }
     pub fn alloc_matrix(&mut self)->u8 {
         let Some(id)=self.matrix_used.iter().position(|&v|!v) else {return 0xff;};
         self.matrix_used[id]=true;self.matrices[id]=[256,0,0,256];id as u8
@@ -201,12 +211,16 @@ impl Pool {
                          else{CopySource::ImmutableFrame(s.frames[frame].clone())}))}
             })
         } else {None};
-        if s.matrix.is_none()&&image.is_some() {
+        // AnimCmd_end backs up the image cursor but does not rewrite OAM
+        // flip bits. A callback's matrixNum change (e.g. a sweat droplet)
+        // must survive the repeated end command on subsequent frames.
+        if s.matrix.is_none()&&image.is_some()&&!s.image.ended() {
             let[h,v]=s.image_flips.get(s.image.cmd_index()as usize).copied().unwrap_or([false,false]);
             s.oam_hflip=h^s.hflip;s.oam_vflip=v^s.vflip;
         }
         let matrix=if let Some(a)=s.affine.as_mut() {
-            a.native_tick();let(a,b,c,d)=a.matrix();s.matrix.map(|id|(id,[a as i16,b as i16,c as i16,d as i16]))
+            let writes=a.native_tick_writes_matrix();let(a,b,c,d)=a.matrix();
+            s.matrix.filter(|_|writes).map(|id|(id,[a as i16,b as i16,c as i16,d as i16]))
         }else{None};
         if let Some((offset,source))=copy {
             if self.copies.len()<MAX_COPIES {self.copies.push(CopyRequest{offset,source});}

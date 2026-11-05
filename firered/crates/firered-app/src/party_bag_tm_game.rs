@@ -49,6 +49,7 @@ struct TmRuntime {
     rows: Vec<BagRow>,
     failure: Option<String>,
     callback: Option<crate::party_bag_parent::Callback>,
+    use_party_callback: bool,
     effects: u64,
     dma_copies: u64,
     dma_bytes: u64,
@@ -226,6 +227,9 @@ impl TmServices for TmAdapter<'_> {
             }
             TmQuery::PlayerGender => i32::from(self.game.player_female),
             TmQuery::TextSpeed => i32::from(self.game.text_speed),
+            TmQuery::PartyCount => self.game.party.len() as i32,
+            TmQuery::InUnionRoom => i32::from(self.game.map.name().contains("UnionRoom")),
+            TmQuery::WindowFrame => i32::from(self.game.frame_type),
             TmQuery::ItemCount => self.runtime.rows.len() as i32,
             TmQuery::ItemAt(index) => self
                 .runtime
@@ -251,6 +255,7 @@ impl TmServices for TmAdapter<'_> {
                 self.runtime.rows.clear();
                 self.runtime.failure = None;
                 self.runtime.callback = None;
+                self.runtime.use_party_callback = false;
             }
             LoadBgTemplates => {
                 for resource in [Resource::Bg0Map, Resource::Bg1Map, Resource::Bg2Map] {
@@ -331,9 +336,14 @@ impl TmServices for TmAdapter<'_> {
                 }
             }
             InitList { .. } | PrintTitle | DrawMoveInfoLabels => self.runtime.scheduled[0] = true,
-            PrintErrorItemCantBeHeld(_) | ClearMessageAndRestoreList | SetDescriptionShade(_) => {
+            PrintErrorItemCantBeHeld(_) => {
+                self.game.native_enable_text_speedup();
                 self.runtime.scheduled[1] = true
             }
+            ClearMessageAndRestoreList | SetDescriptionShade(_) => {
+                self.runtime.scheduled[1] = true
+            }
+            PrintErrorNoPokemon => self.game.native_enable_text_speedup(),
             DoScheduledBgCopies => {
                 for index in 0..3 {
                     if self.runtime.scheduled[index] {
@@ -350,6 +360,7 @@ impl TmServices for TmAdapter<'_> {
                 self.game.sfx.play(firered_data::sfx::SE_SELECT);
             }
             SetParentCallback(callback) => self.runtime.callback = Some(callback),
+            SetUsePartyCallback => self.runtime.use_party_callback = true,
             DestroyBuffers => {
                 self.runtime.memory.clear();
                 self.runtime.temporary = None;
@@ -390,7 +401,10 @@ impl TmServices for TmAdapter<'_> {
             | DestroyTask
             | SetExitOverride(_)
             | RunTextPrinters
-            | DelegateSelected { .. } => {}
+            | DelegateSelected { .. }
+            | OpenFieldContext { .. }
+            | CloseFieldContext
+            | SetTmHmUseCallback => {}
         }
     }
     fn should_yield_init(&mut self) -> bool {
@@ -404,6 +418,7 @@ pub(super) struct GameTm {
 }
 impl GameTm {
     pub(super) fn enter(game: &mut FireRedGame, context: TmContext, selected: u16) -> Self {
+        game.native_set_text_auto_scroll(false); // InitTMCase
         let mut result = Self {
             leaf: TmCaseLeaf::new(context),
             runtime: TmRuntime::default(),
@@ -417,7 +432,18 @@ impl GameTm {
         game.help.set_context(9);
         result
     }
+    pub(super) fn mode(&self) -> crate::party_bag_tm::Mode { self.leaf.context().mode }
+    pub(super) fn take_sale_selection(&mut self) -> Option<u16> { self.leaf.take_sale_selection() }
+    pub(super) fn refresh_after_sale(&mut self, game: &mut FireRedGame) {
+        self.leaf.refresh_after_sale(&mut TmAdapter { game, runtime: &mut self.runtime });
+        game.bag_menu_memory.tm=self.leaf.context().position;
+    }
+    pub(super) fn resume_sale_list(&mut self, game: &mut FireRedGame) {
+        self.leaf.resume_sale_list(&mut TmAdapter { game, runtime: &mut self.runtime });
+        game.bag_menu_memory.tm=self.leaf.context().position;
+    }
     pub(super) fn reopen(&mut self, game: &mut FireRedGame) {
+        game.native_set_text_auto_scroll(false);
         self.leaf.reopen(
             None,
             None,
@@ -429,7 +455,7 @@ impl GameTm {
         );
     }
     pub(super) fn tick(&mut self, game: &mut FireRedGame, input: &InputState) -> Option<Outcome> {
-        self.leaf.main_callback(
+        let outcome=self.leaf.main_callback(
             TmInput {
                 new_keys: input.pressed_mask(),
                 repeated_keys: repeated_keys(),
@@ -439,7 +465,9 @@ impl GameTm {
                 game,
                 runtime: &mut self.runtime,
             },
-        )
+        );
+        game.bag_menu_memory.tm=self.leaf.context().position;
+        outcome
     }
     pub(super) fn vblank(&mut self, game: &mut FireRedGame) {
         // DMA/temp-tile completion is an interrupt service even while the menu
@@ -472,7 +500,8 @@ impl GameTm {
             "dma_copies":self.runtime.dma_copies,"dma_bytes":self.runtime.dma_bytes,
             "effects":self.runtime.effects,"last_effects":self.runtime.last_effects,
             "graphics_committed":self.runtime.graphics_committed(),"failure":self.runtime.failure,
-            "parent_callback":self.runtime.callback.map(|callback|format!("{callback:?}")),
+            "parent_callback":if self.runtime.use_party_callback {Some("CB2_ShowPartyMenuForItemUse".into())}
+                else {self.runtime.callback.map(|callback|format!("{callback:?}"))},
             "scope":"portable decoded assets with actual allocation/copy queues; no ARM/PPU-cycle timing claim"}})
     }
 }

@@ -124,11 +124,9 @@ def worker(plan_path, context_path, report_path, scenario_path=None, opponent_pr
     if scenario_path:
         from studio_runtime_scenario import validate, RUST_PROBE
         scenario = validate(json.loads(scenario_path.read_text()))
-        source = studio.ROOT / 'crates/firered-app/src/game.rs'
+        source = studio.ROOT / 'crates/firered-app/src/game/tests.rs'
         raw = source.read_text()
-        if raw.count('mod tests {') != 1:
-            raise RuntimeError('Cannot locate the actual game test module')
-        source.write_text(raw.replace('mod tests {', 'mod tests {\n' + RUST_PROBE, 1))
+        source.write_text(raw + '\n' + RUST_PROBE)
         source.with_name('studio_proposal_scenario.json').write_text(json.dumps(scenario))
     extra_probes=[]
     if healing_status_probe:

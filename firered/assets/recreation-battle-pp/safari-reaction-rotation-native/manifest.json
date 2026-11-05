@@ -1,0 +1,20 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    {
+      "source": "src/battle_anim_mon_movement.c",
+      "start_line": 812,
+      "end_line": 844,
+      "text": "void AnimTask_RotateMonToSideAndRestore(u8 taskId)\n{\n    u8 spriteId = GetAnimBattlerSpriteId(gBattleAnimArgs[2]);\n    PrepareBattlerSpriteForRotScale(spriteId, 0);\n    gTasks[taskId].data[1] = 0;\n    gTasks[taskId].data[2] = gBattleAnimArgs[0];\n    if (gBattleAnimArgs[2] == ANIM_ATTACKER)\n    {\n        if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)\n            gBattleAnimArgs[1] = -gBattleAnimArgs[1];\n    }\n    else\n    {\n        if (GetBattlerSide(gBattleAnimTarget) != B_SIDE_PLAYER)\n            gBattleAnimArgs[1] = -gBattleAnimArgs[1];\n    }\n    if (gBattleAnimArgs[3] != 1)\n        gTasks[taskId].data[3] = 0;\n    else\n        gTasks[taskId].data[3] = gBattleAnimArgs[0] * gBattleAnimArgs[1];\n    gTasks[taskId].data[4] = gBattleAnimArgs[1];\n    gTasks[taskId].data[5] = spriteId;\n    gTasks[taskId].data[6] = gBattleAnimArgs[3];\n    gTasks[taskId].data[7] = 1;\n    if (gTasks[taskId].data[7] )\n    {\n        s16 tmp = gTasks[taskId].data[3];\n        gTasks[taskId].data[3] = -tmp;\n        tmp = gTasks[taskId].data[4];\n        gTasks[taskId].data[4] = -tmp;\n    }\n    gTasks[taskId].func = AnimTask_RotateMonSpriteToSide_Step;\n}",
+      "sha256": "0693e2a44d4fdf9295f9b6dafa2dfed857e94cc2f29bd55b16303016e154d3c6"
+    },
+    {
+      "source": "src/battle_anim_mon_movement.c",
+      "start_line": 846,
+      "end_line": 870,
+      "text": "static void AnimTask_RotateMonSpriteToSide_Step(u8 taskId)\n{\n    gTasks[taskId].data[3] += gTasks[taskId].data[4];\n    SetSpriteRotScale(gTasks[taskId].data[5], 0x100, 0x100, gTasks[taskId].data[3]);\n    if (gTasks[taskId].data[7])\n        SetBattlerSpriteYOffsetFromRotation(gTasks[taskId].data[5]);\n    if (++gTasks[taskId].data[1] >= gTasks[taskId].data[2])\n    {\n        switch (gTasks[taskId].data[6])\n        {\n        case 1:\n            ResetSpriteRotScale(gTasks[taskId].data[5]);\n            // fallthrough\n        case 0:\n        default:\n            DestroyAnimVisualTask(taskId);\n            break;\n        case 2:\n            gTasks[taskId].data[1] = 0;\n            gTasks[taskId].data[4] *= -1;\n            gTasks[taskId].data[6] = 1;\n            break;\n        }\n    }\n}",
+      "sha256": "7ab8fc110c5bc996e23e9f949198b017ddb6f907714ad66b886cf805d2c272a7"
+    }
+  ],
+  "scope": "Literal original rotation task init/step; geometry helpers are boundary recorders, not GPU or BIOS implementation proof."
+}

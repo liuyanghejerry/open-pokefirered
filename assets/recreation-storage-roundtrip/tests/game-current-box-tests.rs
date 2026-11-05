@@ -86,12 +86,19 @@ fn current_box_catch_delivery_never_changes_browsed_box_even_on_full_box_wrap() 
             caught.personality ^= 0x7a8b_9cad;
             let slot = game.pc_boxes[target].first_free_slot().unwrap();
             let mut expected = game.to_save();
-            expected.pc_boxes[target].insert_slot(slot, caught.clone()).unwrap();
+            let mut boxed=caught.clone();
+            // Original SendMonToPC calls MonRestorePP before copying the
+            // BoxPokemon. The input seed deliberately has spent move PP.
+            for (i,(name,pp)) in boxed.moves.iter_mut().enumerate().take(4) {
+                let base=u16::from(game.pokedex.move_(name).unwrap().pp);
+                *pp=(base+base*20*u16::from(boxed.pp_ups[i])/100) as u8;
+            }
+            expected.pc_boxes[target].insert_slot(slot, boxed).unwrap();
             game.pending_catch_box = Some(target);
             game.send_caught_mon_to_pc(caught);
             assert_eq!(game.pc_box_cursor, box_id);
             assert_eq!(game.to_save(), expected,
-                "delivery changes only its one physical Mon cell; currentBox is distinct from target");
+                "delivery normalizes PP only in its caught Mon cell; currentBox is distinct from target");
         }
     }
 }

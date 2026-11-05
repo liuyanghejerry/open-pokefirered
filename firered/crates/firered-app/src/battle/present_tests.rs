@@ -37,8 +37,11 @@ fn selected(b:&mut Battle,p:bool,name:&str) {
 }
 
 #[derive(Default)]
-struct Trace {main:bool,bar:bool,owner:Vec<serde_json::Value>,strings:Vec<(u16,String)>,powers:Vec<u16>,movie_powers:Vec<u8>}
+struct Trace {main:bool,bar:bool,owner:Vec<serde_json::Value>,strings:Vec<(u16,String)>,powers:Vec<u16>,movie_powers:Vec<u8>,miss_ability:Option<u8>}
 fn observe(b:&Battle,t:&mut Trace) {
+    if t.miss_ability.is_none() && b.present_projection().is_some_and(|p| p["miss_type"] == 3) {
+        t.miss_ability = Some(b.native_last_used_ability);
+    }
     if let Some(p)=b.move_heal_projection() {
         t.main|=b.move_anim.is_some()&&p["move"]=="PRESENT"&&p["movie"]=="Main";
         t.bar|=p["move"]=="PRESENT"&&b.hp_anim.is_some();
@@ -360,7 +363,20 @@ fn present_semi_invulnerable_wonder_guard_miss_keeps_plain_miss_while_a_failed_r
             assert!(t.strings.iter().any(|(string,_)|*string==id),"native miss channel {gate} must use STRINGID {id}: {:?}",t.strings);
             if gate!=1 {assert!(!t.strings.iter().any(|(string,_)|*string==26),"only CheckWonderGuardAndLevitate after an ordinary failed accuracy roll chooses AvoidedDmg");}
         }
-        if gate==1 {assert_eq!(b.native_last_used_ability,25,"native CheckWonderGuardAndLevitate records the ability");}
+        if gate==1 {
+            if live {
+                assert_eq!(t.miss_ability,Some(25),"CheckWonderGuardAndLevitate records the ability before MoveEnd scans overwrite LastUsedAbility");
+            } else {
+                // Planning returns after MoveEnd. Check its shared accuracy
+                // command separately at the same declared input boundary.
+                let mut prefix=board(&d,actor);mon_mut(&mut prefix,!actor).ability=Some("WONDER_GUARD".into());
+                prefix.rng=EncounterRng::from_native_state(seed);
+                let mut ctx=native_action::ActionContext::selected(&prefix,actor,"PRESENT".into(),false);
+                let mut prefix_steps=vec![];prefix.eager_present(&d,&c,&mut prefix_steps,&mut ctx);
+                assert!(prefix_steps.iter().any(|s|matches!(s,Step::NativeText {string_id:26,..})));
+                assert_eq!(prefix.native_last_used_ability,25);
+            }
+        }
         let expected=expected_rng(seed,usize::from(gate==1));assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
     }}}
 }

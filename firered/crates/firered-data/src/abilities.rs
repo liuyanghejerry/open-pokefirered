@@ -9,6 +9,8 @@
 
 use crate::battle::StatKind;
 
+pub mod contact;
+
 /// Manual recall gate from `HandleTurnActionSelectionState` (battle_main.c).
 /// The caller selects eligible bearers: Shadow Tag / Arena Trap on the opposing
 /// side, Magnet Pull anywhere except the battler being recalled.

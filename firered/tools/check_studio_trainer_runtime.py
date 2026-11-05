@@ -79,8 +79,8 @@ def main():
             for base in ('YOUNGSTER_CALVIN','YOUNGSTER_BEN'):
                 rematches.append(dict(action='put',table='rematches',id=base,value=dict(map='ROUTE3',stages=[base,'STUDIO_REMATCH_OPENING','STUDIO_REMATCH_FINALE'])))
             authoring.save(dict(operations=rematches),authoring.read()['revision'])
-        source=root/'crates/firered-app/src/game.rs';raw=source.read_text();marker='mod tests {\n    use super::*;';assert raw.count(marker)==1
-        source.write_text(raw.replace(marker,marker+'\n'+TRAINER_RENAME_TEST+DELETE_TEST+REMATCH_TEST))
+        source=root/'crates/firered-app/src/game/tests.rs'
+        source.write_text(source.read_text()+'\n'+TRAINER_RENAME_TEST+DELETE_TEST+REMATCH_TEST)
         env=dict(os.environ,CARGO_TARGET_DIR=str(original/'target/studio-authoring-runtime'))
         name='game::tests::studio_authored_trainer_rename_preserves_progress_and_script_battle'
         result=subprocess.run(['cargo','test','-p','firered-app','--lib','--no-default-features','--features','audio','game::tests::studio_authored_trainer_','--','--nocapture'],cwd=root,env=env,capture_output=True,text=True)

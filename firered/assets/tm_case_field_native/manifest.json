@@ -1,0 +1,22 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "menu.c": [
+      "Menu_MoveCursorNoWrapAround",
+      "Menu_ProcessInputNoWrapAround"
+    ],
+    "tm_case.c": [
+      "Action_Use",
+      "Action_Give",
+      "Action_Exit",
+      "Task_ContextMenu_HandleInput"
+    ]
+  },
+  "cases": 840,
+  "scope": "Context action outcomes, cursor bounds, NEW-key priority and SE_SELECT calls; no renderer/printer/fade/PSA proof",
+  "source_sha256": {
+    "menu.c": "19158e25455ffed14afa516f0aa89c3412b3243dd11b5d7050cd41402db2a8ad",
+    "tm_case.c": "3dad9224df99f5432f37ca80b752da0f41a0d60dabeddc839309588c188a324c"
+  },
+  "extracted_sha256": "08817ac85750db0eef8463e1762cdab233584aa3702b863560f6a5d81dc8fa5f"
+}

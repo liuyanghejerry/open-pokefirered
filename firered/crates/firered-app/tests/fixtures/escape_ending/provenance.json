@@ -1,0 +1,49 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original escape-ending commands, Smoke Ball and OAK RUN warning callbacks.\n\nC supplies deterministic controller busy periods and Sprite/Task/GPU services;\nit is not a whole-ROM animation oracle. Native host/Game regressions separately\nexercise the imported script, actual assets, affine matrices, input and return.\n",
+  "functions": {
+    "commands": {
+      "Cmd_printstring": "052d4686afbe452e6474d27c019bb4ab79249a8cd594da431c8c2c2be4d2c426",
+      "Cmd_waitmessage": "54be9d4b965a923415f99f2d3caef9ce091193c2c8e08d4a2f0544bc4495f537",
+      "Cmd_playanimation": "ea0474d7e2e29260738a17360cd2b7301dc984ea019a124af2097afafc9cffe1",
+      "Cmd_pause": "04bcda11c52e9888f2e674ac872a6ce44a95e09bd40a88358055db46743d56f6",
+      "Cmd_return": "778c46c82c8e73ff8fbe640c979a0f4161cfedbea9655c280db152619fb71e6b",
+      "Cmd_end2": "7a3093c5f84de9ecfc70eb427200c44a7e6beb930058be331c217241edd7c06b"
+    },
+    "ending": {
+      "HandleEndTurn_RanFromBattle": "0293ab41ab2a82a8ab54bd914af7453047031dd51934c11bd20dcef6c2ea4bf1",
+      "HandleEndTurn_FinishBattle": "fc367e7c4ed6dfbca8dad82ecaa181a9f604dc681286e2d3380a0f937610c66c"
+    },
+    "cloud": {
+      "AnimSmokeBallEscapeCloud": "cb0f85f073b8bc2f38e1b0ffe3d2238424ef017040426d514845e4f67fdd0acc"
+    },
+    "timer": {
+      "DestroyAnimSpriteAfterTimer": "d53ecdc41148243ce73390fadfe27be284f105744368869e8db8be2a42a33f49"
+    },
+    "fade": {
+      "AnimTask_AttackerFadeToInvisible": "d88a9a8a1835a9b8fab50f1da85fc419ffd74d5ff654e2e5ba3e19f502b45ded",
+      "AnimTask_AttackerFadeToInvisible_Step": "65e5ae58452ff745dc8926dbebec711d42a0bfb6775c5e3bd2101659e73a6364"
+    },
+    "oak": {
+      "PrintOakTextWithMainBgDarkened": "84218c906bfcf79f41e3950f7d943eb7c526f262c6cf7c69b74ca91341b63ed3",
+      "PrintOakText_OakNoRunningFromATrainer": "7998370adbd72608de5088aae56aa06eb8f083de4eb7e471e8431fe912c77fe1",
+      "BtlCtrl_DrawVoiceoverMessageFrame": "9112a842996922d25f1dfe1f019275fc55f9d93b0919cce4159e084be7c1708c",
+      "BtlCtrl_RemoveVoiceoverMessageFrame": "2a30b3aa02a9db6e9f83c96a64ead83fb9e6ff97d589708e5a77be3d13d7a759"
+    }
+  },
+  "files": {
+    "animation.c": "ebe6d684582f8fe0f441da15cdd7b091bc4d0d946f7717e8d5eea15fdda6f735",
+    "animation.csv": "8306d9edcc25b6187e43c2d38d7298798f336dbf961bd469202b0f943b4c1f6e",
+    "cloud.inc": "b6ba20da4d33ab4b2b8736662838aaeaa30a99e5c2ddf183a65e0d5e5c950480",
+    "commands.inc": "67a42ec212cb0da255f85db206d9fbb2f6b8c5f931be334b42ef8d3c24b25df9",
+    "ending.inc": "86dd871a2f46253e61fb5e1ee7572f99c13caba99e746927cb4fa2d303653dde",
+    "fade.inc": "1230f9036b74547ed1400c1595968fab13f5628c2ec3d31f850598a449d359a7",
+    "oak.c": "7c60e66186313cb5aaabdeeddbc33f967b5a9d7af3310e6a45e455d5fc6822ef",
+    "oak.csv": "de699efe93f6c056bdb7cb4ad0235bec127a484fca73e4ef7c730a360628d16b",
+    "oak.inc": "2ddca4410fd32987087d476a74433760c4b16a50fbd20c0d775d737ad256714d",
+    "script.c": "f89652733db2c15931ac0a97149a4dc2af3af9f7a49efd7ffed40eeadf130f8f",
+    "script.csv": "6645276964fe7f32ace0bafef9cde73ce7b0a61b2c695c6563db105310c1298d",
+    "script.s": "b53024938af156d3bef808f3b7f201f0e5f5d756666aaed1ceda237e56c48343",
+    "timer.inc": "c9af6495cef9ea5e99169e3a2db7d13de9e086e9a3ba79cbb9d5bb75a713ece7"
+  }
+}

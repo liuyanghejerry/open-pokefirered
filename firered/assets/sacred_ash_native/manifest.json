@@ -1,0 +1,23 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "cases": 762,
+  "frames": 111057,
+  "scope": "Original Sacred Ash entry/callbacks/HP tasks and verbatim field HP effect branch; source text. Graphics, audio, printer readiness and Quest Log admission are host services. No full-machine or battle fidelity claim.",
+  "O0_O2_equal": true,
+  "ASan_UBSan_diagnostics": [],
+  "sources": {
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+    "src/pokemon.c": "116a470cd9ebfa226aa8d85c2eb63591e176d726837c67baaa1ac6260d50f2ec",
+    "src/data/pokemon/item_effects.h": "d249420ab4751c60b1ae246895dcee5bdfb5bae18f52a9c37975c6f7fb5d0d25",
+    "include/constants/item_effects.h": "71075ef690c612f81cb68d5fae62874e39d452208cc1e94890c3973f774fd0f9",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "sha256": {
+    "NoEffect.bin": "23aa1bbaa66c7ad1253f0cdae53be699b5bdc90b69a6ce1add26d872706a456d",
+    "Restored.bin": "40ed4627c16285c40edd8b1eb80efb56ed0a6a753444075c12c77a15819a5ebe",
+    "cases.json": "4780625564f0713f777a1beb66718ad4375032747e04a2ae1d597f20ca2fe57d",
+    "host-oracle.c": "01fa3f8868be29b223de2f96052a8ad386b9bbec485601822de0f18bc328a4f3",
+    "original-functions.c": "9df4abe524246912f711a4130eac923bf98419cc52992a1897d480a62621bc4b"
+  }
+}

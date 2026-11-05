@@ -9,6 +9,7 @@ fn fixture(full_party: bool, bill: bool, full_box: bool) -> FireRedGame {
     g.set_flag("FLAG_SYS_POKEMON_GET");
     g.set_flag("FLAG_SYS_POKEDEX_GET");
     g.player_name = "RED".into();
+    g.player_female = false;
     g.rival_name = "BLUE".into();
     g.text_speed = 2;
     g.party = vec![Mon::new(&g.pokedex, "BLASTOISE", 70, &["TACKLE"])];
@@ -79,6 +80,7 @@ fn expected_captured_origin(g: &FireRedGame, mut mon: Mon) -> Mon {
     // pre-delivery capture snapshot. No expected values come from the placed PC Mon.
     mon.ot_name = "RED".into();
     mon.ot_id = g.trainer_id;
+    mon.ot_female = Some(false); // original GiveMonToPlayer also writes OT_GENDER
     mon.met_level = 7;
     mon.met_place = firered_data::region_map::native_section_name("Route1")
         .unwrap()
@@ -125,6 +127,8 @@ fn real_game_no_nickname_keeps_published269_through_delivery_and_actual_field_ex
     let captured = expected_captured_origin(&g, g.battle.as_ref().unwrap().caught.clone().unwrap());
     let published = window(&mut g);
     tap(&mut g, GbButton::B);
+    assert_eq!(g.party, siblings); // NO's following case4 only branches.
+    idle(&mut g); // givecaughtmon.
     assert_eq!(g.party.len(), 2);
     assert_eq!(g.party[0], siblings[0]);
     assert_eq!(g.party[1], captured, "same captured Mon delivered once");
@@ -168,6 +172,12 @@ fn real_game_full_party_delivers_to_original_pc_slot_and_pages_all_four_native_t
             let mut no = InputState::new();
             no.press(GbButton::B);
             frame(&mut g, &no);
+            assert_eq!(g.pc_boxes, boxes);
+            assert!(!g.battle.as_ref().unwrap().caught_was_delivered());
+            idle(&mut g); // trygivecaughtmonnick case4.
+            assert_eq!(g.pc_boxes, boxes);
+            assert!(!g.battle.as_ref().unwrap().caught_was_delivered());
+            idle(&mut g); // givecaughtmon.
             assert_eq!(
                 window(&mut g),
                 prior,
@@ -181,7 +191,7 @@ fn real_game_full_party_delivers_to_original_pc_slot_and_pages_all_four_native_t
                 "actual PC result preserves all metadata and other physical cells"
             );
             assert!(g.battle.as_ref().unwrap().caught_was_delivered());
-            idle(&mut g); // release B and register original next-CB printfromtable
+            idle(&mut g); // original next-CB printfromtable
             assert_eq!(
                 window(&mut g),
                 prior,

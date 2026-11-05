@@ -1,0 +1,26 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": {
+    "src/berry_pouch.c": "5f2342a22627549c6554a5df7ced1d966bfe61f53038ccc26540304036cad094",
+    "src/item_use.c": "035ca3bdb70f5708dc8771d2bc6cc5450e775e3144278e7683aacba218cb9c98",
+    "src/data/items.json": "d962ec3ea31391f9a30fa7d12bfb47f6519407bc2aad395c99baec52430c1489",
+    "include/constants/items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "include/item.h": "a2cf9f23cfcd63067550c722f4cacf72491b9a614cf1587f7898b347b6a412a4",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "files": {
+    "OakForbidsUseOfItemHere.bin": "aa2db683dd45ec713fb6605d2c6b1c2dcd83a38c903cf3c38be05960864f9de3",
+    "cases.json": "3daebcd06d69a0f3b26c59ff79eda2958ac5bef477d347141277149dd3d41fbc",
+    "host-oracle.c": "f6fb01b8cb4049f13c54bba86eeb2a37b3d74a8650ae0683deddccf871a492bf",
+    "original-berry-items.inc": "eb4c535e336a63efa2629360310a66419aa9eb5eee0ba0494a904dba05233884",
+    "original-functions.c": "e10c6d4028e0d353c87b8f09ed60e653d441f8c9d8e5efca6f2e5ab9e3f87bde",
+    "original-item-types.h": "24940e4bf84b4c0868e894cf3aaf89c584bba93437758322715bbcc256f23ed0",
+    "original-items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138"
+  },
+  "route_cases": 294,
+  "input_cases": 16,
+  "return_position_cases": 10328,
+  "scope": "Run original ordinary Berry Pouch USE routing and extract Oak's raw message.\n\nThe Enigma Berry's save-dependent item effects and battle USE are excluded.\nResource/drawing calls are explicit facade services, not a hardware emulator.\n",
+  "generator": "firered/tools/compare/reproduce_berry_pouch_use_original.py"
+}

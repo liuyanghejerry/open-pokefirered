@@ -1,0 +1,17 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "SetBattlePartyIds": "56e46cca447aa453229c4d079c9a8f0b802b788ee83bdc9968f01ae4656bbd15",
+    "CalculatePlayerPartyCount": "9ca9ce3f9092ad56474b8f4b1ea7e99673e9965183e2d7861c1309c1289ec742",
+    "GetMonsStateToDoubles": "c360a9b260c044002d88b30884720cd46b8a80f72299f5bbc8070baa5dd78ed4",
+    "HasEnoughMonsForDoubleBattle": "f25d97eaab548f2c5bdc8f76e802ea18b3a7b65c4f6db0fd7ad9c27b4ae5c240",
+    "GetSumOfPlayerPartyLevel": "b318e0b447b6f075308740b70d08b5d3ef0746a37543628e2661026d5e78710a",
+    "GetPartyMaxLevel": "d6ba6d8eea1ec86783099e2e896d17aff61a615c6ced2ccf14feed26ccff67a5"
+  },
+  "scope": "Verify initial party IDs, doubles eligibility and transition level sums.\n\nThe unchanged C functions run against declared GetMonData views. The exhaustive\n8^6 input matrix includes fainted, Egg, Bad Egg, empty and statused records.\nOnly eight rolling digests are retained; no disposable trace/build is archived.\n",
+  "files": {
+    "expected.csv": "e0636b8ea4459c8d102db093ef22864e5e1d9eb0e8e51af5ec43cd4e8da16e20",
+    "native.inc": "2a27bd14f4da7fd47d800f7fad60343fa0af62df54384d10a39872efe32f8ec5",
+    "runner.c": "6ecad3bc2335ae6ae32e339f87dbc92210dc4d29998243714551e49a20759ded"
+  }
+}

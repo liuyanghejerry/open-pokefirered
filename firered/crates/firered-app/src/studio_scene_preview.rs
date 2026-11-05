@@ -385,6 +385,7 @@ impl ScenePreview {
     /// Seek backwards by rebuilding this fresh scene, not by changing any player save.
     pub fn render(&mut self,requested:u32)->Result<Vec<u8>,String>{
         if let Some(error)=&self.game.studio_scene_error{return Err(error.clone());}
+        if let Some(error)=&self.game.legacy_field_text.fault{return Err(error.clone());}
         if requested>6000{return Err("场景预览最多 6000 帧".into());}
         if requested<self.frame{return Err("回退需要重新创建场景".into());}
         while self.frame<requested{
@@ -395,6 +396,7 @@ impl ScenePreview {
             self.game.update(&input);self.frame+=1;
             self.start_pending_entry()?;
             if let Some(error)=&self.game.studio_scene_error{return Err(error.clone());}
+        if let Some(error)=&self.game.legacy_field_text.fault{return Err(error.clone());}
             if self.game.script_run.as_ref().is_some_and(|run|run.frames.len()>128){return Err("预览脚本调用深度超过128，请检查递归调用".into());}
         }
         let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));self.game.draw(&mut fb);
@@ -408,7 +410,7 @@ impl ScenePreview {
         let battle=self.game.battle.as_ref().map(|b|serde_json::json!({"phase":b.debug_phase(),"ghost":b.studio_ghost_observation(),"move_cursor":b.debug_move_cursor_dbg(),"moves":b.player.moves,"trainer":b.trainer_name,"trainer_id":b.trainer_id,"enemy":b.enemy.species,"enemy_hp":b.enemy.hp,"hp_display":b.studio_hp_observation(),"player":b.player.species,"player_hp":b.player.hp,"weather":b.current_weather(),"player_ability":b.player.ability,"enemy_ability":b.enemy.ability})).or_else(||self.game.double_battle.as_ref().map(|b|b.studio_snapshot()));
         let party:Vec<_>=self.game.party.iter().map(|m|serde_json::json!({"species":m.species,"level":m.level,"hp":m.hp,"max_hp":m.max_hp,"is_egg":m.is_egg,"modern_fateful_encounter":m.modern_fateful_encounter,"held_item":m.held_item,"friendship":m.friendship,"moves":m.moves})).collect();
         let menu=self.game.menu.as_ref().map(|m|serde_json::json!({"state":format!("{:?}",m.state),"trainer_card":if matches!(m.state,crate::battle::MenuState::Player){Some(serde_json::json!({"side":if m.trainer_card_back{"back"}else{"front"},"stickers":(["VAR_HOF_BRAG_STATE","VAR_EGG_BRAG_STATE","VAR_LINK_WIN_BRAG_STATE"].map(|id|self.game.vars.get(id)))}))}else{None},"cursor":m.cursor,"party_cursor":m.party_cursor,"summary_cursor":m.summary_cursor_row,"move_selection":m.move_select.as_ref().map(|s|serde_json::json!({"target":s.target,"move":s.name,"purpose":format!("{:?}",s.purpose)})),"bag_pocket":m.bag_pocket,"message":m.message,"bag_item":crate::battle::StartMenu::pocket_items(&self.game.bag,&self.game.items,m.bag_pocket).get(m.cursor).map(|(name,_)|name)}));
-        let status=serde_json::json!({"money":self.game.money,"trainer_progress":self.game.rematch_wins.iter().cloned().collect::<std::collections::BTreeMap<_,_>>(),"rematch_ready":self.game.rematch_ready,"menu":menu,"interface":self.game.studio_interface.as_ref().map(|menu|menu.debug_snapshot()),"battle":battle,"party":party,"outcome":self.game.battle_outcome,"bag":bag,"watch":watch,"source":if self.config.draft.is_some(){"draft"}else{"built"},"frame":self.frame,"map":self.game.map.name(),"script":self.game.script_trace_snapshot()["active"],"diploma_open":self.game.diploma.is_some(),"choices":self.game.multichoice.as_ref().map(|m|serde_json::json!({"labels":m.row_labels(),"cursor":m.menu.cursor,"ignore_b":m.ignore_b})),"notice":self.game.notice,"dialogue":self.game.dialogue.is_some(),"moving":self.game.movements.len(),"camera_locked":self.game.camera_locked,"script_locked":self.game.script_lock,"player":[self.game.actor.px(),self.game.actor.py()],"finished":self.pending_entry.is_none()&&self.game.pending_map_callbacks.is_empty()&&self.game.map_warp_continuations.is_empty()&&!self.game.map_callback_active&&self.game.screen_fade.is_none()&&self.game.warp_anim.is_none()&&self.game.diploma.is_none()&&self.game.menu.is_none()&&self.game.script_run.is_none()&&self.game.movements.is_empty()&&self.game.dialogue.is_none()&&self.game.battle.is_none()&&self.game.double_battle.is_none()&&self.game.trainer_intro.is_none()&&!self.game.pending_cb2_whiteout&&self.game.whiteout_text.is_none()&&self.game.whiteout_blackout.is_none()});
+        let status=serde_json::json!({"money":self.game.money,"trainer_progress":self.game.rematch_wins.iter().cloned().collect::<std::collections::BTreeMap<_,_>>(),"rematch_ready":self.game.rematch_ready,"menu":menu,"interface":self.game.studio_interface.as_ref().map(|menu|menu.debug_snapshot()),"battle":battle,"party":party,"outcome":self.game.battle_outcome,"bag":bag,"watch":watch,"source":if self.config.draft.is_some(){"draft"}else{"built"},"frame":self.frame,"map":self.game.map.name(),"script":self.game.script_trace_snapshot()["active"],"diploma_open":self.game.diploma.is_some(),"choices":self.game.multichoice.as_ref().map(|m|serde_json::json!({"labels":m.row_labels(),"cursor":m.menu.cursor,"ignore_b":m.ignore_b})),"notice":self.game.notice,"dialogue":self.game.debug_dialogue_open(),"field_message":self.game.native_field_message.debug(),"moving":self.game.movements.len(),"camera_locked":self.game.camera_locked,"script_locked":self.game.script_lock,"player":[self.game.actor.px(),self.game.actor.py()],"finished":self.pending_entry.is_none()&&self.game.pending_map_callbacks.is_empty()&&self.game.map_warp_continuations.is_empty()&&!self.game.map_callback_active&&self.game.screen_fade.is_none()&&self.game.warp_anim.is_none()&&self.game.diploma.is_none()&&self.game.menu.is_none()&&self.game.script_run.is_none()&&self.game.movements.is_empty()&&!self.game.debug_dialogue_open()&&self.game.battle.is_none()&&self.game.double_battle.is_none()&&self.game.trainer_intro.is_none()&&!self.game.pending_cb2_whiteout&&self.game.whiteout_text.is_none()&&self.game.whiteout_blackout.is_none()});
         bytes.extend_from_slice(status.to_string().as_bytes());Ok(bytes)
     }
     pub fn frame(&self)->u32{self.frame}
@@ -416,6 +418,9 @@ impl ScenePreview {
 
 #[cfg(test)]mod tests{
  use super::*;
+ // Observe the actual published field printer; never create a Dialogue for
+ // a script just to retain the old preview-test representation.
+ fn published_text(g:&FireRedGame)->Option<String>{crate::game::tests::field082_text_now(g)}
  fn advance_until(scene:&mut ScenePreview,limit:u32,ready:impl Fn(&FireRedGame)->bool){
   let end=(scene.frame+limit).min(6000);
   while !ready(&scene.game)&&scene.frame<end {scene.render(scene.frame+1).unwrap();}
@@ -428,14 +433,18 @@ impl ScenePreview {
   let inputs:Vec<_>=(10..5000).step_by(20).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect();
   let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARIZARD","level":80,"moves":["FLAMETHROWER"]}],"trainer_progress":{"YOUNGSTER_CALVIN":0},"rematch_ready":["YOUNGSTER_CALVIN"],"inputs":inputs,"draft":{"trainers":[row],"rematches":{"YOUNGSTER_CALVIN":{"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","STUDIO_SCRIPT_REMATCH_STAGE"]}},"texts":{"Intro":"DRAFT REMATCH!$","Lost":"DRAFT DEFEAT!$"},"statements":[["trainerbattle_rematch",["TRAINER_YOUNGSTER_CALVIN","Intro","Lost"]],["setflag",["FLAG_STUDIO_REMATCH_WON"]],["end",[]]]}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
-  assert!(scene.game.dialogue.as_ref().unwrap().pages.iter().flatten().any(|p|p.contains("DRAFT REMATCH")));
+  advance_until(&mut scene,5000,|g|published_text(g).is_some_and(|t|t.contains("DRAFT REMATCH")));
+  assert!(scene.game.dialogue.is_none());
+  advance_until(&mut scene,5000,|g|g.battle.is_some());
   assert_eq!(scene.game.battle.as_ref().unwrap().trainer_id.as_deref(),Some("STUDIO_SCRIPT_REMATCH_STAGE"));
   assert!(scene.game.battle.as_ref().unwrap().trainer_defeat_text.as_ref().unwrap().contains("DRAFT DEFEAT"));
   assert!(!scene.game.has_flag("FLAG_STUDIO_REMATCH_WON"));
-  for frame in (50..5000).step_by(50){scene.render(frame).unwrap();if scene.game.has_flag("FLAG_STUDIO_REMATCH_WON"){break;}}
-  assert!(scene.game.has_flag("FLAG_STUDIO_REMATCH_WON"));assert_eq!(scene.game.battle_outcome,1);assert_eq!(scene.game.rematch_wins,vec![("YOUNGSTER_CALVIN".into(),1)]);assert!(scene.game.battle.is_none());assert!(scene.game.rematch_ready.is_empty());
+  advance_until(&mut scene,5000,|g|g.battle_outcome==1&&g.battle.is_none()&&g.script_run.is_none()&&!g.script_lock);
+  // Original TryDoRematchBattle releases and ends after victory. The
+  // statements following the macro belong only to its unready return path.
+  assert!(!scene.game.has_flag("FLAG_STUDIO_REMATCH_WON"));assert_eq!(scene.game.battle_outcome,1);assert_eq!(scene.game.rematch_wins,vec![("YOUNGSTER_CALVIN".into(),1)]);assert!(scene.game.battle.is_none());assert!(scene.game.rematch_ready.is_empty());
   let mut double=value.clone();double["draft"]["texts"]["Short"]=serde_json::json!("NEED TWO PARTNERS!$");double["draft"]["statements"]=serde_json::json!([["trainerbattle_rematch_double",["TRAINER_YOUNGSTER_CALVIN","Intro","Lost","Short"]],["end",[]]]);
-  let limited=ScenePreview::new(&double.to_string()).unwrap();assert!(limited.game.battle.is_none());assert!(limited.game.double_battle.is_none());assert!(limited.game.dialogue.as_ref().unwrap().pages.iter().flatten().any(|line|line.contains("TWO PARTNERS")));assert_eq!(limited.game.rematch_ready,vec!["YOUNGSTER_CALVIN"]);
+  let mut limited=ScenePreview::new(&double.to_string()).unwrap();advance_until(&mut limited,5000,|g|published_text(g).is_some_and(|t|t.contains("TWO PARTNERS")));assert!(limited.game.battle.is_none());assert!(limited.game.double_battle.is_none());assert!(limited.game.dialogue.is_none());assert_eq!(limited.game.rematch_ready,vec!["YOUNGSTER_CALVIN"]);
   value["rematch_ready"]=serde_json::json!([]);let mut unready=ScenePreview::new(&value.to_string()).unwrap();unready.render(1).unwrap();assert!(unready.game.battle.is_none());assert_eq!(unready.game.rematch_wins,vec![("YOUNGSTER_CALVIN".into(),0)]);
  }
  #[test]
@@ -586,10 +595,12 @@ impl ScenePreview {
   assert_eq!(scene.game.vars.get("VAR_0x8000"),1);
   scene.render(1900).unwrap();assert_eq!(scene.game.actor.tile(),(17,5));
   assert_eq!(scene.game.vars.get("VAR_0x8000"),2);assert!(scene.game.battle.is_none());
-  let mut fighting=value.clone();fighting["inputs"]=serde_json::json!([]);
+  let mut fighting=value.clone();
+  fighting["inputs"]=serde_json::json!((40..1200).step_by(24).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
   fighting["draft"]["texts"]=serde_json::json!({"Intro":"SIGHT SCRIPT!$","Lost":"AUTHORED SIGHT DEFEAT!$"});
   fighting["draft"]["branches"]["Studio_SightPeace"]=serde_json::json!([["trainerbattle_single",["TRAINER_YOUNGSTER_BEN","Intro","Lost"]],["end",[]]]);
-  let mut battle=ScenePreview::new(&fighting.to_string()).unwrap();battle.render(200).unwrap();
+  let mut battle=ScenePreview::new(&fighting.to_string()).unwrap();
+  advance_until(&mut battle,1200,|g|g.battle.is_some());
   let battle=battle.game.battle.as_ref().expect("authored sight starts requested battle");
   assert_eq!(battle.trainer_id.as_deref(),Some("YOUNGSTER_BEN"));
   assert!(battle.trainer_defeat_text.as_deref().unwrap_or("").contains("AUTHORED SIGHT DEFEAT"));
@@ -603,10 +614,11 @@ impl ScenePreview {
   inputs.extend((40..5000).step_by(24).map(|frame|serde_json::json!({"frame":frame,"button":"A"})));
   let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARIZARD","level":80,"moves":["FLAMETHROWER"]}],"trainer_progress":{"YOUNGSTER_CALVIN":0},"rematch_ready":["YOUNGSTER_CALVIN"],"inputs":inputs,"draft":{"events":{"Route3":events},"entry":"Entry","branches":{"Entry":[["end",[]]],"Studio_DraftNpcRematch":[["trainerbattle_rematch",["TRAINER_YOUNGSTER_CALVIN","Intro","Lost"]],["setflag",["FLAG_STUDIO_NPC_REMATCH"]],["end",[]]]},"texts":{"Intro":"UNSAVED NPC!$","Lost":"UNSAVED DEFEAT!$"}}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(50).unwrap();
+  advance_until(&mut scene,5000,|g|g.battle.is_some());
   let battle=scene.game.battle.as_ref().expect("NPC talk starts draft battle");
   assert!(battle.trainer_defeat_text.as_deref().unwrap_or("").contains("UNSAVED DEFEAT"));
-  for frame in (50..5000).step_by(50){scene.render(frame).unwrap();if scene.game.has_flag("FLAG_STUDIO_NPC_REMATCH"){break;}}
-  assert!(scene.game.has_flag("FLAG_STUDIO_NPC_REMATCH"));assert!(scene.game.battle.is_none());assert!(scene.game.rematch_ready.is_empty());
+  advance_until(&mut scene,5000,|g|g.battle_outcome==1&&g.battle.is_none()&&g.script_run.is_none()&&!g.script_lock);
+  assert!(!scene.game.has_flag("FLAG_STUDIO_NPC_REMATCH"),"successful original rematch releases and ends");assert!(scene.game.battle.is_none());assert!(scene.game.rematch_ready.is_empty());
   assert_eq!(scene.game.rematch_wins,vec![("YOUNGSTER_CALVIN".into(),1)]);
   // Removing combat from the unsaved script must not fall through to the
   // old ready-trainer shortcut and silently start a battle anyway.
@@ -621,6 +633,8 @@ impl ScenePreview {
   row["id"]=serde_json::json!("STUDIO_DRAFT_REMATCH");row["party"]=serde_json::json!([{"species":"PIDGEY","level":7,"iv":0,"moves":["TACKLE"]}]);
   let mut inputs:Vec<_>=(420..440).map(|frame|serde_json::json!({"frame":frame,"button":"Up"})).collect();
   inputs.push(serde_json::json!({"frame":450,"button":"A"}));
+  // The original trainer script turns, prints its introduction and waits for A.
+  inputs.push(serde_json::json!({"frame":900,"button":"A"}));
   let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARMANDER","level":30,"moves":["EMBER"]}],"bag":{"VS_SEEKER":1},"inputs":inputs,"draft":{"statements":[["end",[]]],"trainers":[row],"rematches":{"YOUNGSTER_CALVIN":{"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","STUDIO_DRAFT_REMATCH"]}}}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(1).unwrap();
   scene.game.defeated_trainers.push("YOUNGSTER_CALVIN".into());scene.game.vs_seeker_steps=100;
@@ -633,15 +647,15 @@ impl ScenePreview {
    scene.render(scene.frame+1).unwrap();
   }
   assert!(scene.game.vs_seeker_task.is_none());assert!(scene.game.rematch_ready.iter().any(|id|id=="YOUNGSTER_CALVIN"));
-  scene.render(500).unwrap();
+  scene.render(1300).unwrap();
   let battle=scene.game.battle.as_ref().expect("draft rematch battle");assert_eq!(battle.trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));assert_eq!(battle.enemy.species,"PIDGEY");assert_eq!(battle.enemy.level,7);
   assert_eq!(firered_data::rematches::RematchTable::load().next_stage("YOUNGSTER_CALVIN",0).as_deref(),Some("YOUNGSTER_CALVIN"));
   let mut seeded=value.clone();seeded["trainer_progress"]=serde_json::json!({"YOUNGSTER_CALVIN":0});seeded["rematch_ready"]=serde_json::json!(["YOUNGSTER_CALVIN"]);
-  let mut replay=ScenePreview::new(&seeded.to_string()).unwrap();let first=replay.render(500).unwrap();assert_eq!(replay.game.battle.as_ref().unwrap().trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));let mut rebuilt=ScenePreview::new(&seeded.to_string()).unwrap();assert_eq!(rebuilt.render(500).unwrap(),first);
+  let mut replay=ScenePreview::new(&seeded.to_string()).unwrap();let first=replay.render(1300).unwrap();assert_eq!(replay.game.battle.as_ref().unwrap().trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));let mut rebuilt=ScenePreview::new(&seeded.to_string()).unwrap();assert_eq!(rebuilt.render(1300).unwrap(),first);
   seeded["trainer_progress"]=serde_json::json!({"MISSING":0});assert!(ScenePreview::new(&seeded.to_string()).is_err());
   value["draft"]["rematches"]["YOUNGSTER_CALVIN"]=serde_json::Value::Null;
   let mut removed=ScenePreview::new(&value.to_string()).unwrap();removed.render(1).unwrap();removed.game.defeated_trainers.push("YOUNGSTER_CALVIN".into());removed.game.vs_seeker_steps=100;
-  let index=removed.game.bag.slots.iter().position(|(n,_)|n=="VS_SEEKER").unwrap();removed.game.use_bag_item_on(index,0);assert!(removed.game.rematch_ready.is_empty());removed.render(500).unwrap();assert!(removed.game.battle.is_none());
+  let index=removed.game.bag.slots.iter().position(|(n,_)|n=="VS_SEEKER").unwrap();removed.game.use_bag_item_on(index,0);assert!(removed.game.rematch_ready.is_empty());removed.render(1300).unwrap();assert!(removed.game.battle.is_none());
   value["draft"]["rematches"]["YOUNGSTER_CALVIN"]=serde_json::json!({"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","MISSING"]});assert!(ScenePreview::new(&value.to_string()).is_err());
  }
  #[test]fn custom_interface_conditions_use_script_state_on_each_open(){
@@ -674,9 +688,16 @@ impl ScenePreview {
   value["draft"]["interfaces"]["STUDIO_UI_TEST"]["layout"]["layers"]=serde_json::json!([{"kind":"image","x":4,"y":4,"asset":"draft-ui-art","sprite":"logo","frame":0,"scale":2,"animation":{"frames":[0,1],"ticks":2,"delay":0,"mode":"loop"}}]);
   value["inputs"]=serde_json::json!([{"frame":0,"button":"A"},{"frame":10,"button":"Down"},{"frame":20,"button":"A"},{"frame":40,"button":"Start"}]);
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let tile=scene.game.actor.tile();
+  advance_until(&mut scene,15,|g|g.studio_interface.is_some());
+  let born=scene.frame;
+  assert_eq!(born,2,"waitbuttonpress success yields before the next callback creates the interface");
+  let mut animation_fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
+  scene.game.draw(&mut animation_fb);assert_eq!(animation_fb.get_pixel(8,8),Some(Rgba::rgb(255,136,0)),"owned initial image at creation");
+  scene.render(born+2).unwrap();scene.game.draw(&mut animation_fb);assert_eq!(animation_fb.get_pixel(8,8),Some(Rgba::rgb(0,255,0)),"second image after two real callbacks");
+  scene.render(born+4).unwrap();scene.game.draw(&mut animation_fb);assert_eq!(animation_fb.get_pixel(8,8),Some(Rgba::rgb(255,136,0)),"original image after one complete loop");
   scene.render(15).unwrap();assert!(scene.game.studio_interface.is_some());assert!(!scene.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));assert_eq!(scene.game.actor.tile(),tile);
   assert_eq!(scene.game.vars.get("VAR_RESULT"),u16::MAX);
-  let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);assert_eq!(fb.get_pixel(8,8),Some(Rgba::rgb(0,255,0)));assert_eq!(fb.get_pixel(4,4),Some(Rgba::rgb(24,48,64)));assert!(firered_data::studio_graphics::sprite_frame("draft-ui-art","logo",0).is_none());assert_eq!(fb.get_pixel(180,60),Some(Rgba::rgb(88,120,104)));fb.save_png(std::path::Path::new("/tmp/studio-interface-game.png")).unwrap();
+  let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);assert_eq!(fb.get_pixel(4,4),Some(Rgba::rgb(24,48,64)));assert!(firered_data::studio_graphics::sprite_frame("draft-ui-art","logo",0).is_none());assert_eq!(fb.get_pixel(180,60),Some(Rgba::rgb(88,120,104)));fb.save_png(std::path::Path::new("/tmp/studio-interface-game.png")).unwrap();
   scene.render(25).unwrap();assert!(scene.game.studio_interface.is_none());assert!(scene.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));assert_eq!(scene.game.vars.get("VAR_RESULT"),9);
   scene.render(45).unwrap();assert!(scene.game.menu.is_some(),"normal Start menu works after returning");
   value["inputs"]=serde_json::json!([{"frame":0,"button":"B"},{"frame":10,"button":"B"}]);let mut cancelled=ScenePreview::new(&value.to_string()).unwrap();cancelled.render(15).unwrap();assert_eq!(cancelled.game.vars.get("VAR_RESULT"),127);assert!(cancelled.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));
@@ -727,19 +748,21 @@ impl ScenePreview {
   scene.game.enter_review_map("PalletTown",8,8,Direction::Down);
   advance_until(&mut scene,120,|game|game.var_value("VAR_STUDIO_CB_SELECTED")==11);
   assert_eq!(scene.game.var_value("VAR_STUDIO_CB_SELECTED"),11,"first matching variable comparison wins");
-  assert!(scene.game.dialogue.is_some(),"map load must retain the arrival callback's dialogue");
+  advance_until(&mut scene,120,|g|published_text(g).is_some());
+  assert_eq!(scene.game.var_value("VAR_STUDIO_CB_SELECTED"),11);
+  assert!(scene.game.debug_dialogue_open(),"map load retains the actual arrival callback's field message");
   assert!(!scene.game.has_flag("FLAG_STUDIO_ARRIVAL_DONE"));
   for frame in (scene.frame+30..scene.frame+900).step_by(30){scene.config.inputs.push(Press{frame,button:"A".into()});}
   scene.render(900).unwrap();
   assert!(scene.game.has_flag("FLAG_STUDIO_ARRIVAL_DONE"));assert!(!scene.game.script_lock);
   assert_eq!(scene.game.var_value("VAR_STUDIO_CB_SELECTED"),11);
   scene.game.enter_review_map("PalletTown",8,8,Direction::Down);
-  assert!(scene.game.dialogue.is_none(),"changed condition prevents reentry dialogue");
+  assert!(!scene.game.debug_dialogue_open(),"changed condition prevents reentry field message");
   let mut initial=value.clone();initial["variables"]["VAR_STUDIO_CB_RIGHT"]=serde_json::json!(0);
   initial["draft"]["branches"]["Studio_Entry"]=serde_json::json!([["setflag",["FLAG_STUDIO_PREVIEW_ENTRY"]],["end",[]]]);
   let mut waiting=ScenePreview::new(&initial.to_string()).unwrap();
-  advance_until(&mut waiting,120,|game|game.dialogue.is_some());
-  assert!(waiting.game.dialogue.is_some());
+  advance_until(&mut waiting,120,|game|published_text(game).is_some());
+  assert!(waiting.game.debug_dialogue_open());
   assert!(!waiting.game.has_flag("FLAG_STUDIO_PREVIEW_ENTRY"),"explicit preview entry waits for arrival dialogue");
   for frame in (30..900).step_by(30){waiting.config.inputs.push(Press{frame,button:"A".into()});}
   waiting.render(900).unwrap();
@@ -966,9 +989,10 @@ impl ScenePreview {
   assert_eq!(scene.game.encounters.roll_rock_smash("Studio_Encounter_Draft",&mut rng),Some((species.into(),7)));
   for rod in ["OLD_ROD","GOOD_ROD","SUPER_ROD"]{assert_eq!(scene.game.encounters.fishing_encounter("Studio_Encounter_Draft",rod,&mut rng),Some((species.into(),7)));}
   scene.render(200).unwrap();assert!(scene.game.battle.is_some(),"walking onto draft grass starts battle: tile={:?}, type={}, pending={:?}, map={}",scene.game.actor.tile(),scene.game.map.encounter_type_at(3,3),scene.game.pending_encounter,scene.game.map.name());
+  advance_until(&mut scene,1200,|g|g.battle.as_ref().is_some_and(|b|b.message==["Wild SPROUT appeared!"]));
   assert_eq!(scene.game.battle.as_ref().unwrap().message,vec!["Wild SPROUT appeared!"]);
   assert_eq!(scene.game.battle.as_ref().unwrap().enemy.species,species);assert_eq!(scene.game.battle.as_ref().unwrap().enemy.level,7);
-  scene.render(500).unwrap();let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);fb.save_png(std::path::Path::new("/tmp/studio-draft-walk-encounter.png")).unwrap();
+  scene.render(scene.frame+120).unwrap();let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);fb.save_png(std::path::Path::new("/tmp/studio-draft-walk-encounter.png")).unwrap();
   assert!(firered_data::EncounterTables::load().land("Studio_Encounter_Draft").is_none());
   value["draft"]["encounters"]["Studio_Encounter_Draft"]=serde_json::Value::Null;
   let mut disabled=ScenePreview::new(&value.to_string()).unwrap();disabled.render(200).unwrap();assert!(disabled.game.battle.is_none());
@@ -1014,6 +1038,7 @@ impl ScenePreview {
  }
  #[test]fn draft_fishing_tables_follow_bag_cast_and_hook_inputs(){
   fn tap(s:&mut ScenePreview,key:&str){s.config.inputs.push(Press{frame:s.frame,button:key.into()});s.render(s.frame+25).unwrap();}
+  fn bag_ready(s:&mut ScenePreview){advance_until(s,512,|g|g.native_party_bag_parent.as_ref().is_some_and(|host|{let p=host.debug();p["ready"]==true&&p["callback"]=="RunBag"&&p["task"]=="BagInput"}));}
   for rod in ["OLD_ROD","GOOD_ROD","SUPER_ROD"] {
    let species="STUDIO_FISH_FIND";let mons:Vec<_>=[7,7,8,8,8,9,9,9,9,9].into_iter().map(|level|serde_json::json!({"species":species,"min_level":level,"max_level":level})).collect();
    let value=serde_json::json!({"map":"VermilionCity","script":"Entry","x":1,"y":1,"party":[{"species":"CHARMANDER","level":10,"moves":["EMBER"]}],"bag":{rod:1},"draft":{"pokemon":[pokemon_record(species,"CHARMANDER")],"encounters":{"VermilionCity":{"rate":0,"mons":[],"fishing":{"rate":0,"mons":mons}}},"statements":[["end",[]]]}});
@@ -1023,8 +1048,12 @@ impl ScenePreview {
     assert!(scene.game.encounters.has_fishing(scene.game.map.name()));
     tap(&mut scene,"Start");while scene.game.menu.as_ref().unwrap().cursor>0{tap(&mut scene,"Up");}
     let index=scene.game.menu.as_ref().unwrap().root_items().iter().position(|s|*s=="BAG").unwrap();for _ in 0..index{tap(&mut scene,"Down");}tap(&mut scene,"A");scene.render(scene.frame+120).unwrap();
-    for _ in 0..5 {if scene.game.menu.as_ref().unwrap().bag_pocket==4{break;}tap(&mut scene,"Right");}
-    tap(&mut scene,"A");tap(&mut scene,"A");assert!(scene.game.fishing.is_some(),"{rod}: actual bag USE starts cast");
+    bag_ready(&mut scene);
+    for _ in 0..3 {if scene.game.menu.as_ref().unwrap().bag_pocket==4{break;}tap(&mut scene,"Right");bag_ready(&mut scene);}
+    assert_eq!(scene.game.menu.as_ref().unwrap().bag_pocket,4);
+    tap(&mut scene,"A");tap(&mut scene,"A");
+    advance_until(&mut scene,512,|g|g.fishing.is_some());
+    assert!(scene.game.fishing.is_some(),"{rod}: actual bag USE starts cast after field return");
     for _ in 0..100 {if scene.game.battle.is_some(){caught=true;break;}if scene.game.fishing.as_ref().is_some_and(|f|f.text.is_some()){tap(&mut scene,"A");}else{scene.render(scene.frame+10).unwrap();}if scene.game.fishing.is_none(){scene.render(scene.frame+300).unwrap();caught=scene.game.battle.is_some();break;}}
     if caught{break;}
    }
@@ -1093,7 +1122,7 @@ impl ScenePreview {
   value["draft"]=serde_json::json!({"entry":"Start","texts":{"Greeting":"HELLO DRAFT!$"},"branches":{"Start":[["end",[]]],"Talk":[["setflag",["FLAG_PREVIEW_TALKED"]],["msgbox",["Greeting"]],["end",[]]],"Step":[["setflag",["FLAG_PREVIEW_STEPPED"]],["end",[]]]},"events":{"PalletTown":{"objects":[{"local_id":"LOCALID_PREVIEW_PERSON","graphics_id":"OBJ_EVENT_GFX_BOY","x":8,"y":9,"movement_type":"MOVEMENT_TYPE_FACE_UP","script":"Talk"}]}}});
   value["inputs"]=serde_json::json!([{"frame":10,"button":"Down"},{"frame":30,"button":"A"}]);
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.npcs.len(),1);assert_eq!(scene.game.npcs[0].tile(),(8,9));assert!(!scene.game.has_flag("FLAG_PREVIEW_TALKED"));
-  scene.render(60).unwrap();assert_eq!(scene.game.actor.tile(),(8,8));assert!(scene.game.has_flag("FLAG_PREVIEW_TALKED"));assert!(scene.game.dialogue.as_ref().unwrap().text().contains("HELLO DRAFT!"));
+  scene.render(60).unwrap();assert_eq!(scene.game.actor.tile(),(8,8));assert!(scene.game.has_flag("FLAG_PREVIEW_TALKED"));assert!(published_text(&scene.game).unwrap().contains("HELLO DRAFT!"));
   assert!(firered_data::object_scripts::get("Talk").is_none());assert!(MapEvents::parse(GameMap::load("PalletTown").unwrap().events_json()).unwrap().objects.iter().all(|o|o.local_id.as_deref()!=Some("LOCALID_PREVIEW_PERSON")));
   value["draft"]["events"]["PalletTown"]=serde_json::json!({"coord_events":[{"x":9,"y":8,"var":"VAR_PREVIEW_STEP","var_value":"0","script":"Step"}]});value["inputs"]=serde_json::json!([{"frame":30,"button":"Right"},{"frame":40,"button":"Right"}]);
   let mut step=ScenePreview::new(&value.to_string()).unwrap();step.render(80).unwrap();assert_eq!(step.game.actor.tile(),(9,8));assert!(step.game.has_flag("FLAG_PREVIEW_STEPPED"));assert!(step.game.npcs.is_empty());
@@ -1239,9 +1268,9 @@ impl ScenePreview {
  #[test]fn draft_dialogue_branches_calls_and_initial_state_stay_instance_local(){
   let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();value["script"]=serde_json::json!("DraftQuest");value["variables"]=serde_json::json!({"VAR_STUDIO_PREVIEW_COUNT":2});
   value["draft"]=serde_json::json!({"entry":"Quest","branches":{"Quest":[["lockall",[]],["goto_if_set",["FLAG_STUDIO_PREVIEW_DONE","Done"]],["call",["Count"]],["msgbox",["DraftHello"]],["setflag",["FLAG_STUDIO_PREVIEW_DONE"]],["releaseall",[]],["end",[]]],"Count":[["addvar",["VAR_STUDIO_PREVIEW_COUNT","1"]],["return",[]]],"Done":[["msgbox",["DraftDone"]],["releaseall",[]],["end",[]]]},"texts":{"DraftHello":"FIRST VISIT!$","DraftDone":"WELCOME BACK!$"},"movements":{}});
-  let mut first=ScenePreview::new(&value.to_string()).unwrap();first.render(90).unwrap();assert_eq!(first.game.var_value("VAR_STUDIO_PREVIEW_COUNT"),3);assert_eq!(first.game.dialogue.as_ref().unwrap().pages[0].lines[0],"FIRST VISIT!");
+  let mut first=ScenePreview::new(&value.to_string()).unwrap();first.render(90).unwrap();assert_eq!(first.game.var_value("VAR_STUDIO_PREVIEW_COUNT"),3);assert_eq!(published_text(&first.game).unwrap(),"FIRST VISIT!");
   value["inputs"]=serde_json::json!([{"frame":100,"button":"A"},{"frame":150,"button":"A"}]);let mut completed=ScenePreview::new(&value.to_string()).unwrap();completed.render(200).unwrap();assert!(completed.game.has_flag("FLAG_STUDIO_PREVIEW_DONE"));assert!(!completed.game.script_lock);assert!(completed.game.script_run.is_none());
-  value["inputs"]=serde_json::json!([]);value["flags"]=serde_json::json!({"FLAG_STUDIO_PREVIEW_DONE":true});let mut returning=ScenePreview::new(&value.to_string()).unwrap();returning.render(90).unwrap();assert_eq!(returning.game.var_value("VAR_STUDIO_PREVIEW_COUNT"),2);assert_eq!(returning.game.dialogue.as_ref().unwrap().pages[0].lines[0],"WELCOME BACK!");
+  value["inputs"]=serde_json::json!([]);value["flags"]=serde_json::json!({"FLAG_STUDIO_PREVIEW_DONE":true});let mut returning=ScenePreview::new(&value.to_string()).unwrap();returning.render(90).unwrap();assert_eq!(returning.game.var_value("VAR_STUDIO_PREVIEW_COUNT"),2);assert_eq!(published_text(&returning.game).unwrap(),"WELCOME BACK!");
   assert!(firered_data::text_lines::line("DraftHello").is_none());let fresh=FireRedGame::new("PalletTown").unwrap();assert!(!fresh.has_flag("FLAG_STUDIO_PREVIEW_DONE"));
   let mut recursive=value.clone();recursive["draft"]["branches"]["Quest"]=serde_json::json!([["call",["Quest"]],["return",[]]]);match ScenePreview::new(&recursive.to_string()){Err(e)=>assert!(e.contains("调用深度")),Ok(mut scene)=>assert!(scene.render(100).unwrap_err().contains("调用深度"))};
   value["draft"]["branches"]["Quest"]=serde_json::json!([["call",["Missing"]]]);assert!(ScenePreview::new(&value.to_string()).is_err());value["variables"]=serde_json::json!({"NotAVariable":2});assert!(ScenePreview::new(&value.to_string()).is_err());
@@ -1267,7 +1296,7 @@ impl ScenePreview {
   value["draft"]=serde_json::json!({"statements":[["lockall",[]],["giveitem",["ITEM_POTION","2"]],["goto_if_eq",["VAR_RESULT","FALSE","Full"]],["setflag",["FLAG_STUDIO_REWARDED"]],["releaseall",[]],["end",[]]]});
   let rows=value["draft"]["statements"].take();value["draft"]=serde_json::json!({"entry":"Quest","branches":{"Quest":rows,"Full":[["releaseall",[]],["end",[]]]}});
   value["inputs"]=serde_json::json!((100..1800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(90).unwrap();assert!(scene.game.dialogue.is_some());scene.render(1800).unwrap();
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(90).unwrap();assert!(scene.game.debug_dialogue_open());scene.render(1800).unwrap();
   assert_eq!(scene.game.bag.count("POTION"),5);assert!(scene.game.has_flag("FLAG_STUDIO_REWARDED"));assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);
   value["bag"]=serde_json::json!({"POTION":999});
   let mut full=ScenePreview::new(&value.to_string()).unwrap();full.render(1800).unwrap();assert_eq!(full.game.bag.count("POTION"),999);assert!(!full.game.has_flag("FLAG_STUDIO_REWARDED"));assert_eq!(full.game.var_value("VAR_RESULT"),0);assert!(full.game.script_run.is_none());
@@ -1304,7 +1333,7 @@ impl ScenePreview {
   value["inputs"]=serde_json::json!((100..1800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
   scene.render(90).unwrap();
-  assert!(scene.game.dialogue.as_ref().unwrap().pages.iter().flat_map(|p|p.lines.iter()).any(|l|l.contains("DRAFT TONIC")));
+  assert!(published_text(&scene.game).is_some_and(|text|text.contains("DRAFT TONIC")));
   let bytes=scene.render(1800).unwrap();let state:serde_json::Value=serde_json::from_slice(&bytes[240*160*4..]).unwrap();
   assert_eq!(state["bag"]["STUDIO_DRAFT_TONIC"],5);assert!(scene.game.has_flag("FLAG_DRAFT_ITEM_DONE"));
   assert_eq!(scene.game.items.get("STUDIO_DRAFT_TONIC").unwrap().heal,Some(77));
@@ -1333,7 +1362,7 @@ impl ScenePreview {
    value["draft"]["statements"].as_array_mut().unwrap().insert(4,serde_json::json!(["waitmovement",["0"]]));
    value["inputs"]=serde_json::json!([{"frame":180,"button":"A"},{"frame":240,"button":"A"}]);
    let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.sfx.current_bgm(),scene.game.sfx.music_id("AUDIO_MAP_THEME"));scene.game.script_run.as_mut().unwrap().owner=Some(0);
-   let arrived=scene.render(120).unwrap();assert_eq!(scene.game.map.name(),"LavenderTown_VolunteerPokemonHouse");assert_eq!(scene.game.actor.tile(),(4,7));assert!(scene.game.has_flag("FLAG_STUDIO_ARRIVED"));assert!(scene.game.dialogue.is_some());assert_eq!(scene.game.sfx.current_bgm(),firered_data::sfx::id_of("MUS_NONE"));assert!(scene.game.script_run.as_ref().unwrap().owner.is_none());assert_eq!(scene.game.npcs[scene.game.scene_object(&target).unwrap()].facing,Direction::Right);
+   let arrived=scene.render(120).unwrap();assert_eq!(scene.game.map.name(),"LavenderTown_VolunteerPokemonHouse");assert_eq!(scene.game.actor.tile(),(4,7));assert!(scene.game.has_flag("FLAG_STUDIO_ARRIVED"));assert!(scene.game.debug_dialogue_open());assert_eq!(scene.game.sfx.current_bgm(),firered_data::sfx::id_of("MUS_NONE"));assert!(scene.game.script_run.as_ref().unwrap().owner.is_none());assert_eq!(scene.game.npcs[scene.game.scene_object(&target).unwrap()].facing,Direction::Right);
    let mut replay=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(replay.render(120).unwrap(),arrived);
    scene.render(350).unwrap();assert_eq!(scene.game.sfx.current_bgm(),scene.game.sfx.music_id("AUDIO_MAP_THEME"));assert_eq!(scene.game.map.name(),"PalletTown");assert_eq!(scene.game.actor.tile(),(8,8));assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);
    for args in [serde_json::json!(["MAP_MISSING","4","7"]),serde_json::json!(["MAP_PALLET_TOWN","65535","7"]),serde_json::json!(["MAP_PALLET_TOWN","-1","7"]) ]{value["draft"]["statements"][2][1]=args;assert!(ScenePreview::new(&value.to_string()).is_err());}
@@ -1354,15 +1383,27 @@ impl ScenePreview {
   value["draft"]["music"]=serde_json::json!({"AUDIO_BATTLE_RETURN":{"name":"Return Theme","kind":"bgm","rate":8000,"channels":2,"volume":51,"loop_start":100,"loop_end":800,"samples":vec![200;1600]}});
   value["draft"]["map_music"]=serde_json::json!({"PalletTown":"AUDIO_BATTLE_RETURN"});
   value["inputs"]=serde_json::json!((120..6000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.battle.as_ref().unwrap().trainer_defeat_text.as_deref(),Some("YOU WON!$"));assert!(scene.game.dialogue.as_ref().unwrap().text().contains("LET US BATTLE!"));
-  let mut saw_battle=false;for frame in (30..=6000).step_by(30){scene.render(frame).unwrap();saw_battle|=scene.game.battle.is_some();if scene.game.has_flag("FLAG_STUDIO_BATTLE_REWARD"){break;}}
-  assert!(saw_battle);assert_eq!(scene.game.battle_outcome,1,"{:?}",scene.game.battle.as_ref().map(|b|(b.debug_phase(),b.player.hp,b.enemy.hp)));
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert!(scene.game.battle.is_none(),"field introduction precedes battle admission");
+  let (mut saw_intro,mut saw_battle)=(false,false);
+  for frame in (0..=6000).step_by(30){
+   scene.render(frame).unwrap();
+   if let Some(text)=crate::game::tests::field082_registered_text(&scene.game){saw_intro|=text.contains("LET US BATTLE!");}
+   if !saw_battle {if let Some(b)=&scene.game.battle {assert!(saw_intro);assert_eq!(b.trainer_defeat_text.as_deref(),Some("YOU WON!$"));saw_battle=true;}}
+   if scene.game.has_flag("FLAG_STUDIO_BATTLE_REWARD"){break;}
+  }
+  assert!(saw_intro&&saw_battle);assert_eq!(scene.game.battle_outcome,1,"{:?}",scene.game.battle.as_ref().map(|b|(b.debug_phase(),b.player.hp,b.enemy.hp)));
   assert!(scene.game.defeated_trainers.contains(&"BUG_CATCHER_RICK".to_string()));assert!(scene.game.has_flag("FLAG_STUDIO_BATTLE_REWARD"));assert!(!scene.game.has_flag("FLAG_STUDIO_WRONG"));assert_eq!(scene.game.bag.count("POTION"),1);assert!(scene.game.script_run.is_none());
   assert_eq!(scene.game.sfx.current_bgm(),scene.game.sfx.music_id("AUDIO_BATTLE_RETURN"));
   let mut silent=value.clone();silent["draft"]["branches"]["Quest"]=serde_json::json!([["trainerbattle_no_intro",["TRAINER_BUG_CATCHER_RICK","Lost"]],["end",[]]]);
-  let no_intro=ScenePreview::new(&silent.to_string()).unwrap();assert!(no_intro.game.battle.is_some());assert!(no_intro.game.dialogue.is_none());assert_eq!(no_intro.game.battle.as_ref().unwrap().trainer_defeat_text.as_deref(),Some("YOU WON!$"));
+  let mut no_intro=ScenePreview::new(&silent.to_string()).unwrap();
+  for frame in (0..=600).step_by(30){no_intro.render(frame).unwrap();assert!(!no_intro.game.debug_dialogue_open());if no_intro.game.battle.is_some(){break;}}
+  assert_eq!(no_intro.game.battle.as_ref().expect("no-intro script admits the battle").trainer_defeat_text.as_deref(),Some("YOU WON!$"));
   let mut loss=value.clone();loss["party"]=serde_json::json!([{"species":"MAGIKARP","level":5,"moves":["SPLASH"]}]);
-  let mut defeated=ScenePreview::new(&loss.to_string()).unwrap();defeated.render(6000).unwrap();assert_eq!(defeated.game.battle_outcome,2);assert!(defeated.game.whiteouts>0);assert!(!defeated.game.has_flag("FLAG_STUDIO_BATTLE_REWARD"));assert!(!defeated.game.has_flag("FLAG_STUDIO_WRONG"));assert_eq!(defeated.game.bag.count("POTION"),0);
+  let mut defeated=ScenePreview::new(&loss.to_string()).unwrap();
+  // A fragile checkpoint reaches the actual loss/whiteout without waiting
+  // through repeated SPLASH turns; battle admission still comes from Quest.
+  defeated.game.party[0].hp=1;
+  defeated.render(6000).unwrap();assert_eq!(defeated.game.battle_outcome,2);assert!(defeated.game.whiteouts>0);assert!(!defeated.game.has_flag("FLAG_STUDIO_BATTLE_REWARD"));assert!(!defeated.game.has_flag("FLAG_STUDIO_WRONG"));assert_eq!(defeated.game.bag.count("POTION"),0);
   let mut missing=value.clone();missing.as_object_mut().unwrap().remove("party");assert!(ScenePreview::new(&missing.to_string()).err().unwrap().contains("初始队伍"));
   value["party"][0]["species"]=serde_json::json!("MISSING");assert!(ScenePreview::new(&value.to_string()).is_err());
  }
@@ -1447,8 +1488,25 @@ impl ScenePreview {
   const ENTRY:&str="TwoIsland_House_EventScript_MoveManiac";
   let script=firered_data::object_scripts::get(ENTRY).unwrap();
   let branches:std::collections::BTreeMap<String,Vec<(String,Vec<String>)>>=script.stmts.iter().map(|(label,rows)|((*label).into(),rows.iter().map(|r|(r.cmd.into(),r.args.iter().map(|a|(*a).into()).collect())).collect())).collect();
-  let value=serde_json::json!({"map":"TwoIsland_House","script":ENTRY,"x":7,"y":6,"party":[{"species":"CHARMANDER","level":20,"moves":["GROWL"]}],"bag":{},"inputs":(30..3000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>(),"draft":{"entry":ENTRY,"branches":branches}});
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(3000).unwrap();assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);assert_eq!(scene.game.party[0].moves.len(),1);
+  let value=serde_json::json!({"map":"TwoIsland_House","script":ENTRY,"x":7,"y":6,"party":[{"species":"CHARMANDER","level":20,"moves":["GROWL"]}],"bag":{},"inputs":[],"draft":{"entry":ENTRY,"branches":branches}});
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+  let party_before=scene.game.party.clone();let bag_before=scene.game.bag.slots.clone();
+  let mut release=false;let mut saw_mushroom_refusal=false;
+  for _ in 0..3000 {
+   saw_mushroom_refusal|=published_text(&scene.game).is_some_and(|text|text.contains("MUSHROOM"));
+   if scene.game.script_run.is_none(){break;}
+   let due=crate::game::tests::field029_text_ack_due(&scene.game)
+    ||crate::game::tests::field082_choice_ready(&scene.game);
+   if !release&&due {scene.config.inputs.push(Press{frame:scene.frame,button:"A".into()});release=true;}
+   else {release=false;}
+   scene.render(scene.frame+1).unwrap();
+  }
+  assert!(saw_mushroom_refusal,"the original no-payment message must actually publish");
+  assert!(scene.game.script_run.is_none(),"real relearner closure: {}",scene.game.debug_server_state());
+  // Remain in the ordinary field through the old observation budget without
+  // starting another conversation. All progress above used preview inputs.
+  scene.render(3000).unwrap();assert!(scene.game.script_run.is_none());
+  assert!(!scene.game.script_lock);assert_eq!(scene.game.party,party_before);assert_eq!(scene.game.bag.slots,bag_before);assert_eq!(scene.game.party[0].moves.len(),1);
   for args in [vec!["0","0","MULTICHOICE_MISSING","TRUE"],vec!["30","0","MULTICHOICE_MUSHROOMS","TRUE"],vec!["0","20","MULTICHOICE_MUSHROOMS","TRUE"],vec!["0","0","MULTICHOICE_MUSHROOMS","MAYBE"],vec!["0"]] {
    let mut bad:serde_json::Value=serde_json::from_str(&config()).unwrap();bad["draft"]=serde_json::json!({"statements":[["multichoice",args],["end",[]]]});assert!(ScenePreview::new(&bad.to_string()).err().unwrap().contains("multichoice"));
   }
@@ -1484,7 +1542,29 @@ impl ScenePreview {
   for cancel in [true,false] {
    let value=serde_json::json!({"map":"TwoIsland_House","script":ENTRY,"x":7,"y":6,"party":[{"species":"CHARMANDER","level":20,"moves":["GROWL","EMBER","SMOKESCREEN","METAL_CLAW"]}],"bag":{"BIG_MUSHROOM":1},"draft":{"entry":ENTRY,"branches":branches}});
    let mut scene=ScenePreview::new(&value.to_string()).unwrap();let before=scene.game.party[0].moves.clone();
-   for _ in 0..150 {scene.render(scene.frame+30).unwrap();if scene.game.menu.as_ref().is_some_and(|m|m.move_select.is_some()){break;}press(&mut scene,"A");}
+   let mut saw_actual_relearner_window=false;
+   for _ in 0..150 {
+    scene.render(scene.frame+30).unwrap();
+    if scene.game.debug_server_state()["move_relearner_native"]["scene"]=="Menu" {
+     let first_handoff=!saw_actual_relearner_window;
+     saw_actual_relearner_window=true;
+     let field=scene.game.native_field_message.debug();
+     assert_eq!(field["box_type"],0,"menu handoff does not replace a running field printer");
+     assert!(field["printer"].is_null()&&field["frame_cpu"].is_null()&&field["frame_visible"].is_null(),
+       "the actual relearner window owner retired the old field resources: {field}");
+     assert!(!scene.game.native_field_tasks.pool.slots.iter().any(|task|task.active&&matches!(task.function,
+       crate::field_tasks::Function::DrawFieldMessage|crate::field_tasks::Function::FieldYesNo)));
+     if first_handoff {
+      assert!(scene.game.dialogue.is_none(),"the actual list entry retired the previous display");
+     }
+     assert!(scene.game.dialogue.is_none(),
+       "the original callback owns printing without a secondary Dialogue");
+     assert!(scene.game.script_gaps.is_empty(),"canonical serialized menu handoff must not fault");
+    }
+    if scene.game.menu.as_ref().is_some_and(|m|m.move_select.is_some()){break;}
+    press(&mut scene,"A");
+   }
+   assert!(saw_actual_relearner_window,"the real story opened the move relearner list");
    assert!(scene.game.menu.as_ref().is_some_and(|m|m.move_select.is_some()),"replacement picker must open");
    assert_eq!(scene.game.party[0].moves,before);assert_eq!(scene.game.bag.count("BIG_MUSHROOM"),1);
    scene.render(scene.frame+60).unwrap();
@@ -1495,7 +1575,10 @@ impl ScenePreview {
     scene.render(scene.frame+30).unwrap();
     if !cancel&&!observed_learning&&scene.game.party[0].moves!=before {observed_learning=true;assert_eq!(scene.game.bag.count("BIG_MUSHROOM"),1);}
     if scene.game.script_run.is_none()&&scene.game.dialogue.is_none()&&scene.game.menu.is_none(){break;}
-    if cancel&&scene.game.dialogue.is_none()&&scene.game.menu.as_ref().is_some_and(|m|matches!(m.state,crate::battle::MenuState::Party|crate::battle::MenuState::MoveChoice)){scene.render(scene.frame+30).unwrap();press(&mut scene,"B");}else{press(&mut scene,"A");}
+    let state=scene.game.debug_server_state()["move_relearner_native"].clone();
+    let cancel_list=state["scene"]=="Menu"&&state["stage"]==4&&state["ready"]==true;
+    let cancel_party=scene.game.menu.as_ref().is_some_and(|m|m.state==crate::battle::MenuState::Party);
+    if cancel&&(cancel_list||cancel_party){scene.render(scene.frame+30).unwrap();press(&mut scene,"B");}else{press(&mut scene,"A");}
    }
    assert!(scene.game.script_run.is_none());assert!(scene.game.menu.is_none());assert!(!scene.game.script_lock);
    assert_eq!(scene.game.bag.count("BIG_MUSHROOM"),if cancel{1}else{0});
@@ -1640,8 +1723,11 @@ impl ScenePreview {
   value["inputs"]=serde_json::json!((120..2400).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
   let mut bad=value.clone();bad["draft"]["trainers"][0]["party"][0]["held_item"]=serde_json::json!("MISSING_ROSTER_HELD");assert!(ScenePreview::new(&bad.to_string()).err().unwrap().contains("携带道具"));
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+  // Scene creation queues the map/script/encounter callbacks. Wait for their
+  // real Battle allocation before applying this test's low-HP fixture.
+  advance_until(&mut scene,1200,|game|game.battle.is_some());
   let b=scene.game.battle.as_mut().unwrap();assert_eq!(b.enemy.held_item.as_deref(),Some("STUDIO_SCENE_ROSTER_CHARM"));b.enemy.hp=1;let expected=1+b.enemy.max_hp/2;
-  for frame in (30..2400).step_by(30){scene.render(frame).unwrap();if scene.game.battle.as_ref().unwrap().enemy.held_item.is_none(){break;}}
+  advance_until(&mut scene,2400,|game|game.battle.as_ref().is_some_and(|b|b.enemy.held_item.is_none()));
   let b=scene.game.battle.as_ref().unwrap();assert!(b.enemy.held_item.is_none());assert_eq!(b.enemy.hp,expected);
   assert!(firered_data::TrainerDb::load().get("STUDIO_HELD_COACH").is_none());
  }
@@ -1649,14 +1735,29 @@ impl ScenePreview {
   let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();
   value["party"]=serde_json::json!([{"species":"CHARMANDER","level":8,"moves":["EMBER","SCRATCH"]}]);
   let trainer=serde_json::json!({"id":"STUDIO_PREVIEW_COACH","name":"COACH","class":"TRAINER_CLASS_YOUNGSTER","class_display":"YOUNGSTER","pic":"TRAINER_PIC_YOUNGSTER","money_mult":7,"party":[{"species":"PIDGEY","level":5,"moves":["TACKLE"],"iv":64}],"items":[],"ai_flags":1});
-  value["draft"]=serde_json::json!({"trainers":[trainer],"texts":{"Intro":"A DRAFT CHALLENGE!$","Lost":"NICE BATTLE!$"},"statements":[["trainerbattle_single",["TRAINER_STUDIO_PREVIEW_COACH","Intro","Lost"]],["setflag",["FLAG_STUDIO_COACH_DONE"]],["end",[]]]});
+  value["draft"]=serde_json::json!({"trainers":[trainer],"texts":{"Intro":"A DRAFT CHALLENGE!$","Lost":"NICE BATTLE!$"},"statements":[["trainerbattle_single",["TRAINER_STUDIO_PREVIEW_COACH","Intro","Lost"]],["setflag",["FLAG_STUDIO_COACH_DONE"]],["releaseall",[]],["end",[]]]});
   value["inputs"]=serde_json::json!((120..6000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
   assert!(firered_data::TrainerDb::load().get("STUDIO_PREVIEW_COACH").is_none());
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();let money=scene.game.money;let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.enemy.species,"PIDGEY");assert_eq!(battle.enemy.level,5);assert_eq!(battle.enemy.moves[0].0,"TACKLE");assert_eq!(battle.trainer_pic.as_deref(),Some("TRAINER_PIC_YOUNGSTER"));assert!(battle.trainer_name.contains("COACH"));assert_eq!(battle.trainer_money_mult,7);
-  for frame in (30..=6000).step_by(30){scene.render(frame).unwrap();if scene.game.has_flag("FLAG_STUDIO_COACH_DONE"){break;}}
-  assert_eq!(scene.game.battle_outcome,1);assert!(scene.game.has_flag("FLAG_STUDIO_COACH_DONE"));assert_eq!(scene.game.money,money+140);assert!(scene.game.defeated_trainers.contains(&"STUDIO_PREVIEW_COACH".into()));assert!(firered_data::TrainerDb::load().get("STUDIO_PREVIEW_COACH").is_none());
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();let money=scene.game.money;
+  advance_until(&mut scene,1200,|game|game.battle.is_some());
+  let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.enemy.species,"PIDGEY");assert_eq!(battle.enemy.level,5);assert_eq!(battle.enemy.moves[0].0,"TACKLE");assert_eq!(battle.trainer_pic.as_deref(),Some("TRAINER_PIC_YOUNGSTER"));assert!(battle.trainer_name.contains("COACH"));assert_eq!(battle.trainer_money_mult,7);
+  while scene.frame<6000 {
+   if scene.game.battle_outcome==1&&scene.game.exploration_menu_available(){break;}
+   scene.render((scene.frame+30).min(6000)).unwrap();
+  }
+  assert_eq!(scene.game.battle_outcome,1);assert!(scene.game.exploration_menu_available());
+  // Original TRAINER_BATTLE_SINGLE releases and ends after the first win.
+  // EventScript_NoTrainerBattle uses the post-macro address on a repeat talk.
+  assert!(!scene.game.has_flag("FLAG_STUDIO_COACH_DONE"));
+  assert_eq!(scene.game.money,money+140);assert!(scene.game.defeated_trainers.contains(&"STUDIO_PREVIEW_COACH".into()));assert!(firered_data::TrainerDb::load().get("STUDIO_PREVIEW_COACH").is_none());
+  let entry=scene.config.script.clone();assert!(scene.game.start_script(&entry,None));
+  advance_until(&mut scene,240,|game|game.has_flag("FLAG_STUDIO_COACH_DONE")&&game.exploration_menu_available());
+  assert_eq!(scene.game.money,money+140,"repeat interaction cannot award the prize twice");
+  assert!(scene.game.battle.is_none());
   value["draft"]["trainers"][0]["id"]=serde_json::json!("BUG_CATCHER_RICK");value["draft"]["statements"][0][1][0]=serde_json::json!("TRAINER_BUG_CATCHER_RICK");
-  let overridden=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(overridden.game.battle.as_ref().unwrap().enemy.species,"PIDGEY");assert_eq!(firered_data::TrainerDb::load().get("BUG_CATCHER_RICK").unwrap().party[0].species,"WEEDLE");
+  let mut overridden=ScenePreview::new(&value.to_string()).unwrap();
+  advance_until(&mut overridden,1200,|game|game.battle.is_some());
+  assert_eq!(overridden.game.battle.as_ref().unwrap().enemy.species,"PIDGEY");assert_eq!(firered_data::TrainerDb::load().get("BUG_CATCHER_RICK").unwrap().party[0].species,"WEEDLE");
   let mut incomplete=value.clone();incomplete["draft"]["trainers"][0]["double_battle"]=serde_json::json!(true);assert!(ScenePreview::new(&incomplete.to_string()).err().unwrap().contains("队伍配置无效"));
   value["draft"]["trainers"][0]["party"][0]["species"]=serde_json::json!("MISSING");assert!(ScenePreview::new(&value.to_string()).err().unwrap().contains("已构建"));
  }
@@ -1711,10 +1812,18 @@ impl ScenePreview {
   let trainer=serde_json::json!({"id":"STUDIO_DOUBLE_COACH","name":"PAIR","class":"TRAINER_CLASS_YOUNGSTER","class_display":"YOUNGSTER","pic":"TRAINER_PIC_YOUNGSTER","double_battle":true,"money_mult":7,"party":[{"species":"PIDGEY","level":10,"moves":["STUDIO_DOUBLE_SPARK"],"iv":64},{"species":"BULBASAUR","level":10,"moves":["STUDIO_DOUBLE_SPARK"],"iv":64}],"items":["POTION"],"ai_flags":1});
   value["draft"]=serde_json::json!({"moves":[{"record":record,"animation_source":"TACKLE","animation":{"commands":[["createsprite","StudioSprite:double-draft:spark:4",1,2,0,-20,24],["waitforvisualfinish"],["end"]],"assets":{"tilesets":[{"id":"double-draft","palette":palette,"sprites":[{"id":"spark","width":8,"height":8,"frames":[vec![1;64]]}]}]}}}],"trainers":[trainer],"texts":{"Lost":"WELL DONE!$"},"statements":[["trainerbattle_no_intro",["TRAINER_STUDIO_DOUBLE_COACH","Lost"]],["setflag",["FLAG_STUDIO_DOUBLE_DONE"]],["end",[]]]});
   value["inputs"]=serde_json::json!((120..6000).step_by(24).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();let battle=scene.game.double_battle.as_ref().unwrap();assert_eq!(battle.trainer_items,crate::battle::TrainerItems::from_names(&["POTION"]));
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+  // The field's real script callbacks start the trainer battle. Do not assume
+  // construction has already crossed that boundary or inject a battle phase.
+  let mut started=0;
+  for frame in (2..=6000).step_by(2) {
+   if scene.game.double_battle.is_some(){break;}
+   scene.render(frame).unwrap();started=frame;
+  }
+  let battle=scene.game.double_battle.as_ref().expect("script must start the double battle");assert_eq!(battle.trainer_items,crate::battle::TrainerItems::from_names(&["POTION"]));
   for mon in battle.player.iter().chain(battle.enemy.iter()){assert_eq!(mon.mon.moves[0].1,60);}
   let mut roles=std::collections::HashSet::new();let mut particles=false;let mut named=false;
-  for frame in (2..=6000).step_by(2){let image=scene.render(frame).unwrap();
+  for frame in ((started+2)..=6000).step_by(2){let image=scene.render(frame).unwrap();
    let state:serde_json::Value=serde_json::from_slice(&image[240*160*4..]).unwrap();
    if let Some(positions)=state["battle"]["animation"]["positions"].as_array(){roles.insert(positions[0].as_u64().unwrap());}
    named|=state["battle"]["message"].as_str().is_some_and(|text|text.contains("SPARK")&&!text.contains("STUDIO_DOUBLE"));
@@ -1843,12 +1952,12 @@ impl ScenePreview {
   check_cries(single.take_sfx_requests());check_cries(double.take_sfx_requests());
   drop(single);drop(double);
   let mut field=FireRedGame::new("PalletTown").unwrap();field.pokedex=dex;
-  field.field_mon_pic=Some(("STUDIO_ART_FOE".into(),2,2));field.draw(&mut fb);
+  assert!(field.show_field_mon_picture("STUDIO_ART_FOE".into(),2,2));field.field_pictures.build_oam();field.field_pictures.vblank();field.draw(&mut fb);
   assert_eq!(count(&fb,[17,34,51,255]),64,"field picture must use owned art");
   let mut evolution=EvolutionScene::new(0,"STUDIO_ART_FOE".into(),"STUDIO_ART_FOE".into(),false,None,None);
   evolution.phase=EVO_INTRO_MSG;field.draw_evolution(&mut fb,&evolution);
   assert_eq!(count(&fb,[17,34,51,255]),64,"evolution picture must use owned art");
-  field.field_mon_pic=None;
+  field.cancel_field_mon_picture();field.field_pictures.build_oam();field.field_pictures.vblank();
   field.party=vec![firered_data::Mon::new(&field.pokedex,"STUDIO_ART_FOE",8,&["TACKLE"])];
   let mut menu=crate::battle::StartMenu::new(1,true);menu.state=crate::battle::MenuState::Summary;menu.summary_page=crate::summary::Page::Skills;field.menu=Some(menu);
   field.draw(&mut fb);let fast=fb.data.clone();

@@ -1,0 +1,61 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": {
+    "CalculateBaseDamage": {
+      "path": "src/pokemon.c",
+      "line": 2385,
+      "sha256": "bf20a4481918bd14924a689a6fe11c42b7c4cb3dd7e77d46c7333268f6a7a4c1"
+    },
+    "CountAliveMonsInBattle": {
+      "path": "src/pokemon.c",
+      "line": 2651,
+      "sha256": "a10e21f4f27f6954d247b9289d4b57fea57ae22dab54ac82c347c4009decfab9"
+    },
+    "AI_CalcDmg": {
+      "path": "src/battle_script_commands.c",
+      "line": 1225,
+      "sha256": "c1df0997167971a13510d3eb3559f656b1730a4e93233faf0f457f232e8c674a"
+    },
+    "AttacksThisTurn": {
+      "path": "src/battle_script_commands.c",
+      "line": 7846,
+      "sha256": "8a660762d61b66421916a44d904ca96c672c85019a2fc424700838ba91a19b12"
+    },
+    "ModulateDmgByType2": {
+      "path": "src/battle_script_commands.c",
+      "line": 1421,
+      "sha256": "9d95222f75ba463ddb75eb6f217c1c1e6570072a7c5b2789c9f6366fc80cd945"
+    },
+    "TypeCalc": {
+      "path": "src/battle_script_commands.c",
+      "line": 1455,
+      "sha256": "ac335091c1b2b748a3e55fce5b5b5fdc8c03e7a297cb5a4b91be93b6f5f7ddd0"
+    },
+    "ModulateByTypeEffectiveness": {
+      "path": "src/battle_ai_switch_items.c",
+      "line": 404,
+      "sha256": "47c61cff6ed8ca18ee78278480d75e5b2468b85f9c49b592f50c0c5e15141893"
+    },
+    "GetMostSuitableMonToSwitchInto": {
+      "path": "src/battle_ai_switch_items.c",
+      "line": 428,
+      "sha256": "a929f9532b0ff4878c10b2a643e65ec8a50d0bbd669c5deaac18f36dba63839c"
+    },
+    "OpponentHandleChoosePokemon": {
+      "path": "src/battle_controller_opponent.c",
+      "line": 1410,
+      "sha256": "d0fb239c730de6ebc0b5c9a2c51fa936251ae3d4fe1ddb8411cb1d26cd927a1b"
+    }
+  },
+  "field_sport": {
+    "path": "src/battle_util.c",
+    "sha256": "9dda3be753f60338cf16ee53f3820deef552ed3c66d26abfe1ebd3ca0a8a7230"
+  },
+  "limits": "Host projects declared native records and item effects, battler IDs/positions, flags, and controlled Random values. It is not a complete GBA CPU or a ROM execution.",
+  "files": {
+    "oracle.c": "6725791e1e135f0d713919de01034f3124c35461b01e406f18a980f215f7645d",
+    "host.c": "2e0e3c7c9b7812239e79d7adadb0e8c7eebf65733da076032c53c17428d11b10",
+    "catalog.c": "b87a7e1a96a03fd92cb52f8b62864de43bfa1a6037ce045802776ec8b438b71f",
+    "catalog.json": "e3130bd57ad9b209fac1c1b4e5b1e1c76c68fe7390bbe1ff6d568135861e51c9"
+  }
+}

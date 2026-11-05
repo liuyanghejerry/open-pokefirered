@@ -30,6 +30,8 @@ pub enum FadeColor {
     White,
     /// `RGB_WHITEALPHA` (the boot notices' own).
     WhiteAlpha,
+    /// Native RGB555 blend target, e.g. the wild encounter silhouette.
+    Rgb555(u16),
 }
 
 impl FadeColor {
@@ -38,6 +40,7 @@ impl FadeColor {
         match self {
             FadeColor::Black => [0, 0, 0],
             FadeColor::White | FadeColor::WhiteAlpha => [31, 31, 31],
+            FadeColor::Rgb555(rgb) => [i32::from(rgb & 31), i32::from((rgb >> 5) & 31), i32::from((rgb >> 10) & 31)],
         }
     }
 }

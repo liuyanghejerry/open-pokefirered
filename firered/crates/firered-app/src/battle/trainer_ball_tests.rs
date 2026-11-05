@@ -198,7 +198,7 @@ fn ghost_precedes_trainer_and_full_storage_precedes_both_without_a_turn() {
     let mut ghost = board(&d, "MASTER_BALL");
     menu(&mut ghost, &d, &c);
     ghost.ghost_battle = true; // declared Tower branch fixture
-    ghost.use_item(&d, "MASTER_BALL");
+    ghost.use_item(&d, "MASTER_BALL"); ghost.finish_capture_prefix_for_test(&d);
     assert_eq!(ghost.bag.count("MASTER_BALL"), 1);
     assert!(ghost.trainer_ball.is_none());
     assert!(
@@ -490,4 +490,295 @@ fn capacity_refusal_and_real_bag_cancel_do_not_run_useitem_entry_clear() {
     assert!(!b.single_action_active());
     assert_eq!((b.player_confusion, b.enemy_confusion), (3, 2));
     assert!(b.player_ingrain);
+}
+
+// Same unchanged original HandleAction_UseItem oracle as the trainer branch,
+// but enter through the actual wild/ghost Bag UI. Initial volatile bits are
+// declared command-boundary inputs, not naturally acquired status histories.
+#[test]
+fn ordinary_ball_useitem_entry_matches_original_actor_cleanup() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    let mut checked = 0;
+    for ghost in [false, true] {
+        for line in include_str!("../../../../assets/recreation-battle-pp/useitem-entry-clear-native/trace-O2.jsonl").lines() {
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
+            if row["suite"] != "literal-full-UseItem-ball-entry" || row["actor"] != 0 { continue; }
+            let value = |state: &serde_json::Value, key: &str, id: usize| state[key][id].as_u64().unwrap() as u32;
+            let ball = match row["returned_item"].as_u64().unwrap() {
+                1 => "MASTER_BALL", 4 => "POKE_BALL", 5 => "SAFARI_BALL", 12 => "PREMIER_BALL",
+                id => panic!("undeclared original ball {id}"),
+            };
+            let mut b = Battle::new(&d, vec![Mon::new(&d, "PORYGON", 50, &["TACKLE"])], "RATTATA", 5, 5);
+            b.phase = BattlePhase::Menu;
+            b.ghost_battle = ghost;
+            b.enemy.moves = vec![("SPLASH".into(), 40)];
+            b.bag = firered_data::Bag::default();
+            assert!(b.bag.add(ball, 2));
+            b.fury_count = value(&row["before"], "fury_count", 0);
+            b.player_destiny = value(&row["before"], "status2", 0) & 0x0200_0000 != 0;
+            b.player_grudge = value(&row["before"], "status3", 0) & 0x4000 != 0;
+            b.enemy_destiny = value(&row["before"], "status2", 1) & 0x0200_0000 != 0;
+            b.enemy_grudge = value(&row["before"], "status3", 1) & 0x4000 != 0;
+            b.player_confusion = 3;
+            b.enemy_confusion = 2;
+            b.player_ingrain = true;
+            b.player_taunted = 2;
+            b.player_stages.attack = -2;
+            let hp = (b.player.hp, b.enemy.hp);
+            let pp = (b.player.moves.clone(), b.enemy.moves.clone());
+            tap(&mut b, &d, &c, GbButton::Right);
+            tap(&mut b, &d, &c, GbButton::A);
+            assert!(matches!(b.phase, BattlePhase::BagMenu));
+            tap(&mut b, &d, &c, GbButton::Right);
+            tap(&mut b, &d, &c, GbButton::A);
+            assert!(b.bag_state.menu.is_some());
+            tick(&mut b, &d, &c, Some(GbButton::A));
+            assert_eq!(b.fury_count, value(&row["after"], "fury_count", 0), "ghost={ghost}: {row}");
+            assert_eq!(b.player_destiny, value(&row["after"], "status2", 0) & 0x0200_0000 != 0);
+            assert_eq!(b.player_grudge, value(&row["after"], "status3", 0) & 0x4000 != 0);
+            assert_eq!(b.enemy_destiny, value(&row["after"], "status2", 1) & 0x0200_0000 != 0);
+            assert_eq!(b.enemy_grudge, value(&row["after"], "status3", 1) & 0x4000 != 0);
+            assert_eq!((b.player_confusion, b.enemy_confusion), (3, 2));
+            assert!(b.player_ingrain);
+            assert_eq!(b.player_taunted, 2);
+            assert_eq!(b.player_stages.attack, -2);
+            assert_eq!((b.player.hp, b.enemy.hp), hp);
+            assert_eq!((b.player.moves.clone(), b.enemy.moves.clone()), pp);
+            assert_eq!(b.bag.count(ball), 1);
+            assert!(b.capture_prefix.is_some(), "UseItem entry precedes print257/ball opcode");
+            assert!(b.pending_ball.is_none());
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 80);
+}
+
+#[test]
+fn ordinary_ball_refusal_empty_bag_and_cancel_preserve_useitem_entry_state() {
+    let d = Pokedex::load();
+    let c = TypeChart::load();
+    for ghost in [false, true] {
+        for refusal in ["full", "empty", "cancel"] {
+            let mut b = Battle::new(&d, vec![Mon::new(&d, "PORYGON", 50, &["TACKLE"])], "RATTATA", 5, 5);
+            b.phase = BattlePhase::Menu;
+            b.ghost_battle = ghost;
+            b.fury_count = 3;
+            b.player_destiny = true;
+            b.player_grudge = true;
+            b.enemy_destiny = true;
+            b.enemy_grudge = true;
+            b.bag = firered_data::Bag::default();
+            if refusal != "empty" { assert!(b.bag.add("POKE_BALL", 2)); }
+            let rng = (b.rng.state(), b.rng.calls());
+            if refusal == "cancel" {
+                tap(&mut b, &d, &c, GbButton::Right);
+                tap(&mut b, &d, &c, GbButton::A);
+                assert!(matches!(b.phase, BattlePhase::BagMenu));
+                tap(&mut b, &d, &c, GbButton::B);
+                assert!(matches!(b.phase, BattlePhase::Menu));
+            } else {
+                b.set_capture_storage_full(refusal == "full");
+                b.use_item(&d, "POKE_BALL");
+            }
+            assert_eq!((b.fury_count, b.player_destiny, b.player_grudge), (3, true, true));
+            assert!(b.enemy_destiny && b.enemy_grudge);
+            assert_eq!((b.rng.state(), b.rng.calls()), rng);
+            assert_eq!(b.bag.count("POKE_BALL"), if refusal == "empty" { 0 } else { 2 });
+            assert!(b.pending_ball.is_none());
+            assert!(!b.single_action_active());
+        }
+    }
+}
+
+#[test]
+fn actual_wild_fury_cutter_ball_fury_cutter_restarts_streak() {
+    // After the first move the scene has native resources. Its ball movie
+    // requires Game's controller / RunTasks / VBlank callbacks as in play.
+    fn tick(g: &mut crate::game::FireRedGame, key: Option<GbButton>) {
+        let mut input = InputState::new();
+        if let Some(key) = key {input.press(key);}
+        g.update(&input);
+    }
+    fn tap(g: &mut crate::game::FireRedGame, key: GbButton) {
+        tick(g, Some(key));tick(g, None);
+    }
+    fn menu(g: &mut crate::game::FireRedGame) {
+        for frame in 0..20_000 {
+            let b = g.battle.as_ref().expect("failed throw retains the encounter");
+            if matches!(b.phase, BattlePhase::Menu) && !b.single_action_active() {return;}
+            tick(g, (frame % 2 == 0).then_some(GbButton::A));
+        }
+        panic!("game-owned battle did not return: {}", g.debug_state());
+    }
+    fn attack(g: &mut crate::game::FireRedGame) {
+        for key in [GbButton::Left, GbButton::Up, GbButton::A, GbButton::Left, GbButton::Up, GbButton::A] {tap(g, key);}
+    }
+    let d = Pokedex::load();
+    let mut player = Mon::new(&d, "SCYTHER", 50, &["FURY_CUTTER"]);
+    player.held_item = None;
+    player.ability = Some("SHELL_ARMOR".into());
+    let mut b = Battle::new(&d, vec![player], "SNORLAX", 50, 5);
+    b.enemy.hp = 4000;
+    b.enemy.max_hp = 4000;
+    b.enemy.moves = vec![("SPLASH".into(), 40)];
+    b.enemy.held_item = None;
+    b.enemy.ability = Some("SHELL_ARMOR".into());
+    b.obedience.exempt = true;
+    b.text_speed = 2;
+    b.player_stages.accuracy = 6;
+    b.bag = firered_data::Bag::default();
+    assert!(b.bag.add("POKE_BALL", 2));
+    let mut g = crate::game::FireRedGame::new("Route1").unwrap();
+    g.party = b.party.clone();g.rng = b.rng.clone();g.bag = b.bag.clone();
+    g.text_speed = 2;g.battle = Some(b);
+    menu(&mut g);
+    let pp = g.battle.as_ref().unwrap().player.moves[0].1;
+    attack(&mut g);menu(&mut g);
+    let b = g.battle.as_ref().unwrap();
+    assert_eq!(b.fury_count, 1, "first real Fury Cutter hit");
+    assert_eq!(b.player.moves[0].1, pp - 1);
+    for key in [GbButton::Right, GbButton::A, GbButton::Right, GbButton::A, GbButton::A] {tap(&mut g, key);}
+    let b = g.battle.as_ref().unwrap();
+    assert_eq!(b.fury_count, 0, "actual Bag USE ends the consecutive streak");
+    assert_eq!(b.bag.count("POKE_BALL"), 1);
+    let mut movie = false;
+    let mut broke_out = false;
+    for frame in 0..20_000 {
+        let b = g.battle.as_ref().expect("declared seed produces a failed throw");
+        movie |= b.native_sendout.as_ref().is_some_and(|n| n.owner.state.capture.as_ref().is_some_and(|c| c.active));
+        broke_out |= b.pending_ball.as_ref().is_some_and(|p| matches!(p.outcome, firered_data::CatchOutcome::BrokeOut(_)));
+        if matches!(b.phase, BattlePhase::Menu) && !b.single_action_active() {break;}
+        tick(&mut g, (frame % 2 == 0).then_some(GbButton::A));
+    }
+    assert!(movie && broke_out, "actual native throw and failed result must both run");
+    menu(&mut g);
+    assert_eq!(g.battle.as_ref().unwrap().player.moves[0].1, pp - 1, "throw spends no move PP");
+    attack(&mut g);menu(&mut g);
+    let b = g.battle.as_ref().unwrap();
+    assert_eq!(b.fury_count, 1, "next real hit starts at the first multiplier");
+    assert_eq!(b.player.moves[0].1, pp - 2);
+    assert_eq!(b.enemy.moves[0].1, 37, "one Splash per actual turn, including failed ball");
+}
+
+fn wild_master_boundary(d: &Pokedex) -> Battle {
+    let mut b = Battle::new(d, vec![Mon::new(d, "PORYGON", 50, &["TACKLE"])], "MAGIKARP", 20, 5);
+    b.enemy.moves = vec![("SPLASH".into(), 40)];
+    b.phase = BattlePhase::Menu;
+    b.text_speed = 2;
+    b.bag = firered_data::Bag::default();
+    assert!(b.bag.add("MASTER_BALL", 2));
+    b
+}
+
+fn reach_capture_printer(b: &mut Battle, d: &Pokedex, c: &TypeChart) {
+    for _ in 0..3 {
+        if b.native_text.as_ref().is_some_and(|t| t.projection()["string_id"] == 257) { return; }
+        assert!(b.pending_ball.is_none());
+        tick(b, d, c, None);
+    }
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 257);
+}
+
+#[test]
+fn ordinary_throw_type_checks_take_separate_globally_guarded_callbacks() {
+    let d = Pokedex::load(); let c = TypeChart::load();
+    let mut b = wild_master_boundary(&d);
+    b.native_sendout_enabled = true;
+    b.request_native_single_sendout();
+    // Declared UseItem command-entry boundary; real selected Bag admission is
+    // covered below. Original ThrowBall: old-man check, DUDE check, print257.
+    b.use_item(&d, "MASTER_BALL");
+    let rng = (b.rng.state(), b.rng.calls());
+    assert!(b.native_text.is_none());
+    tick(&mut b, &d, &c, None); // first jumpifbattletype
+    assert!(b.native_text.is_none());
+    for check in 0..2 {
+        b.native_sendout.as_mut().unwrap().owner.state.exec_mask = 2;
+        for _ in 0..20 { tick(&mut b, &d, &c, None); }
+        assert!(b.native_text.is_none(), "foreign bit holds opcode {check}");
+        assert!(b.pending_ball.is_none());
+        assert_eq!((b.rng.state(), b.rng.calls()), rng);
+        b.native_sendout.as_mut().unwrap().owner.state.exec_mask = 0;
+        tick(&mut b, &d, &c, None);
+        if check == 0 { assert!(b.native_text.is_none(), "second jump cannot also print"); }
+    }
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 257);
+    assert_eq!(b.native_sendout.as_ref().unwrap().owner.state.exec_mask, 1);
+    assert!(!b.native_capture_results.used_master);
+    assert!(b.ball_anim.is_none());
+    assert_eq!((b.rng.state(), b.rng.calls()), rng);
+}
+
+#[test]
+fn ordinary_used_item_printer_precedes_capture_random_metadata_and_movie() {
+    let d = Pokedex::load(); let c = TypeChart::load();
+    let mut b = wild_master_boundary(&d);
+    let old_ball = b.enemy.pokeball;
+    throw(&mut b, &d, &c);
+    reach_capture_printer(&mut b, &d, &c);
+    assert!(b.ball_anim.is_none(), "native257 printer owns the callback before handleballthrow");
+    assert!(b.pending_ball.is_none());
+    assert!(!b.native_capture_results.used_master);
+    assert_eq!(b.enemy.pokeball, old_ball);
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 257);
+    let rng = (b.rng.state(), b.rng.calls());
+    for _ in 0..1000 {
+        if b.ball_anim.is_some() { break; }
+        assert_eq!((b.rng.state(), b.rng.calls()), rng, "printer cannot draw capture RNG");
+        assert!(!b.native_capture_results.used_master);
+        tick(&mut b, &d, &c, None);
+    }
+    assert!(b.ball_anim.is_some(), "actual printer ACK reaches command");
+    assert!(b.native_capture_results.used_master);
+    assert_eq!(b.rng.calls(), rng.1 + 1, "retail Master command consumes exactly one draw");
+    assert_eq!(b.enemy.pokeball, 1);
+    assert_eq!(b.bag.count("MASTER_BALL"), 1);
+}
+
+#[test]
+fn another_battlers_exec_bit_holds_ordinary_capture_after_printer_ack() {
+    let d = Pokedex::load(); let c = TypeChart::load();
+    let mut b = wild_master_boundary(&d);
+    // Declared shared-controller boundary, not a replay of the opening host.
+    b.native_sendout_enabled = true;
+    b.request_native_single_sendout();
+    throw(&mut b, &d, &c);
+    reach_capture_printer(&mut b, &d, &c);
+    b.native_sendout.as_mut().unwrap().owner.state.exec_mask |= 2;
+    let rng = (b.rng.state(), b.rng.calls());
+    for _ in 0..500 { tick(&mut b, &d, &c, None); }
+    assert!(b.native_text.as_ref().unwrap().complete());
+    assert!(b.ball_anim.is_none(), "foreign exec bit blocks the original command");
+    assert!(!b.native_capture_results.used_master);
+    assert_eq!((b.rng.state(), b.rng.calls()), rng);
+    assert_eq!(b.native_sendout.as_ref().unwrap().owner.state.exec_mask, 2);
+    b.native_sendout.as_mut().unwrap().owner.state.exec_mask = 0;
+    tick(&mut b, &d, &c, None);
+    assert!(b.ball_anim.is_some());
+    assert!(b.native_capture_results.used_master);
+    assert_eq!(b.rng.calls(), rng.1 + 1);
+}
+
+#[test]
+fn capture_admission_keeps_another_controllers_printer_until_global_ack() {
+    let d = Pokedex::load(); let c = TypeChart::load();
+    let mut b = wild_master_boundary(&d);
+    b.native_sendout_enabled = true;
+    b.request_native_single_sendout();
+    b.put_native_message(99, "Previous controller's message".into(), &[]);
+    b.native_sendout.as_mut().unwrap().owner.state.exec_mask = 2;
+    b.use_item(&d, "MASTER_BALL");
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 99);
+    let rng = (b.rng.state(), b.rng.calls());
+    for _ in 0..500 { tick(&mut b, &d, &c, None); }
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 99);
+    assert!(b.native_text.as_ref().unwrap().complete());
+    assert_eq!((b.rng.state(), b.rng.calls()), rng);
+    assert!(b.pending_ball.is_none());
+    b.native_sendout.as_mut().unwrap().owner.state.exec_mask = 0;
+    reach_capture_printer(&mut b, &d, &c);
+    assert_eq!(b.native_text.as_ref().unwrap().projection()["string_id"], 257);
+    assert!(b.pending_ball.is_none());
+    assert_eq!((b.rng.state(), b.rng.calls()), rng);
 }

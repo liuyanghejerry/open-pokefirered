@@ -1,0 +1,90 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source": "src/trainer_fan_club.c",
+  "cases": 114688,
+  "record_bytes": 22,
+  "layout": "LE: input u16 counter, hours, timer; u32 seed; output u16 counter, timer; u32 seed, RNG draws",
+  "functions": {
+    "static u16 GetNumFansOfPlayerInTrainerFanClub(struct TrainerFanClub *fanClub)": "f27835c9f46e7cad41649092448f217e95aac57d3320cf7e6ad82a941b9e8309",
+    "static u8 PlayerLoseRandomTrainerFan(struct TrainerFanClub *fanClub)": "e420c04d764d90bb2e5783f977f011ae7a5e8efe162107d1ba528311be33a2d9",
+    "static void TryLoseFansFromPlayTime(struct TrainerFanClub *fanClub)": "e2ccdf3e2575728932c6f441d6f31574cb598e0e1f108ae13fb8ec43cb1d1b96",
+    "void Script_TryLoseFansFromPlayTime(void)": "63487d20c663092c559a26c4b558f545d040bef4e6f33acd1bd0b505ab019ecb"
+  },
+  "random_function_sha256": "868090dd32cd8d0f456eee9ad5fd86edb49cdf8419f6c9f21a94e85360e59bd5",
+  "cases_sha256": "86748ebc23f244710ea33914467ad5bd4aa955516fe3f4ca9aa1938e206f8edf",
+  "times": [
+    [
+      0,
+      0
+    ],
+    [
+      11,
+      0
+    ],
+    [
+      12,
+      0
+    ],
+    [
+      13,
+      0
+    ],
+    [
+      24,
+      0
+    ],
+    [
+      25,
+      0
+    ],
+    [
+      48,
+      0
+    ],
+    [
+      998,
+      0
+    ],
+    [
+      999,
+      0
+    ],
+    [
+      1000,
+      0
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      12,
+      13
+    ],
+    [
+      998,
+      999
+    ],
+    [
+      0,
+      65535
+    ]
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    305419896,
+    2147483648,
+    4294967294,
+    4294967295
+  ],
+  "adapters": [
+    "Var pointer exposes original two-byte bitfield",
+    "VarGet/Set expose declared lose-fan timer",
+    "SaveBlock exposes declared playTimeHours",
+    "Random symbol alias wraps unchanged original Random to count calls"
+  ],
+  "scope": "Complete original C special, decay, count, random-loss and Random functions executed on host; not ARM, map loader, renderer or full game."
+}

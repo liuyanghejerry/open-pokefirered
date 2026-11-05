@@ -1,7 +1,7 @@
 //! The Game Corner slot machine (`src/slot_machine.c`): the reel strips, the
 //! payout table, the match check and the "biased stop" the ROM uses to steer a
 //! spin, all as pure functions (the `summary::flip_phase` /
-//! `berry_pouch::wobble_angle` style), plus the machine's own state machine.
+//! table-driven animation style), plus the machine's own state machine.
 //!
 //! Entry: the map's signs `CeladonCity_GameCorner_EventScript_SlotMachineN`
 //! (data/maps/CeladonCity_GameCorner/scripts.inc:233-387) ask

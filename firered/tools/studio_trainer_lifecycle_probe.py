@@ -24,7 +24,6 @@ PROBE = r'''
 '''
 
 def install(root):
-    path=root/'crates/firered-app/src/game.rs';raw=path.read_text();marker='mod tests {\n    use super::*;'
-    if raw.count(marker)!=1:raise RuntimeError('Cannot locate actual game test module')
-    path.write_text(raw.replace(marker,marker+'\n'+PROBE))
+    path=root/'crates/firered-app/src/game/tests.rs'
+    path.write_text(path.read_text()+'\n'+PROBE)
     return ['game::tests::studio_proposal_trainer_lifecycle']

@@ -1,0 +1,9 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Unmodified Random, TryProduceOrHatchEgg, TriggerPendingDaycareEgg, RemoveEggFromDayCare, SetInitialEggData, CreateMon/CreateBoxMon and InheritIVs. Production covers score 0/20/50/70, missing parents, step wrap, pending marker, and bad/ready party eggs. Receipt covers saved low PID, the actual two-word random IV packing, all inheritance draws and cached pre-inheritance IVs. Box access is plain fields; encryption, strings, numeric stat calculation and initial moves are stubs. Compatibility score is supplied; species/parent/move selection, field scripts and hatch animation are outside this C oracle and have separate Rust/Game tests.",
+  "files": {
+    "oracle.c": "99999983e32cb00d3a48b465430997f7aa34e0e5ba74a6613aa17a7c1fc4a6d2",
+    "original.inc": "2f6cde863ef171aa29e73f3cdfafec24827e3775a4c0da7d8730ed4fdf214c55",
+    "cases.csv": "4444cbdc6175e094ad15537256dcddfc72ebf75ff6d94c5210fa41b0c07b720a"
+  }
+}

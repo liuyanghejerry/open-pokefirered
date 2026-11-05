@@ -49,7 +49,7 @@ def main():
                 op('world.location.patch',dict(region='johto',location='STUDIO_WORLD_GARDEN',changes={'name':'REFINED GARDEN'})),
                 op('world.paint',dict(region='johto',cells=[[0,0,'snow'],[19,14,'sand']]))]}
             preview=content.preview(plan);content.save_batch(preview['drafts'])
-        source=root/'crates/firered-app/src/game.rs';raw=source.read_text();marker='mod tests {\n    use super::*;';assert raw.count(marker)==1;source.write_text(raw.replace(marker,marker+'\n'+TEST))
+        source=root/'crates/firered-app/src/game/tests.rs';source.write_text(source.read_text()+'\n'+TEST)
         env=dict(os.environ,CARGO_TARGET_DIR=str(original/'target/studio-authoring-runtime'))
         result=subprocess.run(['cargo','test','-p','firered-app','--lib','--no-default-features','--features','audio','studio_world_incremental_tools_reach_town_map_and_reload','--','--nocapture'],cwd=root,env=env,capture_output=True,text=True)
         print(result.stdout);print(result.stderr[-12000:])

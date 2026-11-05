@@ -1,0 +1,259 @@
+{
+  "date": "2026-10-24",
+  "scope": "Normal 1\u20136-member Center/Hall-of-Fame effect task and sprite callbacks, palette, real nurse refusal/acceptance and persistence",
+  "overall_recreation_complete": false,
+  "committed": false,
+  "deployed": false,
+  "game_entry_lines": 475,
+  "reference": {
+    "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "cases": 36,
+    "frames": 10044,
+    "O0_O2_identical": true,
+    "independent_regeneration_identical": true,
+    "asan_ubsan_identical": true,
+    "host_sha256": "36d749ab7b4f015c2f0017b8876d90128042da9b2c0170f9871096059038686c",
+    "fixture_sha256": "0e3c86a470f8aa141765882b7e039bb12642d1ef7f64fedbadd669d272f5abbe",
+    "scope": "Original tasks, glow/monitor/ball callbacks, normal image-animation interpreter and RGB555 palette writes. Controlled successful host allocations, one task, 64 sprite slots, image-index requests without VRAM/DMA, and supplied fanfare-inactive observations. Six party sizes, Center/Hall-of-Fame, immediate/160/300-frame audio gates; HoF mode2 has an unrelated active fanfare. Padded animation tables make original loop table[-1] access defined without changing real commands. No full scene OAM/priority, allocation failure, palette-fade/weather or original audio equivalence claim."
+  },
+  "tests": {
+    "initial_healing_filter": {
+      "passed": 42,
+      "failed": 0
+    },
+    "final_selected": {
+      "total": 65,
+      "passed": 57,
+      "failed": 8,
+      "failures": [
+        "game::johto_mvp_tests::johto_center_shop_berry_and_ledge_use_real_interactions",
+        "game::studio_scene_preview::tests::trainer_held_draft_reaches_real_battle_and_consumes_after_healing",
+        "game::tests::a_trainer_loss_whiteout_hands_the_field_back",
+        "game::tests::a_whiteout_at_home_uses_the_house_tile_and_wording",
+        "game::tests::bag_target_chooser_heals_backup",
+        "game::tests::one_island_centers_exit_rows_are_the_scenes_own",
+        "game::tests::the_centers_send_off_hands_the_player_to_cinnabar",
+        "game::tests::the_wake_up_scene_runs_the_nurses_heal_chain"
+      ]
+    },
+    "pre_split_comparison": {
+      "ran": 8,
+      "passed": 1,
+      "failed": 7,
+      "failures": [
+        "game::johto_mvp_tests::johto_center_shop_berry_and_ledge_use_real_interactions",
+        "game::studio_scene_preview::tests::trainer_held_draft_reaches_real_battle_and_consumes_after_healing",
+        "game::tests::a_trainer_loss_whiteout_hands_the_field_back",
+        "game::tests::a_whiteout_at_home_uses_the_house_tile_and_wording",
+        "game::tests::one_island_centers_exit_rows_are_the_scenes_own",
+        "game::tests::the_centers_send_off_hands_the_player_to_cinnabar",
+        "game::tests::the_wake_up_scene_runs_the_nurses_heal_chain"
+      ]
+    },
+    "larger_stack_bytes": 33554432,
+    "full_suite_run": false
+  },
+  "native": {
+    "ok": true,
+    "source_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "binary_sha256": "330682d3318ecf6e4fa9068dc7351ee02ec803e1b11658a2b33df866c098a501",
+    "frames": 243,
+    "greeting": "Welcome to our POK\u00e9MON CENTER! Would you like me to heal your POK\u00e9MON back to perfect health?",
+    "stats_before": {
+      "GAME_STAT_SAVED_GAME": 8,
+      "GAME_STAT_STEPS": 5595,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 25,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "stats_after": {
+      "GAME_STAT_SAVED_GAME": 9,
+      "GAME_STAT_STEPS": 5625,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 26,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "stats_cold": {
+      "GAME_STAT_SAVED_GAME": 10,
+      "GAME_STAT_STEPS": 5625,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 26,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "save_sha256": "5f97250e7f47e003f8cddf754f6791fccefc68a63303ed18d798303d7eaef685"
+  },
+  "web": {
+    "ok": true,
+    "source_sha256": "009d0a6ec0a096425b0cba62f1402b8b5baa73d56af65fcda8da6aaa58a867b7",
+    "wasm_sha256": "69059ae8a7fa93f4493e49d8af270b50ea44056c7f5bcd0d88a5aa6de4860a5b",
+    "served": [
+      "69059ae8a7fa93f4493e49d8af270b50ea44056c7f5bcd0d88a5aa6de4860a5b",
+      "69059ae8a7fa93f4493e49d8af270b50ea44056c7f5bcd0d88a5aa6de4860a5b"
+    ],
+    "sampled_frames": 243,
+    "stats_before": {
+      "GAME_STAT_SAVED_GAME": 8,
+      "GAME_STAT_STEPS": 5595,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 25,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "stats_after": {
+      "GAME_STAT_SAVED_GAME": 9,
+      "GAME_STAT_STEPS": 5625,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 26,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "stats_cold": {
+      "GAME_STAT_SAVED_GAME": 10,
+      "GAME_STAT_STEPS": 5625,
+      "GAME_STAT_TOTAL_BATTLES": 212,
+      "GAME_STAT_WILD_BATTLES": 181,
+      "GAME_STAT_TRAINER_BATTLES": 31,
+      "GAME_STAT_POKEMON_CAPTURES": 2,
+      "GAME_STAT_EVOLVED_POKEMON": 1,
+      "GAME_STAT_USED_POKECENTER": 26,
+      "GAME_STAT_SHOPPED": 1,
+      "GAME_STAT_JUMPED_DOWN_LEDGES": 1
+    },
+    "errors": []
+  },
+  "cross_platform": {
+    "equal_keys": [
+      "party",
+      "pc_boxes",
+      "pc_items",
+      "pc_mons",
+      "pc_current_box",
+      "bag",
+      "money",
+      "last_heal_id",
+      "last_heal_warp",
+      "flags",
+      "vars",
+      "game_stats"
+    ],
+    "all_healing_observations_equal": true,
+    "unequal_save_keys": [
+      "field_objects",
+      "object_animation_pause_backups",
+      "object_coordinates",
+      "play_frames",
+      "quest_log_object_components"
+    ]
+  },
+  "protected_files": {
+    "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+    "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "source_sha256": {
+    "firered/crates/firered-app/src/game.rs": "9329b717a84aa0a1b25ac7333c5d4f5ade2547a1d77d58558515d7130d1a2d53",
+    "firered/crates/firered-app/src/game/healing_scene.rs": "fd69a34bc4368c176902b9e4c28ae694ff5c23ee3c60d198106337787b735685",
+    "firered/crates/firered-app/src/game/frame_update.rs": "bb1eac8c2c7d892e45de54a548124f1255f83d52483f4b8906e497611999891e",
+    "firered/crates/firered-app/src/game/frame_render.rs": "4f0db4945ee9dff3ed5d476a715ecda2e6c9bf94e711cdc627d08185181a2dff",
+    "firered/crates/firered-app/src/game/field_effects.rs": "2550cdc41a15505ac519d3e344f128b05d1606754575831aea15fb4ea7cf9254",
+    "firered/crates/firered-app/src/game/debug_state.rs": "ef6b3c19c964803be289c790f1b8fb3368bd0b4ef77382e1fee76701d2585e52",
+    "firered/crates/firered-app/src/game/tests.rs": "efc2769986c19d7b6fd598e1d34d15aef58419104053caa2d9ba6ee10427337f",
+    "firered/crates/firered-app/src/game/tests/healing_original.rs": "cd3903e50b4735310223ba79cf9e13956601b589b1b42f17f49bbeb68f0b2fc1",
+    "firered/crates/firered-app/src/game/tests/12_continue_restores_all_24_tower_layouts_beyond_the_saved_viewport.rs": "da64ede9dc77181f6cde17c518b16fef943b2ceda1fcdc300fee32a7e960753b",
+    "firered/crates/firered-app/src/game/tests/15_four_island_counter_level_menu_picks_and_charges.rs": "ac3b9169350ab9f4b75a0c94da951e6a9fb68e99a4551581354b03b150298811",
+    "firered/tools/compare/reproduce_healing_scene_original.py": "e5d74e443342d092d9a10e440f7bc9ec4489b6586d3fc91d6c76caecc79e26dd",
+    "firered/docs/regression-pokecenter-native/README.md": "f08b3bffe2dbd353a2d88cc4a1046def05e165e866d7104f83b528b9f725b749",
+    "firered/docs/GAME_MODULES.md": "2e242841cb5fbca0512c369ccf21b5b9573be2407a85a17dca4f5094e2bb9b14",
+    "firered/docs/LEDGER.md": "c30f830645a76a536f7370381a143a78b43dc3259ce4377b6fe744ca0f744a68"
+  },
+  "evidence_root": "/home/jerry/develop/firered-recreation-validation-20261019/pokecenter-native-20261024",
+  "evidence_sha256": {
+    "before-healing-test.log": "a39a8b31799dbb656c0e420ddca690093d5cee128d3ffd74ac8f1a62be6d422e",
+    "healing-tests.log": "1251115df0877d39049f0d6af6a95b83a3b44904ea63049ed3e0cd104106820d",
+    "center-tests.log": "74b1874f051a9145e6509877b0210cc904627ee1987ba8852a69eb0846b00723",
+    "compile-tests.log": "e6fd90c9566e7ac59925254b8a1abe4265cda62a93420f5f206ee223d10de94d",
+    "regression-tests.log": "c278f0bdb68d909c627e1689a9837b0a982b4c481c8186cdd676ecad54fd0889",
+    "baseline-failures.log": "7747c79161f5dc68837b771ab58b6c00c161ac6950848f648c8926891f114bd6",
+    "build-native.log": "b25dfc164ec1fab48ccc2738fef242bc96aaa0af99c0f779984ba3032c29af5e",
+    "build-web.log": "a4806f6bb20d66ca72254219c763cd489db649c18af0761ec0f6832a93de3690",
+    "sanitizer-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sanitizer.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "selected-tests.json": "ca9c232dbec04296e9e4d73f12f6a023b67db88b28032325fa0e910907da11f8",
+    "command-audit.json": "1a2bdcdc41f7324352d65d65869bd7f7a5bd09d3d3375d6ef1c296a466ed80f4",
+    "live/probe.py": "f705d4bb49e82b9509bf995c304488ea4d54d10fbdbf898e6097fb7b3e814328",
+    "live/commands.jsonl": "dd870ff65db98fb5f48838f3a420ed61ea3d05d5abb95e85d18784a857cc8e53",
+    "live/cold-commands.jsonl": "12e2659ec3002549bdbeb0af46499bb42ecfa90384b4d253032a592883fa3d4d",
+    "live/result.json": "42f770507ebf6fa81ddfb730ddd0e3a5b77402eca94617cfa68a6441cb8000c1",
+    "live/healing-frames.json": "809db130f66af021ebbce409a8d142d7262da8e3739dc40026c5a8db719b068b",
+    "web/probe.cjs": "9b747f1b55fa67362296be860920449da7c6edcb59aaca39202504e06f1f3474",
+    "web/actions.json": "96bed01b8b9fd51799136ec7be1854dd2eff9d747326336d5b4b3cb0f5ca6190",
+    "web/result.json": "7654131c4f0d287dcde0e4ac0bb9d22e18aa2a12c4fb9a86b0d4540f802f383c",
+    "web/healing-frames.json": "809db130f66af021ebbce409a8d142d7262da8e3739dc40026c5a8db719b068b"
+  },
+  "screenshots_sha256": {
+    "live/before-second-ball.png": "4388e384c56467c594189233b9e883ae55774e3fcdf0a7744fab04232372d08c",
+    "live/before.png": "b24f468d2c51bc9a3ec4b4979c77bd1cc6e735ddccc06bca0a1208816d1fdb79",
+    "live/cold-loaded.png": "76bed7c21db09937b91a1b23a4fcee6c2b77ee7e2a17a726f45aefbc2446be36",
+    "live/counter-before.png": "a96b4127130e82ab5a1f8b9e19fd1e5104adec5a695bb73865dce2000773fd5f",
+    "live/first-ball.png": "4388e384c56467c594189233b9e883ae55774e3fcdf0a7744fab04232372d08c",
+    "live/flash-shared-monitor.png": "1060f91de44cd6f01c738eb18f62314c7c06620c6226faf50d6b76cd6c273591",
+    "live/healed.png": "3e912626cecc3b00ad35ad9fd46210c37a11d3890d71bfc18989e582a119b497",
+    "live/mart-exit.png": "29c81a12b3add2820d3aff89b4ae4ad234f8b6a1048bb98bf6cd21e66b64d912",
+    "live/monitor-end.png": "8b65c90ee4b6abf6d5a566c6a4b171ce6bca84c16a0d9644907e861336136185",
+    "live/monitor-final.png": "8b65c90ee4b6abf6d5a566c6a4b171ce6bca84c16a0d9644907e861336136185",
+    "live/monitor-freed.png": "ba4509c56fa5cd73c933956d34479e31b54dfb00891147c4fe553c9bb67b82ff",
+    "live/nurse-choice-no.png": "a0701dec509055491422030083d91697f4299fb37292f90b0d444fb6750ce59b",
+    "live/nurse-choice-yes.png": "a0701dec509055491422030083d91697f4299fb37292f90b0d444fb6750ce59b",
+    "live/refused.png": "3e912626cecc3b00ad35ad9fd46210c37a11d3890d71bfc18989e582a119b497",
+    "live/saved-first-field.png": "a96b4127130e82ab5a1f8b9e19fd1e5104adec5a695bb73865dce2000773fd5f",
+    "live/saved-second-field.png": "a96b4127130e82ab5a1f8b9e19fd1e5104adec5a695bb73865dce2000773fd5f",
+    "live/second-ball.png": "dccab677a69a1591fc07c0591f5cc0e2060c774f2370d7da607c89ba16a83de0",
+    "live/sound-ended-task-waits.png": "590e1581102456e003566d3a276662b1907dbfb6483a90beafe3b49b25ad9d94",
+    "live/third-ball.png": "ba4509c56fa5cd73c933956d34479e31b54dfb00891147c4fe553c9bb67b82ff",
+    "live/yellow-flash.png": "6ed3d72e369086ede7aaed14efdf7f7d39cd4773db607773d6bf4631e226233e",
+    "web/cold-continue-menu.png": "db5195df35d4a5aca415117b6e1258e0e4fc5f8b49eeff7f63cc5b03b8b81f36",
+    "web/cold-field.png": "c0b7f4e7606fbc0fc8332e33c941e1682a28c8de82268fba12b553305064d860",
+    "web/counter-before.png": "7119f4b194ade28f4b49bed3285af9d0e8b76bea81b1bb046b6a5278e1f8f524",
+    "web/first-ball.png": "61a30b8d5eddf07fe3399a868f29881e053a230b59a259ea25b8f18230dcdcb7",
+    "web/healed.png": "8d1a46509c50454a7854bdea69ca35e1c8ae4eeb9a843f0e49b310ec8108b184",
+    "web/initial-continue-menu.png": "2050e5f782d1333b17c969e00e2b5298f13afbcfc3e4e126c31d47960a0045f4",
+    "web/initial-field.png": "3228be83a71d481f19c8b538c92e475453b3270a3971968a8c48b85e6c7e2140",
+    "web/mart-exit.png": "68ca719b44427290f6abf9498755ae8e7ec3e702bd44fbae09c738bfdde7f708",
+    "web/monitor-end.png": "6564402191c34320cb9af01357ce812a663cf95c1f4829d8e9010c749de6a058",
+    "web/nurse-choice-no.png": "97dec9a3b6b28e2214bc775bb1762fbe31e81ab6253c74ed1fd6c71ea8a27e63",
+    "web/nurse-choice-yes.png": "2b450a8a16036805dbdd3859fae693e3e54e56f62a1b895e2266974baf192d40",
+    "web/refused.png": "7119f4b194ade28f4b49bed3285af9d0e8b76bea81b1bb046b6a5278e1f8f524",
+    "web/saved-first-field.png": "c80ca80887b549cbb2e3937702200d151135bea695c9b126a84cc12fb8a0344c",
+    "web/saved-second-field.png": "82b684f4bd8cf158c97e509c15cf1d2c8c85022583a4a521472f5da2e6dedac9",
+    "web/yellow-flash.png": "aa5d444eb1bdb4e448d38434842994c30762f64d73130ede8ea5b642977efbb7"
+  },
+  "screen_review": "Linux nurse choice, phase-0 yellow flash and restored field; Web nurse choice, phase-0 flash, ANIMCMD_END, restored field and cold load. First browser frame83 capture preceded canvas publication; final flash captured frame85, entry5 RGB(255,255,24).",
+  "limits": [
+    "One successful effect owner; original task-pool priority and resource-allocation failure not verified",
+    "No original VRAM/DMA/full-scene OAM priority, fade/weather palette or complete audio equivalence",
+    "Eight selected regression failures remain; seven reproduce in pre-split test executable",
+    "Default test stack limit remains; no full-suite pass claim"
+  ]
+}

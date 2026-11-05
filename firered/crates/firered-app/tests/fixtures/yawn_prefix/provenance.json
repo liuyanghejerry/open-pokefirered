@@ -1,0 +1,12 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Replay Yawn's original check commands in the original script order.\n\nInputs start after attackcanceler/attackstring/ppreduce. Only the no-calculation\nbranch of accuracycheck is included: no tutorial or ordinary accuracy branch.\nHost pointers, ability bookkeeping and absorption services are adapters;\ncontrollers, MoveEnd, animation and the complete ROM scheduler are not run.\n",
+  "files": {
+    "oracle.c": "f1537047676a0407ef0c0ff8850494c5a1326bb71ddb8c5c224848c1b1179afa",
+    "commands.inc": "1fda36142f205fa31038609ee6709a31a00961bd94d3e886a992ae3e9ea5a899",
+    "constants.h": "c3fd236aa2a4e7c4483949621f555205f65f004ca1fb3853cc1c1738e90bed89",
+    "script.s": "21cc7187a4bd3ffe4949e10c0cbd99d7e863ed3bfb7d983e01c31668218e01ca",
+    "sequence.inc": "c81a81633a7db68a4d73424b9aedb4bb03799d89b95b192ea265311ef291cf3f",
+    "trace.csv": "6791f6b15f5b22d7f1bc162f4256d37cc20f0e8c64029454461733e35332a612"
+  }
+}

@@ -15,29 +15,107 @@ struct HistoryPass {
     result: u8,
     move_type: Option<u8>,
     fainted: u8,
+    choice_done: bool,
+    items_done: bool,
 }
 
 /// Current/Chosen and the physical PP position survive a script call. No
 /// history register is inferred from damage, captions or the scheduled actor.
 pub(super) struct MoveEnd {
     owner: (Side, usize),
-    printed: bool,
-    obeyed: bool,
-    swap: bool,
-    fainted: u8,
     terminal: action_finished::Terminal,
     pass: Option<HistoryPass>,
 }
 
 impl DoubleBattle {
-    pub(super) fn begin_native_move(&mut self, _dex: &Pokedex, action: &Action) {
-        self.current_move = Some(action.move_name.clone());
+    /// ActionSwitch is a battle script, not HandleAction_UseMove. It keeps
+    /// Chosen/Current/OBEYS and records only the commands actually reached.
+    /// In particular, constructing this context does not create a hit pass.
+    pub(super) fn begin_native_switch(&mut self, action: &Action) {
+        assert!(self.native_move_end.is_none());
+        self.script_registers.obeyed = self.current_move_obeyed;
         self.native_move_end = Some(MoveEnd {
             owner: (action.side, action.slot),
-            printed: false,
-            obeyed: false,
-            swap: false,
-            fainted: 0,
+            terminal: action_finished::Terminal::End2,
+            pass: None,
+        });
+    }
+
+    pub(super) fn clear_native_attack_string(&mut self) {
+        self.script_registers.printed = false;
+    }
+
+    pub(super) fn clear_native_faint_marker(&mut self, id: usize) {
+        self.script_registers.fainted &= !(1 << id);
+        if let Some(end) = &mut self.native_move_end {
+            if let Some(pass) = &mut end.pass { pass.fainted &= !(1 << id); }
+        }
+    }
+
+    /// SpikesOnAttackerFainted reaches moveendall after getexp. Switch-in
+    /// data already wrote Current=NONE and cleared result flags. The script
+    /// still owns its original printed/obeyed/fainted registers and roles.
+    pub(super) fn prepare_switch_spikes_moveend(&mut self) {
+        self.prepare_replacement_moveend();
+    }
+
+    /// Every switchindataupdate sets Current=NONE and clears result flags.
+    /// Keep all other real registers, even when a previous end/end2 returned.
+    pub(super) fn prepare_replacement_moveend(&mut self) {
+        assert!(self.current_move.is_none());
+        let actor = battler_at(self.native_action_attacker());
+        let target = battler_at(usize::from(self.native_global_target));
+        let end = self.native_move_end.as_mut().expect("replacement script");
+        end.pass = Some(HistoryPass {
+            actor, target, result: self.script_registers.result,
+            move_type: Some(self.script_registers.dynamic_type.unwrap_or(0)), fainted: self.script_registers.fainted,
+            choice_done: false, items_done: false,
+        });
+    }
+
+    pub(super) fn switch_mirror_moveend(&mut self) {
+        let (obeyed, fainted) = (self.script_registers.obeyed, self.script_registers.fainted);
+        let chosen = self.current_chosen_move.clone();
+        self.record_mirror_move(battler_at(self.native_action_attacker()),
+            battler_at(usize::from(self.native_global_target)), chosen.as_deref(), obeyed, 0, fainted);
+    }
+
+    pub(super) fn end_native_switch(&mut self) {
+        let end = self.native_move_end.take().expect("ActionSwitch script");
+        assert!(end.pass.is_none(), "moveend must return before end2");
+        self.native_action_script_end(action_finished::Terminal::End2);
+    }
+
+    pub(super) fn begin_native_replacement_script(&mut self) {
+        assert!(self.native_move_end.is_none());
+        self.native_move_end = Some(MoveEnd {
+            owner: battler_at(self.native_action_attacker()),
+            terminal: action_finished::Terminal::End2, pass: None,
+        });
+    }
+
+    /// A HandleFaintedMon script returns to its existing TryFinish/residual
+    /// caller. It does not re-enter or finish the selected action's ticket.
+    pub(super) fn end_native_replacement_child(&mut self) {
+        let end = self.native_move_end.take().expect("replacement child");
+        assert!(end.pass.is_none());
+    }
+
+    pub(super) fn replacement_abandons_move_for_end2(&mut self) {
+        if let Some(end) = &mut self.native_move_end {
+            end.terminal = action_finished::Terminal::End2;
+        }
+    }
+
+    pub(super) fn begin_native_move(&mut self, _dex: &Pokedex, action: &Action) {
+        self.current_move = Some(action.move_name.clone());
+        self.script_registers.printed = false;
+        self.script_registers.obeyed = false;
+        self.script_registers.swap = false;
+        self.script_registers.result = 0;
+        self.script_registers.dynamic_type = None;
+        self.native_move_end = Some(MoveEnd {
+            owner: (action.side, action.slot),
             terminal: action_finished::Terminal::End,
             pass: None,
         });
@@ -45,6 +123,7 @@ impl DoubleBattle {
 
     pub(super) fn observe_native_action(&mut self, action: &Action) {
         self.native_action_actor(action);
+        self.script_registers.result = 0;
         self.current_move = Some(action.move_name.clone());
         let mv = self.catalog.move_(&action.move_name);
         let target = if mv.is_some_and(|mv| mv.target_user) {
@@ -53,6 +132,7 @@ impl DoubleBattle {
             self.obedience_random_target
                 .unwrap_or_else(|| action.target_battler())
         };
+        self.native_global_target = battler_index(target.0, target.1) as u8;
         if let Some(end) = &mut self.native_move_end {
             end.owner = (action.side, action.slot);
             end.pass = Some(HistoryPass {
@@ -60,17 +140,16 @@ impl DoubleBattle {
                 target,
                 result: 0,
                 move_type: mv.map(|mv| mv.type_id),
-                fainted: end.fainted,
+                fainted: self.script_registers.fainted,
+                choice_done: false,
+                items_done: false,
             });
         }
     }
 
     pub(super) fn native_attack_string(&mut self) -> bool {
-        let Some(end) = &mut self.native_move_end else {
-            return false;
-        };
-        end.printed = true;
-        true
+        self.script_registers.printed = true;
+        self.native_move_end.is_some()
     }
 
     pub(super) fn record_last_move(&mut self, action: &Action, name: Option<String>) {
@@ -80,12 +159,12 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_canceller_obeyed(&mut self) {
-        if let Some(end) = &mut self.native_move_end {
-            end.obeyed = self.current_move_obeyed;
-        }
+        self.script_registers.obeyed = self.current_move_obeyed;
     }
 
     pub(super) fn native_move_failed(&mut self, failed: bool) {
+        if failed { self.script_registers.result |= 0x20; }
+        else { self.script_registers.result &= !0x20; }
         if let Some(pass) = self
             .native_move_end
             .as_mut()
@@ -100,6 +179,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_move_result(&mut self, flags: u8) {
+        self.script_registers.result = flags;
         if let Some(pass) = self
             .native_move_end
             .as_mut()
@@ -110,6 +190,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_move_flag(&mut self, flag: u8) {
+        self.script_registers.result |= flag;
         if let Some(pass) = self
             .native_move_end
             .as_mut()
@@ -120,6 +201,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_move_target(&mut self, target: (Side, usize)) {
+        self.native_global_target = battler_index(target.0, target.1) as u8;
         if let Some(pass) = self
             .native_move_end
             .as_mut()
@@ -160,14 +242,17 @@ impl DoubleBattle {
         target: (Side, usize),
         move_type: u8,
     ) {
+        self.native_global_target = battler_index(target.0, target.1) as u8;
         if let Some(end) = &mut self.native_move_end {
-            let fainted = end.fainted;
+            let fainted = self.script_registers.fainted;
             let pass = end.pass.get_or_insert_with(|| HistoryPass {
                 actor: (action.side, action.slot),
                 target,
                 result: 0,
                 move_type: Some(move_type),
                 fainted,
+                choice_done: false,
+                items_done: false,
             });
             pass.actor = (action.side, action.slot);
             pass.target = target;
@@ -176,9 +261,9 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_move_fainted(&mut self, side: Side, slot: usize) {
+        let bit = 1 << battler_index(side, slot);
+        self.script_registers.fainted |= bit;
         if let Some(end) = &mut self.native_move_end {
-            let bit = 1 << battler_index(side, slot);
-            end.fainted |= bit;
             if let Some(pass) = &mut end.pass {
                 pass.fainted |= bit;
             }
@@ -186,9 +271,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn native_snatch_swap(&mut self) {
-        if let Some(end) = &mut self.native_move_end {
-            end.swap = !end.swap;
-        }
+        self.script_registers.swap = !self.script_registers.swap;
     }
 
     /// The original common ButItFailed script sets FAILED. Commands such
@@ -205,10 +288,30 @@ impl DoubleBattle {
         self.messages.push("But it failed!".into());
     }
 
-    /// Consume Choice then UPDATE_LAST_MOVES in their original order. The
+    pub(super) fn prepare_native_choice(&mut self) {
+        let Some(end)=self.native_move_end.as_ref() else {return;};
+        let Some(pass)=end.pass.as_ref().filter(|p|!p.choice_done) else {return;};
+        let (actor,obeyed,failed)=(pass.actor,self.script_registers.obeyed,pass.result & 0x20 != 0);
+        if let Some(chosen)=self.current_chosen_move.clone() {
+            self.record_choice_moveend(actor.0,actor.1,&chosen,obeyed,failed);
+        }
+        self.native_move_end.as_mut().unwrap().pass.as_mut().unwrap().choice_done=true;
+    }
+
+    pub(super) fn native_items_pending(&self) -> bool {
+        self.native_move_end.as_ref().and_then(|e|e.pass.as_ref()).is_some_and(|p|!p.items_done)
+    }
+
+    pub(super) fn mark_native_items_complete(&mut self) {
+        if let Some(pass)=self.native_move_end.as_mut().and_then(|e|e.pass.as_mut()) {pass.items_done=true;}
+    }
+
+    /// Consume Choice, item scripts, then UPDATE_LAST_MOVES. The
     /// latter's SWAP changes history/ActionFinished roles, never Choice's
     /// preceding holder. Both are one script pass, not one selected action.
     pub(super) fn commit_native_move_pass(&mut self) {
+        self.prepare_native_choice();
+        if self.native_items_pending() {self.moveend_held_restore_immediate();}
         let Some(mut end) = self.native_move_end.take() else {
             return;
         };
@@ -218,18 +321,10 @@ impl DoubleBattle {
         };
         let chosen = self.current_chosen_move.clone();
         let current = self.current_move.clone();
-        if let Some(chosen) = chosen.as_deref() {
-            self.record_choice_moveend(
-                pass.actor.0,
-                pass.actor.1,
-                chosen,
-                end.obeyed,
-                pass.result & 0x20 != 0,
-            );
-        }
-        if end.swap {
+        self.native_moveend_visible(battler_index(pass.actor.0, pass.actor.1), pass.result);
+        if self.script_registers.swap {
             std::mem::swap(&mut pass.actor, &mut pass.target);
-            end.swap = false;
+            self.script_registers.swap = false;
         }
         end.owner = pass.actor;
         let final_action = Action {
@@ -243,7 +338,7 @@ impl DoubleBattle {
             item: None,
         };
         self.native_action_actor(&final_action);
-        if end.printed {
+        if self.script_registers.printed {
             self.battler_mut(pass.actor.0, pass.actor.1)
                 .last_printed_move = chosen.clone();
         }
@@ -253,15 +348,16 @@ impl DoubleBattle {
             .is_some_and(|mv| move_effect(mv) == MoveEffect::BatonPass);
         let actor_id = battler_index(pass.actor.0, pass.actor.1);
         let absent = self.native_absent[actor_id] || self.native_selected_absent(actor_id);
+        let obeyed = self.script_registers.obeyed;
         if !absent && !originally_baton {
             let unavailable = Some("UNAVAILABLE".to_string());
             let actor = self.battler_mut(pass.actor.0, pass.actor.1);
-            actor.last_move = if end.obeyed {
+            actor.last_move = if obeyed {
                 chosen.clone()
             } else {
                 unavailable.clone()
             };
-            actor.last_resulting_move = if end.obeyed {
+            actor.last_resulting_move = if obeyed {
                 current.clone()
             } else {
                 unavailable.clone()
@@ -270,7 +366,7 @@ impl DoubleBattle {
             if pass.fainted & (1 << battler_index(pass.target.0, pass.target.1)) == 0 {
                 target.last_hit_by = Some(pass.actor);
             }
-            if end.obeyed && pass.result & 0x29 == 0 {
+            if obeyed && pass.result & 0x29 == 0 {
                 if chosen
                     .as_deref()
                     .is_some_and(|name| matches!(name, "UNAVAILABLE" | "MOVE_UNAVAILABLE"))
@@ -284,6 +380,7 @@ impl DoubleBattle {
                 target.last_hit_move = unavailable;
             }
         }
+        self.record_mirror_move(pass.actor,pass.target,chosen.as_deref(),self.script_registers.obeyed,pass.result,pass.fainted);
         self.native_move_end = Some(end);
     }
 
@@ -302,12 +399,14 @@ impl DoubleBattle {
         let Some(terminal) = self.native_move_end.as_ref().map(|end| end.terminal) else {
             return;
         };
+        if self.live_action_callbacks && self.native_items_pending() && self.start_moveend_held_restore() {return;}
         self.commit_native_move_pass();
         self.native_move_end = None;
+        if terminal == action_finished::Terminal::End { self.script_registers.result = 0; }
         self.native_action_script_end(terminal);
     }
 
-    /// Cmd_metronome / Cmd_callterrainattack set only Current and run
+    /// Cmd_metronome / Cmd_callterrainattack / Cmd_trymirrormove set only Current and run
     /// GetMoveTarget once. Each
     /// enters a new script with the original completed mobility tracker,
     /// not the NO_PP/ALLOW_NO_PP channel used by Coat/Snatch replays.

@@ -65,16 +65,18 @@ impl StorageRuntime {
     pub(super) fn item_bag_change(&mut self, game: &mut FireRedGame) {
         self.free_item_graphics();
         self.item_bag = Some(Box::new(crate::storage_item_bag::PcItemBag::new_with_memory(
-            game.player_female, game.pc_item_bag_memory.clone())));
+            game.player_female, game.bag_menu_memory.clone())));
+        game.bag_menu_memory=self.item_bag.as_ref().unwrap().memory();
     }
     pub(super) fn tick_item_bag(&mut self, input: &InputState, repeated: u16, game: &mut FireRedGame) {
         let screen = self.item_bag.as_mut().unwrap();
         screen.set_button_mode(game.button_mode);
         screen.set_text_speed(game.text_speed);
         screen.set_held_keys(input.raw_current());
-        if let Some(item) = screen.tick(input.pressed_mask(), repeated, &mut game.bag,
-                                      firered_data::ItemDb::shared(), &mut game.sfx) {
-            game.pc_item_bag_memory = screen.memory();
+        let selected=screen.tick(input.pressed_mask(), repeated, &mut game.bag,
+                                      firered_data::ItemDb::shared(), &mut game.sfx);
+        game.bag_menu_memory=screen.memory();
+        if let Some(item) = selected {
             self.item_chosen_bag = item;
             self.item_bag = None;
             self.task = Task::ItemReopen(0, 0);
@@ -274,14 +276,7 @@ impl ItemTaskHost for ItemHost<'_> {
         let id = match source { ItemIdSource::Displayed => self.runtime.display_item_id(),
             ItemIdSource::Moving => self.runtime.items.as_ref().unwrap().moving_item() };
         let Some(name) = item_name(id) else { return false; };
-        let original_stack = self.game.bag.slots.iter().any(|(n, _)| n == name);
-        let pouch_slots = self.game.bag.slots.iter().filter(|(n, _)| n == "BERRY_POUCH").count();
-        let added = self.game.bag.add(name, 1);
-        let pouch_inserted = self.game.bag.slots.iter().filter(|(n, _)| n == "BERRY_POUCH").count() > pouch_slots;
-        if !original_stack && (name == "BERRY_POUCH" || pouch_inserted) {
-            self.game.flags.set("FLAG_SYS_GOT_BERRY_POUCH");
-        }
-        added
+        self.game.add_bag_item(name, 1)
     }
     fn clear_bottom_window(&mut self) { self.runtime.clear(); }
     fn print_message(&mut self, message: Message) {

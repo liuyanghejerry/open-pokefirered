@@ -1,0 +1,2315 @@
+{
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "strings": [
+    {
+      "name": "gFameCheckerFlavorText_ProfOak0",
+      "offset": 1757446,
+      "bytes": 63,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_ProfOak1",
+      "offset": 1757509,
+      "bytes": 118,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_ProfOak2",
+      "offset": 1757627,
+      "bytes": 157,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_ProfOak3",
+      "offset": 1757784,
+      "bytes": 97,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_ProfOak4",
+      "offset": 1757881,
+      "bytes": 190,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_ProfOak5",
+      "offset": 1758071,
+      "bytes": 149,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy0",
+      "offset": 1758220,
+      "bytes": 162,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy1",
+      "offset": 1758382,
+      "bytes": 104,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy2",
+      "offset": 1758486,
+      "bytes": 145,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy3",
+      "offset": 1758631,
+      "bytes": 97,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy4",
+      "offset": 1758728,
+      "bytes": 151,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Daisy5",
+      "offset": 1758879,
+      "bytes": 102,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock0",
+      "offset": 1758981,
+      "bytes": 108,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock1",
+      "offset": 1759089,
+      "bytes": 207,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock2",
+      "offset": 1759296,
+      "bytes": 200,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock3",
+      "offset": 1759496,
+      "bytes": 146,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock4",
+      "offset": 1759642,
+      "bytes": 141,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Brock5",
+      "offset": 1759783,
+      "bytes": 106,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty0",
+      "offset": 1759889,
+      "bytes": 101,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty1",
+      "offset": 1759990,
+      "bytes": 100,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty2",
+      "offset": 1760090,
+      "bytes": 127,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty3",
+      "offset": 1760217,
+      "bytes": 153,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty4",
+      "offset": 1760370,
+      "bytes": 121,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Misty5",
+      "offset": 1760491,
+      "bytes": 81,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge0",
+      "offset": 1760572,
+      "bytes": 107,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge1",
+      "offset": 1760679,
+      "bytes": 100,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge2",
+      "offset": 1760779,
+      "bytes": 119,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge3",
+      "offset": 1760898,
+      "bytes": 106,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge4",
+      "offset": 1761004,
+      "bytes": 126,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_LtSurge5",
+      "offset": 1761130,
+      "bytes": 159,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika0",
+      "offset": 1761289,
+      "bytes": 105,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika1",
+      "offset": 1761394,
+      "bytes": 129,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika2",
+      "offset": 1761523,
+      "bytes": 104,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika3",
+      "offset": 1761627,
+      "bytes": 138,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika4",
+      "offset": 1761765,
+      "bytes": 98,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Erika5",
+      "offset": 1761863,
+      "bytes": 111,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga0",
+      "offset": 1761974,
+      "bytes": 103,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga1",
+      "offset": 1762077,
+      "bytes": 96,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga2",
+      "offset": 1762173,
+      "bytes": 138,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga3",
+      "offset": 1762311,
+      "bytes": 134,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga4",
+      "offset": 1762445,
+      "bytes": 142,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Koga5",
+      "offset": 1762587,
+      "bytes": 205,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina0",
+      "offset": 1762792,
+      "bytes": 110,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina1",
+      "offset": 1762902,
+      "bytes": 129,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina2",
+      "offset": 1763031,
+      "bytes": 139,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina3",
+      "offset": 1763170,
+      "bytes": 105,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina4",
+      "offset": 1763275,
+      "bytes": 118,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Sabrina5",
+      "offset": 1763393,
+      "bytes": 93,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine0",
+      "offset": 1763486,
+      "bytes": 108,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine1",
+      "offset": 1763594,
+      "bytes": 134,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine2",
+      "offset": 1763728,
+      "bytes": 201,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine3",
+      "offset": 1763929,
+      "bytes": 149,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine4",
+      "offset": 1764078,
+      "bytes": 123,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Blaine5",
+      "offset": 1764201,
+      "bytes": 118,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei0",
+      "offset": 1764319,
+      "bytes": 73,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei1",
+      "offset": 1764392,
+      "bytes": 90,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei2",
+      "offset": 1764482,
+      "bytes": 165,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei3",
+      "offset": 1764647,
+      "bytes": 131,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei4",
+      "offset": 1764778,
+      "bytes": 167,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lorelei5",
+      "offset": 1764945,
+      "bytes": 212,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno0",
+      "offset": 1765157,
+      "bytes": 71,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno1",
+      "offset": 1765228,
+      "bytes": 90,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno2",
+      "offset": 1765318,
+      "bytes": 134,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno3",
+      "offset": 1765452,
+      "bytes": 164,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno4",
+      "offset": 1765616,
+      "bytes": 170,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bruno5",
+      "offset": 1765786,
+      "bytes": 102,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha0",
+      "offset": 1765888,
+      "bytes": 72,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha1",
+      "offset": 1765960,
+      "bytes": 111,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha2",
+      "offset": 1766071,
+      "bytes": 151,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha3",
+      "offset": 1766222,
+      "bytes": 112,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha4",
+      "offset": 1766334,
+      "bytes": 190,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Agatha5",
+      "offset": 1766524,
+      "bytes": 129,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance0",
+      "offset": 1766653,
+      "bytes": 106,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance1",
+      "offset": 1766759,
+      "bytes": 218,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance2",
+      "offset": 1766977,
+      "bytes": 121,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance3",
+      "offset": 1767098,
+      "bytes": 158,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance4",
+      "offset": 1767256,
+      "bytes": 115,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Lance5",
+      "offset": 1767371,
+      "bytes": 115,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill0",
+      "offset": 1767486,
+      "bytes": 140,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill1",
+      "offset": 1767626,
+      "bytes": 95,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill2",
+      "offset": 1767721,
+      "bytes": 111,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill3",
+      "offset": 1767832,
+      "bytes": 136,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill4",
+      "offset": 1767968,
+      "bytes": 153,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Bill5",
+      "offset": 1768121,
+      "bytes": 83,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji0",
+      "offset": 1768204,
+      "bytes": 106,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji1",
+      "offset": 1768310,
+      "bytes": 194,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji2",
+      "offset": 1768504,
+      "bytes": 177,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji3",
+      "offset": 1768681,
+      "bytes": 96,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji4",
+      "offset": 1768777,
+      "bytes": 123,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_MrFuji5",
+      "offset": 1768900,
+      "bytes": 164,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni0",
+      "offset": 1769064,
+      "bytes": 187,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni1",
+      "offset": 1769251,
+      "bytes": 133,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni2",
+      "offset": 1769384,
+      "bytes": 122,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni3",
+      "offset": 1769506,
+      "bytes": 132,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni4",
+      "offset": 1769638,
+      "bytes": 96,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorText_Giovanni5",
+      "offset": 1769734,
+      "bytes": 130,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_ProfOak",
+      "offset": 1769864,
+      "bytes": 16,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_ProfOak",
+      "offset": 1769880,
+      "bytes": 185,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Daisy",
+      "offset": 1770065,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Daisy",
+      "offset": 1770077,
+      "bytes": 178,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Brock",
+      "offset": 1770255,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Brock",
+      "offset": 1770267,
+      "bytes": 152,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Misty",
+      "offset": 1770419,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Misty",
+      "offset": 1770431,
+      "bytes": 135,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_LtSurge",
+      "offset": 1770566,
+      "bytes": 16,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_LtSurge",
+      "offset": 1770582,
+      "bytes": 174,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Erika",
+      "offset": 1770756,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Erika",
+      "offset": 1770768,
+      "bytes": 178,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Koga",
+      "offset": 1770946,
+      "bytes": 11,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Koga",
+      "offset": 1770957,
+      "bytes": 154,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Sabrina",
+      "offset": 1771111,
+      "bytes": 14,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Sabrina",
+      "offset": 1771125,
+      "bytes": 134,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Blaine",
+      "offset": 1771259,
+      "bytes": 13,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Blaine",
+      "offset": 1771272,
+      "bytes": 151,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Lorelei",
+      "offset": 1771423,
+      "bytes": 14,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Lorelei",
+      "offset": 1771437,
+      "bytes": 152,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Bruno",
+      "offset": 1771589,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Bruno",
+      "offset": 1771601,
+      "bytes": 157,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Agatha",
+      "offset": 1771758,
+      "bytes": 13,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Agatha",
+      "offset": 1771771,
+      "bytes": 132,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Lance",
+      "offset": 1771903,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Lance",
+      "offset": 1771915,
+      "bytes": 186,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Bill",
+      "offset": 1772101,
+      "bytes": 11,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Bill",
+      "offset": 1772112,
+      "bytes": 175,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_MrFuji",
+      "offset": 1772287,
+      "bytes": 15,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_MrFuji",
+      "offset": 1772302,
+      "bytes": 152,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonName_Giovanni",
+      "offset": 1772454,
+      "bytes": 15,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerPersonQuote_Giovanni",
+      "offset": 1772469,
+      "bytes": 144,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak0",
+      "offset": 1772613,
+      "bytes": 12,
+      "method": "annotated_source_address",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak1",
+      "offset": 1562738,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak2",
+      "offset": 1562738,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak3",
+      "offset": 1586256,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak4",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_ProfOak5",
+      "offset": 1562738,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy0",
+      "offset": 1562738,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy1",
+      "offset": 1588725,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy2",
+      "offset": 1772721,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy3",
+      "offset": 1586256,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy4",
+      "offset": 1573349,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Daisy5",
+      "offset": 1772767,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock0",
+      "offset": 1586294,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock1",
+      "offset": 1772791,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock2",
+      "offset": 1586294,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock3",
+      "offset": 1772814,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock4",
+      "offset": 1772822,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Brock5",
+      "offset": 1772831,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty0",
+      "offset": 1587655,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty1",
+      "offset": 1772859,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty2",
+      "offset": 1772859,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty3",
+      "offset": 1604642,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty4",
+      "offset": 1772901,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Misty5",
+      "offset": 1587655,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge0",
+      "offset": 1588725,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge1",
+      "offset": 1772944,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge2",
+      "offset": 1772944,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge3",
+      "offset": 1772944,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge4",
+      "offset": 1772944,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_LtSurge5",
+      "offset": 1588725,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika0",
+      "offset": 1773015,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika1",
+      "offset": 1773028,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika2",
+      "offset": 1773028,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika3",
+      "offset": 1773028,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika4",
+      "offset": 1773028,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Erika5",
+      "offset": 1573349,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga0",
+      "offset": 1598378,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga1",
+      "offset": 1773105,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga2",
+      "offset": 1773105,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga3",
+      "offset": 1598378,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga4",
+      "offset": 1598378,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Koga5",
+      "offset": 1574628,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina0",
+      "offset": 1773167,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina1",
+      "offset": 1773180,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina2",
+      "offset": 1773193,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina3",
+      "offset": 1773193,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina4",
+      "offset": 1773167,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Sabrina5",
+      "offset": 1773193,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine0",
+      "offset": 1773242,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine1",
+      "offset": 1773258,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine2",
+      "offset": 1773258,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine3",
+      "offset": 1773242,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine4",
+      "offset": 1773258,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Blaine5",
+      "offset": 1773313,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei0",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei1",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei2",
+      "offset": 1772767,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei3",
+      "offset": 1773371,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei4",
+      "offset": 1772767,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lorelei5",
+      "offset": 1772767,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno0",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno1",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno2",
+      "offset": 1773167,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno3",
+      "offset": 1613136,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno4",
+      "offset": 1773460,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bruno5",
+      "offset": 1773471,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha0",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha1",
+      "offset": 1773501,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha2",
+      "offset": 1773501,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha3",
+      "offset": 1773531,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha4",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Agatha5",
+      "offset": 1773559,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance0",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance1",
+      "offset": 1608749,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance2",
+      "offset": 1773167,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance3",
+      "offset": 1773613,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance4",
+      "offset": 1773501,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Lance5",
+      "offset": 1773501,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill0",
+      "offset": 1587655,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill1",
+      "offset": 1587655,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill2",
+      "offset": 1598378,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill3",
+      "offset": 1773698,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill4",
+      "offset": 1773698,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Bill5",
+      "offset": 1773698,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji0",
+      "offset": 1545801,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji1",
+      "offset": 1773745,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji2",
+      "offset": 1545801,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji3",
+      "offset": 1545801,
+      "bytes": 14,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji4",
+      "offset": 1773258,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_MrFuji5",
+      "offset": 1773242,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni0",
+      "offset": 1773816,
+      "bytes": 15,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni1",
+      "offset": 1570508,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni2",
+      "offset": 1570508,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni3",
+      "offset": 1773851,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni4",
+      "offset": 1773851,
+      "bytes": 13,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginLocation_Giovanni5",
+      "offset": 1773877,
+      "bytes": 17,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak1",
+      "offset": 1769870,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak2",
+      "offset": 1773909,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak3",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak4",
+      "offset": 1771764,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_ProfOak5",
+      "offset": 1773909,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy0",
+      "offset": 1773909,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy1",
+      "offset": 1773947,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy2",
+      "offset": 1773949,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy3",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy4",
+      "offset": 1773973,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Daisy5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock1",
+      "offset": 1770261,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock2",
+      "offset": 1774009,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock3",
+      "offset": 1774019,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock4",
+      "offset": 1773949,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Brock5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty1",
+      "offset": 1770425,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty2",
+      "offset": 1774054,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty3",
+      "offset": 1774009,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty4",
+      "offset": 1774069,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Misty5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge1",
+      "offset": 1770572,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge2",
+      "offset": 1774105,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge3",
+      "offset": 1774105,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge4",
+      "offset": 1774119,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_LtSurge5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika1",
+      "offset": 1770762,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika2",
+      "offset": 1774153,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika3",
+      "offset": 1774158,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika4",
+      "offset": 1770762,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Erika5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga1",
+      "offset": 1770952,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga2",
+      "offset": 1774196,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga3",
+      "offset": 1774201,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga4",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Koga5",
+      "offset": 1773949,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina1",
+      "offset": 1774009,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina2",
+      "offset": 1771117,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina3",
+      "offset": 1771117,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina4",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Sabrina5",
+      "offset": 1774276,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine0",
+      "offset": 1773894,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine1",
+      "offset": 1771265,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine2",
+      "offset": 1774294,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine3",
+      "offset": 1773947,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine4",
+      "offset": 1774306,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Blaine5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei0",
+      "offset": 1771429,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei1",
+      "offset": 1771429,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei2",
+      "offset": 1774344,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei3",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei4",
+      "offset": 1774368,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lorelei5",
+      "offset": 1773973,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno0",
+      "offset": 1771595,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno1",
+      "offset": 1771595,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno2",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno3",
+      "offset": 1774417,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno4",
+      "offset": 1773947,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bruno5",
+      "offset": 1774417,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha0",
+      "offset": 1771764,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha1",
+      "offset": 1774417,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha2",
+      "offset": 1774417,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha3",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha4",
+      "offset": 1771764,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Agatha5",
+      "offset": 1773973,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance0",
+      "offset": 1771909,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance1",
+      "offset": 1771909,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance2",
+      "offset": 1773947,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance3",
+      "offset": 1774368,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance4",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Lance5",
+      "offset": 1774009,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill0",
+      "offset": 1637310,
+      "bytes": 3,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill1",
+      "offset": 1774553,
+      "bytes": 11,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill2",
+      "offset": 1774344,
+      "bytes": 8,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill3",
+      "offset": 1774572,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill4",
+      "offset": 1774572,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Bill5",
+      "offset": 1774572,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji0",
+      "offset": 1774368,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji1",
+      "offset": 1774602,
+      "bytes": 12,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji2",
+      "offset": 1774614,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji3",
+      "offset": 1773949,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji4",
+      "offset": 1774306,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_MrFuji5",
+      "offset": 1773914,
+      "bytes": 16,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni0",
+      "offset": 1772460,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni1",
+      "offset": 1774658,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni2",
+      "offset": 1774658,
+      "bytes": 10,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni3",
+      "offset": 1772460,
+      "bytes": 9,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni4",
+      "offset": 1773949,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerFlavorTextOriginObjectName_Giovanni5",
+      "offset": 1774691,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_Cancel",
+      "offset": 1781359,
+      "bytes": 7,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_FameCheckerWillBeClosed",
+      "offset": 4293059,
+      "bytes": 33,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_ClearTextbox",
+      "offset": 4293092,
+      "bytes": 32,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_MainScreenUI",
+      "offset": 4318628,
+      "bytes": 21,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_PickScreenUI",
+      "offset": 4318649,
+      "bytes": 25,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerText_FlavorTextUI",
+      "offset": 4318674,
+      "bytes": 23,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerOakName",
+      "offset": 1769876,
+      "bytes": 4,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerDaisyName",
+      "offset": 1770071,
+      "bytes": 6,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerBillName",
+      "offset": 1772107,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    },
+    {
+      "name": "gFameCheckerMrFujiName",
+      "offset": 1772297,
+      "bytes": 5,
+      "method": "byte_search",
+      "match": true
+    }
+  ]
+}

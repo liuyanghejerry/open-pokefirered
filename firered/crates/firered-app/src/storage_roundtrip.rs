@@ -70,7 +70,7 @@ impl StorageRuntime {
         self.free_roundtrip_graphics();
         match screen {
             Screen::Naming => {
-                self.naming = Some(Box::new(naming_screen::PcBoxNaming::new(
+                self.naming = Some(Box::new(naming_screen::NamingScreen::new_box(
                     &game.pc_boxes[game.pc_box_cursor].name)));
                 self.task = Task::Name(2);
             }

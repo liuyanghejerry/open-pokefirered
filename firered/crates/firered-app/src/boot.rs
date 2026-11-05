@@ -1735,7 +1735,7 @@ pub enum BootCue {
     /// `PlaySE` — the logo scene starts `MUS_GAME_FREAK` this way.
     Se(u16),
     /// `PlayCry_ByMode(species, pan, mode)`.
-    Cry { species: &'static str, mode: firered_data::cries::CryMode },
+    Cry { species: &'static str, pan: i8, mode: firered_data::cries::CryMode },
 }
 
 /// The grass clump's own state (`SpriteCB_Grass`).
@@ -2561,6 +2561,7 @@ impl Scene3 {
                 // `PlayCry_ByMode(SPECIES_NIDORINO, 0x3F, CRY_MODE_DOUBLES)`.
                 self.cue = Some(BootCue::Cry {
                     species: "NIDORINO",
+                    pan: 0x3f,
                     mode: firered_data::cries::CryMode::Doubles,
                 });
                 self.cb_timer = 0;
@@ -3212,8 +3213,8 @@ impl BootScreens {
             BootCue::Se(id) => {
                 self.game.sfx.play(id);
             }
-            BootCue::Cry { species, mode } => {
-                self.game.sfx.cry(species, mode, 0);
+            BootCue::Cry { species, pan, mode } => {
+                self.game.sfx.cry(species, mode, pan);
             }
         }
     }
@@ -3283,8 +3284,8 @@ fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
 /// over, then hands the game to the title (`CB2_InitCopyrightScreenAfterBootup`
 /// → … → `CB2_InitTitleScreen`, src/intro.c:1000-1016).
 pub enum Root {
-    Boot(BootScreens),
-    Title(crate::title::TitleScreen),
+    Boot(Box<BootScreens>),
+    Title(Box<crate::title::TitleScreen>),
 }
 
 impl Root {
@@ -3298,8 +3299,78 @@ impl Root {
             }
         }
     }
+
+    #[inline(never)]
     pub fn new(game: FireRedGame) -> Self {
-        Root::Boot(BootScreens::new(game))
+        Self::Boot(Box::new(BootScreens::new(game)))
+    }
+
+    #[inline(never)]
+    fn from_title(game: FireRedGame) -> Self {
+        Self::Title(Box::new(crate::title::TitleScreen::new(game)))
+    }
+
+    /// Construction is a cold operation, separate from every outer frame.
+    #[inline(never)]
+    pub fn for_map(map: &str, from_title: bool) -> Result<Self, String> {
+        let game = FireRedGame::new(map)?;
+        Ok(if from_title { Self::from_title(game) } else { Self::new(game) })
+    }
+
+    /// Exactly one existing Boot/Title callback. A handoff never ticks the
+    /// newly installed screen in the same frame.
+    #[inline(never)]
+    pub fn tick(&mut self, input: &InputState) {
+        if matches!(self, Self::Boot(_)) {
+            self.tick_boot(input);
+            return;
+        }
+        if let Self::Title(t) = self {
+            t.update(input);
+        }
+        // These callees may move a complete Game. Their temporary values do
+        // not exist on the stack while t.update executes the real field.
+        if !self.finish_soft_reset() {
+            self.finish_title_restart();
+        }
+    }
+
+    #[inline(never)]
+    fn tick_boot(&mut self, input: &InputState) {
+        if let Self::Boot(b) = self {
+            if let Some(game) = b.update(input) {
+                *self = Self::from_title(game);
+            }
+        }
+    }
+
+    #[inline(never)]
+    fn finish_soft_reset(&mut self) -> bool {
+        if let Self::Title(t) = self {
+            if let Some(game) = t.take_soft_reset() {
+                *self = Self::new(game);
+                return true;
+            }
+        }
+        false
+    }
+
+    #[inline(never)]
+    fn finish_title_restart(&mut self) {
+        if let Self::Title(t) = self {
+            if let Some(game) = t.take_boot_restart() {
+                // after_title retains the inherited (black) handoff frame;
+                // the next update begins the copyright callback.
+                *self = Self::Boot(Box::new(BootScreens::after_title(game)));
+            }
+        }
+    }
+
+    pub fn draw_frame(&mut self, fb: &mut FrameBuffer) {
+        match self {
+            Self::Boot(b) => b.draw(fb),
+            Self::Title(t) => t.draw(fb),
+        }
     }
 }
 
@@ -3308,39 +3379,25 @@ impl dotzuki_renderer::window::GameLoop for Root {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
-        if let Root::Boot(b) = self {
-            if let Some(game) = b.update(input) {
-                *self = Root::Title(crate::title::TitleScreen::new(game));
-            }
-            return;
-        }
-        if let Root::Title(t) = self {
-            t.update(input);
-            if let Some(game) = t.take_soft_reset() {
-                *self = Root::Boot(BootScreens::new(game));
-                return;
-            }
-            // `SetTitleScreenScene_Restart` 的 case 4：`SetMainCallback2(
-            // CB2_InitCopyrightScreenAfterTitleScreen)` —— 屏幕从下一帧起从版权页
-            // 重来一遍（`SetUpCopyrightScreen`，不做开机那次的存档手续）。
-            let game = t.take_boot_restart();
-            if let Some(game) = game {
-                *self = Root::Boot(BootScreens::after_title(game));
-            }
-        }
+        self.tick(input);
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
-        match self {
-            Root::Boot(b) => b.draw(fb),
-            Root::Title(t) => t.draw(fb),
-        }
+        self.draw_frame(fb);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn root_keeps_persistent_game_screens_off_the_call_stack() {
+        assert!(std::mem::size_of::<Root>() <= 3 * std::mem::size_of::<usize>());
+        assert!(std::mem::size_of::<BootScreens>() > std::mem::size_of::<Root>());
+        assert!(std::mem::size_of::<crate::title::TitleScreen>() > std::mem::size_of::<Root>());
+    }
+
 
     /// The first shot's own beats, frame by frame — the numbers are measured
     /// off the ROM (`tools/mgba` captures of the boot chain, M830/M831): three
@@ -3788,5 +3845,129 @@ mod tests {
 
     fn all_white(fb: &FrameBuffer) -> bool {
         fb.data.chunks_exact(4).all(|p| p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF)
+    }
+}
+
+#[cfg(test)]
+mod root_owner_handoff_tests {
+    use super::*;
+
+    fn rng(root: &Root) -> (u32, u64) {
+        match root {
+            Root::Boot(b) => (b.game.rng.state(), b.game.rng.calls()),
+            Root::Title(t) => {
+                let v: serde_json::Value = serde_json::from_str(&t.runtime_debug_snapshot_json()).unwrap();
+                (v["game"]["rng"].as_u64().unwrap() as u32, v["game"]["rng_calls"].as_u64().unwrap())
+            }
+        }
+    }
+
+    fn bus(root: &mut Root) -> &mut crate::sfx::SfxBus {
+        match root {
+            Root::Boot(b) => b.sound_bus_mut(),
+            Root::Title(t) => t.sound_bus_mut(),
+        }
+    }
+
+    fn next(seed: u32) -> u32 {
+        // Original ISO_RANDOMIZE1; this expectation does not call production RNG.
+        seed.wrapping_mul(0x41c64e6d).wrapping_add(0x6073)
+    }
+
+    fn framebuffer() -> FrameBuffer {
+        FrameBuffer::new(
+            dotzuki_engine::render_config::RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
+            Rgba::BLACK,
+        )
+    }
+
+    #[test]
+    fn root_boot_hands_off_on_1458_without_ticking_the_new_title_or_sound_frame() {
+        let mut root = Root::for_map("PalletTown", false).unwrap();
+        let idle = InputState::new();
+        let mut expected = 0u32;
+        assert_eq!(rng(&root), (0, 0));
+        for frame in 1..=1458u64 {
+            root.tick(&idle);
+            expected = next(expected);
+            assert_eq!(rng(&root), (expected, frame), "one original VBlank on callback {frame}");
+            assert_eq!(u64::from(bus(&mut root).frame()), frame, "one outer sound frame");
+            if frame < 1458 {
+                assert!(matches!(root, Root::Boot(_)), "movie still owns frame {frame}");
+            }
+        }
+        let Root::Title(t) = &root else { panic!("original movie handoff on1458"); };
+        let v: serde_json::Value = serde_json::from_str(&t.runtime_debug_snapshot_json()).unwrap();
+        assert_eq!(v["frame"], 0, "installing Title is not its first update");
+        assert_eq!(v["started"], false);
+        let before = bus(&mut root).recent().iter().cloned().collect::<Vec<_>>();
+        assert_eq!(before.iter().map(|e|e.name.as_ref()).collect::<Vec<_>>(),
+            ["MUS_GAME_FREAK", "MUS_INTRO_FIGHT", "NIDORINO"]);
+        assert_eq!((before[1].frame, before[2].frame), (718, 996), "existing original intro sound beats");
+        assert_eq!(before[0].source, crate::sfx::SfxSource::PlaySe);
+        assert_eq!(before[1].source, crate::sfx::SfxSource::PlayBgm);
+        assert_eq!((before[2].pan, before[2].cry_mode),
+            (63, Some(firered_data::cries::CryMode::Doubles.name())));
+
+        let mut fb = framebuffer();
+        root.draw_frame(&mut fb);
+        assert_eq!(rng(&root), (expected, 1458), "draw does not call VBlank/update");
+        assert_eq!(bus(&mut root).recent().iter().cloned().collect::<Vec<_>>(), before);
+        assert_eq!(bus(&mut root).frame(), 1458);
+
+        for frame in 1459..=1466u64 {
+            root.tick(&idle);
+            expected = next(expected);
+            assert_eq!(rng(&root), (expected, frame));
+            assert_eq!(u64::from(bus(&mut root).frame()), frame);
+            let Root::Title(t) = &root else { panic!("title startup owns callback"); };
+            let v: serde_json::Value = serde_json::from_str(&t.runtime_debug_snapshot_json()).unwrap();
+            assert_eq!(v["frame"], frame-1458);
+        }
+        let events = bus(&mut root).recent().iter().cloned().collect::<Vec<_>>();
+        assert_eq!(&events[..before.len()], &before);
+        assert_eq!(events.len(), 4, "no lost/repeated handoff sound request");
+        assert_eq!((events[3].name.as_ref(), events[3].frame), ("MUS_TITLE", 1462));
+    }
+
+    #[test]
+    fn root_natural_idle_restart_preserves_rng_and_the_inherited_black_frame() {
+        let mut root = Root::for_map("PalletTown", true).unwrap();
+        let idle = InputState::new();
+        let mut expected = 0u32;
+        let mut handoff = None;
+        for frame in 1..=3500u64 {
+            root.tick(&idle);
+            expected = next(expected);
+            assert_eq!(rng(&root), (expected, frame), "idle/restart VBlank remains shared");
+            assert_eq!(u64::from(bus(&mut root).frame()), frame);
+            if let Root::Boot(b) = &root {
+                assert!(b.inherited_frame, "after_title draws the outgoing title's last black frame");
+                assert!(matches!(b.phase, BootPhase::Copyright { t: BOOTUP_FRAMES }),
+                    "restart skips Bootup and does not update copyright on the installation callback");
+                handoff = Some(frame);
+                break;
+            }
+        }
+        let frame = handoff.expect("natural title timer/five-state restart must hand over");
+        assert!(frame > 2700, "the original timer and fade run, not a requested immediate restart");
+        let sound_before = bus(&mut root).recent().iter().cloned().collect::<Vec<_>>();
+        assert_eq!(sound_before.iter().filter(|e|e.name=="MUS_TITLE").count(), 1);
+        assert!(sound_before.windows(2).all(|p|p[0].frame<=p[1].frame), "event order survives ownership move");
+        let mut fb = framebuffer();
+        root.draw_frame(&mut fb);
+        assert!(fb.data.chunks_exact(4).all(|p|p[..3]==[0,0,0]));
+        assert_eq!(rng(&root), (expected, frame));
+        assert_eq!(bus(&mut root).recent().iter().cloned().collect::<Vec<_>>(), sound_before);
+
+        root.tick(&idle);
+        expected = next(expected);
+        let Root::Boot(b) = &root else { panic!("copyright remains active"); };
+        assert!(!b.inherited_frame);
+        assert!(matches!(b.phase, BootPhase::Copyright { t } if t==BOOTUP_FRAMES+1));
+        assert_eq!(rng(&root), (expected, frame+1));
+        assert_eq!(u64::from(bus(&mut root).frame()), frame+1);
+        root.draw_frame(&mut fb);
+        assert!(fb.data.chunks_exact(4).all(|p|p[..3]==[255,255,255]), "next callback starts copyright white");
     }
 }

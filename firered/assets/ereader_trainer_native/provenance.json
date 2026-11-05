@@ -1,0 +1,14 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source": "src/battle_tower.c",
+  "source_sha256": "a9d109ee74e0f86387bcfb6716c8476ccda8cf41d97346657a0e2f0935d72f32",
+  "functions": {
+    "ClearEReaderTrainer": "0d83a349db4412a5e8e402b322815710b484594fde761c7ffa094f1f8ad2b878",
+    "ValidateEReaderTrainer": "bf167ec542c8261cc26f6a9ae74eb5d05fcb0e4e9af36e2ea3a47fdeb41de85b",
+    "CopyEReaderTrainerName5": "255bb336019438cb06bc0fc3d4bede992bd851928adb2aa34e1a8b53c2002670"
+  },
+  "cases": 194,
+  "case_bytes": 383,
+  "fixture_sha256": "48ceca1354203eb0eb18fdad698e48999b57f47e6ddf907c26573cf58739cbcc",
+  "scope": "Original C record validity, mutation, and five-byte native name copy; not party selection or battle."
+}

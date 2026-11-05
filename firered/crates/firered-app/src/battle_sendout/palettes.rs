@@ -9,13 +9,16 @@ pub struct Palettes {
     pub faded:[u16;512],
     pub published:[u16;512],
     pub fade:Option<PaletteFade>,
+    /// RGBA layer adapters read the same bank coefficients as published PLTT,
+    /// never the next CPU pass queued by UpdatePaletteFade.
+    pub published_normal:Option<PaletteFade>,
     pub selected:u32,
     pub transfer_pending:u32,
     pub transfer_disabled:bool,
     pub hardware:Option<crate::battle_reshow::hardware::Control>,blend_register_write:Option<[u16;2]>, 
 }
 impl Default for Palettes {
-    fn default()->Self {Self{unfaded:[0;512],faded:[0;512],published:[0;512],fade:None,
+    fn default()->Self {Self{unfaded:[0;512],faded:[0;512],published:[0;512],fade:None,published_normal:None,
         selected:0,transfer_pending:0,transfer_disabled:false,hardware:None,blend_register_write:None}}
 }
 impl Palettes {
@@ -44,7 +47,7 @@ impl Palettes {
         self.update();
         // Native Begin temporarily enables transfer and CpuCopy32s even when
         // bufferTransferDisabled was true. This is NOT deferred to VBlank.
-        self.published.copy_from_slice(&self.faded);self.transfer_pending=0;true
+        self.published.copy_from_slice(&self.faded);self.published_normal=self.fade;self.transfer_pending=0;true
     }
     pub fn update(&mut self) {
         if self.transfer_pending!=0 {return;}
@@ -60,7 +63,7 @@ impl Palettes {
         self.transfer_pending=self.selected;
     }
     pub fn vblank_transfer(&mut self) {
-        if !self.transfer_disabled {self.published.copy_from_slice(&self.faded);self.transfer_pending=0;
+        if !self.transfer_disabled {self.published.copy_from_slice(&self.faded);self.published_normal=self.fade;self.transfer_pending=0;
             if let Some(hardware)=self.hardware.as_mut(){self.blend_register_write=hardware.transfer_registers();}
         }
     }

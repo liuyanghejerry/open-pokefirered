@@ -1,0 +1,32 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "input_sha256": {
+    "graphics/pokemon_special_anim/bg.png": "c5fbbe38cfcd1e8a6bd0ccac17587beeaf5134a202072143cad7392b786636c0",
+    "graphics/pokemon_special_anim/star.png": "27df4dd610bece8b74548dd679f86330518547b569b7a856e5a18977dabc540f",
+    "graphics/pokemon_special_anim/outward_spiral_dots.png": "577c886cd40df297ec1fdacb8cb76a7a15841e9d532ff5f90092b89a9b6017cd",
+    "graphics/pokemon_special_anim/bg_tm_hm.pal": "775731e6d689f92ab15d8eb4ffc636956bc2f5f3050386407cd831b261067af9",
+    "graphics/pokemon_special_anim/bg.bin": "286cdf81f8424c4f940fe93097c8049608286f7409c43f6840503f981a2edc4d",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "src/menu2.c": "ee35028ff55a1062fd25df26aa6cb84b8bade79c696e9bc4ac1089a9a3a1a1d3"
+  },
+  "output_sha256": {
+    "And.bin": "84e27c449497244dddd9f9821b05c9ed9cb3800204ef054180f2c8caf8b91918",
+    "Counting_1.bin": "d4da19a6f2838fd13dd44d82923f583b76f5417e746943b2604fd07340746e39",
+    "Counting_2And.bin": "608758dad8727a0efdf62da7fc116670e69df8cd58dc1f516f3f0c94bee16eb9",
+    "MachineSet.bin": "eca2a0c3b7834f2143140892e321698772ae37d1bb5fb68938febbeb5839a749",
+    "MonForgotMove.bin": "2e9985bf96d86b014e8451539c827072ce244fdf147b83069733cf5f468546fe",
+    "MonLearnedTMHM.bin": "eca083100269c757c2c87e316e8dca197737e512894b7f4fea60d413819de1ab",
+    "Poof.bin": "0506ed9e922f695c26219ab9e3442df026fa25395645c9a1833d27e93fa2332a",
+    "bg.idx": "1d374e3d3d97eb5de38e80872eab7bb7f9e4db4d7c3a1c2db1139677448e2a68",
+    "bg.map": "286cdf81f8424c4f940fe93097c8049608286f7409c43f6840503f981a2edc4d",
+    "bg.pal": "8312f16805b4708ca5bcae768e774b7287d61f5cdc77f7311370eda2cd6119ea",
+    "bg_tm_hm.pal": "56ea86fa1793ad84dc6a0b8c02453fc4c61ff06548311a1fd3d2315f0e85eb8f",
+    "mon_attributes.json": "4bef8d22877802d1256aa365296e3934bf2bbcb6dbc1908c6b145b8e0253cdd5",
+    "outward_spiral_dots.idx": "6b6f2f61e1b8524c300a55b45e11d65f4f57a282d0daf1f6dd946da83fe7a587",
+    "outward_spiral_dots.pal": "7afa085bade301d95dcc5f096ac1086bd55ba082a258a6a5bd9c1152a55428b4",
+    "star.idx": "14fa080f05460138189a02793b384fd8dabf8bfa31e86da5ae00161e86f5c0c3",
+    "star.pal": "5fbdb4f9af7c74ed5f09ae44f2d9343942bd866da2b37d63db5a09f1eeeb470f"
+  },
+  "scope": "Original indexed pixels and JASC/PNG RGB555 palettes, native strings, PSA mon coordinate table; no scene timing claim"
+}

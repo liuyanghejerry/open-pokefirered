@@ -103,6 +103,7 @@ fn host(g: &FireRedGame) -> Value {
 }
 fn state(g: &FireRedGame) -> Value {
     json!({"host":host(g), "result":g.vars.get("VAR_RESULT"),
+        "field":g.native_field_message.debug(), "field_fault":g.legacy_field_text.fault,
         "script":g.script_run.as_ref().map(|r|json!({"label":r.label,"wait":format!("{:?}",r.wait),"frames":r.frames})),
         "dialogue":g.dialogue.as_ref().map(|d|json!({"text":d.text(),"choice":d.awaiting_choice(),"printer_done":d.printer_done()})),
         "menu":g.menu.as_ref().map(|m|format!("{:?}",m.state)),
@@ -200,6 +201,30 @@ fn assert_learned_body(g: &FireRedGame, nickname: &str, move_name: &str) {
     );
 }
 
+// Observe the actual expanded input of the published field printer. As with
+// the former Dialogue::text observation, this is the complete message body,
+// not a claim that every glyph is already visible. Tutor-owned message tests
+// below retain their independent native byte expectations.
+fn script_text(g: &FireRedGame) -> Option<String> {
+    if let Some(d) = &g.dialogue {
+        return Some(d.text());
+    }
+    let p = g.native_field_message.debug();
+    if p["frame_visible"].is_null() || p["printer"]["visible"] != true
+        || p["printer_runs"].as_u64().unwrap_or(0) == 0 {
+        return None;
+    }
+    let raw = p["printer"]["raw"].as_array()?.iter()
+        .map(|b| b.as_u64().unwrap() as u8).collect::<Vec<_>>();
+    Some(super::tests::field082_decode(&raw))
+}
+fn script_question_ready(g: &FireRedGame) -> bool {
+    let p = g.native_field_message.debug();
+    g.native_field_tasks.pool.slots.iter().any(|t|
+        t.active && t.function == crate::field_tasks::Function::FieldYesNo && t.data[2] >= 5)
+        && p["yes_no"]["visible_shown"] == true && p["yes_no"]["pending"] == false
+}
+
 fn text_step(g: &mut FireRedGame) {
     let h = host(g);
     if !h.is_null() {
@@ -217,6 +242,19 @@ fn text_step(g: &mut FireRedGame) {
         }
         return;
     }
+    let p = g.native_field_message.debug();
+    // Never let automatic paragraph acknowledgements answer either script
+    // question. Each course supplies its explicit YES/NO/B input below.
+    if g.native_field_tasks.pool.slots.iter().any(|t|
+        t.active && t.function == crate::field_tasks::Function::FieldYesNo) {
+        idle(g);
+        return;
+    }
+    let native_page = p["printer"]["active"] == true
+        && matches!(p["printer"]["state"].as_str(), Some("Wait" | "Clear" | "ScrollStart"));
+    let script_button = g.script_run.as_ref().is_some_and(|r| r.wait == ScriptWait::Button)
+        || (g.native_script.primary.mode == native_script_game::Mode::Native
+            && g.native_script.primary.native == Some(native_script_game::Predicate::Button));
     let page = g.dialogue.as_ref().is_some_and(|d| {
         d.box_landed()
             && !d.turn_pending
@@ -234,7 +272,7 @@ fn text_step(g: &mut FireRedGame) {
                         .as_ref()
                         .is_some_and(|r| matches!(r.wait, ScriptWait::Box | ScriptWait::Button))))
     });
-    if page {
+    if native_page || script_button || page {
         tap(g, GbButton::A);
     } else {
         idle(g);
@@ -248,8 +286,7 @@ fn drive(
     let mut said = Vec::new();
     let mut recent = std::collections::VecDeque::new();
     for _ in 0..12000 {
-        if let Some(d) = &g.dialogue {
-            let text = d.text();
+        if let Some(text) = script_text(g) {
             if said.last() != Some(&text) {
                 said.push(text);
             }
@@ -268,6 +305,8 @@ fn drive(
             g.battle.is_none(),
             "{label}: unexpected battle; {recent:#?}"
         );
+        assert!(g.legacy_field_text.fault.is_none() && g.native_script.error.is_none(),
+            "{label}: actual script/printer fault; {recent:#?}");
         text_step(g);
     }
     panic!("{label}: physical course timed out; {recent:#?}");
@@ -290,6 +329,7 @@ fn done(g: &FireRedGame) -> bool {
         && !g.script_lock
         && !g.script_lock_all
         && !g.has_active_movements()
+        && g.native_field_message.debug()["frame_visible"].is_null()
 }
 fn finish(g: &mut FireRedGame) -> Vec<String> {
     drive(g, "original field script releases", done)
@@ -342,7 +382,7 @@ fn offer(g: &mut FireRedGame) {
         {
             hop_seen.set(true);
         }
-        g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice())
+        script_question_ready(g)
     });
     assert!(
         hop_seen.get(),
@@ -359,7 +399,7 @@ fn offer(g: &mut FireRedGame) {
         Direction::Down,
         "face the player south of the tutor"
     );
-    let text = g.dialogue.as_ref().unwrap().text();
+    let text = script_text(g).expect("published first native question");
     assert!(
         text.contains("Will you allow") && text.contains("learn my"),
         "first original question: {text}"
@@ -368,9 +408,9 @@ fn offer(g: &mut FireRedGame) {
 fn second_question(g: &mut FireRedGame) {
     tap(g, GbButton::A);
     drive(g, "distinct only-once question", |g| {
-        g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice())
+        script_question_ready(g)
     });
-    let text = g.dialogue.as_ref().unwrap().text();
+    let text = script_text(g).expect("published second native question");
     assert!(
         text.contains("This move can be learned only") && text.contains("once. Is that okay?"),
         "second original question: {text}"
@@ -533,8 +573,8 @@ fn cape_field_01_exact_255_eligibility_preserves_failed_outputs() {
         assert_eq!(g.vars.get("VAR_0x8005"), tutor);
         assert_eq!(g.vars.get("VAR_0x8006"), 1);
         assert_eq!(g.vars.get("VAR_0x8009"), tutor);
-        assert!(g.dialogue.as_ref().unwrap().text().contains(species));
-        assert!(g.dialogue.as_ref().unwrap().text().contains(move_label));
+        assert!(script_text(&g).unwrap().contains(species));
+        assert!(script_text(&g).unwrap().contains(move_label));
         tap(&mut g, GbButton::B);
         finish(&mut g);
         expect_payload(&g, &before);
@@ -791,7 +831,7 @@ fn cape_field_09_summary_b_or_cancel_row_then_stop_yes_is_retryable_failure() {
         expect_payload(&g, &before);
         no_flags(&g);
         offer(&mut g);
-        assert!(g.dialogue.as_ref().unwrap().text().contains("BLAST BURN"));
+        assert!(script_text(&g).unwrap().contains("BLAST BURN"));
         expect_payload(&g, &before);
         tap(&mut g, GbButton::B);
         finish(&mut g);
@@ -992,42 +1032,41 @@ fn cape_bridge_12_bad_egg_species_and_count_channels_are_distinct() {
 /// Existing ordinary-tutor regression calls this physical driver after its
 /// original script fixture. It retains real picker, body, RESULT and return.
 pub(super) fn ordinary_mega_punch_course(g: &mut FireRedGame) {
+    ordinary_tutor_course(g,"MEGA_PUNCH","MEGA PUNCH",0,20);
+}
+
+pub(super) fn ordinary_tutor_course(g: &mut FireRedGame, move_key: &str, move_name: &str, tutor_id: u16, move_pp: u8) {
     drive(g, "ordinary first script question", |g| {
-        g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice())
+        script_question_ready(g)
     });
     tap(g, GbButton::A);
     drive(g, "ordinary once-only script question", |g| {
-        g.dialogue.as_ref().is_some_and(|d| d.awaiting_choice())
+        script_question_ready(g)
     });
-    assert!(g
-        .dialogue
-        .as_ref()
-        .unwrap()
-        .text()
-        .contains("once. Is that okay?"));
+    assert!(script_text(g).unwrap().contains("once. Is that okay?"));
     tap(g, GbButton::A);
     drive(g, "ordinary native picker ready", |g| {
         host(g)["task"] == "Task_HandleChooseMonInput" && host(g)["ready"] == true
     });
-    assert_eq!(g.vars.get("VAR_0x8005"), 0, "MOVETUTOR_MEGA_PUNCH");
+    assert_eq!(g.vars.get("VAR_0x8005"), tutor_id, "original tutor identity");
     assert_eq!(
         g.vars.get("VAR_RESULT"),
         0,
         "native action boxes reset RESULT"
     );
-    assert!(!g.party[0].moves.iter().any(|(n, _)| n == "MEGA_PUNCH"));
+    assert!(!g.party[0].moves.iter().any(|(n, _)| n == move_key));
     tap(g, GbButton::A);
     learned(g);
     assert!(g.party[0]
         .moves
         .iter()
-        .any(|(n, pp)| n == "MEGA_PUNCH" && *pp == 20));
+        .any(|(n, pp)| n == move_key && *pp == move_pp));
     let nickname = if g.party[0].nickname.is_empty() {
         g.party[0].species.clone()
     } else {
         g.party[0].nickname.clone()
     };
-    assert_learned_body(g, &nickname, "MEGA PUNCH");
+    assert_learned_body(g, &nickname, move_name);
     assert_eq!(g.vars.get("VAR_RESULT"), 0);
     drive(g, "ordinary learned EOS", |g| host(g)["task"] == FANFARE);
     wait(g, "ordinary real fanfare task ends", |g| {
@@ -1044,5 +1083,5 @@ pub(super) fn ordinary_mega_punch_course(g: &mut FireRedGame) {
     });
     assert!(g.menu.is_none(), "the native Party page closed");
     finish(g);
-    assert!(g.party[0].moves.iter().any(|(n, _)| n == "MEGA_PUNCH"));
+    assert!(g.party[0].moves.iter().any(|(n, _)| n == move_key));
 }

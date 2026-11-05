@@ -1,0 +1,10 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "functions": [
+    "HandleFlavorTextModeSwitch",
+    "Task_FCOpenOrCloseInfoBox",
+    "SpriteCB_FCSpinningPokeball"
+  ],
+  "source_sha256": "b09dc1fcbc1f8d1649df0f0be4f5a332135ba3d0f7041f1b2c784b0a0e35080c",
+  "scope": "Info task restart/callback states and portrait/ball slide callbacks; excludes global scheduler, text and video publication."
+}

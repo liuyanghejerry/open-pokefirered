@@ -26,7 +26,7 @@ pub enum Cond {
     /// `VarGet(var) >= n` (decomp `goto_if_ge VAR_x, n`).
     VarGe(&'static str, u16),
     /// The bag holds this item id (decomp `checkitem`); the port keys a few
-    /// repeat lines on the item itself (HM01 after the captain, HM02/HM03 …).
+    /// repeat lines on the item itself (HM02/HM03 and other Legacy rows).
     HasItem(&'static str),
     /// The bag does **not** hold this item (the inverse of [`Cond::HasItem`],
     /// for the `goto_if_unset FLAG_SYS_GOT_BERRY_POUCH` family the port keys
@@ -1177,7 +1177,7 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "SSAnne_CaptainsOffice_EventScript_Captain",
-        cond: Cond::HasItem("HM01"),
+        cond: Cond::FlagSet("FLAG_GOT_HM01"),
         label: "SSAnne_CaptainsOffice_Text_SSAnneWillSetSailSoon",
         text: "CAPTAIN: …Whew!\\pNow that I'm not sick anymore,\\nI guess it's time.\\pThe S.S. ANNE will set sail soon!\\pFarewell, until our return to\\nVERMILION CITY!$",
     },
@@ -1428,14 +1428,13 @@ mod tests {
         assert!(branch_text(script, &ctx(&none, &none, &vars)).is_none());
     }
 
-    /// `HasItem` rows read the bag (the captain's HM01 repeat line and the
-    /// other HM-giver follow-ups).
+    /// Generic Legacy `HasItem` rows read the bag.
     #[test]
     fn has_item_reads_the_bag() {
         let vars = VarStore::new();
         let none: Vec<String> = Vec::new();
         let mut bag = Bag::starter();
-        let script = "SSAnne_CaptainsOffice_EventScript_Captain";
+        let script = "SafariZone_SecretHouse_EventScript_Attendant";
         {
             let ctx = CondCtx {
                 story_flags: &none,
@@ -1444,9 +1443,9 @@ mod tests {
                 bag: &bag,
                 player_male: true,
             };
-            assert!(branch_text(script, &ctx).is_none(), "no HM01 yet");
+            assert!(branch_text(script, &ctx).is_none(), "no HM03 yet");
         }
-        bag.add("HM01", 1);
+        bag.add("HM03", 1);
         let ctx = CondCtx {
             story_flags: &none,
             defeated_trainers: &none,
@@ -1454,7 +1453,20 @@ mod tests {
             bag: &bag,
             player_male: true,
         };
-        assert!(branch_text(script, &ctx).is_some(), "HM01 in the bag");
+        assert!(branch_text(script, &ctx).is_some(), "HM03 in the bag");
+    }
+
+    /// The original captain script tests FLAG_GOT_HM01, never checkitem.
+    #[test]
+    fn captain_farewell_requires_receipt_flag_independently_of_inventory() {
+        let vars=VarStore::new();let none:Vec<String>=Vec::new();let mut bag=Bag::starter();
+        let script="SSAnne_CaptainsOffice_EventScript_Captain";
+        assert!(bag.add("HM01",1));
+        let ctx=CondCtx {story_flags:&none,defeated_trainers:&none,vars:&vars,bag:&bag,player_male:true};
+        assert!(branch_text(script,&ctx).is_none(),"an unrelated inventory copy is not a receipt");
+        assert!(bag.take("HM01"));let flags=vec!["FLAG_GOT_HM01".to_string()];
+        let ctx=CondCtx {story_flags:&flags,defeated_trainers:&none,vars:&vars,bag:&bag,player_male:false};
+        assert_eq!(branch_text(script,&ctx).unwrap().label,"SSAnne_CaptainsOffice_Text_SSAnneWillSetSailSoon");
     }
 
     /// `FlagUnset` is the "hasn't happened yet" side (Viridian's woman before

@@ -1,0 +1,15 @@
+{
+  "upstream_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "source_sha256": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+  "functions": [
+    "Task_DisplayLevelUpStatsPg1",
+    "Task_DisplayLevelUpStatsPg2",
+    "Task_TryLearnNewMoves",
+    "Task_TryLearningNextMove",
+    "Task_TryLearningNextMoveAfterText",
+    "Task_DoLearnedMoveFanfareAfterText",
+    "Task_LearnNextMoveOrClosePartyMenu"
+  ],
+  "cases": 1792,
+  "scope": "Seven original Party parent callbacks; printer/fanfare readiness, learning result and evolution availability are explicit service inputs. No timing or rendering equivalence implied."
+}

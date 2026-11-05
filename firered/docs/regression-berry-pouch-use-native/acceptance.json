@@ -1,0 +1,218 @@
+{
+  "date": "2026-10-24",
+  "scope": "Ordinary field Berry Pouch USE through native Party/Medicine/PP and return; full remake remains incomplete",
+  "status": "verified_use_paths_with_open_pouch_visual_issues",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/berry-pouch-use-native-20261024",
+  "repository": {
+    "branch": "main",
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 475,
+    "head_game_rs_lines": 113105,
+    "commit_created": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "c_comparison": {
+    "route_cases": 294,
+    "no_pokemon_input_cases": 16,
+    "return_position_cases": 10328,
+    "independent_reproduction_files": 8,
+    "O0_O2_equal": true,
+    "ASan_UBSan_diagnostics": [],
+    "details": "oracle-validation.json",
+    "scope": "Original C functions using explicit host services; excludes save-dependent Enigma effects and GBA machine emulation"
+  },
+  "tests": {
+    "unique_passed": 82,
+    "failed_after_fixes": 0,
+    "initial_new_test_result": {
+      "passed": 6,
+      "failed": 2
+    },
+    "expanded_initial_result": {
+      "passed": 79,
+      "failed": 3
+    },
+    "old_fixture_retry": {
+      "passed": 3,
+      "failed": 0
+    },
+    "passed_names": "passed-tests.json",
+    "test_inventory": 4567,
+    "full_suite_run": false,
+    "threads": 1,
+    "RUST_MIN_STACK": 33554432,
+    "isolated_cwd": true,
+    "prior_unrelated_failures_retested": false
+  },
+  "builds": {
+    "native": 0,
+    "web": 0,
+    "tests": 0,
+    "binary_sha256": "e51cad229cca9e600b1b42bd7450dbbee6a02d0ae3756823a2975124b6046520",
+    "wasm_gzip_sha256": "c00648d74ae74fbe5efcd3a7a0832d54226f228a22cb89b76197c296f18eb6c3"
+  },
+  "runtime_reports": {
+    "native": {
+      "passed": true,
+      "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+      "binary_sha256": "e51cad229cca9e600b1b42bd7450dbbee6a02d0ae3756823a2975124b6046520",
+      "normal_oran": true,
+      "skip_leppa": true,
+      "oak_font": 4,
+      "hp_before": 195,
+      "hp_after": 205,
+      "move": "SCRATCH",
+      "pp_before": 33,
+      "pp_after": 35,
+      "saves": [
+        8,
+        9,
+        10
+      ]
+    },
+    "web": {
+      "passed": true,
+      "source_sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+      "wasm_sha256": "c00648d74ae74fbe5efcd3a7a0832d54226f228a22cb89b76197c296f18eb6c3",
+      "served": [
+        "c00648d74ae74fbe5efcd3a7a0832d54226f228a22cb89b76197c296f18eb6c3",
+        "c00648d74ae74fbe5efcd3a7a0832d54226f228a22cb89b76197c296f18eb6c3"
+      ],
+      "normal_oran": true,
+      "skip_leppa": true,
+      "oak_font": 4,
+      "hp_before": 195,
+      "hp_after": 205,
+      "move": "SCRATCH",
+      "pp_before": 33,
+      "pp_after": 35,
+      "saves": [
+        8,
+        9,
+        10
+      ],
+      "errors": []
+    }
+  },
+  "cross_platform": {
+    "runs": [
+      "native",
+      "web"
+    ],
+    "fields": [
+      "party",
+      "bag",
+      "pc_boxes",
+      "money",
+      "map",
+      "x",
+      "y",
+      "registered_item",
+      "repel_steps",
+      "flags",
+      "vars",
+      "game_stats"
+    ],
+    "snapshots": {
+      "ordinary-save.json": {
+        "equal": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "absent_optional_fields": [
+          "registered_item"
+        ]
+      },
+      "cold-ordinary-save.json": {
+        "equal": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "absent_optional_fields": [
+          "registered_item"
+        ]
+      }
+    }
+  },
+  "runtime_save_acquisition": {
+    "source": "acquire-7/save.json",
+    "sha256": "81286b3f666c0795c0b1bb7409896b70ce45991050ee989d8e6f415e5c0223e6",
+    "method": "Normal play from prior Rare Candy checkpoint; hidden Oran pickup on Route25, normal CUT and hidden Leppa pickup on Route8, ordinary START/SAVE",
+    "state_injection": false,
+    "navigation_driver_failures_retained": [
+      "acquire-1",
+      "acquire-2",
+      "acquire-3",
+      "acquire-4",
+      "acquire-5",
+      "acquire-6"
+    ]
+  },
+  "visual_checks": [
+    "native/pouch-list.png",
+    "native/oak-message.png",
+    "native/party-picker.png",
+    "native/oran-movie.png",
+    "native/leppa-moves.png",
+    "native/leppa-result.png",
+    "web/oak-message.png",
+    "web/party-picker.png",
+    "web/oran-result.png",
+    "web/leppa-moves.png",
+    "web/after-leppa.png",
+    "web/cold-ordinary-save-field.png"
+  ],
+  "visual_findings": {
+    "use_flow": "Oak text, Party picker, Oran scene/result, Leppa move menu/result and cold-load field screenshots inspected",
+    "open_pouch_list_issues": [
+      "Description text extends beyond the right screen boundary in initial and returned ordinary Pouch lists",
+      "Pouch sprite and shadow positions require comparison with the original"
+    ],
+    "evidence": [
+      "native/pouch-list.png",
+      "web/after-leppa.png"
+    ],
+    "full_screen_pixel_acceptance": false
+  },
+  "remaining": [
+    "Ordinary Pouch list description overflow and sprite/shadow alignment comparison",
+    "Save-dependent Enigma Berry effects, battle USE and Sacred Ash",
+    "Complete task/sprite/video resource lifetimes, allocation failures and original ROM pixels/audio timing",
+    "All medicine numeric and friendship effects not proved by this routing work",
+    "Prior evolution-stone Web cold-load START crash has no established cause or fix",
+    "Previous seven unrelated center/whiteout/Johto/Studio failures not revisited",
+    "Full game story, event content and overall remake remain incomplete"
+  ],
+  "protected_files": {
+    "unchanged": true,
+    "sha256": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "root_save_absent": true,
+    "firered_root_save_absent": true
+  },
+  "source_hashes": "source-sha256.json",
+  "diff_check": "diff-check.json"
+}

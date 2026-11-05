@@ -35,7 +35,7 @@ fn state(game: &FireRedGame, tutor: &TutorState) -> Value {
     json!({"task":tutor.task.name(),"result":game.vars.get("VAR_RESULT"),
         "tutor_var":game.vars.get("VAR_0x8005"),"var8006":game.vars.get("VAR_0x8006"),
         "var8007":game.vars.get("VAR_0x8007"),"party_slot":tutor.slot,
-        "move":move_id(game,&tutor.move_name),"method":2,"mon":mon})
+        "move":move_id(game,&tutor.move_name),"method":if tutor.tm_item.is_some(){1}else{2},"mon":mon})
 }
 
 pub(super) fn task_before(

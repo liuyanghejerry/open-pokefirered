@@ -1,0 +1,28 @@
+{
+  "scope": "Declared changed/supporting files, not the full Cargo dependency closure",
+  "sha256": {
+    "firered/assets/berry_pouch_use_native/OakForbidsUseOfItemHere.bin": "aa2db683dd45ec713fb6605d2c6b1c2dcd83a38c903cf3c38be05960864f9de3",
+    "firered/assets/berry_pouch_use_native/cases.json": "3daebcd06d69a0f3b26c59ff79eda2958ac5bef477d347141277149dd3d41fbc",
+    "firered/assets/berry_pouch_use_native/host-oracle.c": "f6fb01b8cb4049f13c54bba86eeb2a37b3d74a8650ae0683deddccf871a492bf",
+    "firered/assets/berry_pouch_use_native/manifest.json": "28f092e82012713e13c51eb623d80f8163ccae32e90030287033f728c3be3e98",
+    "firered/assets/berry_pouch_use_native/original-berry-items.inc": "eb4c535e336a63efa2629360310a66419aa9eb5eee0ba0494a904dba05233884",
+    "firered/assets/berry_pouch_use_native/original-functions.c": "e10c6d4028e0d353c87b8f09ed60e653d441f8c9d8e5efca6f2e5ab9e3f87bde",
+    "firered/assets/berry_pouch_use_native/original-item-types.h": "24940e4bf84b4c0868e894cf3aaf89c584bba93437758322715bbcc256f23ed0",
+    "firered/assets/berry_pouch_use_native/original-items.h": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138",
+    "firered/crates/firered-app/src/game.rs": "9329b717a84aa0a1b25ac7333c5d4f5ade2547a1d77d58558515d7130d1a2d53",
+    "firered/crates/firered-app/src/game/pouch_menu.rs": "439b86e7755d89244cca17c8460eccebd4f4254debe9034a7b795ba73bb5b272",
+    "firered/crates/firered-app/src/game/tests.rs": "f5cfc452918592f85289302a3b4c2cf2db8d8c0b0664294ecd0bfec115bd65ad",
+    "firered/crates/firered-app/src/game/tests/13_a_tm_mart_uses_its_own_window.rs": "a6334c8e2b0b483e18ddca2474004be5f3b149c709d09c4239e9c79d64cbe94b",
+    "firered/crates/firered-app/src/game/tests/berry_pouch_use_original.rs": "5a6cb66c71ece775780386196a36042999e5fbf4e582ecdbf6948c234ad9d372",
+    "firered/crates/firered-app/src/party_bag_field.rs": "68ac01a4ed35cf2460ebeb42cbe6ab5f02da527af4f3cf916d73a1cf16ff209c",
+    "firered/crates/firered-app/src/party_bag_game.rs": "d6ac79e41213a518897f8cf86376f54939ecb0e4d47483adac2658f9a21ead26",
+    "firered/crates/firered-app/src/party_bag_resources.rs": "c047ea61cf003d91bb70ca1428090d7903024216d7e936c40fa96b742951ad3f",
+    "firered/crates/firered-app/src/party_evolution_stone.rs": "341c737c9c055f0ba9fbc702b866694b1e0d17a427d487bd1c8bb6a5dc67827e",
+    "firered/crates/firered-app/src/party_medicine.rs": "d27d9fe8e82f2d80e1ce5cbe8d76976999654a816cab3c0b1d8d49fea895ed0c",
+    "firered/crates/firered-app/src/party_pouch_use.rs": "fd617386b807fbd5ab05b628a59640d0d28be7092e2cc4a188f731dba4a7e36b",
+    "firered/docs/GAME_MODULES.md": "085777d6bc4f9d42b2d2753f08f036e035e6216c18cd26852ae2973f80743a55",
+    "firered/docs/LEDGER.md": "a863af4c06e37921264a59429308cd2d4975e6d0a8cdc295cac71da13a51a9a1",
+    "firered/docs/regression-berry-pouch-use-native/README.md": "d0bca98092c9c0926bdc02832f678d41ffdd40996527c19410adc10bfd9167da",
+    "firered/tools/compare/reproduce_berry_pouch_use_original.py": "5aeaf1db10a2b74143b0570ac856f8425690dc7eaef3333a3f2a492d1e23b946"
+  }
+}

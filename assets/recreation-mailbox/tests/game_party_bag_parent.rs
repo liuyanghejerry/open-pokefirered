@@ -358,7 +358,10 @@ fn mon_menu(g: &mut FireRedGame, slot: usize) {
 }
 fn pouch_ready(g: &mut FireRedGame) {
     wait(g, "real Pouch ready", |g| {
-        interactive(g) && g.pouch.as_ref().is_some_and(|p| p.stage_name() == "list")
+        // START Bag retains its outer callback while the Pouch owns input.
+        // Its parked Bag task is not the active child's readiness signal.
+        (interactive(g) || g.native_field_bag_yields())
+            && g.pouch.as_ref().is_some_and(|p| p.stage_name() == "list")
     });
 }
 fn start(g: &mut FireRedGame, label: &str) {

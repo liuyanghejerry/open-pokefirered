@@ -1,0 +1,439 @@
+{
+  "date": "2026-10-24",
+  "status": "scoped-pass",
+  "scope": "Native Itemfinder search/signals/field callbacks and original hidden-item scripts; normal Navel Rock Sacred Ash acquisition from an existing late-story SAVE",
+  "evidence_directory": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024",
+  "repository": {
+    "head": "9768392d92636aa7b9ad164da1cea67593912b0c",
+    "game_rs_lines": 476,
+    "committed": false,
+    "deployed": false
+  },
+  "original_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "original_comparison": {
+    "search_cases": 1951,
+    "timelines": 33,
+    "frames": 4521,
+    "verification": {
+      "independent_generation": {
+        "original-functions.c": true,
+        "sprites.bin": true,
+        "cases.json": true,
+        "Underfoot.bin": true,
+        "manifest.json": true,
+        "Responding.bin": true,
+        "host-oracle.c": true,
+        "NoResponse.bin": true
+      },
+      "compiled_variants": [
+        "O0",
+        "O2",
+        "ASan+UBSan"
+      ],
+      "output_identical": true,
+      "runtime_diagnostics": []
+    },
+    "boundary": "Run verbatim itemfinder.c searches/tasks/sprite callbacks with explicit services.\n\nThe host supplies map records, flags, printer readiness and sprite allocation.\nIt does not emulate ARM, full OAM allocation, audio mixing or the text printer.\n"
+  },
+  "scripts": {
+    "only_added_engine_roots": [
+      "EventScript_HiddenItemScript",
+      "EventScript_ItemfinderDigUpUnderfootItem"
+    ],
+    "other_root_values_unchanged": true,
+    "all_existing_engine_scripts_unchanged": true,
+    "fixed_source_extraction_matches": true,
+    "engine_counts": {
+      "compiled": [
+        22,
+        24
+      ],
+      "runnable": [
+        21,
+        23
+      ]
+    },
+    "block_counts": {
+      "EventScript_HiddenItemScript": 18,
+      "EventScript_ItemfinderDigUpUnderfootItem": 12
+    }
+  },
+  "tests": {
+    "unique_pass": 120,
+    "failed_after_final_correction": 0,
+    "inventory": 4580,
+    "full_suite_run": false,
+    "isolation": "private unit working directory, single thread, RUST_MIN_STACK=33554432",
+    "initial_expanded_run": {
+      "pass": 118,
+      "fail": 1,
+      "cause": "Existing hidden-item test expected immediate inventory mutation before original receipt/script execution"
+    },
+    "targeted_final_run": [
+      {
+        "test": "game::tests::hidden_item_picked_once_and_persists",
+        "exit": 0
+      },
+      {
+        "test": "game::tests::itemfinder_hidden_coin_script_requires_case_and_room_for_whole_quantity",
+        "exit": 0
+      }
+    ],
+    "results_sha256": "5e544fda02934292340f1700081cdef943d0662c9fc294dec94d0040480f98b3",
+    "test_binary_sha256": "12380ec2b209c60f336a6c64b933d73270cf983d088c163eb76dee671950baa3"
+  },
+  "builds": {
+    "linux": {
+      "command": "cargo build --profile mobile --features debug-server",
+      "pass": true,
+      "binary_sha256": "8fa12d7c849be981311b3ea27a89f7e05a0a181c4244caf62e6836a335e959fc",
+      "log_sha256": "47ae4343033ac645a713cb5b03a7b5a3a5282bc39247f0f3a469d8dbc36a30ca"
+    },
+    "web": {
+      "command": "make -C firered/crates/firered-web debug",
+      "pass": true,
+      "compressed_wasm_sha256": "24ac7750c739461a5a265e2a8abe3f239e3e5af1a9f98ec478bd9689c20f378e",
+      "log_sha256": "0d572f270922aba5b25b3933fa3954915829218c869f64c9aa1dc58052e82fdf"
+    }
+  },
+  "runtime": {
+    "native": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-8/before-itemfinder.json",
+      "source_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+      "binary_sha256": "8fa12d7c849be981311b3ea27a89f7e05a0a181c4244caf62e6836a335e959fc",
+      "input": "actual directional/A/B/START/SELECT; normal Bag registration, SAVE and cold Continue; no runtime setters",
+      "off_tile": [
+        "… … … …Nope!\nThere’s no response."
+      ],
+      "texts": [
+        "Oh!\nThe ITEMFINDER’s shaking wildly!\nThere’s an item buried underfoot!\n… … … … … …",
+        "AAAAAAA dug up one SACRED ASH\nfrom deep in the ground.",
+        "AAAAAAA put the SACRED ASH\nin the ITEMS POCKET."
+      ],
+      "ash": [
+        0,
+        1,
+        1
+      ],
+      "uses": [
+        3,
+        4
+      ],
+      "saves": [
+        22,
+        23
+      ]
+    },
+    "web": {
+      "passed": true,
+      "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/web/../acquire-8/before-itemfinder.json",
+      "source_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+      "wasm_sha256": "24ac7750c739461a5a265e2a8abe3f239e3e5af1a9f98ec478bd9689c20f378e",
+      "served": [
+        "24ac7750c739461a5a265e2a8abe3f239e3e5af1a9f98ec478bd9689c20f378e",
+        "24ac7750c739461a5a265e2a8abe3f239e3e5af1a9f98ec478bd9689c20f378e"
+      ],
+      "errors": [],
+      "ash": [
+        0,
+        1,
+        1
+      ],
+      "uses": [
+        3,
+        4
+      ],
+      "saves": [
+        22,
+        23
+      ]
+    },
+    "provenance": {
+      "base": "/home/jerry/develop/firered-recreation-validation-20261018/native-action-followups-next-002/birth-final-cold-return/after-deoxys-ordinary-save.json",
+      "base_sha256": "91b2591ace2c49cd290abfbbfc3042d7c81b032b020391b812b3f1b9bb7bea12",
+      "base_report": "/home/jerry/develop/firered-recreation-validation-20261018/native-action-followups-next-002/birth-final-cold-return/report.json",
+      "base_report_sha256": "2853c64ffceb501e48fa15a916bced3a5bee85552640b26389311f128f42a14e",
+      "scope": "Normal-play continuation of a previously saved late-story checkpoint; not a fresh NEW GAME playthrough in this batch",
+      "route": "Vermilion -> Route11 aide -> Itemfinder -> Vermilion ferry -> Navel Rock -> summit -> Ho-Oh battle RUN -> (9,11) -> ordinary SAVE",
+      "legs": [
+        {
+          "leg": 5,
+          "source": "/home/jerry/develop/firered-recreation-validation-20261018/native-action-followups-next-002/birth-final-cold-return/after-deoxys-ordinary-save.json",
+          "source_sha256": "91b2591ace2c49cd290abfbbfc3042d7c81b032b020391b812b3f1b9bb7bea12",
+          "private_input_exact": true,
+          "output": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-5/save.json",
+          "output_sha256": "f2b52ce8c133d3ec09568efb5c24ff326efba39afd4aa1f279622da30db5f1bf",
+          "position": [
+            "NavelRock_Harbor",
+            8,
+            5
+          ],
+          "commands": {
+            "wait_until": 16,
+            "capture_frame": 7,
+            "press": 338,
+            "step_frames": 4558,
+            "press_sequence": 177
+          },
+          "commands_sha256": "e2300a3f8784cbde6dea283a4679738877836279591988c7aa0dfc72bfde8cb2",
+          "probe_sha256": "a128e0eab42b41c4cab3346b1df47212f8c85ad80f61c9654099f37ac993272b",
+          "log_sha256": "a4b105a385039fd392b31cf849d5e6a39db70734443657fc68f1e80edbaaede4",
+          "completed": true,
+          "note": "Actual input and ordinary SAVE"
+        },
+        {
+          "leg": 6,
+          "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-5/save.json",
+          "source_sha256": "f2b52ce8c133d3ec09568efb5c24ff326efba39afd4aa1f279622da30db5f1bf",
+          "private_input_exact": true,
+          "output": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-6/save.json",
+          "output_sha256": "46e1631c9239a9e9bab7547638bffe8bcdd5cdb33130371a6c034001e8a831f5",
+          "position": [
+            "NavelRock_B1F",
+            4,
+            2
+          ],
+          "commands": {
+            "wait_until": 7,
+            "press": 43,
+            "step_frames": 133,
+            "capture_frame": 7,
+            "press_sequence": 33
+          },
+          "commands_sha256": "6e02dc19ce7ec98399d170f9a12031c7dc34557a0e780052f4df0c68f3fa9a2a",
+          "probe_sha256": "d5fb756f6bdf9c8edc8d3f48cdfb6aab9fd8ab2eb75ae49c9241dc3053c8a7f1",
+          "log_sha256": "83cd7238772eb62d3b04284a063c47049a5659e59ac4b24dde96959890718f98",
+          "completed": false,
+          "note": "Ordinary SAVE at B1F before driver chose a blocked stair approach; leg 7 continues this exact save"
+        },
+        {
+          "leg": 7,
+          "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-6/save.json",
+          "source_sha256": "46e1631c9239a9e9bab7547638bffe8bcdd5cdb33130371a6c034001e8a831f5",
+          "private_input_exact": true,
+          "output": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-7/save.json",
+          "output_sha256": "e1b332328e524c7c36b4fa97eb16dd95ce6aa5e11f6d321c6edba65385c038f3",
+          "position": [
+            "NavelRock_Summit",
+            9,
+            13
+          ],
+          "commands": {
+            "wait_until": 13,
+            "press": 183,
+            "step_frames": 324,
+            "capture_frame": 14,
+            "press_sequence": 77
+          },
+          "commands_sha256": "5ffe0e2340dbf6f61db477b55c4b28674fcf97d5a0043b95e10626cc9159e01d",
+          "probe_sha256": "5e439402bbdd9fe3eb8b38b708743a0b8d9639bd5d17c85b8c1a709f9c87450d",
+          "log_sha256": "4deb059ff10480b2d7a5a930fe97dc9fd4f5a7c5a091325efe7af646e80c5022",
+          "completed": true,
+          "note": "Actual input and ordinary SAVE"
+        },
+        {
+          "leg": 8,
+          "source": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-7/save.json",
+          "source_sha256": "e1b332328e524c7c36b4fa97eb16dd95ce6aa5e11f6d321c6edba65385c038f3",
+          "private_input_exact": true,
+          "output": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-8/save.json",
+          "output_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+          "position": [
+            "NavelRock_Summit",
+            9,
+            11
+          ],
+          "commands": {
+            "wait_until": 2,
+            "press_sequence": 36,
+            "step_frames": 626,
+            "capture_frame": 4,
+            "press": 7
+          },
+          "commands_sha256": "e3e2e8a2c91cce4fd427247bc95d355038419996fe99b7358e6f7d3cf4f93c0b",
+          "probe_sha256": "b9bbcc49fa628d4768d25712a3e11f30017c87676ba48a9e95fddb2af4beb4e7",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "completed": true,
+          "note": "Actual input and ordinary SAVE"
+        }
+      ],
+      "final_checkpoint": "/home/jerry/develop/firered-recreation-validation-20261019/itemfinder-native-20261024/acquire-8/before-itemfinder.json",
+      "final_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+      "initial_detour": "acquire-1/2 normally obtained an Itemfinder from an earlier Route8 save, but that save lacked Rainbow Pass; acquire-3/4 are not used as the Navel Rock provenance",
+      "runtime_inputs": {
+        "native": {
+          "exact_source_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+          "report_sha256": "de9576587e44a8d85399a7fb28d25f5fba38d9a147fa635cdbd4182f7a2980ab"
+        },
+        "web": {
+          "exact_source_sha256": "53b941d8ab2bb9ae3d0619930b90d18cd6b88b52ee911ee4c59d1db50a2a14fb",
+          "report_sha256": "72d7d3492d10c12b13038282cfe4b0377206dd6847bef3ea78a0b488cfe37b1a"
+        }
+      }
+    },
+    "ordinary_save_key_fields": {
+      "ordinary-save.json": {
+        "native_sha256": "1d200d5a4c294c6d725ab9f143ac368d976b337c4e6ccc9ccb4c2cc117230513",
+        "web_sha256": "3fc19c708021643853bb6388d253d9cb02d70e91115999b69d4b9fa6434313ec",
+        "key_fields": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "all_differences": [
+          "object_animation_pause_backups",
+          "play_frames",
+          "quest_log_object_components"
+        ],
+        "difference_details": {
+          "object_animation_pause_backups": [
+            {
+              "slot": 0,
+              "fields": {
+                "anim": [
+                  false,
+                  true
+                ]
+              }
+            }
+          ],
+          "play_frames": [
+            12031850,
+            12032034
+          ],
+          "quest_log_object_components": [
+            {
+              "slot": 0,
+              "fields": {
+                "flags": [
+                  6145,
+                  14337
+                ]
+              }
+            }
+          ]
+        },
+        "interpretation": "Inputs were not synchronized by frame; observed differences retained, with no assertion of whole-save or timing equality."
+      },
+      "cold-ordinary-save.json": {
+        "native_sha256": "86e4e3e54d43746211b22c250d285cc923af865931ffda049904eaf9c2f22d88",
+        "web_sha256": "46269f2c4d7dd947c4558e14f1325f11ebb6f548a70aab7e44fd4d204ed80b52",
+        "key_fields": {
+          "party": true,
+          "bag": true,
+          "pc_boxes": true,
+          "money": true,
+          "map": true,
+          "x": true,
+          "y": true,
+          "registered_item": true,
+          "repel_steps": true,
+          "flags": true,
+          "vars": true,
+          "game_stats": true
+        },
+        "all_differences": [
+          "object_animation_pause_backups",
+          "play_frames",
+          "quest_log_object_components"
+        ],
+        "difference_details": {
+          "object_animation_pause_backups": [
+            {
+              "slot": 0,
+              "fields": {
+                "anim": [
+                  false,
+                  true
+                ]
+              }
+            }
+          ],
+          "play_frames": [
+            12032094,
+            12032414
+          ],
+          "quest_log_object_components": [
+            {
+              "slot": 0,
+              "fields": {
+                "flags": [
+                  6145,
+                  14337
+                ]
+              }
+            }
+          ]
+        },
+        "interpretation": "Inputs were not synchronized by frame; observed differences retained, with no assertion of whole-save or timing equality."
+      }
+    },
+    "probe_regeneration": {
+      "native/probe.py": true,
+      "web/probe.cjs": true
+    }
+  },
+  "visual_review": {
+    "reviewed": {
+      "acquire-5/itemfinder-acquired.png": "d1b44ed6dbb89973ce3441f72136a459290ded149f778e83c74e28e852bf0c26",
+      "acquire-5/ferry-destinations.png": "ae74f85f10beb4bc113ba5457f16cd56cdca8fee211f3fd33eb120c8cfbb64dc",
+      "native/initial-field.png": "51ae11d61884cef3569e73bb92c304914c9794423fd764ca85a5e2bf557b8bbe",
+      "native/first-star.png": "84f920adce8b2316fa2b09d083c789d668a61737ac1fd70771fc5fd9d688a755",
+      "native/shaking-wildly.png": "0944bb8f747ee5485cd0e0bf8e7556b9ad0a5bc2b77739dbcbfd9de093b294fb",
+      "native/underfoot-message.png": "4c77422ee4daed744fbc80021440047b9951a9a41e198faba27b46ea12c0d37c",
+      "native/collected-field.png": "51ae11d61884cef3569e73bb92c304914c9794423fd764ca85a5e2bf557b8bbe",
+      "native/dig-Text_DugUpItemFromGround.png": "d2010404e364bf683c389dbec99c32f14ba0762fce31861d872d983d1002e23b",
+      "native/off-tile-no-response.png": "dd1bed870071f308a5422bef2d1da2efe49f9c64b64f2f65b1103a687f10c10e",
+      "native/cold-no-response.png": "d9287a8fec51db074cd6d3cc9ec8e2d767500007db8e4f30d25afa8625aa476b",
+      "web/first-star.png": "86124421c5fadcb779dda35adf690c29af483665d5689a34d7b9f52abea87f22",
+      "web/underfoot-message.png": "f3133742ba66b1c1050120c2640348298451bb3b446de854ee97f73cb3ae4ad1",
+      "web/dig-Text_PutItemAway.png": "560974073a8c5f723afa7f74a62cea40365beff57923c1b828e54e9e367cfd10",
+      "web/off-tile-no-response.png": "18d6ea303ee85e1f690132c862a770a761a6c395681f9962e4ae03619d5fa20c",
+      "web/cold-ordinary-save-field.png": "58abdb03e7d78ffed64290d7e7df65526edc4b2d8df9a17e3df03713939b2526"
+    },
+    "finding": "Star, field message, acquisition receipts, repeat/no-response and save-return screens inspected; no claim of original-ROM pixel/audio parity or FPS performance acceptance",
+    "excluded": "acquire-5/navel-arrival.png captured during the fade; not used for visual acceptance"
+  },
+  "protected": {
+    "before": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "after": {
+      "firered/crates/firered-app/save.json": "a6706a1e57d0262ac9bae9b57b19513a9a4553052bc83839a3060bf9211cda9b",
+      "assets/Pokemon - Fire Red.GBA": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+    },
+    "unchanged": true,
+    "root_saves": {
+      "save.json": false,
+      "firered/save.json": false
+    },
+    "base_checkpoint_unchanged": true,
+    "runtime_checkpoint_unchanged": true
+  },
+  "first_attempts": [
+    "Initial host C stub gave ScriptContext_SetupScript the wrong argument type; corrected before final original generation",
+    "Initial Rust compiles found sound constant/color helper/special arm/iterator lifetime integration issues; corrected before successful builds",
+    "Early path drivers chose blocked gate/stair/summit tiles; final probes use reachable paths from read-only grids",
+    "One native probe pressed B before START entry completed; corrected driver readiness wait",
+    "Early TRI_PASS checkpoint could not select Navel Rock; final path uses an existing Rainbow Pass/Mystic Ticket normal save"
+  ],
+  "remaining": [
+    "No full original ROM pixel/audio/cycle/resource-allocation parity; host sprite slots are not the 64-OAM allocator",
+    "Ho-Oh catch/defeat and Lugia branches not playtested in this batch",
+    "Full Party/Pouch/Enigma/story/event coverage, Studio authoring workflow and other delivery platforms remain",
+    "Seven earlier unrelated failures not retested; prior evolution-stone cold Web START crash root cause unresolved",
+    "Complete serialized saves differ in play_frames and player animation snapshots as recorded"
+  ],
+  "source_manifest": "source-sha256.json"
+}

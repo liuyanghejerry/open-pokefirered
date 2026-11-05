@@ -1,0 +1,10 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "files": {
+    "src/field_effect.c": "87a44c0a6411a2a51092928971346f24cb71183824f095533394357dfbc2344a",
+    "src/sprite.c": "2a804302eb5a89d31c3ec2f33dc645a80a0c645113d4b33b9bd571064c0286ae",
+    "src/data/field_effects/field_effect_objects.h": "cfdb0c9dbac21ea91964e76a2b9de7ddc104cfdd048d3a517739b9fe7350a98d",
+    "graphics/field_effects/pics/bird.png": "6b5885da142a8a75b140f8d5cbdf5d409f3573accb7f1f53f21329ffb9f318c0",
+    "graphics/object_events/palettes/player.pal": "d76189cdedca19ea3c4fb5bc500380a7f6d9dc9ee31e849ec6c67bb88da8a1b1"
+  }
+}

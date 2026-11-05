@@ -2,6 +2,8 @@
 //! sheet and its 32x32 tilemap, the tilemaps each slot's box is blitted from,
 //! and the layout tables the screen composes from.
 
+pub mod objects;
+
 /// The background sheet: 64 8x8 4bpp tiles, row-major (`bg.png`, built with
 /// `-num_tiles 62`; the last two tiles are padding).
 pub fn bg_tiles() -> &'static [u8] {
@@ -503,6 +505,14 @@ pub const CANCEL_WINDOW: (i32, i32, i32, i32) = (24, 17, 6, 2);
 /// The cancel button's 7x2 tilemap (`sCancelButton_Tilemap`).
 pub fn cancel_button_tiles() -> &'static [u8] {
     include_bytes!("../../../assets/party_menu/cancel_button.bin")
+}
+
+pub fn confirm_button_tiles() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/confirm_button.bin")
+}
+
+pub fn small_pokeball() -> &'static [u8] {
+    include_bytes!("../../../assets/party_menu/pokeball_small.bin")
 }
 
 /// The HP bar's three rows (`DisplayPartyPokemonHPBar`): the filled part's

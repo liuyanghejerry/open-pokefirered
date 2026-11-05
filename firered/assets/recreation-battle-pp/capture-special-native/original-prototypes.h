@@ -1,0 +1,14 @@
+void AnimTask_ThrowBallSpecial(u8 taskId);
+static void AnimTask_ThrowBallSpecial_PlaySfx(u8 taskId);
+static void AnimTask_ThrowBallSpecial_ResetPlayerSprite(u8 taskId);
+void SpriteCB_PlayerThrowInit(struct Sprite *sprite);
+void UpdatePlayerPosInThrowAnim(struct Sprite *sprite);
+static void SpriteCB_PlayerThrowUpdate(struct Sprite *sprite);
+void BeginAnim(struct Sprite *sprite);
+void ContinueAnim(struct Sprite *sprite);
+void AnimCmd_frame(struct Sprite *sprite);
+void AnimCmd_end(struct Sprite *sprite);
+void DecrementAnimDelayCounter(struct Sprite *sprite);
+void StartSpriteAnim(struct Sprite *sprite, u8 animNum);
+static void AnimTask_ThrowBall_WaitAnimObjComplete(u8 taskId);
+u8 ItemIdToBallId(u16 ballItem);

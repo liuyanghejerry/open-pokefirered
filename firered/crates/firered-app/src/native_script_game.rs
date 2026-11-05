@@ -139,11 +139,9 @@ impl FireRedGame {
                 self.native_object_movement_finished(slot)?
             },
             Predicate::FreezePlayer|Predicate::FreezeSelected=>{
-                let function=if predicate==Predicate::FreezePlayer {Function::FreezePlayer}else{Function::FreezeSelected};
-                if self.native_field_tasks.pool.slots.iter().any(|t|t.active&&t.function==function) {false}
-                else {self.native_stop_player_avatar();true}
+                self.native_freeze_finished(predicate==Predicate::FreezeSelected)
             },
-            Predicate::Palette=>self.screen_fade.is_none(),
+            Predicate::Palette=>!self.move_deleter_return_palette_active().unwrap_or(self.screen_fade.is_some()),
             Predicate::Button=>{
                 if self.native_field_message_keys().is_just_pressed(GbButton::A) || self.native_field_message_keys().is_just_pressed(GbButton::B) {true}
                 else if self.quest_log_state()==2 {
@@ -159,7 +157,7 @@ impl FireRedGame {
             },
             Predicate::Door=>!self.scene_door.as_ref().is_some_and(|d|d.frame<SCENE_DOOR_FRAMES),
             Predicate::FieldMessage=>self.native_field_message.hidden(),
-            Predicate::Picbox=>return Err("unconnected Task_ScriptShowMonPic80 native return owner".into()),
+            Predicate::Picbox=>self.field_picture_task(field_picture_game::Kind::Mon).is_none(),
             Predicate::Function(pointer)=>return Err(format!("unsupported real gotonative function 0x{pointer:08x}")),
         })
     }
@@ -179,6 +177,14 @@ impl FireRedGame {
             run.frames.clear();return Some(ScriptFlow::Wait);
         }
         let predicate=match command {
+            "animateflash"=>{
+                let target=match native_halfword(arg(0)) {Ok(n) if (n as u8)<=4=>n as u8,
+                    _=>{self.native_script_fault(format!("invalid animateflash level {}",arg(0)));return Some(ScriptFlow::Done);}};
+                self.flash_screen.animate(&mut self.native_field_tasks.pool,target);
+                self.script_lock=true;
+                self.native_script_stop();run.wait=ScriptWait::None;return Some(ScriptFlow::Wait);
+            },
+            "setflashlevel"=>{let level=self.var_value(arg(0));self.flash_screen.set_level(level);return Some(ScriptFlow::Continue);},
             "delay"|"delayvar"=>{
                 self.native_script.pause=if command=="delayvar" {self.var_value(arg(0))}
                     else {match native_halfword(arg(0)) {Ok(n)=>n,Err(e)=>{self.native_script_fault(e);return Some(ScriptFlow::Done);}}};
@@ -234,9 +240,8 @@ impl FireRedGame {
             },
             "waitdooranim"=>Predicate::Door,
             "hidemonpic"=>{
-                if self.field_mon_pic.is_none() {return Some(ScriptFlow::Continue);}
-                self.native_script_fault("hidemonpic requires actual Picbox80 resource lifecycle before migration".into());
-                return Some(ScriptFlow::Done);
+                if !self.hide_field_picture(field_picture_game::Kind::Mon) {return Some(ScriptFlow::Continue);}
+                Predicate::Picbox
             },
             "gotonative"=>{
                 let pointer=if let Some(hex)=arg(0).strip_prefix("0x").or_else(||arg(0).strip_prefix("0X")) {
@@ -277,7 +282,7 @@ impl FireRedGame {
                 ||native_halfword(token).unwrap_or(u16::MAX),|_|self.vars.get(token)),
         }
     }
-    fn native_begin_freeze(&mut self,selected:bool) {
+    pub(super) fn native_begin_freeze(&mut self,selected:bool) {
         for slot in 0..16 {
             if selected && slot==self.selected_object_slot {continue;}
             if let Some(owner)=self.object_slots[slot] {
@@ -291,6 +296,11 @@ impl FireRedGame {
             self.native_field_tasks.pool.slots[usize::from(task)].data[1]=1;
         }
     }
+    pub(super) fn native_freeze_finished(&mut self, selected:bool)->bool {
+        let function=if selected {Function::FreezeSelected}else{Function::FreezePlayer};
+        if self.native_field_tasks.pool.slots.iter().any(|t|t.active&&t.function==function) {false}
+        else {self.native_stop_player_avatar();true}
+    }
     fn native_player_standing(&self)->bool {
         !self.actor.is_moving() && self.object_slot_for(ObjectSlotOwner::Player)
             .is_none_or(|slot|self.object_movement_coords[slot].is_none())
@@ -303,7 +313,7 @@ impl FireRedGame {
             _=>false,
         }
     }
-    fn native_enforced_player_look(&mut self) {
+    pub(super) fn native_enforced_player_look(&mut self) {
         use firered_data::movement::{Instruction,Dir};
         let Some(slot)=self.object_slot_for(ObjectSlotOwner::Player) else {return;};
         let dir=match self.actor.facing() {Direction::Down=>Dir::Down,Direction::Up=>Dir::Up,
@@ -330,7 +340,7 @@ impl FireRedGame {
         let data=&self.native_field_tasks.pool.slots[usize::from(task)].data;
         if data[0]!=0 && data[1]!=0 {self.native_field_tasks.pool.destroy(task);}
     }
-    fn native_stop_player_avatar(&mut self) {
+    pub(super) fn native_stop_player_avatar(&mut self) {
         // npc_clear_strange_bits/SetObjectEventDirection's currently represented
         // actor fields. Bike bumpy-slope details remain a declared host leaf.
         self.player_script_dir=None;self.player_script_run=false;

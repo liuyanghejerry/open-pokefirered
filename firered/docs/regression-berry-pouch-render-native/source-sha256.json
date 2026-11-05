@@ -1,0 +1,26 @@
+{
+  "scope": "Declared files for this batch, not a complete build dependency closure",
+  "sha256": {
+    "firered/crates/firered-app/src/berry_pouch.rs": "a18ad6387e7696a9cbbf70ba1ca73cb1190d3baf7fafca32c1d5f75e752e3efa",
+    "firered/crates/firered-app/src/berry_pouch_render_tests.rs": "5520b88feaa88be16ec9b0c0f87151679287a9aedb8b7f81b0e01c3567afc213",
+    "firered/crates/firered-app/src/pouch_context_render.rs": "e80c7d8a4032eab9202890aa9d2434bb1e332546a93beb6602576df14dfcfd56",
+    "firered/crates/firered-app/src/game/pouch_menu.rs": "59f32342e6f20a9bd4bdc7bde7cca1b5fe1032d4602d32019091784c128e832e",
+    "firered/crates/firered-app/src/storage_item_bag_render.rs": "55ea16d5a96cf27ff54c0df7b7cdb1079f9fda00393de0d82d45486a05340dfa",
+    "firered/crates/firered-app/src/party_bag_resources.rs": "ff3bc8ee106418e3db0844e18530d1e421dbe4455f34e1e7d0d8dc385f452918",
+    "firered/crates/firered-app/src/party_bag_game.rs": "39891ca55e9734730e21034d893ce7310aee6019b6a3d9e495bf5c759eb4b37d",
+    "firered/crates/firered-app/src/party_pouch_use.rs": "e9996880d86ce3f001aa592b1a1d239fdaa24b620826cd5e2dd00fc4e146fb63",
+    "firered/crates/firered-app/src/party_bag_field.rs": "cc2c2ee847ccb8be53d78282b4d15a738d9234890b827f495afdd1380f5dea8a",
+    "firered/crates/firered-app/src/slot_machine.rs": "5eeb6146aebed62e9544060582f1eba6fba19c9eddecdc297db2cd3039ebb0f1",
+    "firered/crates/firered-app/src/game/tests/13_a_tm_mart_uses_its_own_window.rs": "aff97082530dc67c3f8dfdc03e954ddcadea45c9e51ba44987e35de99c7526f1",
+    "firered/tools/compare/reproduce_berry_pouch_render_original.py": "84831e8c9de5a6e70a26a3362a268c2884cb6c7566b4d0ab88072bbe926d1be7",
+    "firered/tools/studio_screen_art_runtime_fixture.py": "b823b9b4cf2a7f8e87c40ee935c758bab0fbe615539c4f33a5681223f09938f4",
+    "firered/docs/LEDGER.md": "af1e0c6dbbbc545a1c653c69bbc9f67f403e040590865e9b3f6bfa94ec8cb0d2",
+    "firered/docs/GAME_MODULES.md": "8f3ceee02a2b0209de0eee1b12e359d6b84a5e280136945577f662c272f9c8c5",
+    "firered/docs/regression-berry-pouch-use-native/README.md": "146307affae254ebaffb6692435ccfc5d7f72cc099663ae92d43932f403a56aa",
+    "firered/docs/regression-berry-pouch-render-native/README.md": "db77da8618eeecc084b92ac19a02727396dd1a8f0da9fee53f4e2785d3cec2d7",
+    "firered/assets/berry_pouch_render_native/cases.json": "eef2cdd79afe08e479df44029f82a71328282d5be206cc990377a0300b504456",
+    "firered/assets/berry_pouch_render_native/host-oracle.c": "0d1f61e421f6a77550155b3906156343eeda13cb46e5411d5ca8a769db3f18b4",
+    "firered/assets/berry_pouch_render_native/manifest.json": "6bb20f510974e26340aeed32cccc7c631fe4eb798baf9f9905d1ca2c1b6e498c",
+    "firered/assets/berry_pouch_render_native/original-functions.c": "2e4b383f34e62e78fc34e391bcdef75eba8105032f2c1512c3f6e2b0ebf88a0a"
+  }
+}

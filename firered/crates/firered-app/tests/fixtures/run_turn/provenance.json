@@ -1,0 +1,27 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Original wild move selection, RUN ordering, pre-turn gate and action entry.\n\nActual original functions execute with deterministic Random and controller/AI\nservice stubs. This proves command-boundary state, not full ROM frame timing.\n",
+  "functions": {
+    "selection": {
+      "OpponentHandleChooseMove": "39aa2ceffd336d3906453bad66a930ea108b68d69b0049b199722a44a4f786ce"
+    },
+    "turn": {
+      "SetActionsAndBattlersTurnOrder": "5b46cccd8cb4ca427509c449b0edc0ecf43a3267227d48d3627e48862f59161c",
+      "CheckFocusPunch_ClearVarsBeforeTurnStarts": "cd7f0fe9e70234139af09d47a2c0cf4326ce00b6e4d5611b8490e907d1836b79",
+      "TryRunFromBattle": "a2d0faa9a891380ead2fc32715f1f97a462e316161ff4d0fbd04703a692852f1",
+      "HandleAction_Run": "4e817915bb1d3363d5351157f64977af2051169987c9086b6dd2fa7e49b93152"
+    },
+    "cleanup": {
+      "TryClearRageStatuses": "5c5cac26516d195fcfd0f3dca5d184613e4b7b5fe4e3e39c5bc2e65b72a62fd5",
+      "ClearFuryCutterDestinyBondGrudge": "33ab07244fdfec03ef9e8229ef85dc9144f9c7e7ae33d9751e27011818acc277"
+    }
+  },
+  "files": {
+    "cleanup.inc": "b9a127f92816627cbaee3eb20b5427252c48b6c79c3ca9a997eb31bb51b094ec",
+    "constants.h": "931fdd5d5c40f03abed8a7e5841c5741fc42ce5a47293a78fb03ccef85b9f821",
+    "oracle.c": "5562c45b5018ec535fe65f4db46f1894034a1dd9d75ca92e9ec25c5b41f19fc5",
+    "selection.inc": "9a35175260eb0430df5dc2c46f7d13d83b2e5d162a6e338100d6a9718e928333",
+    "trace.csv": "bed282fdf1b4e4fa51e11c135e56bb92f8f9ce049cd95a2a01c8ccdee63fbd28",
+    "turn.inc": "76f543b29d5c12f47bd1a0296dc769cf9d313d1f4862e0745f48cea8e4ed5cdc"
+  }
+}

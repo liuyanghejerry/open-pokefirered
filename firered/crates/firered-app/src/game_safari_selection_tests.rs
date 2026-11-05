@@ -323,8 +323,11 @@ fn round(d: &mut Driver, cursor: usize, action: &str, text_id: u16, reaction_id:
         {
             texts.insert(id as u16);
         }
-        if let Some(anim) = d.game.battle.as_ref().unwrap().move_anim.as_ref() {
-            movies.insert(anim.script_label().to_string());
+        let battle=d.game.battle.as_ref().unwrap();
+        let native=battle.native_sendout_debug().expect("registered shared Safari owner");
+        if native["reaction"]["active"]==true {
+            assert!(battle.move_anim.is_none(),"shared General must own the actual movie alone");
+            movies.insert(native["reaction"]["label"].as_str().unwrap().to_owned());
         }
         if d.ready() && p["generation"].as_u64() == Some(generation + 1) {
             assert_eq!(

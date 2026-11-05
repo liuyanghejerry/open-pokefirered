@@ -15,7 +15,7 @@ src/party_menu.c:2963-2988) and everything they print are the ROM's own tables:
 This script re-parses those sources and compares them, row by row, with the
 port's own tables — `crates/firered-data/src/party_menu.rs` (the move list, the
 message lines, the badge mapping) and the `field_move_from_party` arms in
-`crates/firered-app/src/game.rs`. It is a *source* comparison (no emulator): the
+`crates/firered-app/src/game/field_moves.rs`. It is a *source* comparison (no emulator): the
 frame-level oracle for the party page lives in scripts/visual_oracle.py
 (`field_party` / `field_party_menu`), and this pins the data those frames sit
 on. Exit 1 on any diff.
@@ -35,7 +35,8 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parent.parent
 DATA_RS = WORKSPACE / "crates/firered-data/src/party_menu.rs"
-GAME_RS = WORKSPACE / "crates/firered-app/src/game.rs"
+FIELD_MOVES_RS = WORKSPACE / "crates/firered-app/src/game/field_moves.rs"
+SURF_RS = WORKSPACE / "crates/firered-app/src/game/surf.rs"
 DEFAULT_DECOMP_REPO = "/Users/liuyanghe02/develop/pokefirered"
 
 # [PARTY_MSG_X] = gText_Y — the ROM's own line each refusal prints
@@ -65,7 +66,7 @@ PORT_MSG = {
 }
 PORT_BADGE_MSG = "CANT_USE_UNTIL_BADGE"
 # Each row's refusal as `field_move_from_party` spells it out (the arms live in
-# crates/firered-app/src/game.rs; SURF's four-way choice is its own function,
+# crates/firered-app/src/game/field_moves.rs; SURF's four-way choice is its own function,
 # DisplayCantUseSurfMessage, src/party_menu.c:4079-4096).
 #   move -> (expected identifiers inside its arm, why)
 ARM_REFUSALS = {
@@ -162,12 +163,12 @@ def parse_rom(decomp: Path):
 
 def parse_port():
     data = DATA_RS.read_text()
-    game = GAME_RS.read_text()
+    game = FIELD_MOVES_RS.read_text() + "\n" + SURF_RS.read_text()
     body = re.search(r"pub const FIELD_MOVES: \[&str; (\d+)\] = \[(.*?)\];", data, re.S)
     moves = re.findall(r'"(\w+)"', body.group(2))
     # The arm text of each row: from `"NAME" => {` to the next arm.
     fn = re.search(
-        r"fn field_move_from_party\(.*?\n(.*?)\n    fn map_allows_teleport_and_fly",
+        r"fn field_move_from_party\(.*?\n(.*?)\n    (?:pub\(super\) )?fn map_allows_teleport_and_fly",
         game,
         re.S,
     ).group(1)
