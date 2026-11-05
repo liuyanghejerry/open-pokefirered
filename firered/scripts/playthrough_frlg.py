@@ -14811,6 +14811,11 @@ def seeker_use(g, item=SEEKER_ITEM):
         if st.get("vs_seeker_task") is not None:
             g.step(1)
             continue
+        # The native Bag can already own entry/fade while the compatibility
+        # StartMenu still reports its root. Follow that owner before moving
+        # any legacy cursor; the Seeker's charge remains the completion proof.
+        if Game._native_field_item_step(g, st, item):
+            continue
         menu = st.get("menu") or {}
         state = menu.get("state")
         if menu.get("entry") or menu.get("locked"):

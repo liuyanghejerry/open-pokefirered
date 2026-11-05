@@ -471,6 +471,50 @@ class DirectedNavigation(unittest.TestCase):
         self.assertTrue(result['surfing'])
         self.assertEqual(result['x'], 0)
 
+    def test_surf_route_replans_when_a_distant_bank_item_enters_view(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from icefall_playthrough import surf_walk
+        game = object.__new__(frlg.Game)
+        game.whiteouts = 0
+        grid = {'map': 'CeruleanCave_1F', 'w': 6, 'h': 3,
+                'grid': ['~~~~~~', '#....#', '....##']}
+        pos, direction, riding = [0, 2], ['right'], [False]
+        blocked_attempts, prompts = [], []
+        deltas = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
+        def step(frames):
+            dx, dy = deltas[direction[0]]
+            tile = (pos[0] + dx, pos[1] + dy)
+            if tile == (3, 1):
+                blocked_attempts.append(tile)
+                return
+            x, y = tile
+            if 0 <= x < 6 and 0 <= y < 3 and grid['grid'][y][x] != '#':
+                if grid['grid'][y][x] != '~' or riding[0]:
+                    pos[:] = tile
+        def interact(budget=None):
+            dx, dy = deltas[direction[0]]
+            self.assertEqual(grid['grid'][pos[1] + dy][pos[0] + dx], '~')
+            prompts.append(tuple(pos))
+            riding[0] = True
+            step(1)
+        game.st = lambda: {'map': grid['map'], 'x': pos[0], 'y': pos[1],
+                           'mode': 'overworld', 'surfing': riding[0], 'bag': []}
+        game.grid = lambda: grid
+        game.step = step
+        game.face = lambda key: direction.__setitem__(0, key)
+        game.interact = interact
+        game.d = SimpleNamespace(press=game.face, npcs=lambda:
+                                 [{'x': 3, 'y': 1}] if pos[0] >= 2 else [])
+        def navigate(g, x, y, **kwargs):
+            return g.nav_to(x, y, water=kwargs.get('water', False), tries=60)
+        with patch('icefall_playthrough.walk', side_effect=navigate):
+            surf_walk(game, 5, 0)
+        self.assertEqual(pos, [5, 0])
+        self.assertTrue(riding[0])
+        self.assertEqual(len(prompts), 1)
+        self.assertEqual(blocked_attempts, [])
+
     def test_edge_layer_shape_must_match_the_grid(self):
         game=object.__new__(frlg.Game)
         with self.assertRaisesRegex(AssertionError,'directional edge layer'):
