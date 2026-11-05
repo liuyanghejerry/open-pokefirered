@@ -78,3 +78,49 @@ fn sevii_postgame_original_shop_introductions_gate_each_expansion_and_repeat_on_
     for tier in 2..=4 {g.enter_map("TwoIsland",28,5);g.actor.set_facing(Direction::Up);assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND"),tier);sevii_shop_open(&mut g,tier,false);}
     sevii_shop_open(&mut g,4,true);let save=g.to_save();let mut loaded=FireRedGame::new("TwoIsland").unwrap();loaded.load_save(&save);sevii_shop_open(&mut loaded,4,true);
 }
+
+#[test]
+fn sevii_postgame_original_lostelle_moon_stone_full_stack_defers_reward_across_save() {
+    // Isolate the original father's reward branch after the rescue. Capacity
+    // is a fixture; dialogue, item consumption, receipt and retry are scripted.
+    let mut g = game_on("TwoIsland_JoyfulGameCorner", 5, 6);
+    g.vars.set("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER", 3);
+    g.set_flag("FLAG_RESCUED_LOSTELLE");
+    g.bag.add("METEORITE", 1);
+    let max = firered_data::items::MAX_ITEM_QUANTITY;
+    g.bag.add("MOON_STONE", max);
+    g.actor.set_facing(Direction::Up);
+    field082_tap(&mut g, GbButton::A);
+    field082_finish(&mut g, "meteorite delivery with no room for the reward");
+    assert_eq!(g.bag.count("METEORITE"), 0);
+    assert_eq!(g.bag.count("MOON_STONE"), max);
+    assert!(g.has_flag("FLAG_NO_ROOM_FOR_JOYFUL_GAME_CORNER_MOON_STONE"));
+    assert!(!g.has_flag("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER"));
+    assert_eq!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"), 2);
+
+    let save = g.to_save();
+    let mut loaded = FireRedGame::new("PalletTown").unwrap();
+    loaded.load_save(&save);
+    assert_eq!(loaded.map.name(), "TwoIsland_JoyfulGameCorner");
+    assert!(loaded.bag.take("MOON_STONE")); // make one slot in the reward stack
+    field082_tap(&mut loaded, GbButton::A);
+    let text = field082_finish(&mut loaded, "deferred reward after cold load").join(" ");
+    assert!(text.contains("MOON STONE"), "{text}");
+    assert!(!text.contains("METEORITE"), "delivery must not repeat: {text}");
+    assert_eq!(loaded.bag.count("MOON_STONE"), max);
+    assert_eq!(loaded.bag.count("METEORITE"), 0);
+    assert!(loaded.has_flag("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER"));
+
+    // The receipt moves the father on map entry and must prevent another gift
+    // even after capacity is available and the save is loaded again.
+    let mut completed = FireRedGame::new("PalletTown").unwrap();
+    completed.load_save(&loaded.to_save());
+    completed.enter_map("TwoIsland", 39, 10);
+    completed.enter_map("TwoIsland_JoyfulGameCorner", 6, 4);
+    completed.actor.set_facing(Direction::Up); // across the counter after re-entry
+    assert_eq!(completed.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"), 4);
+    assert!(completed.bag.take("MOON_STONE"));
+    field082_tap(&mut completed, GbButton::A);
+    field082_finish(&mut completed, "completed reward is not granted twice");
+    assert_eq!(completed.bag.count("MOON_STONE"), max - 1);
+}

@@ -305,6 +305,68 @@ def component_size(rows, start, passable=NAV_PASSABLE):
     return len(seen)
 
 
+def required_party_input(g, battle, memo):
+    """Answer the real faint replacement chooser; B cannot cancel this owner."""
+    rows = battle.get("party") or []
+    history = (battle.get("substitute_state") or {}).get("history") or {}
+    required = history.get("required_switch")
+    required = required or (battle.get("hp") == 0 and rows and rows[0].get("hp") == 0)
+    if battle.get("phase") != "switch" or not required:
+        memo.clear()
+        return False, None
+    cursor = int(battle.get("switch_cursor") or 0)
+    refused = memo.setdefault("refused", set())
+    menu = battle.get("party_menu")
+    if menu and menu.get("phase") not in (None, "Picking"):
+        # Entry, accepted-member fade and battle reshow are not input pages.
+        g.step(4)
+        return True, None
+    if menu and menu.get("refusal"):
+        if memo.get("attempt") == cursor:
+            refused.add(cursor)
+            memo.pop("attempt", None)
+        # Native party refusals own input until their printer has received a
+        # fresh A/B at WAIT. Direction keys cannot dismiss this window; it may
+        # also have been opened before this driver first observed the chooser.
+        printer = ((menu.get("video") or {}).get("menus") or {}).get("printer") or {}
+        if printer.get("waiting_new_ab"):
+            g.tap("a", gap=1)
+        else:
+            g.step(4)
+        return True, None
+    if menu is None and battle.get("switch_msg") and memo.get("attempt") == cursor:
+        refused.add(cursor)
+        memo.pop("attempt", None)
+    live = [i for i, row in enumerate(rows) if i > 0 and row.get("hp", 0) > 0 and i not in refused]
+    require(live, "required replacement has no accepted live party row")
+    target = max(live, key=lambda i: (rows[i]["hp"], -i))
+    if menu and menu.get("summary") is not None:
+        g.tap("b", gap=1)
+        return True, None
+    if menu and menu.get("action") is not None:
+        # A on a member opens SEND OUT / SUMMARY / CANCEL. Directions now
+        # move that submenu, not the party cursor; leave a wrong member first.
+        if cursor != target:
+            g.tap("b", gap=1)
+            return True, None
+        if menu["action"] != 0:
+            g.tap("up", gap=1)
+            return True, None
+        memo["attempt"] = target
+        g.tap("a", gap=1)
+        return True, target
+    if cursor != target:
+        g.d.press("down")
+        g.step(4)
+        return True, None
+    if menu and "action" in menu:
+        g.tap("a", gap=1)  # open member actions; SEND OUT is a separate input
+        return True, None
+    memo["attempt"] = target
+    g.tap("a", gap=1)
+    return True, target
+
+
 class Game:
     """One headless firered-app process driven over the debug server."""
 
@@ -1771,9 +1833,10 @@ class Game:
         return s["mode"] in ("battle", "dbattle", "encounter", "sight", "trainer_intro")
 
     def battle_loop(self, max_iters=700, item=None, floor=0.55, potions=2):
-        """Play through an active battle by mashing A: FIGHT is the default
-        cursor and the first move the default pick, exactly like the
-        reference's shift-less flow. With `item` (a potion name) the loop
+        """Play through an incidental battle using its live menu owners.
+        Keep the active member at optional SHIFT; a required replacement uses
+        the same party selection helper as the story battle driver. With
+        `item` (a potion name) the loop
         also plays the player's own habit: when the active mon drops under
         `floor` of its bar, the bag still holds the item and this battle has
         not spent `potions` of them yet, that turn goes to the bag instead —
@@ -1785,6 +1848,7 @@ class Game:
         dry = 0                       # dry-move rotations this battle
         unavailable = set()           # slots refused by this active battler
         active = None
+        required_party = {}
         for _ in range(max_iters):
             s = self.st()
             if self.steer_level_up_learning(s):
@@ -1792,6 +1856,12 @@ class Game:
             if s["mode"] in ("battle", "dbattle"):
                 fought = True
                 b = s.get("battle") or {}
+                handled, _ = required_party_input(self, b, required_party)
+                if handled:
+                    continue
+                if b.get("phase") in ("switch", "bag"):
+                    self.tap("b")
+                    continue
                 signature = tuple((p.get("sp"), p.get("max"))
                                   for p in (b.get("party") or [])[:1])
                 if signature != active:
