@@ -12,3 +12,6 @@ Native pacing and buffered keyboard handling retain their existing paths.
 Frame-clock tests cover 30/60/90/120/144/240 Hz displays, brief missed paints,
 and resuming after a suspended tab. Run them from the FireRed workspace with
 `cargo test -p firered-web -p dotzuki-web --lib frame_clock`.
+
+Escape exits only the native fallback window. In a browser it remains unmapped
+and must not terminate the event loop or strand an unresponsive canvas.
