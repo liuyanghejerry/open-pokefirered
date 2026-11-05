@@ -1,6 +1,7 @@
 """Battle driver must acknowledge a real field intro before waiting for battle."""
 import unittest
 import frlg
+import playthrough_frlg as driver
 
 class Course:
     battle_loop = frlg.Game.battle_loop
@@ -41,5 +42,61 @@ class Prelude(unittest.TestCase):
                     self.assertEqual(g.actions,['a'])
                     self.assertEqual(g.reads,int(mode in ('sight','dialog'))+int(post))
                     self.assertEqual(g.battles,1)
+
+
+class LeagueCourse:
+    whiteouts = 0
+
+    def __init__(self, already_choosing=False):
+        self.phase = 'switch' if already_choosing else 'menu'
+        self.items = 2
+        self.actions = []
+
+    def st(self):
+        return {'mode': 'battle', 'battle': self.battle_state()}
+
+    def battle_state(self):
+        return {'phase': self.phase, 'hp': 0 if self.phase == 'switch' else 100,
+                'max': 100, 'cursor': 0, 'msg': 'CHARIZARD\'s ATTACK rose!',
+                'party_menu': {'purpose': 'Required', 'cursor': 0}
+                if self.phase == 'switch' else None}
+
+    def bag_count(self, name):
+        return self.items if name == 'X_ATTACK' else 0
+
+    def in_battle_chain(self):
+        return True
+
+    def battle_action(self, action):
+        assert self.phase == 'menu' and action == 'BAG'
+        self.actions.append(action)
+
+    def bag_use(self, name):
+        assert name == 'X_ATTACK'
+        self.items -= 1
+        self.phase = 'turn'
+        self.actions.append(name)
+
+    def tap(self, key):
+        assert self.phase != 'switch', 'party input must be handed to the replacement driver'
+        self.actions.append(key)
+        # The free enemy strike after this item knocks out the lead.
+        self.phase = 'switch'
+
+
+class LeaguePrelude(unittest.TestCase):
+    def test_existing_required_choice_is_not_mashed_while_waiting_for_next_item(self):
+        g = LeagueCourse(already_choosing=True)
+        result = driver.league_boost(g, boost=(('X_ATTACK', 2),))
+        self.assertEqual(result['battle']['party_menu']['purpose'], 'Required')
+        self.assertEqual(g.actions, [])
+        self.assertEqual(g.items, 2)
+
+    def test_faint_during_item_turn_hands_over_without_selecting_fallen_lead(self):
+        g = LeagueCourse()
+        result = driver.league_boost(g, boost=(('X_ATTACK', 2),))
+        self.assertEqual(result['battle']['phase'], 'switch')
+        self.assertEqual(g.actions, ['BAG', 'X_ATTACK', 'a'])
+        self.assertEqual(g.items, 1)
 
 if __name__=='__main__':unittest.main()

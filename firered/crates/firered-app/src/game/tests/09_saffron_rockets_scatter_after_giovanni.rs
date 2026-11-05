@@ -73,12 +73,7 @@
         let mut input = InputState::new();
         tap_frame(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        for _ in 0..10 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        field082_finish(&mut g, "Game Corner poster switch and hidden staircase");
         // The back-door pad (15,2) is now a walkable standing warp (0x6E).
         g.teleport(13, 2);
         step(&mut g, GbButton::Right, STEP);
@@ -1008,30 +1003,22 @@
         // Pre-dex: the south road pushes back with the property line.
         let mut g = game_on("ViridianCity", 22, 10);
         step(&mut g, GbButton::Down, STEP); // onto (22,11)
-        let d = g.dialogue.as_ref().expect("road blocked");
-        assert!(d.text().contains("private property!"), "{}", d.text());
+        let text = field082_read_text(&mut g, "old man's road block");
+        assert!(text.contains("private property!"), "{text}");
         assert_eq!(g.actor.tile(), (22, 11), "still on the row");
-        for _ in 0..20 {
-            if g.dialogue.is_none() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
         // The old man's `ViridianCity_Movement_WalkDown` shoos the player one
         // tile back down (scripts.inc:193-199).
-        idle_frames(&mut g, 20);
+        field082_finish(&mut g, "old man's road block and exit walk");
         assert_eq!(g.actor.tile(), (22, 12), "walked back off the row");
         // Gym doorstep: locked without badges. The scene turns the player to
         // the doors, says its line, then hops two tiles back down the ledge
         // (`ViridianCity_Movement_JumpDownLedge` = `jump_2_down`).
         g.teleport(36, 10);
         step(&mut g, GbButton::Down, STEP); // onto (36,11)
-        until_dialogue(&mut g, 60);
-        let d = g.dialogue.as_ref().expect("gym locked");
-        assert!(d.text().contains("doors are locked"), "{}", d.text());
+        let text = field082_read_text(&mut g, "locked gym doorway");
+        assert!(text.contains("doors are locked"), "{text}");
         assert_eq!(g.actor.facing(), Direction::Up, "facing the doors");
-        close_dialogue(&mut g);
-        idle_frames(&mut g, 36); // the two-tile hop down
+        field082_finish(&mut g, "locked gym's two-tile hop down");
         assert_eq!(g.actor.tile(), (36, 13), "back down the ledge");
         assert_eq!(g.player_jump_z, 0, "and back on the ground");
         // With the seven badges the doorstep stays quiet: the map's own
@@ -1069,36 +1056,21 @@
         let mut g3 = game_on("ViridianCity", 20, 7);
         g3.vars.set("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1);
         step(&mut g3, GbButton::Down, STEP); // onto (20,8)
-        until_dialogue(&mut g3, 120);
-        let d = g3.dialogue.as_ref().expect("tutorial");
-        assert!(d.text().contains("I've had my coffee"), "{}", d.text());
+        let text = field082_read_text(&mut g3, "old man's catching lesson introduction");
+        assert!(text.contains("I've had my coffee"), "{text}");
         assert_eq!(
             g3.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"),
             1,
             "the lesson is not over until the battle is"
         );
-        for _ in 0..600 {
-            if g3.battle.is_some() {
-                break;
-            }
-            press(&mut g3, GbButton::A);
-        }
+        field029_drive_until(&mut g3, "old man's original tutorial battle", |g|g.battle.is_some());
         assert_eq!(
             g3.battle.as_ref().map(|b| b.enemy.species.as_str()),
             Some("WEEDLE"),
             "the old man's own catch lesson"
         );
         run_battle_to_completion(&mut g3);
-        for _ in 0..800 {
-            if g3.script_run.is_none() && g3.dialogue.is_none() {
-                break;
-            }
-            if g3.dialogue.is_some() {
-                press(&mut g3, GbButton::A);
-            } else {
-                idle_frames(&mut g3, 1);
-            }
-        }
+        field082_finish(&mut g3, "old man's TEACHY TV gift after the lesson");
         assert_eq!(
             g3.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN"),
             2,
@@ -1617,15 +1589,9 @@
         g.player_name = "RED".into();
         step(&mut g, GbButton::Down, STEP); // onto (33,5)
         // His own trigger row (M779): the two turn-in-place pairs run first.
-        until_dialogue(&mut g, 240);
-        let d = g.dialogue.as_ref().expect("grunt intro");
-        assert!(d.text().contains("innocent bystander"), "{}", d.text());
-        for _ in 0..90 {
-            if g.battle.is_some() {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
+        let text = field082_read_text(&mut g, "robbed house grunt's original introduction");
+        assert!(text.contains("innocent bystander"), "{text}");
+        field029_drive_until(&mut g, "robbed house grunt reaches battle", |g|g.battle.is_some());
         let b = g.battle.as_ref().expect("grunt battle starts");
         assert_eq!(b.trainer_id.as_deref(), Some("TEAM_ROCKET_GRUNT_5"));
         if let Some(b) = g.battle.as_mut() {
@@ -1638,19 +1604,15 @@
             b.player.moves = vec![("TACKLE".to_string(), 35)];
             b.debug_weaken_enemies(1);
         }
-        for _ in 0..3000 {
-            press(&mut g, GbButton::A);
+        for _ in 0..24000 {
+            story_battle_step(&mut g);
             if g.battle.is_none() {
                 break;
             }
         }
+        assert!(g.battle.is_none(), "robbed house grunt battle must finish");
         assert_eq!(g.bag.count("TM28"), 0, "battle settlement cannot preempt the script's hand-over");
-        for _ in 0..1800 {
-            press(&mut g, GbButton::A);
-            if g.script_run.is_none() && g.dialogue.is_none() && g.screen_fade.is_none() {
-                break;
-            }
-        }
+        field082_finish(&mut g, "robbed house TM28 hand-over and grunt departure");
         assert!(g.script_run.is_none(), "the original departure scene finishes");
         assert_eq!(g.bag.count("TM28"), 1, "one item after the complete original scene");
         assert_eq!(g.flags.get("FLAG_GOT_TM28_FROM_ROCKET"), Some(true));

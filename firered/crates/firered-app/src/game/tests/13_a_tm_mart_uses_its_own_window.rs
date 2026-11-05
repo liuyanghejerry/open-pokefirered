@@ -977,26 +977,11 @@
         // `checkitemspace`/`giveitem_msg` pair that hands the NUGGET over, the
         // TEAM ROCKET pitch under `playbgm MUS_ENCOUNTER_ROCKET`, and then
         // `trainerbattle_no_intro` — all in one go.
-        let mut said: Vec<String> = Vec::new();
-        for _ in 0..900 {
-            if let Some(d) = &g.dialogue {
-                let t = d.text().to_string();
-                if said.last() != Some(&t) {
-                    said.push(t);
-                }
-            }
-            if g.battle.is_some() {
-                break;
-            }
-            // A press does double duty: it closes the boxes and it is what the
-            // run's own `waitbuttonpress` (between the pitch and the battle)
-            // is waiting for.
-            press(&mut g, GbButton::A);
-        }
+        let said = field029_drive_until(&mut g, "Nugget Bridge prize, Rocket pitch and battle", |g|g.battle.is_some());
         let b = g.battle.as_ref().expect("rocket fight after the nugget");
         assert_eq!(b.trainer_id.as_deref(), Some("TEAM_ROCKET_GRUNT_6"));
         assert!(g.bag.count("NUGGET") == 1, "nugget given before the fight");
-        let all = said.join("\n");
+        let all = said.join(" ").replace('\n', " ");
         assert!(all.contains("fabulous prize"), "{all}");
         assert!(all.contains("NUGGET"), "the hand-over box: {all}");
         assert!(all.contains("TEAM ROCKET"), "the pitch: {all}");
@@ -1040,14 +1025,10 @@
         let mut g2 = game_on("Route1", 12, 6);
         g2.bag.add("POKE_FLUTE", 1);
         g2.party[0].status = Some(firered_data::StatusCondition::Sleep(3));
-        let idx = g2
-            .bag
-            .slots
-            .iter()
-            .position(|(n, _)| n == "POKE_FLUTE")
-            .unwrap();
-        let msg = g2.use_bag_item_on_lead(idx);
-        assert!(msg.contains("woke"), "{}", msg);
+        flute_bag_use(&mut g2);
+        tm_field_wait(&mut g2, "Poke Flute fanfare and result", |g|flute_bag_phase(g) == "Final");
+        assert_eq!(flute_bag_printer(&g2)["raw"], serde_json::json!(poke_flute::Message::Awakened.raw()));
+        flute_bag_finish(&mut g2);
         assert!(g2.party[0].status.is_none(), "awake");
         assert!(g2.bag.count("POKE_FLUTE") == 1, "flute not consumed");
     }
