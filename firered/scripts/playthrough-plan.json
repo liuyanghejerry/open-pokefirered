@@ -214,5 +214,17 @@
   {
     "from": "m35e_celio",
     "until": "m35_sapphire"
+  },
+  {
+    "from": "m35_sapphire",
+    "until": "m36a_cerulean"
+  },
+  {
+    "from": "m36a_cerulean",
+    "until": "m36b_cave"
+  },
+  {
+    "from": "m36b_cave",
+    "until": "m36_mewtwo"
   }
 ]
