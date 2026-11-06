@@ -1335,7 +1335,7 @@ def heal_at_center(g, warp_tile, direction, center_map, stand=(7, 4), nurse_dir=
 
 
 def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
-    """Play a battle out by mashing A, but when `move` is named walk the move
+    """Play a battle through its live input owners; when `move` is named walk the move
     cursor onto it every turn — a player picks their answer to the foe's type
     (`battle_loop`'s first-move default would keep SCRATCHing a Rock type).
     `moves` is a *script* of picks (one per turn, the last one repeating).
@@ -1350,6 +1350,7 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
     # 8/108 HP and then lost the ladder's own signal).
     mark = g.whiteouts
     retry = 0
+    required_party = {}
     for _ in range(max_iters):
         st = g.st()
         if g.steer_level_up_learning(st):
@@ -1359,6 +1360,14 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
             b = st.get("battle") or {}
+            handled, _ = required_party_input(g, b, required_party)
+            if handled:
+                continue
+            if b.get("phase") in ("switch", "bag"):
+                # Keep the active mon at optional SHIFT. A would repeatedly
+                # select that same mon; a faint replacement is handled above.
+                g.tap("b")
+                continue
             if b.get("phase") == "nickname_ask":
                 # `trygivecaughtmonnick` (M817): the runner keeps the species
                 # name — row 0 is YES, so step down to NO and take it.
@@ -1376,6 +1385,9 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                     and g.bag_count(item) > 0):
                 g.use_item_in_battle(item)
                 continue
+            if b.get("phase") == "menu":
+                # An item turn can return with BAG still highlighted.
+                g.battle_menu_to(0)
             pick = move
             if moves is not None:
                 pick = moves[min(turn, len(moves) - 1)]
@@ -3216,8 +3228,10 @@ def m12_bill_ticket(g, ev):
             cerulean_to_route24(g)
             g.nav_to(11, 34, tries=400)
             g.nav_to(11, 5, tries=600)
-            require(g.bag_count("NUGGET") >= 1,
-                    f"the bridge Rocket never paid: {g.st()['bag']}")
+            # The original script pays before the battle. A player can lose
+            # after receiving it, or sell it for supplies after winning.
+            require("TEAM_ROCKET_GRUNT_6" in g.cmd(cmd="get_flags")["defeated_trainers"],
+                    "the Nugget Bridge Rocket has not been defeated")
             # …east onto Route 25 (the seam's walkable rows are 3..11). The
             # ledge row at y=6 fences the north-east pocket off from the
             # bridge, so the crossing is the open corridor at y=7..9, not y=5.
@@ -3253,7 +3267,7 @@ def m12_bill_ticket(g, ev):
         raise AssertionError(
             f"bill: the cottage leg never landed in {attempts} attempts at {g.pos()}")
     # 3. BILL's scene: the POKéMON-shaped BILL asks for help and walks into the
-    #    teleporter on YES (his own script, M754).
+    #    teleporter after the reply (NO adds a plea, then also continues).
     g.nav_to(10, 7, tries=200)
     g.face("up")
     g.d.press("a")
