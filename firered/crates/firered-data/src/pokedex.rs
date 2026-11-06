@@ -38,6 +38,10 @@ pub struct SpeciesData {
     pub types: Vec<String>,
     pub catch_rate: u8,
     pub exp_yield: u16,
+    /// Original itemCommon/itemRare; NONE is represented by None. These are
+    /// assigned during battle initialization, never when creating a gift/egg.
+    #[serde(default)]
+    pub wild_held_items: [Option<String>; 2],
     /// Safari Zone flee rate (species_info.h safariZoneFleeRate); a
     /// nonzero value scales the bounce-escape chance in Safari battles.
     #[serde(default)]

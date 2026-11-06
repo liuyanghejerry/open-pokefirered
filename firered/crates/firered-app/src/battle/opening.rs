@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{battle_sendout as sendout, battle_text, field_tasks::FieldTasks, sfx::SfxBus};
 use dotzuki_engine::render::FrameBuffer;
-use firered_data::Growth;
+use firered_data::{Growth, Pokedex};
 
 pub(super) struct Runtime {
     stage: Stage,
@@ -39,6 +39,17 @@ enum Stage {
 }
 
 impl Battle {
+    pub(super) fn initialize_wild_held_item(&mut self, pokedex: &Pokedex, flags: u32) {
+        let empty = [None, None];
+        let items = pokedex.species(&self.enemy.species)
+            .map(|species| &species.wild_held_items).unwrap_or(&empty);
+        if let Some(slot) = firered_data::battle::wild_held_item::select_slot(
+            flags, items[0] == items[1], || self.rng.next(0x1_0000) as u16,
+        ) {
+            self.enemy.held_item = items[slot].clone();
+        }
+    }
+
     /// Field admission configures the ordinary controller; Oak's lab keeps
     /// its distinct first-battle controller and lesson timeline.
     pub(crate) fn connect_native_trainer_opening(
@@ -130,7 +141,7 @@ impl Battle {
         &mut self,
         tasks: &mut FieldTasks,
         sfx: &mut SfxBus,
-        growth: &Growth,
+        pokedex: &Pokedex,
         seen: &[String],
         caught: &[String],
     ) -> bool {
@@ -141,13 +152,18 @@ impl Battle {
         else {
             return false;
         };
+        let growth = pokedex.growth();
         match o.stage {
             Stage::InitVideo => {
                 let entry = o.entry;
                 tasks.reset(); // CB2_InitBattleInternal, once at the admission boundary.
-                self.sendout_host(tasks, sfx, growth, seen, caught)
+                self.sendout_host(tasks, sfx, &growth, seen, caught)
                     .unwrap()
                     .initialize_video(entry, super::user_frame_type());
+                // CB2_InitBattleInternal: after video setup, before the
+                // startup/data controllers read the enemy. Never roll at
+                // field generation or again while the opening is waiting.
+                self.initialize_wild_held_item(pokedex, self.native_sendout_flags);
                 self.native_sendout
                     .as_mut()
                     .unwrap()
@@ -168,7 +184,7 @@ impl Battle {
                         .initialization,
                 );
                 let done = self
-                    .sendout_host(tasks, sfx, growth, seen, caught)
+                    .sendout_host(tasks, sfx, &growth, seen, caught)
                     .unwrap()
                     .initialization_frame(&mut init);
                 let o = self

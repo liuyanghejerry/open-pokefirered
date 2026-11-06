@@ -34,6 +34,7 @@
 | 战斗队伍菜单、接棒的行动交接 | `party.rs`、`party/input.rs`、`baton_pass.rs` |
 | 道具使用、捕获、教学战斗 | `items.rs`、`capture.rs`、`tutorial.rs` |
 | 非联机单打开场：普通／训练家之塔训练家与普通／传奇／Safari／游走／未识别幽灵野战 | `opening.rs`；复用 `battle_sendout` 的资源、人物／野生宝可梦滑入、球栏、收出球与文字控制器 |
+| 野生携带道具初始化 | `opening.rs`；data 的 `battle/wild_held_item.rs` 负责战斗类型门禁、抽样和槽位选择，物种数据由 `SpeciesData.wild_held_items` 提供 |
 | 入场、招式动画、整场绘制、血条、绘图工具、音效 | `sendout.rs`、`animation.rs`、`animation_render.rs`、`render.rs`、`healthbox.rs`、`drawing.rs`、`audio.rs` |
 | 开始菜单状态、输入、绘制 | `field_menu.rs`、`field_menu_input.rs`、`field_menu_render.rs` |
 | 背包、摘要、选项、窗口和训练家卡 | `bag.rs`、`summary.rs`、`options.rs`、`windows.rs`、`trainer_card.rs` |
@@ -604,7 +605,12 @@ MoveAnim，尚未共用换人桥的原生资源池。
 SwitchInAnim 的控制器门禁与战斗类型登记。场地准入显式传入战斗类型，Tower
 保留设施标记、职业头像和战斗动画设置，不从训练家名称推断类型，也不提前
 登记整队。
-普通、传奇、Safari、游走和幽灵野战共用同一初始化与资料读取。`battle_sendout/wild_intro`
+普通、传奇、Safari、游走和幽灵野战共用同一初始化与资料读取。
+`opening` 在 InitVideo 完成视频初始化后、资料控制器启动前，调用一次原作
+`SetWildMonHeldItem` 规则；使用共享战斗 RNG，选中 NONE 会清除已有道具，
+未选中槽位则保留脚本道具。相同槽位（含 NONE/NONE）仍消耗一次随机数。
+老人教学的独立开场由 `update` 首帧调用同一入口；赠送、孵化和绘制不执行分配。
+`battle_sendout/wild_intro`
 拥有野生宝可梦的 LoadMon、背景门禁后每帧 2 像素滑入、灰色调色板、叫声、血条
 和闪光应答；遭遇文字沿用原始字节与新 A/B 等待。野战不创建队伍球栏，Safari
 跳过玩家 Go 与出球，保留人物和球数面板；结束开场后的兼容绘制不重播人物滑入。

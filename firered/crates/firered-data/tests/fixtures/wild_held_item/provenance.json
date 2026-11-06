@@ -1,0 +1,11 @@
+{
+  "reference": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "scope": "Reproduce original SetWildMonHeldItem decisions and Random call counts.\n\nThe C service supplies a chosen Random word; this checks the original function\nand its non-link caller gate, not a ROM CPU or the battle's frame scheduling.\n",
+  "function_sha256": "bcc7a43956baae1f3cfc4c372bfe6953888a7d08fffc8b72e90c9b6d984a85ec",
+  "files": {
+    "constants.h": "0c3f4bebc1118e3dc347ce4688bd80cb0110b773bae29a5672318ddbd971a630",
+    "expected.csv": "024dabf627c3023e267555704464135289367db7967e9dc6600bc5588e345135",
+    "original.inc": "061adfa1f0b7d1472ba2887052996a80344f6a79f8f1e43941375a3001dd22f0",
+    "runner.c": "3e68eef9b9f095f92300b4119faf2875d5782a6a443e33dea5e5ae0707922721"
+  }
+}
