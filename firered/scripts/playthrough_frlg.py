@@ -8602,18 +8602,13 @@ def silph_stair(g, frm, approach, press, dest, landing, item=ROAD_POTION,
         require(st["map"] == frm,
                 f"the Silph walk is not on {frm}: {g.pos()}")
         silph_step(g, *approach, item=item, mark=mark)
-        # The step onto the tile is the ride — but an `MB_*_ARROW_WARP` pad
-        # answers only the pad held its own way (`TryArrowWarp`,
-        # src/field_control_avatar.c:826-853): the step lands the player on it
-        # and the *arrow* direction is what fires (M1064: 1F's entry mat
-        # (8,20) is a south arrow, entered from the west).
-        for d in (press, "up", "down", "left", "right"):
-            if g.st()["map"] == dest:
-                break
-            g.face(d)
-            g.d.press(d)
-            g.step(16)
-            silph_field(g, item, mark)
+        # Reuse the actual pad behavior. Trying every direction can walk off
+        # an UP_LEFT stair before LEFT is pressed (Celadon store 1F).
+        dx, dy = {"up": (0, -1), "down": (0, 1),
+                  "left": (-1, 0), "right": (1, 0)}[press]
+        enter_warp(g, (approach[0] + dx, approach[1] + dy), press,
+                   expect_map=dest, item=item)
+        silph_field(g, item, mark)
     st = g.st()
     require(st["map"] == dest and (st["x"], st["y"]) == landing,
             f"the {frm}{approach} press {press} never landed {dest}{landing}: "
@@ -12322,23 +12317,26 @@ def mansion_walk(g, x, y, item=None, mark=None):
     return walk(g, x, y, tries=1200, item=item, elev_aware=True)
 
 
-def mansion_route(g, item=None, mark=None):
+def mansion_route(g, item=None, mark=None, *, target=None):
     """The mansion's own puzzle, played from wherever the player stands: 1F ->
     2F -> 3F, the 3F statue up, down the 3F hole at (18,18) to 1F (19,22), the
     1F B1F stair at (25,27), the B1F statues (24,29) [down] and (27,5) [up],
     then the Secret Key's own room and the ball at (5,7).  Idempotent in the
     sense the puzzle is: the switch state decides which of these hops is legal,
     so the map guard at the top re-walks from wherever a resumed segment
-    booted."""
+    booted. An explicit basement stand also supports later item visits after
+    the Secret Key has been collected; it never clears the original receipt."""
+    revisiting = target is not None
+    target = MANSION_SECRET_KEY_STAND if target is None else target
     for _ in range(16):
         st = g.st()
         m = st["map"]
         flag = "FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"]
-        if "FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" in st["flags"]:
+        if not revisiting and "FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" in st["flags"]:
             return st
         if (m == "PokemonMansion_B1F"
-                and reachable(g, MANSION_SECRET_KEY_STAND, npcs=True)):
-            # the key's own room is open: the state's play is done
+                and reachable(g, target, npcs=True)):
+            # The requested basement stand is reachable in the current layout.
             return st
         if m == "PokemonMansion_1F":
             step_off_warp(g)
@@ -16844,7 +16842,8 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7, item=M29_ITEM):
 
 
 def league_fight(g, room, who, stand, flag, item=None, mark=None,
-                 floor=M29_FLOOR, boost=M29_BOOST):
+                 floor=M29_FLOOR, boost=M29_BOOST, *, style="physical",
+                 observe=None, recover=False):
     """One Elite Four room: the leader's own stand, the press onto the trigger
     tile, the X-item prelude and the fight.
 
@@ -16855,7 +16854,8 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     M1062's own boss-room rules); `avoid_disable` walks around a locked move
     (AGATHA's GENGAR's own DOUBLE TEAM/SHADOW PUNCH kit prints "It was
     disabled!"), and `revive` spends the bag's REVIVEs on the lead when it
-    falls."""
+    falls. Rematches can supply their actual party's style, RECOVER strategy
+    and a read-only observer without changing the original room inputs."""
     st = g.st()
     require(st["map"] == room, f"the {who} room is {room}: {g.pos()}")
     require(flag not in st["flags"], f"{who} is already down ({flag})")
@@ -16863,6 +16863,8 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     started, texts = False, []
     for _ in range(900):
         st = g.st()
+        if observe is not None:
+            observe(st)
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
         for t in st.get("dtext") or []:
@@ -16885,10 +16887,11 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     require(started,
             f"{who} never challenged the party: {g.pos()} {texts[-2:]}")
     league_boost(g, mark, boost)
-    # Favor the physical moves strengthened by the X ATTACK preparation.
+    # The first-League default favors its X ATTACK preparation; later parties
+    # can select their own live moves through the same battle input owner.
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
-                style="physical", revive=True, follow_lead=True,
-                avoid_disable=True, cure_status=True)
+                style=style, revive=True, follow_lead=True,
+                avoid_disable=True, cure_status=True, observe=observe, recover=recover)
     # The win's own script (`setflag FLAG_DEFEATED_<leader>` + the door) runs on
     # the field *after* the battle hands it back, and the driver can read the
     # quiet field one frame before it starts: the loop waits for the flag
@@ -16998,7 +17001,8 @@ def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
 
 
 def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
-                    boost=M29_CHAMPION_BOOST):
+                    boost=M29_CHAMPION_BOOST, *, style="physical",
+                    observe=None, recover=False):
     """The champion's room: its own OnFrame scene walks the party in and starts
     the fight by itself (`trainerbattle_no_intro`, no A press to give), so the
     scene is paged until the battle opens."""
@@ -17006,6 +17010,8 @@ def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
     started = False
     for _ in range(4000):
         st = g.st()
+        if observe is not None:
+            observe(st)
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
         if st["mode"] in ("battle", "dbattle"):
@@ -17016,10 +17022,9 @@ def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
         g.step(4)
     require(started, f"the champion never challenged the party: {g.pos()}")
     league_boost(g, mark, boost)
-    # Favor the physical moves strengthened by the X ATTACK preparation.
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
-                style="physical", revive=True, follow_lead=True,
-                avoid_disable=True, cure_status=True)
+                style=style, revive=True, follow_lead=True,
+                avoid_disable=True, cure_status=True, observe=observe, recover=recover)
     st = g.st()
     print(f"  [league] the champion is down: party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
