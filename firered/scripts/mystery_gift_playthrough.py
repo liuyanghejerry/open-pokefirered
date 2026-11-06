@@ -187,7 +187,13 @@ class Startup:
                 self.tap('a')
         self.gift('SaveResult')
 
-    def continue_game(self):
+    def continue_game(self, *, expected_position=None):
+        """Use actual Title Continue and wait past any quest recap.
+
+        Normal saves resume where saved. A forced Hall of Fame save still
+        names that room, but its original Continue warp leads to Pallet Town;
+        its caller supplies that expected destination without editing the save.
+        """
         if self.state().get('mystery_gift'):
             if self.state()['mystery_gift']['phase'] == 'SaveResult':
                 self.tap('a')
@@ -197,6 +203,8 @@ class Startup:
         self.main_menu()
         self.tap('a')
         saved = json.loads((self.directory / 'save.json').read_text())
+        destination = ((saved['map'], saved['x'], saved['y'])
+                       if expected_position is None else expected_position)
         for _ in range(600):
             state = self.state()
             game = state.get('game') or {}
@@ -206,8 +214,8 @@ class Startup:
                 self.tap('b')  # the player's normal skip for Previously...
             elif (state.get('started') and game['mode'] == 'overworld'
                   and not game.get('locked') and not game.get('warp')):
-                require((game['map'], game['x'], game['y']) == (saved['map'], saved['x'], saved['y']),
-                        'Continue must finish at the saved position, after the quest recap')
+                require((game['map'], game['x'], game['y']) == destination,
+                        'Continue must finish at the expected position, after the quest recap')
                 return state
             self.step(8)
         raise AssertionError(f'Continue did not finish the quest recap: {game.get("map")}, {recap}')
