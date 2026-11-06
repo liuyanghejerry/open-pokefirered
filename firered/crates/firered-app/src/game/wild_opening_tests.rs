@@ -1,6 +1,97 @@
 //! Actual wild admission and Game callbacks; no window, output device or save.
 use super::*;
 
+#[test]
+fn wild_held_items_are_assigned_once_at_init_video_after_the_vblank_draw() {
+    for (seed, safari, legendary, expected) in [
+        (0, false, false, "TINY_MUSHROOM"),
+        (58, false, false, "BIG_MUSHROOM"),
+        (7, false, false, "LEFTOVERS"),
+        (0, true, false, "TINY_MUSHROOM"),
+        (0, false, true, "LEFTOVERS"),
+    ] {
+        let mut g = fixture("PARAS", false);
+        g.prepared_enemy_mon.as_mut().unwrap().held_item = Some("LEFTOVERS".into());
+        g.safari_active = safari;
+        if safari { g.bag.add("SAFARI_BALL", 30); }
+        g.legendary_battle = legendary;
+        g.start_wild_battle("PARAS", 5);
+        assert_eq!(g.battle.as_ref().unwrap().enemy.held_item.as_deref(), Some("LEFTOVERS"));
+        g.rng = firered_data::encounters::EncounterRng::from_native_state(seed);
+        let mut expected_rng = g.rng.clone();
+        expected_rng.next(0x1_0000); // The first Game frame's VBlank.
+        if !legendary { expected_rng.next(0x1_0000); }
+        g.update(&InputState::new());
+        let b = g.battle.as_ref().unwrap();
+        assert_eq!(b.single_opening_debug().unwrap()["stage"], "StartBattle");
+        assert_eq!(b.enemy.held_item.as_deref(), Some(expected));
+        assert_eq!((g.rng.state(), g.rng.calls()), (expected_rng.state(), expected_rng.calls()));
+        capture(&mut g, "held_item_init"); // Drawing cannot reassign or advance RNG.
+        for _ in 0..4 {
+            expected_rng.next(0x1_0000);
+            g.update(&InputState::new());
+            assert_eq!(g.battle.as_ref().unwrap().enemy.held_item.as_deref(), Some(expected));
+            assert_eq!((g.rng.state(), g.rng.calls()), (expected_rng.state(), expected_rng.calls()));
+        }
+    }
+}
+
+#[test]
+fn old_man_opening_consumes_the_none_item_draw_once() {
+    let mut g = fixture("WEEDLE", false);
+    g.tutorial_battle = true;
+    g.prepared_enemy_mon.as_mut().unwrap().held_item = Some("LEFTOVERS".into());
+    g.start_wild_battle("WEEDLE", 5);
+    g.rng = firered_data::encounters::EncounterRng::from_native_state(0);
+    let mut expected = g.rng.clone();
+    expected.next(0x1_0000);
+    for _ in 0..5 {
+        expected.next(0x1_0000);
+        g.update(&InputState::new());
+        assert!(g.battle.as_ref().unwrap().enemy.held_item.is_none());
+        assert_eq!((g.rng.state(), g.rng.calls()), (expected.state(), expected.calls()));
+    }
+}
+
+#[test]
+fn ordinary_thief_and_run_keep_the_assigned_mushroom_through_save_loading() {
+    fn press(g: &mut FireRedGame, key: GbButton) {
+        g.update(&InputState::new());
+        let mut input = InputState::new(); input.press(key); g.update(&input);
+    }
+    fn advance(g: &mut FireRedGame, done: impl Fn(&FireRedGame) -> bool) {
+        for frame in 0..6000 {
+            if done(g) { return; }
+            let mut input = InputState::new();
+            if frame % 2 == 0 { input.press(GbButton::A); }
+            g.update(&input);
+        }
+        panic!("wild item route did not finish: {}", g.debug_server_state());
+    }
+    let mut g = fixture("PARAS", false);
+    g.party = vec![Mon::new(&g.pokedex, "KRABBY", 13, &["THIEF"])];
+    g.start_wild_battle("PARAS", 5);
+    g.rng = firered_data::encounters::EncounterRng::from_native_state(0);
+    advance(&mut g, |g| g.battle.as_ref().unwrap().debug_phase() == "menu");
+    assert_eq!(g.battle.as_ref().unwrap().enemy.held_item.as_deref(), Some("TINY_MUSHROOM"));
+    press(&mut g, GbButton::A); // FIGHT
+    press(&mut g, GbButton::A); // THIEF
+    advance(&mut g, |g| g.battle.as_ref().unwrap().debug_phase() == "menu");
+    let b = g.battle.as_ref().unwrap();
+    assert_eq!(b.player.held_item.as_deref(), Some("TINY_MUSHROOM"));
+    assert!(b.enemy.held_item.is_none());
+    assert_eq!(b.player.moves[0].1, 9);
+    assert!(g.party[0].held_item.is_none(), "field party waits for the battle return");
+    press(&mut g, GbButton::Right); press(&mut g, GbButton::Down); press(&mut g, GbButton::A);
+    advance(&mut g, |g| g.battle.is_none());
+    assert_eq!(g.battle_outcome, 4);
+    assert_eq!(g.party[0].held_item.as_deref(), Some("TINY_MUSHROOM"));
+    let saved = firered_data::SaveState::from_json(&g.to_save().to_json()).unwrap();
+    g.load_save(&saved);
+    assert_eq!(g.party[0].held_item.as_deref(), Some("TINY_MUSHROOM"));
+    assert_eq!(g.party[0].moves[0].1, 9);
+}
+
 fn fixture(species: &str, shiny: bool) -> FireRedGame {
     fixture_at("PalletTown", species, shiny)
 }

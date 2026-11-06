@@ -10,6 +10,7 @@ pub mod mirror_move;
 pub mod escape;
 pub mod yawn;
 pub mod forced_switch;
+pub mod wild_held_item;
 
 const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
 

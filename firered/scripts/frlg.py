@@ -973,6 +973,71 @@ class Game:
             self.step(6)
         raise AssertionError(f"{want} never became the lead: {self.st()['party']}")
 
+    def take_held_item(self, slot=0, tries=1200):
+        """Use PARTY -> ITEM -> TAKE and wait for its native receipt/return.
+
+        Mail has a separate mailbox transaction and is intentionally excluded.
+        The Bag and held slot are observed; only normal buttons mutate them.
+        """
+        before = self.st()
+        require(before["mode"] == "overworld" and not before.get("locked")
+                and not before.get("menu"), "take an item from the unlocked field")
+        require(0 <= slot < len(before["party"]), "choose an existing party member")
+        member = before["party"][slot]
+        item = member.get("item")
+        require(item and not item.endswith("_MAIL") and not member.get("is_egg"),
+                "choose a non-egg member holding an ordinary item")
+        count = self.bag_count(item)
+        self.tap("start")
+        self.menu_action_to("POKéMON")
+        self.tap("a")
+        for _ in range(tries):
+            menu = self.st().get("menu") or {}
+            if menu.get("entry") or menu.get("locked") or menu.get("fade_y"):
+                self.step(4)
+            elif menu.get("state") == "party":
+                self.menu_cursor_to("party_cursor", slot)
+                self.tap("a")
+            elif menu.get("state") == "other":
+                # SUMMARY, field moves, SWITCH, ITEM. ITEM opens the original
+                # GIVE / TAKE / CANCEL selection at row zero.
+                fields = sum(move in FIELD_MOVES for move in member["moves"])
+                self.menu_cursor_to("sub_cursor", 2 + fields)
+                self.tap("a")
+                self.tap("down")
+                self.tap("a")
+                host = self.st().get("party_item_native") or {}
+                require(host.get("taking") and host.get("mon") == slot
+                        and host.get("item") == item, "the native TAKE receipt must own this item")
+                break
+            else:
+                raise AssertionError(f"unexpected party TAKE screen: {menu}")
+        else:
+            raise AssertionError("the party ITEM action did not open")
+        for _ in range(tries):
+            state = self.st()
+            host = state.get("party_item_native")
+            menu = state.get("menu") or {}
+            if host:
+                if (host.get("message") or {}).get("waiting_new_ab"):
+                    self.tap("a", gap=1)
+                else:
+                    self.step(4)
+            elif menu:
+                if menu.get("entry") or menu.get("locked") or menu.get("fade_y"):
+                    self.step(4)
+                else:
+                    self.tap("b")
+            elif state["mode"] == "overworld" and not state.get("locked"):
+                expected = [dict(mon) for mon in before["party"]]
+                expected[slot]["item"] = None
+                require(state["party"] == expected, "TAKE must only clear the selected held item")
+                require(self.bag_count(item) == count + 1, "TAKE must add exactly one item to the bag")
+                return state
+            else:
+                self.step(4)
+        raise AssertionError("the native TAKE receipt did not return to the field")
+
     def clear_evolution(self, tries=400):
         """The evolution cutscene owns the field until it runs out: from M864
         it plays the ROM's own `EVOSTATE_*` chain (the intro page, the two

@@ -24,7 +24,7 @@ impl FireRedGame {
             b.national_dex_enabled = national_dex;
             b.set_text_speed(self.text_speed);
             if self.battle_exit_fade.is_none() && b.native_single_opening_startup(
-                &mut self.native_field_tasks, &mut self.sfx, &self.pokedex.growth(),
+                &mut self.native_field_tasks, &mut self.sfx, &self.pokedex,
                 &self.dex_seen, &self.dex_caught,
             ) {
                 self.rng = b.rng.clone();

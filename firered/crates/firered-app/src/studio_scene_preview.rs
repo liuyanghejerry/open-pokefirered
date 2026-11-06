@@ -1688,7 +1688,9 @@ impl ScenePreview {
    assert_eq!(scene.game.battle_outcome as u16,outcome,"expected {outcome}, phase {:?}",scene.game.battle.as_ref().map(|b|b.debug_phase()));
    if outcome==2{assert!(scene.game.whiteouts>0);assert!(!scene.game.has_flag("FLAG_STUDIO_WILD_RETURN"));}
    else{assert_eq!(scene.game.var_value("VAR_STUDIO_WILD_END"),outcome);assert!(scene.game.has_flag("FLAG_STUDIO_WILD_RETURN"));}
-   if outcome==7{let caught=scene.game.party.iter().find(|m|m.species=="PIDGEY").unwrap();assert_eq!(caught.held_item.as_deref(),Some("LEFTOVERS"));assert_eq!(caught.capture_ball,"MASTER_BALL");assert_eq!(caught.modern_fateful_encounter,event&&!reset);
+   // Scripted wild and seteventmon battles still run SetWildMonHeldItem.
+   // PIDGEY's equal NONE slots replace the scripted LEFTOVERS at initialization.
+   if outcome==7{let caught=scene.game.party.iter().find(|m|m.species=="PIDGEY").unwrap();assert!(caught.held_item.is_none());assert_eq!(caught.capture_ball,"MASTER_BALL");assert_eq!(caught.modern_fateful_encounter,event&&!reset);
     let encoded=serde_json::to_value(caught).unwrap();
     let restored:Mon=serde_json::from_value(encoded.clone()).unwrap();assert_eq!(restored.modern_fateful_encounter,event&&!reset);
     let mut legacy=encoded;legacy.as_object_mut().unwrap().remove("modern_fateful_encounter");let legacy:Mon=serde_json::from_value(legacy).unwrap();assert!(!legacy.modern_fateful_encounter);assert_eq!(scene.game.bag.count("MASTER_BALL"),0);
@@ -1705,7 +1707,9 @@ impl ScenePreview {
   value["draft"]=serde_json::json!({"pokemon":[species],"statements":[["setwildbattle",["SPECIES_STUDIO_WILD_PREVIEW_MON","5","ITEM_LEFTOVERS"]],["dowildbattle",[]],["specialvar",["VAR_STUDIO_WILD_OUTCOME","GetBattleOutcome"]],["setflag",["FLAG_STUDIO_WILD_DONE"]],["end",[]]]});
   value["inputs"]=serde_json::json!((120..6000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let mut entered=false;
-  for frame in (30..6000).step_by(30){scene.render(frame).unwrap();if let Some(b)=&scene.game.battle{if !entered{assert_eq!(b.enemy.species,"STUDIO_WILD_PREVIEW_MON");assert_eq!(b.enemy.level,5);assert_eq!(b.enemy.held_item.as_deref(),Some("LEFTOVERS"));entered=true;}}if scene.game.has_flag("FLAG_STUDIO_WILD_DONE"){break;}}
+  // The authored PIDGEY clone inherits NONE/NONE; the original initialization
+  // consumes its draw and clears the scripted item before the opening reads it.
+  for frame in (30..6000).step_by(30){scene.render(frame).unwrap();if let Some(b)=&scene.game.battle{if !entered{assert_eq!(b.enemy.species,"STUDIO_WILD_PREVIEW_MON");assert_eq!(b.enemy.level,5);assert!(b.enemy.held_item.is_none());entered=true;}}if scene.game.has_flag("FLAG_STUDIO_WILD_DONE"){break;}}
   assert!(entered);assert!(scene.game.has_flag("FLAG_STUDIO_WILD_DONE"));assert_eq!(scene.game.var_value("VAR_STUDIO_WILD_OUTCOME"),1);
   assert!(scene.game.prepared_enemy_mon.is_none());
   let mut missing=value.clone();missing["draft"]["statements"]=serde_json::json!([["dowildbattle",[]],["end",[]]]);assert!(ScenePreview::new(&missing.to_string()).err().unwrap().contains("setwildbattle"));
