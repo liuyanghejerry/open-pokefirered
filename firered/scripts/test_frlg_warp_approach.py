@@ -7,7 +7,8 @@ import playthrough_frlg as driver
 class FakeGame:
     def __init__(self, behavior, direction):
         self.behavior=behavior;self.direction=direction;self.map='Source';self.xy=(0,0)
-        self.nav_calls=[];self.presses=[];self.floor=[['.']*5 for _ in range(5)];self.d=SimpleNamespace(press=self.press)
+        self.nav_calls=[];self.presses=[];self.floor=[['.']*5 for _ in range(5)];self.occupants=[]
+        self.d=SimpleNamespace(press=self.press,npcs=lambda:self.occupants)
     def grid(self):
         rows=[[0]*5 for _ in range(5)];rows[2][2]=self.behavior
         return {'behaviors':rows,'grid':self.floor}
@@ -105,6 +106,21 @@ class PhysicalWarpApproach(unittest.TestCase):
         driver.enter_warp(g,(2,2),'up')
         self.assertEqual(g.presses,['up','left'])
         self.assertEqual(g.map,'Destination')
+    def test_cabin_exit_uses_a_free_side_when_the_trainer_blocks_its_front(self):
+        g=FakeGame(0x65,'down')
+        g.occupants=[{'x':2,'y':1}]
+        g.floor[3][2]='#'
+        driver.enter_warp(g,(2,2),'down',expect_map='Destination')
+        self.assertEqual(g.nav_calls,[(3,2,{'item':None})])
+        self.assertEqual(g.presses,['left','down'])
+        self.assertEqual(g.map,'Destination')
+    def test_occupied_stand_remains_a_fallback_when_no_free_side_exists(self):
+        g=FakeGame(0x65,'down')
+        g.occupants=[{'x':2,'y':1}]
+        for x,y in [(2,3),(1,2),(3,2)]:g.floor[y][x]='#'
+        driver.enter_warp(g,(2,2),'down',expect_map='Destination')
+        self.assertEqual(g.nav_calls,[(2,1,{'item':None})])
+        self.assertEqual(g.presses,['down','down'])
     def test_other_warp_behaviors_keep_the_route_approach(self):
         for hint,stand in [('up',(2,3)),('down',(2,1)),('left',(3,2)),('right',(1,2))]:
             with self.subTest(hint=hint):

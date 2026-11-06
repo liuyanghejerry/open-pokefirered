@@ -806,12 +806,19 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     delta = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
     if pad_direction:
         rows = grid.get("grid") or []
+        approaches = []
         for approach in dict.fromkeys((direction, pad_direction, "up", "down", "left", "right")):
             dx, dy = delta[approach]
             ax, ay = x - dx, y - dy
             if 0 <= ay < len(rows) and 0 <= ax < len(rows[ay]) and rows[ay][ax] in ".gi":
-                direction = approach
-                break
+                approaches.append((approach, (ax, ay)))
+        if approaches:
+            # A trainer can finish an approach on the preferred stand (the
+            # S.S. Anne cabin exits). Enter the arrow mat from another side,
+            # then use its required pad. Keep occupied stands as fallbacks
+            # when every alternative is blocked and an NPC may wander away.
+            occupied = {(npc["x"], npc["y"]) for npc in g.d.npcs()}
+            direction = min(approaches, key=lambda a: a[1] in occupied)[0]
     source_map = g.st()["map"]
     dx, dy = delta[direction]
     g.nav_to(x - dx, y - dy, item=item)
@@ -3380,96 +3387,77 @@ def m13_underground_to_route6(g):
 
 
 def m13_vermilion_to_captain(g):
-    """Route 6's south edge into Vermilion, the harbour's gangway ticket row
-    (M785), the ship's own rival row on 2F (M782) and the captain's HM01."""
-    if g.st()["map"] != "VermilionCity":
+    """Resume the original boarding, rival and captain scenes from their map.
+
+    A native SAVE aboard the ship must not replay Route 6 coordinates. The
+    rival's actual defeat record permits resuming between his exit and HM01;
+    the captain's flag and item also permit resuming after the ship departs.
+    """
+    if "FLAG_GOT_HM01" in g.st()["flags"] and g.bag_count("HM01"):
+        page_scene(g, 900)
+        return g.st()
+
+    if g.st()["map"] == "Route6":
         cross(g, (12, 38), "down", "VermilionCity")
-    # The harbor's own Center first (15,6): the rival's battle is the leg's only
-    # real fight, and a healed party is what the walk is for.
-    heal_at_center(g, (15, 6), "up", "VermilionCity_PokemonCenter_1F", stand=(7, 4))
-    leave_center(g)
-    g.nav_to(22, 32, tries=600)
-    # The harbour's own row: stepping onto (22,33) runs the ferry sailor's
-    # scene (`VermilionCity_EventScript_CheckTicketLeft`: lockall, the ask, the
-    # flashed S.S. TICKET, `setvar VAR_VERMILION_CITY_TICKET_CHECK_TRIGGER, 1`,
-    # releaseall) — M785 put it on the compiled trigger table.
-    g.face("down")
-    g.d.press("down")
-    g.step(24)
-    page_scene(g, 900)
-    st = g.st()
-    require(st["mode"] == "overworld", f"the ticket row held us: {st['mode']}")
-    require(st.get("locked") is False, "the ticket scene never released the field")
-    # …and one more step south lands on the pier's warp tiles (22..24, 34).
-    for _ in range(3):
-        if g.st()["map"] == "SSAnne_Exterior":
-            break
+    healed = False
+    if g.st()["map"] == "VermilionCity_PokemonCenter_1F":
+        nurse_heal(g, "VermilionCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+        healed = True
+    if g.st()["map"] == "VermilionCity":
+        if not healed:
+            heal_at_center(g, (15, 6), "up", "VermilionCity_PokemonCenter_1F", stand=(7, 4))
+            leave_center(g)
+        # The sailor checks the ticket on row 33 before the pier warp.
+        g.nav_to(22, 32, tries=600)
         g.face("down")
         g.d.press("down")
         g.step(24)
-        g.wait("control_ready", 600, must=False)
-    require(g.st()["map"] == "SSAnne_Exterior",
-            f"the gangway never came: {g.pos()}")
-    # aboard: the exterior deck (32,14) down into 1F, then the 2F corridor.
-    g.nav_to(32, 12, tries=300)
-    enter_warp(g, (32, 14), "down", expect_map="SSAnne_1F_Corridor")
-    # The corridor's own staircase ((3,8), a warp tile the planner will not
-    # walk onto by itself) up to 2F.
-    enter_warp(g, (3, 8), "up", expect_map="SSAnne_2F_Corridor")
-    # The ship's own rival row: stepping onto (30,6) while
-    # `VAR_MAP_SCENE_S_S_ANNE_2F_CORRIDOR` is 0 locks the field, walks BLUE in
-    # and challenges (`trainerbattle_no_intro` on the starter's own team). He
-    # stands in front of the captain's door, so the row has to be played out —
-    # his own script leaves again (`removeobject`, the scene var to 1).
-    # The row may already fire while the walk plans through (30,6), so the
-    # trainer count is read *before* the walk and the post-condition below can
-    # still prove that his battle landed.
-    trainers0 = g.st()["trainers"]
-    g.nav_to(30, 5, tries=400)
-    if not (g.st().get("locked") or g.st().get("script")):
-        g.face("down")
-        g.d.press("down")
-    for _ in range(90):     # the row's own lead-in: playse, two delays, the walk-in
-        if g.st().get("script") or g.st()["mode"] != "overworld":
-            break
-        g.step(2)
-    for _ in range(1200):
-        st = g.st()
-        if st["mode"] == "dialog":
-            g.interact()
-            continue
-        if g.in_battle_chain(st):
-            b = g.battle_state()
-            if not b:
-                g.wait("battle", 600, must=False)
-                continue
-            print(f"  [ship] {b.get('foe')} L{b.get('foe_lv')} "
-                  f"(our {b.get('hp')}/{b.get('max')})", flush=True)
-            fight(g, moves=["EMBER", "QUICK_ATTACK"], item="POTION", floor=0.6,
-                  max_iters=6000)
-            continue
-        if st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
-            break
-        g.step(2)
-    for _ in range(600):
-        st = g.st()
-        if not (st.get("script") or st.get("locked") or st["mode"] == "dialog"):
-            break
-        clear_prompts(g)
-        g.step(4)
-    st = g.st()
-    require(st["trainers"] > trainers0,
-            f"the ship rival's battle never landed: {g.pos()} trainers={st['trainers']}")
-    require(st["map"] == "SSAnne_2F_Corridor", f"off the ship's 2F: {g.pos()}")
-    g.nav_to(30, 3, tries=300)
-    enter_warp(g, (30, 2), "up", expect_map="SSAnne_CaptainsOffice")
+        page_scene(g, 900)
+        require(g.st()["mode"] == "overworld" and not g.st().get("locked"),
+                "the ticket scene never released the field")
+        enter_warp(g, (22, 34), "down", expect_map="SSAnne_Exterior")
+    if g.st()["map"] == "SSAnne_Exterior":
+        g.nav_to(32, 12, tries=300)
+        enter_warp(g, (32, 14), "down", expect_map="SSAnne_1F_Corridor")
+    if g.st()["map"] == "SSAnne_1F_Corridor":
+        enter_warp(g, (3, 8), "up", expect_map="SSAnne_2F_Corridor")
+    if g.st()["map"] == "SSAnne_2F_Corridor":
+        rivals = {"RIVAL_SS_ANNE_SQUIRTLE", "RIVAL_SS_ANNE_BULBASAUR",
+                  "RIVAL_SS_ANNE_CHARMANDER"}
+        if not rivals.intersection(g.cmd(cmd="get_flags")["defeated_trainers"]):
+            # Stop navigation at the actual battle so it uses the shared
+            # live-move and medicine driver, including faint replacements.
+            g.nav_to(30, 5, tries=400, fight=False)
+            if not (g.st().get("locked") or g.st().get("script") or g.in_battle_chain()):
+                g.face("down")
+                g.d.press("down")
+            for _ in range(1200):
+                st = g.st()
+                if g.in_battle_chain(st):
+                    road_battle(g, item=road_item(g), floor=0.6)
+                elif st["mode"] == "dialog":
+                    g.interact()
+                elif st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+                    break
+                else:
+                    clear_prompts(g)
+                    g.step(2)
+        page_scene(g, 1200)
+        require(rivals.intersection(g.cmd(cmd="get_flags")["defeated_trainers"]),
+                "the ship rival's actual defeat record is missing")
+        require(g.st()["map"] == "SSAnne_2F_Corridor", f"off the ship's 2F: {g.pos()}")
+        enter_warp(g, (30, 2), "up", expect_map="SSAnne_CaptainsOffice")
+
+    require(g.st()["map"] == "SSAnne_CaptainsOffice", f"cannot reach the captain from {g.pos()}")
     g.nav_to(5, 5, tries=200)
     g.face("up")
     g.d.press("a")
     g.step(10)
     page_scene(g, 900)
     st = g.st()
-    require(g.bag_count("HM01") >= 1, f"the captain's HM01 never came: {st['bag']}")
+    require(g.bag_count("HM01") >= 1 and "FLAG_GOT_HM01" in st["flags"],
+            f"the captain's HM01 scene did not finish: {st['bag']}")
     return st
 
 
