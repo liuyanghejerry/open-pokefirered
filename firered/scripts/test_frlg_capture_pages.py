@@ -1,5 +1,6 @@
 """Capture automation must respect the printer and stop on field return."""
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import frlg
@@ -162,6 +163,61 @@ class CapturePages(unittest.TestCase):
             game.catch_mon(weaken=False, heal_item='HYPER_POTION')
         self.assertEqual(bag['POKE_BALL'], 6)
         game.bag_use.assert_not_called()
+
+    def test_partner_search_finishes_escape_before_next_encounter_or_restock(self):
+        from playthrough_frlg import catch_partner
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                game = self.game()
+                game.whiteouts = 0
+                balls = [0 if empty else 2]
+                events = []
+                oddish = {'sp': 'ODDISH', 'lv': 12, 'hp': 32, 'max': 32}
+                state = {'map': 'Route24', 'mode': 'battle', 'dex': [2, 1],
+                         'party': [{'sp': 'CHARMELEON', 'hp': 68, 'max': 68}],
+                         'battle': {'foe': 'ODDISH' if empty else 'CATERPIE',
+                                    'phase': 'resolving', 'trainer': None},
+                         'bag': [], 'money': 400}
+                game.st = lambda: state
+                game.bag_count = lambda item: balls[0]
+                game.wait = Mock()
+
+                def finish_escape(button, **kwargs):
+                    self.assertEqual(button, 'a')
+                    self.assertEqual(state['battle']['phase'], 'resolving')
+                    events.append('escape finished')
+                    state.update(mode='overworld', battle=None)
+
+                game.tap = Mock(side_effect=finish_escape)
+                game.d = SimpleNamespace(press=game.tap)
+
+                def walk(*args, **kwargs):
+                    self.assertEqual(state['mode'], 'overworld')
+                    events.append('walk')
+                    state.update(mode='battle', battle={
+                        'foe': 'ODDISH', 'phase': 'menu', 'trainer': None})
+
+                def catch(**kwargs):
+                    events.append('catch')
+                    self.assertGreater(balls[0], 0)
+                    balls[0] -= 1
+                    state['party'].append(oddish)
+                    state.update(mode='overworld', battle=None, dex=[2, 2])
+
+                def restock():
+                    self.assertEqual(state['mode'], 'overworld')
+                    events.append('restock')
+                    balls[0] = 2
+
+                game.nav_to = Mock(side_effect=walk)
+                game.catch_mon = Mock(side_effect=catch)
+                result = catch_partner(game, species='ODDISH', map_name='Route24',
+                                       run_from_others=True, tries=5,
+                                       restock=restock if empty else None)
+                self.assertIs(result, oddish)
+                self.assertEqual(events, ['escape finished'] +
+                                 (['restock'] if empty else []) + ['walk', 'catch'])
+                self.assertEqual(balls[0], 1)
 
 
 if __name__ == "__main__":

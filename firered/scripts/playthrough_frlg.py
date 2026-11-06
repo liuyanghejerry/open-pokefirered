@@ -2081,16 +2081,15 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
                     if not run_from_others:
                         g.battle_loop(max_iters=5000)
                     else:
-                        # the wrong mon: Run (a failed escape just costs the
-                        # turn — the loop comes back for another try)
-                        g.battle_action("RUN")
-                        g.wait("control_ready", 600, must=False)
+                        # Finish the escape through its own callbacks. The
+                        # battle can end while a resolving page is advancing,
+                        # before another action menu is available.
+                        road_flee(g)
                 else:
                     if restock is not None and g.bag_count("POKE_BALL") == 0:
                         # the bag is dry: page the battle out (the ball would
                         # be refused) and go buy more
-                        g.battle_action("RUN")
-                        g.wait("control_ready", 600, must=False)
+                        road_flee(g)
                         continue
                     g.catch_mon(balls=balls)
                 continue
@@ -3024,7 +3023,7 @@ def m11_rival(g, ev, resume=None):
             # field is *not* clean: the row holds it until its `releaseall`).
             for _ in range(900):
                 st = g.st()
-                if g.in_battle_chain(st) or "cerulean_rival_done" in st["flags"]:
+                if g.in_battle_chain(st) or "FLAG_GOT_FAME_CHECKER" in st["flags"]:
                     break
                 if st["mode"] == "dialog":
                     g.interact()
@@ -3032,7 +3031,7 @@ def m11_rival(g, ev, resume=None):
                 g.step(2)
             for _ in range(6):
                 st = g.st()
-                if "cerulean_rival_done" in st["flags"]:
+                if "FLAG_GOT_FAME_CHECKER" in st["flags"]:
                     break
                 if g.in_battle_chain(st):
                     b = g.battle_state()
@@ -3063,7 +3062,7 @@ def m11_rival(g, ev, resume=None):
                     continue
                 break
             st = g.st()
-            if "cerulean_rival_done" in st["flags"]:
+            if "FLAG_GOT_FAME_CHECKER" in st["flags"]:
                 print(f"  [rival] won on attempt {attempt}: money "
                       f"{money0} -> {st['money']}", flush=True)
                 break
@@ -3077,7 +3076,7 @@ def m11_rival(g, ev, resume=None):
                 raise
             print(f"  [rival] attempt {attempt}/{attempts}: {e}", flush=True)
     st = g.st()
-    require("cerulean_rival_done" in st["flags"], "the rival was not beaten")
+    require("FLAG_GOT_FAME_CHECKER" in st["flags"], "the original rival gift scene did not run")
     # His own row's tail still owns the field (the trigger `lockall`s it and
     # only the script's `releaseall` hands it back, M781): the "little present
     # as a favor" pair — which is where the FAME CHECKER itself lands — and his
