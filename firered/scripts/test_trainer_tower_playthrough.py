@@ -18,6 +18,34 @@ def saved():
 
 
 class TowerEvidence(unittest.TestCase):
+    def test_elevator_accepts_walking_friendship_but_preserves_party_during_the_ride(self):
+        for damaged in (False, True):
+            with self.subTest(damaged_during_ride=damaged):
+                before = saved()
+                before.update(tower_records=[[0, 117238]], tower_prize_modes=[0])
+                before['party'][0].update(friendship=70, hp=100)
+                at_console = deepcopy(before)
+                at_console['party'][0]['friendship'] = 71
+                after = deepcopy(at_console)
+                if damaged:
+                    after['party'][0]['hp'] -= 1
+                position = [('TrainerTower_Roof', 9, 8)]
+                game = SimpleNamespace(pos=lambda: position[0], st=lambda: {},
+                                       face=lambda direction: None, tap=lambda button: None,
+                                       step=lambda frames: None)
+
+                def ride(*args):
+                    position[0] = (tower.LOBBY, 17, 10)
+
+                with patch.object(tower.p, 'enter_warp'), patch.object(tower.p, 'walk'), \
+                     patch.object(tower, 'choose', side_effect=ride), patch.object(tower, 'scene'), \
+                     patch.object(tower.island, 'saved', side_effect=[before, at_console, after]):
+                    if damaged:
+                        with self.assertRaisesRegex(AssertionError, 'ride.*party'):
+                            tower.roof_to_lobby(game)
+                    else:
+                        tower.roof_to_lobby(game)
+
     def full_roof_saves(self):
         catalog = json.loads((tower.p.ROOT / 'assets/items.json').read_text())
         names = [item['name'] for item in catalog if item['pocket'] == 'ITEMS'
