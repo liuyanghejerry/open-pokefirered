@@ -2,7 +2,107 @@
 
 from frlg import require
 import playthrough_frlg as p
-from sapphire_playthrough import cave_ladder
+from sapphire_playthrough import cave_ladder, scene
+
+
+def relearner_wait(g, stage):
+    """Wait for a real learn_move.c input stage, acknowledging printed pages."""
+    for _ in range(2400):
+        host = g.st().get("move_relearner_native")
+        require(host and not host.get("error"), f"native Move Reminder unavailable: {host}")
+        if host.get("ready") and host.get("stage") == stage:
+            return host
+        printer = host.get("printer") or {}
+        if printer.get("waiting_new_ab"):
+            g.tap("a", gap=1)
+        else:
+            g.step(4)
+    raise AssertionError(f"Move Reminder did not reach input stage {stage}")
+
+
+def relearner_member(g, species):
+    """Select an owned member after the original script opens its party picker."""
+    slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == species)
+    for _ in range(2400):
+        state = g.st()
+        if state.get("move_relearner_native"):
+            return relearner_wait(g, 4)
+        host = state.get("party_choose_native")
+        if host:
+            require(not host.get("error") and host.get("purpose") == "Relearner",
+                    "use the actual Move Reminder party chooser")
+            if host.get("ready") and host.get("task") == "Picker":
+                cursor = host["slot"]
+                g.tap("down" if cursor < slot else "up" if cursor > slot else "a", gap=1)
+            else:
+                g.step(4)
+        else:
+            scene(g, [], [], stop_when=lambda s: bool(s.get("party_choose_native")
+                                                     or s.get("move_relearner_native")))
+            require(g.st().get("locked"), "the original script refused this member's lesson")
+    raise AssertionError("Move Reminder did not open the chosen member's move list")
+
+
+def relearner_move(g, move):
+    """Select the named move from the runtime's scrollable learnable list."""
+    for _ in range(100):
+        host = relearner_wait(g, 4)
+        require(move in host["moves"], f"{move} is absent from the actual relearnable list")
+        cursor = host["scroll"] + host["row"]
+        target = host["moves"].index(move)
+        g.tap("down" if cursor < target else "up" if cursor > target else "a", gap=1)
+        if cursor == target:
+            return relearner_wait(g, 9)
+    raise AssertionError("Move Reminder cursor did not reach the requested move")
+
+
+def finish_relearning(g, species, move, forget):
+    """Accept the selected lesson and replace one slot through actual Summary.
+
+    This route pays one BIG MUSHROOM, with no two-tiny alternative in the bag.
+    The field script, not this driver, owns when the fee is deducted.
+    """
+    before = [mon["moves"][:] for mon in g.st()["party"]]
+    slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == species)
+    require(0 <= forget < len(before[slot]), "choose an existing move slot")
+    mushrooms = g.bag_count("BIG_MUSHROOM")
+    require(mushrooms > 0 and g.bag_count("TINY_MUSHROOM") < 2,
+            "this ordinary route needs the single BIG MUSHROOM payment branch")
+    host = relearner_wait(g, 9)
+    require(host["mon"] == slot and host["moves"][host["selected"]] == move,
+            "confirm the actual member and selected move before teaching")
+    for _ in range(2400):
+        state = g.st()
+        host = state.get("move_relearner_native")
+        if not host:
+            scene(g, [], [])
+            break
+        require(not host.get("error"), f"Move Reminder error: {host.get('error')}")
+        if host.get("scene") == "Summary":
+            menu = state.get("menu") or {}
+            if menu.get("entry") or menu.get("locked"):
+                g.step(4)
+            else:
+                require(menu.get("state") == "summary", "the real move Summary must own replacement")
+                g.menu_cursor_to("summary_cursor", forget)
+                g.tap("a", gap=1)
+                g.step(4)
+        elif host.get("ready") and host.get("yes_no") is not None:
+            require(host["stage"] in (9, 18), "do not accept an unexpected cancellation question")
+            g.tap("up" if host["yes_no"] else "a", gap=1)
+        elif host.get("ready") and host.get("stage") == 33:
+            g.tap("a", gap=1)
+        elif (host.get("printer") or {}).get("waiting_new_ab"):
+            g.tap("a", gap=1)
+        else:
+            g.step(4)
+    else:
+        raise AssertionError("Move Reminder did not return to the payment script")
+    before[slot][forget] = move
+    require([mon["moves"] for mon in g.st()["party"]] == before,
+            "relearning must replace only the chosen member's move slot")
+    require(g.bag_count("BIG_MUSHROOM") == mushrooms - 1,
+            "only the completed original lesson may consume one BIG MUSHROOM")
 
 
 def teach(g, species, move, forget, flag):
