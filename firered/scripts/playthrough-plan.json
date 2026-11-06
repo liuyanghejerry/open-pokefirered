@@ -250,5 +250,29 @@
   {
     "from": "m37e_caught",
     "until": "m37_zapdos"
+  },
+  {
+    "from": "m37_zapdos",
+    "until": "m38a_saffron"
+  },
+  {
+    "from": "m38a_saffron",
+    "until": "m38b_kit"
+  },
+  {
+    "from": "m38b_kit",
+    "until": "m38c_puzzle"
+  },
+  {
+    "from": "m38c_puzzle",
+    "until": "m38d_articuno"
+  },
+  {
+    "from": "m38d_articuno",
+    "until": "m38e_caught"
+  },
+  {
+    "from": "m38e_caught",
+    "until": "m38_articuno"
   }
 ]

@@ -303,6 +303,9 @@ MILESTONES = [
                  "VS Seeker rematches, retrieve Magneton/Mewtwo through PC; "
                  "buy the native Saffron/Fuchsia stock, walk and Surf to Power "
                  "Plant, catch level-50 Zapdos and verify physical reentry"),
+    ("m38_articuno", "return from Power Plant, earn and buy the next capture kit; "
+                   "Surf to Seafoam, solve B3F's two-rock puzzle, catch original "
+                   "level-50 Articuno and verify the solved floor on reentry"),
 ]
 
 
@@ -631,6 +634,13 @@ SUB_BOUNDARIES = {
         ("m37c_kit", "actual PC party changes and Saffron/Fuchsia purchases completed"),
         ("m37d_plant", "north gate, Route 9 and Surf river crossed to Zapdos's own approach"),
         ("m37e_caught", "original level-50 Zapdos captured with ordinary balls and sent to PC"),
+    ],
+    "m38_articuno": [
+        ("m38a_saffron", "Power Plant's river and Rock Tunnel road returned to Saffron"),
+        ("m38b_kit", "ordinary rematches and actual purchases supplied the party in Fuchsia"),
+        ("m38c_puzzle", "Route 19/20 and native stairs reached Seafoam's western boulder room"),
+        ("m38d_articuno", "both B3F rocks fell; B4F's original transition stopped the current"),
+        ("m38e_caught", "original level-50 Articuno captured and delivered to PC"),
     ],
 }
 
@@ -20424,6 +20434,31 @@ def m37_zapdos(g, ev, resume=None):
     ev("m37_zapdos", g.st())
 
 
+def m38_articuno(g, ev, resume=None):
+    """Continue the ordinary Zapdos save through Seafoam's puzzle and capture."""
+    import legendary_playthrough as legendary
+    cuts = {"articuno_saffron": "m38a_saffron", "articuno_kit": "m38b_kit",
+            "seafoam_puzzle": "m38c_puzzle", "articuno_approach": "m38d_articuno",
+            "articuno_caught": "m38e_caught"}
+
+    def checkpoint(name):
+        if name in cuts:
+            settle_field(g, frames=1600)
+            at_boundary(g, cuts[name])
+
+    parts = [
+        ("m38a_saffron", lambda: legendary.zapdos_to_saffron(g, checkpoint)),
+        ("m38b_kit", lambda: legendary.prepare_articuno_supplies(g, checkpoint)),
+        ("m38c_puzzle", lambda: legendary.fuchsia_to_seafoam_puzzle(g, checkpoint)),
+        ("m38d_articuno", lambda: legendary.seafoam_to_articuno(g, checkpoint)),
+        ("m38e_caught", lambda: legendary.catch_articuno(g, checkpoint)),
+    ]
+    for part in leg_parts(resume, parts, "m38"):
+        part()
+    legendary.revisit_articuno(g, checkpoint)
+    ev("m38_articuno", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20713,6 +20748,7 @@ MILESTONE_FNS = {
     "m35_sapphire": m35_sapphire,
     "m36_mewtwo": m36_mewtwo,
     "m37_zapdos": m37_zapdos,
+    "m38_articuno": m38_articuno,
 }
 
 
