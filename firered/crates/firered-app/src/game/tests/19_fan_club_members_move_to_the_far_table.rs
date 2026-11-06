@@ -2114,8 +2114,28 @@
     }
 
     #[test]
+    fn new_game_coins_start_empty_and_continue_keeps_saved_balance() {
+        let mut g = FireRedGame::new_for_intro().unwrap();
+        assert_eq!(g.coins, 0, "ClearSav1, not a funded Game Corner fixture");
+        assert_eq!(g.to_save().coins, 0);
+        for balance in [0, 200, 9999] {
+            // An existing SAVE owns its balance, even before a Coin Case is
+            // obtained. Fixing NEW GAME must not rewrite those saved coins.
+            g.coins = balance;
+            let encoded = g.to_save().to_json();
+            let saved: firered_data::SaveState = serde_json::from_str(&encoded).unwrap();
+            let mut loaded = FireRedGame::new("PalletTown").unwrap();
+            assert_eq!(loaded.coins, 0);
+            loaded.load_save(&saved);
+            assert_eq!(loaded.coins, balance);
+            assert_eq!(loaded.to_save().coins, balance);
+        }
+    }
+
+    #[test]
     fn new_game_intro_scene_flow() {
         let mut g = fresh_game("PalletTown", 6, 8); // any map: the scene covers it
+        g.coins = 200; // NewGameInitData must clear a prior session's balance.
         g.quest_log.begin(firered_data::quest_log::NativeScene::from_bytes(include_bytes!(
             "../../../../../docs/regression-quest-log-rom/pallet_scene.bin")).unwrap());
         assert!(g.to_save().quest_log.is_some());
@@ -2217,6 +2237,7 @@
         assert_eq!(g.actor.tile(), (6, 6), "CB2_NewGame warp dest");
         assert!(g.to_save().quest_log.is_none(),"ResetQuestLog ran with native new-game initialization");
         assert!(g.different_save_file, "NewGameInitData marks an adventure that has not saved");
+        assert_eq!(g.coins, 0, "NewGameInitData clears coins at the bedroom handoff");
         assert_eq!((g.wild_encounter.rng_state,g.wild_encounter.rate_draws),
             (rate_state.rng_state,rate_state.rate_draws),"the entire naming/Oak/bedroom handoff preserves the title's rate seed");
         assert_eq!(g.object_templates.bytes(), [0; 1536], "ClearSav1 discards prior templates before loading the empty bedroom header");
@@ -2224,6 +2245,7 @@
         let save = g.to_save();
         let mut g2 = FireRedGame::new("PalletTown").unwrap();
         g2.load_save(&save);
+        assert_eq!(g2.coins, 0, "a new adventure's zero balance survives Continue");
         assert!(!g2.different_save_file, "Continue resets gDifferentSaveFile");
         assert_eq!(g2.player_name, "RED");
         assert_eq!(g2.rival_name, "BLUE");

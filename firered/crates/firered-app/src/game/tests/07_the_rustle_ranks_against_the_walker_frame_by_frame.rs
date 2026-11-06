@@ -2290,9 +2290,9 @@
         // callback runs all eighteen bytecode commands without an extra cap.
         press(&mut g, GbButton::A);
         assert!(g.multichoice.is_none(), "the task removed its own window");
-        assert_eq!((g.coins, g.money), (200, 10000), "bytecode has not resumed in RunTasks");
+        assert_eq!((g.coins, g.money), (0, 10000), "bytecode has not resumed in RunTasks");
         idle_frames(&mut g, 1);
-        assert_eq!(g.coins, 200 + 50, "the next script callback executes the complete chain");
+        assert_eq!(g.coins, 50, "the next script callback executes the complete chain");
         assert_eq!(g.money, 10000 - 1000, "and the money did too");
         assert!(
             field082_registered_text(&g).is_some_and(|text|text.contains("Here are your COINS")),
