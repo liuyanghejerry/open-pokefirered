@@ -755,6 +755,59 @@ class DoubleRoadInputs(unittest.TestCase):
         road_double_input(g, {'dbattle': b})
         self.assertEqual(keys, ['b', 'a', 'a'])
 
+    def test_double_recover_uses_live_hp_and_native_move_eligibility(self):
+        from playthrough_frlg import road_double_input
+        for enabled, hp, pp, legal, key in (
+            (True, 40, [10, 3], [0, 1], 'right'),
+            (True, 80, [10, 3], [0, 1], 'a'),
+            (True, 40, [10, 0], [0], 'a'),
+            (True, 40, [10, 3], [0], 'a'),  # native Disable / Taunt refusal
+            (False, 40, [10, 3], [0, 1], 'a'),
+        ):
+            with self.subTest(enabled=enabled, hp=hp, pp=pp, legal=legal):
+                keys = []
+                g = type('Pad', (), {'tap': lambda self, key: keys.append(key)})()
+                b = {'phase': 'choose0', 'action_list': False, 'cursor': 0,
+                     'players': [{'sp': 'MEWTWO', 'hp': hp, 'max': 100,
+                                  'moves': ['PSYCHIC', 'RECOVER'], 'pp': pp}],
+                     'foes': [{'sp': 'MACHAMP', 'hp': 100}], 'usable_moves': [legal]}
+                road_double_input(g, {'dbattle': b}, recover=enabled)
+                self.assertEqual(keys, [key])
+
+    def test_double_focus_uses_the_same_live_foe_for_move_and_target_selection(self):
+        from playthrough_frlg import road_double_input
+        keys = []
+        g = type('Pad', (), {'tap': lambda self, key: keys.append(key)})()
+        b = {'phase': 'choose0', 'action_list': False, 'cursor': 0,
+             'players': [{'sp': 'MEWTWO', 'moves': ['PSYCHIC', 'STRENGTH'], 'pp': [10, 15]}],
+             'foes': [{'sp': 'MACHAMP', 'hp': 100}, {'sp': 'HOUNDOOM', 'hp': 100}],
+             'usable_moves': [[0, 1]]}
+        road_double_input(g, {'dbattle': b}, focus=('HOUNDOOM',))
+        self.assertEqual(keys, ['right'])  # STRENGTH; Psychic cannot hit the selected foe
+        b.update(phase='target', target_cursor=3)
+        road_double_input(g, {'dbattle': b}, focus=('HOUNDOOM',))
+        b['target_cursor'] = 2
+        road_double_input(g, {'dbattle': b}, focus=('HOUNDOOM',))
+        self.assertEqual(keys[-2:], ['left', 'a'])
+        b['foes'][1]['hp'] = 0
+        road_double_input(g, {'dbattle': b}, focus=('HOUNDOOM',))
+        b.update(phase='choose0', cursor=0)
+        road_double_input(g, {'dbattle': b}, focus=('HOUNDOOM',))
+        self.assertEqual(keys[-2:], ['right', 'a'])  # return to living Machamp and Psychic
+
+    def test_move_style_preference_is_reselected_for_the_current_foe(self):
+        from playthrough_frlg import best_move
+        active = {'sp': 'MEWTWO', 'moves': ['STRENGTH', 'PSYCHIC'], 'pp': [15, 10]}
+        seen = []
+
+        def style(foe):
+            seen.append(foe)
+            return 'physical' if foe == 'CHANSEY' else None
+
+        self.assertEqual(best_move(None, 'CHANSEY', style=style, active=active), 'STRENGTH')
+        self.assertEqual(best_move(None, 'VAPOREON', style=style, active=active), 'PSYCHIC')
+        self.assertEqual(seen, ['CHANSEY', 'VAPOREON'])
+
     def test_flee_hands_double_trainer_to_road_battle(self):
         from unittest.mock import patch
         import playthrough_frlg as driver
