@@ -10121,10 +10121,10 @@ def route12_snorlax(g, item=None, mark=None):
     walks down the strip's own corridor to the tile above it — row 69 is
     `(14,69)` alone, the beast's body blocks the only floor south — faces it
     and presses A: the cartridge's question (`Want to use the POKé FLUTE?`)
-    goes up, YES plays the tune, and the L30 wild SNORLAX starts.  The port
-    flags the beast off the map *before* the fight (`snorlax_answer`), so the
-    proof of the open road is the object's absence plus the BFS through its
-    tile; the fight itself is the road's own battle loop (`road_battle`).
+    goes up, YES plays the tune, and the L30 wild SNORLAX starts. The
+    original script sets the hide flag before the fight; its OnResume script
+    removes the object from the current map. Check that open road before any
+    resupply trip reloads it. The fight uses the ordinary `road_battle` loop.
     Idempotent: a resumed segment finds its own flag and walks nothing."""
     st = g.st()
     if "FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"] and g.npc_at(*ROUTE12_SNORLAX) is None:
@@ -10223,20 +10223,25 @@ def lavender_pit_stop(g, potions=8):
     lavender_mart(g, super_potions=potions)
 
 
-def route12_beast_reload(g, item=None, kit=None):
-    """The road out of the beast's own half, and the port gap it has to walk
-    around (named in the notes, not fixed here): the hand-written
-    `snorlax_interact` raises the hide flag but leaves the object on the
-    *current* map instance — the cartridge's own `removeobject VAR_LAST_TALKED`
-    (`Route12_OnResume` -> `TryRemoveSnorlax`) is what takes the body off the
-    field, and the port only re-spawns a map's objects on a map load.  So the
-    beast's body still fences row 69 until Route 12 reloads, and the gate house
-    (the strip's only crossing) is the player's own way round: the south door
-    in, the north door out (one load), and — when `kit` is given — the strip
-    climbed back to Lavender for the Center and the Mart the long road wants,
-    then down again and through the house to the south half (a second load).
-    Neither load spawns the beast, so the road south is open when this
-    returns."""
+def route12_resupply(g, item=None, kit=None):
+    """Check Snorlax's removal, then optionally visit Lavender for supplies.
+
+    The original OnResume must clear the body on this map instance. Approach
+    its row before observing it: offscreen objects are absent from get_npcs.
+    Reloading first would conceal a broken removeobject callback. Without a
+    requested supply stop, stay on Route 12 and leave the open road usable.
+    """
+    require(g.st()["map"] == "Route12", "check the cleared road before leaving Route 12")
+    walk(g, *ROUTE12_SNORLAX_STAND, tries=1200, item=item)
+    st = g.st()
+    require("FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"],
+            "finish the original Snorlax encounter before resupplying")
+    require(g.npc_at(*ROUTE12_SNORLAX) is None,
+            "Snorlax must leave the current map before a supply trip reloads it")
+    require(reachable(g, (ROUTE12_SNORLAX[0], ROUTE12_SNORLAX[1] + 1), npcs=True),
+            "the original Snorlax result must open the road south")
+    if kit is None:
+        return st
     take_door(g, (ROUTE12_GATE_LANDING[0], ROUTE12_GATE_LANDING[1] + 1), "up",
               "Route12_NorthEntrance_1F", item=item)
     walk(g, 5, 2, tries=500, item=item)
@@ -10244,10 +10249,9 @@ def route12_beast_reload(g, item=None, kit=None):
     st = g.st()
     require(st["map"] == "Route12" and st["y"] < ROUTE12_GATE_LANDING[1],
             f"the strip's own load never came: {g.pos()}")
-    if kit is not None:
-        route12_strip_out(g, item)
-        kit()
-        route12_strip_in(g, item)
+    route12_strip_out(g, item)
+    kit()
+    route12_strip_in(g, item)
     route12_gate_bypass(g, item)
     st = g.st()
     require(g.npc_at(*ROUTE12_SNORLAX) is None,
@@ -10523,11 +10527,10 @@ def m22_surf_hm(g, ev, resume=None):
     def the_beast():
         before = g.st()["money"]
         route12_snorlax(g, item, mark)
-        # the road's own pit stop, taken after the reload: Lavender's Center is
-        # the last heal before Fuchsia (the beast's half fences the town off
-        # behind the gate house) and the beast's own prize money is what the
-        # long walk's shelf comes off
-        route12_beast_reload(g, item, kit=lambda: lavender_pit_stop(g, 8))
+        # Lavender is the last Center before Fuchsia. Check the native
+        # removal before leaving; prior trainer winnings fund this stop,
+        # while the wild Snorlax battle itself pays no prize money.
+        route12_resupply(g, item, kit=lambda: lavender_pit_stop(g, 8))
         st = g.st()
         print(f"  [road] the SNORLAX woke and fell: money {before} -> "
               f"{st['money']}, trainers {trainers0} -> {st['trainers']}, bag "
