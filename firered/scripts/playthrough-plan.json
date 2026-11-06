@@ -310,5 +310,13 @@
   {
     "from": "m41_togepi",
     "until": "m42_selphy"
+  },
+  {
+    "from": "m42_selphy",
+    "until": "m43_selphy_requests"
+  },
+  {
+    "from": "m43_selphy_requests",
+    "until": "m44_togepi_hatch"
   }
 ]

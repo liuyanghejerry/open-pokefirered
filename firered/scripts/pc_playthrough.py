@@ -88,8 +88,8 @@ def deposit(g, party_slot, name, box_id):
     require(len(g.st()['party']) == before - 1, 'the deposit did not commit')
 
 
-def box_member(save, species):
-    """Resolve a saved individual through its physical slot map, including holes."""
+def box_members(save, species):
+    """Resolve saved individuals through physical slot maps, including holes."""
     matches = []
     for box_id, box in enumerate(save['pc_boxes']):
         # SaveState omits an empty box's map; older dense boxes omit it too.
@@ -102,6 +102,12 @@ def box_member(save, species):
         for slot, mon in zip(positions, box['mons']):
             if mon['species'] == species:
                 matches.append((box_id, slot, mon))
+    return matches
+
+
+def box_member(save, species):
+    """Resolve a unique saved individual without guessing among duplicates."""
+    matches = box_members(save, species)
     require(len(matches) == 1, f"expected one boxed {species}, got {len(matches)}")
     return matches[0]
 
