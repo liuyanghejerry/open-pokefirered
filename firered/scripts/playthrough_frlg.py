@@ -310,6 +310,13 @@ MILESTONES = [
                   "teach Mewtwo Thunder Wave and Seismic Toss at the original tutors, "
                   "sail with the Rainbow Pass and climb Mt Ember's western caves; "
                   "solve the summit boulders, catch level-50 Moltres and revisit"),
+    ("m40_memorial", "return from Mt Ember, visit Two Island's shop expansions, "
+                   "buy Lemonade and sail to Five Island; decline then accept "
+                   "the Memorial Pillar offering and verify its one-time TM42"),
+    ("m41_togepi", "visit Water Labyrinth with low friendship and a full party, "
+                 "make room through the real PC and collect the promised Togepi egg"),
+    ("m42_selphy", "visit Selphy's empty house, follow Lost Cave's original route, "
+                 "win her battle and complete the automatic escort home"),
 ]
 
 
@@ -4936,7 +4943,7 @@ def road_double_input(g, state, style=None):
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
-                avoid_disable=False, cure_status=False):
+                avoid_disable=False, cure_status=False, observe=None):
     """Drive a battle through its actual menus, text and live party state.
 
     Choose usable moves against the current opponent; `style` can favor the
@@ -4951,6 +4958,9 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     `cure_status` enables normal bag cures from the active battle status and
     confusion, including Toxic's poison condition. This is driver strategy,
     not an extra game rule, and each medicine still consumes a real turn.
+
+    `observe` reads each sampled state, including the field dialogue after a
+    battle. It must not advance the game or issue input.
     """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
@@ -4973,6 +4983,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     required_party = {}
     for _ in range(max_iters):
         st = g.st()
+        if observe is not None:
+            observe(st)
         if g.steer_level_up_learning(st):
             continue
         if g.whiteouts > mark:
@@ -20499,6 +20511,30 @@ def m39_moltres(g, ev, resume=None):
     ev("m39_moltres", g.st())
 
 
+def m40_memorial(g, ev, resume=None):
+    from legendary_playthrough import summit_to_one_island
+    from five_island_playthrough import two_island_supplies, memorial_pillar
+    require(resume is None, "the memorial leg has no internal segment boundary")
+    summit_to_one_island(g)
+    two_island_supplies(g, lambda name: None)
+    memorial_pillar(g, lambda name: None)
+    ev("m40_memorial", g.st())
+
+
+def m41_togepi(g, ev, resume=None):
+    from five_island_playthrough import togepi_egg
+    require(resume is None, "the egg gift leg has no internal segment boundary")
+    togepi_egg(g, lambda name: None)
+    ev("m41_togepi", g.st())
+
+
+def m42_selphy(g, ev, resume=None):
+    from five_island_playthrough import selphy_rescue
+    require(resume is None, "the rescue leg has no internal segment boundary")
+    selphy_rescue(g, lambda name: None)
+    ev("m42_selphy", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20790,6 +20826,9 @@ MILESTONE_FNS = {
     "m37_zapdos": m37_zapdos,
     "m38_articuno": m38_articuno,
     "m39_moltres": m39_moltres,
+    "m40_memorial": m40_memorial,
+    "m41_togepi": m41_togepi,
+    "m42_selphy": m42_selphy,
 }
 
 

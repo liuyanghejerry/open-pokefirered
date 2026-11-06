@@ -42,6 +42,43 @@ def row(*, raw=None, button=False, braille=None, choice=None, done=False):
 
 
 class SapphireScene(unittest.TestCase):
+    def test_battle_aftermath_is_observed_before_the_battle_driver_acknowledges_it(self):
+        g = Timeline([dict(row(), mode='battle'), row(done=True)])
+        g.in_battle_chain = lambda state: state['mode'] == 'battle'
+
+        def battle(game, *, observe):
+            observe(row(raw=[187, 254, 188, 255], button=True))
+            game.frame = 1
+
+        texts = []
+        with patch('sapphire_playthrough.quest_battle', side_effect=battle):
+            scene(g, texts, [])
+        self.assertEqual(texts, ['A\nB'])
+        self.assertEqual(g.presses, [])
+
+    def test_road_observer_sees_field_message_without_changing_inputs(self):
+        from types import SimpleNamespace
+        from playthrough_frlg import road_battle
+
+        def run(observe=None):
+            states = [row(raw=[187, 255], button=True), row(done=True)]
+            actions = []
+            game = SimpleNamespace(whiteouts=0, battles=0, st=lambda: states[0],
+                                   steer_level_up_learning=lambda state: False,
+                                   wait=lambda *args, **kwargs: None)
+
+            def tap(key):
+                actions.append(key)
+                states.pop(0)
+
+            game.tap = tap
+            road_battle(game, max_iters=3, observe=observe)
+            return actions
+
+        seen = []
+        self.assertEqual(run(), run(lambda state: seen.append(state['mode'])))
+        self.assertEqual(seen, ['dialog', 'overworld'])
+
     def test_rainbow_ferry_uses_kanto_boarding_row_and_preserves_island_sailor(self):
         for current, destination, stand, presses in (
             ('VermilionCity', 'OneIsland', (22, 32), ['down', 'a']),
