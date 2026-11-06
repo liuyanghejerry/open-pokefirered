@@ -223,6 +223,43 @@ class TrainerSight(unittest.TestCase):
         self.assertTrue({(6,10),(5,10),(4,10)} <= sight_tiles(g))
 
 class LiveMoves(unittest.TestCase):
+    def test_single_recover_uses_native_eligibility_and_live_hp_before_medicine(self):
+        from playthrough_frlg import road_battle
+        for enabled, hp, legal, expected in (
+            (True, 40, [0, 1], ('move', 1)),
+            (True, 80, [0, 1], ('move', 0)),
+            (True, 40, [0], ('item', 'HYPER_POTION')),  # PP / native refusal
+            (False, 40, [0, 1], ('item', 'HYPER_POTION')),
+        ):
+            with self.subTest(enabled=enabled, hp=hp, legal=legal):
+                actions = []
+                b = {'phase': 'menu', 'hp': hp, 'max': 100, 'foe': 'MACHAMP',
+                     'player_species': 'MEWTWO', 'moves': ['PSYCHIC', 'RECOVER'],
+                     'pp': [10, 20], 'usable_moves': legal, 'move_count': 2}
+                # A transformed/switched active move book is authoritative.
+                state = {'mode': 'battle', 'battle': b, 'party': [
+                    {'sp': 'DITTO', 'hp': 160, 'max': 160, 'moves': ['TRANSFORM'], 'pp': [10]}]}
+                g = object.__new__(frlg.Game)
+                g.whiteouts = g.battles = 0
+                g.st = lambda: state
+                g.steer_level_up_learning = lambda state: False
+                g.battle_state = lambda: b
+                g.bag_count = lambda item: 1
+                g.battle_menu_to = lambda slot: self.assertEqual(slot, 0)
+                g.tap = lambda key: b.update(phase='moves')
+                g.battle_move_to = lambda slot, count: actions.append(('move', slot))
+                g.d = type('Pad', (), {'press': lambda self, key: state.update(mode='overworld')})()
+                g.step = lambda frames: None
+                g.wait = lambda *args, **kwargs: None
+
+                def medicine(item):
+                    actions.append(('item', item))
+                    state['mode'] = 'overworld'
+
+                g.use_item_in_battle = medicine
+                road_battle(g, item='HYPER_POTION', recover=enabled, max_iters=5)
+                self.assertEqual(actions, [expected])
+
     def test_road_dismisses_disabled_slash_and_uses_live_legal_move(self):
         from playthrough_frlg import road_battle
         from unittest.mock import patch

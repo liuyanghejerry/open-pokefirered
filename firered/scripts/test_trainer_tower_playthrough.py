@@ -18,6 +18,29 @@ def saved():
 
 
 class TowerEvidence(unittest.TestCase):
+    def test_mart_restock_stays_within_actual_money_after_a_long_challenge(self):
+        money, bag, purchases = [10088], {}, []
+        game = SimpleNamespace(pos=lambda: (tower.LOBBY, 14, 11),
+                               st=lambda: {'money': money[0]},
+                               bag_count=lambda item: bag.get(item, 0),
+                               face=lambda direction: None, tap=lambda key: None,
+                               shop_close=lambda: None)
+
+        def buy(item, quantity):
+            cost = tower.item_price(item) * quantity
+            self.assertLessEqual(cost, money[0], 'the native chooser caps unaffordable quantities')
+            money[0] -= cost
+            bag[item] = bag.get(item, 0) + quantity
+            purchases.append((item, quantity))
+
+        game.shop_buy = buy
+        with patch.object(tower.p, 'walk'), patch.object(tower, 'scene'):
+            tower.stock_medicine(game)
+            self.assertEqual(bag, {'HYPER_POTION': 3, 'REVIVE': 3, 'FULL_HEAL': 3})
+            self.assertEqual(money[0], 188)
+            tower.stock_medicine(game)
+        self.assertEqual(len(purchases), 3, 'no further affordable purchases remain')
+
     def test_knockout_evidence_requires_three_trainers_not_one_three_mon_team(self):
         for names in [('ONE', 'ONE', 'ONE'), ('ONE', 'TWO', 'THREE')]:
             with self.subTest(names=names):
