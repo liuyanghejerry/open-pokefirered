@@ -19,6 +19,98 @@ def magneton(hp, pp=(20, 20)):
 
 
 class CaptureSafety(unittest.TestCase):
+    def test_turn_limit_counts_healing_and_weakening_then_saves_a_real_escape(self):
+        state = {'party': [{'sp': 'MEWTWO', 'lv': 70}], 'flags': [], 'dex': [63, 63]}
+        battle = {'player_species': 'MEWTWO', 'foe': 'MOLTRES', 'foe_lv': 50,
+                  'foe_hp': 18, 'foe_max': 158, 'hp': 200, 'max': 243}
+        progress = {'ready': False, 'balls': 8}
+        game = SimpleNamespace(pos=lambda: ('MtEmber_Summit', 9, 7), st=lambda: state,
+                               battle_state=lambda: battle, battle_menu_to=Mock(),
+                               face=Mock(), tap=Mock(), bag_count=lambda _: progress['balls'],
+                               save=Mock())
+
+        def weaken(*_):
+            progress['ready'] = True
+            return ['MOLTRES is paralyzed!']
+
+        def throw(**_):
+            progress['balls'] -= 1
+            return 'broke'
+
+        game.catch_mon = Mock(side_effect=throw)
+        with patch.object(legendary, 'capture_move', side_effect=lambda *_: None
+                          if progress['ready'] else 'THUNDER_WAVE'), \
+                patch.object(legendary, 'play_capture_move', side_effect=weaken), \
+                patch.object(legendary, 'capture_heal', side_effect=[True, False, True, False]), \
+                patch.object(playthrough, 'settle_field'), \
+                patch.object(legendary, 'escape_capture') as flee, patch('builtins.print'):
+            def checkpoint(name):
+                if name == 'moltres_turn_limit':
+                    game.save.assert_called_once_with()
+                    self.assertEqual(progress['balls'], 7)
+            with self.assertRaises(legendary.CaptureTurnLimit):
+                legendary.catch_static_bird(game, checkpoint, species='MOLTRES',
+                                           map_name='MtEmber_Summit', stand=(9, 7),
+                                           lead_species='MEWTWO', max_turns=4)
+        flee.assert_called_once_with(game)
+        self.assertEqual(game.catch_mon.call_count, 1)
+        game.save.assert_called_once_with()
+
+    def test_binding_refusal_takes_a_harmless_turn_instead_of_repeating_run_forever(self):
+        state = {'runs': 0, 'phase': 'menu'}
+        game = SimpleNamespace()
+
+        def run(action):
+            self.assertEqual(action, 'RUN')
+            state['runs'] += 1
+            state['phase'] = 'refusal'
+
+        game.battle_action = run
+        game.battle_state = lambda: None if state['runs'] == 2 else {
+            'phase': state['phase'], 'moves': ['PSYCHIC', 'RECOVER'], 'pp': [10, 15]}
+        game._advance_capture_page = lambda _: state.update(phase='menu')
+        with patch.object(legendary, 'capture_heal', return_value=False), \
+                patch.object(legendary, 'play_capture_move') as move, \
+                patch.object(playthrough, 'settle_field') as settle:
+            legendary.escape_capture(game)
+        self.assertEqual(state['runs'], 2)
+        move.assert_called_once_with(game, 'RECOVER')
+        settle.assert_called_once_with(game)
+
+    def test_turn_limit_reenters_with_remaining_supplies_and_bounds_retries(self):
+        costs = []
+        game = SimpleNamespace(st=lambda: {'flags': []}, npc_at=lambda *_: object())
+
+        def attempt(g, checkpoint, **kwargs):
+            self.assertEqual(kwargs['max_turns'], 30)
+            costs.append(len(costs) + 1)
+            raise legendary.CaptureTurnLimit('escaped')
+
+        with patch.object(legendary, 'catch_static_bird', side_effect=attempt) as catch, \
+                patch.object(legendary, 'reenter_ember_summit',
+                             side_effect=lambda g: self.assertLess(len(costs), 3)) as revisit, \
+                patch.object(legendary, 'refill_moltres') as refill:
+            with self.assertRaises(legendary.CaptureTurnLimit):
+                legendary.catch_moltres(game, Mock())
+        self.assertEqual(catch.call_count, 3)
+        self.assertEqual(revisit.call_count, 2)
+        refill.assert_not_called()
+
+    def test_unexpected_battle_end_settles_and_saves_its_real_outcome_before_failure(self):
+        state = {'party': [{'sp': 'MAGNETON'}], 'flags': [], 'dex': [62, 62]}
+        battle = dict(magneton(18, pp=(0, 0)), foe='ZAPDOS', foe_lv=50,
+                      hp=84, max=84, party=[])
+        events = []
+        game = SimpleNamespace(pos=lambda: ('PowerPlant', 5, 12), st=lambda: state,
+                               battle_state=lambda: battle, battle_menu_to=Mock(),
+                               face=Mock(), tap=Mock(), bag_count=lambda _: 1,
+                               save=lambda: events.append('save'), catch_mon=lambda **_: 'ended')
+        with patch.object(playthrough, 'settle_field', side_effect=lambda g: events.append('settle')), \
+                patch('builtins.print'):
+            with self.assertRaisesRegex(AssertionError, 'ended without capture'):
+                legendary.catch_zapdos(game, events.append)
+        self.assertEqual(events[-3:], ['settle', 'save', 'zapdos_ended'])
+
     def test_out_of_balls_saves_the_normal_escape_before_reporting_failure(self):
         state = {'party': [{'sp': 'MAGNETON'}], 'flags': [], 'dex': [62, 62]}
         battle = dict(magneton(18, pp=(0, 0)), foe='ZAPDOS', foe_lv=50,
@@ -68,6 +160,24 @@ class CaptureSafety(unittest.TestCase):
         self.assertEqual(catch.call_count, 3)
         self.assertEqual(trip.call_count, 2)
 
+    def test_moltres_refills_from_the_failed_state_and_stops_after_three_attempts(self):
+        game = {'spent': 0}
+
+        def catch(g, checkpoint, **kwargs):
+            self.assertEqual(kwargs['lead_species'], 'MEWTWO')
+            g['spent'] += 80
+            raise legendary.CaptureSuppliesExhausted('empty')
+
+        costs = []
+        with patch.object(legendary, 'catch_static_bird', side_effect=catch) as attempt, \
+                patch.object(legendary, 'refill_moltres',
+                             side_effect=lambda g, checkpoint: costs.append(g['spent'])):
+            with self.assertRaises(legendary.CaptureSuppliesExhausted):
+                legendary.catch_moltres(game, Mock())
+        self.assertEqual(attempt.call_count, 3)
+        self.assertEqual(costs, [80, 160])
+        self.assertEqual(game['spent'], 240)
+
     def test_frozen_recover_user_uses_owned_cure(self):
         battle = {'hp': 150, 'max': 200, 'moves': ['RECOVER'], 'pp': [10],
                   'party': [{'status': 'Freeze'}]}
@@ -91,7 +201,12 @@ class CaptureSafety(unittest.TestCase):
         move.assert_not_called()
 
     def test_capture_checks_current_pc_before_reaching_the_boundary(self):
-        for species, delivered in product(('ZAPDOS', 'ARTICUNO'), (False, True)):
+        birds = {
+            'ZAPDOS': (('PowerPlant', 5, 12), legendary.catch_zapdos),
+            'ARTICUNO': (('SeafoamIslands_B4F', 9, 3), legendary.catch_articuno),
+            'MOLTRES': (('MtEmber_Summit', 9, 7), legendary.catch_moltres),
+        }
+        for species, delivered in product(birds, (False, True)):
             with self.subTest(species=species, delivered=delivered), TemporaryDirectory() as directory:
                 path = Path(directory) / 'save.json'
                 stale = {'party': [{}] * 6, 'pc_boxes': [{'mons': []}]}
@@ -101,14 +216,16 @@ class CaptureSafety(unittest.TestCase):
                 state = {'party': [{'sp': 'MAGNETON'}], 'flags': [], 'dex': [61, 61]}
                 battle = dict(magneton(18, pp=(0, 0)), foe=species, foe_lv=50,
                               hp=84, max=84, party=[])
+                if species == 'MOLTRES':
+                    state['party'] = [{'sp': 'MEWTWO', 'lv': 70}]
+                    battle.update(player_species='MEWTWO', moves=[], pp=[])
 
                 def catch(**_):
                     state['flags'] = [f'FLAG_FOUGHT_{species}', f'FLAG_HIDE_{species}']
                     state['dex'][1] += 1
                     return 'caught'
 
-                position = ('PowerPlant', 5, 12) if species == 'ZAPDOS' else ('SeafoamIslands_B4F', 9, 3)
-                encounter = legendary.catch_zapdos if species == 'ZAPDOS' else legendary.catch_articuno
+                position, encounter = birds[species]
                 game = SimpleNamespace(
                     pos=lambda: position, st=lambda: state,
                     face=Mock(), tap=Mock(), battle_menu_to=Mock(),
@@ -154,6 +271,20 @@ class CaptureSafety(unittest.TestCase):
         self.assertEqual(revisit.call_count, 1)
         event.assert_called_once_with('m38_articuno', {'mode': 'overworld'})
 
+    def test_moltres_resume_after_capture_does_not_repeat_trip_or_battle(self):
+        game = SimpleNamespace(st=lambda: {'mode': 'overworld'})
+        event = Mock()
+        with patch.object(legendary, 'catch_moltres') as catch, \
+                patch.object(legendary, 'prepare_moltres_supplies') as supplies, \
+                patch.object(legendary, 'ember_to_moltres') as puzzle, \
+                patch.object(legendary, 'revisit_moltres') as revisit:
+            playthrough.m39_moltres(game, event, resume='m39e_caught')
+        catch.assert_not_called()
+        supplies.assert_not_called()
+        puzzle.assert_not_called()
+        self.assertEqual(revisit.call_count, 1)
+        event.assert_called_once_with('m39_moltres', {'mode': 'overworld'})
+
     def test_sonic_boom_can_leave_one_hp_but_must_never_knock_out(self):
         for hp in (1, 19, 20, 21, 40, 150):
             with self.subTest(hp=hp):
@@ -166,6 +297,27 @@ class CaptureSafety(unittest.TestCase):
 
     def test_low_hp_still_allows_status_without_damage(self):
         self.assertEqual(capture_move(magneton(1), paralyzed=False), 'THUNDER_WAVE')
+
+    def test_seismic_toss_uses_actual_level_and_stops_before_a_knockout(self):
+        for level in (50, 70, 100):
+            for hp in (1, level, level + 1, level * 2):
+                with self.subTest(level=level, hp=hp):
+                    battle = {'player_species': 'MEWTWO', 'foe_hp': hp,
+                              'moves': ['SEISMIC_TOSS', 'THUNDER_WAVE'], 'pp': [20, 20]}
+                    self.assertEqual(capture_move(battle, False, level), 'THUNDER_WAVE')
+                    self.assertEqual(capture_move(battle, True, level),
+                                     'SEISMIC_TOSS' if hp > level else None)
+                    self.assertIsNone(capture_move(battle, True), 'unknown level is not safe damage')
+
+    def test_seismic_toss_rechecks_hp_before_confirming_the_attack(self):
+        battle = {'player_species': 'MEWTWO', 'foe_hp': 70,
+                  'moves': ['SEISMIC_TOSS'], 'pp': [20]}
+        game = SimpleNamespace(battle_menu_to=Mock(), battle_state=lambda: battle,
+                               st=lambda: {'party': [{'sp': 'MEWTWO', 'lv': 70}]},
+                               battle_action=Mock())
+        with self.assertRaisesRegex(AssertionError, 'knock out'):
+            play_capture_move(game, 'SEISMIC_TOSS')
+        game.battle_action.assert_not_called()
 
     def test_empty_pp_or_a_replacement_never_selects_a_damaging_fallback(self):
         self.assertIsNone(capture_move(magneton(100, pp=(0, 0)), paralyzed=False))

@@ -20,13 +20,22 @@ class FakeGame:
         if self.xy==(2,2) and direction==self.direction:self.map='Destination';return
         dx,dy={'up':(0,-1),'down':(0,1),'left':(-1,0),'right':(1,0)}[direction]
         self.xy=(self.xy[0]+dx,self.xy[1]+dy)
-        if self.behavior not in (0x6c,0x6d,0x6e,0x6f) and self.xy==(2,2):self.map='Destination'
+        if self.behavior not in (0x62,0x63,0x64,0x65,0x6c,0x6d,0x6e,0x6f) and self.xy==(2,2):self.map='Destination'
     def step(self,count):pass
     def wait(self,*args,**kwargs):return self.map=='Destination'
     def st(self):return {'map':self.map}
     def pos(self):return (self.map,*self.xy)
 
 class PhysicalWarpApproach(unittest.TestCase):
+    def test_arrow_exit_uses_its_pad_before_walking_off_into_another_cave_encounter(self):
+        for behavior,direction in [(0x62,'right'),(0x63,'left'),(0x64,'up'),(0x65,'down')]:
+            for hint in ('up','down','left','right'):
+                with self.subTest(behavior=behavior,hint=hint):
+                    g=FakeGame(behavior,direction)
+                    driver.enter_warp(g,(2,2),hint,expect_map='Destination')
+                    self.assertEqual(g.presses,[hint,direction])
+                    self.assertEqual(g.map,'Destination')
+
     def test_tower_stair_approaches_then_uses_its_native_direction(self):
         for hint,stand in [('up',(2,3)),('down',(2,1))]:
             for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:

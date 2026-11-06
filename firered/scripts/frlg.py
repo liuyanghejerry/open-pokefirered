@@ -1466,8 +1466,8 @@ class Game:
         require(action in rows, f"the {action} action is not unlocked")
         self.menu_cursor_to("cursor", rows.index(action))
 
-    def _native_field_item_step(self, st, item, slot=0):
-        """One observed native Bag/TM/learning callback, using input only."""
+    def _native_tutor_step(self, st, slot=0):
+        """Drive the shared tutor/TM lesson; leave Summary choice to its caller."""
         tutor = st.get("field_tutor_native") or {}
         if tutor:
             scene = tutor.get("scene")
@@ -1493,6 +1493,12 @@ class Game:
             else:
                 self.step(12)
             return True
+        return False
+
+    def _native_field_item_step(self, st, item, slot=0):
+        """One observed native Bag/TM/learning callback, using input only."""
+        if st.get("field_tutor_native"):
+            return Game._native_tutor_step(self, st, slot)
         pouch = st.get("pouch")
         if pouch and pocket_of(item) == 3:
             rows = [row.rpartition("x")[0] for row in st["bag"]

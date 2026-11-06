@@ -12,11 +12,15 @@ import playthrough_frlg as p
 from sapphire_playthrough import cave_ladder, cross_land
 
 CAPTURE_KIT = {"ULTRA_BALL": 40, "HYPER_POTION": 12, "FULL_HEAL": 4, "MAX_REPEL": 6}
-ARTICUNO_KIT = dict(CAPTURE_KIT, ULTRA_BALL=80)
+BIRD_KIT = dict(CAPTURE_KIT, ULTRA_BALL=80)
 
 
 class CaptureSuppliesExhausted(AssertionError):
     """The player escaped normally; the save retains the unsuccessful throws."""
+
+
+class CaptureTurnLimit(AssertionError):
+    """Escape before a long capture can exhaust the target into Struggle."""
 
 
 def leave_cerulean_cave(g, checkpoint):
@@ -172,15 +176,17 @@ def saffron_to_zapdos(g, checkpoint):
     checkpoint("zapdos_approach")
 
 
-def capture_move(battle, paralyzed):
-    """Plan only safe weakening moves; twenty HP is Sonic Boom's stop line."""
-    if battle.get("player_species") != "MAGNETON":
+def capture_move(battle, paralyzed, level=None):
+    """Use only known fixed damage strictly below the target's remaining HP."""
+    if battle.get("player_species") not in ("MAGNETON", "MEWTWO"):
         return None
     available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
     if not paralyzed and available.get("THUNDER_WAVE", 0):
         return "THUNDER_WAVE"
     if battle["foe_hp"] > 20 and available.get("SONIC_BOOM", 0):
         return "SONIC_BOOM"
+    if level and battle["foe_hp"] > level and available.get("SEISMIC_TOSS", 0):
+        return "SEISMIC_TOSS"
     return None
 
 
@@ -192,6 +198,9 @@ def play_capture_move(g, move):
     require(battle["pp"][slot] > 0, f"{move} has no remaining PP")
     if move == "SONIC_BOOM":
         require(battle["foe_hp"] > 20, "Sonic Boom would knock out the capture target")
+    if move == "SEISMIC_TOSS":
+        level = next(mon["lv"] for mon in g.st()["party"] if mon["sp"] == battle["player_species"])
+        require(battle["foe_hp"] > level, "Seismic Toss would knock out the capture target")
     g.battle_action("FIGHT")
     g.battle_move_to(slot)
     g.tap("a", gap=1)
@@ -255,16 +264,61 @@ def catch_articuno(g, checkpoint):
             refill_articuno(g, checkpoint)
 
 
-def catch_static_bird(g, checkpoint, *, species, map_name, stand):
+def catch_moltres(g, checkpoint):
+    for attempt in range(3):
+        try:
+            catch_static_bird(g, checkpoint, species="MOLTRES", map_name="MtEmber_Summit",
+                              stand=(9, 7), lead_species="MEWTWO", max_turns=30)
+            return
+        except CaptureTurnLimit:
+            if attempt == 2:
+                raise
+            require("FLAG_FOUGHT_MOLTRES" not in g.st()["flags"], "the escaped bird must remain unfought")
+            reenter_ember_summit(g)
+            require(g.npc_at(9, 6) is not None, "the escaped Moltres did not return on map entry")
+            checkpoint("moltres_retry")
+        except CaptureSuppliesExhausted:
+            if attempt == 2:
+                raise
+            refill_moltres(g, checkpoint)
+
+
+def escape_capture(g):
+    """Retry RUN after harmless turns when binding refuses it without a turn."""
+    for attempt in range(13):
+        g.battle_action("RUN")
+        for _ in range(2400):
+            battle = g.battle_state()
+            if not battle:
+                p.settle_field(g)
+                return
+            if battle.get("phase") == "menu":
+                break
+            g._advance_capture_page(battle)
+        else:
+            raise AssertionError("the escape result did not finish printing")
+        require(attempt < 12, "the capture target still prevents escape after twelve safe turns")
+        # Repeating a refused RUN can leave binding's duration frozen. A real
+        # non-damaging turn lets it expire while keeping the target alive.
+        if not capture_heal(g):
+            available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
+            move = next((name for name in ("RECOVER", "THUNDER_WAVE") if available.get(name, 0)), None)
+            require(move, "no harmless move remains while escape is blocked")
+            play_capture_move(g, move)
+
+
+def catch_static_bird(g, checkpoint, *, species, map_name, stand, lead_species="MAGNETON",
+                      max_turns=None):
     """Catch the original level-50 bird with earned party members and balls."""
     key = species.lower()
     require(g.pos() == (map_name, *stand), f"start at the original {species} approach")
     require(f"FLAG_FOUGHT_{species}" not in g.st()["flags"], f"{species} is already completed")
     party = g.st()["party"]
-    slot = next(i for i, mon in enumerate(party) if mon["sp"] == "MAGNETON")
+    levels = {mon["sp"]: mon.get("lv") for mon in party}
+    slot = next(i for i, mon in enumerate(party) if mon["sp"] == lead_species)
     if slot:
         g.party_lead(slot)
-    require(g.st()["party"][0]["sp"] == "MAGNETON", "the capture lead was not selected")
+    require(g.st()["party"][0]["sp"] == lead_species, "the capture lead was not selected")
     checkpoint(f"{key}_ready")
     dex_before = g.st()["dex"][1]
     g.face("up")
@@ -278,14 +332,31 @@ def catch_static_bird(g, checkpoint, *, species, map_name, stand):
             and not battle.get("trainer"), f"the original {species} encounter did not start")
     g.battle_menu_to(0)
     paralyzed = False
+    turns = 0
+
+    def check_turn_budget():
+        # Moltres has 70 total native PP at level 50. Even Pressure cannot
+        # empty that in 30 turns. Count healing/weakening as well as balls,
+        # then actually escape and revisit instead of waiting for recoil.
+        if max_turns is not None and turns >= max_turns:
+            print(f"  [capture] {turns} turns reached; escaping before target PP exhaustion", flush=True)
+            escape_capture(g)
+            p.settle_field(g)
+            g.save()
+            checkpoint(f"{key}_turn_limit")
+            raise CaptureTurnLimit(f"{species} capture reached {turns} turns; escape retained costs")
+
     for _ in range(50):
         battle = g.battle_state()
-        move = capture_move(battle, paralyzed)
+        move = capture_move(battle, paralyzed, levels.get(battle["player_species"]))
         if move is None:
             break
+        check_turn_budget()
         if capture_heal(g):
+            turns += 1
             continue
         messages = play_capture_move(g, move)
+        turns += 1
         paralyzed |= any(f"{species} is paralyzed!" in text or f"{species} is already paralyzed!" in text
                          for text in messages)
     else:
@@ -298,23 +369,36 @@ def catch_static_bird(g, checkpoint, *, species, map_name, stand):
                      if mon["sp"] == "MEWTWO" and mon["hp"] > 0), None)
         if slot is not None:
             g.switch_in(slot)
+            turns += 1
     throws = 0
     for _ in range(160):
         g.battle_menu_to(0)
+        check_turn_budget()
         if capture_heal(g):
+            turns += 1
             continue
         ball = next((name for name in ("ULTRA_BALL", "GREAT_BALL", "POKE_BALL")
                      if g.bag_count(name)), None)
         if ball is None:
-            p.road_flee(g)
+            if max_turns is not None:
+                escape_capture(g)
+            else:
+                p.road_flee(g)
             p.settle_field(g)
             g.save()
             checkpoint(f"{key}_out_of_balls")
             raise CaptureSuppliesExhausted("capture balls ran out; the ordinary escape checkpoint retains costs")
         result = g.catch_mon(ball=ball, balls=1, weaken=False)
+        turns += 1
         throws += 1
         print(f"  [capture] throw {throws} {ball}: {result}, {g.bag_count(ball)} left", flush=True)
-        require(result in ("caught", "broke"), f"{species} battle ended without capture: {result}")
+        if result not in ("caught", "broke"):
+            # Let the real outcome script commit before reporting a failed
+            # validation; a defeat must not leave only the pre-battle save.
+            p.settle_field(g)
+            g.save()
+            checkpoint(f"{key}_ended")
+            raise AssertionError(f"{species} battle ended without capture: {result}")
         if result == "caught":
             break
     else:
@@ -374,20 +458,30 @@ def zapdos_to_saffron(g, checkpoint):
 
 
 def prepare_articuno_supplies(g, checkpoint):
+    prepare_bird_supplies(g, checkpoint, "articuno_kit")
+
+
+def prepare_moltres_supplies(g, checkpoint):
+    from tutor_playthrough import prepare_capture_moves
+    prepare_capture_moves(g, checkpoint)
+    prepare_bird_supplies(g, checkpoint, "moltres_kit")
+
+
+def prepare_bird_supplies(g, checkpoint, complete):
     """Earn the missing capture kit and buy it on the ordinary road to Fuchsia."""
     require(g.pos()[0] in ("SaffronCity", "SaffronCity_PokemonCenter_1F"),
             "start the next bird's supplies in Saffron")
     needed = sum(max(0, target - g.bag_count(item)) * p.item_price(item)
-                 for item, target in ARTICUNO_KIT.items())
+                 for item, target in BIRD_KIT.items())
     raise_capture_funds(g, checkpoint, target=needed + 5000)
     if g.pos()[0] == "SaffronCity_PokemonCenter_1F":
         p.leave_center(g)
     buy_at_mart(g, "SaffronCity", (40, 21),
-                {item: count for item, count in ARTICUNO_KIT.items() if item != "ULTRA_BALL"})
+                {item: count for item, count in BIRD_KIT.items() if item != "ULTRA_BALL"})
     p.seeker_saffron_to_fuchsia(g, item=p.road_item(g))
-    buy_at_mart(g, "FuchsiaCity", p.FUCHSIA_MART_DOOR, {"ULTRA_BALL": ARTICUNO_KIT["ULTRA_BALL"]})
+    buy_at_mart(g, "FuchsiaCity", p.FUCHSIA_MART_DOOR, {"ULTRA_BALL": BIRD_KIT["ULTRA_BALL"]})
     p.fuchsia_center(g, item=p.road_item(g))
-    checkpoint("articuno_kit")
+    checkpoint(complete)
 
 
 def fuchsia_to_seafoam_puzzle(g, checkpoint):
@@ -471,3 +565,118 @@ def refill_articuno(g, checkpoint):
     prepare_articuno_supplies(g, checkpoint)
     fuchsia_to_seafoam_puzzle(g, checkpoint)
     seafoam_to_articuno(g, checkpoint)
+
+
+def articuno_to_saffron(g, checkpoint):
+    require("FLAG_FOUGHT_ARTICUNO" in g.st()["flags"], "start after Articuno's capture")
+    seafoam_to_fuchsia(g, checkpoint)
+    p.seeker_road_to_saffron(g, item=p.road_item(g), base=False)
+    p.saffron_center(g, item=p.road_item(g))
+    checkpoint("moltres_saffron")
+
+
+def fuchsia_to_ember(g, checkpoint):
+    """Walk to Kanto's port and use the original Rainbow Pass ferry."""
+    from sapphire_playthrough import sail
+    require(g.pos()[0] in ("FuchsiaCity", "FuchsiaCity_PokemonCenter_1F"),
+            "start after Fuchsia's actual capture supplies")
+    restore_field_lead(g)
+    p.seeker_road_to_saffron(g, item=p.road_item(g), base=False)
+    p.seeker_saffron_to_vermilion(g, item=p.road_item(g))
+    sail(g, "VermilionCity", "OneIsland")
+    checkpoint("moltres_harbor")
+    p.leave_map_by_warp(g, "OneIsland", item=p.road_item(g))
+    p.heal_at_center(g, (14, 5), "up", "OneIsland_PokemonCenter_1F", stand=(5, 4))
+    p.spray_repel(g)
+    p.kindle_road_to_ember(g, item=p.road_item(g), mark=g.whiteouts)
+    checkpoint("moltres_ember")
+
+
+def ember_to_moltres(g, checkpoint):
+    """Use Mt Ember's western Strength lane, cave stairs and summit puzzle."""
+    require(g.pos()[0] == "MtEmber_Exterior", "start at Mt Ember's Kindle Road entrance")
+    p.boulder_push_lane(g, lane=[
+        ((23, 45), "left"), ((22, 45), "left"), ((21, 45), "left"),
+        ((18, 46), "left"), ((17, 46), "left"), ((16, 46), "left"),
+    ], item=p.road_item(g))
+    p.enter_warp(g, (14, 24), "up", expect_map="MtEmber_SummitPath_1F", item=p.road_item(g))
+    checkpoint("moltres_cave")
+    for tile, dest in (((11, 1), "MtEmber_SummitPath_2F"),
+                       ((39, 6), "MtEmber_SummitPath_3F"),
+                       ((11, 8), "MtEmber_Exterior")):
+        cave_ladder(g, tile, dest)
+    p.walk(g, 29, 8, tries=1600, item=p.road_item(g), elev_aware=True)
+    p.enter_warp(g, (29, 7), "up", expect_map="MtEmber_Summit", item=p.road_item(g))
+    checkpoint("moltres_summit_entry")
+    summit_to_moltres(g, checkpoint)
+
+
+def summit_to_moltres(g, checkpoint):
+    cross_summit_boulders(g)
+    require(g.npc_at(9, 6) is not None, "Moltres is absent from its original summit")
+    checkpoint("moltres_approach")
+
+
+def cross_summit_boulders(g):
+    require(g.pos()[0] == "MtEmber_Summit", "start at the summit's native entrance")
+    p.boulder_push_lane(g, lane=[
+        ((10, 13), "up"), ((10, 12), "left"), ((9, 11), "left"),
+        ((8, 11), "up"), ((7, 9), "right"), ((8, 9), "right"),
+    ], item=p.road_item(g))
+    p.walk(g, 9, 7, item=p.road_item(g), elev_aware=True)
+
+
+def revisit_moltres(g, checkpoint):
+    require(g.pos()[0] == "MtEmber_Summit" and "FLAG_FOUGHT_MOLTRES" in g.st()["flags"],
+            "start after the completed Moltres battle")
+    restore_field_lead(g)
+    reenter_ember_summit(g)
+    require(g.npc_at(9, 6) is None, "the caught Moltres respawned after reentry")
+    g.face("up")
+    g.tap("a")
+    g.step(120)
+    require(not g.in_battle_chain(), "the completed Moltres encounter triggered again")
+    checkpoint("moltres_revisited")
+
+
+def reenter_ember_summit(g):
+    p.enter_warp(g, (9, 15), "down", expect_map="MtEmber_Exterior", item=p.road_item(g))
+    p.enter_warp(g, (29, 7), "up", expect_map="MtEmber_Summit", item=p.road_item(g))
+    # Ordinary movable rocks reset on unload, whether the bird was caught
+    # or escaped. Both outcomes require solving the real puzzle on return.
+    cross_summit_boulders(g)
+
+
+def moltres_to_saffron(g, checkpoint):
+    """Retain a failed capture's costs while walking back through real ports."""
+    from sapphire_playthrough import sail
+    from tutor_playthrough import vermilion_to_saffron
+    require(g.pos()[0] == "MtEmber_Summit", "start at the actual summit")
+    restore_field_lead(g)
+    if g.st()["party"][0].get("status") not in (None, "None") and g.bag_count("FULL_HEAL"):
+        g.field_use_item("FULL_HEAL")
+    p.enter_warp(g, (9, 15), "down", expect_map="MtEmber_Exterior", item=p.road_item(g))
+    p.enter_warp(g, (39, 19), "up", expect_map="MtEmber_SummitPath_3F", item=p.road_item(g))
+    for tile, dest in (((2, 4), "MtEmber_SummitPath_2F"),
+                       ((8, 39), "MtEmber_SummitPath_1F"),
+                       ((2, 15), "MtEmber_Exterior")):
+        cave_ladder(g, tile, dest)
+    p.boulder_push_lane(g, lane=[((16, 46), "right"), ((21, 45), "right")],
+                        item=p.road_item(g))
+    p.one_island_road_home(g, item=p.road_item(g), mark=g.whiteouts)
+    p.heal_at_center(g, (14, 5), "up", "OneIsland_PokemonCenter_1F", stand=(5, 4))
+    p.enter_warp(g, (9, 9), "down", expect_map="OneIsland", item=p.road_item(g))
+    p.enter_warp(g, (12, 18), "down", expect_map="OneIsland_Harbor", item=p.road_item(g))
+    sail(g, "OneIsland", "VermilionCity")
+    checkpoint("moltres_returned_to_kanto")
+    vermilion_to_saffron(g)
+    p.saffron_center(g, item=p.road_item(g))
+    checkpoint("moltres_resupply_city")
+
+
+def refill_moltres(g, checkpoint):
+    require("FLAG_FOUGHT_MOLTRES" not in g.st()["flags"], "a completed bird cannot be retried")
+    moltres_to_saffron(g, checkpoint)
+    prepare_moltres_supplies(g, checkpoint)
+    fuchsia_to_ember(g, checkpoint)
+    ember_to_moltres(g, checkpoint)
