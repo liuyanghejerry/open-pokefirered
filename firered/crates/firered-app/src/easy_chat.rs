@@ -1229,7 +1229,8 @@ impl EasyChat {
         self.done
     }
     pub fn debug_snapshot(&self) -> serde_json::Value {
-        serde_json::json!({"template":self.template.native_type(),"editor_state":self.native_state(),"fields":self.fields,"committed":self.committed_fields,
+        serde_json::json!({"template":self.template.native_type(),"editor_state":self.native_state(),"stage":format!("{:?}",self.stage),"fields":self.fields,"committed":self.committed_fields,
+            "groups":self.groups,"word_ids":self.word_ids,
             "main":[self.main_col,self.main_row],"group":[self.group_col,self.group_row,self.group_rows_above as i32],"word":[self.word_col,self.word_row,self.word_rows_above as i32],
             "ready_for_input":self.ready_for_input(),"returned":self.returned(),"wrote":self.wrote,"yes_no":self.yes_no.map(|(d,yes)|serde_json::json!({"dialog":format!("{d:?}"),"yes":yes})),
             "owner":self.native_owner.as_ref().map(|o|serde_json::json!({"task":format!("{:?}",o.task),"state":o.state,"command":o.command.id,"command_state":o.command.state,"vblank_enabled":o.vblank_enabled})),

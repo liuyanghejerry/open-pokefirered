@@ -209,6 +209,9 @@ impl MysteryGiftMenu {
         if self.has_card() {
             let receipt=Wc3Receipt::parse(self.queued.as_deref().unwrap()).expect("queue was admitted");
             if self.committed.mystery_gift.as_ref().unwrap().card().as_bytes()==receipt.card {
+                // This receive attempt ended with CLI_MSG_HAD_CARD. The
+                // next RECEIVE needs a new carrier, not the old packet.
+                self.queued=None;
                 self.show_notice("gText_AlreadyHadCard",Phase::Top);return;
             }
             self.go(Phase::ReplaceConfirm);
@@ -284,7 +287,7 @@ impl MysteryGiftMenu {
             Phase::NoGift=>{if a||b {self.go(self.after_notice);}}
             Phase::Source=>{
                 if up {self.cursor=self.cursor.saturating_sub(1);}if down {self.cursor=(self.cursor+1).min(2);}
-                if b||(a&&self.cursor==2) {self.go(if self.has_gift(){Phase::Card}else{Phase::Top});}
+                if b||(a&&self.cursor==2) {self.queued=None;self.go(if self.has_gift(){Phase::Card}else{Phase::Top});}
                 else if a {self.begin_receive();}
             }
             Phase::Carrier=>{
@@ -315,7 +318,7 @@ impl MysteryGiftMenu {
                 if up {self.cursor=0;}if down {self.cursor=1;}
                 if b||(a&&self.cursor==1) {
                     if matches!(self.phase,Phase::DiscardConfirm|Phase::UnreceivedDiscardConfirm){self.go(Phase::CardOptions);}
-                    else {self.show_notice("gText_CommunicationCanceled",Phase::Top);}
+                    else {self.queued=None;self.show_notice("gText_CommunicationCanceled",Phase::Top);}
                 }
                 else if a {
                     match self.phase {
