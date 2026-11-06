@@ -173,14 +173,15 @@ def revisit_completed_event(g, species):
         require(g.pos()[1:] == (9, 12), 'try the former summit trigger by stepping onto it, not just turning')
 
 
-def catch_event(g, checkpoint, species):
+def catch_event(g, checkpoint, species, *, weakener_species=None):
     """Catch through the shared real-battle driver, with original event entry."""
     from legendary_playthrough import catch_static_legendary
 
     map_name, stand, level, _ = ENCOUNTERS[species]
     catch_static_legendary(g, checkpoint, species=species, level=level,
                           map_name=map_name, stand=stand, max_turns=22,
-                          lead_species='ZAPDOS', start=start_event_battle)
+                          lead_species='ZAPDOS', start=start_event_battle,
+                          weakener_species=weakener_species)
     verify_event_outcome(g, species, 'caught')
     saved = json.loads(g.save_path.read_text())
     caught = next(mon for box in saved['pc_boxes'] for mon in box['mons'] if mon['species'] == species)
