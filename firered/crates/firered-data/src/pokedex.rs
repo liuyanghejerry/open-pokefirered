@@ -1268,6 +1268,24 @@ mod gender_tests {
         assert_eq!(gender_ratio("CHARMANDER"), 31);
         assert_eq!(gender_ratio("NOT_A_SPECIES"), 255);
     }
+
+    #[test]
+    fn fixed_gender_species_keep_original_male_and_female_constants() {
+        // species_info.h's MON_MALE/MON_FEMALE entries, including names
+        // without a suffix. These must never import as MON_GENDERLESS.
+        let male = ["NIDORAN_M", "NIDORINO", "NIDOKING", "HITMONLEE",
+                    "HITMONCHAN", "TAUROS", "TYROGUE", "HITMONTOP", "VOLBEAT", "LATIOS"];
+        let female = ["NIDORAN_F", "NIDORINA", "NIDOQUEEN", "CHANSEY", "KANGASKHAN",
+                      "JYNX", "SMOOCHUM", "MILTANK", "BLISSEY", "ILLUMISE", "LATIAS"];
+        for (species, ratio, gender) in male.into_iter().map(|s| (s, 0, Gender::Male))
+            .chain(female.into_iter().map(|s| (s, 254, Gender::Female)))
+        {
+            assert_eq!(gender_ratio(species), ratio, "{species}: original fixed gender byte");
+            for personality in [0, 127, 254, 255, u32::MAX] {
+                assert_eq!(gender_of(species, personality), gender, "{species} PID {personality}");
+            }
+        }
+    }
 }
 
 /// Prof. Oak's POKéDEX rating (`GetProfOaksRatingMessageByCount`,
