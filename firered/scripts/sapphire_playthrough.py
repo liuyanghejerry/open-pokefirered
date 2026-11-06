@@ -201,9 +201,16 @@ def theft_scene(g, checkpoint, texts, braille):
 
 def sail(g, current, dest):
     """Select the original ferry's paged list, which omits this island."""
-    quest_walk(g, 8, 5)
+    if current == "VermilionCity":
+        from playthrough_frlg import VERMILION_PIER_STAND
+        require(g.pos()[0] == current, "start at the actual Kanto ferry city")
+        quest_walk(g, *VERMILION_PIER_STAND)
+    else:
+        quest_walk(g, 8, 5)
     g.face("down")
-    g.tap("a")
+    # Kanto boards through its coordinate-event row; island harbors use
+    # the sailor interaction. Both hand off to the same Rainbow Pass menu.
+    g.tap("down" if current == "VermilionCity" else "a")
     for _ in range(100):
         if g.st().get("script_pos") == ["EventScript_SeviiDestinationsPage1", 3]:
             break

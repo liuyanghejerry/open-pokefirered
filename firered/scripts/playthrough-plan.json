@@ -274,5 +274,29 @@
   {
     "from": "m38e_caught",
     "until": "m38_articuno"
+  },
+  {
+    "from": "m38_articuno",
+    "until": "m39a_saffron"
+  },
+  {
+    "from": "m39a_saffron",
+    "until": "m39b_kit"
+  },
+  {
+    "from": "m39b_kit",
+    "until": "m39c_ember"
+  },
+  {
+    "from": "m39c_ember",
+    "until": "m39d_moltres"
+  },
+  {
+    "from": "m39d_moltres",
+    "until": "m39e_caught"
+  },
+  {
+    "from": "m39e_caught",
+    "until": "m39_moltres"
   }
 ]
