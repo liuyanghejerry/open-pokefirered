@@ -8302,8 +8302,12 @@ def boss_boost(g, item="X_ATTACK", times=2, mark=None):
     `battle_x_item_boosts_attack`).  Each use is +1 stage (x1.5), so two uses
     take CUT from ~12 to ~48 a hit and BLASTOISE's 120 HP from ten turns to
     three.  The prelude spends one turn per use (the foe hits free)."""
-    for _ in range(times):
-        for _ in range(60):
+    # Silph's original rival intro can outlast 60 tap/wait cycles. Use the
+    # shared league driver's budget, and never plan
+    # more item turns than the bag can actually supply.
+    uses = min(times, g.bag_count(item))
+    for _ in range(uses):
+        for _ in range(120):
             if mark is not None and g.whiteouts > mark:
                 # the party fainted under the prelude's own free hits: the
                 # wake-up owns the rest (M1043 leg8's lead entered the rival
@@ -8351,7 +8355,7 @@ def boss_boost(g, item="X_ATTACK", times=2, mark=None):
             g.d.press("up" if (cur & 2) else "left")
             g.step(4)
     st = g.st()
-    print(f"  [silph] the X-item prelude ({times}x {item}): bag "
+    print(f"  [silph] the X-item prelude ({uses}x {item}): bag "
           f"{g.bag_count(item)} left, party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
     return st
