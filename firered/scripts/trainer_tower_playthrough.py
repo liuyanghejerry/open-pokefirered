@@ -12,8 +12,8 @@ from selphy_playthrough import storage_label
 
 LOBBY = 'TrainerTower_Lobby'
 MODES = ('SINGLE', 'DOUBLE', 'KNOCKOUT', 'MIXED', 'EXIT')
-# Original gTrainerTowerFloors and sSingleBattleChallengeMonIdxs, not all six
-# candidates in each trainer's data. Observe both actual sendouts per floor.
+# Original gTrainerTowerFloors and per-mode challenge pick tables, not all six
+# candidates in each trainer's data. Observe every actual sendout per floor.
 SINGLE_OPPONENTS = (
     ('FERALIGATR', 'KANGASKHAN'), ('BEEDRILL', 'YANMA'),
     ('WEEZING', 'EXEGGCUTE'), ('PRIMEAPE', 'SLOWBRO'),
@@ -169,15 +169,25 @@ def save_with_menu(g):
             'ordinary SAVE requires an isolated process working directory')
     before = json.loads(g.save_path.read_text())
     count = dict(before['game_stats']).get('GAME_STAT_SAVED_GAME', 0)
-    g.tap('start')
-    for _ in range(20):
-        menu = g.st().get('menu') or {}
+    for _ in range(120):
+        state = g.st()
+        menu = state.get('menu') or {}
+        if not menu:
+            require(state['mode'] == 'overworld', 'SAVE must start from the field')
+            # The battle return may still consume the first START edge even
+            # after its script releases. Observe the opened menu before use.
+            g.tap('start')
+            g.step(8)
+            continue
+        if menu.get('entry') or menu.get('locked'):
+            g.step(4)
+            continue
+        require(menu.get('state') == 'root', 'SAVE must use the actual Start menu')
         items = menu.get('root_items') or []
         require('SAVE' in items, 'the original Start menu must allow saving here')
-        if items[menu['cursor']] == 'SAVE':
-            g.tap('a')
-            break
-        g.tap('down')
+        g.menu_action_to('SAVE')
+        g.tap('a')
+        break
     else:
         raise AssertionError('the Start menu never selected SAVE')
     for _ in range(400):
@@ -241,6 +251,7 @@ def challenge_floor(g, floor):
     before = island.saved(g)
     level = max(mon['level'] for mon in before['party'] if not mon['is_egg'])
     foes = []
+    trainers = []
 
     def battle(game, **unused):
         def observe(state):
@@ -249,6 +260,9 @@ def challenge_floor(g, floor):
             require(not enemy or kind != 'DOUBLE', 'a DOUBLE floor must use the doubles battle engine')
             require(not doubles or kind == 'DOUBLE', 'a single opponent must use the singles engine')
             require(enemy.get('oak_page') is None, 'Tower battles must not show the OAK tutorial')
+            trainer = (doubles or enemy).get('trainer')
+            if trainer and trainer not in trainers:
+                trainers.append(trainer)
             live = (doubles['foes'] if doubles else
                     [{'sp': enemy['foe'], 'lv': enemy['foe_lv']}] if enemy.get('foe') else [])
             for mon in live:
@@ -256,8 +270,12 @@ def challenge_floor(g, floor):
                 if mon['sp'] not in foes:
                     foes.append(mon['sp'])
                     print(f'TOWER {MODES[mode]} {floor}: {mon["sp"]} Lv{level}', flush=True)
+        # The ordinary party learns STRENGTH for Chansey/Blissey's low Defense;
+        # attacking Blissey's Light Screen with Psychic wastes the lead's PP.
+        style = lambda foe: 'physical' if foe in ('CHANSEY', 'BLISSEY') else None
         p.road_battle(game, item=p.road_item(game), floor=.6, revive=True,
-                      follow_lead=True, cure_status=True, observe=observe)
+                      follow_lead=True, cure_status=True, observe=observe,
+                      style=style, recover=True, focus=('HOUNDOOM', 'ARCANINE', 'RHYDON'))
 
     p.walk(g, 9 if kind == 'DOUBLE' else 10, 13, battle_handler=battle)
     # Reaching the coordinate may precede the trainer's approach script by a
@@ -271,6 +289,8 @@ def challenge_floor(g, floor):
     after = island.saved(g)
     require(g.st()['tower']['floors_cleared'] == floor, 'the original win script must clear this floor')
     require(tuple(foes) == expected, f'incorrect original opponents: {foes}')
+    require(len(trainers) == (3 if kind == 'KNOCKOUT' else 1),
+            f'incorrect number of original trainer encounters: {trainers}')
     check_battle_inventory(before, after)
     require(before['tower_records'] == after['tower_records']
             and before['tower_prize_modes'] == after['tower_prize_modes'],
@@ -303,16 +323,24 @@ def roof_prize(g):
     require(g.st()['tower']['clock_frames'] == run['clock_frames'], 'the owner must stop the timer')
     scene(g, texts, [])
     after = island.saved(g)
-    require(dict(after['bag']['slots']).get(prize, 0)
-            == dict(before['bag']['slots']).get(prize, 0) + (not received),
+    expected_bag = dict(before['bag']['slots'])
+    expected_bag[prize] = expected_bag.get(prize, 0) + (not received)
+    if not expected_bag[prize]:
+        del expected_bag[prize]  # a previous prize may have been sold or deposited
+    require(dict(after['bag']['slots']) == expected_bag,
             'award the original challenge prize only once per mode')
     best = dict(before['tower_records']).get(mode, MAX_TIME)
     require(dict(after['tower_records']).get(mode, MAX_TIME) == min(best, run['clock_frames']),
             'retain the better of the actual clear time and previous record')
-    require(mode in after['tower_prize_modes'], 'save this challenge prize receipt')
+    other_records = lambda save: {m: time for m, time in save['tower_records'] if m != mode}
+    require(other_records(after) == other_records(before), 'preserve the other challenge records')
+    require(after['tower_prize_modes'] == before['tower_prize_modes'] + ([] if received else [mode]),
+            'save this challenge prize receipt and retain previous receipts')
+    require(after['money'] == before['money'], 'the tower prize must not change money')
     island.talk(g)
     repeat = island.saved(g)
-    require(repeat['bag'] == after['bag'] and repeat['tower_records'] == after['tower_records'],
+    require(repeat['bag'] == after['bag'] and repeat['tower_records'] == after['tower_records']
+            and repeat['tower_prize_modes'] == after['tower_prize_modes'],
             'talking again must not duplicate the prize or overwrite its record')
     return texts
 
@@ -324,15 +352,86 @@ def single_challenge(g, checkpoint):
     stock_medicine(g)
     begin(g)
     checkpoint('tower_single_admitted')
-    for floor in range(1, 9):
+    finish_challenge(g, checkpoint)
+
+
+def finish_challenge(g, checkpoint):
+    """Walk the remaining floors of an admitted challenge from the lobby."""
+    require(g.pos()[0] == LOBBY, 'resume the remaining floors from the actual lobby')
+    run = g.st()['tower']
+    require(run and run['floors_cleared'] < 8 and not run['has_lost'] and not run['spoke_to_owner'],
+            'an active challenge with remaining floors is required')
+    mode = MODES[run['mode']].lower()
+    for floor in range(run['floors_cleared'] + 1, 9):
         ascend(g, floor)
-        single_floor(g, floor)
-        checkpoint(f'tower_single_floor{floor}')
+        challenge_floor(g, floor)
+        checkpoint(f'tower_{mode}_floor{floor}')
         if floor < 8:
             return_to_lobby(g)
             heal(g)
     roof_prize(g)
-    checkpoint('tower_single_complete')
+    checkpoint(f'tower_{mode}_complete')
+
+
+def roof_to_lobby(g):
+    require(g.pos()[0] == 'TrainerTower_Roof', 'take the actual rooftop elevator')
+    before = island.saved(g)
+    p.enter_warp(g, (13, 5), 'up', expect_map='TrainerTower_Elevator')
+    p.walk(g, 0, 3)
+    g.face('up')
+    g.tap('a')
+    texts = []
+    choose(g, texts, ('ROOFTOP', 'B1F', 'EXIT'), 'B1F')
+    # The warp completes before the lobby's OnFrame callback walks the player
+    # through its counter barrier. Wait for that script, not just idle field.
+    for _ in range(240):
+        scene(g, texts, [])
+        if g.pos() == (LOBBY, 17, 10) and not g.st().get('script') and not g.st().get('locked'):
+            break
+        g.step(1)
+    else:
+        raise AssertionError('the lobby elevator exit did not finish its native walk')
+    after = island.saved(g)
+    for key in ('bag', 'money', 'party', 'tower_records', 'tower_prize_modes'):
+        require(after[key] == before[key], f'the elevator must preserve {key}')
+    return texts
+
+
+def next_challenge(g, checkpoint, mode):
+    """Continue from a completed roof visit using real exit/re-entry and menus."""
+    require(mode in MODES[:-1], 'choose an actual challenge')
+    completed = g.st()['tower']
+    require(completed and completed['floors_cleared'] == 8 and completed['received_prize']
+            and completed['checked_final_time'], 'finish the previous challenge and prize first')
+    roof_to_lobby(g)
+    p.enter_warp(g, (9, 15), 'down', expect_map='SevenIsland_TrainerTower')
+    p.enter_warp(g, (58, 7), 'up', expect_map=LOBBY)
+    prepare_tower_moves(g)
+    # Put the two real prepared partners in front through ordinary SWITCH
+    # actions. party_lead swaps with slot zero; the intermediate swap keeps
+    # ZAPDOS in slot one when MEWTWO returns to the front.
+    if mode in ('DOUBLE', 'MIXED'):
+        slot = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'ZAPDOS')
+        if slot != 1:
+            if slot:
+                g.party_lead(slot)
+            g.party_lead(1)
+    lead = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'MEWTWO')
+    if lead:
+        g.party_lead(lead)
+    stock_medicine(g)
+    begin(g, mode)
+    checkpoint(f'tower_{mode.lower()}_admitted')
+    finish_challenge(g, checkpoint)
+
+
+def prepare_tower_moves(g):
+    """Use the owned HM through the native TM CASE, retaining the real mon."""
+    slot, mon = next((i, mon) for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'MEWTWO')
+    if 'STRENGTH' not in mon['moves']:
+        require('THUNDER_WAVE' in mon['moves'], 'the prepared Mewtwo must have its replaceable status move')
+        g.teach_machine('HM04', slot=slot, forget=mon['moves'].index('THUNDER_WAVE'))
+        require('STRENGTH' in g.st()['party'][slot]['moves'], 'the actual HM teaching must finish')
 
 
 def finish_loss_return(g, texts):

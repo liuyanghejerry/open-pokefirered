@@ -330,5 +330,9 @@
   {
     "from": "m46_tanoby_chambers",
     "until": "m47_trainer_tower_single"
+  },
+  {
+    "from": "m47_trainer_tower_single",
+    "until": "m48_trainer_tower_double"
   }
 ]

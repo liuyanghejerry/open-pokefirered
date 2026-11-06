@@ -332,6 +332,9 @@ MILESTONES = [
     ("m47_trainer_tower_single", "prepare the real party at the PC, enter Trainer Tower, "
                                 "win all eight SINGLE floors through their stairs "
                                 "and receive the original prize and time record"),
+    ("m48_trainer_tower_double", "return through the roof elevator, prepare moves and "
+                                "partners through real menus, then clear eight DOUBLE "
+                                "floors and collect the original DRAGON SCALE"),
 ]
 
 
@@ -4803,6 +4806,8 @@ def best_move(g, foe, style=None, skip=(), active=None):
     cost on SABRINA's ALAKAZAM (nine bottles spent on EMBER where the boosted
     CUT hits for twice as much, §4-1c). `style=None` is the old pick, and a
     style that leaves no move at all falls back to it.
+    A callable style receives the current foe species on every pick, so a
+    preference for one opponent does not carry into the next trainer.
 
     `skip` names moves the battle has locked (M1064: ALAKAZAM's DISABLE).  A
     driver that keeps picking the locked move spends the fight printing "It
@@ -4844,7 +4849,8 @@ def best_move(g, foe, style=None, skip=(), active=None):
                 best, score = name, value
         return best
 
-    return (pick(style) or pick()) if style else pick()
+    preferred = style(foe) if callable(style) else style
+    return (pick(preferred) or pick()) if preferred else pick()
 
 
 class BattleRoster:
@@ -4886,13 +4892,16 @@ class BattleRoster:
         return self.order[0]
 
 
-def road_double_input(g, state, style=None):
+def road_double_input(g, state, style=None, recover=False, focus=()):
     """One keyboard input from the double battle's current menu/mon.
 
     Field party rows are frozen during combat: use the live two battlers
     after faint replacements, switches, or Transform. Native limitations
     include exhausted PP and Disable; an all-unusable set lets the game's
-    FIGHT branch select STRUGGLE itself.
+    FIGHT branch select STRUGGLE itself. `recover` permits the actual active
+    mon's usable RECOVER at half HP; it still spends a normal battle turn.
+    `focus` orders preferred opponent species; the move and target cursors
+    both use that living foe, falling back when it has fainted.
     """
     b = state.get("dbattle") or {}
     phase = b.get("phase")
@@ -4928,6 +4937,17 @@ def road_double_input(g, state, style=None):
     if phase in ("bag", "item_target"):
         g.tap("b")
         return
+    foes = b.get('foes') or []
+    alive = [i for i, foe in enumerate(foes) if foe['hp'] > 0]
+    target = min(alive, key=lambda i: (focus.index(foes[i]['sp'])
+                 if foes[i]['sp'] in focus else len(focus), i)) if alive else None
+    if phase == 'target' and target is not None:
+        # Native target ring: player-left, player-right, foe-right, foe-left.
+        desired = 3 - target
+        cursor = b['target_cursor']
+        g.tap('a' if cursor == desired else
+              'right' if (desired - cursor) % 4 <= 2 else 'left')
+        return
     if phase not in ("choose0", "choose1") or b.get("selection_page"):
         g.tap("a")
         return
@@ -4944,10 +4964,15 @@ def road_double_input(g, state, style=None):
             # STRUGGLE; do not hammer an individually refused move.
             g.tap("b")
             return
-        foe = next((p["sp"] for p in b["foes"] if p["hp"] > 0), None)
+        foe = foes[target]['sp'] if target is not None else None
         skip = [name for i, name in enumerate(active["moves"]) if i not in legal]
-        name = best_move(g, foe, style=style, skip=skip, active=active)
-        desired = next((i for i in legal if active["moves"][i] == name), legal[0])
+        healing = next((i for i in legal if active['moves'][i] == 'RECOVER'), None)
+        if (recover and healing is not None
+                and 0 < active['hp'] * 2 <= active['max']):
+            desired = healing
+        else:
+            name = best_move(g, foe, style=style, skip=skip, active=active)
+            desired = next((i for i in legal if active["moves"][i] == name), legal[0])
     if cursor == desired:
         g.tap("a")
     elif (cursor & 2) != (desired & 2):
@@ -4958,7 +4983,7 @@ def road_double_input(g, state, style=None):
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
-                avoid_disable=False, cure_status=False, observe=None):
+                avoid_disable=False, cure_status=False, observe=None, recover=False, focus=()):
     """Drive a battle through its actual menus, text and live party state.
 
     Choose usable moves against the current opponent; `style` can favor the
@@ -4976,6 +5001,10 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
 
     `observe` reads each sampled state, including the field dialogue after a
     battle. It must not advance the game or issue input.
+
+    `recover` lets the double-battle input driver select a live RECOVER at
+    half HP. `focus` orders preferred living double opponents. Bag medicine
+    and `revive` remain single-battle strategies.
     """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
@@ -5007,7 +5036,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
         mode = st["mode"]
         if mode == "dbattle":
             fought = True
-            road_double_input(g, st, style=style)
+            road_double_input(g, st, style=style, recover=recover, focus=focus)
             continue
         if mode in ("battle", "dbattle"):
             fought = True
@@ -20585,6 +20614,13 @@ def m47_trainer_tower_single(g, ev, resume=None):
     ev("m47_trainer_tower_single", g.st())
 
 
+def m48_trainer_tower_double(g, ev, resume=None):
+    from trainer_tower_playthrough import next_challenge
+    require(resume is None, "the double challenge has no internal segment boundary")
+    next_challenge(g, lambda name: None, 'DOUBLE')
+    ev("m48_trainer_tower_double", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20884,6 +20920,7 @@ MILESTONE_FNS = {
     "m45_tanoby_key": m45_tanoby_key,
     "m46_tanoby_chambers": m46_tanoby_chambers,
     "m47_trainer_tower_single": m47_trainer_tower_single,
+    "m48_trainer_tower_double": m48_trainer_tower_double,
 }
 
 
