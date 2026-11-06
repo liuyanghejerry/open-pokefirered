@@ -26,8 +26,43 @@ class FakeGame:
     def wait(self,*args,**kwargs):return self.map=='Destination'
     def st(self):return {'map':self.map}
     def pos(self):return (self.map,*self.xy)
+    def in_battle_chain(self,state=None):return False
 
 class PhysicalWarpApproach(unittest.TestCase):
+    def test_stair_encounter_finishes_before_sending_the_directional_pad(self):
+        class EncounterGame(FakeGame):
+            active = False
+            encountered = False
+
+            def in_battle_chain(self, state=None):
+                return self.active
+
+            def press(self, direction):
+                assert not self.active, 'field input must not enter the battle menu'
+                super().press(direction)
+                if self.pos() == ('Source', 2, 2) and not self.encountered:
+                    self.encountered = self.active = True
+
+        g = EncounterGame(0x6f, 'left')
+        def finish_battle(game, *, item):
+            self.assertEqual(item, 'POTION')
+            self.assertEqual(game.pos(), ('Source', 2, 2))
+            game.active = False
+        with patch.object(driver, 'road_battle', side_effect=finish_battle) as battle:
+            driver.enter_warp(g, (2, 2), 'up', expect_map='Destination', item='POTION')
+        self.assertEqual(battle.call_count, 1)
+        self.assertEqual(g.presses, ['up', 'left'])
+        self.assertEqual(g.map, 'Destination')
+
+    def test_destination_battle_remains_owned_by_the_arrival_scene(self):
+        g = FakeGame(0x69, 'up')
+        g.in_battle_chain = lambda state=None: g.map == 'Destination'
+        with patch.object(driver, 'road_battle') as battle:
+            driver.enter_warp(g, (2, 2), 'up', expect_map='Destination', item='POTION')
+        self.assertEqual(g.map, 'Destination')
+        self.assertTrue(g.in_battle_chain())
+        battle.assert_not_called()
+
     def test_department_stair_uses_native_direction_before_trying_to_step_off(self):
         for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:
             with self.subTest(behavior=behavior):
