@@ -1,4 +1,4 @@
-"""Drive ordinary preparation, Zapdos capture and physical reentry checkpoints.
+"""Drive ordinary preparation, legendary bird captures and reentry checkpoints.
 
 Only controller input changes the game; inventory, battle identity and story
 flags are observations. Reuse the existing navigation and battle owners.
@@ -12,6 +12,11 @@ import playthrough_frlg as p
 from sapphire_playthrough import cave_ladder, cross_land
 
 CAPTURE_KIT = {"ULTRA_BALL": 40, "HYPER_POTION": 12, "FULL_HEAL": 4, "MAX_REPEL": 6}
+ARTICUNO_KIT = dict(CAPTURE_KIT, ULTRA_BALL=80)
+
+
+class CaptureSuppliesExhausted(AssertionError):
+    """The player escaped normally; the save retains the unsuccessful throws."""
 
 
 def leave_cerulean_cave(g, checkpoint):
@@ -48,6 +53,8 @@ def cerulean_cave_entrance_to_town(g, checkpoint):
 def raise_capture_funds(g, checkpoint, target=65000):
     """Pay for capture supplies through the already unlocked VS Seeker."""
     require(g.bag_count("VS_SEEKER") == 1, "use the device obtained on the main route")
+    if g.pos()[0] == "SaffronCity_PokemonCenter_1F":
+        p.leave_center(g)
     if g.pos()[0] == "CeruleanCity":
         p.cerulean_to_route5(g, item=p.road_item(g))
         p.route5_to_saffron(g, item=p.road_item(g))
@@ -55,7 +62,7 @@ def raise_capture_funds(g, checkpoint, target=65000):
     if g.st()["money"] < target:
         p.seeker_to_lane(g, item=p.road_item(g))
         checkpoint("capture_funds_entry")
-    for first in range(1, 31, 3):
+    for first in range(1, 61, 3):
         if g.st()["money"] >= target:
             break
         p.m27e_seeker(g, item=p.road_item(g), mark=mark, first=first, last=first + 2)
@@ -209,10 +216,20 @@ def play_capture_move(g, move):
 def capture_heal(g, floor=0.5):
     """Recover or spend real medicine, taking the enemy's reply normally."""
     battle = g.battle_state()
+    active = (battle.get("party") or [{}])[0]
+    condition = str(active.get("status", "None")).split("(")[0]
+    incapacitated = condition in ("Freeze", "Sleep")
     if battle["hp"] >= battle["max"] * floor:
+        if incapacitated:
+            cure = "ICE_HEAL" if condition == "Freeze" else "AWAKENING"
+            item = next((name for name in (cure, "FULL_HEAL") if g.bag_count(name)), None)
+            if item:
+                g.use_item_in_battle(item)
+                g.battle_menu_to(0)
+                return True
         return False
     available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
-    if available.get("RECOVER", 0):
+    if available.get("RECOVER", 0) and not incapacitated:
         play_capture_move(g, "RECOVER")
     else:
         item = next((name for name in ("HYPER_POTION", "FULL_RESTORE", "SUPER_POTION")
@@ -224,15 +241,31 @@ def capture_heal(g, floor=0.5):
 
 
 def catch_zapdos(g, checkpoint):
+    catch_static_bird(g, checkpoint, species="ZAPDOS", map_name="PowerPlant", stand=(5, 12))
+
+
+def catch_articuno(g, checkpoint):
+    for attempt in range(3):
+        try:
+            catch_static_bird(g, checkpoint, species="ARTICUNO", map_name="SeafoamIslands_B4F", stand=(9, 3))
+            return
+        except CaptureSuppliesExhausted:
+            if attempt == 2:
+                raise
+            refill_articuno(g, checkpoint)
+
+
+def catch_static_bird(g, checkpoint, *, species, map_name, stand):
     """Catch the original level-50 bird with earned party members and balls."""
-    require(g.pos() == ("PowerPlant", 5, 12), "start at the original Zapdos approach")
-    require("FLAG_FOUGHT_ZAPDOS" not in g.st()["flags"], "Zapdos is already completed")
+    key = species.lower()
+    require(g.pos() == (map_name, *stand), f"start at the original {species} approach")
+    require(f"FLAG_FOUGHT_{species}" not in g.st()["flags"], f"{species} is already completed")
     party = g.st()["party"]
     slot = next(i for i, mon in enumerate(party) if mon["sp"] == "MAGNETON")
     if slot:
         g.party_lead(slot)
     require(g.st()["party"][0]["sp"] == "MAGNETON", "the capture lead was not selected")
-    checkpoint("zapdos_ready")
+    checkpoint(f"{key}_ready")
     dex_before = g.st()["dex"][1]
     g.face("up")
     g.tap("a")
@@ -241,8 +274,8 @@ def catch_zapdos(g, checkpoint):
             break
         g.tap("a")
     battle = g.battle_state()
-    require(battle and battle["foe"] == "ZAPDOS" and battle["foe_lv"] == 50
-            and not battle.get("trainer"), "the original Zapdos encounter did not start")
+    require(battle and battle["foe"] == species and battle["foe_lv"] == 50
+            and not battle.get("trainer"), f"the original {species} encounter did not start")
     g.battle_menu_to(0)
     paralyzed = False
     for _ in range(50):
@@ -253,7 +286,7 @@ def catch_zapdos(g, checkpoint):
         if capture_heal(g):
             continue
         messages = play_capture_move(g, move)
-        paralyzed |= any("ZAPDOS is paralyzed!" in text or "ZAPDOS is already paralyzed!" in text
+        paralyzed |= any(f"{species} is paralyzed!" in text or f"{species} is already paralyzed!" in text
                          for text in messages)
     else:
         raise AssertionError("capture preparation did not finish within its turn budget")
@@ -266,7 +299,7 @@ def catch_zapdos(g, checkpoint):
         if slot is not None:
             g.switch_in(slot)
     throws = 0
-    for _ in range(80):
+    for _ in range(160):
         g.battle_menu_to(0)
         if capture_heal(g):
             continue
@@ -275,37 +308,43 @@ def catch_zapdos(g, checkpoint):
         if ball is None:
             p.road_flee(g)
             p.settle_field(g)
-            checkpoint("zapdos_out_of_balls")
-            raise AssertionError("capture balls ran out; the ordinary escape checkpoint retains costs")
+            g.save()
+            checkpoint(f"{key}_out_of_balls")
+            raise CaptureSuppliesExhausted("capture balls ran out; the ordinary escape checkpoint retains costs")
         result = g.catch_mon(ball=ball, balls=1, weaken=False)
         throws += 1
         print(f"  [capture] throw {throws} {ball}: {result}, {g.bag_count(ball)} left", flush=True)
-        require(result in ("caught", "broke"), f"Zapdos battle ended without capture: {result}")
+        require(result in ("caught", "broke"), f"{species} battle ended without capture: {result}")
         if result == "caught":
             break
     else:
-        raise AssertionError("Zapdos capture exceeded the action budget")
+        raise AssertionError(f"{species} capture exceeded the action budget")
     p.settle_field(g)
     flags = g.st()["flags"]
-    require("FLAG_FOUGHT_ZAPDOS" in flags and "FLAG_HIDE_ZAPDOS" in flags,
+    require(f"FLAG_FOUGHT_{species}" in flags and f"FLAG_HIDE_{species}" in flags,
             "the captured bird's original completion flags are missing")
     require("FLAG_SYS_SPECIAL_WILD_BATTLE" not in flags, "the special battle flag did not clear")
     require(g.st()["dex"][1] == dex_before + 1, "the new species was not registered")
     g.save()
     saved = json.loads(g.save_path.read_text())
-    caught = [mon for box in saved["pc_boxes"] for mon in box["mons"] if mon["species"] == "ZAPDOS"]
+    caught = [mon for box in saved["pc_boxes"] for mon in box["mons"] if mon["species"] == species]
     require(len(saved["party"]) == 6 and len(caught) == 1 and caught[0]["level"] == 50,
-            "the full party must send exactly one original level-50 Zapdos to PC")
-    checkpoint("zapdos_caught")
+            f"the full party must send exactly one original level-50 {species} to PC")
+    checkpoint(f"{key}_caught")
+
+
+def restore_field_lead(g):
+    party = g.st()["party"]
+    require(any(mon["hp"] for mon in party), "the field lead needs a living party member")
+    slot = max(range(len(party)), key=lambda i: party[i]["lv"] if party[i]["hp"] else -1)
+    if slot:
+        g.party_lead(slot)
 
 
 def revisit_zapdos(g, checkpoint):
     require(g.pos()[0] == "PowerPlant" and "FLAG_FOUGHT_ZAPDOS" in g.st()["flags"],
             "start after the completed Zapdos battle")
-    party = g.st()["party"]
-    slot = max(range(len(party)), key=lambda i: party[i]["lv"] if party[i]["hp"] else -1)
-    if slot:
-        g.party_lead(slot)
+    restore_field_lead(g)
     # The event table also contains (4,39)/(6,39), but those cells are walls.
     # The live MB_SOUTH_ARROW_WARP mat is (5,38), the actual front exit.
     p.enter_warp(g, (5, 38), "down", expect_map="Route10", item=p.road_item(g))
@@ -317,3 +356,118 @@ def revisit_zapdos(g, checkpoint):
     g.step(120)
     require(not g.in_battle_chain(), "the completed Zapdos encounter triggered again")
     checkpoint("zapdos_revisited")
+
+
+def zapdos_to_saffron(g, checkpoint):
+    """Leave the plant and use the established Rock Tunnel road back to town."""
+    require(g.pos()[0] == "PowerPlant" and "FLAG_FOUGHT_ZAPDOS" in g.st()["flags"],
+            "start at the completed Zapdos checkpoint")
+    p.enter_warp(g, (5, 38), "down", expect_map="Route10", item=p.road_item(g))
+    p.power_plant_return_to_route10(g, item=p.road_item(g))
+    p.heal_at_center(g, (13, 20), "up", "Route10_PokemonCenter_1F", stand=(7, 4))
+    p.leave_center(g)
+    checkpoint("route10_return")
+    p.road_to_lavender(g, item=p.road_item(g))
+    p.lavender_to_saffron(g, item=p.road_item(g))
+    p.saffron_center(g, item=p.road_item(g))
+    checkpoint("articuno_saffron")
+
+
+def prepare_articuno_supplies(g, checkpoint):
+    """Earn the missing capture kit and buy it on the ordinary road to Fuchsia."""
+    require(g.pos()[0] in ("SaffronCity", "SaffronCity_PokemonCenter_1F"),
+            "start the next bird's supplies in Saffron")
+    needed = sum(max(0, target - g.bag_count(item)) * p.item_price(item)
+                 for item, target in ARTICUNO_KIT.items())
+    raise_capture_funds(g, checkpoint, target=needed + 5000)
+    if g.pos()[0] == "SaffronCity_PokemonCenter_1F":
+        p.leave_center(g)
+    buy_at_mart(g, "SaffronCity", (40, 21),
+                {item: count for item, count in ARTICUNO_KIT.items() if item != "ULTRA_BALL"})
+    p.seeker_saffron_to_fuchsia(g, item=p.road_item(g))
+    buy_at_mart(g, "FuchsiaCity", p.FUCHSIA_MART_DOOR, {"ULTRA_BALL": ARTICUNO_KIT["ULTRA_BALL"]})
+    p.fuchsia_center(g, item=p.road_item(g))
+    checkpoint("articuno_kit")
+
+
+def fuchsia_to_seafoam_puzzle(g, checkpoint):
+    """Reach the western B3F boulder room through the original sea and stairs."""
+    require(g.pos()[0] in ("FuchsiaCity", "FuchsiaCity_PokemonCenter_1F"),
+            "start the Seafoam road with Fuchsia's supplies")
+    p.spray_repel(g)
+    p.route20_to_seafoam(g, item=p.road_item(g), mark=g.whiteouts)
+    checkpoint("seafoam_entry")
+    for tile, dest in (((10, 6), "SeafoamIslands_B1F"),
+                       ((17, 9), "SeafoamIslands_B2F"),
+                       ((7, 17), "SeafoamIslands_B3F")):
+        cave_ladder(g, tile, dest)
+    p.walk(g, 6, 16, item=p.road_item(g), flee=True, elev_aware=True)
+    checkpoint("seafoam_puzzle")
+
+
+def seafoam_to_articuno(g, checkpoint):
+    """Drop the two B3F rocks and let B4F's own transition stop its current."""
+    require(g.pos()[0] == "SeafoamIslands_B3F", "start in the western boulder room")
+    if g.st()["seafoam"]["b4f"]["drain_boulders"] != 2:
+        p.boulder_push_lane(g, lane=[
+            ((6, 16), "down"),  # first source rock falls at (6,18)
+            ((10, 16), "left"),  # park the middle obstacle at (8,16)
+            ((13, 17), "up"), ((13, 16), "up"),  # open the upper approach
+            ((12, 15), "down"),
+            ((13, 17), "left"), ((12, 17), "left"), ((11, 17), "left"),
+            ((9, 16), "down"),  # second source rock falls at (9,18)
+        ], item=p.road_item(g), flee=True)
+    require(g.st()["seafoam"]["b4f"]["drain_boulders"] == 2,
+            "both original B4F drain rocks must be revealed by real falls")
+    checkpoint("seafoam_boulders")
+    cave_ladder(g, (12, 9), "SeafoamIslands_B4F")
+    require(p.seafoam_current_ready(g, "b4f"), "B4F's two-rock rule did not stop its current")
+    checkpoint("seafoam_current_stopped")
+    surf_walk(g, 9, 3, elev_aware=True)
+    require(g.npc_at(9, 2) is not None, "Articuno is absent from its original island")
+    checkpoint("articuno_approach")
+
+
+def revisit_articuno(g, checkpoint):
+    require(g.pos()[0] == "SeafoamIslands_B4F" and "FLAG_FOUGHT_ARTICUNO" in g.st()["flags"],
+            "start after the completed Articuno battle")
+    restore_field_lead(g)
+    cave_ladder(g, (15, 9), "SeafoamIslands_B3F")
+    cave_ladder(g, (12, 9), "SeafoamIslands_B4F")
+    require(p.seafoam_current_ready(g, "b4f"), "the solved current was lost on reentry")
+    surf_walk(g, 9, 3, elev_aware=True)
+    require(g.npc_at(9, 2) is None, "the caught Articuno respawned after reentry")
+    g.face("up")
+    g.tap("a")
+    g.step(120)
+    require(not g.in_battle_chain(), "the completed Articuno encounter triggered again")
+    checkpoint("articuno_revisited")
+
+
+def seafoam_to_fuchsia(g, checkpoint):
+    """Leave the bird's floor by the western stairs and Surf back to town."""
+    require(g.pos()[0] == "SeafoamIslands_B4F", "start on Articuno's floor")
+    restore_field_lead(g)
+    for tile, dest in (((15, 9), "SeafoamIslands_B3F"),
+                       ((8, 14), "SeafoamIslands_B2F"),
+                       ((17, 9), "SeafoamIslands_B1F"),
+                       ((10, 6), "SeafoamIslands_1F")):
+        cave_ladder(g, tile, dest)
+    p.enter_warp(g, (6, 21), "down", expect_map="Route20", item=p.road_item(g))
+    surf_walk(g, 119, 10, elev_aware=True)
+    p.walk_to_map(g, "right", "Route19", presses=8, item=p.road_item(g))
+    surf_walk(g, 15, 13, elev_aware=True)
+    cross_land(g, (12, 0), "up", "FuchsiaCity")
+    p.fuchsia_center(g, item=p.road_item(g))
+    checkpoint("seafoam_return")
+
+
+def refill_articuno(g, checkpoint):
+    """Keep failed-capture costs and retry only after an actual resupply trip."""
+    require("FLAG_FOUGHT_ARTICUNO" not in g.st()["flags"], "a defeated bird cannot be retried")
+    seafoam_to_fuchsia(g, checkpoint)
+    p.seeker_road_to_saffron(g, item=p.road_item(g), base=False)
+    p.saffron_center(g, item=p.road_item(g))
+    prepare_articuno_supplies(g, checkpoint)
+    fuchsia_to_seafoam_puzzle(g, checkpoint)
+    seafoam_to_articuno(g, checkpoint)
