@@ -390,8 +390,11 @@ class Game:
     # M981), every one of them passing when run alone.
     START_ATTEMPTS = 3
 
-    def __init__(self, port=None, save_path=None, trace=None, party=False):
+    def __init__(self, port=None, save_path=None, trace=None, party=False, cwd=None):
         ensure_binary()
+        # The real native SAVE menu writes cwd/save.json. Keep process
+        # isolation independent of ROOT, which also locates driver assets.
+        self.cwd = Path(cwd).resolve() if cwd is not None else ROOT
         self.persistent = save_path is not None
         fixed_save = Path(save_path) if save_path else None
         for attempt in range(1, self.START_ATTEMPTS + 1):
@@ -421,7 +424,7 @@ class Game:
             if party:
                 cmd += ["--party"]
             self.proc = subprocess.Popen(
-                cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=self.log)
+                cmd, cwd=str(self.cwd), stdout=subprocess.DEVNULL, stderr=self.log)
             try:
                 self.d = DebugClient(self.port)
                 break
@@ -2473,7 +2476,7 @@ class Game:
         trace_path = Path(self.traced.name) if self.traced is not None else None
         old_dirs = getattr(self, "previous_run_dirs", []) + [self.run_dir]
         self.close()
-        fresh = Game(save_path=path)
+        fresh = Game(save_path=path, cwd=self.cwd)
         self.__dict__.update(fresh.__dict__)
         self.persistent = persistent
         self.frame0, self.battles = frame0, battles

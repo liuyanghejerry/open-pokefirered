@@ -85,7 +85,7 @@ def observe_field_text(state, texts):
             texts.append(line)
 
 
-def scene(g, texts, braille, budget=1600):
+def scene(g, texts, braille, budget=1600, *, stop_when=None):
     # Observe real printer ownership, including raw original-script messages.
     # Braille remains a separate screen and must still be sampled each callback.
     for _ in range(budget * 8):
@@ -97,6 +97,8 @@ def scene(g, texts, braille, budget=1600):
             braille.append(st["braille"])
             g.cmd(cmd="capture_frame", path=str(g.save_path.parent /
                   f"braille-{len(braille):02d}.png"))
+        if stop_when is not None and stop_when(st):
+            return
         if (st["mode"] == "overworld" and not st.get("script")
                 and not st.get("locked")):
             return

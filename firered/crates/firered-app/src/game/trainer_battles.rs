@@ -624,6 +624,9 @@ impl FireRedGame {
         b.trainer_id = Some(marker);
         b.trainer_pic = Some(appearance.picture.clone());
         b.trainer_name_only = trainer.name.clone();
+        // Tower battles use the player's ordinary bag. Battle return copies
+        // this inventory back, including items spent during the challenge.
+        b.bag = self.bag.clone();
         b.battle_style_set = self.battle_style_set;
         b.anim_on = self.battle_anim;
         // Cmd_getexp rejects BATTLE_TYPE_TRAINER_TOWER before EXP or EVs.
