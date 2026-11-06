@@ -4391,7 +4391,10 @@ def spray_repel(g):
     The bag-page walk is retried: it reads the page while a scene is still
     settling now and then (the M1009 §5.3 transient — here the page listed only
     the first two item rows), and a repel is never worth failing a leg over. A
-    spray that cannot land is reported and the walk goes on."""
+    spray that cannot land is reported and the walk goes on. A run may disable
+    automatic_repels to preserve its stock; encounters still run normally."""
+    if not getattr(g, "automatic_repels", True):
+        return
     st = g.st()
     item = next((n for n in ("REPEL", "SUPER_REPEL", "MAX_REPEL")
                  if g.bag_count(n) > 0), None)

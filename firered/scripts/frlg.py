@@ -390,8 +390,12 @@ class Game:
     # M981), every one of them passing when run alone.
     START_ATTEMPTS = 3
 
-    def __init__(self, port=None, save_path=None, trace=None, party=False, cwd=None):
+    def __init__(self, port=None, save_path=None, trace=None, party=False, cwd=None,
+                 automatic_repels=True):
         ensure_binary()
+        # Navigation input policy only. Capacity checks may keep every item
+        # in the bag and handle the ordinary encounters instead of spraying.
+        self.automatic_repels = automatic_repels
         # The real native SAVE menu writes cwd/save.json. Keep process
         # isolation independent of ROOT, which also locates driver assets.
         self.cwd = Path(cwd).resolve() if cwd is not None else ROOT
