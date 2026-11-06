@@ -156,7 +156,8 @@ class Startup:
         self.tap('a')
         self.gift('Top')
 
-    def receive(self, card, *, replace=False):
+    def choose_carrier(self, card, *, replace=False):
+        """Choose a real carrier, leaving any replacement questions pending."""
         require(card in CARDS, 'choose an available offline event carrier')
         self.gift('Top')
         self.tap('a')  # WONDER CARDS
@@ -174,9 +175,16 @@ class Startup:
         if card == 'mystic':
             self.tap('down')
         self.tap('a')
+
+    def receive(self, card, *, replace=False, unreceived=False):
+        require(not unreceived or replace, 'an unreceived-gift warning only belongs to replacement')
+        self.choose_carrier(card, replace=replace)
         if replace:
             self.gift('ReplaceConfirm')
             self.tap('a')
+            if unreceived:
+                self.gift('UnreceivedReplaceConfirm')
+                self.tap('a')
         self.gift('SaveResult')
 
     def continue_game(self):

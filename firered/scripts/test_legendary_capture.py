@@ -19,6 +19,36 @@ def magneton(hp, pp=(20, 20)):
 
 
 class CaptureSafety(unittest.TestCase):
+    def test_owned_zapdos_can_paralyze_without_a_species_specific_capture_rule(self):
+        battle = {'player_species': 'ZAPDOS', 'foe_hp': 230,
+                  'moves': ['THUNDER_WAVE', 'DRILL_PECK'], 'pp': [20, 20], 'usable_moves': [0, 1]}
+        self.assertEqual(capture_move(battle, False), 'THUNDER_WAVE')
+        self.assertIsNone(capture_move(battle, True), 'do not substitute damaging attacks for safe weakening')
+
+    def test_taunt_or_disable_uses_medicine_instead_of_repeated_refused_recover(self):
+        battle = {'hp': 30, 'max': 200, 'moves': ['RECOVER', 'PSYCHIC'],
+                  'pp': [20, 10], 'usable_moves': [1], 'party': [{'status': 'None'}]}
+        game = SimpleNamespace(battle_state=lambda: battle, bag_count=lambda item: int(item == 'HYPER_POTION'),
+                               use_item_in_battle=Mock(), battle_menu_to=Mock(), battle_action=Mock())
+        with patch.object(legendary, 'play_capture_move') as move:
+            self.assertTrue(legendary.capture_heal(game))
+        move.assert_not_called()
+        game.use_item_in_battle.assert_called_once_with('HYPER_POTION')
+        with self.assertRaisesRegex(AssertionError, 'blocked by the current battle rules'):
+            play_capture_move(game, 'RECOVER')
+        game.battle_action.assert_not_called()
+
+    def test_event_callback_cannot_accept_a_wrong_level_before_throwing_a_ball(self):
+        state = {'party': [{'sp': 'MEWTWO', 'lv': 70}], 'flags': [], 'dex': [66, 66]}
+        game = SimpleNamespace(pos=lambda: ('NavelRock_Base', 10, 16), st=lambda: state,
+                               battle_state=lambda: {'foe': 'LUGIA', 'foe_lv': 50})
+        start = Mock()
+        with self.assertRaisesRegex(AssertionError, 'original LUGIA encounter'):
+            legendary.catch_static_legendary(game, Mock(), species='LUGIA', level=70,
+                                            map_name='NavelRock_Base', stand=(10, 16),
+                                            lead_species='MEWTWO', start=start)
+        start.assert_called_once_with(game, 'LUGIA')
+
     def test_turn_limit_counts_healing_and_weakening_then_saves_a_real_escape(self):
         state = {'party': [{'sp': 'MEWTWO', 'lv': 70}], 'flags': [], 'dex': [63, 63]}
         battle = {'player_species': 'MEWTWO', 'foe': 'MOLTRES', 'foe_lv': 50,
