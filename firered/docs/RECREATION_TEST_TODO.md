@@ -12,9 +12,9 @@
 相关 95 项回归中 93 项通过，背包入场黑场时序和关闭战斗动画仍失败并保留断言。
 这不是新的 app 全量结果；尚未将所有剩余失败区分为旧驱动还是实际游戏缺陷。
 
-最新 Python 验证为 156 项 `test_frlg_*.py`、11 项蓝宝石场景、26 项捕获、7 项
+最新 Python 验证为 160 项 `test_frlg_*.py`、11 项蓝宝石场景、26 项捕获、7 项
 五之岛、5 项 Selphy、7 项孵化、13 项 Tanoby、13 项训练家之塔及 4 项移动提取
-测试，加 10 项活动入口／岛屿与标题、5 项招式服务和 2 项强化联盟队伍观测测试，共 259 项通过；架构和既有
+测试，加 10 项活动入口／岛屿与标题、5 项招式服务和 2 项强化联盟队伍观测测试，共 263 项通过；架构和既有
 86 段／50 里程碑计划检查通过，活动路线尚未登记新里程碑。
 训练家之塔状态与移动资源修复后，17 项 Rust 塔专项、14 项 data 移动测试、
 Linux release 构建和 Web wasm 检查通过；此前另通过 2 项只读招式／队伍观测和
@@ -24,6 +24,9 @@ Linux debug-server／标题宿主 release 与 Web wasm 检查。石英高原飞�
 实际飞抵原作位置并进入联盟。Linux bins／Web wasm 检查及静音 release 构建通过，
 未重跑 app 全量。再次通关这一轮仅修改标题验证驱动与文档，复用该运行时，
 未重新构建或重跑 Rust 全量。
+野生携带道具修复另通过 1,430 组原作 C 对照、2 项 data 和 7 项游戏开场测试，
+以及相关训练家／教学／脚本野战和取下道具回归；Linux bins、Web wasm 和
+静音 release 构建通过。Studio 自定义物种的既有 Reshow 图片加载失败仍保留。
 既有 Linux/Web 构建、Rust 专项、声明夹具与普通存档证据分别见
 [当前审计第六节](FIDELITY_AUDIT.md#6-当前验证证据与边界)。验证默认无音频输出，
 使用存档副本，个人存档和保留主线输入未改写。
@@ -77,6 +80,9 @@ Tanoby Key 已覆盖部分进度冷加载、实际重返重置、七开关实推
 个体资料和原电脑槽位保留。此前两条失败分支的 74／92 球消耗仍单独保留。
 招式回忆已覆盖对话／队伍／列表／选招取消、实际 Summary 替换、一个大蘑菇收费、
 材料不足拒绝和普通 SAVE／CONTINUE；两小蘑菇及双材料选择仍待普通路线覆盖。
+已补齐原作野生携带道具数据和初始化。第二次联盟通关分支正常取得 TM46、
+教会小偷，十次派拉斯遭遇取得四个小蘑菇并通过 ITEM→TAKE 和 SAVE 保存；
+该分支尚无大蘑菇，未据此验收回忆收费分支。
 满关键道具口袋补领也仍待覆盖。
 16 号道路 HM02 领取／重复对话、飞翔取消／实际旅行，浅红市遗忘招式的取消／
 确认删除 HM，以及拿过秘密钥匙后的洋馆 TM14／隐藏 Elixir 拾取已通过普通路线。
@@ -124,7 +130,9 @@ Tanoby Key 已覆盖部分进度冷加载、实际重返重置、七开关实推
 - `game::studio_scene_preview::tests::owned_species_names_and_images_render_in_both_battles_and_party_menus`
 - `game::studio_scene_preview::tests::pokemon_payload_creates_owned_party_and_runs_real_battle`
 - `game::studio_scene_preview::tests::unsaved_trainer_roster_drives_party_portrait_prize_and_stays_local`
-- `game::studio_scene_preview::tests::wild_draft_species_held_item_and_outcome_follow_real_battle`
+- `game::studio_scene_preview::tests::wild_draft_species_held_item_and_outcome_follow_real_battle`：
+  原作 NONE/NONE 初始化清除脚本道具的断言已更新；仍因自定义物种缺少
+  Reshow 图片而失败（`native Reshow picture species absent`）。
 
 ## 测试清单维护
 

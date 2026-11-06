@@ -34,6 +34,7 @@ import re
 import shutil
 import struct
 import sys
+import tempfile
 import wave
 from pathlib import Path
 
@@ -1633,6 +1634,34 @@ def extract_type_chart(ref: Path, out_root: Path) -> None:
     (out_root / "typechart.json").write_text(json.dumps(triples, indent=1) + "\n")
 
 
+def _wild_held_items(body: str) -> list:
+    if not body:  # The NONE species is the original zero-filled entry.
+        return [None, None]
+    items = []
+    for field in ("itemCommon", "itemRare"):
+        match = re.search(rf"\.{field}\s*=\s*ITEM_(\w+)", body)
+        if not match:
+            raise ValueError(f"Missing original species field {field}")
+        items.append(None if match[1] == "NONE" else match[1])
+    return items
+
+
+def update_wild_held_items(ref: Path, out_root: Path) -> None:
+    """Refresh only the held-item fields, preserving all other imported data."""
+    with tempfile.TemporaryDirectory(prefix="firered-species-items-") as temporary:
+        extracted = extract_pokedex_moves(ref, Path(temporary))
+    items = {row["name"]: row["wild_held_items"] for row in extracted["species"]}
+    path = out_root / "pokedex.json"
+    raw = path.read_text()
+    dex = json.loads(raw)
+    for species in dex["species"]:
+        species["wild_held_items"] = items[species["name"]]
+    compact = "\n" not in raw.rstrip("\n")
+    path.write_text(json.dumps(dex, indent=None if compact else 1,
+                               separators=(",", ":") if compact else None)
+                    + ("\n" if raw.endswith("\n") else ""))
+
+
 def extract_pokedex_moves(ref: Path, out_root: Path) -> dict:
     """Parse species base stats/types (species_info.h) and battle moves
     (battle_moves.h) into assets/pokedex.json. Only fields the battle sim
@@ -1688,6 +1717,7 @@ def extract_pokedex_moves(ref: Path, out_root: Path) -> dict:
                 "types": types,
                 "catch_rate": num("catchRate"),
                 "exp_yield": num("expYield"),
+                "wild_held_items": _wild_held_items(body),
                 "flee_rate": num("safariZoneFleeRate"),
                 "abilities": [a.removeprefix("ABILITY_") for a in abilities],
                 "gender_ratio": gender_ratio,
@@ -8672,6 +8702,8 @@ def main() -> None:
     ap.add_argument("--ref", required=True, type=Path, help="pokefirered checkout (read-only)")
     ap.add_argument("--out", required=True, type=Path, help="assets output root")
     ap.add_argument("--gen-src", type=Path, help="generated Rust table (maps_gen.rs)")
+    ap.add_argument("--wild-held-items-only", action="store_true",
+                    help="refresh only wild held items in the existing pokedex.json")
     ap.add_argument("maps", nargs="*", help="map directory names under data/maps/")
     ap.add_argument(
         "--boot-only",
@@ -8680,6 +8712,10 @@ def main() -> None:
     )
     args = ap.parse_args()
 
+    if args.wild_held_items_only:
+        update_wild_held_items(args.ref, args.out)
+        print(f"wild held items -> {args.out / 'pokedex.json'}")
+        return
     if args.boot_only:
         extract_boot_screens(args.ref, args.out)
         print(f"boot screens -> {args.out / 'boot'}")

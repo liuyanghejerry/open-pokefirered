@@ -41,6 +41,11 @@ impl Battle {
     }
 
     pub(super) fn update_main(&mut self, pokedex: &Pokedex, chart: &TypeChart, input: &InputState) {
+        // The old man's distinct opening also runs SetWildMonHeldItem. Its
+        // WEEDLE has NONE/NONE, but still consumes one draw on the first frame.
+        if self.old_man && self.intro_frame == 0 && matches!(self.phase, BattlePhase::Intro) {
+            self.initialize_wild_held_item(pokedex, firered_data::battle_seen::OLD_MAN_TUTORIAL);
+        }
         let physical_input=input;
         // BattleMainCB2 tests HELD B, including during text, animations and
         // nested controller waits. Only the TV return owner restores save RAM.
