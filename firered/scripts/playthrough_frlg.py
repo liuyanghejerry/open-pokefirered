@@ -954,10 +954,15 @@ def m02_starter(g, ev):
             g.interact()
         else:
             g.step(4)
+    money_before = g.st()["money"]
     g.battle_loop()
     page_scene(g)   # `…_EndRivalBattle` heals, speaks and walks the rival out
     st = g.st()
     require("beat_rival_in_oaks_lab" in st["flags"], f"rival flag missing: {st['flags']}")
+    # EndRivalBattle sets that flag even after a loss. The winning route
+    # must also bank the original prize: 4 * level 5 * RIVAL_EARLY's 4.
+    require(st["money"] == min(999999, money_before + 80),
+            f"the lab victory did not award 80: {money_before} -> {st['money']}")
     ev("m02", st)
 
 

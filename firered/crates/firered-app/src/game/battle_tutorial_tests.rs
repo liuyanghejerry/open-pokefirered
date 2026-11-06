@@ -83,6 +83,31 @@ fn game_route22_rival_does_not_enable_oaks_lab_lesson() {
 }
 
 #[test]
+fn game_early_rival_wins_bank_the_original_prize_once() {
+    // Cmd_getmoneyreward also runs for FIRST_BATTLE. The special field
+    // callback must not discard the amount printed by the winning battle.
+    for (trainer, flags, wallet, expected) in [
+        ("RIVAL_OAKS_LAB_SQUIRTLE", 3, 3000, 3080),
+        ("RIVAL_ROUTE22_EARLY_SQUIRTLE", 0, 3000, 3144),
+        ("RIVAL_OAKS_LAB_SQUIRTLE", 3, 999_960, 999_999),
+    ] {
+        let mut g = game();
+        g.money = wallet;
+        g.early_rival_battle = Some((trainer.into(), flags));
+        g.start_trainer_battle(trainer);
+        play(&mut g, flags & 2 != 0);
+        assert_eq!(g.battle_outcome, crate::battle::BattleOutcome::Won.code());
+        assert_eq!(g.money, expected, "{trainer}: the victory prize reaches the wallet");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0);
+        assert!(g.early_rival_battle.is_none());
+        for _ in 0..120 {
+            g.update(&InputState::new());
+        }
+        assert_eq!(g.money, expected, "returning field callbacks cannot pay twice");
+    }
+}
+
+#[test]
 fn game_oak_lesson_admission_reads_the_original_rival_scripts_for_every_starter() {
     // Enter the real script immediately after the rival's approach. Do not
     // install the tutorial flags directly: this also exercises token decoding
