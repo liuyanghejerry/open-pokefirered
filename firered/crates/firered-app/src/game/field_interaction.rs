@@ -1676,19 +1676,10 @@ impl FireRedGame {
                     self.say_branch_line_buffers(key, &[("STR_VAR_3", &record)]);
                     return true;
                 }
-                // The rooftop vending machines (`CeladonCity_DepartmentStore_
-                // Roof/scripts.inc:200-283`): the machine's own line opens the
-                // list, `showmoneybox 0, 0` rides the visit and EXIT puts the
-                // box away.
-                if script.ends_with("_EventScript_VendingMachine") {
-                    self.vending = Some(VendingMachine::new());
-                    self.dialogue =
-                        Some(Dialogue::new("A vending machine!\\nWhat does it have?"));
-                    return true;
-                }
                 // Sign scripts own their branches and message windows. Gym
                 // statues use their original badge check, lockall/releaseall
-                // and player/rival text; battle records do not override them.
+                // and player/rival text; vending machines own their price
+                // checks, receipt acknowledgement and repeated drink menu.
                 if self.try_native_field_interaction(&script,None) {return true;}
                 if firered_data::object_scripts::is_trigger_runnable(&script)
                     && self.start_script(&script,None) {return true;}
