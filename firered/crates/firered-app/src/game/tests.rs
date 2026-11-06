@@ -48,6 +48,8 @@ include!("tests/credits_scene_original.rs");
 
 include!("tests/trade_species_names_original.rs");
 
+include!("tests/background_interaction_original.rs");
+
 include!("tests/game_corner_poster_original.rs");
 
 include!("tests/cinnabar_quiz_original.rs");

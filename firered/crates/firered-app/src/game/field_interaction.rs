@@ -45,14 +45,10 @@ impl FireRedGame {
                     return true;
                 }
             }
-            // Hall of Fame: Professor Oak has **no script** in the room
-            // (`PokemonLeague_HallOfFame/events.json`: `script: 0x0`, and the
-            // ROM's `TryStartInteractionScript` ignores an object with no
-            // script), so talking to him does nothing — as in the original.
-            // The record the room is named for is read from a PC's own HALL OF
-            // FAME row (`data/scripts/pc.inc:74-86` → `special
-            // HallOfFamePCBeginFade`, src/hall_of_fame.c), which the port has
-            // not built (docs/regression-m790).
+            // GetInteractionScript tries objects before background events,
+            // metatiles and water. A null object script must allow those
+            // later lookups (e.g. the letter under Vermilion's clipboard),
+            // while still recording the selected object and facing vars.
             let facing = self.actor.facing();
             let (dx, dy) = match facing {
                 Direction::Down => (0, 1),
@@ -84,7 +80,9 @@ impl FireRedGame {
                 .iter()
                 .position(|n| !n.hidden && n.tile() == (fx, fy))
             {
-                if !matches!(self.npcs[i].script.as_str(),""|"0"|"0x0"|"NULL") {
+                let has_object_script =
+                    !matches!(self.npcs[i].script.as_str(), "" | "0" | "0x0" | "NULL");
+                if has_object_script {
                     self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
                 }
                 self.vars.set("VAR_LAST_TALKED", self.npcs[i].local_id_num);
@@ -104,7 +102,9 @@ impl FireRedGame {
                 // of a counter they were approached from.
                 // Compiled object scripts issue their own faceplayer after
                 // lock. A blanket write here bypasses busy/finished held state.
-                if !firered_data::object_scripts::is_runnable(&self.npcs[i].script) {
+                if has_object_script
+                    && !firered_data::object_scripts::is_runnable(&self.npcs[i].script)
+                {
                     self.npcs[i].facing = opposite(facing);
                 }
                 self.vars.set(
@@ -1455,8 +1455,11 @@ impl FireRedGame {
                 if let Some(text) = self.npcs[i].text.clone() {
                     self.dialogue =
                         Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
+                    return true;
                 }
-                return true;
+                if has_object_script {
+                    return true;
+                }
             }
             // Nurses work behind the counter: the tile straight ahead is the
             // counter itself, so look one tile deeper for a nurse.
