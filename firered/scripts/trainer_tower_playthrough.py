@@ -260,7 +260,7 @@ def original_floor(mode, floor):
     return MODES[mode], (SINGLE_OPPONENTS, DOUBLE_OPPONENTS, KNOCKOUT_OPPONENTS)[mode][floor - 1]
 
 
-def challenge_floor(g, floor):
+def challenge_floor(g, floor, *, reserve_items=0):
     require(g.pos()[0] == f'TrainerTower_{floor}F', 'walk the actual staircase before battling')
     mode = g.st()['tower']['mode']
     kind, expected = original_floor(mode, floor)
@@ -290,9 +290,10 @@ def challenge_floor(g, floor):
         # The ordinary party learns STRENGTH for Chansey/Blissey's low Defense;
         # attacking Blissey's Light Screen with Psychic wastes the lead's PP.
         style = lambda foe: 'physical' if foe in ('CHANSEY', 'BLISSEY') else None
-        p.road_battle(game, item=p.road_item(game), floor=.6, revive=True,
+        p.road_battle(game, item=p.road_item(game, reserve=reserve_items), floor=.6, revive=True,
                       follow_lead=True, cure_status=True, observe=observe,
-                      style=style, recover=True, focus=('HOUNDOOM', 'ARCANINE', 'RHYDON'))
+                      style=style, recover=True, focus=('HOUNDOOM', 'ARCANINE', 'RHYDON'),
+                      reserve_items=reserve_items)
 
     p.walk(g, 9 if kind == 'DOUBLE' else 10, 13, battle_handler=battle)
     # Reaching the coordinate may precede the trainer's approach script by a
@@ -320,44 +321,89 @@ def single_floor(g, floor):
     return challenge_floor(g, floor)
 
 
-def roof_prize(g):
-    p.enter_warp(g, (15, 6), 'up', expect_map='TrainerTower_Roof')
-    p.walk(g, 9, 8)
-    before = island.saved(g)
-    mode = g.st()['tower']['mode']
+def require_full_prize_pocket(before):
+    """Reject an invalid full-pocket setup before the owner can give anything."""
+    mode = before['tower_challenge']['mode']
+    prize = PRIZES[mode]
+    require(mode not in before['tower_prize_modes']
+            and not dict(before['bag']['slots']).get(prize, 0),
+            'the pending prize must need a new ITEMS slot')
+    catalog = {item['name']: item for item in
+               json.loads((p.ROOT / 'assets/items.json').read_text())}
+    occupied = sum(quantity > 0 and catalog[name]['pocket'] == 'ITEMS'
+                   for name, quantity in before['bag']['slots'])
+    require(occupied == 42, 'the original ITEMS pocket must actually be full')
+
+
+def check_roof_prize(before, after, *, expect_full=False):
+    """Check original receipt and time semantics, including a pending prize."""
+    mode = before['tower_challenge']['mode']
     prize = PRIZES[mode]
     received = mode in before['tower_prize_modes']
-    require(g.st()['tower']['floors_cleared'] == 8, 'all eight floors must really be cleared')
-    texts = []
-    g.face('up')
-    g.tap('a', gap=1)
-    scene(g, texts, [], stop_when=lambda state: (state.get('native_field_message') or {}).get('source')
-          == 'TrainerTower_Roof_Text_ImOwnerBattledPerfectly')
-    run = g.st()['tower']
-    require(run['spoke_to_owner'] and run['received_prize'] == received,
-            'arrival must stop the timer and retain any previous prize receipt')
-    g.step(600)
-    require(g.st()['tower']['clock_frames'] == run['clock_frames'], 'the owner must stop the timer')
-    scene(g, texts, [])
-    after = island.saved(g)
     expected_bag = dict(before['bag']['slots'])
-    expected_bag[prize] = expected_bag.get(prize, 0) + (not received)
+    if expect_full:
+        require_full_prize_pocket(before)
+        require(after['bag'] == before['bag'], 'full-pocket refusal must preserve the actual bag')
+    awarded = not received and not expect_full
+    expected_bag[prize] = expected_bag.get(prize, 0) + awarded
     if not expected_bag[prize]:
         del expected_bag[prize]  # a previous prize may have been sold or deposited
     require(dict(after['bag']['slots']) == expected_bag,
             'award the original challenge prize only once per mode')
+    run = after['tower_challenge']
+    require(run['mode'] == mode and run['floors_cleared'] == 8
+            and run['spoke_to_owner'] and run['checked_final_time'],
+            'the owner must finish checking the completed challenge even when the bag is full')
+    require(run['received_prize'] == (received or awarded),
+            'a refused prize must remain pending until actual delivery')
     best = dict(before['tower_records']).get(mode, MAX_TIME)
     require(dict(after['tower_records']).get(mode, MAX_TIME) == min(best, run['clock_frames']),
             'retain the better of the actual clear time and previous record')
     other_records = lambda save: {m: time for m, time in save['tower_records'] if m != mode}
     require(other_records(after) == other_records(before), 'preserve the other challenge records')
-    require(after['tower_prize_modes'] == before['tower_prize_modes'] + ([] if received else [mode]),
+    require(after['tower_prize_modes'] == before['tower_prize_modes'] + ([mode] if awarded else []),
             'save this challenge prize receipt and retain previous receipts')
-    require(after['money'] == before['money'], 'the tower prize must not change money')
+    require(after['money'] == before['money'] and after['party'] == before['party'],
+            'the tower prize must not change money or the party')
+
+
+def roof_prize(g, *, expect_full=False):
+    """Visit the actual owner, or return after making room for a refused prize."""
+    if g.pos()[0] == 'TrainerTower_8F':
+        p.enter_warp(g, (15, 6), 'up', expect_map='TrainerTower_Roof')
+    require(g.pos()[0] == 'TrainerTower_Roof', 'use the actual rooftop owner')
+    p.walk(g, 9, 8)
+    before = island.saved(g)
+    old_run = before['tower_challenge']
+    require(old_run['floors_cleared'] == 8, 'all eight floors must really be cleared')
+    if expect_full:
+        require_full_prize_pocket(before)
+    texts = []
+    g.face('up')
+    g.tap('a', gap=1)
+    if not old_run['spoke_to_owner']:
+        scene(g, texts, [], stop_when=lambda state: (state.get('native_field_message') or {}).get('source')
+              == 'TrainerTower_Roof_Text_ImOwnerBattledPerfectly')
+        run = g.st()['tower']
+        require(run['spoke_to_owner'] and run['received_prize'] == old_run['received_prize'],
+                'arrival must stop the timer and retain any previous prize receipt')
+        g.step(600)
+        require(g.st()['tower']['clock_frames'] == run['clock_frames'], 'the owner must stop the timer')
+    scene(g, texts, [])
+    after = island.saved(g)
+    check_roof_prize(before, after, expect_full=expect_full)
+    if expect_full:
+        require('the bag is full' in ' '.join(' '.join(texts).lower().split()),
+                'the original full-pocket refusal message must print')
+    g.step(600)
+    require(g.st()['tower']['clock_frames'] == after['tower_challenge']['clock_frames'],
+            'a pending or delivered prize must not resume the challenge timer')
     island.talk(g)
     repeat = island.saved(g)
     require(repeat['bag'] == after['bag'] and repeat['tower_records'] == after['tower_records']
-            and repeat['tower_prize_modes'] == after['tower_prize_modes'],
+            and repeat['tower_prize_modes'] == after['tower_prize_modes']
+            and repeat['tower_challenge'] == after['tower_challenge']
+            and repeat['party'] == after['party'] and repeat['money'] == after['money'],
             'talking again must not duplicate the prize or overwrite its record')
     return texts
 
@@ -372,7 +418,7 @@ def single_challenge(g, checkpoint):
     finish_challenge(g, checkpoint)
 
 
-def finish_challenge(g, checkpoint):
+def finish_challenge(g, checkpoint, *, expect_full=False):
     """Walk the remaining floors of an admitted challenge from the lobby."""
     require(g.pos()[0] == LOBBY, 'resume the remaining floors from the actual lobby')
     run = g.st()['tower']
@@ -381,13 +427,13 @@ def finish_challenge(g, checkpoint):
     mode = MODES[run['mode']].lower()
     for floor in range(run['floors_cleared'] + 1, 9):
         ascend(g, floor)
-        challenge_floor(g, floor)
+        challenge_floor(g, floor, reserve_items=int(expect_full))
         checkpoint(f'tower_{mode}_floor{floor}')
         if floor < 8:
             return_to_lobby(g)
             heal(g)
-    roof_prize(g)
-    checkpoint(f'tower_{mode}_complete')
+    roof_prize(g, expect_full=expect_full)
+    checkpoint(f'tower_{mode}_prize_pending' if expect_full else f'tower_{mode}_complete')
 
 
 def roof_to_lobby(g):

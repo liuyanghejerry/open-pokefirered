@@ -225,11 +225,12 @@ class TrainerSight(unittest.TestCase):
 class LiveMoves(unittest.TestCase):
     def test_single_recover_uses_native_eligibility_and_live_hp_before_medicine(self):
         from playthrough_frlg import road_battle
-        for enabled, hp, legal, expected in (
-            (True, 40, [0, 1], ('move', 1)),
-            (True, 80, [0, 1], ('move', 0)),
-            (True, 40, [0], ('item', 'HYPER_POTION')),  # PP / native refusal
-            (False, 40, [0, 1], ('item', 'HYPER_POTION')),
+        for enabled, hp, legal, reserve, expected in (
+            (True, 40, [0, 1], 0, ('move', 1)),
+            (True, 80, [0, 1], 0, ('move', 0)),
+            (True, 40, [0], 0, ('item', 'HYPER_POTION')),  # PP / native refusal
+            (False, 40, [0, 1], 0, ('item', 'HYPER_POTION')),
+            (False, 40, [0, 1], 1, ('move', 0)),  # retain the last potion
         ):
             with self.subTest(enabled=enabled, hp=hp, legal=legal):
                 actions = []
@@ -257,8 +258,38 @@ class LiveMoves(unittest.TestCase):
                     state['mode'] = 'overworld'
 
                 g.use_item_in_battle = medicine
-                road_battle(g, item='HYPER_POTION', recover=enabled, max_iters=5)
+                road_battle(g, item='HYPER_POTION', recover=enabled, max_iters=5,
+                            reserve_items=reserve)
                 self.assertEqual(actions, [expected])
+
+    def test_capacity_cure_uses_a_real_full_heal_instead_of_the_last_awakening(self):
+        from playthrough_frlg import road_battle
+        for reserve, expected in ((0, 'AWAKENING'), (1, 'FULL_HEAL')):
+            with self.subTest(reserve=reserve):
+                stock = {'AWAKENING': 1, 'FULL_HEAL': 3}
+                active = {'sp': 'MEWTWO', 'hp': 100, 'max': 100, 'status': 'Sleep(2)',
+                          'moves': ['PSYCHIC'], 'pp': [10]}
+                state = {'mode': 'battle', 'battle': {'phase': 'menu', 'party': [active]},
+                         'party': [active]}
+                game = object.__new__(frlg.Game)
+                game.whiteouts = game.battles = 0
+                game.st = lambda: state
+                game.steer_level_up_learning = lambda state: False
+                game.bag_count = lambda name: stock.get(name, 0)
+                game.wait = lambda *args, **kwargs: None
+                uses = []
+
+                def use(name):
+                    uses.append(name)
+                    stock[name] -= 1
+                    active['status'] = 'None'
+                    state['mode'] = 'overworld'
+
+                game.use_item_in_battle = use
+                road_battle(game, cure_status=True, reserve_items=reserve, max_iters=3)
+                self.assertEqual(uses, [expected])
+                self.assertEqual(stock['AWAKENING'], int(reserve == 1))
+                self.assertEqual(stock['FULL_HEAL'], 3 - int(reserve == 1))
 
     def test_road_dismisses_disabled_slash_and_uses_live_legal_move(self):
         from playthrough_frlg import road_battle
