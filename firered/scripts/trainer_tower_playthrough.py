@@ -442,6 +442,9 @@ def roof_to_lobby(g):
     p.enter_warp(g, (13, 5), 'up', expect_map='TrainerTower_Elevator')
     p.walk(g, 0, 3)
     g.face('up')
+    # Walking to the console can cross the original 128-step friendship
+    # counter. Preserve that real change; the ride itself must not alter it.
+    at_console = island.saved(g)
     g.tap('a')
     texts = []
     choose(g, texts, ('ROOFTOP', 'B1F', 'EXIT'), 'B1F')
@@ -455,12 +458,14 @@ def roof_to_lobby(g):
     else:
         raise AssertionError('the lobby elevator exit did not finish its native walk')
     after = island.saved(g)
-    for key in ('bag', 'money', 'party', 'tower_records', 'tower_prize_modes'):
+    for key in ('bag', 'money', 'tower_records', 'tower_prize_modes'):
         require(after[key] == before[key], f'the elevator must preserve {key}')
+    require(growth(after) == growth(before), 'the walk and elevator must preserve individuals and growth')
+    require(after['party'] == at_console['party'], 'the elevator ride must preserve the party')
     return texts
 
 
-def next_challenge(g, checkpoint, mode):
+def next_challenge(g, checkpoint, mode, *, expect_full=False):
     """Continue from a completed roof visit using real exit/re-entry and menus."""
     require(mode in MODES[:-1], 'choose an actual challenge')
     completed = g.st()['tower']
@@ -489,7 +494,7 @@ def next_challenge(g, checkpoint, mode):
     stock_medicine(g)
     begin(g, mode)
     checkpoint(f'tower_{mode.lower()}_admitted')
-    finish_challenge(g, checkpoint)
+    finish_challenge(g, checkpoint, expect_full=expect_full)
 
 
 def prepare_tower_moves(g):
