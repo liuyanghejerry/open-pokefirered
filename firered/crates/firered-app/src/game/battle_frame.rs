@@ -331,6 +331,12 @@ impl FireRedGame {
                     self.early_rival_battle = None;
                     let lost = matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew));
                     self.vars.set("VAR_RESULT", u16::from(lost));
+                    // FIRST_BATTLE still executes Cmd_getmoneyreward on a
+                    // win. This callback returns before the ordinary trainer
+                    // settlement below, so bank its prize here exactly once.
+                    if b.outcome == Some(crate::battle::BattleOutcome::Won) {
+                        self.money = self.money.saturating_add(prize).min(999_999);
+                    }
                     // A defeat without HEAL_AFTER returns straight to whiteout;
                     // CB2_EndTrainerBattle never reaches SetBattledTrainerFlag.
                     if (!lost || flags & 1 != 0) && !self.defeated_trainers.contains(&tid) {
