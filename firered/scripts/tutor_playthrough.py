@@ -4,6 +4,9 @@ from frlg import require
 import playthrough_frlg as p
 from sapphire_playthrough import cave_ladder, scene
 
+MUSHROOM_FEES = {"TINY_MUSHROOM": 2, "BIG_MUSHROOM": 1}
+MUSHROOM_CHOICES = ("2 TINYMUSHROOMS", "1 BIG MUSHROOM")
+
 
 def deleter_select(g, species, move):
     """After the Deleter's initial YES, select a move and stop at final YES/NO."""
@@ -106,18 +109,21 @@ def relearner_move(g, move):
     raise AssertionError("Move Reminder cursor did not reach the requested move")
 
 
-def finish_relearning(g, species, move, forget):
+def finish_relearning(g, species, move, forget, *, payment=None):
     """Accept the selected lesson and replace one slot through actual Summary.
 
-    This route pays one BIG MUSHROOM, with no two-tiny alternative in the bag.
-    The field script, not this driver, owns when the fee is deducted.
+    Name the payment when both materials are available. The original script
+    charges after learning; its material chooser must ignore B at that point.
     """
-    before = [mon["moves"][:] for mon in g.st()["party"]]
-    slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == species)
+    initial = g.st()
+    before = [mon["moves"][:] for mon in initial["party"]]
+    slot = next(i for i, mon in enumerate(initial["party"]) if mon["sp"] == species)
     require(0 <= forget < len(before[slot]), "choose an existing move slot")
-    mushrooms = g.bag_count("BIG_MUSHROOM")
-    require(mushrooms > 0 and g.bag_count("TINY_MUSHROOM") < 2,
-            "this ordinary route needs the single BIG MUSHROOM payment branch")
+    mushrooms = {item: g.bag_count(item) for item in MUSHROOM_FEES}
+    available = [item for item, fee in MUSHROOM_FEES.items() if mushrooms[item] >= fee]
+    if payment is None and len(available) == 1:
+        payment = available[0]
+    require(payment in available, "choose an available original mushroom payment")
     host = relearner_wait(g, 9)
     require(host["mon"] == slot and host["moves"][host["selected"]] == move,
             "confirm the actual member and selected move before teaching")
@@ -125,17 +131,15 @@ def finish_relearning(g, species, move, forget):
         state = g.st()
         host = state.get("move_relearner_native")
         if not host:
-            scene(g, [], [])
             break
         require(not host.get("error"), f"Move Reminder error: {host.get('error')}")
         if host.get("scene") == "Summary":
             menu = state.get("menu") or {}
-            if menu.get("entry") or menu.get("locked"):
-                g.step(4)
-            else:
+            if (menu.get("summary_selection_task") or {}).get("input_ready"):
                 require(menu.get("state") == "summary", "the real move Summary must own replacement")
-                g.menu_cursor_to("summary_cursor", forget)
-                g.tap("a", gap=1)
+                cursor = menu["summary_cursor"]
+                g.tap("down" if cursor < forget else "up" if cursor > forget else "a", gap=1)
+            else:
                 g.step(4)
         elif host.get("ready") and host.get("yes_no") is not None:
             require(host["stage"] in (9, 18), "do not accept an unexpected cancellation question")
@@ -151,8 +155,50 @@ def finish_relearning(g, species, move, forget):
     before[slot][forget] = move
     require([mon["moves"] for mon in g.st()["party"]] == before,
             "relearning must replace only the chosen member's move slot")
-    require(g.bag_count("BIG_MUSHROOM") == mushrooms - 1,
-            "only the completed original lesson may consume one BIG MUSHROOM")
+    texts = []
+    if len(available) == 2:
+        scene(g, texts, [], stop_when=lambda state: bool(state.get("mchoice")))
+        state = g.st()
+        menu = state.get("mchoice")
+        require(menu and tuple(menu["items"]) == MUSHROOM_CHOICES and state.get("locked"),
+                "the completed lesson must hand off to the original material chooser")
+        require({item: g.bag_count(item) for item in mushrooms} == mushrooms,
+                "no material may be charged before its selection")
+        g.tap("b", gap=1)
+        state = g.st()
+        require(state.get("mchoice") == menu and state.get("locked"),
+                "B cannot cancel payment after the move was learned")
+        require({item: g.bag_count(item) for item in mushrooms} == mushrooms,
+                "ignored B must not charge either material")
+        target = tuple(MUSHROOM_FEES).index(payment)
+        for _ in range(4):
+            menu = g.st().get("mchoice")
+            require(menu and tuple(menu["items"]) == MUSHROOM_CHOICES,
+                    "the material chooser must keep owning selection")
+            cursor = menu["cursor"]
+            g.tap("down" if cursor < target else "up" if cursor > target else "a", gap=1)
+            if cursor == target:
+                break
+        else:
+            raise AssertionError("the original material chooser did not select the payment")
+    scene(g, texts, [])
+    final = g.st()
+    require(final["mode"] == "overworld" and not final.get("locked") and not final.get("script"),
+            "the original payment script must return control")
+    require([mon["moves"] for mon in final["party"]] == before,
+            "the payment dialogue must preserve the completed lesson")
+    expected = dict(mushrooms)
+    expected[payment] -= MUSHROOM_FEES[payment]
+    require({item: g.bag_count(item) for item in mushrooms} == expected,
+            "only the chosen original mushroom fee may be charged, exactly once")
+    other_items = lambda state: sorted(row for row in state["bag"]
+                                      if row.rpartition("x")[0] not in MUSHROOM_FEES)
+    require(other_items(final) == other_items(initial), "relearning must preserve other bag items")
+    receipt = ("handed over two TINYMUSHROOMS" if payment == "TINY_MUSHROOM"
+               else "handed over one BIG MUSHROOM")
+    require(any(receipt in " ".join(text.split()) for text in texts),
+            "the original script must print the chosen payment receipt")
+    return texts
 
 
 def teach(g, species, move, forget, flag):
