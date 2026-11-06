@@ -318,5 +318,13 @@
   {
     "from": "m43_selphy_requests",
     "until": "m44_togepi_hatch"
+  },
+  {
+    "from": "m44_togepi_hatch",
+    "until": "m45_tanoby_key"
+  },
+  {
+    "from": "m45_tanoby_key",
+    "until": "m46_tanoby_chambers"
   }
 ]
