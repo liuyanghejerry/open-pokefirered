@@ -1,5 +1,6 @@
 """Native Move Reminder inputs must respect ownership and the selected lesson."""
 
+from copy import deepcopy
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
@@ -8,6 +9,98 @@ import tutor_playthrough as tutor
 
 
 class RelearnerInputs(unittest.TestCase):
+    def lesson(self, counts, remaining, *, cancel_b=False, early_charge=False,
+               wrong_receipt=False, other_item_change=False):
+        def bag(values):
+            return ['HYPER_POTIONx7'] + [f'{name}x{count}' for name, count in
+                zip(('TINY_MUSHROOM', 'BIG_MUSHROOM'), values) if count]
+        initial = {'party': [{'sp': 'CHARIZARD', 'moves': ['SCRATCH', 'CUT', 'STRENGTH', 'METAL_CLAW']}],
+                   'bag': bag(counts)}
+        waiting = dict(initial, move_relearner_native={'scene': 'Summary'},
+                       menu={'state': 'summary', 'locked': False, 'summary_cursor': 0,
+                             'summary_selection_task': {'input_ready': False}})
+        ready = deepcopy(waiting)
+        ready['menu']['summary_selection_task']['input_ready'] = True
+        learned = {'party': [{'sp': 'CHARIZARD', 'moves': ['DRAGON_RAGE', 'CUT', 'STRENGTH', 'METAL_CLAW']}],
+                   'bag': bag(counts), 'mode': 'overworld', 'locked': True}
+        final = dict(learned, bag=bag(remaining), locked=False)
+        if other_item_change:
+            final['bag'][0] = 'HYPER_POTIONx6'
+        states = [initial, waiting, ready, learned, learned]
+        observed_counts = list(counts)
+        mixed = counts[0] >= 2 and counts[1] >= 1
+        if mixed:
+            menu = dict(learned, mchoice={'rows': 2, 'cursor': 0,
+                         'items': ['2 TINYMUSHROOMS', '1 BIG MUSHROOM']})
+            states.extend([menu, dict(menu, mchoice=None) if cancel_b else menu, menu])
+            if remaining[1] < counts[1]:
+                moved = deepcopy(menu)
+                moved['mchoice']['cursor'] = 1
+                states.append(moved)
+            observed_counts.extend([counts[0] - 2, counts[1]] if early_charge else counts)
+            observed_counts.extend(counts)
+        states.append(final)
+        observed_counts.extend(remaining)
+        game = SimpleNamespace(st=Mock(side_effect=states), step=Mock(), tap=Mock(),
+                               bag_count=Mock(side_effect=observed_counts))
+        def scene(g, texts, braille, **kwargs):
+            if kwargs.get('stop_when'):
+                self.assertTrue(kwargs['stop_when'](menu))
+            else:
+                texts.append('Wrong receipt' if wrong_receipt else
+                    'RED handed over two\nTINYMUSHROOMS in exchange.'
+                    if remaining[0] < counts[0] else
+                    'RED handed over one\nBIG MUSHROOM in exchange.')
+        return game, scene
+
+    def run_lesson(self, game, scene, payment):
+        with patch.object(tutor, 'scene', side_effect=scene), patch.object(
+                tutor, 'relearner_wait', return_value={
+                    'mon': 0, 'moves': ['DRAGON_RAGE'], 'selected': 0}):
+            return tutor.finish_relearning(game, 'CHARIZARD', 'DRAGON_RAGE', 0, payment=payment)
+
+    def test_summary_native_gate_and_all_original_payment_branches(self):
+        for counts, remaining, payment, buttons in [
+            ((0, 1), (0, 0), None, ['a']),
+            ((4, 0), (2, 0), None, ['a']),
+            ((4, 1), (2, 1), 'TINY_MUSHROOM', ['a', 'b', 'a']),
+            ((4, 1), (4, 0), 'BIG_MUSHROOM', ['a', 'b', 'down', 'a']),
+        ]:
+            with self.subTest(counts=counts, payment=payment):
+                game, scene = self.lesson(counts, remaining)
+                self.assertTrue(self.run_lesson(game, scene, payment))
+                game.step.assert_called_once_with(4)
+                self.assertEqual(game.tap.call_args_list, [call(key, gap=1) for key in buttons])
+
+    def test_learned_move_cannot_escape_payment_with_b(self):
+        game, scene = self.lesson((4, 1), (2, 1), cancel_b=True)
+        with self.assertRaisesRegex(AssertionError, 'B cannot cancel payment'):
+            self.run_lesson(game, scene, 'TINY_MUSHROOM')
+
+    def test_early_or_duplicate_charge_cannot_count_as_success(self):
+        for counts, remaining, payment, options, message in [
+            ((4, 1), (2, 1), 'TINY_MUSHROOM', {'early_charge': True}, 'before its selection'),
+            ((4, 0), (0, 0), None, {}, 'exactly once'),
+        ]:
+            with self.subTest(options=options):
+                game, scene = self.lesson(counts, remaining, **options)
+                with self.assertRaisesRegex(AssertionError, message):
+                    self.run_lesson(game, scene, payment)
+
+    def test_two_materials_require_an_explicit_choice_before_teaching(self):
+        game, scene = self.lesson((4, 1), (2, 1))
+        with self.assertRaisesRegex(AssertionError, 'choose an available'):
+            self.run_lesson(game, scene, None)
+        game.tap.assert_not_called()
+
+    def test_receipt_and_other_bag_items_are_checked(self):
+        for options, message in [({'wrong_receipt': True}, 'payment receipt'),
+                                  ({'other_item_change': True}, 'other bag items')]:
+            with self.subTest(options=options):
+                game, scene = self.lesson((4, 0), (2, 0), **options)
+                with self.assertRaisesRegex(AssertionError, message):
+                    self.run_lesson(game, scene, None)
+
     def test_deleter_waits_for_native_summary_and_returns_to_final_confirmation(self):
         party = [{'sp': 'MEWTWO', 'moves': ['PSYCHIC', 'STRENGTH']}]
         def summary(ready):
