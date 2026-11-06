@@ -2039,59 +2039,47 @@
     /// row's "Not thirsty!" — and each buy returns to the list.
     #[test]
     fn rooftop_vending_machine_sells_the_three_cans() {
-        // The machine at (10,3): stand below it and press A.
         let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
-        let money0 = g.money;
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.dialogue.as_ref().unwrap().text(),
-            "A vending machine! What does it have?"
-        );
-        assert!(
-            g.vending.as_ref().is_some_and(|v| v.debug_stage() == "greeting"),
-            "the machine opens on its own line"
-        );
-        // The line is dismissed: the list comes up with the money box.
+        g.text_speed = 2;
+        g.actor.set_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
         page_vending(&mut g);
-        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 0, "FRESH WATER first");
-
-        // Row 0: FRESH WATER, ¥200, with SE_VEND and the can line.
-        let f = tap_frame(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("FRESH_WATER"), 1);
-        assert_eq!(g.money, money0 - 200);
-        assert!(g.sfx.names_on(f).contains(&"SE_VEND"), "{:?}", g.sfx.names_on(f));
-        assert_eq!(
-            g.dialogue.as_ref().unwrap().text(),
-            "A can of FRESH WATER popped out!"
-        );
-        assert_eq!(g.vars.get("VAR_TEMP_1"), 0, "the pick lands in VAR_TEMP_1");
-        // The can line closes back onto the list (`…_ChooseNewDrink`).
-        page_vending(&mut g);
-
-        // Row 2: LEMONADE, ¥350.
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 2);
-        press(&mut g, GbButton::A);
-        assert_eq!(g.bag.count("LEMONADE"), 1);
-        assert_eq!(g.money, money0 - 550);
-        assert_eq!(
-            g.dialogue.as_ref().unwrap().text(),
-            "A can of LEMONADE popped out!"
-        );
-        page_vending(&mut g);
-
-        // EXIT (the built-in cancel too) prints `…_Text_NotThirsty`.
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.vending.as_ref().unwrap().debug_cursor(), 3, "the EXIT row");
-        press(&mut g, GbButton::A);
-        assert_eq!(g.dialogue.as_ref().unwrap().text(), "Not thirsty!");
-        assert_eq!(g.vars.get("VAR_TEMP_1"), 127, "VAR_RESULT 127 reaches the row");
-        close_box(&mut g);
-        press(&mut g, GbButton::Up);
-        assert!(g.vending.is_none(), "hidemoneybox: the machine is done");
-        assert_eq!(g.money, money0 - 550, "nothing came out of EXIT");
+        for (row, item, label, price) in [
+            (0, "FRESH_WATER", "FRESH WATER", 200),
+            (1, "SODA_POP", "SODA POP", 300),
+            (2, "LEMONADE", "LEMONADE", 350),
+        ] {
+            let money = g.money;
+            let frame = g.sfx.frame();
+            for _ in 0..row { field082_tap(&mut g, GbButton::Down); }
+            field082_tap(&mut g, GbButton::A);
+            field029_text(&mut g, "original vending receipt", &format!("A can of {label} popped out!"));
+            assert_eq!(g.money, money - price, "removemoney precedes the receipt");
+            assert_eq!(g.vars.get("VAR_TEMP_1"), row);
+            assert!((frame..=g.sfx.frame()).any(|f|g.sfx.names_on(f).contains(&"SE_VEND")));
+            idle_frames(&mut g, 600);
+            assert_eq!(g.bag.count(item), 0, "additem waits for the receipt acknowledgement");
+            page_vending(&mut g);
+            assert_eq!(g.bag.count(item), 1);
+            assert_eq!(g.money, money - price, "the next list must not charge again");
+        }
+        let money = g.money;
+        for cancel in [false, true] {
+            if cancel {
+                field082_tap(&mut g, GbButton::A);
+                page_vending(&mut g);
+                field082_tap(&mut g, GbButton::B);
+            } else {
+                for _ in 0..3 { field082_tap(&mut g, GbButton::Down); }
+                field082_tap(&mut g, GbButton::A);
+            }
+            let text = field082_finish(&mut g, "original vending exit").join(" ");
+            assert!(text.contains("Not thirsty!"), "{text}");
+            assert_eq!(g.vars.get("VAR_TEMP_1"), if cancel {127} else {3});
+            assert_eq!(g.money_box, None);
+            assert_eq!(g.money, money);
+            assert!(!g.script_lock && g.script_run.is_none());
+        }
     }
 
     /// The rooftop's thirsty girl (`CeladonCity_DepartmentStore_Roof/
@@ -2714,16 +2702,18 @@
     #[test]
     fn the_vending_machine_needs_room_for_the_can() {
         let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
-        g.bag.add("FRESH_WATER", 999);
+        g.text_speed = 2;
+        assert!(g.bag.add("FRESH_WATER", 999));
         let money0 = g.money;
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        g.actor.set_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
         page_vending(&mut g);
-        press(&mut g, GbButton::A); // FRESH WATER, ¥200
+        field082_tap(&mut g, GbButton::A);
+        let text = field082_finish(&mut g, "original vending capacity refusal").join(" ");
         assert_eq!(g.bag.count("FRESH_WATER"), 999, "the can stayed inside");
         assert_eq!(g.money, money0, "and the money stayed in the wallet");
-        let line = g.dialogue.as_ref().unwrap().text();
-        assert!(line.contains("There's no more room for stuff!"), "{line}");
+        assert!(text.contains("There's no more room for stuff!"), "{text}");
+        assert_eq!(g.money_box, None);
     }
 
     /// M559 长尾：博物馆讲解员的自问自答 + 琥珀研究员的一次性馈赠

@@ -622,18 +622,21 @@
     /// stays in the machine.
     #[test]
     fn rooftop_vending_machine_refuses_a_short_wallet() {
-        let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
-        g.money = 150;
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A); // the machine's line
-        page_vending(&mut g);
-        press(&mut g, GbButton::A); // FRESH WATER, ¥200
-        assert_eq!(g.bag.count("FRESH_WATER"), 0, "no can without the money");
-        assert_eq!(g.money, 150);
-        assert_eq!(
-            g.dialogue.as_ref().unwrap().text(),
-            "Oops, not enough money!"
-        );
+        for (row, item, money) in [(0, "FRESH_WATER", 199), (1, "SODA_POP", 299), (2, "LEMONADE", 349)] {
+            let mut g = game_on("CeladonCity_DepartmentStore_Roof", 10, 4);
+            g.text_speed = 2;
+            g.money = money;
+            g.actor.set_facing(Direction::Up);
+            field082_tap(&mut g, GbButton::A);
+            page_vending(&mut g);
+            for _ in 0..row { field082_tap(&mut g, GbButton::Down); }
+            field082_tap(&mut g, GbButton::A);
+            let text = field082_finish(&mut g, "original vending insufficient funds").join(" ");
+            assert!(text.contains("Oops, not enough money!"), "{text}");
+            assert_eq!(g.bag.count(item), 0);
+            assert_eq!(g.money, money);
+            assert_eq!(g.money_box, None);
+        }
     }
 
     /// The Game Corner's gamblers (`CeladonCity_GameCorner/scripts.inc`: the

@@ -241,13 +241,14 @@
     /// Page the vending machine's own line through to its list (the message
     /// window stays up while the multichoice is drawn).
     fn page_vending(g: &mut FireRedGame) {
-        for _ in 0..8 {
-            if g.vending.as_ref().is_some_and(|v| v.debug_stage() == "choose") {
-                return;
-            }
-            press(g, GbButton::A);
-        }
-        panic!("the machine's line never handed over to the list");
+        assert!(g.vending.is_none(), "the original script must own the machine");
+        field029_multichoice(g, "vending message -> original drink list");
+        assert_eq!(g.money_box, Some((0, 0)));
+        assert_eq!(g.multichoice.as_ref().unwrap().row_cursor(), 0);
+        assert_eq!(g.multichoice.as_ref().unwrap().rows(),
+            ["FRESH WATER", "SODA POP", "LEMONADE", "EXIT"]);
+        assert_eq!(g.multichoice.as_ref().unwrap().row_tails(),
+            ["¥200", "¥300", "¥350", ""]);
     }
 
     /// Page a counter's greeting through to its list: the clerk's own line
