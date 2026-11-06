@@ -42,6 +42,21 @@ def row(*, raw=None, button=False, braille=None, choice=None, done=False):
 
 
 class SapphireScene(unittest.TestCase):
+    def test_completed_printer_hands_input_to_multichoice(self):
+        # CoinsClerk's waitmessage has finished: no dialogue/YESNO/terminal
+        # button remains, but the 50/500 COINS list still owns the scene.
+        printing = row(raw=[187, 255])
+        waiting = row(raw=[187, 255])
+        waiting['native_field_message']['printer']['active'] = False
+        waiting['field_interaction']['wait'] = 'Multichoice'
+        waiting['mchoice'] = {'items': ['50 COINS', '500 COINS', 'EXIT'],
+                              'cursor': 1, 'rows': 3}
+        g = Timeline([printing] * 5 + [waiting, row(), row(done=True)])
+        texts = []
+        scene(g, texts, [], budget=3)
+        self.assertEqual(g.presses, [(5, 'a')])
+        self.assertEqual(texts, ['A'])
+
     def test_scene_can_yield_to_a_choice_owner_without_answering_it(self):
         waiting = dict(row(raw=[187, 255], button=True),
                        mchoice={'items': ['YES', 'NO', 'INFO'], 'cursor': 0})
