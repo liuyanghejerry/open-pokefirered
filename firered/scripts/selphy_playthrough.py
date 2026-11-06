@@ -98,17 +98,37 @@ def storage_label(mon):
                                "HO_OH": "HO-OH"}.get(mon["species"], mon["species"])
 
 
-def show_requested(g, checkpoint):
+def show_requested(g, checkpoint, *, expect_full=False):
+    """Show the requested individual and check the original reward outcome.
+
+    A full ITEMS pocket still ends this visit's request in the original script.
+    It does not leave the failed reward pending for another conversation.
+    """
     before = island.saved(g)
     species, reward, steps = request(before)
     require(any(mon["species"] == species and not mon["is_egg"] for mon in before["party"]),
             "the actual party must contain the requested non-egg species")
     count = g.bag_count(reward)
+    if expect_full:
+        catalog = {item['name']: item for item in
+                   json.loads((p.ROOT / 'assets/items.json').read_text())}
+        require(catalog[reward]['pocket'] == 'ITEMS' and count == 0,
+                'the requested reward must need a new ITEMS slot')
+        occupied = sum(quantity > 0 and catalog[name]['pocket'] == 'ITEMS'
+                       for name, quantity in before['bag']['slots'])
+        require(occupied == 42, 'the original ITEMS pocket must actually be full')
     text = island.talk(g)
     after = island.saved(g)
     require(dict(after["vars"])[REQUEST] == 0 and "FLAG_TEMP_2" in after["flags"],
             "the original script must finish this visit's request")
-    require(g.bag_count(reward) == count + 1, "the preselected original reward must arrive exactly once")
+    if expect_full:
+        require(g.bag_count(reward) == count and after['bag'] == before['bag'],
+                'a full pocket must not receive the failed reward or replace another item')
+        words = ' '.join(text.lower().split())
+        require('bag appears to be unfortunately full' in words and 'how disappointing' in words,
+                'the original butler and Selphy refusal messages must print')
+    else:
+        require(g.bag_count(reward) == count + 1, "the preselected original reward must arrive exactly once")
     require(after["money"] == before["money"] and after["party"] == before["party"],
             "showing a requested species must not sell it or alter the party")
     require("thank" in text.lower(), "Selphy and the butler's reward scene must print")
@@ -117,8 +137,10 @@ def show_requested(g, checkpoint):
     require(repeated["bag"] == after["bag"] and repeated["party"] == after["party"]
             and repeated["money"] == after["money"] and dict(repeated["vars"])[REQUEST] == 0,
             "repeated conversation in the same visit must not give another reward or request")
-    print(f"  [Selphy] showed {species} at {steps} steps; original reward {reward}", flush=True)
-    checkpoint("selphy_reward")
+    print(f"  [Selphy] showed {species} at {steps} steps; {reward} "
+          f"{'refused because the pocket is full' if expect_full else 'received'}", flush=True)
+    checkpoint("selphy_full_bag" if expect_full else "selphy_reward")
+    return reward
 
 
 def new_visit(g):
