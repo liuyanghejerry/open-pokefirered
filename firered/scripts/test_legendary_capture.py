@@ -19,6 +19,59 @@ def magneton(hp, pp=(20, 20)):
 
 
 class CaptureSafety(unittest.TestCase):
+    def test_dragon_rage_never_spends_the_targets_last_forty_hp(self):
+        for hp in (1, 39, 40, 41, 75):
+            battle = {'player_species': 'CHARIZARD', 'foe_hp': hp,
+                      'moves': ['DRAGON_RAGE'], 'pp': [10], 'usable_moves': [0]}
+            self.assertEqual(capture_move(battle, True), 'DRAGON_RAGE' if hp > 40 else None)
+            if hp <= 40:
+                game = SimpleNamespace(battle_state=lambda: battle, battle_menu_to=Mock(),
+                                       battle_action=Mock())
+                with self.assertRaisesRegex(AssertionError, 'would knock out'):
+                    play_capture_move(game, 'DRAGON_RAGE')
+                game.battle_action.assert_not_called()
+        for pp, usable in [(0, [0]), (10, [])]:
+            battle.update(foe_hp=75, pp=[pp], usable_moves=usable)
+            self.assertIsNone(capture_move(battle, True))
+
+    def test_switch_to_prepared_weakener_spends_a_turn_before_throwing(self):
+        party = [{'sp': 'ZAPDOS', 'lv': 50, 'hp': 158},
+                 {'sp': 'CHARIZARD', 'lv': 97, 'hp': 266},
+                 {'sp': 'MEWTWO', 'lv': 70, 'hp': 243}]
+        state = {'party': party, 'flags': [], 'dex': [67, 67]}
+        battle = {'player_species': 'ZAPDOS', 'foe': 'DEOXYS', 'foe_lv': 30,
+                  'foe_hp': 75, 'hp': 158, 'max': 158, 'party': party,
+                  'moves': ['THUNDER_WAVE'], 'pp': [20]}
+        actions = []
+
+        def move(g, name):
+            actions.append(name)
+            if name == 'DRAGON_RAGE':
+                battle['foe_hp'] -= 40
+            return ['DEOXYS is paralyzed!']
+
+        def switch(slot):
+            self.assertEqual(slot, 1)
+            actions.append('switch CHARIZARD')
+            battle.update(player_species='CHARIZARD', moves=['DRAGON_RAGE'], pp=[10])
+
+        game = SimpleNamespace(pos=lambda: ('BirthIsland_Exterior', 15, 14), st=lambda: state,
+                               battle_state=lambda: battle, battle_menu_to=Mock(),
+                               switch_in=Mock(side_effect=switch), save=Mock(), catch_mon=Mock())
+        with patch.object(legendary, 'play_capture_move', side_effect=move), \
+                patch.object(legendary, 'capture_heal', return_value=False), \
+                patch.object(legendary, 'escape_capture') as escape, \
+                patch.object(playthrough, 'settle_field'), patch('builtins.print'):
+            with self.assertRaises(legendary.CaptureTurnLimit):
+                legendary.catch_static_legendary(game, Mock(), species='DEOXYS', level=30,
+                                                map_name='BirthIsland_Exterior', stand=(15, 14),
+                                                lead_species='ZAPDOS', weakener_species='CHARIZARD',
+                                                max_turns=3, start=Mock())
+        self.assertEqual(actions, ['THUNDER_WAVE', 'switch CHARIZARD', 'DRAGON_RAGE'])
+        self.assertEqual(battle['foe_hp'], 35)
+        escape.assert_called_once_with(game)
+        game.catch_mon.assert_not_called()
+
     def test_owned_zapdos_can_paralyze_without_a_species_specific_capture_rule(self):
         battle = {'player_species': 'ZAPDOS', 'foe_hp': 230,
                   'moves': ['THUNDER_WAVE', 'DRILL_PECK'], 'pp': [20, 20], 'usable_moves': [0, 1]}

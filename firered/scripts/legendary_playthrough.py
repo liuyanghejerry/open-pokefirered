@@ -191,6 +191,8 @@ def capture_move(battle, paralyzed, level=None):
         return "THUNDER_WAVE"
     if battle["foe_hp"] > 20 and available.get("SONIC_BOOM", 0):
         return "SONIC_BOOM"
+    if battle["foe_hp"] > 40 and available.get("DRAGON_RAGE", 0):
+        return "DRAGON_RAGE"
     if level and battle["foe_hp"] > level and available.get("SEISMIC_TOSS", 0):
         return "SEISMIC_TOSS"
     return None
@@ -205,6 +207,8 @@ def play_capture_move(g, move):
     require(move in capture_available(battle), f"{move} is blocked by the current battle rules")
     if move == "SONIC_BOOM":
         require(battle["foe_hp"] > 20, "Sonic Boom would knock out the capture target")
+    if move == "DRAGON_RAGE":
+        require(battle["foe_hp"] > 40, "Dragon Rage would knock out the capture target")
     if move == "SEISMIC_TOSS":
         level = next(mon["lv"] for mon in g.st()["party"] if mon["sp"] == battle["player_species"])
         require(battle["foe_hp"] > level, "Seismic Toss would knock out the capture target")
@@ -323,7 +327,8 @@ def catch_static_bird(g, checkpoint, *, species, map_name, stand, lead_species="
 
 
 def catch_static_legendary(g, checkpoint, *, species, level, map_name, stand,
-                          lead_species="MAGNETON", max_turns=None, start=None):
+                          lead_species="MAGNETON", max_turns=None, start=None,
+                          weakener_species=None):
     """Share capture inputs while each original event owns its battle entry."""
     key = species.lower()
     require(g.pos() == (map_name, *stand), f"start at the original {species} approach")
@@ -351,6 +356,7 @@ def catch_static_legendary(g, checkpoint, *, species, level, map_name, stand,
     g.battle_menu_to(0)
     paralyzed = False
     turns = 0
+    weakener_tried = False
 
     def check_turn_budget():
         # The caller chooses a budget below the original encounter's PP,
@@ -368,6 +374,16 @@ def catch_static_legendary(g, checkpoint, *, species, level, map_name, stand,
         battle = g.battle_state()
         move = capture_move(battle, paralyzed, levels.get(battle["player_species"]))
         if move is None:
+            if (weakener_species is not None and not weakener_tried
+                    and battle["player_species"] != weakener_species):
+                slot = next((i for i, mon in enumerate(battle.get("party") or [])
+                             if mon["sp"] == weakener_species and mon["hp"] > 0), None)
+                require(slot is not None, "the prepared capture weakener must be alive in the party")
+                check_turn_budget()
+                g.switch_in(slot)
+                turns += 1
+                weakener_tried = True
+                continue
             break
         check_turn_budget()
         if capture_heal(g):
@@ -386,6 +402,7 @@ def catch_static_legendary(g, checkpoint, *, species, level, map_name, stand,
         slot = next((i for i, mon in enumerate(battle["party"])
                      if mon["sp"] == "MEWTWO" and mon["hp"] > 0), None)
         if slot is not None:
+            check_turn_budget()
             g.switch_in(slot)
             turns += 1
     throws = 0
