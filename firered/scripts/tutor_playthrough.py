@@ -201,8 +201,12 @@ def finish_relearning(g, species, move, forget, *, payment=None):
     return texts
 
 
-def teach(g, species, move, forget, flag):
-    """Talk from the tutor's south tile; fill a free slot or replace `forget`."""
+def teach(g, species, move, forget, flag, *, direction="up"):
+    """Face the tutor from the actual stand; fill a slot or replace `forget`.
+
+    Celadon's Counter clerk is reached facing down across the north counter.
+    The existing outdoor tutor routes approach from the south.
+    """
     slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == species)
     before = g.st()["party"][slot]["moves"][:]
     if move in before:
@@ -210,7 +214,7 @@ def teach(g, species, move, forget, flag):
     require(flag not in g.st()["flags"], f"the one-use {move} tutor was already spent")
     if len(before) == 4:
         require(0 <= forget < len(before), "the lesson needs an existing move slot")
-    g.face("up")
+    g.face(direction)
     g.tap("a")
     for _ in range(2400):
         state = g.st()
