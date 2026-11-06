@@ -1,8 +1,109 @@
-"""Regression for switched/changed battle moves versus frozen field data."""
+"""Regressions for live battle moves and story interactions."""
 import unittest
 import frlg
 
 class DriverCalls(unittest.TestCase):
+    def test_item_ball_is_collected_even_when_another_copy_is_in_the_bag(self):
+        from unittest.mock import patch
+        import playthrough_frlg as driver
+
+        class Field:
+            def __init__(self):
+                self.amount = 1
+                self.ball = True
+                self.presses = 0
+                self.d = self
+
+            def st(self):
+                return {"x": 4, "y": 15, "bag": [f"MAX_ETHERx{self.amount}"]}
+
+            def pos(self):
+                return "RocketHideout_B4F", 4, 15
+
+            def npc_at(self, x, y):
+                assert (x, y) == (4, 14)
+                return {"item": "MAX_ETHER"} if self.ball else None
+
+            def bag_count(self, item):
+                assert item == "MAX_ETHER"
+                return self.amount
+
+            def face(self, direction):
+                assert direction == "up"
+
+            def press(self, button):
+                assert button == "a" and self.ball
+                self.presses += 1
+                self.amount += 1
+                self.ball = False
+
+            def step(self, frames):
+                pass
+
+        game = Field()
+        with patch.object(driver, "hideout_field", side_effect=lambda g, *args: g.st()):
+            driver.take_ball(game, (4, 15), "up", "MAX_ETHER")
+            self.assertEqual(game.amount, 2)
+            self.assertEqual(game.presses, 1)
+            driver.take_ball(game, (4, 15), "up", "MAX_ETHER")
+        self.assertEqual(game.amount, 2)
+        self.assertEqual(game.presses, 1)
+
+    def test_gamecorner_approaches_unloaded_guard_before_walking_to_the_poster(self):
+        from unittest.mock import patch
+        import playthrough_frlg as driver
+
+        class Field:
+            def __init__(self):
+                self.x, self.y = 9, 12
+                self.guard = True
+                self.flags = []
+                self.walks = []
+                self.d = self
+
+            def st(self):
+                return {"x": self.x, "y": self.y, "flags": self.flags, "money": 0}
+
+            def pos(self):
+                return "CeladonCity_GameCorner", self.x, self.y
+
+            def npc_at(self, x, y):
+                return {} if self.guard and abs(self.x - x) + abs(self.y - y) <= 3 else None
+
+            def grid(self):
+                return {"behaviors": [[0x6E] * 16 for _ in range(3)]}
+
+            def approach(self, x, y):
+                assert not (self.guard and (x, y) == driver.GAMECORNER_GRUNT)
+                self.walks.append((x, y))
+                self.x, self.y = x, y
+
+            def face(self, direction):
+                assert direction == "up"
+
+            def press(self, button):
+                assert button == "a"
+                if (self.x, self.y) == (11, 3):
+                    self.guard = False
+                else:
+                    assert not self.guard and (self.x, self.y) == (11, 2)
+                    self.flags.append("FLAG_OPENED_ROCKET_HIDEOUT")
+
+            def step(self, frames):
+                pass
+
+            def wait(self, *args, **kwargs):
+                pass
+
+        game = Field()
+        self.assertIsNone(game.npc_at(*driver.GAMECORNER_GRUNT))
+        with patch.object(driver, "hideout_field", side_effect=lambda g, *args: g.st()), \
+             patch.object(driver, "walk", side_effect=lambda g, x, y, **kw: g.approach(x, y)):
+            driver.gamecorner_poster(game)
+        self.assertEqual(game.walks, [(11, 3), (11, 2)])
+        self.assertFalse(game.guard)
+        self.assertIn("FLAG_OPENED_ROCKET_HIDEOUT", game.flags)
+
     def test_silph_heal_approaches_unloaded_healer_and_treats_full_hp_status(self):
         from unittest.mock import patch
         import playthrough_frlg as driver
@@ -132,6 +233,116 @@ class DriverCalls(unittest.TestCase):
                                **{k.arg:None for k in call.keywords})
             checked+=1
         self.assertGreater(checked,0)
+
+class TowerGhostScene(unittest.TestCase):
+    def game(self, scene=0, scope=1, flags=(), complete=True):
+        import playthrough_frlg as driver
+
+        class Field:
+            whiteouts = 0
+
+            def __init__(self):
+                self.scene = scene
+                self.flags = list(flags)
+                self.mode = "overworld"
+                self.watch = {"FLAG_RESCUED_MR_FUJI": False}
+                self.commands = []
+                self.battles = 0
+                self.acknowledgements = 0
+                self.started = False
+                self.d = self
+
+            def cmd(self, **command):
+                self.commands.append(command)
+                if command["cmd"] == "script_trace":
+                    self.watch = {key: False for key in command["watch"]}
+                else:
+                    assert command["cmd"] == "get_script_trace", command
+                values = dict(self.watch)
+                if "VAR_MAP_SCENE_POKEMON_TOWER_6F" in values:
+                    values["VAR_MAP_SCENE_POKEMON_TOWER_6F"] = self.scene
+                return {"enabled": False, "watch": values}
+
+            def st(self):
+                x, y = driver.TOWER_GHOST_STAND
+                return {"map": "PokemonTower_6F", "x": x, "y": y,
+                        "mode": self.mode, "flags": self.flags,
+                        "bag": [], "dex": [0, 0]}
+
+            def pos(self):
+                return "PokemonTower_6F", *driver.TOWER_GHOST_STAND
+
+            def bag_count(self, item):
+                assert item == "SILPH_SCOPE"
+                return scope
+
+            def in_battle_chain(self, state=None):
+                return self.mode == "battle"
+
+            def battle_state(self):
+                return {"foe": "MAROWAK", "foe_lv": 30}
+
+            def face(self, direction):
+                assert direction == "down"
+
+            def press(self, button):
+                assert button == "down"
+                if not self.started:
+                    self.started = True
+                    self.mode = "battle"
+
+            def step(self, frames):
+                pass
+
+            def win(self, **kwargs):
+                self.battles += 1
+                self.mode = "dialog"
+
+            def interact(self):
+                self.acknowledgements += 1
+                self.mode = "overworld"
+                if complete:
+                    self.scene = 1
+
+        return Field()
+
+    def test_cleared_native_scene_returns_without_legacy_flag_or_another_fight(self):
+        import playthrough_frlg as driver
+        game = self.game(scene=1, scope=0)
+        driver.tower_ghost(game)
+        self.assertFalse(game.started)
+        self.assertIn("FLAG_RESCUED_MR_FUJI", game.watch)
+        self.assertIn("VAR_MAP_SCENE_POKEMON_TOWER_6F", game.watch)
+
+    def test_legacy_flag_does_not_bypass_the_scope_requirement(self):
+        import playthrough_frlg as driver
+        game = self.game(scope=0, flags=["marowak_calmed"])
+        with self.assertRaisesRegex(AssertionError, "key is not in the bag"):
+            driver.tower_ghost(game)
+
+    def test_victory_waits_for_the_original_postbattle_scene(self):
+        from unittest.mock import patch
+        import playthrough_frlg as driver
+        game = self.game()
+        with patch.object(driver, "road_battle", side_effect=lambda g, **kw: g.win(**kw)), \
+             patch.object(driver, "tower_kit", return_value="SUPER_POTION"):
+            driver.tower_ghost(game)
+        self.assertEqual(game.battles, 1)
+        self.assertEqual(game.acknowledgements, 1)
+        self.assertEqual(game.scene, 1)
+        self.assertNotIn("marowak_calmed", game.flags)
+
+    def test_winning_alone_does_not_claim_the_scene_finished(self):
+        from unittest.mock import patch
+        import playthrough_frlg as driver
+        game = self.game(complete=False)
+        with patch.object(driver, "road_battle", side_effect=lambda g, **kw: g.win(**kw)), \
+             patch.object(driver, "tower_kit", return_value="SUPER_POTION"), \
+             self.assertRaisesRegex(AssertionError, "ghost was never calmed"):
+            driver.tower_ghost(game)
+        self.assertEqual(game.battles, 1)
+        self.assertEqual(game.scene, 0)
+
 
 class BlaineApproach(unittest.TestCase):
     def room(self, available):

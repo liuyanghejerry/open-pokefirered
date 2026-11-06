@@ -820,6 +820,15 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
             occupied = {(npc["x"], npc["y"]) for npc in g.d.npcs()}
             direction = min(approaches, key=lambda a: a[1] in occupied)[0]
     source_map = g.st()["map"]
+
+    def wait_for_warp():
+        g.wait("control_ready", 600, must=False)
+        # Tower stairs can start a wild encounter on the physical landing
+        # before their LEFT/RIGHT pad is accepted. Finish that battle before
+        # sending another field direction. Arrival scenes belong to callers.
+        if g.pos() == (source_map, x, y) and g.in_battle_chain(g.st()):
+            road_battle(g, item=item or road_item(g))
+
     dx, dy = delta[direction]
     g.nav_to(x - dx, y - dy, item=item)
     g.face(direction)
@@ -827,14 +836,14 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     g.step(steps)
     # the arrival may immediately open a scene dialogue (parcel scene):
     # reaching the map is enough, dialogue handling is the caller's job
-    g.wait("control_ready", 600, must=False)
+    wait_for_warp()
     if pad_direction:
         for _ in range(2):
             if g.pos() != (source_map, x, y):
                 break
             g.d.press(pad_direction)
             g.step(steps)
-            g.wait("control_ready", 600, must=False)
+            wait_for_warp()
     if expect_map is not None and g.st()["map"] != expect_map:
         # An arrow mat answers only the pad held its own way (`TryArrowWarp`,
         # src/field_control_avatar.c:826-853) while the step onto it is
@@ -848,7 +857,7 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
             g.face(d)
             g.d.press(d)
             g.step(steps)
-            g.wait("control_ready", 600, must=False)
+            wait_for_warp()
     if expect_map is not None and g.st()["map"] != expect_map:
         # Not `require`: a leg whose plan was written for another map (a heal
         # or a whiteout put the player down elsewhere, or the warp never fired)
@@ -6531,16 +6540,20 @@ def take_ball(g, stand, face, item_name, item=ROAD_POTION, mark=None):
     press A, and wait for its `finditem` script to land the item in the bag
     (the ball's object then leaves the field — the bag is the hard proof; the
     port's objects also keep reporting at their tile for a frame or two)."""
+    dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[face]
+    body = stand[0] + dx, stand[1] + dy
     for attempt in range(4):
         hideout_field(g, item, mark)
         if (g.st()["x"], g.st()["y"]) != stand:
             walk(g, stand[0], stand[1], tries=900, item=item)
             hideout_field(g, item, mark)
-        before = g.bag_count(item_name)
-        if before:
-            return g.st()
         require((g.st()["x"], g.st()["y"]) == stand,
                 f"the ball's own stand {stand} never came: at {g.pos()}")
+        before = g.bag_count(item_name)
+        # Owning another copy does not collect this ball. Only an absent
+        # object, observed from its adjacent stand, permits the resume path.
+        if before and g.npc_at(*body) is None:
+            return g.st()
         g.face(face)
         for _ in range(40):
             g.d.press("a")
@@ -6826,6 +6839,12 @@ def gamecorner_poster(g, item=ROAD_POTION):
     this directional stair."""
     for _ in range(12):
         st = hideout_field(g, item)
+        # Object events outside the camera are not loaded. Approach the
+        # guard before treating an absent snapshot entry as his retreat.
+        approach = (GAMECORNER_GRUNT[0], GAMECORNER_GRUNT[1] + 1)
+        if (st["x"], st["y"]) not in (approach, GAMECORNER_GRUNT):
+            walk(g, *approach, tries=700, item=item)
+            continue
         guard = g.npc_at(*GAMECORNER_GRUNT)
         if (guard is None and "FLAG_OPENED_ROCKET_HIDEOUT" in st["flags"]
                 and g.grid()["behaviors"][GAMECORNER_STAIRS[1]][GAMECORNER_STAIRS[0]] == 0x6E):
@@ -6834,8 +6853,7 @@ def gamecorner_poster(g, item=ROAD_POTION):
             return st
         # the guard is talked to from below him; the poster's own sign is read
         # from the tile he held (his defeat script walks him off the screen)
-        stand = ((GAMECORNER_GRUNT[0], GAMECORNER_GRUNT[1] + 1) if guard is not None
-                 else GAMECORNER_GRUNT)
+        stand = approach if guard is not None else GAMECORNER_GRUNT
         if (st["x"], st["y"]) != stand:
             walk(g, stand[0], stand[1], tries=700, item=item)
             continue
@@ -7660,6 +7678,23 @@ def tower_purify(g, item=None, mark=None):
     return True
 
 
+def tower_ghost_scene(g):
+    """Read the original scene variable without writing a debug SAVE.
+
+    The existing script watch exposes current values even with history off.
+    Add this variable once, retaining the caller's other watched values and
+    history setting; subsequent polls only read the snapshot.
+    """
+    name = "VAR_MAP_SCENE_POKEMON_TOWER_6F"
+    trace = g.cmd(cmd="get_script_trace")
+    if name not in trace["watch"]:
+        trace = g.cmd(cmd="script_trace", enabled=trace["enabled"],
+                      watch=[*trace["watch"], name])
+    value = trace["watch"].get(name)
+    require(type(value) is int, f"the Tower scene variable is not observable: {trace['watch']}")
+    return value
+
+
 def tower_ghost(g, item=ROAD_POTION, mark=None):
     """6F's own gate, and the SILPH SCOPE's proof.
 
@@ -7674,7 +7709,7 @@ def tower_ghost(g, item=ROAD_POTION, mark=None):
     st = g.st()
     require(st["map"] == "PokemonTower_6F",
             f"m19 is not on the tower's 6F: {g.pos()}")
-    if "marowak_calmed" in st["flags"]:
+    if tower_ghost_scene(g) == 1:
         print("  [tower] 6F's ghost is already calmed", flush=True)
         return st
     require(g.bag_count("SILPH_SCOPE") == 1,
@@ -7687,7 +7722,7 @@ def tower_ghost(g, item=ROAD_POTION, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        if "marowak_calmed" in st["flags"]:
+        if tower_ghost_scene(g) == 1:
             break
         if g.in_battle_chain(st):
             road_battle(g, item=tower_kit(g, item), floor=0.6)
@@ -7701,7 +7736,7 @@ def tower_ghost(g, item=ROAD_POTION, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        if "marowak_calmed" in st["flags"]:
+        if tower_ghost_scene(g) == 1:
             break
         if g.in_battle_chain(st):
             # The battle screen is not up yet on the first read (the mode is
@@ -7739,9 +7774,10 @@ def tower_ghost(g, item=ROAD_POTION, mark=None):
         g.d.press("down")
         g.step(16)
     st = g.st()
-    require("marowak_calmed" in st["flags"],
+    ghost_scene = tower_ghost_scene(g)
+    require(ghost_scene == 1,
             f"the 6F ghost was never calmed: {g.pos()} "
-            f"{[f for f in st['flags'] if 'marowak' in f]}")
+            f"scene {ghost_scene}")
     require(foe == ("MAROWAK", 30),
             f"the ghost's own fight was {foe}, not MAROWAK L30")
     print(f"  [tower] 6F's ghost is calmed ({foe[0]} L{foe[1]}, the SILPH "
@@ -8012,17 +8048,11 @@ def m19_poke_flute(g, ev, resume=None):
             f"the town's own map never came back: {g.pos()}")
     require("FLAG_WORLD_MAP_LAVENDER_TOWN" in st["flags"],
             "the town's own world-map flag (its `OnTransition`)")
-    require("marowak_calmed" in st["flags"],
-            "the 6F ghost's own flag (the SILPH SCOPE's branch was taken)")
-    # M1042: the Tower's Fuji runs his own row now (`PokemonTower_7F_EventScript_
-    # MrFuji`, `crates/firered-app/src/game.rs`): the three flags it writes are
-    # the state the whole town reads.  `FLAG_HIDE_TOWER_FUJI` takes him off the
-    # Tower's 7F (the M1041 §5 gap: walking back up found him there again),
-    # `FLAG_HIDE_POKEHOUSE_FUJI` puts him in the house, and
-    # `FLAG_RESCUED_MR_FUJI` is what Saffron's door guard
-    # (`SaffronCity_OnTransition` + `…DoorGuardGrunt`), Lavender's CooltrainerF
-    # and the house's Youngster branch on — the flag the port used to answer
-    # with its own `marowak_calmed` spelling.
+    require(tower_ghost_scene(g) == 1,
+            "the original 6F scene must advance after calming Marowak")
+    # Fuji's original Tower script moves him from 7F to the Volunteer House.
+    # Its rescue flag also changes Saffron's door guard and the house's
+    # Youngster dialogue. The flute is a separate gift after returning home.
     require("FLAG_RESCUED_MR_FUJI" in st["flags"],
             f"Mr. FUJI's rescue flag (the Tower row's own `setflag`): "
             f"{[f for f in st['flags'] if 'FUJI' in f]}")
@@ -8032,9 +8062,8 @@ def m19_poke_flute(g, ev, resume=None):
     require("FLAG_HIDE_POKEHOUSE_FUJI" not in st["flags"],
             f"the house's Fuji is there (the row's `clearflag`): "
             f"{[f for f in st['flags'] if 'FUJI' in f]}")
-    require("FLAG_GOT_POKE_FLUTE" in st["flags"]
-            and "poke_flute" in st["flags"],
-            f"the door guard's own key (Mr. FUJI's rescue): "
+    require("FLAG_GOT_POKE_FLUTE" in st["flags"],
+            f"Mr. FUJI's original flute gift flag: "
             f"{[f for f in st['flags'] if 'FLUTE' in f or 'FUJI' in f]}")
     require(g.bag_count("POKE_FLUTE") == 1, f"the POKé FLUTE: {st['bag']}")
     require(g.bag_count("SILPH_SCOPE") == 1,
