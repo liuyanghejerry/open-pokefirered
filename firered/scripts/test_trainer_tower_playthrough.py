@@ -18,6 +18,79 @@ def saved():
 
 
 class TowerEvidence(unittest.TestCase):
+    def full_roof_saves(self):
+        catalog = json.loads((tower.p.ROOT / 'assets/items.json').read_text())
+        names = [item['name'] for item in catalog if item['pocket'] == 'ITEMS'
+                 and item['name'] not in ('NONE', 'UP_GRADE')
+                 and not item['name'].startswith('ITEM_')]
+        before = saved()
+        before['bag']['slots'] = [[name, 1] for name in names[:42]]
+        before['tower_prize_modes'] = [1]
+        before['tower_records'] = [[1, 120]]
+        before['tower_challenge'] = {'mode': 0, 'floors_cleared': 8, 'clock_frames': 79,
+                                     'spoke_to_owner': False, 'received_prize': False,
+                                     'checked_final_time': False}
+        after = deepcopy(before)
+        after['tower_challenge'].update(clock_frames=80, spoke_to_owner=True, checked_final_time=True)
+        after['tower_records'].append([0, 80])
+        return before, after
+
+    def test_full_pocket_keeps_the_prize_pending_but_records_the_clear_time(self):
+        before, after = self.full_roof_saves()
+        tower.check_roof_prize(before, after, expect_full=True)
+        after['tower_records'] = before['tower_records']
+        with self.assertRaisesRegex(AssertionError, 'actual clear time'):
+            tower.check_roof_prize(before, after, expect_full=True)
+
+    def test_full_pocket_refusal_cannot_set_either_prize_receipt(self):
+        for receipt in ('challenge', 'modes'):
+            with self.subTest(receipt=receipt):
+                before, after = self.full_roof_saves()
+                if receipt == 'challenge':
+                    after['tower_challenge']['received_prize'] = True
+                else:
+                    after['tower_prize_modes'].append(0)
+                with self.assertRaisesRegex(AssertionError, 'prize'):
+                    tower.check_roof_prize(before, after, expect_full=True)
+
+    def test_full_pocket_cannot_receive_or_replace_an_item(self):
+        before, after = self.full_roof_saves()
+        after['bag']['slots'][-1] = ['UP_GRADE', 1]
+        with self.assertRaisesRegex(AssertionError, 'preserve the actual bag'):
+            tower.check_roof_prize(before, after, expect_full=True)
+
+    def test_an_existing_prize_stack_is_not_a_full_pocket_refusal(self):
+        before, after = self.full_roof_saves()
+        before['bag']['slots'][0] = ['UP_GRADE', 1]
+        with self.assertRaisesRegex(AssertionError, 'new ITEMS slot'):
+            tower.check_roof_prize(before, after, expect_full=True)
+
+    def test_making_room_delivers_one_pending_prize_without_changing_the_record(self):
+        _, before = self.full_roof_saves()
+        before['bag']['slots'].pop()
+        after = deepcopy(before)
+        after['bag']['slots'].append(['UP_GRADE', 1])
+        after['tower_prize_modes'].append(0)
+        after['tower_challenge']['received_prize'] = True
+        tower.check_roof_prize(before, after)
+        tower.check_roof_prize(after, deepcopy(after))
+
+    def test_repeated_challenge_retains_the_prize_receipt_and_only_improves_the_record(self):
+        _, before = self.full_roof_saves()
+        before['tower_prize_modes'].append(0)
+        before['tower_challenge'].update(received_prize=True, spoke_to_owner=False,
+                                         checked_final_time=False)
+        for elapsed, expected in ((95, 80), (60, 60)):
+            with self.subTest(elapsed=elapsed):
+                after = deepcopy(before)
+                after['tower_challenge'].update(clock_frames=elapsed, spoke_to_owner=True,
+                                                checked_final_time=True)
+                after['tower_records'][-1][1] = expected
+                tower.check_roof_prize(before, after)
+                after['bag']['slots'].append(['UP_GRADE', 1])
+                with self.assertRaisesRegex(AssertionError, 'only once per mode'):
+                    tower.check_roof_prize(before, after)
+
     def test_mart_restock_stays_within_actual_money_after_a_long_challenge(self):
         money, bag, purchases = [10088], {}, []
         game = SimpleNamespace(pos=lambda: (tower.LOBBY, 14, 11),

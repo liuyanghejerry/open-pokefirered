@@ -4995,7 +4995,8 @@ def road_double_input(g, state, style=None, recover=False, focus=()):
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
-                avoid_disable=False, cure_status=False, observe=None, recover=False, focus=()):
+                avoid_disable=False, cure_status=False, observe=None, recover=False, focus=(),
+                reserve_items=0):
     """Drive a battle through its actual menus, text and live party state.
 
     Choose usable moves against the current opponent; `style` can favor the
@@ -5017,6 +5018,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     `recover` selects a live, natively usable RECOVER at half HP before HP
     medicine, in either battle engine. `focus` orders living double opponents.
     Bag medicine and `revive` remain single-battle strategies.
+    `reserve_items` keeps that many of each medicine in the real bag. Capacity
+    checks can reserve one without hiding stock or changing item consumption.
     """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
@@ -5104,7 +5107,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
             if (roster is not None and phase == "menu" and not revive_refused
                     and roster.hp[lead_slot] == 0
                     and roster.active() != lead_slot
-                    and g.bag_count("REVIVE") > 0):
+                    and g.bag_count("REVIVE") > reserve_items):
                 # The real medicine chooser can target any fainted member,
                 # including a lead behind other fainted reserves.
                 try:
@@ -5145,7 +5148,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                           "Sleep": "AWAKENING"}.get(condition)
                 candidates = (["FULL_HEAL"] if active.get("confusion", 0) > 0
                               else [single, "FULL_HEAL"] if single else [])
-                cure = next((name for name in candidates if name and g.bag_count(name) > 0), None)
+                cure = next((name for name in candidates
+                             if name and g.bag_count(name) > reserve_items), None)
                 if cure:
                     g.use_item_in_battle(cure)
                     continue
@@ -5167,7 +5171,7 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                         else (b.get("max") == lead.get("max")))
             if (item is not None and phase == "menu" and hp > 0 and healing is None
                     and hp * 100 < b.get("max", 1) * 100 * floor
-                    and g.bag_count(item) > 0
+                    and g.bag_count(item) > reserve_items
                     and (not lead_only or lead_bar)):
                 g.use_item_in_battle(item)
                 continue
@@ -5470,14 +5474,15 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
                          f"{g.pos()}")
 
 
-def road_item(g):
+def road_item(g, reserve=0):
     """The bottle the bag's best potion is: a player drinks the strong one
     first and falls back to the plain one, and the driver's `battle_loop`
     takes one item name — so the road re-picks it every hop. (The road's own
     attrition is ~30 HP a trainer battle; a leg that only ever names one
-    bottle walks on with a full bag the moment that one runs out.)"""
+    bottle walks on with a full bag the moment that one runs out.) A capacity
+    check can keep `reserve` bottles of each kind without changing inventory."""
     for cand in ("FULL_RESTORE", "MAX_POTION", "HYPER_POTION", "SUPER_POTION", "POTION"):
-        if g.bag_count(cand):
+        if g.bag_count(cand) > reserve:
             return cand
     return "POTION"
 
