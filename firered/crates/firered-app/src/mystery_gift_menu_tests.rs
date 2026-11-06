@@ -65,6 +65,10 @@ fn cancel_source_or_exit_never_writes_or_modifies_the_loaded_save() {
     press(&mut menu, GbButton::B, &mut writes);
     assert_eq!(menu.phase(), Phase::Top);
     assert_eq!(menu.committed_save(), &original); assert!(writes.is_empty());
+    receive_from_empty(&mut menu, &mut writes);
+    assert_eq!(menu.phase(), Phase::Carrier, "canceling the source discards its old pending packet");
+    press(&mut menu, GbButton::B, &mut writes); // carrier -> source
+    press(&mut menu, GbButton::B, &mut writes); // source -> top
     press(&mut menu, GbButton::B, &mut writes);
     assert_eq!(menu.phase(), Phase::Exit); assert!(writes.is_empty());
 }
@@ -82,6 +86,64 @@ fn replacement_requires_both_original_confirmations_if_old_gift_is_unreceived() 
     press(&mut menu, GbButton::A, &mut writes); assert_eq!(menu.phase(), Phase::UnreceivedReplaceConfirm);
     press(&mut menu, GbButton::B, &mut writes);
     assert_eq!(menu.committed_save(), &original); assert!(writes.is_empty());
+}
+
+fn select_carrier_from_saved_card(menu: &mut MysteryGiftMenu, mystic: bool, writes: &mut Vec<SaveState>) {
+    press(menu, GbButton::A, writes); assert_eq!(menu.phase(), Phase::Card);
+    press(menu, GbButton::A, writes); assert_eq!(menu.phase(), Phase::CardOptions);
+    press(menu, GbButton::A, writes); assert_eq!(menu.phase(), Phase::Source);
+    press(menu, GbButton::A, writes);
+    assert_eq!(menu.phase(), Phase::Carrier, "a completed/canceled attempt must allow a fresh carrier choice");
+    if mystic { press(menu, GbButton::Down, writes); }
+    press(menu, GbButton::A, writes);
+}
+
+#[test]
+fn duplicate_offline_card_does_not_trap_the_next_receive_on_the_same_packet() {
+    let mut original = save();
+    Wc3Receipt::parse(MYSTIC).unwrap().receive(original.mystery_gift.as_mut().unwrap(), original.ram_script.as_mut().unwrap());
+    original.flags.push("FLAG_RECEIVED_MYSTIC_TICKET".into());
+    let mut menu = MysteryGiftMenu::new(Box::new(original.clone()));
+    let mut writes = vec![];
+    select_carrier_from_saved_card(&mut menu, true, &mut writes);
+    assert_eq!(menu.phase(), Phase::NoGift);
+    assert_eq!(menu.notice, "gText_AlreadyHadCard");
+    assert_eq!(menu.committed_save(), &original); assert!(writes.is_empty());
+    press(&mut menu, GbButton::A, &mut writes);
+    select_carrier_from_saved_card(&mut menu, false, &mut writes);
+    assert_eq!(menu.phase(), Phase::ReplaceConfirm);
+    press(&mut menu, GbButton::A, &mut writes);
+    settle_save(&mut menu, &mut writes);
+    assert_eq!(menu.phase(), Phase::SaveResult);
+    assert_eq!(writes.len(), 1);
+    assert_eq!(menu.committed_save().mystery_gift.as_ref().unwrap().card().as_bytes(), Wc3Receipt::parse(AURORA).unwrap().card);
+    assert!(menu.committed_save().flags.contains(&"FLAG_RECEIVED_MYSTIC_TICKET".into()));
+}
+
+#[test]
+fn canceling_either_replacement_question_allows_a_new_offline_carrier() {
+    for second_question in [false, true] {
+        for cancel_with_b in [false, true] {
+            let mut original = save();
+            Wc3Receipt::parse(MYSTIC).unwrap().receive(original.mystery_gift.as_mut().unwrap(), original.ram_script.as_mut().unwrap());
+            let mut menu = MysteryGiftMenu::new(Box::new(original.clone()));
+            let mut writes = vec![];
+            select_carrier_from_saved_card(&mut menu, false, &mut writes);
+            assert_eq!(menu.phase(), Phase::ReplaceConfirm);
+            if second_question {
+                press(&mut menu, GbButton::A, &mut writes);
+                assert_eq!(menu.phase(), Phase::UnreceivedReplaceConfirm);
+            }
+            if !cancel_with_b { press(&mut menu, GbButton::Down, &mut writes); }
+            press(&mut menu, if cancel_with_b { GbButton::B } else { GbButton::A }, &mut writes);
+            assert_eq!(menu.phase(), Phase::NoGift);
+            assert_eq!(menu.committed_save(), &original); assert!(writes.is_empty());
+            press(&mut menu, GbButton::A, &mut writes);
+            select_carrier_from_saved_card(&mut menu, true, &mut writes);
+            assert_eq!(menu.notice, "gText_AlreadyHadCard", "the new choice, not the canceled Aurora packet, must be examined");
+            assert_eq!(menu.committed_save(), &original); assert!(writes.is_empty());
+        }
+    }
 }
 
 #[test]
