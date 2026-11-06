@@ -113,9 +113,12 @@ def scene(g, texts, braille, budget=1600, *, stop_when=None):
                     f"field script error: {interaction.get('error')}")
             dialogue = interaction.get("dialogue") or {}
             choice = interaction.get("yes_no") or dialogue.get("yes_no")
+            # A script multichoice owns its own window after waitmessage;
+            # its finished printer no longer requests an A acknowledgement.
+            # Callers selecting a particular row can still yield via stop_when.
             ack = (choice.get("input_ready", False) if choice is not None else
-                   bool(interaction.get("terminal_button") or dialogue.get("ack_ready")
-                        or dialogue.get("awaiting_choice")
+                   bool(st.get("mchoice") or interaction.get("terminal_button")
+                        or dialogue.get("ack_ready") or dialogue.get("awaiting_choice")
                         or (owner.get("script_owner") and printer.get("waiting_new_ab"))))
             if ack:
                 g.tap("a", gap=1)
