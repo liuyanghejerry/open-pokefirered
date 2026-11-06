@@ -1,5 +1,8 @@
 """Bill's original same-room movement must not be hidden by map reloads."""
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+import playthrough_frlg as p
 from playthrough_frlg import bill_receive_ticket
 
 
@@ -34,6 +37,38 @@ class BillTicket(unittest.TestCase):
     def test_existing_ticket_is_not_obtained_twice(self):
         g=Room();g.ticket=1
         self.assertEqual(bill_receive_ticket(g),'');self.assertEqual(g.events,[])
+
+
+class CottageReached(Exception):
+    pass
+
+
+class NuggetBridgeGate(unittest.TestCase):
+    def approach_cottage(self, *, defeated, nuggets):
+        state = {'map': 'Route24', 'party': [{'sp': 'CHARMELEON'}], 'bag': []}
+
+        def nav_to(x, y, **kwargs):
+            if (x, y) == (51, 5):
+                raise CottageReached
+
+        game = SimpleNamespace(
+            st=lambda: state, pos=lambda: (state['map'], 22, 7),
+            nav_to=nav_to, party_lead=lambda slot: None, face=lambda direction: None,
+            step=lambda frames: None, wait=lambda *a, **kw: None,
+            bag_count=lambda item: nuggets if item == 'NUGGET' else 0,
+            cmd=lambda **kw: {'defeated_trainers': ['TEAM_ROCKET_GRUNT_6'] if defeated else []},
+            d=SimpleNamespace(press=lambda key: state.update(map='Route25')),
+        )
+        with patch.object(p, 'cerulean_center'), patch.object(p, 'cerulean_to_route24'):
+            p.m12_bill_ticket(game, lambda *a: None)
+
+    def test_sold_reward_does_not_block_the_completed_bridge(self):
+        with self.assertRaises(CottageReached):
+            self.approach_cottage(defeated=True, nuggets=0)
+
+    def test_nugget_received_before_a_loss_does_not_prove_victory(self):
+        with self.assertRaisesRegex(AssertionError, 'Rocket.*defeated'):
+            self.approach_cottage(defeated=False, nuggets=1)
 
 
 if __name__=='__main__':unittest.main()
