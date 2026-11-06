@@ -14446,9 +14446,14 @@ def warden_push(g, item=None, mark=None):
                 and m.get("ny") == WARDEN_BOULDER_LAND[1] for m in moves),
             f"the push was not persisted: {saved.get('boulder_moves')}")
     # The nook the boulder was guarding: the RARE CANDY ball at (11,5).
-    take_item_ball(g, *WARDEN_RARE_CANDY, approach="up", item=item)
-    require(g.bag_count("RARE_CANDY") == 1,
-            f"the nook never opened: {g.st()['bag'][-6:]}")
+    candy_flag = "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY"
+    collected = candy_flag in g.st()["flags"]
+    candy_before = g.bag_count("RARE_CANDY")
+    if not collected:
+        take_item_ball(g, *WARDEN_RARE_CANDY, approach="up", item=item)
+    require(candy_flag in g.st()["flags"], "the Warden's item ball must be collected")
+    require(g.bag_count("RARE_CANDY") == candy_before + (0 if collected else 1),
+            "the Warden's item ball awards one Rare Candy, without replacing earlier copies")
     return g.st()
 
 
