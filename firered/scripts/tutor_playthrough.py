@@ -202,13 +202,14 @@ def finish_relearning(g, species, move, forget, *, payment=None):
 
 
 def teach(g, species, move, forget, flag):
-    """Talk from the tutor's south tile and replace the named physical slot."""
+    """Talk from the tutor's south tile; fill a free slot or replace `forget`."""
     slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == species)
     before = g.st()["party"][slot]["moves"][:]
     if move in before:
         return
     require(flag not in g.st()["flags"], f"the one-use {move} tutor was already spent")
-    require(0 <= forget < len(before), "the lesson needs an existing move slot")
+    if len(before) == 4:
+        require(0 <= forget < len(before), "the lesson needs an existing move slot")
     g.face("up")
     g.tap("a")
     for _ in range(2400):
@@ -241,7 +242,10 @@ def teach(g, species, move, forget, flag):
     else:
         raise AssertionError(f"{move} lesson did not finish: {g.st().get('field_tutor_native')}")
     expected = before[:]
-    expected[forget] = move
+    if len(expected) < 4:
+        expected.append(move)
+    else:
+        expected[forget] = move
     require(g.st()["party"][slot]["moves"] == expected, "tutor replaced the wrong move or party member")
     require(flag in g.st()["flags"], "the original tutor's one-use flag was not set")
 

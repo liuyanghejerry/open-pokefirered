@@ -1,4 +1,4 @@
-"""Native Move Reminder inputs must respect ownership and the selected lesson."""
+"""Native tutor results and Move Reminder inputs must match the selected lesson."""
 
 from copy import deepcopy
 from types import SimpleNamespace
@@ -6,6 +6,44 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 import tutor_playthrough as tutor
+
+
+class TutorLessonResults(unittest.TestCase):
+    def completed_lesson(self, before, after):
+        flag = 'FLAG_TUTOR_SEISMIC_TOSS'
+        state = {'party': [{'sp': 'MANKEY', 'moves': before}], 'flags': []}
+
+        def confirm(button):
+            self.assertEqual(button, 'a')
+            state.update(party=[{'sp': 'MANKEY', 'moves': after}], flags=[flag],
+                         mode='overworld', locked=False)
+
+        return SimpleNamespace(st=lambda: state, face=Mock(), tap=Mock(side_effect=confirm))
+
+    def test_completed_lesson_fills_free_slot_or_replaces_selected_full_slot(self):
+        for before, after, forget in [
+            (['SCRATCH', 'LEER', 'LOW_KICK'],
+             ['SCRATCH', 'LEER', 'LOW_KICK', 'SEISMIC_TOSS'], 0),
+            (['SCRATCH', 'LEER', 'LOW_KICK'],
+             ['SCRATCH', 'LEER', 'LOW_KICK', 'SEISMIC_TOSS'], 3),
+            (['SCRATCH', 'LEER', 'LOW_KICK', 'FOCUS_ENERGY'],
+             ['SEISMIC_TOSS', 'LEER', 'LOW_KICK', 'FOCUS_ENERGY'], 0),
+        ]:
+            with self.subTest(before=before, forget=forget):
+                game = self.completed_lesson(before, after)
+                tutor.teach(game, 'MANKEY', 'SEISMIC_TOSS', forget, 'FLAG_TUTOR_SEISMIC_TOSS')
+
+    def test_completion_flag_does_not_hide_the_wrong_move_result(self):
+        for before, after in [
+            (['SCRATCH', 'LEER', 'LOW_KICK'],
+             ['SEISMIC_TOSS', 'LEER', 'LOW_KICK']),
+            (['SCRATCH', 'LEER', 'LOW_KICK', 'FOCUS_ENERGY'],
+             ['SCRATCH', 'SEISMIC_TOSS', 'LOW_KICK', 'FOCUS_ENERGY']),
+        ]:
+            with self.subTest(before=before):
+                game = self.completed_lesson(before, after)
+                with self.assertRaisesRegex(AssertionError, 'wrong move or party member'):
+                    tutor.teach(game, 'MANKEY', 'SEISMIC_TOSS', 0, 'FLAG_TUTOR_SEISMIC_TOSS')
 
 
 class RelearnerInputs(unittest.TestCase):
