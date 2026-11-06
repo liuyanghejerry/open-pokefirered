@@ -112,12 +112,26 @@ def macros(path):
 
 
 def sequences(path, local_macros):
-    """`Label::` -> the instruction list, macros inlined."""
+    """Movement entry labels share bytes until an actual `step_end`.
+
+    A new assembly label is an address, not an implicit movement terminator.
+    Trainer Tower's doubles exit, for example, falls through into the knockout
+    exit after its first walk. Preserve both the full program and its suffix.
+    """
     out = {}
     lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
     cur = None
+    in_macro = False
     for line in lines:
-        head = line.rstrip()
+        head = line.split('@', 1)[0].rstrip()
+        if re.match(r'\s*\.macro\b', head):
+            in_macro = True
+            continue
+        if re.match(r'\s*\.endm\b', head):
+            in_macro = False
+            continue
+        if in_macro:
+            continue
         # A label sits at column 0 and ends with `:` (movement.inc writes
         # `Foo::`, move_tutors.inc's own labels only `Foo:`).
         if head.endswith(":") and not line[:1].isspace():
@@ -126,14 +140,27 @@ def sequences(path, local_macros):
             continue
         if cur is None:
             continue
-        s = line.strip()
-        if not s or s.startswith("@") or s.startswith("."):
+        s = head.strip()
+        if not s:
             continue
         # A macro invocation is expanded in place; a bare instruction is kept.
         if s in local_macros:
-            out[cur].extend(local_macros[s])
+            out[cur].extend(row.split('@', 1)[0].strip() for row in local_macros[s]
+                            if row.split('@', 1)[0].strip())
         else:
             out[cur].append(s)
+    following = None
+    for label in reversed(out):
+        body = out[label]
+        end = next((i for i, row in enumerate(body) if row.split()[0] == 'step_end'), None)
+        if end is not None:
+            body = body[:end + 1]
+        elif following is not None:
+            body = body + following
+        out[label] = body
+        # Unknown script/data instructions break the movement stream. In
+        # particular, do not jump across a .byte/.align into an unrelated label.
+        following = body if keep(label, body) is not None else None
     return out
 
 
@@ -145,15 +172,13 @@ def keep(label, instructions):
         name = instr.split()[0]
         if name == "step_end":
             kept.append("step_end")
-            continue
+            return kept
         if name.startswith(UNSUPPORTED):
             return None
         if not name.startswith(KNOWN_PREFIXES):
             return None
         kept.append(name)
-    if "step_end" not in kept:
-        kept.append("step_end")
-    return kept
+    return None  # an unterminated source fragment is not a complete program
 
 
 def collect(decomp):
