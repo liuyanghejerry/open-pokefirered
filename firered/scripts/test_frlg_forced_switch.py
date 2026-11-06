@@ -105,6 +105,58 @@ class RequiredParty(unittest.TestCase):
         self.assertEqual(Game.battle_loop(g, max_iters=8)['mode'], 'overworld')
         self.assertEqual(g.selected, 2)
 
+    def test_named_fight_cancels_optional_shift_without_selecting_active_member(self):
+        state = {'mode': 'battle', 'party': [{'moves': ['ABSORB']}],
+                 'battle': {'phase': 'switch', 'hp': 41, 'max': 45,
+                            'party': [{'sp': 'ODDISH', 'hp': 41, 'max': 45}],
+                            'party_menu': {'purpose': 'Shift', 'phase': 'Picking'}}}
+        keys = []
+
+        def tap(key):
+            self.assertEqual(key, 'b', 'A reselects the already active member')
+            keys.append(key)
+            state['mode'] = 'overworld'
+
+        g = SimpleNamespace(st=lambda: state, whiteouts=0,
+                            steer_level_up_learning=lambda s: False, tap=tap,
+                            battle_state=lambda: state['battle'],
+                            wait=lambda *a, **kw: None)
+        self.assertEqual(driver.fight(g, moves=['ABSORB'], max_iters=3)['mode'], 'overworld')
+        self.assertEqual(keys, ['b'])
+
+    def test_named_fight_selects_required_replacement_using_live_hp(self):
+        g = Course()
+        g.battle['move_count'] = 1
+        g.battle_state = lambda: g.battle
+        self.assertEqual(driver.fight(g, moves=['ABSORB'], max_iters=8)['mode'], 'overworld')
+        self.assertEqual(g.selected, 2)
+        self.assertEqual(g.keys, ['down', 'a'])
+
+    def test_named_fight_leaves_bag_and_selects_fight_after_item_turn(self):
+        battle = {'phase': 'bag', 'cursor': 1}
+        state = {'mode': 'battle', 'battle': battle, 'party': [{'moves': ['ABSORB']}]}
+        actions = []
+
+        def tap(key):
+            actions.append(key)
+            if battle['phase'] == 'bag':
+                self.assertEqual(key, 'b')
+                battle['phase'] = 'menu'
+            else:
+                self.assertEqual((key, battle['cursor']), ('a', 0))
+                state['mode'] = 'overworld'
+
+        def menu_to(cursor):
+            actions.append(('menu', cursor))
+            battle['cursor'] = cursor
+
+        g = SimpleNamespace(st=lambda: state, whiteouts=0,
+                            steer_level_up_learning=lambda s: False, tap=tap,
+                            battle_state=lambda: battle, battle_menu_to=menu_to,
+                            wait=lambda *a, **kw: None)
+        self.assertEqual(driver.fight(g, moves=['ABSORB'], max_iters=4)['mode'], 'overworld')
+        self.assertEqual(actions, ['b', ('menu', 0), 'a'])
+
     def test_optional_switch_uses_current_party_hp_after_an_earlier_revive(self):
         battle = {'phase': 'menu', 'party': [{'hp': 10}, {'hp': 101}], 'switch_cursor': 1}
         def field():
