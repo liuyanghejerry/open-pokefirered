@@ -106,8 +106,13 @@ pub fn table_index(hash: u16) -> usize {
 pub fn mon_size_mm(height_dm: u16, hash: u16) -> u32 {
     let idx = table_index(hash);
     let (unk0, unk2, unk4) = SIZE_TABLE[idx];
-    let unk0 = unk0 as u32 + (hash.wrapping_sub(unk4) as u32) / unk2 as u32;
-    (height_dm as u32) * unk0 / 10
+    // GetMonSize promotes the subtraction and addition to u64. Its index
+    // search skips row 14, so hashes 65410..65509 use row 15 below its floor;
+    // the wrapped subtraction is cancelled by adding that row's base 1700.
+    // Wrapping at u16 instead invents a much larger size and false records.
+    let unk0 = (unk0 as u64)
+        .wrapping_add((hash as u64).wrapping_sub(unk4 as u64) / unk2 as u64);
+    (u64::from(height_dm).wrapping_mul(unk0) / 10) as u32
 }
 
 /// `FormatMonSizeRecord` (pokemon_size_record.c:91-102) under
@@ -236,6 +241,32 @@ mod tests {
         assert_eq!(format_size(1552), "61.1");
         // HERACROSS is taller (15 dm), so the same hash is bigger.
         assert_eq!(mon_size_mm(15, 0xFFFF), 2587);
+    }
+
+    /// Original C results at the skipped row and both neighboring boundaries.
+    #[test]
+    fn high_hash_sizes_use_the_original_u64_arithmetic() {
+        for (hash, magikarp_mm, heracross_mm) in [
+            (65409, 1439, 2398),
+            (65410, 1440, 2400),
+            (65509, 1529, 2548),
+            (65510, 1530, 2550),
+        ] {
+            assert_eq!(mon_size_mm(9, hash), magikarp_mm, "Magikarp hash {hash}");
+            assert_eq!(mon_size_mm(15, hash), heracross_mm, "Heracross hash {hash}");
+        }
+        assert_eq!(record_size_text(MAGIKARP_KEEPER, 65410), "56.6");
+        assert_eq!(record_size_text(HERACROSS_KEEPER, 65410), "94.4");
+    }
+
+    #[test]
+    fn a_high_hash_smaller_mon_cannot_replace_the_larger_record() {
+        let member = magikarp(0x82ff, [0; 6]);
+        assert_eq!(size_hash(member.personality, member.ivs), 65410);
+        let (verdict, stored, new_text, old_text) = compare(MAGIKARP_KEEPER, &member, 65510);
+        assert_eq!(verdict, Verdict::Smaller);
+        assert_eq!(stored, 65510, "do not overwrite a larger record or trigger its reward");
+        assert_eq!((new_text.as_str(), old_text.as_str()), ("56.6", "60.2"));
     }
 
     /// `CompareMonSize`'s four outcomes, and the record var only moving up.
