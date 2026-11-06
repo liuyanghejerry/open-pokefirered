@@ -32,7 +32,7 @@ PITS = (
 
 
 
-def quest_battle(g, item=None, revive=True):
+def quest_battle(g, item=None, revive=True, observe=None):
     # Rock attacks punish the Fire/Flying lead fourfold. Use the shared
     # preparation driver: each item gives the opponent a turn, so a faint
     # must hand control to the replacement/revival driver before another use.
@@ -54,7 +54,7 @@ def quest_battle(g, item=None, revive=True):
     if plan:
         league_boost(g, boost=plan, mark=g.whiteouts, item=road_item(g))
     road_battle(g, item=road_item(g), floor=0.6 if admin2 else 0.3,
-                revive=True, follow_lead=True)
+                revive=True, follow_lead=True, observe=observe)
 
 
 def quest_walk(g, x, y, tries=80):
@@ -74,6 +74,17 @@ def cross_land(g, stand, direction, dest):
     raise AssertionError(f"the actual connection to {dest} did not cross: {g.pos()}")
 
 
+def observe_field_text(state, texts):
+    owner = state.get("native_field_message") or {}
+    printer = owner.get("printer") or {}
+    lines = ([decode_field_text(printer["raw"])]
+             if owner.get("script_owner") and printer.get("raw") is not None
+             else state.get("dtext") or [])
+    for line in lines:
+        if line not in texts:
+            texts.append(line)
+
+
 def scene(g, texts, braille, budget=1600):
     # Observe real printer ownership, including raw original-script messages.
     # Braille remains a separate screen and must still be sampled each callback.
@@ -81,12 +92,7 @@ def scene(g, texts, braille, budget=1600):
         st = g.st()
         owner = st.get("native_field_message") or {}
         printer = owner.get("printer") or {}
-        lines = ([decode_field_text(printer["raw"])]
-                 if owner.get("script_owner") and printer.get("raw") is not None
-                 else st.get("dtext") or [])
-        for line in lines:
-            if line not in texts:
-                texts.append(line)
+        observe_field_text(st, texts)
         if st.get("braille") and st["braille"] not in braille:
             braille.append(st["braille"])
             g.cmd(cmd="capture_frame", path=str(g.save_path.parent /
@@ -95,7 +101,7 @@ def scene(g, texts, braille, budget=1600):
                 and not st.get("locked")):
             return
         if g.in_battle_chain(st):
-            quest_battle(g)
+            quest_battle(g, observe=lambda state: observe_field_text(state, texts))
         elif st["mode"] in ("menu", "name", "evolution"):
             g.tap("b")
         else:

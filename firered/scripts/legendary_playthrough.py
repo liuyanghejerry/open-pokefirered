@@ -647,10 +647,8 @@ def reenter_ember_summit(g):
     cross_summit_boulders(g)
 
 
-def moltres_to_saffron(g, checkpoint):
-    """Retain a failed capture's costs while walking back through real ports."""
-    from sapphire_playthrough import sail
-    from tutor_playthrough import vermilion_to_saffron
+def summit_to_one_island(g):
+    """Leave the western summit caves and heal at the original island center."""
     require(g.pos()[0] == "MtEmber_Summit", "start at the actual summit")
     restore_field_lead(g)
     if g.st()["party"][0].get("status") not in (None, "None") and g.bag_count("FULL_HEAL"):
@@ -665,6 +663,13 @@ def moltres_to_saffron(g, checkpoint):
                         item=p.road_item(g))
     p.one_island_road_home(g, item=p.road_item(g), mark=g.whiteouts)
     p.heal_at_center(g, (14, 5), "up", "OneIsland_PokemonCenter_1F", stand=(5, 4))
+
+
+def moltres_to_saffron(g, checkpoint):
+    """Retain a failed capture's costs while walking back through real ports."""
+    from sapphire_playthrough import sail
+    from tutor_playthrough import vermilion_to_saffron
+    summit_to_one_island(g)
     p.enter_warp(g, (9, 9), "down", expect_map="OneIsland", item=p.road_item(g))
     p.enter_warp(g, (12, 18), "down", expect_map="OneIsland_Harbor", item=p.road_item(g))
     sail(g, "OneIsland", "VermilionCity")

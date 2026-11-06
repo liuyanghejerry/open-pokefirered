@@ -298,5 +298,17 @@
   {
     "from": "m39e_caught",
     "until": "m39_moltres"
+  },
+  {
+    "from": "m39_moltres",
+    "until": "m40_memorial"
+  },
+  {
+    "from": "m40_memorial",
+    "until": "m41_togepi"
+  },
+  {
+    "from": "m41_togepi",
+    "until": "m42_selphy"
   }
 ]
