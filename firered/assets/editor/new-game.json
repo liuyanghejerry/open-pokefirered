@@ -6,7 +6,7 @@
     "identity": {"name": "RED", "rival": "BLUE", "female": false},
     "spawn": {"map": "PalletTown_PlayersHouse_2F", "x": 6, "y": 6, "facing": "down"},
     "money": 3000,
-    "coins": 200,
+    "coins": 0,
     "party": [],
     "bag": [],
     "pc_items": [{"item": "POTION", "quantity": 1}]
