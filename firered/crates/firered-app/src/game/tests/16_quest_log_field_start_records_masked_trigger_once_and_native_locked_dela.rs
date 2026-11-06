@@ -1620,10 +1620,10 @@
         fn coin_case(g:&mut FireRedGame) {assert!(g.bag.add("COIN_CASE",1));g.set_flag("FLAG_GOT_COIN_CASE");}
         let mut g=game_on("CeladonCity_GameCorner",6,4);g.text_speed=2;g.actor.set_facing(Direction::Up);coin_case(&mut g);
         ready(&mut g);assert_eq!(g.multichoice.as_ref().unwrap().row_count(),3);
-        field082_tap(&mut g,GbButton::A);field082_finish(&mut g,"original 50-coin purchase receipt");assert_eq!(g.coins,250);assert_eq!(g.money,2000);
+        field082_tap(&mut g,GbButton::A);field082_finish(&mut g,"original 50-coin purchase receipt");assert_eq!(g.coins,50);assert_eq!(g.money,2000);
         let mut poor=game_on("CeladonCity_GameCorner",6,4);poor.text_speed=2;poor.actor.set_facing(Direction::Up);coin_case(&mut poor);
         ready(&mut poor);field082_tap(&mut poor,GbButton::Down);assert_eq!(poor.multichoice.as_ref().unwrap().row_cursor(),1);field082_tap(&mut poor,GbButton::A);
-        let text=field082_finish(&mut poor,"original unaffordable 500 coins").join(" ");assert!(text.contains("afford"),"{text}");assert_eq!(poor.coins,200);assert_eq!(poor.money,3000);
+        let text=field082_finish(&mut poor,"original unaffordable 500 coins").join(" ");assert!(text.contains("afford"),"{text}");assert_eq!(poor.coins,0);assert_eq!(poor.money,3000);
         poor.coins=9950;poor.money=5000;ready(&mut poor);field082_tap(&mut poor,GbButton::A);let text=field082_finish(&mut poor,"original full coin case").join(" ");assert!(text.contains("full"),"{text}");assert_eq!(poor.coins,9950);assert_eq!(poor.money,5000);
         for cancel in [false,true] {
             ready(&mut poor);

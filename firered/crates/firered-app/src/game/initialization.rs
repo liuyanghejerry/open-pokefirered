@@ -166,7 +166,7 @@ money: 3000,
             safari_active: false,
             safari_steps: 0,
             wing_flaps: Vec::new(),
-            coins: 200,
+            coins: 0, // NewGameInitData's ClearSav1 clears the coin counter.
             blocked_gates: Vec::new(),
             daycare: None,
             daycare_four_island: None,
@@ -695,6 +695,10 @@ money: 3000,
     /// Apply authored defaults only at NEW GAME handoff, after player identity is known.
     pub(super) fn finish_new_game_world(&mut self) {
                 self.different_save_file = true; // NewGameInitData
+                // ClearSav1 with a zero encryption key starts the native coin
+                // balance at zero. Authored NEW GAME settings may override it
+                // below; Continue restores its own saved balance in load_save.
+                self.coins = 0;
                 // ClearSav1 resets this saved flag; the EWRAM session byte
                 // in HELP deliberately survives a new adventure.
                 self.clear_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
