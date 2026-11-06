@@ -4,7 +4,7 @@ import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from sapphire_playthrough import scene, examine, celio_handover, wait_warehouse_admin2
+from sapphire_playthrough import scene, examine, celio_handover, wait_warehouse_admin2, sail
 
 
 class Timeline:
@@ -42,6 +42,47 @@ def row(*, raw=None, button=False, braille=None, choice=None, done=False):
 
 
 class SapphireScene(unittest.TestCase):
+    def test_rainbow_ferry_uses_kanto_boarding_row_and_preserves_island_sailor(self):
+        for current, destination, stand, presses in (
+            ('VermilionCity', 'OneIsland', (22, 32), ['down', 'a']),
+            ('VermilionCity', 'SevenIsland', (22, 32),
+             ['down'] * 5 + ['a', 'down', 'down', 'a']),
+            ('OneIsland', 'VermilionCity', (8, 5), ['a', 'a']),
+        ):
+            with self.subTest(current=current, destination=destination):
+                class Ferry:
+                    page = None
+                    cursor = 0
+                    keys = []
+
+                    def pos(self):
+                        return current, 22, 31
+
+                    def face(self, direction):
+                        self.direction = direction
+
+                    def st(self):
+                        return {'script_pos': [f'EventScript_SeviiDestinationsPage{self.page}', 3],
+                                'map': destination if destination == 'VermilionCity'
+                                else destination + '_Harbor'}
+
+                    def tap(self, key):
+                        self.keys.append(key)
+                        if self.page is None:
+                            self.page = 1
+                        elif key == 'down':
+                            self.cursor += 1
+                        elif key == 'a' and self.page == 1 and self.cursor == 4:
+                            self.page, self.cursor = 2, 0
+
+                game = Ferry()
+                with patch('sapphire_playthrough.quest_walk') as walk, \
+                        patch('sapphire_playthrough.settle_field'):
+                    sail(game, current, destination)
+                walk.assert_called_once_with(game, *stand)
+                self.assertEqual(game.direction, 'down')
+                self.assertEqual(game.keys, presses)
+
     def test_admin2_sight_gets_next_cb1_after_coordinate_script_release(self):
         class Field:
             callbacks = 0

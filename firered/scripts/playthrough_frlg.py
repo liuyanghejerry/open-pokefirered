@@ -306,6 +306,10 @@ MILESTONES = [
     ("m38_articuno", "return from Power Plant, earn and buy the next capture kit; "
                    "Surf to Seafoam, solve B3F's two-rock puzzle, catch original "
                    "level-50 Articuno and verify the solved floor on reentry"),
+    ("m39_moltres", "leave Seafoam, replenish through ordinary rematches and shops, "
+                  "teach Mewtwo Thunder Wave and Seismic Toss at the original tutors, "
+                  "sail with the Rainbow Pass and climb Mt Ember's western caves; "
+                  "solve the summit boulders, catch level-50 Moltres and revisit"),
 ]
 
 
@@ -642,6 +646,13 @@ SUB_BOUNDARIES = {
         ("m38d_articuno", "both B3F rocks fell; B4F's original transition stopped the current"),
         ("m38e_caught", "original level-50 Articuno captured and delivered to PC"),
     ],
+    "m39_moltres": [
+        ("m39a_saffron", "Seafoam's western exit and Kanto roads returned to Saffron"),
+        ("m39b_kit", "original tutors prepared Mewtwo; ordinary rematches and shops supplied the capture kit"),
+        ("m39c_ember", "Rainbow Pass ferry and Kindle Road reached Mt Ember"),
+        ("m39d_moltres", "western Strength lane, cave stairs and summit puzzle reached Moltres"),
+        ("m39e_caught", "original level-50 Moltres captured and delivered to PC"),
+    ],
 }
 
 
@@ -749,20 +760,22 @@ def full_milestone_id(short):
 
 def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     """nav_to the tile in front of `tile`, step onto it, wait for control.
-    `item` rides through to `nav_to` for the walk's own battles. A directional
-    stair can be approached from another side; its required LEFT/RIGHT press
-    happens while standing on it, even if that side's approach is a wall."""
+    `item` rides through to `nav_to` for the walk's own battles. Directional
+    stairs and arrow exits can be approached from another side; their required
+    pad is pressed while standing on them, before trying to walk off again."""
     x, y = tile
     grid = g.grid()
     behaviors = grid.get("behaviors") or []
-    stair_direction = None
+    pad_direction = None
     if 0 <= y < len(behaviors) and 0 <= x < len(behaviors[y]):
-        stair_direction = {0x6C: "right", 0x6D: "left", 0x6E: "right", 0x6F: "left"}.get(
-            behaviors[y][x])
+        pad_direction = {
+            0x62: "right", 0x63: "left", 0x64: "up", 0x65: "down",
+            0x6C: "right", 0x6D: "left", 0x6E: "right", 0x6F: "left",
+        }.get(behaviors[y][x])
     delta = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
-    if stair_direction:
+    if pad_direction:
         rows = grid.get("grid") or []
-        for approach in dict.fromkeys((direction, stair_direction, "up", "down", "left", "right")):
+        for approach in dict.fromkeys((direction, pad_direction, "up", "down", "left", "right")):
             dx, dy = delta[approach]
             ax, ay = x - dx, y - dy
             if 0 <= ay < len(rows) and 0 <= ax < len(rows[ay]) and rows[ay][ax] in ".gi":
@@ -777,11 +790,11 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     # the arrival may immediately open a scene dialogue (parcel scene):
     # reaching the map is enough, dialogue handling is the caller's job
     g.wait("control_ready", 600, must=False)
-    if stair_direction:
+    if pad_direction:
         for _ in range(2):
             if g.pos() != (source_map, x, y):
                 break
-            g.d.press(stair_direction)
+            g.d.press(pad_direction)
             g.step(steps)
             g.wait("control_ready", 600, must=False)
     if expect_map is not None and g.st()["map"] != expect_map:
@@ -19631,6 +19644,8 @@ def the_kanto_road(g, item=None, mark=None, hops=60):
         elif m == "Route2":
             # the north half: the CUT tree at (11,13) is the only floor
             # between the corridor and the cave's own pocket
+            # Spawn the camera-local object before testing whether it remains.
+            walk(g, 11, 12 if st["x"] <= 11 else 14, tries=1600, item=item)
             for _ in range(3):
                 if g.npc_at(11, 13) is None:
                     break
@@ -20459,6 +20474,31 @@ def m38_articuno(g, ev, resume=None):
     ev("m38_articuno", g.st())
 
 
+def m39_moltres(g, ev, resume=None):
+    """Continue Articuno's ordinary save through Mt Ember and its last bird."""
+    import legendary_playthrough as legendary
+    cuts = {"moltres_saffron": "m39a_saffron", "moltres_kit": "m39b_kit",
+            "moltres_ember": "m39c_ember", "moltres_approach": "m39d_moltres",
+            "moltres_caught": "m39e_caught"}
+
+    def checkpoint(name):
+        if name in cuts:
+            settle_field(g, frames=1600)
+            at_boundary(g, cuts[name])
+
+    parts = [
+        ("m39a_saffron", lambda: legendary.articuno_to_saffron(g, checkpoint)),
+        ("m39b_kit", lambda: legendary.prepare_moltres_supplies(g, checkpoint)),
+        ("m39c_ember", lambda: legendary.fuchsia_to_ember(g, checkpoint)),
+        ("m39d_moltres", lambda: legendary.ember_to_moltres(g, checkpoint)),
+        ("m39e_caught", lambda: legendary.catch_moltres(g, checkpoint)),
+    ]
+    for part in leg_parts(resume, parts, "m39"):
+        part()
+    legendary.revisit_moltres(g, checkpoint)
+    ev("m39_moltres", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20749,6 +20789,7 @@ MILESTONE_FNS = {
     "m36_mewtwo": m36_mewtwo,
     "m37_zapdos": m37_zapdos,
     "m38_articuno": m38_articuno,
+    "m39_moltres": m39_moltres,
 }
 
 
