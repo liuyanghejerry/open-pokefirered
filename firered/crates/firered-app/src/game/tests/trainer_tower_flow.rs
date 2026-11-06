@@ -2,6 +2,33 @@
 // These helpers never complete a battle or call a tower progress function.
 
 #[test]
+fn trainer_tower_double_victory_clears_the_eighth_floor_corridor() {
+    let mut g = game_on("TrainerTower_Lobby", 11, 8);
+    tower_test_lead(&mut g);
+    let mut partner = firered_data::Mon::new(&g.pokedex, "RATTATA", 50, &["TACKLE"]);
+    partner.ot_id = g.trainer_id;
+    partner.ot_name = g.player_name.clone();
+    g.party.push(partner);
+    tower_enter_challenge(&mut g, 1);
+    let run = g.tower.as_mut().unwrap();
+    run.floors_cleared = 7;
+    run.floor = 8;
+    g.enter_map("TrainerTower_8F", 8, 13);
+    settle_tower_entry(&mut g);
+    step(&mut g, GbButton::Right, STEP);
+    assert_eq!(tower_play_floor(&mut g, 8).len(), 1);
+    idle_frames(&mut g, 80);
+    // The raw program falls through from DoublesTrainer2OutOfWay into
+    // LastKnockoutTrainerOutOfWay: right, up, face down, then step_end.
+    // Stopping at the second label leaves the NPC at (11, 13), blocking
+    // the only two-row corridor together with the other NPC at (10, 12).
+    for x in 10..=15 {
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.actor.tile(), (x, 13), "the original post-battle walk must open the corridor");
+    }
+}
+
+#[test]
 fn trainer_tower_double_observation_reads_actual_levels_without_advancing() {
     let mut g = game_on("PalletTown", 8, 8);
     tower_test_lead(&mut g);
