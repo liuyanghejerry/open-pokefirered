@@ -1646,20 +1646,31 @@ def _wild_held_items(body: str) -> list:
     return items
 
 
-def update_wild_held_items(ref: Path, out_root: Path) -> None:
-    """Refresh only the held-item fields, preserving all other imported data."""
-    with tempfile.TemporaryDirectory(prefix="firered-species-items-") as temporary:
+def _update_species_fields(ref: Path, out_root: Path, fields: tuple[str, ...]) -> None:
+    """Refresh selected original fields without replacing other imported data."""
+    with tempfile.TemporaryDirectory(prefix="firered-species-fields-") as temporary:
         extracted = extract_pokedex_moves(ref, Path(temporary))
-    items = {row["name"]: row["wild_held_items"] for row in extracted["species"]}
+    originals = {row["name"]: row for row in extracted["species"]}
     path = out_root / "pokedex.json"
     raw = path.read_text()
     dex = json.loads(raw)
     for species in dex["species"]:
-        species["wild_held_items"] = items[species["name"]]
+        for field in fields:
+            species[field] = originals[species["name"]][field]
     compact = "\n" not in raw.rstrip("\n")
     path.write_text(json.dumps(dex, indent=None if compact else 1,
                                separators=(",", ":") if compact else None)
                     + ("\n" if raw.endswith("\n") else ""))
+
+
+def update_wild_held_items(ref: Path, out_root: Path) -> None:
+    """Refresh only the held-item fields, preserving all other imported data."""
+    _update_species_fields(ref, out_root, ("wild_held_items",))
+
+
+def update_gender_ratios(ref: Path, out_root: Path) -> None:
+    """Refresh species gender bytes from the original table."""
+    _update_species_fields(ref, out_root, ("gender_ratio",))
 
 
 def extract_pokedex_moves(ref: Path, out_root: Path) -> dict:
@@ -1693,18 +1704,17 @@ def extract_pokedex_moves(ref: Path, out_root: Path) -> dict:
         gender_m = _re.search(r"\.genderRatio\s*=\s*(\w+)(?:\(([\d.]+)\))?", body)
         if gender_m and gender_m.group(1) == "PERCENT_FEMALE" and gender_m.group(2) is not None:
             gender_ratio = min(254, int(int(float(gender_m.group(2)) * 255 / 100)))
-        elif gender_m and gender_m.group(1) == "MON_GENDERLESS":
-            gender_ratio = 255
+        elif gender_m and gender_m.group(1) in ("MON_MALE", "MON_FEMALE", "MON_GENDERLESS"):
+            # include/constants/pokemon.h: fixed-sex species do not use a
+            # percentage. Names such as JYNX or TAUROS carry no suffix hint.
+            gender_ratio = {"MON_MALE": 0, "MON_FEMALE": 254,
+                            "MON_GENDERLESS": 255}[gender_m.group(1)]
         else:
             gender_ratio = 255
         abilities = (
             _re.findall(r"ABILITY_\w+", abilities_m.group(1)) if abilities_m else []
         )
         species_name = name.removeprefix("SPECIES_")
-        if gender_ratio == 255 and species_name.endswith("_F"):
-            gender_ratio = 254  # NIDORAN_F class: always female
-        if gender_ratio == 255 and species_name.endswith("_M"):
-            gender_ratio = 0  # NIDORAN_M class: always male
         species.append(
             {
                 "name": species_name,
@@ -8704,6 +8714,8 @@ def main() -> None:
     ap.add_argument("--gen-src", type=Path, help="generated Rust table (maps_gen.rs)")
     ap.add_argument("--wild-held-items-only", action="store_true",
                     help="refresh only wild held items in the existing pokedex.json")
+    ap.add_argument("--gender-ratios-only", action="store_true",
+                    help="refresh only species gender ratios in the existing pokedex.json")
     ap.add_argument("maps", nargs="*", help="map directory names under data/maps/")
     ap.add_argument(
         "--boot-only",
@@ -8712,9 +8724,11 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    if args.wild_held_items_only:
-        update_wild_held_items(args.ref, args.out)
-        print(f"wild held items -> {args.out / 'pokedex.json'}")
+    if args.wild_held_items_only or args.gender_ratios_only:
+        fields = (("wild_held_items",) if args.wild_held_items_only else ()) + \
+                 (("gender_ratio",) if args.gender_ratios_only else ())
+        _update_species_fields(args.ref, args.out, fields)
+        print(f"{', '.join(fields)} -> {args.out / 'pokedex.json'}")
         return
     if args.boot_only:
         extract_boot_screens(args.ref, args.out)

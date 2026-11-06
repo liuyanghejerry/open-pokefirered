@@ -892,6 +892,10 @@ impl FireRedGame {
             return;
         };
         let level = self.party.get(slot).map(|m| m.level).unwrap_or(5);
+        // CreateBoxMon still draws two random IV words before the trade
+        // overwrites all six IVs. Fixed personality/OT do not remove them.
+        self.rng.next(65536);
+        self.rng.next(65536);
         let growth = self.pokedex.growth();
         let moves = growth.initial_moveset_at_level(&trade.species, level);
         let mut mon =
@@ -901,6 +905,10 @@ impl FireRedGame {
             *dst = *src;
         }
         mon.ivs = ivs;
+        // CreateMon uses the table's fixed personality. Derive its nature,
+        // gender and stats before SetMonData's explicit ability override;
+        // CH'DING and ESPHERE do not use the personality's ability bit.
+        mon.apply_personality(trade.personality, &self.pokedex);
         mon.ability = self.pokedex.species(&trade.species).and_then(|s|s.abilities.get(trade.ability_num as usize).filter(|a|a.as_str()!="NONE").or_else(||s.abilities.iter().find(|a|a.as_str()!="NONE"))).cloned();
         mon.nickname = trade.nickname.clone();
         mon.ot_name = trade.ot_name.clone();
@@ -910,7 +918,7 @@ impl FireRedGame {
         mon.cute = condition(2); mon.smart = condition(3); mon.tough = condition(4);
         mon.sheen = trade.sheen;
         mon.ot_id = trade.ot_id;
-        mon.personality = trade.personality;
+        mon.shiny = mon.shiny_value() < 8;
         mon.held_item = if trade.held_item == "NONE" {
             None
         } else {
@@ -923,10 +931,11 @@ impl FireRedGame {
             }
         }
         mon.met_place = "IN_GAME_TRADE".to_string();
+        mon.met_location = Some(254); // METLOC_IN_GAME_TRADE
+        mon.met_level = level;
         // Another trainer's OT: `IsTradedMon` true, so its exp gains carry
         // the ×1.5 traded boost (src/pokemon.c).
         mon.traded = true;
-        self.pokedex.growth().recalc_stats(&mut mon, &self.pokedex);
         self.trade_mon = Some(mon);
     }
 
