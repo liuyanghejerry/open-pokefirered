@@ -2,6 +2,29 @@
 // These helpers never complete a battle or call a tower progress function.
 
 #[test]
+fn trainer_tower_double_observation_reads_actual_levels_without_advancing() {
+    let mut g = game_on("PalletTown", 8, 8);
+    tower_test_lead(&mut g);
+    g.party.push(firered_data::Mon::new(&g.pokedex, "ZAPDOS", 50, &["DRILL_PECK"]));
+    g.tower = Some(firered_data::trainer_tower::TowerChallenge::start(1));
+    g.enter_map("TrainerTower_1F", 8, 13);
+    settle_tower_entry(&mut g);
+    g.start_tower_battle(0);
+    let rng = (g.rng.state(), g.rng.calls());
+    let run = g.tower.clone();
+    let state = g.debug_server_state();
+    assert_eq!(state["dbattle"]["players"][0]["lv"], 60);
+    assert_eq!(state["dbattle"]["players"][1]["lv"], 50);
+    for opponent in state["dbattle"]["foes"].as_array().unwrap() {
+        assert_eq!(opponent["lv"], 60);
+        assert_eq!(opponent["hp"], opponent["max"]);
+    }
+    assert_eq!(state, g.debug_server_state());
+    assert_eq!(rng, (g.rng.state(), g.rng.calls()));
+    assert_eq!(run, g.tower);
+}
+
+#[test]
 fn trainer_tower_single_and_knockout_returns_preserve_the_field_bag() {
     for mode in [0, 2] {
         let mut g = game_on("TrainerTower_Lobby", 11, 8);

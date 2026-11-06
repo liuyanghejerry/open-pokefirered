@@ -20,6 +20,25 @@ SINGLE_OPPONENTS = (
     ('NIDOKING', 'TAUROS'), ('DUNSPARCE', 'POLITOED'),
     ('MEOWTH', 'CHANSEY'), ('TOGEPI', 'SNORLAX'),
 )
+DOUBLE_OPPONENTS = (
+    ('JOLTEON', 'ESPEON'), ('ALAKAZAM', 'HOUNDOOM'), ('GOLEM', 'MACHAMP'),
+    ('PILOSWINE', 'CROBAT'), ('BLISSEY', 'ARCANINE'), ('URSARING', 'FURRET'),
+    ('LANTURN', 'DRAGONAIR'), ('GYARADOS', 'RHYDON'),
+)
+KNOCKOUT_OPPONENTS = (
+    ('MAGBY', 'TOGEPI', 'SMOOCHUM'), ('CHARIZARD', 'FLAREON', 'POLIWRATH'),
+    ('MILTANK', 'VILEPLUME', 'LAPRAS'), ('CHANSEY', 'SEAKING', 'VAPOREON'),
+    ('NIDORAN_F', 'NIDORINA', 'NIDOQUEEN'), ('AMPHAROS', 'GRANBULL', 'MISDREAVUS'),
+    ('GOLDEEN', 'QWILFISH', 'MANTINE'), ('STARMIE', 'ARCANINE', 'VENUSAUR'),
+)
+MIXED_FLOORS = (
+    ('SINGLE', ('STARMIE', 'KINGDRA')), ('SINGLE', ('HYPNO', 'GENGAR')),
+    ('SINGLE', ('JOLTEON', 'PORYGON2')), ('DOUBLE', ('NIDOQUEEN', 'NIDOKING')),
+    ('DOUBLE', ('CORSOLA', 'KINGLER')), ('KNOCKOUT', ('LEDIAN', 'GYARADOS', 'TYRANITAR')),
+    ('DOUBLE', ('HITMONLEE', 'HITMONCHAN')), ('KNOCKOUT', ('CHARIZARD', 'NIDOQUEEN', 'POLIWRATH')),
+)
+PRIZES = ('UP_GRADE', 'DRAGON_SCALE', 'METAL_COAT', 'KINGS_ROCK')
+MAX_TIME = 60 * 60 * 60 - 1
 MEDICINES = {'POTION', 'SUPER_POTION', 'HYPER_POTION', 'MAX_POTION',
              'FULL_RESTORE', 'REVIVE', 'FULL_HEAL', 'ANTIDOTE',
              'PARALYZE_HEAL', 'AWAKENING', 'BURN_HEAL', 'ICE_HEAL', 'LEMONADE'}
@@ -207,10 +226,18 @@ def check_battle_inventory(before, after):
             require(old.get(item, 0) == new.get(item, 0), f'battle changed an unused item: {item}')
 
 
-def single_floor(g, floor):
+def original_floor(mode, floor):
+    require(0 <= mode < 4 and 1 <= floor <= 8, 'select an original challenge floor')
+    if mode == 3:
+        return MIXED_FLOORS[floor - 1]
+    return MODES[mode], (SINGLE_OPPONENTS, DOUBLE_OPPONENTS, KNOCKOUT_OPPONENTS)[mode][floor - 1]
+
+
+def challenge_floor(g, floor):
     require(g.pos()[0] == f'TrainerTower_{floor}F', 'walk the actual staircase before battling')
-    require(g.st()['tower']['mode'] == 0 and g.st()['tower']['floors_cleared'] == floor - 1,
-            'single floors must advance in order')
+    mode = g.st()['tower']['mode']
+    kind, expected = original_floor(mode, floor)
+    require(g.st()['tower']['floors_cleared'] == floor - 1, 'challenge floors must advance in order')
     before = island.saved(g)
     level = max(mon['level'] for mon in before['party'] if not mon['is_egg'])
     foes = []
@@ -218,35 +245,51 @@ def single_floor(g, floor):
     def battle(game, **unused):
         def observe(state):
             enemy = state.get('battle') or {}
-            if enemy.get('foe'):
-                require(enemy['foe_lv'] == level, 'the opponent must scale to the actual party maximum')
-                require(enemy.get('oak_page') is None, 'Tower battles must not show the OAK tutorial')
-                if enemy['foe'] not in foes:
-                    foes.append(enemy['foe'])
-                    print(f'TOWER {floor}: {enemy["foe"]} Lv{level}', flush=True)
+            doubles = state.get('dbattle')
+            require(not enemy or kind != 'DOUBLE', 'a DOUBLE floor must use the doubles battle engine')
+            require(not doubles or kind == 'DOUBLE', 'a single opponent must use the singles engine')
+            require(enemy.get('oak_page') is None, 'Tower battles must not show the OAK tutorial')
+            live = (doubles['foes'] if doubles else
+                    [{'sp': enemy['foe'], 'lv': enemy['foe_lv']}] if enemy.get('foe') else [])
+            for mon in live:
+                require(mon['lv'] == level, 'the opponent must scale to the actual party maximum')
+                if mon['sp'] not in foes:
+                    foes.append(mon['sp'])
+                    print(f'TOWER {MODES[mode]} {floor}: {mon["sp"]} Lv{level}', flush=True)
         p.road_battle(game, item=p.road_item(game), floor=.6, revive=True,
                       follow_lead=True, cure_status=True, observe=observe)
 
-    p.walk(g, 10, 13, battle_handler=battle)
+    p.walk(g, 9 if kind == 'DOUBLE' else 10, 13, battle_handler=battle)
     # Reaching the coordinate may precede the trainer's approach script by a
     # callback. Keep its battle with this observer instead of scene's default
     # road driver, which could win without recording either opponent.
-    for _ in range(3):
+    for _ in range(4):
         scene(g, [], [], stop_when=lambda state: g.in_battle_chain(state))
         if not g.in_battle_chain():
             break
         battle(g)
     after = island.saved(g)
     require(g.st()['tower']['floors_cleared'] == floor, 'the original win script must clear this floor')
-    require(tuple(foes) == SINGLE_OPPONENTS[floor - 1], f'incorrect original opponents: {foes}')
+    require(tuple(foes) == expected, f'incorrect original opponents: {foes}')
     check_battle_inventory(before, after)
+    require(before['tower_records'] == after['tower_records']
+            and before['tower_prize_modes'] == after['tower_prize_modes'],
+            'floor battles cannot issue a roof prize or change records')
     return foes
+
+
+def single_floor(g, floor):
+    require(g.st()['tower']['mode'] == 0, 'the single route needs the SINGLE challenge')
+    return challenge_floor(g, floor)
 
 
 def roof_prize(g):
     p.enter_warp(g, (15, 6), 'up', expect_map='TrainerTower_Roof')
     p.walk(g, 9, 8)
     before = island.saved(g)
+    mode = g.st()['tower']['mode']
+    prize = PRIZES[mode]
+    received = mode in before['tower_prize_modes']
     require(g.st()['tower']['floors_cleared'] == 8, 'all eight floors must really be cleared')
     texts = []
     g.face('up')
@@ -254,15 +297,19 @@ def roof_prize(g):
     scene(g, texts, [], stop_when=lambda state: (state.get('native_field_message') or {}).get('source')
           == 'TrainerTower_Roof_Text_ImOwnerBattledPerfectly')
     run = g.st()['tower']
-    require(run['spoke_to_owner'] and not run['received_prize'], 'arrival must stop the timer before awarding')
+    require(run['spoke_to_owner'] and run['received_prize'] == received,
+            'arrival must stop the timer and retain any previous prize receipt')
     g.step(600)
     require(g.st()['tower']['clock_frames'] == run['clock_frames'], 'the owner must stop the timer')
     scene(g, texts, [])
     after = island.saved(g)
-    require(dict(after['bag']['slots']).get('UP_GRADE', 0)
-            == dict(before['bag']['slots']).get('UP_GRADE', 0) + 1, 'SINGLE awards exactly one original UP-GRADE')
-    require(dict(after['tower_records'])[0] == run['clock_frames'], 'record the actual first clear time')
-    require(0 in after['tower_prize_modes'], 'save the single challenge prize receipt')
+    require(dict(after['bag']['slots']).get(prize, 0)
+            == dict(before['bag']['slots']).get(prize, 0) + (not received),
+            'award the original challenge prize only once per mode')
+    best = dict(before['tower_records']).get(mode, MAX_TIME)
+    require(dict(after['tower_records']).get(mode, MAX_TIME) == min(best, run['clock_frames']),
+            'retain the better of the actual clear time and previous record')
+    require(mode in after['tower_prize_modes'], 'save this challenge prize receipt')
     island.talk(g)
     repeat = island.saved(g)
     require(repeat['bag'] == after['bag'] and repeat['tower_records'] == after['tower_records'],

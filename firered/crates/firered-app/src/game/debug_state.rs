@@ -720,11 +720,13 @@ impl FireRedGame {
                 "selection_page": d.debug_selection_page(),
                 "party_menu": d.required_party_debug(),
                 "players": d.player.iter().map(|p| json!({
-                    "sp": p.mon.species, "hp": p.mon.hp, "max": p.mon.max_hp,
+                    "sp": p.mon.species, "lv": p.mon.level, "hp": p.mon.hp, "max": p.mon.max_hp,
                     "moves": p.mon.moves.iter().map(|(n, _)| n).collect::<Vec<_>>(),
                     "pp": p.mon.moves.iter().map(|(_, pp)| pp).collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
-                "foes": d.enemy.iter().map(|p| json!({"sp": p.mon.species, "hp": p.mon.hp})).collect::<Vec<_>>(),
+                "foes": d.enemy.iter().map(|p| json!({
+                    "sp": p.mon.species, "lv": p.mon.level, "hp": p.mon.hp, "max": p.mon.max_hp,
+                })).collect::<Vec<_>>(),
                 "usable_moves": [d.debug_usable_moves(&self.pokedex, 0), d.debug_usable_moves(&self.pokedex, 1)],
                 "msg": d
                     .bag_state
