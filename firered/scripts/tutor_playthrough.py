@@ -5,6 +5,56 @@ import playthrough_frlg as p
 from sapphire_playthrough import cave_ladder, scene
 
 
+def deleter_select(g, species, move):
+    """After the Deleter's initial YES, select a move and stop at final YES/NO."""
+    slot = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == species)
+    moves = g.st()['party'][slot]['moves'][:]
+    require(move in moves and len(moves) > 1, 'choose an existing move from a multi-move member')
+    for _ in range(1600):
+        state = g.st()
+        host = state.get('party_choose_native')
+        deleter = state.get('move_deleter_native')
+        menu = state.get('menu') or {}
+        if deleter:
+            require(deleter['mon'] == slot, 'the Deleter must own the selected member')
+            # Generic menu.locked is already false during Summary setup and
+            # fade-in. Only the native selection task can accept this input.
+            if (menu.get('summary_selection_task') or {}).get('input_ready'):
+                require(menu.get('state') == 'summary', 'the original Summary must own selection')
+                cursor = menu['summary_cursor']
+                target = moves.index(move)
+                g.tap('down' if cursor < target else 'up' if cursor > target else 'a', gap=1)
+                if cursor == target:
+                    break
+            else:
+                g.step(4)
+        elif host:
+            require(host.get('purpose') == 'Single' and not host.get('error'),
+                    'use the original Deleter party chooser')
+            if host.get('ready') and host.get('task') == 'Picker':
+                cursor = host['slot']
+                g.tap('down' if cursor < slot else 'up' if cursor > slot else 'a', gap=1)
+            else:
+                g.step(4)
+        else:
+            scene(g, [], [], stop_when=lambda s: bool(s.get('party_choose_native')
+                                                      or s.get('move_deleter_native')))
+            require(g.st().get('locked'), 'the original script refused the Deleter request')
+    else:
+        raise AssertionError('the Deleter did not select the requested move')
+    # Never let scene's menu cancellation press B during Summary fade-out.
+    for _ in range(800):
+        if not g.st().get('move_deleter_native'):
+            break
+        g.step(4)
+    else:
+        raise AssertionError('the Deleter did not return from Summary')
+    ready = lambda s: bool(((s.get('field_interaction') or {}).get('yes_no') or {}).get('input_ready'))
+    scene(g, [], [], stop_when=ready)
+    require(ready(g.st()), 'the original final deletion confirmation must own input')
+    require(g.st()['party'][slot]['moves'] == moves, 'selection must not delete before confirmation')
+
+
 def relearner_wait(g, stage):
     """Wait for a real learn_move.c input stage, acknowledging printed pages."""
     for _ in range(2400):

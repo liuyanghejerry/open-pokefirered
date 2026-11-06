@@ -29,6 +29,42 @@ pub(super) struct FlyFlow {
 mod tests {
     use super::*;
     #[test]
+    fn field_fly_indigo_selection_loads_original_exterior_and_returns_control() {
+        let mut game = FireRedGame::new("CinnabarIsland").unwrap();
+        game.teleport(14, 12);
+        game.party = vec![Mon::new(Pokedex::shared(), "ZAPDOS", 50, &["FLY"])];
+        let pp = game.party[0].moves.clone();
+        for flag in ["FLAG_WORLD_MAP_CINNABAR_ISLAND", "FLAG_WORLD_MAP_INDIGO_PLATEAU_EXTERIOR"] {
+            game.set_flag(flag);
+        }
+        let mut menu = game.new_start_menu();
+        menu.native_fly_map = crate::fly_map::FlyMap::new("CINNABAR_ISLAND", "",
+            (14, 12), (24, 24), false, 0,
+            crate::fly_map::flag_names().filter(|flag| game.has_flag(flag))
+                .map(str::to_owned).collect());
+        menu.open_fly_map_from_party(Some("CINNABAR_ISLAND"));
+        game.menu = Some(menu);
+        crate::debug_proto::run_script(&mut game, "step 100\n").unwrap();
+        for (direction, count) in [("LEFT", 2), ("UP", 11)] {
+            for _ in 0..count {
+                crate::debug_proto::run_script(&mut game,
+                    &format!("tap {direction}\nstep 8\n")).unwrap();
+            }
+        }
+        assert_eq!(game.menu.as_ref().unwrap().native_fly_map.as_ref().unwrap()
+            .section(), "INDIGO_PLATEAU");
+        // Go through the actual native map confirmation and app handoff, not
+        // begin_fly with a test-supplied destination that could hide bad data.
+        crate::debug_proto::run_script(&mut game, "tap A\nstep 900\n").unwrap();
+        assert_eq!(game.map.name(), "IndigoPlateau_Exterior");
+        assert_eq!(game.actor.tile(), (11, 7));
+        assert!(game.fly_flow.is_none() && game.menu.is_none());
+        assert!(!game.field_controls_locked());
+        assert_eq!(game.party[0].moves, pp);
+        assert!(game.native_script.error.is_none());
+    }
+
+    #[test]
     fn field_fly_locks_input_uses_selected_mon_and_lands_before_unlock() {
         for female in [false,true] {
             let mut game=FireRedGame::new("Route16").unwrap();

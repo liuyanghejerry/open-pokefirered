@@ -41,7 +41,7 @@ pub static MAP_SECTIONS: &[MapSection] = &[
     sec!("CELADON_CITY", "CELADON CITY", 11, 6, 1, 1, Some(("CeladonCity", 48, 12))),
     sec!("FUCHSIA_CITY", "FUCHSIA CITY", 12, 12, 1, 1, Some(("FuchsiaCity", 25, 32))),
     sec!("CINNABAR_ISLAND", "CINNABAR ISLAND", 4, 14, 1, 1, Some(("CinnabarIsland", 14, 12))),
-    sec!("INDIGO_PLATEAU", "INDIGO PLATEAU", 2, 3, 1, 1, Some(("PokemonLeague_Gate", 11, 7))),
+    sec!("INDIGO_PLATEAU", "INDIGO PLATEAU", 2, 3, 1, 1, Some(("IndigoPlateau_Exterior", 11, 7))),
     sec!("SAFFRON_CITY", "SAFFRON CITY", 14, 6, 1, 1, Some(("SaffronCity", 24, 39))),
     sec!("ROUTE_4_POKECENTER", "ROUTE 4", 8, 3, 1, 1, Some(("Route4", 12, 6))),
     sec!("ROUTE_10_POKECENTER", "ROUTE 10", 18, 3, 1, 1, Some(("Route10", 13, 21))),
@@ -224,6 +224,33 @@ mod tests {
                 assert_eq!(fly_unlocked(id, |visited| visited == other_flag),
                     flag == other_flag, "{id} with only {other_flag}");
             }
+        }
+    }
+
+    #[test]
+    fn original_fly_landings_match_heal_locations_and_loadable_maps() {
+        // SetFlyWarpDestination uses the original heal-location row, not an
+        // obsolete display/door alias. Checking only nonempty names missed
+        // Indigo's removed PokemonLeague_Gate and allowed a load-time panic.
+        let original: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../assets/region_map_fly.json")).unwrap();
+        for row in original["destinations"].as_array().unwrap() {
+            let id = row["section"].as_str().unwrap();
+            let heal_id = row["heal_location"].as_str().unwrap()
+                .strip_prefix("HEAL_LOCATION_").unwrap();
+            let heal = crate::heal_locations::table().get(heal_id).unwrap();
+            let expected = Some((heal.map.as_str(), heal.x, heal.y));
+            assert_eq!(MAP_SECTIONS.iter().find(|s| s.id == id).unwrap().fly,
+                expected, "original table landing for {id}");
+            assert_eq!(sections().iter().find(|s| s.id == id).unwrap().fly,
+                expected, "runtime landing for {id}");
+            assert_eq!(crate::maps::GameMap::name_of_map_id(row["map"].as_str().unwrap()),
+                Some(heal.map.as_str()), "original map identity for {id}");
+            let map = crate::maps::GameMap::load(&heal.map).expect("loadable Fly destination");
+            assert!(heal.x >= 0 && heal.y >= 0
+                && heal.x < map.map_width() as i32 && heal.y < map.map_height() as i32,
+                "{id} landing is within its actual map");
+            assert!(!map.is_blocked(heal.x, heal.y), "{id} landing is walkable");
         }
     }
 

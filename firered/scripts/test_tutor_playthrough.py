@@ -8,6 +8,31 @@ import tutor_playthrough as tutor
 
 
 class RelearnerInputs(unittest.TestCase):
+    def test_deleter_waits_for_native_summary_and_returns_to_final_confirmation(self):
+        party = [{'sp': 'MEWTWO', 'moves': ['PSYCHIC', 'STRENGTH']}]
+        def summary(ready):
+            return {'party': party, 'move_deleter_native': {'mon': 0, 'scene': 'Summary'},
+                    'menu': {'state': 'summary', 'locked': False, 'summary_cursor': 1,
+                             'summary_selection_task': {'input_ready': ready}}}
+        returned = {'party': party, 'field_interaction': {'yes_no': {'input_ready': True}}}
+        game = SimpleNamespace(st=Mock(side_effect=[{'party': party}, {'party': party},
+            summary(False), summary(True), summary(False), returned, returned, returned]),
+            step=Mock(), tap=Mock())
+        with patch.object(tutor, 'scene') as scene:
+            tutor.deleter_select(game, 'MEWTWO', 'STRENGTH')
+        self.assertEqual(game.step.call_args_list, [call(4), call(4)])
+        # Only select the Summary row. The caller still decides the final YES/NO.
+        game.tap.assert_called_once_with('a', gap=1)
+        self.assertTrue(scene.call_args.kwargs['stop_when'](returned))
+
+    def test_deleter_refuses_a_different_summary_member(self):
+        state = {'party': [{'sp': 'MEWTWO', 'moves': ['PSYCHIC', 'STRENGTH']}],
+                 'move_deleter_native': {'mon': 1, 'scene': 'Summary'}}
+        game = SimpleNamespace(st=lambda: state, step=Mock(), tap=Mock())
+        with self.assertRaisesRegex(AssertionError, 'selected member'):
+            tutor.deleter_select(game, 'MEWTWO', 'STRENGTH')
+        game.tap.assert_not_called()
+
     def test_wait_does_not_press_through_entry_or_running_text(self):
         hosts = [
             {'stage': 9, 'ready': False, 'printer': {'waiting_new_ab': False}},
