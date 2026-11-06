@@ -5981,14 +5981,7 @@ def lavender_mart(g, super_potions=2):
     n = min(super_potions, money // item_price("SUPER_POTION"))
     if n:
         g.shop_buy("SUPER_POTION", n)
-    for _ in range(6):
-        if g.st()["mode"] == "overworld":
-            break
-        if g.st()["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
+    g.shop_close()
     require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
     g.nav_to(4, 6, tries=60)
     g.face("down")
@@ -7545,7 +7538,7 @@ def tower_rival(g, item=ROAD_POTION, mark=None):
     ((17,5) and (16,6)) are the *only* way between 2F's east hall and its west
     stairwell — the room's shape makes the fight part of the walk.  His row's
     box plays first (the exclamation, his walk-in, the intro), then
-    `tower_field`'s `road_battle` takes the four-mon team.  His defeat's own
+    `tower_field`'s `road_battle` takes the five-mon team.  His defeat's own
     `removeobject` is the idempotence: a resumed run finds his tile empty."""
     st = g.st()
     require(st["map"] == "PokemonTower_2F",
