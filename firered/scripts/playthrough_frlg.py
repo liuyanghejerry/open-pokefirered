@@ -7394,13 +7394,13 @@ def m18_silph_scope(g, ev, resume=None):
 # ── m19: the Pokémon Tower, Mr. FUJI and the POKé FLUTE ─────────────────
 #
 # m18's archive leaves the player on RocketHideout_B4F (20,4) with the SILPH
-# SCOPE, which is the cartridge's own key to Lavender's Tower: 6F's ghost
-# Marowak only opens its battle with the Scope in the bag
-# (`PokemonTower_6F_EventScript_MarowakGhost`; `game.rs`'s `marowak_calmed`).
-# Without it the block's own box says "The SILPH SCOPE would reveal it..." and
-# walks the player back up the stair — the negative the app's own
-# `tower_ghost_scope_and_flute` test pins.  The POKé FLUTE Mr. FUJI gives in
-# the town's Volunteer House is what wakes the two sleeping Snorlax on later
+# SCOPE, which reveals Lavender Tower's concealed ghosts. Both 6F trigger
+# tiles start the Marowak encounter even without it. In that case the player
+# cannot attack or catch the unidentified GHOST; escaping resumes the script,
+# pushes the player one tile up and leaves VAR_MAP_SCENE_POKEMON_TOWER_6F at
+# zero (`PokemonTower_6F_EventScript_MarowakGhost`, `CB2_EndMarowakBattle`).
+# Defeating the revealed mother advances that scene to one. The POKé FLUTE
+# Mr. FUJI gives in the town's Volunteer House wakes the two Snorlax on later
 # legs (Route 12/16), so this is the last errand before Saffron's Silph Co.
 #
 # The walk: out of the hideout (the car down to B1F, then B1F's (20..21,
@@ -7666,11 +7666,11 @@ def tower_ghost(g, item=ROAD_POTION, mark=None):
     The ghost's two rows sit on (11,15) and (12,16) — the only tiles that
     reach the 7F stair at (11,16) (its one other neighbour, (11,17), is a
     dead-end pocket only the stair itself opens) — so the block is on the
-    leg's own path.  With the Scope in the bag the row is
-    `setwildbattle SPECIES_MAROWAK, 30` + `StartMarowakBattle`, and the port's
-    executor answers it with `story_battle = "marowak_calmed"`; without it the
-    box refuses and walks the player back.  The fight is read here (the
-    MAROWAK L30 it must be), then taken with `road_battle`."""
+    leg's own path. Both rows run `setwildbattle SPECIES_MAROWAK, 30` and
+    `StartMarowakBattle`. Without the Scope the encounter stays concealed;
+    escaping returns the player one tile up without advancing the scene.
+    This helper requires the Scope, observes the revealed MAROWAK L30 and
+    then takes the fight with `road_battle`."""
     st = g.st()
     require(st["map"] == "PokemonTower_6F",
             f"m19 is not on the tower's 6F: {g.pos()}")
