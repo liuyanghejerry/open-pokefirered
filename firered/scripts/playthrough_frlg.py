@@ -317,6 +317,12 @@ MILESTONES = [
                  "make room through the real PC and collect the promised Togepi egg"),
     ("m42_selphy", "visit Selphy's empty house, follow Lost Cave's original route, "
                  "win her battle and complete the automatic escort home"),
+    ("m43_selphy_requests", "keep Selphy's original species and reward while visiting "
+                          "the real PC; deliver an owned Pokemon before the deadline, "
+                          "verify one reward per visit and the exact 250-step timeout"),
+    ("m44_togepi_hatch", "hatch the Water Labyrinth gift through ordinary walking, "
+                       "decline its nickname and return the player's Togepi to the "
+                       "gentleman for Daisy's original Fame Checker entry"),
 ]
 
 
@@ -20535,6 +20541,20 @@ def m42_selphy(g, ev, resume=None):
     ev("m42_selphy", g.st())
 
 
+def m43_selphy_requests(g, ev, resume=None):
+    from selphy_playthrough import selphy_requests
+    require(resume is None, "the request leg has no internal segment boundary")
+    selphy_requests(g, lambda name: None)
+    ev("m43_selphy_requests", g.st())
+
+
+def m44_togepi_hatch(g, ev, resume=None):
+    from egg_hatch_playthrough import togepi_hatch_and_revisit
+    require(resume is None, "the hatch leg has no internal segment boundary")
+    togepi_hatch_and_revisit(g, lambda name: None)
+    ev("m44_togepi_hatch", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20829,6 +20849,8 @@ MILESTONE_FNS = {
     "m40_memorial": m40_memorial,
     "m41_togepi": m41_togepi,
     "m42_selphy": m42_selphy,
+    "m43_selphy_requests": m43_selphy_requests,
+    "m44_togepi_hatch": m44_togepi_hatch,
 }
 
 
