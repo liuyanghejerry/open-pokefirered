@@ -323,6 +323,12 @@ MILESTONES = [
     ("m44_togepi_hatch", "hatch the Water Labyrinth gift through ordinary walking, "
                        "decline its nickname and return the player's Togepi to the "
                        "gentleman for Daisy's original Fame Checker entry"),
+    ("m45_tanoby_key", "visit all seven locked Tanoby chambers, verify a partial "
+                     "puzzle resets on a real new visit, then push all seven "
+                     "switches and acknowledge the original final rumble"),
+    ("m46_tanoby_chambers", "catch one original Unown form from each unlocked "
+                          "chamber, revisit a room and return to Seven Island "
+                          "with the captured individuals in the actual PC"),
 ]
 
 
@@ -20555,6 +20561,20 @@ def m44_togepi_hatch(g, ev, resume=None):
     ev("m44_togepi_hatch", g.st())
 
 
+def m45_tanoby_key(g, ev, resume=None):
+    from tanoby_playthrough import tanoby_key_story
+    require(resume is None, "the Tanoby puzzle leg has no internal segment boundary")
+    tanoby_key_story(g, lambda name: None)
+    ev("m45_tanoby_key", g.st())
+
+
+def m46_tanoby_chambers(g, ev, resume=None):
+    from tanoby_playthrough import visit_unlocked_chambers
+    require(resume is None, "the chamber tour has no internal segment boundary")
+    visit_unlocked_chambers(g, lambda name: None)
+    ev("m46_tanoby_chambers", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20851,6 +20871,8 @@ MILESTONE_FNS = {
     "m42_selphy": m42_selphy,
     "m43_selphy_requests": m43_selphy_requests,
     "m44_togepi_hatch": m44_togepi_hatch,
+    "m45_tanoby_key": m45_tanoby_key,
+    "m46_tanoby_chambers": m46_tanoby_chambers,
 }
 
 
