@@ -27,6 +27,16 @@ class FakeGame:
     def pos(self):return (self.map,*self.xy)
 
 class PhysicalWarpApproach(unittest.TestCase):
+    def test_department_stair_uses_native_direction_before_trying_to_step_off(self):
+        for behavior,direction in [(0x6c,'right'),(0x6d,'left'),(0x6e,'right'),(0x6f,'left')]:
+            with self.subTest(behavior=behavior):
+                g=FakeGame(behavior,direction);g.xy=(2,3)
+                g.st=lambda:{'map':g.map,'x':g.xy[0],'y':g.xy[1],'mode':'overworld'}
+                with patch.object(driver,'silph_step'), patch.object(driver,'silph_field'):
+                    driver.silph_stair(g,g.map,(2,3),'up','Destination',(2,2),item=None)
+                self.assertEqual(g.presses,['up',direction])
+                self.assertEqual(g.map,'Destination')
+
     def test_arrow_exit_uses_its_pad_before_walking_off_into_another_cave_encounter(self):
         for behavior,direction in [(0x62,'right'),(0x63,'left'),(0x64,'up'),(0x65,'down')]:
             for hint in ('up','down','left','right'):
