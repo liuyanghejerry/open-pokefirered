@@ -2285,6 +2285,7 @@
             daycare_breeding: Default::default(),
             tower_records: Vec::new(),
             tower_prize_modes: Vec::new(),
+            tower_challenge: None,
             location_warp_id: None,
             map: "FuchsiaCity".into(),
             x: 24,

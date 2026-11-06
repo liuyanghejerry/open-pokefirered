@@ -329,6 +329,9 @@ MILESTONES = [
     ("m46_tanoby_chambers", "catch one original Unown form from each unlocked "
                           "chamber, revisit a room and return to Seven Island "
                           "with the captured individuals in the actual PC"),
+    ("m47_trainer_tower_single", "prepare the real party at the PC, enter Trainer Tower, "
+                                "win all eight SINGLE floors through their stairs "
+                                "and receive the original prize and time record"),
 ]
 
 
@@ -20575,6 +20578,13 @@ def m46_tanoby_chambers(g, ev, resume=None):
     ev("m46_tanoby_chambers", g.st())
 
 
+def m47_trainer_tower_single(g, ev, resume=None):
+    from trainer_tower_playthrough import single_challenge
+    require(resume is None, "the single challenge has no internal segment boundary")
+    single_challenge(g, lambda name: None)
+    ev("m47_trainer_tower_single", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20873,6 +20883,7 @@ MILESTONE_FNS = {
     "m44_togepi_hatch": m44_togepi_hatch,
     "m45_tanoby_key": m45_tanoby_key,
     "m46_tanoby_chambers": m46_tanoby_chambers,
+    "m47_trainer_tower_single": m47_trainer_tower_single,
 }
 
 

@@ -636,6 +636,7 @@ impl FireRedGame {
             daycare_breeding: self.daycare_breeding,
             tower_records: self.tower_records.clone(),
             tower_prize_modes: self.tower_prize_modes.clone(),
+            tower_challenge: self.tower.clone(),
             last_heal: self.last_heal.clone(),
             last_heal_id: self.last_heal_id.clone(),
             last_heal_warp: Some(self.last_heal_warp),
@@ -745,6 +746,10 @@ impl FireRedGame {
         self.daycare_breeding = s.daycare_breeding;
         self.tower_records = s.tower_records.clone();
         self.tower_prize_modes = s.tower_prize_modes.clone();
+        self.tower = s.tower_challenge.clone();
+        // Continue clears the volatile VBlank binding. The saved map's
+        // OnResume re-arms it only for an unfinished, non-expired run.
+        self.tower_timer_running = false;
         self.last_heal = s.last_heal.clone();
         self.last_heal_id = s.last_heal_id.clone();
         self.trainer_card_photo = s.trainer_card_photo.clone();
