@@ -1786,9 +1786,8 @@ def m07_boulder(g, ev, resume=None):
     """Pewter Gym. Route: the Center's heal, the Route 2 grass north of the
     forest until CHARMELEON (METAL CLAW at 13, evolution at 16 — the game's
     own answer to BROCK's Rock types), then the gym's middle aisle straight
-    up to BROCK. The gym's own trainer (CAMPER LIAM) is walked *around*: his
-    sight line watches the west aisle only, and skipping him is the safe
-    route into the leader with a full HP bar (notes say the same).
+    up to BROCK. The approach also fights CAMPER LIAM when it crosses his
+    original sight line.
 
     `resume="m07a_grind"` (M1025) is a segment booting at that sub-boundary's
     own archive: the Route 2 walk and its heal are already in the save, so the
@@ -1993,10 +1992,10 @@ def buy_potions(g, qty=3, repels=0, balls=0, attempts=4):
     the mat. The walk rides a whiteout ladder: a loss on the way just means the
     game dropped the player at a Center and the whole errand starts over.
 
-    The balls are what the partner catch spends (M1010): a player who walks out
-    to catch a mon buys the balls for it — the errand used to leave Pewter with
-    only the five OAK handed over, and the level-up fix's harder fights ate
-    them."""
+    Each requested quantity is capped by the remaining wallet, in potion,
+    repel, then ball order. Earlier medicine purchases and real losses can
+    leave less money than the full kit costs; the quantity menu cannot select
+    an unaffordable amount. The balls supply the later partner catch."""
     for attempt in range(1, attempts + 1):
         try:
             _buy_potions(g, qty, repels, balls)
@@ -2022,32 +2021,17 @@ def _buy_potions(g, qty, repels=0, balls=0):
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
-    if qty:
-        g.shop_buy("POTION", qty)
-    if repels:
-        g.shop_buy("REPEL", repels)
-    # The purse decides the balls (`mart_quantity_dialogue_rules`: the amount
-    # dialogue's ceiling is what the money affords), so the errand buys what it
-    # can rather than asking for a number the clerk would refuse.
-    money = g.st()["money"]
-    n = min(balls, money // item_price("POKE_BALL"))
-    if n:
-        g.shop_buy("POKE_BALL", n)
-    for _ in range(6):
-        if g.st()["mode"] == "overworld":
-            break
-        if g.st()["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
+    expected = {}
+    for name, wanted in (("POTION", qty), ("REPEL", repels), ("POKE_BALL", balls)):
+        n = min(wanted, g.st()["money"] // item_price(name))
+        expected[name] = g.bag_count(name) + n
+        if n:
+            g.shop_buy(name, n)
+    g.shop_close()
     require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
-    require(g.bag_count("POTION") >= qty,
-            f"the potions did not reach the bag: {g.st()['bag']}")
-    require(g.bag_count("REPEL") >= repels,
-            f"the repels did not reach the bag: {g.st()['bag']}")
-    require(g.bag_count("POKE_BALL") >= min(balls, money // item_price("POKE_BALL")),
-            f"the balls did not reach the bag: {g.st()['bag']}")
+    for name, count in expected.items():
+        require(g.bag_count(name) == count,
+                f"the purchased {name} count changed on shop return: {g.st()['bag']}")
     g.nav_to(4, 6, tries=40)
     g.face("down")
     g.d.press("down")
