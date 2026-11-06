@@ -1,6 +1,9 @@
 """Inventory and menu evidence must not accept a lossy Tower battle return."""
 
 from copy import deepcopy
+import json
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -15,6 +18,77 @@ def saved():
 
 
 class TowerEvidence(unittest.TestCase):
+    def test_knockout_evidence_requires_three_trainers_not_one_three_mon_team(self):
+        for names in [('ONE', 'ONE', 'ONE'), ('ONE', 'TWO', 'THREE')]:
+            with self.subTest(names=names):
+                run = {'mode': 2, 'floors_cleared': 0}
+                game = SimpleNamespace(pos=lambda: ('TrainerTower_1F', 10, 13),
+                                       st=lambda: {'tower': run}, in_battle_chain=lambda *args: False)
+                inventory = saved()
+                inventory['party'][0]['is_egg'] = False
+                inventory.update(tower_records=[], tower_prize_modes=[])
+
+                def battles(g, *, observe, **kwargs):
+                    for foe, trainer in zip(('MAGBY', 'TOGEPI', 'SMOOCHUM'), names):
+                        observe({'battle': {'foe': foe, 'foe_lv': 70, 'trainer': trainer}})
+                    run['floors_cleared'] = 1
+
+                def walk(g, x, y, *, battle_handler):
+                    battle_handler(g)
+
+                with patch.object(tower.p, 'walk', side_effect=walk), \
+                     patch.object(tower.p, 'road_battle', side_effect=battles), \
+                     patch.object(tower.p, 'road_item', return_value=None), \
+                     patch.object(tower.island, 'saved', return_value=inventory), \
+                     patch.object(tower, 'scene'):
+                    if len(set(names)) == 1:
+                        with self.assertRaisesRegex(AssertionError, 'number of original trainer encounters'):
+                            tower.challenge_floor(game, 1)
+                    else:
+                        self.assertEqual(tower.challenge_floor(game, 1), ['MAGBY', 'TOGEPI', 'SMOOCHUM'])
+
+    def test_save_waits_for_a_consumed_start_edge_and_menu_entry_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            slot = root / 'save.json'
+            slot.write_text(json.dumps({'game_stats': [['GAME_STAT_SAVED_GAME', 7]]}))
+            game = SimpleNamespace(proc=SimpleNamespace(pid=123), save_path=slot,
+                                   starts=0, mode='overworld', locked=0, selected=False)
+            keys = []
+
+            def state():
+                return {'mode': game.mode, 'menu': None if game.mode == 'overworld' else {
+                    'state': 'root', 'root_items': ['POKéMON', 'BAG', 'SAVE', 'EXIT'],
+                    'cursor': 0, 'entry': None, 'locked': game.locked > 0}}
+
+            def tap(key):
+                keys.append(key)
+                if key == 'start':
+                    game.starts += 1
+                    if game.starts == 2:
+                        game.mode, game.locked = 'menu', 12
+                elif key == 'a':
+                    self.assertTrue(game.selected)
+                    self.assertEqual(game.locked, 0)
+                    slot.write_text(json.dumps({'game_stats': [['GAME_STAT_SAVED_GAME', 8]]}))
+                    game.mode = 'overworld'
+                else:
+                    self.fail(f'unexpected early menu input: {key}')
+
+            def select(action):
+                self.assertEqual(action, 'SAVE')
+                self.assertEqual(game.locked, 0)
+                game.selected = True
+
+            game.st, game.tap, game.menu_action_to = state, tap, select
+            game.step = lambda frames: setattr(game, 'locked', max(0, game.locked - frames))
+            # Only the process-directory observation is stubbed; SAVE still
+            # writes and reads a real private file through the menu action.
+            with patch.object(tower, 'Path', return_value=SimpleNamespace(resolve=lambda: root)):
+                result = tower.save_with_menu(game)
+            self.assertEqual(dict(result['game_stats'])['GAME_STAT_SAVED_GAME'], 8)
+            self.assertEqual(keys, ['start', 'start', 'a'])
+
     def test_idle_lobby_warp_waits_for_the_pending_loss_greeting(self):
         game = SimpleNamespace(frame=0)
         game.pos = lambda: (tower.LOBBY, 9, 8 if game.frame == 2 else 7)
