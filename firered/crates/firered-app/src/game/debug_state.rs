@@ -567,6 +567,7 @@ impl FireRedGame {
                 "player_species": b.player.species,
                 "moves": b.player.moves.iter().map(|(name,_)|name).collect::<Vec<_>>(),
                 "pp": b.player.moves.iter().map(|(_,pp)|pp).collect::<Vec<_>>(),
+                "usable_moves": b.debug_usable_moves(&self.pokedex),
                 "item_target": b.debug_item_target(),
                 "switch_cursor": b.debug_switch_cursor_dbg(),
                 // …and the screen's own refusal line, if the row under the

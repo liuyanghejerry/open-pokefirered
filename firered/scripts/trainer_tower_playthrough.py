@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from frlg import require, required_party_input
+from frlg import item_price, require, required_party_input
 import five_island_playthrough as island
 import pc_playthrough as pc
 import playthrough_frlg as p
@@ -133,13 +133,30 @@ def reach_lobby(g):
 
 def stock_medicine(g):
     require(g.pos()[0] == LOBBY, 'buy from the actual tower mart')
+    desired = {'HYPER_POTION': 12, 'REVIVE': 5, 'FULL_HEAL': 6}
+    purchases = dict.fromkeys(desired, 0)
+    money = g.st()['money']
+    # Tower battles pay no prize money. Spread the remaining real budget
+    # across healing, revives and cures instead of asking the amount chooser
+    # for an unaffordable quantity that it can never reach.
+    while True:
+        bought = False
+        for item, want in desired.items():
+            price = item_price(item)
+            if g.bag_count(item) + purchases[item] < want and price <= money:
+                purchases[item] += 1
+                money -= price
+                bought = True
+        if not bought:
+            break
+    if not any(purchases.values()):
+        return
     p.walk(g, 14, 11)
     g.face('up')
     g.tap('a')
     texts = []
     scene(g, texts, [], stop_when=lambda state: bool(state.get('shop')))
-    for item, want in (('HYPER_POTION', 12), ('REVIVE', 5), ('FULL_HEAL', 6)):
-        amount = max(0, want - g.bag_count(item))
+    for item, amount in purchases.items():
         if amount:
             g.shop_buy(item, amount)
     g.shop_close()
@@ -406,6 +423,10 @@ def next_challenge(g, checkpoint, mode):
     roof_to_lobby(g)
     p.enter_warp(g, (9, 15), 'down', expect_map='SevenIsland_TrainerTower')
     p.enter_warp(g, (58, 7), 'up', expect_map=LOBBY)
+    if mode == 'MIXED':
+        from trainer_tower_preparation import fund_medicine, thunder_for_mixed
+        thunder_for_mixed(g, checkpoint)
+        fund_medicine(g)
     prepare_tower_moves(g)
     # Put the two real prepared partners in front through ordinary SWITCH
     # actions. party_lead swaps with slot zero; the intermediate swap keeps

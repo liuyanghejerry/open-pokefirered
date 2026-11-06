@@ -6,6 +6,28 @@ import frlg
 import playthrough_frlg as driver
 
 class CeruleanCutVisibility(unittest.TestCase):
+    def test_cut_uses_the_member_who_knows_it_after_the_lead_changes(self):
+        state = {'mode': 'overworld', 'x': 26, 'y': 33, 'party': [
+            {'sp': 'MEWTWO', 'moves': ['STRENGTH']},
+            {'sp': 'KRABBY', 'moves': ['BUBBLE', 'LEER', 'SURF', 'CUT']}]}
+        cut = []
+        game = SimpleNamespace(st=lambda: state,
+            pos=lambda: ('CeruleanCity', state['x'], state['y']),
+            nav_to=lambda x, y, **kw: state.update(x=x, y=y),
+            face=lambda direction: self.assertEqual(direction, 'up'),
+            npc_at=lambda x, y: None if cut else {'sprite': 'cut_tree'},
+            d=SimpleNamespace(press=lambda key: state.update(y=32)), step=lambda frames: None)
+
+        def choose(g, move, *, slot):
+            self.assertIs(g, game)
+            self.assertEqual((move, slot), ('CUT', 1))
+            cut.append(slot)
+
+        with patch.object(driver, 'reachable', return_value=True), \
+             patch.object(driver, 'pick_field_move', side_effect=choose):
+            driver.cut_tree(game, (26, 32))
+        self.assertEqual(cut, [1])
+
     def course(self, start, already_cut=False):
         g=object.__new__(frlg.Game);pos=list(start);cut=[already_cut];cut_calls=[];walked=[]
         rows=[['#']*48 for _ in range(40)]
