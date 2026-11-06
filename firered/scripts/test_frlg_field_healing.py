@@ -34,6 +34,12 @@ class FieldCourse:
 
 
 class FieldHealing(unittest.TestCase):
+    def test_capacity_run_selects_a_larger_stack_without_hiding_the_last_bottle(self):
+        g = FieldCourse(125, {'FULL_RESTORE': 1, 'MAX_POTION': 1, 'HYPER_POTION': 12})
+        self.assertEqual(driver.road_item(g), 'FULL_RESTORE')
+        self.assertEqual(driver.road_item(g, reserve=1), 'HYPER_POTION')
+        self.assertEqual(g.items, {'FULL_RESTORE': 1, 'MAX_POTION': 1, 'HYPER_POTION': 12})
+
     def test_center_recovery_includes_status_and_fainted_backups(self):
         for status, backup_hp, expected in [('None', 30, False),
                                             ('Paralysis', 30, True),
