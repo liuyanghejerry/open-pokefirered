@@ -387,6 +387,16 @@ impl Battle {
         self.player.moves.len()
     }
 
+    /// Read the same live limitations as FIGHT and the AI, without selecting
+    /// an action or advancing PP, turn state, or RNG.
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_usable_moves(&self, dex: &Pokedex) -> Vec<usize> {
+        self.player.moves.iter().enumerate().filter_map(|(slot, (name, pp))| {
+            dex.move_(name).filter(|mv| !self.move_limited(true, name, *pp, mv))
+                .map(|_| slot)
+        }).collect()
+    }
+
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub(crate) fn debug_switch_cursor_dbg(&self) -> usize {
         self.single_party_cursor().unwrap_or(self.switch_cursor)
@@ -502,6 +512,34 @@ impl Battle {
 #[cfg(test)]
 mod party_observation_tests {
     use super::*;
+
+    #[test]
+    fn usable_moves_observe_live_pp_and_native_restrictions_without_advancing() {
+        let dex = Pokedex::load();
+        for restriction in ["none", "pp", "disable", "taunt", "torment", "imprison", "encore", "choice"] {
+            let mut b = Battle::new(&dex,
+                vec![Mon::new(&dex, "MEWTWO", 70, &["PSYCHIC"])], "STARMIE", 70, 19);
+            // Live moves may differ from the frozen field/party row.
+            b.player.moves = vec![("PSYCHIC".into(), 10), ("RECOVER".into(), 20), ("STRENGTH".into(), 0)];
+            match restriction {
+                "pp" => b.player.moves[1].1 = 0,
+                "disable" => b.player_disabled = Some(("RECOVER".into(), 2)),
+                "taunt" => b.player_taunted = 2,
+                "torment" => { b.player_tormented = true; b.player_last_move = Some("RECOVER".into()); }
+                "imprison" => { b.enemy_imprison = true; b.enemy.moves = vec![("RECOVER".into(), 20)]; }
+                "encore" => b.player_encore = Some(("PSYCHIC".into(), 2)),
+                "choice" => { b.player.held_item = Some("CHOICE_BAND".into()); b.player_choiced = Some("PSYCHIC".into()); }
+                _ => {}
+            }
+            let before = (b.player.hp, b.player.moves.clone(), b.cursor, b.move_cursor,
+                          b.rng.state(), b.rng.calls(), b.debug_phase());
+            let expected = if restriction == "none" { vec![0, 1] } else { vec![0] };
+            assert_eq!(b.debug_usable_moves(&dex), expected, "{restriction}");
+            assert_eq!(b.debug_usable_moves(&dex), expected);
+            assert_eq!(before, (b.player.hp, b.player.moves.clone(), b.cursor, b.move_cursor,
+                               b.rng.state(), b.rng.calls(), b.debug_phase()));
+        }
+    }
 
     #[test]
     fn snapshots_keep_identity_through_transform_level_and_party_order_changes() {

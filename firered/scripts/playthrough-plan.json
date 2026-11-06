@@ -334,5 +334,13 @@
   {
     "from": "m47_trainer_tower_single",
     "until": "m48_trainer_tower_double"
+  },
+  {
+    "from": "m48_trainer_tower_double",
+    "until": "m49_trainer_tower_knockout"
+  },
+  {
+    "from": "m49_trainer_tower_knockout",
+    "until": "m50_trainer_tower_mixed"
   }
 ]

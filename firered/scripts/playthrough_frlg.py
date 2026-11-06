@@ -335,6 +335,12 @@ MILESTONES = [
     ("m48_trainer_tower_double", "return through the roof elevator, prepare moves and "
                                 "partners through real menus, then clear eight DOUBLE "
                                 "floors and collect the original DRAGON SCALE"),
+    ("m49_trainer_tower_knockout", "re-enter Trainer Tower, clear all three original "
+                                  "trainers on each KNOCKOUT floor, then collect "
+                                  "the original METAL COAT"),
+    ("m50_trainer_tower_mixed", "collect and teach the original Thunder TM, replenish "
+                               "supplies through real shops, clear all eight MIXED "
+                               "floors and receive the original KING'S ROCK"),
 ]
 
 
@@ -4033,7 +4039,10 @@ def cut_tree(g, tile, item=GYM_POTION):
                             near)
     g.nav_to(*stand, tries=400, item=item)
     g.face(direction)
-    pick_field_move(g, "CUT")
+    slot = next((i for i, mon in enumerate(g.st()["party"])
+                 if "CUT" in mon["moves"] and not mon.get("is_egg")), None)
+    require(slot is not None, "a real party member must know CUT")
+    pick_field_move(g, "CUT", slot=slot)
     for _ in range(300):
         st = g.st()
         if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
@@ -5002,9 +5011,9 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     `observe` reads each sampled state, including the field dialogue after a
     battle. It must not advance the game or issue input.
 
-    `recover` lets the double-battle input driver select a live RECOVER at
-    half HP. `focus` orders preferred living double opponents. Bag medicine
-    and `revive` remain single-battle strategies.
+    `recover` selects a live, natively usable RECOVER at half HP before HP
+    medicine, in either battle engine. `focus` orders living double opponents.
+    Bag medicine and `revive` remain single-battle strategies.
     """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
@@ -5139,29 +5148,35 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                     continue
             lead = (st.get("party") or [{}])[0]
             hp = rows[0]["hp"] if rows else b.get("hp", 0)
+            known = b.get("moves") or lead.get("moves", [])
+            excluded = refused | (locked if avoid_disable else set())
+            if "usable_moves" in b:
+                excluded |= {name for i, name in enumerate(known) if i not in b["usable_moves"]}
+            healing = None
+            if recover and 0 < hp * 2 <= b.get("max", 0):
+                healing = next((i for i, name in enumerate(known)
+                                if name == "RECOVER" and name not in excluded
+                                and i in b.get("usable_moves", [])), None)
             # Preserve the existing opt-in strategy for older callers. League
             # healing follows the original lead's actual identity across swaps.
             lead_bar = ((roster.active() == lead_slot)
                         if (roster is not None and follow_lead)
                         else (b.get("max") == lead.get("max")))
-            if (item is not None and phase == "menu" and hp > 0
+            if (item is not None and phase == "menu" and hp > 0 and healing is None
                     and hp * 100 < b.get("max", 1) * 100 * floor
                     and g.bag_count(item) > 0
                     and (not lead_only or lead_bar)):
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
-                known = b.get("moves") or st["party"][0]["moves"]
                 active_moves = {"sp": b.get("player_species") or lead_name, "moves": known,
                                 "pp": b.get("pp") or st["party"][0].get("pp", [])}
-                pick = best_move(g, b.get("foe"), style=style,
-                                 skip=refused | (locked if avoid_disable else set()),
-                                 active=active_moves)
+                pick = known[healing] if healing is not None else best_move(
+                    g, b.get("foe"), style=style, skip=excluded, active=active_moves)
                 idx = next((i for i, m in enumerate(known) if m == pick), None)
                 if idx is None:
                     # A remaining status move can spend a legal turn and let
                     # Disable expire when every damaging attack is unavailable.
-                    excluded = refused | (locked if avoid_disable else set())
                     pp = active_moves["pp"]
                     idx = next((i for i, m in enumerate(known)
                                 if m not in excluded and (i >= len(pp) or pp[i] > 0)), None)
@@ -20621,6 +20636,20 @@ def m48_trainer_tower_double(g, ev, resume=None):
     ev("m48_trainer_tower_double", g.st())
 
 
+def m49_trainer_tower_knockout(g, ev, resume=None):
+    from trainer_tower_playthrough import next_challenge
+    require(resume is None, "the knockout challenge has no internal segment boundary")
+    next_challenge(g, lambda name: None, 'KNOCKOUT')
+    ev("m49_trainer_tower_knockout", g.st())
+
+
+def m50_trainer_tower_mixed(g, ev, resume=None):
+    from trainer_tower_playthrough import next_challenge
+    require(resume is None, "the mixed challenge has no internal segment boundary")
+    next_challenge(g, lambda name: None, 'MIXED')
+    ev("m50_trainer_tower_mixed", g.st())
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20921,6 +20950,8 @@ MILESTONE_FNS = {
     "m46_tanoby_chambers": m46_tanoby_chambers,
     "m47_trainer_tower_single": m47_trainer_tower_single,
     "m48_trainer_tower_double": m48_trainer_tower_double,
+    "m49_trainer_tower_knockout": m49_trainer_tower_knockout,
+    "m50_trainer_tower_mixed": m50_trainer_tower_mixed,
 }
 
 
