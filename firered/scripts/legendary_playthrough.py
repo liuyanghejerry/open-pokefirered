@@ -176,11 +176,17 @@ def saffron_to_zapdos(g, checkpoint):
     checkpoint("zapdos_approach")
 
 
+def capture_available(battle):
+    """Read the runtime's actual move restrictions, including Taunt/Disable."""
+    moves = battle.get("moves", [])
+    usable = battle.get("usable_moves", range(len(moves)))
+    return {name: pp for slot, (name, pp) in enumerate(zip(moves, battle.get("pp", [])))
+            if slot in usable and pp > 0}
+
+
 def capture_move(battle, paralyzed, level=None):
     """Use only known fixed damage strictly below the target's remaining HP."""
-    if battle.get("player_species") not in ("MAGNETON", "MEWTWO"):
-        return None
-    available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
+    available = capture_available(battle)
     if not paralyzed and available.get("THUNDER_WAVE", 0):
         return "THUNDER_WAVE"
     if battle["foe_hp"] > 20 and available.get("SONIC_BOOM", 0):
@@ -196,6 +202,7 @@ def play_capture_move(g, move):
     battle = g.battle_state()
     slot = battle["moves"].index(move)
     require(battle["pp"][slot] > 0, f"{move} has no remaining PP")
+    require(move in capture_available(battle), f"{move} is blocked by the current battle rules")
     if move == "SONIC_BOOM":
         require(battle["foe_hp"] > 20, "Sonic Boom would knock out the capture target")
     if move == "SEISMIC_TOSS":
@@ -237,7 +244,7 @@ def capture_heal(g, floor=0.5):
                 g.battle_menu_to(0)
                 return True
         return False
-    available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
+    available = capture_available(battle)
     if available.get("RECOVER", 0) and not incapacitated:
         play_capture_move(g, "RECOVER")
     else:
@@ -301,7 +308,7 @@ def escape_capture(g):
         # Repeating a refused RUN can leave binding's duration frozen. A real
         # non-damaging turn lets it expire while keeping the target alive.
         if not capture_heal(g):
-            available = dict(zip(battle.get("moves", []), battle.get("pp", [])))
+            available = capture_available(battle)
             move = next((name for name in ("RECOVER", "THUNDER_WAVE") if available.get(name, 0)), None)
             require(move, "no harmless move remains while escape is blocked")
             play_capture_move(g, move)
@@ -310,6 +317,14 @@ def escape_capture(g):
 def catch_static_bird(g, checkpoint, *, species, map_name, stand, lead_species="MAGNETON",
                       max_turns=None):
     """Catch the original level-50 bird with earned party members and balls."""
+    return catch_static_legendary(g, checkpoint, species=species, level=50,
+                                 map_name=map_name, stand=stand,
+                                 lead_species=lead_species, max_turns=max_turns)
+
+
+def catch_static_legendary(g, checkpoint, *, species, level, map_name, stand,
+                          lead_species="MAGNETON", max_turns=None, start=None):
+    """Share capture inputs while each original event owns its battle entry."""
     key = species.lower()
     require(g.pos() == (map_name, *stand), f"start at the original {species} approach")
     require(f"FLAG_FOUGHT_{species}" not in g.st()["flags"], f"{species} is already completed")
@@ -321,23 +336,26 @@ def catch_static_bird(g, checkpoint, *, species, map_name, stand, lead_species="
     require(g.st()["party"][0]["sp"] == lead_species, "the capture lead was not selected")
     checkpoint(f"{key}_ready")
     dex_before = g.st()["dex"][1]
-    g.face("up")
-    g.tap("a")
-    for _ in range(1000):
-        if g.battle_state():
-            break
+    if start is not None:
+        start(g, species)
+    else:
+        g.face("up")
         g.tap("a")
+        for _ in range(1000):
+            if g.battle_state():
+                break
+            g.tap("a")
     battle = g.battle_state()
-    require(battle and battle["foe"] == species and battle["foe_lv"] == 50
+    require(battle and battle["foe"] == species and battle["foe_lv"] == level
             and not battle.get("trainer"), f"the original {species} encounter did not start")
     g.battle_menu_to(0)
     paralyzed = False
     turns = 0
 
     def check_turn_budget():
-        # Moltres has 70 total native PP at level 50. Even Pressure cannot
-        # empty that in 30 turns. Count healing/weakening as well as balls,
-        # then actually escape and revisit instead of waiting for recoil.
+        # The caller chooses a budget below the original encounter's PP,
+        # including Pressure. Count healing/weakening as well as balls,
+        # then actually escape and revisit before Struggle recoil.
         if max_turns is not None and turns >= max_turns:
             print(f"  [capture] {turns} turns reached; escaping before target PP exhaustion", flush=True)
             escape_capture(g)
@@ -406,14 +424,14 @@ def catch_static_bird(g, checkpoint, *, species, map_name, stand, lead_species="
     p.settle_field(g)
     flags = g.st()["flags"]
     require(f"FLAG_FOUGHT_{species}" in flags and f"FLAG_HIDE_{species}" in flags,
-            "the captured bird's original completion flags are missing")
+            "the captured legendary's original completion flags are missing")
     require("FLAG_SYS_SPECIAL_WILD_BATTLE" not in flags, "the special battle flag did not clear")
     require(g.st()["dex"][1] == dex_before + 1, "the new species was not registered")
     g.save()
     saved = json.loads(g.save_path.read_text())
     caught = [mon for box in saved["pc_boxes"] for mon in box["mons"] if mon["species"] == species]
-    require(len(saved["party"]) == 6 and len(caught) == 1 and caught[0]["level"] == 50,
-            f"the full party must send exactly one original level-50 {species} to PC")
+    require(len(saved["party"]) == 6 and len(caught) == 1 and caught[0]["level"] == level,
+            f"the full party must send exactly one original level-{level} {species} to PC")
     checkpoint(f"{key}_caught")
 
 
