@@ -7,6 +7,33 @@ import event_island_playthrough as event
 
 
 class EventRoute(unittest.TestCase):
+    def test_knockout_is_not_a_capture_or_retryable_escape(self):
+        for species in event.ENCOUNTERS:
+            game = SimpleNamespace(st=lambda: {'flags': [f'FLAG_{species}_FLEW_AWAY']})
+            event.verify_event_outcome(game, species, 'won')
+            with self.assertRaisesRegex(AssertionError, 'capture receipt'):
+                event.verify_event_outcome(game, species, 'caught')
+            with self.assertRaisesRegex(AssertionError, 'permanent flew-away'):
+                event.verify_event_outcome(game, species, 'ran')
+
+    def test_capture_and_escape_must_release_the_special_battle_flag(self):
+        for species in event.ENCOUNTERS:
+            for outcome in ('caught', 'ran'):
+                flags = [f'FLAG_FOUGHT_{species}'] if outcome == 'caught' else []
+                game = SimpleNamespace(st=lambda: {'flags': flags})
+                event.verify_event_outcome(game, species, outcome)
+                flags.append('FLAG_SYS_SPECIAL_WILD_BATTLE')
+                with self.assertRaisesRegex(AssertionError, 'release battle ownership'):
+                    event.verify_event_outcome(game, species, outcome)
+
+    def test_either_completed_outcome_prevents_starting_another_event_attempt(self):
+        for species, (map_name, stand, _, _) in event.ENCOUNTERS.items():
+            for receipt in (f'FLAG_FOUGHT_{species}', f'FLAG_{species}_FLEW_AWAY'):
+                game = SimpleNamespace(pos=lambda: (map_name, *stand),
+                                       st=lambda: {'flags': [receipt]})
+                with self.assertRaisesRegex(AssertionError, 'completed event'):
+                    event.start_event_battle(game, species)
+
     def test_ferry_requires_ticket_and_receive_flag_and_can_cancel(self):
         for mystic_item, mystic_flag in [(0, True), (1, False), (1, True)]:
             with self.subTest(item=mystic_item, flag=mystic_flag):
