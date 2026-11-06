@@ -580,6 +580,10 @@ pub struct SaveState {
     /// Native receivedPrize flags, one persistent receipt per challenge type.
     #[serde(default)]
     pub tower_prize_modes: Vec<usize>,
+    /// Current SaveBlock1 Trainer Tower challenge, including its running time
+    /// and floor/owner flags. The VBlank timer binding itself is volatile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tower_challenge: Option<crate::trainer_tower::TowerChallenge>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -1544,6 +1548,7 @@ mod tests {
             escape_warp_data: None,
             tower_records: vec![(0, 4512)],
             tower_prize_modes: vec![0],
+            tower_challenge: None,
         }
     }
 

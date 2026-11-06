@@ -1,6 +1,74 @@
 // Trainer Tower scripts are driven through field tasks and real A/B edges.
 // These helpers never complete a battle or call a tower progress function.
 
+#[test]
+fn trainer_tower_single_and_knockout_returns_preserve_the_field_bag() {
+    for mode in [0, 2] {
+        let mut g = game_on("TrainerTower_Lobby", 11, 8);
+        tower_test_lead(&mut g);
+        g.bag.slots.clear();
+        for (item, count) in [("HYPER_POTION", 7), ("ULTRA_BALL", 19),
+                              ("RAINBOW_PASS", 1), ("HM03", 1)] {
+            assert!(g.bag.add(item, count));
+        }
+        let inventory = g.bag.clone();
+        tower_enter_challenge(&mut g, mode);
+        g.enter_map("TrainerTower_1F", 11, 13);
+        settle_tower_entry(&mut g);
+        step(&mut g, GbButton::Left, STEP);
+        let encounters = tower_play_floor(&mut g, 1);
+        assert_eq!(encounters.len(), if mode == 2 { 3 } else { 1 });
+        assert_eq!(g.bag.slots, inventory.slots,
+            "a tower win must not replace the bag with constructor defaults");
+    }
+}
+
+#[test]
+fn trainer_tower_continue_retains_challenge_before_map_resume() {
+    use firered_data::trainer_tower as tt;
+    for mode in 0..4 {
+        let mut g = game_on("TrainerTower_Lobby", 11, 8);
+        tower_enter_challenge(&mut g, mode);
+        g.tower.as_mut().unwrap().floors_cleared = 3;
+        g.enter_map("TrainerTower_4F", 4, 7);
+        settle_tower_entry(&mut g);
+        g.tower.as_mut().unwrap().clock_frames = 12345;
+        let saved = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut cold = game_on("PalletTown", 8, 8);
+        cold.load_save(&saved);
+        assert_eq!(cold.tower, g.tower);
+        assert_eq!(cold.map.layout_id(), g.map.layout_id());
+        assert!(cold.tower_timer_running, "OnResume binds the restored timer");
+        cold.update(&InputState::new());
+        assert_eq!(cold.tower.as_ref().unwrap().clock_frames, 12346);
+
+        // The VBlank pointer is not SAVE data: a completed or expired run
+        // must not inherit the previous session's active timer binding.
+        for (spoke, time) in [(true, 12345), (false, tt::MAX_TIME)] {
+            let mut stopped = saved.clone();
+            let run = stopped.tower_challenge.as_mut().unwrap();
+            run.spoke_to_owner = spoke;
+            run.checked_final_time = spoke;
+            run.received_prize = spoke;
+            run.clock_frames = time;
+            cold.load_save(&stopped);
+            assert_eq!(cold.tower, stopped.tower_challenge);
+            assert!(!cold.tower_timer_running);
+            cold.update(&InputState::new());
+            assert_eq!(cold.tower.as_ref().unwrap().clock_frames, time);
+        }
+
+        let mut old_json = serde_json::to_value(&saved).unwrap();
+        old_json.as_object_mut().unwrap().remove("tower_challenge");
+        let legacy: SaveState = serde_json::from_value(old_json).unwrap();
+        cold.load_save(&legacy);
+        assert!(cold.tower.is_none(), "legacy saves cannot inherit another run");
+        assert!(!cold.tower_timer_running);
+        assert_eq!(cold.tower_records, saved.tower_records);
+        assert_eq!(cold.tower_prize_modes, saved.tower_prize_modes);
+    }
+}
+
 fn tower_lobby_ready(g: &mut FireRedGame) {
     for _ in 0..240 {
         g.update(&InputState::new());

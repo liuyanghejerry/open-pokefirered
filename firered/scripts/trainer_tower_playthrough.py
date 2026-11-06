@@ -1,0 +1,352 @@
+"""Ordinary Trainer Tower visits, using the player's real party and inventory."""
+
+import json
+from pathlib import Path
+
+from frlg import require, required_party_input
+import five_island_playthrough as island
+import pc_playthrough as pc
+import playthrough_frlg as p
+from sapphire_playthrough import scene
+from selphy_playthrough import storage_label
+
+LOBBY = 'TrainerTower_Lobby'
+MODES = ('SINGLE', 'DOUBLE', 'KNOCKOUT', 'MIXED', 'EXIT')
+# Original gTrainerTowerFloors and sSingleBattleChallengeMonIdxs, not all six
+# candidates in each trainer's data. Observe both actual sendouts per floor.
+SINGLE_OPPONENTS = (
+    ('FERALIGATR', 'KANGASKHAN'), ('BEEDRILL', 'YANMA'),
+    ('WEEZING', 'EXEGGCUTE'), ('PRIMEAPE', 'SLOWBRO'),
+    ('NIDOKING', 'TAUROS'), ('DUNSPARCE', 'POLITOED'),
+    ('MEOWTH', 'CHANSEY'), ('TOGEPI', 'SNORLAX'),
+)
+MEDICINES = {'POTION', 'SUPER_POTION', 'HYPER_POTION', 'MAX_POTION',
+             'FULL_RESTORE', 'REVIVE', 'FULL_HEAL', 'ANTIDOTE',
+             'PARALYZE_HEAL', 'AWAKENING', 'BURN_HEAL', 'ICE_HEAL', 'LEMONADE'}
+
+
+def choose(g, texts, items, answer):
+    """Answer a known original script menu, retaining its preceding text."""
+    scene(g, texts, [], stop_when=lambda state: bool(state.get('mchoice')))
+    menu = g.st().get('mchoice')
+    require(menu and tuple(menu['items']) == tuple(items), f'unexpected tower menu: {menu}')
+    require(answer is None or answer in items, f'unknown menu answer: {answer}')
+    if answer is None:
+        g.tap('b')
+        return
+    for _ in range(len(items) + 2):
+        menu = g.st()['mchoice']
+        if menu['items'][menu['cursor']] == answer:
+            g.tap('a')
+            return
+        g.tap('down')
+    raise AssertionError('the tower menu cursor did not reach the selected answer')
+
+
+def admission(g):
+    require(g.pos()[0] == LOBBY, 'enter through the original lobby trigger')
+    require(dict(island.saved(g)['vars']).get('VAR_MAP_SCENE_TRAINER_TOWER', 0) == 0,
+            'the receptionist must be accepting a new challenge')
+    p.walk(g, 9, 8)
+    g.face('up')
+    g.d.press('up')
+    g.step(24)
+
+
+def decline_choices(g):
+    texts = []
+    before = g.st()['tower']
+    admission(g)
+    choose(g, texts, ('YES', 'NO', 'INFO'), 'INFO')
+    choose(g, texts, ('YES', 'NO', 'INFO'), 'NO')
+    scene(g, texts, [])
+    require(any('TIME ATTACK' in line for line in texts), 'the INFO explanation must really print')
+    for answer in ('EXIT', None):
+        admission(g)
+        choose(g, texts, ('YES', 'NO', 'INFO'), 'YES')
+        choose(g, texts, MODES, answer)
+        scene(g, texts, [])
+        require(g.pos() == (LOBBY, 9, 8), 'declining must walk back from the admission trigger')
+        require(g.st()['tower'] == before, 'declining must not start or reset a challenge')
+    return texts
+
+
+def begin(g, mode='SINGLE'):
+    require(mode in MODES[:-1], 'choose an actual challenge')
+    texts = []
+    admission(g)
+    choose(g, texts, ('YES', 'NO', 'INFO'), 'YES')
+    choose(g, texts, MODES, mode)
+    scene(g, texts, [])
+    run = g.st()['tower']
+    require(run and run['mode'] == MODES.index(mode) and run['floors_cleared'] == 0,
+            'the original receptionist must start the selected challenge')
+    require(all(mon['hp'] == mon['max'] and mon['status'] == 'None' for mon in g.st()['party']),
+            'admission must heal the actual party')
+    return texts
+
+
+def prepare_party(g):
+    require(g.pos()[0] == 'SevenIsland_PokemonCenter_1F', 'prepare at the actual Seven Island PC')
+    saved = island.saved(g)
+    box = next((i for i, row in enumerate(saved['pc_boxes']) if len(row['mons']) <= 27), None)
+    require(box is not None, 'three real PC spaces are required')
+    pc.open_storage(g, 1)
+    for species in ('PARAS', 'TOGEPI', 'CHARIZARD'):
+        slot = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == species)
+        pc.deposit(g, slot, species, box)
+    pc.close_storage(g)
+    saved = island.saved(g)
+    pc.open_storage(g, 0)
+    for species in ('MOLTRES', 'ARTICUNO', 'ZAPDOS'):
+        box, slot, mon = pc.box_member(saved, species)
+        pc.withdraw(g, box, slot, storage_label(mon))
+    pc.close_storage(g)
+    g.party_lead(next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'MEWTWO'))
+
+
+def reach_lobby(g):
+    p.enter_warp(g, (7, 8), 'down', expect_map='SevenIsland')
+    island.cross_water_edge(g, 'up', 'SevenIsland_TrainerTower', range(g.grid()['w']))
+    island.surf_walk(g, 58, 8, elev_aware=True)
+    p.enter_warp(g, (58, 7), 'up', expect_map=LOBBY)
+
+
+def stock_medicine(g):
+    require(g.pos()[0] == LOBBY, 'buy from the actual tower mart')
+    p.walk(g, 14, 11)
+    g.face('up')
+    g.tap('a')
+    texts = []
+    scene(g, texts, [], stop_when=lambda state: bool(state.get('shop')))
+    for item, want in (('HYPER_POTION', 12), ('REVIVE', 5), ('FULL_HEAL', 6)):
+        amount = max(0, want - g.bag_count(item))
+        if amount:
+            g.shop_buy(item, amount)
+    g.shop_close()
+    scene(g, texts, [])
+
+
+def heal(g):
+    require(g.pos()[0] == LOBBY, 'use the real tower nurse')
+    p.walk(g, 4, 11)
+    g.face('up')
+    g.tap('a')
+    texts = []
+    choose(g, texts, ('YES', 'NO'), 'YES')
+    scene(g, texts, [])
+    require(all(mon['hp'] == mon['max'] and mon['status'] == 'None' for mon in g.st()['party']),
+            'the tower nurse must finish treatment')
+
+
+def save_with_menu(g):
+    """Exercise Linux's real SAVE in an explicitly isolated process directory.
+
+    --save only redirects the debug command, not the normal menu's fixed slot.
+    The caller must launch the process in the copied save's own directory.
+    """
+    require(g.proc is not None and g.save_path.name == 'save.json'
+            and Path(f'/proc/{g.proc.pid}/cwd').resolve() == g.save_path.parent.resolve(),
+            'ordinary SAVE requires an isolated process working directory')
+    before = json.loads(g.save_path.read_text())
+    count = dict(before['game_stats']).get('GAME_STAT_SAVED_GAME', 0)
+    g.tap('start')
+    for _ in range(20):
+        menu = g.st().get('menu') or {}
+        items = menu.get('root_items') or []
+        require('SAVE' in items, 'the original Start menu must allow saving here')
+        if items[menu['cursor']] == 'SAVE':
+            g.tap('a')
+            break
+        g.tap('down')
+    else:
+        raise AssertionError('the Start menu never selected SAVE')
+    for _ in range(400):
+        saved = json.loads(g.save_path.read_text())
+        if dict(saved['game_stats']).get('GAME_STAT_SAVED_GAME', 0) > count:
+            g.step(600)
+            require(g.st()['mode'] == 'overworld', 'the real save result must return to the field')
+            return saved
+        g.tap('a')
+    raise AssertionError('the ordinary SAVE did not write the private slot')
+
+
+def ascend(g, floor):
+    require(g.pos()[0] == LOBBY and 1 <= floor <= 8, 'ascend from the actual lobby')
+    p.enter_warp(g, (9, 2), 'up', expect_map='TrainerTower_1F')
+    for previous in range(1, floor):
+        p.enter_warp(g, (15, 6), 'up', expect_map=f'TrainerTower_{previous + 1}F')
+
+
+def return_to_lobby(g):
+    name = g.pos()[0]
+    require(name.startswith('TrainerTower_') and name.endswith('F'), 'descend from an actual floor')
+    floor = int(name.removeprefix('TrainerTower_').removesuffix('F'))
+    before = g.st()['tower']['floors_cleared']
+    battles = g.battles
+    for current in range(floor, 0, -1):
+        target = LOBBY if current == 1 else f'TrainerTower_{current - 1}F'
+        p.enter_warp(g, (4, 6), 'up', expect_map=target)
+    require(g.battles == battles and g.st()['tower']['floors_cleared'] == before,
+            'cleared floors must stay cleared during the return to the nurse')
+
+
+def growth(save):
+    return {(mon['ot_id'], mon['personality'], mon['species']):
+            (mon['level'], mon['exp'], mon['evs']) for mon in save['party']}
+
+
+def check_battle_inventory(before, after):
+    require(before['money'] == after['money'], 'Tower battles must not award or deduct money')
+    require(growth(before) == growth(after), 'Tower battles must not award EXP or EVs')
+    old, new = dict(before['bag']['slots']), dict(after['bag']['slots'])
+    for item in old.keys() | new.keys():
+        if item in MEDICINES:
+            require(new.get(item, 0) <= old.get(item, 0), f'battle invented medicine: {item}')
+        else:
+            require(old.get(item, 0) == new.get(item, 0), f'battle changed an unused item: {item}')
+
+
+def single_floor(g, floor):
+    require(g.pos()[0] == f'TrainerTower_{floor}F', 'walk the actual staircase before battling')
+    require(g.st()['tower']['mode'] == 0 and g.st()['tower']['floors_cleared'] == floor - 1,
+            'single floors must advance in order')
+    before = island.saved(g)
+    level = max(mon['level'] for mon in before['party'] if not mon['is_egg'])
+    foes = []
+
+    def battle(game, **unused):
+        def observe(state):
+            enemy = state.get('battle') or {}
+            if enemy.get('foe'):
+                require(enemy['foe_lv'] == level, 'the opponent must scale to the actual party maximum')
+                require(enemy.get('oak_page') is None, 'Tower battles must not show the OAK tutorial')
+                if enemy['foe'] not in foes:
+                    foes.append(enemy['foe'])
+                    print(f'TOWER {floor}: {enemy["foe"]} Lv{level}', flush=True)
+        p.road_battle(game, item=p.road_item(game), floor=.6, revive=True,
+                      follow_lead=True, cure_status=True, observe=observe)
+
+    p.walk(g, 10, 13, battle_handler=battle)
+    # Reaching the coordinate may precede the trainer's approach script by a
+    # callback. Keep its battle with this observer instead of scene's default
+    # road driver, which could win without recording either opponent.
+    for _ in range(3):
+        scene(g, [], [], stop_when=lambda state: g.in_battle_chain(state))
+        if not g.in_battle_chain():
+            break
+        battle(g)
+    after = island.saved(g)
+    require(g.st()['tower']['floors_cleared'] == floor, 'the original win script must clear this floor')
+    require(tuple(foes) == SINGLE_OPPONENTS[floor - 1], f'incorrect original opponents: {foes}')
+    check_battle_inventory(before, after)
+    return foes
+
+
+def roof_prize(g):
+    p.enter_warp(g, (15, 6), 'up', expect_map='TrainerTower_Roof')
+    p.walk(g, 9, 8)
+    before = island.saved(g)
+    require(g.st()['tower']['floors_cleared'] == 8, 'all eight floors must really be cleared')
+    texts = []
+    g.face('up')
+    g.tap('a', gap=1)
+    scene(g, texts, [], stop_when=lambda state: (state.get('native_field_message') or {}).get('source')
+          == 'TrainerTower_Roof_Text_ImOwnerBattledPerfectly')
+    run = g.st()['tower']
+    require(run['spoke_to_owner'] and not run['received_prize'], 'arrival must stop the timer before awarding')
+    g.step(600)
+    require(g.st()['tower']['clock_frames'] == run['clock_frames'], 'the owner must stop the timer')
+    scene(g, texts, [])
+    after = island.saved(g)
+    require(dict(after['bag']['slots']).get('UP_GRADE', 0)
+            == dict(before['bag']['slots']).get('UP_GRADE', 0) + 1, 'SINGLE awards exactly one original UP-GRADE')
+    require(dict(after['tower_records'])[0] == run['clock_frames'], 'record the actual first clear time')
+    require(0 in after['tower_prize_modes'], 'save the single challenge prize receipt')
+    island.talk(g)
+    repeat = island.saved(g)
+    require(repeat['bag'] == after['bag'] and repeat['tower_records'] == after['tower_records'],
+            'talking again must not duplicate the prize or overwrite its record')
+    return texts
+
+
+def single_challenge(g, checkpoint):
+    prepare_party(g)
+    reach_lobby(g)
+    decline_choices(g)
+    stock_medicine(g)
+    begin(g)
+    checkpoint('tower_single_admitted')
+    for floor in range(1, 9):
+        ascend(g, floor)
+        single_floor(g, floor)
+        checkpoint(f'tower_single_floor{floor}')
+        if floor < 8:
+            return_to_lobby(g)
+            heal(g)
+    roof_prize(g)
+    checkpoint('tower_single_complete')
+
+
+def finish_loss_return(g, texts):
+    # Warp completion precedes the callback that admits the lobby's OnFrame
+    # loss greeting. Idle field alone is not evidence of completed recovery.
+    for _ in range(120):
+        scene(g, texts, [])
+        if g.pos() == (LOBBY, 9, 8) and not g.st()['tower']['has_lost']:
+            return
+        g.step(1)
+    raise AssertionError('the loss greeting did not release the receptionist trigger')
+
+
+def lose_and_reenter(g):
+    """Spend real non-damaging turns; never edit HP or inject an outcome."""
+    require(g.pos()[0] == LOBBY and g.st()['tower']['floors_cleared'] == 0,
+            'start with a normally admitted, untouched challenge')
+    before = island.saved(g)
+    whiteouts = g.st()['whiteouts']
+    ascend(g, 1)
+    g.nav_to(10, 13, fight=False)
+    texts = []
+    scene(g, texts, [], stop_when=lambda state: g.in_battle_chain(state))
+    replacement, fainted = {}, set()
+    for _ in range(10000):
+        state = g.st()
+        if not g.in_battle_chain(state):
+            break
+        battle = state.get('battle') or {}
+        for mon in battle.get('party') or []:
+            if mon['hp'] == 0:
+                fainted.add(tuple(mon['identity']))
+        handled, _ = required_party_input(g, battle, replacement)
+        if handled:
+            continue
+        if battle.get('phase') == 'moves':
+            moves, pp = battle['moves'], battle['pp']
+            move = next((i for i, name in enumerate(moves)
+                         if name in ('THUNDER_WAVE', 'SMOKESCREEN', 'LEER', 'AGILITY', 'MIST')
+                         and pp[i] > 0), None)
+            require(move is not None, 'the defeat route needs a real remaining status move')
+            g.battle_move_to(move, len(moves))
+            g.tap('a')
+        else:
+            if battle.get('phase') == 'menu':
+                g.battle_menu_to(0)
+            g.tap('a')
+    else:
+        raise AssertionError('the actual defeat battle did not finish')
+    finish_loss_return(g, texts)
+    after = island.saved(g)
+    require(len(fainted) == len(before['party']), 'observe every actual party faint before the lobby heal')
+    require(g.pos() == (LOBBY, 9, 8), 'the loss script must return to the receptionist')
+    require(g.st()['whiteouts'] == whiteouts, 'Tower loss must not use the ordinary whiteout path')
+    require(all(mon['hp'] == mon['max'] and mon['status'] == 'None' for mon in g.st()['party']),
+            'the original loss script must heal the whole party')
+    require(dict(after['vars']).get('VAR_MAP_SCENE_TRAINER_TOWER', 0) == 0, 'loss must reopen admission')
+    require(any('try again' in line.lower() for line in texts), 'the original failure greeting must print')
+    require(after['bag'] == before['bag'], 'a loss must preserve the unused bag')
+    check_battle_inventory(before, after)
+    begin(g)
+    require(g.st()['tower']['floors_cleared'] == 0 and not g.st()['tower']['has_lost'],
+            're-entry must start a fresh challenge')
+    return texts

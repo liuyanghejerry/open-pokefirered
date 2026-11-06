@@ -42,6 +42,16 @@ def row(*, raw=None, button=False, braille=None, choice=None, done=False):
 
 
 class SapphireScene(unittest.TestCase):
+    def test_scene_can_yield_to_a_choice_owner_without_answering_it(self):
+        waiting = dict(row(raw=[187, 255], button=True),
+                       mchoice={'items': ['YES', 'NO', 'INFO'], 'cursor': 0})
+        g = Timeline([waiting])
+        texts = []
+        scene(g, texts, [], stop_when=lambda state: bool(state.get('mchoice')))
+        self.assertEqual(texts, ['A'])
+        self.assertEqual(g.presses, [])
+        self.assertEqual(g.frame, 0)
+
     def test_battle_aftermath_is_observed_before_the_battle_driver_acknowledges_it(self):
         g = Timeline([dict(row(), mode='battle'), row(done=True)])
         g.in_battle_chain = lambda state: state['mode'] == 'battle'

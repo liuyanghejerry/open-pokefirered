@@ -71,6 +71,7 @@ class Ending(unittest.TestCase):
             g.proc = object()
             g.persistent = True
             g.save_path, g.run_dir = save, Path(tmp)
+            g.cwd = Path(tmp)
             g.frame0, g.battles, g.whiteouts, g.last_whiteout = 1.5, 5, 2, ('Center', 1, 2)
             g.traced = None
             g.st = lambda: {'mode': 'soft_reset'}
@@ -81,7 +82,7 @@ class Ending(unittest.TestCase):
                                     whiteouts=0, battles=0, frame0=9.0)
             with patch.object(frlg, 'Game', return_value=fresh) as constructor:
                 self.assertEqual(g.continue_after_reset()['map'], 'PalletTown')
-            constructor.assert_called_once_with(save_path=save)
+            constructor.assert_called_once_with(save_path=save, cwd=Path(tmp))
             g.close.assert_called_once()
             g.save.assert_not_called()
             self.assertEqual(save.read_text(), 'the actual forced save')
