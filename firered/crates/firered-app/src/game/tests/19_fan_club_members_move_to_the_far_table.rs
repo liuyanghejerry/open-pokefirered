@@ -990,13 +990,12 @@
         let i=g.npcs.iter().position(|n|n.sprite_name=="ss_anne").unwrap();
         let slot=g.object_slot_for(ObjectSlotOwner::Npc(i)).unwrap();
         let coords=g.object_coordinates[slot];let px=g.npcs[i].px;let steps=g.total_steps;
-        g.start_ss_anne_departure();
+        g.start_ss_anne_departure(ScriptEngine::Legacy);
         for _ in 0..250 {
-            g.update(&InputState::new());let d=g.ss_anne.as_ref().unwrap();
+            g.update(&InputState::new());let d=g.ss_anne.task(&g.native_field_tasks).unwrap();
             assert_eq!(g.npcs[i].px,px);assert_eq!(g.object_coordinates[slot].current,coords.current);
             assert_eq!(g.object_coordinates[slot].previous,coords.previous);assert_eq!(g.total_steps,steps);
-            assert_eq!(g.npcs[i].sprite_x2,-(d.slide as i16/5));
-            assert_eq!(d.boat_x2(),f32::from(g.npcs[i].sprite_x2));
+            assert_eq!(g.npcs[i].sprite_x2,-(d.data[2]/5));
         }
     }
 
@@ -1200,10 +1199,10 @@
         assert_eq!(g.sfx.current_bgm(), surge, "the same song does not restart");
 
         let mut g = game_on("SSAnne_Exterior", 32, 13);
-        // The scene's own `special DoSSAnneDepartureCutscene` parks the run on
-        // its task; the script resumes only when the task is destroyed.
-        g.start_ss_anne_departure();
-        assert!(g.ss_anne.is_some(), "the task is up");
+        // Declared stopped caller for this task-clock fixture. The actual
+        // special/waitstate handoff is covered for both script engines.
+        g.start_ss_anne_departure(ScriptEngine::Legacy);
+        assert!(g.ss_anne.task(&g.native_field_tasks).is_some(), "the task is up");
         g.script_run = Some(ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy,
             label: "SSAnne_Exterior_OnFrame".to_string(),
             owner: None,
@@ -1218,8 +1217,8 @@
             input.begin_frame();
             g.update(&input);
             if slide_first.is_none() {
-                if let Some(d) = g.ss_anne.as_ref() {
-                    if d.slide > 0 {
+                if let Some(d) = g.ss_anne.task(&g.native_field_tasks) {
+                    if d.data[2] > 0 {
                         slide_first = Some(i);
                     }
                 }
@@ -1235,9 +1234,9 @@
             input.begin_frame();
             g.update(&input);
         }
-        let d = g.ss_anne.as_ref().expect("sliding");
-        assert_eq!(d.slide, 10);
-        assert_eq!(d.boat_x2(), -2.0, "one pixel per five frames");
+        let d = g.ss_anne.task(&g.native_field_tasks).expect("sliding");
+        assert_eq!(d.data[2], 10);
+        assert_eq!(f32::from(-(d.data[2]/5)), -2.0, "one pixel per five frames");
         assert_eq!(g.ss_anne_sprites[0].x2(), 1, "the wake drifts 1 px per 6 frames");
         assert_eq!(g.ss_anne_sprites.len(), 1, "only the wake; first puff is at slide frame 70");
 
@@ -1248,11 +1247,11 @@
         for _ in 0..1400 {
             input.begin_frame();
             g.update(&input);
-            if g.ss_anne.is_none() {
+            if g.ss_anne.task(&g.native_field_tasks).is_none() {
                 break;
             }
         }
-        assert!(g.ss_anne.is_none(), "the task ends");
+        assert!(g.ss_anne.task(&g.native_field_tasks).is_none(), "the task ends");
         for _ in 0..4 {
             input.begin_frame();
             g.update(&input);

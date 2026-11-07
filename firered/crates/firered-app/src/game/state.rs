@@ -389,8 +389,8 @@ pub struct FireRedGame {
     /// The Poké Center's healing animation, when it is running.
     pub poke_heal: Option<PokeHeal>,
 
-    /// `DoSSAnneDepartureCutscene`'s own task (M792).
-    pub ss_anne: Option<SsAnneDeparture>,
+    /// Departure caller ownership; original counters live in shared tasks.
+    pub(super) ss_anne: SsAnneDeparture,
     pub(super) ss_anne_sprites: Vec<ss_anne_scene::DepartureSprite>,
     /// Open Game Corner prize counter, if any.
     pub prize_menu: Option<PrizeMenu>,

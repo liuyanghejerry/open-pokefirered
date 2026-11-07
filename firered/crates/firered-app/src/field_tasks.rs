@@ -32,6 +32,9 @@ pub(crate) enum Function {
     ScreenShake,
     ElevatorShake,
     ElevatorWindow,
+    SsAnneInit,
+    SsAnneRun,
+    SsAnneFinish,
     HandleDaycareLevelMenuInput,
     ChoosePartyMon,
     InitMoveRelearner,
@@ -90,6 +93,7 @@ impl FieldTasks {
                 Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
                     |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
+                Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish => {},
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {
                     if let Some(sound) = pool.wing_callback(id, count, delay) {

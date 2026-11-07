@@ -805,10 +805,9 @@ impl FireRedGame {
         if let Some(healing) = &self.poke_heal {
             v["healing_native"] = healing.debug_state();
         }
-        if self.ss_anne.is_some() || !self.ss_anne_sprites.is_empty() {
+        if self.ss_anne.task(&self.native_field_tasks).is_some() || !self.ss_anne_sprites.is_empty() {
             v["ss_anne"] = json!({
-                "task": self.ss_anne.as_ref().map(|d| json!({"hold":d.hold,
-                    "slide":d.slide,"smoke":d.smoke,"finishing":d.finishing})),
+                "task": self.ss_anne.debug(&self.native_field_tasks),
                 "sprites": self.ss_anne_sprites.iter().map(|s|s.debug()).collect::<Vec<_>>(),
                 "hull_x2": self.npcs.iter().find(|n|n.sprite_name=="ss_anne").map(|n|n.sprite_x2),
             });
