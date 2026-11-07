@@ -72,8 +72,19 @@ impl FireRedGame {
                 Direction::Left => (-1, 0),
                 Direction::Right => (1, 0),
             };
-            let (tx, ty) = self.actor.tile();
+            let (tx, ty) = self.object_slot_for(ObjectSlotOwner::Player)
+                .map(|slot| firered_data::object_coordinates::ObjectCoordinates::port(
+                    self.object_coordinates[slot].current))
+                .unwrap_or_else(|| self.actor.tile());
             let (fx, fy) = (tx + dx, ty + dy);
+            // GetInFrontOfPlayerPosition uses PlayerGetElevation (the player's
+            // previousElevation), except on a ground tile with elevation zero.
+            let elevation = if virtual_grid_elevation(&self.map, &self.events,
+                &self.registry, tx, ty) == 0 { 0 } else {
+                self.player_elevation.as_ref().map_or(0, |state| state.previous)
+            };
+            let mut object = self.object_slot_at((fx, fy), elevation)
+                .filter(|&slot| self.object_slots[slot] != Some(ObjectSlotOwner::Player));
             // Talking across a counter (`GetInteractedObjectEventScript`,
             // src/field_control_avatar.c:432-444): with no object event on the
             // facing tile and that tile a MB_COUNTER, the object the A press
@@ -81,21 +92,11 @@ impl FireRedGame {
             // stand behind one in most marts — PewterCity_Mart's is at (2,3)
             // behind the counter at (2,4), so without this rule its shop never
             // opened.
-            let (fx, fy) = if self.map.behavior_at(fx, fy) == MB_COUNTER
-                && !self.npcs.iter().any(|n| !n.hidden && n.tile() == (fx, fy))
-            {
-                (fx + dx, fy + dy)
-            } else {
-                (fx, fy)
-            };
-            // Off-field objects do not answer: a flag is up and no scene has
-            // run `addobject` for them yet (`TrySpawnObjectEvents` never built
-            // the sprite in the reference either).
-            if let Some(i) = self
-                .npcs
-                .iter()
-                .position(|n| !n.hidden && n.tile() == (fx, fy))
-            {
+            if object.is_none() && self.map.behavior_at(fx, fy) == MB_COUNTER {
+                object = self.object_slot_at((fx + dx, fy + dy), elevation)
+                    .filter(|&slot| self.object_slots[slot] != Some(ObjectSlotOwner::Player));
+            }
+            if let Some(ObjectSlotOwner::Npc(i)) = object.and_then(|slot| self.object_slots[slot]) {
                 let has_object_script =
                     !matches!(self.npcs[i].script.as_str(), "" | "0" | "0x0" | "NULL");
                 if has_object_script {
@@ -1469,37 +1470,6 @@ impl FireRedGame {
                 if has_object_script {
                     return true;
                 }
-            }
-            // Nurses work behind the counter: the tile straight ahead is the
-            // counter itself, so look one tile deeper for a nurse.
-            if let Some(i) = self
-                .npcs
-                .iter()
-                .position(|n| n.is_nurse && n.tile() == (tx + dx * 2, ty + dy * 2))
-            {
-                self.npcs[i].facing = opposite(facing);
-                self.vars.set(
-                    "VAR_FACING",
-                    match facing {
-                        Direction::Down => 1,
-                        Direction::Up => 2,
-                        Direction::Left => 3,
-                        Direction::Right => 4,
-                    },
-                );
-                // The nurse's own script is runnable since M575, so it is the
-                // authority: `multichoice` YES/NO -> `dofieldeffect
-                // FLDEFF_POKECENTER_HEAL` -> `special HealPlayerParty` (which
-                // heals and re-arms the whiteout point, heal_location.c's
-                // SetHealLocation). The direct heal below is the fallback for
-                // a center whose script is not in the runnable set.
-                let script = self.npcs[i].script.clone();
-                if self.start_object_script(&script, Some(i)) {
-                    return true;
-                }
-                self.heal_party();
-                self.last_heal = Some((self.map.name().to_string(), tx, ty));
-                return true;
             }
             // The storage PC: `MetatileBehavior_IsPC` (src/metatile_behavior.c:
             // 408-412 → `GetInteractedMetatileScript`, field_control_avatar.c:
