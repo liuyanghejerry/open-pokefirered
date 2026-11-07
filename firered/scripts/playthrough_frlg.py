@@ -17470,10 +17470,11 @@ def cinnabar_bill_sails(g, item=None, mark=None):
     """BILL's own scene in Cinnabar's Pokémon Center, answered **YES**, and the
     street scene it hands over to — the ferry to One Island.
 
-    The Center's door is the island's (14,11) warp; BILL stands at (11,5)
-    behind the counter row, so he is talked to from (11,6) facing up.  His
-    script is the ROM's whole scene (M1074 made his own label runnable long
-    ago — the Center's *map* scripts were what the port held back): the
+    The Center's door is the island's (14,11) warp; BILL stands at (11,5).
+    The counter blocks (11,6), so approach from (10,5) facing right or
+    (11,4) facing down. His script is the ROM's whole scene (M1074 made his
+    own label runnable long ago — the Center's *map* scripts were what the
+    port held back): the
     `MSGBOX_YESNO`, the three-way exit walk keyed on `VAR_FACING`, the
     `setvar VAR_MAP_SCENE_CINNABAR_ISLAND_2, 1` + `clearflag
     FLAG_HIDE_CINNABAR_BILL` + `warp MAP_CINNABAR_ISLAND, 14, 11`.  The
@@ -17608,10 +17609,11 @@ def celio_meet_scene(g, item=None, mark=None):
     `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F` reads 0, so the map's
     OnTransition parked BILL (9,8) and CELIO (15,6) for the first meeting and
     the OnFrame row fires the moment the field is the player's: the two walks
-    to the counter, the "!" beat, CELIO's three boxes, BILL's introduction,
-    the champion line (`FLAG_SYS_GAME_CLEAR` is up, so
-    `…_IntroducePlayerChamp`), the METEORITE (`msgreceiveditem` + `additem`),
-    the TRI PASS (`giveitem_msg`), the TOWN MAP page, `FLAG_SYS_SEVII_MAP_123`,
+    to the counter, the "!" beat, CELIO's three boxes, BILL's introduction
+    (`…_IntroducePlayerChamp` with `FLAG_SYS_GAME_CLEAR`,
+    `…_IntroducePlayerNotChamp` before the League), the METEORITE
+    (`msgreceiveditem` + `additem`), the TRI PASS (`giveitem_msg`), the TOWN
+    MAP page, `FLAG_SYS_SEVII_MAP_123`,
     `FLAG_SYS_PC_STORAGE_DISABLED` and the var at 1.  Returns the boxes."""
     texts = []
     for _ in range(1200):
