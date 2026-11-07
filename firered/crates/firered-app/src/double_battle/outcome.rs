@@ -52,14 +52,12 @@ impl DoubleBattle {
         }
     }
 
-    /// INTIMIDATE on entry (battle start / bench-in): both opposing
-    /// battlers lose one ATTACK stage.
-    /// `getmoneyreward`'s win half (src/battle_script_commands.c:5363): 4 ×
-    /// the trainer's last mon's level × the class's money multiple ×
-    /// `gBattleStruct->moneyMultiplier` (:5373) — the same number the win's
-    /// own "got ¥N" page prints (M713).
+    /// `Cmd_getmoneyreward`: 4 × the original roster's last level × the
+    /// class multiplier × the latched item multiplier × 2 for doubles.
+    /// The winner page quotes this full amount; AddMoney caps the wallet
+    /// separately when the field settles the result.
     pub fn prize(&self) -> u32 {
-        4 * self.enemy_max_level as u32 * self.money_mult as u32 * self.money_multiplier()
+        4 * self.trainer_last_level as u32 * self.money_mult as u32 * self.money_multiplier() * 2
     }
 
     /// `gBattleStruct->moneyMultiplier` (battle_main.c:2289 starts it at 1;

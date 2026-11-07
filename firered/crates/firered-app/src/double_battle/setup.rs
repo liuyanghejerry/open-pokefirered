@@ -169,7 +169,7 @@ impl DoubleBattle {
             active_animation: None,
             outcome: None,
             fainted_foes: Vec::new(),
-            enemy_max_level: enemy_active.iter().map(|m| m.level).max().unwrap_or(0),
+            trainer_last_level: enemy_party.last().map_or(0, |mon| mon.level),
             cursor: 0,
             target_cursor: 0,
             target_t: 0,
