@@ -21,7 +21,7 @@
 | 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters}` |
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
-| 剧情准入、状态、命令、特殊服务 | `game/{script_admission,script_state,script_commands,script_special_dispatch,script_specials}` |
+| 剧情准入、状态、消息确认及输入交还、命令、特殊服务 | `game/{script_admission,script_state,script_input,script_commands,script_special_dispatch,script_specials}` |
 | 原作脚本、移动与文字桥 | `native_script_game`、`native_script_entry_game`、`script_movement_game`、`field_message_game` |
 | 交互、NPC 服务 | `game/{field_interaction,npc_services}` |
 | 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |

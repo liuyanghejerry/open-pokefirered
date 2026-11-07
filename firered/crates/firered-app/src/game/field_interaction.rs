@@ -1,6 +1,22 @@
 use super::*;
 
 impl FireRedGame {
+    /// item_menu.c::UseRegisteredKeyItemOnField admits the original sign
+    /// message when SELECT has no usable registration. Keep setup in CB1 so
+    /// its script/freezing tasks run before this frame's sprite pass.
+    pub(super) fn process_unregistered_select(&mut self, input: &InputState) -> bool {
+        if !input.is_just_pressed(GbButton::Select) || input.is_just_pressed(GbButton::Start)
+            || self.map.name() == "UnionRoom"
+            || self.registered_item.as_ref().is_some_and(|item| self.bag.count(item) > 0)
+        {
+            return false;
+        }
+        self.registered_item = None;
+        let admitted = self.start_object_script("EventScript_BagItemCanBeRegistered", None);
+        if admitted { self.record_quest_log_field_trigger(0x08, Self::held_direction(input), true); }
+        admitted
+    }
+
     pub(super) fn process_a_field_interaction(&mut self, input: &InputState) -> bool {
         // A button: talk to the NPC one tile ahead. A running object script
         // owns the field (`lock`/`lockall`), so no new interaction starts

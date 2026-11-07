@@ -20,7 +20,7 @@ impl Default for Context {fn default()->Self {Self{mode:Mode::Stopped,native:Non
 pub(super) struct NativeScript {
     pub primary:Context, pub immediate:Context, pub status:Status,
     pub pause:u16,pub moving_id:u16,pub moving_group:u16,pub moving_num:u16,
-    pub field_effect:u16,pub button_immediate:bool,pub button_timer:u8,
+    pub field_effect:u16,pub input:script_input::ScriptInput,
     pub error:Option<String>,
     #[cfg(test)] pub fixture:Option<(&'static str,&'static firered_data::object_scripts::Script)>,
     #[cfg(test)] pub trace_object:Option<usize>,
@@ -29,7 +29,7 @@ pub(super) struct NativeScript {
 impl Default for NativeScript {
     fn default()->Self {Self{primary:Context::default(),immediate:Context::default(),
         status:Status::Shutdown,pause:0,moving_id:0,moving_group:0,moving_num:0,
-        field_effect:0,button_immediate:false,button_timer:0,error:None,
+        field_effect:0,input:Default::default(),error:None,
         #[cfg(test)] fixture:None, #[cfg(test)] trace_object:None,
         #[cfg(test)] observations:Vec::new()}}
 }
@@ -72,6 +72,7 @@ impl FireRedGame {
         *self.native_script_context_mut()=Context{mode:Mode::Bytecode,native:None};
         self.native_script.error=None;
         if !self.immediate_script_context {
+            self.native_script.input.setup();
             self.native_script.status=Status::Running;
             self.script_lock=true;
         }
@@ -143,11 +144,8 @@ impl FireRedGame {
             },
             Predicate::Palette=>!self.move_deleter_return_palette_active().unwrap_or(self.screen_fade.is_some()),
             Predicate::Button=>{
-                if self.native_field_message_keys().is_just_pressed(GbButton::A) || self.native_field_message_keys().is_just_pressed(GbButton::B) {true}
-                else if self.quest_log_state()==2 {
-                    if self.native_script.button_timer==120 {true}
-                    else {self.native_script.button_timer=self.native_script.button_timer.wrapping_add(1);false}
-                } else {false}
+                let terminal=self.script_run.as_ref().is_some_and(|run|self.script_wait_followed_by_release(run));
+                self.script_button_wait_ready(terminal)
             },
             Predicate::FieldEffect=>match self.native_script.field_effect as u8 {
                 25=>!self.poke_heal.is_some_and(|h|matches!(h.kind,HealEffect::Pokecenter) && h.effect_active()),
@@ -230,8 +228,7 @@ impl FireRedGame {
                 if selected {Predicate::FreezeSelected}else{Predicate::FreezePlayer}
             },
             "waitbuttonpress"=>{
-                self.native_script.button_immediate=self.immediate_script_context;
-                if self.quest_log_state()==2 {self.native_script.button_timer=0;}
+                self.reset_script_button_wait();
                 Predicate::Button
             },
             "waitmessage"=>Predicate::FieldMessage,

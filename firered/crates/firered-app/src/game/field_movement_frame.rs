@@ -5,6 +5,7 @@ impl FireRedGame {
     pub(super) fn update_field_movement(
         &mut self,
         input: &InputState,
+        physical_input: &InputState,
         dt: std::time::Duration,
         boulder_owned_input: bool,
     ) {
@@ -32,7 +33,9 @@ impl FireRedGame {
         self.actor.set_running(
             (self.running_shoes
                 && !self.surfing
-                && input.is_held(GbButton::B)
+                // DoCB1_Overworld passes physical heldKeys to player_step;
+                // QuestLogOverrideJoyVars only replaces FieldInput's direction.
+                && physical_input.is_held(GbButton::B)
                 && self.map.instance_allow_running()
                 && !self.running_disallowed_tile())
                 || self.bike_riding

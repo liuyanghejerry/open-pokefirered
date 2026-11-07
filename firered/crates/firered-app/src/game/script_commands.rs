@@ -359,10 +359,9 @@ impl FireRedGame {
             // ── M574: string buffers, waits, counters, shops, field effects ──
             cmd if cmd.starts_with("buffer") => self.run_buffer_command(cmd, &stmt.args),
             "waitbuttonpress" => {
-                // `ScrCmd_waitbuttonpress`: hold the script until a button goes
-                // down (the reference arms a key-repeat-free wait, so a held
-                // button does not do).
-                self.quest_log_reset_button_wait();
+                // A/B require a fresh edge. Terminal release continuations
+                // also accept the original held direction/shortcut channels.
+                self.reset_script_button_wait();
                 run.wait = ScriptWait::Button;
                 return ScriptFlow::Wait;
             }

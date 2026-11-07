@@ -7,6 +7,8 @@ use firered_data::ram_script_native::{self as raw, Command, VirtualAddress};
 #[derive(Clone,Debug)]
 enum Address { Ram(usize), Compiled(String,usize) }
 
+pub(super) enum ScriptCursor<'a> { Ram(usize), Compiled(&'a str, usize) }
+
 #[derive(Clone,Debug,Default)]
 pub(super) struct RamExecution {
     pub active: bool,
@@ -18,6 +20,20 @@ pub(super) struct RamExecution {
 }
 
 impl ScriptRun {
+    /// Borrow the actual next opcode or one saved caller, without unwinding.
+    pub(super) fn script_cursor(&self, caller: bool) -> Option<ScriptCursor<'_>> {
+        if caller && self.ram.active {
+            return self.ram.stack.last().map(|address| match address {
+                Address::Ram(pc) => ScriptCursor::Ram(*pc),
+                Address::Compiled(label, pc) => ScriptCursor::Compiled(label, *pc),
+            });
+        }
+        if !caller {
+            if let Some(pc) = self.ram.pc { return Some(ScriptCursor::Ram(pc)); }
+        }
+        let index = self.frames.len().checked_sub(if caller { 2 } else { 1 })?;
+        self.frames.get(index).map(|(label, pc)| ScriptCursor::Compiled(label, *pc))
+    }
     pub(super) fn return_depth(&self)->usize {
         if self.ram.active {self.ram.stack.len()+1}else{self.frames.len()}
     }
