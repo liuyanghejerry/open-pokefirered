@@ -53,6 +53,7 @@ impl FireRedGame {
                 Function::BoulderPush=>self.native_run_boulder_task(id),
                 Function::DrawFieldMessage=>self.native_run_field_message_task(id),
                 Function::FieldYesNo=>self.native_run_field_yes_no_task(id),
+                Function::FieldMultichoice|Function::FieldMultichoiceGrid=>self.run_script_multichoice_task(id),
                 Function::QuestLogOpenStartMenu=>self.run_signpost_start_menu_task(id),
                 Function::ScriptShowMonPic=>self.run_field_picture_task(id,field_picture_game::Kind::Mon),
                 Function::WaitMuseumFossilPic=>self.run_field_picture_task(id,field_picture_game::Kind::Fossil),

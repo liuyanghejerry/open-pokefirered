@@ -12,7 +12,7 @@ impl FireRedGame {
         let field_movement_owned_input = self.has_active_movements();
         let field_owner_at_entry = self.input_owner_mode(false) == "overworld";
         // A terminal wait registers one local FieldInput for the first CB1
-        // with ScriptContext disabled (Shutdown or native Waiting). Keep the
+        // with ScriptContext disabled (shutdown or a task-stopped wait). Keep the
         // global/physical input intact, including during an unlocked waitstate.
         let field_override = if field_owner_at_entry && !self.script_input_context_enabled()
             && self.quest_log_state() != 2 {

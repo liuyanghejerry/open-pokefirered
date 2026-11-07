@@ -345,10 +345,14 @@ fn standard_release_lifecycle(kind: &'static str, all: bool) {
     assert_eq!(wait(&g), Some(ScriptWait::None));
     assert_eq!(next_standard_command(&g), "return");
     assert!(!message_open(&g), "{kind} real release hid the window");
-    assert!(!g.script_lock && !g.script_lock_all);
+    // scrcmd.c release* unfreezes objects; script.c keeps player controls
+    // locked while the primary context still has its return to execute.
+    assert!(g.script_lock && !g.script_lock_all);
+    assert!(g.script_input_context_enabled());
     assert!(g.script_lock_owner.is_none());
     prefix_callback(&mut g);
     assert!(g.script_run.is_none(), "actual standard return completed");
+    assert!(!g.script_lock, "ScriptContext shutdown releases player controls");
 }
 
 #[test]
@@ -360,7 +364,7 @@ fn quest_log_sign_std_releases_window_and_lockall_before_return() {
     standard_release_lifecycle("MSGBOX_SIGN", true);
 }
 #[test]
-fn quest_log_autoclose_std_releases_window_and_caller_lock_before_return() {
+fn quest_log_autoclose_std_releases_window_but_keeps_controls_locked_until_return() {
     standard_release_lifecycle("MSGBOX_AUTOCLOSE", false);
 }
 
@@ -794,11 +798,14 @@ fn ordinary_yesno_std_creates_actual_task80_and_preserves_message_after_answer()
         assert!(g.dialogue.is_none());
         assert_eq!(g.vars.get("VAR_RESULT"), 255, "not answered by admission");
         assert_eq!(wait(&g), Some(ScriptWait::FieldYesNo));
+        assert!(!g.script_input_context_enabled(), "YESNO stops the primary context");
         let mut input = InputState::new();
         input.press(key);
         g.update(&input);
         assert_eq!(g.vars.get("VAR_RESULT"), expected);
-        assert_eq!(wait(&g), Some(ScriptWait::FieldYesNo));
+        assert_eq!(wait(&g), Some(ScriptWait::None));
+        assert!(g.script_input_context_enabled(), "Task80 explicitly enabled the caller");
+        assert!(g.script_lock, "Enable keeps the independent field-control lock");
         assert!(yes_no_task(&g).is_none());
         assert!(!g.legacy_field_yes_no_pending());
         assert!(

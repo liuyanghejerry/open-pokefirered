@@ -80,6 +80,8 @@ impl FireRedGame {
             t.active && t.function==Function::FieldYesNo);
         serde_json::json!({
             "engine":self.script_run.as_ref().map(|r|format!("{:?}",r.engine)),
+            "context_enabled":self.script_input_context_enabled(),
+            "controls_locked":self.field_controls_locked(),
             "wait":self.script_run.as_ref().map(|r|format!("{:?}",r.wait)),
             "native_status":format!("{:?}",self.native_script.status),
             "native_mode":format!("{:?}",context.mode),
@@ -399,6 +401,11 @@ impl FireRedGame {
                     // actual waiting Legacy caller resumes next CB1; a stale
                     // NativeScript bank must remain untouched.
                     self.script_lock=true;
+                    if let Some(run)=self.script_run.as_mut() {
+                        if run.engine==ScriptEngine::Legacy && run.wait==ScriptWait::FieldYesNo {
+                            run.wait=ScriptWait::None;
+                        }
+                    }
                 },
                 Some(ScriptEngine::Native)=>self.native_script_enable(),
                 None=>self.native_script_fault("YESNO completed without a caller owner".into()),

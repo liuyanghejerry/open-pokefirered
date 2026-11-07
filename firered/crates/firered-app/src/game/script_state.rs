@@ -1055,7 +1055,7 @@ pub(super) enum ScriptWait {
     Button,
     /// `pokemart`: the shop menu owns the field until it closes (M574).
     Shop,
-    /// `multichoice`: the script's list menu owns the field (M575).
+    /// Stopped context owned by the vertical/grid priority-80 menu task.
     Multichoice,
     StudioInterface,
     DeoxysSlide,
@@ -1073,6 +1073,17 @@ pub(super) enum ScriptWait {
     /// holds the script until its own last frame (`ScriptContext_Enable`
     /// in `Task_EndScreenShake`, src/field_specials.c:497-501).
     Shake,
+}
+
+impl ScriptWait {
+    /// These waits are real ScriptContext_Stop states. Their task/return
+    /// owner must explicitly enable the caller; they are not native
+    /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
+    /// are migrated as their actual return callbacks are connected.
+    pub(super) fn context_stopped(&self) -> bool {
+        matches!(self, Self::FieldYesNo | Self::Multichoice | Self::TrainerApproach
+            | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
+    }
 }
 
 /// How many statements one frame may run before the port gives the frame back.

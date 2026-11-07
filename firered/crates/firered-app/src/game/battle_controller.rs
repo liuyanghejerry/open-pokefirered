@@ -91,6 +91,10 @@ impl FireRedGame {
         let Some(mut run) = self.script_run.take() else {
             return;
         };
+        if !self.immediate_script_context && run.wait.context_stopped() {
+            self.script_run = Some(run);
+            return;
+        }
         // ScriptContext_RunScript locks field controls for its running
         // non-immediate context, independently of message visibility.
         if !self.immediate_script_context {self.script_lock=true;}
@@ -190,12 +194,9 @@ impl FireRedGame {
                 run.wait=ScriptWait::None;self.script_run=Some(run);return;
             }
             ScriptWait::FieldYesNo => {
-                if self.legacy_field_yes_no_pending() {
-                    self.script_run=Some(run);return;
-                }
-                // Task80 really enabled this Legacy caller in the previous
-                // task pass, so bytecode resumes now (not another native wait).
-                run.wait=ScriptWait::None;
+                // Only Task80's answer callback enables this context.
+                // A missing window/task is not a successful return callback.
+                self.script_run=Some(run);return;
             }
             ScriptWait::FieldTextFault => {self.script_run=Some(run);return;}
             ScriptWait::Printer => {
@@ -236,7 +237,6 @@ impl FireRedGame {
                 return;
             }
             ScriptWait::Multichoice => {
-                self.poll_script_multichoice(&mut run);
                 self.script_run = Some(run);
                 return;
             }
@@ -532,12 +532,9 @@ impl FireRedGame {
                 run.wait=ScriptWait::None;self.script_run=Some(run);return;
             }
             ScriptWait::FieldYesNo => {
-                if self.legacy_field_yes_no_pending() {
-                    self.script_run=Some(run);return;
-                }
-                // Task80 really enabled this Legacy caller in the previous
-                // task pass, so bytecode resumes now (not another native wait).
-                run.wait=ScriptWait::None;
+                // Only Task80's answer callback enables this context.
+                // A missing window/task is not a successful return callback.
+                self.script_run=Some(run);return;
             }
             ScriptWait::FieldTextFault => {self.script_run=Some(run);return;}
             ScriptWait::Printer => {
@@ -588,7 +585,6 @@ impl FireRedGame {
                 return;
             }
             ScriptWait::Multichoice => {
-                self.poll_script_multichoice(&mut run);
                 self.script_run = Some(run);
                 return;
             }
