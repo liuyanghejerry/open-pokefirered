@@ -1,8 +1,8 @@
 //! scrcmd.c's button wait and script.c's registered field input. Both script
 //! engines use the same owner; its deferred pad never replaces gMain keys.
 use super::{
-    field_message_game, legacy_field_message_game, mystery_gift_game, studio_scene_preview,
-    trainer_common_game, FireRedGame, GbButton, InputState, ScriptRun,
+    field_message_game, mystery_gift_game, studio_scene_preview, trainer_common_game, Direction,
+    FireRedGame, GbButton, InputState, ScriptRun,
 };
 
 #[derive(Default)]
@@ -29,6 +29,15 @@ impl ScriptInput {
     /// value. Immediate scripts do not perform this global-context reset.
     pub(super) fn setup(&mut self) {
         self.handoff = false;
+    }
+
+    pub(super) fn register_walkaway(&mut self, direction: Direction) {
+        self.registered = Some(match direction {
+            Direction::Up => GbButton::Up,
+            Direction::Down => GbButton::Down,
+            Direction::Left => GbButton::Left,
+            Direction::Right => GbButton::Right,
+        });
     }
 
     fn quest_input(keys: &InputState, facing: u16) -> Option<GbButton> {
@@ -150,8 +159,7 @@ impl FireRedGame {
                     .and_then(|rows| rows.get(pc))
                     .map(|row| row.0.as_str())
                     .or_else(|| {
-                        legacy_field_message_game::cancel_script(&run.label)
-                            .or_else(|| self.native_script_source(&run.label))
+                        self.native_script_source(&run.label)
                             .and_then(|script| script.stmts.get(label))
                             .map(Vec::as_slice)
                             .or_else(|| {

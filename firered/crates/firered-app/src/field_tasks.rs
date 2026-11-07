@@ -33,6 +33,7 @@ pub(crate) enum Function {
     FlashWait,
     FlashShowMon,
     FieldMoveBanner,
+    QuestLogOpenStartMenu,
 }
 
 impl<F:Copy+Default> TaskPool<F> {
@@ -77,7 +78,7 @@ impl FieldTasks {
         self.pool
             .run(|pool, id| match pool.slots[id as usize].function {
                 Function::Dummy|Function::ListMenuDummy|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
-                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic => {}
+                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {
                     if let Some(sound) = pool.wing_callback(id, count, delay) {

@@ -13,37 +13,6 @@ struct QualifiedBuffer {
     decoded: String,
     raw: Vec<u8>,
 }
-/// Complete three-command data/event_scripts.s1166-1169. This source is shared
-/// rather than synthesizing an A or clearing the waiting caller's flag.
-pub(super) fn cancel_script(label: &str) -> Option<&'static firered_data::object_scripts::Script> {
-    use std::{collections::HashMap, sync::OnceLock};
-    static SCRIPT: OnceLock<firered_data::object_scripts::Script> = OnceLock::new();
-    (label == "EventScript_CancelMessageBox").then(|| {
-        SCRIPT.get_or_init(|| {
-            use firered_data::object_scripts::{Script, Stmt};
-            Script {
-                runnable: true,
-                stmts: HashMap::from([(
-                    "EventScript_CancelMessageBox",
-                    vec![
-                        Stmt {
-                            cmd: "special",
-                            args: vec!["DoPicboxCancel"],
-                        },
-                        Stmt {
-                            cmd: "release",
-                            args: vec![],
-                        },
-                        Stmt {
-                            cmd: "end",
-                            args: vec![],
-                        },
-                    ],
-                )]),
-            }
-        })
-    })
-}
 impl FireRedGame {
     pub(super) fn script_field_text_context(&self) -> Result<text::Context, String> {
         Ok(text::Context {
@@ -263,55 +232,6 @@ impl FireRedGame {
             },
             _ => None,
         }
-    }
-    /// Original CB1 field-input cancellation replaces the script context. It
-    /// does not satisfy a waitbuttonpress, close a generic textbox, or reuse a
-    /// direction edge as A/B. Start-menu's separate Quest Log task is outside
-    /// this direction-cancel path and is not manufactured here.
-    pub(super) fn legacy_field_message_walkaway(&mut self, input: &InputState) -> bool {
-        if self.battle.is_some()
-            || self.double_battle.is_some()
-            || self.trainer_intro.is_some()
-            || self.encounter_intro.is_some()
-        {
-            return false;
-        }
-        if !self.legacy_field_window_owned()
-            || !self.msgbox_cancelable
-            || self.legacy_field_text.fault.is_some()
-            || !self
-                .script_run
-                .as_ref()
-                .is_some_and(|run| run.engine == ScriptEngine::Legacy)
-        {
-            return false;
-        }
-        if self.walkaway_inhibit > 0 {
-            self.walkaway_inhibit -= 1;
-            return false;
-        }
-        if !self.msgbox_walkaway_disabled
-            && Self::held_direction(input).is_some_and(|direction| direction != self.actor.facing())
-        {
-            self.reset_script_debug_progress();
-            self.msgbox_cancelable = false;
-            self.msgbox_walkaway_disabled = false;
-            self.native_script.input.setup();
-            self.script_lock = true;
-            self.script_run = Some(ScriptRun {
-                ram: Default::default(),
-                engine: ScriptEngine::Legacy,
-                label: "EventScript_CancelMessageBox".into(),
-                owner: None,
-                frames: vec![("EventScript_CancelMessageBox".into(), 0)],
-                last_trainer: None,
-                text_pointer: None,
-                wait: ScriptWait::None,
-                delay: 0,
-            });
-            return true;
-        }
-        false
     }
     pub(super) fn legacy_field_text_debug(&self) -> serde_json::Value {
         serde_json::json!({"fault":self.legacy_field_text.fault,

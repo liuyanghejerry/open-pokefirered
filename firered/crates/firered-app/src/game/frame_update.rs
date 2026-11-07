@@ -20,7 +20,7 @@ impl FireRedGame {
         } else { None };
         // FieldInput_HandleCancelSignpost is CB1 input work, before the real
         // ScriptContext and Task80 passes, not a late Dialogue advance.
-        self.legacy_field_message_walkaway(input);
+        self.process_signpost_cancel(field_override.as_ref().unwrap_or(input));
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;
@@ -184,7 +184,8 @@ impl FireRedGame {
             }
             if !cb1_admitted && !self.actor.is_moving() && !field_movement_owned_input {
                 let field_input = field_override.as_ref().unwrap_or(input);
-                cb1_admitted = self.process_a_field_interaction(field_input);
+                cb1_admitted = self.process_walk_into_sign(field_input, input, false);
+                if !cb1_admitted { cb1_admitted = self.process_a_field_interaction(field_input); }
                 if !cb1_admitted { cb1_admitted = self.process_unregistered_select(field_input); }
             }
             self.cb1_script_setup_only = false;
@@ -1040,28 +1041,6 @@ impl FireRedGame {
             // clock would freeze. End the beat instead: the box (a board read
             // among them) is what the player is doing now.
             self.bump_frames = 0;
-            // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
-            // 301-330) runs *before* the box reads anything else: a box armed
-            // for it (`SetWalkingIntoSignVars` — the walk-into-sign reading,
-            // the sign lady's TRAINER TIPS page) is dismissed by holding a
-            // direction *away* from it. The 6-frame inhibit keeps the step that
-            // opened the box from closing it again, and
-            // `DisableMsgBoxWalkaway` keeps a must-read box up. The frame steps
-            // nothing — the ROM locks the field while its cancel script runs.
-            if self.msgbox_cancelable {
-                if self.walkaway_inhibit > 0 {
-                    self.walkaway_inhibit -= 1;
-                } else if !self.msgbox_walkaway_disabled {
-                    if let Some(d) = Self::held_direction(input) {
-                        if d != self.actor.facing() {
-                            self.dialogue = None;
-                            self.msg_signpost = false;
-                            self.msgbox_cancelable = false;
-                            return;
-                        }
-                    }
-                }
-            }
             // A `\l` scroll runs every frame, input or not
             // (`RENDER_STATE_SCROLL` never reads the pad, src/text.c:881-899).
             let scroll_speed = match self.text_speed { 0 => 1, 1 => 2, _ => 4 };
