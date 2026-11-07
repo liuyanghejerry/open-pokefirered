@@ -79,8 +79,8 @@ pub struct TrainerData {
     /// itself lives in `crate::battle_bg::trainer_pic`.
     #[serde(default)]
     pub pic: Option<String>,
-    /// Prize multiplier by class (`gTrainerMoneyTable`): prize =
-    /// 4 * lastMonLevel * money_mult.
+    /// Prize multiplier by class (`gTrainerMoneyTable`). The battle applies
+    /// 4 * lastMonLevel * money_mult, the latched item bonus and (for doubles) 2.
     #[serde(default)]
     pub money_mult: u8,
     pub party: Vec<TrainerMon>,

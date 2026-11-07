@@ -377,8 +377,9 @@ pub struct DoubleBattle {
     pub outcome: Option<BattleOutcome>,
     /// Foes that went down, in order — the game layer grants exp.
     pub fainted_foes: Vec<(String, u8)>,
-    /// Highest enemy level (prize money uses the decomp 4×lv×mult form).
-    pub enemy_max_level: u8,
+    /// Final physical slot of the original trainer roster, before switches
+    /// or battle transformations; Cmd_getmoneyreward uses this level.
+    pub trainer_last_level: u8,
     /// The player's own name, for the end pages ("{player} is out of…",
     /// "{player} got ¥N…") — the same `{B_PLAYER_NAME}` the singles print
     /// (M713).

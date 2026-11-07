@@ -171,7 +171,7 @@ impl FireRedGame {
             // The battle's own pages named the prize (`getmoneyreward`'s win
             // half, M713); the field just pays it, like the singles' M693.
             let prize = db.prize();
-            self.money += prize;
+            self.money = self.money.saturating_add(prize).min(999_999);
             // The exp landed at each faint (`Cmd_getexp`, M825): what is
             // left is the learn asks and evolution scenes.
             let (learns, evolutions) = (

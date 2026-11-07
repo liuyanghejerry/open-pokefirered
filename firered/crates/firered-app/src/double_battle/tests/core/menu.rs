@@ -161,3 +161,74 @@ fn the_doubles_end_pages_speak_the_singles_script() {
     assert_eq!(pages[2], "Better luck\nnext time.", "the page after the pause");
     assert!(pages[3].starts_with("RED got ¥"), "the prize last: {pages:?}");
 }
+
+#[test]
+fn double_prize_matches_original_trainers_and_rematches() {
+    // Golden rewards from pokefirered 037335f4, Cmd_getmoneyreward,
+    // gTrainerMoneyTable and the last party member in trainer_parties.h.
+    // These are the 26 FRLG double rosters, excluding unused RSE placeholders.
+    let expected = [
+        ("TWINS_ELI_ANNE", 528),
+        ("COOL_COUPLE_RAY_TYRA", 2160),
+        ("YOUNG_COUPLE_GIA_JES", 1344),
+        ("TWINS_KIRI_JAN", 696),
+        ("CRUSH_KIN_RON_MYA", 1392),
+        ("YOUNG_COUPLE_LEA_JED", 1624),
+        ("SIS_AND_BRO_LIA_LUC", 240),
+        ("SIS_AND_BRO_LIL_IAN", 264),
+        ("TWINS_ELI_ANNE_2", 672),
+        ("CRUSH_KIN_MIK_KIA", 1872),
+        ("TWINS_JOY_MEG", 888),
+        ("SIS_AND_BRO_AVA_GEB", 400),
+        ("TWINS_MIU_MIA", 1200),
+        ("YOUNG_COUPLE_EVE_JON", 2800),
+        ("COOL_COUPLE_LEX_NYA", 2496),
+        ("CRUSH_KIN_RON_MYA_2", 1584),
+        ("CRUSH_KIN_RON_MYA_3", 2448),
+        ("CRUSH_KIN_RON_MYA_4", 2688),
+        ("SIS_AND_BRO_LIL_IAN_2", 400),
+        ("SIS_AND_BRO_LIL_IAN_3", 440),
+        ("CRUSH_KIN_MIK_KIA_2", 2448),
+        ("CRUSH_KIN_MIK_KIA_3", 2688),
+        ("TWINS_JOY_MEG_2", 1176),
+        ("YOUNG_COUPLE_GIA_JES_2", 1680),
+        ("YOUNG_COUPLE_GIA_JES_3", 3080),
+        ("COOL_COUPLE_LEX_NYA_2", 2736),
+    ];
+    let d = dex();
+    let db = firered_data::TrainerDb::load();
+    let player = db.build_party(&d, "SIS_AND_BRO_LIA_LUC");
+    for (id, reward) in expected {
+        let trainer = db.get(id).unwrap();
+        let mut battle = DoubleBattle::new_trainer(
+            &d, &player, id, &trainer.name, trainer.money_mult,
+            db.build_party(&d, id), 42,
+        );
+        battle.player_name = "RED".into();
+        assert_eq!(battle.prize(), reward, "{id}");
+        assert_eq!(battle.win_pages().last().unwrap(),
+                   &format!("RED got ¥{reward}\nfor winning!"), "{id}");
+    }
+}
+
+#[test]
+fn double_prize_uses_last_roster_level_and_keeps_coin_multiplier_separate() {
+    // Deliberately unequal levels and a reserve: the original command reads
+    // the final roster slot, never the highest or either initial active.
+    let d = dex();
+    let db = firered_data::TrainerDb::load();
+    let player = db.build_party(&d, "SIS_AND_BRO_LIA_LUC");
+    let enemy = [50, 30, 17].map(|lv| Mon::new(&d, "MAGIKARP", lv, &["SPLASH"]));
+    let mut battle = DoubleBattle::new_trainer(
+        &d, &player, "REWARD_FIXTURE", "TRAINER", 1, enemy.to_vec(), 42,
+    );
+    assert_eq!(battle.prize(), 136);
+    battle.player[0].mon.held_item = Some("AMULET_COIN".into());
+    battle.switch_in_held_item(Side::Player, 0);
+    assert_eq!(battle.prize(), 272);
+    battle.player[0].mon.held_item = None;
+    assert_eq!(battle.prize(), 272, "the entry multiplier stays latched");
+    battle.money_mult = 0;
+    assert_eq!(battle.prize(), 0, "no-money encounters remain unpaid");
+    assert_eq!(battle.win_pages().len(), 1, "no zero-money prize page");
+}
