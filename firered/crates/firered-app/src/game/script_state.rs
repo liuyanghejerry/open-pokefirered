@@ -879,62 +879,7 @@ impl FireRedGame {
         self.prepared_enemy_mon = Some(mon);
     }
 
-    pub(super) fn deoxys_triangle_interaction(&mut self) {
-        use firered_data::deoxys::{COORDS, STEP_CAPS};
-        if self.has_flag("FLAG_SYS_DEOXYS_AWAKENED") {
-            self.vars.set("VAR_RESULT", 3);
-            return;
-        }
-        let stage = self.vars.get("VAR_DEOXYS_INTERACTION_NUM") as usize;
-        let steps = self.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER");
-        self.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER", 0);
-        let next = if stage > 10 || (stage > 0 && steps > STEP_CAPS[stage - 1]) {
-            self.vars.set("VAR_RESULT", 0);
-            0
-        } else if stage == 10 {
-            self.set_flag("FLAG_SYS_DEOXYS_AWAKENED");
-            self.vars.set("VAR_RESULT", 2);
-            return;
-        } else {
-            self.vars.set("VAR_RESULT", 1);
-            stage + 1
-        };
-        self.vars.set("VAR_DEOXYS_INTERACTION_NUM", next as u16);
-        let (x, y) = COORDS[next];
-        if let Some(npc) = self.npcs.iter().position(|n| n.script == "BirthIsland_Exterior_EventScript_Triangle" && !n.hidden) {
-            let n = &mut self.npcs[npc];
-            let pos = (n.px as i32 * 16, n.py as i32 * 16);
-            let target = (x * MT, y * MT);
-            let left = if next == 0 { 60 } else { 5 };
-            if let Some(slot)=self.object_slots.iter().position(|o|*o==Some(ObjectSlotOwner::Npc(npc))) {
-                self.object_coordinates[slot].set_port_pair((x,y),firered_data::object_coordinates::ObjectCoordinates::port(self.object_coordinates[slot].current));
-            }
-            self.deoxys_rock_motion = Some(DeoxysRockMotion { npc, pos, target, left,
-                delta: ((target.0 * 16 - pos.0) / left as i32, (target.1 * 16 - pos.1) / left as i32) });
-            self.record_template_write("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK", ObjectTemplateWrite::Position(x, y));
-            if let Some(id) = firered_data::sfx::id_of(if next == 0 { "SE_M_CONFUSE_RAY" } else { "SE_DEOXYS_MOVE" }) { self.sfx.play(id); }
-        }
-    }
-
     pub(super) fn tick_deoxys_rock(&mut self) {
-        if let Some(mut m) = self.deoxys_rock_motion.take() {
-            if let Some(n) = self.npcs.get_mut(m.npc) {
-                if m.left == 0 {
-                    n.px = m.target.0 as f32;
-                    n.py = m.target.1 as f32;
-                    if let Some(slot)=self.object_slots.iter().position(|o|*o==Some(ObjectSlotOwner::Npc(m.npc))) {
-                        self.object_coordinates[slot].still();self.object_ground[slot].request_finish(false);
-                    }
-                } else {
-                    m.left -= 1;
-                    m.pos.0 += m.delta.0;
-                    m.pos.1 += m.delta.1;
-                    n.px = (m.pos.0 >> 4) as f32;
-                    n.py = (m.pos.1 >> 4) as f32;
-                    self.deoxys_rock_motion = Some(m);
-                }
-            }
-        }
         if let Some(mut b) = self.deoxys_rock_burst.take() {
             b.frame += 1;
             if b.frame == 1 { if let Some(id) = firered_data::sfx::id_of("SE_THUNDER2") { self.sfx.play(id); } }
@@ -1026,7 +971,7 @@ pub(super) enum ScriptWait {
     /// EnterHallOfFame/DoCredits switched the main callback. Only their
     /// own warp/reset replaces this stopped field context.
     Ending,
-    /// ShowDiploma's independent screen resumes its caller after dismissal.
+    /// Diploma returns through warp exit without enabling the old waitstate.
     Diploma,
     EggHatch,
     /// Stopped by original waitstate; only the approach followup enables it.
@@ -1056,7 +1001,8 @@ pub(super) enum ScriptWait {
     /// field_specials.c ListMenu task8 owns the stopped caller's return.
     ListMenu,
     StudioInterface,
-    DeoxysSlide,
+    /// The interaction or WaitDeoxysFieldEffect task explicitly enables it.
+    DeoxysTriangle,
     /// Task80 has resolved the list; bytecode resumes next field callback.
     MultichoiceAnswer,
     /// `waitstate`: a `special`'s overlay owns the field (M576).
@@ -1077,7 +1023,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::DeoxysTriangle | Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

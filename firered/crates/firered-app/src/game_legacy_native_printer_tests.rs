@@ -31,6 +31,14 @@ fn fixture() -> &'static Script {
     SCRIPT.get_or_init(|| Script {
         runnable: true,
         stmts: HashMap::from([
+            ("DeoxysTriangle",vec![
+                Stmt {cmd:"special",args:vec!["DoDeoxysTriangleInteraction"]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_3","1"]},
+                Stmt {cmd:"waitstate",args:vec![]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_4","1"]},
+                Stmt {cmd:"releaseall",args:vec![]},
+                Stmt {cmd:"end",args:vec![]},
+            ]),
             ("Diploma",vec![
                 Stmt {cmd:"special",args:vec!["ShowDiploma"]},
                 Stmt {cmd:"waitstate",args:vec![]},
@@ -1853,5 +1861,62 @@ fn diploma_both_script_engines_stop_and_warp_exit_unlocks_without_resuming_bytec
         for _ in 0..20 {if g.menu.is_some(){break;}g.update(&InputState::new());}
         assert!(g.menu.is_some(),"returned field accepts START");
         assert!(g.script_gaps.is_empty(),"{:?}",g.script_gaps);
+    }
+}
+
+#[test]
+fn deoxys_triangle_waitstate_is_stopped_until_the_actual_wait_task_enables_it() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for reset in [false, true] {
+            let mut g = FireRedGame::new("BirthIsland_Exterior").unwrap();
+            g.teleport(15, 13);
+            if reset {
+                g.vars.set("VAR_DEOXYS_INTERACTION_NUM", 1);
+                g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER", 5);
+            }
+            declare(&mut g, engine, "DeoxysTriangle", "", false);
+            let native = native_bank(&g);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "special returns inline");
+            assert!(!g.script_input_context_enabled(), "waitstate must stop {engine:?}");
+            let pc = g.script_run.as_ref().unwrap().frames.clone();
+            let tile = g.actor.tile();
+            for frame in 1..100 {
+                let mut input = InputState::new();
+                input.press(GbButton::Start);
+                input.press(GbButton::Right);
+                g.update(&input);
+                assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+                assert_eq!(g.actor.tile(), tile);
+                assert!(g.menu.is_none() && g.field_controls_locked());
+                if g.script_input_context_enabled() { break; }
+                assert!(frame < 99, "triangle wait task must finish");
+            }
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            assert!(g.script_run.is_none() && !g.field_controls_locked());
+            if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+        }
+    }
+}
+
+#[test]
+fn deoxys_triangle_awakened_and_final_touch_resume_after_the_interaction_task() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for awakened in [false, true] {
+            let mut g = FireRedGame::new("BirthIsland_Exterior").unwrap();
+            g.vars.set("VAR_DEOXYS_INTERACTION_NUM", 10);
+            if awakened { g.set_flag("FLAG_SYS_DEOXYS_AWAKENED"); }
+            declare(&mut g, engine, "DeoxysTriangle", "", false);
+            idle(&mut g);
+            assert!(g.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));
+            assert_eq!(g.vars.get("VAR_RESULT"), if awakened { 3 } else { 2 });
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "no bytecode inside task callback");
+            assert!(g.script_input_context_enabled());
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            assert!(g.script_run.is_none() && !g.field_controls_locked());
+        }
     }
 }

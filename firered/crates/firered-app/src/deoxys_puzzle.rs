@@ -1,11 +1,7 @@
 //! Birth Island's original triangle route and step-limit state machine.
 //! Coordinates and limits follow FRLG `field_specials.c`, not interaction count.
 
-pub const POSITIONS: [(i32, i32); 11] = [
-    (15, 12), (11, 14), (15, 8), (19, 14), (12, 11), (18, 11),
-    (15, 14), (11, 14), (19, 14), (15, 15), (15, 10),
-];
-pub const STEP_CAPS: [u16; 10] = [4, 8, 8, 8, 4, 4, 4, 6, 3, 3];
+pub use firered_data::deoxys::{COORDS as POSITIONS, STEP_CAPS};
 
 pub fn sheet(stage: u16) -> &'static firered_data::SpriteSheet {
     static SHEETS: std::sync::OnceLock<Vec<firered_data::SpriteSheet>> = std::sync::OnceLock::new();
@@ -47,15 +43,6 @@ pub fn completed_step(steps: u16) -> u16 {
     if steps >= 99 { 0 } else { steps + 1 }
 }
 
-/// The original effect accumulates truncated 1/16-pixel deltas, then snaps on
-/// one final frame. Keeping this separate avoids floating-point drift.
-pub struct Slide {
-    position: (i32, i32),
-    delta: (i32, i32),
-    target: (i32, i32),
-    remaining: u16,
-}
-
 pub struct Shatter {
     pub frame: u16,
     pub object: usize,
@@ -78,19 +65,6 @@ impl Shatter {
             (self.origin.0+8+dx*age,self.origin.1-4+dy*age)))
     }
 }
-impl Slide {
-    pub fn new(from: (i32, i32), target: (i32, i32), frames: u16) -> Self {
-        assert!(frames > 0);
-        Self { position:(from.0*16,from.1*16),
-            delta:((target.0-from.0)*16/i32::from(frames),(target.1-from.1)*16/i32::from(frames)),target,remaining:frames }
-    }
-    pub fn tick(&mut self) -> ((i32, i32), bool) {
-        if self.remaining == 0 { return (self.target,true); }
-        self.remaining-=1;self.position.0+=self.delta.0;self.position.1+=self.delta.1;
-        ((self.position.0>>4,self.position.1>>4),false)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,18 +82,6 @@ mod tests {
         }
         assert!(effect.fragment_positions().is_none());
     }
-    #[test]
-    fn slide_uses_fixed_point_and_final_snap() {
-        for frames in [5,60] {
-            let mut slide=Slide::new((240,192),(176,224),frames);
-            for n in 1..=frames {
-                let (position,done)=slide.tick();assert!(!done);
-                assert_eq!(position,((240*16+(-64*16/i32::from(frames))*i32::from(n))>>4,(192*16+(32*16/i32::from(frames))*i32::from(n))>>4));
-            }
-            assert_eq!(slide.tick(),((176,224),true));
-        }
-    }
-
     #[test]
     fn original_route_accepts_exact_caps_and_requires_final_interaction() {
         assert_eq!(interact(0, 99, false), Outcome::Move(1));

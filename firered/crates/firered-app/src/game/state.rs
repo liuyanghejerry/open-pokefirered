@@ -708,7 +708,6 @@ pub struct FireRedGame {
     pub saved_bgm: Option<u16>,
     pub(super) studio_map_music: std::collections::BTreeMap<String,Option<String>>,
     pub(super) deoxys_shatter: Option<crate::deoxys_puzzle::Shatter>,
-    pub(super) deoxys_slide: Option<(usize, crate::deoxys_puzzle::Slide)>,
     pub(super) studio_card_layout: Option<std::sync::Arc<crate::studio_ui::CardLayout>>,
     pub(super) studio_card_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
     pub(super) studio_npc_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
@@ -909,7 +908,7 @@ pub struct FireRedGame {
     pub(super) map_warp_continuations: Vec<(ScriptRun,bool,bool,bool)>,
     /// CreateEnemyEventMon builds this before the script starts the battle.
     pub(super) prepared_enemy_mon: Option<firered_data::Mon>,
-    pub(super) deoxys_rock_motion: Option<DeoxysRockMotion>,
+    pub(super) deoxys_triangle: deoxys_triangle::Triangle,
     pub(super) deoxys_rock_burst: Option<DeoxysRockBurst>,
     pub(super) photo_flash: Option<crate::photo_flash::PhotoFlash>,
     /// Diagnostic task ownership only; these are not persistent game stats.

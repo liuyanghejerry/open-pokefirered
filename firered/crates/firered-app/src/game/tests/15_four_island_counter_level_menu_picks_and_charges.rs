@@ -1217,13 +1217,13 @@
         let mut g=game_on("BirthIsland_Exterior",15,15);idle_frames(&mut g,1);
         let npc=g.npcs.iter().position(|n|n.active&&n.script=="BirthIsland_Exterior_EventScript_Triangle").unwrap();
         let slot=g.object_slot_for(ObjectSlotOwner::Npc(npc)).unwrap();let before=g.object_coordinates[slot];let home=g.npcs[npc].home;
-        g.deoxys_triangle_interaction();let target=firered_data::deoxys::COORDS[1];
+        g.begin_deoxys_triangle(ScriptEngine::Legacy);g.tick_native_field_tasks();let target=firered_data::deoxys::COORDS[1];
         assert_eq!(C::port(g.object_coordinates[slot].current),target);assert_eq!(g.object_coordinates[slot].previous,before.current);assert_eq!(g.object_coordinates[slot].initial,before.initial);assert_eq!(g.npcs[npc].home,home,"only saved template is changed by the effect");
-        g.tick_deoxys_rock();assert_ne!(g.npcs[npc].tile(),target,"pixels interpolate while native currentCoords is already target");
+        g.tick_native_field_tasks();assert_ne!(g.npcs[npc].tile(),target,"pixels interpolate while native currentCoords is already target");
         let saved=g.to_save();let mut restored=game_on("PalletTown",8,9);restored.load_save(&saved);
         let owner=restored.object_slots[slot].unwrap();let ObjectSlotOwner::Npc(i)=owner else {panic!("saved rock slot");};
         assert_eq!(restored.npcs[i].tile(),target,"Continue recreates at native target, not fractional compatibility position");assert_eq!(restored.npcs[i].home,home);
-        for _ in 0..6 {g.tick_deoxys_rock();}
+        for _ in 0..6 {g.tick_native_field_tasks();}
         assert_eq!(g.object_coordinates[slot].current,g.object_coordinates[slot].previous);assert_eq!(g.object_coordinates[slot].initial,before.initial);assert!(g.object_ground[slot].on_stop);
         idle_frames(&mut g,1);assert!(!g.object_ground[slot].on_stop);
     }

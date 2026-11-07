@@ -52,6 +52,7 @@ impl FireRedGame {
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage=>self.run_shop_field_task(id),
                 Function::ContinueScript|Function::ExitNonDoor=>continue_script(self,id),
                 Function::DiplomaInit|Function::DiplomaInput=>self.run_diploma_task(id),
+                Function::DeoxysInteraction|Function::DeoxysWait|Function::DeoxysMove=>self.run_deoxys_triangle_task(id),
                 Function::InitEasyChat|Function::RunEasyChat=>self.run_field_easy_chat_task(id),
                 Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
                     |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),

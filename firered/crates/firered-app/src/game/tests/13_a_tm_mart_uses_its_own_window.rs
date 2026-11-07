@@ -2420,7 +2420,7 @@
         g.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER", 5);
         press(&mut g, GbButton::A);
         idle_frames(&mut g, 5);
-        assert!(g.deoxys_rock_motion.is_some(), "failure uses the slow 60-frame return");
+        assert!(g.deoxys_triangle.moving(), "failure uses the slow 60-frame return");
         assert!(g.script_lock);
         idle_frames(&mut g, 80);
         assert_eq!(g.vars.get("VAR_DEOXYS_INTERACTION_NUM"), 0);

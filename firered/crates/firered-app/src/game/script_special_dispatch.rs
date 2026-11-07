@@ -593,7 +593,7 @@ impl FireRedGame {
             }
             "LoopWingFlapSound" => self.loop_wing_flap_sound(),
             "CreateEnemyEventMon" => self.create_enemy_event_mon(),
-            "DoDeoxysTriangleInteraction" => self.deoxys_triangle_interaction(),
+            "DoDeoxysTriangleInteraction" => self.begin_deoxys_triangle(run.engine),
             "SetDeoxysTrianglePalette" => {} // draw_npc reads the saved stage's palette.
             // `GetPokedexCount` (src/prof_pc.c:23-35): seen into
             // `VAR_0x8005`, caught into `VAR_0x8006`, and the return value

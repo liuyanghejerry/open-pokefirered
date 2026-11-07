@@ -816,6 +816,7 @@ impl FireRedGame {
             v["navel_rock"] = self.navel_rock_debug_state();
         }
         if let Some(diploma)=&self.diploma {v["diploma"]=diploma.debug();}
+        if self.map.name()=="BirthIsland_Exterior" {v["deoxys_triangle"]=self.deoxys_triangle.debug(&self.native_field_tasks);}
         v
     }
 
