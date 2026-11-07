@@ -37,6 +37,7 @@ include!("tests/caught_naming.rs");
 include!("tests/battle_return.rs");
 include!("tests/battle_learning.rs");
 include!("tests/battle_actions.rs");
+include!("tests/battle_rewards.rs");
 
 include!("tests/story_reward_branches.rs");
 include!("tests/brock_original_flow.rs");
