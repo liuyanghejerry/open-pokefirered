@@ -5397,12 +5397,14 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
 
 def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
          water=False, flee=False, flee_trainer=None, revive=False,
-         battle_handler=None):
+         battle_handler=None, extra_blocked=frozenset()):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
     transits over routes already walked — and when the cone covers the only
     corridor the walk goes through anyway, because the battle is the road then.
+    `extra_blocked` excludes story triggers independently of trainer sight;
+    those exclusions remain in force when sight avoidance is relaxed.
 
     A member that loses HP with no battle in between is poisoned (the port's
     field-poison chain, M710): the walk cures it on the spot, because the
@@ -5444,7 +5446,8 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
         fought = False
         try:
             s = g.nav_to(x, y, tries=tries, item=None, fight=False,
-                         extra_blocked=(sight_tiles(g) if avoid else frozenset()),
+                         extra_blocked=(set(extra_blocked) |
+                                        (sight_tiles(g) if avoid else set())),
                          elev_aware=elev_aware, water=water)
         except Whiteout:
             # a faint is the ladder's business, not a plan-stale walk's
@@ -12277,7 +12280,11 @@ def mansion_enter(g, item=None, mark=None):
         if m == "CinnabarIsland_PokemonCenter_1F":
             leave_center(g)
         elif m == "CinnabarIsland":
-            walk(g, *MANSION_DOOR_STAND, tries=900, item=item, elev_aware=True)
+            # The locked Gym's (20,5) coord event pushes the player south.
+            # It is walkable in the collision grid, so a direct BFS from the
+            # Mart/Center repeats the same blocked-door scene until timeout.
+            walk(g, *MANSION_DOOR_STAND, tries=900, item=item, elev_aware=True,
+                 extra_blocked={(20, 5)})
             take_door(g, MANSION_DOOR_STAND, "up", "PokemonMansion_1F",
                       item=item, elev_aware=True)
         else:
