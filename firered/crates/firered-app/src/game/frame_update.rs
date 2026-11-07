@@ -125,7 +125,6 @@ impl FireRedGame {
         self.tick_deoxys_rock();
         self.tick_deoxys_shatter();
         self.tick_deoxys_slide();
-        let diploma_was_open = self.diploma.is_some();
         let interface_was_open = self.studio_interface.is_some();
         if let Some(mut menu) = self.studio_interface.take() {
             // Poll an already-open authored interface before ScriptContext.
@@ -755,14 +754,8 @@ impl FireRedGame {
 
         if self.update_double_battle_frame(input) {return;}
 
-        // The diploma shows until the player closes it (CB2_Diploma).
-        if let Some(d) = &mut self.diploma {
-            if !diploma_was_open { return; }
-            if !d.update(input) {
-                self.diploma = None;
-            }
-            return;
-        }
+        // ShowDiploma installs a new CB2; finish this old field callback.
+        if self.diploma.is_some() { return; }
 
         if self.update_battle_frame(input) {
             return;

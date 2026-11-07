@@ -188,6 +188,7 @@ impl FireRedGame {
         if self.draw_egg_hatch_owner(fb) { return; }
         if self.draw_field_naming(fb) { return; }
         if self.draw_field_easy_chat(fb) { return; }
+        if self.draw_diploma(fb) { return; }
         if self.draw_caught_naming(fb) { return; }
         if self.battle_move_learning {
             if self.draw_active_menu(fb) {return;}
@@ -227,11 +228,6 @@ impl FireRedGame {
         if let Some(c)=&self.authored_credits {c.draw(fb);return;}
         if let Some(c) = &self.credits {
             c.draw(fb);
-            return;
-        }
-        // Diploma certificate replaces the overworld screen.
-        if let Some(d) = &self.diploma {
-            d.draw(fb);
             return;
         }
         // Battle replaces the overworld screen — its own exit fade included

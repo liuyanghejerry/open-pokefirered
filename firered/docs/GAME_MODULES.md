@@ -47,6 +47,7 @@
 | 寻宝器、宝可梦之笛、寻呼器 | `game/itemfinder` 及 `search`/`task`、`game/poke_flute`、`game/{vs_seeker,rematches}` |
 | 教学电视 | `teachy_game` 持有入口、节目与返回；`teachy_tv` 推进节目脚本，`teachy_battle`／`teachy_bag`／`teachy_party` 管演示；对应 Game／背包测试在 `teachy_game_tests`／`teachy_bag_tests` |
 | 名人记录器、图鉴、训练家卡等场地接线 | `fame_checker_game`、`pokedex_game`、`trainer_card_game`；独立场景/视频组件位于同名功能模块 |
+| 图鉴完成奖状 | `game/diploma` 管原作任务、同步打印续跑、奖励音乐和退出；`game/diploma/video` 管两种原作版式、窗口与发布，复用 `native_palette` |
 | HELP、Quest Log、结局演出 | `help_game`、`quest_log_game`、`quest_log_playback*`、`game/{ending_screens,screen_effects}`、`credits_roll*` |
 
 `state.rs` 当前仍承载大量共享字段；它不是后续所有新功能的默认收纳处。
@@ -91,6 +92,8 @@
   使用各自的回调语义。不能一律 ContinueScript、重播地图音乐或重开 START。
   Easy Chat 的 ContinueScript 是共享任务池中的优先级10任务，等待天气门禁后
   明确完成；该返回路径不重播地图音乐，天气仍由既有 FieldReturn 状态推进。
+  奖状在设计师室使用 ExitNonDoor：重播地图音乐，冻结对象后等待天气淡入，
+  再解冻、解锁；不启用旧 waitstate，也不以奖状窗口或任务消失推断返回成功。
 - `bag_navigation` 只共享口袋、行号、滚动与 bagOpen。返回回调、location、
   GIVE 来源属于各业务所有者；这些导航记忆不写入 `SaveState`。
 

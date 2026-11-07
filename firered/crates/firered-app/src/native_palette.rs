@@ -70,5 +70,5 @@ impl Palette {
     }
 }
 #[cfg(test)]
-#[path="mystery_gift_menu_palette_tests.rs"]
+#[path="native_palette_tests.rs"]
 mod original_c_tests;

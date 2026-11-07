@@ -41,6 +41,7 @@ impl FireRedGame {
             if self.native_field_tutor.is_none() && !self.native_party_choose_owns_callback() && !self.move_relearner_owns_callback() && self.native_move_deleter.is_none() && self.field_naming.is_none() { self.publish_return_field_tileset_copies(); }
             if let Some(write) = &mut self.easy_chat { write.screen.vblank(); }
             self.field_easy_chat_vblank();
+            self.diploma_vblank();
             self.teachy_tv_vblank();
             self.quest_log_playback_vblank();
             self.pokedex_vblank();
@@ -68,7 +69,7 @@ impl FireRedGame {
     /// Read physical keys once, then advance one frame of the current scene.
     pub fn update(&mut self, input: &InputState) {
         if self.soft_reset_requested { return; }
-        if self.resume_naming_callback() || self.resume_field_easy_chat_callback() { return; }
+        if self.resume_naming_callback() || self.resume_field_easy_chat_callback() || self.resume_diploma_callback() { return; }
         let pointer_input=self.prepare_pointer_input(input);
         let input=pointer_input.as_ref().unwrap_or(input);
         set_input_button_mode(self.button_mode);
@@ -267,6 +268,13 @@ impl FireRedGame {
             self.help_outer_sound_frame_started = false;
             self.tick_pc_naming_owner(input);
             self.finish_naming_callback_frame();
+            return;
+        }
+        if self.diploma.is_some() {
+            if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
+            self.help_outer_sound_frame_started = false;
+            self.tick_diploma_owner();
+            self.finish_diploma_callback_frame();
             return;
         }
         if self.egg_hatch_owns_callback() {

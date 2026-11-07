@@ -10,11 +10,12 @@ pub(super) struct FieldReturn {
     pub(super) weather_fading_in: bool,
     pub(super) weather_coefficient: u8,
     pub(super) visible: (u8, u8),
-    continue_script: Option<ContinueScript>,
+    return_task: Option<ReturnTask>,
 }
 
-struct ContinueScript {
-    caller: ScriptEngine,
+enum ReturnKind { ContinueScript(ScriptEngine), WarpExit }
+struct ReturnTask {
+    kind: ReturnKind,
     task: Option<u8>,
     completed: bool,
 }
@@ -36,15 +37,28 @@ impl FieldReturn {
     /// CB2_ReturnToFieldContinueScript uses FieldCB_ContinueScript, with no
     /// map-music restart. The field script remains in its native predicate.
     pub(super) fn continue_script_without_music(caller:ScriptEngine)->Self {
-        Self {continue_script:Some(ContinueScript {caller,task:None,completed:false}),..Self::new()}
+        Self {return_task:Some(ReturnTask {kind:ReturnKind::ContinueScript(caller),task:None,completed:false}),..Self::new()}
+    }
+    /// CB2_ReturnToFieldFromDiploma / FieldCB_WarpExitFadeFromBlack. The
+    /// designer stands on an ordinary floor: its priority10 ExitNonDoor
+    /// freezes, waits for weather, unfreezes and unlocks, without Enable.
+    pub(super) fn diploma()->Self {
+        Self {return_task:Some(ReturnTask {kind:ReturnKind::WarpExit,task:None,completed:false}),..Self::new()}
     }
     pub(super) fn continue_script_task_id(&self)->Option<u8> {
-        self.continue_script.as_ref().and_then(|c|c.task)
+        self.return_task.as_ref().and_then(|c|c.task)
     }
-    fn run_continue_script_task(&mut self,game:&mut FireRedGame,id:u8) {
-        let Some(continuation)=self.continue_script.as_mut() else {return;};
+    fn run_return_task(&mut self,game:&mut FireRedGame,id:u8) {
+        let Some(continuation)=self.return_task.as_mut() else {return;};
         if continuation.task!=Some(id) {
-            game.note_script_gap("Task_ContinueScript does not own this return");
+            game.note_script_gap("Field-return task does not own this return");
+            return;
+        }
+        if matches!(continuation.kind,ReturnKind::WarpExit)
+            && game.native_field_tasks.pool.slots[usize::from(id)].data[0]==0 {
+            game.freeze_field_item_objects();
+            game.script_lock=true;
+            game.native_field_tasks.pool.slots[usize::from(id)].data[0]=1;
             return;
         }
         // FieldFadeTransitionBackgroundEffectIsFinished observes the old
@@ -53,8 +67,13 @@ impl FieldReturn {
         game.native_field_tasks.pool.destroy(id);
         continuation.task=None;
         continuation.completed=true;
-        game.script_lock=true;
-        if continuation.caller==ScriptEngine::Native {game.native_script_enable();}
+        match continuation.kind {
+            ReturnKind::ContinueScript(caller)=>{
+                game.script_lock=true;
+                if caller==ScriptEngine::Native {game.native_script_enable();}
+            }
+            ReturnKind::WarpExit=>{game.unfreeze_npcs();game.script_lock=false;}
+        }
     }
     pub(super) fn step(&mut self, game: &mut FireRedGame) -> bool {
         self.step_inner(game,None,false,false)
@@ -146,7 +165,7 @@ impl FieldReturn {
                     game.freeze_field_item_objects();
                     game.script_lock = true;
                     game.quest_log_field.disable_stairs = false;
-                } else if !shop && returning.continue_script.is_none() {game.play_special_map_music();}
+                } else if !shop && returning.return_task.as_ref().is_none_or(|t|matches!(t.kind,ReturnKind::WarpExit)) {game.play_special_map_music();}
                 returning.weather = WeatherFadeIn::for_weather(crate::field_weather::weather_name(
                     game.field_weather,
                 ));
@@ -158,10 +177,16 @@ impl FieldReturn {
                     .is_none()
                     .then(|| PaletteFade::begin(0, 16, 0, FadeColor::Black, false));
                 returning.weather_fading_in = true;
-                if let Some(continuation)=&mut returning.continue_script {
+                if let Some(continuation)=&mut returning.return_task {
                     game.script_lock=true;
-                    continuation.task=Some(game.native_field_tasks.pool.create(
-                        crate::field_tasks::Function::ContinueScript,10));
+                    let function=match continuation.kind {
+                        ReturnKind::ContinueScript(_)=>crate::field_tasks::Function::ContinueScript,
+                        ReturnKind::WarpExit=>{
+                            game.quest_log_field.disable_stairs=false;
+                            crate::field_tasks::Function::ExitNonDoor
+                        },
+                    };
+                    continuation.task=Some(game.native_field_tasks.pool.create(function,10));
                 }
             }
             4 => {} // Return TRUE / install field VBlank and CB2_Overworld.
@@ -175,7 +200,7 @@ impl FieldReturn {
                         .warp_anim
                         .as_ref()
                         .is_none_or(|warp| warp.forest.is_none()));
-                let task_backed=returning.continue_script.is_some();
+                let task_backed=returning.return_task.is_some();
                 if continue_script && !task_backed {
                     if let Some(callback)=shop_ready.as_mut() {callback(game);}
                     if item {
@@ -190,8 +215,8 @@ impl FieldReturn {
                     }
                 }
                 if task_backed {
-                    game.tick_native_field_tasks_with_continue_script(|game,id|
-                        returning.run_continue_script_task(game,id));
+                    game.tick_native_field_tasks_with_return_task(|game,id|
+                        returning.run_return_task(game,id));
                 } else if running_script { game.tick_native_field_tasks(); }
                 if !returning.weather_main_ready {
                     // StartWeather created Task_WeatherInit in ResumeMap.
@@ -235,7 +260,7 @@ impl FieldReturn {
                     }
                     game.script_overlay = None;
                 }
-                return returning.continue_script.as_ref().map_or(continue_script,|c|c.completed);
+                return returning.return_task.as_ref().map_or(continue_script,|c|c.completed);
             }
         }
         returning.state += 1;
@@ -243,7 +268,7 @@ impl FieldReturn {
     }
     pub(super) fn new() -> Self {
         Self {state:0,fade:None,weather:None,weather_main_ready:false,
-            weather_fading_in:false,weather_coefficient:16,visible:(16,16),continue_script:None}
+            weather_fading_in:false,weather_coefficient:16,visible:(16,16),return_task:None}
     }
     pub(super) fn vblank(&mut self,game:&mut FireRedGame) {
         if self.state>=5 {
