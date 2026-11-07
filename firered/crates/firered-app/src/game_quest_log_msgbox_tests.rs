@@ -1,12 +1,10 @@
-//! Proposed regressions for the real compiled standard msgbox call path.
+//! Regressions for the real compiled standard msgbox call path.
 //!
-//! The first two tests run the actual Safari entrance OnFrame script through
-//! Game.update from a declared scene-start admission. They do not load/write a
-//! SAVE or prove a complete Continue recap. The remaining tests admit one real
-//! Legacy msgbox command and its actual Std_* callee with an empty caller
-//! continuation, then compose existing script / object / auto-scroll / printer
-//! callbacks. No dialogue revealed/page/scroll fields, wait timer, or live ScriptWait is
-//! rewritten after the initial command admission.
+//! Safari and Fan Club cases run actual map/object scripts through Game.update
+//! from declared scene admissions. Other cases admit a Legacy msgbox and its
+//! Std_* callee, then compose script/object/auto-scroll/printer callbacks.
+//! These fixtures do not load/write SAVE or prove an ordinary Continue route.
+//! No live dialogue fields, wait timer or ScriptWait are rewritten.
 use super::*;
 use crate::quest_log_playback::QuestLogPlayback;
 
@@ -417,6 +415,98 @@ fn ordinary_npc_confirmation_runs_actual_release_after_physical_a_or_b() {
         );
         assert!(!g.script_lock && !g.script_lock_all);
     }
+}
+
+#[test]
+fn fan_club_welcome_requires_ab_before_the_fan_approaches() {
+    // Declared postgame scene admission. Run the actual map OnFrame, standard
+    // msgbox and movement commands; never rewrite a live waiter or printer.
+    let mut g = field();
+    g.fan_club_game_clear();
+    g.enter_map("SaffronCity_PokemonTrainerFanClub", 5, 15);
+    g.actor.set_facing(Direction::Up);
+    for _ in 0..2000 {
+        if wait(&g) == Some(ScriptWait::Button) { break; }
+        g.update(&InputState::new());
+    }
+    assert_eq!(wait(&g), Some(ScriptWait::Button));
+    assert!(field_contains(&g, "Huh?"));
+    let frames = g.script_run.as_ref().unwrap().frames.clone();
+    for _ in 0..240 { g.update(&InputState::new()); }
+    for key in [GbButton::Left, GbButton::Start, GbButton::Select] {
+        let mut input = InputState::new();
+        input.press(key);
+        g.update(&input);
+        for _ in 0..8 { g.update(&InputState::new()); }
+        assert_eq!(wait(&g), Some(ScriptWait::Button), "{key:?} is not A/B");
+        assert_eq!(g.script_run.as_ref().unwrap().frames, frames);
+        assert_eq!(g.actor.tile(), (5, 15));
+        assert!(g.script_lock_all && g.menu.is_none());
+    }
+    let mut input = InputState::new();
+    input.press(GbButton::A);
+    g.update(&input);
+    assert_eq!(wait(&g), Some(ScriptWait::None), "native success yields first");
+    for _ in 0..600 {
+        g.update(&InputState::new());
+        if field_contains(&g, "Are you maybe") { break; }
+    }
+    assert!(field_contains(&g, "Are you maybe"));
+    let girl = g.npcs.iter().find(|npc| npc.script.ends_with("_CrushGirl")).unwrap();
+    assert_eq!(girl.tile(), (6, 15));
+    assert_eq!(g.actor.tile(), (5, 15));
+    assert_eq!(g.actor.facing(), Direction::Right);
+    assert_eq!(g.vars.get("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB"), 1);
+    assert!(g.script_lock_all);
+}
+
+#[test]
+fn terminal_npc_msgbox_preserves_start_confirmation() {
+    let mut g = command_admission(false, "TERMINAL NPC", Some("MSGBOX_NPC"));
+    run_prefix_to_button(&mut g);
+    assert_eq!(next_standard_command(&g), "release");
+    let mut input = InputState::new();
+    input.press(GbButton::Start);
+    g.update(&input);
+    assert_eq!(wait(&g), Some(ScriptWait::None));
+    assert!(message_open(&g) && g.script_lock);
+    g.update(&InputState::new());
+    assert!(g.script_run.is_none());
+    assert!(!message_open(&g) && !g.script_lock);
+}
+
+#[test]
+fn fan_club_member_default_msgbox_returns_to_release_on_start() {
+    let mut g = field();
+    g.fan_club_game_clear();
+    g.vars.set("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 2);
+    g.enter_map("SaffronCity_PokemonTrainerFanClub", 6, 13);
+    g.actor.set_facing(Direction::Right);
+    let mut input = InputState::new();
+    input.press(GbButton::A);
+    g.update(&input);
+    for _ in 0..2000 {
+        if wait(&g) == Some(ScriptWait::Button) { break; }
+        let mut input = InputState::new();
+        if g.native_field_message.debug()["printer"]["waiting_new_ab"] == true {
+            input.press(GbButton::A);
+        }
+        g.update(&input);
+    }
+    assert_eq!(wait(&g), Some(ScriptWait::Button));
+    assert_eq!(next_standard_command(&g), "return");
+    assert!(g.script_run.as_ref().unwrap().frames.iter()
+        .any(|(label, _)| label.ends_with("_CrushGirlPlayersFan")));
+    let mut input = InputState::new();
+    input.press(GbButton::Start);
+    g.update(&input);
+    assert_eq!(wait(&g), Some(ScriptWait::None));
+    assert!(message_open(&g) && g.script_lock);
+    g.update(&InputState::new());
+    assert!(g.script_run.is_none());
+    assert!(!message_open(&g) && !g.script_lock);
+    assert_eq!(g.actor.tile(), (6, 13));
+    assert_eq!(g.fan_counter(), 1920);
 }
 
 #[test]

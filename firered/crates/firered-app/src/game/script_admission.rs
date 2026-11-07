@@ -719,6 +719,29 @@ impl FireRedGame {
         })
     }
 
+    /// scrcmd.c::ScriptContext_NextCommandEndsScript follows at most one
+    /// return before checking release/releaseall. Inspect the real decoded
+    /// continuation; the standard msgbox's return alone does not end a scene.
+    pub(super) fn script_wait_followed_by_release(&self, run: &ScriptRun) -> bool {
+        let command = |(label, pc): &(String, usize)| {
+            self.studio_scene_draft.as_ref()
+                .filter(|_| run.label == studio_scene_preview::DRAFT_LABEL)
+                .and_then(|draft| draft.branches.get(label))
+                .and_then(|rows| rows.get(*pc)).map(|row| row.0.as_str())
+                .or_else(|| self.native_script_source(&run.label)
+                    .and_then(|script| script.stmts.get(label.as_str()))
+                    .or_else(|| field_message_game::standard_statements(label))
+                    .or_else(|| trainer_common_game::statements(label))
+                    .and_then(|rows| rows.get(*pc)).map(|row| row.cmd))
+        };
+        let mut frames = run.frames.iter().rev();
+        let next = match frames.next().and_then(command) {
+            Some("return") => frames.next().and_then(command),
+            next => next,
+        };
+        matches!(next, Some("release" | "releaseall"))
+    }
+
     pub(super) fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {
         if self.script_trace.is_none() {
             return self.step_script_inner(run);
