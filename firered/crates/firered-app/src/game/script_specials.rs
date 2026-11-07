@@ -688,10 +688,9 @@ impl FireRedGame {
                 0
             }
             // `Script_UpdateTrainerFanClubGameClear` (trainer_fan_club.c:59-72):
-            // the champion's win halves the lose-fan timer and marks the state
-            // (the League's `EventScript_SetDefeatedEliteFourFlagsVars` calls
-            // it, M789) — the port's own `fan_club_game_clear` already models it
-            // for the hand-written champion path.
+            // The first clear grants members 1-3, records the current play
+            // hour and enables the first-meeting scene. Later clears leave
+            // the existing fans, timer and scene untouched.
             "Script_UpdateTrainerFanClubGameClear" => {
                 self.fan_club_game_clear();
                 0
