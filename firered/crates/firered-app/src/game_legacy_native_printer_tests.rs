@@ -31,6 +31,17 @@ fn fixture() -> &'static Script {
     SCRIPT.get_or_init(|| Script {
         runnable: true,
         stmts: HashMap::from([
+            ("OakRating",vec![
+                Stmt {cmd:"special",args:vec!["GetProfOaksRatingMessage"]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_3","1"]},
+                Stmt {cmd:"waitmessage",args:vec![]},
+                Stmt {cmd:"playfanfare",args:vec!["MUS_DEX_RATING"]},
+                Stmt {cmd:"waitfanfare",args:vec![]},
+                Stmt {cmd:"waitbuttonpress",args:vec![]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_4","1"]},
+                Stmt {cmd:"releaseall",args:vec![]},
+                Stmt {cmd:"end",args:vec![]},
+            ]),
             ("SeagallopDestinations",vec![
                 Stmt {cmd:"special",args:vec!["DrawSeagallopDestinationMenu"]},
                 Stmt {cmd:"setvar",args:vec!["VAR_TEMP_3","1"]},
@@ -2033,5 +2044,52 @@ fn seagallop_destinations_quest_recap_skips_the_window_after_clearing_result() {
         assert!(g.multichoice.is_none());
         assert!(task(&g,Function::FieldMultichoice).is_none());
         assert_eq!(g.vars.get("VAR_TEMP_3"),0,"avoid-display owns the aborted script");
+    }
+}
+
+#[test]
+fn both_engines_oak_rating_prints_before_fanfare_and_waits_for_a_new_button() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        g.vars.set("VAR_0x8004", 1);
+        declare(&mut g, engine, "OakRating", "", false);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "the special returned inline");
+        assert_eq!(g.vars.get("VAR_RESULT"), 0);
+        assert_eq!(p(&g)["source"], "PokedexRating_Text_LessThan10");
+        assert!(!g.sfx.fanfare_task_active());
+        for frame in 0..2000 {
+            if g.sfx.fanfare_task_active() { break; }
+            let mut input = InputState::new();
+            if p(&g)["printer"]["waiting_new_ab"] == true && frame % 2 == 0 { input.press(GbButton::A); }
+            g.update(&input);
+            assert!(g.dialogue.is_none());
+        }
+        assert!(g.sfx.fanfare_task_active(), "EOS must lead directly to the fanfare");
+        assert_eq!(p(&g)["printer"]["active"], false);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        for _ in 0..600 { idle(&mut g); }
+        assert!(!g.sfx.fanfare_task_active());
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "EOS and music completion are not button presses");
+        let mut key = InputState::new(); key.press(GbButton::B); g.update(&key);
+        for _ in 0..4 { idle(&mut g); }
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+        assert!(g.script_run.is_none());
+    }
+}
+
+#[test]
+fn both_engines_oak_rating_busy_message_keeps_existing_printer_but_sets_result() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        g.vars.set("VAR_0x8004", 151);
+        g.show_script_field_message(text::authored_source("BUSY{PAUSE_UNTIL_PRESS}").unwrap(), false, engine, Some("BusyFixture".into())).unwrap();
+        declare(&mut g, engine, "OakRating", "", false);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_RESULT"), 1);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1);
+        assert_eq!(p(&g)["source"], "BusyFixture");
+        assert_eq!(p(&g)["registrations"], 1);
+        assert!(g.dialogue.is_none());
     }
 }

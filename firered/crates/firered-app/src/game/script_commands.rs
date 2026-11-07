@@ -56,6 +56,11 @@ impl FireRedGame {
                 _ => false,
             }
         };
+        if command == "waitstate" && self.field_pc.take_wait(run.engine) {
+            run.wait = ScriptWait::PcService;
+            if run.engine == ScriptEngine::Native { self.native_script_stop(); }
+            return ScriptFlow::Wait;
+        }
         if command == "waitstate" && self.script_list_menu.take_wait(run.engine) {
             run.wait = ScriptWait::ListMenu;
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }

@@ -153,6 +153,7 @@ SPECIALS = frozenset(
     HasAllKantoMons
     ShowDiploma
     GetProfOaksRatingMessage
+    CreatePCMenu ShowPokemonStorageSystemPC HallOfFamePCBeginFade
     BackupHelpContext
     RestoreHelpContext
     Script_SetHelpContext

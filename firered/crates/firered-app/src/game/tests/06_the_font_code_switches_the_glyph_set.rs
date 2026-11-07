@@ -1101,7 +1101,7 @@
         assert!(said.iter().any(|t| t.contains("booted up")), "the boot line: {said:?}");
         assert!(g.pc_menu.is_some(), "the item storage screen is up");
         assert!(
-            matches!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Overlay)),
+            matches!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::PcService)),
             "the script waits on it"
         );
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 0, "stop at BedroomPC top menu");

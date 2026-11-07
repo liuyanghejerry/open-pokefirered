@@ -760,6 +760,7 @@ impl FireRedGame {
         self.hall_of_fame_screen = None;
         self.hall_of_fame_pc = None;
         self.hall_of_fame_pc_pending = false;
+        self.field_pc = Default::default();
         self.hall_of_fame_pc_resume_choice = None;
         self.hall_of_fame_pc_return = None;
         self.pokedex_screen = None;

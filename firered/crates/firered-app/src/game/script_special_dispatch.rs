@@ -124,14 +124,16 @@ impl FireRedGame {
                 let (label, complete) =
                     firered_data::pokedex::oaks_rating(count, mew_caught);
                 self.vars.set("VAR_RESULT", u16::from(complete));
-                if let Some(raw) = firered_data::text_lines::line(label) {
-                    let text = self.expand_text(raw);
-                    self.dialogue = Some(Dialogue::new(&text));
-                    // The script's own `waitmessage` is a no-op in the port
-                    // (msgbox does its own waiting) — this box holds the
-                    // run the way `msgbox` does.
-                    run.wait = ScriptWait::Box;
-                    return ScriptFlow::Wait;
+                // ShowFieldMessage returns inline. The caller owns
+                // waitmessage, fanfare, waitfanfare and waitbuttonpress.
+                if self.native_field_message.hidden() {
+                    let result = self.prepare_script_field_message(run, label)
+                        .and_then(|(label, raw)| self.show_script_field_message(raw, false, run.engine, Some(label)));
+                    if let Err(error) = result {
+                        self.script_field_engine_fault(Some(run.engine), error);
+                        run.wait = ScriptWait::FieldTextFault;
+                        return ScriptFlow::Wait;
+                    }
                 }
             }
             "Script_FadeOutMapMusic" => {
@@ -715,11 +717,10 @@ impl FireRedGame {
                 run.wait = ScriptWait::Overlay;
                 return ScriptFlow::Wait;
             }
-            "BedroomPC" | "PlayerPC" => {
-                self.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
-                run.wait = ScriptWait::Overlay;
-                return ScriptFlow::Wait;
-            }
+            "CreatePCMenu" => self.begin_script_pc_menu(run),
+            "ShowPokemonStorageSystemPC" => return self.begin_script_pc_service(run, pc_field::Service::Storage, false),
+            "HallOfFamePCBeginFade" => return self.begin_script_pc_service(run, pc_field::Service::HallOfFame, false),
+            "BedroomPC" | "PlayerPC" => return self.begin_script_pc_service(run, pc_field::Service::Player, arg(0) == "BedroomPC"),
             // `SpawnCameraObject` / `RemoveCameraObject`
             // (src/field_specials.c:318-332): the scene's camera object —
             // `SpawnSpecialObjectEventParameterized(OBJ_EVENT_GFX_YOUNGSTER,

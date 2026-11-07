@@ -32,7 +32,7 @@
    "Std_ObtainItem",
    "Std_ReceivedItem"
   ],
-  "runnable": 32,
+  "runnable": 33,
   "scripts": {
    "CableClub_EventScript_MysteryGiftMan": {
     "gap": null,
@@ -1843,8 +1843,8 @@
     }
    },
    "EventScript_PC": {
-    "gap": "special HallOfFamePCBeginFade",
-    "runnable": false,
+    "gap": null,
+    "runnable": true,
     "stmts": {
      "EventScript_AccessBillsPC": [
       [
