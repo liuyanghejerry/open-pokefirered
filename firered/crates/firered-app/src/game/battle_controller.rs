@@ -111,9 +111,8 @@ impl FireRedGame {
                 if self.studio_interface.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
             }
-            ScriptWait::DeoxysSlide => {
-                if self.deoxys_slide.is_some() { self.script_run = Some(run); return; }
-                run.wait = ScriptWait::None;
+            ScriptWait::DeoxysTriangle => {
+                self.script_run = Some(run); return;
             }
             ScriptWait::YesNoAnswer => { run.wait = ScriptWait::None; }
             ScriptWait::MultichoiceAnswer => { run.wait = ScriptWait::None; }
@@ -317,7 +316,7 @@ impl FireRedGame {
             }
             ScriptWait::FieldEffect => {
                 if self.poke_heal.is_some_and(|h| h.effect_active())
-                    || self.deoxys_rock_motion.is_some() || self.deoxys_rock_burst.is_some()
+                    || self.deoxys_triangle.moving() || self.deoxys_rock_burst.is_some()
                     || self.photo_flash.is_some()
                 {
                     self.script_run = Some(run);
@@ -433,9 +432,8 @@ impl FireRedGame {
                 if self.studio_interface.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
             }
-            ScriptWait::DeoxysSlide => {
-                if self.deoxys_slide.is_some() { self.script_run = Some(run); return; }
-                run.wait = ScriptWait::None;
+            ScriptWait::DeoxysTriangle => {
+                self.script_run = Some(run); return;
             }
             ScriptWait::YesNoAnswer => { run.wait = ScriptWait::None; }
             ScriptWait::MultichoiceAnswer => { run.wait = ScriptWait::None; }
@@ -649,7 +647,7 @@ impl FireRedGame {
             }
             ScriptWait::FieldEffect => {
                 if self.poke_heal.is_some_and(|h| h.effect_active())
-                    || self.deoxys_rock_motion.is_some() || self.deoxys_rock_burst.is_some()
+                    || self.deoxys_triangle.moving() || self.deoxys_rock_burst.is_some()
                     || self.photo_flash.is_some()
                 {
                     self.script_run = Some(run);

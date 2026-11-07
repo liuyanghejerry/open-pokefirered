@@ -707,31 +707,6 @@ impl FireRedGame {
         self.script_strings[0]=name;
     }
 
-    pub(super) fn interact_deoxys_triangle(&mut self) {
-        use crate::deoxys_puzzle::{interact,Outcome,Slide};
-        let stage=self.vars.get("VAR_DEOXYS_INTERACTION_NUM");
-        let outcome=interact(stage,self.vars.get("VAR_DEOXYS_INTERACTION_STEP_COUNTER"),self.has_flag("FLAG_SYS_DEOXYS_AWAKENED"));
-        self.vars.set("VAR_RESULT",outcome.result());
-        if outcome==Outcome::AlreadyAwake {return;}
-        self.vars.set("VAR_DEOXYS_INTERACTION_STEP_COUNTER",0);
-        match outcome {
-            Outcome::Reset=>self.vars.set("VAR_DEOXYS_INTERACTION_NUM",0),
-            Outcome::Move(n)=>self.vars.set("VAR_DEOXYS_INTERACTION_NUM",n),
-            Outcome::Awaken=>self.set_flag("FLAG_SYS_DEOXYS_AWAKENED"),
-            Outcome::AlreadyAwake=>{},
-        }
-        if let Some((tile,frames))=outcome.movement() {
-            const ROCK:&str="LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK";
-            if let Some(index)=self.npcs.iter().position(|n|n.local_id.as_deref()==Some(ROCK)) {
-                let npc=&mut self.npcs[index];let from=(npc.px.round() as i32,npc.py.round() as i32);
-                npc.home=tile;
-                self.deoxys_slide=Some((index,Slide::new(from,(tile.0*16,tile.1*16),frames)));
-                self.record_template_write(ROCK,ObjectTemplateWrite::Position(tile.0,tile.1));
-                if let Some(sound)=self.sfx.sound_id(if outcome==Outcome::Reset {"SE_M_CONFUSE_RAY"} else {"SE_DEOXYS_MOVE"}) {self.sfx.play(sound);}
-            }
-        }
-    }
-
     pub(super) fn tick_deoxys_shatter(&mut self) {
         use crate::deoxys_puzzle::Shatter;
         let Some(effect)=self.deoxys_shatter.as_mut() else{return;};
@@ -757,14 +732,6 @@ impl FireRedGame {
                 if RAW[n+3]!=0 && px>=0 && py>=0 && px<SCREEN_W && py<SCREEN_H {fb.set_pixel(px as u32,py as u32,Rgba::rgb(RAW[n],RAW[n+1],RAW[n+2]));}
             }}
         }
-    }
-
-    pub(super) fn tick_deoxys_slide(&mut self) {
-        let Some((index,slide))=self.deoxys_slide.as_mut() else{return;};
-        if self.map.name()!="BirthIsland_Exterior" {self.deoxys_slide=None;return;}
-        let Some(npc)=self.npcs.get_mut(*index).filter(|n|n.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK")) else {self.deoxys_slide=None;return;};
-        let ((x,y),done)=slide.tick();npc.px=x as f32;npc.py=y as f32;
-        if done {self.deoxys_slide=None;}
     }
 
     pub(super) fn resort_gorgeous_step_tick(&mut self) {

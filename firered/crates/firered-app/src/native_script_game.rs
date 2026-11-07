@@ -151,6 +151,7 @@ impl FireRedGame {
             Predicate::FieldEffect=>match self.native_script.field_effect as u8 {
                 25=>!self.poke_heal.is_some_and(|h|matches!(h.kind,HealEffect::Pokecenter) && h.effect_active()),
                 62=>!self.poke_heal.is_some_and(|h|matches!(h.kind,HealEffect::HallOfFame) && h.effect_active()),
+                67=>!self.deoxys_triangle.moving(),
                 68=>self.deoxys_rock_burst.is_none(),69=>self.photo_flash.is_none(),
                 id=>return Err(format!("unconnected native FieldEffectActiveList owner {id}")),
             },
@@ -275,7 +276,7 @@ impl FireRedGame {
     fn native_effect_operand(&self,token:&str)->u16 {
         match token {
             "FLDEFF_POKECENTER_HEAL"=>25,"FLDEFF_HALL_OF_FAME_RECORD"=>62,
-            "FLDEFF_DESTROY_DEOXYS_ROCK"=>68,"FLDEFF_PHOTO_FLASH"=>69,
+            "FLDEFF_MOVE_DEOXYS_ROCK"=>67,"FLDEFF_DESTROY_DEOXYS_ROCK"=>68,"FLDEFF_PHOTO_FLASH"=>69,
             _=>firered_data::vars::Vars::shared().num(token).map_or_else(
                 ||native_halfword(token).unwrap_or(u16::MAX),|_|self.vars.get(token)),
         }

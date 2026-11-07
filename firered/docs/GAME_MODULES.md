@@ -44,6 +44,7 @@
 | 孵化 | `game/egg_hatch_flow` 管场地任务、分步载入、个体提交与返回；`game/evolution` 推进演出，状态在 `evolution_scene`；`egg_hatch_render` 按原作仿射取样与 OAM 顺序合成 VBlank 发布的精灵和调色板，文字复用 `MailMessage` |
 | 治疗机器、轮船离港、战败 | `game/healing_scene`、`game/ss_anne_scene`、`game/whiteout` 及 `whiteout/recovery` |
 | 剧情摇屏与电梯 | `game/field_shake` 持有相机偏移及任务调用者；共享任务池持有原作有符号计数。优先级9摇屏／电梯任务结束后明确恢复脚本，优先级8任务更新电梯窗景，绘制只读取偏移与地图 |
+| 诞生之岛三角岩石 | `game/deoxys_triangle` 管优先级8交互／等待与优先级80移动任务；共享任务槽持有原作有符号位移，组件持有调用者和独立的场地效果活动位。路线与步数表复用 data 的 `deoxys` |
 | 寻宝器、宝可梦之笛、寻呼器 | `game/itemfinder` 及 `search`/`task`、`game/poke_flute`、`game/{vs_seeker,rematches}` |
 | 教学电视 | `teachy_game` 持有入口、节目与返回；`teachy_tv` 推进节目脚本，`teachy_battle`／`teachy_bag`／`teachy_party` 管演示；对应 Game／背包测试在 `teachy_game_tests`／`teachy_bag_tests` |
 | 名人记录器、图鉴、训练家卡等场地接线 | `fame_checker_game`、`pokedex_game`、`trainer_card_game`；独立场景/视频组件位于同名功能模块 |
@@ -94,6 +95,9 @@
   明确完成；该返回路径不重播地图音乐，天气仍由既有 FieldReturn 状态推进。
   奖状在设计师室使用 ExitNonDoor：重播地图音乐，冻结对象后等待天气淡入，
   再解冻、解锁；不启用旧 waitstate，也不以奖状窗口或任务消失推断返回成功。
+- 三角岩石 special 只创建任务，原 waitstate 停机。优先级8等待任务先于移动80
+  观察效果活动位；移动的最后一步清除此位后，下个任务回调才启用脚本，再下个
+  ScriptContext 才继续字节码。岩石或任务缺失不等于完成，最终唤醒也不内联续跑剧情。
 - `bag_navigation` 只共享口袋、行号、滚动与 bagOpen。返回回调、location、
   GIVE 来源属于各业务所有者；这些导航记忆不写入 `SaveState`。
 

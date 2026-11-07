@@ -71,6 +71,11 @@ impl FireRedGame {
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }
             return ScriptFlow::Wait;
         }
+        if command == "waitstate" && self.deoxys_triangle.take_wait(run.engine) {
+            run.wait = ScriptWait::DeoxysTriangle;
+            if run.engine == ScriptEngine::Native { self.native_script_stop(); }
+            return ScriptFlow::Wait;
+        }
         if run.engine==ScriptEngine::Native {
             if let Some(flow)=self.native_field_message_command(run,command,arguments) {return flow;}
             if let Some(flow)=self.native_script_command(run,command,arguments) {return flow;}
@@ -158,11 +163,6 @@ impl FireRedGame {
                     && t.function == crate::field_tasks::Function::FieldPoisonWhiteOut)
                 {
                     run.wait = ScriptWait::FieldPoison;
-                    return ScriptFlow::Wait;
-                }
-                if self.deoxys_slide.is_some() { run.wait=ScriptWait::DeoxysSlide;return ScriptFlow::Wait; }
-                if self.deoxys_rock_motion.is_some() {
-                    run.wait = ScriptWait::FieldEffect;
                     return ScriptFlow::Wait;
                 }
                 // The legacy host follows the pending effect/scene's exit
