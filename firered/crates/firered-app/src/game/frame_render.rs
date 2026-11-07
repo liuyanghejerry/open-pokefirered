@@ -187,6 +187,7 @@ impl FireRedGame {
         }
         if self.draw_egg_hatch_owner(fb) { return; }
         if self.draw_field_naming(fb) { return; }
+        if self.draw_field_easy_chat(fb) { return; }
         if self.draw_caught_naming(fb) { return; }
         if self.battle_move_learning {
             if self.draw_active_menu(fb) {return;}
@@ -521,11 +522,6 @@ impl FireRedGame {
             }
         }
 
-        // The profile's Easy Chat screen takes the whole screen too (M742).
-        if let Some(chat) = &self.profile_chat {
-            crate::easy_chat::draw(fb, chat);
-            return;
-        }
         // The EASY CHAT write screen takes the whole screen (`DoEasyChatScreen`).
         if let Some(write) = &self.easy_chat {
             crate::easy_chat::draw(fb, &write.screen);

@@ -657,15 +657,7 @@ impl FieldTutorHost {
         self.state.yesno_queued = None;
         self.state.yesno_visible = None;
         game.menu = None;
-        self.returning = Some(FieldReturn {
-            state: 0,
-            fade: None,
-            weather: None,
-            weather_main_ready: false,
-            weather_fading_in: false,
-            weather_coefficient: 16,
-            visible: (16, 16),
-        });
+        self.returning = Some(FieldReturn::new());
     }
     fn field_return(&mut self, game: &mut FireRedGame) -> bool {
         self.returning.as_mut().expect("Tutor field-return owner").step(game)

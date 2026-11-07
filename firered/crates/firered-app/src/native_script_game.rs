@@ -142,7 +142,8 @@ impl FireRedGame {
             Predicate::FreezePlayer|Predicate::FreezeSelected=>{
                 self.native_freeze_finished(predicate==Predicate::FreezeSelected)
             },
-            Predicate::Palette=>!self.move_deleter_return_palette_active().unwrap_or(self.screen_fade.is_some()),
+            Predicate::Palette=>!self.easy_chat_return_palette_active()
+                .or_else(||self.move_deleter_return_palette_active()).unwrap_or(self.screen_fade.is_some()),
             Predicate::Button=>{
                 let terminal=self.script_run.as_ref().is_some_and(|run|self.script_wait_followed_by_release(run));
                 self.script_button_wait_ready(terminal)

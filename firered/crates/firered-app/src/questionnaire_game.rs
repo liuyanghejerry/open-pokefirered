@@ -13,29 +13,16 @@ impl FireRedGame {
             && self.start_object_script("EventScript_Questionnaire", None)
     }
 
-    pub(super) fn open_questionnaire_chat(&mut self) {
-        let words = self.mystery_gift.get_or_insert_with(
-            firered_data::mystery_gift_native::MysteryGiftSave876::cleared).questionnaire_words();
-        let mut fields = [0xffff; 9];
-        fields[..4].copy_from_slice(&words);
-        self.profile_chat = Some(crate::easy_chat::EasyChat::new(
-            &self.dex_seen, self.has_flag("FLAG_SYS_GAME_CLEAR"), self.national_dex_enabled())
-            .with_native_words(&fields)
-            .with_template(crate::easy_chat::Template::Questionnaire)
-            .with_frame_type(self.frame_type));
-    }
-
     /// CommitECWords writes only the questionnaire's native four-word array;
     /// the profile destination and trainer-card flag belong exclusively to0.
-    pub(super) fn questionnaire_chat_callback(&mut self, chat: crate::easy_chat::EasyChat, keep: bool) {
+    pub(super) fn apply_questionnaire_chat_result(&mut self, chat: &crate::easy_chat::EasyChat, keep: bool) {
         if chat.has_copied_words() {
             let fields = chat.committed_native_words();
             self.mystery_gift.get_or_insert_with(
                 firered_data::mystery_gift_native::MysteryGiftSave876::cleared)
                 .set_questionnaire_words(std::array::from_fn(|i|fields[i]));
         }
-        if keep { self.profile_chat = Some(chat); }
-        else {
+        if !keep {
             self.vars.set("VAR_RESULT", u16::from(chat.wrote));
             // Task_RunEasyChat compares ecWordBuffer even when Cancel did not
             // copy it. The original questionnaire script chooses the branch.

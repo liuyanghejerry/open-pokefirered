@@ -1035,6 +1035,7 @@ impl FireRedGame {
         self.native_mail_view = None;
         self.native_fame_checker = None;
         self.easy_chat = None;
+        self.profile_chat = None;
         self.pending_mail_give = None;
         self.restore_save_components(s);
         // Restore party/bag/money before the map's callbacks inspect them.

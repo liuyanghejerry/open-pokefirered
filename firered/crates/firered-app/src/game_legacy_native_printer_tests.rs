@@ -147,6 +147,22 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "releaseall", args: vec![] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("InlineEasyChat", vec![
+                Stmt { cmd: "special", args: vec!["ShowEasyChatScreen"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "fadescreen", args: vec!["FADE_FROM_BLACK"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "waitbuttonpress", args: vec![] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("EasyChatMessage", vec![
+                Stmt { cmd: "special", args: vec!["ShowEasyChatMessage"] },
+                Stmt { cmd: "waitmessage", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             ("StoppedShop", vec![
                 Stmt { cmd: "pokemart", args: vec!["CeruleanCity_Mart_Items"] },
                 Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
@@ -1021,6 +1037,110 @@ fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
         assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
         assert!(g.script_run.is_none() && !g.field_controls_locked());
         if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn easy_chat_special_returns_inline_and_retains_the_following_palette_predicate() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for kind in [0, 14] {
+            let mut g = FireRedGame::new("PewterCity_PokemonCenter_1F").unwrap();
+            declare(&mut g, engine, "InlineEasyChat", "UNUSED", false);
+            g.vars.set("VAR_0x8004", kind);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "ShowEasyChatScreen is inline: {engine:?}/{kind}");
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+            assert!(g.script_input_context_enabled(), "there is no waitstate in Common_ShowEasyChatScreen");
+            assert_eq!(g.script_run.as_ref().unwrap().frames.last().unwrap().1, 3);
+            assert!(g.profile_chat.is_some());
+            for _ in 0..120 { idle(&mut g); }
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "Easy Chat CB2 must not poll the suspended field palette");
+        }
+    }
+}
+
+#[test]
+fn easy_chat_return_rebuilds_field_then_polls_palette_before_continue_script_task() {
+    fn key(g:&mut FireRedGame,b:GbButton) {
+        assert!(g.profile_chat.as_ref().unwrap().ready_for_input());
+        let mut input=InputState::new();input.press(b);g.update(&input);
+        for frame in 0..4096 {
+            idle(g);
+            if g.profile_chat.as_ref().unwrap().ready_for_input() {return;}
+            assert!(frame<4095,"editor command must finish");
+        }
+    }
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        for kind in [0,14] {
+            let mut g=FireRedGame::new("PewterCity_PokemonCenter_1F").unwrap();
+            declare(&mut g,engine,"InlineEasyChat","UNUSED",false);
+            g.vars.set("VAR_0x8004",kind);
+            for frame in 0..4096 {
+                idle(&mut g);
+                if g.profile_chat.as_ref().is_some_and(|c|c.ready_for_input()) {break;}
+                assert!(frame<4095);
+            }
+            let position=g.actor.tile();
+            let pc=g.script_run.as_ref().unwrap().frames.clone();
+            key(&mut g,GbButton::B);key(&mut g,GbButton::Up);
+            let mut input=InputState::new();input.press(GbButton::A);g.update(&input);
+            let (mut dispatch,mut loading,mut fading,mut poll_success,mut before_task)=(false,false,false,false,false);
+            for frame in 0..4096 {
+                let Some(chat)=g.profile_chat.as_ref() else {break;};
+                let debug=chat.debug_snapshot();
+                let r=&debug["field_return"];
+                if debug["field_scene"]=="ReturnCallback" {dispatch=true;}
+                if r["stage"].as_u64().is_some_and(|n|n<5) {
+                    loading=true;assert_eq!(g.script_run.as_ref().unwrap().frames,pc);
+                }
+                if r["palette_active"]==true {fading=true;assert_eq!(g.vars.get("VAR_TEMP_4"),0);}
+                let inactive=r["stage"]==5 && r["palette_active"]==false;
+                if let Some(id)=r["continue_task"].as_u64() {
+                    let t=&g.native_field_tasks.pool.slots[id as usize];
+                    assert!(t.active&&t.function==Function::ContinueScript);assert_eq!(t.priority,10);
+                }
+                // Keep START/right down through reconstruction; scene input
+                // must not move the actor or open another field menu.
+                let mut held=InputState::new();held.press(GbButton::Start);held.press(GbButton::Right);
+                g.update(&held);
+                if inactive&&!poll_success {
+                    assert_eq!(g.vars.get("VAR_TEMP_4"),0,"native-success yields before bytecode");
+                    poll_success=true;
+                } else if poll_success&&g.vars.get("VAR_TEMP_4")==1 {before_task=true;}
+                assert_eq!(g.actor.tile(),position);assert!(g.menu.is_none());
+                assert!(frame<4095,"actual task must return");
+            }
+            assert!(dispatch&&loading&&fading&&poll_success&&before_task);
+            assert!(g.profile_chat.is_none());assert_eq!(g.vars.get("VAR_RESULT"),0);
+            assert!(g.script_input_context_enabled()&&g.field_controls_locked());
+            idle(&mut g);
+            let mut b=InputState::new();b.press(GbButton::B);g.update(&b);
+            for _ in 0..5 {idle(&mut g);}
+            assert!(g.script_run.is_none()&&!g.field_controls_locked());
+            assert!(g.script_gaps.is_empty(),"{:?}",g.script_gaps);
+        }
+    }
+}
+
+#[test]
+fn easy_chat_profile_readback_uses_the_native_autoscroll_field_message() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = FireRedGame::new("PewterCity_PokemonCenter_1F").unwrap();
+        declare(&mut g, engine, "EasyChatMessage", "UNUSED", false);
+        g.vars.set("VAR_0x8004", 0);
+        g.easy_chat_profile = vec!["LINK".into(); 4];
+        g.easy_chat_profile_native_hints = Some([Some(0x0209); 4]);
+        g.update(&InputState::new());
+        assert!(g.dialogue.is_none(), "ShowEasyChatMessage uses the shared raw field printer");
+        assert_eq!(g.native_field_message.box_type, field_message_game::BoxType::AutoScroll);
+        assert_eq!(g.native_field_message.debug()["registrations"], 1);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 0, "waitmessage observes the real printer");
+        for _ in 0..600 {
+            idle(&mut g);
+            if g.script_run.is_none() { break; }
+        }
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1);
+        assert!(g.script_run.is_none());
     }
 }
 
