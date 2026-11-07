@@ -236,7 +236,7 @@ impl FireRedGame {
                 self.script_run = Some(run);
                 return;
             }
-            ScriptWait::Multichoice => {
+            ScriptWait::Multichoice | ScriptWait::ListMenu => {
                 self.script_run = Some(run);
                 return;
             }
@@ -584,7 +584,7 @@ impl FireRedGame {
                 self.script_run = Some(run);
                 return;
             }
-            ScriptWait::Multichoice => {
+            ScriptWait::Multichoice | ScriptWait::ListMenu => {
                 self.script_run = Some(run);
                 return;
             }

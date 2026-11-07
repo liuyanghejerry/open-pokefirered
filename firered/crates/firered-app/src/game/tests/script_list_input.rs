@@ -10,9 +10,7 @@ fn open_powder_list_for_input_course() -> FireRedGame {
     g
 }
 fn script_list_position(g:&FireRedGame)->(usize,usize) {
-    let Some(ScriptOverlay::ListMenu{cursor,top})=g.script_overlay else {
-        panic!("original list must retain input: {}",g.debug_state());
-    };(cursor,top)
+    g.script_list_menu.position().expect("original list must retain its position")
 }
 #[test]
 fn script_list_uses_original_bounds_centered_scroll_repeat_and_ignores_start() {
@@ -34,7 +32,7 @@ fn script_list_uses_original_bounds_centered_scroll_repeat_and_ignores_start() {
     assert!(script_list_position(&g).0>1,"held D-pad repeats through actual ReadKeys");
     field029_tap(&mut g,GbButton::B);
     field029_scene_done(&mut g,"powder input course releases");
-    assert_eq!(g.list_menu_saved,None);
+    assert_eq!(g.script_list_menu.position(),None);
     assert!(!g.powder_window);
 }
 #[test]
@@ -43,7 +41,7 @@ fn script_list_simultaneous_a_b_selects_row_and_exit_row_destroys_list() {
     let mut both=InputState::new();both.press(GbButton::A);both.press(GbButton::B);
     g.update(&both);g.update(&InputState::new());
     assert_eq!(g.vars.get("VAR_RESULT"),0,"ListMenu_ProcessInput gives fresh A priority");
-    assert_eq!(g.list_menu_saved,None,"powder selected row destroys its list");
+    assert_eq!(g.script_list_menu.position(),None,"powder selected row destroys its list");
     field029_choice(&mut g,"powder A+B reaches exchange confirmation");
     field029_tap(&mut g,GbButton::B);
     field029_drive_until(&mut g,"powder NO recreates list",|g|
@@ -53,7 +51,7 @@ fn script_list_simultaneous_a_b_selects_row_and_exit_row_destroys_list() {
     field029_tap(&mut g,GbButton::A);
     assert_eq!(g.vars.get("VAR_RESULT"),11,"EXIT is its own positive row, not B's 127");
     field029_scene_done(&mut g,"powder EXIT releases");
-    assert_eq!(g.list_menu_saved,None);
+    assert_eq!(g.script_list_menu.position(),None);
     assert!(!g.powder_window);
 }
 #[test]
@@ -99,26 +97,26 @@ fn script_list_arrow_callback_runs_once_and_recreation_resets_its_phase() {
     field029_tap(&mut g,GbButton::A);
     field029_drive_until(&mut g,"badge list arrow creation",|g|
         g.script_overlay_kind()==Some("list_menu"));
-    let fresh=g.script_list_arrows.as_ref().unwrap().debug();
+    let fresh=g.script_list_menu.arrows().unwrap().debug();
     assert_eq!(fresh["up_phase"],0);
     assert_eq!(fresh["down_phase"],0);
     assert_eq!(fresh["up_visible"],false);
     assert_eq!(fresh["down_visible"],false);
     idle_frames(&mut g,1);
-    let first=g.script_list_arrows.as_ref().unwrap().debug();
+    let first=g.script_list_menu.arrows().unwrap().debug();
     assert_eq!(first["up_phase"],8);
     assert_eq!(first["down_phase"],-8);
     assert_eq!(first["up_visible"],false);
     assert_eq!(first["down_visible"],true);
     let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
-    g.draw_list_menu(&mut fb,0,0);
-    g.draw_list_menu(&mut fb,0,0);
-    assert_eq!(g.script_list_arrows.as_ref().unwrap().debug(),first,"draws never advance callbacks");
+    g.script_list_menu.draw(&mut fb);
+    g.script_list_menu.draw(&mut fb);
+    assert_eq!(g.script_list_menu.arrows().unwrap().debug(),first,"draws never advance callbacks");
     for _ in 0..3 {field029_tap(&mut g,GbButton::Down);}
     let mut active=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
     g.draw(&mut active);
     field029_tap(&mut g,GbButton::A);
-    assert!(g.script_list_arrows.is_none(),"suspend destroys both scroll indicators");
+    assert!(g.script_list_menu.arrows().is_none(),"suspend destroys both scroll indicators");
     let mut suspended=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
     g.draw(&mut suspended);
     // Task_SuspendListMenu keeps the window/cursor; only the arrow sprites
@@ -129,13 +127,13 @@ fn script_list_arrow_callback_runs_once_and_recreation_resets_its_phase() {
     }}
     field029_drive_until(&mut g,"badge resume recreates arrow pair",|g|
         g.script_overlay_kind()==Some("list_menu"));
-    assert_eq!(g.script_list_arrows.as_ref().unwrap().debug(),fresh);
+    assert_eq!(g.script_list_menu.arrows().unwrap().debug(),fresh);
     idle_frames(&mut g,1);
-    let resumed=g.script_list_arrows.as_ref().unwrap().debug();
+    let resumed=g.script_list_menu.arrows().unwrap().debug();
     assert_eq!(resumed["up_visible"],true);
     assert_eq!(resumed["down_visible"],true);
     field029_tap(&mut g,GbButton::B);
-    assert!(g.script_list_arrows.is_none());
+    assert!(g.script_list_menu.arrows().is_none());
     field029_scene_done(&mut g,"badge arrow cancel releases field");
 }
 
@@ -158,7 +156,7 @@ fn silph_real_pad_initial_position_cancel_exit_and_same_floor_preserve_destinati
             field029_scene_done(&mut g,"Silph cancellation releases");
             assert_eq!(g.dynamic_warp_dest,destination);
             assert!(g.elevator_floor_window.is_none());
-            assert!(g.script_list_arrows.is_none());
+            assert!(g.script_list_menu.arrows().is_none());
             assert_eq!(g.map.name(),"SilphCo_Elevator");
         }
     }

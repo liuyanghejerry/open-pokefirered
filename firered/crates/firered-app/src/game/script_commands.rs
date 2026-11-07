@@ -56,6 +56,11 @@ impl FireRedGame {
                 _ => false,
             }
         };
+        if command == "waitstate" && self.script_list_menu.take_wait(run.engine) {
+            run.wait = ScriptWait::ListMenu;
+            if run.engine == ScriptEngine::Native { self.native_script_stop(); }
+            return ScriptFlow::Wait;
+        }
         if run.engine==ScriptEngine::Native {
             if let Some(flow)=self.native_field_message_command(run,command,arguments) {return flow;}
             if let Some(flow)=self.native_script_command(run,command,arguments) {return flow;}

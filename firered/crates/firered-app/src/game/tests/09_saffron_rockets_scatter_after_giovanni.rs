@@ -858,9 +858,9 @@
             field029_drive_until(&mut g,"original powder exchange list",|g|
                 g.script_overlay_kind()==Some("list_menu"));
             // Each refusal reopens the original list from its first row.
-            assert!(matches!(g.script_overlay,Some(ScriptOverlay::ListMenu{cursor:0,..})));
+            assert!(g.script_list_menu.position().is_some_and(|(cursor,_)|cursor==0));
             for _ in 0..row {field029_tap(&mut g,GbButton::Down);}
-            assert!(matches!(g.script_overlay,Some(ScriptOverlay::ListMenu{cursor,..})if cursor==row),
+            assert!(g.script_list_menu.position().is_some_and(|(cursor,_)|cursor==row),
                 "{row}:{item} actual list cursor: {}",field029_state(&g));
             field029_tap(&mut g,GbButton::A);
             assert_eq!(g.vars.get("VAR_RESULT"),row as u16);
@@ -915,11 +915,11 @@
         for _ in 0..2 {field029_tap(&mut g, GbButton::Down);}
         field029_tap(&mut g, GbButton::A);
         assert_eq!(g.vars.get("VAR_RESULT"), 2, "THUNDERBADGE answered");
-        assert_eq!(g.list_menu_saved,Some((2,0)),"original four-row cursor");
+        assert_eq!(g.script_list_menu.suspended_position(&g.native_field_tasks),Some((2,0)),"original four-row cursor");
         let text=field029_drive_until(&mut g,"badge description returns to suspended list",|g|
             g.script_overlay_kind()==Some("list_menu")).join(" ");
         assert!(text.contains("SPEED stat"),"{text}");
-        assert!(matches!(g.script_overlay,Some(ScriptOverlay::ListMenu{cursor:2,top:0})));
+        assert!(g.script_list_menu.position()==Some((2,0)));
         field029_tap(&mut g, GbButton::A);
         assert_eq!(g.vars.get("VAR_RESULT"), 2,"same row after resume");
         field029_drive_until(&mut g,"second badge description resumes",|g|
@@ -927,11 +927,11 @@
         field029_tap(&mut g, GbButton::B);
         assert_eq!(g.vars.get("VAR_RESULT"),0x7f);
         field029_scene_done(&mut g,"badge B cancel releases scene");
-        assert_eq!(g.list_menu_saved,None,"destroyed lists cannot be resumed");
+        assert_eq!(g.script_list_menu.position(),None,"destroyed lists cannot be resumed");
         field029_tap(&mut g,GbButton::A);
         field029_drive_until(&mut g,"new badge visit starts at first row",|g|
             g.script_overlay_kind()==Some("list_menu"));
-        assert!(matches!(g.script_overlay,Some(ScriptOverlay::ListMenu{cursor:0,top:0})));
+        assert!(g.script_list_menu.position()==Some((0,0)));
         field029_tap(&mut g,GbButton::B);
         field029_scene_done(&mut g,"second badge visit releases");
     }

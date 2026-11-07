@@ -137,6 +137,28 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("StoppedList", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8004", "LISTMENU_SILPHCO_FLOORS"] },
+                Stmt { cmd: "special", args: vec!["ListMenu"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("ResumeList", vec![
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8004", "LISTMENU_BADGES"] },
+                Stmt { cmd: "special", args: vec!["ListMenu"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "waitbuttonpress", args: vec![] },
+                Stmt { cmd: "special", args: vec!["ReturnToListMenu"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             (
                 "BusySpecial",
                 vec![
@@ -913,6 +935,100 @@ fn stopped_script_menus_do_not_consume_sign_cancel_input_and_resume_from_their_t
             assert!(g.script_run.is_none() && !g.field_controls_locked());
             if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
         }
+    }
+}
+
+#[test]
+fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "StoppedList", "UNUSED", false);
+        let native = native_bank(&g);
+        let mut a = InputState::new();
+        a.press(GbButton::A);
+        g.update(&a);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "ListMenu special returns inline before waitstate");
+        assert!(!g.script_input_context_enabled(), "{engine:?}: waitstate stops the caller");
+        assert!(g.field_controls_locked());
+        assert_eq!(g.script_overlay_kind(), Some("list_menu"), "creation task does not sample A");
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        let inhibit = g.walkaway_inhibit;
+        let tile = g.actor.tile();
+        let mut away = InputState::new();
+        away.press(GbButton::Start);
+        away.press(GbButton::Right);
+        for _ in 0..12 { g.update(&away); away.begin_frame(); }
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+        assert_eq!(g.walkaway_inhibit, inhibit);
+        assert_eq!(g.actor.tile(), tile);
+        assert!(g.menu.is_none());
+        let mut b = InputState::new();
+        b.press(GbButton::B);
+        g.update(&b);
+        assert_eq!(g.vars.get("VAR_RESULT"), 127);
+        assert!(g.script_input_context_enabled(), "answer task explicitly enables its caller");
+        assert!(g.field_controls_locked());
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc, "RunTasks does not execute bytecode");
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+        assert!(g.script_run.is_none() && !g.field_controls_locked());
+        if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn script_list_suspend_redraw_and_input_are_separate_task_callbacks() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "ResumeList", "UNUSED", false);
+        idle(&mut g);
+        let created = g.script_list_menu.debug(&g.native_field_tasks).unwrap();
+        let list = created["list_task"].as_u64().unwrap() as usize;
+        let handler = created["handler"].as_u64().unwrap() as usize;
+        assert_eq!(g.native_field_tasks.pool.slots[list].priority, 0);
+        assert_eq!(g.native_field_tasks.pool.slots[handler].priority, 8);
+        let mut a = InputState::new(); a.press(GbButton::A);
+        g.update(&a);
+        assert_eq!(g.script_list_menu.phase(&g.native_field_tasks), Some(Function::ScriptListSuspend));
+        assert_eq!(g.script_list_menu.position(), Some((0,0)), "suspend retains window and cursor");
+        assert!(g.native_field_tasks.pool.slots[list].active, "suspend retains ListMenuDummyTask0");
+        assert!(g.script_list_menu.arrows().is_none());
+        assert!(g.script_input_context_enabled());
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 0);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1);
+        let mut b = InputState::new(); b.press(GbButton::B);
+        g.update(&b); // acknowledges the caller's ordinary button predicate
+        for _ in 0..4 {
+            if g.script_list_menu.phase(&g.native_field_tasks) == Some(Function::ScriptListRedraw) { break; }
+            idle(&mut g);
+        }
+        assert_eq!(g.script_list_menu.phase(&g.native_field_tasks), Some(Function::ScriptListRedraw));
+        assert!(!g.script_input_context_enabled());
+        assert!(g.script_list_menu.arrows().is_none());
+        // Task_RedrawScrollArrowsAndWaitInput only recreates the arrows and
+        // changes its function. A fresh B in this callback is not an answer.
+        g.update(&b);
+        assert_eq!(g.script_list_menu.phase(&g.native_field_tasks), Some(Function::ScriptListInput));
+        assert_eq!(g.script_list_menu.arrows().unwrap().debug()["up_phase"], 0);
+        assert_eq!(g.vars.get("VAR_RESULT"), 0);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        assert!(!g.script_input_context_enabled());
+        g.update(&b); // held B is not replayed when input becomes active
+        assert!(g.script_list_menu.position().is_some());
+        assert_eq!(g.script_list_menu.arrows().unwrap().debug()["up_phase"], 8);
+        idle(&mut g);
+        g.update(&b);
+        assert_eq!(g.vars.get("VAR_RESULT"), 127);
+        assert!(g.script_input_context_enabled());
+        assert!(g.script_list_menu.position().is_none());
+        assert!(!g.native_field_tasks.pool.slots[list].active);
+        assert!(!g.native_field_tasks.pool.slots[handler].active);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+        assert!(g.script_run.is_none() && !g.field_controls_locked());
     }
 }
 
