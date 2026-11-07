@@ -106,8 +106,11 @@ impl ScriptInput {
 impl FireRedGame {
     pub(super) fn script_input_context_enabled(&self) -> bool {
         self.script_run.as_ref().is_some_and(|run| {
-            run.engine != super::ScriptEngine::Native
-                || self.native_script.status == super::native_script_game::Status::Running
+            if run.engine == super::ScriptEngine::Native {
+                self.native_script.status == super::native_script_game::Status::Running
+            } else {
+                !run.wait.context_stopped()
+            }
         })
     }
 

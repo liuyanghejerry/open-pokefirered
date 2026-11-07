@@ -192,6 +192,7 @@ impl FireRedGame {
         self.native_field_tasks.pool.destroy(id);
         self.sight_anim=None;
         // Explicit ScriptContext_Enable owner, not a successful predicate poll.
+        self.script_lock=true;
         if let Some(run)=&mut self.script_run {
             if run.wait==ScriptWait::TrainerApproach {run.wait=ScriptWait::None;}
         }

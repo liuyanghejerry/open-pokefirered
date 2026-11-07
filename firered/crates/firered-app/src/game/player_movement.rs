@@ -275,8 +275,9 @@ impl FireRedGame {
     }
 
     /// The ROM's `sLockFieldControls` (`LockPlayerFieldControls`, src/script.c:
-    /// 197-205) as this frame's field input sees it: a script's `lock`/`lockall`
-    /// — and the boulder push, which locks the field for its whole scene
+    /// 197-205) as this frame's field input sees it: the primary context's
+    /// control lock (independent of lock*/release* object freezing) — and
+    /// the boulder push, which locks the field for its whole scene
     /// (`DoBoulderInit`, src/field_player_avatar.c:1420) until `DoBoulderFinish`
     /// (:1454) unlocks it. `overworld.c:1397-1403` gates both
     /// `ProcessPlayerFieldInput` and `player_step` on it, so everything

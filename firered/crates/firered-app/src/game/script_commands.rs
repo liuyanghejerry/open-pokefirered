@@ -62,10 +62,9 @@ impl FireRedGame {
         }else if let Some(flow)=self.legacy_field_message_command(run,command,arguments) {return flow;}
         match stmt.cmd {
             "trywondercardscript" => return self.enter_saved_wonder_card(run),
-            // `ScrCmd_lock`/`ScrCmd_lockall`/`ScrCmd_release*`
-            // (src/scrcmd.c:1207-1237) → `LockPlayerFieldControls`
-            // (src/overworld.c:648-660): the field's held-direction gate reads
-            // this flag, not "a script is running" (M656).
+            // ScrCmd_lock*/release* freeze/unfreeze object events. The
+            // primary ScriptContext owns the separate player-control lock;
+            // a native-predicate wait remains enabled, a stopped UI does not.
             "lock" | "lockall" => {
                 self.begin_object_freeze(run, stmt.cmd == "lock");
                 return ScriptFlow::Wait;
@@ -78,7 +77,9 @@ impl FireRedGame {
                 self.release_script_movements();
                 self.unfreeze_npcs();
                 if run.engine==ScriptEngine::Legacy {
-                    self.script_lock = false;
+                    // ScrCmd_release* unfreezes objects, not player controls.
+                    // Only ScriptContext shutdown or a real unlock callback
+                    // releases that independent control lock.
                     self.script_lock_owner = None;
                     self.script_lock_all = false;
                 }
@@ -379,6 +380,7 @@ impl FireRedGame {
                 run.wait=ScriptWait::StudioInterface;return ScriptFlow::Wait;
             }
             "multichoice" => {
+                if self.script_multichoice_task_active(false) { return ScriptFlow::Continue; }
                 // `ScrCmd_multichoice` (src/scrcmd.c): left, top, a
                 // `MULTICHOICE_*` id and the ignore-B flag; the menu owns the
                 // field until the player answers (`ScriptMenu_Multichoice`).
@@ -398,11 +400,11 @@ impl FireRedGame {
                     menu.nurse_heal_id = Some(next_ui_pointer_id());
                     menu.set_cursor(1); // NO / Cancel is the initial choice.
                 }
-                run.wait = ScriptWait::Multichoice;
-                self.poll_script_multichoice(run);
+                self.create_script_multichoice_task(run, arg(2), false);
                 return ScriptFlow::Wait;
             }
             "multichoicegrid" => {
+                if self.script_multichoice_task_active(true) { return ScriptFlow::Continue; }
                 // `ScrCmd_multichoicegrid` (src/scrcmd.c:1475-1490): like
                 // `multichoice` with one more byte — how many items share a row
                 // (`ScriptMenu_MultichoiceGrid`, src/script_menu.c:915-942). Its
@@ -419,11 +421,11 @@ impl FireRedGame {
                 self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
                 self.multichoice =
                     Some(ScriptMultichoice::new_grid(&items, left, top, ignore_b, per_row));
-                run.wait = ScriptWait::Multichoice;
-                self.poll_script_multichoice(run);
+                self.create_script_multichoice_task(run, arg(2), true);
                 return ScriptFlow::Wait;
             }
             "multichoicedefault" => {
+                if self.script_multichoice_task_active(false) { return ScriptFlow::Continue; }
                 // `ScrCmd_multichoicedefault` (src/scrcmd.c:1445-1462): the
                 // same window as `multichoice` with one more byte — the row
                 // the cursor starts on (`ScriptMenu_MultichoiceWithDefault`,
@@ -441,8 +443,7 @@ impl FireRedGame {
                 let mut menu = ScriptMultichoice::new(&items, left, top, ignore_b);
                 menu.set_cursor(default);
                 self.multichoice = Some(menu);
-                run.wait = ScriptWait::Multichoice;
-                self.poll_script_multichoice(run);
+                self.create_script_multichoice_task(run, arg(2), false);
                 return ScriptFlow::Wait;
             }
             "pokemart" => {
