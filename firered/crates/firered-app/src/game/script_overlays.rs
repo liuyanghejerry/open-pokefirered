@@ -63,18 +63,25 @@ impl FireRedGame {
                 self.script_overlay = Some(ScriptOverlay::FieldNaming);
                 true
             }
-            ScriptOverlay::Trade { id, slot, mut frame } => {
-                frame += 1;
-                // `CB2_InGameTrade`'s own length is the trade animation; the
-                // port's scene is the same span at the ROM's cadence (see the
-                // notes for what is simplified).
-                if frame >= TRADE_SCENE_FRAMES {
-                    self.finish_in_game_trade(id, slot);
-                    self.enable_help_for_current_playback();
-                    self.script_overlay = None;
-                } else {
-                    self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame });
+            ScriptOverlay::Trade { id, slot, mut frame, mut stage } => {
+                match stage {
+                    TradeStage::Animation => {
+                        frame += 1;
+                        if frame >= TRADE_SCENE_FRAMES { stage = TradeStage::Confirmation; }
+                    }
+                    // trade_scene.c: STATE_END_LINK_TRADE advances only on
+                    // JOY_NEW(A_BUTTON) for NPC trades. The swap belongs to
+                    // STATE_TRY_EVOLUTION on the following callback.
+                    TradeStage::Confirmation => {
+                        if input.is_just_pressed(GbButton::A) { stage = TradeStage::Commit; }
+                    }
+                    TradeStage::Commit => {
+                        self.finish_in_game_trade(id, slot);
+                        self.enable_help_for_current_playback();
+                        return true;
+                    }
                 }
+                self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame, stage });
                 true
             }
             // `playslotmachine` (M580): the minigame owns the field until
@@ -247,14 +254,13 @@ impl FireRedGame {
         if slot >= self.party.len() {
             return;
         }
-        let offered = self.party[slot].display_name().to_string();
         self.party[slot] = received;
-        let name = self.party[slot].display_name().to_string();
-        let ot = trade.ot_name.clone();
         let species = trade.species.clone();
         self.dex_catch_with_personality(&species,self.party[slot].personality);
-        self.notice = Some(format!("{ot} sent over {name}!"));
-        let _ = offered;
+        // BufferInGameTradeMonName restores the field caller's strings after
+        // the scene used them for OT / outgoing nickname / incoming nickname.
+        self.script_strings[0] = self.party[slot].display_name().to_string();
+        self.script_strings[1] = firered_data::pokedex::species_display_name(&species).to_owned();
     }
 
     /// `DrawPlayerPowderAmount` (`src/berry_powder.c:101-106`): the vendor's
@@ -500,7 +506,7 @@ pub(crate) enum ScriptOverlay {
     Ferry { frame: u16 },
     /// `DoInGameTradeScene` (`src/trade_scene.c:2774-2790`): the trade
     /// animation, then the party swap the scene ends with.
-    Trade { id: u16, slot: usize, frame: u16 },
+    Trade { id: u16, slot: usize, frame: u16, stage: TradeStage },
     /// Wait marker only; field_naming owns CB2, publication and script return.
     FieldNaming,
     /// Wait marker; caught_naming owns the battle's naming callback.
@@ -533,6 +539,14 @@ pub(crate) enum ScriptOverlay {
     /// through `self.menu`, so this arm only watches it close and clears
     /// itself, which is what wakes the script's `waitstate`.
     DeleterSummary,
+}
+
+/// NPC trades retain their presentation until a new A confirms the exchange.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TradeStage {
+    Animation,
+    Confirmation,
+    Commit,
 }
 
 /// Whose nickname the naming screen is editing (M577).
