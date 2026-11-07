@@ -42,6 +42,9 @@ pub(crate) enum Function {
     ExitNonDoor,
     DiplomaInit,
     DiplomaInput,
+    DeoxysInteraction,
+    DeoxysWait,
+    DeoxysMove,
     InitEasyChat,
     RunEasyChat,
     HandleDaycareLevelMenuInput,
@@ -105,6 +108,7 @@ impl FieldTasks {
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},
                 Function::ContinueScript|Function::ExitNonDoor|Function::DiplomaInit|Function::DiplomaInput => {},
+                Function::DeoxysInteraction|Function::DeoxysWait|Function::DeoxysMove => {},
                 Function::InitEasyChat|Function::RunEasyChat => {},
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {

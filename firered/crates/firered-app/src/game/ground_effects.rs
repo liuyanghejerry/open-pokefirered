@@ -916,15 +916,6 @@ pub(super) struct IceStepTask {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct DeoxysRockMotion {
-    pub(super) npc: usize,
-    pub(super) pos: (i32, i32),
-    pub(super) delta: (i32, i32),
-    pub(super) target: (i32, i32),
-    pub(super) left: u16,
-}
-
-#[derive(Clone, Debug)]
 pub(super) struct DeoxysRockBurst {
     pub(super) npc: usize,
     pub(super) frame: u16,

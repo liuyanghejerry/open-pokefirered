@@ -124,7 +124,6 @@ impl FireRedGame {
         self.tick_ice_step();
         self.tick_deoxys_rock();
         self.tick_deoxys_shatter();
-        self.tick_deoxys_slide();
         let interface_was_open = self.studio_interface.is_some();
         if let Some(mut menu) = self.studio_interface.take() {
             // Poll an already-open authored interface before ScriptContext.
