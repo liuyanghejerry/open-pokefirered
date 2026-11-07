@@ -30,7 +30,7 @@
 | 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`battle_reshow_game` 接摘要与战斗 CB2 的交接 |
 | 电脑入口/输入/绘制与存储画面 | `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`；底层复用 `storage_*` |
 | 商店任务、库存、买卖与视频发布 | `game/{shop_field,shop_menu,shop_video,shop_inventory,shop_buy,shop_buy_list,shop_buy_viewport,shop_sell,shop_sell_windows}` |
-| 问卷与训练家资料编辑 | `game/easy_chat_field` 管场地调用者、Easy Chat 编辑器、返回回调和资料文字读回；`questionnaire_game` 只负责问卷入口与结果写入，编辑器复用 `easy_chat` |
+| 问卷与训练家资料编辑 | `game/easy_chat_field` 管场地调用者、优先级0初始化／编辑任务、跨 VBlank 的入口续执行、返回回调和资料文字读回；`questionnaire_game` 只负责问卷入口与结果写入，编辑器复用 `easy_chat` |
 | 背包导航记忆 | `game/bag_navigation` |
 | 普通背包、TM CASE、树果袋交接 | `party_bag_game` 下的 `field_bag`、`field_tm`、`pouch_use`；物理文件为 `party_bag_field`、`party_bag_field_tm`、`party_pouch_use` |
 | 药品/PP/糖果/进化石/圣灰事务 | `party_medicine` 及 `party_pp_item`、`party_candy*`、`party_evolution_stone`、`party_sacred_ash` |
@@ -64,6 +64,11 @@
   未返回时不再采样按键或运行 HELP／场地任务；VBlank RNG 与 SoundMain
   继续推进，回调完成后才运行主循环计时、剩余任务和 MapMusicMain。
   此所有权覆盖电脑盒子、孵化、场地改名和捕获命名；旧开场命名仍有自己的外层流程。
+- `easy_chat_field` 在进入当帧的场地 RunTasks 执行 Init，重置旧场地精灵与调色板。
+  非联机初始化在真实 DMA 等待期间保留同一任务／回调；Game／Title 的输入入口
+  先续跑它，不重新采样按键或运行脚本、HELP、场地移动及主循环计时。
+  Init 返回才执行精灵／调色板尾部；下一次 Easy Chat 回调开始淡入，编辑仍由同一
+  共享任务槽推进。VBlank RNG 与中断音频时钟照常继续，绘制不完成传输。
 - `frame_update` 先处理当前脚本、场景与菜单所有者，再把过滤后的输入交给
   `field_movement_frame`。帧初的锁定、推石头和移动所有权快照不能替换为任务
   更新后的状态；关闭菜单或任务解锁不能重放本帧已经消费的按键。

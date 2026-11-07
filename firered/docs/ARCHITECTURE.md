@@ -115,6 +115,8 @@ Game 和 Title 的输入采样之前续跑未完成回调：继续中断时钟�
   `pokemart` 由 `game/shop_field` 的退出任务恢复；商店买卖／重建回调不能继续运行
   底下的场地。返回文字任务新建同优先级菜单时，保留原任务链的当帧遍历顺序。
   场地 Easy Chat 由 `game/easy_chat_field` 管编辑、保存的返回回调及场地重建。
+  special 当帧创建的优先级0初始化任务由场地 RunTasks 执行；图形 DMA 等待
+  保留同一回调，Game／Title 在下一次 ReadKeys 之前续跑，完成后才推进回调尾部。
   原剧情没有 waitstate，special 后的 fadescreen 内联执行；返场先轮询真实
   调色板，再运行优先级10的 ContinueScript 任务，不能以编辑窗口消失推断完成。
 - 单打与双打共享已证明语义相同的规则。双打的目标、原始队伍槽号、替补

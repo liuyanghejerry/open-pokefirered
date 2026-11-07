@@ -1041,6 +1041,89 @@ fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
 }
 
 #[test]
+fn easy_chat_initialization_starts_in_the_opening_field_task_pass() {
+    fn original_row(g: &FireRedGame, row: &serde_json::Value, clock: u64) {
+        let chat = g.profile_chat.as_ref().unwrap().debug_snapshot();
+        let id = chat["field_task"].as_u64().unwrap();
+        let task = &g.native_field_tasks.pool.slots[id as usize];
+        let actual = [u64::from(chat["owner"]["task"] == "Run"),
+            chat["owner"]["state"].as_u64().unwrap(), id,
+            g.native_field_tasks.total_active_count() as u64, u64::from(task.priority),
+            g.play_frames - clock, u64::from(chat["graphics"]["fade"]["active"] == true)];
+        let expected = [1, 2, 3, 4, 5, 12, 13].map(|i| row[i].as_u64().unwrap());
+        assert_eq!(actual, expected, "original entry milestone: {row}");
+        assert_eq!(task.function, if actual[0] == 0 {Function::InitEasyChat} else {Function::RunEasyChat});
+        let effects = chat["effects"].as_array().unwrap();
+        for effect in ["AnimateSprites", "BuildOamBuffer", "UpdatePaletteFade"] {
+            assert_eq!(effects.iter().filter(|e| **e == effect).count(),
+                usize::from(row[0] != 0), "only a completed callback has a tail: {effect}");
+        }
+    }
+    let oracle: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../assets/easy_chat_entry_native.json")).unwrap();
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for kind in [0, 14] {
+            let rows = oracle["cases"].as_array().unwrap().iter()
+                .find(|case| case["type"] == kind).unwrap()["rows"].as_array().unwrap();
+            let mut g = FireRedGame::new("PewterCity_PokemonCenter_1F").unwrap();
+            declare(&mut g, engine, "InlineEasyChat", "UNUSED", false);
+            g.vars.set("VAR_0x8004", kind);
+            let clock = g.play_frames;
+            idle(&mut g);
+            let chat = g.profile_chat.as_ref().unwrap().debug_snapshot();
+            assert_eq!(chat["owner"]["task"], "Init", "the opening RunTasks already owns Easy Chat: {engine:?}/{kind}");
+            assert_eq!(chat["owner"]["state"], 4, "initialization is waiting for real graphics DMA");
+            assert_eq!(chat["graphics"]["dma_pending"], true);
+            assert!(g.screen_fade.is_none(), "Init reset the script's just-started global palette fade");
+            assert_eq!(g.play_frames, clock, "the old field callback has not returned during DMA");
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 1);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+            original_row(&g, &rows[0], clock);
+            let mut fb = dotzuki_engine::render::FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(240, 160),
+                dotzuki_engine::render::Rgba::BLACK);
+            g.draw(&mut fb);
+            g.draw(&mut fb);
+            assert_eq!(g.profile_chat.as_ref().unwrap().debug_snapshot(), chat,
+                "drawing does not drain DMA or continue the task");
+            let keys = input_keys_snapshot();
+            let pc = g.script_run.as_ref().unwrap().frames.clone();
+            let clocks = (g.rng.calls(), g.sfx.frame());
+            let mut interrupted_input = InputState::new();
+            interrupted_input.press(GbButton::Start);
+            interrupted_input.press(GbButton::A);
+            g.update(&interrupted_input);
+            assert_eq!(input_keys_snapshot(), keys, "DMA continuation must not ReadKeys again");
+            assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+            assert_eq!(g.play_frames, clock + 1);
+            assert_eq!((g.rng.calls(), g.sfx.frame()), (clocks.0 + 1, clocks.1 + 1));
+            original_row(&g, &rows[1], clock);
+            let chat = g.profile_chat.as_ref().unwrap().debug_snapshot();
+            assert_eq!(chat["owner"]["task"], "Run");
+            assert_eq!(chat["owner"]["state"], 0, "changing task callbacks does not run the new callback inline");
+            assert!(chat["graphics"]["fade"].is_null());
+            idle(&mut g);
+            let chat = g.profile_chat.as_ref().unwrap().debug_snapshot();
+            assert_eq!(chat["owner"]["state"], 1);
+            assert_eq!(chat["graphics"]["fade"]["active"], true);
+            assert_eq!(g.play_frames, clock + 2);
+            original_row(&g, &rows[2], clock);
+        }
+    }
+}
+
+impl FireRedGame {
+    /// Explicit unit fixture at the original field callback's DMA boundary.
+    pub(crate) fn easy_chat_opening_fixture(kind: u16) -> Self {
+        let mut game = Self::new("PewterCity_PokemonCenter_1F").unwrap();
+        declare(&mut game, ScriptEngine::Legacy, "InlineEasyChat", "UNUSED", false);
+        game.vars.set("VAR_0x8004", kind);
+        idle(&mut game);
+        game
+    }
+}
+
+#[test]
 fn easy_chat_special_returns_inline_and_retains_the_following_palette_predicate() {
     for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
         for kind in [0, 14] {

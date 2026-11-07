@@ -51,6 +51,7 @@ impl FireRedGame {
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish=>self.run_ss_anne_task(id),
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage=>self.run_shop_field_task(id),
                 Function::ContinueScript=>continue_script(self,id),
+                Function::InitEasyChat|Function::RunEasyChat=>self.run_field_easy_chat_task(id),
                 Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
                     |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),
                 Function::HandleDaycareLevelMenuInput=>self.run_daycare_level_menu_task(id),

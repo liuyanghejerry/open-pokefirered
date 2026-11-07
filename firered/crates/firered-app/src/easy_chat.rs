@@ -1149,7 +1149,58 @@ impl EasyChat {
         if self.done {
             return false;
         }
-        let (new, repeat) = (input.pressed_mask(), new_and_repeated_keys);
+        self.run_native_owner(input.pressed_mask(), new_and_repeated_keys, true,
+            |owner, services| owner.tick(services))
+    }
+
+    /// DoEasyChatScreen installs the task immediately; its caller still owns
+    /// the current CB2. The field's RunTasks must execute Init before a new
+    /// Easy Chat CB2 can start.
+    pub(crate) fn enter_native_task(&mut self) {
+        self.run_native_owner(0, 0, true, |owner, services| {
+            owner.enter(services);
+            Ok(true)
+        });
+    }
+
+    pub(crate) fn initializing(&self) -> bool {
+        self.native_owner.as_ref().is_some_and(|o|
+            o.task == owner::Task::Init && !o.has_returned())
+    }
+
+    pub(crate) fn initialization_started(&self) -> bool {
+        self.native_owner.as_ref().is_some_and(|o| o.state != 0 || o.task != owner::Task::Init)
+    }
+
+    /// Only the live shared task invokes this entry. An initializer waiting
+    /// on DMA remains inside this same task/CB2, with no sprite/palette tail.
+    pub(crate) fn run_native_task(&mut self, new: u16, repeat: u16) -> bool {
+        let continuing = self.initializing() && self.initialization_started();
+        self.run_native_owner(new, repeat, !continuing, |owner, services| {
+            owner.task_callback(services)?;
+            Ok(!owner.has_returned())
+        })
+    }
+
+    /// The active CB2 owns this tail, including after the task hands the next
+    /// callback back to its caller. Never run it while Init is still spinning.
+    pub(crate) fn finish_native_callback(&mut self) {
+        use owner::{Effect, Services};
+        self.run_native_owner(0, 0, false, |owner, services| {
+            services.effect(Effect::AnimateSprites);
+            services.effect(Effect::BuildOamBuffer);
+            services.effect(Effect::UpdatePaletteFade);
+            Ok(!owner.has_returned())
+        });
+    }
+
+    fn run_native_owner(
+        &mut self,
+        new: u16,
+        repeat: u16,
+        clear_effects: bool,
+        callback: impl FnOnce(&mut owner::Owner, &mut NativeServices<'_>) -> Result<bool, owner::Error>,
+    ) -> bool {
         let mut owner = self
             .native_owner
             .take()
@@ -1158,7 +1209,7 @@ impl EasyChat {
             .native_graphics
             .take()
             .expect("Easy Chat graphics owner");
-        self.owner_effects.clear();
+        if clear_effects { self.owner_effects.clear(); }
         let result = {
             let mut services = NativeServices {
                 chat: self,
@@ -1167,7 +1218,7 @@ impl EasyChat {
                 repeat,
                 waiting_dma: false,
             };
-            owner.tick(&mut services)
+            callback(&mut owner, &mut services)
         };
         match result {
             Ok(keep) => self.done = !keep,
