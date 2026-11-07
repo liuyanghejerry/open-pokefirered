@@ -190,6 +190,7 @@ mod npc_state;
 use npc_state::*;
 
 mod pc_menu;
+mod pc_field;
 pub(crate) use pc_menu::*;
 mod pc_menu_input;
 mod pc_menu_render;

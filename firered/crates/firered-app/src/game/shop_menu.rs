@@ -654,6 +654,12 @@ impl ScriptMultichoice {
         menu
     }
 
+    pub(super) fn new_pc(items: &[String], width: i32) -> Self {
+        let mut menu = Self::new(items, 0, 0, false);
+        menu.menu.fixed_vertical = Some((width, 16));
+        menu
+    }
+
     /// `multichoicegrid left, top, MULTICHOICE_X, per_row, ignoreB`
     /// (`ScrCmd_multichoicegrid`, src/scrcmd.c:1475-1490 →
     /// `ScriptMenu_MultichoiceGrid`): the same menu laid out in a grid. Its

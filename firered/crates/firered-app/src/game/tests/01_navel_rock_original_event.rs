@@ -829,10 +829,10 @@
         // the root menu's own WITHDRAW row — the one that starts the turn-on.
         press(&mut g, GbButton::Up); // face the PC desk
         press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
-        for _ in 0..5 {
-            press(&mut g, GbButton::A);
-        }
+        pc_script_until(&mut g,|g|g.multichoice.is_some());
+        press(&mut g,GbButton::A);
+        pc_script_until(&mut g,|g|g.field_pc.owns(pc_field::Service::Storage));
+        press(&mut g,GbButton::A);
         let enter = |g: &FireRedGame| g.pc_menu.as_ref().and_then(|p| p.enter);
         assert!(enter(&g).is_some(), "the turn-on starts");
         let mut input = InputState::new();
@@ -2385,8 +2385,12 @@
     }
 
     fn enter_pc_option(g: &mut FireRedGame, option: usize) {
-        press(g, GbButton::Up);
-        for _ in 0..5 { press(g, GbButton::A); }
+        if !g.pc_menu.as_ref().is_some_and(|p|p.kind==PcKind::Field&&!p.selecting&&p.page==0) {
+            press(g,GbButton::Up);press(g,GbButton::A);
+            pc_script_until(g,|g|g.multichoice.is_some());
+            press(g,GbButton::A);
+            pc_script_until(g,|g|g.field_pc.owns(pc_field::Service::Storage));
+        }
         pc_open_root_option(g, option);
     }
 

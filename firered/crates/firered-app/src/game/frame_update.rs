@@ -775,7 +775,12 @@ impl FireRedGame {
             let mut pc = self.pc_menu.take().unwrap();
             let fade_active = self.hall_of_fame_pc_return.as_ref().and_then(|(_, fade)| fade.as_ref()).is_some_and(|fade| fade.active());
             let idle = InputState::new();
-            let keep = pc.update(if fade_active { &idle } else { input }, self);
+            let mut keep = pc.update(if fade_active { &idle } else { input }, self);
+            let scripted_storage_exit = self.field_pc.owns(pc_field::Service::Storage) && pc.selecting;
+            if scripted_storage_exit {
+                keep = false;
+                self.finish_script_pc_service(pc_field::Service::Storage);
+            }
             if !keep {
                 // LOG OFF / B on the field terminal's selector ends
                 // `EventScript_PC`: `EventScript_TurnOffPC`'s `playse
@@ -783,7 +788,7 @@ impl FireRedGame {
                 // 78-85, src/field_specials.c:281-330) darken the machine
                 // again.  The bedroom's own PC is a script's business (its
                 // `…_EventScript_PC` runs the same pair, M763).
-                if pc.kind == PcKind::Field {
+                if pc.kind == PcKind::Field && !scripted_storage_exit {
                     self.sfx.play(firered_data::sfx::SE_PC_OFF);
                     self.vars.set("VAR_0x8004", 0);
                     self.animate_pc_turn_off();

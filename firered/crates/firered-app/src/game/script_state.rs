@@ -218,6 +218,11 @@ impl FireRedGame {
         }
         if let Some(mode) = firered_data::cries::CryMode::from_script_constant(token) { return u16::from(mode.id()); }
         match token {
+            // include/constants/help_system.h; pc.inc and the rating script
+            // pass these constants through VAR_0x8004 to Script_SetHelpContext.
+            "HELPCONTEXT_PC" => 27,
+            "HELPCONTEXT_PC_MISC" => 31,
+            "HELPCONTEXT_BEDROOM_PC" => 32,
             "TRAINER_BATTLE_SINGLE"=>0,"TRAINER_BATTLE_CONTINUE_SCRIPT_NO_MUSIC"=>1,
             "TRAINER_BATTLE_CONTINUE_SCRIPT"=>2,"TRAINER_BATTLE_SINGLE_NO_INTRO_TEXT"=>3,
             "TRAINER_BATTLE_DOUBLE"=>4,"TRAINER_BATTLE_REMATCH"=>5,
@@ -1005,6 +1010,8 @@ pub(super) enum ScriptWait {
     DeoxysTriangle,
     /// Task80 has resolved the list; bytecode resumes next field callback.
     MultichoiceAnswer,
+    /// PC service exit explicitly enables the original pc.inc caller.
+    PcService,
     /// `waitstate`: a `special`'s overlay owns the field (M576).
     Overlay,
     /// `waitdooranim`: the script's own door animation (M578).
@@ -1023,7 +1030,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::DeoxysTriangle | Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::PcService | Self::DeoxysTriangle | Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

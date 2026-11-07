@@ -308,7 +308,10 @@ impl FireRedGame {
                 }
                 Effect::TurnOff { not_in_room } => {
                     host.message = None;
-                    if not_in_room {
+                    if self.field_pc.owns(super::pc_field::Service::Player) {
+                        self.pc_menu = None;
+                        self.finish_script_pc_service(super::pc_field::Service::Player);
+                    } else if not_in_room {
                         if let Some(pc) = &mut self.pc_menu {
                             pc.back_to_selector();
                         }
