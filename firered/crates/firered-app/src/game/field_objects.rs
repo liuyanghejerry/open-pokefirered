@@ -720,6 +720,25 @@ impl FireRedGame {
         }
     }
 
+    /// GetObjectEventIdByPosition scans active physical slots in order. An
+    /// object's currentCoords changes at step admission, before its Sprite has
+    /// reached that tile. Previous coordinates reserve collision, not dialogue.
+    pub(super) fn object_slot_at(&self, position: (i32, i32), elevation: u8) -> Option<usize> {
+        self.object_slots.iter().enumerate().find_map(|(slot, owner)| {
+            let owner = (*owner)?;
+            if !self.object_slot_active(Some(owner))
+                || firered_data::object_coordinates::ObjectCoordinates::port(
+                    self.object_coordinates[slot].current) != position
+            {
+                return None;
+            }
+            let current = self.object_elevation(owner).map_or(0, |state| state.current);
+            // ObjectEventDoesElevationMatch: only zero is a wildcard. Tile
+            // collision's separate elevation-15 exception does not apply.
+            (current == 0 || elevation == 0 || current == elevation).then_some(slot)
+        })
+    }
+
     pub(super) fn object_collision_samples(&self) -> [Option<ObjectCollisionSample>; 16] {
         std::array::from_fn(|slot| {
             let owner = self.object_slots[slot]?;
