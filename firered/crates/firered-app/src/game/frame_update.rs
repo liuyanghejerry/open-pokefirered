@@ -114,14 +114,9 @@ impl FireRedGame {
         if self.surf_blob.is_some() && self.script_overlay.is_none() {
             self.tick_surf_blob();
         }
-        // A `special`'s overlay (M576) is polled **before** the script context,
-        // the order the ROM's own frame has (`RunTasks()` runs its menu tasks
-        // before the main callback the script context ticks in): an overlay the
-        // script opens this frame therefore takes its first input next frame —
-        // the press that dismissed the text that introduced it does not also
-        // pick its first row — while an overlay that *ends* this frame still
-        // lets the script resume in the same one (`ScriptContext_Enable` from
-        // its exit callback lands before the callback runs) (M743).
+        // Remaining legacy overlays still own this early callback return.
+        // Task-backed field lists run below, after ScriptContext; their answer
+        // callback enables bytecode for the next real script pass.
         if self.script_overlay.is_some() && self.tick_script_overlay(input) {
             return;
         }

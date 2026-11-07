@@ -323,8 +323,7 @@ pub struct FireRedGame {
     /// The row and scroll a `ListMenu` answer left behind: the ROM keeps the
     /// suspended task's cursor and `ReturnToListMenu` resumes it
     /// (`src/field_specials.c:1469-1478`, M724).
-    pub(super) list_menu_saved: Option<(usize, usize)>,
-    pub(super) script_list_arrows: Option<ScriptListArrows>,
+    pub(super) script_list_menu: script_list_menu::Menu,
     pub(super) elevator_list_position: (usize, usize), // original sElevatorScroll / sElevatorCursorPos
     /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
     /// page opens once the box is closed (the NAME RATER's step, m479).

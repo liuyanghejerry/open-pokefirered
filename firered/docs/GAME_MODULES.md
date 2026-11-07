@@ -23,6 +23,7 @@
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
 | 剧情准入、状态、消息确认及输入交还、命令、特殊服务 | `game/{script_admission,script_state,script_input,script_commands,script_special_dispatch,script_specials}` |
 | 剧情多项选择的停机与返回任务 | `game/script_multichoice` 管普通／默认行／网格菜单的优先级80输入任务，复用 `ScriptMultichoice`；YESNO 的独立任务仍由 `field_message_game` 管理 |
+| 剧情滚动列表 | `game/script_list_menu` 管西尔佛楼层、徽章讲解和树果粉列表的优先级8任务，以及优先级0的列表／滚动指示任务；自有光标、窗口和调用者。徽章讲解暂停时保留窗口与列表任务，返回经暂停→重画→输入交接；`script_list_arrows` 管指示精灵的运动 |
 | 原作脚本、移动与文字桥 | `native_script_game`、`native_script_entry_game`、`script_movement_game`、`field_message_game` |
 | 交互、告示牌准入与提前退出、NPC 服务 | `game/{field_interaction,signpost,npc_services}` |
 | 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |

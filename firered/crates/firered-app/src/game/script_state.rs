@@ -1057,6 +1057,8 @@ pub(super) enum ScriptWait {
     Shop,
     /// Stopped context owned by the vertical/grid priority-80 menu task.
     Multichoice,
+    /// field_specials.c ListMenu task8 owns the stopped caller's return.
+    ListMenu,
     StudioInterface,
     DeoxysSlide,
     /// Task80 has resolved the list; bytecode resumes next field callback.
@@ -1081,7 +1083,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::FieldYesNo | Self::Multichoice | Self::TrainerApproach
+        matches!(self, Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

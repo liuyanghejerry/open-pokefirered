@@ -908,9 +908,6 @@ impl FireRedGame {
             self.draw_powder_window(fb);
         }
         match &self.script_overlay {
-            Some(ScriptOverlay::ListMenu { cursor, top }) => {
-                self.draw_list_menu(fb, *cursor, *top);
-            }
             Some(ScriptOverlay::StudioFerry { cursor, top }) => { self.draw_studio_ferry_menu(fb,*cursor,*top); }
             Some(ScriptOverlay::Seagallop { page, cursor }) => {
                 self.draw_seagallop_menu(fb, *page, *cursor);
@@ -919,15 +916,11 @@ impl FireRedGame {
             Some(ScriptOverlay::Trade { id, slot, frame }) => {
                 self.draw_trade_scene(fb, *id, *slot, *frame);
             }
-            None if self.list_menu_saved.is_some() => {
-                // Task_SuspendListMenu removes its scroll sprites but leaves
-                // the list window/cursor in BG0 while the explanation prints.
-                let (cursor, top) = self.list_menu_saved.unwrap();
-                self.draw_list_menu(fb, cursor, top);
-            }
             _ => {}
         }
 
+        // Suspended badge lists keep their window, without scroll arrows.
+        self.script_list_menu.draw(fb);
         self.daycare_level_menu.draw(fb);
         self.draw_native_field_message(fb);
         // Dialogue box on top of everything — once it has actually reached

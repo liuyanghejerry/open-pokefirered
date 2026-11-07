@@ -427,27 +427,9 @@ impl FireRedGame {
             // `DaisyMassageServices` (src/field_specials.c:2075-2079): the
             // massage's friendship gain plus the cooldown reset.
             "DaisyMassageServices" => self.daisy_massage_services(),
-            // `special ListMenu` (src/field_specials.c:1164-1255): the
-            // list `VAR_0x8004` names goes up and the script's
-            // `waitstate` holds until it answers (`VAR_RESULT` = the row,
-            // `0x7F` on B). An id the port does not carry builds no list,
-            // like the ROM's `default:` case.
-            "ListMenu" => {
-                let id = self.vars.get("VAR_0x8004");
-                // Silph initializes data[7..8] from the elevator globals;
-                // other fresh lists start at zero. Return resumes BADGES.
-                self.list_menu_saved = None;
-                self.script_list_arrows = None;
-                if firered_data::list_menu::rows(id).is_some() {
-                    self.script_list_arrows = Some(ScriptListArrows::new());
-                    let (top,row) = if id==firered_data::list_menu::LISTMENU_SILPHCO_FLOORS {
-                        self.elevator_list_position
-                    } else { (0,0) };
-                    self.script_overlay = Some(ScriptOverlay::ListMenu { cursor: top+row, top });
-                } else {
-                    self.vars.set("VAR_RESULT", firered_data::list_menu::ANSWER_CANCEL);
-                }
-            }
+            // The special creates Task8 inline; waitstate and the answer
+            // callback own stopping/enabling the primary script context.
+            "ListMenu" => self.begin_script_list_menu(run.engine),
             // `DisplayBerryPowderVendorMenu` (src/berry_powder.c:113-126):
             // the vendor's own 8x3-tile window at (1, 1) showing the
             // player's powder — the exchange list then opens beside it.
@@ -473,12 +455,7 @@ impl FireRedGame {
             // `special ReturnToListMenu` (:1469-1478): the script came
             // back for another description — the same list, the cursor
             // where it was left.
-            "ReturnToListMenu" => {
-                if let Some((cursor, top)) = self.list_menu_saved {
-                    self.script_list_arrows = Some(ScriptListArrows::new());
-                    self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
-                }
-            }
+            "ReturnToListMenu" => self.return_to_script_list_menu(run),
             // party_menu_specials.c: the field task fades out before the
             // CHOOSE_AND_CLOSE picker; cancellation writes SLOT_CANCEL (7).
             "ChoosePartyMon" => {
