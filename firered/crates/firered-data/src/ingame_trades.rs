@@ -33,11 +33,14 @@ pub struct Trade {
 #[derive(serde::Deserialize)]
 struct Raw {
     trades: std::collections::BTreeMap<String, Trade>,
+    #[serde(default)]
+    mail_word_ids: std::collections::BTreeMap<String, [u16; 9]>,
 }
 
 /// The table, keyed by its `INGAME_TRADE_*` id.
 pub struct TradeDb {
     trades: std::collections::BTreeMap<u16, Trade>,
+    mail_word_ids: std::collections::BTreeMap<u8, [u16; 9]>,
 }
 
 impl TradeDb {
@@ -50,6 +53,9 @@ impl TradeDb {
                     .trades
                     .into_iter()
                     .filter_map(|(k, v)| k.parse::<u16>().ok().map(|id| (id, v)))
+                    .collect(),
+                mail_word_ids: raw.mail_word_ids.into_iter()
+                    .filter_map(|(k, v)| k.parse::<u8>().ok().map(|id| (id, v)))
                     .collect(),
             }
         })
@@ -66,6 +72,20 @@ impl TradeDb {
     pub fn is_empty(&self) -> bool {
         self.trades.is_empty()
     }
+
+    fn matching_mail_word_ids(&self, id: u8, words: &[String]) -> Option<[u16; 9]> {
+        let ids = self.mail_word_ids.get(&id)?;
+        let db = crate::easy_chat::WordDb::shared();
+        // Studio can edit the string-only template. Only the unchanged original
+        // has proven numeric identities; never reverse-map ambiguous words.
+        (words.len() == ids.len() && ids.iter().zip(words)
+            .all(|(&id, word)| db.word(id) == Some(word.as_str()))).then_some(*ids)
+    }
+}
+
+/// Original numeric mail words, if the authored template is still unchanged.
+pub fn native_mail_words(id: u8) -> Option<[u16; 9]> {
+    TradeDb::load().matching_mail_word_ids(id, &mail_words(id)?)
 }
 
 /// Resolve a script's `INGAME_TRADE_*` name from the saved table, including
@@ -78,6 +98,18 @@ pub fn id_of(name: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn original_mail_ids_do_not_guess_authored_word_identity() {
+        assert_eq!(native_mail_words(0), Some([
+            0x0e1d, 0x1020, 0x141b, 0x2a7c, 0x0c00, 0x1006, 0x143f, 0x102f, 0x1029,
+        ]));
+        assert_eq!(native_mail_words(255), None);
+        let mut words = mail_words(0).unwrap();
+        words[3] = "ABRA".into();
+        assert_eq!(TradeDb::load().matching_mail_word_ids(0, &words), None);
+        assert_eq!(TradeDb::load().matching_mail_word_ids(1, &words), None);
+    }
 
     #[test]
     fn the_nine_trades_are_there() {

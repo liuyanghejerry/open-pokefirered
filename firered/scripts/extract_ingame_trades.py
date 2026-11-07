@@ -49,6 +49,40 @@ def firered_branch(body: str) -> str:
     return "\n".join(out)
 
 
+def mail_word_ids(src: str, easy_chat: str, species: str) -> dict[str, list[int]]:
+    """Keep the C macros' identities, including cross-group duplicate words."""
+    groups = {name: int(value, 0) for name, value in re.findall(
+        r"^#define\s+(EC_GROUP_\w+)\s+(0x[\da-fA-F]+|\d+)\s*$", easy_chat, re.M)}
+    species_ids = {name: int(value, 0) for name, value in re.findall(
+        r"^#define\s+(SPECIES_\w+)\s+(0x[\da-fA-F]+|\d+)\s*$", species, re.M)}
+    words = {name: (groups[group] << 9) | int(value, 0)
+             for name, group, value in re.findall(
+                 r"^#define\s+(EC_WORD_\w+)\s+\((EC_GROUP_\w+)\s*<<\s*9\)\s*\|\s*(0x[\da-fA-F]+|\d+)\s*$",
+                 easy_chat, re.M)}
+    table = re.search(r"sInGameTradeMailMessages\[\]\[10\]\s*=\s*\{(.*?)\n\};", src, re.S)
+    if table is None:
+        raise ValueError("missing original in-game trade mail table")
+    result = {}
+    for index, row in enumerate(re.findall(r"\{([^{}]*)\}", table.group(1), re.S)):
+        tokens = [token.strip() for token in row.split(",") if token.strip()]
+        if not 9 <= len(tokens) <= 10:
+            raise ValueError("trade mail must supply nine words")
+        ids = []
+        for token in tokens[:9]:
+            pokemon = re.fullmatch(r"EC_POKEMON(2?)\((\w+)\)", token)
+            if pokemon:
+                group = "EC_GROUP_POKEMON_2" if pokemon[1] else "EC_GROUP_POKEMON"
+                ids.append((groups[group] << 9) | species_ids["SPECIES_" + pokemon[2]])
+            elif token in words:
+                ids.append(words[token])
+            else:
+                raise ValueError("unsupported trade mail word: " + token)
+        result[str(index)] = ids
+    if not result:
+        raise ValueError("empty original in-game trade mail table")
+    return result
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
@@ -102,8 +136,11 @@ def main():
 
     data = {
         "source": "pret/pokefirered src/data/ingame_trades.h (FireRed branch) "
-        "+ include/constants/trade.h",
+        "+ include/constants/{trade,easy_chat,species}.h",
         "count": len(trades),
+        "mail_word_ids": mail_word_ids(src,
+            (decomp / "include/constants/easy_chat.h").read_text(),
+            (decomp / "include/constants/species.h").read_text()),
         "trades": {k: trades[k] for k in sorted(trades, key=int)},
     }
     text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True)

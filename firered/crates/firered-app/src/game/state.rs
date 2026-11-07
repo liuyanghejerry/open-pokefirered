@@ -586,7 +586,7 @@ pub struct FireRedGame {
     pub(super) script_overlay: Option<ScriptOverlay>,
     /// `CreateInGameTradePokemon`'s build (M576) — the mon the trade scene
     /// hands over at its end (`gEnemyParty[0]` in the ROM).
-    pub trade_mon: Option<firered_data::Mon>,
+    pub(crate) trade_mon: Option<super::npc_services::InGameTrade>,
     /// Test-only single-statement override (M578): the executor takes this
     /// instead of the asset's next statement when a test sets it, so a command
     /// whose scripts are not reachable yet can still be driven through the

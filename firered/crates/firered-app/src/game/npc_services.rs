@@ -1,5 +1,12 @@
 use super::*;
 
+/// The partner's staged mon and gLinkPartnerMail[0], outside the player save.
+#[derive(Clone)]
+pub(crate) struct InGameTrade {
+    pub(super) mon: firered_data::Mon,
+    pub(super) mail: Option<firered_data::native_mail::NativeMail>,
+}
+
 impl FireRedGame {
     /// [`Self::say_branch_line`] with the script's `bufferitemname`/`bufferstring`
     /// slots filled: a few rows carry the decomp's own `{STR_VAR_1}` /
@@ -869,8 +876,27 @@ impl FireRedGame {
         } else {
             Some(trade.held_item.clone())
         };
+        let mut partner_mail = None;
         if firered_data::mail::index_of(&trade.held_item).is_some() {
-            if let Some(words) = firered_data::ingame_trades::mail_words(trade.mail_num) {
+            if let Some(words) = firered_data::ingame_trades::native_mail_words(trade.mail_num) {
+                if let Some(snapshot) = self.mail_mon_snapshot_for(&mon) {
+                    let mut mail = firered_data::native_mail::NativeMail::cleared();
+                    mail.set_words(words);
+                    let name = firered_data::quest_log::text::encode_name(&trade.ot_name);
+                    // StringCopy writes through EOS. The remaining padding is
+                    // not defined by C's stack-local Mail; retain cleared FF.
+                    for (dst, byte) in mail.0[18..25].iter_mut().zip(name) {
+                        *dst = byte;
+                        if byte == 0xff { break; }
+                    }
+                    // GetInGameTradeMail deliberately uses MSB-first OT bytes.
+                    mail.0[26..30].copy_from_slice(&trade.ot_id.to_be_bytes());
+                    mail.set_species(snapshot.species);
+                    mail.set_item(snapshot.held_item);
+                    mon.mail_id = Some(0);
+                    partner_mail = Some(mail);
+                }
+            } else if let Some(words) = firered_data::ingame_trades::mail_words(trade.mail_num) {
                 let mut mail = firered_data::pokedex::MonMail::new(words);
                 mail.author = Some(trade.ot_name.clone()); mon.mail = Some(mail);
             }
@@ -881,7 +907,7 @@ impl FireRedGame {
         // Another trainer's OT: `IsTradedMon` true, so its exp gains carry
         // the ×1.5 traded boost (src/pokemon.c).
         mon.traded = true;
-        self.trade_mon = Some(mon);
+        self.trade_mon = Some(InGameTrade { mon, mail: partner_mail });
     }
 
 }

@@ -55,7 +55,7 @@ fn ingame_trade_fixed_personality_sets_nature_stats_gender_and_explicit_ability(
         expected_rng.next(65536);
         expected_rng.next(65536);
         g.create_in_game_trade_mon(id, 0);
-        let mon = g.trade_mon.as_ref().unwrap();
+        let mon = &g.trade_mon.as_ref().unwrap().mon;
         assert_eq!(mon.species, species);
         assert_eq!(mon.personality, trade.personality);
         assert_eq!(mon.nature, nature, "{species}: fixed personality determines nature");
@@ -86,7 +86,7 @@ fn ingame_trade_requires_a_fresh_confirmation_and_swaps_on_the_next_callback() {
     let mut g = game_on("CinnabarIsland_PokemonLab_Lounge", 10, 6);
     g.party.push(Mon::new(&g.pokedex, "VENONAT", 22, &["TACKLE"]));
     g.create_in_game_trade_mon(7, 1);
-    let received = g.trade_mon.clone().unwrap();
+    let received = g.trade_mon.as_ref().unwrap().mon.clone();
     let offered = g.party.clone();
     let dex_before = g.dex_caught.clone();
     g.help.disable();
@@ -108,7 +108,7 @@ fn ingame_trade_requires_a_fresh_confirmation_and_swaps_on_the_next_callback() {
         assert_eq!(g.party, offered, "{key:?} must not confirm or cancel the trade");
     }
     assert_eq!(g.dex_caught, dex_before);
-    assert_eq!(g.trade_mon.as_ref(), Some(&received));
+    assert_eq!(g.trade_mon.as_ref().map(|trade| &trade.mon), Some(&received));
     assert!(g.script_overlay.is_some());
 
     let mut fresh_a = InputState::new();
@@ -151,6 +151,134 @@ fn ingame_trade_return_restores_original_field_buffers_without_a_hud_notice() {
         assert_eq!(*g.script_strings, [trade.nickname.clone(), species.into(), trade.nickname.clone()],
                    "trade {id}: original return buffers");
         assert!(g.notice.is_none(), "the caller's original dialogue owns the thank-you text");
+    }
+}
+
+#[test]
+fn ingame_trade_jynx_mail_has_original_native_identity_and_survives_save() {
+    use firered_data::native_mail::{NativeMailBank, NO_MAIL};
+    let mut g = game_on("CeruleanCity_House3", 2, 3);
+    g.party[0] = Mon::new(&g.pokedex, "POLIWHIRL", 28, &["WATER_GUN"]);
+    // A genuinely old checkpoint can lack a native bank. Receiving a known
+    // original letter is a new allocation, not inference from legacy words.
+    g.native_mail = None;
+    let offered = g.party.clone();
+    g.create_in_game_trade_mon(1, 0);
+    assert_eq!(g.party, offered);
+    assert!(g.native_mail.is_none(), "partner mail is staged outside the player's bank");
+    assert_eq!(g.trade_mon.as_ref().unwrap().mon.mail_id, Some(0), "gLinkPartnerMail[0]");
+    assert!(g.finish_in_game_trade(1, 0));
+
+    let mon = &g.party[0];
+    assert_eq!(mon.mail_id, Some(0));
+    assert_ne!(mon.mail_id, Some(NO_MAIL));
+    assert_eq!(mon.held_item.as_deref(), Some("FAB_MAIL"));
+    assert!(mon.mail.is_none(), "new original letters do not use unresolved legacy text");
+    let bank = g.native_mail.as_ref().unwrap();
+    let mail = bank.slot(0).unwrap();
+    // Original EC macros, not a reverse lookup of ambiguous printed words.
+    assert_eq!(mail.words(), [0x0e1d, 0x1020, 0x141b, 0x2a7c, 0x0c00,
+                             0x1006, 0x143f, 0x102f, 0x1029]);
+    assert_eq!(&mail.sender()[..7], &[0xbe, 0xc9, 0xc8, 0xce, 0xbb, 0xbf, 0xff]);
+    // GetInGameTradeMail writes the fixed OT ID high byte first, unlike GIVE.
+    assert_eq!(mail.trainer_id(), &[0, 0, 0x8f, 0x78]);
+    assert_eq!((mail.species(), mail.item()), (124, 131));
+    assert_eq!(&bank.0[1..], &NativeMailBank::cleared().0[1..]);
+    let saved = SaveState::from_json(&g.to_save().to_json()).unwrap();
+    let mut loaded = FireRedGame::new("CeruleanCity_House3").unwrap();
+    loaded.load_save(&saved);
+    assert_eq!(loaded.party[0], g.party[0]);
+    assert_eq!(loaded.native_mail, g.native_mail);
+    loaded.read_held_mail(0);
+    assert!(loaded.native_mail_view.is_some(), "READ must use the native record and callback");
+    assert!(loaded.mail_view.is_none());
+}
+
+#[test]
+fn ingame_trade_clears_sent_native_mail_and_reuses_its_slot_for_received_mail() {
+    use firered_data::native_mail::{NativeMail, NativeMailBank};
+    // TradeMons clears the outgoing record in full before GiveMailToMon2.
+    // Every other record, including all ten PC letters, retains its raw bytes.
+    for outgoing in 0..6u8 {
+        for trade_id in [0, 1] {
+            let mut g = game_on("CeruleanCity_House3", 2, 3);
+            let requested = if trade_id == 1 { "POLIWHIRL" } else { "ABRA" };
+            g.party = (0..6).map(|id| {
+                let mut mon = Mon::new(&g.pokedex, requested, 28, &["TACKLE"]);
+                mon.mail_id = Some(id);
+                mon.held_item = Some("ORANGE_MAIL".into());
+                mon
+            }).collect();
+            let mut bank = NativeMailBank::cleared();
+            for (id, record) in bank.0.iter_mut().enumerate() {
+                record.0.fill(0x40 + id as u8);
+                record.set_item(121);
+            }
+            g.native_mail = Some(bank.clone());
+            let party_before = g.party.clone();
+            g.create_in_game_trade_mon(trade_id, outgoing as usize);
+            assert_eq!(g.native_mail.as_ref(), Some(&bank), "creation cannot clear sent mail");
+            assert!(g.finish_in_game_trade(trade_id, outgoing as usize));
+            for id in 0..16 {
+                if id != usize::from(outgoing) {
+                    assert_eq!(g.native_mail.as_ref().unwrap().0[id], bank.0[id]);
+                }
+            }
+            for id in 0..6 {
+                if id != usize::from(outgoing) { assert_eq!(g.party[id], party_before[id]); }
+            }
+            let received = &g.party[usize::from(outgoing)];
+            if trade_id == 0 {
+                assert_eq!(g.native_mail.as_ref().unwrap().0[usize::from(outgoing)], NativeMail::cleared());
+                assert_eq!(received.mail_id, Some(0xff));
+            } else {
+                assert_eq!(received.mail_id, Some(outgoing), "the only free slot was the sent letter");
+                assert_eq!(g.native_mail.as_ref().unwrap().slot(outgoing).unwrap().trainer_id(),
+                           &[0, 0, 0x8f, 0x78]);
+            }
+        }
+    }
+}
+
+#[test]
+fn ingame_trade_invalid_imported_mail_bank_cannot_lose_mons_or_resume_the_script() {
+    use firered_data::native_mail::NativeMailBank;
+    for case in 0..4 {
+        let mut g = game_on("CeruleanCity_House3", 2, 3);
+        g.party[0] = Mon::new(&g.pokedex, "POLIWHIRL", 28, &["WATER_GUN"]);
+        match case {
+            0 => { // A referenced record was omitted from this imported save.
+                g.party[0].mail_id = Some(0);
+                g.native_mail = None;
+            }
+            1 => { // Raw imported references outside the original sixteen slots.
+                g.party[0].mail_id = Some(16);
+            }
+            2 => { // An impossible full bank with no outgoing letter to release.
+                let mut bank = NativeMailBank::cleared();
+                for mail in &mut bank.0[..6] { mail.set_item(121); }
+                g.native_mail = Some(bank);
+            }
+            _ => {} // A nonexistent party slot.
+        }
+        g.create_in_game_trade_mon(1, 0);
+        let offered = g.party.clone();
+        let bank = g.native_mail.clone();
+        let dex = g.dex_caught.clone();
+        let strings = g.script_strings.clone();
+        let received = g.trade_mon.as_ref().unwrap().mon.clone();
+        let slot = if case == 3 { g.party.len() } else { 0 };
+        g.help.disable();
+        g.script_overlay = Some(ScriptOverlay::Trade {
+            id: 1, slot, frame: 260, stage: TradeStage::Commit,
+        });
+        assert!(g.tick_script_overlay(&InputState::new()));
+        assert!(matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Commit, .. })));
+        assert_eq!(g.party, offered);
+        assert_eq!(g.native_mail, bank);
+        assert_eq!(g.dex_caught, dex);
+        assert_eq!(g.script_strings, strings);
+        assert_eq!(g.trade_mon.as_ref().unwrap().mon, received);
     }
 }
 
