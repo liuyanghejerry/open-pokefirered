@@ -1,0 +1,21 @@
+{
+  "commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "inputs": {
+    "graphics/diploma/diploma.png": "bb4d57325225bdade4efcf6838676c83c190cbffdb0defcca9dd982029eb5f12",
+    "graphics/diploma/diploma.bin": "28bc5cacb8097febf9a339176282c43c2a2765b7c119aaf1de1ba3b38b02bd50",
+    "graphics/text_window/stdpal_0.pal": "c6cf65c60e7fd1e62050b9895393f20b41144986178649b6f71d66d8a3987b7d",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1"
+  },
+  "outputs": {
+    "diploma.4bpp": "1e3d4069b5ab9ebd09f28341597009aba99696b57290b89d3a6620b6914c7dfd",
+    "diploma.gbapal": "627f4872b67b1eed867f29157d11673913052282234c1f68c4faf904ec348d04",
+    "diploma.bin": "28bc5cacb8097febf9a339176282c43c2a2765b7c119aaf1de1ba3b38b02bd50",
+    "field-text.gbapal": "ace30fd1e5f049edb897e0d1d12a9817e4ea908ad3d15896b9eac41e7fd87684",
+    "Player.bin": "372f3526382e0e391db44231ec30ff8935c85b02a5ccb0e8414e8e2c5dfc5dd0",
+    "ThisDocument.bin": "7c44510b69f965ecf192978331727fff58cfc78a9c7304c335d971624ae45a49",
+    "GameFreak.bin": "8c9722e9a5fad7a3017962a9f429420e5833a72068b4467d411ca5fe116fb740",
+    "National.bin": "836dab7e9fab5349ae1b6f455b7ca5e64078e962791e63a85b31ba17f84d4e86",
+    "Kanto.bin": "a11b07ae26e4dbbfad57d51ef7db2e511e04f7b07acb7aefef0254a599407f57"
+  }
+}

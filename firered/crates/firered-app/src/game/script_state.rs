@@ -1077,7 +1077,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

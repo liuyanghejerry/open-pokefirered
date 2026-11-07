@@ -1,0 +1,20 @@
+{
+  "reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "inputs": {
+    "rom": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+    "state": "c70a871c8444527dd7c01e77937b7691b37a0196427d34f6e3768a67b14bd00b",
+    "probe": "409224066c8967331b23417fa53b8543580b315d2fd1a5c14f1f11d2a87a7a07"
+  },
+  "fixture": "Declared name/dex and retail CB2_ShowDiploma; not ordinary progression",
+  "names": {
+    "kanto": "RED",
+    "national": "LEAF"
+  },
+  "scope": "453 scene frames each; full ready image. No arbitrary-name CPU-cycle claim.",
+  "outputs": {
+    "kanto.rgb555.gz": "82df245a0aea4f9674cdbc396370354cb248c88bcb49219b660f3ce40093228a",
+    "kanto.csv.gz": "7324577fa477ab0ae10a5a7a3f3c3a10502747e81bea0d22aefc551b2132185b",
+    "national.rgb555.gz": "f44e54fd5fe57d3f308d215c844575b9daaa536da961daa08020a82522bc73a8",
+    "national.csv.gz": "793b3b34c6dace9450f3000ca80eec1b4926b75a63976817aa5a7e774643c37c"
+  }
+}

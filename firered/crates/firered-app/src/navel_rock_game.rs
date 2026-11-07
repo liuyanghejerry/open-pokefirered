@@ -32,13 +32,13 @@ impl FireRedGame {
     /// One field RunTasks boundary, after ScriptContext and before sprites.
     /// Counters are read from live special vars on every callback.
     pub(super) fn tick_native_field_tasks(&mut self) {
-        self.tick_native_field_tasks_with_continue_script(|game,_|
-            game.note_script_gap("Task_ContinueScript lost its field-return owner"));
+        self.tick_native_field_tasks_with_return_task(|game,_|
+            game.note_script_gap("Field-return task lost its owner"));
     }
 
     /// The active field-return owner supplies the actual weather predicate.
     /// Keep the task in this live pool, including allocation and traversal.
-    pub(super) fn tick_native_field_tasks_with_continue_script(
+    pub(super) fn tick_native_field_tasks_with_return_task(
         &mut self, mut continue_script: impl FnMut(&mut Self,u8),
     ) {
         use crate::field_tasks::Function;
@@ -50,7 +50,8 @@ impl FireRedGame {
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow=>self.run_field_shake_task(id),
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish=>self.run_ss_anne_task(id),
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage=>self.run_shop_field_task(id),
-                Function::ContinueScript=>continue_script(self,id),
+                Function::ContinueScript|Function::ExitNonDoor=>continue_script(self,id),
+                Function::DiplomaInit|Function::DiplomaInput=>self.run_diploma_task(id),
                 Function::InitEasyChat|Function::RunEasyChat=>self.run_field_easy_chat_task(id),
                 Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
                     |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),
@@ -82,6 +83,9 @@ impl FireRedGame {
                 },
                 Function::FlashShowMon|Function::FieldMoveBanner=>self.run_flash_show_mon_task(id),
             }
+            // Diploma's sole Init task has not returned from its synchronous
+            // printers. Resume it before another ReadKeys/RunTasks boundary.
+            if self.diploma_callback_in_progress() {return;}
             id=self.native_field_tasks.pool.slots[usize::from(id)].next;
             if id==crate::native_tasks::TAIL {break;}
         }

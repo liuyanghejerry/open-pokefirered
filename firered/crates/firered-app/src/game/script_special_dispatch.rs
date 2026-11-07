@@ -431,8 +431,7 @@ impl FireRedGame {
             // `src/party_menu.c:5793-5812` with `VAR_0x8005` = the tutor
             // id: the same page tells the chosen mon the move.
             "ShowDiploma" => {
-                self.diploma_shown = true;
-                self.diploma = Some(DiplomaScreen::new(self.has_all_mons(), self.player_name.clone()));
+                self.open_diploma();
             }
             "ChooseMonForMoveRelearner" => {
                 self.begin_native_script_party_choose(true, run.engine);

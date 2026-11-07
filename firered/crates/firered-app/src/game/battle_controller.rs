@@ -147,8 +147,9 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Diploma => {
-                if self.diploma.is_some() { self.script_run = Some(run); return; }
-                run.wait = ScriptWait::None;
+                // Diploma's warp-exit callback unlocks the field without
+                // enabling this stopped script. Never poll screen absence.
+                self.script_run = Some(run); return;
             }
             ScriptWait::Box => {
                 if let Some(dialogue) = self.dialogue.as_ref() {
@@ -468,8 +469,9 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Diploma => {
-                if self.diploma.is_some() { self.script_run = Some(run); return; }
-                run.wait = ScriptWait::None;
+                // Diploma's warp-exit callback unlocks the field without
+                // enabling this stopped script. Never poll screen absence.
+                self.script_run = Some(run); return;
             }
             ScriptWait::Box => {
                 if let Some(dialogue) = self.dialogue.as_ref() {

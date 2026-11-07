@@ -1792,7 +1792,7 @@ impl TitleScreen {
     }
 
     pub fn update(&mut self, input: &InputState) {
-        if self.started && (self.game.resume_naming_callback() || self.game.resume_field_easy_chat_callback()) { return; }
+        if self.started && (self.game.resume_naming_callback() || self.game.resume_field_easy_chat_callback() || self.game.resume_diploma_callback()) { return; }
         let pointer_input=if self.started {self.game.prepare_pointer_input(input)} else {None};
         let input=pointer_input.as_ref().unwrap_or(input);
         crate::game::set_input_button_mode(self.game.button_mode);
@@ -2145,6 +2145,28 @@ mod help_title_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_diploma_printing_resumes_before_input_and_main_loop_clocks() {
+        let mut title = TitleScreen::new(FireRedGame::diploma_printing_fixture());
+        title.started = true;
+        let keys = crate::game::input_keys_snapshot();
+        let clocks = (title.frame, title.game.play_frames, title.game.rng.calls(), title.game.sfx.frame());
+        let mut pulse = InputState::new();
+        pulse.press(GbButton::A);
+        pulse.press(GbButton::Start);
+        for interrupt in 1..=7 {
+            title.update(&pulse);
+            assert_eq!(crate::game::input_keys_snapshot(), keys);
+            assert_eq!(title.frame, clocks.0);
+            assert_eq!(title.game.play_frames, clocks.1 + u64::from(interrupt == 7));
+            assert_eq!(title.game.rng.calls(), clocks.2 + interrupt);
+            assert_eq!(title.game.sfx.frame(), clocks.3 + interrupt as u32);
+        }
+        title.update(&InputState::new());
+        assert_eq!(title.frame, clocks.0 + 1);
+        assert_eq!(title.game.play_frames, clocks.1 + 2);
+    }
 
     #[test]
     fn title_easy_chat_initialization_resumes_before_new_input_and_main_loop_clocks() {

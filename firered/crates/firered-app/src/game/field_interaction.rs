@@ -739,14 +739,7 @@ impl FireRedGame {
                 if self.npcs[i].script == "CeladonCity_Condominiums_3F_EventScript_Designer" {
                     if self.start_object_script(&self.npcs[i].script.clone(),Some(i)) { return true; }
                     if self.has_all_kanto_mons() {
-                        self.diploma_shown = true;
-                        // special ShowDiploma: the full-screen certificate
-                        // (KANTO title, upgraded to NATIONAL by
-                        // HasAllMons — pokedex.c:123 event-mons excluded).
-                        self.diploma = Some(DiplomaScreen::new(
-                            self.has_all_mons(),
-                            self.player_name.clone(),
-                        ));
+                        self.open_diploma();
                     } else {
                         self.dialogue = Some(Dialogue::new(
                             "I'm the game designer!\\pFilling up your POKéDEX is tough,\\nbut don't quit!\\pWhen you finish, come tell me!",
