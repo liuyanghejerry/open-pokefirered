@@ -79,6 +79,82 @@ fn ingame_trade_fixed_personality_sets_nature_stats_gender_and_explicit_ability(
 }
 
 #[test]
+fn ingame_trade_requires_a_fresh_confirmation_and_swaps_on_the_next_callback() {
+    // Declared unit fixture at the presentation boundary. trade_scene.c's
+    // STATE_END_LINK_TRADE consumes JOY_NEW(A_BUTTON), and TradeMons belongs
+    // to the following STATE_TRY_EVOLUTION callback, not that key's frame.
+    let mut g = game_on("CinnabarIsland_PokemonLab_Lounge", 10, 6);
+    g.party.push(Mon::new(&g.pokedex, "VENONAT", 22, &["TACKLE"]));
+    g.create_in_game_trade_mon(7, 1);
+    let received = g.trade_mon.clone().unwrap();
+    let offered = g.party.clone();
+    let dex_before = g.dex_caught.clone();
+    g.help.disable();
+    g.script_overlay = Some(ScriptOverlay::Trade {
+        id: 7, slot: 1, frame: 0, stage: TradeStage::Animation,
+    });
+
+    let mut held_a = InputState::new();
+    held_a.press(GbButton::A);
+    for _ in 0..900 {
+        g.update(&held_a);
+        held_a.begin_frame();
+    }
+    assert_eq!(g.party, offered, "holding A through the animation must not confirm");
+    idle_frames(&mut g, 900);
+    assert_eq!(g.party, offered, "elapsed time must not confirm");
+    for key in [GbButton::B, GbButton::Start] {
+        field082_tap(&mut g, key);
+        assert_eq!(g.party, offered, "{key:?} must not confirm or cancel the trade");
+    }
+    assert_eq!(g.dex_caught, dex_before);
+    assert_eq!(g.trade_mon.as_ref(), Some(&received));
+    assert!(g.script_overlay.is_some());
+
+    let mut fresh_a = InputState::new();
+    fresh_a.press(GbButton::A);
+    g.update(&fresh_a);
+    assert_eq!(g.party, offered, "the confirmation callback only advances the scene");
+    assert_eq!(g.dex_caught, dex_before);
+    let mut expected_rng = g.rng.clone();
+    expected_rng.next(65536); // The next callback's shared VBlank, no trade RNG.
+    g.update(&InputState::new());
+    assert_eq!(g.party.len(), offered.len());
+    assert_eq!(g.party[0], offered[0], "only the chosen, non-lead slot is exchanged");
+    assert_eq!(g.party[1], received);
+    assert!(g.dex_caught.iter().any(|species| species == "TANGELA"));
+    assert!(g.trade_mon.is_none());
+    assert!(g.script_overlay.is_none());
+    assert_eq!((g.rng.state(), g.rng.calls()), (expected_rng.state(), expected_rng.calls()));
+    idle_frames(&mut g, 60);
+    assert_eq!(g.party[1], received, "returning to the field must not exchange twice");
+}
+
+#[test]
+fn ingame_trade_return_restores_original_field_buffers_without_a_hud_notice() {
+    // BufferInGameTradeMonName reads the received party member after TradeMons.
+    // The presentation's OT/outgoing-nickname buffers must not reach the field.
+    let names = ["MR. MIME", "JYNX", "NIDORAN♀", "FARFETCH'D", "NIDORINA",
+                 "LICKITUNG", "ELECTRODE", "TANGELA", "SEEL"];
+    let mut g = game_on("CinnabarIsland_PokemonLab_Lounge", 10, 6);
+    for (id, species) in names.into_iter().enumerate() {
+        let trade = firered_data::ingame_trades::TradeDb::load().get(id as u16).unwrap();
+        g.party[0] = Mon::new(&g.pokedex, &trade.requested_species, 13, &["TACKLE"]);
+        g.create_in_game_trade_mon(id as u16, 0);
+        g.script_strings[0] = trade.ot_name.clone();
+        g.script_strings[1] = "OUTGOING".into();
+        g.script_strings[2] = trade.nickname.clone();
+        g.notice = None;
+
+        g.finish_in_game_trade(id as u16, 0);
+
+        assert_eq!(*g.script_strings, [trade.nickname.clone(), species.into(), trade.nickname.clone()],
+                   "trade {id}: original return buffers");
+        assert!(g.notice.is_none(), "the caller's original dialogue owns the thank-you text");
+    }
+}
+
+#[test]
 fn ingame_trade_chding_keeps_original_identity_after_script_save_and_repeat() {
     let mut g = game_on("VermilionCity_House2", 4, 5);
     g.party[0] = Mon::new(&g.pokedex, "SPEAROW", 13, &["PECK", "GROWL", "LEER"]);
@@ -88,6 +164,9 @@ fn ingame_trade_chding_keeps_original_identity_after_script_save_and_repeat() {
     field082_tap(&mut g, GbButton::A);
     field029_drive_until(&mut g, "trade Party picker", |g| g.menu.is_some());
     pump_menu_entry(&mut g);
+    field082_tap(&mut g, GbButton::A);
+    field029_wait_until(&mut g, "trade completion confirmation", |g|
+        matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Confirmation, .. })));
     field082_tap(&mut g, GbButton::A);
     field029_scene_done(&mut g, "trade animation and thank-you script");
 

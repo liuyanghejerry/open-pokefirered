@@ -67,8 +67,14 @@
             assert!(g.menu.is_some(), "{map}: the party page is up");
             pump_menu_entry(&mut g);
             press(&mut g, GbButton::A); // the offered mon
-            // `CreateInGameTradePokemon` runs when the page closes; the scene
-            // then plays out and `finish_in_game_trade` swaps the slot.
+            // trade_scene.c: STATE_END_LINK_TRADE waits for a new A in NPC
+            // trades; time alone must not reach STATE_TRY_EVOLUTION's swap.
+            idle_frames(&mut g, 900);
+            assert_eq!(g.party[0].species, asked, "{map}: no swap before confirmation");
+            assert!(matches!(g.script_overlay, Some(ScriptOverlay::Trade { .. })));
+            press(&mut g, GbButton::B);
+            assert_eq!(g.party[0].species, asked, "{map}: B is not confirmation");
+            press(&mut g, GbButton::A);
             for _ in 0..900 {
                 if g.party[0].species == sent {
                     break;

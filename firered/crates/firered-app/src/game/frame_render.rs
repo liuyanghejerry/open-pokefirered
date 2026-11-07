@@ -898,7 +898,7 @@ impl FireRedGame {
         match &self.script_overlay {
             Some(ScriptOverlay::StudioFerry { cursor, top }) => { self.draw_studio_ferry_menu(fb,*cursor,*top); }
             Some(ScriptOverlay::Ferry { frame }) => self.draw_seagallop_scene(fb, *frame),
-            Some(ScriptOverlay::Trade { id, slot, frame }) => {
+            Some(ScriptOverlay::Trade { id, slot, frame, .. }) => {
                 self.draw_trade_scene(fb, *id, *slot, *frame);
             }
             _ => {}
