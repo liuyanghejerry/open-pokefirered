@@ -567,14 +567,39 @@ DONTAE 署名正确；退出后普通 SAVE／实际标题 CONTINUE／再次阅�
 通过。队伍、电脑中 SEELOR 的个体资料、背包、金钱、图鉴、旗标和完整邮件库保留；
 只发生正常的存档次数、时间、回顾等更新，输入档哈希未变。
 
+同一普通档继续经实际步行、居合斩、飞翔和电脑存取，补齐另外五处交换。每处均
+通过拒绝、队伍取消、选错物种、成功和重复对话；前三种分支不改队伍、物资、金钱、
+图鉴或完成旗标。成功仍等待新 A，并在下一回调替换所选槽。
+Dontae 的拒绝、队伍取消和错误物种分支另从保留的交换前普通档补验；正常 SAVE
+后队伍、电脑、背包、金钱、图鉴、旗标及尚未分配的原生邮件库均保留，未发放信件。
+
+| NPC／地点 | 实际交出 → 收到 | 原作携带物 |
+| --- | --- | --- |
+| Saige／地下通道北入口 | 6 级 NIDORAN♂ → MS. NIDO（NIDORAN♀） | TINY_MUSHROOM |
+| Reyley／2 号道路民居 | 8 级 ABRA → MIMIEN（MR. MIME） | 无 |
+| Elyssa／枯叶市民居 | 3 级 SPEAROW → CH'DING（FARFETCH'D） | STICK |
+| Turner／11 号道路门楼 | 31 级 NIDORINO → NINA（NIDORINA） | 无 |
+| Haden／18 号道路门楼 | 32 级 GOLDUCK → MARC（LICKITUNG） | 无 |
+
+五只的原训练家名字／ID／性别、PID、个体值、性格、性别、特性、能力值、初始
+招式／PP、相遇资料和携带物均与原作核对。至此该独立普通路线累计完成九处交换；
+实际标题 CONTINUE 后，九个完成旗标及九只个体在队伍／电脑中各保留一份。
+ZYNX 从队尾调整到第三格后仍能通过 MAIL → READ 阅读原生信件；Haden 的重复对话、
+再次 SAVE 通过，队伍、电脑、背包、金钱、图鉴、旗标、训练家胜利及完整邮件库保留。
+途中正常击败 GAMER_JASPER，金钱 32892→34188；交换本身不收费，战斗的经验、EV
+和 PP 消耗保留。复用 `2de4e8d5` 静音运行时，本段只补普通存档证据和文档，未重新
+构建或重跑 Rust 全量／Web 交互，19 项既有失败不变。
+
 当前 9 项 app 交换、2 项 data 交换、32 项原生邮件／存档回归、2 项提取器及
 13 项 Studio 邮件测试通过；架构、Linux bins、Web wasm 检查与静音 release 构建
 也通过。电脑驱动已修正为等待原作 `EventScript_PC` 选择器
 再退出，实际存取后成功返回场地。未重跑 app 全量或 Web 交互，19 项既有失败保留。
 完整交换动画、调色板及返场回调仍待还原，当前保留 260 帧兼容演出。
-必要交换前档及续跑档保留于 `/tmp/firered-garett-story-35hvan26/`，后者为
-`npc_trades_native_mail_current.json`，SHA-256：
-`4d1fda7755fa582c90a086a098729a3918ad2d9077b4926f280dd4fd487d1f0a`。
+九处交换续跑档为 `/tmp/firered-remaining-trades-81101z5j/all_nine_npc_trades_current.json`，
+位于 `Route18_EastEntrance_2F (5,4)`，SHA-256：
+`cfe4cf43b8206a910a1ab0902b30f471edf030a8488ed6060b5b3a4695005ce4`。
+同目录仅另保留 Haden 交换前档和简短来源记录；邮件修复输入仍位于
+`/tmp/firered-garett-story-35hvan26/`。相关进程已退出，临时驱动、日志及重复副本已清理。
 
 验证驱动从商店前往宝可梦屋时，碰撞网格把道馆门前 `(20,5)` 视为可走，
 寻路因此反复触发上锁对话。现由 `mansion_enter` 明确避开该剧情触发格，
