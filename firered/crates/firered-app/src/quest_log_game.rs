@@ -530,8 +530,16 @@ impl FireRedGame {
     }
 
     pub(super) fn quest_log_reset_button_wait(&mut self) {self.quest_log_field.wait_button=0;}
-    pub(super) fn quest_log_button_wait_ready(&mut self) -> bool {
-        if self.quest_log_state()!=2 {return self.frame_button_pressed;}
+    pub(super) fn quest_log_button_wait_ready(&mut self, run: &ScriptRun) -> bool {
+        if self.quest_log_state()!=2 {
+            // A/B confirm any wait. START only belongs to a terminal message
+            // whose continuation releases field controls (scrcmd.c:1313-1363).
+            // In particular, a default msgbox followed by movement must wait.
+            return self.frame_button_pressed
+                && (self.frame_buttons.contains(&GbButton::A)
+                    || self.frame_buttons.contains(&GbButton::B)
+                    || self.script_wait_followed_by_release(run));
+        }
         if self.quest_log_field.wait_button==120 {return true;}
         self.quest_log_field.wait_button+=1;false
     }
