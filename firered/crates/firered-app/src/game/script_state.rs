@@ -1048,8 +1048,7 @@ pub(super) enum ScriptWait {
     Cue,
     /// `waitfieldeffect`: the effect's own task is still running.
     FieldEffect,
-    /// `special DoSSAnneDepartureCutscene`: the ship's own departure task
-    /// (M792).
+    /// waitstate stopped the caller; Task_SSAnneFinish owns its Enable.
     SsAnne,
     /// Original waitbuttonpress predicate (A/B edges, terminal field inputs).
     Button,
@@ -1081,7 +1080,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

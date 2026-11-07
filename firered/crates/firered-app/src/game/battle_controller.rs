@@ -351,13 +351,8 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::SsAnne => {
-                // `ScriptContext_Enable` in `Task_SSAnneFinish` (src/ss_anne.c:
-                // 137-138): the task's destruction is what resumes the script.
-                if self.ss_anne.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                self.script_run = Some(run);
+                return;
             }
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script
@@ -696,13 +691,8 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::SsAnne => {
-                // `ScriptContext_Enable` in `Task_SSAnneFinish` (src/ss_anne.c:
-                // 137-138): the task's destruction is what resumes the script.
-                if self.ss_anne.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                self.script_run = Some(run);
+                return;
             }
             ScriptWait::Overlay => {
                 // The overlay's own exit callback is what resumes the script

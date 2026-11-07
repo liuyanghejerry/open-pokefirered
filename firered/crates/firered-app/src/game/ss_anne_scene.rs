@@ -1,28 +1,46 @@
 use super::*;
+use crate::field_tasks::{FieldTasks, Function, CAPACITY};
 
 /// The three priority-8 tasks from src/ss_anne.c. Sprite callbacks have
 /// independent lifetimes and belong to the shared field sprite array.
-#[derive(Debug, Clone)]
-pub struct SsAnneDeparture {
-    pub hold: u32,
-    pub slide: u32,
-    pub smoke: u32,
-    pub finishing: bool,
-    pub boat_px: Option<f32>,
+#[derive(Debug, Default)]
+pub(super) struct SsAnneDeparture {
+    callers: [Option<ScriptEngine>; CAPACITY],
+    pending_wait: Option<(u8, ScriptEngine)>,
 }
 
 impl SsAnneDeparture {
-    pub const HOLD: u32 = 50;
-    pub const TAIL: u32 = 40;
-    pub const SMOKE_EVERY: u32 = 70;
-    pub const OFF_SCREEN: f32 = -120.0;
+    const HOLD: i16 = 50;
+    const TAIL: i16 = 40;
+    const SMOKE_EVERY: i16 = 70;
+    const OFF_SCREEN: i16 = -120;
     pub const WAKE_STEPS: u32 = 22;
     pub const SMOKE_STEPS: [(usize, u32); 4] = [(0, 10), (1, 20), (2, 20), (3, 30)];
     /// END is observed by SmokeSpriteCallback on the following sprite pass.
     pub const SMOKE_LIFE: u32 = 82;
 
-    pub fn boat_x2(&self) -> f32 { -((self.slide / 5) as f32) }
     pub fn puff_x2(age: u32) -> f32 { (age / 4) as f32 }
+
+    pub(super) fn take_wait(&mut self, caller: ScriptEngine) -> bool {
+        if self.pending_wait.is_some_and(|(_, owner)| owner == caller) {
+            self.pending_wait = None;
+            true
+        } else { false }
+    }
+
+    pub(super) fn task<'a>(&self, tasks: &'a FieldTasks) -> Option<&'a crate::field_tasks::Task<Function>> {
+        tasks.pool.slots.iter().find(|t| t.active && matches!(t.function,
+            Function::SsAnneInit | Function::SsAnneRun | Function::SsAnneFinish))
+    }
+
+    pub(super) fn debug(&self, tasks: &FieldTasks) -> Option<serde_json::Value> {
+        let (id, task) = tasks.pool.slots.iter().enumerate().find(|(_, t)| t.active && matches!(t.function,
+            Function::SsAnneInit | Function::SsAnneRun | Function::SsAnneFinish))?;
+        Some(serde_json::json!({"id":id,"priority":task.priority,"phase":format!("{:?}",task.function),
+            "hold":match task.function {Function::SsAnneInit=>task.data[0],Function::SsAnneFinish=>Self::TAIL-task.data[3],_=>0},
+            "slide":task.data[2],"smoke":task.data[1],"finishing":task.function==Function::SsAnneFinish,
+            "data":&task.data[..4]}))
+    }
 
     /// Age counts completed callbacks, including the birth frame's BeginAnim.
     pub fn puff_art(age: u32) -> Option<usize> {
@@ -98,14 +116,12 @@ impl FireRedGame {
             - self.camera.position.x.round() as i32) as i16))
     }
 
-    pub(super) fn start_ss_anne_departure(&mut self) {
-        let Some((i, _)) = self.ss_anne_hull() else {
-            self.note_script_gap("ss_anne_missing_hull");
-            return;
-        };
+    pub(super) fn start_ss_anne_departure(&mut self, caller: ScriptEngine) {
         self.sfx.play(firered_data::sfx::SE_SS_ANNE_HORN);
-        self.ss_anne = Some(SsAnneDeparture {hold: 50, slide: 0, smoke: 0,
-            finishing: false, boat_px: Some(self.npcs[i].px)});
+        let id = self.native_field_tasks.pool.create(Function::SsAnneInit, 8);
+        self.native_field_tasks.pool.slots[usize::from(id)].data[0] = SsAnneDeparture::HOLD;
+        self.ss_anne.callers[usize::from(id)] = Some(caller);
+        self.ss_anne.pending_wait = Some((id, caller));
     }
 
     fn create_ss_anne_sprite(&mut self, kind: Kind, x: i16) {
@@ -117,35 +133,59 @@ impl FireRedGame {
         self.ss_anne_sprites.push(DepartureSprite {sprite_id, kind, x, age: 0});
     }
 
-    pub(super) fn tick_ss_anne_task(&mut self) {
-        let Some(mut task) = self.ss_anne.take() else {return;};
-        if task.finishing {
-            task.hold -= 1;
-            if task.hold == 0 {return;} // DestroyTask + ScriptContext_Enable
-        } else if task.hold != 0 {
-            task.hold -= 1;
-            if task.hold == 0 {
+    pub(super) fn run_ss_anne_task(&mut self, id: u8) {
+        let task = &mut self.native_field_tasks.pool.slots[usize::from(id)];
+        match task.function {
+            Function::SsAnneInit => {
+                task.data[0] = task.data[0].wrapping_sub(1);
+                if task.data[0] != 0 { return; }
+                // Sprite sheets are embedded; the same shared sprite pool
+                // and callbacks retain their independent lifetimes.
                 if let Some((_, hull)) = self.ss_anne_hull() {
                     self.create_ss_anne_sprite(Kind::Wake, hull.wrapping_add(80));
+                } else {
+                    self.note_script_gap("ss_anne_missing_hull");
+                }
+                self.native_field_tasks.pool.slots[usize::from(id)].function = Function::SsAnneRun;
+            }
+            Function::SsAnneRun => {
+                task.data[1] = task.data[1].wrapping_add(1);
+                task.data[2] = task.data[2].wrapping_add(1);
+                let smoke = task.data[1] == SsAnneDeparture::SMOKE_EVERY;
+                if smoke { task.data[1] = 0; }
+                let slide = task.data[2];
+                let Some((i, hull)) = self.ss_anne_hull() else {
+                    self.note_script_gap("ss_anne_missing_hull");
+                    return;
+                };
+                if smoke { self.create_ss_anne_sprite(Kind::Smoke, hull.wrapping_add(49)); }
+                // Both smoke creation and the threshold read the previous x2.
+                if hull < SsAnneDeparture::OFF_SCREEN {
+                    self.sfx.play(firered_data::sfx::SE_SS_ANNE_HORN);
+                    self.native_field_tasks.pool.slots[usize::from(id)].function = Function::SsAnneFinish;
+                } else {
+                    self.npcs[i].sprite_x2 = -(slide / 5);
                 }
             }
-        } else if let Some((i, hull)) = self.ss_anne_hull() {
-            task.slide += 1;
-            task.smoke += 1;
-            if task.smoke == SsAnneDeparture::SMOKE_EVERY {
-                task.smoke = 0;
-                self.create_ss_anne_sprite(Kind::Smoke, hull.wrapping_add(49));
+            Function::SsAnneFinish => {
+                task.data[3] = task.data[3].wrapping_add(1);
+                if task.data[3] != SsAnneDeparture::TAIL { return; }
+                self.native_field_tasks.pool.destroy(id);
+                if self.ss_anne.pending_wait.is_some_and(|(waiting, _)| waiting == id) {
+                    self.ss_anne.pending_wait = None;
+                }
+                let Some(caller) = self.ss_anne.callers[usize::from(id)].take() else {
+                    self.note_script_gap("ss_anne_finish_missing_caller");
+                    return;
+                };
+                if let Some(run) = self.script_run.as_mut().filter(|r| r.engine == caller) {
+                    if run.wait.context_stopped() { run.wait = ScriptWait::None; }
+                    self.script_lock = true;
+                    if caller == ScriptEngine::Native { self.native_script_enable(); }
+                }
             }
-            // Both smoke creation and the threshold read the previous x2.
-            if hull < -120 {
-                self.sfx.play(firered_data::sfx::SE_SS_ANNE_HORN);
-                task.finishing = true;
-                task.hold = SsAnneDeparture::TAIL;
-            } else {
-                self.npcs[i].sprite_x2 = task.boat_x2() as i16;
-            }
+            _ => unreachable!("non-ship task dispatched to SS Anne owner"),
         }
-        self.ss_anne = Some(task);
     }
 
     pub(super) fn tick_ss_anne_sprite(&mut self, sprite_id: u8) {

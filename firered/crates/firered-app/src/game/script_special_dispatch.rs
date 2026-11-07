@@ -232,12 +232,9 @@ impl FireRedGame {
                 self.begin_field_shake(run.engine, false);
             }
             // `DoSSAnneDepartureCutscene` (src/ss_anne.c:82-158): the task
-            // that slides the hull out of the harbour; the script's
-            // `waitstate` is held until its 40-frame tail is spent.
+            // returns inline; the following waitstate stops the caller.
             "DoSSAnneDepartureCutscene" => {
-                self.start_ss_anne_departure();
-                run.wait = ScriptWait::SsAnne;
-                return ScriptFlow::Wait;
+                self.start_ss_anne_departure(run.engine);
             }
             // `SetVermilionTrashCans` (:552-605): roll this visit's two
             // hidden switches — SWITCH1 in VAR_0x8004, its neighbour
