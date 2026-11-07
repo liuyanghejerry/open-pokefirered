@@ -18739,11 +18739,12 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
     `dest_map` (M1081: a cave's or a building's way out, where the leg only
     knows the name it came from).
 
-    The driver's planner refuses `w` tiles (`NAV_BLOCKED`) and a warp fires on
-    *arrival*, so this is `take_door`'s shape: stand on a walkable neighbour
-    of the map's own warp and press toward it.  A floor can have several
-    neighbours and only one of them in the player's own pocket (the Tower's 6F
-    is a warren), so every candidate is tried before the stop gives up."""
+    Choose a walkable neighbour of a declared map warp. Ordinary doors use
+    `take_door`; directional stairs use `enter_warp`'s required pad even when
+    their navigation tile remains ordinary floor or an encounter tile.
+    A floor can have several neighbours and only one of them in the player's
+    own pocket (the Tower's 6F is a warren), so every candidate is tried before
+    the stop gives up."""
     for _ in range(tries):
         st = g.st()
         if st["map"] == dest_map:
@@ -18759,14 +18760,17 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
         for cand in snap["warps"]:
             if cand["dest"] != dest_map:
                 continue
-            if grid[cand["y"]][cand["x"]] != "w":
+            # Directional stairs remain ordinary floor / encounter tiles in
+            # the navigation view. The map's declared warp is authoritative;
+            # a blocked entrance must still stay inaccessible.
+            if grid[cand["y"]][cand["x"]] not in ".gwi":
                 continue
             for dx, dy, direction in ((0, 1, "up"), (0, -1, "down"),
                                       (1, 0, "left"), (-1, 0, "right")):
                 ax, ay = cand["x"] + dx, cand["y"] + dy
                 if (0 <= ay < len(grid) and 0 <= ax < len(grid[0])
-                        and grid[ay][ax] in ".g"):
-                    cands.append(((ax, ay), direction))
+                        and grid[ay][ax] in ".gi"):
+                    cands.append(((ax, ay), direction, (cand["x"], cand["y"])))
         require(cands, f"no warp from {st['map']} to {dest_map}")
         # Several sides of a stair may be floor tiles, but a stationary
         # rock can occupy the first side in template order. Prefer an open
@@ -18776,9 +18780,12 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
         cands.sort(key=lambda cand: (
             cand[0] in occupied,
             abs(cand[0][0] - st["x"]) + abs(cand[0][1] - st["y"])))
-        for approach, direction in cands:
+        for approach, direction, tile in cands:
             try:
-                take_door(g, approach, direction, dest_map, item=item)
+                if grid[tile[1]][tile[0]] == "w":
+                    take_door(g, approach, direction, dest_map, item=item)
+                else:
+                    enter_warp(g, tile, direction, dest_map, item=item)
                 break
             except (AssertionError, Replan):
                 if g.st()["map"] != st["map"]:
