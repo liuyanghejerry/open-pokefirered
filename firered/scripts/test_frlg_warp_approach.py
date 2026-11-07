@@ -29,6 +29,42 @@ class FakeGame:
     def in_battle_chain(self,state=None):return False
 
 class PhysicalWarpApproach(unittest.TestCase):
+    def return_game(self, glyph, behavior=0x6f, direction='left'):
+        g = FakeGame(behavior, direction)
+        g.xy = (2, 3)
+        g.floor[2][2] = glyph
+        g.st = lambda: {'map': g.map, 'x': g.xy[0], 'y': g.xy[1], 'mode': 'overworld'}
+        g.d.map = lambda: dict(g.grid(), warps=[{'dest': 'Destination', 'x': 2, 'y': 2}])
+        return g
+
+    def test_return_stair_can_be_floor_or_encounter_tile_and_requires_its_pad(self):
+        # Route11's gate and Pokemon Tower 7F have declared warps, but their
+        # directional stair tiles are '.' / 'g', not the navigation glyph 'w'.
+        for glyph in ('.', 'g'):
+            for behavior, direction in ((0x6d, 'left'), (0x6e, 'right')):
+                with self.subTest(glyph=glyph, behavior=behavior):
+                    g = self.return_game(glyph, behavior, direction)
+                    driver.leave_map_by_warp(g, 'Destination', item='POTION')
+                    self.assertEqual(g.map, 'Destination')
+                    self.assertEqual(g.presses, ['up', direction])
+
+    def test_return_does_not_treat_a_blocked_declared_warp_as_a_walkable_stair(self):
+        g = self.return_game('#')
+        with self.assertRaisesRegex(AssertionError, 'no warp'):
+            driver.leave_map_by_warp(g, 'Destination')
+        self.assertEqual(g.nav_calls, [])
+        self.assertEqual(g.presses, [])
+
+    def test_return_standing_warp_keeps_the_existing_door_driver(self):
+        g = self.return_game('w', 0x69, 'up')
+        def door(game, approach, direction, destination, *, item):
+            self.assertEqual((approach, direction, destination, item),
+                             ((2, 3), 'up', 'Destination', 'POTION'))
+            game.map = destination
+        with patch.object(driver, 'take_door', side_effect=door) as enter:
+            driver.leave_map_by_warp(g, 'Destination', item='POTION')
+        enter.assert_called_once()
+
     def test_stair_encounter_finishes_before_sending_the_directional_pad(self):
         class EncounterGame(FakeGame):
             active = False
