@@ -18646,7 +18646,9 @@ def safari_catch(g, targets, patch=None, laps=60, item=None, mark=None,
     own 1.5x factor.  A target takes the ball until it lands or the visit runs
     out of balls; anything else is RUN (the menu's fourth row).
 
-    Returns the same ledger rows `hunt` does."""
+    Returns the same ledger rows `hunt` does. Each row's ball count covers
+    its successful encounter, including earlier breakouts in that encounter;
+    it does not include unsuccessful encounters elsewhere in the visit."""
     want = list(dict.fromkeys(targets))
     caught = []
     for lap in range(laps):
@@ -18680,6 +18682,7 @@ def safari_catch(g, targets, patch=None, laps=60, item=None, mark=None,
             sp = foe_species(b)
             before = st["dex"][1]
             if sp in want:
+                balls_before = g.bag_count("SAFARI_BALL")
                 g.battle_menu_to(0)          # BALL
                 g.d.press("a")
                 g.step(12)
@@ -18688,7 +18691,8 @@ def safari_catch(g, targets, patch=None, laps=60, item=None, mark=None,
                     if st2["dex"][1] > before:
                         page_caught_mon(g)
                         caught.append({"sp": sp, "ball": "SAFARI_BALL",
-                                       "balls": 0, "lv": b.get("foe_lv")})
+                                       "balls": balls_before - g.bag_count("SAFARI_BALL"),
+                                       "lv": b.get("foe_lv")})
                         want = [t for t in want if t != sp]
                         print(f"  [safari] {sp} Lv{b.get('foe_lv')} in the "
                               f"ball — {len(want)} left: {want}", flush=True)
