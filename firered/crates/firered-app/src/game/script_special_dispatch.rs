@@ -479,11 +479,7 @@ impl FireRedGame {
             }
             // `src/script_menu.c:1234-1288`: the destination list.
             "DrawStudioFerryDestinationMenu" => { self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor:0,top:0}); }
-            "DrawSeagallopDestinationMenu" => {
-                let page = self.vars.get("VAR_0x8005") as u8;
-                self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
-                self.script_overlay = Some(ScriptOverlay::Seagallop { page, cursor: 0 });
-            }
+            "DrawSeagallopDestinationMenu" => return self.begin_seagallop_destinations(run),
             // `src/seagallop.c:174-177`: the crossing, `sSeag`'s warp at
             // its end.
             "DoSeagallopFerryScene" => {

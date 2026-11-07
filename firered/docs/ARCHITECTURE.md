@@ -106,6 +106,8 @@ Game 和 Title 的输入采样之前续跑未完成回调：继续中断时钟�
 - 脚本启用状态、玩家控制锁和对象冻结分开判断。YESNO／多项选择等已经接入
   返回任务的 Legacy 等待是停机状态；输入任务恢复脚本后，下次 ScriptContext
   才执行字节码。`release*` 解冻对象，不提前解除仍在运行的脚本控制锁。
+  七岛轮船目的地菜单复用 `game/script_multichoice`，保留其固定窗口和行距；
+  special 内联创建，waitstate 停机，调色板门禁与回答后恢复均由共用任务处理。
   `ListMenu` 的 special 本身内联返回，后续 `waitstate` 才停机；列表回答／销毁任务
   明确恢复调用者，窗口消失和任务缺失不代表成功返回。暂停的徽章列表仍拥有窗口。
   摇屏／电梯由 `game/field_shake` 的共享任务推进；special 内联返回，任务结束才

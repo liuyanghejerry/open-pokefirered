@@ -61,6 +61,11 @@ impl FireRedGame {
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }
             return ScriptFlow::Wait;
         }
+        if command == "waitstate" && self.multichoice_special_wait.take(run.engine) {
+            run.wait = ScriptWait::Multichoice;
+            if run.engine == ScriptEngine::Native { self.native_script_stop(); }
+            return ScriptFlow::Wait;
+        }
         if command == "waitstate" && self.field_shake.take_wait(run.engine) {
             run.wait = ScriptWait::Shake;
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }

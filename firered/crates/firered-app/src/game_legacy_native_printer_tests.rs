@@ -31,6 +31,14 @@ fn fixture() -> &'static Script {
     SCRIPT.get_or_init(|| Script {
         runnable: true,
         stmts: HashMap::from([
+            ("SeagallopDestinations",vec![
+                Stmt {cmd:"special",args:vec!["DrawSeagallopDestinationMenu"]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_3","1"]},
+                Stmt {cmd:"waitstate",args:vec![]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_4","1"]},
+                Stmt {cmd:"releaseall",args:vec![]},
+                Stmt {cmd:"end",args:vec![]},
+            ]),
             ("DeoxysTriangle",vec![
                 Stmt {cmd:"special",args:vec!["DoDeoxysTriangleInteraction"]},
                 Stmt {cmd:"setvar",args:vec!["VAR_TEMP_3","1"]},
@@ -1918,5 +1926,112 @@ fn deoxys_triangle_awakened_and_final_touch_resume_after_the_interaction_task() 
             assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
             assert!(g.script_run.is_none() && !g.field_controls_locked());
         }
+    }
+}
+
+#[test]
+fn seagallop_destinations_use_the_stopped_multichoice_task_and_next_script_pass() {
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        let mut g=game();
+        g.vars.set("VAR_0x8004",3);
+        declare(&mut g,engine,"SeagallopDestinations","",false);
+        let native=native_bank(&g);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_3"),1,"the special returns inline");
+        assert!(!g.script_input_context_enabled(),"the following waitstate stops {engine:?}");
+        assert!(task(&g,Function::FieldMultichoice).is_some());
+        let pc=g.script_run.as_ref().unwrap().frames.clone();
+        let mut input=InputState::new();input.press(GbButton::B);g.update(&input);
+        assert_eq!(g.vars.get("VAR_RESULT"),127);
+        assert_eq!(g.script_run.as_ref().unwrap().frames,pc);
+        assert_eq!(g.vars.get("VAR_TEMP_4"),0);
+        assert!(g.script_input_context_enabled());
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_4"),1);
+        assert!(g.script_run.is_none()&&!g.field_controls_locked());
+        if engine==ScriptEngine::Legacy {assert_eq!(native_bank(&g),native);}
+    }
+}
+
+#[test]
+fn seagallop_destinations_wait_for_palette_and_use_original_a_b_priority() {
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        let mut g=game();
+        g.vars.set("VAR_0x8004",3);
+        g.start_screen_fade("FADE_FROM_BLACK",2);
+        declare(&mut g,engine,"SeagallopDestinations","",false);
+        idle(&mut g);
+        let mut input=InputState::new();input.press(GbButton::A);input.press(GbButton::B);
+        g.update(&input);
+        assert_eq!(g.vars.get("VAR_RESULT"),firered_data::multichoice::SCR_MENU_UNSET,"palette fade blocks selection");
+        for _ in 0..200 {if g.screen_fade.is_none(){break;}idle(&mut g);}
+        assert!(g.screen_fade.is_none());
+        let sounds=g.sfx.recent().len();
+        g.update(&input);
+        assert_eq!(g.vars.get("VAR_RESULT"),0,"A wins over B in Menu_ProcessInput");
+        assert_eq!(g.sfx.recent().len(),sounds+1,"confirmation plays SE_SELECT");
+        assert_eq!(g.sfx.recent().back().unwrap().name,"SE_SELECT");
+    }
+}
+
+#[test]
+fn seagallop_destinations_match_original_c_all_ports_pages_windows_and_answers() {
+    let oracle:serde_json::Value=serde_json::from_str(include_str!("../../../assets/seagallop/menu.original.json")).unwrap();
+    let cases=oracle["cases"].as_array().unwrap();assert_eq!(cases.len(),16);
+    let mut answers=0;
+    for case in cases {
+        let origin=case["origin"].as_u64().unwrap() as u16;
+        let page=case["page"].as_u64().unwrap() as u16;
+        let mut g=game();g.vars.set("VAR_0x8004",origin);g.vars.set("VAR_0x8005",page);
+        declare(&mut g,ScriptEngine::Legacy,"SeagallopDestinations","",false);idle(&mut g);
+        let menu=g.multichoice.as_ref().unwrap();
+        let (x,y,w,h)=menu.window();assert_eq!(serde_json::json!([x,y,w,h]),case["window"]);
+        let expected:Vec<_>=case["rows"].as_array().unwrap().iter().map(|row|match row[0].as_u64().unwrap(){
+            8=>firered_data::seagallop::other_label(),9=>firered_data::seagallop::exit_label(),
+            id=>firered_data::seagallop::destination_name(id as u16).unwrap(),
+        }).collect();
+        assert_eq!(menu.rows(),expected);
+        assert_eq!(menu.row_cursor(),0);assert_eq!(menu.row_count() as u64,case["cursor"][1].as_u64().unwrap());
+        assert_eq!(g.vars.get("VAR_RESULT") as u64,case["unset"].as_u64().unwrap());
+        let task=task(&g,Function::FieldMultichoice).unwrap();
+        assert_eq!(serde_json::json!([task.priority,task.data[2],u8::from(menu.ignore_b),u8::from(menu.wrap)]),
+            serde_json::json!(&case["task"].as_array().unwrap()[..4]));
+        for (index,answer) in case["destinations"].as_array().unwrap().iter().enumerate(){
+            let result=if index==menu.row_count(){127}else{index as u16};
+            assert_eq!(firered_data::seagallop::selected_destination(page as u8,origin,result) as u64,answer.as_u64().unwrap());
+            answers+=1;
+        }
+    }
+    assert_eq!(answers,104);
+}
+
+#[test]
+fn seagallop_destinations_missing_task_or_window_cannot_resume_script() {
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        for lose_task in [false,true] {
+            let mut g=game();declare(&mut g,engine,"SeagallopDestinations","",false);idle(&mut g);
+            // Declared resource-loss fault, not an ordinary playthrough.
+            if lose_task {
+                let id=g.native_field_tasks.pool.slots.iter().position(|t|t.active&&t.function==Function::FieldMultichoice).unwrap();
+                g.native_field_tasks.pool.destroy(id as u8);
+            }else{g.multichoice=None;}
+            let mut b=InputState::new();b.press(GbButton::B);
+            for _ in 0..8 {g.update(&b);idle(&mut g);}
+            assert!(!g.script_input_context_enabled());
+            assert_eq!(g.vars.get("VAR_TEMP_4"),0);
+            assert_eq!(g.vars.get("VAR_RESULT"),firered_data::multichoice::SCR_MENU_UNSET);
+        }
+    }
+}
+
+#[test]
+fn seagallop_destinations_quest_recap_skips_the_window_after_clearing_result() {
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        let mut g=game();g.vars.set("VAR_RESULT",42);
+        declare(&mut g,engine,"SeagallopDestinations","",true);idle(&mut g);
+        assert_eq!(g.vars.get("VAR_RESULT"),firered_data::multichoice::SCR_MENU_UNSET);
+        assert!(g.multichoice.is_none());
+        assert!(task(&g,Function::FieldMultichoice).is_none());
+        assert_eq!(g.vars.get("VAR_TEMP_3"),0,"avoid-display owns the aborted script");
     }
 }
