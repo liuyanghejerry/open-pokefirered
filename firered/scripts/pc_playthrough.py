@@ -155,7 +155,11 @@ def close_storage(g):
     g.tap('a')
     wait_for(g, lambda s: s.get('pc_page') == 0 and not s.get('pc_exit'), 'storage root')
     g.tap('b')
-    wait_for(g, lambda s: s.get('pc_select') is True, 'PC selector')
+    # EventScript_PC owns the original selector after the storage service
+    # returns. The legacy PcMenu projection is no longer present there.
+    wait_for(g, lambda s: s.get('pc_select') is True or (
+        s.get('script') == 'EventScript_PC' and s.get('mchoice') is not None),
+        'PC selector')
     g.tap('b')
     wait_for(g, lambda s: s['mode'] == 'overworld' and not any(
         s.get(k) for k in ('script', 'locked', 'locked_all')), 'field return')
