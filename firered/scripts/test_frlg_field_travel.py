@@ -1,10 +1,13 @@
 """Travel must wait for native input and the actual landing callback."""
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 
 import field_travel_playthrough as travel
+import frlg
 import playthrough_frlg as p
 
 
@@ -50,6 +53,64 @@ class FieldTravel(unittest.TestCase):
         with patch.object(p, 'take_door') as door:
             self.assertEqual(p.mansion_route(game), states[0])
         door.assert_not_called()
+
+
+class CinnabarMansionApproach(unittest.TestCase):
+    def field(self, start):
+        fixture = json.loads((Path(__file__).parent / 'test_fixtures' /
+                              'cinnabar_mansion_navigation.json').read_text())
+        game = object.__new__(frlg.Game)
+        game.whiteouts = 0
+        game.automatic_repels = False
+        state = {'map': 'CinnabarIsland', 'x': start[0], 'y': start[1],
+                 'mode': 'overworld', 'party': [{'hp': 100}], 'flags': []}
+        visits = []
+
+        def press(direction):
+            dx, dy = {'up': (0, -1), 'down': (0, 1),
+                      'left': (-1, 0), 'right': (1, 0)}[direction]
+            target = state['x'] + dx, state['y'] + dy
+            visits.append(target)
+            # This walkable tile runs the locked-door event and pushes the
+            # player south. Repeating the same BFS route cannot pass it.
+            self.assertNotEqual(target, (20, 5), 'walk entered the locked Gym event')
+            self.assertNotIn(fixture['grid']['grid'][target[1]][target[0]], frlg.NAV_BLOCKED)
+            state.update(x=target[0], y=target[1])
+
+        game.st = lambda: dict(state)
+        game.pos = lambda: (state['map'], state['x'], state['y'])
+        game.grid = lambda: fixture['grid']
+        game.step = lambda frames: None
+        game.d = SimpleNamespace(npcs=lambda: [], press=press)
+        return game, state, visits
+
+    def enter(self, game, state):
+        def door(g, approach, direction, destination, **kwargs):
+            self.assertEqual(g.pos(), ('CinnabarIsland', 8, 4))
+            self.assertEqual((approach, direction, destination),
+                             ((8, 4), 'up', 'PokemonMansion_1F'))
+            state.update(map=destination, x=7, y=32)
+
+        with patch.object(p, 'take_door', side_effect=door), \
+             patch.object(p, 'step_off_warp', side_effect=lambda g: g.st()):
+            p.mansion_enter(game)
+        self.assertEqual(game.pos(), ('PokemonMansion_1F', 7, 32))
+
+    def test_mansion_approach_from_mart_center_and_locked_door(self):
+        for start in ((19, 12), (14, 12), (20, 6), (21, 5)):
+            with self.subTest(start=start):
+                game, state, visits = self.field(start)
+                self.enter(game, state)
+                self.assertNotIn((20, 5), visits)
+
+    def test_locked_door_exclusion_survives_sight_line_fallback(self):
+        game, state, visits = self.field((19, 12))
+        # Close every exit from the start with trainer sight. The driver's
+        # fallback may relax sight, but must still respect the story event.
+        with patch.object(p, 'sight_tiles', return_value={
+                (18, 12), (20, 12), (19, 11), (19, 13)}):
+            self.enter(game, state)
+        self.assertNotIn((20, 5), visits)
 
 
 if __name__ == '__main__':
