@@ -698,8 +698,9 @@ impl FireRedGame {
                     // fight alone must not perform those later scene steps.
                     // Prize: the battle itself named the amount when it
                     // printed "{player} got ¥N for winning!" (M693, the ROM's
-                    // `getmoneyreward`); the game only banks it.
-                    self.money = self.money.saturating_add(prize);
+                    // `getmoneyreward`); AddMoney caps the wallet separately
+                    // from the full amount announced by the battle.
+                    self.money = self.money.saturating_add(prize).min(999_999);
                     // (the compiled `giveitem` prints its own box — the port's
                     // field notice would be a second one: M1090's G4)
                 }
