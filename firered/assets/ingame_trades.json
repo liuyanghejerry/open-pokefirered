@@ -1,6 +1,19 @@
 {
  "count": 9,
- "source": "pret/pokefirered src/data/ingame_trades.h (FireRed branch) + include/constants/trade.h",
+ "mail_word_ids": {
+  "0": [
+   3613,
+   4128,
+   5147,
+   10876,
+   3072,
+   4102,
+   5183,
+   4143,
+   4137
+  ]
+ },
+ "source": "pret/pokefirered src/data/ingame_trades.h (FireRed branch) + include/constants/{trade,easy_chat,species}.h",
  "trades": {
   "0": {
    "ability_num": 0,

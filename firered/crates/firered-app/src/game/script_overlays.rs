@@ -76,9 +76,10 @@ impl FireRedGame {
                         if input.is_just_pressed(GbButton::A) { stage = TradeStage::Commit; }
                     }
                     TradeStage::Commit => {
-                        self.finish_in_game_trade(id, slot);
-                        self.enable_help_for_current_playback();
-                        return true;
+                        if self.finish_in_game_trade(id, slot) {
+                            self.enable_help_for_current_playback();
+                            return true;
+                        }
                     }
                 }
                 self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame, stage });
@@ -244,23 +245,53 @@ impl FireRedGame {
     /// swaps it for the one the player offered (`CB2_InGameTrade`'s trade
     /// itself does the party edit in the ROM: the offered mon leaves, the
     /// partner's joins, met at `METLOC_IN_GAME_TRADE`).
-    pub(super) fn finish_in_game_trade(&mut self, id: u16, slot: usize) {
+    pub(super) fn finish_in_game_trade(&mut self, id: u16, slot: usize) -> bool {
+        use firered_data::native_mail::{NativeMailBank, NO_MAIL};
         let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() else {
-            return;
+            return false;
         };
-        let Some(received) = self.trade_mon.take() else {
-            return;
+        let Some(pending) = self.trade_mon.as_ref() else {
+            return false;
         };
-        if slot >= self.party.len() {
-            return;
+        let Some(outgoing) = self.party.get(slot) else {
+            return false;
+        };
+        // Preflight imported impossible banks without losing either mon or
+        // resuming the script as a successful exchange. Valid original saves
+        // always have room after clearing the outgoing letter.
+        if pending.mail.is_some() && self.native_mail.is_none()
+            && !self.native_mail_allocation_available() {
+            return false;
         }
+        let mut bank = self.native_mail.clone();
+        let outgoing_mail = outgoing.mail_id.unwrap_or(NO_MAIL);
+        if outgoing_mail != NO_MAIL {
+            let Some(record) = bank.as_mut().and_then(|bank| bank.slot_mut(outgoing_mail).ok()) else {
+                return false;
+            };
+            record.clear(); // TradeMons clears the full record, unlike TAKE.
+        }
+        let mut received = pending.mon.clone();
+        if !received.is_egg { received.friendship = 70; }
+        if let Some(mail) = pending.mail {
+            let Some(mut snapshot) = self.mail_mon_snapshot_for(&received) else {
+                return false;
+            };
+            let id = bank.get_or_insert_with(NativeMailBank::cleared).give_foreign(
+                &mut snapshot, &self.native_mail_owner(), mail, &mut Vec::new());
+            if id == NO_MAIL { return false; }
+            received.mail_id = Some(id);
+        }
+        self.native_mail = bank;
         self.party[slot] = received;
+        self.trade_mon = None;
         let species = trade.species.clone();
         self.dex_catch_with_personality(&species,self.party[slot].personality);
         // BufferInGameTradeMonName restores the field caller's strings after
         // the scene used them for OT / outgoing nickname / incoming nickname.
         self.script_strings[0] = self.party[slot].display_name().to_string();
         self.script_strings[1] = firered_data::pokedex::species_display_name(&species).to_owned();
+        true
     }
 
     /// `DrawPlayerPowderAmount` (`src/berry_powder.c:101-106`): the vendor's
