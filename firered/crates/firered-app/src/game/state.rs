@@ -370,6 +370,7 @@ pub struct FireRedGame {
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
+    pub(super) field_pc: pc_field::FieldPc,
     pub(super) native_mailbox: Option<Box<mailbox_game::MailboxHost>>,
     pub(super) native_mail_manager: crate::mailbox::controller::Manager,
     pub(super) native_party_mail_take: Option<Box<party_mail_game::PartyMailHost>>,

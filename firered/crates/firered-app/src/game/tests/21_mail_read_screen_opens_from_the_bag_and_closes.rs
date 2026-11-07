@@ -2520,26 +2520,14 @@
         g.actor.set_facing(crate::game::Direction::Up);
         g.sfx.clear();
         let f = tap_frame(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "the terminal opened");
-        assert_eq!(g.sfx.names_on(f), vec!["SE_PC_ON"], "the boot cue");
-        assert!(sfx::se_for(sfx::SE_PC_ON).is_some(), "and it has a sample");
-
-        // Picking "someone's PC" is the storage screen's own cue — and since
-        // M890 that row is the selector's row 0 (`CreatePCMenu`), which is
-        // where the script's `playse SE_PC_LOGIN` lands; the root menu's own
-        // WITHDRAW row plays it again on the way into the boxes.  M891's
-        // beats in between: the boot line, then the two `msgbox`es.
-        let dbefore = g.sfx.total();
-        assert!(
-            g.pc_menu.as_ref().unwrap().msgs.len() == 1,
-            "the boot line is the first beat"
-        );
-        tap_frame(&mut g, GbButton::A); // boot line -> the selector
-        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting), "selector");
-        tap_frame(&mut g, GbButton::A); // row 0 = SOMEONE'S PC
-        tap_frame(&mut g, GbButton::A); // "Accessed Someone's PC."
-        tap_frame(&mut g, GbButton::A); // "POKéMON Storage System opened."
-        assert!(g.pc_menu.as_ref().is_some_and(|p| !p.selecting), "root menu");
+        assert!(g.script_run.as_ref().is_some_and(|r|r.label=="EventScript_PC"));
+        pc_script_until(&mut g,|g|g.pc_anim.is_some());
+        assert_eq!(g.sfx.last().unwrap().name,"SE_PC_ON","lockall finishes before the boot cue");
+        assert!(sfx::se_for(sfx::SE_PC_ON).is_some());
+        let dbefore=g.sfx.total();
+        pc_script_until(&mut g,|g|g.multichoice.is_some());
+        tap_frame(&mut g,GbButton::A);
+        pc_script_until(&mut g,|g|g.field_pc.owns(pc_field::Service::Storage));
         tap_frame(&mut g, GbButton::A); // WITHDRAW POKéMON -> the boxes
         pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "storage page");

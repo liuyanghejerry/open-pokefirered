@@ -1519,38 +1519,9 @@ impl FireRedGame {
             if self.try_questionnaire_paper(fx, fy) { return true; }
             if self.map.behavior_at(fx, fy) == MB_PC {
                 self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
-                if self.has_flag("FLAG_SYS_PC_STORAGE_DISABLED") {
-                    // pc.inc checks this before any power-on animation,
-                    // sound or menu. Run its entry so lockall, the original
-                    // unavailable message and releaseall retain their order.
-                    return self.start_script("EventScript_PC", None);
-                }
-                // `EventScript_PC` (data/scripts/pc.inc:1-12): `AnimatePcTurnOn`
-                // lights the machine the player faces — `setvar VAR_0x8004, 0`
-                // picks the plain PC metatile (src/field_specials.c:212-222) —
-                // then `playse SE_PC_ON` and the boot line.  The *storage*
-                // screen's own cue (SE_PC_LOGIN, `Task_ShowPokeStorage`,
-                // pokemon_storage_system_tasks.c:615) follows when the player
-                // picks "someone's PC", and the menu itself is M890's selector
-                // (`CreatePCMenu`) before M889's five rows.
-                //
-                // The `setvar` is load-bearing: `PcTurnOnUpdateMetatileId`
-                // reads the var, and the *bedroom* PC's script leaves 1 in it
-                // (`PalletTown_PlayersHouse_2F/scripts.inc:38`), so without
-                // this the field machine would take the player's-own-PC art.
-                self.vars.set("VAR_0x8004", 0);
-                self.start_pc_turn_on();
-                self.sfx.play(firered_data::sfx::SE_PC_ON);
-                // `msgbox Text_BootedUpPC` (data/scripts/pc.inc:10): the boot
-                // line is the chain's first page — `Std_MsgboxDefault`, so it
-                // waits for A — and `EventScript_PCMainMenu`'s selector comes
-                // up when it is dismissed (M891).
-                let mut pc = PcMenu::new(PcKind::Field);
-                pc.msgs
-                    .push(format!("{} booted up the PC.", self.player_name));
-                pc.msg_after = PcAfter::Selector;
-                self.pc_menu = Some(pc);
-                return true;
+                // Original pc.inc owns disabled service, boot, all choices,
+                // rating, HELP context and the power-off sequence.
+                return self.start_script("EventScript_PC", None);
             }
             // Fishing is a bag action, not a field one: the rods are used from
             // the KEY ITEMS page (`FieldUseFunc_Rod`) — A on the water itself

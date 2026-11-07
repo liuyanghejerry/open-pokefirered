@@ -28,7 +28,7 @@
 | 交互、告示牌准入与提前退出、NPC 服务 | `game/{field_interaction,signpost,npc_services}` |
 | 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |
 | 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`battle_reshow_game` 接摘要与战斗 CB2 的交接 |
-| 电脑入口/输入/绘制与存储画面 | `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`；底层复用 `storage_*` |
+| 电脑脚本交接/输入/绘制与存储画面 | `game/pc_field` 管原作终端的服务调用者与退出恢复；选择器复用 `game/script_multichoice`，各服务复用 `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`、`mailbox_game`、`hall_of_fame_pc` 及 `storage_*` |
 | 商店任务、库存、买卖与视频发布 | `game/{shop_field,shop_menu,shop_video,shop_inventory,shop_buy,shop_buy_list,shop_buy_viewport,shop_sell,shop_sell_windows}` |
 | 问卷与训练家资料编辑 | `game/easy_chat_field` 管场地调用者、优先级0初始化／编辑任务、跨 VBlank 的入口续执行、返回回调和资料文字读回；`questionnaire_game` 只负责问卷入口与结果写入，编辑器复用 `easy_chat` |
 | 背包导航记忆 | `game/bag_navigation` |
@@ -116,6 +116,7 @@
 | 育成屋 | 五号道路单槽与四之岛双槽分别存档和计步；DayCareMail 随寄存槽保存，寄存释放队伍邮件槽，取回复用原生分配器。`party_choose_game` 以 Daycare 用途接入共享 Party 载入、STORE／SUMMARY／CANCEL、摘要重建及 `FieldReturn::step_party`。STORE 在确认时写所选槽，取消写原作槽7；场地重建及淡入后才恢复脚本，寄存、取回和扣费不能提前到选人时提交。四之岛领回列表由 `game/daycare_level_menu` 持有窗口和输入状态，接入共享优先级0／3任务；复用列表按键规则，以VBlank发布窗口，关闭任务才恢复原脚本。`BreedingState` 持久化待领蛋的低半性格值和孵化计步，领取时才生成完整个体；原脚本拥有待领旗标的清除，旧档已生成的蛋保留身份 |
 | 孵化 | 计步只登记待孵槽及游戏统计，由原 `EventScript_EggHatch` 显示 Huh? 并锁定场地。优先级10任务等待淡出，九步载入的状态4调用 data `hatching` 重建个体、保存继承字段、消耗原作两次随机IV并登记图鉴。演出依次等待真实调色板、叫声任务、曲终任务及打印器。命名复用 `naming_screen`：OK 后先写命名缓冲，淡出结束后的返回回调才改队伍昵称。`FieldReturn` 重建场地并恢复同一脚本，由 `releaseall` 交还控制 |
 | 商店 | `shop_field` 接 `pokemart` 的停机与优先级8入口／交接／返回文字任务，只有退出任务恢复调用者；文字结束后创建菜单再销毁旧任务，新任务沿真实任务链读取当帧 NEW 键。BUY、原生 Bag SELL 和场地重建拥有各自回调，不能额外运行底下的场地帧；`shop_buy_viewport` 自有地图快照/展示对象，`shop_video` 区分 CPU 与已发布调色板，黑屏后才交给返回场地 |
+| 场地电脑与大木评价 | `EventScript_PC` 拥有开关机、前置门禁、选择分支和 HELP 恢复；`pc_field` 的服务 special 内联返回，后续 waitstate 停机，仅服务退出回调恢复调用者。窗口缺失不代表完成。名人堂返回选择先写结果，再交原脚本恢复 HELP 和分支；图鉴评价 special 使用共享场地打印器，文字结束、奖励音乐和按键等待由原脚本分别推进 |
 | 问卷与训练家资料 | `easy_chat_field` 保留原作 special 内联返回和后续 fadescreen 的轮询，编辑期间暂停场地回调；退出先执行保存的返回回调，再重建场地，脚本先于 ContinueScript 任务及天气推进。提交和口令判断分别读取原作已保存缓冲与编辑缓冲，取消不能混淆两者。资料读回复用原生词 ID 转换与自动滚动场地打印器，读档清除临时编辑所有者 |
 | 场地绘制 | 图块/精灵/文字分别负责合成，保留胜出像素的 BG/OBJ 归属与对应淡入系数 |
 | 文字系统 | 共享原作文字旗标按原调用点更新，地图初始化重置，释放某个窗口不隐式清除；不得改成全局线程变量或存档字段 |

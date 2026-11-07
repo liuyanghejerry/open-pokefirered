@@ -102,10 +102,13 @@ impl FireRedGame {
     }
 
     pub(super) fn begin_hall_of_fame_pc(&mut self) {
-        if self.hall_of_fame_pc.is_some() || !self.has_flag("FLAG_SYS_GAME_CLEAR") { return; }
-        self.vars.set("VAR_0x8004", 31); // HELPCONTEXT_PC_MISC
-        self.help.backup_context();
-        self.help.set_context_dont_check_battle(31);
+        let scripted = self.field_pc.owns(pc_field::Service::HallOfFame);
+        if self.hall_of_fame_pc.is_some() || (!scripted && !self.has_flag("FLAG_SYS_GAME_CLEAR")) { return; }
+        if !scripted {
+            self.vars.set("VAR_0x8004", 31); // HELPCONTEXT_PC_MISC
+            self.help.backup_context();
+            self.help.set_context_dont_check_battle(31);
+        }
         let number = self.game_stats.get("GAME_STAT_ENTERED_HOF") as u16;
         self.hall_of_fame_pc = Some(crate::hall_of_fame_pc::HallOfFamePc::new(number));
         self.hall_of_fame_pc_return = None;
@@ -432,8 +435,13 @@ impl FireRedGame {
         if let Some(choice) = self.hall_of_fame_pc_resume_choice.take() {
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = true;
-            self.help.restore_context();
-            if let Some(mut pc) = self.pc_menu.take() {
+            if self.field_pc.owns(pc_field::Service::HallOfFame) {
+                // The return selector wrote VAR_RESULT on its task pass.
+                // RestoreHelpContext and the next branch belong to pc.inc.
+                self.pc_menu = None;
+                self.finish_script_pc_service(pc_field::Service::HallOfFame);
+            } else if let Some(mut pc) = self.pc_menu.take() {
+                self.help.restore_context();
                 pc.hof_return_wait = false;
                 let logoff = choice == u16::MAX || usize::from(choice) + 1 == pc_selector_rows(self).len();
                 if logoff {

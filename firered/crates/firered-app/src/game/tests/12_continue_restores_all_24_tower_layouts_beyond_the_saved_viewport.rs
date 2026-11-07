@@ -1778,9 +1778,10 @@
         press(&mut g, GbButton::B);
         leave_pc_storage(&mut g);
         press(&mut g, GbButton::B); // root -> selector
+        pc_script_until(&mut g, |g| g.multichoice.is_some());
         press(&mut g, GbButton::Down); // RED's PC
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A); // Accessed RED's PC.
+        pc_script_until(&mut g, |g| g.native_mailbox.is_some());
         parent029_pc_items(&mut g); // native PlayerPC -> ITEM STORAGE
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the item submenu");
         press(&mut g, GbButton::Down); // DEPOSIT ITEM
@@ -1831,8 +1832,11 @@
         assert!(g.pc_items.count("POTION") == 0, "the PC's stack moved");
         // Close the item screen, submenu, player root and field selector;
         // then verify that a sparse physical cell survives save/load.
-        for _ in 0..4 { parent029_pc_press(&mut g, GbButton::B); }
-        assert!(g.pc_menu.is_none());
+        for _ in 0..3 { parent029_pc_press(&mut g, GbButton::B); }
+        pc_script_until(&mut g, |g| g.multichoice.is_some());
+        press(&mut g, GbButton::B);
+        pc_script_until(&mut g, |g| g.script_run.is_none());
+        assert!(g.pc_menu.is_none() && g.multichoice.is_none());
         let saved_mon = firered_data::Mon::new(&g.pokedex, "RATTATA", 3, &["TACKLE"]);
         assert!(g.pc_boxes[0].insert_slot(17, saved_mon).unwrap().is_none());
         let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
@@ -2048,7 +2052,7 @@
             let mut g = game_on(map, 11, 2);
             g.actor.set_facing(crate::game::Direction::Up);
             press(&mut g, GbButton::A);
-            assert!(g.pc_menu.is_some(), "{map}: the (11,1) terminal opens");
+            assert!(g.script_run.as_ref().is_some_and(|r|r.label=="EventScript_PC"), "{map}: the (11,1) terminal starts its script");
         }
         // The tile the port used to hard-code.
         let mut g = game_on("Route4_PokemonCenter_1F", 12, 8);
@@ -2090,7 +2094,7 @@
             assert!(g.has_flag("FLAG_SYS_PC_STORAGE_DISABLED"));
             g.clear_flag("FLAG_SYS_PC_STORAGE_DISABLED");
             press(&mut g, GbButton::A);
-            assert!(g.pc_menu.is_some(), "{map}: repair restores ordinary boot");
+            assert!(g.script_run.as_ref().is_some_and(|r|r.label=="EventScript_PC"), "{map}: repair restores ordinary boot");
         }
     }
 
@@ -2100,17 +2104,21 @@
     fn pc_menu_on_boot_line() -> FireRedGame {
         let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
         g.party.clear();
-        g.actor.set_facing(crate::game::Direction::Up);
+        g.actor.set_facing(Direction::Up);
         press(&mut g, GbButton::A);
-        let menu = g.pc_menu.as_ref().expect("the (11,1) terminal opens");
-        assert_eq!(menu.kind, PcKind::Field, "the field machine's own root");
-        assert_eq!(
-            menu.msgs,
-            vec!["RED booted up the PC.".to_string()],
-            "…on `EventScript_PC`'s boot line (M891)"
-        );
-        assert_eq!(menu.msg_after, PcAfter::Selector);
+        pc_script_until(&mut g, |g| g.native_field_message.debug()["source"] == "Text_BootedUpPC"
+            && g.script_run.as_ref().is_some_and(|r|r.wait==ScriptWait::Button));
+        assert!(g.pc_menu.is_none(), "boot text precedes every PC menu");
         g
+    }
+
+    fn pc_script_until(g: &mut FireRedGame, ready: impl Fn(&FireRedGame)->bool) {
+        for _ in 0..12000 {
+            if ready(g) { return; }
+            assert!(g.dialogue.is_none(), "PC scripts use the shared original printer");
+            field082_text_step(g);
+        }
+        panic!("PC script did not reach its callback: {}", field082_diagnostic(g));
     }
 
     /// 从 `MB_PC`（(11,1)，玩家站在 (11,2) 面朝上）摆到箱子页：M891 那条链
@@ -2126,10 +2134,8 @@
     fn pc_menu_on_selector() -> FireRedGame {
         let mut g = pc_menu_on_boot_line();
         press(&mut g, GbButton::A);
-        let menu = g.pc_menu.as_ref().unwrap();
-        assert!(menu.msgs.is_empty(), "the boot line is through");
-        assert!(menu.selecting, "and CreatePCMenu's selector is up");
-        assert_eq!(menu.page, 0, "…which is page 0 as well");
+        pc_script_until(&mut g, |g|g.multichoice.is_some());
+        assert_eq!(g.script_run.as_ref().unwrap().wait,ScriptWait::Multichoice);
         g
     }
 
@@ -2137,22 +2143,11 @@
     /// `POKéMON Storage System opened.` 之后 —— M889 那几条单测的起点。
     fn pc_menu_on_field() -> FireRedGame {
         let mut g = pc_menu_on_selector();
-        press(&mut g, GbButton::A); // row 0
-        assert_eq!(
-            g.pc_menu.as_ref().unwrap().msgs,
-            vec![
-                "Accessed Someone's PC.".to_string(),
-                "POKéMON Storage System opened.".to_string()
-            ],
-            "the storage path's two pages"
-        );
         press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        let menu = g.pc_menu.as_ref().unwrap();
-        assert!(menu.msgs.is_empty(), "both pages are through");
-        assert!(!menu.selecting, "and the storage root menu is up");
-        assert_eq!(menu.page, 0);
-        assert_eq!(menu.kind, PcKind::Field, "still the field machine");
+        pc_script_until(&mut g, |g|g.field_pc.owns(pc_field::Service::Storage));
+        let menu=g.pc_menu.as_ref().unwrap();
+        assert!(menu.msgs.is_empty() && !menu.selecting);
+        assert_eq!((menu.page,menu.kind),(0,PcKind::Field));
         g
     }
 
@@ -2277,55 +2272,27 @@
     /// （`CreateMCMenuInputHandlerTask` 的 `tWrapAround = count > 3`）。
     #[test]
     fn the_pc_selector_rows_follow_the_flags() {
-        let mut g = pc_menu_on_selector();
-        assert_eq!(
-            pc_selector_rows(&g),
-            vec!["SOMEONE'S PC", "RED's PC", "LOG OFF"],
-            "the savestate's own three rows"
-        );
-        assert_eq!(pc_selector_width(&g), 13);
-        // Three rows: `Menu_ProcessInputNoWrapAround` — the ends stay put.
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 1);
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 2);
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 2, "no wrap at three rows");
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::Up);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0, "…and none at the top");
-        // Bill's PC is the same row under its other name.
-        g.set_flag("FLAG_SYS_NOT_SOMEONES_PC");
-        assert_eq!(pc_selector_rows(&g)[0], "BILL'S PC");
-        g.clear_flag("FLAG_SYS_NOT_SOMEONES_PC");
-        // PROF. OAK's PC joins with the dex, the HALL OF FAME with a cleared
-        // game — and four rows wrap (`tWrapAround = count > 3`).
-        g.set_flag("FLAG_SYS_POKEDEX_GET");
-        assert_eq!(
-            pc_selector_rows(&g),
-            vec!["SOMEONE'S PC", "RED's PC", "PROF. OAK's PC", "LOG OFF"]
-        );
-        assert_eq!(pc_selector_width(&g), 14, "the window widens with the dex");
-        for _ in 0..3 {
-            press(&mut g, GbButton::Down);
+        for (dex,clear,bill,count,width) in [(false,false,false,3,13),(true,false,false,4,14),(true,true,true,5,14),(false,true,false,5,13)] {
+            let mut g=game_on("ViridianCity_PokemonCenter_1F",11,2);
+            for (flag,value) in [("FLAG_SYS_POKEDEX_GET",dex),("FLAG_SYS_GAME_CLEAR",clear),("FLAG_SYS_NOT_SOMEONES_PC",bill)] {
+                if value {g.set_flag(flag);}else{g.clear_flag(flag);}
+            }
+            g.actor.set_facing(Direction::Up);press(&mut g,GbButton::A);
+            pc_script_until(&mut g,|g|g.multichoice.is_some());
+            let menu=g.multichoice.as_ref().unwrap();
+            let mut expected=vec![if bill {"BILL'S PC"}else{"SOMEONE'S PC"},"RED's PC"];
+            if dex||clear {expected.push("PROF. OAK's PC");}
+            if clear {expected.push("HALL OF FAME");}
+            expected.push("LOG OFF");
+            assert_eq!(menu.rows(),expected);
+            assert_eq!(menu.window(),(8,8,width*8,count*16));
+            press(&mut g,GbButton::Up);
+            assert_eq!(g.multichoice.as_ref().unwrap().cursor(),if count>3 {count as usize-1}else{0});
+            for _ in 0..count {press(&mut g,GbButton::Down);}
+            assert_eq!(g.multichoice.as_ref().unwrap().cursor(),count as usize-1);
+            press(&mut g,GbButton::Down);
+            assert_eq!(g.multichoice.as_ref().unwrap().cursor(),if count>3 {0}else{2});
         }
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 3);
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0, "four rows wrap");
-        press(&mut g, GbButton::Up);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 3, "…both ways");
-        g.set_flag("FLAG_SYS_GAME_CLEAR");
-        assert_eq!(
-            pc_selector_rows(&g),
-            vec![
-                "SOMEONE'S PC",
-                "RED's PC",
-                "PROF. OAK's PC",
-                "HALL OF FAME",
-                "LOG OFF"
-            ]
-        );
     }
 
     /// M890：选择器那一屏照真机量出来的落位（docs/regression-m890）：窗口内容
@@ -2375,36 +2342,24 @@
     /// 6 拍进箱子。
     #[test]
     fn the_field_terminal_walks_the_scripts_message_beats() {
-        // 第一拍是开机句，B 也能翻（`waitbuttonpress` 收 A 和 B）。
-        let mut g = pc_menu_on_boot_line();
-        press(&mut g, GbButton::B);
-        assert!(g.pc_menu.as_ref().unwrap().selecting, "…and the selector is up");
-        // 一拍一拍数到根菜单。
-        let mut g = pc_menu_on_boot_line();
-        press(&mut g, GbButton::A); // #2
-        assert!(g.pc_menu.as_ref().unwrap().selecting, "2 A -> 选择器");
-        press(&mut g, GbButton::A); // #3 选择器第 0 行
-        assert!(g.pc_menu.as_ref().unwrap().msgs[0].starts_with("Accessed"));
-        press(&mut g, GbButton::A); // #4
-        assert_eq!(
-            g.pc_menu.as_ref().unwrap().msgs,
-            vec!["POKéMON Storage System opened.".to_string()]
-        );
-        press(&mut g, GbButton::A); // #5
-        let menu = g.pc_menu.as_ref().unwrap();
-        assert!(menu.msgs.is_empty() && !menu.selecting, "5 A -> 根菜单");
-        assert_eq!(menu.msg_after, PcAfter::StorageMenu);
-        press(&mut g, GbButton::A); // #6 根菜单第 0 行
-        pump_pc_entry(&mut g);
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "6 A -> 箱子");
-        // `FLAG_SYS_NOT_SOMEONES_PC` 只换第 0 行那句话的名字。
-        let mut g = pc_menu_on_selector();
-        g.set_flag("FLAG_SYS_NOT_SOMEONES_PC");
-        press(&mut g, GbButton::A);
-        assert_eq!(
-            g.pc_menu.as_ref().unwrap().msgs[0],
-            "Accessed BILL's PC."
-        );
+        for button in [GbButton::A,GbButton::B] {
+            let mut g=pc_menu_on_boot_line();
+            press(&mut g,button);pc_script_until(&mut g,|g|g.multichoice.is_some());
+            press(&mut g,GbButton::A);
+            for label in ["Text_AccessedSomeonesPC","Text_OpenedPkmnStorage"] {
+                pc_script_until(&mut g,|g|g.native_field_message.debug()["source"]==label
+                    &&g.script_run.as_ref().is_some_and(|r|r.wait==ScriptWait::Button));
+                assert!(g.pc_menu.is_none(),"the last message must finish before storage opens");
+                press(&mut g,button);
+            }
+            pc_script_until(&mut g,|g|g.field_pc.owns(pc_field::Service::Storage));
+            assert!(!g.pc_menu.as_ref().unwrap().selecting);
+            press(&mut g,GbButton::A);pump_pc_entry(&mut g);
+            assert_eq!(g.pc_menu.as_ref().unwrap().page,1);
+        }
+        let mut g=pc_menu_on_selector();g.set_flag("FLAG_SYS_NOT_SOMEONES_PC");
+        press(&mut g,GbButton::A);
+        pc_script_until(&mut g,|g|g.native_field_message.debug()["source"]=="Text_AccessedBillsPC");
     }
 
     /// M890：关卡的终端也照 `EventScript_PC` 点灯 —— `setvar VAR_0x8004, 0`
@@ -2413,29 +2368,19 @@
     /// 停在亮的 0x063 上；`EventScript_TurnOffPC` 那一侧照样回到灭的 0x062。
     #[test]
     fn the_field_terminal_lights_the_machine_it_was_opened_from() {
-        let mut g = game_on("ViridianCity_PokemonCenter_1F", 11, 2);
-        // The bedroom's script leaves 1 behind — the field terminal has to
-        // overwrite it, or the machine takes the player's-own-PC art.
-        g.vars.set("VAR_0x8004", 1);
-        g.actor.set_facing(crate::game::Direction::Up);
-        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x062, "the PC starts off");
-        press(&mut g, GbButton::A);
-        assert_eq!(g.vars.get("VAR_0x8004"), 0, "the generic machine");
-        assert!(g.pc_anim.is_some(), "the flicker task started");
-        idle_frames(&mut g, 8);
-        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x063, "lit on the first state");
-        idle_frames(&mut g, 40);
-        assert!(g.pc_anim.is_none(), "five states is the whole flicker");
-        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x063, "and it ends lit");
-        // LOG OFF (`EventScript_TurnOffPC`) darkens it again: the boot line
-        // (M891) is one page, so it goes first, then the selector's B.
-        assert!(g.pc_menu.as_ref().unwrap().msgs.len() == 1, "the boot line");
-        press(&mut g, GbButton::B);
-        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting));
-        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x063, "still lit");
-        press(&mut g, GbButton::B);
-        assert!(g.pc_menu.is_none(), "the selector's B is the turn-off");
-        assert_eq!(g.map.block_at(11, 1) & 0x3FF, 0x062, "the machine goes dark");
+        let mut g=game_on("ViridianCity_PokemonCenter_1F",11,2);
+        g.vars.set("VAR_0x8004",1);g.actor.set_facing(Direction::Up);
+        assert_eq!(g.map.block_at(11,1)&0x3FF,0x062);
+        press(&mut g,GbButton::A);pc_script_until(&mut g,|g|g.pc_anim.is_some());
+        assert_eq!(g.vars.get("VAR_0x8004"),0);
+        idle_frames(&mut g,8);assert_eq!(g.map.block_at(11,1)&0x3FF,0x063);
+        idle_frames(&mut g,40);assert!(g.pc_anim.is_none());
+        assert_eq!(g.map.block_at(11,1)&0x3FF,0x063);
+        pc_script_until(&mut g,|g|g.multichoice.is_some());
+        assert_eq!(g.map.block_at(11,1)&0x3FF,0x063);
+        press(&mut g,GbButton::B);pc_script_until(&mut g,|g|g.script_run.is_none());
+        assert!(g.pc_menu.is_none()&&g.multichoice.is_none());
+        assert_eq!(g.map.block_at(11,1)&0x3FF,0x062);
     }
 
     /// M890：选择器的两条路都通 —— 第 0 行进**存储**（M889 的五根菜单，再往下
@@ -2445,72 +2390,29 @@
     /// `LOG OFF` / B 才关终端。
     #[test]
     fn the_pc_selector_opens_both_paths() {
-        // Row 0: the storage system — its two `msgbox` pages (M891) come
-        // first, and only their last `waitbuttonpress` runs the `special`.
-        let mut g = pc_menu_on_selector();
-        press(&mut g, GbButton::A);
-        assert!(
-            g.pc_menu.as_ref().unwrap().msgs.len() == 2,
-            "the storage path's two pages"
-        );
-        press(&mut g, GbButton::A);
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.as_ref().unwrap().msgs.is_empty());
-        assert!(!g.pc_menu.as_ref().unwrap().selecting, "storage root menu up");
-        assert_eq!(g.pc_menu.as_ref().unwrap().kind, PcKind::Field);
-        press(&mut g, GbButton::A); // WITHDRAW POKéMON
-        pump_pc_entry(&mut g);
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the boxes are up");
-        // …and B / NO comes back to the *root menu*, which B then hands back
-        // to the selector.
-        press(&mut g, GbButton::B);
-        leave_pc_storage(&mut g);
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 0);
-        press(&mut g, GbButton::B);
-        assert!(g.pc_menu.as_ref().unwrap().selecting, "back on the selector");
-        // Row 1: the player's own PC — ITEM STORAGE sits one row down in the
-        // port's M883 menu, and its screens are the same ones the bedroom's
-        // terminal opens.
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::A); // row 1 = the player's PC
-        assert_eq!(
-            g.pc_menu.as_ref().unwrap().msgs,
-            vec!["Accessed RED's PC.".to_string()],
-            "its own page"
-        );
-        assert_eq!(g.pc_menu.as_ref().unwrap().msg_after, PcAfter::PlayerPc);
-        press(&mut g, GbButton::A); // …its `waitbuttonpress`
-        let menu = g.pc_menu.as_ref().unwrap();
-        assert_eq!(menu.kind, PcKind::Bedroom, "the player PC's own menu");
-        assert!(menu.nested, "…which the selector owns");
-        assert!(!menu.selecting);
-        assert_eq!(menu.page, 0);
+        let mut g=pc_menu_on_field();
+        press(&mut g,GbButton::A);pump_pc_entry(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page,1);
+        press(&mut g,GbButton::B);leave_pc_storage(&mut g);
+        assert_eq!(g.pc_menu.as_ref().unwrap().page,0);
+        press(&mut g,GbButton::B);pc_script_until(&mut g,|g|g.multichoice.is_some());
+        press(&mut g,GbButton::Down);press(&mut g,GbButton::A);
+        pc_script_until(&mut g,|g|g.native_mailbox.is_some());
+        assert!(g.pc_menu.as_ref().unwrap().nested);
         parent029_pc_items(&mut g);
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 2, "the item submenu");
-        press(&mut g, GbButton::A); // WITHDRAW ITEM -> the list
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 3, "the withdraw list");
-        // B out of the item screens walks back up to the player PC's menu,
-        // and B there returns to the selector rather than closing.
-        press(&mut g, GbButton::B);
-        press(&mut g, GbButton::B);
-        assert_eq!(g.pc_menu.as_ref().unwrap().page, 0);
-        parent029_pc_top(&mut g);
-        parent029_pc_press(&mut g, GbButton::B);
-        let menu = g.pc_menu.as_ref().unwrap();
-        assert!(menu.selecting, "the selector comes back");
-        assert_eq!(menu.kind, PcKind::Field, "…and the field machine with it");
-        // The selector's own close: B (`SCR_MENU_CANCEL`) and LOG OFF are the
-        // same `EventScript_TurnOffPC`.
-        press(&mut g, GbButton::B);
-        assert!(g.pc_menu.is_none(), "B on the selector ends the terminal");
-        let mut g = pc_menu_on_selector();
-        press(&mut g, GbButton::Up); // the three rows do not wrap: UP stays put
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0);
-        press(&mut g, GbButton::Down);
-        press(&mut g, GbButton::Down);
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 2, "LOG OFF");
-        press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_none(), "LOG OFF ends the terminal");
+        assert_eq!(g.pc_menu.as_ref().unwrap().page,2);
+        press(&mut g,GbButton::A);assert_eq!(g.pc_menu.as_ref().unwrap().page,3);
+        press(&mut g,GbButton::B);press(&mut g,GbButton::B);
+        parent029_pc_top(&mut g);parent029_pc_press(&mut g,GbButton::B);
+        pc_script_until(&mut g,|g|g.multichoice.is_some());
+        press(&mut g,GbButton::B);pc_script_until(&mut g,|g|g.script_run.is_none());
+        assert!(g.pc_menu.is_none()&&g.multichoice.is_none());
+        let mut g=pc_menu_on_selector();
+        press(&mut g,GbButton::Up);assert_eq!(g.multichoice.as_ref().unwrap().cursor(),0);
+        press(&mut g,GbButton::Down);press(&mut g,GbButton::Down);
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(),2);
+        press(&mut g,GbButton::A);pc_script_until(&mut g,|g|g.script_run.is_none());
+        assert!(g.pc_menu.is_none()&&g.multichoice.is_none());
     }
 
     /// M890：从箱子页退回来时光标回到**当初进去的那一行**

@@ -21,6 +21,16 @@ impl SpecialWait {
 }
 
 impl FireRedGame {
+    pub(super) fn begin_script_pc_menu(&mut self, run: &ScriptRun) {
+        // CreatePCMenu rejects an active vertical menu before touching RESULT.
+        if self.script_multichoice_task_active(false) { return; }
+        self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+        self.multichoice = Some(ScriptMultichoice::new_pc(
+            &super::pc_selector_rows(self), super::pc_selector_width(self)));
+        self.multichoice_special_wait.0 = Some(run.engine);
+        self.spawn_script_multichoice_task(run.engine, "MULTICHOICE_NONE", false);
+    }
+
     pub(super) fn begin_seagallop_destinations(&mut self, run: &mut ScriptRun) -> ScriptFlow {
         self.vars
             .set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
