@@ -68,7 +68,7 @@ impl FireRedGame {
     /// Read physical keys once, then advance one frame of the current scene.
     pub fn update(&mut self, input: &InputState) {
         if self.soft_reset_requested { return; }
-        if self.resume_naming_callback() { return; }
+        if self.resume_naming_callback() || self.resume_field_easy_chat_callback() { return; }
         let pointer_input=self.prepare_pointer_input(input);
         let input=pointer_input.as_ref().unwrap_or(input);
         set_input_button_mode(self.button_mode);
@@ -242,7 +242,7 @@ impl FireRedGame {
             }
             return;
         }
-        self.tick_field_easy_chat(input);
+        self.tick_field_easy_chat();
     }
 
     pub(super) fn update_game_callback_inner(&mut self, input: &InputState) {
@@ -525,6 +525,7 @@ impl FireRedGame {
         self.prepare_field_sprite_callbacks();
         let field = self.battle.is_none() && self.double_battle.is_none();
         self.update_frame(input);
+        if self.finish_field_easy_chat_entry() { return; }
         self.finish_quest_log_frame();
         self.sfx.finish_frame();
         if field && self.battle.is_none() && self.double_battle.is_none() && self.credits.is_none() {
