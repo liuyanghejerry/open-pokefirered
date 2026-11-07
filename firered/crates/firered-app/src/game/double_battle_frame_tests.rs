@@ -20,6 +20,8 @@ mod mirror_move;
 mod ordinary_switch;
 #[path = "double_battle_frame_tests/opening.rs"]
 mod opening;
+#[path = "double_battle_frame_tests/outcome.rs"]
+mod outcome;
 #[path = "double_battle_frame_tests/initial_party.rs"]
 mod initial_party;
 #[path = "double_battle_frame_tests/initialization.rs"]

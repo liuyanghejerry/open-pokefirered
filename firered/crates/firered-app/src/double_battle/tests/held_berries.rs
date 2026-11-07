@@ -117,15 +117,15 @@ fn sea_incense_boosts_water_in_doubles() {
 fn amulet_coin_doubles_the_prize_in_doubles() {
     let mut b = session(3, &["WATER_GUN"], "MEOWTH");
     b.money_mult = 20;
-    b.enemy_max_level = 30;
+    b.trainer_last_level = 30;
     let base = b.prize();
-    assert_eq!(base, 4 * 30 * 20, "the class multiplier alone");
+    assert_eq!(base, 4 * 30 * 20 * 2, "the class and double-battle multipliers");
     b.player[0].mon.held_item = Some("AMULET_COIN".into());
     b.switch_in_held_item(Side::Player,0);
     assert_eq!(b.prize(), base * 2, "AMULET_COIN doubles it");
     // Negative: the same field off a different battle with no coin.
     let mut b2 = session(3, &["WATER_GUN"], "MEOWTH");
     b2.money_mult = 20;
-    b2.enemy_max_level = 30;
+    b2.trainer_last_level = 30;
     assert_eq!(b2.prize(), base, "no coin, no multiplier");
 }
