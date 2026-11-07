@@ -201,7 +201,6 @@ impl FireRedGame {
             self.tick_whiteout_recovery(script_input);
             self.tick_native_field_tasks();
             self.tick_healing_task();
-            self.tick_ss_anne_task();
             self.native_trace_script_phase("RunTasks");
         self.native_trace_field_message_phase("RunTasks");
         }

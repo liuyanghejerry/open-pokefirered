@@ -16,24 +16,26 @@ fn ship_tasks_and_sprite_callbacks_match_original_c_frames() {
         let occupied = case["occupied"].as_u64().unwrap() as usize;
         g.field_sprite_slots[..occupied].fill(Some(FieldSpriteOwner::CameraHelper));
         let world = (g.npcs[i].px, g.npcs[i].py, g.npcs[i].tile());
-        g.start_ss_anne_departure();
-        let mut last = g.ss_anne.clone().unwrap();
+        g.start_ss_anne_departure(ScriptEngine::Legacy);
+        let id = g.native_field_tasks.pool.slots.iter().position(|t|t.active && t.function==Function::SsAnneInit).unwrap();
+        assert_eq!(g.native_field_tasks.pool.slots[id].priority,8);
         for row in case["frames"].as_array().unwrap() {
             let f = row[0].as_u64().unwrap();
-            g.tick_ss_anne_task();
+            g.tick_native_field_tasks();
             for id in 0..64 {
                 if g.field_sprite_slots[id] == Some(FieldSpriteOwner::SsAnne) {
                     g.tick_ss_anne_sprite(id as u8);
                 }
             }
-            let phase = g.ss_anne.as_ref().map_or(3, |d| if d.finishing {2} else if d.hold > 0 {0} else {1});
-            if let Some(d) = &g.ss_anne {last = d.clone();}
+            let task = &g.native_field_tasks.pool.slots[id];
+            let phase = if !task.active {3} else {match task.function {
+                Function::SsAnneInit=>0,Function::SsAnneRun=>1,Function::SsAnneFinish=>2,_=>panic!("lost ship task"),
+            }};
             assert_eq!(phase, row[1], "phase, boat={boat_x}, occupied={occupied}, frame={f}");
-            assert_eq!(if phase == 0 {last.hold} else {0}, row[2]);
-            assert_eq!(last.smoke, row[3]);
-            assert_eq!(last.slide, row[4]);
-            let tail = if phase == 3 {40} else if phase == 2 {40-last.hold} else {0};
-            assert_eq!(tail, row[5]);
+            for (slot,column) in [(0,2),(1,3),(2,4),(3,5)] {
+                assert_eq!(task.data[slot],row[column],"task data[{slot}], frame={f}");
+            }
+            assert_eq!(g.sfx.recent().iter().filter(|s|s.name=="SE_SS_ANNE_HORN").count(),row[7]);
             assert_eq!(g.npcs[i].sprite_x2, row[6]);
             let mut actual = g.ss_anne_sprites.iter().map(|s|s.debug()).collect::<Vec<_>>();
             actual.sort_by_key(|s|s[0].as_u64());
@@ -41,7 +43,7 @@ fn ship_tasks_and_sprite_callbacks_match_original_c_frames() {
             assert_eq!((g.npcs[i].px, g.npcs[i].py, g.npcs[i].tile()), world);
             frames += 1;
         }
-        assert!(g.ss_anne.is_none());
+        assert!(g.ss_anne.task(&g.native_field_tasks).is_none());
         assert!(g.ss_anne_sprites.is_empty());
         assert!(!g.field_sprite_slots.contains(&Some(FieldSpriteOwner::SsAnne)));
     }
@@ -73,14 +75,14 @@ fn ship_render_matches_original_pngs_at_c_callback_positions() {
     g.camera.position.x=g.npcs[i].px+8.0-88.0;
     g.field_sprite_slots=[None;64];
     g.field_sprite_slots[..3].fill(Some(FieldSpriteOwner::CameraHelper));
-    g.start_ss_anne_departure();
+    g.start_ss_anne_departure(ScriptEngine::Legacy);
     let fixtures:[(usize,&[u8]);3]=[
         (130,include_bytes!("../../../../../assets/ss_anne_native/original/effects-frame-130.rgba")),
         (170,include_bytes!("../../../../../assets/ss_anne_native/original/effects-frame-170.rgba")),
         (201,include_bytes!("../../../../../assets/ss_anne_native/original/effects-frame-201.rgba")),
     ];
     for frame in 1..=201 {
-        g.tick_ss_anne_task();
+        g.tick_native_field_tasks();
         for id in 0..64 {if g.field_sprite_slots[id]==Some(FieldSpriteOwner::SsAnne){g.tick_ss_anne_sprite(id as u8);}}
         if let Some((_,expected))=fixtures.iter().find(|(f,_)|*f==frame) {
             let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0));

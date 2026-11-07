@@ -147,6 +147,14 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "releaseall", args: vec![] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("StoppedShip", vec![
+                Stmt { cmd: "special", args: vec!["DoSSAnneDepartureCutscene"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             ("StoppedElevator", vec![
                 Stmt { cmd: "setvar", args: vec!["VAR_0x8005", "4"] },
                 Stmt { cmd: "setvar", args: vec!["VAR_0x8006", "5"] },
@@ -1007,6 +1015,58 @@ fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
         assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
         assert!(g.script_run.is_none() && !g.field_controls_locked());
         if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn ship_departure_special_returns_inline_and_finish_task_resumes_next_script_callback() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = FireRedGame::new("SSAnne_Exterior").unwrap();
+        g.teleport(32, 13);
+        declare(&mut g, engine, "StoppedShip", "UNUSED", false);
+        let native = native_bank(&g);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "departure special returns inline");
+        assert!(!g.script_input_context_enabled(), "waitstate stops {engine:?}");
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        let tile = g.actor.tile();
+        let mut keys = InputState::new();
+        keys.press(GbButton::Start);
+        keys.press(GbButton::Right);
+        for frame in 1..3000 {
+            g.update(&keys);
+            keys.begin_frame();
+            assert_eq!(g.script_run.as_ref().unwrap().frames, pc, "task does not run bytecode");
+            assert_eq!(g.actor.tile(), tile);
+            assert!(g.menu.is_none() && g.field_controls_locked());
+            if g.script_input_context_enabled() { break; }
+            assert!(frame < 2999, "actual departure task must finish");
+        }
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        assert_eq!(g.sfx.recent().iter().filter(|s|s.name=="SE_SS_ANNE_HORN").count(),2);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+        assert!(g.script_run.is_none() && !g.field_controls_locked());
+        if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn losing_ship_tasks_never_counts_as_a_script_completion() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = FireRedGame::new("SSAnne_Exterior").unwrap();
+        g.teleport(32, 13);
+        declare(&mut g, engine, "StoppedShip", "UNUSED", false);
+        idle(&mut g);
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        // Explicit resource-loss fault, not a successful scene or playthrough.
+        g.native_field_tasks.reset();
+        g.native_init_field_message_box();
+        for _ in 0..200 { idle(&mut g); }
+        assert!(!g.script_input_context_enabled());
+        assert!(g.field_controls_locked());
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
     }
 }
 

@@ -114,6 +114,7 @@ impl FireRedGame {
         self.daycare_level_menu=Default::default();
         self.script_list_menu=Default::default();
         self.field_shake=Default::default();
+        self.ss_anne=Default::default();
         self.native_field_message=Default::default();
         self.legacy_field_text.fault=None;
     }
