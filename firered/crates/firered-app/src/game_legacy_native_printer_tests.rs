@@ -98,6 +98,18 @@ fn fixture() -> &'static Script {
                     },
                 ],
             ),
+            ("DisabledCancel", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "special", args: vec!["DisableMsgBoxWalkaway"] },
+                Stmt { cmd: "msgbox", args: vec!["gStringVar4", "MSGBOX_SIGN"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("StoppedCancel", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             (
                 "BusySpecial",
                 vec![
@@ -726,11 +738,36 @@ fn serialized_menu_retirement_rejects_active_task_and_never_enables_another_engi
 }
 
 #[test]
+fn both_engines_start_cancels_a_sign_while_printing_and_runs_the_menu_task() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "Cancel", "A LONG SIGN MESSAGE THAT IS STILL PRINTING", false);
+        g.text_speed = 0;
+        g.actor.set_facing(Direction::Down);
+        idle(&mut g);
+        assert!(g.msgbox_cancelable);
+        while g.walkaway_inhibit > 0 { idle(&mut g); }
+        assert!(!g.has_flag("FLAG_OPENED_START_MENU"));
+        let tile = g.actor.tile();
+        let mut start = InputState::new();
+        start.press(GbButton::Start);
+        g.update(&start);
+        assert!(g.script_run.is_none(), "cancel context replaced {engine:?} caller");
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "caller continuation must not run");
+        assert!(g.native_field_message.hidden());
+        assert!(g.menu.is_some(), "priority8 task runs after the cancel script unlocks");
+        assert!(!g.has_flag("FLAG_OPENED_START_MENU"), "this task does not run ProcessPlayerFieldInput's flag write");
+        assert_eq!(g.actor.tile(), tile);
+    }
+}
+
+#[test]
 fn physical_walkaway_runs_the_original_cancel_context_instead_of_faking_button_success() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
     let mut g = game();
     declare(
         &mut g,
-        ScriptEngine::Legacy,
+        engine,
         "Cancel",
         "SIGN MESSAGE",
         false,
@@ -738,12 +775,12 @@ fn physical_walkaway_runs_the_original_cancel_context_instead_of_faking_button_s
     g.actor.set_facing(Direction::Down); // initial orientation before any callback
     let tile = g.actor.tile();
     for _ in 0..100 {
-        if g.legacy_field_window_owned() {
+        if g.script_field_display_present() {
             break;
         }
         idle(&mut g);
     }
-    assert!(g.legacy_field_window_owned() && g.msgbox_cancelable);
+    assert!(g.script_field_display_present() && g.msgbox_cancelable);
     assert!(g.walkaway_inhibit > 0);
     let mut right = InputState::new();
     right.press(GbButton::Right);
@@ -772,6 +809,49 @@ fn physical_walkaway_runs_the_original_cancel_context_instead_of_faking_button_s
         tile,
         "the canceling direction is spent in CB1"
     );
+    for _ in 0..32 { idle(&mut g); }
+    assert_eq!(g.actor.facing(), Direction::Down, "walkaway does not hand off a released direction");
+    assert_eq!(g.actor.tile(), tile);
+    assert!(!g.native_script.input.has_field_handoff());
+    }
+}
+
+#[test]
+fn sign_cancel_disable_blocks_direction_before_start_but_not_start_alone() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "DisabledCancel", "A LONG SIGN MESSAGE THAT IS STILL PRINTING", false);
+        g.text_speed = 0;
+        g.actor.set_facing(Direction::Down);
+        idle(&mut g);
+        while g.walkaway_inhibit > 0 { idle(&mut g); }
+        let mut both = InputState::new();
+        both.press(GbButton::Right);
+        both.press(GbButton::Start);
+        g.update(&both);
+        assert!(g.script_run.is_some() && g.menu.is_none(), "disabled direction returns before START");
+        assert!(g.msgbox_cancelable && g.msgbox_walkaway_disabled);
+        idle(&mut g);
+        let mut start = InputState::new();
+        start.press(GbButton::Start);
+        g.update(&start);
+        assert!(g.script_run.is_none() && g.menu.is_some(), "disable only applies to direction cancellation");
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+    }
+}
+
+#[test]
+fn stopped_native_context_does_not_tick_sign_inhibit_or_cancel_its_caller() {
+    let mut g = game();
+    declare(&mut g, ScriptEngine::Native, "StoppedCancel", "UNUSED", false);
+    idle(&mut g);
+    assert_eq!(g.native_script.status, native_script_game::Status::Waiting);
+    let mut input = InputState::new();
+    input.press(GbButton::Start);
+    input.press(GbButton::Right);
+    for _ in 0..12 { g.update(&input); input.begin_frame(); }
+    assert_eq!(g.walkaway_inhibit, 6);
+    assert!(g.script_run.is_some() && g.msgbox_cancelable && g.menu.is_none());
 }
 
 #[test]

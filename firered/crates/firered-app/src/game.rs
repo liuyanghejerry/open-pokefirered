@@ -370,6 +370,7 @@ mod naming_frame;
 mod field_naming;
 mod caught_naming;
 mod field_interaction;
+mod signpost;
 mod frame_update;
 mod start_menu_frame;
 mod battle_frame;

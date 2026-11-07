@@ -369,20 +369,23 @@
     fn walking_away_closes_a_board_reading() {
         let mut g = game_on("ViridianCity", 34, 20);
         press(&mut g, GbButton::Up); // 先转向北
-        assert!(g.dialogue.is_none(), "turning alone reads nothing");
+        assert!(g.script_run.is_none(), "turning alone reads nothing");
         press(&mut g, GbButton::Up); // 再顶着木牌按住
-        assert!(g.dialogue.is_some() && g.msg_signpost, "the bump reads the board");
+        assert!(g.script_run.is_some() && g.msg_signpost, "the bump starts the board's original script");
         assert!(g.msgbox_cancelable, "the walk-into-sign box is the cancelable one");
         // 6 帧抑制：开框那一下不能顺手把它关掉。
         press(&mut g, GbButton::Down);
-        assert!(g.dialogue.is_some(), "inside the inhibit the box stays");
+        assert!(g.script_run.is_some(), "inside the inhibit the caller stays");
         for _ in 0..40 {
             press(&mut g, GbButton::Down);
-            if g.dialogue.is_none() {
+            if g.script_run.is_none() {
                 break;
             }
         }
-        assert!(g.dialogue.is_none(), "walking south closed the reading");
+        assert!(g.script_run.is_none() && g.native_field_message.hidden(), "walking south closed the reading");
+        // SetupScript/HideFieldMessageBox retain MsgIsSignpost; the next
+        // ProcessPlayerFieldInput resets facing NPC/signpost variables.
+        g.update(&InputState::new());
         assert!(!g.msg_signpost, "and the plaque came off with it");
         assert!(!g.msgbox_cancelable, "the state is spent");
     }

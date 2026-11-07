@@ -1,13 +1,14 @@
 {
  "compiled": 1250,
  "engine": {
-  "compiled": 27,
+  "compiled": 33,
   "labels": [
    "CableClub_EventScript_MysteryGiftMan",
    "CableClub_OnTransition",
    "EventScript_AfterWhiteOutHeal",
    "EventScript_AfterWhiteOutMomHeal",
    "EventScript_BagItemCanBeRegistered",
+   "EventScript_CancelMessageBox",
    "EventScript_EggHatch",
    "EventScript_FailSweetScent",
    "EventScript_FieldPoison",
@@ -16,17 +17,22 @@
    "EventScript_FldEffRockSmash",
    "EventScript_FldEffStrength",
    "EventScript_HiddenItemScript",
+   "EventScript_Indigo_HighestAuthority",
+   "EventScript_Indigo_UltimateGoal",
    "EventScript_ItemfinderDigUpUnderfootItem",
    "EventScript_PC",
+   "EventScript_PokecenterSign",
+   "EventScript_PokemartSign",
    "EventScript_Questionnaire",
    "EventScript_RepelWoreOff",
+   "EventScript_TestSignpostMsg",
    "SafariZone_EventScript_OutOfBalls",
    "SafariZone_EventScript_OutOfBallsMidBattle",
    "SafariZone_EventScript_TimesUp",
    "Std_ObtainItem",
    "Std_ReceivedItem"
   ],
-  "runnable": 26,
+  "runnable": 32,
   "scripts": {
    "CableClub_EventScript_MysteryGiftMan": {
     "gap": null,
@@ -379,6 +385,28 @@
         "Text_BagItemCanBeRegistered",
         "MSGBOX_SIGN"
        ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_CancelMessageBox": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_CancelMessageBox": [
+      [
+       "special",
+       [
+        "DoPicboxCancel"
+       ]
+      ],
+      [
+       "release",
+       []
       ],
       [
        "end",
@@ -1431,6 +1459,44 @@
       ],
       [
        "return",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_Indigo_HighestAuthority": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_Indigo_HighestAuthority": [
+      [
+       "msgbox",
+       [
+        "Text_Indigo_HighestAuthority",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_Indigo_UltimateGoal": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_Indigo_UltimateGoal": [
+      [
+       "msgbox",
+       [
+        "Text_Indigo_UltimateGoal",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
        []
       ]
      ]
@@ -2573,6 +2639,44 @@
      ]
     }
    },
+   "EventScript_PokecenterSign": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_PokecenterSign": [
+      [
+       "msgbox",
+       [
+        "Text_PokecenterSign",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_PokemartSign": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_PokemartSign": [
+      [
+       "msgbox",
+       [
+        "Text_PokemartSign",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
    "EventScript_Questionnaire": {
     "gap": null,
     "runnable": true,
@@ -2833,6 +2937,25 @@
        "msgbox",
        [
         "Text_RepelWoreOff",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_TestSignpostMsg": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_TestSignpostMsg": [
+      [
+       "msgbox",
+       [
+        "Test_Text_ThisIsASignpost",
         "MSGBOX_SIGN"
        ]
       ],

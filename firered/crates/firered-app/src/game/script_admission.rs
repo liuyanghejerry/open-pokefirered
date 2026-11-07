@@ -803,8 +803,7 @@ impl FireRedGame {
                 return self.execute_script_statement(run,cmd,&args,None,&|target|draft.branches.contains_key(target));
             }
         }
-        let Some(script) = legacy_field_message_game::cancel_script(&run.label)
-            .or_else(||self.native_script_source(&run.label))
+        let Some(script) = self.native_script_source(&run.label)
         else {
             return ScriptFlow::Done;
         };

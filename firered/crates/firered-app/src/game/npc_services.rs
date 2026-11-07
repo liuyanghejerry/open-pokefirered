@@ -198,8 +198,8 @@ impl FireRedGame {
     /// `GetFacingSignpostType` (src/field_control_avatar.c:787-804) on the tile
     /// the player faces: the only thing that decides `MsgSetSignpost()`
     /// (`:509`), and with it whether the message box is the grey signpost
-    /// plaque. `MB_SIGNPOST` is every town/route sign; the POKé CENTER and MART
-    /// boards (and the Indigo Plateau pair) are read facing north only.
+    /// plaque. Only the POKé CENTER and MART boards require facing north;
+    /// ordinary boards and the Indigo Plateau pair accept other sides for A.
     pub(super) fn faced_signpost(&self) -> bool {
         const MB_SIGNPOST: u16 = 0x84;
         const MB_POKEMON_CENTER_SIGN: u16 = 0x87;
@@ -218,28 +218,6 @@ impl FireRedGame {
             MB_INDIGO_PLATEAU_SIGN_1 | MB_INDIGO_PLATEAU_SIGN_2 | MB_SIGNPOST => true,
             _ => false,
         }
-    }
-
-    /// `GetFacingSignpostType` on the tile in front *as a table row*: the four
-    /// behaviors that are sign boards (`MB_POKEMON_CENTER_SIGN`,
-    /// `MB_POKEMART_SIGN`, the Indigo pair) and nothing else — what
-    /// `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745-785)
-    /// reads when the player walks into one.
-    pub(super) fn facing_signpost_row(
-        &self,
-    ) -> Option<&'static firered_data::metatile_texts::MetatileText> {
-        let (tx, ty) = self.actor.tile();
-        let (dx, dy) = match self.actor.facing() {
-            Direction::Down => (0, 1),
-            Direction::Up => (0, -1),
-            Direction::Left => (-1, 0),
-            Direction::Right => (1, 0),
-        };
-        let row = firered_data::metatile_texts::for_behavior(
-            self.map.behavior_at(tx + dx, ty + dy),
-            self.actor.facing() == Direction::Up,
-        )?;
-        row.signpost.then_some(row)
     }
 
     pub(super) fn say_branch_line_buffers(&mut self, script: &str, buffers: &[(&str, &str)]) -> bool {

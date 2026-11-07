@@ -46,7 +46,7 @@ flowchart TD
 | --- | --- | --- |
 | 会话与调度 | `boot`、`title`、`game/{initialization,frame_callback,frame_update}` | 启动/继续、活动场景、帧阶段和输入交接 |
 | 场地 | `game/{player_movement,field_movement_frame,collision,warps,map_entry,field_objects}` | 人物/NPC、碰撞、出入口、场地任务、相机 |
-| 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发 |
+| 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
 | 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
 | 菜单与服务 | `party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
 | 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求 |
