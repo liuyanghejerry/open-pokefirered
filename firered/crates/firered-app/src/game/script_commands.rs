@@ -61,6 +61,11 @@ impl FireRedGame {
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }
             return ScriptFlow::Wait;
         }
+        if command == "waitstate" && self.field_shake.take_wait(run.engine) {
+            run.wait = ScriptWait::Shake;
+            if run.engine == ScriptEngine::Native { self.native_script_stop(); }
+            return ScriptFlow::Wait;
+        }
         if run.engine==ScriptEngine::Native {
             if let Some(flow)=self.native_field_message_command(run,command,arguments) {return flow;}
             if let Some(flow)=self.native_script_command(run,command,arguments) {return flow;}
@@ -168,10 +173,6 @@ impl FireRedGame {
                 }
                 if self.script_overlay.is_some() {
                     run.wait = ScriptWait::Overlay;
-                    return ScriptFlow::Wait;
-                }
-                if self.camera_shake.is_some() {
-                    run.wait = ScriptWait::Shake;
                     return ScriptFlow::Wait;
                 }
             }

@@ -188,7 +188,7 @@ impl FireRedGame {
                     owner.battle = Some(battle);
                 }
                 Effect::StartBattleTransition(kind) => {
-                    let pan_x = self.camera_shake.as_ref().map_or(0, |s| s.pan.0) as i16;
+                    let pan_x = self.field_shake.pan().0 as i16;
                     let camera_x = self.teachy_camera.ground_offset((pan_x, 0)).map(|p| p.0);
                     owner.transition =
                         Some(crate::teachy_transition::TeachyTransition::with_camera_x(

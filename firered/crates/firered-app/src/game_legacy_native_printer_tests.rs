@@ -147,6 +147,39 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "releaseall", args: vec![] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("StoppedElevator", vec![
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8005", "4"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8006", "5"] },
+                Stmt { cmd: "special", args: vec!["AnimateElevator"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("StoppedShake", vec![
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8004", "0"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8005", "3"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8006", "4"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8007", "2"] },
+                Stmt { cmd: "special", args: vec!["ShakeScreen"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "waitstate", args: vec![] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("ShakeDuringDelay", vec![
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8004", "1"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8005", "1"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8006", "8"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_0x8007", "3"] },
+                Stmt { cmd: "special", args: vec!["ShakeScreen"] },
+                Stmt { cmd: "delay", args: vec!["60"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             ("ResumeList", vec![
                 Stmt { cmd: "setvar", args: vec!["VAR_0x8004", "LISTMENU_BADGES"] },
                 Stmt { cmd: "special", args: vec!["ListMenu"] },
@@ -970,6 +1003,80 @@ fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
         assert!(g.field_controls_locked());
         assert_eq!(g.script_run.as_ref().unwrap().frames, pc, "RunTasks does not execute bytecode");
         assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+        idle(&mut g);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+        assert!(g.script_run.is_none() && !g.field_controls_locked());
+        if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn shake_and_elevator_waitstate_resume_only_from_the_completion_task() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for (entry, callbacks) in [("StoppedElevator", 48), ("StoppedShake", 8)] {
+            let mut g = game();
+            declare(&mut g, engine, entry, "UNUSED", false);
+            let native = native_bank(&g);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 1, "{entry}: special returns inline");
+            assert!(!g.script_input_context_enabled(), "{engine:?} {entry}: waitstate stops");
+            let pc = g.script_run.as_ref().unwrap().frames.clone();
+            let tile = g.actor.tile();
+            let mut keys = InputState::new();
+            keys.press(GbButton::Start);
+            keys.press(GbButton::Right);
+            for _ in 1..callbacks - 1 {
+                g.update(&keys);
+                keys.begin_frame();
+                assert!(!g.script_input_context_enabled());
+                assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+                assert_eq!(g.actor.tile(), tile);
+                assert!(g.menu.is_none());
+            }
+            idle(&mut g);
+            assert!(g.script_input_context_enabled(), "completion task explicitly enables");
+            assert!(g.field_controls_locked());
+            assert_eq!(g.script_run.as_ref().unwrap().frames, pc, "RunTasks cannot execute bytecode");
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            assert!(g.script_run.is_none() && !g.field_controls_locked());
+            if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+        }
+    }
+}
+
+#[test]
+fn losing_camera_tasks_never_counts_as_a_script_completion() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "StoppedElevator", "UNUSED", false);
+        idle(&mut g);
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        // Explicit resource-loss fault, not a successful scene or playthrough.
+        g.native_field_tasks.reset();
+        for _ in 0..200 { idle(&mut g); }
+        assert!(!g.script_input_context_enabled());
+        assert!(g.field_controls_locked());
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+    }
+}
+
+#[test]
+fn shake_completion_does_not_consume_the_callers_concurrent_delay() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "ShakeDuringDelay", "UNUSED", false);
+        let native = native_bank(&g);
+        for callback in 1..=61 {
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "{engine:?} callback {callback}");
+            assert!(g.script_input_context_enabled());
+            let remaining = if engine == ScriptEngine::Native { u32::from(g.native_script.pause) }
+                else { g.script_run.as_ref().unwrap().delay };
+            assert_eq!(remaining, 61 - callback);
+        }
         idle(&mut g);
         assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
         assert!(g.script_run.is_none() && !g.field_controls_locked());

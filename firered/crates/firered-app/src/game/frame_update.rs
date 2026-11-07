@@ -262,14 +262,6 @@ impl FireRedGame {
         // club's decay reads.
         self.tick_play_time();
 
-        // `Task_ShakeScreen` / `Task_ElevatorShake` (M580): the camera-shake
-        // task steps on every frame of play. Delays run concurrently;
-        // an explicit script wait resumes when the task finishes.
-        if let Some(mut shake) = self.camera_shake.take() {
-            if shake.tick() {
-                self.camera_shake = Some(shake);
-            }
-        }
         // The Pokémon League lighting task (M587) steps every frame it is
         // armed, like `Task_RunPokemonLeagueLightingEffect`.
         self.tick_league_lighting();

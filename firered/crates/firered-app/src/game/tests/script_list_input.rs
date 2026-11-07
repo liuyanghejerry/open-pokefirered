@@ -170,7 +170,7 @@ fn silph_real_pad_initial_position_cancel_exit_and_same_floor_preserve_destinati
     field029_drive_until(&mut g,"Silph same floor list",|g|g.script_overlay_kind()==Some("list_menu"));
     field029_tap(&mut g,GbButton::A);
     field029_scene_done(&mut g,"Silph same floor releases without ride");
-    assert!(g.camera_shake.is_none());
+    assert!(!g.field_shake.active(&g.native_field_tasks));
     assert!(!g.has_flag("FLAG_TEMP_2"),"same-floor branch skips AnimateElevator");
 }
 

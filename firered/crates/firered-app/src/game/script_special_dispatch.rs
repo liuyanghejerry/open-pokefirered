@@ -229,14 +229,7 @@ impl FireRedGame {
             // delay runs concurrently. An explicit waitstate can wait
             // for Task_EndScreenShake's ScriptContext_Enable callback.
             "ShakeScreen" => {
-                let vy = self.vars.get("VAR_0x8004") as i32;
-                let vx = self.vars.get("VAR_0x8005") as i32;
-                let iterations = self.vars.get("VAR_0x8006") as u32;
-                let duration = self.vars.get("VAR_0x8007").max(1) as u32;
-                if iterations > 0 {
-                    self.camera_shake = Some(ScreenShake::new(vy, vx, iterations, duration));
-                    self.sfx.play(firered_data::sfx::SE_M_STRENGTH);
-                }
+                self.begin_field_shake(run.engine, false);
             }
             // `DoSSAnneDepartureCutscene` (src/ss_anne.c:82-158): the task
             // that slides the hull out of the harbour; the script's
@@ -328,14 +321,7 @@ impl FireRedGame {
             // between VAR_0x8005 and VAR_0x8006 (capped at 8), the car's
             // own SE and the arrival chime.
             "AnimateElevator" => {
-                let from = self.vars.get("VAR_0x8005");
-                let to = self.vars.get("VAR_0x8006");
-                let travelled = from.abs_diff(to).min(8) as usize;
-                self.sfx.play(firered_data::sfx::SE_ELEVATOR);
-                let iterations = ELEVATOR_SHAKE_DURATION[travelled];
-                self.camera_shake = Some(ScreenShake::new(1, 0, iterations, 3));
-                run.wait = ScriptWait::Shake;
-                return ScriptFlow::Wait;
+                self.begin_field_shake(run.engine, true);
             }
             // `BrailleCursorToggle` (:2478-2492): the blinking cursor
             // sprite over the braille box (VAR_0x8004 + 27, VAR_0x8005;

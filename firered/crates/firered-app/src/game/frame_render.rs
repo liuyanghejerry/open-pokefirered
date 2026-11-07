@@ -323,11 +323,7 @@ impl FireRedGame {
         }
         // The shake task's pan rides the camera (`SetCameraPanning`,
         // src/field_specials.c:483-492, :1073-1081): M580.
-        let (shake_x, mut shake_y) = self
-            .camera_shake
-            .as_ref()
-            .map(|s| s.pan)
-            .unwrap_or((0, 0));
+        let (shake_x, mut shake_y) = self.field_shake.pan();
         if let Some(b) = self.deoxys_rock_burst.as_ref() {
             let strength = if b.frame < 122 { 4 } else { 4 - ((b.frame - 122) / 21).min(4) as i32 };
             if b.frame >= 2 { shake_y += if (b.frame / 2) % 2 == 1 { -strength } else { strength }; }
