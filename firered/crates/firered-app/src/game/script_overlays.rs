@@ -27,31 +27,6 @@ impl FireRedGame {
                 if let Some(value)=answer{self.vars.set("VAR_RESULT",value);self.script_overlay=None;}
                 else{self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor,top});}true
             }
-            ScriptOverlay::Seagallop { page, mut cursor } => {
-                let rows = self.seagallop_rows(page);
-                let last = rows.len().saturating_sub(1);
-                // The same handler the `multichoice` windows use
-                // (`CreateMCMenuInputHandlerTask`): up/down, wrapping (5-6
-                // rows > 3), A answers with the row, B with the cancel
-                // (`Task_MultichoiceMenu_HandleInput`, src/script_menu.c:808).
-                let mut answer = None;
-                if input.is_just_pressed(GbButton::B) {
-                    answer = Some(firered_data::multichoice::SCR_MENU_CANCEL);
-                } else if input.is_just_pressed(GbButton::A) {
-                    answer = Some(cursor as u16);
-                } else if input.is_just_pressed(GbButton::Down) {
-                    cursor = if cursor >= last { 0 } else { cursor + 1 };
-                } else if input.is_just_pressed(GbButton::Up) {
-                    cursor = if cursor == 0 { last } else { cursor - 1 };
-                }
-                if let Some(v) = answer {
-                    self.vars.set("VAR_RESULT", v);
-                    self.script_overlay = None;
-                } else {
-                    self.script_overlay = Some(ScriptOverlay::Seagallop { page, cursor });
-                }
-                true
-            }
             ScriptOverlay::Ferry { mut frame } => {
                 frame += 1;
                 // Script overlays return before the field's fade clock; advance this scene here.
@@ -320,24 +295,6 @@ impl FireRedGame {
         if top+count<rows.len(){crate::battle::draw_text_shadow_ls(fb,222,8+(count-1) as i32*16,"v",ink,ink,0);}
     }
 
-    pub(super) fn draw_seagallop_menu(&self, fb: &mut FrameBuffer, page: u8, cursor: usize) {
-        let rows = self.seagallop_rows(page);
-        let top = if page == 1 { 2 } else { 0 };
-        let (wx, wy) = (17 * 8, top * 8);
-        let (ww, wh) = (11 * 8, rows.len() as i32 * 16);
-        let panel = Rgba::rgb(0xF8, 0xF8, 0xF8);
-        let border = Rgba::rgb(0x40, 0x40, 0x40);
-        let ink = Rgba::rgb(0x58, 0x58, 0x58);
-        crate::battle::draw_panel(fb, wx, wy, ww, wh, panel, border);
-        for (i, row) in rows.iter().enumerate() {
-            let y = wy + 2 + i as i32 * 16;
-            crate::battle::draw_text_shadow_ls(fb, wx + 8, y, row, ink, ink, 0);
-            if i == cursor {
-                crate::battle::draw_cursor(fb, wx, y);
-            }
-        }
-    }
-
     /// The crossing (`src/seagallop.c:174-247` + the two sprite callbacks
     /// :403-441): BG3's water scrolling 6 px a frame, the 64x64 ferry riding
     /// across at y 92 three pixels a frame, and a wake puff spawned every
@@ -536,9 +493,6 @@ pub(crate) enum ScriptOverlay {
     /// the Party owner writes its result and restores the field before release.
     /// Day-Care cancels with SLOT_CANCEL (7); legacy pickers use PARTY_SIZE (6).
     PartyPick,
-    /// `DrawSeagallopDestinationMenu` (`src/script_menu.c:1234-1288`): the
-    /// destination list, its answer in `gSpecialVar_Result` (the row).
-    Seagallop { page: u8, cursor: usize },
     StudioFerry { cursor: usize, top: usize },
     /// `DoSeagallopFerryScene` (`src/seagallop.c:174-247`): the crossing.
     /// 140 frames of scrolling sea, then the fade and the warp to the

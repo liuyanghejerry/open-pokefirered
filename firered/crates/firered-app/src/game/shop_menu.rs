@@ -457,17 +457,19 @@ pub(super) struct MultichoiceMenu {
     pub(super) cursor: usize,
     /// `multichoicegrid`'s items per row (`0` for the plain vertical list).
     pub(super) per_row: usize,
+    /// A special may supply a fixed width in tiles and a row pitch in pixels.
+    fixed_vertical: Option<(i32, i32)>,
 }
 
 impl MultichoiceMenu {
     pub(super) fn new(left: i32, top: i32, rows: Vec<MultichoiceRow>) -> Self {
-        Self { left, top, rows, cursor: 0, per_row: 0 }
+        Self { left, top, rows, cursor: 0, per_row: 0, fixed_vertical: None }
     }
 
     /// `ScriptMenu_MultichoiceGrid`'s window (src/script_menu.c:915-942): the
     /// items sit in `per_row` columns, so the window is that many cells wide.
     pub(super) fn new_grid(left: i32, top: i32, rows: Vec<MultichoiceRow>, per_row: usize) -> Self {
-        Self { left, top, rows, cursor: 0, per_row }
+        Self { left, top, rows, cursor: 0, per_row, fixed_vertical: None }
     }
 
     /// A grid cell's width in pixels: `GetMenuWidthFromList(list, count) + 1`
@@ -498,6 +500,9 @@ impl MultichoiceMenu {
     /// The content rect: `(width_px + 9) / 8 + 1` tiles wide. The script's
     /// left coordinate is clamped before CreateWindowFromRect adds one tile.
     pub(super) fn window(&self) -> (i32, i32, i32, i32) {
+        if let Some((width, pitch)) = self.fixed_vertical {
+            return ((self.left + 1) * 8, (self.top + 1) * 8, width * 8, self.rows.len() as i32 * pitch);
+        }
         if self.per_row > 1 {
             // `CreateWindowFromRect(left, top, width * columnCount,
             // rowCount * 2)` with `rowCount = count / columnCount`.
@@ -587,7 +592,8 @@ impl MultichoiceMenu {
                 let first=self.cursor.saturating_sub(7).min(rows.len()-8);
                 crate::script_menu_render::draw_vertical(fb,wx,wy.clamp(8,32),ww,wh,&rows[first..first+8],self.cursor-first);
             } else {
-                crate::script_menu_render::draw_vertical(fb, wx, wy, ww, wh, &rows, self.cursor);
+                crate::script_menu_render::draw_vertical_with_pitch(fb, wx, wy, ww, wh, &rows,
+                    self.cursor, self.fixed_vertical.map_or(14, |(_, pitch)| pitch));
             }
             return;
         }
@@ -621,6 +627,8 @@ impl MultichoiceMenu {
 /// do by hand: the `ignoreBPress` flag, the `count > 3` cursor wrap, and the
 /// `SCR_MENU_CANCEL` answer a B press hands back.
 pub(crate) struct ScriptMultichoice {
+    /// The original dynamic destination list uses the same input task.
+    pub(super) seagallop_page: Option<u8>,
     /// Semantic identity supplied by the nurse's script, never inferred from text.
     pub(super) nurse_heal_id: Option<u64>,
     pub(super) pointer_answer: Option<u16>,
@@ -636,7 +644,14 @@ impl ScriptMultichoice {
     /// The window `multichoice left, top, MULTICHOICE_X, …` builds.
     pub(crate) fn new(items: &[String], left: i32, top: i32, ignore_b: bool) -> Self {
         let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
-        Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3, select_sounds: 0, nurse_heal_id:None, pointer_answer:None }
+        Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3, select_sounds: 0, nurse_heal_id:None, pointer_answer:None, seagallop_page:None }
+    }
+
+    pub(super) fn new_seagallop(items: &[String], page: u8) -> Self {
+        let mut menu = Self::new(items, 17, if page == 1 { 2 } else { 0 }, false);
+        menu.menu.fixed_vertical = Some((11, 16));
+        menu.seagallop_page = Some(page);
+        menu
     }
 
     /// `multichoicegrid left, top, MULTICHOICE_X, per_row, ignoreB`
@@ -657,6 +672,7 @@ impl ScriptMultichoice {
             wrap: false,
             select_sounds: 0,
             nurse_heal_id: None, pointer_answer: None,
+            seagallop_page: None,
         }
     }
 

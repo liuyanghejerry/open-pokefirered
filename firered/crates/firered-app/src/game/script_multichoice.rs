@@ -1,9 +1,42 @@
-//! script_menu.c's priority-80 multichoice callbacks. ScriptContext stops
-//! after creating the menu and resumes only on the next real script pass.
-use super::{FireRedGame, GbButton, ScriptEngine, ScriptRun, ScriptWait};
+//! script_menu.c's priority-80 multichoice callbacks. Ordinary commands stop
+//! inline; specials stop at their later waitstate. Answers resume the next
+//! real script pass.
+use super::{
+    FireRedGame, GbButton, ScriptEngine, ScriptFlow, ScriptMultichoice, ScriptRun, ScriptWait,
+};
 use crate::field_tasks::Function;
 
+/// A special returns inline; its later waitstate belongs to the caller even
+/// if the window or input task has disappeared in the meantime.
+#[derive(Default)]
+pub(super) struct SpecialWait(Option<ScriptEngine>);
+impl SpecialWait {
+    pub(super) fn take(&mut self, caller: ScriptEngine) -> bool {
+        if self.0 != Some(caller) {
+            return false;
+        }
+        self.0 = None;
+        true
+    }
+}
+
 impl FireRedGame {
+    pub(super) fn begin_seagallop_destinations(&mut self, run: &mut ScriptRun) -> ScriptFlow {
+        self.vars
+            .set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
+        if self.quest_log_avoid_display() {
+            return ScriptFlow::Wait;
+        }
+        let page = self.vars.get("VAR_0x8005") as u8;
+        self.multichoice = Some(ScriptMultichoice::new_seagallop(
+            &self.seagallop_rows(page),
+            page,
+        ));
+        self.multichoice_special_wait.0 = Some(run.engine);
+        self.spawn_script_multichoice_task(run.engine, "MULTICHOICE_NONE", false);
+        ScriptFlow::Continue
+    }
+
     pub(super) fn script_multichoice_task_active(&self, grid: bool) -> bool {
         let function = if grid {
             Function::FieldMultichoiceGrid
@@ -23,6 +56,14 @@ impl FireRedGame {
         menu: &str,
         grid: bool,
     ) {
+        self.spawn_script_multichoice_task(run.engine, menu, grid);
+        run.wait = ScriptWait::Multichoice;
+        if run.engine == ScriptEngine::Native {
+            self.native_script_stop();
+        }
+    }
+
+    fn spawn_script_multichoice_task(&mut self, caller: ScriptEngine, menu: &str, grid: bool) {
         let function = if grid {
             Function::FieldMultichoiceGrid
         } else {
@@ -44,11 +85,7 @@ impl FireRedGame {
             });
         let task = &mut self.native_field_tasks.pool.slots[usize::from(id)];
         task.data[2] = if delayed { 12 } else { 0 };
-        task.data[8] = i16::from(run.engine == ScriptEngine::Native);
-        run.wait = ScriptWait::Multichoice;
-        if run.engine == ScriptEngine::Native {
-            self.native_script_stop();
-        }
+        task.data[8] = i16::from(caller == ScriptEngine::Native);
     }
 
     pub(super) fn run_script_multichoice_task(&mut self, id: u8) {
@@ -99,7 +136,9 @@ impl FireRedGame {
             self.note_script_gap("multichoice input task lost its script caller");
             return;
         };
-        run.wait = ScriptWait::MultichoiceAnswer;
+        if run.wait == ScriptWait::Multichoice {
+            run.wait = ScriptWait::MultichoiceAnswer;
+        }
         self.script_lock = true;
         if engine == ScriptEngine::Native {
             self.native_script_enable();
