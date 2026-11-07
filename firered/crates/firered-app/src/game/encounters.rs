@@ -433,6 +433,10 @@ impl FireRedGame {
                         return true;
                     }
                 }
+                // checkStandardWildEncounter first checks the facing board,
+                // even if the player released the direction during this step.
+                let keys = self.native_field_message_keys().clone();
+                if self.process_walk_into_sign(&keys, &keys, true) { return true; }
                 // Wild encounter: stepping onto a land-encounter tile (tall grass).
                 // With no POKéMON, wild encounters are suppressed (a pre-starter
                 // player never rolls the table; the Oak intercept owns this edge).

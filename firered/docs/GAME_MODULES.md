@@ -23,7 +23,7 @@
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
 | 剧情准入、状态、消息确认及输入交还、命令、特殊服务 | `game/{script_admission,script_state,script_input,script_commands,script_special_dispatch,script_specials}` |
 | 原作脚本、移动与文字桥 | `native_script_game`、`native_script_entry_game`、`script_movement_game`、`field_message_game` |
-| 交互、NPC 服务 | `game/{field_interaction,npc_services}` |
+| 交互、告示牌准入与提前退出、NPC 服务 | `game/{field_interaction,signpost,npc_services}` |
 | 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |
 | 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`battle_reshow_game` 接摘要与战斗 CB2 的交接 |
 | 电脑入口/输入/绘制与存储画面 | `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`；底层复用 `storage_*` |

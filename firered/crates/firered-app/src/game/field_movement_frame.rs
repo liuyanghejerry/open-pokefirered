@@ -371,49 +371,13 @@ impl FireRedGame {
                 }
             }
         };
-        // `FieldInput_HandleCancelSignpost` (src/field_control_avatar.c:
-        // 301-330): a box armed for it (`SetWalkingIntoSignVars`, the
-        // walk-into-sign reading, the sign lady's own TRAINER TIPS page) is
-        // dismissed by holding a direction *away* from it. The 6-frame inhibit
-        // keeps the step that opened the box from closing it again, and
-        // `DisableMsgBoxWalkaway` keeps a must-read box up. The frame steps
-        // nothing — the ROM locks the field while its cancel script runs.
-        // `TrySetUpWalkIntoSignpostScript` (src/field_control_avatar.c:745):
-        // holding a direction the player already faces against a board reads it
-        // without an A — and the frame steps nothing (the script takes over).
-        // The reading is the *field-input* layer's, not the step's: it reads
-        // the pad where `player_step` would still be swallowing it (a bump, a
-        // turn beat) — `ProcessPlayerFieldInput` runs ahead of it
-        // (overworld.c:1397-1408) and only wants the player facing the pad.
-        let mut bumped_sign = false;
-        if (!buttons_off || bump_locks || turn_beat_frame)
-            && !self.field_controls_locked()
-            && !forced_step
-            && self.dialogue.is_none()
-            && self.script_run.is_none()
-            && Self::held_direction(input) == Some(facing_at_start)
-        {
-            if let Some(row) = self.facing_signpost_row() {
-                if let Some(text) = firered_data::text_lines::line(row.text) {
-                    self.msg_signpost = true;
-                    // `SetUpWalkIntoSignScript` (src/field_control_avatar.c:
-                    // 805-812): the walk-into-sign box is the cancelable one —
-                    // hold a direction away from it and it closes.
-                    self.walkaway_inhibit = 6;
-                    self.msgbox_cancelable = true;
-                    self.dialogue =
-                        Some(Dialogue::with_names(&text, &self.player_name, &self.rival_name));
-                    bumped_sign = true;
-                }
-            }
-        }
         // The tile the player is stepping off, for the tall grass rustle's own
         // coords (`previousCoords`): the actor's `tile()` is the destination by
         // the time this frame's step is under way.
         let step_from = self.actor.tile();
         let was_moving = self.actor.is_moving();
-        let arrived = if hopping || bumped_sign {
-            None // a hop's own landing calls `on_arrive`; so does the box
+        let arrived = if hopping {
+            None // a hop's own landing calls `on_arrive`
         } else if forced_step {
             // A cutscene walk (`applymovement LOCALID_PLAYER`) is a forced
             // movement: it walks where the script says, walls included.

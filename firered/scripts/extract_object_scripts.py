@@ -163,6 +163,7 @@ SPECIALS = frozenset(
     BufferUnionRoomPlayerName
     DisableMsgBoxWalkaway
     SetWalkingIntoSignVars
+    DoPicboxCancel
     ListMenu
     ReturnToListMenu
     WonderNews_GetRewardInfo
@@ -968,6 +969,13 @@ def main():
             "EventScript_RepelWoreOff",
             # UseRegisteredKeyItemOnField's empty/stale SELECT registration.
             "EventScript_BagItemCanBeRegistered",
+            # FieldControlAvatar's metatile signs and cancellation context.
+            "EventScript_PokecenterSign",
+            "EventScript_PokemartSign",
+            "EventScript_Indigo_UltimateGoal",
+            "EventScript_Indigo_HighestAuthority",
+            "EventScript_TestSignpostMsg",
+            "EventScript_CancelMessageBox",
             "EventScript_HiddenItemScript",
             "EventScript_ItemfinderDigUpUnderfootItem",
             # Field PC entry owns the first-Sevii-visit disabled branch,
@@ -1035,6 +1043,12 @@ def main():
                 "EventScript_EggHatch",
                 "EventScript_RepelWoreOff",
                 "EventScript_BagItemCanBeRegistered",
+                "EventScript_PokecenterSign",
+                "EventScript_PokemartSign",
+                "EventScript_Indigo_UltimateGoal",
+                "EventScript_Indigo_HighestAuthority",
+                "EventScript_TestSignpostMsg",
+                "EventScript_CancelMessageBox",
                 "EventScript_HiddenItemScript",
                 "EventScript_ItemfinderDigUpUnderfootItem",
                 "EventScript_PC",

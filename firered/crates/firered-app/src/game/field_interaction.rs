@@ -1723,6 +1723,14 @@ impl FireRedGame {
             // boards whose metatiles are the sign itself. Only the two boards
             // (and the Indigo pair) set the signpost flag, so the others print
             // in the blue dialogue box.
+            if let Some(script) = self.metatile_sign_script() {
+                if self.start_object_script(script, None) {
+                    self.vars.set("VAR_FACING", u16::from(Self::saved_direction(facing)) + 1);
+                    self.msg_signpost = true;
+                    self.record_quest_log_field_trigger(0x01, Self::held_direction(input), true);
+                    return true;
+                }
+            }
             if let Some(flavor) = firered_data::metatile_texts::for_behavior(
                 self.map.behavior_at(fx, fy),
                 facing == Direction::Up,
