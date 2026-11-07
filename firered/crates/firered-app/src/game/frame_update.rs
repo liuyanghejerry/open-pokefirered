@@ -11,6 +11,13 @@ impl FireRedGame {
         let field_actions_were_locked = self.field_controls_locked();
         let field_movement_owned_input = self.has_active_movements();
         let field_owner_at_entry = self.input_owner_mode(false) == "overworld";
+        // A terminal wait registers one local FieldInput for the first CB1
+        // with ScriptContext disabled (Shutdown or native Waiting). Keep the
+        // global/physical input intact, including during an unlocked waitstate.
+        let field_override = if field_owner_at_entry && !self.script_input_context_enabled()
+            && self.quest_log_state() != 2 {
+            self.native_script.input.take_field_keys()
+        } else { None };
         // FieldInput_HandleCancelSignpost is CB1 input work, before the real
         // ScriptContext and Task80 passes, not a late Dialogue advance.
         self.legacy_field_message_walkaway(input);
@@ -71,14 +78,13 @@ impl FireRedGame {
         // CB1 reads input before ScriptContext/RunTasks. A task that unlocks
         // later in this callback cannot return that already swallowed pad.
         let boulder_owned_input = self.boulder_push.is_some();
-        self.try_strength_field_input(input);
+        self.try_strength_field_input(field_override.as_ref().unwrap_or(input));
         // Script predicates read gMain.newKeys even while held movement owns
         // field controls. Freeze tasks leave an enforced-look held action.
         let script_input = input;
         let input = if boulder_owned_input || self.boulder_push.is_some() { &idle } else { input };
-        // `waitbuttonpress` waits for a *press* (`ScrCmd_waitbuttonpress` arms a
-        // key-repeat-free wait), so the script tick wants this frame's edge, not
-        // the held state.
+        // Existing overlays consume edges here. Script button predicates read
+        // the separately captured global NEW/HELD channels in script_input.
         self.frame_button_pressed = [GbButton::A, GbButton::B, GbButton::Start]
             .iter()
             .any(|b| script_input.is_just_pressed(*b));
@@ -177,7 +183,9 @@ impl FireRedGame {
                 }
             }
             if !cb1_admitted && !self.actor.is_moving() && !field_movement_owned_input {
-                cb1_admitted = self.process_a_field_interaction(input);
+                let field_input = field_override.as_ref().unwrap_or(input);
+                cb1_admitted = self.process_a_field_interaction(field_input);
+                if !cb1_admitted { cb1_admitted = self.process_unregistered_select(field_input); }
             }
             self.cb1_script_setup_only = false;
         }
@@ -221,6 +229,8 @@ impl FireRedGame {
         if interface_was_open || self.studio_interface.is_some() { return; }
         if cb1_admitted && self.dialogue.is_some() { return; }
         let input = if script_button_consumed || cb1_admitted { &idle } else { input };
+        let field_input = if script_button_consumed || cb1_admitted { &idle }
+            else { field_override.as_ref().unwrap_or(input) };
         // `SetCB2WhiteOut` (M710): the field-poison script handed the screen
         // to `CB2_WhiteOut`, which resets the script context (src/overworld.c:
         // 1552-1556) — the run goes with it and the whiteout follows.
@@ -926,7 +936,8 @@ impl FireRedGame {
         // SELECT, interaction or movement (field_control_avatar.c:209).
         // Existing screens and messages retain their own input callback.
 
-        if !field_actions_were_locked && !field_movement_owned_input && self.menu.is_none() && input.is_just_pressed(GbButton::Select) {
+        if !field_actions_were_locked && !field_movement_owned_input && self.menu.is_none()
+            && !field_input.is_just_pressed(GbButton::Start) && field_input.is_just_pressed(GbButton::Select) {
             match self.registered_item.clone() {
                 // The ROM's SELECT uses the registered item
                 // (`UseRegisteredItem` → the item's own field use).
@@ -963,13 +974,13 @@ impl FireRedGame {
                         self.registered_item = None;
                     }
                 }
-                // …and with nothing registered the press is the port's own
-                // debug overlay toggle.
-                None => self.show_debug = !self.show_debug,
+                // Empty/stale registration was admitted through the real
+                // EventScript_BagItemCanBeRegistered at CB1 above.
+                None => {},
             }
         }
 
-        if self.update_start_menu_frame(input, field_actions_were_locked, field_movement_owned_input) {
+        if self.update_start_menu_frame(field_input, field_actions_were_locked, field_movement_owned_input) {
             return;
         }
 
@@ -1230,9 +1241,8 @@ impl FireRedGame {
         // sample; Task80/255 may already have unlocked during this callback.
         let field_action_idle = InputState::new();
         let input = if field_actions_were_locked || field_movement_owned_input { &field_action_idle } else { input };
-
-
-        self.update_field_movement(input, dt, boulder_owned_input);
+        let field_input = if field_actions_were_locked || field_movement_owned_input { &field_action_idle } else { field_input };
+        self.update_field_movement(field_input, input, dt, boulder_owned_input);
     }
 
 }

@@ -1051,7 +1051,7 @@ pub(super) enum ScriptWait {
     /// `special DoSSAnneDepartureCutscene`: the ship's own departure task
     /// (M792).
     SsAnne,
-    /// `waitbuttonpress`: the next button edge (M574).
+    /// Original waitbuttonpress predicate (A/B edges, terminal field inputs).
     Button,
     /// `pokemart`: the shop menu owns the field until it closes (M574).
     Shop,

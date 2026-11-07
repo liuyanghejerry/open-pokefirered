@@ -288,6 +288,7 @@ mod script_overlays;
 mod surf;
 mod legacy_interactions;
 mod script_admission;
+mod script_input;
 mod script_commands;
 mod script_special_dispatch;
 mod map_music;

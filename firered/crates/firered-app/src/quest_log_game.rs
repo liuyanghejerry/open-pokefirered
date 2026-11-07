@@ -28,7 +28,6 @@ pub(super) struct PlaybackField {
     pub(super) player_graphics: Option<u8>,
     pub(super) sprite_offset: (i16,i16),
     vs_effect: Option<u8>,
-    wait_button: u16,
     auto_scroll_timer: u8,
     pub(super) aborted_display: bool,
     error: Option<String>,
@@ -41,7 +40,7 @@ impl Default for PlaybackField {
             visible_fade: 0, visible_obj_fade: 0, weather_darken: false, tint: 0, tone: 0, music_disabled: false, disable_stairs: false,
             wild_disabled: false, physical: InputState::new(), raw_input: [0;4],
             tasks_ran: false, sprite_ran: false, avatar: crate::quest_log_avatar::QuestLogAvatar::new(),
-            player_graphics: None, sprite_offset:(0,0), vs_effect:None, wait_button:0, auto_scroll_timer:0, aborted_display: false, error: None, reads: 0, loads: 0 }
+            player_graphics: None, sprite_offset:(0,0), vs_effect:None, auto_scroll_timer:0, aborted_display: false, error: None, reads: 0, loads: 0 }
     }
 }
 
@@ -529,20 +528,6 @@ impl FireRedGame {
         }
     }
 
-    pub(super) fn quest_log_reset_button_wait(&mut self) {self.quest_log_field.wait_button=0;}
-    pub(super) fn quest_log_button_wait_ready(&mut self, run: &ScriptRun) -> bool {
-        if self.quest_log_state()!=2 {
-            // A/B confirm any wait. START only belongs to a terminal message
-            // whose continuation releases field controls (scrcmd.c:1313-1363).
-            // In particular, a default msgbox followed by movement must wait.
-            return self.frame_button_pressed
-                && (self.frame_buttons.contains(&GbButton::A)
-                    || self.frame_buttons.contains(&GbButton::B)
-                    || self.script_wait_followed_by_release(run));
-        }
-        if self.quest_log_field.wait_button==120 {return true;}
-        self.quest_log_field.wait_button+=1;false
-    }
     /// True only when this callback returned from no-arrow RENDER_STATE_WAIT.
     /// The later Dialogue printer pass must not also consume its next glyph.
     pub(super) fn quest_log_auto_scroll(&mut self) -> bool {

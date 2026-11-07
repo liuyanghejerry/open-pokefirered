@@ -966,6 +966,8 @@ def main():
             "EventScript_EggHatch",
             # UpdateRepelCounter owns the step when the last repel step expires.
             "EventScript_RepelWoreOff",
+            # UseRegisteredKeyItemOnField's empty/stale SELECT registration.
+            "EventScript_BagItemCanBeRegistered",
             "EventScript_HiddenItemScript",
             "EventScript_ItemfinderDigUpUnderfootItem",
             # Field PC entry owns the first-Sevii-visit disabled branch,
@@ -1032,6 +1034,7 @@ def main():
                 "EventScript_FieldPoison",
                 "EventScript_EggHatch",
                 "EventScript_RepelWoreOff",
+                "EventScript_BagItemCanBeRegistered",
                 "EventScript_HiddenItemScript",
                 "EventScript_ItemfinderDigUpUnderfootItem",
                 "EventScript_PC",
