@@ -11,6 +11,7 @@ impl FireRedGame {
         let field_actions_were_locked = self.field_controls_locked();
         let field_movement_owned_input = self.has_active_movements();
         let field_owner_at_entry = self.input_owner_mode(false) == "overworld";
+        let shop_owned_input = self.shop.is_some();
         // A terminal wait registers one local FieldInput for the first CB1
         // with ScriptContext disabled (shutdown or a task-stopped wait). Keep the
         // global/physical input intact, including during an unlocked waitstate.
@@ -210,6 +211,7 @@ impl FireRedGame {
         self.tick_field_movement_sprite_callbacks();
         self.tick_healing_sprites();
         self.animate_itemfinder();
+        if shop_owned_input || self.shop.is_some() { self.finish_shop_field_callback(); }
         self.native_trace_script_phase("AnimateSprites");
         self.quest_log_run_tasks();
         self.quest_log_sprite_pass();
@@ -765,11 +767,9 @@ impl FireRedGame {
             return;
         }
 
-        // Shop takes input while open (below battle priority).
-        if self.shop.is_some() {
-            let mut shop = self.shop.take().unwrap();
-            let keep = shop.update(input, self);
-            self.shop = if keep { Some(shop) } else { None };
+        // The shared shop task already consumed this callback's pad. Closing
+        // it cannot recycle A/B/START into another field interaction.
+        if shop_owned_input || self.shop.is_some() {
             return;
         }
 

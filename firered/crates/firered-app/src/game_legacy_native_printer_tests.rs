@@ -147,6 +147,12 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "releaseall", args: vec![] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("StoppedShop", vec![
+                Stmt { cmd: "pokemart", args: vec!["CeruleanCity_Mart_Items"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             ("StoppedShip", vec![
                 Stmt { cmd: "special", args: vec!["DoSSAnneDepartureCutscene"] },
                 Stmt { cmd: "setvar", args: vec!["VAR_TEMP_3", "1"] },
@@ -1015,6 +1021,102 @@ fn script_list_waitstate_stops_until_its_task_enables_the_next_script_pass() {
         assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
         assert!(g.script_run.is_none() && !g.field_controls_locked());
         if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+    }
+}
+
+#[test]
+fn shop_quit_task_enables_stopped_caller_without_executing_the_next_opcode() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for quit_row in [false, true] {
+            let mut g = FireRedGame::new("CeruleanCity_Mart").unwrap();
+            g.teleport(2, 4);
+            declare(&mut g, engine, "StoppedShop", "UNUSED", false);
+            let native = native_bank(&g);
+            idle(&mut g);
+            assert!(!g.script_input_context_enabled(), "pokemart stops {engine:?}");
+            let task = &g.native_field_tasks.pool.slots[usize::from(g.shop.as_ref().unwrap().field_task.unwrap())];
+            assert!(task.active && task.function == Function::ShopMenu);
+            assert_eq!(task.priority, 8);
+            let pc = g.script_run.as_ref().unwrap().frames.clone();
+            if quit_row {
+                for _ in 0..2 {
+                    let mut down = InputState::new(); down.press(GbButton::Down);
+                    g.update(&down); idle(&mut g);
+                }
+            }
+            let mut quit = InputState::new();
+            quit.press(if quit_row {GbButton::A} else {GbButton::B});
+            quit.press(GbButton::Start);
+            g.update(&quit);
+            assert!(g.shop.is_none() && g.menu.is_none());
+            assert!(g.script_input_context_enabled() && g.field_controls_locked());
+            assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 0);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_3"), 1);
+            assert!(g.script_run.is_none() && !g.field_controls_locked());
+            if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+        }
+    }
+}
+
+#[test]
+fn shop_buy_and_sell_return_keep_both_script_engines_stopped_until_quit() {
+    use shop_menu::ShopPhase;
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for sell in [false, true] {
+            let mut g = FireRedGame::new("CeruleanCity_Mart").unwrap();
+            g.teleport(2, 4);
+            declare(&mut g, engine, "StoppedShop", "UNUSED", false);
+            idle(&mut g);
+            let pc = g.script_run.as_ref().unwrap().frames.clone();
+            if sell {
+                let mut down = InputState::new(); down.press(GbButton::Down);
+                g.update(&down); idle(&mut g);
+            }
+            let mut a = InputState::new(); a.press(GbButton::A);g.update(&a);
+            for frame in 0..1000 {
+                idle(&mut g);
+                assert!(!g.script_input_context_enabled() && g.field_controls_locked());
+                assert_eq!(g.script_run.as_ref().unwrap().frames,pc);
+                let shop=g.shop.as_ref().unwrap();
+                let ready=if sell {shop.inventory.as_ref().is_some_and(|i|i.ready())} else {shop.buy_ready()};
+                if ready {break;}
+                assert!(frame<999,"shop loader must finish");
+            }
+            let mut b = InputState::new(); b.press(GbButton::B);g.update(&b);
+            for frame in 0..2000 {
+                idle(&mut g);
+                assert!(!g.script_input_context_enabled() && g.field_controls_locked());
+                assert_eq!(g.script_run.as_ref().unwrap().frames,pc);
+                if g.shop.as_ref().unwrap().phase==ShopPhase::Entry {break;}
+                assert!(frame<1999,"return loader and actual printer must finish");
+            }
+            g.update(&b);
+            assert!(g.shop.is_none() && g.script_input_context_enabled());
+            assert_eq!(g.vars.get("VAR_TEMP_3"),0);
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_3"),1);
+            assert!(g.script_run.is_none());
+        }
+    }
+}
+
+#[test]
+fn losing_shop_resources_never_counts_as_a_script_completion() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = FireRedGame::new("CeruleanCity_Mart").unwrap();
+        g.teleport(2, 4);
+        declare(&mut g, engine, "StoppedShop", "UNUSED", false);
+        idle(&mut g);
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        // Explicit resource-loss fault, not a successful shop exit.
+        g.shop = None;
+        g.native_field_tasks.reset();
+        for _ in 0..20 { idle(&mut g); }
+        assert!(!g.script_input_context_enabled() && g.field_controls_locked());
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+        assert_eq!(g.vars.get("VAR_TEMP_3"), 0);
     }
 }
 

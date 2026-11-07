@@ -10,6 +10,8 @@ pub(super) enum SellText { Quantity, Confirm, Receipt, Reject }
 
 pub(crate) struct ShopMenu {
     pub(super) phase: ShopPhase,
+    pub(super) caller: Option<ScriptEngine>,
+    pub(super) field_task: Option<u8>,
     pub(super) video: shop_video::ShopVideo,
     pub(super) entry_cursor: usize,
     pub(super) return_message_started: bool,
@@ -120,6 +122,8 @@ impl ShopMenu {
         });
         Self {
             phase: ShopPhase::Entry,
+            caller: None,
+            field_task: None,
             video: Default::default(),
             entry_cursor: 0,
             return_message_started: false,
@@ -170,7 +174,6 @@ impl ShopMenu {
                     // Task_HandleShopMenuBuy/Sell runs inside RunTasks; the
                     // same field callback still ends with UpdatePaletteFade.
                     self.video.begin(0,16);
-                    self.video.tick();
                     self.phase = ShopPhase::EntryFade;
                 } else if input.is_just_pressed(GbButton::B) {
                     game.sfx.play(firered_data::sfx::SE_SELECT);
@@ -185,8 +188,6 @@ impl ShopMenu {
                     self.entry_cursor += 1;
                     game.sfx.play(firered_data::sfx::SE_SELECT);
                 }
-                game.tick_restored_field_sprites();
-                game.queue_return_field_tileset_copies();
                 return true;
             }
             ShopPhase::EntryFade => {
@@ -196,9 +197,6 @@ impl ShopMenu {
                     self.phase=if self.sell {ShopPhase::SellInit}else{ShopPhase::BuyInit};
                     self.video.init_state=0;
                 }
-                game.tick_restored_field_sprites();
-                game.queue_return_field_tileset_copies();
-                self.video.tick();
                 return true;
             }
             ShopPhase::SellInit => {
@@ -263,12 +261,7 @@ impl ShopMenu {
                     self.start_return_message(game);
                     return true;
                 }
-                if game.native_item_message_run_printer(0).expect("original shop return field printer") {
-                    return true;
-                }
-                self.entry_cursor = 0;
-                self.phase = ShopPhase::Entry;
-                return true;
+                unreachable!("shop return printer belongs to the shared field task");
             }
             ShopPhase::List => {}
         }
@@ -323,6 +316,7 @@ impl ShopMenu {
         game.native_item_message_draw_and_print(raw,self.mart_font).expect("native shop field return message");
         game.native_item_message_copy_window().expect("native shop window0 COPYWIN_FULL");
         self.return_message_started=true;
+        self.field_task=Some(game.native_field_tasks.pool.create(crate::field_tasks::Function::ShopReturnMessage,8));
     }
 
     pub(super) fn return_to_entry(&mut self) {

@@ -208,13 +208,17 @@ Task_ContinueTaskAfterMessagePrints。它使用真实场地窗口0，FONT_MALE/F
 明确中性颜色DARK_GRAY/WHITE/LIGHT_GRAY；不是通用Dialogue的滑入框或购买窗口2。
 当前调用既有native_item_message_load_std_frame／draw_and_print／copy_window
 资源接口，后续通过native_item_message_run_printer运行打印器并检查active。
-EOS回调只恢复入口，不能复用此帧A/B；真实字段窗口保留到告别脚本替换。
+EOS回调先创建优先级8入口任务，再销毁文字任务；原作RunTasks沿新链接在同帧
+读取NEW键，因此新的A可进入BUY，新的B可退出，持续按住则不重复选择。
+真实场地窗口保留到告别脚本替换。
 frame_render避免将旧兼容Dialogue重新画到原生返回文字上。
 
-- 新增3项集成回归：店员字体4/5与速度0/1/2/255组合、两次复制请求、无Task80
-  新建；完成打印的A/B不可重入BUY／退出；原生窗口保留至真实告别脚本替换。
-  加入6项既有窗口0资源／Quest Log基础回归，共123项应用定向回归全部通过。
-  Linux构建、wasm32无默认特性检查、网页构建通过，未运行全量。
+- 店员字体4/5与速度0/1/2/255组合、两次复制请求、无Task80新建，以及原生窗口
+  保留至真实告别脚本替换，均有集成回归。原先“完成打印的A/B不可重入”断言在
+  2026-11-07的原作C复查中被证实有误，已改为3,072组原作任务链／NEW键对照及
+  新按下／持续按住的实际回调测试。
+  当时共123项应用定向回归、Linux构建、wasm32无默认特性检查和网页构建通过；
+  该历史结果不代表上述旧断言正确，也不代表本轮全量回归，最新验证见复刻审计。
 - 证据根目录 `/home/jerry/develop/firered-recreation-validation-20261019/`：
   `shop-return-native-20261022/live/report.json` 为最终冻结二进制真实小霞存档
   副本的普通买卖、返回入口、告别、START→SAVE、独立冷加载；3560→3510，
