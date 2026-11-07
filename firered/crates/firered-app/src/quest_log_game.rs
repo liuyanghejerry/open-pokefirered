@@ -360,6 +360,13 @@ impl FireRedGame {
         let Some(q)=self.quest_log_playback.as_ref() else {return None;};
         if matches!(q.phase(),Phase::LoadingScene|Phase::LoadingSavedField) {return Some(InputState::new());}
         self.quest_log_field.physical=keys.clone(); self.quest_log_field.tasks_ran=false;self.quest_log_field.sprite_ran=false;
+        // CB1_Overworld selects recorded input only while actions run or the
+        // state is QL_STATE_PLAYBACK. The final scene uses real field input:
+        // its WaitFieldUnlock task may be waiting for an automatic map script
+        // whose dialogue needs A/B. Keep physical task input fresh above.
+        if q.action_state()!=crate::quest_log::PlaybackState::Running && q.quest_state()!=2 {
+            return None;
+        }
         let locked=self.field_controls_locked();
         self.quest_log_playback.as_mut().unwrap().actions_before_field_input(keys,locked);
         self.apply_quest_log_effects();
@@ -687,6 +694,10 @@ impl FireRedGame {
             "obj_fade":self.quest_log_field.visible_obj_fade,"avatar":self.quest_log_field.avatar.debug_state()})
     }
 }
+
+#[cfg(test)]
+#[path = "quest_log_game/continue_input_tests.rs"]
+mod continue_input_tests;
 
 #[cfg(test)]
 #[path = "../../../../assets/recreation-quest-log-playback/tests/game_persistence.rs"]
