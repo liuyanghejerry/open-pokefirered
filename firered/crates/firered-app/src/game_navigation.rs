@@ -55,7 +55,7 @@ impl FireRedGame {
         {
             return false;
         }
-        let (sx, sy) = self.camera_shake.as_ref().map(|s| s.pan).unwrap_or((0, 0));
+        let (sx, sy) = self.field_shake.pan();
         let mut target = (
             ((x + self.camera.position.x.round() + sx as f32) / MT as f32).floor() as i32,
             ((y + self.camera.position.y.round() + sy as f32) / MT as f32).floor() as i32,

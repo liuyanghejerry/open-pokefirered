@@ -1071,9 +1071,7 @@ pub(super) enum ScriptWait {
     /// (`SetupNativeScript(ctx, IsPaletteNotActive)` — the script resumes the
     /// frame the blend reaches its target, M761).
     Fade,
-    /// `special ShakeScreen` / `AnimateElevator` (M580): the camera-shake task
-    /// holds the script until its own last frame (`ScriptContext_Enable`
-    /// in `Task_EndScreenShake`, src/field_specials.c:497-501).
+    /// Stopped by waitstate; only the camera task's completion enables it.
     Shake,
 }
 
@@ -1083,7 +1081,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

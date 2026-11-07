@@ -93,6 +93,7 @@ impl FireRedGame {
             "list_menu":self.script_list_menu.input_active(&self.native_field_tasks)
                 .then(||self.script_list_menu.debug(&self.native_field_tasks)).flatten(),
             "list_menu_task":self.script_list_menu.debug(&self.native_field_tasks),
+            "camera_tasks":self.field_shake.debug(&self.native_field_tasks),
             "yes_no":choice.map(|t|serde_json::json!({"timer":t.data[2],
                 "input_ready":t.data[2]>=5})),
             "dialogue":self.dialogue.as_ref().map(|d|serde_json::json!({
@@ -112,6 +113,7 @@ impl FireRedGame {
         self.reset_field_picture_windows();
         self.daycare_level_menu=Default::default();
         self.script_list_menu=Default::default();
+        self.field_shake=Default::default();
         self.native_field_message=Default::default();
         self.legacy_field_text.fault=None;
     }

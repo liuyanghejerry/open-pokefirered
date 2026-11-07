@@ -373,11 +373,8 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Shake => {
-                if self.camera_shake.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                self.script_run = Some(run);
+                return;
             }
         }
         for _ in 0..budget {
@@ -721,11 +718,8 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Shake => {
-                if self.camera_shake.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                self.script_run = Some(run);
+                return;
             }
         }
         let mut diagnostic_commands=0usize;

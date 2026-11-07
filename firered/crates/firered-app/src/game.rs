@@ -491,6 +491,7 @@ pub use ss_anne_scene::*;
 mod ending_screens;
 pub(crate) use ending_screens::*;
 mod screen_effects;
+mod field_shake;
 pub use screen_effects::*;
 pub(crate) use elevator_list::*;
 pub(crate) use save_dialog::*;

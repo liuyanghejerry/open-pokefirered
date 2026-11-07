@@ -29,6 +29,9 @@ pub(crate) enum Function {
     ScriptListSuspend,
     ScriptListRedraw,
     ScriptListArrows,
+    ScreenShake,
+    ElevatorShake,
+    ElevatorWindow,
     HandleDaycareLevelMenuInput,
     ChoosePartyMon,
     InitMoveRelearner,
@@ -86,6 +89,7 @@ impl FieldTasks {
             .run(|pool, id| match pool.slots[id as usize].function {
                 Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
                     |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
+                Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {
                     if let Some(sound) = pool.wing_callback(id, count, delay) {

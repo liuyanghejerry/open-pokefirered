@@ -1,0 +1,503 @@
+{
+  "revision": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "sources": {
+    "src/field_specials.c": "9c49d3702f0f4dcba61ae26bccefce1c26fbd1247475289dd821780bc537d1d9",
+    "src/task.c": "8bdd5205ec396be7b66d6e384a82309b3cab59783d46fb8c4c991b2172d4868b",
+    "include/constants/metatile_labels.h": "a38cbe9de5b9d68ddc43d11e5e05b26f00ae6360998ab095a16a0bfd4fa9a7bc",
+    "include/constants/songs.h": "ae4166b40bdde0bc014657636f63b49ebe0d3e00f7fb61531c99bf714eba36b4"
+  },
+  "remainder_source": "https://github.com/pret/agbcc/blob/0dfd357a5116b3d76fbaa9bcdd16902c28f60d2b/libgcc/lib1thumb.asm",
+  "trace": "FNV1a64, little-endian u32: pan x/y, enable/sound counts, last sound, redraw count, 3x3 grid; 16 slots active/function/priority/prev/next/data[16]; initial plus every RunTasks",
+  "cases": [
+    {
+      "kind": 0,
+      "vars": [
+        0,
+        3,
+        4,
+        2
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "b0e33367283a169f",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        1,
+        1,
+        8,
+        3
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "24b3d332307e0135",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        2,
+        2,
+        10,
+        3
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "eb68efe92a86f91a",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        3,
+        3,
+        12,
+        2
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "75d41a36ed33a2fc",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        3,
+        0,
+        12,
+        3
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "cfd1c0154bc32ae5",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        1,
+        1,
+        8,
+        5
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "2975e637ea0e04f3",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        32768,
+        65535,
+        4,
+        65535
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "11b5e76ba9146b2a",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        2,
+        3,
+        4,
+        0
+      ],
+      "frames": 64,
+      "repeat": 0,
+      "hash": "87434692787e4aba",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "frames": 65537,
+      "repeat": 0,
+      "hash": "7dd2abc9f7fa4a29",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        1,
+        1,
+        65535,
+        1
+      ],
+      "frames": 65537,
+      "repeat": 0,
+      "hash": "317d52a78198cf3d",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 0,
+      "vars": [
+        1,
+        1,
+        1,
+        32768
+      ],
+      "frames": 65537,
+      "repeat": 0,
+      "hash": "4cfc919db66e5579",
+      "enables": 1,
+      "redraws": 0
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "4f1faec6a0e30204",
+      "enables": 1,
+      "redraws": 3
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "4f1faec6a0e30204",
+      "enables": 1,
+      "redraws": 3
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        5,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "92379689ce01e37a",
+      "enables": 1,
+      "redraws": 6
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        5,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "57504c8a4d8ab3e2",
+      "enables": 1,
+      "redraws": 6
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        6,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "6349032c43670dca",
+      "enables": 1,
+      "redraws": 9
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        6,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "2f156f6e50cb0492",
+      "enables": 1,
+      "redraws": 9
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        7,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "e273a6ea537f9dd4",
+      "enables": 1,
+      "redraws": 12
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        7,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "bd6dbd9adee155ec",
+      "enables": 1,
+      "redraws": 12
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        8,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "6b627d0bb56b0e25",
+      "enables": 1,
+      "redraws": 15
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        8,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "842e1936813f7dc5",
+      "enables": 1,
+      "redraws": 15
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        9,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "3bff0c4e3213ed33",
+      "enables": 1,
+      "redraws": 18
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        9,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "2d2285b19af49593",
+      "enables": 1,
+      "redraws": 18
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        10,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "8497e303e335495e",
+      "enables": 1,
+      "redraws": 21
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        10,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "3b26b40136aee4be",
+      "enables": 1,
+      "redraws": 21
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        11,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "6cc7852cbc17ead8",
+      "enables": 1,
+      "redraws": 24
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        11,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "f3952892ca38ef58",
+      "enables": 1,
+      "redraws": 24
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        12,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "f4db3a21eb2de8e4",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        12,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "71e9b4c6cf1ec5bc",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        13,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "f4db3a21eb2de8e4",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        13,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "71e9b4c6cf1ec5bc",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        14,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "f4db3a21eb2de8e4",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        14,
+        4,
+        0
+      ],
+      "frames": 200,
+      "repeat": 0,
+      "hash": "71e9b4c6cf1ec5bc",
+      "enables": 1,
+      "redraws": 27
+    },
+    {
+      "kind": 1,
+      "vars": [
+        0,
+        4,
+        12,
+        0
+      ],
+      "frames": 220,
+      "repeat": 10,
+      "hash": "5b5f10c3a8843417",
+      "enables": 2,
+      "redraws": 27
+    },
+    {
+      "kind": 0,
+      "vars": [
+        3,
+        1,
+        4,
+        2
+      ],
+      "frames": 64,
+      "repeat": 3,
+      "hash": "cb7f24622796f688",
+      "enables": 2,
+      "redraws": 0
+    }
+  ]
+}

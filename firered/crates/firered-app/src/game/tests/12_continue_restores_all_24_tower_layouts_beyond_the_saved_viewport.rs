@@ -364,21 +364,21 @@
         g.vars.set("VAR_0x8006", 4);
         g.vars.set("VAR_0x8007", 2);
         g.run_stmt_stub("special", vec!["ShakeScreen"]);
-        let shake = g.camera_shake.clone().expect("the shake task");
+        let shake = g.native_field_tasks.pool.slots.iter().find(|t| t.active && t.function == crate::field_tasks::Function::ScreenShake).expect("the shake task");
         // The stub's own four frames of play already ran the task twice (the
         // flip period is two frames), so what is left is 2 shakes with the pan
         // on its second sign — x = VAR_0x8005, y = VAR_0x8004.
-        assert_eq!(shake.duration, 2, "one flip every two frames");
-        assert_eq!((shake.x, shake.y), (3, 0), "tXtrans = 0x8005, tYtrans = 0x8004");
-        assert_eq!(shake.iterations, 2, "four shakes minus the two already run");
-        assert_eq!(shake.pan, (3, 0), "two flips in");
+        assert_eq!(shake.data[3], 2, "one flip every two frames");
+        assert_eq!((shake.data[0], shake.data[4]), (3, 0), "tXtrans = 0x8005, tYtrans = 0x8004");
+        assert_eq!(shake.data[2], 2, "four shakes minus the two already run");
+        assert_eq!(g.field_shake.pan(), (3, 0), "two flips in");
         // Two more flips (4 frames) spend the rest: the last one zeroes the
         // pan and `ScriptContext_Enable`s.
         let idle = InputState::new();
         for _ in 0..4 {
             g.update(&idle);
         }
-        assert!(g.camera_shake.is_none(), "four shakes = 8 frames, then done");
+        assert!(!g.field_shake.active(&g.native_field_tasks), "four shakes = 8 frames, then done");
         assert!(
             g.sfx.recent().iter().any(|e| e.name == "SE_M_STRENGTH"),
             "the shake's own cue"
@@ -746,15 +746,10 @@
         g.vars.set("VAR_0x8005", 1);
         g.vars.set("VAR_0x8006", 4);
         g.run_stmt_stub("special", vec!["AnimateElevator"]);
-        let shake = g.camera_shake.clone().expect("the car shakes");
-        assert_eq!(shake.duration, 3, "one flip every three frames");
-        // The budget is `sElevatorAnimationDuration[3]` = 32 flips; the stub's
-        // own four frames have already spent one of them.
-        assert!(
-            (ELEVATOR_SHAKE_DURATION[3] - 2..=ELEVATOR_SHAKE_DURATION[3]).contains(&shake.iterations),
-            "three floors' worth of shakes: {}",
-            shake.iterations
-        );
+        let shake = g.native_field_tasks.pool.slots.iter().find(|t| t.active && t.function == crate::field_tasks::Function::ElevatorShake).expect("the car shakes");
+        assert_eq!(shake.data[1], 1, "four callbacks leave the three-frame timer at one");
+        assert_eq!(shake.data[2], 1, "one of the 32 shakes has run");
+        assert_eq!(shake.data[5], 32, "three floors use the original duration table");
         assert!(g.sfx.recent().iter().any(|e| e.name == "SE_ELEVATOR"));
         // Riding the pad: the dynamic warp goes where `setdynamicwarp` said.
         // (The elevator's own pad warp is what a step onto (6, 3) fires.)
