@@ -227,7 +227,7 @@ impl FireRedGame {
                 return;
             }
             ScriptWait::Button => {
-                if !self.quest_log_button_wait_ready(&run) {
+                if !self.script_button_wait_ready(self.script_wait_followed_by_release(&run)) {
                     self.script_run = Some(run);
                     return;
                 }
@@ -579,7 +579,7 @@ impl FireRedGame {
                 run.wait = ScriptWait::None;
             }
             ScriptWait::Button => {
-                if !self.quest_log_button_wait_ready(&run) {
+                if !self.script_button_wait_ready(self.script_wait_followed_by_release(&run)) {
                     self.script_run = Some(run);
                     return;
                 }

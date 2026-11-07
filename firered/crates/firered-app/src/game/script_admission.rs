@@ -61,6 +61,7 @@ impl FireRedGame {
         if !self.immediate_script_context {
             self.msgbox_cancelable = false;
             self.msgbox_walkaway_disabled = false;
+            self.native_script.input.setup();
         }
         self.reset_script_debug_progress();
         if let Some(npc) = owner.and_then(|i|self.npcs.get(i)) {
@@ -99,6 +100,7 @@ impl FireRedGame {
         // `ScriptContext_SetupScript`'s own reset (src/script.c:347-351).
         self.msgbox_cancelable = false;
         self.msgbox_walkaway_disabled = false;
+        if !self.immediate_script_context { self.native_script.input.setup(); }
         self.reset_script_debug_progress();
         if let Some(npc) = owner.and_then(|i|self.npcs.get(i)) {
             self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()} else {npc.script.clone()});
@@ -717,29 +719,6 @@ impl FireRedGame {
                 "delay": r.delay, "waiting": r.wait != ScriptWait::None
             }))
         })
-    }
-
-    /// scrcmd.c::ScriptContext_NextCommandEndsScript follows at most one
-    /// return before checking release/releaseall. Inspect the real decoded
-    /// continuation; the standard msgbox's return alone does not end a scene.
-    pub(super) fn script_wait_followed_by_release(&self, run: &ScriptRun) -> bool {
-        let command = |(label, pc): &(String, usize)| {
-            self.studio_scene_draft.as_ref()
-                .filter(|_| run.label == studio_scene_preview::DRAFT_LABEL)
-                .and_then(|draft| draft.branches.get(label))
-                .and_then(|rows| rows.get(*pc)).map(|row| row.0.as_str())
-                .or_else(|| self.native_script_source(&run.label)
-                    .and_then(|script| script.stmts.get(label.as_str()))
-                    .or_else(|| field_message_game::standard_statements(label))
-                    .or_else(|| trainer_common_game::statements(label))
-                    .and_then(|rows| rows.get(*pc)).map(|row| row.cmd))
-        };
-        let mut frames = run.frames.iter().rev();
-        let next = match frames.next().and_then(command) {
-            Some("return") => frames.next().and_then(command),
-            next => next,
-        };
-        matches!(next, Some("release" | "releaseall"))
     }
 
     pub(super) fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {

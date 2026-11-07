@@ -1,12 +1,13 @@
 {
  "compiled": 1250,
  "engine": {
-  "compiled": 26,
+  "compiled": 27,
   "labels": [
    "CableClub_EventScript_MysteryGiftMan",
    "CableClub_OnTransition",
    "EventScript_AfterWhiteOutHeal",
    "EventScript_AfterWhiteOutMomHeal",
+   "EventScript_BagItemCanBeRegistered",
    "EventScript_EggHatch",
    "EventScript_FailSweetScent",
    "EventScript_FieldPoison",
@@ -25,7 +26,7 @@
    "Std_ObtainItem",
    "Std_ReceivedItem"
   ],
-  "runnable": 25,
+  "runnable": 26,
   "scripts": {
    "CableClub_EventScript_MysteryGiftMan": {
     "gap": null,
@@ -362,6 +363,25 @@
       ],
       [
        "return",
+       []
+      ]
+     ]
+    }
+   },
+   "EventScript_BagItemCanBeRegistered": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "EventScript_BagItemCanBeRegistered": [
+      [
+       "msgbox",
+       [
+        "Text_BagItemCanBeRegistered",
+        "MSGBOX_SIGN"
+       ]
+      ],
+      [
+       "end",
        []
       ]
      ]

@@ -473,6 +473,241 @@ fn terminal_npc_msgbox_preserves_start_confirmation() {
     g.update(&InputState::new());
     assert!(g.script_run.is_none());
     assert!(!message_open(&g) && !g.script_lock);
+    assert!(g.menu.is_none(), "release callback still owns the frame");
+    g.update(&InputState::new());
+    assert!(g.menu.is_some(), "registered START opens the menu on the next CB1");
+}
+
+fn terminal_original_npc(engine: ScriptEngine) -> FireRedGame {
+    terminal_original_npc_options(engine, None, None)
+}
+
+fn terminal_original_npc_options(engine: ScriptEngine, held: Option<GbButton>,
+    registration: Option<(&str, bool)>) -> FireRedGame {
+    // Declared field/engine fixture. Execute the original object, Std msgbox,
+    // freeze, faceplayer and printer; never replace a running wait or cursor.
+    let mut g = field();
+    g.enter_map("PalletTown", 8, 8);
+    // Original HELP intercepts shoulders before field callbacks in mode 0.
+    // The shoulder-channel fixture uses the real OPTIONS L/R mode instead.
+    if matches!(held, Some(GbButton::L | GbButton::R)) { g.button_mode = 1; }
+    if let Some((item, present)) = registration {
+        g.registered_item = Some(item.into());
+        if present { g.bag.add(item, 1); }
+    }
+    g.actor.set_facing(Direction::Up);
+    g.vars.set("VAR_FACING", 2);
+    let owner = g.npcs.iter().position(|npc| npc.script == "PalletTown_EventScript_FatMan").unwrap();
+    g.select_object_event(owner);
+    assert!(match engine {
+        ScriptEngine::Native => g.start_native_script("PalletTown_EventScript_FatMan", Some(owner)),
+        ScriptEngine::Legacy => g.start_script("PalletTown_EventScript_FatMan", Some(owner)),
+    });
+    for _ in 0..2000 {
+        if terminal_button_wait(&g) { break; }
+        let mut input = InputState::new();
+        if let Some(key) = held { input.press(key); }
+        if g.native_field_message.debug()["printer"]["waiting_new_ab"] == true {
+            input.press(GbButton::A);
+        }
+        g.update(&input);
+    }
+    assert!(terminal_button_wait(&g), "{}", g.debug_field_interaction());
+    assert!(g.script_wait_followed_by_release(g.script_run.as_ref().unwrap()));
+    assert!(printer_done(&g));
+    g
+}
+
+fn terminal_button_wait(g: &FireRedGame) -> bool {
+    g.script_run.as_ref().is_some_and(|run| match run.engine {
+        ScriptEngine::Legacy => run.wait == ScriptWait::Button,
+        ScriptEngine::Native => g.native_script.primary.mode == native_script_game::Mode::Native
+            && g.native_script.primary.native == Some(native_script_game::Predicate::Button),
+    })
+}
+
+#[test]
+fn both_script_engines_defer_start_until_the_callback_after_release() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = terminal_original_npc(engine);
+        let tile = g.actor.tile();
+        let mut input = InputState::new();
+        input.press(GbButton::Start);
+        g.update(&input);
+        assert!(!terminal_button_wait(&g));
+        assert!(message_open(&g) && g.script_run.is_some() && g.menu.is_none());
+        g.update(&InputState::new());
+        assert!(g.script_run.is_none() && !message_open(&g) && g.menu.is_none());
+        g.update(&InputState::new());
+        assert!(g.menu.is_some(), "{engine:?} retained the released START");
+        assert_eq!(g.actor.tile(), tile);
+    }
+}
+
+#[test]
+fn native_waitstate_consumes_registered_input_while_field_controls_stay_locked() {
+    use firered_data::object_scripts::{Script, Stmt};
+    use std::sync::OnceLock;
+    static SOURCE: OnceLock<Script> = OnceLock::new();
+    // Declared bytecode fixture for script.c::ScriptContext_IsEnabled:
+    // Waiting is disabled too. Run actual opcodes, without editing a live wait.
+    const LABEL: &str = "ReleasedWaitstateFixture";
+    let source = SOURCE.get_or_init(|| Script { runnable: true, stmts: [(LABEL,
+        ["waitbuttonpress", "release", "waitstate", "end"].into_iter()
+            .map(|cmd| Stmt { cmd, args: vec![] }).collect())].into_iter().collect() });
+    let mut g = field();
+    g.native_script.fixture = Some((LABEL, source));
+    assert!(g.start_native_script(LABEL, None));
+    g.update(&InputState::new());
+    assert!(terminal_button_wait(&g));
+    let mut input = InputState::new();
+    input.press(GbButton::Start);
+    g.update(&input);
+    assert!(g.script_run.is_some() && g.menu.is_none());
+    g.update(&InputState::new());
+    assert_eq!(g.native_script.status, native_script_game::Status::Waiting);
+    // release unfreezes objects, not script.c's separate control lock. CB1
+    // still consumes its local override before checking that lock.
+    assert!(g.field_controls_locked() && g.menu.is_none());
+    assert!(g.native_script.input.has_field_handoff());
+    g.update(&InputState::new());
+    assert!(!g.native_script.input.has_field_handoff(), "Waiting counts as disabled too");
+    assert!(g.menu.is_none() && g.field_controls_locked(), "the swallowed pad cannot open a menu");
+    assert!(g.script_run.is_some(), "waitstate's caller remains retained");
+    assert_eq!(g.native_script.status, native_script_game::Status::Waiting);
+}
+
+#[test]
+fn both_script_engines_handoff_one_direction_without_replacing_global_keys() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = terminal_original_npc(engine);
+        let tile = g.actor.tile();
+        let mut input = InputState::new();
+        input.press(GbButton::Left);
+        g.update(&input);
+        assert!(!terminal_button_wait(&g));
+        assert_eq!(g.actor.facing(), Direction::Up);
+        g.update(&InputState::new());
+        assert!(g.script_run.is_none() && !message_open(&g));
+        assert_eq!(g.actor.facing(), Direction::Up, "release must not turn early");
+        let mut competing = InputState::new();
+        competing.press(GbButton::Start);
+        g.update(&competing);
+        assert_eq!(g.actor.facing(), Direction::Left);
+        assert!(g.native_field_message_keys().is_just_pressed(GbButton::Start), "global keys unchanged");
+        assert!(g.menu.is_none(), "FieldInput used the saved direction, not the new START");
+        for _ in 0..32 { g.update(&InputState::new()); }
+        assert_eq!(g.actor.tile(), tile, "a released direction turns once, without an extra step");
+        assert!(!g.actor.is_moving() && g.menu.is_none());
+    }
+}
+
+#[test]
+fn both_script_engines_reject_facing_direction_and_do_not_handoff_ab() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = terminal_original_npc(engine);
+        let up = InputState::from_explicit_channels(GbButton::Up.bit_mask(), 0, 0);
+        for _ in 0..12 { g.update(&up); }
+        assert!(terminal_button_wait(&g), "same VAR_FACING cannot dismiss");
+        // A/B still confirm both engines and do not create a deferred action.
+        let mut input = InputState::new();
+        input.press(GbButton::B);
+        g.update(&input);
+        assert!(!terminal_button_wait(&g));
+        for _ in 0..32 { g.update(&InputState::new()); }
+        assert!(g.script_run.is_none() && g.menu.is_none());
+        assert_eq!(g.actor.facing(), Direction::Up);
+    }
+}
+
+#[test]
+fn both_script_engines_accept_held_start_and_r_but_require_new_l() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for key in [GbButton::Start, GbButton::R, GbButton::L] {
+            let mut g = terminal_original_npc_options(engine, Some(key), None);
+            let mut input = InputState::new();
+            input.press(key);
+            g.update(&input);
+            if key == GbButton::L {
+                assert!(terminal_button_wait(&g), "L held through printing cannot confirm");
+                g.update(&InputState::new());
+                g.update(&input);
+            }
+            assert!(!terminal_button_wait(&g), "{engine:?} {key:?}");
+            g.update(&InputState::new());
+            assert!(g.script_run.is_none() && !message_open(&g));
+            g.update(&InputState::new());
+            assert_eq!(g.menu.is_some(), key == GbButton::Start);
+            assert!(g.native_field_message_keys().raw_current() == 0, "no synthetic global shoulder keys");
+        }
+    }
+}
+
+#[test]
+fn default_help_mode_keeps_shoulder_priority_over_a_terminal_wait() {
+    let mut g = terminal_original_npc(ScriptEngine::Native);
+    assert_eq!(g.button_mode, 0);
+    let mut input = InputState::new();
+    input.press(GbButton::L);
+    g.update(&input);
+    assert_ne!(g.help.video_state, 0);
+    assert!(terminal_button_wait(&g));
+    for _ in 0..120 { g.update(&InputState::new()); }
+    // First HELP use has its own welcome page, confirmed only with A.
+    let mut confirm = InputState::new();
+    confirm.press(GbButton::A);
+    g.update(&confirm);
+    for _ in 0..8 { g.update(&InputState::new()); }
+    assert!(terminal_button_wait(&g), "HELP's A cannot also confirm dialogue");
+    g.update(&input);
+    for _ in 0..120 { g.update(&InputState::new()); }
+    assert_eq!(g.help.video_state, 0);
+    assert!(terminal_button_wait(&g), "HELP suspension must not consume the wait");
+}
+
+#[test]
+fn select_after_terminal_dialogue_uses_the_original_empty_registration_script() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for registration in [None, Some(("BICYCLE", false))] {
+        let mut g = terminal_original_npc_options(engine, None, registration);
+        let mut input = InputState::new();
+        input.press(GbButton::Select);
+        g.update(&input);
+        assert!(!terminal_button_wait(&g));
+        g.update(&InputState::new());
+        assert!(g.script_run.is_none() && !message_open(&g));
+        g.update(&InputState::new());
+        assert_eq!(g.script_run.as_ref().unwrap().label, "EventScript_BagItemCanBeRegistered");
+        for _ in 0..1000 {
+            if terminal_button_wait(&g) { break; }
+            g.update(&InputState::new());
+        }
+        assert!(terminal_button_wait(&g));
+        assert!(field_contains(&g, "registered to SELECT for easy use."));
+        assert!(g.registered_item.is_none());
+        assert!(!g.show_debug);
+        }
+    }
+}
+
+#[test]
+fn select_handoff_uses_the_registered_item_once_after_release() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = terminal_original_npc_options(engine, None, Some(("BICYCLE", true)));
+        let mut input = InputState::new();
+        input.press(GbButton::Select);
+        g.update(&input);
+        assert!(!terminal_button_wait(&g));
+        assert!(!g.bike_riding);
+        g.update(&InputState::new());
+        assert!(g.script_run.is_none() && !g.bike_riding);
+        g.update(&InputState::new());
+        assert!(g.bike_riding);
+        for _ in 0..32 { g.update(&InputState::new()); }
+        assert!(g.bike_riding, "saved SELECT must not repeat and dismount");
+        assert_eq!(g.bag.count("BICYCLE"), 1);
+        assert_eq!(g.registered_item.as_deref(), Some("BICYCLE"));
+    }
 }
 
 #[test]

@@ -296,6 +296,7 @@ impl FireRedGame {
             self.reset_script_debug_progress();
             self.msgbox_cancelable = false;
             self.msgbox_walkaway_disabled = false;
+            self.native_script.input.setup();
             self.script_lock = true;
             self.script_run = Some(ScriptRun {
                 ram: Default::default(),
