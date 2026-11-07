@@ -177,10 +177,10 @@ fn tanoby_original_shake_starts_with_the_script_delay_instead_of_blocking_it() {
     }
     assert_eq!(g.vars.get("VAR_TEMP_8"),0);
     // lockall first waits for native object freezes; observe actual task creation.
-    for _ in 0..80 {if g.camera_shake.is_some(){break;}idle_frames(&mut g,1);}
-    assert_eq!(g.vars.get("VAR_TEMP_8"),1);assert!(g.camera_shake.is_some());
+    for _ in 0..80 {if g.field_shake.active(&g.native_field_tasks){break;}idle_frames(&mut g,1);}
+    assert_eq!(g.vars.get("VAR_TEMP_8"),1);assert!(g.field_shake.active(&g.native_field_tasks));
     assert_eq!(g.script_run.as_ref().unwrap().delay,60,"ShakeScreen creates a task and returns inline to delay60");
-    idle_frames(&mut g,24);assert!(g.camera_shake.is_none());
+    idle_frames(&mut g,24);assert!(!g.field_shake.active(&g.native_field_tasks));
     assert_eq!(g.script_run.as_ref().unwrap().delay,36,"the original delay runs concurrently with the shake");
     assert_eq!(g.vars.get("VAR_TEMP_6"),0);field082_finish(&mut g,"remaining floor-button delay");
     assert_eq!(g.vars.get("VAR_TEMP_6"),100);

@@ -1859,9 +1859,8 @@
             "the car is aimed at B1F"
         );
         assert_eq!(g.vars.get("VAR_0x8006"), 3, "the shake target is B1F");
-        // `call …MoveElevator`'s `special AnimateElevator` holds the script
-        // for the shake (`ScriptWait::Shake`); the floor counter moves after
-        // it (`setvar VAR_ELEVATOR_FLOOR, 3`).
+        // AnimateElevator returns inline, then waitstate stops the caller.
+        // The shake task enables it; the next script pass sets the floor.
         idle_frames(&mut g, 200);
         assert_eq!(g.vars.get("VAR_ELEVATOR_FLOOR"), 3, "the floor counter moved");
         assert!(g.script_run.is_none(), "the floor-select script finished");

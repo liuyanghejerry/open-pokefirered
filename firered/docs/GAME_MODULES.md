@@ -42,6 +42,7 @@
 | 捕获后的命名与转存提示 | `game/caught_naming` 接战斗 CB1 到命名 CB2 的交接；`naming_screen` 复用原生文字打印器显示转存提示。退出即释放命名所有者，下一战斗 CB1 提交昵称并继续同帧 CB2，之后的捕获命令才交付队伍／电脑；载入按原阶段重置旧战斗调色板控制与精灵资源，普通队伍捕获不改场地字符串缓冲 |
 | 孵化 | `game/egg_hatch_flow` 管场地任务、分步载入、个体提交与返回；`game/evolution` 推进演出，状态在 `evolution_scene`；`egg_hatch_render` 按原作仿射取样与 OAM 顺序合成 VBlank 发布的精灵和调色板，文字复用 `MailMessage` |
 | 治疗机器、轮船离港、战败 | `game/healing_scene`、`game/ss_anne_scene`、`game/whiteout` 及 `whiteout/recovery` |
+| 剧情摇屏与电梯 | `game/field_shake` 持有相机偏移及任务调用者；共享任务池持有原作有符号计数。优先级9摇屏／电梯任务结束后明确恢复脚本，优先级8任务更新电梯窗景，绘制只读取偏移与地图 |
 | 寻宝器、宝可梦之笛、寻呼器 | `game/itemfinder` 及 `search`/`task`、`game/poke_flute`、`game/{vs_seeker,rematches}` |
 | 教学电视 | `teachy_game` 持有入口、节目与返回；`teachy_tv` 推进节目脚本，`teachy_battle`／`teachy_bag`／`teachy_party` 管演示；对应 Game／背包测试在 `teachy_game_tests`／`teachy_bag_tests` |
 | 名人记录器、图鉴、训练家卡等场地接线 | `fame_checker_game`、`pokedex_game`、`trainer_card_game`；独立场景/视频组件位于同名功能模块 |

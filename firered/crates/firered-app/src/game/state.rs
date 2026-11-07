@@ -695,9 +695,8 @@ pub struct FireRedGame {
     /// `dynamic_warp_origin` (where the player came from) for the return trip.
     pub dynamic_warp_dest: Option<(String, i32, i32)>,
     pub(super) dynamic_warp_dest_id: Option<i8>,
-    /// `special ShakeScreen` / `AnimateElevator` (M580): the camera shake
-    /// task (`Task_ShakeScreen`, src/field_specials.c:479-500).
-    pub camera_shake: Option<ScreenShake>,
+    /// Camera panning and script ownership; counters live in shared field tasks.
+    pub(super) field_shake: field_shake::Screen,
     /// `DrawElevatorCurrentFloorWindow` (M580): the elevator's "now on N F"
     /// window, up until `CloseElevatorCurrentFloorWindow`.
     pub elevator_floor_window: Option<u16>,
