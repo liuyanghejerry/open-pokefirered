@@ -701,6 +701,7 @@ impl FireRedGame {
         self.dialogue = None;
         self.warp_anim = None;
         self.deoxys_triangle = Default::default();
+        self.multichoice_special_wait = Default::default();
         self.deoxys_rock_burst = None;
         self.photo_flash = None;
         self.photo_flash_last = None;
@@ -910,6 +911,7 @@ impl FireRedGame {
         let old_player = self.actor.tile();
         let connection_delta = (tx - old_player.0, ty - old_player.1);
         self.deoxys_triangle = Default::default();
+        self.multichoice_special_wait = Default::default();
         self.deoxys_rock_burst = None;
         self.photo_flash = None;
         self.photo_flash_last = None;

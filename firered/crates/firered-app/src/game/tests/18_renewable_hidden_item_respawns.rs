@@ -1031,7 +1031,7 @@
             g.multichoice.is_some() || g.script_overlay_kind() == Some("seagallop"));
         let mut selected = false;
         for _ in 0..2 {
-            let page = match &g.script_overlay { Some(ScriptOverlay::Seagallop { page, .. }) => Some(*page), _ => None };
+            let page = g.multichoice.as_ref().and_then(|m|m.seagallop_page);
             let rows:Vec<String> = if let Some(menu) = &g.multichoice {
                 menu.rows().into_iter().map(str::to_string).collect()
             } else {
@@ -1044,7 +1044,7 @@
             field029_tap(g, GbButton::A);
             if choice.is_some() { selected = true; break; }
             field029_drive_until(g, "original OTHER destination page", |g|
-                matches!(&g.script_overlay, Some(ScriptOverlay::Seagallop { page:next, .. }) if Some(*next) != page));
+                g.multichoice.as_ref().and_then(|m|m.seagallop_page).is_some_and(|next|Some(next)!=page));
         }
         assert!(selected, "destination {destination} must be selectable");
         field029_drive_until(g, "selected ferry reaches the original destination", |g|g.map.name() == expected_map);
