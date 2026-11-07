@@ -32,6 +32,23 @@ fn shop_transition_matches_all_original_callback_frames_and_palette_publications
 }
 
 #[test]
+fn shop_buy_loader_retires_old_field_tasks_before_any_field_callback() {
+    let mut g=shop_log_open();press(&mut g,GbButton::A);
+    while g.shop.as_ref().unwrap().phase==shop_menu::ShopPhase::EntryFade {idle_frames(&mut g,1);}
+    assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::BuyInit);
+    // Declared task at the CB2 switch boundary. It would emit a wing sound on
+    // its next callback, but original CB2_InitBuyMenu runs ResetTasks first.
+    g.vars.set("VAR_0x8004",2);g.vars.set("VAR_0x8005",1);
+    g.native_field_tasks.pool.create(crate::field_tasks::Function::WingFlapSound,8);
+    let before=g.sfx.recent().iter().filter(|s|s.id==150).count();
+    idle_frames(&mut g,1);
+    assert_eq!(g.sfx.recent().iter().filter(|s|s.id==150).count(),before,
+        "BUY's own callback cannot run the retired field before ResetTasks");
+    assert_eq!(g.native_field_tasks.active_count(),0);
+    assert_eq!(g.shop.as_ref().unwrap().video.init_state,1);
+}
+
+#[test]
 fn shop_transition_blocks_a_b_and_directions_during_entry_and_buy_fade() {
     for button in [GbButton::A,GbButton::B,GbButton::Down,GbButton::Up] {
         let mut g=shop_log_open();press(&mut g,GbButton::A);

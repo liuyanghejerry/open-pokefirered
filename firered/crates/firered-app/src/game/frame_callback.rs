@@ -318,6 +318,14 @@ impl FireRedGame {
             self.finish_naming_callback_frame();
             return;
         }
+        if self.shop_owns_scene_callback() {
+            if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
+            self.help_outer_sound_frame_started = false;
+            self.tick_shop_scene(input);
+            self.tick_play_time();
+            self.sfx.finish_frame();
+            return;
+        }
         if self.fly_flow.is_some() {
             if !self.help_outer_sound_frame_started {self.sfx.begin_frame();}
             self.help_outer_sound_frame_started=false;

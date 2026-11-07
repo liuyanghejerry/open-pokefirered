@@ -29,7 +29,7 @@
 | 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |
 | 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`battle_reshow_game` 接摘要与战斗 CB2 的交接 |
 | 电脑入口/输入/绘制与存储画面 | `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`；底层复用 `storage_*` |
-| 商店库存、买卖与视频发布 | `game/{shop_menu,shop_video,shop_inventory,shop_buy,shop_buy_list,shop_buy_viewport,shop_sell,shop_sell_windows}` |
+| 商店任务、库存、买卖与视频发布 | `game/{shop_field,shop_menu,shop_video,shop_inventory,shop_buy,shop_buy_list,shop_buy_viewport,shop_sell,shop_sell_windows}` |
 | 背包导航记忆 | `game/bag_navigation` |
 | 普通背包、TM CASE、树果袋交接 | `party_bag_game` 下的 `field_bag`、`field_tm`、`pouch_use`；物理文件为 `party_bag_field`、`party_bag_field_tm`、`party_pouch_use` |
 | 药品/PP/糖果/进化石/圣灰事务 | `party_medicine` 及 `party_pp_item`、`party_candy*`、`party_evolution_stone`、`party_sacred_ash` |
@@ -100,7 +100,7 @@
 | 教学电视 | 背包入口由 `party_bag_field` 的真实列表／操作框交接，返回重建背包并保留选行及地图对象；SELECT 返回场地才重建对象与恢复脚本。演示使用私有队伍／背包／登记副本，不改玩家存档负载 |
 | 育成屋 | 五号道路单槽与四之岛双槽分别存档和计步；DayCareMail 随寄存槽保存，寄存释放队伍邮件槽，取回复用原生分配器。`party_choose_game` 以 Daycare 用途接入共享 Party 载入、STORE／SUMMARY／CANCEL、摘要重建及 `FieldReturn::step_party`。STORE 在确认时写所选槽，取消写原作槽7；场地重建及淡入后才恢复脚本，寄存、取回和扣费不能提前到选人时提交。四之岛领回列表由 `game/daycare_level_menu` 持有窗口和输入状态，接入共享优先级0／3任务；复用列表按键规则，以VBlank发布窗口，关闭任务才恢复原脚本。`BreedingState` 持久化待领蛋的低半性格值和孵化计步，领取时才生成完整个体；原脚本拥有待领旗标的清除，旧档已生成的蛋保留身份 |
 | 孵化 | 计步只登记待孵槽及游戏统计，由原 `EventScript_EggHatch` 显示 Huh? 并锁定场地。优先级10任务等待淡出，九步载入的状态4调用 data `hatching` 重建个体、保存继承字段、消耗原作两次随机IV并登记图鉴。演出依次等待真实调色板、叫声任务、曲终任务及打印器。命名复用 `naming_screen`：OK 后先写命名缓冲，淡出结束后的返回回调才改队伍昵称。`FieldReturn` 重建场地并恢复同一脚本，由 `releaseall` 交还控制 |
-| 商店 | `shop_buy_viewport` 自有地图快照/展示对象，不能直接借用实时场地人物与相机；`shop_video` 区分 CPU 与已发布调色板，黑屏后才交给返回场地 |
+| 商店 | `shop_field` 接 `pokemart` 的停机与优先级8入口／交接／返回文字任务，只有退出任务恢复调用者；文字结束后创建菜单再销毁旧任务，新任务沿真实任务链读取当帧 NEW 键。BUY、原生 Bag SELL 和场地重建拥有各自回调，不能额外运行底下的场地帧；`shop_buy_viewport` 自有地图快照/展示对象，`shop_video` 区分 CPU 与已发布调色板，黑屏后才交给返回场地 |
 | 场地绘制 | 图块/精灵/文字分别负责合成，保留胜出像素的 BG/OBJ 归属与对应淡入系数 |
 | 文字系统 | 共享原作文字旗标按原调用点更新，地图初始化重置，释放某个窗口不隐式清除；不得改成全局线程变量或存档字段 |
 | 脚本图片框 | `field_picture_game` 拥有宝可梦／博物馆图片资源，使用共享 FieldTasks 的两个优先级80任务和64槽精灵池。关闭先释放精灵，再释放窗口；`hidemonpic` 等待任务退出，成功轮询后的下一次脚本调用才继续，博物馆关闭不等待。CPU资源、待发布OAM／窗口和VBlank可见状态分开，绘制只读。`ScrCmd_showmonpic` 在显示服务返回后调用 `PlayCry_Script`，包括已有图片拒绝重开时；直接显示服务和博物馆图片不自行发声。场地绘制仍投影宿主缓冲，尚非统一的原生BG窗口／OBJ图块与调色板分配器 |

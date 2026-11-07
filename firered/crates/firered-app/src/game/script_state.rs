@@ -1052,7 +1052,7 @@ pub(super) enum ScriptWait {
     SsAnne,
     /// Original waitbuttonpress predicate (A/B edges, terminal field inputs).
     Button,
-    /// `pokemart`: the shop menu owns the field until it closes (M574).
+    /// ScrCmd_pokemart stops; Task_HandleShopMenuQuit owns its Enable.
     Shop,
     /// Stopped context owned by the vertical/grid priority-80 menu task.
     Multichoice,
@@ -1080,7 +1080,7 @@ impl ScriptWait {
     /// predicates that RunScriptCommand may poll. Remaining Legacy UI waits
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
-        matches!(self, Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
+        matches!(self, Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
             | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
     }
 }

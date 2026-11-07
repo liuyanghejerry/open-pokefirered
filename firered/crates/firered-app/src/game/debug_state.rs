@@ -1211,6 +1211,10 @@ impl FireRedGame {
                 "shop".into(),
                 json!({
                     "phase": format!("{:?}", s.phase),
+                    "field_task": s.field_task.and_then(|id| {
+                        let task=&self.native_field_tasks.pool.slots[usize::from(id)];
+                        task.active.then(||json!({"id":id,"priority":task.priority,"function":format!("{:?}",task.function)}))
+                    }),
                     "entry_cursor": s.entry_cursor,
                     "buy_ready": s.buy_ready(),
                     "video": s.video.debug(),

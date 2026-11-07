@@ -241,12 +241,9 @@ impl FireRedGame {
                 return;
             }
             ScriptWait::Shop => {
-                // The mart owns the frames until the player walks out.
-                if self.shop.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                // Only the shop's quit callback enables this stopped caller.
+                self.script_run = Some(run);
+                return;
             }
             ScriptWait::Fade => {
                 if self.screen_fade.is_some() {
@@ -581,12 +578,9 @@ impl FireRedGame {
                 return;
             }
             ScriptWait::Shop => {
-                // The mart owns the frames until the player walks out.
-                if self.shop.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-                run.wait = ScriptWait::None;
+                // Only the shop's quit callback enables this stopped caller.
+                self.script_run = Some(run);
+                return;
             }
             ScriptWait::Fade => {
                 if self.screen_fade.is_some() {
