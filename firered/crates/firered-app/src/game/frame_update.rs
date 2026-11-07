@@ -201,6 +201,7 @@ impl FireRedGame {
             self.tick_poke_flute();
             self.tick_whiteout_recovery(script_input);
             self.tick_native_field_tasks();
+            if self.field_easy_chat_opening() { return; }
             self.tick_healing_task();
             self.native_trace_script_phase("RunTasks");
         self.native_trace_field_message_phase("RunTasks");

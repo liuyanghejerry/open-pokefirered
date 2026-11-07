@@ -1792,7 +1792,7 @@ impl TitleScreen {
     }
 
     pub fn update(&mut self, input: &InputState) {
-        if self.started && self.game.resume_naming_callback() { return; }
+        if self.started && (self.game.resume_naming_callback() || self.game.resume_field_easy_chat_callback()) { return; }
         let pointer_input=if self.started {self.game.prepare_pointer_input(input)} else {None};
         let input=pointer_input.as_ref().unwrap_or(input);
         crate::game::set_input_button_mode(self.game.button_mode);
@@ -2145,6 +2145,34 @@ mod help_title_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_easy_chat_initialization_resumes_before_new_input_and_main_loop_clocks() {
+        for kind in [0, 14] {
+            let mut title = TitleScreen::new(FireRedGame::easy_chat_opening_fixture(kind));
+            title.started = true;
+            let keys = crate::game::input_keys_snapshot();
+            let clocks = (title.frame, title.game.play_frames,
+                title.game.rng.calls(), title.game.sfx.frame());
+            let mut pulse = InputState::new();
+            pulse.press(GbButton::A);
+            pulse.press(GbButton::Start);
+            title.update(&pulse);
+            assert_eq!(crate::game::input_keys_snapshot(), keys);
+            assert_eq!(title.frame, clocks.0);
+            assert_eq!(title.game.play_frames, clocks.1 + 1);
+            assert_eq!(title.game.rng.calls(), clocks.2 + 1);
+            assert_eq!(title.game.sfx.frame(), clocks.3 + 1);
+            let chat = title.game.profile_chat.as_ref().unwrap().debug_snapshot();
+            assert_eq!(chat["owner"]["state"], 0);
+            assert_eq!(chat["field_scene"], "Editing");
+            title.update(&InputState::new());
+            let chat = title.game.profile_chat.as_ref().unwrap().debug_snapshot();
+            assert_eq!(chat["owner"]["state"], 1);
+            assert!(chat["yes_no"].is_null(), "the unsampled START pulse did not enter confirmation");
+            assert_eq!(title.game.play_frames, clocks.1 + 2);
+        }
+    }
 
     #[test]
     fn title_naming_loading_and_redraw_preserve_held_keys_and_discard_unsampled_pulses() {

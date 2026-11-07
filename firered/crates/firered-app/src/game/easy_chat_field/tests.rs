@@ -2,6 +2,29 @@ use super::*;
 use crate::field_tasks::Function;
 
 #[test]
+fn easy_chat_missing_live_editor_task_cannot_initialize_or_accept_input() {
+    for editing in [false, true] {
+        let mut g = FireRedGame::easy_chat_opening_fixture(0);
+        if editing {
+            g.update(&dotzuki_renderer::input::InputState::new());
+            g.update(&dotzuki_renderer::input::InputState::new());
+            assert!(g.profile_chat.as_ref().unwrap().ready_for_input());
+        }
+        let id = g.profile_chat.as_ref().unwrap().task;
+        // Declared resource-loss fault, independent of ordinary save playbacks.
+        g.native_field_tasks.pool.destroy(id);
+        let before = g.profile_chat.as_ref().unwrap().screen.debug_snapshot()["owner"].clone();
+        let pc = g.script_run.as_ref().unwrap().frames.clone();
+        let mut b = dotzuki_renderer::input::InputState::new();
+        b.press(dotzuki_renderer::input::GbButton::B);
+        for _ in 0..40 { g.update(&b); }
+        assert_eq!(g.profile_chat.as_ref().unwrap().screen.debug_snapshot()["owner"], before);
+        assert_eq!(g.script_run.as_ref().unwrap().frames, pc);
+        assert!(g.profile_chat.as_ref().unwrap().screen.debug_snapshot()["yes_no"].is_null());
+    }
+}
+
+#[test]
 fn easy_chat_field_return_matches_original_loader_weather_task_and_palette_callbacks() {
     let fixture:serde_json::Value=serde_json::from_str(include_str!(
         "../../../../../assets/easy_chat_field_native.json")).unwrap();
