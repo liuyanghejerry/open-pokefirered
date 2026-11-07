@@ -110,6 +110,33 @@ fn fixture() -> &'static Script {
                 Stmt { cmd: "waitstate", args: vec![] },
                 Stmt { cmd: "end", args: vec![] },
             ]),
+            ("StoppedYesNo", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "yesnobox", args: vec!["20", "8"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("StoppedMultichoice", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "multichoice", args: vec!["0", "0", "MULTICHOICE_YES_NO", "0"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("StoppedGrid", vec![
+                Stmt { cmd: "special", args: vec!["SetWalkingIntoSignVars"] },
+                Stmt { cmd: "multichoicegrid", args: vec!["0", "0", "MULTICHOICE_YES_NO", "2", "0"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
+            ("ReleaseThenDelay", vec![
+                Stmt { cmd: "releaseall", args: vec![] },
+                Stmt { cmd: "delay", args: vec!["5"] },
+                Stmt { cmd: "setvar", args: vec!["VAR_TEMP_4", "1"] },
+                Stmt { cmd: "end", args: vec![] },
+            ]),
             (
                 "BusySpecial",
                 vec![
@@ -852,6 +879,98 @@ fn stopped_native_context_does_not_tick_sign_inhibit_or_cancel_its_caller() {
     for _ in 0..12 { g.update(&input); input.begin_frame(); }
     assert_eq!(g.walkaway_inhibit, 6);
     assert!(g.script_run.is_some() && g.msgbox_cancelable && g.menu.is_none());
+}
+
+#[test]
+fn stopped_script_menus_do_not_consume_sign_cancel_input_and_resume_from_their_task() {
+    for entry in ["StoppedYesNo", "StoppedMultichoice", "StoppedGrid"] {
+        for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+            let mut g = game();
+            declare(&mut g, engine, entry, "UNUSED", false);
+            let native = native_bank(&g);
+            idle(&mut g);
+            assert!(!g.script_input_context_enabled(), "{entry} {engine:?} must stop the primary context");
+            assert!(g.field_controls_locked());
+            let cursor = g.script_run.as_ref().unwrap().frames.clone();
+            let inhibit = g.walkaway_inhibit;
+            let tile = g.actor.tile();
+            let mut away = InputState::new();
+            away.press(GbButton::Start);
+            away.press(GbButton::Right);
+            for _ in 0..12 { g.update(&away); away.begin_frame(); }
+            assert_eq!(g.walkaway_inhibit, inhibit, "stopped context never polls sign cancellation");
+            assert_eq!(g.script_run.as_ref().unwrap().frames, cursor);
+            assert!(g.menu.is_none());
+            assert_eq!(g.actor.tile(), tile);
+            let mut b = InputState::new();
+            b.press(GbButton::B);
+            g.update(&b);
+            assert!(g.script_input_context_enabled(), "answer task explicitly enables its caller");
+            assert!(g.field_controls_locked());
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "task cannot recursively execute bytecode");
+            idle(&mut g);
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            assert!(g.script_run.is_none() && !g.field_controls_locked());
+            if engine == ScriptEngine::Legacy { assert_eq!(native_bank(&g), native); }
+        }
+    }
+}
+
+#[test]
+fn release_unfreezes_objects_without_unlocking_the_running_context() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        let mut g = game();
+        declare(&mut g, engine, "ReleaseThenDelay", "UNUSED", false);
+        let tile = g.actor.tile();
+        idle(&mut g);
+        assert!(g.script_input_context_enabled());
+        assert!(g.field_controls_locked(), "releaseall does not call UnlockPlayerFieldControls");
+        while g.script_run.is_some() {
+            let mut right = InputState::new();
+            right.press(GbButton::Right);
+            g.update(&right);
+            assert_eq!(g.actor.tile(), tile);
+        }
+        assert!(!g.field_controls_locked(), "ScriptContext shutdown unlocks the field");
+        assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+    }
+}
+
+#[test]
+fn vertical_multichoice_waits_for_palette_but_grid_samples_its_creation_callback() {
+    for engine in [ScriptEngine::Legacy, ScriptEngine::Native] {
+        for (entry, grid) in [("StoppedMultichoice", false), ("StoppedGrid", true)] {
+            let mut g = game();
+            declare(&mut g, engine, entry, "UNUSED", false);
+            g.start_screen_fade("FADE_TO_BLACK", 2); // declared concurrent palette task
+            let mut a = InputState::new();
+            a.press(GbButton::A);
+            g.update(&a);
+            assert_eq!(g.multichoice.is_none(), grid, "{entry} {engine:?}");
+            assert_eq!(g.vars.get("VAR_TEMP_4"), 0, "even a birth-frame selection cannot run its continuation");
+            if grid {
+                assert!(g.script_input_context_enabled());
+                idle(&mut g);
+                assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            } else {
+                assert!(!g.script_input_context_enabled());
+                for _ in 0..100 {
+                    if g.screen_fade.is_none() { break; }
+                    idle(&mut g);
+                }
+                assert!(g.screen_fade.is_none());
+                assert!(g.multichoice.is_some(), "birth-frame A was not queued through the fade");
+                let mut b = InputState::new();
+                b.press(GbButton::B);
+                g.update(&b);
+                assert!(g.multichoice.is_none());
+                assert_eq!(g.vars.get("VAR_RESULT"), 127);
+                assert_eq!(g.vars.get("VAR_TEMP_4"), 0);
+                idle(&mut g);
+                assert_eq!(g.vars.get("VAR_TEMP_4"), 1);
+            }
+        }
+    }
 }
 
 #[test]

@@ -64,6 +64,7 @@ impl FireRedGame {
                 let all_fainted = !self.party.iter().take(6).any(|m| !m.is_egg
                     && !m.species.is_empty() && m.species != "NONE" && m.hp > 0);
                 self.vars.set("VAR_RESULT", u16::from(all_fainted));
+                self.script_lock = true; // ScriptContext_Enable
                 if let Some(run) = self.script_run.as_mut() {
                     if run.wait == ScriptWait::FieldPoison { run.wait = ScriptWait::None; }
                 }

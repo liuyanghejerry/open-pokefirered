@@ -526,26 +526,6 @@ impl FireRedGame {
         self.resume_field_callback_continuation();
     }
 
-    /// Task80 reads the menu once per field callback, including the callback
-    /// in which ScriptContext creates it. A completed task enables bytecode
-    /// for the next callback, and owns the input that selected its row.
-    pub(super) fn poll_script_multichoice(&mut self, run: &mut ScriptRun) {
-        let Some(menu) = self.multichoice.as_mut() else {
-            run.wait = ScriptWait::None;
-            return;
-        };
-        let answer = menu.update(&self.frame_buttons);
-        let sounds = menu.take_select_sounds();
-        for _ in 0..sounds { self.sfx.play(firered_data::sfx::SE_SELECT); }
-        if let Some(answer) = answer {
-            self.multichoice = None;
-            self.vars.set("VAR_RESULT", answer);
-            run.wait = ScriptWait::MultichoiceAnswer;
-        } else {
-            run.wait = ScriptWait::Multichoice;
-        }
-    }
-
     /// Run statements until the script wants to wait (or `budget` is spent —
     /// the port's safety valve, see [`SCRIPT_SANITY_CMDS`]).
     pub(super) fn tick_script_run_budget(&mut self,budget:usize) {
