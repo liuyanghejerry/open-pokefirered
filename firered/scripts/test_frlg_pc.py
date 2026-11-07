@@ -7,6 +7,49 @@ import pc_playthrough as pc
 
 
 class StorageObservation(unittest.TestCase):
+    def test_close_waits_for_script_pc_selector_and_logoff_release(self):
+        class Game:
+            def __init__(self):
+                self.keys = []
+                self.phase = 'storage'
+                self.state = {'mode': 'pc', 'script': 'EventScript_PC', 'locked': True,
+                              'pc_page': 1, 'pc_storage': {'task': 'Main'}}
+
+            def st(self):
+                return deepcopy(self.state)
+
+            def tap(self, key):
+                self.keys.append(key)
+                if self.phase == 'storage' and key == 'b':
+                    self.state['pc_storage'].update(task='Exit(false, 2)', choice=1)
+                    self.phase = 'question'
+                elif self.phase == 'question' and key == 'a':
+                    self.state.update(pc_storage=None, pc_page=0)
+                    self.phase = 'root'
+                elif self.phase == 'root' and key == 'b':
+                    self.state.update(mode='dialog', pc_page=None)
+                    self.phase = 'returning'
+                elif self.phase == 'selector' and key == 'b':
+                    self.state['mchoice'] = None
+                    self.phase = 'logoff'
+                else:
+                    raise AssertionError(f'input went to the wrong PC owner: {self.phase}/{key}')
+
+            def step(self, frames):
+                if self.phase == 'returning':
+                    self.state['mchoice'] = {'cursor': 0, 'items': ["BILL'S PC", 'LOG OFF']}
+                    self.phase = 'selector'
+                elif self.phase == 'logoff':
+                    self.state = {'mode': 'overworld'}
+                    self.phase = 'field'
+                else:
+                    raise AssertionError(f'the driver waited on the wrong PC owner: {self.phase}')
+
+        g = Game()
+        pc.close_storage(g)
+        self.assertEqual(g.keys, ['b', 'a', 'b', 'b'])
+        self.assertEqual(g.phase, 'field')
+
     def test_close_answers_native_box_prompt_before_leaving_the_terminal(self):
         for choice in (0, 1):
             with self.subTest(choice=choice):
