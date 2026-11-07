@@ -1206,7 +1206,7 @@ impl FireRedGame {
                         .filter(|v| !v.is_empty())
                         .cloned()
                         .unwrap_or_else(|| self.events.mart.clone());
-                    self.shop = Some(ShopMenu::new(stock, self.map.name(), self.shop_message_font()));
+                    self.open_shop(stock, None);
                     return true;
                 }
                 // Game Corner prize counters: each clerk runs his own list

@@ -466,8 +466,9 @@ impl FireRedGame {
                 if stock.is_empty() {
                     return ScriptFlow::Done;
                 }
-                self.shop = Some(ShopMenu::new(stock, self.map.name(), self.shop_message_font()));
+                self.open_shop(stock, Some(run.engine));
                 run.wait = ScriptWait::Shop;
+                if run.engine == ScriptEngine::Native { self.native_script_stop(); }
                 return ScriptFlow::Wait;
             }
             "checkpartymove" => {

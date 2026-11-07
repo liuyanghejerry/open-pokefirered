@@ -20,21 +20,51 @@ fn shop_return_uses_same_native_window_zero_requested_font_and_saved_speed() {
     }}
 }
 #[test]
-fn shop_return_eos_a_or_b_cannot_reenter_buy_or_quit_in_the_same_callback() {
+fn shop_return_eos_new_keys_follow_original_live_task_traversal() {
     for button in [GbButton::A,GbButton::B] {
         let mut g=shop_buy_open();let before=(g.money,g.bag.slots.clone());
         press(&mut g,GbButton::B);
+        field029_wait_until(&mut g,"return printer",|g|g.shop.as_ref().unwrap().return_message_started);
+        let pc=g.script_run.as_ref().unwrap().frames.clone();
         for _ in 0..2000 {
-            press(&mut g,button);
-            if g.shop.as_ref().is_some_and(|s|s.phase==shop_menu::ShopPhase::Entry) {break;}
+            let mut input=InputState::new();init_keys();input.press(button);g.update(&input);
+            if g.shop.as_ref().is_none_or(|s|s.phase!=shop_menu::ShopPhase::ReturnMessage) {break;}
         }
-        let shop=g.shop.as_ref().expect("printing B cannot quit the counter");
-        assert_eq!(shop.phase,shop_menu::ShopPhase::Entry);
-        assert_eq!(shop.entry_cursor,0);assert!(shop.buy_viewport.is_none());assert!(shop.prompt.is_none());
+        // Independently executed shop.c/menu.c/task.c confirms that the new
+        // task8 follows the destroyed printer task in this SAME RunTasks.
+        // See shop_field's complete original-C NEW-key matrix.
+        if button==GbButton::A {
+            let shop=g.shop.as_ref().unwrap();
+            assert_eq!(shop.phase,shop_menu::ShopPhase::EntryFade);
+            assert_eq!(shop.entry_cursor,0);
+            assert!(!g.script_input_context_enabled());
+        } else {
+            assert!(g.shop.is_none());
+            assert!(g.script_input_context_enabled() && g.field_controls_locked());
+        }
+        assert_eq!(g.script_run.as_ref().unwrap().frames,pc,"task cannot execute farewell bytecode");
         assert_eq!((g.money,g.bag.slots.clone()),before);
         assert_eq!(g.native_field_message.debug()["printer"]["active"],false);
-        idle_frames(&mut g,1);press(&mut g,GbButton::A);
-        assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::EntryFade,"a new A starts the BUY handoff");
+    }
+}
+#[test]
+fn shop_return_eos_held_keys_are_not_new_menu_choices() {
+    for button in [GbButton::A,GbButton::B] {
+        let mut g=shop_buy_open();
+        press(&mut g,GbButton::B);
+        field029_wait_until(&mut g,"return printer",|g|g.shop.as_ref().unwrap().return_message_started);
+        let mut input=InputState::new();init_keys();input.press(button);
+        for _ in 0..2000 {
+            g.update(&input);input.begin_frame();
+            if g.shop.as_ref().unwrap().phase==shop_menu::ShopPhase::Entry {break;}
+        }
+        assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::Entry);
+        g.update(&input);
+        assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::Entry,"held A/B is not a new edge");
+        idle_frames(&mut g,1);press(&mut g,button);
+        if button==GbButton::A {
+            assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::EntryFade);
+        } else {assert!(g.shop.is_none());}
     }
 }
 #[test]
