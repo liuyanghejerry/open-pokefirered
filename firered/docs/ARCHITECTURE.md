@@ -49,7 +49,7 @@ flowchart TD
 | 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
 | 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
 | 菜单与服务 | `party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
-| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求 |
+| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
 | 持久化 | `game/save_state`、`storage`；模型在 data 的 `save` | 游戏状态映射、兼容读档、存储介质 |
 | 内容扩展与预览 | `johto`、`studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
 
@@ -119,6 +119,9 @@ Game 和 Title 的输入采样之前续跑未完成回调：继续中断时钟�
   保留同一回调，Game／Title 在下一次 ReadKeys 之前续跑，完成后才推进回调尾部。
   原剧情没有 waitstate，special 后的 fadescreen 内联执行；返场先轮询真实
   调色板，再运行优先级10的 ContinueScript 任务，不能以编辑窗口消失推断完成。
+  图鉴奖状由 `game/diploma` 管初始化、同步打印续跑、奖励音乐等待与关闭；
+  `video` 只管理原图块、窗口、DMA 和调色板。设计师室的返回使用优先级10
+  ExitNonDoor 任务，天气淡入结束才解冻对象、交还控制，原 waitstate 不继续执行。
 - 单打与双打共享已证明语义相同的规则。双打的目标、原始队伍槽号、替补
   与行动排序保留独立所有者；不为消除文本重复强行合并回合控制器。
 - 热路径避免每帧文件读取、JSON 解析、全资源扫描和重复分配。

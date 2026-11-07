@@ -6,7 +6,7 @@ use dotzuki_engine::render::{FrameBuffer,Rgba};
 use firered_data::{mystery_gift_native::MysteryGiftSave876,field_text_native::literal};
 use std::collections::VecDeque;
 use std::sync::{Arc,RwLock};
-#[path="mystery_gift_menu_palette.rs"] mod palette;
+use crate::native_palette as palette;
 macro_rules! asset {($n:literal)=>{include_bytes!(concat!("../../../assets/recreation-mystery-gift/native/ui/",$n)).as_slice()};}
 const CHAR:[usize;4]=[0x8000,0,0,0];
 const MAP:[usize;4]=[0x7800,0x7000,0x6800,0x6000];

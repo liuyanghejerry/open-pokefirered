@@ -440,7 +440,16 @@
             !g.diploma.as_ref().unwrap().national,
             "KANTO title (150 caught)"
         );
-        // Draw smoke: parchment text renders.
+        press(&mut g, GbButton::B);
+        assert!(g.diploma.is_some(), "original diploma ignores B, including while loading");
+        for _ in 0..600 {
+            if g.diploma.as_ref().is_some_and(|d|d.ready()) {break;}
+            g.update(&InputState::new());
+        }
+        assert!(g.diploma.as_ref().is_some_and(|d|d.ready()));
+        press(&mut g,GbButton::B);
+        assert!(g.diploma.is_some(),"only a fresh A closes the original diploma");
+        // Native FONT_NORMAL uses the inherited field text palette.
         use dotzuki_engine::render_config::RenderConfig;
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
@@ -449,18 +458,23 @@
         g.draw(&mut fb);
         let mut ink = 0u32;
         for i in 0..(SCREEN_W * SCREEN_H) as usize {
-            if fb.data[i * 4..i * 4 + 3] == [0x38, 0x30, 0x20] {
+            if fb.data[i * 4..i * 4 + 3] == [99, 99, 99] {
                 ink += 1;
             }
         }
         assert!(ink > 50, "diploma text rendered ({ink} px)");
-        // A closes the certificate.
+        // A starts the fade; the return callback and ExitNonDoor task must
+        // complete before input is available again.
         press(&mut g, GbButton::A);
+        assert!(g.diploma.is_some());
+        for _ in 0..120 {if g.diploma.is_none(){break;}g.update(&InputState::new());}
         assert!(g.diploma.is_none());
         assert!(g.diploma_shown, "flag set");
         for _ in 0..10 { g.update(&InputState::new()); }
         assert!(!g.script_lock, "native script releases the player after dismissal");
         assert!(g.script_run.is_none());
+        press(&mut g,GbButton::A);
+        field029_drive_until(&mut g,"the diploma remains repeatable",|g|g.diploma.is_some());
     }
 
     /// The diploma upgrades to the NATIONAL title when the full National

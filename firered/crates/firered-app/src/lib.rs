@@ -76,6 +76,7 @@ mod mailbox_render;
 mod mail_message;
 mod native_field_text;
 mod native_menu_text;
+mod native_palette;
 mod fly_map;
 mod field_fly;
 mod mailbox_party_input;

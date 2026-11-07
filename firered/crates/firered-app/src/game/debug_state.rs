@@ -815,6 +815,7 @@ impl FireRedGame {
         if self.map.name() == "NavelRock_Summit" || self.native_field_tasks.active_count() != 0 {
             v["navel_rock"] = self.navel_rock_debug_state();
         }
+        if let Some(diploma)=&self.diploma {v["diploma"]=diploma.debug();}
         v
     }
 

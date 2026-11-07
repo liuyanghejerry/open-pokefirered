@@ -490,6 +490,8 @@ mod healing_scene;
 pub use healing_scene::*;
 mod ss_anne_scene;
 pub use ss_anne_scene::*;
+mod diploma;
+pub(crate) use diploma::DiplomaScreen;
 mod ending_screens;
 pub(crate) use ending_screens::*;
 mod screen_effects;

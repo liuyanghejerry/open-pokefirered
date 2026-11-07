@@ -31,6 +31,13 @@ fn fixture() -> &'static Script {
     SCRIPT.get_or_init(|| Script {
         runnable: true,
         stmts: HashMap::from([
+            ("Diploma",vec![
+                Stmt {cmd:"special",args:vec!["ShowDiploma"]},
+                Stmt {cmd:"waitstate",args:vec![]},
+                Stmt {cmd:"setvar",args:vec!["VAR_TEMP_4","1"]},
+                Stmt {cmd:"releaseall",args:vec![]},
+                Stmt {cmd:"end",args:vec![]},
+            ]),
             ("Observe", vec![
                 Stmt {cmd:"message",args:vec!["gStringVar4"]},
                 Stmt {cmd:"waitmessage",args:vec![]},
@@ -1816,4 +1823,35 @@ fn actual_early_rival_return_initializes_old_field_window_before_waiting_caller(
         idle(&mut g);
     }
     assert_eq!(g.vars.get("VAR_TEMP_4"), 1, "same waiting caller resumed");
+}
+
+#[test]
+fn diploma_both_script_engines_stop_and_warp_exit_unlocks_without_resuming_bytecode() {
+    for engine in [ScriptEngine::Legacy,ScriptEngine::Native] {
+        let mut g=FireRedGame::new("CeladonCity_Condominiums_3F").unwrap();
+        g.teleport(3,9);g.text_speed=2;
+        declare(&mut g,engine,"Diploma","",false);
+        let native=native_bank(&g);
+        g.update(&InputState::new());
+        assert!(g.diploma.is_some());assert!(!g.script_input_context_enabled());
+        let frames=g.script_run.as_ref().unwrap().frames.clone();
+        for _ in 0..700 {
+            if g.diploma.as_ref().unwrap().ready() {break;}
+            g.update(&InputState::new());
+            assert_eq!(g.script_run.as_ref().unwrap().frames,frames);
+        }
+        assert!(g.diploma.as_ref().unwrap().ready());
+        let mut a=InputState::new();a.press(GbButton::A);g.update(&a);
+        for _ in 0..150 {if g.diploma.is_none(){break;}g.update(&InputState::new());}
+        assert!(g.diploma.is_none());assert!(!g.field_controls_locked());
+        assert!(!g.script_input_context_enabled());assert_eq!(g.vars.get("VAR_TEMP_4"),0);
+        if engine==ScriptEngine::Native {assert_eq!(g.native_script.status,native_script_game::Status::Waiting);}
+        else {assert_eq!(native_bank(&g),native);}
+        // New physical input must reach the next interaction after unlock.
+        g.update(&InputState::new());
+        let mut start=InputState::new();start.press(GbButton::Start);g.update(&start);
+        for _ in 0..20 {if g.menu.is_some(){break;}g.update(&InputState::new());}
+        assert!(g.menu.is_some(),"returned field accepts START");
+        assert!(g.script_gaps.is_empty(),"{:?}",g.script_gaps);
+    }
 }

@@ -548,14 +548,15 @@ impl ScenePreview {
   }
  }
  #[test]
- fn authored_diploma_checks_dex_and_resumes_after_dismissal() {
-  let value=serde_json::json!({"map":"PalletTown","script":"Entry","x":8,"y":8,"inputs":[{"frame":100,"button":"B"}],"draft":{"entry":"Entry","branches":{"Entry":[["delay",["10"]],["lockall",[]],["specialvar",["VAR_0x8000","HasAllKantoMons"]],["goto_if_eq",["VAR_0x8000","0","Incomplete"]],["special",["ShowDiploma"]],["waitstate",[]],["setflag",["FLAG_STUDIO_DIPLOMA_DISMISSED"]],["releaseall",[]],["end",[]]],"Incomplete":[["releaseall",[]],["end",[]]]}}});
+ fn authored_diploma_checks_dex_and_returns_without_resuming_waitstate() {
+  let value=serde_json::json!({"map":"PalletTown","script":"Entry","x":8,"y":8,"inputs":[{"frame":100,"button":"B"},{"frame":500,"button":"A"}],"draft":{"entry":"Entry","branches":{"Entry":[["delay",["10"]],["lockall",[]],["specialvar",["VAR_0x8000","HasAllKantoMons"]],["goto_if_eq",["VAR_0x8000","0","Incomplete"]],["special",["ShowDiploma"]],["waitstate",[]],["setflag",["FLAG_STUDIO_DIPLOMA_DISMISSED"]],["releaseall",[]],["end",[]]],"Incomplete":[["releaseall",[]],["end",[]]]}}});
   let mut incomplete=ScenePreview::new(&value.to_string()).unwrap();incomplete.render(50).unwrap();assert!(incomplete.game.diploma.is_none());assert!(!incomplete.game.script_lock);assert_eq!(incomplete.game.vars.get("VAR_0x8000"),0);
   for national in [false,true] {
    let mut scene=ScenePreview::new(&value.to_string()).unwrap();
    scene.game.dex_caught=scene.game.pokedex.species_names().into_iter().filter(|name|scene.game.pokedex.national_no(name).is_some_and(|n|n>0&&n<=if national {386}else{150})).collect();
    scene.render(50).unwrap();assert_eq!(scene.game.vars.get("VAR_0x8000"),1);assert_eq!(scene.game.diploma.as_ref().unwrap().national,national);assert!(scene.game.script_lock);assert!(!scene.game.has_flag("FLAG_STUDIO_DIPLOMA_DISMISSED"));
-   scene.render(150).unwrap();assert!(scene.game.diploma.is_none());assert!(scene.game.has_flag("FLAG_STUDIO_DIPLOMA_DISMISSED"));assert!(!scene.game.script_lock);assert!(scene.game.script_run.is_none());
+   scene.render(150).unwrap();assert!(scene.game.diploma.is_some(),"B cannot dismiss during the fanfare");
+   scene.render(650).unwrap();assert!(scene.game.diploma.is_none());assert!(!scene.game.has_flag("FLAG_STUDIO_DIPLOMA_DISMISSED"),"original warp return never enables the old waitstate");assert!(!scene.game.script_lock);assert!(scene.game.script_run.is_none());
   }
  }
  #[test]
