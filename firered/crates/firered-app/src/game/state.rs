@@ -638,7 +638,7 @@ pub struct FireRedGame {
     /// row: `numColumns 2 × numRows 2`, src/easy_chat_2.c:310-320 —
     /// `TRAINER_CARD_PROFILE_LENGTH` is 4) and a different destination —
     /// `gSaveBlock1Ptr->easyChatProfile`.
-    pub profile_chat: Option<crate::easy_chat::EasyChat>,
+    pub(crate) profile_chat: Option<easy_chat_field::FieldEasyChat>,
     /// How many words `profile_chat` writes (the profile template's
     /// `numColumns * numRows`, src/easy_chat_2.c:429).
     pub profile_count: usize,

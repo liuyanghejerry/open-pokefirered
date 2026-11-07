@@ -210,6 +210,7 @@ pub(crate) use name_entry::*;
 
 mod shop_menu;
 mod shop_field;
+mod easy_chat_field;
 mod shop_inventory;
 mod shop_sell;
 mod shop_buy;

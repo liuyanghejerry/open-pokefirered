@@ -150,12 +150,6 @@ impl FireRedGame {
                 if self.diploma.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
             }
-            ScriptWait::EasyChat => {
-                if self.profile_chat.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
-            }
             ScriptWait::Box => {
                 if let Some(dialogue) = self.dialogue.as_ref() {
                     if dialogue.script_question && dialogue.script_yes_no.is_none() && dialogue.printer_done() {
@@ -476,12 +470,6 @@ impl FireRedGame {
             ScriptWait::Diploma => {
                 if self.diploma.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
-            }
-            ScriptWait::EasyChat => {
-                if self.profile_chat.is_some() {
-                    self.script_run = Some(run);
-                    return;
-                }
             }
             ScriptWait::Box => {
                 if let Some(dialogue) = self.dialogue.as_ref() {

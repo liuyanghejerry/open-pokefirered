@@ -38,6 +38,7 @@ pub(crate) enum Function {
     ShopMenu,
     ShopGoToBuyOrSell,
     ShopReturnMessage,
+    ContinueScript,
     HandleDaycareLevelMenuInput,
     ChoosePartyMon,
     InitMoveRelearner,
@@ -98,6 +99,7 @@ impl FieldTasks {
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},
+                Function::ContinueScript => {},
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {
                     if let Some(sound) = pool.wing_callback(id, count, delay) {

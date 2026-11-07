@@ -32,6 +32,15 @@ impl FireRedGame {
     /// One field RunTasks boundary, after ScriptContext and before sprites.
     /// Counters are read from live special vars on every callback.
     pub(super) fn tick_native_field_tasks(&mut self) {
+        self.tick_native_field_tasks_with_continue_script(|game,_|
+            game.note_script_gap("Task_ContinueScript lost its field-return owner"));
+    }
+
+    /// The active field-return owner supplies the actual weather predicate.
+    /// Keep the task in this live pool, including allocation and traversal.
+    pub(super) fn tick_native_field_tasks_with_continue_script(
+        &mut self, mut continue_script: impl FnMut(&mut Self,u8),
+    ) {
         use crate::field_tasks::Function;
         let mut id=self.native_field_tasks.pool.first_active();
         if usize::from(id)==crate::native_tasks::CAPACITY {return;}
@@ -41,6 +50,7 @@ impl FireRedGame {
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow=>self.run_field_shake_task(id),
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish=>self.run_ss_anne_task(id),
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage=>self.run_shop_field_task(id),
+                Function::ContinueScript=>continue_script(self,id),
                 Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
                     |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),
                 Function::HandleDaycareLevelMenuInput=>self.run_daycare_level_menu_task(id),
