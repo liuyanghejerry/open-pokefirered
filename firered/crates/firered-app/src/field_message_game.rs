@@ -89,12 +89,10 @@ impl FireRedGame {
             "error":self.native_script.error.as_ref().or(self.legacy_field_text.fault.as_ref()),
             "terminal_button":native_button||legacy_button,
             "overlay":self.script_overlay_kind(),
-            "script_list_arrows":self.script_list_arrows.as_ref().map(ScriptListArrows::debug),
-            "list_menu":match self.script_overlay {
-                Some(ScriptOverlay::ListMenu{cursor,top})=>Some(serde_json::json!({
-                    "id":self.vars.get("VAR_0x8004"),"cursor":cursor,"top":top})),
-                _=>None,
-            },
+            "script_list_arrows":self.script_list_menu.arrows().map(|arrows|arrows.debug()),
+            "list_menu":self.script_list_menu.input_active(&self.native_field_tasks)
+                .then(||self.script_list_menu.debug(&self.native_field_tasks)).flatten(),
+            "list_menu_task":self.script_list_menu.debug(&self.native_field_tasks),
             "yes_no":choice.map(|t|serde_json::json!({"timer":t.data[2],
                 "input_ready":t.data[2]>=5})),
             "dialogue":self.dialogue.as_ref().map(|d|serde_json::json!({
@@ -113,6 +111,7 @@ impl FireRedGame {
     pub(super) fn native_init_field_message_box(&mut self) {
         self.reset_field_picture_windows();
         self.daycare_level_menu=Default::default();
+        self.script_list_menu=Default::default();
         self.native_field_message=Default::default();
         self.legacy_field_text.fault=None;
     }

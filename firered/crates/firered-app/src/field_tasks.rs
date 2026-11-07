@@ -24,6 +24,11 @@ pub(crate) enum Function {
     ScriptShowMonPic,
     WaitMuseumFossilPic,
     ListMenuDummy,
+    ScriptListCreate,
+    ScriptListInput,
+    ScriptListSuspend,
+    ScriptListRedraw,
+    ScriptListArrows,
     HandleDaycareLevelMenuInput,
     ChoosePartyMon,
     InitMoveRelearner,
@@ -79,7 +84,7 @@ impl FieldTasks {
         let mut sounds = Vec::new();
         self.pool
             .run(|pool, id| match pool.slots[id as usize].function {
-                Function::Dummy|Function::ListMenuDummy|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
+                Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
                     |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
                 Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
                 Function::WingFlapSound => {

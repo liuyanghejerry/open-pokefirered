@@ -822,9 +822,9 @@ impl FireRedGame {
     /// "tower_board", "slots", "show_mon", "daycare_level" or "surf".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
         if self.daycare_level_menu.active() { return Some("daycare_level"); }
+        if self.script_list_menu.input_active(&self.native_field_tasks) { return Some("list_menu"); }
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
-            Some(ScriptOverlay::ListMenu { .. }) => Some("list_menu"),
             Some(ScriptOverlay::StudioFerry { .. }) => Some("studio_ferry"),
             Some(ScriptOverlay::Seagallop { .. }) => Some("seagallop"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),

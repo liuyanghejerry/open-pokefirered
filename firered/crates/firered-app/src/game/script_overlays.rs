@@ -16,42 +16,6 @@ impl FireRedGame {
                 self.script_overlay = Some(ScriptOverlay::PartyPick);
                 false
             }
-            ScriptOverlay::ListMenu { cursor, top } => {
-                // The original common list controller owns input precedence,
-                // repeated D-pad, centered scrolling and non-wrapping bounds.
-                use firered_data::list_menu as lm;
-                let id = self.vars.get("VAR_0x8004");
-                let (rows, shown) = lm::rows(id).expect("admitted script list");
-                // Task0 samples the prior scroll before the Task8 list input.
-                if let Some(arrows) = &mut self.script_list_arrows {
-                    arrows.callback(top as u16, (rows.len()-shown) as u16);
-                }
-                let mut position = crate::storage_item_bag::BagPosition {
-                    scroll: top as u16,
-                    row: (cursor - top) as u16,
-                };
-                let (answer, changed) = position.process(input.pressed_mask(), repeated_keys(),
-                    rows.len() as u16, shown as u16, false);
-                let top = usize::from(position.scroll);
-                let cursor = top + usize::from(position.row);
-                if changed { self.sfx.play(firered_data::sfx::SE_SELECT); }
-                if answer != -1 {
-                    self.script_list_arrows = None;
-                    self.sfx.play(firered_data::sfx::SE_SELECT);
-                    // data[6]==1 suspends BADGES; powder (data[6]==0), B,
-                    // and the last EXIT row destroy their list instead.
-                    self.list_menu_saved = if id == lm::LISTMENU_BADGES
-                        && answer >= 0 && answer as usize != rows.len()-1 {
-                        Some((cursor, top))
-                    } else { None };
-                    self.vars.set("VAR_RESULT", if answer == -2 {
-                        lm::ANSWER_CANCEL
-                    } else { answer as u16 });
-                } else {
-                    self.script_overlay = Some(ScriptOverlay::ListMenu { cursor, top });
-                }
-                true
-            }
             ScriptOverlay::StudioFerry { mut cursor, mut top } => {
                 let rows=self.studio_ferry_destinations();
                 let last=rows.len();cursor=cursor.min(last);let mut answer=None;
@@ -318,35 +282,6 @@ impl FireRedGame {
         let _ = offered;
     }
 
-    /// Original script-list content rectangle, encoded rows and centered arrows.
-    pub(super) fn draw_list_menu(&self, fb: &mut FrameBuffer, cursor: usize, top: usize) {
-        let id = self.vars.get("VAR_0x8004");
-        let Some(spec) = firered_data::list_menu::spec(id) else { return };
-        let rows = spec.rows;
-        if rows.is_empty() { return; }
-        // Task_CreateScriptListMenu overwrites the template width using
-        // GetStringWidth(FONT_NORMAL), including CLEAR_TO and FONT_SMALL.
-        // Its initial x=16/w=17 is not the final window geometry.
-        let widest = rows.iter().map(|label| {
-            let raw = firered_data::field_text_native::source(label)
-                .expect("original script list label");
-            crate::help_render::string_width(2, &raw)
-        }).max().unwrap_or(0);
-        let tiles_w = (widest + 9) / 8 + 1;
-        let tile_x = spec.x.min(29 - tiles_w);
-        let (wx, wy) = (tile_x * 8, spec.y * 8);
-        let (ww, wh) = (tiles_w * 8, spec.h * 8);
-        let visible: Vec<&[u8]> = rows.iter().skip(top).take(spec.shown).map(|label| {
-            firered_data::field_text_native::source(label).expect("original script-list row")
-        }).collect();
-        crate::script_menu_render::draw_script_list(fb, wx, wy, ww, wh, &visible, cursor-top);
-        // Native sprite coordinates are centers; the drawing helper uses
-        // the top-left of its 16x16 art. Both arrows sit at the window center.
-        if let Some(arrows) = &self.script_list_arrows {
-            arrows.draw(fb, wx + ww / 2, 8, wh + 10);
-        }
-    }
-
     /// `DrawPlayerPowderAmount` (`src/berry_powder.c:101-106`): the vendor's
     /// 8x3-tile window at tile (1, 1) — `gOtherText_Powder` printed at the
     /// window's top-left and the amount right-aligned at (39, 12) in the small
@@ -601,11 +536,6 @@ pub(crate) enum ScriptOverlay {
     /// the Party owner writes its result and restores the field before release.
     /// Day-Care cancels with SLOT_CANCEL (7); legacy pickers use PARTY_SIZE (6).
     PartyPick,
-    /// `special ListMenu` / `ReturnToListMenu` (`src/field_specials.c:1164-
-    /// 1255`, `:1469-1478`): the scrollable script list over the field.
-    /// `cursor` is the row and `top` the first visible one; the answer lands
-    /// in `VAR_RESULT` (the row, or `0x7F` on B) — M724.
-    ListMenu { cursor: usize, top: usize },
     /// `DrawSeagallopDestinationMenu` (`src/script_menu.c:1234-1288`): the
     /// destination list, its answer in `gSpecialVar_Result` (the row).
     Seagallop { page: u8, cursor: usize },

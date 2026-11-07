@@ -38,6 +38,8 @@ impl FireRedGame {
         loop {
             match self.native_field_tasks.pool.slots[usize::from(id)].function {
                 Function::Dummy|Function::ListMenuDummy=>{},
+                Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
+                    |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),
                 Function::HandleDaycareLevelMenuInput=>self.run_daycare_level_menu_task(id),
                 Function::ChoosePartyMon=>self.run_party_choose_field_task(id),
                 Function::InitMoveRelearner=>self.run_move_relearner_field_task(id),
