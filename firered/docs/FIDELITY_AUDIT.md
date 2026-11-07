@@ -967,6 +967,29 @@ SEE YA!、告别、SAVE／实际标题 CONTINUE。读档后正常进入 BUY，�
 其余通用 Legacy `waitstate`／UI 返回回调仍需按实际调用者迁移；这些定向验证不能证明
 所有停机等待已对齐。OW 动效、音频和整体像素级还原也未因此完成。
 
+**Easy Chat 场地返回与资料读回**
+
+`Common_ShowEasyChatScreen` 没有 waitstate：现保留 special 内联返回及后续
+fadescreen 的原生轮询。`game/easy_chat_field` 管编辑、保存的返回回调与场地
+重建；脚本先于真实优先级10 ContinueScript 任务及天气推进，任务缺失不推断成功，
+返回不重播地图音乐。资料文字由原生词 ID 转换后交给自动滚动场地打印器。
+
+Legacy／Native、问卷／资料、文字读回及相关商店／遗忘招式等 **102 项**定向回归
+通过；[原作对照生成器](../tools/compare/reproduce_easy_chat_field_original.py) 的
+30 个返回回调在 O0/O2 下相同，与[正式夹具](../assets/easy_chat_field_native.json)
+逐字节一致。架构、Linux bins、Web wasm 检查及静音 release 构建通过。
+
+普通存档字节副本以实际按键验证问卷拒绝、部分取消、普通保存、口令取消与保存，
+以及尼比资料取消、普通文字读回、同次访问限制和特殊词组分支；两条路线的普通
+SAVE／实际标题 CONTINUE／再次编辑或保存通过。14 份个人／保留输入档哈希未变。
+仅保留 `/tmp/firered-easy-chat-play-ju8lyw9x/` 下两份存档与简短清单；其哈希及实际
+步行、旗标、亲密度等变化记录在清单中。编辑器与资料读回画面已目视检查。
+
+入口初始化仍比原作晚一帧：当前编辑器在下一次 CB2 才运行 Init，而原作创建任务
+后会在进入当帧的场地 RunTasks 执行。该差异已列入待办。返回天气仍复用既有
+FieldReturn；对照限于室内、无联机／森林预览的返回路径，不代表全部视频资源或
+像素级验收。未重跑 app 全量或 Web 交互，19 项既有失败尚未关闭。
+
 七岛支线已从保留的火焰鸟存档续跑至 `m42_selphy`，再从该存档连续通过
 `m43_selphy_requests` 与 `m44_togepi_hatch`，没有全队战败。
 新进程保留队伍与电脑中的个体、背包、金钱、图鉴和已完成任务结果。

@@ -10,6 +10,13 @@ pub(super) struct FieldReturn {
     pub(super) weather_fading_in: bool,
     pub(super) weather_coefficient: u8,
     pub(super) visible: (u8, u8),
+    continue_script: Option<ContinueScript>,
+}
+
+struct ContinueScript {
+    caller: ScriptEngine,
+    task: Option<u8>,
+    completed: bool,
 }
 
 pub(super) fn reset_field_palette_projection(game: &mut FireRedGame) {
@@ -26,6 +33,29 @@ pub(super) fn reset_field_palette_projection(game: &mut FireRedGame) {
 
 
 impl FieldReturn {
+    /// CB2_ReturnToFieldContinueScript uses FieldCB_ContinueScript, with no
+    /// map-music restart. The field script remains in its native predicate.
+    pub(super) fn continue_script_without_music(caller:ScriptEngine)->Self {
+        Self {continue_script:Some(ContinueScript {caller,task:None,completed:false}),..Self::new()}
+    }
+    pub(super) fn continue_script_task_id(&self)->Option<u8> {
+        self.continue_script.as_ref().and_then(|c|c.task)
+    }
+    fn run_continue_script_task(&mut self,game:&mut FireRedGame,id:u8) {
+        let Some(continuation)=self.continue_script.as_mut() else {return;};
+        if continuation.task!=Some(id) {
+            game.note_script_gap("Task_ContinueScript does not own this return");
+            return;
+        }
+        // FieldFadeTransitionBackgroundEffectIsFinished observes the old
+        // weather/forest state, before the priority80 task updates it.
+        if self.weather_fading_in || game.warp_anim.as_ref().is_some_and(|w|w.forest.is_some()) {return;}
+        game.native_field_tasks.pool.destroy(id);
+        continuation.task=None;
+        continuation.completed=true;
+        game.script_lock=true;
+        if continuation.caller==ScriptEngine::Native {game.native_script_enable();}
+    }
     pub(super) fn step(&mut self, game: &mut FireRedGame) -> bool {
         self.step_inner(game,None,false,false)
     }
@@ -116,7 +146,7 @@ impl FieldReturn {
                     game.freeze_field_item_objects();
                     game.script_lock = true;
                     game.quest_log_field.disable_stairs = false;
-                } else if !shop {game.play_special_map_music();}
+                } else if !shop && returning.continue_script.is_none() {game.play_special_map_music();}
                 returning.weather = WeatherFadeIn::for_weather(crate::field_weather::weather_name(
                     game.field_weather,
                 ));
@@ -128,6 +158,11 @@ impl FieldReturn {
                     .is_none()
                     .then(|| PaletteFade::begin(0, 16, 0, FadeColor::Black, false));
                 returning.weather_fading_in = true;
+                if let Some(continuation)=&mut returning.continue_script {
+                    game.script_lock=true;
+                    continuation.task=Some(game.native_field_tasks.pool.create(
+                        crate::field_tasks::Function::ContinueScript,10));
+                }
             }
             4 => {} // Return TRUE / install field VBlank and CB2_Overworld.
             _ => {
@@ -140,7 +175,8 @@ impl FieldReturn {
                         .warp_anim
                         .as_ref()
                         .is_none_or(|warp| warp.forest.is_none()));
-                if continue_script {
+                let task_backed=returning.continue_script.is_some();
+                if continue_script && !task_backed {
                     if let Some(callback)=shop_ready.as_mut() {callback(game);}
                     if item {
                         game.unfreeze_npcs();
@@ -153,7 +189,10 @@ impl FieldReturn {
                         game.script_overlay = None;
                     }
                 }
-                if running_script { game.tick_native_field_tasks(); }
+                if task_backed {
+                    game.tick_native_field_tasks_with_continue_script(|game,id|
+                        returning.run_continue_script_task(game,id));
+                } else if running_script { game.tick_native_field_tasks(); }
                 if !returning.weather_main_ready {
                     // StartWeather created Task_WeatherInit in ResumeMap.
                     // FadeScreen made readyForInit TRUE. Changing its task
@@ -190,13 +229,13 @@ impl FieldReturn {
                 // Native tileset callbacks queue real graphics after the
                 // palette tail. Field VBlank transfers them on the next CB.
                 game.queue_return_field_tileset_copies();
-                if continue_script && !shop && !item && !running_script {
+                if continue_script && !shop && !item && !running_script && !task_backed {
                     if game.script_run.as_ref().is_some_and(|run|run.engine==super::ScriptEngine::Native) {
                         game.native_script_enable();
                     }
                     game.script_overlay = None;
                 }
-                return continue_script;
+                return returning.continue_script.as_ref().map_or(continue_script,|c|c.completed);
             }
         }
         returning.state += 1;
@@ -204,7 +243,7 @@ impl FieldReturn {
     }
     pub(super) fn new() -> Self {
         Self {state:0,fade:None,weather:None,weather_main_ready:false,
-            weather_fading_in:false,weather_coefficient:16,visible:(16,16)}
+            weather_fading_in:false,weather_coefficient:16,visible:(16,16),continue_script:None}
     }
     pub(super) fn vblank(&mut self,game:&mut FireRedGame) {
         if self.state>=5 {

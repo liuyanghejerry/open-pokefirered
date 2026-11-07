@@ -142,49 +142,8 @@ impl FireRedGame {
                 run.wait = ScriptWait::MapMusic;
                 return ScriptFlow::Wait;
             }
-            "ShowEasyChatScreen" => {
-            if self.vars.get("VAR_0x8004") == 14 {
-                self.open_questionnaire_chat();
-                run.wait = ScriptWait::EasyChat;
-                return ScriptFlow::Wait;
-            }
-            // `ShowEasyChatScreen` (src/easy_chat_2.c:256): `VAR_0x8004`
-            // picks which word array the screen edits. The profile is the
-            // one the field scripts reach (`EASY_CHAT_TYPE_PROFILE`, 0) —
-            // the battle-start/won/lost phrases and the questionnaire are
-            // the other callers. The screen owns the field until the
-            // player saves or backs out, and hands the answer back through
-            // `gSpecialVar_Result` (`WasEasyChatSaved`).
-            if self.vars.get("VAR_0x8004") == 0 {
-                let seen: Vec<String> = self.dex_seen.clone();
-                let clear = self.story_flags.iter().any(|f| f == "game_clear");
-                let national = self.national_dex_enabled();
-                let words = self.easy_chat_profile.clone();
-                let hints=self.easy_chat_profile_native_hints.map(|saved|std::array::from_fn(|i|saved.get(i).copied().flatten()));
-                let chat = crate::easy_chat::EasyChat::new(&seen, clear, national)
-                    .with_words_and_native_hints(&words,hints.as_ref())
-                    .with_count(self.profile_count)
-                    .with_frame_type(self.frame_type);
-                self.profile_chat = Some(chat);
-                run.wait = ScriptWait::EasyChat;
-                return ScriptFlow::Wait;
-            }
-        }
-        "ShowEasyChatMessage" => {
-            // `ShowEasyChatMessage` (src/easy_chat.c:276): lays the *saved*
-            // words of `VAR_0x8004`'s own type out as a message —
-            // `ConvertEasyChatWordsToString` (:188) puts one screen row
-            // after another, a space between the words of a row. The
-            // profile is two columns by two rows (the same template row the
-            // picker uses), so its four words read back as two lines.
-            if self.vars.get("VAR_0x8004") == 0 {
-                let words = self.easy_chat_profile.clone();
-                let text = easy_chat_message(&words, PROFILE_COLUMNS, PROFILE_ROWS);
-                if !text.is_empty() {
-                    self.dialogue = Some(Dialogue::new(&text));
-                }
-            }
-        }
+            "ShowEasyChatScreen" => self.open_field_easy_chat(run.engine),
+            "ShowEasyChatMessage" => self.show_easy_chat_profile_message(run.engine),
             // script_pokemon_util.c:HealPlayerParty restores HP, status and
             // PP only. Center entry scripts own setrespawn; Silph's nap and
             // other out-of-center heals must retain that destination.

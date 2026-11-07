@@ -40,7 +40,7 @@ impl FireRedGame {
             // Its final queued tile bytes still belong to the next field VB.
             if self.native_field_tutor.is_none() && !self.native_party_choose_owns_callback() && !self.move_relearner_owns_callback() && self.native_move_deleter.is_none() && self.field_naming.is_none() { self.publish_return_field_tileset_copies(); }
             if let Some(write) = &mut self.easy_chat { write.screen.vblank(); }
-            if let Some(chat) = &mut self.profile_chat { chat.vblank(); }
+            self.field_easy_chat_vblank();
             self.teachy_tv_vblank();
             self.quest_log_playback_vblank();
             self.pokedex_vblank();
@@ -242,49 +242,7 @@ impl FireRedGame {
             }
             return;
         }
-        // The profile's Easy Chat screen takes input while it is up (M742):
-        // the same picker as the mail's, and the script waits on it.
-        if self.profile_chat.is_some() {
-            let mut chat = self.profile_chat.take().unwrap();
-            let keep = chat.main_callback_with_repeated_keys(input,repeated_keys());
-            for sound in chat.take_sounds() { self.sfx.play(sound); }
-            if chat.native_type() == 14 {
-                self.questionnaire_chat_callback(chat, keep);
-                return;
-            }
-            if chat.has_copied_words() {
-                self.easy_chat_profile=chat.committed();
-                let hints=chat.committed_native_hints();
-                self.easy_chat_profile_native_hints=Some(std::array::from_fn(|i|hints[i]));
-            }
-            if keep {
-                self.profile_chat = Some(chat);
-            } else {
-                // The fields as they stood when the screen closed — what the
-                // ROM's own teardown reads (`sEasyChatScreen->ecWordBuffer`),
-                // saved or not.
-                let wrote = chat.wrote;
-                if wrote {
-                    self.easy_chat_profile = chat.committed();
-                    let hints=chat.committed_native_hints();
-                    self.easy_chat_profile_native_hints=Some(std::array::from_fn(|i|hints[i]));
-                }
-                // `ShowEasyChatScreen` hands the answer back through
-                // `gSpecialVar_Result` (`WasEasyChatSaved`).
-                self.vars.set("VAR_RESULT", if wrote { 1 } else { 0 });
-                // `Task_RunEasyChat`'s last state (src/easy_chat_2.c:191-198):
-                // the profile screen's teardown sets the trainer-card flag and
-                // answers the Mystery Event passphrase in `VAR_0x8004` — a 0
-                // there means the player *typed* the passphrase, which the
-                // woman's script jokes about (`EventScript_GaveSpecialProfile`).
-                self.set_flag("FLAG_SYS_SET_TRAINER_CARD_PROFILE");
-                self.vars.set(
-                    "VAR_0x8004",
-                    if profile_matches_passphrase(&chat.edited_native_words()) { 0 } else { 1 },
-                );
-            }
-            return;
-        }
+        self.tick_field_easy_chat(input);
     }
 
     pub(super) fn update_game_callback_inner(&mut self, input: &InputState) {

@@ -1023,9 +1023,6 @@ pub(super) enum ScriptWait {
     FieldYesNo,
     /// Named preflight/runtime error; no partial execution fallback.
     FieldTextFault,
-    /// `special ShowEasyChatScreen`: the picker owns the field until the
-    /// player saves or backs out (M742).
-    EasyChat,
     /// EnterHallOfFame/DoCredits switched the main callback. Only their
     /// own warp/reset replaces this stopped field context.
     Ending,
