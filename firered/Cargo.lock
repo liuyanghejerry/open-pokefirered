@@ -749,8 +749,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-app"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -762,8 +762,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-audio"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "bitflags 2.13.1",
  "serde",
@@ -772,8 +772,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "hashbrown 0.15.5",
  "image",
@@ -785,8 +785,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-dsl"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "dotzuki-engine-script",
  "hashbrown 0.15.5",
@@ -799,8 +799,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-script"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "log",
  "serde",
@@ -810,7 +810,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-renderer"
-version = "0.10.0"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "dotzuki-engine",
  "error-iter",
@@ -828,8 +829,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-ui"
-version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -837,7 +838,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-web"
-version = "0.10.0"
+version = "0.10.1"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=7e3508e61416b59906f2a6e4d463e9fc1c9178bb#7e3508e61416b59906f2a6e4d463e9fc1c9178bb"
 dependencies = [
  "dotzuki-audio",
  "dotzuki-engine",

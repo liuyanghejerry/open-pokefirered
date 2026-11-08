@@ -1,6 +1,5 @@
 //! Current-map click navigation. Commands go through the ordinary field input.
-use std::collections::{HashMap, VecDeque};
-
+use dotzuki_engine::overworld::navigation::{find_route_matching, NavNode, NavigationWorld};
 use dotzuki_engine::overworld::types::Direction;
 
 pub(crate) type Tile = (i32, i32);
@@ -24,8 +23,7 @@ pub(crate) enum Intent {
     StepWarp(Direction),
 }
 
-/// Bounded BFS with fixed neighbor order. Recomputed at settled tiles so moving
-/// NPCs and changed map collision are checked before every movement command.
+/// Replan through the engine at settled tiles, using current game collision.
 pub(crate) fn first_direction(
     start: Tile,
     goal: Tile,
@@ -40,36 +38,27 @@ pub(crate) fn first_direction_matching(
     goal: impl Fn(Tile) -> bool,
     transition: impl Fn(Tile, Direction) -> Option<Tile>,
 ) -> Result<Option<Direction>, ()> {
-    if goal(start) {
-        return Ok(None);
-    }
-    let mut seen = HashMap::from([(start, None)]);
-    let mut queue = VecDeque::from([start]);
-    while let Some(from) = queue.pop_front() {
-        for dir in [
-            Direction::Up,
-            Direction::Down,
-            Direction::Left,
-            Direction::Right,
-        ] {
-            let Some(to) = transition(from, dir) else {
-                continue;
-            };
-            if seen.contains_key(&to) {
-                continue;
-            }
-            if seen.len() >= 16_384 {
-                return Err(());
-            }
-            let first = seen[&from].unwrap_or(dir);
-            if goal(to) {
-                return Ok(Some(first));
-            }
-            seen.insert(to, Some(first));
-            queue.push_back(to);
+    struct World<F>(F);
+    impl<F: Fn(Tile, Direction) -> Option<Tile>> NavigationWorld for World<F> {
+        fn transition(&self, from: NavNode, direction: Direction) -> Option<NavNode> {
+            (self.0)((from.x, from.y), direction).map(node)
         }
     }
-    Err(())
+
+    find_route_matching(
+        &World(transition),
+        node(start),
+        |p| goal((p.x, p.y)),
+        16_384,
+    )
+    .map(|route| route.front().map(|step| step.direction))
+    .map_err(|_| ())
+}
+
+fn node((x, y): Tile) -> NavNode {
+    // The game's transition callback owns elevation, directional warps and NPC
+    // occupancy; this adapter preserves its existing two-coordinate search state.
+    NavNode { x, y, level: 0 }
 }
 
 #[cfg(test)]
