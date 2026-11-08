@@ -17906,7 +17906,9 @@ def three_island_gang(g, item=None, mark=None):
             continue
         if st["map"] == "ThreeIsland_Port":
             walk(g, *THREE_ISLAND_PORT_DOCK, tries=900, item=item)
-            walk_to_map(g, "up", "ThreeIsland", presses=14, item=item)
+            # The dock is 14 steps from the connection; turning and the
+            # harbor's input handoff can consume extra physical presses.
+            walk_to_map(g, "up", "ThreeIsland", presses=24, item=item)
             continue
         g.step(6)
     require(g.st()["map"] == "ThreeIsland",
@@ -18016,8 +18018,11 @@ def berry_forest_rescue(g, item=None, mark=None):
         g.step(6)
     require(g.st()["map"] == "ThreeIsland_BondBridge",
             f"Bond Bridge never came: {g.pos()}")
-    # The forest's door is a north-facing one at (12,6): stand south of it and
-    # walk up (`enter_warp`'s own nav_to handles the approach).
+    # The forest's north-facing door at (12,6) is approached from the south.
+    # Bond Bridge includes a double battle with mandatory replacements. Use
+    # the shared road battle driver on the approach, before the final door step.
+    walk(g, BOND_BRIDGE_FOREST_DOOR[0], BOND_BRIDGE_FOREST_DOOR[1] + 1,
+         tries=2600, item=item)
     enter_warp(g, BOND_BRIDGE_FOREST_DOOR, "up",
                expect_map="ThreeIsland_BerryForest", item=item)
     # The forest is a maze of CUT trees: fell whichever one is the only floor
