@@ -47,6 +47,33 @@ class ArchitectureChecks(unittest.TestCase):
         self.append("firered-app", '[features]\ndefault = []\nclick-navigation = []\n')
         self.assertEqual(check(self.root), [])
 
+    def test_engine_dependencies_share_an_immutable_upstream_revision(self):
+        revision = "a" * 40
+        self.workspace.write_text(self.workspace.read_text() + f'''[workspace.dependencies]
+renderer = {{ package = "dotzuki-renderer", git = "https://example.test/engine", rev = "{revision}" }}
+''')
+        self.append("firered-app", 'renderer = { workspace = true }\n')
+        self.append("firered-web", f'engine = {{ package = "dotzuki-web", git = "https://example.test/engine", rev = "{revision}" }}\n')
+        self.assertEqual(check(self.root), [])
+        path = self.manifest("firered-web")
+        path.write_text(path.read_text().replace(revision, "b" * 40))
+        self.assertIn("share one upstream revision", self.failures())
+        path.write_text(path.read_text().replace("b" * 40, "main"))
+        self.assertIn("full commit hash", self.failures())
+
+    def test_engine_copies_and_local_overrides_are_rejected(self):
+        vendor = self.root / "third_party/dotzuki-renderer"
+        vendor.mkdir(parents=True)
+        (vendor / "Cargo.toml").write_text('[package]\nname = "dotzuki-renderer"\n')
+        self.workspace.write_text(self.workspace.read_text() + '''[patch."https://example.test/engine"]
+renderer = { package = "dotzuki-renderer", path = "third_party/dotzuki-renderer" }
+''')
+        self.append("firered-app", 'host = { package = "dotzuki-app", path = "../../../engine" }\n')
+        failures = self.failures()
+        self.assertIn("move shared engine changes to dotzuki", failures)
+        self.assertIn("local engine patch must be upstreamed", failures)
+        self.assertIn("use a pinned upstream engine dependency", failures)
+
     def test_target_specific_renamed_reverse_dependency_is_rejected(self):
         self.append("firered-data", '''[target.'cfg(unix)'.dependencies]
 runtime = { package = "firered-app", path = "../firered-app" }

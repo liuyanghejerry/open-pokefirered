@@ -108,9 +108,18 @@ def default_click_features(manifests: dict, dependencies: dict) -> set[str]:
 
 def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
     root = root.resolve()
-    workspace = read_manifest(root / "Cargo.toml")["workspace"]
+    root_manifest = read_manifest(root / "Cargo.toml")
+    workspace = root_manifest["workspace"]
     manifests, directories = {}, {}
     errors = []
+    for directory in root.glob("third_party/dotzuki-*"):
+        if (directory / "Cargo.toml").is_file():
+            errors.append(f"{directory.relative_to(root)}: move shared engine changes to dotzuki")
+    for overrides in root_manifest.get("patch", {}).values():
+        for alias, spec in overrides.items():
+            if spec.get("package", alias).startswith("dotzuki-") and "path" in spec:
+                errors.append(f"{alias}: local engine patch must be upstreamed before committing")
+    engine_revisions = set()
     for member in workspace["members"]:
         matches = sorted(root.glob(member))
         if not matches:
@@ -130,12 +139,22 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
             manifest, workspace, directories[name], root
         ):
             child = spec.get("package", alias)
+            if child.startswith("dotzuki-"):
+                if "path" in spec:
+                    errors.append(f"{name} -> {child}: use a pinned upstream engine dependency")
+                if "git" in spec:
+                    revision = spec.get("rev", "")
+                    if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+                        errors.append(f"{name} -> {child}: pin the engine to a full commit hash")
+                    engine_revisions.add((spec["git"], revision))
             if "path" in spec:
                 child = by_directory.get((origin / spec["path"]).resolve(), child)
             records.append((kind, alias, spec, child))
             if child in manifests and child not in ALLOWED_DEPENDENCIES.get(name, set()):
                 errors.append(f"{name} -> {child} ({kind}, {alias}): forbidden workspace dependency")
         dependencies[name] = records
+    if len(engine_revisions) > 1:
+        errors.append("dotzuki dependencies must share one upstream revision")
     for feature in sorted(default_click_features(manifests, dependencies)):
         errors.append(f"{feature}: default build enables click-navigation")
     for filename, limit in FACADE_LIMITS.items():
@@ -170,7 +189,7 @@ def main() -> int:
         return 1
     for note in notes:
         print(f"NOTE: {note}")
-    print("PASS: workspace dependencies, default controls, facade limits / frozen predecessors")
+    print("PASS: workspace/engine dependencies, default controls, facade limits / frozen predecessors")
     return 0
 
 
