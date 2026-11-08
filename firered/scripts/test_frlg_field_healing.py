@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import playthrough_frlg as driver
+from frlg import Game
 
 
 class FieldCourse:
@@ -34,6 +35,31 @@ class FieldCourse:
 
 
 class FieldHealing(unittest.TestCase):
+    def pp_choice(self, ready=True, move=0):
+        return {'native_party_bag_parent': {'ready': ready,
+            'medicine': {'stage': 'Party', 'task': 'MoveInput', 'slot': 0,
+                         'pp': {'slot': move, 'count': 4}}}}
+
+    def test_ether_steers_the_move_cursor_independently_of_the_party_slot(self):
+        keys = []
+        game = SimpleNamespace(tap=keys.append)
+        for current in (0, 1, 2):
+            self.assertTrue(Game._native_field_item_step(
+                game, self.pp_choice(move=current), 'MAX_ETHER', slot=0, move_slot=2))
+        self.assertEqual(keys, ['down', 'down', 'a'])
+
+    def test_pp_choice_waits_for_its_input_owner(self):
+        waits = []
+        game = SimpleNamespace(tap=lambda _: self.fail('chooser is not ready'), step=waits.append)
+        self.assertTrue(Game._native_field_item_step(
+            game, self.pp_choice(ready=False), 'ETHER', move_slot=1))
+        self.assertEqual(waits, [4])
+
+    def test_pp_choice_does_not_confirm_an_unavailable_move(self):
+        game = SimpleNamespace(tap=lambda _: self.fail('invalid move must not be confirmed'))
+        with self.assertRaisesRegex(AssertionError, 'cannot select move slot'):
+            Game._native_field_item_step(game, self.pp_choice(), 'ETHER', move_slot=4)
+
     def test_capacity_run_selects_a_larger_stack_without_hiding_the_last_bottle(self):
         g = FieldCourse(125, {'FULL_RESTORE': 1, 'MAX_POTION': 1, 'HYPER_POTION': 12})
         self.assertEqual(driver.road_item(g), 'FULL_RESTORE')

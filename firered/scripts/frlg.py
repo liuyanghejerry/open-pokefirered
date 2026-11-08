@@ -1567,7 +1567,7 @@ class Game:
             return True
         return False
 
-    def _native_field_item_step(self, st, item, slot=0):
+    def _native_field_item_step(self, st, item, slot=0, move_slot=0):
         """One observed native Bag/TM/learning callback, using input only."""
         if st.get("field_tutor_native"):
             return Game._native_tutor_step(self, st, slot)
@@ -1590,6 +1590,13 @@ class Game:
             # owns the chooser, animation and receipt. That suspended bag
             # cannot advance the active medicine task.
             if (medicine.get("stage") == "Party"
+                    and medicine.get("task") == "MoveInput" and host.get("ready")):
+                pp = medicine.get("pp") or {}
+                require(0 <= move_slot < pp.get("count", 0),
+                        f"{item} cannot select move slot {move_slot}: {pp}")
+                current = pp["slot"]
+                self.tap("down" if current < move_slot else "up" if current > move_slot else "a")
+            elif (medicine.get("stage") == "Party"
                     and medicine.get("task") == "Choose" and host.get("ready")):
                 current = int(medicine.get("slot") or 0)
                 self.tap("down" if current < slot else "up" if current > slot else "a")
@@ -1677,13 +1684,14 @@ class Game:
             self.step(12)
         raise AssertionError(f"field item pages did not close: {self.st()}")
 
-    def field_use_item(self, item, slot=0, tries=200):
+    def field_use_item(self, item, slot=0, tries=200, *, move_slot=0):
         """Use a bag item from the *field*: START -> BAG on its current menu
         layout -> the item's pocket -> its row -> A (the pocket's USE row) ->
         the party chooser when the item wants one. This is the REPEL /
         ANTIDOTE flow a player uses on the road; the assertion is the item
         count, which must fall (the native owner supplies pocket, row and scroll; old menu
-        snapshots remain a compatibility fallback). Returns 1 (the item spent)."""
+        snapshots remain a compatibility fallback). PP items select move_slot
+        in their native move chooser. Returns 1 (the item spent)."""
         require(not self.in_battle_chain(), "field item use during a battle?")
         pocket = pocket_of(item)
         n0 = self.bag_count(item)
@@ -1701,7 +1709,7 @@ class Game:
             if (medicine.get("task") == "AfterText"
                     and "won't have any effect" in medicine.get("message", "")):
                 break
-            if Game._native_field_item_step(self, st, item, slot):
+            if Game._native_field_item_step(self, st, item, slot, move_slot):
                 continue
             menu = st.get("menu") or {}
             state = menu.get("state")
