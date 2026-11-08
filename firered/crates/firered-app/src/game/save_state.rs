@@ -975,7 +975,12 @@ impl FireRedGame {
         } else {
             0
         };
-        self.pc_items = s.pc_items.clone();
+        // Older constructors saved a field bag here. Restore the PC's flat
+        // capacity without discarding owned items, even in an overfull save.
+        self.pc_items = firered_data::Bag {
+            slots: s.pc_items.slots.clone(),
+            ..firered_data::Bag::pc()
+        };
         self.roamer = s.roamer.clone();
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();
