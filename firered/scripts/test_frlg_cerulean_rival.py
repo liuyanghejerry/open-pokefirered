@@ -1,4 +1,4 @@
-"""The Cerulean milestone follows the original flag and finishes its gift scene."""
+"""Rival drivers follow the original scene owner, completion and rewards."""
 from contextlib import ExitStack
 from types import SimpleNamespace
 import unittest
@@ -93,6 +93,39 @@ class CeruleanRival(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'prize did not land'):
             self.run_leg(NativeRival(prize=0), milestone)
         milestone.assert_not_called()
+
+
+class LateRival(unittest.TestCase):
+    def run_native_scene(self, owner):
+        state = {'map': 'Route22', 'x': 33, 'y': 5, 'mode': 'dialog',
+                 'script': 'Route22_EventScript_Rival', 'locked': True,
+                 'bag': [], 'money': 1000, 'party': [],
+                 'native_field_message': {'script_owner': owner,
+                     'printer': {'raw': [ord(c) - ord('a') + 213 for c in 'careless'] + [255]}}}
+        game = SimpleNamespace(st=lambda: state, whiteouts=0,
+                               pos=lambda: ('Route22', 33, 5), bag_count=lambda _: 0)
+
+        def acknowledge(_):
+            state['mode'] = 'battle'
+            return True
+
+        def finish(*args, **kwargs):
+            state.update(mode='overworld', script=None, locked=False)
+            state['native_field_message']['script_owner'] = None
+
+        with patch.object(p, 'clear_prompts', side_effect=acknowledge), \
+                patch.object(p, 'boss_boost'), patch.object(p, 'road_item'), \
+                patch.object(p, 'road_battle', side_effect=finish) as battle:
+            result = p.route22_rival(game)
+            battle.assert_called_once()
+            return result
+
+    def test_late_rival_reads_the_active_native_printer_without_legacy_text(self):
+        self.assertEqual(self.run_native_scene('Native')['mode'], 'overworld')
+
+    def test_unowned_retained_printer_cannot_prove_the_rival_scene(self):
+        with self.assertRaisesRegex(AssertionError, 'boxes never played'):
+            self.run_native_scene(None)
 
 
 if __name__ == '__main__':

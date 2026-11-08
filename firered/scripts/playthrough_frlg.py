@@ -8434,16 +8434,7 @@ def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION, defends=0):
             chunk = min(n, MART_MAX_PER_BUY)
             g.shop_buy("X_DEFEND", chunk)
             n -= chunk
-        for _ in range(8):
-            if g.st()["mode"] == "overworld":
-                break
-            if g.st()["mode"] == "dialog":
-                g.interact()
-            else:
-                g.d.press("b")
-                g.step(6)
-        require(g.st()["mode"] == "overworld",
-                f"still in the store's shop: {g.st()['mode']}")
+        g.shop_close()
     st = g.st()
     print(f"  [silph] Celadon's own X items: money {st['money']}, "
           f"X_ATTACK x{g.bag_count('X_ATTACK')}, "
@@ -15837,9 +15828,7 @@ def route22_rival(g, item=None, mark=None):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if st["mode"] in ("battle", "dbattle"):
             started = True
             break
