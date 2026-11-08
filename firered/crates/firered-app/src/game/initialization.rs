@@ -332,7 +332,7 @@ money: 3000,
             // `NewGameInitPCItems` (src/player_pc.c:129-137): a new game's own
             // PC carries one POTION — the item the withdraw screen lists.
             pc_items: {
-                let mut pc = firered_data::Bag::default();
+                let mut pc = firered_data::Bag::pc();
                 pc.add("POTION", 1);
                 pc
             },

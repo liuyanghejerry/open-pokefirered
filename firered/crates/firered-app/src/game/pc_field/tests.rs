@@ -68,6 +68,76 @@ fn preserved(g: &FireRedGame) -> Value {
 }
 
 #[test]
+fn pc_items_full_store_rejects_a_different_pocket_through_the_deposit_menu() {
+    let mut g = game(false);
+    // Declared full-store fixture: original player_pc.c starts with POTION;
+    // global.h reserves 30 PC slots total, with no separate berry pocket.
+    assert_eq!(g.pc_items.slots, vec![("POTION".into(), 1)]);
+    let names: Vec<_> = g.items.iter()
+        .filter(|item| item.pocket.as_deref() == Some("ITEMS") && item.name != "POTION")
+        .take(29).map(|item| item.name.clone()).collect();
+    assert_eq!(names.len(), 29);
+    for name in names { assert!(g.pc_items.add(&name, 1)); }
+    g.bag = firered_data::Bag::default();
+    assert!(g.bag.add("PERSIM_BERRY", 1));
+    let before = preserved(&g);
+    open(&mut g);
+    choose(&mut g, 1);
+    until(&mut g, |g| g.native_mailbox.is_some(), true);
+    until(&mut g, |g|
+        g.native_mailbox_debug()["controller"]["task"] == "Task_TopMenuHandleInput", false);
+    tap(&mut g, GbButton::A);
+    until(&mut g, |g| g.pc_menu.as_ref().is_some_and(|p| p.page == 2), false);
+    tap(&mut g, GbButton::Down);
+    tap(&mut g, GbButton::A);
+    until(&mut g, |g| g.pc_menu.as_ref().is_some_and(|p| p.page == 4), false);
+    let target = g.bag.slots.iter().position(|(name, _)| name == "PERSIM_BERRY").unwrap();
+    for _ in 0..target { tap(&mut g, GbButton::Down); }
+    tap(&mut g, GbButton::A);
+    assert_eq!(g.bag.count("PERSIM_BERRY"), 1, "full PC must leave the deposited item in the bag");
+    assert_eq!(g.pc_items.slots.len(), 30);
+    assert_eq!(g.pc_items.count("BERRY_POUCH"), 0, "PC storage must not create a bag-only pouch");
+    assert!(g.pc_menu.as_ref().unwrap().message.contains("no room"));
+    assert_eq!(preserved(&g), before);
+}
+
+#[test]
+fn pc_items_legacy_save_restores_flat_capacity_without_discarding_items() {
+    for missing_kind in [false, true] {
+        let g = game(false);
+        let mut save = g.to_save();
+        // Older Game constructors saved a Field bag here, and could accept
+        // more than the original 30 PC items. Preserve those owned items;
+        // future deposits must obey the PC limit regardless of their pocket.
+        save.pc_items = firered_data::Bag::default();
+        let names: Vec<_> = g.items.iter()
+            .filter(|item| item.pocket.as_deref() == Some("ITEMS"))
+            .take(36).map(|item| item.name.clone()).collect();
+        for name in names { assert!(save.pc_items.add(&name, 1)); }
+        save.pc_items.physical_holes.push(firered_data::items::BagHole {
+            pocket: "ITEMS".into(), index: 2,
+        });
+        let mut raw = serde_json::to_value(&save).unwrap();
+        if missing_kind { raw["pc_items"].as_object_mut().unwrap().remove("kind"); }
+        let save: firered_data::SaveState = serde_json::from_value(raw).unwrap();
+        let unchanged = save.to_json();
+        let mut loaded = FireRedGame::new("PalletTown").unwrap();
+        loaded.load_save(&save);
+        assert_eq!(save.to_json(), unchanged, "loading must not modify the source save");
+        assert_eq!(loaded.pc_items.slots, save.pc_items.slots);
+        assert_eq!(loaded.pc_items.pocket_capacity("PERSIM_BERRY"), Some(30));
+        assert!(loaded.pc_items.physical_holes.is_empty(), "PC has no field-pocket gaps");
+        assert!(!loaded.pc_items.add("PERSIM_BERRY", 1));
+        assert_eq!(loaded.pc_items.slots, save.pc_items.slots);
+        assert!(loaded.pc_items.add("POTION", 1), "existing stacks still have capacity");
+        let mut again = FireRedGame::new("PalletTown").unwrap();
+        again.load_save(&loaded.to_save());
+        assert_eq!(again.pc_items, loaded.pc_items);
+        assert!(!again.pc_items.add("PERSIM_BERRY", 1));
+    }
+}
+
+#[test]
 fn pc_rating_accept_decline_and_cancel_return_through_original_script() {
     for national in [false, true] {
         for answer in [GbButton::A, GbButton::B] {
