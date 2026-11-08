@@ -132,6 +132,132 @@ fn sevii_postgame_original_shop_introductions_gate_each_expansion_and_repeat_on_
 }
 
 #[test]
+fn sevii_postgame_original_hidden_berry_full_stack_remains_available_after_save() {
+    // Declared spawned-item / capacity fixture. The original obtain_item.inc
+    // sets the hidden flag only after successful pickup, unlike Lostelle's
+    // one-shot thank-you gift. Exercise the common field script with real A.
+    let flag = "FLAG_HIDDEN_ITEM_THREE_ISLAND_BERRY_FOREST_PERSIM_BERRY";
+    let mut g = game_on("ThreeIsland_BerryForest", 46, 33);
+    g.text_speed = 2;
+    g.clear_flag(flag);
+    assert!(g.bag.add("BERRY_POUCH", 1));
+    assert!(g.bag.add("PERSIM_BERRY", 999));
+    g.actor.set_facing(Direction::Up);
+    let bag = g.bag.clone();
+    let money = g.money;
+    field082_tap(&mut g, GbButton::A);
+    assert_eq!(g.script_run.as_ref().unwrap().label, "EventScript_HiddenItemScript");
+    let text = field082_finish(&mut g, "hidden berry refuses a full stack").join(" ");
+    assert!(text.contains("PERSIM BERRY") && text.contains("The BAG is full"), "{text}");
+    assert_eq!(g.bag, bag);
+    assert!(!g.has_flag(flag));
+    assert_eq!(g.money, money);
+
+    let mut loaded = FireRedGame::new("PalletTown").unwrap();
+    loaded.load_save(&g.to_save());
+    assert!(!loaded.has_flag(flag));
+    assert!(loaded.bag.take("PERSIM_BERRY")); // explicit fixture capacity change
+    loaded.actor.set_facing(Direction::Up);
+    field082_tap(&mut loaded, GbButton::A);
+    let text = field082_finish(&mut loaded, "hidden berry retry after save").join(" ");
+    assert!(text.contains("PERSIM BERRY") && !text.contains("The BAG is full"), "{text}");
+    assert_eq!(loaded.bag.count("PERSIM_BERRY"), 999);
+    assert!(loaded.has_flag(flag));
+
+    let mut collected = FireRedGame::new("PalletTown").unwrap();
+    collected.load_save(&loaded.to_save());
+    assert!(collected.has_flag(flag));
+    assert!(collected.bag.take("PERSIM_BERRY"));
+    collected.actor.set_facing(Direction::Up);
+    field082_tap(&mut collected, GbButton::A);
+    field082_finish(&mut collected, "collected berry cannot be picked twice");
+    assert_eq!(collected.bag.count("PERSIM_BERRY"), 998);
+    assert_eq!(collected.money, money);
+}
+
+#[test]
+fn sevii_postgame_original_lostelle_berry_capacity_never_blocks_rescue_or_defers_reward() {
+    // Capacity and the player's strong lead are declared fixtures. These are
+    // not ordinary-play saves: without link rewards, Lostelle's first gift
+    // cannot already be a 999-stack. All script and battle progress below
+    // uses Game.update and actual pad input, including the level-30 Hypno.
+    // Original: ThreeIsland_BerryForest/scripts.inc gives the berry, calls
+    // NoRoomForBerry on failure, then unconditionally warps Lostelle home.
+    for (quantity, full_items) in [(998, false), (999, false), (0, true)] {
+        let mut g = game_on("ThreeIsland_BerryForest", 4, 9);
+        g.text_speed = 2;
+        g.party = vec![Mon::new(&g.pokedex, "MEWTWO", 80, &["PSYCHIC", "SWIFT"])];
+        g.bag = firered_data::Bag::default();
+        assert!(g.bag.add("BERRY_POUCH", 1));
+        g.set_flag("FLAG_SYS_GOT_BERRY_POUCH");
+        g.vars.set("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER", 1);
+        let pocket = if full_items { "ITEMS" } else { "BERRY_POUCH" };
+        let capacity = if full_items { 42 } else { 43 };
+        let names: Vec<_> = g.items.iter()
+            .filter(|item| item.pocket.as_deref() == Some(pocket))
+            .take(capacity)
+            .map(|item| item.name.clone())
+            .collect();
+        assert_eq!(names.len(), capacity);
+        for name in names {
+            assert!(g.bag.add(&name, if name == "IAPAPA_BERRY" { quantity } else { 1 }));
+        }
+        assert_eq!(g.bag.count("IAPAPA_BERRY"), quantity);
+        let money = g.money;
+        let bag = g.bag.clone();
+        let refused = quantity == 999;
+        g.actor.set_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
+        assert_eq!(g.script_run.as_ref().unwrap().label,
+                   "ThreeIsland_BerryForest_EventScript_Lostelle");
+        field029_drive_until(&mut g, "Lostelle plea before capacity branch", |g| g.battle.is_some());
+        let hypno = &g.battle.as_ref().unwrap().enemy;
+        assert_eq!((hypno.species.as_str(), hypno.level), ("HYPNO", 30));
+        for _ in 0..12000 {
+            story_battle_step(&mut g);
+            if g.battle.is_none() { break; }
+        }
+        assert!(g.battle.is_none(), "the real Hypno encounter must finish");
+        let mut text = field029_drive_until(&mut g, "berry offer and automatic reunion", |g|
+            g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 3);
+        text.extend(field082_finish(&mut g, "reunion releases the field"));
+        let text = text.join(" ").replace('\n', " ");
+        assert_eq!(text.contains("Your BERRY POUCH is full."), refused, "{text}");
+        assert!(text.contains("Let's go home!"), "{text}");
+        assert_eq!(g.map.name(), "TwoIsland_JoyfulGameCorner");
+        assert!(g.has_flag("FLAG_RESCUED_LOSTELLE"));
+        assert!(g.has_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST"));
+        assert!(!g.has_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE"));
+        assert_eq!(g.bag.count("IAPAPA_BERRY"), quantity + u16::from(!refused));
+        assert_eq!(g.money, money);
+        if refused { assert_eq!(g.bag, bag); }
+
+        let save = g.to_save();
+        let mut loaded = FireRedGame::new("PalletTown").unwrap();
+        loaded.load_save(&save);
+        assert_eq!(loaded.bag, g.bag);
+        assert!(loaded.has_flag("FLAG_RESCUED_LOSTELLE"));
+        assert_eq!(loaded.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"), 3);
+        // Explicit capacity change in this fixture, not a claim of an actual
+        // item-use course. Lostelle's home script has no deferred berry gift.
+        assert!(loaded.bag.take("IAPAPA_BERRY"));
+        let count = loaded.bag.count("IAPAPA_BERRY");
+        loaded.actor.set_facing(Direction::Up); // reunion's (6,6), Lostelle (6,5)
+        field082_tap(&mut loaded, GbButton::A);
+        assert_eq!(loaded.script_run.as_ref().unwrap().label,
+                   "TwoIsland_JoyfulGameCorner_EventScript_Lostelle");
+        field082_finish(&mut loaded, "Lostelle does not retry her berry gift at home");
+        assert_eq!(loaded.bag.count("IAPAPA_BERRY"), count);
+        loaded.enter_map("ThreeIsland_BerryForest", 4, 9);
+        assert!(!on_field(&loaded).any(|n| n.script == "ThreeIsland_BerryForest_EventScript_Lostelle"));
+        loaded.actor.set_facing(Direction::Up);
+        field082_tap(&mut loaded, GbButton::A);
+        field082_finish(&mut loaded, "rescued Lostelle cannot award again in the forest");
+        assert_eq!(loaded.bag.count("IAPAPA_BERRY"), count);
+    }
+}
+
+#[test]
 fn sevii_postgame_original_lostelle_moon_stone_full_stack_defers_reward_across_save() {
     // Isolate the original father's reward branch after the rescue. Capacity
     // is a fixture; dialogue, item consumption, receipt and retry are scripted.
