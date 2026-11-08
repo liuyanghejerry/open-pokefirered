@@ -107,6 +107,53 @@ fn sevii_postgame_original_shop_all_64_native_progression_states_ignore_port_mar
         assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND"),expected,"original SetShopState mask={mask}");
     }
 }
+
+#[test]
+fn sevii_postgame_original_shop_customers_wait_for_each_expansion_and_survive_save() {
+    fn customers(g: &FireRedGame, visible: [bool; 3]) {
+        for (name, visible) in ["WOMAN", "BEAUTY", "POKE_MANIAC"].into_iter().zip(visible) {
+            let flag = format!("FLAG_HIDE_TWO_ISLAND_{name}");
+            assert_eq!(g.has_flag(&flag), !visible, "{flag}");
+            let npc = g.npcs.iter().find(|npc| npc.object_flag.as_deref() == Some(flag.as_str()))
+                .expect("the original customer remains in the map templates");
+            assert_eq!(!npc.hidden, visible, "{flag} field visibility");
+        }
+    }
+    // Declared story progression, with actual original Clerk input and map
+    // callbacks. Check both direct construction and arrival from another map.
+    for start in ["PalletTown", "TwoIsland"] {
+        let mut g = game_on(start, 5, 5);
+        if start == "TwoIsland" { customers(&g, [false; 3]); }
+        g.enter_map("TwoIsland", 28, 5);
+        g.actor.set_facing(Direction::Up);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND"), 1);
+        customers(&g, [false; 3]);
+        sevii_shop_open(&mut g, 1, false);
+        customers(&g, [false; 3]);
+        for (index, progression) in ["FLAG_RESCUED_LOSTELLE", "FLAG_SYS_GAME_CLEAR",
+                                      "FLAG_SYS_CAN_LINK_WITH_RS"].into_iter().enumerate() {
+            g.set_flag(progression);
+            g.enter_map("TwoIsland", 28, 5);
+            g.actor.set_facing(Direction::Up);
+            let tier = index as u16 + 2;
+            assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND"), tier);
+            let visible = [true, index >= 1, index >= 2];
+            customers(&g, visible);
+            sevii_shop_open(&mut g, tier, false);
+            let save = g.to_save();
+            let mut loaded = FireRedGame::new("PalletTown").unwrap();
+            loaded.load_save(&save);
+            customers(&loaded, visible);
+            loaded.enter_map("TwoIsland_Harbor", 8, 2);
+            loaded.enter_map("TwoIsland", 28, 5);
+            loaded.actor.set_facing(Direction::Up);
+            customers(&loaded, visible);
+            sevii_shop_open(&mut loaded, tier, true);
+            g = loaded;
+        }
+    }
+}
+
 fn sevii_shop_open(g:&mut FireRedGame,tier:u16,repeat:bool) {
     field082_tap(g,GbButton::A);assert!(g.script_run.is_some(),"original Clerk script owns greeting and receipt");assert!(g.shop.is_none());
     field082_read_text(g,"original shop introduction");let source=if repeat {"Text_MayIHelpYou"}else{match tier{1=>"TwoIsland_Text_WelcomeToShopMerchandiseLimited",2=>"TwoIsland_Text_AddedMerchandiseForLostelle",3=>"TwoIsland_Text_HopeYouGiveItYourBest",4=>"TwoIsland_Text_BringingItemsFromDistantLands",_=>panic!("tier")}};

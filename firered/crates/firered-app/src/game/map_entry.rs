@@ -43,11 +43,8 @@ impl FireRedGame {
             // pier again every time the player came back, and the boat with him
             // — the pier m32's leg lands on (`playthrough_frlg.py`'s
             // `cinnabar_return_scene`) is the one that shows it.
-            "TwoIsland" => &[
-                "FLAG_HIDE_TWO_ISLAND_WOMAN",
-                "FLAG_HIDE_TWO_ISLAND_BEAUTY",
-                "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
-            ],
+            // TwoIsland's original SetShopState expansion scripts own the
+            // three customers' hide flags, individually and in story order.
             // M1080: the Joyful Game Corner's punk left this table.  M1079 gave
             // the room's opening act to the data (it deleted the hand-written
             // stand-ins; §2.4 there), and this entry was the leftover: the
