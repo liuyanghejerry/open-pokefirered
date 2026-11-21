@@ -99,7 +99,7 @@ def ios(work, stage):
             bundle = plistlib.load(info)
         if bundle["CFBundleIdentifier"] != "dev.firered.mobile" or bundle["DTPlatformName"] != sdk:
             raise ValueError(f"Unexpected iOS bundle in {app}")
-        run("xcrun", "lipo", "-verify_arch", "arm64", app / bundle["CFBundleExecutable"])
+        run("xcrun", "lipo", app / bundle["CFBundleExecutable"], "-verify_arch", "arm64")
         if sdk == "iphoneos":
             payload = work / "Payload"
             payload.mkdir()
