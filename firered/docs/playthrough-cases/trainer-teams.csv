@@ -1,0 +1,605 @@
+训练家队伍ID,地图名,原脚本入口或搜寻器阶段,模式,成员数,原队表顺序（物种与等级）,原作队表符号,训练家触发来源（相对原作根目录）
+TRAINER_AROMA_LADY_MIAH,SevenIsland_SevaultCanyon_Entrance,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,BELLOSSOM Lv.50 / BELLOSSOM Lv.50,sParty_AromaLadyMiah,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_AROMA_LADY_NIKKI,ThreeIsland_BondBridge,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,BELLSPROUT Lv.37 / WEEPINBELL Lv.37,sParty_AromaLadyNikki,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_AROMA_LADY_ROSE,SixIsland_WaterPath,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SUNKERN Lv.49 / SUNFLORA Lv.49,sParty_AromaLadyRose,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_AROMA_LADY_VIOLET,ThreeIsland_BondBridge,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,BULBASAUR Lv.36 / IVYSAUR Lv.36 / IVYSAUR Lv.36,sParty_AromaLadyViolet,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BEAUTY_BRIDGET,CeladonCity_Gym,对战脚本,单打,4,ODDISH Lv.21 / BELLSPROUT Lv.21 / ODDISH Lv.21 / BELLSPROUT Lv.21,sParty_BeautyBridget,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_BEAUTY_GRACE,Route15,初战 / 复战入口 / 对战脚本,单打,2,PIDGEOTTO Lv.29 / WIGGLYTUFF Lv.29,sParty_BeautyGrace,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BEAUTY_GRACE_2,Route15,首次入堂后,单打,2,PIDGEOT Lv.49 / WIGGLYTUFF Lv.49,sParty_BeautyGrace2,src/vs_seeker.c
+TRAINER_BEAUTY_LOLA,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,RATTATA Lv.27 / PIKACHU Lv.27 / RATTATA Lv.27,sParty_BeautyLola,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BEAUTY_LORI,CeladonCity_Gym,对战脚本,单打,1,EXEGGCUTE Lv.24,sParty_BeautyLori,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_BEAUTY_OLIVIA,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,BULBASAUR Lv.29 / IVYSAUR Lv.29,sParty_BeautyOlivia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BEAUTY_SHEILA,Route13,初战 / 复战入口 / 对战脚本,单打,2,CLEFAIRY Lv.29 / MEOWTH Lv.29,sParty_BeautySheila,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BEAUTY_SHEILA_2,Route13,首次入堂后,单打,2,CLEFAIRY Lv.49 / PERSIAN Lv.49,sParty_BeautySheila2,src/vs_seeker.c
+TRAINER_BEAUTY_TAMIA,CeladonCity_Gym,对战脚本,单打,2,BELLSPROUT Lv.24 / BELLSPROUT Lv.24,sParty_BeautyTamia,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_BIKER_ALEX,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,KOFFING Lv.28 / GRIMER Lv.28 / WEEZING Lv.28,sParty_BikerAlex,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_BILLY,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,MUK Lv.33,sParty_BikerBilly,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_ERNEST,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,KOFFING Lv.25 / KOFFING Lv.25 / WEEZING Lv.25 / KOFFING Lv.25 / GRIMER Lv.25,sParty_BikerErnest,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_GERALD,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,KOFFING Lv.29 / MUK Lv.29,sParty_BikerGerald,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_GOON,ThreeIsland,对战脚本,单打,2,KOFFING Lv.37 / GRIMER Lv.37,sParty_BikerGoon,data/maps/ThreeIsland/scripts.inc
+TRAINER_BIKER_GOON_2,ThreeIsland,对战脚本,单打,1,KOFFING Lv.38,sParty_BikerGoon2,data/maps/ThreeIsland/scripts.inc
+TRAINER_BIKER_GOON_3,ThreeIsland,对战脚本,单打,1,GRIMER Lv.38,sParty_BikerGoon3,data/maps/ThreeIsland/scripts.inc
+TRAINER_BIKER_HIDEO,Route16,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,WEEZING Lv.33,sParty_BikerHideo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_ISAAC,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GRIMER Lv.28 / GRIMER Lv.28 / KOFFING Lv.28,sParty_BikerIsaac,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_JARED,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,KOFFING Lv.28 / KOFFING Lv.28 / KOFFING Lv.28,sParty_BikerJared,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_JAREN,Route8,初战 / 复战入口 / 对战脚本,单打,2,GRIMER Lv.24 / GRIMER Lv.24,sParty_BikerJaren,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_JAREN_2,Route8,到达浅红,单打,2,MUK Lv.28 / MUK Lv.30,sParty_BikerJaren2,src/vs_seeker.c
+TRAINER_BIKER_JAXON,Route17,初战 / 复战入口 / 对战脚本,单打,2,WEEZING Lv.29 / MUK Lv.29,sParty_BikerJaxon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_JAXON_2,Route17,首次入堂后,单打,2,WEEZING Lv.49 / MUK Lv.49,sParty_BikerJaxon2,src/vs_seeker.c
+TRAINER_BIKER_LAO,Route16,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,GRIMER Lv.29 / KOFFING Lv.29,sParty_BikerLao,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_LUKAS,Route14,初战 / 复战入口 / 对战脚本,单打,4,KOFFING Lv.26 / KOFFING Lv.26 / GRIMER Lv.26 / KOFFING Lv.26,sParty_BikerLukas,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_LUKAS_2,Route14,首次入堂后,单打,4,KOFFING Lv.47 / KOFFING Lv.47 / MUK Lv.47 / WEEZING Lv.47,sParty_BikerLukas2,src/vs_seeker.c
+TRAINER_BIKER_MALIK,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,KOFFING Lv.29 / GRIMER Lv.29,sParty_BikerMalik,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_NIKOLAS,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,VOLTORB Lv.29 / VOLTORB Lv.29,sParty_BikerNikolas,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_RICARDO,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,KOFFING Lv.22 / KOFFING Lv.22 / GRIMER Lv.23,sParty_BikerRicardo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_RUBEN,Route16,初战 / 复战入口 / 对战脚本,单打,3,WEEZING Lv.28 / KOFFING Lv.28 / WEEZING Lv.28,sParty_BikerRuben,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_RUBEN_2,Route16,首次入堂后,单打,3,WEEZING Lv.48 / WEEZING Lv.48 / WEEZING Lv.48,sParty_BikerRuben2,src/vs_seeker.c
+TRAINER_BIKER_VIRGIL,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,WEEZING Lv.28 / KOFFING Lv.28 / WEEZING Lv.28,sParty_BikerVirgil,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIKER_WILLIAM,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,KOFFING Lv.25 / WEEZING Lv.25 / KOFFING Lv.25 / KOFFING Lv.25 / WEEZING Lv.25,sParty_BikerWilliam,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_BECK,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,PIDGEOTTO Lv.29 / FEAROW Lv.29,sParty_BirdKeeperBeck,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_BENNY,Route14,初战 / 复战入口 / 对战脚本,单打,2,SPEAROW Lv.29 / FEAROW Lv.29,sParty_BirdKeeperBenny,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_BENNY_2,Route14,到达浅红,单打,2,FEAROW Lv.32 / FEAROW Lv.32,sParty_BirdKeeperBenny2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_BENNY_3,Route14,首次入堂后,单打,2,FEAROW Lv.49 / FEAROW Lv.49,sParty_BirdKeeperBenny3,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CARTER,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,PIDGEY Lv.28 / DODUO Lv.28 / PIDGEOTTO Lv.28,sParty_BirdKeeperCarter,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CHAZ,FiveIsland_MemorialPillar,初战 / 复战入口 / 对战脚本,单打,2,SPEAROW Lv.47 / FEAROW Lv.49,sParty_BirdKeeperChaz,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CHAZ_2,FiveIsland_MemorialPillar,网络机器修复后,单打,2,FEAROW Lv.53 / FEAROW Lv.55,sParty_BirdKeeperChaz2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CHESTER,Route15,初战 / 复战入口 / 对战脚本,单打,3,DODRIO Lv.28 / DODUO Lv.28 / DODUO Lv.28,sParty_BirdKeeperChester,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CHESTER_2,Route15,到达浅红,单打,3,DODRIO Lv.30 / DODRIO Lv.30 / DODUO Lv.30,sParty_BirdKeeperChester2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_CHESTER_3,Route15,首次入堂后,单打,3,DODRIO Lv.48 / DODRIO Lv.48 / DODRIO Lv.48,sParty_BirdKeeperChester3,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_DONALD,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,FARFETCHD Lv.33,sParty_BirdKeeperDonald,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_EDWIN,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,PIDGEOTTO Lv.26 / FARFETCHD Lv.26 / DODUO Lv.26 / PIDGEY Lv.26,sParty_BirdKeeperEdwin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_HAROLD,FiveIsland_MemorialPillar,初战 / 复战入口 / 对战脚本,单打,2,HOOTHOOT Lv.47 / NOCTOWL Lv.49,sParty_BirdKeeperHarold,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_HAROLD_2,FiveIsland_MemorialPillar,网络机器修复后,单打,2,NOCTOWL Lv.53 / NOCTOWL Lv.55,sParty_BirdKeeperHarold2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_JACOB,Route18,初战 / 复战入口 / 对战脚本,单打,4,SPEAROW Lv.26 / SPEAROW Lv.26 / FEAROW Lv.26 / SPEAROW Lv.26,sParty_BirdKeeperJacob,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_JACOB_2,Route18,到达浅红,单打,4,FEAROW Lv.28 / SPEAROW Lv.28 / FEAROW Lv.28 / SPEAROW Lv.28,sParty_BirdKeeperJacob2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_JACOB_3,Route18,首次入堂后,单打,4,FEAROW Lv.47 / FEAROW Lv.47 / FEAROW Lv.47 / FEAROW Lv.47,sParty_BirdKeeperJacob3,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MARLON,Route14,初战 / 复战入口 / 对战脚本,单打,3,SPEAROW Lv.28 / DODUO Lv.28 / FEAROW Lv.28,sParty_BirdKeeperMarlon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MARLON_2,Route14,到达浅红,单打,3,FEAROW Lv.30 / DODUO Lv.30 / FEAROW Lv.30,sParty_BirdKeeperMarlon2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MARLON_3,Route14,首次入堂后,单打,3,FEAROW Lv.48 / DODRIO Lv.48 / FEAROW Lv.48,sParty_BirdKeeperMarlon3,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MILO,FiveIsland_MemorialPillar,初战 / 复战入口 / 对战脚本,单打,2,PIDGEY Lv.47 / PIDGEOTTO Lv.49,sParty_BirdKeeperMilo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MILO_2,FiveIsland_MemorialPillar,网络机器修复后,单打,2,PIDGEOTTO Lv.53 / PIDGEOT Lv.55,sParty_BirdKeeperMilo2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_MITCH,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,PIDGEY Lv.26 / SPEAROW Lv.26 / PIDGEY Lv.26 / FEAROW Lv.26,sParty_BirdKeeperMitch,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_PERRY,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,SPEAROW Lv.25 / PIDGEY Lv.25 / PIDGEY Lv.25 / SPEAROW Lv.25 / SPEAROW Lv.25,sParty_BirdKeeperPerry,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_RAMIRO,Route18,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,DODRIO Lv.34,sParty_BirdKeeperRamiro,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_ROBERT,Route13,初战 / 复战入口 / 对战脚本,单打,4,PIDGEY Lv.26 / PIDGEOTTO Lv.26 / SPEAROW Lv.26 / FEAROW Lv.26,sParty_BirdKeeperRobert,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_ROBERT_2,Route13,到达浅红,单打,4,PIDGEOTTO Lv.28 / PIDGEOTTO Lv.28 / FEAROW Lv.28 / FEAROW Lv.28,sParty_BirdKeeperRobert2,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_ROBERT_3,Route13,首次入堂后,单打,4,PIDGEOT Lv.47 / PIDGEOT Lv.47 / FEAROW Lv.47 / FEAROW Lv.47,sParty_BirdKeeperRobert3,src/vs_seeker.c
+TRAINER_BIRD_KEEPER_ROGER,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,FEAROW Lv.30 / FEAROW Lv.30 / PIDGEOTTO Lv.30,sParty_BirdKeeperRoger,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_SEBASTIAN,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,PIDGEY Lv.29 / PIDGEOTTO Lv.29,sParty_BirdKeeperSebastian,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BIRD_KEEPER_WILTON,Route18,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SPEAROW Lv.29 / FEAROW Lv.29,sParty_BirdKeeperWilton,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BLACK_BELT_AARON,SaffronCity_Dojo,对战脚本,单打,1,PRIMEAPE Lv.36,sParty_BlackBeltAaron,data/maps/SaffronCity_Dojo/scripts.inc
+TRAINER_BLACK_BELT_ATSUSHI,ViridianCity_Gym,对战脚本,单打,2,MACHOP Lv.40 / MACHOKE Lv.40,sParty_BlackBeltAtsushi,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_BLACK_BELT_DAISUKE,VictoryRoad_2F,对战脚本,单打,3,MACHOKE Lv.43 / MACHOP Lv.43 / MACHOKE Lv.43,sParty_BlackBeltDaisuke,data/maps/VictoryRoad_2F/scripts.inc
+TRAINER_BLACK_BELT_HIDEKI,SaffronCity_Dojo,对战脚本,单打,2,MACHOP Lv.32 / MACHOKE Lv.32,sParty_BlackBeltHideki,data/maps/SaffronCity_Dojo/scripts.inc
+TRAINER_BLACK_BELT_HITOSHI,SaffronCity_Dojo,对战脚本,单打,3,MACHOP Lv.31 / MANKEY Lv.31 / PRIMEAPE Lv.31,sParty_BlackBeltHitoshi,data/maps/SaffronCity_Dojo/scripts.inc
+TRAINER_BLACK_BELT_HUGH,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,单打,2,MACHOP Lv.37 / MACHOKE Lv.37,sParty_BlackBeltHugh,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BLACK_BELT_HUGH_2,OneIsland_KindleRoad,首次入堂后,单打,2,MACHOKE Lv.50 / MACHOKE Lv.50,sParty_BlackBeltHugh2,src/vs_seeker.c
+TRAINER_BLACK_BELT_HUGH_3,OneIsland_KindleRoad,网络机器修复后,单打,2,MACHOKE Lv.55 / MACHAMP Lv.55,sParty_BlackBeltHugh3,src/vs_seeker.c
+TRAINER_BLACK_BELT_KIYO,ViridianCity_Gym,对战脚本,单打,1,MACHOKE Lv.43,sParty_BlackBeltKiyo,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_BLACK_BELT_KOICHI,SaffronCity_Dojo,对战脚本,单打,2,HITMONLEE Lv.37 / HITMONCHAN Lv.37,sParty_BlackBeltKoichi,data/maps/SaffronCity_Dojo/scripts.inc
+TRAINER_BLACK_BELT_MIKE,SaffronCity_Dojo,对战脚本,单打,3,MANKEY Lv.31 / MANKEY Lv.31 / PRIMEAPE Lv.31,sParty_BlackBeltMike,data/maps/SaffronCity_Dojo/scripts.inc
+TRAINER_BLACK_BELT_SHEA,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,单打,2,MACHOP Lv.38 / MACHOKE Lv.38,sParty_BlackBeltShea,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BLACK_BELT_SHEA_2,OneIsland_KindleRoad,首次入堂后,单打,2,MACHOKE Lv.50 / MACHOKE Lv.50,sParty_BlackBeltShea2,src/vs_seeker.c
+TRAINER_BLACK_BELT_SHEA_3,OneIsland_KindleRoad,网络机器修复后,单打,2,MACHOKE Lv.55 / MACHAMP Lv.55,sParty_BlackBeltShea3,src/vs_seeker.c
+TRAINER_BLACK_BELT_TAKASHI,ViridianCity_Gym,对战脚本,单打,3,MACHOKE Lv.38 / MACHOP Lv.38 / MACHOKE Lv.38,sParty_BlackBeltTakashi,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_BOSS_GIOVANNI,RocketHideout_B4F,对战脚本,单打,3,ONIX Lv.25 / RHYHORN Lv.24 / KANGASKHAN Lv.29,sParty_BossGiovanni,data/maps/RocketHideout_B4F/scripts.inc
+TRAINER_BOSS_GIOVANNI_2,SilphCo_11F,对战脚本,单打,4,NIDORINO Lv.37 / KANGASKHAN Lv.35 / RHYHORN Lv.37 / NIDOQUEEN Lv.41,sParty_BossGiovanni2,data/maps/SilphCo_11F/scripts.inc
+TRAINER_BUG_CATCHER_ANTHONY,ViridianForest,对战脚本,单打,2,CATERPIE Lv.7 / CATERPIE Lv.8,sParty_BugCatcherAnthony,data/maps/ViridianForest/scripts.inc
+TRAINER_BUG_CATCHER_BRENT,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,BEEDRILL Lv.19 / BEEDRILL Lv.19,sParty_BugCatcherBrent,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_CALE,Route24,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,CATERPIE Lv.10 / WEEDLE Lv.10 / METAPOD Lv.10 / KAKUNA Lv.10,sParty_BugCatcherCale,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_CHARLIE,ViridianForest,对战脚本,单打,3,METAPOD Lv.7 / CATERPIE Lv.7 / METAPOD Lv.7,sParty_BugCatcherCharlie,data/maps/ViridianForest/scripts.inc
+TRAINER_BUG_CATCHER_COLTON,Route3,初战 / 复战入口 / 对战脚本,单打,3,CATERPIE Lv.10 / WEEDLE Lv.10 / CATERPIE Lv.10,sParty_BugCatcherColton,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_COLTON_2,Route3,取得对战搜寻器,单打,3,METAPOD Lv.19 / WEEDLE Lv.19 / METAPOD Lv.19,sParty_BugCatcherColton2,src/vs_seeker.c
+TRAINER_BUG_CATCHER_COLTON_3,Route3,到达浅红,单打,3,BUTTERFREE Lv.27 / KAKUNA Lv.27 / BUTTERFREE Lv.27,sParty_BugCatcherColton3,src/vs_seeker.c
+TRAINER_BUG_CATCHER_COLTON_4,Route3,网络机器修复后,单打,3,BUTTERFREE Lv.51 / BEEDRILL Lv.54 / BUTTERFREE Lv.51,sParty_BugCatcherColton4,src/vs_seeker.c
+TRAINER_BUG_CATCHER_CONNER,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,CATERPIE Lv.20 / WEEDLE Lv.20 / VENONAT Lv.20,sParty_BugCatcherConner,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_DOUG,ViridianForest,对战脚本,单打,3,WEEDLE Lv.7 / KAKUNA Lv.7 / WEEDLE Lv.7,sParty_BugCatcherDoug,data/maps/ViridianForest/scripts.inc
+TRAINER_BUG_CATCHER_ELIJAH,Route6,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,BUTTERFREE Lv.20,sParty_BugCatcherElijah,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_GARRET,SixIsland_PatternBush,对战脚本,单打,1,HERACROSS Lv.49,sParty_BugCatcherGarret,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_BUG_CATCHER_GREG,Route3,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,WEEDLE Lv.9 / KAKUNA Lv.9 / CATERPIE Lv.9 / METAPOD Lv.9,sParty_BugCatcherGreg,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_JAMES,Route3,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,CATERPIE Lv.11 / METAPOD Lv.11,sParty_BugCatcherJames,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_JONAH,SixIsland_PatternBush,对战脚本,单打,4,YANMA Lv.45 / BEEDRILL Lv.45 / YANMA Lv.46 / BEEDRILL Lv.47,sParty_BugCatcherJonah,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_BUG_CATCHER_KEIGO,Route6,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,WEEDLE Lv.16 / CATERPIE Lv.16 / WEEDLE Lv.16,sParty_BugCatcherKeigo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_BUG_CATCHER_KENT,MtMoon_1F,对战脚本,单打,2,WEEDLE Lv.11 / KAKUNA Lv.11,sParty_BugCatcherKent,data/maps/MtMoon_1F/scripts.inc
+TRAINER_BUG_CATCHER_RICK,ViridianForest,对战脚本,单打,2,WEEDLE Lv.6 / CATERPIE Lv.6,sParty_BugCatcherRick,data/maps/ViridianForest/scripts.inc
+TRAINER_BUG_CATCHER_ROBBY,MtMoon_1F,对战脚本,单打,3,CATERPIE Lv.10 / METAPOD Lv.10 / CATERPIE Lv.10,sParty_BugCatcherRobby,data/maps/MtMoon_1F/scripts.inc
+TRAINER_BUG_CATCHER_SAMMY,ViridianForest,对战脚本,单打,1,WEEDLE Lv.9,sParty_BugCatcherSammy,data/maps/ViridianForest/scripts.inc
+TRAINER_BUG_CATCHER_VANCE,SixIsland_PatternBush,对战脚本,单打,2,VENONAT Lv.48 / VENOMOTH Lv.48,sParty_BugCatcherVance,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_BURGLAR_ARNIE,PokemonMansion_2F,对战脚本,单打,2,CHARMANDER Lv.34 / CHARMELEON Lv.34,sParty_BurglarArnie,data/maps/PokemonMansion_2F/scripts.inc
+TRAINER_BURGLAR_DUSTY,CinnabarIsland_Gym,对战脚本,单打,2,VULPIX Lv.37 / GROWLITHE Lv.37,sParty_BurglarDusty,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_BURGLAR_LEWIS,PokemonMansion_B1F,对战脚本,单打,2,GROWLITHE Lv.34 / PONYTA Lv.34,sParty_BurglarLewis,data/maps/PokemonMansion_B1F/scripts.inc
+TRAINER_BURGLAR_QUINN,CinnabarIsland_Gym,对战脚本,单打,3,GROWLITHE Lv.36 / VULPIX Lv.36 / NINETALES Lv.36,sParty_BurglarQuinn,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_BURGLAR_RAMON,CinnabarIsland_Gym,对战脚本,单打,1,PONYTA Lv.41,sParty_BurglarRamon,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_BURGLAR_SIMON,PokemonMansion_3F,对战脚本,单打,1,NINETALES Lv.38,sParty_BurglarSimon,data/maps/PokemonMansion_3F/scripts.inc
+TRAINER_CAMPER_BRYCE,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,NIDORINO Lv.36 / RATICATE Lv.36 / SANDSLASH Lv.36,sParty_CamperBryce,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_CHRIS,Route9,初战 / 复战入口 / 对战脚本,单打,2,GROWLITHE Lv.21 / CHARMANDER Lv.21,sParty_CamperChris,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_CHRIS_2,Route9,到达玉虹,单打,2,GROWLITHE Lv.24 / CHARMANDER Lv.24,sParty_CamperChris2,src/vs_seeker.c
+TRAINER_CAMPER_CHRIS_3,Route9,到达浅红,单打,2,GROWLITHE Lv.29 / CHARMELEON Lv.29,sParty_CamperChris3,src/vs_seeker.c
+TRAINER_CAMPER_CHRIS_4,Route9,网络机器修复后,单打,2,ARCANINE Lv.54 / CHARMELEON Lv.54,sParty_CamperChris4,src/vs_seeker.c
+TRAINER_CAMPER_DREW,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,RATTATA Lv.19 / SANDSHREW Lv.19 / EKANS Lv.19 / SANDSHREW Lv.19,sParty_CamperDrew,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_ETHAN,Route24,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,MANKEY Lv.18,sParty_CamperEthan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_FLINT,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.14 / EKANS Lv.14,sParty_CamperFlint,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_JEFF,Route6,初战 / 复战入口 / 对战脚本,单打,2,SPEAROW Lv.16 / RATICATE Lv.16,sParty_CamperJeff,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_JEFF_2,Route6,取得对战搜寻器,单打,2,SPEAROW Lv.21 / RATICATE Lv.21,sParty_CamperJeff2,src/vs_seeker.c
+TRAINER_CAMPER_JEFF_3,Route6,到达浅红,单打,2,FEAROW Lv.29 / RATICATE Lv.29,sParty_CamperJeff3,src/vs_seeker.c
+TRAINER_CAMPER_JEFF_4,Route6,网络机器修复后,单打,2,FEAROW Lv.54 / RATICATE Lv.54,sParty_CamperJeff4,src/vs_seeker.c
+TRAINER_CAMPER_JUSTIN,Route12,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,NIDORAN_M Lv.29 / NIDORINO Lv.29,sParty_CamperJustin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_LIAM,PewterCity_Gym,对战脚本,单打,2,GEODUDE Lv.10 / SANDSHREW Lv.11,sParty_CamperLiam,data/maps/PewterCity_Gym/scripts.inc
+TRAINER_CAMPER_RICKY,Route6,初战 / 复战入口 / 对战脚本,单打,1,SQUIRTLE Lv.20,sParty_CamperRicky,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CAMPER_RICKY_2,Route6,取得对战搜寻器,单打,1,SQUIRTLE Lv.22,sParty_CamperRicky2,src/vs_seeker.c
+TRAINER_CAMPER_RICKY_3,Route6,到达浅红,单打,1,WARTORTLE Lv.30,sParty_CamperRicky3,src/vs_seeker.c
+TRAINER_CAMPER_RICKY_4,Route6,网络机器修复后,单打,1,WARTORTLE Lv.55,sParty_CamperRicky4,src/vs_seeker.c
+TRAINER_CAMPER_RILEY,SixIsland_PatternBush,对战脚本,单打,2,PINSIR Lv.49 / HERACROSS Lv.50,sParty_CamperRiley,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_CAMPER_SHANE,Route24,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.14 / EKANS Lv.14,sParty_CamperShane,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CHAMPION_FIRST_BULBASAUR,PokemonLeague_ChampionsRoom,对战脚本,单打,6,PIDGEOT Lv.59 / ALAKAZAM Lv.57 / RHYDON Lv.59 / GYARADOS Lv.59 / ARCANINE Lv.61 / VENUSAUR Lv.63,sParty_ChampionFirstBulbasaur,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHAMPION_FIRST_CHARMANDER,PokemonLeague_ChampionsRoom,对战脚本,单打,6,PIDGEOT Lv.59 / ALAKAZAM Lv.57 / RHYDON Lv.59 / EXEGGUTOR Lv.59 / GYARADOS Lv.61 / CHARIZARD Lv.63,sParty_ChampionFirstCharmander,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHAMPION_FIRST_SQUIRTLE,PokemonLeague_ChampionsRoom,对战脚本,单打,6,PIDGEOT Lv.59 / ALAKAZAM Lv.57 / RHYDON Lv.59 / ARCANINE Lv.59 / EXEGGUTOR Lv.61 / BLASTOISE Lv.63,sParty_ChampionFirstSquirtle,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHAMPION_REMATCH_BULBASAUR,PokemonLeague_ChampionsRoom,对战脚本,单打,6,HERACROSS Lv.72 / ALAKAZAM Lv.73 / TYRANITAR Lv.72 / GYARADOS Lv.73 / ARCANINE Lv.73 / VENUSAUR Lv.75,sParty_ChampionRematchBulbasaur,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHAMPION_REMATCH_CHARMANDER,PokemonLeague_ChampionsRoom,对战脚本,单打,6,HERACROSS Lv.72 / ALAKAZAM Lv.73 / TYRANITAR Lv.72 / EXEGGUTOR Lv.73 / GYARADOS Lv.73 / CHARIZARD Lv.75,sParty_ChampionRematchCharmander,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHAMPION_REMATCH_SQUIRTLE,PokemonLeague_ChampionsRoom,对战脚本,单打,6,HERACROSS Lv.72 / ALAKAZAM Lv.73 / TYRANITAR Lv.72 / ARCANINE Lv.73 / EXEGGUTOR Lv.73 / BLASTOISE Lv.75,sParty_ChampionRematchSquirtle,data/maps/PokemonLeague_ChampionsRoom/scripts.inc
+TRAINER_CHANNELER_AMANDA,SaffronCity_Gym,对战脚本,单打,2,GASTLY Lv.34 / HAUNTER Lv.34,sParty_ChannelerAmanda,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_CHANNELER_ANGELICA,PokemonTower_6F,对战脚本,单打,3,GASTLY Lv.22 / GASTLY Lv.22 / GASTLY Lv.22,sParty_ChannelerAngelica,data/maps/PokemonTower_6F/scripts.inc
+TRAINER_CHANNELER_CARLY,PokemonTower_3F,对战脚本,单打,1,GASTLY Lv.24,sParty_ChannelerCarly,data/maps/PokemonTower_3F/scripts.inc
+TRAINER_CHANNELER_EMILIA,PokemonTower_6F,对战脚本,单打,1,GASTLY Lv.24,sParty_ChannelerEmilia,data/maps/PokemonTower_6F/scripts.inc
+TRAINER_CHANNELER_HOPE,PokemonTower_3F,对战脚本,单打,1,GASTLY Lv.23,sParty_ChannelerHope,data/maps/PokemonTower_3F/scripts.inc
+TRAINER_CHANNELER_JANAE,PokemonTower_5F,对战脚本,单打,1,GASTLY Lv.22,sParty_ChannelerJanae,data/maps/PokemonTower_5F/scripts.inc
+TRAINER_CHANNELER_JENNIFER,PokemonTower_6F,对战脚本,单打,1,GASTLY Lv.24,sParty_ChannelerJennifer,data/maps/PokemonTower_6F/scripts.inc
+TRAINER_CHANNELER_JODY,PokemonTower_4F,对战脚本,单打,1,GASTLY Lv.22,sParty_ChannelerJody,data/maps/PokemonTower_4F/scripts.inc
+TRAINER_CHANNELER_KARINA,PokemonTower_5F,对战脚本,单打,1,GASTLY Lv.24,sParty_ChannelerKarina,data/maps/PokemonTower_5F/scripts.inc
+TRAINER_CHANNELER_LAUREL,PokemonTower_4F,对战脚本,单打,2,GASTLY Lv.23 / GASTLY Lv.23,sParty_ChannelerLaurel,data/maps/PokemonTower_4F/scripts.inc
+TRAINER_CHANNELER_PATRICIA,PokemonTower_3F,对战脚本,单打,1,GASTLY Lv.22,sParty_ChannelerPatricia,data/maps/PokemonTower_3F/scripts.inc
+TRAINER_CHANNELER_PAULA,PokemonTower_4F,对战脚本,单打,1,GASTLY Lv.24,sParty_ChannelerPaula,data/maps/PokemonTower_4F/scripts.inc
+TRAINER_CHANNELER_RUTH,PokemonTower_5F,对战脚本,单打,1,GASTLY Lv.22,sParty_ChannelerRuth,data/maps/PokemonTower_5F/scripts.inc
+TRAINER_CHANNELER_STACY,SaffronCity_Gym,对战脚本,单打,1,HAUNTER Lv.38,sParty_ChannelerStacy,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_CHANNELER_TAMMY,PokemonTower_5F,对战脚本,单打,1,HAUNTER Lv.23,sParty_ChannelerTammy,data/maps/PokemonTower_5F/scripts.inc
+TRAINER_CHANNELER_TASHA,SaffronCity_Gym,对战脚本,单打,3,GASTLY Lv.33 / GASTLY Lv.33 / HAUNTER Lv.33,sParty_ChannelerTasha,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_COOLTRAINER_ALEXA,VictoryRoad_3F,对战脚本,单打,5,CLEFAIRY Lv.42 / JIGGLYPUFF Lv.42 / PERSIAN Lv.42 / DEWGONG Lv.42 / CHANSEY Lv.42,sParty_CooltrainerAlexa,data/maps/VictoryRoad_3F/scripts.inc
+TRAINER_COOLTRAINER_CAROLINE,VictoryRoad_3F,对战脚本,单打,5,BELLSPROUT Lv.42 / WEEPINBELL Lv.42 / VICTREEBEL Lv.42 / PARAS Lv.42 / PARASECT Lv.42,sParty_CooltrainerCaroline,data/maps/VictoryRoad_3F/scripts.inc
+TRAINER_COOLTRAINER_COLBY,VictoryRoad_3F,对战脚本,单打,5,KINGLER Lv.41 / POLIWHIRL Lv.42 / TENTACRUEL Lv.42 / SEADRA Lv.42 / BLASTOISE Lv.43,sParty_CooltrainerColby,data/maps/VictoryRoad_3F/scripts.inc
+TRAINER_COOLTRAINER_GEORGE,VictoryRoad_3F,对战脚本,单打,5,EXEGGUTOR Lv.42 / SANDSLASH Lv.42 / CLOYSTER Lv.42 / ELECTRODE Lv.42 / ARCANINE Lv.42,sParty_CooltrainerGeorge,data/maps/VictoryRoad_3F/scripts.inc
+TRAINER_COOLTRAINER_LEROY,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,5,RHYDON Lv.47 / SLOWBRO Lv.48 / KANGASKHAN Lv.47 / MACHOKE Lv.48 / URSARING Lv.50,sParty_CooltrainerLeroy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_COOLTRAINER_LEROY_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,5,RHYDON Lv.52 / SLOWBRO Lv.54 / KANGASKHAN Lv.52 / MACHAMP Lv.52 / URSARING Lv.55,sParty_CooltrainerLeroy2,src/vs_seeker.c
+TRAINER_COOLTRAINER_MARY,CeladonCity_Gym,对战脚本,单打,5,BELLSPROUT Lv.22 / ODDISH Lv.22 / WEEPINBELL Lv.22 / GLOOM Lv.22 / IVYSAUR Lv.22,sParty_CooltrainerMary,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_COOLTRAINER_MICHELLE,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,5,PERSIAN Lv.47 / DEWGONG Lv.47 / NINETALES Lv.48 / RAPIDASH Lv.48 / GIRAFARIG Lv.50,sParty_CooltrainerMichelle,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_COOLTRAINER_MICHELLE_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,5,PERSIAN Lv.53 / DEWGONG Lv.53 / NINETALES Lv.54 / RAPIDASH Lv.54 / GIRAFARIG Lv.56,sParty_CooltrainerMichelle2,src/vs_seeker.c
+TRAINER_COOLTRAINER_NAOMI,VictoryRoad_1F,对战脚本,单打,5,PERSIAN Lv.42 / PONYTA Lv.42 / RAPIDASH Lv.42 / VULPIX Lv.42 / NINETALES Lv.42,sParty_CooltrainerNaomi,data/maps/VictoryRoad_1F/scripts.inc
+TRAINER_COOLTRAINER_ROLANDO,VictoryRoad_1F,对战脚本,单打,5,RATICATE Lv.42 / IVYSAUR Lv.42 / WARTORTLE Lv.42 / CHARMELEON Lv.42 / CHARIZARD Lv.42,sParty_CooltrainerRolando,data/maps/VictoryRoad_1F/scripts.inc
+TRAINER_COOLTRAINER_SAMUEL,ViridianCity_Gym,对战脚本,单打,5,SANDSLASH Lv.37 / SANDSLASH Lv.37 / RHYHORN Lv.38 / NIDORINO Lv.39 / NIDOKING Lv.39,sParty_CooltrainerSamuel,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_COOLTRAINER_WARREN,ViridianCity_Gym,对战脚本,单打,5,MAROWAK Lv.37 / MAROWAK Lv.37 / RHYHORN Lv.38 / NIDORINA Lv.39 / NIDOQUEEN Lv.39,sParty_CooltrainerWarren,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_COOLTRAINER_YUJI,ViridianCity_Gym,对战脚本,单打,5,SANDSLASH Lv.38 / GRAVELER Lv.38 / ONIX Lv.38 / GRAVELER Lv.38 / MAROWAK Lv.38,sParty_CooltrainerYuji,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_COOL_COUPLE_LEX_NYA,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,双打,2,MILTANK Lv.52 / TAUROS Lv.52,sParty_CoolCoupleLexNya,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_COOL_COUPLE_LEX_NYA_2,SevenIsland_SevaultCanyon,网络机器修复后,双打,2,MILTANK Lv.57 / TAUROS Lv.57,sParty_CoolCoupleLexNya2,src/vs_seeker.c
+TRAINER_COOL_COUPLE_RAY_TYRA,VictoryRoad_3F,对战脚本,双打,2,NIDOQUEEN Lv.45 / NIDOKING Lv.45,sParty_CoolCoupleRayTyra,data/maps/VictoryRoad_3F/scripts.inc
+TRAINER_CRUSH_GIRL_CYNDY,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,3,PRIMEAPE Lv.48 / HITMONTOP Lv.48 / MACHOKE Lv.48,sParty_CrushGirlCyndy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CRUSH_GIRL_CYNDY_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,3,PRIMEAPE Lv.54 / HITMONTOP Lv.54 / MACHAMP Lv.54,sParty_CrushGirlCyndy2,src/vs_seeker.c
+TRAINER_CRUSH_GIRL_JOCELYN,MtEmber_Exterior,对战脚本,单打,2,HITMONCHAN Lv.38 / HITMONCHAN Lv.38,sParty_CrushGirlJocelyn,data/maps/MtEmber_Exterior/scripts.inc
+TRAINER_CRUSH_GIRL_SHARON,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,单打,2,MANKEY Lv.37 / PRIMEAPE Lv.37,sParty_CrushGirlSharon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CRUSH_GIRL_SHARON_2,OneIsland_KindleRoad,首次入堂后,单打,2,MANKEY Lv.50 / PRIMEAPE Lv.50,sParty_CrushGirlSharon2,src/vs_seeker.c
+TRAINER_CRUSH_GIRL_SHARON_3,OneIsland_KindleRoad,网络机器修复后,单打,2,PRIMEAPE Lv.55 / PRIMEAPE Lv.55,sParty_CrushGirlSharon3,src/vs_seeker.c
+TRAINER_CRUSH_GIRL_TANYA,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,单打,2,HITMONLEE Lv.38 / HITMONCHAN Lv.38,sParty_CrushGirlTanya,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CRUSH_GIRL_TANYA_2,OneIsland_KindleRoad,首次入堂后,单打,2,HITMONLEE Lv.50 / HITMONCHAN Lv.50,sParty_CrushGirlTanya2,src/vs_seeker.c
+TRAINER_CRUSH_GIRL_TANYA_3,OneIsland_KindleRoad,网络机器修复后,单打,2,HITMONLEE Lv.55 / HITMONCHAN Lv.55,sParty_CrushGirlTanya3,src/vs_seeker.c
+TRAINER_CRUSH_KIN_MIK_KIA,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,双打,2,MACHOKE Lv.39 / PRIMEAPE Lv.39,sParty_CrushKinMikKia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CRUSH_KIN_MIK_KIA_2,OneIsland_KindleRoad,首次入堂后,双打,2,MACHOKE Lv.51 / PRIMEAPE Lv.51,sParty_CrushKinMikKia2,src/vs_seeker.c
+TRAINER_CRUSH_KIN_MIK_KIA_3,OneIsland_KindleRoad,网络机器修复后,双打,2,MACHAMP Lv.56 / PRIMEAPE Lv.56,sParty_CrushKinMikKia3,src/vs_seeker.c
+TRAINER_CRUSH_KIN_RON_MYA,Route15,初战 / 复战入口 / 对战脚本,双打,2,HITMONCHAN Lv.29 / HITMONLEE Lv.29,sParty_CrushKinRonMya,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CRUSH_KIN_RON_MYA_2,Route15,到达浅红,双打,2,HITMONCHAN Lv.33 / HITMONLEE Lv.33,sParty_CrushKinRonMya2,src/vs_seeker.c
+TRAINER_CRUSH_KIN_RON_MYA_3,Route15,首次入堂后,双打,2,HITMONCHAN Lv.51 / HITMONLEE Lv.51,sParty_CrushKinRonMya3,src/vs_seeker.c
+TRAINER_CRUSH_KIN_RON_MYA_4,Route15,网络机器修复后,双打,2,HITMONCHAN Lv.56 / HITMONLEE Lv.56,sParty_CrushKinRonMya4,src/vs_seeker.c
+TRAINER_CUE_BALL_CAMRON,Route16,初战 / 复战入口 / 对战脚本,单打,2,MANKEY Lv.29 / MACHOP Lv.29,sParty_CueBallCamron,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_CAMRON_2,Route16,首次入堂后,单打,2,PRIMEAPE Lv.49 / MACHOKE Lv.49,sParty_CueBallCamron2,src/vs_seeker.c
+TRAINER_CUE_BALL_COREY,Route17,初战 / 复战入口 / 对战脚本,单打,2,PRIMEAPE Lv.29 / MACHOKE Lv.29,sParty_CueBallCorey,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_COREY_2,Route17,首次入堂后,单打,2,PRIMEAPE Lv.49 / MACHAMP Lv.49,sParty_CueBallCorey2,src/vs_seeker.c
+TRAINER_CUE_BALL_ISAIAH,Route17,初战 / 复战入口 / 对战脚本,单打,2,MACHOP Lv.29 / MACHAMP Lv.29,sParty_CueBallIsaiah,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_ISAIAH_2,Route17,首次入堂后,单打,2,MACHOKE Lv.49 / MACHAMP Lv.49,sParty_CueBallIsaiah2,src/vs_seeker.c
+TRAINER_CUE_BALL_JAMAL,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,MANKEY Lv.26 / MANKEY Lv.26 / MACHAMP Lv.26 / MACHOP Lv.26,sParty_CueBallJamal,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_KOJI,Route16,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,MACHOP Lv.28 / MANKEY Lv.28 / MACHOP Lv.28,sParty_CueBallKoji,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_LUKE,Route16,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,MANKEY Lv.29 / MACHOP Lv.29,sParty_CueBallLuke,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_PAXTON,ThreeIsland,对战脚本,单打,2,WEEZING Lv.39 / MUK Lv.39,sParty_CueBallPaxton,data/maps/ThreeIsland/scripts.inc
+TRAINER_CUE_BALL_RAUL,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,MANKEY Lv.29 / PRIMEAPE Lv.29,sParty_CueBallRaul,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_CUE_BALL_ZEEK,Route17,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,MACHOKE Lv.33,sParty_CueBallZeek,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_ELITE_FOUR_AGATHA,PokemonLeague_AgathasRoom,对战脚本,单打,5,GENGAR Lv.54 / GOLBAT Lv.54 / HAUNTER Lv.53 / ARBOK Lv.56 / GENGAR Lv.58,sParty_EliteFourAgatha,data/maps/PokemonLeague_AgathasRoom/scripts.inc
+TRAINER_ELITE_FOUR_AGATHA_2,PokemonLeague_AgathasRoom,对战脚本,单打,5,GENGAR Lv.66 / CROBAT Lv.66 / MISDREAVUS Lv.65 / ARBOK Lv.68 / GENGAR Lv.70,sParty_EliteFourAgatha2,data/maps/PokemonLeague_AgathasRoom/scripts.inc
+TRAINER_ELITE_FOUR_BRUNO,PokemonLeague_BrunosRoom,对战脚本,单打,5,ONIX Lv.51 / HITMONCHAN Lv.53 / HITMONLEE Lv.53 / ONIX Lv.54 / MACHAMP Lv.56,sParty_EliteFourBruno,data/maps/PokemonLeague_BrunosRoom/scripts.inc
+TRAINER_ELITE_FOUR_BRUNO_2,PokemonLeague_BrunosRoom,对战脚本,单打,5,STEELIX Lv.65 / HITMONCHAN Lv.65 / HITMONLEE Lv.65 / STEELIX Lv.66 / MACHAMP Lv.68,sParty_EliteFourBruno2,data/maps/PokemonLeague_BrunosRoom/scripts.inc
+TRAINER_ELITE_FOUR_LANCE,PokemonLeague_LancesRoom,对战脚本,单打,5,GYARADOS Lv.56 / DRAGONAIR Lv.54 / DRAGONAIR Lv.54 / AERODACTYL Lv.58 / DRAGONITE Lv.60,sParty_EliteFourLance,data/maps/PokemonLeague_LancesRoom/scripts.inc
+TRAINER_ELITE_FOUR_LANCE_2,PokemonLeague_LancesRoom,对战脚本,单打,5,GYARADOS Lv.68 / DRAGONITE Lv.66 / KINGDRA Lv.66 / AERODACTYL Lv.70 / DRAGONITE Lv.72,sParty_EliteFourLance2,data/maps/PokemonLeague_LancesRoom/scripts.inc
+TRAINER_ELITE_FOUR_LORELEI,PokemonLeague_LoreleisRoom,对战脚本,单打,5,DEWGONG Lv.52 / CLOYSTER Lv.51 / SLOWBRO Lv.52 / JYNX Lv.54 / LAPRAS Lv.54,sParty_EliteFourLorelei,data/maps/PokemonLeague_LoreleisRoom/scripts.inc
+TRAINER_ELITE_FOUR_LORELEI_2,PokemonLeague_LoreleisRoom,对战脚本,单打,5,DEWGONG Lv.64 / CLOYSTER Lv.63 / PILOSWINE Lv.63 / JYNX Lv.66 / LAPRAS Lv.66,sParty_EliteFourLorelei2,data/maps/PokemonLeague_LoreleisRoom/scripts.inc
+TRAINER_ENGINEER_BAILY,VermilionCity_Gym,对战脚本,单打,2,VOLTORB Lv.21 / MAGNEMITE Lv.21,sParty_EngineerBaily,data/maps/VermilionCity_Gym/scripts.inc
+TRAINER_ENGINEER_BERNIE,Route11,初战 / 复战入口 / 对战脚本,单打,3,MAGNEMITE Lv.18 / MAGNEMITE Lv.18 / MAGNETON Lv.18,sParty_EngineerBernie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_ENGINEER_BERNIE_2,Route11,到达浅红,单打,3,MAGNETON Lv.28 / MAGNETON Lv.28 / MAGNETON Lv.28,sParty_EngineerBernie2,src/vs_seeker.c
+TRAINER_ENGINEER_BRAXTON,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,MAGNEMITE Lv.21,sParty_EngineerBraxton,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_ANDREW,Route12,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,MAGIKARP Lv.24 / MAGIKARP Lv.24,sParty_FishermanAndrew,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_BARNY,SSAnne_B1F_Room1,对战脚本,单打,3,TENTACOOL Lv.17 / STARYU Lv.17 / SHELLDER Lv.17,sParty_FishermanBarny,data/maps/SSAnne_B1F_Room1/scripts.inc
+TRAINER_FISHERMAN_CHIP,Route12,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,TENTACOOL Lv.24 / GOLDEEN Lv.24,sParty_FishermanChip,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_CLAUDE,Route21_North / Route21_South,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SHELLDER Lv.31 / CLOYSTER Lv.31,sParty_FishermanClaude,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_DALE,SSAnne_2F_Room2,对战脚本,单打,3,GOLDEEN Lv.17 / TENTACOOL Lv.17 / GOLDEEN Lv.17,sParty_FishermanDale,data/maps/SSAnne_2F_Room2/scripts.inc
+TRAINER_FISHERMAN_ELLIOT,Route12,初战 / 复战入口 / 对战脚本,单打,4,POLIWAG Lv.21 / SHELLDER Lv.21 / GOLDEEN Lv.21 / HORSEA Lv.21,sParty_FishermanElliot,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_ELLIOT_2,Route12,到达浅红,单打,4,POLIWHIRL Lv.28 / CLOYSTER Lv.28 / SEAKING Lv.28 / SEADRA Lv.28,sParty_FishermanElliot2,src/vs_seeker.c
+TRAINER_FISHERMAN_HANK,Route12,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,GOLDEEN Lv.27,sParty_FishermanHank,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_NED,Route12,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GOLDEEN Lv.22 / POLIWAG Lv.22 / GOLDEEN Lv.22,sParty_FishermanNed,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_NOLAN,Route21_North / Route21_South,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SEAKING Lv.33 / GOLDEEN Lv.33,sParty_FishermanNolan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_RONALD,Route21_North,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,SEAKING Lv.28 / GOLDEEN Lv.28 / SEAKING Lv.28 / SEAKING Lv.28,sParty_FishermanRonald,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_TOMMY,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,GOLDEEN Lv.33 / GOLDEEN Lv.33 / SEAKING Lv.35 / SEAKING Lv.35 / SEAKING Lv.35,sParty_FishermanTommy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_TYLOR,SixIsland_OutcastIsland,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,QWILFISH Lv.49 / QWILFISH Lv.49,sParty_FishermanTylor,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_WADE,Route21_North,初战 / 复战入口 / 对战脚本,单打,6,MAGIKARP Lv.27 / MAGIKARP Lv.27 / MAGIKARP Lv.27 / MAGIKARP Lv.27 / MAGIKARP Lv.27 / MAGIKARP Lv.27,sParty_FishermanWade,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_FISHERMAN_WADE_2,Route21_North,首次入堂后,单打,6,MAGIKARP Lv.47 / MAGIKARP Lv.47 / MAGIKARP Lv.47 / MAGIKARP Lv.47 / MAGIKARP Lv.47 / MAGIKARP Lv.47,sParty_FishermanWade2,src/vs_seeker.c
+TRAINER_GAMER_DARIAN,Route11,初战 / 复战入口 / 对战脚本,单打,2,GROWLITHE Lv.18 / VULPIX Lv.18,sParty_GamerDarian,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GAMER_DARIAN_2,Route11,到达浅红,单打,2,GROWLITHE Lv.29 / VULPIX Lv.29,sParty_GamerDarian2,src/vs_seeker.c
+TRAINER_GAMER_DIRK,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,VOLTORB Lv.18 / MAGNEMITE Lv.18,sParty_GamerDirk,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GAMER_HUGO,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,POLIWAG Lv.18 / HORSEA Lv.18,sParty_GamerHugo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GAMER_JASPER,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,BELLSPROUT Lv.18 / ODDISH Lv.18,sParty_GamerJasper,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GAMER_RICH,Route8,初战 / 复战入口 / 对战脚本,单打,2,GROWLITHE Lv.24 / VULPIX Lv.24,sParty_GamerRich,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GAMER_RICH_2,Route8,到达浅红,单打,2,GROWLITHE Lv.30 / VULPIX Lv.30,sParty_GamerRich2,src/vs_seeker.c
+TRAINER_GAMER_STAN,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,POLIWAG Lv.22 / POLIWAG Lv.22 / POLIWHIRL Lv.22,sParty_GamerStan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GENTLEMAN_ARTHUR,SSAnne_1F_Room5,对战脚本,单打,2,NIDORAN_M Lv.19 / NIDORAN_F Lv.19,sParty_GentlemanArthur,data/maps/SSAnne_1F_Room5/scripts.inc
+TRAINER_GENTLEMAN_BROOKS,SSAnne_2F_Room2,对战脚本,单打,1,PIKACHU Lv.23,sParty_GentlemanBrooks,data/maps/SSAnne_2F_Room2/scripts.inc
+TRAINER_GENTLEMAN_CLIFFORD,SevenIsland_TanobyRuins,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,MAROWAK Lv.49 / GOLDUCK Lv.49,sParty_GentlemanClifford,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_GENTLEMAN_LAMAR,SSAnne_2F_Room4,对战脚本,单打,2,GROWLITHE Lv.17 / PONYTA Lv.17,sParty_GentlemanLamar,data/maps/SSAnne_2F_Room4/scripts.inc
+TRAINER_GENTLEMAN_THOMAS,SSAnne_1F_Room7,对战脚本,单打,2,GROWLITHE Lv.18 / GROWLITHE Lv.18,sParty_GentlemanThomas,data/maps/SSAnne_1F_Room7/scripts.inc
+TRAINER_GENTLEMAN_TUCKER,VermilionCity_Gym,对战脚本,单打,1,PIKACHU Lv.23,sParty_GentlemanTucker,data/maps/VermilionCity_Gym/scripts.inc
+TRAINER_HIKER_ALAN,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,GEODUDE Lv.21 / ONIX Lv.21,sParty_HikerAlan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_ALLEN,RockTunnel_B1F,对战脚本,单打,1,GEODUDE Lv.25,sParty_HikerAllen,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_HIKER_BRICE,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GEODUDE Lv.20 / MACHOP Lv.20 / GEODUDE Lv.20,sParty_HikerBrice,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_CLARK,Route10,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,GEODUDE Lv.21 / ONIX Lv.21,sParty_HikerClark,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_DARYL,SixIsland_RuinValley,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SUDOWOODO Lv.50,sParty_HikerDaryl,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_DUDLEY,RockTunnel_B1F,对战脚本,单打,3,GEODUDE Lv.21 / GEODUDE Lv.21 / GRAVELER Lv.21,sParty_HikerDudley,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_HIKER_EARL,SixIsland_WaterPath,初战 / 复战入口 / 对战脚本,单打,2,ONIX Lv.49 / MACHOKE Lv.49,sParty_HikerEarl,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_EARL_2,SixIsland_WaterPath,网络机器修复后,单打,2,ONIX Lv.54 / MACHAMP Lv.54,sParty_HikerEarl2,src/vs_seeker.c
+TRAINER_HIKER_ERIC,RockTunnel_B1F,对战脚本,单打,2,MACHOP Lv.20 / ONIX Lv.20,sParty_HikerEric,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_HIKER_FRANKLIN,Route25,初战 / 复战入口 / 对战脚本,单打,2,MACHOP Lv.15 / GEODUDE Lv.15,sParty_HikerFranklin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_FRANKLIN_2,Route25,到达玉虹,单打,2,MACHOKE Lv.25 / GRAVELER Lv.25,sParty_HikerFranklin2,src/vs_seeker.c
+TRAINER_HIKER_JEREMY,Route9,初战 / 复战入口 / 对战脚本,单打,2,MACHOP Lv.20 / ONIX Lv.20,sParty_HikerJeremy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_JEREMY_2,Route9,到达浅红,单打,2,MACHOKE Lv.30 / ONIX Lv.28,sParty_HikerJeremy2,src/vs_seeker.c
+TRAINER_HIKER_LENNY,RockTunnel_1F,对战脚本,单打,4,GEODUDE Lv.19 / MACHOP Lv.19 / GEODUDE Lv.19 / GEODUDE Lv.19,sParty_HikerLenny,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_HIKER_LUCAS,RockTunnel_1F,对战脚本,单打,2,GEODUDE Lv.21 / GRAVELER Lv.21,sParty_HikerLucas,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_HIKER_MARCOS,MtMoon_1F,对战脚本,单打,3,GEODUDE Lv.10 / GEODUDE Lv.10 / ONIX Lv.10,sParty_HikerMarcos,data/maps/MtMoon_1F/scripts.inc
+TRAINER_HIKER_NOB,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,GEODUDE Lv.13 / GEODUDE Lv.13 / MACHOP Lv.13 / GEODUDE Lv.13,sParty_HikerNob,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_OLIVER,RockTunnel_1F,对战脚本,单打,3,ONIX Lv.20 / ONIX Lv.20 / GEODUDE Lv.20,sParty_HikerOliver,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_HIKER_TRENT,Route10,初战 / 复战入口 / 对战脚本,单打,2,ONIX Lv.19 / GRAVELER Lv.19,sParty_HikerTrent,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_HIKER_TRENT_2,Route10,到达浅红,单打,2,ONIX Lv.31 / GRAVELER Lv.31,sParty_HikerTrent2,src/vs_seeker.c
+TRAINER_HIKER_WAYNE,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,ONIX Lv.17,sParty_HikerWayne,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_JUGGLER_DALTON,SilphCo_5F,对战脚本,单打,2,KADABRA Lv.29 / MR_MIME Lv.29,sParty_JugglerDalton,data/maps/SilphCo_5F/scripts.inc
+TRAINER_JUGGLER_EDWARD,SixIsland_WaterPath,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,VOLTORB Lv.46 / VOLTORB Lv.46 / ELECTRODE Lv.47 / MR_MIME Lv.48,sParty_JugglerEdward,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_JUGGLER_GREGORY,VictoryRoad_2F,对战脚本,单打,1,MR_MIME Lv.48,sParty_JugglerGregory,data/maps/VictoryRoad_2F/scripts.inc
+TRAINER_JUGGLER_KAYDEN,FuchsiaCity_Gym,对战脚本,单打,1,HYPNO Lv.38,sParty_JugglerKayden,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_JUGGLER_KIRK,FuchsiaCity_Gym,对战脚本,单打,4,DROWZEE Lv.31 / DROWZEE Lv.31 / KADABRA Lv.31 / DROWZEE Lv.31,sParty_JugglerKirk,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_JUGGLER_MASON,SevenIsland_SevaultCanyon_Entrance,初战 / 复战入口 / 对战脚本,单打,4,VOLTORB Lv.47 / PINECO Lv.47 / VOLTORB Lv.47 / PINECO Lv.47,sParty_JugglerMason,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_JUGGLER_MASON_2,SevenIsland_SevaultCanyon_Entrance,网络机器修复后,单打,4,ELECTRODE Lv.52 / PINECO Lv.52 / ELECTRODE Lv.52 / PINECO Lv.52,sParty_JugglerMason2,src/vs_seeker.c
+TRAINER_JUGGLER_NATE,FuchsiaCity_Gym,对战脚本,单打,2,DROWZEE Lv.34 / KADABRA Lv.34,sParty_JugglerNate,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_JUGGLER_NELSON,VictoryRoad_2F,对战脚本,单打,4,DROWZEE Lv.41 / HYPNO Lv.41 / KADABRA Lv.41 / KADABRA Lv.41,sParty_JugglerNelson,data/maps/VictoryRoad_2F/scripts.inc
+TRAINER_JUGGLER_SHAWN,FuchsiaCity_Gym,对战脚本,单打,2,DROWZEE Lv.34 / HYPNO Lv.34,sParty_JugglerShawn,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_LADY_GILLIAN,FiveIsland_ResortGorgeous,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,MAREEP Lv.47 / MAREEP Lv.48 / FLAAFFY Lv.49,sParty_LadyGillian,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LADY_JACKI,FiveIsland_ResortGorgeous,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,HOPPIP Lv.48 / SKIPLOOM Lv.50,sParty_LadyJacki,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LADY_SELPHY,FiveIsland_LostCave_Room10,对战脚本,单打,2,PERSIAN Lv.49 / PERSIAN Lv.49,sParty_LadySelphy,data/maps/FiveIsland_LostCave_Room10/scripts.inc
+TRAINER_LASS_ALI,Route24,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,PIDGEY Lv.12 / ODDISH Lv.12 / BELLSPROUT Lv.12,sParty_LassAli,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_ANDREA,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,MEOWTH Lv.24 / MEOWTH Lv.24 / MEOWTH Lv.24,sParty_LassAndrea,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_ANN,SSAnne_1F_Room2,对战脚本,单打,2,PIDGEY Lv.18 / NIDORAN_F Lv.18,sParty_LassAnn,data/maps/SSAnne_1F_Room2/scripts.inc
+TRAINER_LASS_CRISSY,Route4,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,PARAS Lv.31 / PARAS Lv.31 / PARASECT Lv.31,sParty_LassCrissy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_DALIA,SixIsland_PatternBush,对战脚本,单打,4,HOPPIP Lv.46 / HOPPIP Lv.47 / SKIPLOOM Lv.47 / SKIPLOOM Lv.48,sParty_LassDalia,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_LASS_DAWN,SSAnne_2F_Room4,对战脚本,单打,2,RATTATA Lv.18 / PIKACHU Lv.18,sParty_LassDawn,data/maps/SSAnne_2F_Room4/scripts.inc
+TRAINER_LASS_HALEY,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,ODDISH Lv.13 / PIDGEY Lv.13 / ODDISH Lv.13,sParty_LassHaley,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_IRIS,MtMoon_1F,对战脚本,单打,1,CLEFAIRY Lv.14,sParty_LassIris,data/maps/MtMoon_1F/scripts.inc
+TRAINER_LASS_JANICE,Route3,初战 / 复战入口 / 对战脚本,单打,2,PIDGEY Lv.9 / PIDGEY Lv.9,sParty_LassJanice,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_JANICE_2,Route3,取得对战搜寻器,单打,2,PIDGEOTTO Lv.20 / PIDGEOTTO Lv.20,sParty_LassJanice2,src/vs_seeker.c
+TRAINER_LASS_JANICE_3,Route3,到达浅红,单打,2,PIDGEOTTO Lv.28 / PIDGEOTTO Lv.28,sParty_LassJanice3,src/vs_seeker.c
+TRAINER_LASS_JOANA,SixIsland_PatternBush,对战脚本,单打,1,SNUBBULL Lv.49,sParty_LassJoana,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_LASS_JULIA,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,CLEFAIRY Lv.22 / CLEFAIRY Lv.22,sParty_LassJulia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_KAY,CeladonCity_Gym,对战脚本,单打,2,BELLSPROUT Lv.23 / WEEPINBELL Lv.23,sParty_LassKay,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_LASS_LISA,CeladonCity_Gym,对战脚本,单打,2,ODDISH Lv.23 / GLOOM Lv.23,sParty_LassLisa,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_LASS_MEGAN,Route8,初战 / 复战入口 / 对战脚本,单打,5,PIDGEY Lv.19 / RATTATA Lv.19 / NIDORAN_M Lv.19 / MEOWTH Lv.19 / PIKACHU Lv.19,sParty_LassMegan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_MEGAN_2,Route8,到达玉虹,单打,5,PIDGEOTTO Lv.22 / RATICATE Lv.22 / NIDORAN_M Lv.23 / MEOWTH Lv.21 / PIKACHU Lv.22,sParty_LassMegan2,src/vs_seeker.c
+TRAINER_LASS_MEGAN_3,Route8,首次入堂后,单打,5,PIDGEOT Lv.46 / RATICATE Lv.47 / NIDORINO Lv.47 / PERSIAN Lv.47 / RAICHU Lv.48,sParty_LassMegan3,src/vs_seeker.c
+TRAINER_LASS_MIRIAM,MtMoon_1F,对战脚本,单打,2,ODDISH Lv.11 / BELLSPROUT Lv.11,sParty_LassMiriam,data/maps/MtMoon_1F/scripts.inc
+TRAINER_LASS_PAIGE,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,NIDORAN_F Lv.23 / NIDORINA Lv.23,sParty_LassPaige,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_RELI,Route24,初战 / 复战入口 / 对战脚本,单打,2,NIDORAN_M Lv.16 / NIDORAN_F Lv.16,sParty_LassReli,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_RELI_2,Route24,取得对战搜寻器,单打,2,PIDGEY Lv.20 / NIDORAN_F Lv.20,sParty_LassReli2,src/vs_seeker.c
+TRAINER_LASS_RELI_3,Route24,到达浅红,单打,2,PIDGEOTTO Lv.28 / NIDORINA Lv.28,sParty_LassReli3,src/vs_seeker.c
+TRAINER_LASS_ROBIN,Route3,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,JIGGLYPUFF Lv.14,sParty_LassRobin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LASS_SALLY,Route3,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.10 / NIDORAN_F Lv.10,sParty_LassSally,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_LEADER_BLAINE,CinnabarIsland_Gym,对战脚本,单打,4,GROWLITHE Lv.42 / PONYTA Lv.40 / RAPIDASH Lv.42 / ARCANINE Lv.47,sParty_LeaderBlaine,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_LEADER_BROCK,PewterCity_Gym,对战脚本,单打,2,GEODUDE Lv.12 / ONIX Lv.14,sParty_LeaderBrock,data/maps/PewterCity_Gym/scripts.inc
+TRAINER_LEADER_ERIKA,CeladonCity_Gym,对战脚本,单打,3,VICTREEBEL Lv.29 / TANGELA Lv.24 / VILEPLUME Lv.29,sParty_LeaderErika,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_LEADER_GIOVANNI,ViridianCity_Gym,对战脚本,单打,5,RHYHORN Lv.45 / DUGTRIO Lv.42 / NIDOQUEEN Lv.44 / NIDOKING Lv.45 / RHYHORN Lv.50,sParty_LeaderGiovanni,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_LEADER_KOGA,FuchsiaCity_Gym,对战脚本,单打,4,KOFFING Lv.37 / MUK Lv.39 / KOFFING Lv.37 / WEEZING Lv.43,sParty_LeaderKoga,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_LEADER_LT_SURGE,VermilionCity_Gym,对战脚本,单打,3,VOLTORB Lv.21 / PIKACHU Lv.18 / RAICHU Lv.24,sParty_LeaderLtSurge,data/maps/VermilionCity_Gym/scripts.inc
+TRAINER_LEADER_MISTY,CeruleanCity_Gym,对战脚本,单打,2,STARYU Lv.18 / STARMIE Lv.21,sParty_LeaderMisty,data/maps/CeruleanCity_Gym/scripts.inc
+TRAINER_LEADER_SABRINA,SaffronCity_Gym,对战脚本,单打,4,KADABRA Lv.38 / MR_MIME Lv.37 / VENOMOTH Lv.38 / ALAKAZAM Lv.43,sParty_LeaderSabrina,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_PAINTER_CELINA,FiveIsland_ResortGorgeous,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SMEARGLE Lv.50,sParty_PainterCelina,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PAINTER_DAISY,FiveIsland_ResortGorgeous,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SMEARGLE Lv.50,sParty_PainterDaisy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PAINTER_EDNA,SevenIsland_TanobyRuins,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SMEARGLE Lv.50,sParty_PainterEdna,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PAINTER_RAYNA,FiveIsland_ResortGorgeous,初战 / 复战入口 / 对战脚本,单打,1,SMEARGLE Lv.50,sParty_PainterRayna,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PAINTER_RAYNA_2,FiveIsland_ResortGorgeous,网络机器修复后,单打,1,SMEARGLE Lv.54,sParty_PainterRayna2,src/vs_seeker.c
+TRAINER_PICNICKER_ALICIA,Route9,初战 / 复战入口 / 对战脚本,单打,4,ODDISH Lv.18 / BELLSPROUT Lv.18 / ODDISH Lv.18 / BELLSPROUT Lv.18,sParty_PicnickerAlicia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_ALICIA_2,Route9,到达玉虹,单打,1,MEOWTH Lv.25,sParty_PicnickerAlicia2,src/vs_seeker.c
+TRAINER_PICNICKER_ALICIA_3,Route9,到达浅红,单打,1,PERSIAN Lv.30,sParty_PicnickerAlicia3,src/vs_seeker.c
+TRAINER_PICNICKER_ALICIA_4,Route9,网络机器修复后,单打,1,PERSIAN Lv.55,sParty_PicnickerAlicia4,src/vs_seeker.c
+TRAINER_PICNICKER_ALMA,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GOLDEEN Lv.28 / POLIWAG Lv.28 / HORSEA Lv.28,sParty_PicnickerAlma,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_ARIANA,RockTunnel_1F,对战脚本,单打,4,PIDGEY Lv.19 / RATTATA Lv.19 / RATTATA Lv.19 / BELLSPROUT Lv.19,sParty_PicnickerAriana,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_PICNICKER_BECKY,Route15,初战 / 复战入口 / 对战脚本,单打,2,PIKACHU Lv.29 / RAICHU Lv.29,sParty_PicnickerBecky,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_BECKY_2,Route15,到达浅红,单打,2,PIKACHU Lv.32 / RAICHU Lv.32,sParty_PicnickerBecky2,src/vs_seeker.c
+TRAINER_PICNICKER_BECKY_3,Route15,首次入堂后,单打,2,PIKACHU Lv.49 / RAICHU Lv.49,sParty_PicnickerBecky3,src/vs_seeker.c
+TRAINER_PICNICKER_BECKY_4,Route15,网络机器修复后,单打,2,RAICHU Lv.54 / RAICHU Lv.54,sParty_PicnickerBecky4,src/vs_seeker.c
+TRAINER_PICNICKER_CAITLIN,Route9,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,MEOWTH Lv.23,sParty_PicnickerCaitlin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_CAROL,Route10,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,PIDGEY Lv.21 / PIDGEOTTO Lv.21,sParty_PicnickerCarol,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_CELIA,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,CLEFAIRY Lv.33,sParty_PicnickerCelia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_CLAIRE,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,MEOWTH Lv.35 / MEOWTH Lv.35 / PIKACHU Lv.35 / CLEFAIRY Lv.35,sParty_PicnickerClaire,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_DANA,RockTunnel_1F,对战脚本,单打,3,MEOWTH Lv.20 / ODDISH Lv.20 / PIDGEY Lv.20,sParty_PicnickerDana,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_PICNICKER_DIANA,CeruleanCity_Gym,对战脚本,单打,1,GOLDEEN Lv.19,sParty_PicnickerDiana,data/maps/CeruleanCity_Gym/scripts.inc
+TRAINER_PICNICKER_GWEN,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,PIDGEY Lv.27 / MEOWTH Lv.27 / PIDGEY Lv.27 / PIDGEOTTO Lv.27,sParty_PicnickerGwen,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_HEIDI,Route10,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,PIKACHU Lv.20 / CLEFAIRY Lv.20,sParty_PicnickerHeidi,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_IRENE,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,TENTACOOL Lv.30 / HORSEA Lv.30 / SEEL Lv.30,sParty_PicnickerIrene,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_ISABELLE,Route6,初战 / 复战入口 / 对战脚本,单打,3,PIDGEY Lv.16 / PIDGEY Lv.16 / PIDGEY Lv.16,sParty_PicnickerIsabelle,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_ISABELLE_2,Route6,取得对战搜寻器,单打,3,PIDGEOTTO Lv.21 / PIDGEOTTO Lv.21 / PIDGEY Lv.18,sParty_PicnickerIsabelle2,src/vs_seeker.c
+TRAINER_PICNICKER_ISABELLE_3,Route6,到达浅红,单打,3,PIDGEOTTO Lv.29 / PIDGEOTTO Lv.29 / PIDGEOTTO Lv.26,sParty_PicnickerIsabelle3,src/vs_seeker.c
+TRAINER_PICNICKER_ISABELLE_4,Route6,首次入堂后,单打,3,PIDGEOTTO Lv.47 / PIDGEOTTO Lv.47 / PIDGEOT Lv.50,sParty_PicnickerIsabelle4,src/vs_seeker.c
+TRAINER_PICNICKER_KELSEY,Route25,初战 / 复战入口 / 对战脚本,单打,2,NIDORAN_M Lv.15 / NIDORAN_F Lv.15,sParty_PicnickerKelsey,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_KELSEY_2,Route25,取得对战搜寻器,单打,2,NIDORAN_M Lv.21 / NIDORAN_F Lv.21,sParty_PicnickerKelsey2,src/vs_seeker.c
+TRAINER_PICNICKER_KELSEY_3,Route25,到达浅红,单打,2,NIDORINO Lv.29 / NIDORINA Lv.29,sParty_PicnickerKelsey3,src/vs_seeker.c
+TRAINER_PICNICKER_KELSEY_4,Route25,首次入堂后,单打,2,NIDORINO Lv.49 / NIDORINA Lv.49,sParty_PicnickerKelsey4,src/vs_seeker.c
+TRAINER_PICNICKER_KINDRA,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GLOOM Lv.28 / ODDISH Lv.28 / ODDISH Lv.28,sParty_PicnickerKindra,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_LEAH,RockTunnel_1F,对战脚本,单打,2,BELLSPROUT Lv.22 / CLEFAIRY Lv.22,sParty_PicnickerLeah,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_PICNICKER_MARCY,SixIsland_PatternBush,对战脚本,单打,3,PARAS Lv.48 / PARAS Lv.48 / PARASECT Lv.49,sParty_PicnickerMarcy,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_PICNICKER_MARTHA,RockTunnel_B1F,对战脚本,单打,2,ODDISH Lv.22 / BULBASAUR Lv.22,sParty_PicnickerMartha,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_PICNICKER_MISSY,Route20,初战 / 复战入口 / 对战脚本,单打,2,GOLDEEN Lv.31 / SEAKING Lv.31,sParty_PicnickerMissy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_MISSY_2,Route20,首次入堂后,单打,2,SEAKING Lv.49 / SEAKING Lv.49,sParty_PicnickerMissy2,src/vs_seeker.c
+TRAINER_PICNICKER_MISSY_3,Route20,网络机器修复后,单打,2,SEAKING Lv.54 / SEAKING Lv.54,sParty_PicnickerMissy3,src/vs_seeker.c
+TRAINER_PICNICKER_NANCY,Route6,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.16 / PIKACHU Lv.16,sParty_PicnickerNancy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_SOFIA,RockTunnel_B1F,对战脚本,单打,3,JIGGLYPUFF Lv.21 / PIDGEY Lv.21 / MEOWTH Lv.21,sParty_PicnickerSofia,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_PICNICKER_SUSIE,Route13,初战 / 复战入口 / 对战脚本,单打,5,PIDGEY Lv.24 / MEOWTH Lv.24 / RATTATA Lv.24 / PIKACHU Lv.24 / MEOWTH Lv.24,sParty_PicnickerSusie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_SUSIE_2,Route13,到达浅红,单打,5,PIDGEOTTO Lv.27 / MEOWTH Lv.27 / RATICATE Lv.27 / PIKACHU Lv.27 / MEOWTH Lv.27,sParty_PicnickerSusie2,src/vs_seeker.c
+TRAINER_PICNICKER_SUSIE_3,Route13,首次入堂后,单打,5,PIDGEOTTO Lv.47 / PERSIAN Lv.47 / RATICATE Lv.47 / PIKACHU Lv.47 / PERSIAN Lv.47,sParty_PicnickerSusie3,src/vs_seeker.c
+TRAINER_PICNICKER_SUSIE_4,Route13,网络机器修复后,单打,5,PIDGEOT Lv.52 / PERSIAN Lv.52 / RATICATE Lv.52 / RAICHU Lv.52 / PERSIAN Lv.52,sParty_PicnickerSusie4,src/vs_seeker.c
+TRAINER_PICNICKER_TINA,CeladonCity_Gym,对战脚本,单打,2,BULBASAUR Lv.24 / IVYSAUR Lv.24,sParty_PicnickerTina,data/maps/CeladonCity_Gym/scripts.inc
+TRAINER_PICNICKER_VALERIE,Route13,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,POLIWAG Lv.30 / POLIWAG Lv.30,sParty_PicnickerValerie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PICNICKER_YAZMIN,Route15,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,BELLSPROUT Lv.29 / ODDISH Lv.29 / TANGELA Lv.29,sParty_PicnickerYazmin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_BREEDER_ALIZE,FiveIsland_WaterLabyrinth,初战 / 复战入口 / 对战脚本,单打,3,PIKACHU Lv.48 / CLEFAIRY Lv.48 / MARILL Lv.48,sParty_PkmnBreederAlize,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_BREEDER_ALIZE_2,FiveIsland_WaterLabyrinth,网络机器修复后,单打,3,PIKACHU Lv.53 / CLEFAIRY Lv.53 / MARILL Lv.53,sParty_PkmnBreederAlize2,src/vs_seeker.c
+TRAINER_PKMN_BREEDER_ALLISON,SixIsland_PatternBush,对战脚本,单打,3,CLEFAIRY Lv.48 / CLEFAIRY Lv.48 / CLEFABLE Lv.48,sParty_PkmnBreederAllison,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_PKMN_BREEDER_BETHANY,SixIsland_PatternBush,对战脚本,单打,1,CHANSEY Lv.50,sParty_PkmnBreederBethany,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_PKMN_RANGER_BETH,MtEmber_Exterior,对战脚本,单打,3,BELLSPROUT Lv.38 / GLOOM Lv.38 / GLOOM Lv.38,sParty_PkmnRangerBeth,data/maps/MtEmber_Exterior/scripts.inc
+TRAINER_PKMN_RANGER_JACKSON,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,3,TANGELA Lv.49 / EXEGGCUTE Lv.49 / EXEGGUTOR Lv.49,sParty_PkmnRangerJackson,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_RANGER_JACKSON_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,3,TANGELA Lv.53 / EXEGGUTOR Lv.54 / EXEGGUTOR Lv.55,sParty_PkmnRangerJackson2,src/vs_seeker.c
+TRAINER_PKMN_RANGER_KATELYN,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,1,CHANSEY Lv.52,sParty_PkmnRangerKatelyn,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_RANGER_KATELYN_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,1,CHANSEY Lv.56,sParty_PkmnRangerKatelyn2,src/vs_seeker.c
+TRAINER_PKMN_RANGER_LOGAN,MtEmber_Exterior,对战脚本,单打,2,EXEGGCUTE Lv.37 / EXEGGUTOR Lv.40,sParty_PkmnRangerLogan,data/maps/MtEmber_Exterior/scripts.inc
+TRAINER_PKMN_RANGER_MADELINE,SevenIsland_SevaultCanyon_Entrance,初战 / 复战入口 / 对战脚本,单打,2,GLOOM Lv.51 / VILEPLUME Lv.51,sParty_PkmnRangerMadeline,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_RANGER_MADELINE_2,SevenIsland_SevaultCanyon_Entrance,网络机器修复后,单打,2,VILEPLUME Lv.55 / VILEPLUME Lv.55,sParty_PkmnRangerMadeline2,src/vs_seeker.c
+TRAINER_PKMN_RANGER_NICOLAS,SevenIsland_SevaultCanyon_Entrance,初战 / 复战入口 / 对战脚本,单打,2,WEEPINBELL Lv.51 / VICTREEBEL Lv.51,sParty_PkmnRangerNicolas,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PKMN_RANGER_NICOLAS_2,SevenIsland_SevaultCanyon_Entrance,网络机器修复后,单打,2,VICTREEBEL Lv.55 / VICTREEBEL Lv.55,sParty_PkmnRangerNicolas2,src/vs_seeker.c
+TRAINER_POKEMANIAC_ASHTON,RockTunnel_1F,对战脚本,单打,2,CUBONE Lv.23 / SLOWPOKE Lv.23,sParty_PokemaniacAshton,data/maps/RockTunnel_1F/scripts.inc
+TRAINER_POKEMANIAC_COOPER,RockTunnel_B1F,对战脚本,单打,3,SLOWPOKE Lv.20 / SLOWPOKE Lv.20 / SLOWPOKE Lv.20,sParty_PokemaniacCooper,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_POKEMANIAC_DAWSON,VictoryRoad_2F,对战脚本,单打,3,CHARMELEON Lv.40 / LAPRAS Lv.40 / LICKITUNG Lv.40,sParty_PokemaniacDawson,data/maps/VictoryRoad_2F/scripts.inc
+TRAINER_POKEMANIAC_HECTOR,SixIsland_RuinValley,初战 / 复战入口 / 对战脚本,单打,2,RHYHORN Lv.49 / KANGASKHAN Lv.49,sParty_PokemaniacHector,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_POKEMANIAC_HECTOR_2,SixIsland_RuinValley,网络机器修复后,单打,2,RHYDON Lv.55 / KANGASKHAN Lv.55,sParty_PokemaniacHector2,src/vs_seeker.c
+TRAINER_POKEMANIAC_HERMAN,Route10,初战 / 复战入口 / 对战脚本,单打,2,CUBONE Lv.20 / SLOWPOKE Lv.20,sParty_PokemaniacHerman,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_POKEMANIAC_HERMAN_2,Route10,到达浅红,单打,2,MAROWAK Lv.29 / SLOWBRO Lv.29,sParty_PokemaniacHerman2,src/vs_seeker.c
+TRAINER_POKEMANIAC_HERMAN_3,Route10,网络机器修复后,单打,2,MAROWAK Lv.54 / SLOWBRO Lv.54,sParty_PokemaniacHerman3,src/vs_seeker.c
+TRAINER_POKEMANIAC_MARK,Route10,初战 / 复战入口 / 对战脚本,单打,2,RHYHORN Lv.29 / LICKITUNG Lv.29,sParty_PokemaniacMark,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_POKEMANIAC_MARK_2,Route10,到达浅红,单打,2,RHYHORN Lv.33 / LICKITUNG Lv.33,sParty_PokemaniacMark2,src/vs_seeker.c
+TRAINER_POKEMANIAC_MARK_3,Route10,网络机器修复后,单打,2,RHYDON Lv.54 / LICKITUNG Lv.54,sParty_PokemaniacMark3,src/vs_seeker.c
+TRAINER_POKEMANIAC_STEVE,RockTunnel_B1F,对战脚本,单打,2,CHARMANDER Lv.22 / CUBONE Lv.22,sParty_PokemaniacSteve,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_POKEMANIAC_WINSTON,RockTunnel_B1F,对战脚本,单打,1,SLOWPOKE Lv.25,sParty_PokemaniacWinston,data/maps/RockTunnel_B1F/scripts.inc
+TRAINER_PSYCHIC_CAMERON,SaffronCity_Gym,对战脚本,单打,3,SLOWPOKE Lv.33 / SLOWPOKE Lv.33 / SLOWBRO Lv.33,sParty_PsychicCameron,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_PSYCHIC_DARIO,SevenIsland_TrainerTower,初战 / 复战入口 / 对战脚本,单打,1,GIRAFARIG Lv.52,sParty_PsychicDario,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PSYCHIC_DARIO_2,SevenIsland_TrainerTower,网络机器修复后,单打,1,GIRAFARIG Lv.56,sParty_PsychicDario2,src/vs_seeker.c
+TRAINER_PSYCHIC_JACLYN,SixIsland_GreenPath,初战 / 复战入口 / 对战脚本,单打,3,NATU Lv.48 / SLOWBRO Lv.48 / KADABRA Lv.49,sParty_PsychicJaclyn,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PSYCHIC_JACLYN_2,SixIsland_GreenPath,网络机器修复后,单打,3,NATU Lv.52 / SLOWBRO Lv.52 / KADABRA Lv.54,sParty_PsychicJaclyn2,src/vs_seeker.c
+TRAINER_PSYCHIC_JOHAN,SaffronCity_Gym,对战脚本,单打,4,KADABRA Lv.31 / SLOWPOKE Lv.31 / MR_MIME Lv.31 / KADABRA Lv.31,sParty_PsychicJohan,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_PSYCHIC_LAURA,FiveIsland_LostCave_Room4,对战脚本,单打,3,NATU Lv.48 / NATU Lv.48 / XATU Lv.49,sParty_PsychicLaura,data/maps/FiveIsland_LostCave_Room4/scripts.inc
+TRAINER_PSYCHIC_PRESTON,SaffronCity_Gym,对战脚本,单打,1,SLOWBRO Lv.38,sParty_PsychicPreston,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_PSYCHIC_RODETTE,SevenIsland_TrainerTower,初战 / 复战入口 / 对战脚本,单打,3,NATU Lv.48 / DROWZEE Lv.48 / HYPNO Lv.50,sParty_PsychicRodette,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_PSYCHIC_RODETTE_2,SevenIsland_TrainerTower,网络机器修复后,单打,3,NATU Lv.53 / HYPNO Lv.53 / HYPNO Lv.53,sParty_PsychicRodette2,src/vs_seeker.c
+TRAINER_PSYCHIC_TYRON,SaffronCity_Gym,对战脚本,单打,2,MR_MIME Lv.34 / KADABRA Lv.34,sParty_PsychicTyron,data/maps/SaffronCity_Gym/scripts.inc
+TRAINER_RIVAL_CERULEAN_BULBASAUR,CeruleanCity,对战脚本,单打,4,PIDGEOTTO Lv.17 / ABRA Lv.16 / RATTATA Lv.15 / BULBASAUR Lv.18,sParty_RivalCeruleanBulbasaur,data/maps/CeruleanCity/scripts.inc
+TRAINER_RIVAL_CERULEAN_CHARMANDER,CeruleanCity,对战脚本,单打,4,PIDGEOTTO Lv.17 / ABRA Lv.16 / RATTATA Lv.15 / CHARMANDER Lv.18,sParty_RivalCeruleanCharmander,data/maps/CeruleanCity/scripts.inc
+TRAINER_RIVAL_CERULEAN_SQUIRTLE,CeruleanCity,对战脚本,单打,4,PIDGEOTTO Lv.17 / ABRA Lv.16 / RATTATA Lv.15 / SQUIRTLE Lv.18,sParty_RivalCeruleanSquirtle,data/maps/CeruleanCity/scripts.inc
+TRAINER_RIVAL_OAKS_LAB_BULBASAUR,PalletTown_ProfessorOaksLab,对战脚本,单打,1,BULBASAUR Lv.5,sParty_RivalOaksLabBulbasaur,data/maps/PalletTown_ProfessorOaksLab/scripts.inc
+TRAINER_RIVAL_OAKS_LAB_CHARMANDER,PalletTown_ProfessorOaksLab,对战脚本,单打,1,CHARMANDER Lv.5,sParty_RivalOaksLabCharmander,data/maps/PalletTown_ProfessorOaksLab/scripts.inc
+TRAINER_RIVAL_OAKS_LAB_SQUIRTLE,PalletTown_ProfessorOaksLab,对战脚本,单打,1,SQUIRTLE Lv.5,sParty_RivalOaksLabSquirtle,data/maps/PalletTown_ProfessorOaksLab/scripts.inc
+TRAINER_RIVAL_POKEMON_TOWER_BULBASAUR,PokemonTower_2F,对战脚本,单打,5,PIDGEOTTO Lv.25 / GYARADOS Lv.23 / GROWLITHE Lv.22 / KADABRA Lv.20 / IVYSAUR Lv.25,sParty_RivalPokemonTowerBulbasaur,data/maps/PokemonTower_2F/scripts.inc
+TRAINER_RIVAL_POKEMON_TOWER_CHARMANDER,PokemonTower_2F,对战脚本,单打,5,PIDGEOTTO Lv.25 / EXEGGCUTE Lv.23 / GYARADOS Lv.22 / KADABRA Lv.20 / CHARMELEON Lv.25,sParty_RivalPokemonTowerCharmander,data/maps/PokemonTower_2F/scripts.inc
+TRAINER_RIVAL_POKEMON_TOWER_SQUIRTLE,PokemonTower_2F,对战脚本,单打,5,PIDGEOTTO Lv.25 / GROWLITHE Lv.23 / EXEGGCUTE Lv.22 / KADABRA Lv.20 / WARTORTLE Lv.25,sParty_RivalPokemonTowerSquirtle,data/maps/PokemonTower_2F/scripts.inc
+TRAINER_RIVAL_ROUTE22_EARLY_BULBASAUR,Route22,对战脚本,单打,2,PIDGEY Lv.9 / BULBASAUR Lv.9,sParty_RivalRoute22EarlyBulbasaur,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_ROUTE22_EARLY_CHARMANDER,Route22,对战脚本,单打,2,PIDGEY Lv.9 / CHARMANDER Lv.9,sParty_RivalRoute22EarlyCharmander,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_ROUTE22_EARLY_SQUIRTLE,Route22,对战脚本,单打,2,PIDGEY Lv.9 / SQUIRTLE Lv.9,sParty_RivalRoute22EarlySquirtle,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_ROUTE22_LATE_BULBASAUR,Route22,对战脚本,单打,6,PIDGEOT Lv.47 / RHYHORN Lv.45 / GYARADOS Lv.45 / GROWLITHE Lv.45 / ALAKAZAM Lv.47 / VENUSAUR Lv.53,sParty_RivalRoute22LateBulbasaur,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_ROUTE22_LATE_CHARMANDER,Route22,对战脚本,单打,6,PIDGEOT Lv.47 / RHYHORN Lv.45 / EXEGGCUTE Lv.45 / GYARADOS Lv.45 / ALAKAZAM Lv.47 / CHARIZARD Lv.53,sParty_RivalRoute22LateCharmander,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_ROUTE22_LATE_SQUIRTLE,Route22,对战脚本,单打,6,PIDGEOT Lv.47 / RHYHORN Lv.45 / GROWLITHE Lv.45 / EXEGGCUTE Lv.45 / ALAKAZAM Lv.47 / BLASTOISE Lv.53,sParty_RivalRoute22LateSquirtle,data/maps/Route22/scripts.inc
+TRAINER_RIVAL_SILPH_BULBASAUR,SilphCo_7F,对战脚本,单打,5,PIDGEOT Lv.37 / GYARADOS Lv.38 / GROWLITHE Lv.35 / ALAKAZAM Lv.35 / VENUSAUR Lv.40,sParty_RivalSilphBulbasaur,data/maps/SilphCo_7F/scripts.inc
+TRAINER_RIVAL_SILPH_CHARMANDER,SilphCo_7F,对战脚本,单打,5,PIDGEOT Lv.37 / EXEGGCUTE Lv.38 / GYARADOS Lv.35 / ALAKAZAM Lv.35 / CHARIZARD Lv.40,sParty_RivalSilphCharmander,data/maps/SilphCo_7F/scripts.inc
+TRAINER_RIVAL_SILPH_SQUIRTLE,SilphCo_7F,对战脚本,单打,5,PIDGEOT Lv.37 / GROWLITHE Lv.38 / EXEGGCUTE Lv.35 / ALAKAZAM Lv.35 / BLASTOISE Lv.40,sParty_RivalSilphSquirtle,data/maps/SilphCo_7F/scripts.inc
+TRAINER_RIVAL_SS_ANNE_BULBASAUR,SSAnne_2F_Corridor,对战脚本,单打,4,PIDGEOTTO Lv.19 / RATICATE Lv.16 / KADABRA Lv.18 / IVYSAUR Lv.20,sParty_RivalSsAnneBulbasaur,data/maps/SSAnne_2F_Corridor/scripts.inc
+TRAINER_RIVAL_SS_ANNE_CHARMANDER,SSAnne_2F_Corridor,对战脚本,单打,4,PIDGEOTTO Lv.19 / RATICATE Lv.16 / KADABRA Lv.18 / CHARMELEON Lv.20,sParty_RivalSsAnneCharmander,data/maps/SSAnne_2F_Corridor/scripts.inc
+TRAINER_RIVAL_SS_ANNE_SQUIRTLE,SSAnne_2F_Corridor,对战脚本,单打,4,PIDGEOTTO Lv.19 / RATICATE Lv.16 / KADABRA Lv.18 / WARTORTLE Lv.20,sParty_RivalSsAnneSquirtle,data/maps/SSAnne_2F_Corridor/scripts.inc
+TRAINER_ROCKER_LUCA,Route12,初战 / 复战入口 / 对战脚本,单打,2,VOLTORB Lv.29 / ELECTRODE Lv.29,sParty_RockerLuca,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_ROCKER_LUCA_2,Route12,到达浅红,单打,2,ELECTRODE Lv.33 / ELECTRODE Lv.33,sParty_RockerLuca2,src/vs_seeker.c
+TRAINER_RUIN_MANIAC_BENJAMIN,SevenIsland_TanobyRuins,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GEODUDE Lv.48 / GRAVELER Lv.48 / GRAVELER Lv.48,sParty_RuinManiacBenjamin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_RUIN_MANIAC_BRANDON,SevenIsland_TanobyRuins,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,ONIX Lv.50,sParty_RuinManiacBrandon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_RUIN_MANIAC_FOSTER,SixIsland_RuinValley,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,GOLEM Lv.50,sParty_RuinManiacFoster,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_RUIN_MANIAC_LARRY,SixIsland_RuinValley,初战 / 复战入口 / 对战脚本,单打,2,MACHOKE Lv.49 / MACHOKE Lv.49,sParty_RuinManiacLarry,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_RUIN_MANIAC_LARRY_2,SixIsland_RuinValley,网络机器修复后,单打,2,MACHOKE Lv.54 / MACHOKE Lv.54,sParty_RuinManiacLarry2,src/vs_seeker.c
+TRAINER_RUIN_MANIAC_LAWSON,FiveIsland_LostCave_Room1,对战脚本,单打,3,ONIX Lv.47 / GRAVELER Lv.48 / MAROWAK Lv.49,sParty_RuinManiacLawson,data/maps/FiveIsland_LostCave_Room1/scripts.inc
+TRAINER_RUIN_MANIAC_LAYTON,SixIsland_PatternBush,对战脚本,单打,3,SANDSLASH Lv.48 / ONIX Lv.48 / SANDSLASH Lv.48,sParty_RuinManiacLayton,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_RUIN_MANIAC_STANLY,SixIsland_RuinValley,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GRAVELER Lv.48 / ONIX Lv.48 / GRAVELER Lv.48,sParty_RuinManiacStanly,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SAILOR_DUNCAN,SSAnne_B1F_Room4,对战脚本,单打,3,HORSEA Lv.17 / SHELLDER Lv.17 / TENTACOOL Lv.17,sParty_SailorDuncan,data/maps/SSAnne_B1F_Room4/scripts.inc
+TRAINER_SAILOR_DWAYNE,VermilionCity_Gym,对战脚本,单打,2,PIKACHU Lv.21 / PIKACHU Lv.21,sParty_SailorDwayne,data/maps/VermilionCity_Gym/scripts.inc
+TRAINER_SAILOR_DYLAN,SSAnne_B1F_Room3,对战脚本,单打,3,HORSEA Lv.17 / HORSEA Lv.17 / HORSEA Lv.17,sParty_SailorDylan,data/maps/SSAnne_B1F_Room3/scripts.inc
+TRAINER_SAILOR_EDMOND,SSAnne_Deck,对战脚本,单打,2,MACHOP Lv.18 / SHELLDER Lv.18,sParty_SailorEdmond,data/maps/SSAnne_Deck/scripts.inc
+TRAINER_SAILOR_HUEY,SSAnne_B1F_Room2,对战脚本,单打,2,TENTACOOL Lv.18 / STARYU Lv.18,sParty_SailorHuey,data/maps/SSAnne_B1F_Room2/scripts.inc
+TRAINER_SAILOR_LEONARD,SSAnne_B1F_Room4,对战脚本,单打,1,SHELLDER Lv.21,sParty_SailorLeonard,data/maps/SSAnne_B1F_Room4/scripts.inc
+TRAINER_SAILOR_PHILLIP,SSAnne_B1F_Room1,对战脚本,单打,1,MACHOP Lv.20,sParty_SailorPhillip,data/maps/SSAnne_B1F_Room1/scripts.inc
+TRAINER_SAILOR_TREVOR,SSAnne_Deck,对战脚本,单打,2,MACHOP Lv.17 / TENTACOOL Lv.17,sParty_SailorTrevor,data/maps/SSAnne_Deck/scripts.inc
+TRAINER_SCIENTIST_BEAU,SilphCo_5F,对战脚本,单打,4,MAGNETON Lv.26 / KOFFING Lv.26 / WEEZING Lv.26 / MAGNEMITE Lv.26,sParty_ScientistBeau,data/maps/SilphCo_5F/scripts.inc
+TRAINER_SCIENTIST_BRAYDON,PokemonMansion_3F,对战脚本,单打,3,MAGNEMITE Lv.33 / MAGNETON Lv.33 / VOLTORB Lv.33,sParty_ScientistBraydon,data/maps/PokemonMansion_3F/scripts.inc
+TRAINER_SCIENTIST_CONNOR,SilphCo_2F,对战脚本,单打,4,GRIMER Lv.26 / WEEZING Lv.26 / KOFFING Lv.26 / WEEZING Lv.26,sParty_ScientistConnor,data/maps/SilphCo_2F/scripts.inc
+TRAINER_SCIENTIST_ED,SilphCo_9F,对战脚本,单打,3,VOLTORB Lv.28 / KOFFING Lv.28 / MAGNETON Lv.28,sParty_ScientistEd,data/maps/SilphCo_9F/scripts.inc
+TRAINER_SCIENTIST_GIDEON,FiveIsland_RocketWarehouse,对战脚本,单打,5,VOLTORB Lv.46 / ELECTRODE Lv.46 / MAGNEMITE Lv.46 / MAGNETON Lv.46 / PORYGON Lv.46,sParty_ScientistGideon,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_SCIENTIST_IVAN,PokemonMansion_B1F,对战脚本,单打,2,MAGNEMITE Lv.34 / ELECTRODE Lv.34,sParty_ScientistIvan,data/maps/PokemonMansion_B1F/scripts.inc
+TRAINER_SCIENTIST_JERRY,SilphCo_2F,对战脚本,单打,3,MAGNEMITE Lv.28 / VOLTORB Lv.28 / MAGNETON Lv.28,sParty_ScientistJerry,data/maps/SilphCo_2F/scripts.inc
+TRAINER_SCIENTIST_JOSE,SilphCo_3F,对战脚本,单打,2,ELECTRODE Lv.29 / WEEZING Lv.29,sParty_ScientistJose,data/maps/SilphCo_3F/scripts.inc
+TRAINER_SCIENTIST_JOSHUA,SilphCo_7F,对战脚本,单打,2,ELECTRODE Lv.29 / MUK Lv.29,sParty_ScientistJoshua,data/maps/SilphCo_7F/scripts.inc
+TRAINER_SCIENTIST_PARKER,SilphCo_8F,对战脚本,单打,2,GRIMER Lv.29 / ELECTRODE Lv.29,sParty_ScientistParker,data/maps/SilphCo_8F/scripts.inc
+TRAINER_SCIENTIST_RODNEY,SilphCo_4F,对战脚本,单打,1,ELECTRODE Lv.33,sParty_ScientistRodney,data/maps/SilphCo_4F/scripts.inc
+TRAINER_SCIENTIST_TAYLOR,SilphCo_6F,对战脚本,单打,5,VOLTORB Lv.25 / KOFFING Lv.25 / MAGNETON Lv.25 / MAGNEMITE Lv.25 / KOFFING Lv.25,sParty_ScientistTaylor,data/maps/SilphCo_6F/scripts.inc
+TRAINER_SCIENTIST_TED,PokemonMansion_1F,对战脚本,单打,2,ELECTRODE Lv.29 / WEEZING Lv.29,sParty_ScientistTed,data/maps/PokemonMansion_1F/scripts.inc
+TRAINER_SCIENTIST_TRAVIS,SilphCo_10F,对战脚本,单打,2,MAGNEMITE Lv.29 / KOFFING Lv.29,sParty_ScientistTravis,data/maps/SilphCo_10F/scripts.inc
+TRAINER_SIS_AND_BRO_AVA_GEB,SixIsland_OutcastIsland,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,POLIWHIRL Lv.50 / STARMIE Lv.50,sParty_SisAndBroAvaGeb,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SIS_AND_BRO_LIA_LUC,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,GOLDEEN Lv.30 / SEAKING Lv.30,sParty_SisAndBroLiaLuc,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SIS_AND_BRO_LIL_IAN,Route21_North,初战 / 复战入口 / 对战脚本,双打,2,SEADRA Lv.33 / STARMIE Lv.33,sParty_SisAndBroLilIan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SIS_AND_BRO_LIL_IAN_2,Route21_North,首次入堂后,双打,2,SEADRA Lv.50 / STARMIE Lv.50,sParty_SisAndBroLilIan2,src/vs_seeker.c
+TRAINER_SIS_AND_BRO_LIL_IAN_3,Route21_North,网络机器修复后,双打,2,SEADRA Lv.55 / STARMIE Lv.55,sParty_SisAndBroLilIan3,src/vs_seeker.c
+TRAINER_SUPER_NERD_AIDAN,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,VOLTORB Lv.20 / KOFFING Lv.20 / VOLTORB Lv.20 / MAGNEMITE Lv.20,sParty_SuperNerdAidan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SUPER_NERD_AVERY,CinnabarIsland_Gym,对战脚本,单打,4,PONYTA Lv.34 / CHARMANDER Lv.34 / VULPIX Lv.34 / GROWLITHE Lv.34,sParty_SuperNerdAvery,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_SUPER_NERD_DEREK,CinnabarIsland_Gym,对战脚本,单打,1,RAPIDASH Lv.41,sParty_SuperNerdDerek,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_SUPER_NERD_ERIK,CinnabarIsland_Gym,对战脚本,单打,3,VULPIX Lv.36 / VULPIX Lv.36 / NINETALES Lv.36,sParty_SuperNerdErik,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_SUPER_NERD_GLENN,Route8,初战 / 复战入口 / 对战脚本,单打,3,GRIMER Lv.22 / MUK Lv.22 / GRIMER Lv.22,sParty_SuperNerdGlenn,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SUPER_NERD_GLENN_2,Route8,到达浅红,单打,3,MUK Lv.28 / MUK Lv.28 / MUK Lv.28,sParty_SuperNerdGlenn2,src/vs_seeker.c
+TRAINER_SUPER_NERD_JOVAN,MtMoon_1F,对战脚本,单打,2,MAGNEMITE Lv.11 / VOLTORB Lv.11,sParty_SuperNerdJovan,data/maps/MtMoon_1F/scripts.inc
+TRAINER_SUPER_NERD_LESLIE,Route8,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,KOFFING Lv.26,sParty_SuperNerdLeslie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SUPER_NERD_MIGUEL,MtMoon_B2F,对战脚本,单打,3,GRIMER Lv.12 / VOLTORB Lv.12 / KOFFING Lv.12,sParty_SuperNerdMiguel,data/maps/MtMoon_B2F/scripts.inc
+TRAINER_SUPER_NERD_ZAC,CinnabarIsland_Gym,对战脚本,单打,2,GROWLITHE Lv.37 / VULPIX Lv.37,sParty_SuperNerdZac,data/maps/CinnabarIsland_Gym/scripts.inc
+TRAINER_SWIMMER_FEMALE_ABIGAIL,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,PSYDUCK Lv.35 / PSYDUCK Lv.36 / GOLDUCK Lv.37,sParty_SwimmerFemaleAbigail,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_ALICE,Route19,初战 / 复战入口 / 对战脚本,单打,2,GOLDEEN Lv.30 / SEAKING Lv.30,sParty_SwimmerFemaleAlice,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_ALICE_2,Route19,首次入堂后,单打,2,SEAKING Lv.49 / SEAKING Lv.49,sParty_SwimmerFemaleAlice2,src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_AMARA,OneIsland_TreasureBeach,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,SEEL Lv.36 / SEEL Lv.36 / DEWGONG Lv.36,sParty_SwimmerFemaleAmara,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_ANYA,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,POLIWAG Lv.27 / GOLDEEN Lv.27 / SEAKING Lv.27 / GOLDEEN Lv.27 / POLIWAG Lv.27,sParty_SwimmerFemaleAnya,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_CONNIE,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,STARYU Lv.29 / STARYU Lv.29 / STARYU Lv.29,sParty_SwimmerFemaleConnie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_DENISE,SixIsland_WaterPath,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,CHINCHOU Lv.49 / LANTURN Lv.49,sParty_SwimmerFemaleDenise,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_MARIA,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SEADRA Lv.37 / SEADRA Lv.37,sParty_SwimmerFemaleMaria,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_MELISSA,Route20,初战 / 复战入口 / 对战脚本,单打,2,POLIWAG Lv.31 / SEAKING Lv.31,sParty_SwimmerFemaleMelissa,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_MELISSA_2,Route20,首次入堂后,单打,2,POLIWHIRL Lv.49 / SEAKING Lv.49,sParty_SwimmerFemaleMelissa2,src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_NICOLE,SixIsland_OutcastIsland,初战 / 复战入口 / 对战脚本,单打,1,MARILL Lv.50,sParty_SwimmerFemaleNicole,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_NICOLE_2,SixIsland_OutcastIsland,网络机器修复后,单打,1,MARILL Lv.54,sParty_SwimmerFemaleNicole2,src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_NORA,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,SHELLDER Lv.30 / SHELLDER Lv.30 / CLOYSTER Lv.30,sParty_SwimmerFemaleNora,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_SHIRLEY,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,SEADRA Lv.30 / HORSEA Lv.30 / SEADRA Lv.30,sParty_SwimmerFemaleShirley,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_TIFFANY,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SEAKING Lv.35,sParty_SwimmerFemaleTiffany,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_FEMALE_TISHA,ThreeIsland_BondBridge,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,KINGLER Lv.38,sParty_SwimmerFemaleTisha,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_AXLE,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,5,TENTACOOL Lv.27 / TENTACOOL Lv.27 / STARYU Lv.27 / HORSEA Lv.27 / TENTACRUEL Lv.27,sParty_SwimmerMaleAxle,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_BARRY,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SHELLDER Lv.31 / CLOYSTER Lv.31,sParty_SwimmerMaleBarry,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_DARRIN,Route20,初战 / 复战入口 / 对战脚本,单打,4,HORSEA Lv.28 / HORSEA Lv.28 / SEADRA Lv.28 / HORSEA Lv.28,sParty_SwimmerMaleDarrin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_DARRIN_2,Route20,网络机器修复后,单打,4,SEADRA Lv.52 / SEADRA Lv.52 / SEADRA Lv.52 / SEADRA Lv.52,sParty_SwimmerMaleDarrin2,src/vs_seeker.c
+TRAINER_SWIMMER_MALE_DAVID,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GOLDEEN Lv.29 / SHELLDER Lv.29 / SEAKING Lv.29,sParty_SwimmerMaleDavid,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_DEAN,Route20,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,STARYU Lv.35,sParty_SwimmerMaleDean,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_DOUGLAS,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,HORSEA Lv.27 / TENTACOOL Lv.27 / TENTACOOL Lv.27 / GOLDEEN Lv.27,sParty_SwimmerMaleDouglas,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_FINN,OneIsland_KindleRoad,初战 / 复战入口 / 对战脚本,单打,1,STARMIE Lv.38,sParty_SwimmerMaleFinn,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_FINN_2,OneIsland_KindleRoad,首次入堂后,单打,1,STARMIE Lv.50,sParty_SwimmerMaleFinn2,src/vs_seeker.c
+TRAINER_SWIMMER_MALE_GARRETT,OneIsland_KindleRoad,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,SHELLDER Lv.35 / CLOYSTER Lv.35 / WARTORTLE Lv.38,sParty_SwimmerMaleGarrett,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_JACK,Route21_North / Route21_South,初战 / 复战入口 / 对战脚本,单打,1,STARMIE Lv.37,sParty_SwimmerMaleJack,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_JACK_2,Route21_North,首次入堂后,单打,1,STARMIE Lv.50,sParty_SwimmerMaleJack2,src/vs_seeker.c
+TRAINER_SWIMMER_MALE_JEROME,Route21_North / Route21_South,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,STARYU Lv.33 / WARTORTLE Lv.33,sParty_SwimmerMaleJerome,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_LUIS,CeruleanCity_Gym,对战脚本,单打,2,HORSEA Lv.16 / SHELLDER Lv.16,sParty_SwimmerMaleLuis,data/maps/CeruleanCity_Gym/scripts.inc
+TRAINER_SWIMMER_MALE_MATTHEW,Route19,初战 / 复战入口 / 对战脚本,单打,2,POLIWAG Lv.30 / POLIWHIRL Lv.30,sParty_SwimmerMaleMatthew,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_MATTHEW_2,Route19,首次入堂后,单打,2,POLIWHIRL Lv.49 / POLIWRATH Lv.49,sParty_SwimmerMaleMatthew2,src/vs_seeker.c
+TRAINER_SWIMMER_MALE_MYMO,SixIsland_OutcastIsland,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,KINGLER Lv.49 / WARTORTLE Lv.49,sParty_SwimmerMaleMymo,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_REECE,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,GOLDEEN Lv.29 / HORSEA Lv.29 / STARYU Lv.29,sParty_SwimmerMaleReece,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_RICHARD,Route19,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,TENTACOOL Lv.30 / SHELLDER Lv.30,sParty_SwimmerMaleRichard,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_ROLAND,Route21_North / Route21_South,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,POLIWHIRL Lv.32 / TENTACOOL Lv.32 / SEADRA Lv.32,sParty_SwimmerMaleRoland,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_SAMIR,SixIsland_WaterPath,初战 / 复战入口 / 对战脚本,单打,1,GYARADOS Lv.50,sParty_SwimmerMaleSamir,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_SAMIR_2,SixIsland_WaterPath,网络机器修复后,单打,1,GYARADOS Lv.55,sParty_SwimmerMaleSamir2,src/vs_seeker.c
+TRAINER_SWIMMER_MALE_SPENCER,Route21_North,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SEADRA Lv.33 / TENTACRUEL Lv.33,sParty_SwimmerMaleSpencer,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_TOBY,FiveIsland_ResortGorgeous,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,3,POLIWHIRL Lv.48 / TENTACOOL Lv.48 / TENTACRUEL Lv.48,sParty_SwimmerMaleToby,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_TONY,Route19,初战 / 复战入口 / 对战脚本,单打,2,HORSEA Lv.30 / HORSEA Lv.30,sParty_SwimmerMaleTony,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_SWIMMER_MALE_TONY_2,Route19,首次入堂后,单打,2,SEADRA Lv.49 / SEADRA Lv.49,sParty_SwimmerMaleTony2,src/vs_seeker.c
+TRAINER_TAMER_COLE,ViridianCity_Gym,对战脚本,单打,2,ARBOK Lv.39 / TAUROS Lv.39,sParty_TamerCole,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_TAMER_EDGAR,FuchsiaCity_Gym,对战脚本,单打,3,ARBOK Lv.33 / SANDSLASH Lv.33 / ARBOK Lv.33,sParty_TamerEdgar,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_TAMER_EVAN,SevenIsland_SevaultCanyon,初战 / 复战入口 / 对战脚本,单打,3,SANDSLASH Lv.48 / LICKITUNG Lv.48 / URSARING Lv.49,sParty_TamerEvan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TAMER_EVAN_2,SevenIsland_SevaultCanyon,网络机器修复后,单打,3,SANDSLASH Lv.52 / LICKITUNG Lv.52 / URSARING Lv.55,sParty_TamerEvan2,src/vs_seeker.c
+TRAINER_TAMER_JASON,ViridianCity_Gym,对战脚本,单打,1,RHYHORN Lv.43,sParty_TamerJason,data/maps/ViridianCity_Gym/scripts.inc
+TRAINER_TAMER_PHIL,FuchsiaCity_Gym,对战脚本,单打,2,SANDSLASH Lv.34 / ARBOK Lv.34,sParty_TamerPhil,data/maps/FuchsiaCity_Gym/scripts.inc
+TRAINER_TAMER_VINCENT,VictoryRoad_2F,对战脚本,单打,2,PERSIAN Lv.44 / GOLDUCK Lv.44,sParty_TamerVincent,data/maps/VictoryRoad_2F/scripts.inc
+TRAINER_TEAM_ROCKET_ADMIN,FiveIsland_RocketWarehouse,对战脚本,单打,3,MUK Lv.52 / ARBOK Lv.53 / VILEPLUME Lv.54,sParty_TeamRocketAdmin,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_TEAM_ROCKET_ADMIN_2,FiveIsland_RocketWarehouse,对战脚本,单打,3,GOLBAT Lv.53 / WEEZING Lv.54 / HOUNDOOM Lv.55,sParty_TeamRocketAdmin2,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT,MtMoon_B2F,对战脚本,单打,2,RATTATA Lv.13 / ZUBAT Lv.13,sParty_TeamRocketGrunt,data/maps/MtMoon_B2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_10,RocketHideout_B1F,对战脚本,单打,3,GRIMER Lv.20 / KOFFING Lv.20 / KOFFING Lv.20,sParty_TeamRocketGrunt10,data/maps/RocketHideout_B1F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_11,RocketHideout_B1F,对战脚本,单打,4,RATTATA Lv.19 / RATICATE Lv.19 / RATICATE Lv.19 / RATTATA Lv.19,sParty_TeamRocketGrunt11,data/maps/RocketHideout_B1F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_12,RocketHideout_B1F,对战脚本,单打,2,GRIMER Lv.22 / KOFFING Lv.22,sParty_TeamRocketGrunt12,data/maps/RocketHideout_B1F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_13,RocketHideout_B2F,对战脚本,单打,5,ZUBAT Lv.17 / KOFFING Lv.17 / GRIMER Lv.17 / ZUBAT Lv.17 / RATICATE Lv.17,sParty_TeamRocketGrunt13,data/maps/RocketHideout_B2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_14,RocketHideout_B3F,对战脚本,单打,3,RATTATA Lv.20 / RATICATE Lv.20 / DROWZEE Lv.20,sParty_TeamRocketGrunt14,data/maps/RocketHideout_B3F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_15,RocketHideout_B3F,对战脚本,单打,2,MACHOP Lv.21 / MACHOP Lv.21,sParty_TeamRocketGrunt15,data/maps/RocketHideout_B3F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_16,RocketHideout_B4F,对战脚本,单打,3,SANDSHREW Lv.23 / EKANS Lv.23 / SANDSLASH Lv.23,sParty_TeamRocketGrunt16,data/maps/RocketHideout_B4F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_17,RocketHideout_B4F,对战脚本,单打,3,EKANS Lv.23 / SANDSHREW Lv.23 / ARBOK Lv.23,sParty_TeamRocketGrunt17,data/maps/RocketHideout_B4F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_18,RocketHideout_B4F,对战脚本,单打,2,KOFFING Lv.21 / ZUBAT Lv.21,sParty_TeamRocketGrunt18,data/maps/RocketHideout_B4F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_19,PokemonTower_7F,对战脚本,单打,3,ZUBAT Lv.25 / ZUBAT Lv.25 / GOLBAT Lv.25,sParty_TeamRocketGrunt19,data/maps/PokemonTower_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_2,MtMoon_B2F,对战脚本,单打,3,SANDSHREW Lv.11 / RATTATA Lv.11 / ZUBAT Lv.11,sParty_TeamRocketGrunt2,data/maps/MtMoon_B2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_20,PokemonTower_7F,对战脚本,单打,2,KOFFING Lv.26 / DROWZEE Lv.26,sParty_TeamRocketGrunt20,data/maps/PokemonTower_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_21,PokemonTower_7F,对战脚本,单打,4,ZUBAT Lv.23 / RATTATA Lv.23 / RATICATE Lv.23 / ZUBAT Lv.23,sParty_TeamRocketGrunt21,data/maps/PokemonTower_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_23,SilphCo_2F,对战脚本,单打,2,CUBONE Lv.29 / ZUBAT Lv.29,sParty_TeamRocketGrunt23,data/maps/SilphCo_2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_24,SilphCo_2F,对战脚本,单打,5,GOLBAT Lv.25 / ZUBAT Lv.25 / ZUBAT Lv.25 / RATICATE Lv.25 / ZUBAT Lv.25,sParty_TeamRocketGrunt24,data/maps/SilphCo_2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_25,SilphCo_3F,对战脚本,单打,3,RATICATE Lv.28 / HYPNO Lv.28 / RATICATE Lv.28,sParty_TeamRocketGrunt25,data/maps/SilphCo_3F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_26,SilphCo_4F,对战脚本,单打,2,MACHOP Lv.29 / DROWZEE Lv.29,sParty_TeamRocketGrunt26,data/maps/SilphCo_4F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_27,SilphCo_4F,对战脚本,单打,3,EKANS Lv.28 / ZUBAT Lv.28 / CUBONE Lv.28,sParty_TeamRocketGrunt27,data/maps/SilphCo_4F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_28,SilphCo_5F,对战脚本,单打,1,ARBOK Lv.33,sParty_TeamRocketGrunt28,data/maps/SilphCo_5F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_29,SilphCo_5F,对战脚本,单打,1,HYPNO Lv.33,sParty_TeamRocketGrunt29,data/maps/SilphCo_5F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_3,MtMoon_B2F,对战脚本,单打,2,ZUBAT Lv.11 / EKANS Lv.11,sParty_TeamRocketGrunt3,data/maps/MtMoon_B2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_30,SilphCo_6F,对战脚本,单打,2,MACHOP Lv.29 / MACHOKE Lv.29,sParty_TeamRocketGrunt30,data/maps/SilphCo_6F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_31,SilphCo_6F,对战脚本,单打,3,ZUBAT Lv.28 / ZUBAT Lv.28 / GOLBAT Lv.28,sParty_TeamRocketGrunt31,data/maps/SilphCo_6F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_32,SilphCo_8F,对战脚本,单打,4,RATICATE Lv.26 / ARBOK Lv.26 / KOFFING Lv.26 / GOLBAT Lv.26,sParty_TeamRocketGrunt32,data/maps/SilphCo_8F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_33,SilphCo_7F,对战脚本,单打,2,CUBONE Lv.29 / CUBONE Lv.29,sParty_TeamRocketGrunt33,data/maps/SilphCo_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_34,SilphCo_7F,对战脚本,单打,2,SANDSHREW Lv.29 / SANDSLASH Lv.29,sParty_TeamRocketGrunt34,data/maps/SilphCo_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_35,SilphCo_7F,对战脚本,单打,4,RATICATE Lv.26 / ZUBAT Lv.26 / GOLBAT Lv.26 / RATTATA Lv.26,sParty_TeamRocketGrunt35,data/maps/SilphCo_7F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_36,SilphCo_8F,对战脚本,单打,3,WEEZING Lv.28 / GOLBAT Lv.28 / KOFFING Lv.28,sParty_TeamRocketGrunt36,data/maps/SilphCo_8F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_37,SilphCo_9F,对战脚本,单打,3,DROWZEE Lv.28 / GRIMER Lv.28 / MACHOP Lv.28,sParty_TeamRocketGrunt37,data/maps/SilphCo_9F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_38,SilphCo_9F,对战脚本,单打,3,GOLBAT Lv.28 / DROWZEE Lv.28 / HYPNO Lv.28,sParty_TeamRocketGrunt38,data/maps/SilphCo_9F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_39,SilphCo_10F,对战脚本,单打,1,MACHOKE Lv.33,sParty_TeamRocketGrunt39,data/maps/SilphCo_10F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_4,MtMoon_B2F,对战脚本,单打,2,RATTATA Lv.13 / SANDSHREW Lv.13,sParty_TeamRocketGrunt4,data/maps/MtMoon_B2F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_40,SilphCo_11F,对战脚本,单打,5,RATTATA Lv.25 / RATTATA Lv.25 / ZUBAT Lv.25 / RATTATA Lv.25 / EKANS Lv.25,sParty_TeamRocketGrunt40,data/maps/SilphCo_11F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_41,SilphCo_11F,对战脚本,单打,3,CUBONE Lv.32 / DROWZEE Lv.32 / MAROWAK Lv.32,sParty_TeamRocketGrunt41,data/maps/SilphCo_11F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_42,FiveIsland_RocketWarehouse,对战脚本,单打,2,HOUNDOUR Lv.49 / HOUNDOUR Lv.49,sParty_TeamRocketGrunt42,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_43,MtEmber_Exterior,对战脚本,单打,2,CUBONE Lv.37 / MAROWAK Lv.37,sParty_TeamRocketGrunt43,data/maps/MtEmber_Exterior/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_44,MtEmber_Exterior,对战脚本,单打,4,RATTATA Lv.35 / RATICATE Lv.35 / SANDSHREW Lv.35 / SANDSLASH Lv.35,sParty_TeamRocketGrunt44,data/maps/MtEmber_Exterior/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_45,FourIsland_IcefallCave_Back,对战脚本,单打,3,ZUBAT Lv.38 / ZUBAT Lv.38 / GOLBAT Lv.38,sParty_TeamRocketGrunt45,data/maps/FourIsland_IcefallCave_Back/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_46,SixIsland_OutcastIsland,对战脚本,单打,3,MUK Lv.48 / GOLBAT Lv.48 / RATICATE Lv.48,sParty_TeamRocketGrunt46,data/maps/SixIsland_OutcastIsland/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_47,FiveIsland_RocketWarehouse,对战脚本,单打,3,MACHOP Lv.48 / MACHOP Lv.48 / MACHOKE Lv.48,sParty_TeamRocketGrunt47,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_48,FiveIsland_RocketWarehouse,对战脚本,单打,2,HYPNO Lv.49 / HYPNO Lv.49,sParty_TeamRocketGrunt48,data/maps/FiveIsland_RocketWarehouse/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_49,FiveIsland_Meadow,对战脚本,单打,3,RATTATA Lv.48 / GRIMER Lv.48 / MUK Lv.48,sParty_TeamRocketGrunt49,data/maps/FiveIsland_Meadow/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_5,CeruleanCity,对战脚本,单打,2,MACHOP Lv.17 / DROWZEE Lv.17,sParty_TeamRocketGrunt5,data/maps/CeruleanCity/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_50,FiveIsland_Meadow,对战脚本,单打,2,KOFFING Lv.49 / WEEZING Lv.49,sParty_TeamRocketGrunt50,data/maps/FiveIsland_Meadow/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_51,FiveIsland_Meadow,对战脚本,单打,3,EKANS Lv.48 / GLOOM Lv.48 / GLOOM Lv.48,sParty_TeamRocketGrunt51,data/maps/FiveIsland_Meadow/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_6,Route24,对战脚本,单打,2,EKANS Lv.15 / ZUBAT Lv.15,sParty_TeamRocketGrunt6,data/maps/Route24/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_7,CeladonCity_GameCorner,对战脚本,单打,2,RATICATE Lv.20 / ZUBAT Lv.20,sParty_TeamRocketGrunt7,data/maps/CeladonCity_GameCorner/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_8,RocketHideout_B1F,对战脚本,单打,2,DROWZEE Lv.21 / MACHOP Lv.21,sParty_TeamRocketGrunt8,data/maps/RocketHideout_B1F/scripts.inc
+TRAINER_TEAM_ROCKET_GRUNT_9,RocketHideout_B1F,对战脚本,单打,2,RATICATE Lv.21 / RATICATE Lv.21,sParty_TeamRocketGrunt9,data/maps/RocketHideout_B1F/scripts.inc
+TRAINER_TUBER_ALEXIS,ThreeIsland_BondBridge,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,4,STARYU Lv.34 / STARYU Lv.34 / KRABBY Lv.34 / KRABBY Lv.34,sParty_TuberAlexis,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TUBER_AMIRA,ThreeIsland_BondBridge,初战 / 复战入口 / 对战脚本,单打,3,POLIWAG Lv.34 / POLIWHIRL Lv.35 / POLIWAG Lv.34,sParty_TuberAmira,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TUBER_AMIRA_2,ThreeIsland_BondBridge,首次入堂后,单打,3,POLIWHIRL Lv.47 / POLIWHIRL Lv.47 / POLIWHIRL Lv.47,sParty_TuberAmira2,src/vs_seeker.c
+TRAINER_TWINS_ELI_ANNE,Route8,初战 / 复战入口 / 对战脚本,双打,2,CLEFAIRY Lv.22 / JIGGLYPUFF Lv.22,sParty_TwinsEliAnne,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TWINS_ELI_ANNE_2,Route8,到达浅红,双打,2,CLEFAIRY Lv.28 / JIGGLYPUFF Lv.28,sParty_TwinsEliAnne2,src/vs_seeker.c
+TRAINER_TWINS_JOY_MEG,ThreeIsland_BondBridge,初战 / 复战入口 / 对战脚本,双打,2,CLEFAIRY Lv.37 / CLEFAIRY Lv.37,sParty_TwinsJoyMeg,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TWINS_JOY_MEG_2,ThreeIsland_BondBridge,首次入堂后,双打,2,CLEFAIRY Lv.49 / CLEFAIRY Lv.49,sParty_TwinsJoyMeg2,src/vs_seeker.c
+TRAINER_TWINS_KIRI_JAN,Route14,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,CHARMANDER Lv.29 / SQUIRTLE Lv.29,sParty_TwinsKiriJan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_TWINS_MIU_MIA,SixIsland_WaterPath,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,PIKACHU Lv.50 / PIKACHU Lv.50,sParty_TwinsMiuMia,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_BEN,Route3,初战 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.11 / EKANS Lv.11,sParty_YoungsterBen,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_BEN_2,Route3,取得对战搜寻器,单打,2,RATTATA Lv.17 / EKANS Lv.17,sParty_YoungsterBen2,src/vs_seeker.c
+TRAINER_YOUNGSTER_BEN_3,Route3,到达浅红,单打,2,RATICATE Lv.28 / EKANS Lv.28,sParty_YoungsterBen3,src/vs_seeker.c
+TRAINER_YOUNGSTER_BEN_4,Route3,首次入堂后,单打,2,RATICATE Lv.48 / ARBOK Lv.48,sParty_YoungsterBen4,src/vs_seeker.c
+TRAINER_YOUNGSTER_CALVIN,Route3,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SPEAROW Lv.14,sParty_YoungsterCalvin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_CHAD,Route25,初战 / 复战入口 / 对战脚本,单打,2,EKANS Lv.14 / SANDSHREW Lv.14,sParty_YoungsterChad,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_CHAD_2,Route25,取得对战搜寻器,单打,2,EKANS Lv.20 / SANDSHREW Lv.20,sParty_YoungsterChad2,src/vs_seeker.c
+TRAINER_YOUNGSTER_CHAD_3,Route25,到达浅红,单打,2,ARBOK Lv.28 / SANDSHREW Lv.28,sParty_YoungsterChad3,src/vs_seeker.c
+TRAINER_YOUNGSTER_CHAD_4,Route25,首次入堂后,单打,2,ARBOK Lv.48 / SANDSLASH Lv.48,sParty_YoungsterChad4,src/vs_seeker.c
+TRAINER_YOUNGSTER_CORDELL,SixIsland_PatternBush,对战脚本,单打,2,FARFETCHD Lv.48 / FARFETCHD Lv.48,sParty_YoungsterCordell,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_YOUNGSTER_DAN,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,SLOWPOKE Lv.17,sParty_YoungsterDan,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_DAVE,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,NIDORAN_M Lv.18 / NIDORINO Lv.18,sParty_YoungsterDave,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_DESTIN,FiveIsland_ResortGorgeous,初战 / 复战入口 / 对战脚本,单打,2,RATICATE Lv.48 / PIDGEOTTO Lv.48,sParty_YoungsterDestin,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_DESTIN_2,FiveIsland_ResortGorgeous,网络机器修复后,单打,2,RATICATE Lv.53 / PIDGEOT Lv.53,sParty_YoungsterDestin2,src/vs_seeker.c
+TRAINER_YOUNGSTER_DILLON,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,SANDSHREW Lv.19 / ZUBAT Lv.19,sParty_YoungsterDillon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_EDDIE,Route11,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,1,EKANS Lv.21,sParty_YoungsterEddie,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_JOEY,Route25,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,单打,2,RATTATA Lv.15 / SPEAROW Lv.15,sParty_YoungsterJoey,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_JOHNSON,PokemonMansion_1F,对战脚本,单打,3,EKANS Lv.33 / EKANS Lv.33 / RATICATE Lv.34,sParty_YoungsterJohnson,data/maps/PokemonMansion_1F/scripts.inc
+TRAINER_YOUNGSTER_JOSH,MtMoon_1F,对战脚本,单打,3,RATTATA Lv.10 / RATTATA Lv.10 / ZUBAT Lv.10,sParty_YoungsterJosh,data/maps/MtMoon_1F/scripts.inc
+TRAINER_YOUNGSTER_NASH,SixIsland_PatternBush,对战脚本,单打,3,WEEPINBELL Lv.47 / WEEPINBELL Lv.47 / VICTREEBEL Lv.49,sParty_YoungsterNash,data/maps/SixIsland_PatternBush/scripts.inc
+TRAINER_YOUNGSTER_TIMMY,Route24,初战 / 复战入口 / 对战脚本,单打,2,SANDSHREW Lv.14 / EKANS Lv.14,sParty_YoungsterTimmy,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_TIMMY_2,Route24,取得对战搜寻器,单打,3,RATICATE Lv.19 / EKANS Lv.19 / ZUBAT Lv.19,sParty_YoungsterTimmy2,src/vs_seeker.c
+TRAINER_YOUNGSTER_TIMMY_3,Route24,到达浅红,单打,3,RATICATE Lv.27 / EKANS Lv.27 / GOLBAT Lv.27,sParty_YoungsterTimmy3,src/vs_seeker.c
+TRAINER_YOUNGSTER_TIMMY_4,Route24,网络机器修复后,单打,3,RATICATE Lv.52 / ARBOK Lv.52 / GOLBAT Lv.52,sParty_YoungsterTimmy4,src/vs_seeker.c
+TRAINER_YOUNGSTER_TYLER,SSAnne_1F_Room2,对战脚本,单打,1,NIDORAN_M Lv.21,sParty_YoungsterTyler,data/maps/SSAnne_1F_Room2/scripts.inc
+TRAINER_YOUNGSTER_YASU,Route11,初战 / 复战入口 / 对战脚本,单打,3,RATTATA Lv.17 / RATTATA Lv.17 / RATICATE Lv.17,sParty_YoungsterYasu,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNGSTER_YASU_2,Route11,到达玉虹,单打,3,RATTATA Lv.22 / RATICATE Lv.22 / RATICATE Lv.22,sParty_YoungsterYasu2,src/vs_seeker.c
+TRAINER_YOUNGSTER_YASU_3,Route11,首次入堂后,单打,3,RATICATE Lv.47 / RATICATE Lv.47 / RATICATE Lv.47,sParty_YoungsterYasu3,src/vs_seeker.c
+TRAINER_YOUNG_COUPLE_EVE_JON,SevenIsland_SevaultCanyon_Entrance,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,GOLDUCK Lv.50 / PSYDUCK Lv.50,sParty_YoungCoupleEveJon,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNG_COUPLE_GIA_JES,Route12,初战 / 复战入口 / 对战脚本,双打,2,NIDORAN_M Lv.24 / NIDORAN_F Lv.24,sParty_YoungCoupleGiaJes,data/scripts/trainers.inc / src/vs_seeker.c
+TRAINER_YOUNG_COUPLE_GIA_JES_2,Route12,到达浅红,双打,2,NIDORINA Lv.30 / NIDORINO Lv.30,sParty_YoungCoupleGiaJes2,src/vs_seeker.c
+TRAINER_YOUNG_COUPLE_GIA_JES_3,Route12,网络机器修复后,双打,2,NIDOKING Lv.55 / NIDOQUEEN Lv.55,sParty_YoungCoupleGiaJes3,src/vs_seeker.c
+TRAINER_YOUNG_COUPLE_LEA_JED,Route16,初战 / 取得对战搜寻器 / 复战入口 / 对战脚本,双打,2,RAPIDASH Lv.29 / NINETALES Lv.29,sParty_YoungCoupleLeaJed,data/scripts/trainers.inc / src/vs_seeker.c
