@@ -6,6 +6,7 @@ use super::{
     target_faint_before_contact, Battle, HitSeries, MoveEffect, Pokedex, SinglePreparedDamage,
     StatusCondition, Step, TypeChart,
 };
+mod beat_up;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -21,6 +22,7 @@ enum Phase {
     Effect,
     Faint,
     Finish,
+    Beat(beat_up::Command),
 }
 
 pub(super) struct Sequence {
@@ -33,6 +35,7 @@ pub(super) struct Sequence {
     no_effect: bool,
     endured: bool,
     focus_banded: bool,
+    beat: Option<beat_up::PartyAttack>,
     result: Option<(u16, String)>,
     // The script itself owns pause/waitmessage. AB may speed the printer,
     // but cannot shorten a waitmessage once the controller has returned.
@@ -55,13 +58,14 @@ impl Battle {
                 entered: false,
                 bell_record: 0,
             },
-            phase: Phase::Hit,
+            phase: if mv.effect == "EFFECT_BEAT_UP" { Phase::Beat(beat_up::Command::Accuracy) } else { Phase::Hit },
             triple: mv.effect == "EFFECT_TRIPLE_KICK",
             landed: 0,
             effectiveness: 10,
             no_effect: false,
             endured: false,
             focus_banded: false,
+            beat: (mv.effect == "EFFECT_BEAT_UP").then(beat_up::PartyAttack::default),
             result: None,
             wait: None,
         });
@@ -109,7 +113,7 @@ impl Battle {
 
     pub(super) fn single_multi_hit_hp_return(&mut self, steps: &mut Vec<Step>) {
         let sequence = self.single_multi_hit.as_mut().expect("multi-hit HP return");
-        sequence.phase = Phase::Blank;
+        sequence.phase = if sequence.beat.is_some() { Phase::Beat(beat_up::Command::Result) } else { Phase::Blank };
         steps.push(Step::AdvanceSingleMultiHit);
     }
 
@@ -152,6 +156,11 @@ impl Battle {
             self.enemy.hp
         };
         match sequence.phase {
+            Phase::Beat(command) => {
+                let waiting = self.single_beat_command(&mut sequence, command, dex, chart, steps);
+                self.single_multi_hit = Some(sequence);
+                return waiting;
+            }
             Phase::Hit => {
                 self.native_single_move_context(&sequence.context);
                 let before_hp = [self.player.hp, self.enemy.hp];
@@ -244,7 +253,7 @@ impl Battle {
                     steps,
                 ) {
                     sequence.context.finish(self);
-                    sequence.phase = Phase::Next;
+                    sequence.phase = if sequence.beat.is_some() { Phase::Beat(beat_up::Command::Member) } else { Phase::Next };
                     steps.push(Step::AdvanceSingleMultiHit);
                 }
             }

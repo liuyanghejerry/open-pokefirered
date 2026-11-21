@@ -68,6 +68,37 @@ fn action(
     actions(b, dex, chart, name, 0, 1, observe);
 }
 
+#[test]
+fn live_beat_up_reads_permanent_healthy_members_in_original_party_order() {
+    let dex = Pokedex::load();
+    let chart = TypeChart::load();
+    for animated in [false, true] {
+        let mut b = battle(&dex, "BEAT_UP");
+        b.anim_on = animated;
+        b.enemy.ability = Some("WONDER_GUARD".into());
+        b.enemy.type_ids = vec![dex.type_id("TYPE_DARK").unwrap()];
+        b.party.push(Mon::new(&dex, "RATTATA", 20, &["TACKLE"]));
+        let mut egg = Mon::new(&dex, "ABRA", 5, &["TELEPORT"]);
+        egg.is_egg = true;
+        b.party.push(egg);
+        let mut burned = Mon::new(&dex, "CHARMANDER", 20, &["SCRATCH"]);
+        burned.status = Some(StatusCondition::Burn);
+        b.party.push(burned);
+        b.origin = vec![1, 0, 2, 3];
+        let mut names = Vec::new();
+        let mut hp = b.enemy.hp;
+        let mut hits = 0;
+        action(&mut b, &dex, &chart, "BEAT_UP", |b| {
+            let text = b.message.join(" ");
+            if text.ends_with("'s attack!") && names.last() != Some(&text) { names.push(text); }
+            if b.enemy.hp < hp { hits += 1; hp = b.enemy.hp; }
+        });
+        assert_eq!(names, ["RATTATA's attack!", "MACHAMP's attack!"]);
+        assert_eq!(hits, 2);
+        assert_eq!(b.player.moves[0].1, dex.move_("BEAT_UP").unwrap().pp - 1);
+    }
+}
+
 fn actions(
     b: &mut Battle,
     dex: &Pokedex,

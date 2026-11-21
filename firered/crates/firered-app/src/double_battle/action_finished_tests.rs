@@ -137,6 +137,9 @@ fn finish(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart) -> Trace {
         // Stat captions live in the actual BattleLearnPage controller,
         // rather than the legacy message queue. Observe only a typed page.
         if let Some(page) = &b.live_strike {
+            if page.phase == DoubleStrikePhase::FaintCaption {
+                trace.messages.insert(page.printer.visible_lines().join("\n"));
+            }
             if page.phase == DoubleStrikePhase::BoostCaptionWait && page.printer.typed() {
                 if let Some(boost) = page.stat_boost.as_ref().filter(|boost| boost.failed) {
                     trace

@@ -5,11 +5,17 @@ use super::*;
 impl DoubleBattle {
 
     pub(super) fn spend_move_pp(&mut self, dex: &Pokedex, action: &Action) {
+        let cost = self.move_pp_cost(dex, action);
+        let payment = self.pay_action_pp(action, cost);
+        self.commit_action_pp(action, payment);
+    }
+
+    pub(super) fn move_pp_cost(&self, dex: &Pokedex, action: &Action) -> u8 {
         let mv = dex.move_(&action.move_name);
         let mv_target = mv.map(|m| m.target).unwrap_or(0);
         // trysetsnatch/trysetmagiccoat set ppNotAffectedByPressure before
         // their ppreduce, even when they fail as the turn's last action.
-        let pp_cost = if mv.is_some_and(|m|matches!(move_effect(m),MoveEffect::Snatch|MoveEffect::MagicCoat)) { 1 } else {
+        if mv.is_some_and(|m|matches!(move_effect(m),MoveEffect::Snatch|MoveEffect::MagicCoat)) { 1 } else {
             let foes = action.side.other();
             let counted: Vec<&DoubleBattler> = match abilities::pressure_scope(mv_target) {
                 abilities::PressureScope::Field => (0..4)
@@ -45,9 +51,7 @@ impl DoubleBattle {
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT")
                 && self.counter_target(action).is_none() { 1 }
             else { abilities::pressure_pp_cost(&abilities) }
-        };
-        let payment=self.pay_action_pp(action,pp_cost);
-        self.commit_action_pp(action,payment);
+        }
     }
 
     /// ppreduce bills the physical selected cell, even when Current names a
@@ -222,7 +226,7 @@ impl DoubleBattle {
         let mut no_attack_string=skipped.is_some();
         let target=skipped.map(|(side,slot)|(side,slot^1))
             .or(resolved_target)
-            .or_else(||self.alive_foes(original.side).first().map(|&slot|(original.side.other(),slot)));
+            .or_else(||dex.move_(&original.move_name).and_then(|mv|self.pick_target(original,mv)));
         let Some((side,slot))=target else {
             self.prepare_spread_script(dex,original,&mut printed,locked_multi);
             self.messages.push("But nothing happened!".into());return;

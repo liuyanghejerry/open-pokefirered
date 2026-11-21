@@ -1,10 +1,11 @@
-//! Four-battler BattleScript_EffectPresent. The selected/called script owns
-//! accuracy, its physical PP cell and the chooser before any immunity return.
+//! Four-bank host for Present, Conversion 2 and group battle scripts. Each
+//! script owns its command cursor, selected move and physical PP cell.
 //! Script commands run once in CB1, then ascending controllers, then the real
 //! animation/text CB2 callbacks. No animation or HP completion is timer guessed.
 use super::*;
 
 mod conversion2;
+mod group;
 use conversion2::Conversion2;
 
 const NO_EFFECT: u8 = 0x29;
@@ -73,6 +74,7 @@ enum Controller {
     PlaySe(u16),
     HitStart,
     HitBlink(u8),
+    WaitMovie,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Movie {
@@ -87,6 +89,7 @@ enum Callback {
 }
 
 pub(super) struct Present {
+    group: Option<group::Group>,
     conversion2: Option<Conversion2>,
     pub(super) action: Action,
     pub(super) target: (Side, usize),
@@ -141,6 +144,7 @@ impl Present {
     ) -> Self {
         let hp = b.battler(target.0, target.1).mon.hp;
         Self {
+            group: None,
             conversion2: None,
             action: action.clone(),
             target,
@@ -256,8 +260,11 @@ impl DoubleBattle {
         if self.sure_hit(&p.action, p.target.0, p.target.1) {
             return Ok(());
         }
-        if target.semi_move().is_some() {
+        if target.semi_move().is_some() && group::semi_multiplier(target.semi_move(), &mv.name) == 0 {
             return Err(AccuracyMiss::gate(0));
+        }
+        if mv.effect == "EFFECT_ALWAYS_HIT" || mv.effect == "EFFECT_VITAL_THROW" {
+            return Ok(());
         }
         let actor = self.battler(p.action.side, p.action.slot);
         let chance = firered_data::battle::status_accuracy(
@@ -268,7 +275,7 @@ impl DoubleBattle {
             target.foresight,
             self.eff_weather(),
             mv.accuracy,
-            true,
+            is_physical_type(mv),
         );
         if self.rng.next(100) + 1 <= chance {
             Ok(())
@@ -276,7 +283,13 @@ impl DoubleBattle {
             // CheckWonderGuardAndLevitate classifies the failed random
             // comparison; the following JumpIfMoveFailed owns register
             // clearing (not this helper, and not MoveEnd).
+            let spread = matches!(mv.target, firered_data::pokedex::TARGET_BOTH | firered_data::pokedex::TARGET_FOES_AND_ALLY);
+            let ordinary = if spread { 2 } else { 0 };
+            if mv.power == 0 || mv.name == "STRUGGLE" { return Err(AccuracyMiss::gate(ordinary)); }
             let target = self.battler(p.target.0, p.target.1);
+            if target.mon.ability.as_deref() == Some("LEVITATE") && mv.move_type == "TYPE_GROUND" {
+                return Err(AccuracyMiss { ability: Some("LEVITATE"), ..AccuracyMiss::gate(4) });
+            }
             let mut mon = target.mon.clone();
             if target.foresight {
                 mon.type_ids
@@ -286,7 +299,7 @@ impl DoubleBattle {
             let immune = effect == 0;
             let wg = mon.ability.as_deref() == Some("WONDER_GUARD") && effect <= 10;
             Err(AccuracyMiss {
-                kind: if wg { 3 } else { 0 },
+                kind: if wg { 3 } else { ordinary },
                 flags: 1 | if immune { 8 } else { 0 },
                 immune,
                 ability: wg.then_some("WONDER_GUARD"),
@@ -372,7 +385,7 @@ impl DoubleBattle {
             p.register(p.actor(), Controller::PartyPp(slot, value));
         }
     }
-    fn present_critical(&mut self, p: &Present) -> bool {
+    fn present_critical(&mut self, p: &Present, mv: &MoveData) -> bool {
         let actor = self.battler(p.action.side, p.action.slot);
         let target = self.battler(p.target.0, p.target.1);
         if abilities::crit_immune(target.mon.ability.as_deref()) {
@@ -384,7 +397,7 @@ impl DoubleBattle {
             Some("STICK") if actor.mon.species == "FARFETCHD" => 2,
             _ => 0,
         };
-        let stage = crit_stage(actor.focus_energy, false)
+        let stage = crit_stage(actor.focus_energy, move_high_crit(&mv.effect))
             .saturating_add(held)
             .min(4);
         crit_rolls(stage, self.rng.next(65536))
@@ -486,12 +499,16 @@ impl DoubleBattle {
     }
     fn present_failure(&self, p: &Present) -> (u16, String) {
         let target = self.prefixed_battler_name(p.target.0, p.target.1);
-        if p.miss == Some(1) {
+        if p.flags & 8 != 0 && p.miss.unwrap_or(0) <= 2 {
+            (27, format!("It doesn't affect\n{target}…"))
+        } else if p.miss == Some(1) {
             (24, format!("{target}\nprotected itself!"))
+        } else if p.miss == Some(4) {
+            (332, format!("{target} makes GROUND\nmoves miss with LEVITATE!"))
+        } else if p.miss == Some(2) {
+            (345, format!("{target} avoided\nthe attack!"))
         } else if p.miss == Some(3) || p.miss.is_none() && p.flags & 1 != 0 {
             (26, format!("{target} avoided\ndamage with WONDER GUARD!"))
-        } else if p.flags & 8 != 0 {
-            (27, format!("It doesn't affect\n{target}…"))
         } else {
             (
                 23,
@@ -519,6 +536,10 @@ impl DoubleBattle {
             self.present_eager(dex, chart, p, mv);
             return;
         }
+        self.queue_native_move_script(p);
+    }
+
+    fn queue_native_move_script(&mut self, p: Present) {
         // One placeholder occupies the action's queue position. Native print
         // commands replace it; subsequent actions remain suspended by this owner.
         let position = self.messages.len();
@@ -584,7 +605,7 @@ impl DoubleBattle {
             self.present_move_end_target(&p);
             return;
         }
-        p.critical = self.present_critical(&p);
+        p.critical = self.present_critical(&p, mv);
         p.damage = self.present_base(&p);
         p.damage = self.present_damage_type(&p, dex, chart, mv);
         self.present_adjust(&mut p);
@@ -658,7 +679,7 @@ impl DoubleBattle {
         let endured = target.endured;
         let held_item = target.mon.held_item.clone();
         p.hp_damage = raw;
-        p.band = held && self.rng.next(100) < 10;
+        p.band |= held && self.rng.next(100) < 10;
         p.raw_damage = if sub == 0 && (endured || p.band) && u32::from(hp) <= raw {
             p.flags |= if endured { 0x40 } else { 0x80 };
             if !endured {
@@ -687,6 +708,9 @@ impl DoubleBattle {
         }
         if p.conversion2.is_some() {
             self.conversion2_script(page, p, dex);
+            return;
+        }
+        if p.group.is_some() && self.group_command(page, p, dex, chart, mv) {
             return;
         }
         match p.pc {
@@ -731,7 +755,7 @@ impl DoubleBattle {
                 };
             }
             Pc::CritCalc => {
-                p.critical = self.present_critical(p);
+                p.critical = self.present_critical(p, mv);
                 p.pc = Pc::DamageCalc;
             }
             Pc::DamageCalc => {
@@ -918,11 +942,11 @@ impl DoubleBattle {
                 &p.action.move_name,
                 p.action.side == Side::Player,
                 p.target.0 == Side::Player,
-                0,
+                p.group.as_ref().map_or(0, |g| g.movie_turn),
             )
             .expect("native Present movie");
         self.present_bind_movie(&mut anim, p, p.actor(), p.target_id());
-        anim.move_power = p.power.min(255) as u8;
+        anim.move_power = p.group.as_ref().map_or(p.power, group::Group::animation_power).min(255) as u8;
         anim.move_damage = p.raw_damage;
         anim
     }
@@ -945,7 +969,8 @@ impl DoubleBattle {
         anim.bind_battler_visibility(std::array::from_fn(|id| {
             let (side, slot) = battler_at(id);
             let b = self.battler(side, slot);
-            b.mon.hp > 0 && b.semi_move().is_none()
+            !self.native_absent[id] && !self.faint_hidden[id] && b.semi_move().is_none()
+                && (b.mon.hp > 0 || id == p.actor() && matches!(p.action.move_name.as_str(), "EXPLOSION" | "SELF_DESTRUCT"))
         }));
         let mut pictures = std::array::from_fn(|id| {
             let (side, slot) = battler_at(id);
@@ -1018,6 +1043,9 @@ impl DoubleBattle {
         for id in 0..4 {
             match p.controllers[id].clone() {
                 Controller::Idle => {}
+                Controller::WaitMovie => {
+                    if p.animation.is_none() { p.ack(id); }
+                }
                 Controller::Print(string_id, text) => {
                     let mut message = crate::battle_text::Message::new(
                         string_id,
@@ -1091,7 +1119,8 @@ impl DoubleBattle {
                     if self.present_movie_callback(p, &mut anim, Callback::MainScript) {
                         p.main_tail = Some(Box::new(anim));
                         p.movie = None;
-                        if self.battler(p.action.side, p.action.slot).sub_hp > 0 {
+                        if self.battler(p.action.side, p.action.slot).sub_hp > 0
+                            && p.group.as_ref().map_or(0, group::Group::remaining_animation_hits) < 2 {
                             p.animation = Some(self.present_special_movie(p, false));
                             p.movie = Some(Movie::Special);
                             p.actor_body = false;
@@ -1289,7 +1318,7 @@ impl DoubleBattle {
                     }
                     if !page.message_active || p.counter >= 64 {
                         p.counter = 0;
-                        page.phase = DoubleStrikePhase::ResultRegister;
+                        page.phase = Self::group_after_critical(&mut p);
                     }
                 }
                 DoubleStrikePhase::ResultRegister => {
@@ -1348,7 +1377,7 @@ impl DoubleBattle {
                         {
                             DoubleStrikePhase::ResultRegister
                         } else {
-                            DoubleStrikePhase::Effects
+                            Self::group_after_result(&mut p)
                         };
                     }
                 }
@@ -1423,7 +1452,7 @@ impl DoubleBattle {
         }
     }
     pub(crate) fn double_present_projection(&self) -> Option<serde_json::Value> {
-        self.live_strike.as_ref().filter(|page|page.position==0)?.native_present.as_ref().map(|p|serde_json::json!({"pc":p.conversion2.as_ref().map_or_else(||format!("{:?}",p.pc),Conversion2::pc_name),"script":if p.conversion2.is_some(){"Conversion2"}else{"Present"},"conversion2":p.conversion2.as_ref().map(Conversion2::projection),"exec":p.exec|p.external_exec,
+        self.live_strike.as_ref().filter(|page|page.position==0)?.native_present.as_ref().map(|p|serde_json::json!({"pc":p.conversion2.as_ref().map_or_else(||format!("{:?}",p.pc),Conversion2::pc_name),"script":if p.conversion2.is_some(){"Conversion2"}else if p.group.is_some(){"Group"}else{"Present"},"group":p.group.as_ref().map(group::Group::projection),"conversion2":p.conversion2.as_ref().map(Conversion2::projection),"exec":p.exec|p.external_exec,
             "controllers":p.controllers.iter().map(|v|format!("{v:?}")).collect::<Vec<_>>(),"actor":p.actor(),"target":p.target_id(),
             "chosen":p.chosen,"current":p.action.move_name,"slot":p.slot,"flags":p.flags,"target_not_affected":p.immune,"miss_type":p.miss,
             "raw_damage":p.raw_damage,"start":p.start,"final":p.final_hp,"power":p.power,"damage":p.damage,"choice_draw":p.choice_draw,

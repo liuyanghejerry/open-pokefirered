@@ -286,7 +286,7 @@ impl DoubleBattle {
         }
         if page.phase==DoubleStrikePhase::NativePresent {
             self.tick_native_present(&mut page,dex,chart,input);
-            if page.phase==DoubleStrikePhase::AfterHit {self.finish_native_present_target(&page);self.finish_native_move();self.continue_messages();return true;}
+            if page.phase==DoubleStrikePhase::AfterHit && !self.return_group_pass(&mut page,dex) {self.finish_native_present_target(&page);self.finish_native_move();self.continue_messages();return true;}
             self.live_strike=Some(page);return true;
         }
         if self.tick_native_present_damage_text(&mut page,input) {self.live_strike=Some(page);return true;}
@@ -441,7 +441,7 @@ impl DoubleBattle {
                 if page.hp_bar.as_mut().unwrap().tick() {page.phase=DoubleStrikePhase::DataHp;}
             }
             DoubleStrikePhase::DataHp=>{
-                self.remove_front_message();
+                if !Self::group_active(&page) {self.remove_front_message();}
                 page.committed=Some(self.commit_strike_hp(page.prepared.take().unwrap()));
                 self.present_damage_results(&mut page);
                 {let hit=&page.committed.as_ref().unwrap();if hit.sub_hp.is_none() {self.present_commit_party_hp(hit.prepared.foe_side,hit.prepared.target_slot);}
@@ -516,8 +516,10 @@ impl DoubleBattle {
             }
             DoubleStrikePhase::Effects=>{
                 let before=self.begin_live_post_stage();self.synchronize_capture=Some(Vec::new());
-                self.apply_hit_riders(dex,page.committed.as_ref().unwrap());
-                self.apply_hit_script_effects(page.committed.as_ref().unwrap());
+                if !self.group_hit_effect(dex, &page) {
+                    self.apply_hit_riders(dex,page.committed.as_ref().unwrap());
+                    self.apply_hit_script_effects(page.committed.as_ref().unwrap());
+                }
                 page.synchronize_target=self.synchronize_capture.take().unwrap();
                 self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::UserHp);
             }
@@ -527,7 +529,7 @@ impl DoubleBattle {
             }
             DoubleStrikePhase::Faint=>{
                 if self.tick_hit_faint(&mut page) {
-                    page.phase=if page.pursuit.is_some() {DoubleStrikePhase::Contact}else{DoubleStrikePhase::SynchronizeTarget};
+                    page.phase=if Self::triple_final_faint(&page) {DoubleStrikePhase::AfterHit} else if page.pursuit.is_some() {DoubleStrikePhase::Contact}else{DoubleStrikePhase::SynchronizeTarget};
                 }
             }
             DoubleStrikePhase::SynchronizeTarget|DoubleStrikePhase::SynchronizeAttacker=>{
@@ -536,7 +538,7 @@ impl DoubleBattle {
                 if !requests.is_empty() {
                     let r=requests.remove(0);self.synchronize_reflect(dex,r.from_contact,r.victim_side,r.victim_slot,r.source_side,r.source_slot,&r.status);
                 }
-                let next=if !requests.is_empty() {page.phase} else if target {DoubleStrikePhase::Contact} else if page.pursuit.is_some() {DoubleStrikePhase::PursuitChoice} else if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems} else {
+                let next=if !requests.is_empty() {page.phase} else if target && Self::multi_final_faint(&page) {DoubleStrikePhase::ImmunityScan} else if target {DoubleStrikePhase::Contact} else if page.pursuit.is_some() {DoubleStrikePhase::PursuitChoice} else if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems} else {
                     self.prepare_native_choice();self.mark_native_items_complete();DoubleStrikePhase::AttackerItem
                 };
                 self.finish_live_post_stage(&mut page,before,next);
@@ -551,7 +553,10 @@ impl DoubleBattle {
             | DoubleStrikePhase::ImmunityCaptionRegister | DoubleStrikePhase::ImmunityCaptionWait
             | DoubleStrikePhase::ImmunityIcon | DoubleStrikePhase::ImmunityIconController => {
                 if self.tick_immunity_scan(&mut page, input) {
-                    page.phase = if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};
+                    page.phase = if Self::group_active(&page) && page.committed.is_none() {
+                        if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems}
+                        else {self.prepare_native_choice();self.mark_native_items_complete();DoubleStrikePhase::AfterHit}
+                    } else if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};
                 }
             }
             DoubleStrikePhase::AttackerItem=>{
@@ -559,13 +564,14 @@ impl DoubleBattle {
                 self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::Tail);
             }
             DoubleStrikePhase::MoveEndItems=>{
-                if self.tick_moveend_items(&mut page,input) {page.phase=DoubleStrikePhase::AttackerItem;}
+                if self.tick_moveend_items(&mut page,input) {page.phase=if Self::group_active(&page) && page.committed.is_none() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::AttackerItem};}
             }
             DoubleStrikePhase::Tail=>{
                 page.phase=DoubleStrikePhase::FaintRegistration;
             }
             DoubleStrikePhase::FaintRegistration=>{
-                self.faint_pass(dex);self.refresh_move_info(dex);page.phase=DoubleStrikePhase::AfterHit;
+                if !Self::group_active(&page) {self.faint_pass(dex);self.refresh_move_info(dex);}
+                page.phase=DoubleStrikePhase::AfterHit;
             }
             DoubleStrikePhase::PostMessageRegister=>{
                 if let Some(id)=page.post_faints[page.post_cursor].take() {
@@ -699,6 +705,7 @@ impl DoubleBattle {
             }
             DoubleStrikePhase::PursuitChoice=>{self.pursuit_choice(&page);page.phase=DoubleStrikePhase::AfterHit;}
             DoubleStrikePhase::AfterHit=>{
+                if self.return_group_pass(&mut page,dex) {self.live_strike=Some(page);return true;}
                 if page.pursuit.is_some() {self.finish_pursuit(dex,&page);}
                 else {self.finish_native_present_target(&page);self.finish_native_move();}
                 self.continue_messages();return true;

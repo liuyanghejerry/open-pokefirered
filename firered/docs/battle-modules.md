@@ -18,7 +18,7 @@
 | 每帧更新、回合编排、文本步骤 | `update.rs`、`turn.rs`、`script_steps.rs`、`messages.rs` |
 | 招式选择、行动限制、伤害与效果 | `move_selection.rs`、`mobility.rs`、`combat_math.rs`、`strike.rs`、`move_effects.rs`、`hit_effects.rs` |
 | HP、濒死、替身等控制器推进 | `hit_controller.rs` |
-| 单打连续攻击的逐击返回、命中次数和最终收尾 | `multi_hit.rs` |
+| 单打连续攻击的逐击返回、命中次数、围攻队伍和最终收尾 | `multi_hit.rs`、`multi_hit/beat_up.rs` |
 | 单打主异常状态指令、三重攻击选取与状态演出交接 | `status_effect.rs`、`replacement/status.rs` |
 | 单打哈欠到期的睡眠准入和状态脚本 | `yawn.rs`；准入规则在 data 的 `battle/yawn.rs` |
 | 单打受击特性准入、接触反伤与状态／迷人／变色子调用 | `move_end/contact.rs`、`replacement/contact.rs`；准入规则在 data 的 `abilities/contact.rs` |
@@ -242,8 +242,7 @@ ON_DAMAGE，每击只准入一次。变色写入两个属性槽；静电、毒�
 最后才显示次数、调用一次附加效果并处理目标濒死，随后按普通连续攻击或
 三连踢各自的 MoveEnd 范围返回。双针复用主异常状态子调用；贝壳之铃的动画、
 文字和 HP 控制器在下一击前完成。次数概率复用 data 的 `MultiHitSpec`。
-伤害前缀的兼容实现仍待逐命令迁移，旧同步规划、围攻及双打连续
-攻击不在这个实时所有者内，不能据此声明全部连续攻击逐帧等价。
+单打围攻在 `multi_hit/beat_up` 中读取出手方队伍的原槽号、原物种与当前异常状态，每击完成血条和招式收尾后才选下一位。伤害公式与双打共用 `firered_data::battle::beat_up_damage`。
 `replacement/move_end` 在免疫扫描前按保留的特殊伤害／动态类型处理解冻，等待
 真实状态数据、文字／wait64 和图标应答；道具之后执行攻击者／目标可见性命令。
 可见性控制器只操作仍在场的精灵，不重新创建濒死精灵或改写已复用的 OBJ。
@@ -340,6 +339,7 @@ data 的 `CastformDataTypeChange`。`weather/flow` 接入现有动画、原生�
 | 入场携带物、道具规则、招式结束扫描及实时提示 | `held_items.rs`、`held_items/{flow,move_end,normal}.rs` |
 | 天气、阴晴不定扫描、形态动画与图片 | `weather.rs`、`weather/{flow,pictures}.rs` |
 | 换人、强制替补界面、经验、回合末、胜负 | `switching.rs`、`forced_switch.rs`、`replacement.rs`、`replacement/{host,scene,party,reshow,entry,ordinary,baton_pass,move_animation,finish}.rs`、`required_party.rs`、`experience.rs`、`end_turn.rs`、`end_turn/flow.rs`、`outcome.rs` |
+| 双打群攻目标与伤害、连续技、队伍／全场招式 | `present/group.rs`、`present/group/{damage,series,status,field}.rs`，通过 `hit_controller.rs` 返回 |
 | 普通换人中的追打拦截、伤害命令与动画 | `replacement/pursuit.rs`、`replacement/pursuit/{damage,animation}.rs` |
 | 命中濒死中的怨恨／同命子调用、PP 及 HP 提交顺序 | `faint.rs`、`faint/tests.rs`；复用 `hit_controller` 的血条与濒死表现 |
 | 鹦鹉学舌的来招历史、选择及脚本等待 | `mirror_move.rs`、`mirror_move/tests.rs`；`use_move` 在 MOVEEND 写入，`switching` 清理 |
@@ -506,8 +506,7 @@ HandleFaintedMon。连续撒菱濒死重复这一顺序；最终补位存活按�
 经验与替补仍由外层调度。误伤队友不触发这两个效果；怨恨使用选定物理槽的
 招式名，永久 PP 写入不受变身／模仿的临时招式门禁限制。同命忽略替身、
 忍耐与气势头带，并保留被动伤害的 Counter／Mirror Coat 记录规则。
-同步群体／连续攻击复用相同准入和数据写入，但仍即时提交，不代表这些路径
-也已逐段迁入实时控制器。原作命令夹具和脚本对照位于
+群攻在目标的濒死子调用返回后处理下一位置。固定连击、随机连击及三连踢则在次数和附加效果后处理濒死。围攻在每位队员的攻击后检查目标。原作命令夹具和脚本对照位于
 `tests/fixtures/hit_faint`，不覆盖完整 ROM、音频或整个濒死资源系统。
 
 `mirror_move` 拥有四槽来招记录与来源矩阵。MOVEEND 在 UPDATE_LAST_MOVES
@@ -547,7 +546,7 @@ HandleFaintedMon。连续撒菱濒死重复这一顺序；最终补位存活按�
 不会被道具持有者替换；全部道具返回后才结算贝壳之铃／王者之证及招式历史。
 `strike` 的附加效果在濒死／接触效果和携带物之前提交，因此蛮力、过热的能力
 下降可在同一次 MOVE_END 被白色香草恢复，对方的替身不阻止自身能力变化。
-群体／连续攻击的同步调用复用该规则，实时逐段表现仍待接入。
+双打群攻和连续攻击逐目标、逐击等待同一套道具控制器返回，再开始下一段。
 
 `end_turn/flow` 保存本次回合末的排序和执行位置，等待当前文字或子控制器返回
 后才继续下一阶段／成员，全部返回后递增回合。同步调用使用同一规则顺序。
