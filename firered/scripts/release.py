@@ -180,14 +180,14 @@ def main():
         return
     TMP.mkdir(exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"release-{args.platform}-", dir=TMP) as scratch:
+    with (tempfile.TemporaryDirectory(prefix=f"release-{args.platform}-", dir=TMP) as scratch,
+          tempfile.TemporaryDirectory(prefix=".packages-", dir=output) as staging):
         work = Path(scratch)
         os.environ.update(TMPDIR=scratch, TMP=scratch, TEMP=scratch)
         # JVM-based packaging tools use java.io.tmpdir independently of TMPDIR.
         if args.platform in ("android", "harmonyos"):
             os.environ["JAVA_TOOL_OPTIONS"] = os.environ.get("JAVA_TOOL_OPTIONS", "") + f' "-Djava.io.tmpdir={scratch}"'
-        stage = work / "packages"
-        stage.mkdir()
+        stage = Path(staging)
         if args.platform in HOSTS:
             desktop(args.platform, work, stage)
         elif args.platform == "ios":
