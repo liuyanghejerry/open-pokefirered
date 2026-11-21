@@ -6,7 +6,7 @@ pub(super) enum ObjectSlotOwner { Player, Npc(usize), Camera(usize) }
 /// Resource identities, independent of ObjectEvent's 16 physical slots and
 /// framebuffer draw ordering. Other field effects still need to join this pool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum FieldSpriteOwner { Object(usize), CameraHelper, WarpArrow, TallGrass, Dust, Shadow, SsAnne, FlyBird, Picture(field_picture_game::Kind) }
+pub(super) enum FieldSpriteOwner { Object(usize), CameraHelper, WarpArrow, TallGrass, Dust, Shadow, Ground, SsAnne, FlyBird, Picture(field_picture_game::Kind) }
 
 #[derive(Clone, Debug)]
 pub(super) struct CameraEventState {

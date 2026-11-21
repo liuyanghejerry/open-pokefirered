@@ -2992,7 +2992,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_VIRIDIAN_FOREST"
+      "dungeon_visit": "FLAG_WORLD_MAP_VIRIDIAN_FOREST",
+      "description": "A deep and sprawling forest that\nextends around VIRIDIAN CITY.\nA natural maze, many people\nbecome lost inside."
     },
     "MT_MOON": {
       "name": "MT. MOON",
@@ -3001,7 +3002,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_MT_MOON_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_MT_MOON_1F",
+      "description": "A mystical mountain that is known\nfor its frequent meteor falls.\nThe shards of stars that fall\nhere are known as MOON STONES."
     },
     "S_S_ANNE": {
       "name": "S.S. ANNE",
@@ -3038,7 +3040,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_DIGLETTS_CAVE_B1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_DIGLETTS_CAVE_B1F",
+      "description": "A seemingly plain tunnel that was\ndug by wild DIGLETT.\nIt is famous for connecting\nROUTES 2 and 11."
     },
     "KANTO_VICTORY_ROAD": {
       "name": "VICTORY ROAD",
@@ -3047,7 +3050,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_VICTORY_ROAD_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_VICTORY_ROAD_1F",
+      "description": "A tunnel situated on ROUTE 23.\nIt earned its name because it\nmust be traveled by all TRAINERS\naiming for the top."
     },
     "ROCKET_HIDEOUT": {
       "name": "ROCKET HIDEOUT",
@@ -3074,7 +3078,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_POKEMON_MANSION_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_POKEMON_MANSION_1F",
+      "description": "A decrepit, burned-down mansion\non CINNABAR ISLAND.\nIt got its name because a famous\nPOK\u00e9MON researcher lived there."
     },
     "KANTO_SAFARI_ZONE": {
       "name": "SAFARI ZONE",
@@ -3083,7 +3088,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER"
+      "dungeon_visit": "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER",
+      "description": "An amusement park outside FUCHSIA\nCITY where many rare POK\u00e9MON can\nbe observed in the wild.\nCatch them in a popular game!"
     },
     "POKEMON_LEAGUE": {
       "name": "POK\u00e9MON LEAGUE",
@@ -3101,7 +3107,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_ROCK_TUNNEL_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_ROCK_TUNNEL_1F",
+      "description": "A naturally formed underground\ntunnel. Because it has not been\ndeveloped, it is inky dark inside.\nA light is needed to get through."
     },
     "SEAFOAM_ISLANDS": {
       "name": "SEAFOAM ISLANDS",
@@ -3110,7 +3117,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_SEAFOAM_ISLANDS_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_SEAFOAM_ISLANDS_1F",
+      "description": "A pair of islands that is situated\non ROUTE 20.\nThe two islands are shaped the\nsame, as if they were twins."
     },
     "POKEMON_TOWER": {
       "name": "POK\u00e9MON TOWER",
@@ -3119,7 +3127,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_POKEMON_TOWER_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
+      "description": "A tower that houses the graves of\ncountless POK\u00e9MON.\nMany people visit it daily to pay\ntheir respects to the fallen."
     },
     "CERULEAN_CAVE": {
       "name": "CERULEAN CAVE",
@@ -3128,7 +3137,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_CERULEAN_CAVE_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_CERULEAN_CAVE_1F",
+      "description": "A mysterious cave that is filled\nwith terribly tough POK\u00e9MON.\nIt is so dangerous, the POK\u00e9MON\nLEAGUE is in charge of it."
     },
     "POWER_PLANT": {
       "name": "POWER PLANT",
@@ -3137,7 +3147,8 @@
       "width": 1,
       "height": 1,
       "region": 0,
-      "dungeon_visit": "FLAG_WORLD_MAP_POWER_PLANT"
+      "dungeon_visit": "FLAG_WORLD_MAP_POWER_PLANT",
+      "description": "A power plant that was abandoned\nyears ago, though some of the\nmachines still work. It is infested\nwith electric POK\u00e9MON."
     },
     "ONE_ISLAND": {
       "name": "ONE ISLAND",
@@ -3410,7 +3421,8 @@
       "width": 1,
       "height": 1,
       "region": 1,
-      "dungeon_visit": "FLAG_WORLD_MAP_MT_EMBER_EXTERIOR"
+      "dungeon_visit": "FLAG_WORLD_MAP_MT_EMBER_EXTERIOR",
+      "description": "Supposedly an inactive volcano.\nHowever, there are persistent\nreports that the peak blazes\nwith fire at night."
     },
     "BERRY_FOREST": {
       "name": "BERRY FOREST",
@@ -3419,7 +3431,8 @@
       "width": 1,
       "height": 1,
       "region": 1,
-      "dungeon_visit": "FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST"
+      "dungeon_visit": "FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST",
+      "description": "A forest on a small islet off the\ncoast of THREE ISLAND. BERRIES\ngrow wildly in profusion, quickly\nreplenishing those that fall off."
     },
     "ICEFALL_CAVE": {
       "name": "ICEFALL CAVE",
@@ -3428,7 +3441,8 @@
       "width": 1,
       "height": 1,
       "region": 2,
-      "dungeon_visit": "FLAG_WORLD_MAP_FOUR_ISLAND_ICEFALL_CAVE_ENTRANCE"
+      "dungeon_visit": "FLAG_WORLD_MAP_FOUR_ISLAND_ICEFALL_CAVE_ENTRANCE",
+      "description": "A cave which is covered by water\nand ice on FOUR ISLAND.\nIt seems like the end of the cave\nis connected to the ocean."
     },
     "ROCKET_WAREHOUSE": {
       "name": "ROCKET WAREHOUSE",
@@ -3456,7 +3470,8 @@
       "width": 1,
       "height": 1,
       "region": 3,
-      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_DOTTED_HOLE_1F"
+      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_DOTTED_HOLE_1F",
+      "description": "A mysterious, just-discovered\nruin from an ancient time.\nIt got its name from the six dots\non its door."
     },
     "LOST_CAVE": {
       "name": "LOST CAVE",
@@ -3465,7 +3480,8 @@
       "width": 1,
       "height": 1,
       "region": 2,
-      "dungeon_visit": "FLAG_WORLD_MAP_FIVE_ISLAND_LOST_CAVE_ENTRANCE"
+      "dungeon_visit": "FLAG_WORLD_MAP_FIVE_ISLAND_LOST_CAVE_ENTRANCE",
+      "description": "A bewildering cave off the coast\nof RESORT GORGEOUS.\nSome curious thrill seekers have\nnever emerged from it."
     },
     "PATTERN_BUSH": {
       "name": "PATTERN BUSH",
@@ -3474,7 +3490,8 @@
       "width": 1,
       "height": 1,
       "region": 3,
-      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_PATTERN_BUSH"
+      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_PATTERN_BUSH",
+      "description": "A lush and bush-like area. \nIn it are patterns where no grass\ngrows. Some study it in the belief\nthat a secret is concealed."
     },
     "ALTERING_CAVE": {
       "name": "ALTERING CAVE",
@@ -3483,7 +3500,8 @@
       "width": 1,
       "height": 1,
       "region": 3,
-      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_ALTERING_CAVE"
+      "dungeon_visit": "FLAG_WORLD_MAP_SIX_ISLAND_ALTERING_CAVE",
+      "description": "This island has been known by this\nname since the distant past.\nNo one today knows where it got\nthis name, however."
     },
     "TANOBY_CHAMBERS": {
       "name": "TANOBY CHAMBERS",
@@ -3492,7 +3510,8 @@
       "width": 1,
       "height": 1,
       "region": 3,
-      "dungeon_visit": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER"
+      "dungeon_visit": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+      "description": "An ancient ruin that is rumored to\nbe home to a peculiar POK\u00e9MON.\nHowever, so far, the POK\u00e9MON\nremains an unconfirmed rumor."
     },
     "THREE_ISLE_PATH": {
       "name": "THREE ISLE PATH",

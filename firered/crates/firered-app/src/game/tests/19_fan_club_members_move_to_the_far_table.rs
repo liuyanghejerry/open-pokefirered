@@ -1683,6 +1683,10 @@
             press(&mut g, GbButton::Down);
             press(&mut g, GbButton::Right);
             assert!(g.menu.as_ref().unwrap().battle_style_set);
+            press(&mut g, GbButton::Down);
+            press(&mut g, GbButton::Right);
+            assert!(g.menu.as_ref().unwrap().sound_stereo);
+            assert!(!g.to_save().sound_stereo);
             assert!(!g.battle_style_set, "preview is not committed");
             assert!(!g.to_save().battle_style_set);
             press(&mut g, close);
@@ -1698,11 +1702,13 @@
             let json = serde_json::to_string(&g.to_save()).unwrap();
             let save: SaveState = serde_json::from_str(&json).unwrap();
             assert!(save.battle_style_set);
+            assert!(save.sound_stereo);
             let mut restored = FireRedGame::new("Route1").unwrap();
             restored.load_save(&save);
             assert!(restored.battle_style_set);
             open_option_menu(&mut restored);
             assert!(restored.menu.as_ref().unwrap().battle_style_set, "reopened SET");
+            assert!(restored.menu.as_ref().unwrap().sound_stereo, "reopened STEREO");
             press(&mut restored, GbButton::B);
             idle_frames(&mut restored, 40);
             press(&mut restored, GbButton::B);
@@ -1712,11 +1718,13 @@
 
             let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
             old.as_object_mut().unwrap().remove("battle_style_set");
+            old.as_object_mut().unwrap().remove("sound_stereo");
             let old: SaveState = serde_json::from_value(old).unwrap();
             assert!(!old.battle_style_set, "old saves default to SHIFT");
             let mut legacy = FireRedGame::new("Route1").unwrap();
             legacy.load_save(&old);
             assert!(!legacy.new_start_menu().battle_style_set);
+            assert!(!legacy.new_start_menu().sound_stereo);
         }
     }
 

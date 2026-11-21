@@ -6,6 +6,7 @@ impl FireRedGame {
         menu.set_button_mode(self.button_mode);
         menu.frame_type = self.frame_type;
         menu.battle_style_set = self.battle_style_set;
+        menu.sound_stereo = self.sfx.sound_stereo();
         // Every field return rebuilds START from the current save flags,
         // including the native Bag callback, not only a fresh START press.
         menu.safari_menu = self.safari_active;
@@ -285,6 +286,7 @@ money: 3000,
             dust: Vec::new(),
             grass_rustles: Vec::new(),
             field_shadows: Vec::new(),
+            ground_sprites: Default::default(),
             object_has_shadow: [false; 16],
             object_movement_coords: [None; 16],
             field_shadow_callbacks: [false; 64],

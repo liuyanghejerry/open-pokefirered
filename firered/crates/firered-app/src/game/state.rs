@@ -285,6 +285,7 @@ pub struct FireRedGame {
     /// own callback; the port keeps the list and ticks it.
     pub(super) grass_rustles: Vec<GrassRustle>,
     pub(super) field_shadows: Vec<FieldShadow>,
+    pub(super) ground_sprites: ground_sprites::GroundSprites,
     pub(super) object_has_shadow: [bool; 16],
     /// Logical current/previous coordinates of an active translating action.
     pub(super) object_movement_coords: [Option<((i32, i32), (i32, i32))>; 16],

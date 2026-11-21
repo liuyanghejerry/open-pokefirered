@@ -350,6 +350,74 @@ impl FireRedGame {
         format!("The {who} is now holding {name}!{swap_note}")
     }
 
+    pub(super) fn make_native_region_map(
+        &self,
+        slot: usize,
+        browse: bool,
+    ) -> Option<crate::fly_map::FlyMap> {
+        let header =
+            firered_data::dex_area::map_section(self.map.name())?.strip_prefix("MAPSEC_")?;
+        let mut section = header;
+        let mut tile = self.actor.tile();
+        let mut dimensions = (self.map.map_width(), self.map.map_height());
+        if browse {
+            let ty = self.map.instance_map_type();
+            let dynamic = ty == "MAP_TYPE_SECRET_BASE" || header == "SPECIAL_AREA";
+            let entrance = if dynamic {
+                self.dynamic_warp_origin.as_ref()
+            } else if matches!(
+                ty,
+                "MAP_TYPE_INDOOR" | "MAP_TYPE_UNDERGROUND" | "MAP_TYPE_UNKNOWN"
+            ) {
+                self.escape_warp.as_ref()
+            } else {
+                None
+            };
+            if let Some((name, x, y)) = entrance {
+                if let Some(map) = self.registry.find(name) {
+                    dimensions = (map.map_width(), map.map_height());
+                    tile = (*x, *y);
+                    if dynamic || ty != "MAP_TYPE_INDOOR" {
+                        section =
+                            firered_data::dex_area::map_section(name)?.strip_prefix("MAPSEC_")?;
+                    }
+                }
+            }
+        }
+        let flags = crate::fly_map::flag_names()
+            .filter(|f| self.has_flag(f))
+            .map(str::to_owned)
+            .collect();
+        let mut map = crate::fly_map::FlyMap::new(
+            section,
+            self.map.name(),
+            tile,
+            dimensions,
+            self.player_female,
+            slot,
+            flags,
+        )?;
+        if browse {
+            map.browse(
+                crate::fly_map::region_of(header).unwrap_or(map.region),
+                self.menu.is_none(),
+            );
+        }
+        Some(map)
+    }
+
+    pub(super) fn open_item_town_map(&mut self) {
+        let native = self.make_native_region_map(0, true);
+        let region = firered_data::region_map::region_of_map(self.map.name());
+        let mut menu = self.menu.take().unwrap_or_else(|| self.new_start_menu());
+        menu.fly_cursor = 0;
+        menu.fly_map_from_party = false;
+        menu.world_region = region.into();
+        menu.native_fly_map = native;
+        menu.state = crate::battle::MenuState::TownMap;
+        self.menu = Some(menu);
+    }
+
     pub(super) fn use_bag_item_on_mon(&mut self, name: &str, mon: usize) -> String {
         let name = name.to_string();
         let Some(item) = self.items.get(&name).cloned() else {
@@ -440,13 +508,7 @@ impl FireRedGame {
         // TOWN MAP is a read-only region view. Only the party field-move
         // flow opens the destination picker, after checking FLY requirements.
         if effect_name == "TOWN_MAP" {
-            let region = firered_data::region_map::region_of_map(self.map.name());
-            if let Some(m) = self.menu.as_mut() {
-                m.fly_cursor = 0;
-                m.fly_map_from_party = false;
-                m.world_region = region.into();
-                m.state = crate::battle::MenuState::TownMap;
-            }
+            self.open_item_town_map();
             return String::new();
         }
         // COIN CASE (FieldUseFunc_CoinCase): shows the coin balance.

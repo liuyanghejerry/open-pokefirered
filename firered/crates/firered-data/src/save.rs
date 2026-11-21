@@ -432,6 +432,9 @@ pub struct SaveState {
     /// Battle style: SHIFT by default, including saves predating this option.
     #[serde(default)]
     pub battle_style_set: bool,
+    /// SaveBlock2.optionsSound defaults to MONO.
+    #[serde(default)]
+    pub sound_stereo: bool,
     /// Raw SaveBlock2.optionsButtonMode: HELP = 0, LR = 1, L=A = 2.
     /// New/legacy saves default to HELP (Sav2_ClearSetDefault). Invalid bytes
     /// survive loading; OPTION sanitizes its local copy and commits on close.
@@ -1504,6 +1507,7 @@ mod tests {
             text_speed: 1,
             battle_anim: true,
             battle_style_set: false,
+            sound_stereo: false,
             button_mode: 0,
             // OPTION's window frame (M638): TYPE 1, the default the save block
             // carries until the player picks another.

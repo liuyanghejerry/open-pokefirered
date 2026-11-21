@@ -34,6 +34,7 @@ impl FireRedGame {
             // effects allocate beyond reserved objects plus weather palette12;
             // all those remaining banks have GAMMA_NORMAL.
             FieldSprite::Shadow(_)|FieldSprite::FlyBird=>0,
+            FieldSprite::Ground(i)=>self.ground_sprite_palette(self.ground_sprites.sprites[i]),
             FieldSprite::SsAnne(_)=>10,
             FieldSprite::Rustle(_)|FieldSprite::Dust(_)=>return crate::field_weather::GammaType::Normal,
         };
@@ -308,6 +309,7 @@ impl FireRedGame {
         let mut objects=Self::transparent_field_layer();let mut priorities=vec![4u8;(SCREEN_W*SCREEN_H) as usize];
         self.draw_field_sprites_with_priorities(&mut objects,cam_x,cam_y,Some(&mut priorities));
         let (fade_target,bg_fade,obj_fade)=self.field_palette_fade();
+        let fog=self.weather_gamma.fog.map(|f|f.sample(cam_x,cam_y));
         let block = usize::from(self.native_field_tasks.bg_mosaic) + 1;
         // The OBJ buffer is no longer needed after selecting each pixel, so
         // compose into it in place and transfer complete rows at the end.
@@ -327,6 +329,10 @@ impl FireRedGame {
             if coeff!=0 {
                 let colour=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade_target,coeff);
                 pixel.copy_from_slice(&[colour.r,colour.g,colour.b,colour.a]);
+            }
+            if let Some(fog)=fog.filter(|_|bp>=2 && (!is_obj || priorities[index]>2)) {
+                let c=crate::fade::blend_rgb(Rgba::rgb(bg[0],bg[1],bg[2]),fade_target,bg_fade);
+                fog.blend(index,&[c.r,c.g,c.b],pixel,obj_fade,fade_target);
             }
             if let Some(banks)=object_pixels.as_deref_mut(){banks[index]=is_obj;}
         }

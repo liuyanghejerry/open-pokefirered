@@ -4,6 +4,14 @@ let muted = false, installed = false, audible = true;
 let previewFrame = null;
 export function set_preview_frame(frame) { if(frame===0 || (previewFrame!==null && frame<previewFrame)) ducking.clear(); previewFrame = frame; duck(); }
 const buffers = new Map(), voices = new Set(), ducking = new Set();
+let stereo = false;
+export function set_stereo(value) {
+  stereo = value;
+  if (master) {
+    master.channelCountMode = 'explicit';
+    master.channelCount = stereo ? 2 : 1;
+  }
+}
 const preference = 'firered.audio.muted';
 function label() {
   if (!button) return;
@@ -15,7 +23,7 @@ function init() {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!Audio) return false;
   context = new Audio();
-  master = context.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(context.destination);
+  master = context.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(context.destination); set_stereo(stereo);
   musicGain = context.createGain(); musicGain.connect(master);
   context.addEventListener('statechange', label);
   return true;

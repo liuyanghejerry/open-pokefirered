@@ -44,6 +44,7 @@ pub(super) enum OptionCloseStage {
 pub(crate) struct CompletedOptions {
     pub(crate) button_mode: u8,
     pub(crate) battle_style_set: bool,
+    pub(crate) sound_stereo: bool,
 }
 
 impl StartMenu {
@@ -94,6 +95,7 @@ impl StartMenu {
                 self.completed_options = Some(CompletedOptions {
                     button_mode: self.button_mode,
                     battle_style_set: self.battle_style_set,
+                    sound_stereo: self.sound_stereo,
                 });
                 self.option_close = None;
                 self.fade_closing = false;

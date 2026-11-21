@@ -84,6 +84,7 @@ impl FireRedGame {
         self.tick_npcs();
         self.tick_pending_grass();
         self.tick_pending_dust();
+        self.tick_pending_ground_sprites();
         self.tick_field_shadows();
         self.center_camera();
         self.camera.update(0.0);

@@ -370,6 +370,33 @@
     }
 
     #[test]
+    fn registered_town_map_browses_the_islands_from_indoors_and_returns_to_field() {
+        let mut g = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 4);
+        g.escape_warp = Some(("OneIsland".into(), 14, 6));
+        g.bag.add("TOWN_MAP",1);
+        g.registered_item=Some("TOWN_MAP".into());
+        g.set_flag("FLAG_SYS_SEVII_MAP_123");
+        press(&mut g,GbButton::Select);
+        tm_field_wait(&mut g,"Town Map ready",|g|g.menu.as_ref().and_then(|m|m.native_fly_map.as_ref()).is_some_and(|m|m.ready()));
+        let view=|g:&FireRedGame|{let m=g.menu.as_ref().unwrap().native_fly_map.as_ref().unwrap();(m.region,m.section(),m.cursor.x,m.cursor.y)};
+        assert_eq!(view(&g),(1,"ONE_ISLAND",1,8));
+        press(&mut g,GbButton::Right);
+        idle_frames(&mut g,8);
+        assert_eq!(view(&g),(1,"KINDLE_ROAD",2,8));
+        press(&mut g,GbButton::Start);
+        press(&mut g,GbButton::A);
+        idle_frames(&mut g,45);
+        press(&mut g,GbButton::Up);
+        press(&mut g,GbButton::A);
+        idle_frames(&mut g,45);
+        assert_eq!(view(&g).0,0);
+        press(&mut g,GbButton::Select);
+        tm_field_wait(&mut g,"registered map returns to the field",|g|g.menu.is_none());
+        assert_eq!(g.actor.tile(),(15,7));
+    }
+
+    #[test]
     fn town_map_is_read_only_even_with_fly_and_badge() {
         let mut g = game_on("Route1", 10, 6);
         g.party[0].moves.push(("FLY".into(), 15));
@@ -377,14 +404,17 @@
         g.bag.add("TOWN_MAP", 1);
         field_bag_root(&mut g);
         field_bag_select(&mut g,"TOWN_MAP");field_bag_choice(&mut g,"USE");
-        tm_field_wait(&mut g,"read-only region map",|g|g.native_field_bag_yields()&&g.menu.as_ref().is_some_and(|m|m.state==crate::battle::MenuState::TownMap));
+        tm_field_wait(&mut g,"read-only region map",|g|g.native_field_bag_yields() && g.menu.as_ref().and_then(|m|m.native_fly_map.as_ref()).is_some_and(|m|m.ready()));
         assert!(matches!(
             g.menu.as_ref().unwrap().state,
             crate::battle::MenuState::TownMap
         ), "TOWN_MAP use opens the region map");
         assert_eq!(g.bag.count("TOWN_MAP"), 1, "never consumed");
         assert!(!g.menu.as_ref().unwrap().fly_map_from_party);
-        for _ in 0..3 { press(&mut g, GbButton::Down); }
+        for _ in 0..3 {
+            press(&mut g, GbButton::Down);
+            idle_frames(&mut g, 8);
+        }
         press(&mut g, GbButton::A);
         assert!(matches!(g.menu.as_ref().unwrap().state, crate::battle::MenuState::TownMap));
         assert_eq!(g.map.name(), "Route1");

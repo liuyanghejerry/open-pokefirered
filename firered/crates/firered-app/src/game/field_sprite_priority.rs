@@ -376,6 +376,10 @@ impl FireRedGame {
             items.push((d.priority,Self::elevation_subpriority_base(d.elevation)
                 + Self::subpriority_row_term(top,-d.impact.geometry().3/2),top,usize::from(d.sprite_id),FieldSprite::Dust(i)));
         }
+        for (i,&s) in self.ground_sprites.sprites.iter().enumerate() {
+            let (_,top,_,_) = self.ground_sprite_geometry(s);
+            items.push((s.priority,self.ground_sprite_rank(s,cam_y),top-cam_y,usize::from(s.sprite_id),FieldSprite::Ground(i)));
+        }
         for (i,shadow) in self.field_shadows.iter().enumerate() {
             let (_,height,_) = firered_data::field_shadows::mask(shadow.info.size);
             items.push((shadow.priority,0x94,shadow.position.1-height as i32/2-cam_y,

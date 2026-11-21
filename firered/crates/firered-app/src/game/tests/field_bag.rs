@@ -127,7 +127,11 @@ fn field_bag_device_pages_with_empty_party_keep_saved_bag_callback(){
         let mut g=field_bag_fixture();g.party.clear();assert!(g.bag.add(name,1));field_bag_root(&mut g);
         field_bag_select(&mut g,name);let before=g.bag.slots.clone();field_bag_choice(&mut g,"USE");
         tm_field_wait(&mut g,"device child owns input",|g|g.native_field_bag_yields()&&g.menu.as_ref().is_some_and(|m|m.state==state));
-        for _ in 0..60{g.update(&InputState::new());}
+        if state == crate::battle::MenuState::TownMap {
+            tm_field_wait(&mut g, "Town Map unfolded", |g| g.menu.as_ref().and_then(|m| m.native_fly_map.as_ref()).is_some_and(|map| map.ready()));
+        } else {
+            idle_frames(&mut g, 60);
+        }
         assert_eq!(g.menu.as_ref().unwrap().state,state);assert!(g.native_party_bag_parent.is_some());
         press(&mut g,GbButton::B);field_bag_ready(&mut g);
         assert_eq!(field_bag_state(&g)["bag_pocket"],1);assert_eq!(g.bag.slots,before);assert!(g.party.is_empty());

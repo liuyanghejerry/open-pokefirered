@@ -386,29 +386,7 @@ pub(super) fn white_bars_fade(fb: &mut FrameBuffer, bars: &firered_data::battle_
     }
 }
 
-/// One channel of the brightness registers' own walk, in the oracle's domain:
-/// mGBA's 32-bit build holds BGR8 colours (red in bits 0-7, green 8-15, blue
-/// 16-23) and its `_brighten` / `_darken` (`src/gba/renderers/
-/// software-private.h`) mask a channel out, mix it **at its own shift** and
-/// mask it back. The shift is what makes the arithmetic inexact: the green and
-/// the blue leave a carry/borrow in the byte below them and the mask drops it.
-/// A white screen darkened by one is `(240, 239, 239)` and not `(240, 240,
-/// 240)` — exactly what the ROM's own frames show (docs/regression-m1006 §2),
-/// and one 5-bit bucket away from what a per-channel 8-bit walk gives.
-///
-/// `v` is the expanded colour's byte, `shift` its position in the packed word
-/// (0 / 8 / 16), `lift` the lighten toward the byte's white (vs the darken
-/// toward black) and `amount` the bldy (0..16).
-pub(super) fn blend_byte(v: u32, shift: u32, lift: bool, amount: u32) -> u32 {
-    let mask = 0xFFu32 << shift;
-    let a = v << shift;
-    let out = if lift {
-        a + ((mask - a) * amount) / 16
-    } else {
-        a - (a * amount) / 16
-    };
-    (out & mask) >> shift
-}
+pub(super) use crate::fade::blend_byte;
 
 /// `B_TRANSITION_GRID_SQUARES`' own frame (M732, src/battle_transition.c:
 /// 2590-2630): BG0's whole tilemap is one tile, and `GridSquares_Main` swaps

@@ -758,15 +758,8 @@ SCENE_BUMP_FRAMES = 73
 # 之后一直不动 —— 所以这张场景没有动画相位要凑，静置只是让两侧的驱动形状一致
 # （端口 warp 之后要 settle）。
 SCENE_BUMP_ROM_WAIT = 30
-# 端口 `warp` 到 (6,6) 之后的静置（与 ROM 侧那个 `wait` 各自独立：这张场景两侧
-# 都没有相位要凑，各自只要让地图加载落定）。实测两个不同的 settle 值给出逐帧
-# **完全相同**的 73 张 capture（见 notes §1）。
+# 卧室没有背景动画。加载 (6,7) 后等到输入与镜头就绪。
 SCENE_BUMP_SETTLE = 30
-# 走一步 (6,6)→(6,7) 之后、窗口开始之前再静置的帧数：端口的**画面**比状态慢
-# ——小地图里相机会追着玩家走，走完一格之后还要约十几帧、每帧 1px 才到位（实测
-# 见 notes §1.5：把窗口紧接在走步之后就抓，整屏背景会逐帧错位 2..14px）。ROM 侧
-# 没有这回事（相机是瞬时的），它在自己的 savestate 上等，不受这个值影响。
-SCENE_BUMP_STEP_SETTLE = 40
 # 端口的 pad 在哪几帧按下（端口自己的内容帧编号，0 = 转向 beat 的第一帧，
 # 也就是 ROM 的 `wait 2` 里那第二帧）。
 SCENE_BUMP_PRESSES = (8, 24, 56)
@@ -4796,10 +4789,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             booted = True
             require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 6),
                     f"rust intro end {g.pos()}")
-            # The intro leaves the player facing up; pay the turn beat first
-            # (M994) so the press below is the step it means to be.
-            g.face("down")
-            g.d.press("down")
+            # Let the bedroom finish its entry callback, then turn and walk.
+            g.step(60)
+            g.d.drive(["down"], frames=1)
+            g.d.step(10)
+            g.d.drive(["down"], frames=1)
             g.step(18 + SETTLE_FRAMES)
             require(g.pos() == ("PalletTown_PlayersHouse_2F", 6, 7),
                     f"rust bedroom step {g.pos()}")
@@ -6507,12 +6501,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             finally:
                 g12.close()
         if "field_grass" in scenes:
-            # 走路 → 转向 → 走进高草（M996），自己的 server：`warp` 到 1 号道路
-            # 草丛里的 (12,7)（布局坐标；ROM 那边的对象事件坐标多一个
-            # `MAP_OFFSET` = 7，所以 ROM 的 (19,14) 就是这一格 —— 见
-            # `rom_setup_route1_lines`），静置 `SCENE_GRASS_SETTLE` 帧把地图名条
-            # 与花丛相位都对上，再按与 ROM 相同顺序的三个单帧 tap。
-            #
+            # 原作存档从北面走到 (12,7)。重走最后一格能同时对齐站位和
+            # 精灵命令选中的左右脚，入场总帧数仍与 1 号道路的花丛动画同步。
             # 相位：端口的按下帧 = ROM `hold X 1` 那帧的**下一帧**（ROM 在 VBlank
             # 读键、下一帧才动；端口当帧读、当帧就动），而 `drive([X])` 的按下帧
             # 自己不入 capture（它后面那帧释放帧才是本次 capture）—— 于是每张
@@ -6522,11 +6512,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g14 = Game()
             try:
                 m01_boot(g14)
-                # 先在卧室把朝向转成 DOWN（`warp` 保留朝向，见 M994 的门控驱动
-                # 改动）：这样 warp 之后不需要再转，帧数完全确定。
-                g14.face("down")
-                g14.cmd(cmd="warp", map="Route1", x=12, y=7)
-                g14.step(SCENE_GRASS_SETTLE)
+                g14.cmd(cmd="warp", map="Route1", x=12, y=6)
+                g14.step(40)
+                g14.d.drive(["down"], frames=1)
+                g14.step(SCENE_GRASS_SETTLE - 42)
                 st = g14.st()
                 require(st["map"] == "Route1" and (st["x"], st["y"]) == (12, 7)
                         and st["dir"] == "down",
@@ -6817,46 +6806,16 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             finally:
                 g19.close()
         if "field_bump" in scenes:
-            # 顶着墙连踏两个 beat（M999），自己的 server：`warp` 到卧室 (6,6)
-            # （debug 的 `warp` 是地图加载，落地面朝南 —— `ResetInitialPlayerAvatar
-            # State` 的默认，`debug_warp_to` 的注释写了这一条；parity 同时被
-            # `enter_map` 收回 A 腿），再**同向**走一步到 (6,7)：这一步花掉 A 腿、
-            # 把窗口的转向 beat 交给 B 腿 —— 正是 `bedroom.ss1` 载入时精灵停在
-            # still 索引 1 上、`SetStepAnimHandleAlternation` 映射出的 B 腿
-            #（M998 §1.2a/d）。
-            #
-            # 窗口里端口**不能按住**（debug server 每按一帧必跟一帧全松），所以
-            # pad 只在交界帧上按：`SCENE_BUMP_PRESSES` 那几个内容帧。走一步与
-            # beat 都是 held movement —— 松开 pad 也照走，只有交界那一帧要读它。
-            # 按下帧自己不入 capture（`drive()` 先跑按下帧、再跑 release 帧），
-            # ROM 侧在对应处 `wait 1` 跳过同一帧，于是两边逐帧一一对应。
+            # bedroom.ss1 在 (6,7) 朝南。这里从同一格开场，再用相同的
+            # UP 按键触发原地转向和两轮撞墙动画。
             g17 = Game()
             try:
                 m01_boot(g17)
-                g17.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=6)
+                g17.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
                 g17.step(SCENE_BUMP_SETTLE)
-                pre = g17.st()
-                require(pre["map"] == "PalletTown_PlayersHouse_2F"
-                        and (pre["x"], pre["y"]) == (6, 6)
-                        and pre["dir"] == "down",
-                        f"rust field_bump start {pre['map']} "
-                        f"({pre['x']},{pre['y']}) {pre['dir']}")
-                # 走一步 (6,6) -> (6,7)：按下帧 + release 帧 + 剩下的 14 帧。
-                g17.d.drive(["down"], frames=1)
-                g17.d.step(14)
                 st = g17.st()
-                require(st["map"] == "PalletTown_PlayersHouse_2F"
-                        and (st["x"], st["y"]) == (6, 7) and st["dir"] == "down"
-                        and st["mode"] == "overworld",
-                        f"rust field_bump step {st['map']} ({st['x']},{st['y']}) "
-                        f"{st['dir']} {st['mode']}")
-                # 走完这一步之后要再等一拍：端口的**画面**比它的状态慢（小地图里
-                # 相机追逐目标，约 1px/帧，见 notes §1.5），窗口第一帧就抓会抓到
-                # 还在追的相机（整屏错位）。ROM 侧不受影响（它的相机是瞬时的），
-                # 它在自己的 savestate 上等。
-                g17.d.step(SCENE_BUMP_STEP_SETTLE)
-                # 内容帧 0：转向 beat 的按下帧（不入 capture，ROM 侧 `wait 2` 里的
-                # 第二帧），release 帧是端口的内容帧 1 = 窗口的第一张 capture。
+                require((st["x"], st["y"], st["dir"]) == (6, 7, "down"),
+                        f"rust field_bump start {st['x']},{st['y']} {st['dir']}")
                 g17.d.drive(["up"], frames=1)
                 frame = 1
                 for i in range(SCENE_BUMP_FRAMES):
@@ -6900,16 +6859,6 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 for key in ("up", "up", "up"):
                     g18.d.drive([key], frames=1)
                     g18.d.step(17)
-                # 三条原地转向（`left`/`right`/`up`，每一步都与当前朝向垂直 ⇒ 只转
-                # 不走）：把端口的**腿跨**（`walk_parity`）翻回 ROM 那一条 —— 原作的
-                # 腿跨线索是精灵自己的 `animCmdIndex`
-                # （`SetStepAnimHandleAlternation`，src/event_object_movement.c:
-                # 4747-4764），它跟着 savestate 之前的整段走路历史走；端口换图会把
-                # `walk_parity` 归零，所以这张场景靠"多转一次"把相位对齐（实测：少
-                # 转这三下，每段动作的头七帧会在重叠处差 ~40px，差的正是两条腿）。
-                for key in ("left", "right", "up"):
-                    g18.d.drive([key], frames=1)
-                    g18.d.step(10)
                 # 转向 west，再走一格到 (9,3)：窗口的起点。
                 for key in ("left", "left"):
                     g18.d.drive([key], frames=1)
