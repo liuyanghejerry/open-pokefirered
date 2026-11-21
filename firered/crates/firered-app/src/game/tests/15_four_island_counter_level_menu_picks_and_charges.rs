@@ -1960,10 +1960,10 @@
             assert_eq!(g.quest_log_recording.as_ref().unwrap().state(),1);
             let events:Vec<_>=decode_script(g.quest_log.scenes()[0].script()).commands.into_iter()
                 .filter(|c|matches!(c,Command::Event {header:11,..})).collect();
-            // The lobby's two random-moving objects now issue their initial
-            // face actions after the greeting releases their freeze. Those
-            // two native actions advance the second visit's index as well.
-            let expected=(0..visit).map(|i|Command::Event {header:11,action_index:3+i as u16*4,
+            // After the greeting releases the freeze, all four original lobby
+            // objects issue their initial face action: two FACE_DOWN, one
+            // LOOK_AROUND and one WANDER_AROUND. Two more inputs start visit two.
+            let expected=(0..visit).map(|i|Command::Event {header:11,action_index:3+i as u16*6,
                 payloads:vec![vec![]]}).collect::<Vec<_>>();
             assert_eq!(events,expected,
                 "native payload is empty; later visits have a new input/action index");

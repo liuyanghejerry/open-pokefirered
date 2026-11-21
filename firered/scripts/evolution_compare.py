@@ -16,7 +16,7 @@ Two captures, both already in the tree's evidence style:
 * the port's frames come from the ignored test
   `cargo test -p firered-app -- --ignored evolution_anim_frame_dump`, which
   writes raw RGBA frames plus a state log (phase / printer / cycle scales /
-  sparkle count) into /tmp/m864.
+  sparkle count) into ../tmp/m864.
 
 Gates (all 0 px after the GBA's 5-bit quantization, no exclusions):
 
@@ -53,7 +53,7 @@ standard "which byte is non-zero" reduction, counted with `int.bit_count()`
 notes carry the equivalence check). A clean run is ~1 minute, the dump test
 included.
 
-The ROM's frames are a *dependency*: `--rom` defaults to `/tmp/m863-rom`
+The ROM's frames are a *dependency*: `--rom` defaults to `../tmp/m863-rom`
 (the M863/M864 probe run's PNGs). M871 made that dependency satisfyable from
 inside the script: `--capture` runs the probe itself into `--rom` (the drive's
 savestate comes from `visual_oracle.ensure_rom_state`, and the probe's own
@@ -61,22 +61,22 @@ savestate comes from `visual_oracle.ensure_rom_state`, and the probe's own
 comparison reads). Without `--capture`, a missing directory is an error, not a
 skip — the message carries the exact probe command:
 
-  python3 scripts/evolution_compare.py --capture --rom /tmp/m863-rom
+  python3 scripts/evolution_compare.py --capture --rom ../tmp/m863-rom
 
   # what --capture runs, by hand (cwd = tools/mgba):
-  M863_STATE=/tmp/vo-states/states/battle_oaks_lab_rival.ss1 \
-  M863_DIR=/tmp/m863-rom M863_OUT=/tmp/m863-rom/rom.tsv \
+  M863_STATE=../../../tmp/vo-states/states/battle_oaks_lab_rival.ss1 \
+  M863_DIR=../../../tmp/m863-rom M863_OUT=../../../tmp/m863-rom/rom.tsv \
   M863_FRAMES=24010 M863_SHOT_EVERY=1 M863_POST_A=8 \
   M863_SHOT_FROM=22139 M863_SHOT_TO=24010 \
-  /tmp/mgba-headless /tmp/m863-rom/rom.gba evolution_probe.lua
+  ../../../tmp/mgba-headless ../../../tmp/m863-rom/rom.gba evolution_probe.lua
 
-The battery passes `--capture` (M871): a machine whose `/tmp` has never held
+The battery passes `--capture` (M871): a checkout whose scratch directory has never held
 the probe's frames pays ~30 s for the probe the first time (the shot window
 keeps it from writing the menu walk's thousands of PNGs) and reads the cache
 afterwards.
 
 Usage:
-  python3 scripts/evolution_compare.py [--rom /tmp/m863-rom] [--out /tmp/m864]
+  python3 scripts/evolution_compare.py [--rom ../tmp/m863-rom] [--out ../tmp/m864]
                                       [--skip-dump] [--capture]
 Exit 1 when a gated segment misses (or the ROM frames are missing).
 """
@@ -91,7 +91,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import MGBA_HEADLESS, ensure_mgba
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ensure_mgba
 
 ROOT = Path(__file__).resolve().parent.parent
 ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
@@ -286,9 +286,9 @@ def probe_command(mgba: Path, state: Path, rom_dir: Path,
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--rom", type=Path, default=Path("/tmp/m863-rom"),
+    ap.add_argument("--rom", type=Path, default=SCRATCH_ROOT / "m863-rom",
                     help="the ROM probe's PNG directory")
-    ap.add_argument("--out", type=Path, default=Path("/tmp/m864"),
+    ap.add_argument("--out", type=Path, default=SCRATCH_ROOT / "m864",
                     help="the port dump's directory")
     ap.add_argument("--skip-dump", action="store_true",
                     help="read an existing dump instead of re-running the test")
@@ -300,7 +300,7 @@ def main():
                     help="the probe's savestate (default: "
                          "visual_oracle.ensure_rom_state's cache/drive)")
     ap.add_argument("--mgba", type=Path, default=None,
-                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
+                    help="mGBA headless 驱动（默认 ../tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
 
     # The ROM side first: a missing capture is the one failure the caller can
@@ -331,7 +331,7 @@ def main():
 
     if not args.skip_dump:
         # The dump test writes into `--out` (the driver's own empty directory
-        # when the battery runs this); /tmp/m864 is the test's own default.
+        # when the battery runs this); ../tmp/m864 is the test's own default.
         args.out.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ, EVOLUTION_DUMP_DIR=str(args.out))
         subprocess.run(

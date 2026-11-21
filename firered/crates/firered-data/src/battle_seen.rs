@@ -5,6 +5,7 @@
 pub const LINK: u32 = 1 << 1;
 pub const TRAINER: u32 = 1 << 3;
 pub const SAFARI: u32 = 1 << 7;
+pub const BATTLE_TOWER: u32 = 1 << 8;
 pub const OLD_MAN_TUTORIAL: u32 = 1 << 9;
 pub const ROAMER: u32 = 1 << 10;
 pub const EREADER_TRAINER: u32 = 1 << 11;
@@ -13,6 +14,7 @@ pub const GHOST_UNVEILED: u32 = 1 << 13;
 pub const GHOST: u32 = 1 << 15;
 pub const POKEDUDE: u32 = 1 << 16;
 pub const LEGENDARY_FRLG: u32 = 1 << 18;
+pub const TRAINER_TOWER: u32 = 1 << 19;
 
 const EXCLUDED: u32 =
     EREADER_TRAINER | POKEDUDE | LINK | GHOST | OLD_MAN_TUTORIAL | LEGENDARY;

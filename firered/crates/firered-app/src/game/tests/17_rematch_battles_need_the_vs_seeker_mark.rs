@@ -566,11 +566,11 @@
         assert!(trace["active"].is_null());
     }
 
-    /// An unsupported party-selection special declines its whole script.
+    /// An unsupported link session declines its whole script.
     #[test]
     fn an_unsupported_command_falls_back_whole() {
         let mut g = game_on("BirthIsland_Exterior", 10, 10);
-        assert!(!g.start_object_script("SevenIsland_House_Room1_EventScript_OldWoman", None));
+        assert!(!g.start_object_script("Common_EventScript_DirectCornerAttendant", None));
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(firered_data::object_scripts::get("BirthIsland_Exterior_EventScript_Triangle").unwrap().runnable,
             "seteventmon expands to CreateEnemyEventMon");

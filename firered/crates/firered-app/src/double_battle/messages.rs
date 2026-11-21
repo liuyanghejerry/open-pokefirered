@@ -89,6 +89,7 @@ impl DoubleBattle {
         // ticket; they reach the same delayed-ability boundary here.
         if self.outcome.is_none() && !self.poll_deferred_entry_effects() {return true;}
         if self.outcome.is_some() {
+            if self.outcome == Some(BattleOutcome::Won) && self.finish_victory_rewards() { return true; }
             self.phase = DPhase::Done;
         } else {
             self.phase = DPhase::Choose { slot: 0 };

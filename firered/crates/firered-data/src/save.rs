@@ -8,6 +8,21 @@ use serde::{Deserialize, Serialize};
 
 fn trainer_card_record_is_zero(value: &u16) -> bool { *value == 0 }
 
+/// Remaining displayed fields of SaveBlock2.pokeJump and berryPick.
+/// The two Trainer Card star counters keep their existing save keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GameCornerScores {
+    pub jump_score: u32,
+    pub excellents_in_row: u16,
+    pub picking_score: u32,
+    pub berries_in_row: u16,
+}
+
+impl GameCornerScores {
+    fn empty(&self) -> bool { *self == Self::default() }
+}
+
 /// HandleSetPokedexFlag stores the first seen / first caught personalities.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DexPersonalities {
@@ -252,6 +267,9 @@ pub struct SaveState {
     /// the field loader canonicalizes that compatibility state once.
     #[serde(default)]
     pub badge_flags_independent: bool,
+    /// Older Two Island entries exposed every shop customer on the first visit.
+    #[serde(default)]
+    pub two_island_customers_scripted: bool,
     /// Object scripts of ground items already picked up (item balls, fossils).
     #[serde(default)]
     pub picked_items: Vec<String>,
@@ -285,6 +303,8 @@ pub struct SaveState {
     /// Both minigame bests >=200 award the fourth FireRed card star.
     #[serde(default, skip_serializing_if = "trainer_card_record_is_zero")]
     pub pokemon_jump_best: u16,
+    #[serde(default, skip_serializing_if = "GameCornerScores::empty")]
+    pub game_corner_scores: GameCornerScores,
     /// Player name (empty = unset; UI falls back to RED).
     #[serde(default)]
     pub player_name: String,
@@ -1433,6 +1453,7 @@ mod tests {
             berry_pressing_speeds: [0; 4],
             berry_picking_best: 0,
             pokemon_jump_best: 0,
+            game_corner_scores: Default::default(),
             ledges_hopped: 3,
             map: "Route1".into(),
             location_warp_id: None,
@@ -1446,6 +1467,7 @@ mod tests {
             bag,
             defeated_trainers: vec!["BUG_CATCHER_SAMMY".into()],
             badge_flags_independent: true,
+            two_island_customers_scripted: true,
             picked_items: vec!["MtMoon_1F_EventScript_ItemParalyzeHeal".into()],
             money: 3000,
             player_name: "RED".into(),

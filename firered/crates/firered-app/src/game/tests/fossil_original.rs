@@ -124,16 +124,32 @@ fn fossil_original_legacy_receipts_migrate_without_inventing_obtained_history_or
 
 #[test]
 fn fossil_original_full_storage_retains_pending_revival_for_a_later_visit() {
-    let mut g=fossil_original_fixture(&[0]);
-    while g.party.len()<6 {g.party.push(g.party[0].clone());}
-    assert_eq!(g.pc_boxes.len(),firered_data::save::TOTAL_PC_BOXES);
-    for b in &mut g.pc_boxes {b.mons=vec![g.party[0].clone();firered_data::save::PC_BOX_CAPACITY];}
-    fossil_original_deposit(&mut g,0,0);fossil_original_return(&mut g);
-    fossil_original_begin(&mut g);let said=field082_finish(&mut g,"full party and full PC").join(" ");
-    assert!(said.contains("room"),"{said}");assert!(!g.has_flag("FLAG_REVIVED_HELIX"));
-    assert_eq!(g.vars.get(FOSSIL_STATE),2);assert_eq!(g.bag.count("HELIX_FOSSIL"),0);
-    let save=g.to_save();let mut loaded=FireRedGame::new(FOSSIL_ROOM).unwrap();loaded.load_save(&save);
-    assert_eq!(loaded.vars.get(FOSSIL_STATE),2);assert!(!loaded.has_flag("FLAG_REVIVED_HELIX"));
-    // This is a unit fixture for a later visit with room, not native QA.
-    loaded.pc_boxes[0].mons.pop();fossil_original_collect(&mut loaded,0,true);
+    for (index, &(item, species, _, receipt, kind)) in FOSSIL_CASES.iter().enumerate() {
+        let mut g = fossil_original_fixture(&[index]);
+        g.party.resize(6, g.party[0].clone());
+        assert_eq!(g.pc_boxes.len(), firered_data::save::TOTAL_PC_BOXES);
+        for b in &mut g.pc_boxes {
+            b.mons = vec![g.party[0].clone(); firered_data::save::PC_BOX_CAPACITY];
+        }
+        fossil_original_deposit(&mut g, index, 0);
+        fossil_original_return(&mut g);
+        for attempt in 0..2 {
+            fossil_original_begin(&mut g);
+            let text = field082_finish(&mut g, "full party and full PC").join(" ");
+            assert!(text.contains("room"), "{species} attempt {attempt}: {text}");
+            assert_eq!((g.vars.get(FOSSIL_STATE), g.vars.get(FOSSIL_KIND)), (2, kind));
+            assert!(!g.has_flag(receipt));
+            assert_eq!(g.bag.count(item), 0);
+            let save = g.to_save();
+            g = FireRedGame::new(FOSSIL_ROOM).unwrap();
+            g.load_save(&save);
+        }
+        // Deliberately free one PC slot in the full-storage fixture.
+        g.pc_boxes[0].mons.pop();
+        fossil_original_collect(&mut g, index, true);
+        assert!(g.has_flag(receipt));
+        fossil_original_begin(&mut g);
+        field082_finish(&mut g, "the collected fossil cannot be delivered again");
+        assert_eq!(g.pc_boxes.iter().flat_map(|b| &b.mons).filter(|m| m.species == species).count(), 1);
+    }
 }

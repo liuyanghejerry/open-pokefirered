@@ -58,6 +58,10 @@ impl EReaderTrainer {
         &self.bytes
     }
 
+    pub fn trainer_class(&self) -> u8 {
+        self.bytes[1]
+    }
+
     /// Three physical enemy slots; do not compact/filter species zero or
     /// reinterpret native species/move/item IDs as national indices.
     pub fn party(&self) -> [crate::battle_tower_pokemon::BattleTowerPokemon; 3] {

@@ -282,6 +282,8 @@ mod whiteout;
 mod field_moves;
 mod party_items;
 mod party_battle;
+mod ereader_battle;
+mod game_corner_records;
 mod bag_items;
 mod script_list_arrows;
 mod script_list_menu;

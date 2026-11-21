@@ -84,7 +84,7 @@ pub(super) enum Reason {
     Escape,
     EscapeFailed,
     EnemyEscape,
-    RunRefusal(super::run::Refusal),
+    SelectionRefusal(super::run::Refusal),
     StatusReturn,
     Contact,
     ContactReturn,
@@ -164,7 +164,7 @@ impl Battle {
             return false;
         }
         assert!(self.single_replacement.active.is_none());
-        let party_index = if matches!(reason, Reason::ForcedExit | Reason::Entry | Reason::GhostTurn | Reason::Escape | Reason::EscapeFailed | Reason::EnemyEscape | Reason::RunRefusal(_) | Reason::Immunity | Reason::StatusEffect | Reason::StatusReturn | Reason::Contact | Reason::ContactReturn | Reason::HeldItems | Reason::AttackerItem | Reason::HeldItemReturn | Reason::ItemTransfer | Reason::Defrost | Reason::Visible | Reason::UseNext) {
+        let party_index = if matches!(reason, Reason::ForcedExit | Reason::Entry | Reason::GhostTurn | Reason::Escape | Reason::EscapeFailed | Reason::EnemyEscape | Reason::SelectionRefusal(_) | Reason::Immunity | Reason::StatusEffect | Reason::StatusReturn | Reason::Contact | Reason::ContactReturn | Reason::HeldItems | Reason::AttackerItem | Reason::HeldItemReturn | Reason::ItemTransfer | Reason::Defrost | Reason::Visible | Reason::UseNext) {
             if player {
                 self.origin[0] as u8
             } else {
@@ -189,7 +189,7 @@ impl Battle {
             slot,
             party_index,
             reason,
-            phase: if self.native_sendout.is_some() && matches!(reason,Reason::GhostTurn|Reason::Escape|Reason::EscapeFailed|Reason::EnemyEscape|Reason::RunRefusal(_)) {
+            phase: if self.native_sendout.is_some() && matches!(reason,Reason::GhostTurn|Reason::Escape|Reason::EscapeFailed|Reason::EnemyEscape|Reason::SelectionRefusal(_)) {
                 if reason==Reason::GhostTurn {Phase::Ghost} else {Phase::Escape}
             } else {Phase::Resources},
             command: None,
@@ -246,7 +246,7 @@ impl Battle {
                         Reason::Entry => Phase::Entry,
                         Reason::Immunity => Phase::Immunity,
                         Reason::GhostTurn => Phase::Ghost,
-                        Reason::Escape | Reason::EscapeFailed | Reason::EnemyEscape | Reason::RunRefusal(_) => Phase::Escape,
+                        Reason::Escape | Reason::EscapeFailed | Reason::EnemyEscape | Reason::SelectionRefusal(_) => Phase::Escape,
                         Reason::StatusEffect | Reason::StatusReturn => Phase::Status,
                         Reason::Contact | Reason::ContactReturn => Phase::Contact,
                         Reason::HeldItems | Reason::AttackerItem | Reason::HeldItemReturn => Phase::HeldItem,
@@ -297,7 +297,7 @@ impl Battle {
             );
         }
         if r.phase == Phase::Done {
-            if matches!(r.reason, Reason::RunRefusal(_)) { self.finish_oak_run_warning(); }
+            if matches!(r.reason, Reason::SelectionRefusal(_)) { self.finish_oak_run_warning(); }
             if matches!(r.reason, Reason::Escape | Reason::EnemyEscape) {
                 // end2 sets TRY_FINISH. The following CB1 starts the shared
                 // fast palette/music fade, retaining the native last window.
@@ -560,7 +560,7 @@ impl Battle {
             "transfer":if r.reason == Reason::ItemTransfer {Some(r.transfer.debug())} else {None},
             "status":if matches!(r.reason, Reason::StatusEffect | Reason::StatusReturn) {Some(r.status.debug())} else {None},
             "ghost":if r.reason==Reason::GhostTurn {Some(r.ghost.debug())} else {None},
-            "escape":if matches!(r.reason,Reason::Escape|Reason::EscapeFailed|Reason::EnemyEscape|Reason::RunRefusal(_)) {Some(r.escape.debug())} else {None},
+            "escape":if matches!(r.reason,Reason::Escape|Reason::EscapeFailed|Reason::EnemyEscape|Reason::SelectionRefusal(_)) {Some(r.escape.debug())} else {None},
             "contact":if matches!(r.reason, Reason::Contact | Reason::ContactReturn) {Some(r.contact.debug())} else {None},
             "held":self.single_replacement.held.as_ref().map(|e|serde_json::json!({"id":e.id,"item":e.item,"old_icon":e.old_icon.map(|s|format!("{s:?}")),"pause":e.pause})),
             "immunity":if r.reason==Reason::Immunity {Some(r.immunity.debug())} else {None}}),

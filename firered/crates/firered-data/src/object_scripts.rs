@@ -9,11 +9,8 @@
 //! port's supported set — a half-executed scene is worse than the hand-written
 //! line the port shows today, so anything else falls back wholesale.
 //!
-//! `goto_if_questlog` counts as supported but is **never taken**: the macro
-//! (asm/macros/event.inc:1837-1842) jumps only while a Quest Log playback is
-//! running (`special GetQuestLogState` + `compare VAR_RESULT, 2`), and this
-//! port records no Quest Log, so that state is never reached — the same
-//! answer normal play gives in the ROM.
+//! Both paths of `goto_if_questlog` belong to the closure. The runtime reads
+//! the current Quest Log state into VAR_RESULT and jumps when it equals 2.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -549,6 +546,15 @@ pub fn runnable_labels() -> Vec<&'static str> {
         .collect();
     v.sort_unstable();
     v
+}
+
+/// All admitted object, coordinate, background and map programs, with their original roots.
+pub fn runnable_scripts() -> impl Iterator<Item = (&'static str, &'static Script)> {
+    tables().scripts.iter()
+        .chain(&trigger_tables().scripts)
+        .chain(&map_script_tables().scripts)
+        .filter(|(_, script)| script.runnable)
+        .map(|(&label, script)| (label, script))
 }
 
 #[cfg(test)]

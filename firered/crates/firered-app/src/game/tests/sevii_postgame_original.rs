@@ -170,6 +170,39 @@ fn sevii_shop_open(g:&mut FireRedGame,tier:u16,repeat:bool) {
     for _ in 0..100 {if g.shop.is_none(){break;}field082_tap(g,GbButton::B);}
     assert!(g.shop.is_none());field082_finish(g,"shop farewell and release");
 }
+
+#[test]
+fn two_island_legacy_eager_customers_follow_the_last_visited_shop_tier_on_continue() {
+    let customers = ["FLAG_HIDE_TWO_ISLAND_WOMAN", "FLAG_HIDE_TWO_ISLAND_BEAUTY",
+                     "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC"];
+    for (tier, mask) in [(1, 0), (2, 0b001001), (3, 0b011011), (4, 0b111111)] {
+        let mut game = sevii_shop_fixture(mask);
+        for flag in customers { game.clear_flag(flag); }
+        game.enter_map("TwoIsland", 28, 8);
+        assert_eq!(game.vars.get("VAR_MAP_SCENE_TWO_ISLAND"), tier);
+        let explicit = game.to_save();
+        let mut raw = serde_json::to_value(&explicit).unwrap();
+        raw.as_object_mut().unwrap().remove("two_island_customers_scripted");
+        let legacy = SaveState::from_json(&raw.to_string()).unwrap();
+        let before = legacy.to_json();
+        let mut loaded = FireRedGame::new("PalletTown").unwrap();
+        loaded.load_save(&legacy);
+        for (index, flag) in customers.iter().enumerate() {
+            let expected_hidden = usize::from(tier) < index + 2;
+            assert_eq!(loaded.has_flag(flag), expected_hidden, "tier {tier}, {flag}");
+            let npc = loaded.npcs.iter().find(|npc| npc.object_flag.as_deref() == Some(*flag)).unwrap();
+            assert_eq!(npc.hidden, expected_hidden, "saved live customer {flag}");
+            assert_eq!(npc.active, !expected_hidden, "physical slot for {flag}");
+        }
+        assert_eq!(legacy.to_json(), before);
+        let migrated = loaded.to_save();
+        loaded.load_save(&migrated);
+        assert_eq!(loaded.to_save().flags, migrated.flags);
+        // A current save may explicitly set different flags (including via Studio).
+        loaded.load_save(&explicit);
+        assert!(customers.iter().all(|flag| !loaded.has_flag(flag)));
+    }
+}
 #[test]
 fn sevii_postgame_original_shop_introductions_gate_each_expansion_and_repeat_on_same_stock() {
     let mut g=sevii_shop_fixture(0);sevii_shop_open(&mut g,1,false);assert!(g.has_flag("FLAG_TWO_ISLAND_SHOP_INTRODUCED"));

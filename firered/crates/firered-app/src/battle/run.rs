@@ -7,6 +7,7 @@ pub(super) const HITMARKER_RUN: u32 = 1 << 15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Refusal {
+    Items,
     Trapped,
     Ability,
     Trainer,
@@ -53,7 +54,7 @@ impl Battle {
     pub(super) fn plan_run(&mut self, dex: &Pokedex, chart: &TypeChart) -> Vec<Step> {
         self.retain_escape_action_menu();
         if self.is_trainer {
-            return vec![Step::SingleRunRefusal(
+            return vec![Step::SingleSelectionRefusal(
                 if self.has_first_battle_tutorial() {
                     Refusal::Tutorial
                 } else {
@@ -70,10 +71,10 @@ impl Battle {
             RunCheck::Prevented => {
                 self.native_last_used_ability =
                     super::native_action::ability_id(self.enemy.ability.as_deref());
-                return vec![Step::SingleRunRefusal(Refusal::Ability)];
+                return vec![Step::SingleSelectionRefusal(Refusal::Ability)];
             }
             RunCheck::Forbidden => {
-                return vec![Step::SingleRunRefusal(Refusal::Trapped)];
+                return vec![Step::SingleSelectionRefusal(Refusal::Trapped)];
             }
             RunCheck::Success => {}
         }

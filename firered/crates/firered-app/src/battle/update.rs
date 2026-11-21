@@ -28,7 +28,7 @@ impl Battle {
             if let Some(text)=&mut self.native_text {text.controller();}
             return;
         }
-        if self.native_pc_wait.is_none()
+        if self.native_message_wait.is_none()
             && matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_))) {
             self.apply_step_text();
         }
@@ -280,16 +280,15 @@ impl Battle {
         // with EndBounceEffect when the action is committed).
         self.scene_bounce_tail();
 
-        // OPTION battle animation off: skip frames twice as fast.
-        let anim_step = if self.anim_on { 1 } else { 2 };
+        // Cmd_hitanimation uses the same target controller at either Battle Scene setting.
         if let Some((t, _)) = &mut self.hit_anim {
-            *t = t.saturating_sub(anim_step);
+            *t = t.saturating_sub(1);
             if *t == 0 {
                 self.hit_anim = None;
             }
         }
         if let Some((t, _)) = &mut self.dash_anim {
-            *t = t.saturating_sub(anim_step);
+            *t = t.saturating_sub(1);
             if *t == 0 {
                 self.dash_anim = None;
             }
@@ -562,6 +561,14 @@ impl Battle {
                             return;
                         }
                         1 => {
+                            if self.is_ereader_trainer() {
+                                self.retain_escape_action_menu();
+                                self.script = vec![Step::SingleSelectionRefusal(super::run::Refusal::Items)];
+                                self.script_pos = 0;
+                                self.phase = BattlePhase::Resolving { t: 0 };
+                                self.apply_step_text();
+                                return;
+                            }
                             self.phase = BattlePhase::BagMenu;
                             self.bag_state = BattleBag::new();
                             return;
@@ -1082,17 +1089,24 @@ impl Battle {
                                     && (input.is_just_pressed(GbButton::A)
                                         || input.is_just_pressed(GbButton::B)));
                             if done {
-                                if let Some(p) = self.pending_magnitude.take() {
-                                    self.start_move_anim(
-                                        &p.move_name,
-                                        p.attacker_is_player,
-                                        Some(p.power),
-                                    );
-                                }
-                                self.strike = Some(StrikeBeat::Anim);
+                                let magnitude = self.pending_magnitude.take().expect("pending MAGNITUDE command");
+                                self.start_strike_animation(magnitude.animation);
                             } else {
                                 self.strike = Some(StrikeBeat::PreText { frames });
                             }
+                            true
+                        }
+                        Some(StrikeBeat::AnimationPause { remaining, hit_sound }) => {
+                            // Cmd_pause counts once per idle callback. The separate return
+                            // callback leaves waitanimation to release the hit on the next frame.
+                            self.strike = Some(if remaining == 0 {
+                                if let Some((eff, target_enemy)) = hit_sound {
+                                    self.queue_effectiveness_sound(eff, target_enemy);
+                                }
+                                StrikeBeat::Anim
+                            } else {
+                                StrikeBeat::AnimationPause { remaining: remaining - 1, hit_sound }
+                            });
                             true
                         }
                         Some(StrikeBeat::Anim) => {
@@ -1104,7 +1118,7 @@ impl Battle {
                             // the line is still printing is the ROM's
                             // `canABSpeedUpPrint`: the line finishes on the
                             // spot and the animation starts with it.
-                            if let Some(pending) = self.pending_anim.clone() {
+                            if self.pending_anim.is_some() {
                                 if !self.message_typed()
                                     && (input.is_just_pressed(GbButton::A)
                                         || input.is_just_pressed(GbButton::B))
@@ -1113,33 +1127,11 @@ impl Battle {
                                     self.step_beat = t + B_WAIT_TIME_LONG;
                                 }
                                 if self.message_typed() {
-                                    match &pending {
-                                        PendingAnim::Move { name, attacker_is_player, power } => {
-                                            self.start_move_anim(
-                                                name,
-                                                *attacker_is_player,
-                                                *power,
-                                            );
-                                        }
-                                        PendingAnim::Label {
-                                            label,
-                                            attacker_is_player,
-                                            target_is_player,
-                                            controller_behind_substitute,
-                                        } => {
-                                            self.start_label_anim_with_substitute_state(
-                                                label,
-                                                *attacker_is_player,
-                                                *target_is_player,
-                                                None,
-                                                *controller_behind_substitute,
-                                            );
-                                        }
-                                    }
-                                    self.pending_anim = None;
+                                    let animation = self.pending_anim.take().unwrap();
+                                    self.start_strike_animation(animation);
                                 }
                             }
-                            if self.pending_anim.is_some() {
+                            if self.pending_anim.is_some() || matches!(self.strike, Some(StrikeBeat::AnimationPause { .. })) {
                                 true
                             } else if self.move_anim.is_some() || self.single_move_controller.is_some() {
                                 true
@@ -1147,8 +1139,8 @@ impl Battle {
                                 // A move without an animation script has no
                                 // interpreter completion callback. It reaches
                                 // the same healthbarupdate beat here.
+                                if let Some(hit) = self.pending_hit.take() { self.hit_anim = Some(hit); }
                                 if self.pending_single_damage.is_some() {
-                                    if let Some(hit)=self.pending_hit.take() {self.hit_anim=Some(hit);}
                                     let victim_enemy=self.strike_show_side.unwrap_or(self.pending_single_damage.as_ref().unwrap().attacker_is_player);
                                     self.strike=Some(StrikeBeat::Hit {victim_enemy});
                                 } else {

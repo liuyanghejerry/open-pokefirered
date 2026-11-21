@@ -19,12 +19,12 @@ numbers read the same); the ROM's side is this script's own capture through
 tools/mgba/exp_bar_capture.lua. The mGBA runs are sequential (the headless
 driver's Lua side is shared state).
 
-  python3 scripts/level_up_compare.py [--state /tmp/vo-082/states/battle_oaks_lab_rival.ss1]
-                                      [--output /tmp/level-up-cmp] [--no-rom]
+  python3 scripts/level_up_compare.py [--state ../tmp/vo-082/states/battle_oaks_lab_rival.ss1]
+                                      [--output ../tmp/level-up-cmp] [--no-rom]
 
 The savestate is self-provisioning (M871): when `--state`'s path has no file,
 the script asks `visual_oracle.ensure_rom_state` for it — the oracle's own
-setup drive builds the whole state set (~30s) into `/tmp/vo-states` the first
+setup drive builds the whole state set (~30s) into `../tmp/vo-states` the first
 time, and every later run (the battery included) reads that cache. A drive
 that cannot produce it raises instead of silently skipping the ROM side.
 
@@ -42,7 +42,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba
 
 ROM = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
@@ -57,7 +57,7 @@ STATE_NAME = "battle_oaks_lab_rival.ss1"
 LAND = 27479
 BOX1 = 27640
 BOX2 = 27700
-PORT_DIR = Path("/tmp/m845")
+PORT_DIR = SCRATCH_ROOT / "m845"
 PORT_LOG = PORT_DIR / "port_frames.log"
 
 
@@ -81,7 +81,7 @@ def rom_capture(mgba: Path, out: Path, state: Path, lo: int, hi: int,
 def dump_port_frames() -> int:
     """Run the ignored dump test and turn its raw frames into PNGs."""
     # M871: the dump test writes into its own directory (the env var, default
-    # /tmp/m845) — make sure it exists in case this machine's /tmp never held it.
+    # ../tmp/m845) — make sure it exists in case this machine's /tmp never held it.
     PORT_DIR.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cargo", "test", "-p", "firered-app", "--lib", "--",
                     "--ignored", "level_up_frame_dump"],
@@ -105,12 +105,12 @@ def dump_port_frames() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--state", type=Path,
-                    default=Path("/tmp/vo-082/states/battle_oaks_lab_rival.ss1"))
-    ap.add_argument("--output", type=Path, default=Path("/tmp/level-up-cmp"))
+                    default=SCRATCH_ROOT / "vo-082/states/battle_oaks_lab_rival.ss1")
+    ap.add_argument("--output", type=Path, default=SCRATCH_ROOT / "level-up-cmp")
     ap.add_argument("--rom", type=Path, default=None,
                     help="an existing ROM capture tree to read (flash/, box/)")
     ap.add_argument("--mgba", type=Path, default=None,
-                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
+                    help="mGBA headless 驱动（默认 ../tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
     rom_root = args.rom or args.output
     rom_root.mkdir(parents=True, exist_ok=True)

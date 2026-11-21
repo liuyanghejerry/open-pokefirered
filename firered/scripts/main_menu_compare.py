@@ -21,10 +21,10 @@ M851-A 落地了 CRY 那一拍与真正的主菜单，当时的对照是在 `/pr
 `--rom-sav` 的意思：拿你自己那份 .sav（比如 M851-A 复核时用的
 `/private/tmp/m851b/rom.sav`），跳过 (a) 的驱动。
 
-  python3 scripts/main_menu_compare.py --output /tmp/m851-menu
-  python3 scripts/main_menu_compare.py --output /tmp/m851-menu \\
+  python3 scripts/main_menu_compare.py --output ../tmp/m851-menu
+  python3 scripts/main_menu_compare.py --output ../tmp/m851-menu \\
       --rom-sav /private/tmp/m851b/rom.sav
-  python3 scripts/main_menu_compare.py --output /tmp/m851-menu --skip-no-save
+  python3 scripts/main_menu_compare.py --output ../tmp/m851-menu --skip-no-save
 
 注意：`tools/mgba/visual_script.txt` 是**全局共享**的 sidecar，任何两条 mGBA 驱动
 都不能并行（本脚本自己是串行的；跟 `boot_compare.py` / `title_compare.py`
@@ -42,7 +42,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, require
 
 ROM_FILE = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
@@ -412,7 +412,7 @@ def build_fixture(out: Path, rom_sav, args) -> tuple:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--output", type=Path, default=Path("/tmp/m851-menu"), help="证据目录")
+    ap.add_argument("--output", type=Path, default=SCRATCH_ROOT / "m851-menu", help="证据目录")
     ap.add_argument(
         "--rom-sav",
         type=Path,

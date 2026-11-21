@@ -381,7 +381,7 @@ RUST_COND = {
     "FuchsiaCity_Gym_EventScript_Koga": 'Cond::FlagSet("TM06")',
     "SaffronCity_Gym_EventScript_Sabrina": 'Cond::FlagSet("TM04")',
     "VermilionCity_Gym_EventScript_LtSurge": 'Cond::FlagSet("TM34")',
-    "SSAnne_CaptainsOffice_EventScript_Captain": 'Cond::HasItem("HM01")',
+    "SSAnne_CaptainsOffice_EventScript_Captain": 'Cond::FlagSet("FLAG_GOT_HM01")',
     "SafariZone_SecretHouse_EventScript_Attendant": 'Cond::HasItem("HM03")',
     "Route16_House_EventScript_Woman": 'Cond::HasItem("HM02")',
     "VermilionCity_House1_EventScript_FishingGuru": 'Cond::FlagSet("rod_old")',

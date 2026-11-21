@@ -10,8 +10,8 @@ Two lookup tables, both read straight off the decomp:
     The words are easy-chat ids (`EC_WORD_X = (EC_GROUP_* << 9) | index`,
     `EC_MOVE(X)` / `EC_MOVE2(X)` for the move groups);
     `BufferTowerOpponentSpeech` (src/trainer_tower.c:626-663) prints them with
-    `ConvertEasyChatWordsToString(dest, words, 3, 2)` — three words a line, two
-    lines. Resolved here so the runtime only sees strings, and written to
+    the original word dictionary, a 196-pixel width check and a scrolling
+    third line for wider phrases. The resulting field strings are written to
     `assets/trainer_tower_speech.json` keyed the way
     `assets/trainer_tower.json` keys its floor sets.
 
@@ -28,114 +28,63 @@ Usage:  python3 scripts/extract_tower_data.py [decomp] [--check]
 """
 import json
 import re
+import struct
 import sys
 from pathlib import Path
+
+from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEECH_OUT = ROOT / "assets" / "trainer_tower_speech.json"
 MUSIC_OUT = ROOT / "assets" / "trainer_tower_music.json"
 DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
 
-# `sEasyChatGroups[]` (src/data/easy_chat/easy_chat_groups.h) — the array
-# `GetEasyChatWord(groupId, index)` indexes, in include order: the group id in
-# a word is its position here.
-GROUP_FILES = [
-    "pokemon", "trainer", "status", "battle", "greetings", "people", "voices",
-    "speech", "endings", "feelings", "conditions", "actions", "lifestyle",
-    "hobbies", "time", "misc", "adjectives", "events", "move_1", "move_2",
-    "trendy_saying", "pokemon2",
-]
-
-EC_GROUP_MOVE_1 = 0x12
-EC_GROUP_MOVE_2 = 0x13
-
-WORD_DEF = re.compile(r'^\s*static const u8 (sEasyChatWord_\w+)\[\] = _\("(.*)"\);')
-ARRAY_ROW = re.compile(r'^\s*\[(\w+)\]\s*=\s*_\("(.*)"\),')
 SPEECH_FLOOR = re.compile(r'^static const struct TrainerTowerFloor (sTrainerTowerFloor_\w+) = \{')
 TRAINER_NAME = re.compile(r'^\s*\.name = _\("(.*)"\),')
 SPEECH_ROW = re.compile(r'^\s*\.(speechBefore|speechWin|speechLose|speechAfter) = \{([^}]*)\},')
-FACILITY_CLASS = re.compile(r'^\s*\.facilityClass = (FACILITY_CLASS_\w+),')
 LUT_ROW = re.compile(r'\{\s*(\w+),\s*(\w+)\s*\}')
 
 
-def parse_headers(decomp: Path):
-    """`word id -> text` for the non-move groups, straight off the group
-    headers: the `sEasyChatWord_*` table gives each word's text and the group
-    array's own order is the EC index order."""
-    tables = []
-    for name in GROUP_FILES:
-        path = decomp / "src" / "data" / "easy_chat" / f"easy_chat_group_{name}.h"
-        if not path.exists():
-            tables.append([])
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        words = {
-            m.group(1): m.group(2)
-            for m in (WORD_DEF.match(l) for l in text.split("\n"))
-            if m
-        }
-        order = re.findall(r"\.text = (sEasyChatWord\w+),", text)
-        tables.append([words.get(sym, "?") for sym in order])
-    return tables
+def parse_words(body, moves, consts):
+    words = []
+    for token in (token.strip() for token in body.split(",") if token.strip()):
+        move = re.fullmatch(r"EC_MOVE(2?)\((\w+)\)", token)
+        if move:
+            group = 0x13 if move[1] else 0x12
+            word = group << 9 | moves["MOVE_" + move[2]]
+        elif token.startswith("0x"):
+            word = int(token, 16)
+        else:
+            word = consts[token]
+        words.append(word)
+    assert len(words) == 6, body
+    return words
 
 
-def parse_named_array(text: str, start: str):
-    """`[SYMBOL] = _("TEXT")` rows of one array (`gMoveNames`, `gSpeciesNames`)."""
-    out = {}
-    started = False
-    for line in text.split("\n"):
-        if start in line:
-            started = True
-            continue
-        if not started:
-            continue
-        if line.startswith("};"):
-            break
-        m = ARRAY_ROW.match(line)
-        if m:
-            out[m.group(1)] = m.group(2)
-    return out
+def decode(words, dictionary, widths):
+    """Format the six native words as TT_ConvertEasyChatMessageToString does."""
+    def rows(columns):
+        lines = []
+        for start in range(0, 6, columns):
+            row = bytearray()
+            for i, word in enumerate(words[start:start + columns]):
+                if word == 0xFFFF:
+                    continue
+                row.extend(dictionary[word])
+                if i < columns - 1:
+                    row.append(0)
+            lines.append(row)
+        return lines
 
-
-def word_text(word: int, groups, moves) -> str:
-    """One easy-chat word id as its text (`CopyEasyChatWord`,
-    src/easy_chat.c:166-186); 0xFFFF is `EC_WORD_UNDEFINED` and prints nothing."""
-    if word == 0xFFFF:
-        return ""
-    group = word >> 9
-    index = word & 0x1FF
-    if group in (EC_GROUP_MOVE_1, EC_GROUP_MOVE_2):
-        return moves.get(index, "?")
-    table = groups[group] if group < len(groups) else []
-    return table[index] if index < len(table) else "?"
-
-
-def parse_words(body: str, moves, consts):
-    """`.speechBefore = {EC_WORD_A, EC_MOVE2(THIEF), 0xFFFF, …}` -> the six ids."""
-    out = []
-    for token in body.split(","):
-        token = token.strip()
-        if not token:
-            continue
-        m = re.match(r"EC_MOVE2?\((\w+)\)", token)
-        if m:
-            out.append(consts.get(m.group(1), 0))
-            continue
-        if token.startswith("0x"):
-            out.append(int(token, 16))
-            continue
-        out.append(consts.get(token, 0))
-    return out
-
-
-def decode(words, groups, moves):
-    """`ConvertEasyChatWordsToString(dest, words, 3, 2)`: two rows of three
-    words (`src/easy_chat.c:188-214`)."""
-    lines = []
-    for row in range(2):
-        chunk = words[row * 3 : row * 3 + 3]
-        lines.append(" ".join(word_text(w, groups, moves) for w in chunk).strip())
-    return "\n".join(lines).strip()
+    lines = rows(3)
+    # These English facility speeches use single-byte glyphs in FONT_NORMAL.
+    assert all(byte < 0xF7 for line in lines for byte in line)
+    if max(sum(widths[byte] for byte in line) for line in lines) > 196:
+        lines = rows(2)
+    display = [decode_field_text([*line, 0xFF]).replace("’", "'") for line in lines]
+    if len(display) == 3:
+        return display[0] + "\n" + display[1] + r"\l" + display[2]
+    return "\n".join(display)
 
 
 def read_consts(decomp: Path):
@@ -151,11 +100,17 @@ def read_consts(decomp: Path):
     for m in re.finditer(
         r"#define (EC_WORD_\w+)\s+\(?(EC_GROUP_\w+) << 9\) \| (0x[0-9A-Fa-f]+|\d+)", src
     ):
-        words[m.group(1)] = (groups.get(m.group(2), 0) << 9) | int(m.group(3), 0)
+        words[m.group(1)] = (groups[m.group(2)] << 9) | int(m.group(3), 0)
+    words["EC_WORD_UNDEFINED"] = 0xFFFF
     return words
 
 
-def speech_table(decomp: Path, consts, groups, moves):
+def speech_table(decomp: Path, consts, moves):
+    native = ROOT / "assets/easy_chat_native"
+    encoded = (native / "words.bin").read_bytes()
+    dictionary = {word: encoded[offset:offset + length - 1] for word, length, offset
+                  in struct.iter_unpack("<HHI", (native / "index.bin").read_bytes())}
+    widths = (ROOT / "assets/font/latin_widths.bin").read_bytes()
     src = (decomp / "src" / "trainer_tower_sets.c").read_text(encoding="utf-8", errors="replace")
     floors = {}
     current = None
@@ -181,7 +136,7 @@ def speech_table(decomp: Path, consts, groups, moves):
                 "speechLose": "lose",
                 "speechAfter": "after",
             }[m.group(1)]
-            trainer[key] = decode(parse_words(m.group(2), moves, consts), groups, moves)
+            trainer[key] = decode(parse_words(m.group(2), moves, consts), dictionary, widths)
         if line.startswith("};"):
             current = None
             trainer = None
@@ -250,10 +205,6 @@ def main():
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
 
     consts = read_consts(decomp)
-    groups = parse_headers(decomp)
-    # `gMoveNames[MOVE_X]` -> index by the move's number so an `EC_MOVE(X)` id
-    # (which is the move constant) resolves the same way `GetEasyChatWord`
-    # does (`gMoveNames[index]`).
     move_ids = {
         m.group(1): int(m.group(2))
         for m in re.finditer(
@@ -263,17 +214,7 @@ def main():
             ),
         )
     }
-    move_names = {}
-    for m in re.finditer(
-        r"\[(MOVE_\w+)\]\s*=\s*_\(\"(.*)\"\)",
-        (decomp / "src" / "data" / "text" / "move_names.h").read_text(
-            encoding="utf-8", errors="replace"
-        ),
-    ):
-        if m.group(1) in move_ids:
-            move_names[move_ids[m.group(1)]] = m.group(2)
-
-    floors = speech_table(decomp, consts, groups, move_names)
+    floors = speech_table(decomp, consts, move_ids)
     music = music_table(decomp)
 
     speech = {

@@ -948,6 +948,18 @@ impl DoubleBattle {
         let foe_side=prepared.foe_side;
         let target_slot=prepared.target_slot;
         let effect=move_effect(mv);
+        if effect == MoveEffect::PayDay {
+            // seteffectwithchance draws before SetMoveEffect tests Substitute.
+            let chance = u32::from(mv.secondary_effect_chance)
+                * abilities::secondary_chance_percent(self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+            if self.rng.next(100) <= chance && hit.sub_hp.is_none() && prepared.eff != 0 {
+                if action.side == Side::Player {
+                    self.pay_day.scatter(self.battler(action.side, action.slot).mon.level);
+                }
+                self.messages.push("Coins scattered everywhere!".into());
+            }
+            return;
+        }
         let had_sub=hit.sub_hp.is_some();
         // EffectHit applies the user-side certain effect before tryfaintmon
         // and move-end contact hooks, including a lethal hit on the target.

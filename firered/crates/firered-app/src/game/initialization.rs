@@ -160,6 +160,8 @@ impl FireRedGame {
             berry_speeds: [0; 4],
             berry_picking_best: 0,
             pokemon_jump_best: 0,
+            game_corner_scores: Default::default(),
+            game_corner_window: Default::default(),
             berry_rankings: false,
             powder_window: false,
 money: 3000,

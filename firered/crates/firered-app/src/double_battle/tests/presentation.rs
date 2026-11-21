@@ -906,13 +906,13 @@ fn bench_picking_queues_the_switch() {
 /// Capture the doubles screen's menu states as PNGs — inspection aid for
 /// a screen the visual oracle has no scenario for yet. Run with:
 ///   cargo test -p firered-app -- --ignored capture_doubles_screens
-/// (writes /tmp/doubles-screens/).
+/// (writes tmp/doubles-screens/ in the checkout).
 #[test]
 #[ignore]
 fn capture_doubles_screens() {
     use dotzuki_engine::render_config::RenderConfig;
-    let dir = std::path::Path::new("/tmp/doubles-screens");
-    std::fs::create_dir_all(dir).unwrap();
+    let dir = crate::regression_scratch_dir().join("doubles-screens");
+    std::fs::create_dir_all(&dir).unwrap();
     let (d, c) = (dex(), chart());
     let mut b = session();
     let shot = |b: &DoubleBattle, name: &str| {

@@ -11,6 +11,7 @@ pub mod escape;
 pub mod yawn;
 pub mod forced_switch;
 pub mod wild_held_item;
+pub mod rewards;
 
 const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
 
@@ -28,6 +29,25 @@ const STAGE_RATIOS: [(u8, u8); 13] = [
     (10, 40), (10, 35), (10, 30), (10, 25), (10, 20), (10, 15), (10, 10),
     (15, 10), (20, 10), (25, 10), (30, 10), (35, 10), (40, 10),
 ];
+
+/// GetWhoStrikesFirst up to the Quick Claw check. Speed is a u32 throughout.
+pub fn strike_order_speed(
+    mon: &Mon, stage: i8, status: StatusCondition, weather: u8, speed_badge: bool,
+) -> u32 {
+    let (num, den) = STAGE_RATIOS[(stage.clamp(-6, 6) + 6) as usize];
+    let weather_pct = crate::abilities::weather_speed_percent(mon.ability.as_deref(), weather);
+    let mut speed = u32::from(mon.speed) * weather_pct / 100 * u32::from(num) / u32::from(den);
+    if speed_badge {
+        speed = speed * 110 / 100;
+    }
+    if mon.held_behavior() == Some("MACHO_BRACE") {
+        speed /= 2;
+    }
+    if status == StatusCondition::Paralysis {
+        speed /= 4;
+    }
+    speed
+}
 
 /// Which stat a stage-affecting move (or battle stat) targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -522,7 +542,7 @@ pub enum MoveEffect {
     Spikes,
     /// Two-stat target drop (TICKLE: Attack & Defense -1).
     MultiDrop { a: StatKind, b: StatKind },
-    /// PAY_DAY: a plain hit that scatters coins (money is not tracked).
+    /// PAY_DAY scatters coins after a successful secondary effect.
     PayDay,
     /// HIDDEN_POWER: the IV-derived move — power 30..70 from the user's own
     /// IVs (`CalculateBasePower`, src/pokemon.c) and type from those same IVs;
@@ -1140,7 +1160,11 @@ fn calc_base_damage_with_power(
     attacker_stages: &StatStages, attacker_status: StatusCondition,
     defender: &Mon, defender_stages: &StatStages, mv: &MoveData, power: u16,
 ) -> (u32, u16) {
-    let eff_x10 = chart.effectiveness(dex, mv.type_id, defender);
+    // Cmd_typecalc returns before the type table for Struggle. Its base
+    // damage still uses the move's ordinary physical attack/defense stats.
+    let eff_x10 = if mv.name == "STRUGGLE" { 10 } else {
+        chart.effectiveness(dex, mv.type_id, defender)
+    };
     if eff_x10 == 0 {
         return (0, 0);
     }
@@ -1291,10 +1315,12 @@ pub fn calc_damage_ctx_with_power(
     }
     let mut dmg = base;
     // Cmd_typecalc applies STAB first, then each matching table entry.
-    if attacker.type_ids.contains(&mv.type_id) {
-        dmg = dmg * 15 / 10;
+    if mv.name != "STRUGGLE" {
+        if attacker.type_ids.contains(&mv.type_id) {
+            dmg = dmg * 15 / 10;
+        }
+        dmg = chart.modulate_damage(dex, mv.type_id, defender, dmg);
     }
-    dmg = chart.modulate_damage(dex, mv.type_id, defender, dmg);
     // Studio formula multipliers apply once after native type/STAB arithmetic.
     dmg=apply_authored_damage_rules(dmg,attacker,defender,mv);
     (dmg.min(u16::MAX as u32) as u16, eff_x10)
@@ -1601,7 +1627,7 @@ pub fn trick_item_check(actor:&Mon,target:&Mon)->TrickItemCheck {
 /// weather — is blocked (the decomp checks the type effectiveness of the
 /// move against the defender's types).
 pub fn wonder_guard_blocks(dex: &crate::pokedex::Pokedex, chart: &TypeChart, mv: &MoveData, defender: &Mon) -> bool {
-    if defender.ability.as_deref() != Some("WONDER_GUARD") {
+    if mv.name == "STRUGGLE" || defender.ability.as_deref() != Some("WONDER_GUARD") {
         return false;
     }
     // The ROM's guard also requires `gBattleMoves[move].power`
@@ -1902,6 +1928,25 @@ mod tests {
         assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv), (2, 2), "7 -> 10 -> 5 -> 2, summary remains truncated x10");
         target.type_ids = vec![grass, bug];
         assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv), (40, 40));
+    }
+
+    #[test]
+    fn struggle_uses_base_damage_against_every_type_and_ignores_wonder_guard() {
+        let dex = Pokedex::load();
+        let chart = TypeChart::load();
+        let actor = Mon::new(&dex, "RATICATE", 40, &[]);
+        let mut target = Mon::new(&dex, "HAUNTER", 33, &[]);
+        let mv = dex.move_("STRUGGLE").unwrap();
+        let stages = StatStages::default();
+        let base = calc_base_damage_untyped_ctx(&actor, &stages, StatusCondition::None, &target, &stages, mv);
+        assert!(base > 0);
+        target.ability = Some("WONDER_GUARD".into());
+        for kind in ["TYPE_GHOST", "TYPE_ROCK", "TYPE_STEEL", "TYPE_NORMAL"] {
+            target.type_ids = vec![dex.type_id(kind).unwrap()];
+            assert!(!wonder_guard_blocks(&dex, &chart, mv, &target));
+            assert_eq!(calc_damage_ctx(&dex, &chart, &actor, &stages, StatusCondition::None,
+                &target, &stages, mv), (base as u16, 10), "{kind}");
+        }
     }
 
     #[test]
@@ -2309,6 +2354,20 @@ mod tests {
         }
         assert_eq!(p.apply(StatKind::Defense, 50), 50 * 40 / 10);
         assert!(!p.modify(StatKind::Defense, 1)); // clamped: no change
+    }
+
+    #[test]
+    fn strike_order_uses_weather_stage_badge_brace_then_paralysis_at_full_width() {
+        let mut mon = Mon::new(crate::Pokedex::shared(),"HORSEA",20,&["BUBBLE"]);
+        mon.speed = 103;
+        mon.ability = Some("SWIFT_SWIM".into());
+        mon.held_item = Some("MACHO_BRACE".into());
+        assert_eq!(strike_order_speed(&mon,1,StatusCondition::Paralysis,1,true),42);
+        assert_eq!(strike_order_speed(&mon,1,StatusCondition::None,0,true),84);
+        mon.held_item = None;
+        mon.ability = Some("CHLOROPHYLL".into());
+        mon.speed = u16::MAX;
+        assert_eq!(strike_order_speed(&mon,6,StatusCondition::None,2,true),576_708);
     }
 
     #[test]

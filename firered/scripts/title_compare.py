@@ -36,8 +36,8 @@ is no checked-in reference frame.
   is 28 and a one-frame misalignment 4100), with every non-zero frame listed
   in the report.
 
-  python3 scripts/title_compare.py --output /tmp/title-cmp
-  python3 scripts/title_compare.py --output /tmp/title-cmp --rom-boot 2200
+  python3 scripts/title_compare.py --output ../tmp/title-cmp
+  python3 scripts/title_compare.py --output ../tmp/title-cmp --rom-boot 2200
 
 Exit 1 only when a gated tier differs or a capture fails.
 """
@@ -50,7 +50,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, require
 
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
 # tools/mgba/headless.c 现编，编不出来报错退出）。
@@ -241,7 +241,7 @@ def median_image(paths):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--output", type=Path, default=Path("/tmp/title-cmp"))
+    ap.add_argument("--output", type=Path, default=SCRATCH_ROOT / "title-cmp")
     ap.add_argument("--rom-boot", type=int, default=2200,
                     help="boot frame of the settled title (the median's centre)")
     ap.add_argument("--span", type=int, default=4,

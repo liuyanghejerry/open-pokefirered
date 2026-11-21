@@ -193,7 +193,11 @@ impl FireRedGame {
         // The same native pool belongs to the currently installed callback.
         // Once this real Battle owner exists, only BattleMainCB2's tail may
         // walk it. Keep ordinary pre-handoff field dispatch intact.
-        if !double_callback && !self.battle.as_ref().is_some_and(|b| b.has_native_sendout()) {
+        // Task_BattleStart has priority 1 and observes the poison task before
+        // its priority-80 callback (including the callback that destroys it).
+        let poison_before_tasks = self.native_field_tasks.poison_active();
+        if !double_callback && (!self.battle.as_ref().is_some_and(|b| b.has_native_sendout())
+            || self.trainer_intro.is_some() && poison_before_tasks) {
             self.tick_vs_seeker_task();
             self.tick_itemfinder();
             self.tick_poke_flute();
@@ -485,6 +489,8 @@ impl FireRedGame {
         // 16 then -2/frame back, 8 frames each way, 32 frames total — then
         // FadeScreenBlack (full black) and the battle builds. The per-map
         // swirl/shuffle body is an approximation gap (scanline effects).
+        if poison_before_tasks && (self.pending_encounter.is_some()
+            || self.trainer_intro.as_ref().is_some_and(|intro| intro.frame == 0)) { return; }
         if self.encounter_intro.is_none() {
             if let Some(pair) = self.pending_encounter.take() {
                 // `GetWildBattleTransition` (src/battle_setup.c:612-620): the
@@ -661,6 +667,7 @@ impl FireRedGame {
         // gray blinks and the row's body first, and the player's input is dead
         // until `FadeScreenBlack` hands the frame over.
         if let Some(intro) = &mut self.trainer_intro {
+            if intro.frame == 0 { self.help.disable(); }
             intro.frame += 1;
             if intro.frame <= INTRO_BLINK_FRAMES {
                 let gray = 11.0 / 31.0; // RGB(11,11,11) 5-bit

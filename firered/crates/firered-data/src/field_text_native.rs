@@ -201,3 +201,23 @@ mod strict_authored_source_tests {
         assert_ne!(authored_source(old).unwrap(),raw); // old conditional extraction differs
     }
 }
+
+/// ConvertIntToDecimalStringN with STR_CONV_MODE_LEFT_ALIGN and native EOS.
+pub fn left_aligned_decimal(value: u32, n: u8) -> Vec<u8> {
+    // Original s32 argument/u16 digit cast, rather than a Unicode formatter.
+    let mut value = value as i32;
+    let mut power = 10i32.pow(u32::from(n - 1));
+    let mut writing = false;
+    let mut out = Vec::new();
+    while power > 0 {
+        let digit = (value / power) as u16;
+        value = value.wrapping_sub(power.wrapping_mul(i32::from(digit)));
+        if writing || digit != 0 || power == 1 {
+            writing = true;
+            out.push(if digit <= 9 { 0xa1 + digit as u8 } else { 0xac });
+        }
+        power /= 10;
+    }
+    out.push(0xff);
+    out
+}

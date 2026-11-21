@@ -267,11 +267,7 @@ impl FireRedGame {
             }, || rng.next(0x1_0000) as u16);
     }
 
-    pub(super) fn bg_event_matches(&self, event: &firered_data::events::BgEvent) -> bool {
-        let (x, y) = self.actor.tile();
-        if event.elevation != 0 && event.elevation != i32::from(self.map.elevation_at(x, y)) {
-            return false;
-        }
+    fn bg_facing_matches(&self, event: &firered_data::events::BgEvent) -> bool {
         match event.player_facing_dir.as_str() {
             "" | "BG_EVENT_PLAYER_FACING_ANY" => true,
             "BG_EVENT_PLAYER_FACING_NORTH" => self.actor.facing() == Direction::Up,
@@ -282,10 +278,10 @@ impl FireRedGame {
         }
     }
 
-    pub(super) fn interactable_bg_at(&self, x: i32, y: i32) -> Option<&firered_data::events::BgEvent> {
+    pub(super) fn interactable_bg_at(&self, x: i32, y: i32, elevation: u8) -> Option<&firered_data::events::BgEvent> {
         self.events.bg_events.iter().find(|event| {
-            event.x == x && event.y == y && self.bg_event_matches(event)
-        })
+            event.x == x && event.y == y && (event.elevation == 0 || event.elevation == i32::from(elevation))
+        }).filter(|event| self.bg_facing_matches(event))
     }
 
     /// The hidden-item bg spot at a tile, if not already collected.
@@ -295,9 +291,12 @@ impl FireRedGame {
         y: i32,
         underfoot_only: bool,
     ) -> Option<(String, String, u32)> {
+        let (px, py) = self.actor.tile();
+        let elevation = i32::from(self.map.elevation_at(px, py));
         let spot = self.events.bg_events.iter().find(|b| {
             b.kind == "hidden_item" && (b.x, b.y) == (x, y)
-                && (b.underfoot == underfoot_only) && self.bg_event_matches(b)
+                && b.underfoot == underfoot_only && (b.elevation == 0 || b.elevation == elevation)
+                && self.bg_facing_matches(b)
         })?;
         let flag = spot.flag.clone()?;
         if self.has_flag(&flag) {

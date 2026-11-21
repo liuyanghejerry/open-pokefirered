@@ -1357,12 +1357,12 @@ mod tests {
 
     /// Capture the party screen to a PNG (inspection aid). Run with:
     ///   cargo test -p firered-app -- --ignored capture_party_screen
-    /// (writes /tmp/party-menu/).
+    /// (writes tmp/party-menu/ in the checkout).
     #[test]
     #[ignore]
     fn capture_party_screen() {
-        let dir = std::path::Path::new("/tmp/party-menu");
-        std::fs::create_dir_all(dir).unwrap();
+        let dir = crate::regression_scratch_dir().join("party-menu");
+        std::fs::create_dir_all(&dir).unwrap();
         let mut party = party();
         let dex = firered_data::Pokedex::load();
         // The marks: a poison badge, a held berry, both genders.

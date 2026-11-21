@@ -3,6 +3,35 @@
 use super::*;
 
 impl DoubleBattle {
+    /// Reached after the trainer's last page. The prize script returns from
+    /// its Pay Day message before Pickup reads the permanent party slots.
+    pub(super) fn finish_victory_rewards(&mut self) -> bool {
+        if !self.trainer_id.as_deref().is_some_and(|id| id.starts_with("TOWER_")) {
+            if let Some(amount) = self.pay_day.give(self.money_multiplier()) {
+                let text = format!("{} picked up\n¥{amount}!", self.player_name);
+                let per = crate::game::text_speed_per_char(self.text_speed) as usize;
+                let prompt = format!(r"{}\p", text.replace('\n', r"\n"));
+                self.learn_page = Some(crate::game::BattleLearnPage::new_script_wait(
+                    &prompt, 64, per,
+                ));
+                self.messages.push(text);
+                return true;
+            }
+        }
+        for (idx, mon) in self.player_party.iter_mut().take(6).enumerate() {
+            let active = self.slot_party_index.iter().position(|&slot| slot == idx);
+            let holder = active.map(|slot| &self.player[slot].mon).unwrap_or(mon);
+            if let Some(item) = firered_data::battle::rewards::pickup(
+                mon, holder.held_item.as_deref(), &mut self.rng,
+            ) {
+                mon.held_item = Some(item.into());
+                if let Some(slot) = active {
+                    self.player[slot].mon.held_item = Some(item.into());
+                }
+            }
+        }
+        false
+    }
 
     /// A faint is recorded after its action, but replacements wait for
     /// HandleFaintedMonActions after field/battler residuals.

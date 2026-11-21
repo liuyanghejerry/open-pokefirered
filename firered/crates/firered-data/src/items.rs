@@ -11,6 +11,10 @@
 
 use serde::Deserialize;
 
+/// Native item IDs from include/constants/items.h, inclusive of ENIGMA BERRY.
+pub const BERRY_FIRST_ITEM_ID: usize = 133;
+pub const BERRY_LAST_ITEM_ID: usize = 175;
+
 #[cfg(test)]
 #[path = "../../../../assets/recreation-storage-items/data-tests.rs"]
 mod storage_items_data_tests;

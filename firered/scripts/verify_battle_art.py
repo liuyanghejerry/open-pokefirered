@@ -365,33 +365,23 @@ def verify_mon_coords(ref, diffs):
 
 
 def verify_small_font(ref, diffs):
-    """assets/font/latin_small.bin: 512 codes x 32 B (8x16 glyphs), re-derived
-    from graphics/fonts/latin_small.png. The sheet's cells are 16x16 holding two
-    codes stacked vertically; a code's glyph rows 0..7 come from the cell's left
-    8-px column and rows 8..15 from the right one (verified against the ROM
-    image, where the gbagfx output matches byte-for-byte)."""
+    """Check the original .hwlatfont's 32 columns of 8x16 glyphs.
+
+    SmallFont.shade reads each packed 8-pixel row left half first. Original
+    gbagfx stores the same two halves in the opposite byte order.
+    """
     blob = (ASSETS / "font" / "latin_small.bin").read_bytes()
     if len(blob) != 512 * 32:
         diffs.append(f"latin_small.bin: {len(blob)} bytes, expected 512*32")
         return
     sheet = Image.open(ref / "graphics" / "fonts" / "latin_small.png")
-    px = sheet.load()
     want = bytearray()
     for code in range(512):
-        cell = code // 2
-        row, col = cell // 16, cell % 16
-        base_x, base_y = col * 16, row * 16
-        half = code % 2
-        for gy in range(16):
-            src_y = base_y + half * 8 + (gy % 8)
-            src_x = base_x + (0 if gy < 8 else 8)
-            b0 = b1 = 0
-            for x in range(4):
-                v = px[src_x + x, src_y] & 3
-                b0 |= v << ((3 - x) * 2)
-                v = px[src_x + 4 + x, src_y] & 3
-                b1 |= v << ((3 - x) * 2)
-            want += bytes((b0, b1))
+        row, col = divmod(code, 32)
+        glyph = sheet.crop((col * 8, row * 16, col * 8 + 8, row * 16 + 16)).tobytes()
+        for offset in range(0, len(glyph), 4):
+            a, b, c, d = glyph[offset:offset + 4]
+            want.append((a << 6) | (b << 4) | (c << 2) | d)
     if bytes(want) != blob:
         diffs.append(
             f"latin_small.bin: {sum(1 for i in range(len(blob)) if blob[i] != want[i])} bytes differ"
@@ -483,7 +473,9 @@ def verify_opening(ref, diffs):
     labels = dict(re.findall(r'\[(TRAINER_CLASS_\w+)\]\s*=\s*_\("([^"]*)"\)',
                             (ref / "src/data/text/trainer_class_names.h").read_text()))
     appearances = json.loads((ASSETS / "trainer_tower_appearance.json").read_text())
-    if appearances != {key: {"picture": pic, "class_display": labels[classes[key]]} for key, pic in pics.items()}:
+    facility_ids = dict(re.findall(r"^#define\s+FACILITY_CLASS_(\w+)\s+(\d+)\s*$", constants, re.M))
+    if appearances != {key: {"id": int(facility_ids[key]), "picture": pic, "class_display": labels[classes[key]]}
+                       for key, pic in pics.items()}:
         diffs.append("native Trainer Tower appearance table")
     print(f"native opening: {len(trainers)} indexed portraits and {len(appearances)} facility identities")
 

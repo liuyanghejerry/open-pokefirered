@@ -19,6 +19,7 @@ from debug_drive import DebugClient
 from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRATCH_ROOT = ROOT.parent / "tmp"
 # M923: which cargo profile the drives build and run.  `release` by default;
 # `FRLG_PROFILE=checked` swaps in the `[profile.checked]` Cargo.toml declares
 # (release-shaped, `overflow-checks = true`) so a whole battery doubles as an
@@ -49,12 +50,15 @@ def script_dialogue_active(state):
         or interaction.get('error')))
 
 
+def new_run_dir(prefix):
+    """Create a private run directory in the checkout for logs and checkpoints."""
+    SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=prefix, dir=SCRATCH_ROOT))
+
+
 # ── headless mGBA 驱动 ──────────────────────────────────────────────────
-# 每个跑真机的对照脚本都要这份二进制（`tools/mgba/headless.c`），而它传统上
-# 躺在 `/tmp` 里 —— 换机器或清了 /tmp 就没了。M871 起统一走 `ensure_mgba()`：
-# 缺失（或"驱动那一半"比二进制新）就照 headless.c 头注释那条 clang 命令现编，
-# 编不出来报出完整命令与编译器尾部输出，绝不静默跳过。
-MGBA_HEADLESS = Path("/tmp/mgba-headless")
+# 查找或重建供各对照脚本共用的本机驱动。
+MGBA_HEADLESS = SCRATCH_ROOT / "mgba-headless"
 MGBA_SOURCE = ROOT / "tools" / "mgba" / "headless.c"
 # Lua 侧不会被编进二进制，但它和二进制是同一套 harness：`tools/mgba/*.lua`
 # 动过之后，二进制就是"比驱动旧"（M872）。mtime 粗略，但保守方向是对的：
@@ -73,7 +77,7 @@ def _mgba_is_stale(mgba: Path) -> bool:
 
 def ensure_mgba(path=None) -> Path:
     """headless mGBA 二进制的路径：`path`（各脚本的 `--mgba` 覆盖）或默认
-    `/tmp/mgba-headless`。不存在就现编；`headless.c` 或任一 `tools/mgba/*.lua`
+    项目内的 `tmp/mgba-headless`。不存在就现编；`headless.c` 或任一 `tools/mgba/*.lua`
     比它新也重编（重编失败退回旧二进制并警告——旧的总比没有强，但会说出来）。"""
     mgba = Path(path) if path is not None else MGBA_HEADLESS
     have = mgba.exists() and os.access(mgba, os.X_OK)
@@ -402,7 +406,7 @@ class Game:
         self.persistent = save_path is not None
         fixed_save = Path(save_path) if save_path else None
         for attempt in range(1, self.START_ATTEMPTS + 1):
-            self.run_dir = Path(tempfile.mkdtemp(prefix="frlg-run-"))
+            self.run_dir = new_run_dir("frlg-run-")
             self.log = open(self.run_dir / "game.log", "w")
             self.save_path = fixed_save if fixed_save is not None else self.run_dir / "play.json"
             if port is None:
@@ -1182,17 +1186,10 @@ class Game:
                 handled, _ = required_party_input(self, b, replacement_memo)
                 if handled:
                     continue
-                if st["dex"][1] > caught0:
-                    # A wild catch ends the battle — but the catch's own
-                    # screens are *inside* it: `trysetcaughtmondexflags` writes
-                    # the dex flag before `displaydexinfo` (so the count moves
-                    # while the battle is still up), and the registration page
-                    # plus the nickname ask run before it hands the field back
-                    # (M861). A pages them, then the field comes back — except
-                    # that `trygivecaughtmonnick`'s own box must be answered
-                    # **NO** (row 0 is YES, and A there opens the naming
-                    # keyboard, which the field then keeps: M1081's tour found
-                    # every *new* species leaving it up).
+                if st["dex"][1] > caught0 or b.get("phase") == "nickname_ask":
+                    # A previously owned species skips dex registration. Both
+                    # catches reach the nickname question before the party/PC
+                    # handoff. Finish that same callback chain in either case.
                     for _ in range(600):
                         b2 = self.battle_state()
                         if not b2:
@@ -1204,12 +1201,6 @@ class Game:
                     return "caught"
                 if not b:
                     return "ended"
-                if b.get("phase") == "nickname_ask":
-                    # `trygivecaughtmonnick` (M817): keep the species name —
-                    # row 0 is YES, so step down to NO and take it (the naming
-                    # keyboard would take the run somewhere else).
-                    self._advance_capture_page(b)
-                    continue
                 if b.get("phase") == "menu":
                     break                 # it broke free: try the next ball
                 self._advance_capture_page(b)
@@ -2638,37 +2629,23 @@ def give_starter(g, species="CHARMANDER", level=5):
 
 # ── new-game intro (m01) ────────────────────────────────────────────
 
-def m01_boot(g, taps=300):
-    """Drive the full new-game cut-scene from a fresh overworld: A through
-    the controls-guide/Pikachu/Oak pages, END on both naming keyboards
-    (seven A's, then down to key row 3 and LEFT — the cursor's button column
-    — picks the OK button; empty input confirms the decomp default
-    RED / BLUE), ending with control in the bedroom."""
+def m01_boot(g, taps=1200):
+    """Advance Oak's intro and type AAAAAAA on both native naming keyboards."""
     g.cmd(cmd="newgame")
-    named = 0
+    keyboards = set()
     for _ in range(taps):
         st = g.st()
-        if st["mode"] == "intro":
-            if (st.get("intro") or {}).get("naming"):
-                # Type the same default the ROM drive produces: the Oak-lab
-                # setup mashes A on the naming keyboards, which fills the name
-                # with A's (the cursor starts on that key), so ours presses A
-                # to type before walking to END. Mismatched names would show up
-                # in every screen that prints `{PLAYER}`.
-                # Seven A's fill the name, which squishes the cursor and
-                # parks it on the OK button (`STATE_MOVE_TO_OK_BUTTON`): wait
-                # the animation out, then confirm.
-                g.d.press_sequence(["a"] * 7)
-                g.step(30)
-                g.d.press_sequence(["a"])
-                g.step(30)
-                named += 1
-            else:
-                g.d.press("a")
-                g.step(4)
-            continue
-        break
-    require(named == 2, f"intro naming screens: {named}")
+        if st["mode"] != "intro":
+            break
+        intro = st.get("intro") or {}
+        if intro.get("naming_ready"):
+            keyboards.add(intro["page"])
+        # One fresh edge per tap lets each printer and keyboard transition
+        # finish. After the seventh letter the keyboard moves to OK itself.
+        g.tap("a", gap=16)
+    else:
+        raise AssertionError(f"intro still active on page {g.st().get('intro')} after {taps} taps")
+    require(len(keyboards) == 2, f"intro naming pages: {sorted(keyboards)}")
     g.wait("control_ready", 900)
     return g.st()
 

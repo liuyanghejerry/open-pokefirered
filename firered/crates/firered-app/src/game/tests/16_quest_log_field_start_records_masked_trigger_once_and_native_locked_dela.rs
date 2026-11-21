@@ -551,11 +551,12 @@
         assert!(g.sweet_scent.as_ref().unwrap().returning);
         assert!(field082_registered_text(&g).is_none());assert!(g.pending_encounter.is_none());
         for _ in 0..200 {
-            if g.dialogue.is_some() {break;}
+            if field082_registered_text(&g).is_some() {break;}
             idle_frames(&mut g,1);
         }
         assert!(g.sweet_scent.is_none());assert!(g.notice.is_none());
-        assert_eq!(field082_registered_text(&g).as_deref(),Some("Looks like there's nothing here…"));
+        assert_eq!(g.native_field_message.debug()["printer"]["raw"],
+            serde_json::json!(firered_data::field_text_native::source("Text_LooksLikeNothingHere").unwrap()));
         assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()),Some("EventScript_FailSweetScent"));
         if let Ok(dir)=std::env::var("FRLG_SC_CAPTURE_DIR") {
             idle_frames(&mut g,300);
@@ -574,11 +575,12 @@
         wait_for_show_mon(&mut g);
         assert!(g.sweet_scent.is_some(),"FldEff callback starts the same task as party use");
         for _ in 0..400 {
-            if g.dialogue.is_some() {break;}
+            if field082_registered_text(&g).is_some() {break;}
             idle_frames(&mut g,1);
         }
         assert_eq!(g.script_run.as_ref().map(|r|r.label.as_str()),Some("EventScript_FailSweetScent"));
-        assert_eq!(field082_registered_text(&g).as_deref(),Some("Looks like there's nothing here…"));
+        assert_eq!(g.native_field_message.debug()["printer"]["raw"],
+            serde_json::json!(firered_data::field_text_native::source("Text_LooksLikeNothingHere").unwrap()));
     }
 
     #[test]

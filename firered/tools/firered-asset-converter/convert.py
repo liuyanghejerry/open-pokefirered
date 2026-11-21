@@ -3186,7 +3186,9 @@ def extract_battle_opening(ref: Path, out_root: Path) -> None:
     classes = dict(re.findall(r"\[FACILITY_CLASS_(\w+)\]\s*=\s*(TRAINER_CLASS_\w+)", lookups))
     labels = dict(re.findall(r'\[(TRAINER_CLASS_\w+)\]\s*=\s*_\("([^"]*)"\)',
                             (ref / "src/data/text/trainer_class_names.h").read_text()))
-    appearances = {key: {"picture": picture, "class_display": labels[classes[key]]}
+    facility_ids = {name: int(value) for name, value in re.findall(
+        r"^#define\s+FACILITY_CLASS_(\w+)\s+(\d+)\s*$", constants, re.M)}
+    appearances = {key: {"id": facility_ids[key], "picture": picture, "class_display": labels[classes[key]]}
                    for key, picture in pictures.items()}
     assert all(row["picture"] in trainers for row in appearances.values())
     (out_root / "trainer_tower_appearance.json").write_text(json.dumps(appearances, sort_keys=True, indent=1) + "\n")

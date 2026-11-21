@@ -4009,7 +4009,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1247,
+ "runnable": 1248,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -149002,8 +149002,8 @@
    }
   },
   "SevenIsland_House_Room1_EventScript_OldWoman": {
-   "gap": "special ChooseHalfPartyForBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_AskSaveGame": [
      [

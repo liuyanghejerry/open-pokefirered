@@ -2,6 +2,83 @@
 // These helpers never complete a battle or call a tower progress function.
 
 #[test]
+fn trainer_tower_both_double_approaches_print_each_trainers_intro_in_order() {
+    use firered_data::trainer_tower as tt;
+
+    let speeches = tt::floor_speeches(tt::CHALLENGE_DOUBLE, 1).unwrap();
+    for (row, first) in [(12, 0), (13, 1)] {
+        let mut g = game_on("TrainerTower_Lobby", 11, 8);
+        tower_test_lead(&mut g);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 50, &["TACKLE"]));
+        tower_enter_challenge(&mut g, tt::CHALLENGE_DOUBLE);
+        g.enter_map("TrainerTower_1F", 8, row);
+        settle_tower_entry(&mut g);
+        step(&mut g, GbButton::Right, STEP);
+
+        let printed = field029_drive_until(&mut g, "first-floor double introductions", |g| {
+            g.double_battle.is_some()
+        });
+        let normalized: Vec<_> = printed.iter().map(|text| text.replace('’', "'")).collect();
+        assert_eq!(normalized, [speeches[first].before.as_str(), speeches[1 - first].before.as_str()]);
+    }
+}
+
+#[test]
+fn trainer_tower_cleared_floor_npcs_use_their_own_post_battle_lines() {
+    use firered_data::trainer_tower as tt;
+
+    let mut g = game_on("TrainerTower_Lobby", 11, 8);
+    tower_test_lead(&mut g);
+    tower_enter_challenge(&mut g, tt::CHALLENGE_MIXED);
+    for _ in 0..4 {
+        g.tower.as_mut().unwrap().clear_floor();
+    }
+    let speeches = tt::floor_speeches(tt::CHALLENGE_MIXED, 4).unwrap();
+    for (i, x) in [10, 11].into_iter().enumerate() {
+        g.enter_map("TrainerTower_4F", x, 13);
+        settle_tower_entry(&mut g);
+        g.set_player_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
+        let line = field082_read_text(&mut g, "speak to a cleared fourth-floor trainer");
+        assert_eq!(line.replace('’', "'"), speeches[i].after);
+        field082_finish(&mut g, "return to the cleared floor");
+        assert_eq!(g.tower.as_ref().unwrap().floors_cleared, 4);
+    }
+}
+
+#[test]
+fn trainer_tower_continue_during_the_last_knockout_step_reopens_the_corridor() {
+    use firered_data::object_coordinates::ObjectCoordinates;
+    use firered_data::trainer_tower as tt;
+
+    let mut g = game_on("TrainerTower_Lobby", 11, 8);
+    tower_test_lead(&mut g);
+    tower_enter_challenge(&mut g, tt::CHALLENGE_MIXED);
+    for _ in 0..5 {
+        g.tower.as_mut().unwrap().clear_floor();
+    }
+    g.enter_map("TrainerTower_6F", 9, 13);
+    settle_tower_entry(&mut g);
+    step(&mut g, GbButton::Right, STEP);
+    assert_eq!(tower_play_floor(&mut g, 6).len(), 3);
+    let trainer = g.scene_object("LOCALID_TOWER_TRAINER_SINGLES").unwrap();
+    let slot = g.object_slot_for(ObjectSlotOwner::Npc(trainer)).unwrap();
+    let crossing = ObjectCoordinates::from_port((14, 13), (11, 12), (11, 13));
+    for _ in 0..32 {
+        if g.object_coordinates[slot] == crossing { break; }
+        g.update(&InputState::new());
+    }
+    assert_eq!(g.object_coordinates[slot], crossing);
+    let saved = SaveState::from_json(&g.to_save().to_json()).unwrap();
+    let mut resumed = game_on("PalletTown", 12, 0);
+    resumed.load_save(&saved);
+    settle_tower_entry(&mut resumed);
+    step(&mut resumed, GbButton::Right, STEP);
+    assert_eq!(resumed.actor.tile(), (11, 13));
+    assert_eq!(resumed.tower.as_ref().unwrap().floors_cleared, 6);
+}
+
+#[test]
 fn trainer_tower_double_victory_clears_the_eighth_floor_corridor() {
     let mut g = game_on("TrainerTower_Lobby", 11, 8);
     tower_test_lead(&mut g);

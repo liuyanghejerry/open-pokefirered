@@ -123,9 +123,18 @@ pub fn createsprite_subpriority(offset: i32, target: bool, attacker_sub: i32, ta
     (base + delta).max(3)
 }
 
-/// TryHandleLaunchBattleTableAnimation / ShouldAnimBeDoneRegardlessOfSubsitute
-/// (battle_gfx_sfx_util.c:208-263). This gate belongs to the controller named
-/// by playanimation, before a general script can redirect its target.
+/// Cmd_attackanimation always emits the two picture-changing moves.
+pub(crate) fn move_animation_enabled(scene_on: bool, name: &str) -> bool {
+    scene_on || matches!(name, "TRANSFORM" | "SUBSTITUTE")
+}
+
+/// Cmd_playanimation emits these fixed general IDs even with Battle Scene off.
+pub(crate) fn general_animation_enabled(scene_on: bool, label: &str) -> bool {
+    scene_on || matches!(label, "General_StatsChange" | "General_SnatchMove"
+        | "General_SubstituteFade" | "General_SilphScoped")
+}
+
+/// TryHandleLaunchBattleTableAnimation checks the controller's own Substitute.
 pub(crate) fn general_animation_skipped_behind_substitute(label: &str, behind: bool) -> bool {
     behind && label.starts_with("General_") && !matches!(label,
         "General_SubstituteFade" | "General_Rain" | "General_Sun" |

@@ -207,7 +207,7 @@ impl Battle {
     }
 
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub fn debug_eff_speed(&self, is_player: bool) -> u16 {
+    pub fn debug_eff_speed(&self, is_player: bool) -> u32 {
         self.eff_speed(is_player)
     }
 

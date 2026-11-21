@@ -8,7 +8,7 @@ pixels. The fade's own frames (0..16 in, 140..156 out) are reported, never
 gated — the ROM's boot counter and the port's own clock start a few frames
 apart.
 
-  python3 scripts/boot_compare.py --output /tmp/boot-cmp [--frames 90,130]
+  python3 scripts/boot_compare.py --output ../tmp/boot-cmp [--frames 90,130]
 
 Exit 1 only when a held frame differs or a capture fails.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba, require
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, require
 
 ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
@@ -59,7 +59,7 @@ def rom_shot(frame, png):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--output", type=Path, default=Path("/tmp/boot-cmp"))
+    ap.add_argument("--output", type=Path, default=SCRATCH_ROOT / "boot-cmp")
     ap.add_argument(
         "--frames",
         default=(

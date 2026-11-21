@@ -217,8 +217,7 @@ impl FireRedGame {
                 .index_of(reward.trim_start_matches("ITEM_")).unwrap_or(0) as u16);
             self.vars.set("VAR_RESORT_GOREGEOUS_STEP_COUNTER", 0);
         }
-        self.script_strings[0] = self.pokedex.native_species_name(self.vars.get(REQUEST))
-            .unwrap_or_default().to_string();
+        self.run_buffer_command("bufferspeciesname", &["STR_VAR_1", REQUEST]);
     }
 
     pub(super) fn tick_selphy_request_steps(&mut self) {

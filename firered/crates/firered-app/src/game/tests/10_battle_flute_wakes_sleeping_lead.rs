@@ -1132,10 +1132,7 @@
         // The corpus script's own line (`CantSmashRock` → `Text_MonMaySmashRock`)
         // instead of the old hand-written notice (M773).
         assert!(
-            g.dialogue
-                .as_ref()
-                .map(|d| d.text().contains("may be able to smash"))
-                .unwrap_or(false),
+            field082_read_text(&mut g, "the rock without a move").contains("may be able to smash"),
             "the corpus refusal: {:?}",
             field082_registered_text(&g)
         );
@@ -1151,11 +1148,7 @@
             "no badge, no smash"
         );
         assert!(
-            no_badge
-                .dialogue
-                .as_ref()
-                .map(|d| d.text().contains("may be able to smash"))
-                .unwrap_or(false),
+            field082_read_text(&mut no_badge, "the rock without the badge").contains("may be able to smash"),
             "the badge gate's line: {:?}",
             field082_registered_text(&no_badge)
         );
@@ -1167,15 +1160,24 @@
         field082_finish(&mut g, "ROCK SMASH refusal must release before the next interaction");
         g.set_flag("FLAG_BADGE06_GET");
         g.party[0].moves.push(("ROCK_SMASH".to_string(), 15));
-        press(&mut g, GbButton::A); // YES
+        g.party[0].held_item = Some("SMOKE_BALL".into());
+        press(&mut g, GbButton::A);
+        let used = field082_answer(&mut g, true, "accept the rock's original YES/NO prompt");
         // The rest of the scene: `{mon} used ROCK SMASH!`, the break — the
         // ROM's own 64-frame action now that `Movement_BreakRock` is in the
         // movement asset (M808) — and the `removeobject`.
-        let lines = page_out(&mut g, 400);
         assert!(
-            lines.iter().any(|l| l.contains("used ROCK SMASH!")),
-            "the buffer commands wrote the mon and the move: {lines:?}"
+            used.replace('\n', " ").contains("used ROCK SMASH!"),
+            "the buffer commands wrote the mon and the move: {used}"
         );
+        field029_drive_until(&mut g, "the rock is removed before the encounter", |g|
+            g.battle.is_some() || (g.script_run.is_none() && !g.script_lock));
+        if g.battle.is_some() {
+            battle_action(&mut g, 3);
+            finish_turn(&mut g);
+            assert!(g.battle.is_none(), "the SMOKE BALL permits escape from the rock encounter");
+        }
+        field082_finish(&mut g, "ROCK SMASH returns to the field");
         assert!(
             !on_field(&g).any(|n| n.sprite_name == "rock_smash_rock" && n.tile() == (37, 1)),
             "that rock smashed"

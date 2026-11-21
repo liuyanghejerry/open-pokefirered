@@ -1721,6 +1721,42 @@
     }
 
     #[test]
+    fn wild_pay_day_pays_the_amulet_coin_bonus_once_and_saves_it() {
+        let mut g = game_on("Route1",10,6);
+        let mut mon = Mon::new(&g.pokedex,"MEOWTH",50,&["PAY_DAY"]);
+        mon.ot_id = g.trainer_id;
+        mon.held_item = Some("AMULET_COIN".into());
+        g.party = vec![mon];
+        g.battle_anim = false;
+        g.money = 999_700;
+        g.pending_encounter = Some(("RATTATA".into(),2));
+        g.update(&InputState::new());
+        pump_encounter(&mut g);
+        march_to_menu(&mut g);
+        assert!(choose_move(&mut g,0));
+        let mut scattered = false;
+        let mut collected = false;
+        for _ in 0..12_000 {
+            let Some(battle) = &g.battle else { break; };
+            let text = battle.message.join(" ");
+            scattered |= text.trim_end() == "Coins scattered everywhere!";
+            if text.contains("picked up") {
+                assert!(scattered && text.contains("¥500!"), "{text}");
+                assert_eq!(g.money,999_999);
+                collected = true;
+            }
+            story_battle_step(&mut g);
+        }
+        assert!(g.battle.is_none() && collected);
+        assert_eq!(g.battle_outcome,crate::battle::BattleOutcome::Won.code());
+        let save = g.to_save();
+        let mut reloaded = game_on("PalletTown",9,10);
+        reloaded.load_save(&save);
+        assert_eq!(reloaded.money,999_999);
+        assert_eq!(reloaded.party[0].held_item.as_deref(),Some("AMULET_COIN"));
+    }
+
+    #[test]
     fn trainer_tower_single_admission_keeps_battle_style_and_class_for_shift_text() {
         use firered_data::trainer_tower as tt;
         for style in [false, true] {

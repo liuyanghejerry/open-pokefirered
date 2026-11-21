@@ -20,7 +20,7 @@ hand-over: the page's own exit fade and the fly map.
 What is compared:
 
   rows     every beat's frames, frame by frame, between the ROM's screenshots
-           and the port's dump (`field_move_frame_dump`, /tmp/m848), each beat
+           and the port's dump (`field_move_frame_dump`, ../tmp/m848), each beat
            phase-aligned on the cursor icon's bounce (+/-15 frames). The gate
            excludes the cursor slot's own icon box (16x32 at the box's sprite
            coords): the icon's *pose* still differs by a few pixels there
@@ -49,7 +49,7 @@ ROM's `REGIONMAP_TYPE_FLY` is a graphical map), and the mon icon's pose inside
 the cursor's box.
 
   python3 scripts/field_move_compare.py [--state /path/to/mail_text.ss1]
-                                        [--output /tmp/m848] [--no-rom]
+                                        [--output ../tmp/m848] [--no-rom]
 
 Exit 1 when a beat's frames or the fade's length disagree.
 """
@@ -62,7 +62,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba
 
 ROM_FILE = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
@@ -72,7 +72,7 @@ CAPTURE_LUA = ROOT / "tools" / "mgba" / "field_move_probe.lua"
 DEFAULT_STATE = Path("/private/tmp/vo-m698b/states/mail_text.ss1")
 # 这一页的那份 savestate：`visual_oracle.ensure_rom_state` 认这个名字。
 STATE_NAME = "mail_text.ss1"
-PORT_DIR = Path("/tmp/m848")
+PORT_DIR = SCRATCH_ROOT / "m848"
 
 # The beats both drives share, in order: (tag, gated?).
 #   `fly_map` is the port's own fly page (a stand-in): reported, not gated.
@@ -272,7 +272,7 @@ def main() -> int:
     ap.add_argument("--no-rom", action="store_true",
                     help="use the capture already under --output")
     ap.add_argument("--mgba", type=Path, default=None,
-                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
+                    help="mGBA headless 驱动（默认 ../tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
 
     globals()["PORT_DIR"] = args.output

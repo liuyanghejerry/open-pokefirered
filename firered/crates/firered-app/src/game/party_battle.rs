@@ -110,7 +110,7 @@ mod tests {
             assert_eq!(g.selected_party_order.native_indices(), [3, 1, 4], "Load does not clear the chosen order");
         }
         assert_eq!(g.vars.get("VAR_RESULT"), 0xABCD, "none of these C functions assigns VAR_RESULT");
-        assert!(!firered_data::object_scripts::is_runnable("SevenIsland_House_Room1_EventScript_OldWoman"), "no admission before real selection and name buffering exist");
+        assert!(firered_data::object_scripts::is_runnable("SevenIsland_House_Room1_EventScript_OldWoman"));
     }
 
     #[test]

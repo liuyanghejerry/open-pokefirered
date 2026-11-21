@@ -169,3 +169,27 @@ fn original_object_interaction_counter_fallthrough_keeps_the_facing_background_t
     let text = field082_finish(&mut g, "background at the counter, not behind it").join(" ");
     assert!(text.contains("Dear PIPPI,"), "{text}");
 }
+
+#[test]
+fn celadon_store_tv_requires_the_original_facing_and_background_elevation() {
+    for (y, direction, event_height, previous, accepted) in [
+        (9, Direction::Up, 0, 3, true),
+        (7, Direction::Down, 0, 3, false),
+        (9, Direction::Up, 3, 3, true),
+        (9, Direction::Up, 4, 3, false),
+    ] {
+        let mut g = game_on("CeladonCity_DepartmentStore_3F", 2, y);
+        g.set_player_facing(direction);
+        let event = g.events.bg_events.iter_mut().find(|e| (e.x, e.y) == (2, 8)).unwrap();
+        event.elevation = event_height;
+        g.player_elevation.as_mut().unwrap().previous = previous;
+        press(&mut g, GbButton::A);
+        if accepted {
+            let text = field082_read_text(&mut g, "the department store game's TV screen");
+            assert!(!text.is_empty());
+            assert_eq!(g.native_field_message.debug()["source"], "CeladonCity_DepartmentStore_3F_Text_AnRPG");
+        } else {
+            assert!(g.script_run.is_none() && g.dialogue.is_none());
+        }
+    }
+}

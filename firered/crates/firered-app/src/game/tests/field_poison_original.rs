@@ -113,3 +113,50 @@ fn field_poison_original_egg_does_not_prevent_whiteout_and_is_not_cured() {
     assert_eq!(faint_texts.len(),1);assert!(faint_texts[0].contains("CHARMANDER"));
     assert!(saw_loss);assert!(g.party[1].is_egg);assert_eq!(g.party[1].hp,hp);
 }
+#[test]
+fn walking_poison_mosaics_backgrounds_and_waits_before_the_wild_transition() {
+    use dotzuki_engine::render_config::RenderConfig;
+    let mut g = game_on("PalletTown", 9, 10);
+    g.party[0].hp = 8;
+    g.party[0].status = Some(firered_data::StatusCondition::Poison);
+    g.vars.set("VAR_POISON_STEP_COUNTER", 4);
+    assert!(!g.try_start_step_count_event(false));
+    assert_eq!(g.party[0].hp, 7);
+    assert!(g.native_field_tasks.poison_active());
+    g.pending_encounter = Some(("RATTATA".into(), 3));
+    for amplitude in [1,2,3,4,5,4,3,2,1,0,0] {
+        g.update(&InputState::new());
+        assert!(g.encounter_intro.is_none());
+        assert_eq!(g.native_field_tasks.bg_mosaic, amplitude);
+        if amplitude != 5 { continue; }
+        let config = RenderConfig::new(240,160);
+        let (cx,cy) = (g.camera.position.x.round() as i32,g.camera.position.y.round() as i32);
+        let bounds = (cx.div_euclid(MT)-1,cy.div_euclid(MT)-1,
+            (cx+240).div_euclid(MT)+1,(cy+160).div_euclid(MT)+1);
+        let mut base = FrameBuffer::new(config.clone(),Rgba::BLACK);
+        let mut mosaic = FrameBuffer::new(config,Rgba::BLACK);
+        let mut base_obj = vec![false;240*160];
+        let mut mosaic_obj = base_obj.clone();
+        g.native_field_tasks.bg_mosaic = 0;
+        g.draw_native_field_banked(&mut base,cx,cy,bounds,&[],None,Some(&mut base_obj));
+        g.native_field_tasks.bg_mosaic = amplitude;
+        g.draw_native_field_banked(&mut mosaic,cx,cy,bounds,&[],None,Some(&mut mosaic_obj));
+        let mut changed_bg = 0;
+        let mut checked_obj = 0;
+        for i in 0..base_obj.len() {
+            let (x,y) = (i%240,i/240);
+            let origin = (y-y%6)*240 + x-x%6;
+            let pixels = &mosaic.data[i*4..i*4+4];
+            if base_obj[i] && mosaic_obj[i] {
+                assert_eq!(pixels,&base.data[i*4..i*4+4]); checked_obj+=1;
+            } else if !mosaic_obj[i] && !base_obj[origin] {
+                assert_eq!(pixels,&base.data[origin*4..origin*4+4]);
+                changed_bg+=usize::from(pixels!=&base.data[i*4..i*4+4]);
+            }
+        }
+        assert!(checked_obj>50 && changed_bg>1000);
+    }
+    assert!(!g.native_field_tasks.poison_active());
+    g.update(&InputState::new());
+    assert!(g.encounter_intro.is_some());
+}
