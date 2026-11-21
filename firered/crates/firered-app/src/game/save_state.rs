@@ -665,6 +665,7 @@ impl FireRedGame {
             text_speed: self.text_speed,
             battle_anim: self.battle_anim,
             battle_style_set: self.battle_style_set,
+            sound_stereo: self.sfx.sound_stereo(),
             frame_type: self.frame_type,
             button_mode: self.button_mode,
             dynamic_warp_origin: self.dynamic_warp_origin.clone(),
@@ -922,6 +923,7 @@ impl FireRedGame {
         self.text_speed = s.text_speed;
         self.battle_anim = s.battle_anim;
         self.battle_style_set = s.battle_style_set;
+        self.sfx.set_sound_stereo(s.sound_stereo);
         self.frame_type = s.frame_type;
         self.button_mode = s.button_mode;
         crate::battle::set_user_frame_type(self.frame_type);

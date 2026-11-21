@@ -1625,7 +1625,10 @@ impl Services for Adapter<'_> {
         }
     }
     fn should_yield_init(&mut self) -> bool {
-        !self.res.uploads.is_empty() || self.res.temp_tiles.is_some()
+        // LoadCompressedPalette and LoadCompressedSpritePalette write the palette
+        // buffer synchronously. Only graphics transfers stall DoLoadBagGraphics.
+        self.res.temp_tiles.is_some() || self.res.uploads.iter().any(|upload|
+            self.res.screen != Screen::Bag || !matches!(upload.to, Destination::Palette))
     }
 }
 

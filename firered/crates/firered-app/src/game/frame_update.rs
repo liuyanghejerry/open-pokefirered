@@ -278,6 +278,7 @@ impl FireRedGame {
         // before UpdatePaletteFade. It observes the preceding palette state.
         let default_exit_fading = self.warp_anim.as_ref().is_some_and(|w|
             matches!(w.kind, WarpKind::DefaultExit { fade, .. } if w.weather_fade.as_ref().map_or(fade.active(),crate::fade::WeatherFadeIn::active)));
+        if let Some(fog)=&mut self.weather_gamma.fog {fog.update(self.camera.position.x.round() as i32,self.camera.position.y.round() as i32);}
         if self.teleport_weather_palette_state!=1 { self.weather_gamma.tick(); }
         if self.teleport_weather_palette_state==1 && self.screen_fade.is_none() && !default_exit_fading {
             self.teleport_weather_palette_state=0;
@@ -935,6 +936,10 @@ impl FireRedGame {
                 // (`UseRegisteredItem` → the item's own field use).
                 Some(name) => {
                     if let Some(slot) = self.bag.slots.iter().position(|(n, _)| *n == name) {
+                        if self.items.get(&name).and_then(|item|item.field_use_func.as_deref()) == Some("FieldUseFunc_TownMap") {
+                            self.open_item_town_map();
+                            return;
+                        }
                         if self.items.get(&name).and_then(|item|item.field_use_func.as_deref())==Some("FieldUseFunc_TeachyTv") {
                             self.begin_teachy_tv(crate::teachy_tv::ReturnTo::Field);
                             return;

@@ -1,4 +1,4 @@
-//! Original `REGIONMAP_TYPE_FLY`: region_map.c layouts, cursor and Task_FlyMap.
+//! Native Town Map and Fly Map use region_map.c layouts and cursor coordinates.
 //! Authored worlds retain their separate Studio map; this owns the native maps.
 use crate::fade::{FadeColor, PaletteFade};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
@@ -24,6 +24,7 @@ struct Section {
     region: usize,
     visit: Option<String>,
     dungeon_visit: Option<String>,
+    description: Option<String>,
 }
 #[derive(serde::Deserialize)]
 struct Data {
@@ -53,6 +54,8 @@ pub(crate) fn flag_names() -> impl Iterator<Item = &'static str> {
         .flatten()
         .chain([
             "FLAG_SYS_CAN_LINK_WITH_RS",
+            "FLAG_SYS_SEVII_MAP_123",
+            "FLAG_SYS_SEVII_MAP_4567",
             "FLAG_WORLD_MAP_NAVEL_ROCK_EXTERIOR",
             "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR",
         ])
@@ -161,16 +164,35 @@ impl Cursor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Exit {
     Party,
+    Bag,
+    Field,
     Fly(&'static str),
 }
+#[derive(Clone, Copy, Debug)]
+enum TownPanel {
+    Map,
+    Switch { previous: usize, age: u8 },
+    Guide(u8),
+    GuideClosing(u8),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct TownMap {
+    home: usize,
+    registered: bool,
+    panel: TownPanel,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Phase {
     Loading(u8),
     Icons(u8),
+    Fold(town_map::Fold),
     Task(u8),
     Done,
 }
 pub(crate) struct FlyMap {
+    town: Option<TownMap>,
     pub region: usize,
     pub cursor: Cursor,
     pub player: (i16, i16),
@@ -197,37 +219,20 @@ impl FlyMap {
         flags: Vec<String>,
     ) -> Option<Self> {
         let sec = data().sections.get(section)?;
-        // Outdoor branch of GetPlayerPositionOnRegionMap. FLY admission has
-        // already rejected indoor maps; field overrides still apply outdoors.
+        // GetPlayerPositionOnRegionMap uses the outdoor tile and dimensions
+        // resolved by the field or by the saved entrance warp.
         let x = (tile.0.max(0) / (dimensions.0 as i32 / i32::from(sec.width.max(1))).max(1))
             .min(i32::from(sec.width - 1)) as i16
             + sec.x;
         let y = (tile.1.max(0) / (dimensions.1 as i32 / i32::from(sec.height.max(1))).max(1))
             .min(i32::from(sec.height - 1)) as i16
             + sec.y;
-        let player = match section {
-            "KANTO_SAFARI_ZONE" => (12, 12),
-            "SILPH_CO" => (14, 6),
-            "POKEMON_MANSION" => (4, 14),
-            "POKEMON_TOWER" => (18, 6),
-            "POWER_PLANT" => (18, 4),
-            "S_S_ANNE" => (14, 9),
-            "POKEMON_LEAGUE" => (2, 3),
-            "ROCKET_HIDEOUT" => (11, 6),
-            "BIRTH_ISLAND" => (18, 13),
-            "NAVEL_ROCK" => (10, 8),
-            "TRAINER_TOWER_2" => (5, 6),
-            "MT_EMBER" => (2, 3),
-            "BERRY_FOREST" => (14, 12),
-            "PATTERN_BUSH" => (17, 3),
-            "ROCKET_WAREHOUSE" => (17, 11),
-            "DOTTED_HOLE" => (16, 8),
-            "VIRIDIAN_FOREST" => (4, 6),
-            "ROUTE_21" if map == "Route21_North" => (4, 12),
-            "ROUTE_21" if map == "Route21_South" => (4, 13),
-            _ => (x, y),
-        };
+        let header = firered_data::dex_area::map_section(map)
+            .and_then(|s| s.strip_prefix("MAPSEC_"))
+            .unwrap_or(section);
+        let player = Self::position_override(header, map).unwrap_or((x, y));
         Some(Self {
+            town: None,
             region: sec.region,
             cursor: Cursor::new(player.0, player.1),
             player,
@@ -244,6 +249,66 @@ impl FlyMap {
             fade: PaletteFade::begin(0, 16, 0, FadeColor::Black, false),
         })
     }
+    fn position_override(section: &str, map: &str) -> Option<(i16, i16)> {
+        let map_number = firered_data::rom_maps::map_numeric_of(map).map(|id| id as u8);
+        Some(match section {
+            "KANTO_SAFARI_ZONE" => (12, 12),
+            "SILPH_CO" => (14, 6),
+            "POKEMON_MANSION" => (4, 14),
+            "POKEMON_TOWER" => (18, 6),
+            "POWER_PLANT" => (18, 4),
+            "S_S_ANNE" => (14, 9),
+            "POKEMON_LEAGUE" => (2, 3),
+            "ROCKET_HIDEOUT" => (11, 6),
+            "UNDERGROUND_PATH" => {
+                if map == "UndergroundPath_NorthEntrance" {
+                    (14, 5)
+                } else {
+                    (14, 7)
+                }
+            }
+            "UNDERGROUND_PATH_2" => {
+                if map == "UndergroundPath_EastEntrance" {
+                    (15, 6)
+                } else {
+                    (12, 6)
+                }
+            }
+            "DILFORD_CHAMBER" | "LIPTOO_CHAMBER" | "MONEAN_CHAMBER" | "RIXY_CHAMBER"
+            | "SCUFIB_CHAMBER" | "TANOBY_CHAMBERS" | "VIAPOIS_CHAMBER" | "WEEPTH_CHAMBER" => {
+                (9, 12)
+            }
+            "BIRTH_ISLAND" => (18, 13),
+            "NAVEL_ROCK" => (10, 8),
+            "TRAINER_TOWER_2" => (5, 6),
+            "MT_EMBER" => (2, 3),
+            "BERRY_FOREST" => (14, 12),
+            "PATTERN_BUSH" => (17, 3),
+            "ROCKET_WAREHOUSE" => (17, 11),
+            "DOTTED_HOLE" => (16, 8),
+            "VIRIDIAN_FOREST" => (4, 6),
+            // RegionMap reads the number within the group for the route gates.
+            "ROUTE_2" if map_number == Some(0) => (4, 7),
+            "ROUTE_2" if map_number == Some(3) => (4, 5),
+            "ROUTE_5" if map_number == Some(1) => (14, 5),
+            "ROUTE_6" if map_number == Some(0) => (14, 7),
+            "ROUTE_7" if map_number == Some(0) => (13, 6),
+            "ROUTE_8" if map_number == Some(0) => (15, 6),
+            "ROUTE_21" if map == "Route21_North" => (4, 12),
+            "ROUTE_21" if map == "Route21_South" => (4, 13),
+            _ => return None,
+        })
+    }
+    pub fn browse(&mut self, home: usize, registered: bool) {
+        self.region = home;
+        self.town = Some(TownMap {
+            home,
+            registered,
+            panel: TownPanel::Map,
+        });
+        self.top_right = 0;
+    }
+
     fn flag(&self, name: &str) -> bool {
         self.flags.iter().any(|f| f == name)
     }
@@ -302,6 +367,7 @@ impl FlyMap {
         for (button, bit) in [
             (GbButton::A, 1),
             (GbButton::B, 2),
+            (GbButton::Select, 4),
             (GbButton::Start, 8),
             (GbButton::Right, 16),
             (GbButton::Left, 32),
@@ -341,11 +407,16 @@ impl FlyMap {
                     self.fade =
                         PaletteFade::begin_native_unstepped(0, 16, 0, FadeColor::Black, false);
                 }
-                self.phase = if n == 5 {
+                self.phase = if n == 5 && self.town.is_some() {
+                    Phase::Fold(town_map::Fold::opening())
+                } else if n == 5 {
                     Phase::Task(1)
                 } else {
                     Phase::Icons(n + 1)
                 };
+            }
+            Phase::Fold(mut fold) => {
+                self.phase = fold.tick(self, sfx);
             }
             Phase::Task(0) => {
                 self.phase = Phase::Icons(0);
@@ -356,7 +427,11 @@ impl FlyMap {
                 self.phase = Phase::Task(2);
             }
             Phase::Task(2) => {
-                self.top_right = 1;
+                self.top_right = if self.town.is_some() {
+                    self.town_hint()
+                } else {
+                    1
+                };
                 self.phase = Phase::Task(3);
             }
             Phase::Task(3) => {
@@ -365,6 +440,7 @@ impl FlyMap {
                     self.phase = Phase::Task(4);
                 }
             }
+            Phase::Task(4) if self.town.is_some() => self.town_input(held, new, repeated, sfx),
             Phase::Task(4) => {
                 let event = self.cursor.input(held, new, repeated, self.player);
                 match event {
@@ -416,7 +492,13 @@ impl FlyMap {
             }
             Phase::Task(_) => {
                 if !self.fade.active() {
-                    result = Some(if self.selected {
+                    result = Some(if let Some(town) = self.town {
+                        if town.registered {
+                            Exit::Field
+                        } else {
+                            Exit::Bag
+                        }
+                    } else if self.selected {
                         Exit::Fly(self.section())
                     } else {
                         Exit::Party
@@ -437,17 +519,21 @@ impl FlyMap {
         } else {
             self.fade.bg_coeff()
         } as i32;
-        let channel = |shift| {
-            let mut c = i32::from((raw >> shift) & 31u16);
+        let channel = |index: u32| {
+            let mut c = i32::from((raw >> (index * 5)) & 31u16);
             // WIN0/WIN1 apply BLDY=6 to BG0/OBJ before LCD presentation.
             // Software palette fade changes the palette before that blend.
             c += (-c * fade) >> 4;
+            if dark && self.town.is_some() {
+                let expanded = ((c << 3) | (c >> 2)) as u32;
+                return crate::fade::blend_byte(expanded, index * 8, false, 6) as u8;
+            }
             if dark {
                 c -= c * 6 / 16;
             }
             ((c << 3) | (c >> 2)) as u8
         };
-        Rgba::rgb(channel(0), channel(5), channel(10))
+        Rgba::rgb(channel(0), channel(1), channel(2))
     }
     fn name_window(&self, x: i32, y: i32) -> bool {
         self.names_visible
@@ -456,6 +542,11 @@ impl FlyMap {
                 || (self.dungeon(self.cursor.x, self.cursor.y) != "NONE" && (32..48).contains(&y)))
     }
     pub fn draw(&self, fb: &mut FrameBuffer) {
+        if let Phase::Fold(fold) = self.phase {
+            if fold.draw_paper(self, fb) {
+                return;
+            }
+        }
         if !self.visible {
             fb.clear(Rgba::BLACK);
             return;
@@ -497,6 +588,13 @@ impl FlyMap {
                 {
                     entry = 3;
                 }
+                if self.town.is_some()
+                    && self.flag("FLAG_SYS_SEVII_MAP_123")
+                    && (24..27).contains(&tile_x)
+                    && (14..17).contains(&tile_y)
+                {
+                    entry = 0x30f0 + (tile_y as u16 - 14) * 16 + tile_x as u16 - 24;
+                }
                 let index = tile_pixel(
                     asset!("region_map.tiles"),
                     entry,
@@ -513,16 +611,23 @@ impl FlyMap {
                     self.color(palette[0], false, false)
                 } else {
                     let at = (tile_y * 30 + tile_x) * 2;
-                    let e = u16::from_le_bytes([
-                        asset!("background.map")[at],
-                        asset!("background.map")[at + 1],
-                    ]);
-                    let q = tile_pixel(
-                        asset!("background.tiles"),
-                        e,
-                        x as usize % 8,
-                        y as usize % 8,
-                    );
+                    let (bg, tiles): (&[u8], &[u8]) = if self.town.is_some() {
+                        (asset!("map_edge.map"), asset!("map_edge.tiles"))
+                    } else {
+                        (asset!("background.map"), asset!("background.tiles"))
+                    };
+                    let mut e = u16::from_le_bytes([bg[at], bg[at + 1]]);
+                    if self.town.is_some() && tile_y == 1 {
+                        e = 0x2000
+                            + match tile_x {
+                                0 => 2,
+                                1 => 3,
+                                28 => 0x3e,
+                                29 => 0x3f,
+                                _ => 0x3d,
+                            };
+                    }
+                    let q = tile_pixel(tiles, e, x as usize % 8, y as usize % 8);
                     self.color(
                         palette[if q == 0 {
                             0
@@ -560,26 +665,28 @@ impl FlyMap {
                 );
             }
         }
-        self.sprite(
-            fb,
-            if self.female {
-                asset!("player_icon_leaf.tiles")
-            } else {
-                asset!("player_icon_red.tiles")
-            },
-            if self.female {
-                asset!("player_icon_leaf.pal")
-            } else {
-                asset!("player_icon_red.pal")
-            },
-            16,
-            0,
-            self.player.0 * 8 + 36,
-            self.player.1 * 8 + 36,
-        );
+        if self.town.is_none_or(|t| t.home == self.region) {
+            self.sprite(
+                fb,
+                if self.female {
+                    asset!("player_icon_leaf.tiles")
+                } else {
+                    asset!("player_icon_red.tiles")
+                },
+                if self.female {
+                    asset!("player_icon_leaf.pal")
+                } else {
+                    asset!("player_icon_red.pal")
+                },
+                16,
+                0,
+                self.player.0 * 8 + 36,
+                self.player.1 * 8 + 36,
+            );
+        }
         for y in 0..H {
             for x in 0..W {
-                if self.visited(raw_section(self.region, 0, x, y), false) {
+                if self.town.is_none() && self.visited(raw_section(self.region, 0, x, y), false) {
                     self.sprite(
                         fb,
                         asset!("fly_icon.tiles"),
@@ -619,6 +726,13 @@ impl FlyMap {
                 );
             }
         }
+        if let Phase::Fold(fold) = self.phase {
+            fold.draw_light(self, fb);
+            return;
+        }
+        if self.draw_town_panel(fb, &palette) {
+            return;
+        }
         self.top_text(fb, 144, Some(12), "MOVE");
         self.top_text(
             fb,
@@ -627,6 +741,8 @@ impl FlyMap {
             match self.top_right {
                 1 => "OK",
                 2 => "CANCEL",
+                3 => "SWITCH",
+                4 => "GUIDE",
                 _ => " ",
             },
         );
@@ -698,13 +814,15 @@ impl FlyMap {
         .expect("original region map text");
     }
     fn top_text(&self, fb: &mut FrameBuffer, x: i32, icon: Option<u8>, text: &str) {
-        for yy in 0..16 {
-            for xx in x..x + 40 {
-                fb.set_pixel(
-                    xx as u32,
-                    yy,
-                    self.color(pal(asset!("top_bar.pal"), 15), false, false),
-                );
+        if self.town.is_none() {
+            for yy in 0..16 {
+                for xx in x..x + 40 {
+                    fb.set_pixel(
+                        xx as u32,
+                        yy,
+                        self.color(pal(asset!("top_bar.pal"), 15), false, false),
+                    );
+                }
             }
         }
         let mut raw = Vec::new();
@@ -1011,3 +1129,6 @@ mod tests {
         );
     }
 }
+
+#[path = "town_map.rs"]
+mod town_map;

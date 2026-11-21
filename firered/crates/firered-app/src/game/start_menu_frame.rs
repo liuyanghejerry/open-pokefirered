@@ -71,6 +71,7 @@ impl FireRedGame {
                 if let Some(options) = menu.take_completed_options() {
                     self.button_mode = options.button_mode;
                     self.battle_style_set = options.battle_style_set;
+                    self.sfx.set_sound_stereo(options.sound_stereo);
                 }
                 let request = menu.request.take();
                 // OPTION page values are owned by the menu while it's open.

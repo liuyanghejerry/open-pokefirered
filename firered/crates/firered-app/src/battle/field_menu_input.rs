@@ -879,6 +879,11 @@ impl StartMenu {
                         Some(crate::fly_map::Exit::Fly(id)) => {
                             self.request = Some(MenuAction::FlyTo(id));
                         }
+                        Some(crate::fly_map::Exit::Field) => return false,
+                        Some(crate::fly_map::Exit::Bag) => {
+                            self.native_fly_map = None;
+                            self.state = MenuState::Bag;
+                        }
                         Some(crate::fly_map::Exit::Party) => {
                             self.native_fly_map = None;
                             self.fly_map_from_party = false;

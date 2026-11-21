@@ -318,6 +318,7 @@ pub struct SfxBus {
     total: u32,
     recent: VecDeque<SfxEvent>,
     external_audio: bool,
+    sound_stereo: bool,
     audio_commands: Vec<AudioCommand>,
     players: [PlayerSlot; NUM_PLAYERS],
     /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
@@ -402,6 +403,17 @@ impl SfxBus {
             if self.music_paused { self.output(AudioCommand::Pause); }
         }
     }
+    pub fn sound_stereo(&self) -> bool { self.sound_stereo }
+
+    /// SetPokemonCryStereo switches the two hardware output buses for the whole mix.
+    pub fn set_sound_stereo(&mut self, stereo: bool) {
+        self.sound_stereo = stereo;
+        #[cfg(feature = "audio")]
+        if let Some(audio) = &self.audio { audio.set_stereo(stereo); }
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        if !self.external_audio { crate::web_audio::set_stereo(stereo); }
+    }
+
     pub fn take_audio_commands(&mut self) -> Vec<AudioCommand> { std::mem::take(&mut self.audio_commands) }
     fn output(&mut self, command: AudioCommand) {
         if self.external_audio { self.audio_commands.push(command.clone()); }
@@ -823,6 +835,7 @@ impl SfxBus {
     #[cfg(feature = "audio")]
     pub fn enable_audio(&mut self) -> String {
         let out = crate::audio::AudioOut::open();
+        out.set_stereo(self.sound_stereo);
         let status = out.status().to_string();
         self.audio = Some(out);
         status

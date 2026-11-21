@@ -1356,7 +1356,7 @@
             g.update(&input);
         }
         assert_eq!(ladder, vec![0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10, 8, 6, 4, 2, 0]);
-        assert!((14..=17).contains(&black), "original Bag loader black hold: {black}");
+        assert_eq!(black, 15, "original Bag loader black hold");
         assert!(saw_bag_fade, "native Bag resources own the fade-in");
         let h = field_bag_state(&g);
         assert_eq!(h["ready"], true);

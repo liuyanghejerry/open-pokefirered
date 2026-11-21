@@ -505,9 +505,7 @@ Tanoby Key 已覆盖部分进度冷加载、实际重返重置、七开关实推
 
 ## 场地和菜单
 
-- `game::tests::the_bag_page_fades_in_over_its_own_load`：原生回调下淡变阶梯及输入锁
-  已恢复验证；当前全黑画面持续 18 帧，超出旧 ROM 记录对应的 14～17 帧预期。
-  需在同场景对照装载、调色板发布和 WIN0 擦除，尚未验收。
+卧室 START → BAG 已于 11 月 22 日按实际输入复查，按 A 后第 18–32 帧全黑，原作与复刻均为 15 帧。`game::tests::the_bag_page_fades_in_over_its_own_load` 已按此时序验收。[记录](OW_MENU_AUDIT.md)
 
 - `game::tests::cave_darkness_draws_mask`
 - `game::tests::surf_water_route_to_seafoam`

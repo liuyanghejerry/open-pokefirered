@@ -319,6 +319,7 @@ mod dex;
 mod save_dialog;
 mod trainer_battles;
 mod ground_effects;
+mod ground_sprites;
 mod battle_learning;
 mod story_data;
 mod map_entry;

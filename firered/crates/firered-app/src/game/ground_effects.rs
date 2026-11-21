@@ -334,6 +334,7 @@ impl FireRedGame {
         self.field_callback_cursor = None;
         self.field_grass_callbacks = [false; 64];
         self.field_shadow_callbacks = [false; 64];
+        self.ground_sprites.begin_frame();
         self.field_dust_callbacks = [false; 64];
         for mut shadow in std::mem::take(&mut self.field_shadows) {
             shadow.before_objects = self.field_shadow_sample(&shadow);
@@ -505,6 +506,7 @@ impl FireRedGame {
                     if belongs { self.tick_grass_callback(sprite_id); }
                 }
                 Some(FieldSpriteOwner::Dust) => self.tick_dust_callback(sprite_id),
+                Some(FieldSpriteOwner::Ground) => self.tick_ground_sprite(sprite_id),
                 Some(FieldSpriteOwner::SsAnne) => self.tick_ss_anne_sprite(sprite_id),
                 Some(FieldSpriteOwner::Shadow) => {
                     let belongs = self.field_shadows.iter().find(|s| s.sprite_id == sprite_id)
@@ -1061,6 +1063,7 @@ pub(super) enum FieldSprite {
     /// The push's ground-impact dust (`FldEff_Dust`, M810).
     Dust(usize),
     Shadow(usize),
+    Ground(usize),
     SsAnne(usize),
     FlyBird,
 }

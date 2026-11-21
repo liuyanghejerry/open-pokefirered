@@ -192,6 +192,7 @@ impl Voice {
 /// play/push or one callback, never across a blocking call.
 #[derive(Debug)]
 pub struct Mixer {
+    pub stereo: bool,
     voices: Vec<Voice>,
     /// Frames mixed since the device opened (the debug server's counter).
     frames: u64,
@@ -234,7 +235,7 @@ impl CryClock {
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_task_active: false, tasks_suspended: false, duck_hold: 0, duck_clock: 0, duck_rate: 1, parked_music: Vec::new(), music_paused: false, fanfare_left: None, cry_players: [CryClock::default(); MAX_CRY_PLAYERS], latest_cry_player: None, cry_clear_at: [None; MAX_CRY_PLAYERS] }
+        Mixer { stereo: true, voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_task_active: false, tasks_suspended: false, duck_hold: 0, duck_clock: 0, duck_rate: 1, parked_music: Vec::new(), music_paused: false, fanfare_left: None, cry_players: [CryClock::default(); MAX_CRY_PLAYERS], latest_cry_player: None, cry_clear_at: [None; MAX_CRY_PLAYERS] }
     }
 }
 
@@ -703,7 +704,12 @@ impl Mixer {
                 }
             }
         }
-        (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))
+        if self.stereo {
+            (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))
+        } else {
+            let mono = ((l + r) * 0.5).clamp(-1.0, 1.0);
+            (mono, mono)
+        }
     }
 
     fn cry_primary_playing(&self, player: u8) -> bool {
@@ -849,6 +855,10 @@ impl std::fmt::Debug for AudioOut {
 
 #[cfg(feature = "audio")]
 impl AudioOut {
+    pub fn set_stereo(&self, stereo: bool) {
+        self.mixer.lock().unwrap_or_else(|e| e.into_inner()).stereo = stereo;
+    }
+
     pub fn command(&self, command: crate::sfx::AudioCommand) -> bool {
         self.mixer.lock().unwrap_or_else(|e| e.into_inner()).command(command, self.device_rate)
     }
@@ -1651,6 +1661,23 @@ mod tests_portable_output {
     use super::*;
     use crate::sfx::{AudioCommand, SfxRequest};
     fn bgm(id: u16) -> AudioCommand { AudioCommand::Request(SfxRequest::bgm(id)) }
+
+    #[test]
+    fn sound_option_downmixes_both_channels_and_restores_stereo() {
+        let mut mixer = Mixer::default();
+        mixer.command(AudioCommand::PreviewMusic {
+            samples: std::sync::Arc::from([24_000, 0, 24_000, 0, 24_000, 0]),
+            rate: 8000, channels: 2, volume: 127, loop_start: 0, id: 1,
+        }, 8000);
+        mixer.stereo = true;
+        let (left, right) = mixer.next_frame();
+        assert!(left > right);
+        mixer.stereo = false;
+        let mono = (left + right) * 0.5;
+        assert_eq!(mixer.next_frame(), (mono, mono));
+        mixer.stereo = true;
+        assert_eq!(mixer.next_frame(), (left, right));
+    }
     #[test]
     fn script_tail_and_clear_follow_global_ticks_at_fractional_device_rates() {
         use firered_data::cries::{cry,CryMode};

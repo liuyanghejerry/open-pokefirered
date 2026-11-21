@@ -448,7 +448,7 @@ impl FireRedGame {
                 "cursor": m.cursor,
                 "root_items": m.root_items(),
                 "region_map": matches!(m.state, crate::battle::MenuState::TownMap).then(|| json!({
-                    "region": m.world_region,
+                    "region": m.native_fly_map.as_ref().map_or(m.world_region.as_str(), |n| ["kanto", "sevii_123", "sevii_45", "sevii_67"][n.region]),
                     "fly_from_party": m.fly_map_from_party,
                     "cursor": m.fly_cursor,
                     "native": m.native_fly_map.as_ref().map(|n| json!({
@@ -456,7 +456,7 @@ impl FireRedGame {
                         "sprite": [n.cursor.sprite_x,n.cursor.sprite_y], "player": [n.player.0,n.player.1],
                         "section": n.section(), "ready": n.ready(), "party_slot": n.party_slot,
                     })),
-                    "destinations": m.fly_destinations().iter().map(|s| s.id).collect::<Vec<_>>(),
+                    "destinations": if m.fly_map_from_party { m.fly_destinations().iter().map(|s| s.id).collect::<Vec<_>>() } else { Vec::new() },
                 })),
                 "party_cursor": m.party_cursor,
                 "sub_cursor": m.sub_cursor,
@@ -482,6 +482,7 @@ impl FireRedGame {
                     crate::battle::MenuState::Bag => "bag",
                     crate::battle::MenuState::Party => "party",
                     crate::battle::MenuState::Summary => "summary",
+                    crate::battle::MenuState::TownMap => "townmap",
                     // The Pokédex's own screens (M818: a new species opens its
                     // habitat page straight from the catch, so a driver has to
                     // be able to tell them from a mon's action window).

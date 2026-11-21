@@ -524,6 +524,7 @@ impl FireRedGame {
         // before it (docs/regression-m1002 §1).
         self.tick_pending_grass();
         self.tick_pending_dust();
+        self.tick_pending_ground_sprites();
         self.tick_field_shadows();
 
 
