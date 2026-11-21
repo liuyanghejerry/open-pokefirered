@@ -8,7 +8,7 @@ pub fn draw(fb: &mut FrameBuffer, weather: u8, frame: u64) {
     let t = (frame % 100000) as i32;
     let tint = match weather {
         3 | 5 => Some(([55, 77, 112], 3)),
-        6 | 9 => Some(([202, 215, 210], 5)),
+        9 => Some(([202, 215, 210], 5)),
         8 => Some(([179, 143, 88], 3)),
         11 => Some(([34, 42, 63], 5)),
         12 => Some(([255, 225, 148], 3)),
@@ -50,7 +50,7 @@ pub fn draw(fb: &mut FrameBuffer, weather: u8, frame: u64) {
             pixel(x, y, [191, 162, 101]);
             pixel(x+1, y, [207, 180, 117]);
         },
-        6 | 9 => {
+        9 => {
             // Broad drifting bands, blended instead of opaque streaks.
             for y in 0..h {
                 let phase = (y + t/10).rem_euclid(48);
@@ -79,7 +79,7 @@ mod studio_weather_tests {
             for px in fb.data.chunks_exact_mut(4) { px.copy_from_slice(&[100,120,140,255]); }
             fb
         };
-        for weather in [3,4,6,8] {
+        for weather in [3,4,8,9] {
             let mut a=make(); let mut b=make(); let mut later=make();
             draw(&mut a,weather,0); draw(&mut b,weather,0); draw(&mut later,weather,30);
             assert_eq!(a.data,b.data);
@@ -132,17 +132,106 @@ const WEATHER_NAMES: [&str; 15] = ["WEATHER_NONE", "WEATHER_SUNNY_CLOUDS", "WEAT
 pub(crate) fn weather_name(code:u8) -> &'static str { WEATHER_NAMES.get(usize::from(code)).copied().unwrap_or("WEATHER_NONE") }
 pub(crate) fn weather_code(name:&str) -> u8 { WEATHER_NAMES.iter().position(|&n| n==name).unwrap_or(0) as u8 }
 
+/// FogHorizontal_Main scrolls one pixel on every fourth field callback. Its OBJ
+/// covers BG2 and BG3 and sits behind field objects of the same priority.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HorizontalFog {
+    ticks: u32,
+    origin: Option<(i32, i32)>,
+    blending_in: bool,
+}
+
+impl HorizontalFog {
+    fn new(blending_in: bool) -> Self {
+        // InitAll loops Main synchronously. Its setup call and the 23 alternating
+        // EVA/EVB updates (four calls each) also advance the horizontal scroll.
+        Self {
+            ticks: if blending_in { 0 } else { 1 + 23 * 4 },
+            origin: None,
+            blending_in,
+        }
+    }
+    pub fn update(&mut self, x: i32, y: i32) {
+        self.origin.get_or_insert((x, y));
+        self.ticks = self.ticks.wrapping_add(1);
+    }
+    pub fn sample(self, cam_x: i32, cam_y: i32) -> FogPixels {
+        let (x, y) = self.origin.unwrap_or((cam_x, cam_y));
+        let blend_steps = if self.blending_in {
+            self.ticks.saturating_sub(1) / 4
+        } else {
+            24
+        };
+        FogPixels {
+            x: cam_x - x + (self.ticks.saturating_sub(1) / 4) as i32,
+            y: cam_y - y + 40,
+            eva: blend_steps.div_ceil(2).min(12) as u16,
+            evb: 16 - (blend_steps / 2).min(8) as u16,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct FogPixels {
+    x: i32,
+    y: i32,
+    eva: u16,
+    evb: u16,
+}
+impl FogPixels {
+    pub fn blend(
+        self,
+        index: usize,
+        bg: &[u8],
+        dest: &mut [u8],
+        obj_fade: u8,
+        fade_color: crate::fade::FadeColor,
+    ) {
+        let x = (index as i32 % 240 + self.x).rem_euclid(64) as usize;
+        let y = (index as i32 / 240 + self.y).rem_euclid(64) as usize;
+        let ink = include_bytes!("../../../assets/weather/fog_horizontal.bin")[y * 64 + x] as usize;
+        let pal = include_bytes!("../../../assets/weather/default.gbapal");
+        let rgb = u16::from_le_bytes([pal[ink * 2], pal[ink * 2 + 1]]);
+        let col = |shift: u32| {
+            let v = ((rgb >> shift) & 31) as u8;
+            (v << 3) | (v >> 2)
+        };
+        let fog = crate::fade::blend_rgb(
+            dotzuki_engine::render::Rgba::rgb(col(0), col(5), col(10)),
+            fade_color,
+            obj_fade,
+        );
+        for (i, c) in [fog.r, fog.g, fog.b].into_iter().enumerate() {
+            // Imported map RGB bytes are scaled by 255/31. BLDALPHA reads the
+            // palette register, so expand its original five bits before mixing.
+            let five = bg[i] >> 3;
+            let background = (five << 3) | (five >> 2);
+            dest[i] = ((u16::from(c) * self.eva + u16::from(background) * self.evb) >> 4).min(255) as u8;
+        }
+        dest[3] = 255;
+    }
+}
+
 /// Positive gamma portion of Task_WeatherMain / UpdateWeatherGammaShift.
 /// Initial/Continue screen fades use the target immediately; ordinary script
 /// changes take one step every 20 weather callbacks (NONE uses delay zero).
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct GammaClock { index:u8, target:u8, counter:u8, delay:u8, changing:bool }
+pub(crate) struct GammaClock {
+    pub fog: Option<HorizontalFog>,
+    index: u8,
+    target: u8,
+    counter: u8,
+    delay: u8,
+    changing: bool,
+}
+
 impl GammaClock {
     pub(crate) fn settled(weather:u8)->Self {
         let index=target_gamma(weather_name(weather));
-        Self {index,target:index,counter:0,delay:0,changing:false}
+        Self {fog:(weather==6).then(||HorizontalFog::new(false)),index,target:index,counter:0,delay:0,changing:false}
     }
     pub(crate) fn request(&mut self,weather:u8) {
+        if weather!=6 { self.fog=None; } else { self.fog.get_or_insert_with(||HorizontalFog::new(true)); }
         self.target=target_gamma(weather_name(weather));self.counter=0;
         self.delay=if weather==0 {0} else {20};self.changing=true;
     }
@@ -196,6 +285,31 @@ mod native_gamma_tests {
         let ch=|shift:u32|{let n=((word>>shift)&31u16) as u8;(n<<3)|(n>>2)};
         Rgba::rgb(ch(0),ch(5),ch(10))
     }
+    #[test]
+    fn horizontal_fog_scrolls_and_blends_on_field_callbacks() {
+        let mut fog = HorizontalFog::new(true);
+        fog.update(80, 48);
+        let initial = fog.sample(80, 48);
+        assert_eq!((initial.x, initial.y, initial.eva, initial.evb), (0, 40, 0, 16));
+        for _ in 0..3 { fog.update(80, 48); }
+        assert_eq!(fog.sample(80, 48).x, 0);
+        fog.update(80, 48);
+        let moved = fog.sample(83, 50);
+        assert_eq!((moved.x, moved.y, moved.eva, moved.evb), (4, 42, 1, 16));
+        for _ in 0..88 { fog.update(80, 48); }
+        let full = fog.sample(80, 48);
+        assert_eq!((full.x, full.eva, full.evb), (23, 12, 8));
+        // White fog over the Tower's (8,13,8) floor colour. The original
+        // 8-bit comparison crosses a five-bit boundary on red and blue.
+        let mut pixel = [0; 4];
+        FogPixels { x: 0, y: 0, eva: 12, evb: 8 }.blend(
+            5323, &[65, 106, 65], &mut pixel, 0, crate::fade::FadeColor::Black,
+        );
+        assert_eq!(pixel, [224, 244, 224, 255]);
+        let loaded = HorizontalFog::new(false).sample(0, 0);
+        assert_eq!((loaded.x,loaded.eva,loaded.evb), (23,12,8));
+    }
+
     #[test]
     fn weather_gamma_clock_keeps_native_delay_and_none_fast_return() {
         let mut c=GammaClock::settled(2);c.request(11);

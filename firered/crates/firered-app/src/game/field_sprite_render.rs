@@ -131,6 +131,7 @@ impl FireRedGame {
             FieldSprite::Rustle(i) => {let r=&self.grass_rustles[i];(r.tx*MT-cam_x,r.ty*MT-cam_y,16,16)}
             FieldSprite::Dust(i) => {let d=&self.dust[i];
                 let (x,y,w,h)=d.impact.geometry();(d.tx*MT+x-cam_x,d.ty*MT+y-cam_y,w,h)}
+            FieldSprite::Ground(i) => {let (x,y,w,h)=self.ground_sprite_geometry(self.ground_sprites.sprites[i]);(x-cam_x,y-cam_y,w,h)}
             FieldSprite::Shadow(i) => {let s=&self.field_shadows[i];let (w,h,_)=firered_data::field_shadows::mask(s.info.size);
                 (s.position.0-w as i32/2-cam_x,s.position.1-h as i32/2-cam_y,w as i32,h as i32)}
         };
@@ -190,6 +191,7 @@ impl FireRedGame {
                 FieldSprite::Dust(i) => {
                     if let Some(d) = self.dust.get(i) { self.draw_dust(target, d, cam_x, cam_y); }
                 }
+                FieldSprite::Ground(i) => self.draw_ground_sprite(target,self.ground_sprites.sprites[i],cam_x,cam_y),
                 FieldSprite::Shadow(i) => self.draw_field_shadow(target, &self.field_shadows[i], cam_x, cam_y),
                 FieldSprite::SsAnne(i) => self.draw_ss_anne_sprite(target, i),
                 FieldSprite::FlyBird => {if let Some(bird)=self.fly_flow.as_ref().and_then(|f|f.visible_bird.as_ref()) {bird.draw(target);}}
@@ -202,6 +204,7 @@ impl FireRedGame {
                     FieldSprite::FlyBird=>1,
                     FieldSprite::Dust(i)=>self.dust[i].priority,
                     FieldSprite::Shadow(i)=>self.field_shadows[i].priority,
+                    FieldSprite::Ground(i)=>self.ground_sprites.sprites[i].priority,
                     FieldSprite::SsAnne(i)=>self.ss_anne_sprites[i].priority(),
                 };
                 let layer=layer.as_ref().unwrap();
@@ -215,6 +218,7 @@ impl FireRedGame {
                                 FieldSprite::Player=>graphics.palette_slot(self.player_graphics_id(),&self.vars),
                                 FieldSprite::Npc(i)=>graphics.palette_slot(self.npcs[i].graphics_id.unwrap_or(16),&self.vars),
                                 FieldSprite::Shadow(_)|FieldSprite::FlyBird=>0,
+                                FieldSprite::Ground(i)=>self.ground_sprite_palette(self.ground_sprites.sprites[i]),
                                 FieldSprite::SsAnne(_)=>10,
                                 // Dynamic effect slots start at12 (weather often takes12).
                                 // All available banks share the native QL darken class.

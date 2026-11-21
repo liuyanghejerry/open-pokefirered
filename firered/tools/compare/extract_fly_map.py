@@ -23,7 +23,10 @@ def extract(source):
         return data
 
     for name in ['region_map', 'background', 'cursor', 'player_icon_red',
-                 'player_icon_leaf', 'fly_icon', 'dungeon_icon']:
+                 'player_icon_leaf', 'fly_icon', 'dungeon_icon', 'switch_map_menu',
+                 'switch_map_cursor_left', 'switch_map_cursor_right', 'map_edge',
+                 'map_edge_top_left', 'map_edge_mid_left', 'map_edge_bottom_left',
+                 'map_edge_top_right', 'map_edge_mid_right', 'map_edge_bottom_right']:
         filename = f'graphics/region_map/{name}.png'
         read(filename)
         im = Image.open(source / filename)
@@ -37,12 +40,15 @@ def extract(source):
         assert max(pixels) < 16
         result[name + '.tiles'] = pixels
     for name in ['region_map', 'top_bar', 'cursor', 'player_icon_red',
-                 'player_icon_leaf', 'misc_icon']:
+                 'player_icon_leaf', 'misc_icon', 'switch_map_cursor']:
         lines = read(f'graphics/region_map/{name}.pal').decode().splitlines()
         colors = [tuple(map(int, line.split())) for line in lines[3:]]
         assert len(colors) == int(lines[2])
         result[name + '.pal'] = b''.join(struct.pack('<H', (r//8) | (g//8)<<5 | (b//8)<<10)
                                        for r, g, b in colors)
+    edge_colors = Image.open(source / 'graphics/region_map/map_edge.png').getpalette()[:48]
+    result['map_edge.pal'] = b''.join(struct.pack('<H', r//8 | g//8 << 5 | b//8 << 10)
+                                      for r,g,b in zip(edge_colors[::3], edge_colors[1::3], edge_colors[2::3]))
     maps = ['kanto', 'sevii_123', 'sevii_45', 'sevii_67']
     grids = []
     for name in maps:
@@ -52,6 +58,8 @@ def extract(source):
         sections = re.findall(r'MAPSEC_(\w+)', layout)
         assert len(sections) == 2 * 22 * 15
         grids.append([sections[:330], sections[330:]])
+    for name in ['map_edge', 'switch_map_kanto_sevii_123', 'switch_map_kanto_sevii_all']:
+        result[name + '.map'] = read(f'graphics/region_map/{name}.bin')
     result['background.map'] = read('graphics/region_map/background.bin')
     text = read('src/region_map.c').decode()
     rows = json.loads(read('src/data/region_map/region_map_sections.json'))['map_sections']
@@ -70,6 +78,10 @@ def extract(source):
             match = re.search(r'FlagGet\((FLAG_\w+)\)', flag)
             if match:
                 sections[name][key] = match[1]
+    strings = read('src/strings.c').decode()
+    descriptions = dict(re.findall(r'const u8 (gText_RegionMap_\w+)\[\] = _\("(.*?)"\);', strings))
+    for section, key in re.findall(r'\.id = MAPSEC_(\w+),\s*\.name = \w+,\s*\.desc = (\w+)', text):
+        sections[section]['description'] = descriptions[key].replace(r'\n', '\n')
     result['data.json'] = (json.dumps({'grids':grids, 'sections':sections}, indent=2) + '\n').encode()
     result['source.json'] = (json.dumps({'source':'pret/pokefirered', 'sha256':inputs}, indent=2) + '\n').encode()
     return result

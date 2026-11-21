@@ -172,12 +172,7 @@ impl FireRedGame {
                 }
                 let current =
                     firered_data::region_map::section_of_map(self.map.name()).map(|s| s.id);
-                let native = firered_data::dex_area::map_section(self.map.name()).and_then(|id| {
-                    crate::fly_map::FlyMap::new(id.trim_start_matches("MAPSEC_"), self.map.name(),
-                        self.actor.tile(), (self.map.map_width(), self.map.map_height()),
-                        self.player_female, mon,
-                        crate::fly_map::flag_names().filter(|flag|self.has_flag(flag)).map(str::to_owned).collect())
-                });
+                let native = self.make_native_region_map(mon, false);
                 if let Some(m) = self.menu.as_mut() {
                     m.native_fly_map = native;
                     // `gPartyMenu.exitCallback = CB2_OpenFlyMap` +

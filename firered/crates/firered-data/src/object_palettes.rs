@@ -35,6 +35,18 @@ fn palette_words(row:&Palette)->[u16;16] {
 /// `resolved` is GetObjectEventGraphicsInfo's already-resolved 0..151 ID.
 pub fn graphics_tag(resolved:u8)->Option<u16> {tables().graphics_tags.get(usize::from(resolved)).copied()}
 
+/// Fixed OBJ banks used by UpdateObjectReflectionSprite on the FireRed field.
+pub fn reflection_slot(slot:u8)->u8 { tables().reflection_map[usize::from(slot)] }
+
+pub fn reflection_palette(tag:u16,slot:u8)->Option<[u16;16]> {
+    let t=tables();
+    let paired=match slot {0=>Some(&t.player_pairs),10=>Some(&t.special_pairs),_=>None};
+    let tag=if let Some(pairs)=paired {
+        pairs.iter().find(|(base,_)|*base==tag)?.1[0]
+    } else { *t.tag_sets[0].get(usize::from(reflection_slot(slot)))? };
+    raw_palette(tag)
+}
+
 pub trait Services {
     fn load_palette(&mut self,offset:usize,colors:&[u16])->Result<(),String>;
     fn apply_global_tint(&mut self,offset:usize,count:usize)->Result<(),String>;

@@ -358,7 +358,7 @@ impl FireRedGame {
         let mut shop_return_banks=self.shop.as_ref().filter(|s|s.returning.is_some()||s.phase==shop_menu::ShopPhase::EntryFade)
             .map(|_|vec![false;(SCREEN_W*SCREEN_H) as usize]);
         let slice_x=self.slice_shift();
-        if slice_x.is_none() && (self.overlay_top || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
+        if slice_x.is_none() && (self.overlay_top || self.weather_gamma.fog.is_some() || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
             self.draw_native_field_banked(fb,cam_x,cam_y,(mx0,my0,mx1,my1),&door_tiles,
                 door_anim.as_ref().map(|(x,y,img,sheet)|(*x,*y,*img,*sheet)),shop_return_banks.as_deref_mut());
             self.draw_deoxys_fragments(fb,cam_x,cam_y);

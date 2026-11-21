@@ -311,6 +311,7 @@ impl FireRedGame {
                 ObjectSlotOwner::Camera(i)=>self.camera_events[i].elevation.as_mut()};
             if let Some(e)=elevation {e.previous_coords=previous;e.update(current_tile,previous_tile);}
             self.mirror_object_ground_behavior(owner);self.refresh_object_priority_after_ground(owner);
+            self.update_ground_sprites(owner,slot,phase,current,previous,prev);
             // UpdateObjectEventElevationAndPriority owns this Sprite field.
             // FireRed IsLongGrass always returns FALSE, so the subsequent
             // long-grass helper never selects tables 4/5 for a ground pass.
@@ -984,6 +985,7 @@ impl FireRedGame {
         self.clear_grass_rustles();
         self.dust.clear();
         self.field_shadows.clear();
+        self.ground_sprites = Default::default();
         self.ss_anne_sprites.clear();
         self.object_has_shadow = [false; 16];
         self.object_movement_coords = [None; 16];
@@ -1040,6 +1042,7 @@ impl FireRedGame {
                 FieldSpriteOwner::TallGrass => self.field_grass_callbacks[id] = true,
                 FieldSpriteOwner::Dust => self.field_dust_callbacks[id] = true,
                 FieldSpriteOwner::Shadow => self.field_shadow_callbacks[id] = true,
+                FieldSpriteOwner::Ground => self.ground_sprites.mark(id as u8),
                 _ => {},
             }
         }

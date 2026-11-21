@@ -61,6 +61,7 @@ impl WebAudio {
     pub(crate) fn update(&mut self, bus: &mut SfxBus) {
         let rate = self.context.sample_rate() as u32;
         let mut mixer = self.mixer.borrow_mut();
+        mixer.stereo = bus.sound_stereo();
         for command in bus.take_audio_commands() { mixer.command(command,rate); }
         // Before the first permitted gesture, advance muted playback too:
         // unlocking audio resumes the current tune's position, not its start.

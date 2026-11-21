@@ -2370,6 +2370,7 @@
             text_speed: 1,
             battle_anim: true,
             battle_style_set: false,
+            sound_stereo: false,
             dynamic_warp_origin: None,
             dynamic_warp_origin_id: None, dynamic_warp_dest: None, dynamic_warp_dest_id: None,
             boulder_moves: vec![],
