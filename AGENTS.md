@@ -31,6 +31,10 @@ unless requested.
   日志、重复构建和源树快照用完清理。模块文档写当前设计，不追加回归流水账。
 - 本机回归的临时目录建在仓库根目录的 `tmp/`，存档副本和续跑记录也放在这里。
 
+## 游戏 Release
+
+七个平台的下载包统一由 GitHub Actions 的 Release 任务生成。触发方式、签名状态和本地入口见 [游戏 Release](firered/docs/RELEASE.md)。
+
 ## 网页发布
 
 本项目正式网页是 https://liuyanghejerry.github.io/open-pokefirered/ 。

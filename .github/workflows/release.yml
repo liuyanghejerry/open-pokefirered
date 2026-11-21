@@ -1,0 +1,179 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: linux, runner: ubuntu-24.04}
+          - {platform: windows, runner: windows-2022}
+          - {platform: macos, runner: macos-15}
+          - {platform: web, runner: ubuntu-24.04}
+          - {platform: android, runner: ubuntu-24.04}
+          - {platform: ios, runner: macos-15}
+          - {platform: harmonyos, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      RUST_MIN_STACK: '33554432'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve repository paths and data on Windows
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+
+      - name: Install desktop dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+
+      - name: Install WebAssembly tools
+        if: matrix.platform == 'web'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tools="$GITHUB_WORKSPACE/tmp/wasm-bindgen"
+          mkdir -p "$tools"
+          cd "$tools"
+          archive=wasm-bindgen-0.2.114-x86_64-unknown-linux-musl
+          curl -fL --retry 3 -o bindings.tar.gz "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.114/$archive.tar.gz"
+          echo "ce21be002bdbc22ede2a5cf250cb801d2106956fc3c529c75d9452729db3490c  bindings.tar.gz" | sha256sum -c -
+          tar -xzf bindings.tar.gz --strip-components=1 "$archive/wasm-bindgen"
+          echo "$tools" >> "$GITHUB_PATH"
+
+      - name: Install iOS targets
+        if: matrix.platform == 'ios'
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android' || matrix.platform == 'harmonyos'
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.platform == 'android' && '21' || '17' }}
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.platform == 'android'
+        with:
+          gradle-version: '9.6.0'
+          cache-disabled: true
+      - name: Install Android targets and NDK
+        if: matrix.platform == 'android'
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install --locked --version 3.1.2 cargo-ndk
+          ndk=30.0.16248370
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;$ndk"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+
+      - name: Install HarmonyOS 5.1 SDK and Rust target
+        if: matrix.platform == 'harmonyos'
+        run: |
+          rustup target add aarch64-unknown-linux-ohos
+          tools="$GITHUB_WORKSPACE/tmp/harmony-sdk"
+          mkdir -p "$tools"
+          cd "$tools"
+          archive=commandline-tools-linux-x64-5.1.0.840.zip
+          curl -fL --retry 3 -o "$archive" "https://repo.huaweicloud.com/harmonyos/ohpm/5.1.0/$archive"
+          echo "1dcefa4741dc289277560b2802040e0c45b433898d8db453d711d5376e0478f1  $archive" | sha256sum -c -
+          unzip -q "$archive"
+          rm "$archive"
+          echo "COMMANDLINE_TOOL_DIR=$tools" >> "$GITHUB_ENV"
+
+      - name: Build and verify packages
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: python firered/scripts/release.py "$PLATFORM"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.platform }}
+          path: tmp/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  verify:
+    name: Verify release assets
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: tmp/release
+      - name: Check all seven platforms and calculate SHA-256
+        run: |
+          python3 firered/scripts/release.py checksums
+          cd tmp/release
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checksums
+          path: tmp/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: tmp/release
+      - uses: actions/download-artifact@v8
+        with:
+          name: checksums
+          path: tmp/release
+      - name: Publish verified files together
+        working-directory: tmp/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check SHA256SUMS
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            if [[ "$draft" != true ]]; then
+              echo "Release $TAG is already published. Its assets are preserved."
+              exit 0
+            fi
+          else
+            gh release create "$TAG" --verify-tag --draft --generate-notes
+          fi
+          gh release upload "$TAG" ./* --clobber
+          gh release edit "$TAG" --draft=false
