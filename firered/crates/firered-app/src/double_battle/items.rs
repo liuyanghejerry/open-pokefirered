@@ -327,47 +327,37 @@ impl DoubleBattle {
         }
     }
 
-    /// Cmd_healpartystatus (battle_script_commands.c:7995-8100): the whole
-    /// party's status is cleared — both actives on the field and every
-    /// benched member that can still fight. HEAL_BELL skips SOUNDPROOF
-    /// members (`aroma` false) and reports the first one it skipped, the
-    /// ROM's `B_MSG_BELL_SOUNDPROOF_*` line; AROMATHERAPY cures all.
-    pub(super) fn heal_party_status(&mut self, side: Side, aroma: bool) -> Option<String> {
-        let blocked = |ability: Option<&str>| !aroma && ability == Some("SOUNDPROOF");
-        let mut line = None;
-        for slot in 0..2 {
-            let b = self.battler(side, slot);
-            if blocked(b.mon.ability.as_deref()) {
-                if line.is_none() {
-                    line = Some(format!(
-                        "{}'s SOUNDPROOF blocks {}!",
-                        b.mon.display_name(),
-                        "HEAL BELL"
-                    ));
-                }
+    /// The active banks use their live abilities. A benched party row uses
+    /// its permanent ability. Heal Bell checks the user before its partner.
+    pub(super) fn heal_party_status(&mut self, side: Side, actor: usize, aroma: bool) -> Vec<usize> {
+        let mut protected = Vec::new();
+        for slot in [actor, actor ^ 1] {
+            if slot != actor && self.native_absent[battler_index(side, slot)] { continue; }
+            let b = self.battler_mut(side, slot);
+            if !aroma && b.mon.ability.as_deref() == Some("SOUNDPROOF") {
+                protected.push(slot);
                 continue;
             }
-            let b = self.battler_mut(side, slot);
             b.status = StatusCondition::None;
+            b.mon.status = Some(StatusCondition::None);
             b.toxic = 0;
             b.nightmare = false;
+            if let Some(mon) = &mut b.pre_transform { mon.status = Some(StatusCondition::None); }
         }
-        match side {
-            Side::Player => {
-                for mon in self.player_party.iter_mut() {
-                    if !blocked(mon.ability.as_deref()) {
-                        mon.status = Some(StatusCondition::None);
-                    }
+        if side == Side::Player {
+            for i in 0..self.player_party.len() {
+                let active = self.slot_party_index.iter().position(|&p| p == i)
+                    .filter(|&slot| slot == actor || !self.native_absent[battler_index(side,slot)]);
+                let mon = &mut self.player_party[i];
+                if aroma || !mon.summary_is_egg() && active.map_or(mon.ability.as_deref() != Some("SOUNDPROOF"), |s| !protected.contains(&s)) {
+                    mon.status = Some(StatusCondition::None);
                 }
             }
-            Side::Enemy => {
-                for mon in self.enemy_bench.iter_mut() {
-                    if !blocked(mon.ability.as_deref()) {
-                        mon.status = Some(StatusCondition::None);
-                    }
-                }
+        } else {
+            for mon in &mut self.enemy_bench {
+                if aroma || !mon.summary_is_egg() && mon.ability.as_deref() != Some("SOUNDPROOF") { mon.status = Some(StatusCondition::None); }
             }
         }
-        line
+        protected
     }
 }

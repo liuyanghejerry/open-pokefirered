@@ -732,6 +732,7 @@ impl DoubleBattle {
         if b.perish == 0 {
             b.mon.hp = 0;
             let name = b.mon.display_name().to_string();
+            self.messages.push(format!("{name}'s PERISH count fell to 0!"));
             self.messages
                 .push(format!("{name} fainted from the PERISH SONG!"));
             return;

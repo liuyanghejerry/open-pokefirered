@@ -401,8 +401,12 @@ pub(super) fn dispatch_effect(
     }
     if !live_series { context.protected=native_action::protection(b,context,&mv); }
     if b.live_strike_execution && series.is_none()
-        && matches!(move_effect(&mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. }) {
+        && matches!(move_effect(&mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::BeatUp) {
         b.start_single_multi_hit(context.clone(), &mv, steps);
+        return;
+    }
+    if move_effect(&mv) == MoveEffect::BeatUp {
+        b.plan_beat_up(context, pokedex, chart, &mv, steps);
         return;
     }
     if let Some(effect) = present::direct_status_effect(&mv) {
@@ -3515,10 +3519,11 @@ pub(super) fn dispatch_effect(
                 }
                 let (d, e) = match move_effect(&mv) {
                     MoveEffect::HpScaled => {
-                        let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                    def_mon, d_stages, &mv);
-                        let pct = (atk_mon.hp as u32 * 100 / atk_mon.max_hp.max(1) as u32).min(100);
-                        ((base.0 as u32 * boost / 100 * pct / 100).max(1) as u16, base.1)
+                        let power = firered_data::battle::hp_scaled_power(mv.power, atk_mon.hp, atk_mon.max_hp);
+                        dyn_power = Some(DynPower { power, magnitude: None });
+                        let base = calc_damage_ctx_with_power(pokedex, chart, atk_mon, a_stages, a_status,
+                                                              def_mon, d_stages, &mv, power);
+                        ((u32::from(base.0) * boost / 100).min(u32::from(u16::MAX)) as u16, base.1)
                     }
                     MoveEffect::Rollout => {
                         let (count, curled) = if attacker_is_player {
@@ -3667,16 +3672,6 @@ pub(super) fn dispatch_effect(
                         let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
                                         def_mon, d_stages, &mv_use);
                         ((base.0 as u32 * boost / 100) as u16, base.1)
-                    }
-                    MoveEffect::BeatUp => {
-                        // Every healthy party member strikes once
-                        // (each 5 + attack/10, no stat stages).
-                        let total = b.party
-                            .iter()
-                            .filter(|m| m.hp > 0)
-                            .map(|m| 5u32 + m.attack as u32 / 10)
-                            .sum::<u32>();
-                        ((total.max(1)).min(u16::MAX as u32) as u16, 10)
                     }
                     MoveEffect::Endeavor => {
                         if chart.effectiveness(pokedex, mv_use.type_id, def_mon) != 0

@@ -1152,7 +1152,7 @@ fn levitate_blocks_earthquake() {
     assert!(b
         .messages
         .iter()
-        .any(|m| m.contains("It doesn't affect")));
+        .any(|m| m.contains("GROUND") && m.contains("LEVITATE")));
 }
 
 /// INTIMIDATE at battle start: both foes lose one ATTACK stage.

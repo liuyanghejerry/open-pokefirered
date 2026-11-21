@@ -66,10 +66,12 @@ fn perish_song_fuses_the_whole_field() {
         b.messages
     );
     // The turn's own end already burned one tick off the fuses.
-    assert_eq!(b.player[0].perish, 2, "the singer is on the clock too");
+    assert_eq!(b.player[0].perish, 3, "the casting turn prints three");
     assert_eq!(b.player[1].perish, 0, "SOUNDPROOF never hears it");
-    assert!(b.enemy.iter().all(|e| e.perish == 2), "so are both foes");
-    // The count steps down one per turn end and the third one takes them.
+    assert!(b.enemy.iter().all(|e| e.perish == 3), "so are both foes");
+    // Three subsequent turn ends print two, one, then zero.
+    pass(&mut b, &d, &c, "SPLASH");
+    assert_eq!(b.player[0].perish, 2);
     pass(&mut b, &d, &c, "SPLASH");
     assert_eq!(b.player[0].perish, 1, "second tick");
     assert!(

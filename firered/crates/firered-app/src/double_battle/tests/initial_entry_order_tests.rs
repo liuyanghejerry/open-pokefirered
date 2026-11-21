@@ -115,15 +115,25 @@ fn live_double_actions_wait_for_pages_before_next_pp_and_residuals() {
     for mon in &mut b.player_party {mon.moves=vec![("GROWL".into(),40)];}
     settle_intro(&mut b,&dex,&chart);b.reflect[0]=3;
     b.choose_action(&dex,&chart,0,"GROWL",0);b.choose_action(&dex,&chart,1,"GROWL",1);
-    assert_eq!(b.player[0].mon.moves[0].1,39);
+    assert_eq!(b.player[0].mon.moves[0].1,40,"the first attack string precedes its PP controller");
     assert_eq!(b.player[1].mon.moves[0].1,40,"partner's action is still pending");
     assert_eq!(b.enemy[0].mon.moves[0].1,40);assert_eq!(b.enemy[1].mon.moves[0].1,40);
     assert!(b.pending_turn.is_some());assert_eq!(b.turn,0);assert_eq!(b.reflect[0],3);
+    // Growl's accuracy command is before attackstring. While the first print
+    // controller waits for CB2 there must be no roll for the second target.
+    let calls = b.rng.calls();
+    for _ in 0..20 {b.update_ui(&dex,&chart,&InputState::new());}
+    assert_eq!(b.rng.calls(), calls + 1);
     let before=(b.rng.state(),b.rng.calls());
     for _ in 0..20 {b.update_ui(&dex,&chart,&InputState::new());}
     assert_eq!((b.rng.state(),b.rng.calls()),before,"no later action RNG during this message wait");
-    let mut pages=0;
-    while b.phase==DPhase::Resolve && pages<200 {b.page();pages+=1;}
+    for frame in 0..16000 {
+        if b.phase!=DPhase::Resolve {break;}
+        let mut input=InputState::new();
+        if frame%4==0 {input.press(GbButton::A);}
+        b.update_ui(&dex,&chart,&input);
+        b.native_present_text_printer(&input,false);
+    }
     assert_eq!(b.phase,DPhase::Choose {slot:0});assert_eq!(b.turn,1);assert_eq!(b.reflect[0],2);
     for mon in b.player.iter().chain(b.enemy.iter()) {assert_eq!(mon.mon.moves[0].1,39);}
     assert!(b.messages.is_empty());assert!(b.pending_turn.is_none());

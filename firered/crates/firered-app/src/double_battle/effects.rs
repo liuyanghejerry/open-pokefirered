@@ -88,6 +88,7 @@ impl DoubleBattle {
             skipped_first_move = action.move_name.clone();
             if self.try_snatch_action(dex, chart, action, true, true, true) { return; }
             if !one_target && dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
+                if self.start_group_move(dex,action,true,true,blocked,false) { return; }
                 self.execute_spread_script(dex,chart,action,true,true,true,blocked,resolved_target,false);return;
             }
             self.announce_lightning_rod(action);
@@ -203,17 +204,17 @@ impl DoubleBattle {
                 // NoPPForMove also goes through MOVEEND_NEXT_TARGET. The
                 // partner's script has NO_ATTACKSTRING and may proceed with
                 // zero PP, or stop at its own Soundproof gate.
-                let targets = self.alive_foes(action.side);
-                let both = dex.move_(&action.move_name).is_some_and(|m| m.target == firered_data::pokedex::TARGET_BOTH);
-                if !both || targets.len() < 2 { return; }
-                self.native_move_target((action.side.other(),targets[0]));
+                let Some(mv) = dex.move_(&action.move_name).filter(|m| m.target == firered_data::pokedex::TARGET_BOTH) else { return; };
+                let targets = self.spread_targets(action, mv, false);
+                let [first, second] = targets.as_slice() else { return; };
+                self.native_move_target(*first);
                 self.commit_native_move_pass();
-                self.native_target_pass(action,(action.side.other(),targets[1]),dex.move_(&action.move_name).unwrap().type_id);
-                skipped_first_target = Some((action.side.other(), targets[0]));
+                self.native_target_pass(action, *second, mv.type_id);
+                skipped_first_target = Some(*first);
                 skipped_first_move = action.move_name.clone();
                 first_script_printed = true;
-                if self.soundproof_blocks(action.side.other(), targets[1], &action.move_name) {
-                    self.soundproof_message(action.side.other(), targets[1], &action.move_name);
+                if self.soundproof_blocks(second.0, second.1, &action.move_name) {
+                    self.soundproof_message(second.0, second.1, &action.move_name);
                     self.record_last_move(action,None);
                     return;
                 }
@@ -314,6 +315,7 @@ impl DoubleBattle {
             if self.try_snatch_action(dex, chart, action, false, first_script_printed, locked_multi) { return; }
             if dex.move_(&action.move_name).is_some_and(|mv|mv.target==firered_data::pokedex::TARGET_BOTH && mv.magic_coat) {
                 let skipped=skipped_first_target.filter(|_|skipped_first_move==action.move_name);
+                if self.start_group_move(dex,action,first_script_printed,locked_multi,skipped,false) { return; }
                 self.execute_spread_script(dex,chart,action,false,first_script_printed,locked_multi,skipped,None,disobedient_move);return;
             }
             // Cmd_attackcanceler checks bounceMove only on gBattlerTarget,
@@ -369,6 +371,10 @@ impl DoubleBattle {
                 self.start_native_conversion2(dex,action,rebound,first_script_printed||locked_multi);return;
             }
             // Record the move as this battler's last used move (gLastMoves).
+            let skipped = skipped_first_target.filter(|_| skipped_first_move == action.move_name);
+            if self.start_group_move(dex, action, first_script_printed, locked_multi, skipped, one_target) {
+                return;
+            }
             self.record_last_move(action,Some(action.move_name.clone()));
             if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
                 if let Some((side, slot)) = self.counter_target(action) {
@@ -399,6 +405,9 @@ impl DoubleBattle {
                 && !dex.move_(&action.move_name).is_some_and(|m|matches!(move_effect(m),MoveEffect::Metronome|MoveEffect::BatonPass|MoveEffect::MirrorMove)) {
                 self.record_choice_move(action,disobedient_move);
             }
+        }
+        if rebound && self.start_group_move(dex, action, true, true, skipped_first_target, one_target) {
+            return;
         }
         if rebound && dex.move_(&action.move_name).is_some_and(|m|m.effect=="EFFECT_PRESENT") {
             self.start_native_present(dex,chart,action,true,true);return;
@@ -506,6 +515,7 @@ impl DoubleBattle {
                     "DIG"=>format!("{actor_name} dug a hole!"),
                     "DIVE"=>format!("{actor_name} hid\nunderwater!"),
                     "BOUNCE"=>format!("{actor_name} sprang up!"),
+                    "RAZOR_WIND"=>format!("{actor_name} whipped up\na whirlwind!"),
                     "SOLAR_BEAM"=>format!("{actor_name} absorbed
 light!"),
                     _=>format!("{actor_name} began charging!"),
@@ -529,7 +539,7 @@ light!"),
         if action.move_name == "HELPING_HAND" {
             let ally = action.slot ^ 1;
             let ally_name = self.battler(action.side, ally).mon.display_name().to_string();
-            if self.battler(action.side, ally).alive() {
+            if self.can_help_partner(action) {
                 self.queue_move_animation(action,action.side,ally,mv);
                 self.battler_mut(action.side, ally).helping_hand = true;
                 self.messages
@@ -657,14 +667,14 @@ light!"),
         // everyone.
         if let MoveEffect::HealBell = move_effect(mv) {
             let aroma = action.move_name == "AROMATHERAPY";
-            let blocked = self.heal_party_status(action.side, aroma);
+            let blocked = self.heal_party_status(action.side, action.slot, aroma);
             self.messages.push(if aroma {
                 "A soothing aroma wafted through the area!".into()
             } else {
                 "A bell chimed!".into()
             });
-            if let Some(line) = blocked {
-                self.messages.push(line);
+            for slot in blocked {
+                self.messages.push(format!("{}'s SOUNDPROOF blocks HEAL BELL!", self.prefixed_battler_name(action.side, slot)));
             }
             return;
         }
@@ -1388,25 +1398,15 @@ light!"),
         // ally included (SOUNDPROOF is the one that shrugs it off). The fuses
         // tick at each turn's end (battle_util.c:1117-1134).
         if let MoveEffect::PerishSong = move_effect(mv) {
-            let mut sung = false;
-            for (side, slot) in [
-                (Side::Player, 0),
-                (Side::Player, 1),
-                (Side::Enemy, 0),
-                (Side::Enemy, 1),
-            ] {
-                let b = self.battler_mut(side, slot);
-                if b.perish > 0 || b.mon.ability.as_deref() == Some("SOUNDPROOF") || !b.alive() {
-                    continue;
+            self.perish_pressure(action);
+            if self.set_perish_song() {
+                self.messages.push("All affected POKéMON will faint in three turns!".into());
+                for (side, slot) in (0..4).map(battler_at) {
+                    if self.battler(side, slot).mon.ability.as_deref() == Some("SOUNDPROOF") {
+                        self.messages.push(format!("{}'s SOUNDPROOF blocks PERISH SONG!", self.prefixed_battler_name(side, slot)));
+                    }
                 }
-                b.perish = 3;
-                sung = true;
-            }
-            if sung {
-                self.messages.push("All hearing POKéMON will faint in three turns!".into());
-            } else {
-                self.native_but_it_failed();
-            }
+            } else { self.native_but_it_failed(); }
             return;
         }
 
@@ -1670,6 +1670,11 @@ light!"),
             return;
         }
 
+        if move_effect(mv) == MoveEffect::BeatUp {
+            self.plan_double_beat_up(dex, chart, action, mv);
+            return;
+        }
+
         // SUBSTITUTE (Cmd_setsubstitute, battle_script_commands.c:7442-7467):
         // a quarter of max HP buys a doll that soaks hits, status and stat
         // drops; it can't be raised when the user is at or below the cost.
@@ -1709,7 +1714,7 @@ light!"),
             let sweep = self.sweep_targets(action.side, action.slot);
             self.battler_mut(action.side, action.slot).mon.hp = 0;
             for (side, slot) in sweep {
-                self.strike(dex, chart, action, side, slot, mv, false);
+                self.plan_spread_hit(dex, chart, action, (side, slot), mv, u16::from(mv.power));
             }
             self.battler_mut(action.side, action.slot).faint_announced = true;
             self.messages.push(format!("{actor_name} fainted!"));
@@ -1727,33 +1732,22 @@ light!"),
         let hits_foes_and_ally = mv.power > 0
             && mv.target & firered_data::pokedex::TARGET_FOES_AND_ALLY != 0;
         if hits_both || hits_foes_and_ally {
-            let mut hit_any = false;
-            let sweep = if one_target {
-                self.pick_target(action,mv).into_iter().collect()
-            } else if hits_foes_and_ally {
-                self.sweep_targets(action.side, action.slot)
-            } else {
-                let foe_side = action.side.other();
-                self.alive_foes(action.side)
-                    .into_iter()
-                    .map(|s| (foe_side, s))
-                    .collect()
-            };
-            for (side, slot) in sweep {
-                if skipped_first_target == Some((side, slot)) && skipped_first_move == action.move_name { continue; }
-                if self.soundproof_blocks(side, slot, &action.move_name) {
-                    self.soundproof_message(side, slot, &action.move_name);
-                    hit_any = true; // a blocked script is not an accuracy miss
-                    continue;
+            let sweep = self.spread_targets(action, mv, one_target);
+            let power = if mv.effect == "EFFECT_MAGNITUDE" {
+                let (power, level) = crate::battle::magnitude_power(self.rng.next(100));
+                self.messages.push(format!("MAGNITUDE {level}!"));
+                power
+            } else if move_effect(mv) == MoveEffect::HpScaled {
+                let actor = &self.battler(action.side, action.slot).mon;
+                firered_data::battle::hp_scaled_power(mv.power, actor.hp, actor.max_hp)
+            } else { u16::from(mv.power) };
+            for target in sweep {
+                if skipped_first_target == Some(target) && skipped_first_move == action.move_name { continue; }
+                if self.soundproof_blocks(target.0, target.1, &action.move_name) {
+                    self.soundproof_message(target.0, target.1, &action.move_name);
+                } else {
+                    self.plan_spread_hit(dex, chart, action, target, mv, power);
                 }
-                // CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) is read per
-                // hit, so a first target that faints lifts the halving off
-                // the second one (the ROM re-runs the whole hit script).
-                let halve = hits_both && self.alive_on(side) == 2;
-                hit_any |= self.strike(dex, chart, action, side, slot, mv, halve);
-            }
-            if !hit_any {
-                self.messages.push("But it missed!".into());
             }
             return;
         }

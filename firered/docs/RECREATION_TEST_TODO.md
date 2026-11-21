@@ -6,6 +6,8 @@
 
 ## 当前验证边界
 
+双打群攻和连续招式的回归覆盖四个出手位置及动画开关。单打围攻按队伍槽位核对每击伤害与顺序。[双打回归](../crates/firered-app/src/double_battle/tests/spread_damage.rs) · [单打围攻回归](../crates/firered-app/src/battle/multi_hit/tests.rs)
+
 最近一次 app 全量基线为 2026-11-05：从待提交索引导出的独立目录编译，启用
 `studio-preview,debug-server`，使用 32 MiB 测试线程栈。5,068 个唯一测试名中
 4,985 通过、71 失败、12 个既有忽略项；另有 4 条重复注册名称。

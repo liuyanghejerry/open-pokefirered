@@ -27,7 +27,7 @@ impl DoubleBattle {
         Some((side, target))
     }
 
-    /// The slots of every living battler on the field, in battler-id order
+    /// The occupied slots on the field, in battler-id order
     /// skipping the attacker — the sweep `selectfirstvalidtarget` +
     /// `jumpifnexttargetvalid` walk (battle_script_commands.c:8532-8542,
     /// 6307-6330). EARTHQUAKE-class moves hit the ally *between* the two
@@ -45,11 +45,26 @@ impl DoubleBattle {
                 2 => (Side::Player, 1),
                 _ => (Side::Enemy, 1),
             };
-            if self.battler(s, sl).alive() {
+            if !self.native_absent[i] {
                 out.push((s, sl));
             }
         }
         out
+    }
+
+    /// MOVEEND_NEXT_TARGET starts on the actual chosen bank, even on the
+    /// right flank. Only the partner's HP is consulted for the second pass.
+    pub(super) fn spread_targets(&mut self, action: &Action, mv: &MoveData, one_target: bool) -> Vec<(Side, usize)> {
+        if !one_target && mv.target == firered_data::pokedex::TARGET_FOES_AND_ALLY {
+            return self.sweep_targets(action.side, action.slot);
+        }
+        let Some(first) = self.pick_target(action, mv) else { return Vec::new(); };
+        let mut targets = vec![first];
+        let partner = (first.0, first.1 ^ 1);
+        if !one_target && self.battler(partner.0, partner.1).alive() {
+            targets.push(partner);
+        }
+        targets
     }
 
     /// The battler an action resolves against, in the decomp's order
