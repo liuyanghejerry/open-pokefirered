@@ -9,7 +9,7 @@ final class GameViewController: UIViewController {
     private var engine: UnsafeMutableRawPointer?
     private var pixels = [UInt8](repeating: 0, count: 240 * 160 * 4)
     private var displayLink: CADisplayLink?
-    private var editing = false
+    private var controlsSettingsVisible = false
     private var choosingGame = false
     private var visible = false
     private var active = false
@@ -38,7 +38,7 @@ final class GameViewController: UIViewController {
         }
         controls.onInputChanged = { [weak self] bits in self?.touchBits = bits }
         controls.onSettingsVisibilityChanged = { [weak self] shown in
-            self?.editing = shown
+            self?.controlsSettingsVisible = shown
             self?.updatePlayback()
         }
         let mode = UIButton(type: .system)
@@ -88,7 +88,7 @@ final class GameViewController: UIViewController {
         controls.releaseAll()
         touchBits = 0
         controls.controlsEnabled = active && visible && !choosingGame
-        let playing = active && visible && !editing && !choosingGame && engine != nil
+        let playing = active && visible && !controlsSettingsVisible && !choosingGame && engine != nil
         displayLink?.isPaused = !playing
         UIApplication.shared.isIdleTimerDisabled = playing
     }
@@ -126,7 +126,7 @@ final class GameViewController: UIViewController {
     }
 
     @objc private func tick() {
-        guard active, visible, !editing, !choosingGame, let engine = engine else { return }
+        guard active, visible, !controlsSettingsVisible, !choosingGame, let engine = engine else { return }
         let mask = controls.consumeInput() | touchBits
         let result = pixels.withUnsafeMutableBufferPointer {
             fr_frame(engine, mask, $0.baseAddress, $0.count)
