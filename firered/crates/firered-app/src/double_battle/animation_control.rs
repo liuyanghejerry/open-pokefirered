@@ -73,7 +73,7 @@ impl DoubleBattle {
     }
 
     pub(super) fn queue_move_animation_packet_at(&mut self, action: &Action, target_side: Side, target: usize, mv: &MoveData, checkpoint: AnimationCheckpoint, damage: Option<i32>) {
-        if self.live_action_callbacks { return; }
+        if self.live_action_callbacks || !crate::move_anim::move_animation_enabled(self.anim_on, &mv.name) { return; }
         let db = firered_data::move_anims::MoveAnimsDb::shared();
         let turn=u32::from(matches!(move_effect(mv),MoveEffect::ChargeUp));
         let animation=if let Some((owned,sprites))=self.studio_animations.get(&mv.name){

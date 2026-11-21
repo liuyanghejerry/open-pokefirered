@@ -56,7 +56,7 @@ impl Battle {
             self.start_single_weather(*effect);
             return;
         }
-        if matches!(self.script[self.script_pos],Step::SingleShiftOffer {..}|Step::SingleShiftSwitch {..}|Step::ResetSingleSentMons {..}|Step::SingleUseNext|Step::SingleSpikesFaint {..}|Step::SingleSpikesReplacements {..}|Step::SingleReplacementMoveEnd|Step::SingleReplacementDefrost|Step::SingleReplacementChoice|Step::SingleReplacementVisible|Step::SingleReplacementHistory|Step::SingleReplacementAttackerItem|Step::SingleMoveEndItems|Step::SingleChangedItems|Step::SingleTryTrick {..}|Step::SingleItemData(_)|Step::SingleItemAnimation {..}|Step::SingleItemText {..}|Step::SingleHeldItemAnimation|Step::SingleHeldItemReturn|Step::SingleSwitchTail|Step::EndSingleSwitch|Step::SingleImmunityScan|Step::SingleSynchronize {..}|Step::SingleGhostTurn {..}|Step::SingleStatusEffect|Step::SingleStatusAnimation|Step::SingleStatusReturn|Step::SingleContact|Step::SingleContactReturn|Step::SingleMirrorMoveEnd|Step::CancelSingleRemainingActions|Step::RecordSingleSwitchHp {..}|Step::PrintSingleSwitchOut {..}|Step::ReplaceSingleFainted {..}|Step::ChooseBatonPass {..}|Step::CompleteBatonPass {..}|Step::ForceSingleSwitch {..}|Step::FinishSingleForcedExit|Step::FinishSingleForcedEntry {..}|Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::SingleInitialEntry {..}|Step::SingleForecast|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::AdvanceSingleMultiHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun|Step::ExecutePlayerRun|Step::SingleRunFailure {..}|Step::SingleRunRefusal(_)) {return;}
+        if matches!(self.script[self.script_pos],Step::SingleShiftOffer {..}|Step::SingleShiftSwitch {..}|Step::ResetSingleSentMons {..}|Step::SingleUseNext|Step::SingleSpikesFaint {..}|Step::SingleSpikesReplacements {..}|Step::SingleReplacementMoveEnd|Step::SingleReplacementDefrost|Step::SingleReplacementChoice|Step::SingleReplacementVisible|Step::SingleReplacementHistory|Step::SingleReplacementAttackerItem|Step::SingleMoveEndItems|Step::SingleChangedItems|Step::SingleTryTrick {..}|Step::SingleItemData(_)|Step::SingleItemAnimation {..}|Step::SingleItemText {..}|Step::SingleHeldItemAnimation|Step::SingleHeldItemReturn|Step::SingleSwitchTail|Step::EndSingleSwitch|Step::SingleImmunityScan|Step::SingleSynchronize {..}|Step::SingleGhostTurn {..}|Step::SingleStatusEffect|Step::SingleStatusAnimation|Step::SingleStatusReturn|Step::SingleContact|Step::SingleContactReturn|Step::SingleMirrorMoveEnd|Step::CancelSingleRemainingActions|Step::RecordSingleSwitchHp {..}|Step::PrintSingleSwitchOut {..}|Step::ReplaceSingleFainted {..}|Step::ChooseBatonPass {..}|Step::CompleteBatonPass {..}|Step::ForceSingleSwitch {..}|Step::FinishSingleForcedExit|Step::FinishSingleForcedEntry {..}|Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::SingleInitialEntry {..}|Step::SingleForecast|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::AdvanceSingleMultiHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun|Step::ExecutePlayerRun|Step::SingleRunFailure {..}|Step::SingleSelectionRefusal(_)) {return;}
         // The box's own line a step hands the printer (M1014): every message
         // the ROM puts up goes through `BattlePutTextOnWindow` →
         // `AddTextPrinter`, so a step's line types out like any other. The
@@ -66,7 +66,7 @@ impl Battle {
         // off the lab rival battle, docs/regression-m1014 §1).
         let box_before = self.message.clone();
         self.learn_page = None;
-        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.native_text=None;}
+        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::PrintAndWait {..}|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.native_text=None;}
         let who = |is_player: bool, b: &Battle| {
             if is_player {
                 b.player.display_name().to_string()
@@ -153,7 +153,7 @@ impl Battle {
                 self.pending_single_damage=Some(prepared.clone());
                 self.script_pos+=1;self.apply_step_text();return;
             },
-            Step::SingleShiftOffer {..}|Step::SingleShiftSwitch {..}|Step::ResetSingleSentMons {..}|Step::SingleUseNext|Step::SingleSpikesFaint {..}|Step::SingleSpikesReplacements {..}|Step::SingleReplacementMoveEnd|Step::SingleReplacementDefrost|Step::SingleReplacementChoice|Step::SingleReplacementVisible|Step::SingleReplacementHistory|Step::SingleReplacementAttackerItem|Step::SingleMoveEndItems|Step::SingleChangedItems|Step::SingleTryTrick {..}|Step::SingleItemData(_)|Step::SingleItemAnimation {..}|Step::SingleItemText {..}|Step::SingleHeldItemAnimation|Step::SingleHeldItemReturn|Step::SingleSwitchTail|Step::EndSingleSwitch|Step::SingleImmunityScan|Step::SingleSynchronize {..}|Step::SingleGhostTurn {..}|Step::SingleStatusEffect|Step::SingleStatusAnimation|Step::SingleStatusReturn|Step::SingleContact|Step::SingleContactReturn|Step::SingleMirrorMoveEnd|Step::CancelSingleRemainingActions|Step::RecordSingleSwitchHp {..}|Step::PrintSingleSwitchOut {..}|Step::ReplaceSingleFainted {..}|Step::ChooseBatonPass {..}|Step::CompleteBatonPass {..}|Step::ForceSingleSwitch {..}|Step::FinishSingleForcedExit|Step::FinishSingleForcedEntry {..}|Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::SingleInitialEntry {..}|Step::SingleForecast|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::AdvanceSingleMultiHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun|Step::ExecutePlayerRun|Step::SingleRunFailure {..}|Step::SingleRunRefusal(_)=>unreachable!("deferred handler expanded before presentation"),
+            Step::SingleShiftOffer {..}|Step::SingleShiftSwitch {..}|Step::ResetSingleSentMons {..}|Step::SingleUseNext|Step::SingleSpikesFaint {..}|Step::SingleSpikesReplacements {..}|Step::SingleReplacementMoveEnd|Step::SingleReplacementDefrost|Step::SingleReplacementChoice|Step::SingleReplacementVisible|Step::SingleReplacementHistory|Step::SingleReplacementAttackerItem|Step::SingleMoveEndItems|Step::SingleChangedItems|Step::SingleTryTrick {..}|Step::SingleItemData(_)|Step::SingleItemAnimation {..}|Step::SingleItemText {..}|Step::SingleHeldItemAnimation|Step::SingleHeldItemReturn|Step::SingleSwitchTail|Step::EndSingleSwitch|Step::SingleImmunityScan|Step::SingleSynchronize {..}|Step::SingleGhostTurn {..}|Step::SingleStatusEffect|Step::SingleStatusAnimation|Step::SingleStatusReturn|Step::SingleContact|Step::SingleContactReturn|Step::SingleMirrorMoveEnd|Step::CancelSingleRemainingActions|Step::RecordSingleSwitchHp {..}|Step::PrintSingleSwitchOut {..}|Step::ReplaceSingleFainted {..}|Step::ChooseBatonPass {..}|Step::CompleteBatonPass {..}|Step::ForceSingleSwitch {..}|Step::FinishSingleForcedExit|Step::FinishSingleForcedEntry {..}|Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::SingleInitialEntry {..}|Step::SingleForecast|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::AdvanceSingleMultiHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun|Step::ExecutePlayerRun|Step::SingleRunFailure {..}|Step::SingleSelectionRefusal(_)=>unreachable!("deferred handler expanded before presentation"),
             Step::SingleWeather(_)|Step::SingleTransform {..}=>unreachable!("picture script admitted above"),
             Step::CallerAnimation{..}=>unreachable!("caller animation normalized before presentation"),
             Step::WildVictoryMusic => {
@@ -224,12 +224,16 @@ impl Battle {
                         self.hp_hold_recoil[side] = actor && changed;
                     }
                 }
-                // The decomp plays the move's anim script regardless of
-                // hit/miss; a scripted move suppresses the generic dash
-                // (its lunge / ShakeMon tasks carry that role).  The power the
-                // anim is handed is `gBattleMovePower` — the dynamic one when
-                // this step has it (M892).
                 let power = dyn_power.map(|p| p.power);
+                let skip = *missed || *eff_x10 == 0
+                    || !crate::move_anim::move_animation_enabled(self.anim_on, move_name);
+                let sound_effectiveness = self.next_attack_result_sound.unwrap_or(*eff_x10);
+                let animation = if skip {
+                    let hit_sound = (!*missed && *eff_x10 != 0).then_some((sound_effectiveness, *attacker_is_player));
+                    PendingAnim::Pause { hit_sound }
+                } else {
+                    PendingAnim::Move { name: move_name.clone(), attacker_is_player: *attacker_is_player, power }
+                };
                 // MAGNITUDE's script prints `STRINGID_MAGNITUDESTRENGTH`
                 // ("MAGNITUDE {n}!") between the attack string and the hit
                 // chain (`BattleScript_EffectMagnitude`,
@@ -260,21 +264,21 @@ impl Battle {
                     self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
                     self.typing = true; self.typed_frames = self.per_char();
                 }
+                self.strike = Some(StrikeBeat::Anim);
                 let scripted = if let Some(n) = strength {
                     // The animation waits for the beats: `StrikeBeat::PreText`
                     // owns the step until they are through and creates it then.
                     self.pending_magnitude = Some(PendingMagnitude {
                         line: format!("MAGNITUDE {n}!"),
-                        move_name: move_name.clone(),
-                        attacker_is_player: *attacker_is_player,
-                        power: power.unwrap_or(0),
+                        animation,
                     });
+                    self.strike = Some(StrikeBeat::PreText { frames: 0 });
                     true
                 } else if self.message_typed() {
                     // The line is already up (a message-less attack, or one
                     // whose text the player fast-forwarded): `attackanimation`
                     // runs straight on.
-                    self.start_move_anim(move_name, *attacker_is_player, power)
+                    self.start_strike_animation(animation)
                 } else {
                     // `attackstring`'s own printer blocks the battler's
                     // controller, so `attackanimation` — and with it the whole
@@ -287,12 +291,8 @@ impl Battle {
                     // (docs/regression-m1014 §1.2).  `StrikeBeat::Anim` starts
                     // it then; the flag it needs (`scripted`) is the same
                     // lookup `start_move_anim` does.
-                    self.pending_anim = Some(PendingAnim::Move {
-                        name: move_name.clone(),
-                        attacker_is_player: *attacker_is_player,
-                        power,
-                    });
-                    self.studio_animations.contains_key(move_name)||firered_data::move_anims::MoveAnimsDb::shared()
+                    self.pending_anim = Some(animation);
+                    skip || self.studio_animations.contains_key(move_name)||firered_data::move_anims::MoveAnimsDb::shared()
                         .script_for(self.move_animation_source(move_name))
                         .is_some()
                 };
@@ -321,22 +321,7 @@ impl Battle {
                     // SE_SUPER_EFFECTIVE, not very → SE_NOT_EFFECTIVE, plain
                     // → SE_EFFECTIVE; a miss or "doesn't affect" is silent
                     // (src/battle_script_commands.c:1884-1924).
-                    let se = match self.next_attack_result_sound.unwrap_or(*eff_x10) {
-                        n if n > 10 => firered_data::sfx::SE_SUPER_EFFECTIVE,
-                        n if n > 0 && n < 10 => firered_data::sfx::SE_NOT_EFFECTIVE,
-                        _ => firered_data::sfx::SE_EFFECTIVE,
-                    };
-                    // The cue is emitted from the *target's* controller, so it
-                    // pans to the side that took the hit.
-                    self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                        se,
-                        if *attacker_is_player {
-                            crate::sfx::SOUND_PAN_TARGET
-                        } else {
-                            crate::sfx::SOUND_PAN_ATTACKER
-                        },
-                        crate::sfx::SfxSource::Battle,
-                    ));
+                    if !skip { self.queue_effectiveness_sound(sound_effectiveness, *attacker_is_player); }
                 } else {
                     self.hit_anim = None;
                     self.pending_hit = None;
@@ -386,14 +371,6 @@ impl Battle {
                     }
                 };
                 if self.pending_single_damage.is_some() {self.strike_result=None;}
-                // The chain this step now runs (`waitanimation` → the damage
-                // beats → `resultmessage`) — or, with a strength line to
-                // print first, the beats `PreText` walks (M892).
-                self.strike = Some(if strength.is_some() {
-                    StrikeBeat::PreText { frames: 0 }
-                } else {
-                    StrikeBeat::Anim
-                });
             }
             Step::PlayLabelAnim { label, attacker_is_player, target_is_player, controller_behind_substitute } => {
                 if *label=="General_FocusPunchSetUp" {
@@ -410,20 +387,22 @@ impl Battle {
                 // beat leaves the box as it is, so there is nothing to wait
                 // for here.  The chain waits the animation itself out
                 // (`StrikeBeat::Anim`), exactly like a move's own.
-                if self.message_typed() {
-                    self.start_label_anim_with_substitute_state(label, *attacker_is_player, *target_is_player, None, *controller_behind_substitute);
-                } else {
-                    // The step before can hand this beat an unprinted line
-                    // (`resolving_beat_done`'s `pass_beat`), so keep the
-                    // printer gate the move's own arm has.
-                    self.pending_anim = Some(PendingAnim::Label {
+                let animation = if crate::move_anim::general_animation_enabled(self.anim_on, label) {
+                    PendingAnim::Label {
                         label: *label,
                         attacker_is_player: *attacker_is_player,
                         target_is_player: *target_is_player,
                         controller_behind_substitute: *controller_behind_substitute,
-                    });
+                    }
+                } else {
+                    PendingAnim::Pause { hit_sound: None }
+                };
+                if self.message_typed() {
+                    self.start_strike_animation(animation);
+                } else {
+                    self.pending_anim = Some(animation);
+                    self.strike = Some(StrikeBeat::Anim);
                 }
-                self.strike = Some(StrikeBeat::Anim);
             }
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
@@ -649,7 +628,8 @@ impl Battle {
             Step::BeginBallThrow {policy} => {
                 self.start_capture_prefix(policy.clone());
             }
-            Step::NativeText {string_id,text,suffix} => {
+            Step::NativeText {string_id,text,suffix} | Step::PrintAndWait {string_id,text,suffix} => {
+                if matches!(step, Step::PrintAndWait {..}) { self.native_message_wait = Some(0); }
                 self.message=text.split('\n').map(str::to_owned).collect();
                 self.put_native_message(*string_id,text.clone(),suffix);
             }
@@ -666,7 +646,7 @@ impl Battle {
                 self.message=text.text.split('\n').map(str::to_owned).collect();
                 let mut next=crate::battle_text::Message::from_raw(text.string_id,text.raw.clone(),self.native_text_policy());
                 if let Some(previous)=&self.native_text {next.reuse_window(previous);}
-                self.native_text=Some(next);self.native_pc_wait=Some(0);
+                self.native_text=Some(next);self.native_message_wait=Some(0);
             }
             Step::ShowTextPage(first, second) => {
                 self.message = vec![first.clone(), second.clone()];
@@ -809,6 +789,22 @@ impl Battle {
                     self.script.splice(self.script_pos..=self.script_pos, steps);
                     self.apply_step_text();
                     return;
+                }
+                if *o == BattleOutcome::Won && self.outcome.is_none()
+                    && self.native_sendout_flags & firered_data::battle_seen::LINK == 0
+                    && self.pokedude.is_none() && !self.old_man {
+                    use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, TRAINER_TOWER};
+                    if self.native_sendout_flags & (BATTLE_TOWER | EREADER_TRAINER | TRAINER_TOWER) == 0 {
+                        if let Some(amount) = self.pay_day.give(self.money_multiplier()) {
+                            self.script.insert(self.script_pos, Step::PrintAndWait {
+                                string_id: 123, text: format!("{} picked up\n¥{amount}!", self.player_name),
+                                suffix: vec![0xfb],
+                            });
+                            self.apply_step_text();
+                            return;
+                        }
+                    }
+                    self.pickup_after_win();
                 }
                 self.outcome = Some(match o {
                     BattleOutcome::Caught => BattleOutcome::Caught,

@@ -907,6 +907,7 @@ impl FireRedGame {
         // Suspended badge lists keep their window, without scroll arrows.
         self.script_list_menu.draw(fb);
         self.daycare_level_menu.draw(fb);
+        self.game_corner_window.draw(fb);
         self.draw_native_field_message(fb);
         // Dialogue box on top of everything — once it has actually reached
         // the screen. The box's state exists from the frame its `msgbox` ran,

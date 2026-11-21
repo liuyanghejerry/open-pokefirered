@@ -173,10 +173,10 @@ impl Battle {
     pub(super) fn resolving_beat_done(&mut self, t: u32, pass_beat: bool, input: &InputState) -> bool {
         if let Some(text)=&self.native_text {
             if !text.complete() {return false;}
-            if matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_))) {
+            if matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_) | Step::PrintAndWait {..})) {
                 // Cmd_waitmessage only runs with exec flags clear. Its first
                 // granted CB increments0->1, not0->0; fresh AB cannot bypass it.
-                let counter=self.native_pc_wait.as_mut().expect("registered PC printer");
+                let counter=self.native_message_wait.as_mut().expect("registered waitmessage printer");
                 *counter=counter.wrapping_add(1);
                 if *counter>=B_WAIT_TIME_LONG as u16 {*counter=0;return true;}
                 return false;

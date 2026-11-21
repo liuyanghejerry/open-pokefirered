@@ -1168,3 +1168,38 @@ fn ball_throw_message_names_the_player_in_normal_and_safari_battles() {
     safari.start_ball_anim("SAFARI_BALL".into(), firered_data::CatchOutcome::BrokeOut(0), true, false);
     assert_eq!(safari.message, vec!["RED used", "SAFARI BALL!"]);
 }
+#[test]
+fn single_attack_scene_off_waits_then_releases_sound_and_hit_with_no_animation_rng() {
+    let d = dex();
+    let c = chart();
+    for (name, scene_on, missed, effectiveness, pause) in [
+        ("SCRATCH",false,false,10,true), ("SCRATCH",true,true,10,true),
+        ("SCRATCH",true,false,0,true), ("SUBSTITUTE",false,false,10,false),
+        ("TRANSFORM",false,false,10,false),
+    ] {
+        let mut b = strike_battle(name);
+        b.anim_on = scene_on;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.script = vec![Step::AttackStringComplete,Step::Attack {
+            attacker_is_player:true,move_name:name.into(),damage:5,
+            eff_x10:effectiveness,missed,dyn_power:None,
+        }];
+        b.script_pos = 0;
+        b.pending_sfx.clear();
+        b.apply_step_text();
+        if !pause { assert!(b.move_anim.is_some(),"{name}"); continue; }
+        let rng = b.rng.calls();
+        for remaining in (0..=32).rev() {
+            assert!(matches!(b.strike,Some(StrikeBeat::AnimationPause {remaining:r,..}) if r==remaining));
+            assert!(b.move_anim.is_none() && b.hit_anim.is_none() && b.dash_anim.is_none());
+            assert!(!b.pending_sfx.iter().any(|s|s.id==firered_data::sfx::SE_EFFECTIVE));
+            let mut input = InputState::new(); input.press(GbButton::A);
+            b.update(&d,&c,&input);
+        }
+        let hit = !missed && effectiveness!=0;
+        assert_eq!(b.pending_sfx.iter().any(|s|s.id==firered_data::sfx::SE_EFFECTIVE),hit);
+        b.update(&d,&c,&InputState::new());
+        assert_eq!(b.hit_anim.is_some(),hit);
+        assert_eq!(b.rng.calls(),rng);
+    }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract SetTrainerTowerNPCGraphics' single/double facility-class tables."""
+"""Extract the Trainer Tower's facility graphics and speech colors."""
 import argparse
 import json
 import re
@@ -21,6 +21,7 @@ def main():
         body = re.search(r"\b" + symbol + r"\[\]\s*=\s*\{(.*?)\n\};", source, re.S)[1]
         rows = re.findall(r"\{([^{}]+)\}", body)
         table = {}
+        female = {}
         for row in rows:
             fields = [field.strip() for field in row.split(",")]
             assert len(fields) == columns * 2 + 1, "unexpected trainer graphics row"
@@ -29,8 +30,12 @@ def main():
             assert facility.startswith("FACILITY_CLASS_") and facility not in table
             assert all(field in ["MALE", "FEMALE"] for field in fields[columns+1:])
             table[facility] = fields[0] if columns == 1 else fields[:2]
+            genders = [field == "FEMALE" for field in fields[columns+1:]]
+            if any(genders):
+                female[facility] = genders
         assert table and len(table) == body.count("{"), "trainer row not extracted"
         tables[key] = table
+        tables[key + "_female"] = sorted(female) if columns == 1 else female
     text = json.dumps(tables, indent=2, sort_keys=True) + "\n"
     if args.check:
         assert OUT.read_text() == text, "tower graphics table is stale"

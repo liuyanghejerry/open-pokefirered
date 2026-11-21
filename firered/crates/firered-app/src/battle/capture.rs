@@ -137,7 +137,7 @@ impl Battle {
         if !matches!(self.script.get(self.script_pos),Some(Step::ShowText(_))) {return;}
         self.transfer_line=Some(text.text.clone());
         self.script[self.script_pos]=Step::NativePcText(text);
-        self.native_pc_wait=None;
+        self.native_message_wait=None;
         // GiveMonToPlayer is the current CB1 command. printfromtable is the
         // following CB1, and its first glyph is that callback's CB2, not this
         // Game host's already-completed printer tail.

@@ -3,6 +3,34 @@
 use super::*;
 
 impl Battle {
+    pub(super) fn start_strike_animation(&mut self, command: PendingAnim) -> bool {
+        self.strike = Some(StrikeBeat::Anim);
+        match command {
+            PendingAnim::Pause { hit_sound } => {
+                self.next_animation_damage = None;
+                self.strike = Some(StrikeBeat::AnimationPause { remaining: 32, hit_sound });
+                true
+            }
+            PendingAnim::Move { name, attacker_is_player, power } => {
+                self.start_move_anim(&name, attacker_is_player, power)
+            }
+            PendingAnim::Label { label, attacker_is_player, target_is_player, controller_behind_substitute } => {
+                self.start_label_anim_with_substitute_state(
+                    label, attacker_is_player, target_is_player, None, controller_behind_substitute,
+                )
+            }
+        }
+    }
+
+    pub(super) fn queue_effectiveness_sound(&mut self, effectiveness: u16, target_enemy: bool) {
+        let sound = match effectiveness {
+            1..=9 => firered_data::sfx::SE_NOT_EFFECTIVE,
+            11.. => firered_data::sfx::SE_SUPER_EFFECTIVE,
+            _ => firered_data::sfx::SE_EFFECTIVE,
+        };
+        let pan = if target_enemy { crate::sfx::SOUND_PAN_TARGET } else { crate::sfx::SOUND_PAN_ATTACKER };
+        self.pending_sfx.push(crate::sfx::SfxRequest::panned(sound, pan, crate::sfx::SfxSource::Battle));
+    }
 
     pub(super) fn animation_forms(&self) -> [firered_data::castform::Form;4] {
         std::array::from_fn(|id|self.single_form(id & 1))

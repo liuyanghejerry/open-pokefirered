@@ -323,6 +323,17 @@ fn select(g: &mut FireRedGame, target: u64) {
     let s = state(g);
     panic!("party slot {target} unreachable: cursor={}, action={}, refusal={}", s["cursor"], s["action"], s["refusal"]);
 }
+
+pub(super) fn confirm_battle_party_member(g: &mut FireRedGame, target: u64) {
+    wait(g, |g| {
+        g.battle.as_ref().and_then(|b| b.single_party_debug())
+            .is_some_and(|menu| menu["phase"] == "Picking")
+    });
+    select(g, target);
+    tap(g, GbButton::A);
+    tap(g, GbButton::A); // SEND OUT
+    assert_eq!(state(g)["response"], format!("Member({target})"));
+}
 fn capture(g: &mut FireRedGame, name: &str) {
     let before = state(g);
     let rng = (g.rng.state(), g.rng.calls());
@@ -455,10 +466,7 @@ fn single_party_actions_egg_summary_cancel_and_switch_wait_for_the_real_return()
         return_to_battle(&mut g, "CHARMANDER");
         assert_eq!(g.battle.as_ref().unwrap().debug_action_cursor(), 2);
         open(&mut g);
-        select(&mut g, 1);
-        tap(&mut g, GbButton::A);
-        tap(&mut g, GbButton::A);
-        assert_eq!(state(&g)["response"], "Member(1)");
+        confirm_battle_party_member(&mut g, 1);
         return_to_battle(&mut g, "CHARMANDER");
         for frame in 0..16_000 {
             if g.battle.as_ref().unwrap().debug_phase() == "menu" {

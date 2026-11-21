@@ -1422,13 +1422,13 @@
     /// (`M864`): `cargo test -p firered-app -- --ignored evolution_anim_frame_dump`
     /// writes `port_%04u.rgba` plus a log of the states — into
     /// `$EVOLUTION_DUMP_DIR` when a driver sets one (`scripts/evolution_compare.py`
-    /// gives the comparison its own directory), /tmp/m864 otherwise.
+    /// gives the comparison its own directory), repo tmp/m864 otherwise.
     #[test]
     #[ignore]
     fn evolution_anim_frame_dump() {
         use dotzuki_engine::render_config::RenderConfig;
-        let dir = std::env::var("EVOLUTION_DUMP_DIR")
-            .unwrap_or_else(|_| "/tmp/m864".to_string());
+        let dir = std::env::var_os("EVOLUTION_DUMP_DIR").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::regression_scratch_dir().join("m864"));
         std::fs::create_dir_all(&dir).unwrap();
         let mut g = game_on("Route1", 10, 6);
         let gr = firered_data::Growth::load();
@@ -1459,7 +1459,7 @@
             // The frame dumps are ~150 KB each; a run that only wants the
             // state log (`EVOLUTION_DUMP_RGBA=0`) skips them (M878).
             if std::env::var("EVOLUTION_DUMP_RGBA").as_deref() != Ok("0") {
-                std::fs::write(format!("{dir}/port_{f:04}.rgba"), &fb.data).unwrap();
+                std::fs::write(dir.join(format!("port_{f:04}.rgba")), &fb.data).unwrap();
             }
             if f == 708 {
                 let count = |fb: &FrameBuffer| {
@@ -1543,18 +1543,19 @@
                 g.tick_evolution(&idle);
             }
         }
-        std::fs::write(format!("{dir}/port.log"), log).unwrap();
-        eprintln!("dumped the scene's frames to {dir}");
+        std::fs::write(dir.join("port.log"), log).unwrap();
+        eprintln!("dumped the scene's frames to {}", dir.display());
     }
 
     /// Dump the evolution scene's closing page for the ROM comparison
     /// (`M863`): `cargo test -p firered-app -- --ignored evolution_congrats_frame_dump`
-    /// writes raw RGBA frames to /tmp/m863 alongside the page's own beats.
+    /// writes raw RGBA frames to repo tmp/m863 alongside the page's own beats.
     #[test]
     #[ignore]
     fn evolution_congrats_frame_dump() {
         use dotzuki_engine::render_config::RenderConfig;
-        std::fs::create_dir_all("/tmp/m863").unwrap();
+        let dir = crate::regression_scratch_dir().join("m863");
+        std::fs::create_dir_all(&dir).unwrap();
         let mut g = game_on("Route1", 10, 6);
         let gr = firered_data::Growth::load();
         let mut mon = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 15, &["SCRATCH"]);
@@ -1595,14 +1596,14 @@
             let scene = g.evolution_scene.as_ref().unwrap();
             fb.clear(Rgba::rgb(0, 0, 0));
             g.draw_evolution(&mut fb, scene);
-            std::fs::write(format!("/tmp/m863/port_congrats_{t:03}.rgba"), &fb.data).unwrap();
+            std::fs::write(dir.join(format!("port_congrats_{t:03}.rgba")), &fb.data).unwrap();
             log.push_str(&format!(
                 "t={t} waiting={} shown={:?}\n",
                 scene.congrats_waiting(),
                 scene.congrats_shown()
             ));
         }
-        std::fs::write("/tmp/m863/port_congrats.log", log).unwrap();
+        std::fs::write(dir.join("port_congrats.log"), log).unwrap();
         // …and the two pages the port *does not* model, so the notes can carry
         // their own numbers: the pre-text page (the ROM's "What? …is evolving!"
         // over the terrain) and the spin (the ROM's moving background and
@@ -1614,9 +1615,9 @@
             let scene = g.evolution_scene.as_ref().unwrap();
             fb.clear(Rgba::rgb(0, 0, 0));
             g.draw_evolution(&mut fb, scene);
-            std::fs::write(format!("/tmp/m863/port_phase{phase}_t{t:03}.rgba"), &fb.data).unwrap();
+            std::fs::write(dir.join(format!("port_phase{phase}_t{t:03}.rgba")), &fb.data).unwrap();
         }
-        eprintln!("dumped the closing page's frames to /tmp/m863");
+        eprintln!("dumped the closing page's frames to {}", dir.display());
     }
 
     /// …and `0x81` really is the cancelable kind: a B press after the window

@@ -79,7 +79,7 @@ fn ereader_room_transition_only_sets_qualified_graphics_without_admitting_challe
     let party = serde_json::to_value(&g.party).unwrap();
     let record = g.ereader_trainer.clone();
     assert!(firered_data::object_scripts::is_map_script_runnable("SevenIsland_House_Room2", "on_transition"));
-    assert!(!firered_data::object_scripts::is_map_script_runnable("SevenIsland_House_Room2", "on_frame"));
+    assert!(firered_data::object_scripts::is_map_script_runnable("SevenIsland_House_Room2", "on_frame"));
     g.enter_map("SevenIsland_House_Room2", 5, 5);
     assert_eq!(g.vars.get("VAR_OBJ_GFX_ID_0"),
         firered_data::events::graphics_number("OBJ_EVENT_GFX_YOUNGSTER").unwrap());

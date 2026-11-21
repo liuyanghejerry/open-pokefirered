@@ -576,7 +576,7 @@ fn main() {
     let screenshot_path = cli
         .screenshot
         .clone()
-        .or_else(|| cli.ball_flow.as_ref().map(|_| PathBuf::from("/tmp/ball_flow_entry.png")));
+        .or_else(|| cli.ball_flow.as_ref().map(|dir| dir.join("ball_flow_entry.png")));
     if let Some(path) = screenshot_path {
         run_screenshot(&cli, &path);
         return;

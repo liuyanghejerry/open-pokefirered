@@ -4,6 +4,7 @@
 //! original payload, including the fixed champion and wild aggregate formats,
 //! and returns native text; it never substitutes a generic recap sentence.
 use super::{Command, COMMAND_SIZES, EVENT_MASK};
+use crate::field_text_native::left_aligned_decimal as decimal;
 use serde::Deserialize;
 use std::{collections::BTreeMap, fmt, sync::OnceLock};
 
@@ -216,24 +217,6 @@ fn box_name(id: u8, ctx: &TextContext) -> Result<Vec<u8>, FormatError> {
         .get(usize::from(id))
         .cloned()
         .ok_or(FormatError::MissingLookup("box", u16::from(id)))
-}
-fn decimal(value: u32, n: u8) -> Vec<u8> {
-    // Original s32 argument/u16 digit cast, rather than a Unicode formatter.
-    let mut value = value as i32;
-    let mut power = 10i32.pow(u32::from(n - 1));
-    let mut writing = false;
-    let mut out = Vec::new();
-    while power > 0 {
-        let digit = (value / power) as u16;
-        value = value.wrapping_sub(power.wrapping_mul(i32::from(digit)));
-        if writing || digit != 0 || power == 1 {
-            writing = true;
-            out.push(if digit <= 9 { 0xa1 + digit as u8 } else { 0xac });
-        }
-        power /= 10;
-    }
-    out.push(EOS);
-    out
 }
 fn link_name(bytes: &[u8]) -> Vec<u8> {
     let mut out = trimmed(&bytes[..bytes.len().min(7)]).to_vec();

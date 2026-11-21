@@ -482,8 +482,7 @@ pub(super) fn item_id_of(items: &firered_data::ItemDb, name: &str) -> u16 {
 /// The berry range's item ids (`FIRST_BERRY_INDEX` / `LAST_BERRY_INDEX`,
 /// include/constants/items.h:181-182 — the port's item table is the ROM's own
 /// order, so a name's index *is* its item id).
-pub(super) const BERRY_FIRST_ITEM_ID: usize = 133;
-pub(super) const BERRY_LAST_ITEM_ID: usize = 175;
+pub(super) use firered_data::items::{BERRY_FIRST_ITEM_ID, BERRY_LAST_ITEM_ID};
 
 /// `ScrCmd_bufferitemnameplural` (src/scrcmd.c:1637-1658): the item's name,
 /// with an "S" after a POKé BALL stack of two or more and the last letter of a

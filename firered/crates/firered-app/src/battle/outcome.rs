@@ -3,6 +3,35 @@
 use super::*;
 
 impl Battle {
+    pub(super) fn pickup_after_win(&mut self) {
+        for physical in 0..self.party.len().min(6) {
+            let Some(slot) = self.origin.iter().position(|&index| index == physical) else {
+                continue;
+            };
+            let held = if slot == 0 {
+                self.single_party_item(0)
+            } else {
+                self.party[slot].held_item.clone()
+            };
+            let Some(item) = firered_data::battle::rewards::pickup(
+                &self.party[slot], held.as_deref(), &mut self.rng,
+            ) else {
+                continue;
+            };
+            if slot == 0 {
+                self.write_single_item_packet(0, Some(item.into()));
+                if !self.single_item_knocked_off(0) {
+                    self.player.held_item = Some(item.into());
+                }
+            } else {
+                self.party[slot].held_item = Some(item.into());
+            }
+        }
+    }
+
+    pub(crate) fn is_ereader_trainer(&self) -> bool {
+        self.native_sendout_flags & firered_data::battle_seen::EREADER_TRAINER != 0
+    }
 
     pub fn is_over(&self) -> bool {
         self.outcome.is_some() && self.caught_ending.ready()
@@ -109,6 +138,9 @@ impl Battle {
     /// (:2925-2947) whose two branches are `printstring` + `waitmessage`
     /// pairs (`\p` separates the pages inside a string).
     pub(super) fn loss_steps(&self) -> Vec<Step> {
+        if self.is_ereader_trainer() {
+            return Vec::new();
+        }
         if self.loss_multistring != 0 {
             return self.rival_loss_steps();
         }

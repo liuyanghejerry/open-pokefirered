@@ -228,6 +228,7 @@ impl FireRedGame {
             "TRAINER_BATTLE_DOUBLE"=>4,"TRAINER_BATTLE_REMATCH"=>5,
             "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE"=>6,"TRAINER_BATTLE_REMATCH_DOUBLE"=>7,
             "TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE_NO_MUSIC"=>8,"TRAINER_BATTLE_EARLY_RIVAL"=>9,
+            "EASY_CHAT_TYPE_PROFILE" => 0,
             "EASY_CHAT_TYPE_QUESTIONNAIRE" => 14,
             // The decomp's constants the scripts compare against
             // (`include/constants/global.h` — the DIR_* pair, MALE/FEMALE,
@@ -319,8 +320,7 @@ impl FireRedGame {
             // (include/constants/trainer_tower.h:4-14) — the tower's scripts
             // switch on both (M579).
             // `NEWS_REWARD_*` (include/constants/mystery_gift.h:47-53): the
-            // Wonder News man's own switch — the port's world has no Mystery
-            // Gift, so `WonderNews_GetRewardInfo` always answers NONE (M725).
+            // The Wonder News man's switch uses the saved news metadata.
             "NEWS_REWARD_NONE" => 0,
             "NEWS_REWARD_RECV_SMALL" => 1,
             "NEWS_REWARD_RECV_BIG" => 2,
@@ -335,6 +335,8 @@ impl FireRedGame {
             "CHALLENGE_STATUS_LOST" => 0,
             "CHALLENGE_STATUS_UNK" => 1,
             "CHALLENGE_STATUS_NORMAL" => 2,
+            // The second trainer's introduction calls the speech function directly.
+            "TRAINER_TOWER_FUNC_GET_SPEECH" => firered_data::trainer_tower::FUNC_GET_SPEECH,
             // `TRAINER_TOWER_TEXT_*` (:58-61): the `ttower_getspeech` kinds.
             "TRAINER_TOWER_TEXT_INTRO" => 2,
             "TRAINER_TOWER_TEXT_PLAYER_LOST" => 3,
@@ -419,6 +421,8 @@ impl FireRedGame {
             // place the row reads the state the ROM means, and the link club's
             // own `goto_if_eq VAR_RESULT, LINKUP_*` comparisons answer their
             // real values too.
+            "LINK_GROUP_POKEMON_JUMP" => 4,
+            "LINK_GROUP_BERRY_PICKING" => 6,
             "USING_SINGLE_BATTLE" => 1,
             "USING_DOUBLE_BATTLE" => 2,
             "USING_TRADE_CENTER" => 3,
@@ -985,6 +989,7 @@ pub(super) enum ScriptWait {
     FieldPoison,
     /// Task_HandleDaycareLevelMenuInput owns the matching waitstate return.
     DaycareLevelMenu,
+    GameCornerRecords,
     /// A battle this script started (by trainer id).
     Battle(String),
     /// Native wait target, resolved at the command's VarGet/map operands.
@@ -1031,7 +1036,7 @@ impl ScriptWait {
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
         matches!(self, Self::PcService | Self::DeoxysTriangle | Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
-            | Self::FieldPoison | Self::DaycareLevelMenu | Self::Ending)
+            | Self::FieldPoison | Self::GameCornerRecords | Self::DaycareLevelMenu | Self::Ending)
     }
 }
 

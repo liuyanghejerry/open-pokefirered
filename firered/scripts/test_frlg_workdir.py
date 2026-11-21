@@ -28,6 +28,7 @@ class WorkDirectory(unittest.TestCase):
             game = frlg.Game()
             try:
                 self.assertEqual(spawn.call_args.kwargs['cwd'], str(frlg.ROOT))
+                self.assertEqual(game.run_dir.parent, frlg.ROOT.parent / 'tmp')
             finally:
                 game.close()
                 shutil.rmtree(game.run_dir)

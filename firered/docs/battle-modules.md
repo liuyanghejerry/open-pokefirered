@@ -29,6 +29,8 @@
 | AI 评分、可行性、行动选择、训练家道具 | `ai_moves.rs`、`ai_viability.rs`、`ai_actions.rs`、`trainer_items.rs` |
 | 特性、天气、回合末、延迟攻击 | `entry_abilities.rs`、`weather.rs`、`weather/{forms,flow,pictures}.rs`、`end_turn.rs`、`future_attack.rs` |
 | 换人、经验、胜负 | `switching.rs`、`experience.rs`、`outcome.rs` |
+| 单打与双打的出手速度 | data 的 `battle::strike_order_speed` 依次计算天气特性、速度等级、枯叶道馆徽章、强制锻炼器、麻痹。对战入口决定徽章是否适用，回合控制器处理招式优先度、先制之爪与同速抽签 |
+| 聚宝功与捡拾 | data 的 `battle::rewards` 管金币累计、一次性入账和捡拾掉落。单双打的 `strike` 在命中时撒钱，胜利脚本在奖金提示后按原队伍槽位执行捡拾，场地战斗桥负责写入钱包 |
 | 单打收球、资料回复、出球、撒菱入场及尾部控制器 | `replacement.rs`、`replacement/{host,scene,text,entry,continuation,decision,move_end,immunity,status,items,item_transfer}.rs` |
 | 逃跑准入、选定行动、拒绝提示与结尾 | `run.rs`、`turn.rs`、`replacement/escape.rs`；教学战制止提示在 `replacement/escape/oak.rs`，判定在 data 的 `battle/escape.rs` |
 | 战斗队伍菜单、接棒的行动交接 | `party.rs`、`party/input.rs`、`baton_pass.rs` |
@@ -258,6 +260,8 @@ MoveEnd 的 Choice 检查完成后才安装 changedItems，再扫描恢复道具
 保留原生 FB 分页和 wait64。拍落不写道具数据，换回同一物理槽仍禁止携带效果，
 战后保留原队伍道具；转移和消耗的真实数据包则覆盖该队伍记录。
 队伍窗口和经验分配读取这份永久道具记录；拍落不取消幸运蛋的经验加成。
+单打胜利后的捡拾同样读取永久道具和原本的特性。换人后的出战顺序、战斗中交换的
+特性各有自己的记录。双打结算沿用原队伍索引，将收获写回对应队员。
 普通招式与连续攻击共用可返回调用方的 MoveEnd 子调用分发；连续攻击不会在
 每击之间执行 ActionFinished。部分入场特性的控制器仍待补齐。
 单打 HandleFaintedMon 的训练家 SHIFT 提问及 Battle Style 的场地／存档交接已接入。

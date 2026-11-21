@@ -7,7 +7,7 @@ Every case boots a fresh headless game, uses debug warp / give_* only as
 documented setup, and drives interactions with real button inputs.
 
   python3 scripts/content_regression.py --list
-  python3 scripts/content_regression.py --output /tmp/frlg-content
+  python3 scripts/content_regression.py --output ../tmp/frlg-content
   python3 scripts/content_regression.py --only viridian-itemball-potion-once-reload --repeat 3
   python3 scripts/content_regression.py --calibrate
   python3 scripts/content_regression.py --probes        # known-gap probes (expected failures)
@@ -19,7 +19,6 @@ import argparse
 import hashlib
 import json
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from frlg import (
     TURN_BEAT_FRAMES,
     Game,
     boot_fresh,
+    new_run_dir,
     pocket_of,
     require,
 )
@@ -4098,7 +4098,7 @@ def main():
     ap.add_argument("--probes", action="store_true",
                     help="run the known-gap probes (expected failures) instead of the suite")
     ap.add_argument("--output", type=Path,
-                    help="new evidence directory (default /tmp)")
+                    help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--calibrate", action="store_true",
                     help="mutate the Viridian POTION expectation from 1 to 2; "
@@ -4128,7 +4128,7 @@ def main():
         require(digest == entry["sha256"],
                 f"oracle fixture changed: {entry['fixture']}")
 
-    output = args.output or Path(tempfile.mkdtemp(prefix="frlg-content-"))
+    output = args.output or new_run_dir("frlg-content-")
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory to preserve evidence")
     output.mkdir(parents=True, exist_ok=True)

@@ -3881,7 +3881,7 @@ pub(super) fn dispatch_effect(
     // Command-produced typecalc immunity is distinct from JumpIfMoveFailed:
     // a pure matrix immunity retains the previous incoming type. Levitate's
     // explicit command arm clears the incoming pair before MoveEnd.
-    if !missed && (mv.power != 0 || matches!(move_effect(&mv), MoveEffect::Bide)) {
+    if !missed && mv.name != "STRUGGLE" && (mv.power != 0 || matches!(move_effect(&mv), MoveEffect::Bide)) {
         let mut target = if context.target == 0 { b.player.clone() } else { b.enemy.clone() };
         let foresight = if context.target == 0 { b.player_foresight } else { b.enemy_foresight };
         if foresight && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING") {

@@ -21,15 +21,9 @@ calls (`msgbox`, `applymovement`, `goto_if_set`, …). This pass
     a half-executed scene of exactly the kind the `runnable` flag exists to
     prevent.
 
-The supported set is the port's runtime surface (see `RUN_*` in
-`crates/firered-data/src/object_scripts.rs`); `goto_if_questlog` is in it as a
-**never-taken** branch, and that is a *port* statement, not a ROM one: the
-macro is `special GetQuestLogState` + `compare VAR_RESULT, 2` + `goto_if_eq`
-(asm/macros/event.inc:1837-1842), and FireRed **does** carry a Quest Log
-(`src/quest_log.c`; the state is 2 only while a playback runs). This port
-records and replays none, so the state is never 2 here — the same branch normal
-(non-playback) play in the ROM takes. A port that ever grows a Quest Log has to
-revisit this row.
+The supported set describes the runtime in `firered-app`. The closure includes
+both paths of `goto_if_questlog`. Its original macro reads GetQuestLogState
+into VAR_RESULT and branches when that value is 2 during Quest Log playback.
 
 Usage:  python3 scripts/extract_object_scripts.py [decomp] [--check]
 """
@@ -125,6 +119,7 @@ SPECIALS = frozenset(
     ShowEasyChatScreen GetMartClerkObjectId ValidateSavedWonderCard ValidateEReaderTrainer
     SavePlayerParty LoadPlayerParty ReducePlayerPartyToThree
     BufferEReaderTrainerName BufferEReaderTrainerGreeting SetEReaderTrainerGfxId
+    ShowPokemonJumpRecords ShowDodrioBerryPickingRecords
     SetIcefallCaveCrackedIceMetatiles
     UpdateLoreleiDollCollection
     DoSSAnneDepartureCutscene
@@ -874,7 +869,7 @@ def main():
             # `reach` is a set: walk it sorted so the recorded `gap` (the
             # first blocking command) is the same on every run.
             for r in sorted(reach):
-                for cmd, cargs in scripts[r]:
+                for index, (cmd, cargs) in enumerate(scripts[r]):
                     if cmd == "map_script_2":
                         continue  # a table row: data the runtime reads (M586)
                     if cmd not in SUPPORTED:
@@ -906,7 +901,18 @@ def main():
                                          ["lockall", []], ["fadescreen", ["FADE_TO_BLACK"]],
                                          ["setvar", ["VAR_0x8004", "1"]],
                                          ["special", ["ShowBattleRecords"]]])
-                    if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS) and not tower_records:
+                    visiting_trainer = (
+                        cmd == "special" and (
+                            r == "SevenIsland_House_Room1_EventScript_ChooseParty"
+                            and cargs == ["ChooseHalfPartyForBattle"]
+                            or label == "SevenIsland_House_Room2_OnFrame"
+                            and cargs == ["StartSpecialBattle"]
+                            and scripts[r][index-2:index] == [
+                                ["setvar", ["VAR_0x8004", "2"]],
+                                ["setvar", ["VAR_0x8005", "0"]]]
+                        )
+                    )
+                    if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS) and not (tower_records or visiting_trainer):
                         ok = False
                         gap = gap or f"special {cargs[-1] if cargs else '?'}"
                         break

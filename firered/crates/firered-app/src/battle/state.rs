@@ -65,10 +65,7 @@ pub(super) const B_WAIT_TIME_LONG: u32 = 64;
 pub(super) struct PendingMagnitude {
     /// `STRINGID_MAGNITUDESTRENGTH`'s text: "MAGNITUDE {n}!".
     pub(super) line: String,
-    pub(super) move_name: String,
-    pub(super) attacker_is_player: bool,
-    /// `gDynamicBasePower` for the roll that is about to play.
-    pub(super) power: u16,
+    pub(super) animation: PendingAnim,
 }
 
 /// The animation a strike's chain has not created yet because its attack
@@ -77,6 +74,8 @@ pub(super) struct PendingMagnitude {
 /// general-table label is the delayed landing's `playanimation` (M1072).
 #[derive(Clone)]
 pub(super) enum PendingAnim {
+    /// The command branches to BattleScript_Pausex20 without a controller.
+    Pause { hit_sound: Option<(u16, bool)> },
     /// `attackanimation`: the move's own script (`MoveAnim::new`).
     Move {
         name: String,
@@ -182,7 +181,7 @@ pub enum Step {
     FinishPlayerItemAction {terminal:action_finished::Terminal},
     ExecutePlayerRun,
     SingleRunFailure { player: bool },
-    SingleRunRefusal(super::run::Refusal),
+    SingleSelectionRefusal(super::run::Refusal),
     ResumeCalledAction(Box<native_action::ActionContext>),
     FinishChosenAction(Box<native_action::ActionContext>),
     TryFinishSingleAction,
@@ -345,6 +344,8 @@ pub enum Step {
     ShowText(String),
     /// Native controller text, including its actual terminal control codes.
     NativeText { string_id:u16, text:String, suffix:Vec<u8> },
+    /// printstring followed by waitmessage B_WAIT_TIME_LONG.
+    PrintAndWait { string_id:u16, text:String, suffix:Vec<u8> },
     /// `trysetcaughtmondexflags`: a synchronous script command between the
     /// completed Gotcha printer and the DATA ADDED printer, never a page.
     TrySetCaughtDexFlags { species: String, personality: u32 },
@@ -455,6 +456,7 @@ pub(super) enum StrikeBeat {
     /// frames, or until a press).  The move's animation does not exist yet —
     /// `pending_magnitude` holds it.
     PreText { frames: u32 },
+    AnimationPause { remaining: u8, hit_sound: Option<(u16, bool)> },
     /// `attackanimation` + `waitanimation`: the move's anim script is still
     /// running, and the script sits here until it ends (the ROM's
     /// `gBattleControllerExecFlags` clearing).
@@ -567,6 +569,7 @@ pub struct Battle {
     /// ON_SWITCH_IN latches Amulet Coin for the entire battle; EXP
     /// participation is reset independently for each opposing Pokémon.
     pub(super) prize_doubled: bool,
+    pub(crate) pay_day: firered_data::battle::rewards::PayDay,
     /// Badge count at battle start, for the same formula.
     pub badge_count: u8,
     /// `gBattleCommunication[MULTISTRING_CHOOSER]` when the player is beaten
@@ -613,6 +616,7 @@ pub struct Battle {
     /// BADGE01 lifts his Attack, BADGE05 his Defense and BADGE07 both special
     /// stats, each by 110/100.
     pub badges: firered_data::BadgeBoosts,
+    pub(crate) speed_badge: bool,
     pub obedience: firered_data::obedience::TrainerContext,
     /// The trainer's battle item tray (decomp `.items`, four slots) — the AI
     /// spends one on the rules in `ShouldUseItem`
@@ -1198,7 +1202,7 @@ pub struct Battle {
     pub(super) learn_se_left: u32,
     pub(super) native_text: Option<crate::battle_text::Message>,
     /// Original Cmd_waitmessage counter; None until the PC printer registers.
-    pub(super) native_pc_wait: Option<u16>,
+    pub(super) native_message_wait: Option<u16>,
     pub(super) native_text_audio: Vec<crate::mail_message::Sound>,
     pub(super) native_se_playing: bool,
     pub(super) nickname_prompt_ready: bool,

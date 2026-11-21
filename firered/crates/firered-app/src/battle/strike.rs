@@ -969,10 +969,9 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                             b.player_light_screen = 0;
                         }
                     }
-                    MoveEffect::PayDay if e > 0 && (!live || !had_sub && passed) => {
-                        // Coins scatter (the money is not tracked
-                        // in this engine's battle layer).
-                        riders.push(Step::ShowText("Coins scattered!".into()));
+                    MoveEffect::PayDay if e > 0 && !had_sub && passed => {
+                        if attacker_is_player { b.pay_day.scatter(b.player.level); }
+                        riders.push(Step::PrintAndWait {string_id:250,text:"Coins scattered everywhere!".into(),suffix:vec![]});
                     }
                     MoveEffect::Thief if e > 0 && (!live || !had_sub && passed) => {
                         b.single_steal_item(attacker_is_player, &mv_name, riders);

@@ -47,8 +47,7 @@ mod ereader_save_tests {
             assert!(g.script_run.is_none());
             assert!(!g.script_lock && !g.script_lock_all);
         }
-        // Entry validation must not admit the still incomplete challenge path.
-        assert!(!firered_data::object_scripts::is_runnable("SevenIsland_House_Room1_EventScript_OldWoman"));
+        assert!(firered_data::object_scripts::is_runnable("SevenIsland_House_Room1_EventScript_OldWoman"));
     }
 
     #[test]
@@ -615,6 +614,7 @@ impl FireRedGame {
             ram_script: self.ram_script.clone(),
             defeated_trainers: self.defeated_trainers.clone(),
             badge_flags_independent: true,
+            two_island_customers_scripted: true,
             picked_items: self.picked_items.clone(),
             // The cut-tree / smashed-rock lists are legacy: obstacles are the
             // template's own saved `FLAG_TEMP_1x` now; ordinary map entry
@@ -626,6 +626,7 @@ impl FireRedGame {
             berry_pressing_speeds: self.berry_speeds,
             berry_picking_best: self.berry_picking_best,
             pokemon_jump_best: self.pokemon_jump_best,
+            game_corner_scores: self.game_corner_scores,
             safari_active: self.safari_active,
             safari_steps: self.safari_steps,
             coins: self.coins,
@@ -739,6 +740,8 @@ impl FireRedGame {
         self.berry_speeds = s.berry_pressing_speeds;
         self.berry_picking_best = s.berry_picking_best;
         self.pokemon_jump_best = s.pokemon_jump_best;
+        self.game_corner_scores = s.game_corner_scores;
+        self.game_corner_window = Default::default();
         self.daycare = s.daycare.clone();
         self.daycare_four_island = s.daycare_four_island.clone();
         self.daycare2 = s.daycare2.clone();
@@ -1005,6 +1008,30 @@ impl FireRedGame {
         self.money = s.money;
     }
 
+    /// The old map entry cleared all three hide flags together. Recover only
+    /// that signature, using the last visited shop tier and its clerk receipts.
+    fn restore_legacy_two_island_customers(&mut self, s: &SaveState) -> &'static [(&'static str, &'static str)] {
+        const CUSTOMERS: [(&str, &str); 3] = [
+            ("FLAG_HIDE_TWO_ISLAND_WOMAN", "FLAG_TWO_ISLAND_SHOP_EXPANDED_1"),
+            ("FLAG_HIDE_TWO_ISLAND_BEAUTY", "FLAG_TWO_ISLAND_SHOP_EXPANDED_2"),
+            ("FLAG_HIDE_TWO_ISLAND_POKE_MANIAC", "FLAG_TWO_ISLAND_SHOP_EXPANDED_3"),
+        ];
+        let tier = self.vars.get("VAR_MAP_SCENE_TWO_ISLAND");
+        if s.two_island_customers_scripted || !self.has_flag("FLAG_VISITED_TWO_ISLAND")
+            || !(1..=3).contains(&tier) || CUSTOMERS.iter().any(|(flag, _)| self.has_flag(flag))
+        {
+            return &[];
+        }
+        let pending = &CUSTOMERS[usize::from(tier - 1)..];
+        if pending.iter().any(|(_, receipt)| self.has_flag(receipt)) {
+            return &[];
+        }
+        for &(flag, _) in pending {
+            self.set_flag(flag);
+        }
+        pending
+    }
+
     /// Restore a save snapshot through the normal Continue path.
     pub fn load_save(&mut self, s: &SaveState) {
         self.pending_connection_arrival = None;
@@ -1044,6 +1071,7 @@ impl FireRedGame {
         self.profile_chat = None;
         self.pending_mail_give = None;
         self.restore_save_components(s);
+        let migrated_customers = self.restore_legacy_two_island_customers(s);
         // Restore party/bag/money before the map's callbacks inspect them.
         let facing = match s.facing {
             firered_data::FACING_UP => Direction::Up,
@@ -1086,12 +1114,16 @@ impl FireRedGame {
             self.quest_log_object_components = s.quest_log_object_components.unwrap_or([None;16]);
         }
         // Saved live objects deliberately override header flags on Continue.
-        // Only a newly migrated legacy completion invalidates its old live
-        // encounter snapshot; all other saved slots retain their raw state.
+        // A migrated encounter or shop customer can still occupy an old slot.
         let migrated_static_hidden: Vec<_> = Self::LEGACY_STATIC_MON_FLAGS.into_iter()
             .filter_map(|(legacy,_,hidden)|s.story_flags.iter().any(|f|f==legacy).then_some(hidden)).collect();
-        let retired: Vec<_> = self.npcs.iter().enumerate().filter_map(|(i,n)|
-            n.object_flag.as_deref().filter(|flag| migrated_static_hidden.contains(flag)).map(|_|i)).collect();
+        let retired: Vec<_> = self.npcs.iter().enumerate().filter_map(|(i, npc)| {
+            let flag = npc.object_flag.as_deref()?;
+            let hidden_customer = npc.object_map == "TwoIsland"
+                && migrated_customers.iter().any(|&(customer, _)| customer == flag)
+                && self.has_flag(flag);
+            (migrated_static_hidden.contains(&flag) || hidden_customer).then_some(i)
+        }).collect();
         for i in retired {self.deactivate_object(i);}
         self.center_camera();
         self.camera.update(0.0);

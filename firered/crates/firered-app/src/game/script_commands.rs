@@ -22,7 +22,7 @@ impl FireRedGame {
         };
         if avoidable && self.quest_log_avoid_display() {return ScriptFlow::Wait;}
         // Conditional macros: the target label is the last argument.
-        let taken = |game: &FireRedGame, cmd: &str| -> bool {
+        let taken = |game: &mut FireRedGame, cmd: &str| -> bool {
             let a = arg(0);
             let b = arg(1);
             match cmd {
@@ -52,7 +52,11 @@ impl FireRedGame {
                 // src/quest_log.c:291-294 hands back). Recording is state1;
                 // Continue's recap field owner supplies state2; ordinary
                 // play and recording do not take this branch.
-                "goto_if_questlog" => game.quest_log_state() == 2,
+                "goto_if_questlog" => {
+                    let state = game.quest_log_state();
+                    game.vars.set("VAR_RESULT", u16::from(state));
+                    state == 2
+                }
                 _ => false,
             }
         };
@@ -161,6 +165,10 @@ impl FireRedGame {
             "signmsg" => self.msg_signpost = true,
             "normalmsg" => self.msg_signpost = false,
             "waitstate" => {
+                if self.game_corner_window.active() {
+                    run.wait = ScriptWait::GameCornerRecords;
+                    return ScriptFlow::Wait;
+                }
                 if self.daycare_level_menu.active() {
                     run.wait = ScriptWait::DaycareLevelMenu;
                     return ScriptFlow::Wait;

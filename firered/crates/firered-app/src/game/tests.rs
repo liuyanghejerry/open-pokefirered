@@ -40,6 +40,7 @@ include!("tests/battle_actions.rs");
 include!("tests/battle_rewards.rs");
 
 include!("tests/story_reward_branches.rs");
+include!("tests/ereader_visiting_trainer.rs");
 include!("tests/brock_original_flow.rs");
 include!("tests/step_statistics.rs");
 

@@ -684,7 +684,7 @@ fn safari_frame_dump() {
     b.draw(&mut fb);
     let mut png = Vec::new();
     png.extend_from_slice(&[0x89, b'P', b'N', b'G']);
-    std::fs::write("/tmp/safari_frame.rgba", &fb.data).unwrap();
+    std::fs::write(crate::regression_scratch_dir().join("safari_frame.rgba"), &fb.data).unwrap();
     let _ = png;
 }
 

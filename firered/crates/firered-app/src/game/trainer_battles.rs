@@ -279,22 +279,29 @@ impl FireRedGame {
             tt::FUNC_GET_SPEECH => {
                 let kind = self.vars.get("VAR_0x8005");
                 let trainer = self.vars.get("VAR_0x8006") as usize;
-                let text = self
-                    .tower
-                    .as_ref()
-                    .and_then(|tw| {
-                        let floor = tw.floor.max(1);
-                        tt::floor_speeches(tw.mode, floor as usize).map(|s| (s, tw.mode))
-                    })
-                    .and_then(|(speeches, _)| speeches.get(trainer))
-                    .map(|s| match kind {
-                        tt::TEXT_PLAYER_LOST => s.win.clone(),
-                        tt::TEXT_PLAYER_WON => s.lose.clone(),
-                        tt::TEXT_AFTER => s.after.clone(),
-                        _ => s.before.clone(),
-                    })
-                    .unwrap_or_default();
-                if let Err(error)=self.legacy_set_buffer4_authored(text) {self.record_legacy_text_fault(error);}
+                // CURR_FLOOR follows the map even after winning or revisiting a cleared floor.
+                if let (Some(index), Some(tower)) = (floor, &self.tower) {
+                    let speeches = tt::floor_speeches(tower.mode, index + 1);
+                    let set = tt::floor_set(tower.mode, index + 1);
+                    if let (Some(speech), Some(set)) = (speeches.and_then(|s| s.get(trainer)), set) {
+                        let text = match kind {
+                            tt::TEXT_INTRO => &speech.before,
+                            tt::TEXT_PLAYER_LOST => &speech.win,
+                            tt::TEXT_PLAYER_WON => &speech.lose,
+                            tt::TEXT_AFTER => &speech.after,
+                            _ => return ScriptFlow::Continue,
+                        };
+                        if kind != tt::TEXT_AFTER {
+                            let second = self.vars.get("VAR_TEMP_3") != 0;
+                            let color = firered_data::trainer_tower_graphics::speech_color(set, trainer, second);
+                            self.vars.set("VAR_PREV_TEXT_COLOR", self.vars.get("VAR_TEXT_COLOR"));
+                            self.set_var("VAR_TEXT_COLOR", color);
+                        }
+                        if let Err(error) = self.legacy_set_buffer4_authored(text.clone()) {
+                            self.record_legacy_text_fault(error);
+                        }
+                    }
+                }
             }
             // `DoTrainerTowerBattle` (:733-745): the floor battle. The port
             // opens it here and the script's `waitstate` holds until it
@@ -763,45 +770,7 @@ impl FireRedGame {
             let player_level = u32::from(firered_data::battle::party::player_level_sum(&self.party, n as u8));
             firered_data::battle_transition::trainer_transition(kind, enemy_level, player_level)
         };
-        // Main chooses the side after Init, through the shared field RNG.
-        let trail = if transition == firered_data::battle_transition::Transition::PokeballsTrail {
-            Some(firered_data::battle_transition::PokeballsTrailState::new(0))
-        } else {
-            None
-        };
-        let angled = if transition == firered_data::battle_transition::Transition::AngledWipes {
-            Some(firered_data::battle_transition::AngledWipesState::new())
-        } else {
-            None
-        };
-        // The trainer rows' other bodies are the wild ones over again
-        // (`sBattleTransitionTable_Trainer`: CAVE = SHUFFLE/BIG_POKEBALL,
-        // WATER = SWIRL/RIPPLE, FLASH = BLUR/GRID_SQUARES).
-        use firered_data::battle_transition::Transition as T;
-        let shuffle = (transition == T::Shuffle)
-            .then(firered_data::battle_transition::ShuffleState::new);
-        let swirl = (transition == T::Swirl).then(firered_data::battle_transition::SwirlState::new);
-        let ripple =
-            (transition == T::Ripple).then(firered_data::battle_transition::RippleState::new);
-        let grid = (transition == T::GridSquares)
-            .then(firered_data::battle_transition::GridSquaresState::new);
-        let blur = (transition == T::Blur).then(firered_data::battle_transition::BlurState::new);
-        let big =
-            (transition == T::BigPokeball).then(firered_data::battle_transition::BigPokeballState::new);
-        self.help.disable();
-        self.trainer_intro = Some(TrainerIntro {
-            transition,
-            frame: 0,
-            trail,
-            angled,
-            shuffle,
-            swirl,
-            ripple,
-            grid,
-            blur,
-            big,
-            faded: false,
-        });
+        self.begin_trainer_transition(transition);
         if is_double {
             let display = db
                 .get(trainer_id)

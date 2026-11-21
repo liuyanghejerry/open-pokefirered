@@ -79,22 +79,7 @@ impl FireRedGame {
                 0
             }
             "BufferEReaderTrainerGreeting" => {
-                let raw = self.ereader_trainer.as_ref().unwrap_or(&Default::default())
-                    .speech(firered_data::ereader_trainer::Speech::Greeting);
-                // Only the display mirror is decoded. Never feed it back
-                // through authored-source parsing to reconstruct these bytes.
-                let mut display = String::new();
-                for &byte in raw.iter().take_while(|&&byte| byte != 255) {
-                    match byte {
-                        0xfe => display.push('\n'),
-                        0xfa => display.push_str("\\l"),
-                        _ => {
-                            let mut glyph = [255; 10]; glyph[0] = byte;
-                            display.push_str(&firered_data::hall_of_fame::decode_nickname(&glyph));
-                        }
-                    }
-                }
-                if let Err(error) = self.legacy_set_buffer4_native(raw, display) { self.record_legacy_text_fault(error); }
+                self.buffer_ereader_speech(Some(firered_data::ereader_trainer::Speech::Greeting));
                 0
             }
             "BufferEReaderTrainerName" => {
@@ -821,6 +806,7 @@ impl FireRedGame {
     /// "party", "list_menu", "seagallop", "ferry", "trade", "naming",
     /// "tower_board", "slots", "show_mon", "daycare_level" or "surf".
     pub fn script_overlay_kind(&self) -> Option<&'static str> {
+        if let Some(board) = self.game_corner_window.kind() { return Some(board.name()); }
         if self.daycare_level_menu.active() { return Some("daycare_level"); }
         if self.script_list_menu.input_active(&self.native_field_tasks) { return Some("list_menu"); }
         if self.multichoice.as_ref().is_some_and(|m| m.seagallop_page.is_some()) { return Some("seagallop"); }

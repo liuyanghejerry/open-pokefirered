@@ -10,6 +10,13 @@
 // macro recursion limit (128) is one field short of what the protocol carries.
 #![recursion_limit = "256"]
 
+#[cfg(test)]
+fn regression_scratch_dir() -> std::path::PathBuf {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tmp");
+    std::fs::create_dir_all(&dir).expect("create repository regression directory");
+    dir
+}
+
 pub mod bag_use;
 mod bag_quantity;
 mod party_bag_parent;

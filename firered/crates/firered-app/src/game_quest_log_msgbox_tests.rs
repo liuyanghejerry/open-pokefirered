@@ -44,6 +44,65 @@ fn scene_admission(g: &mut FireRedGame) {
     g.quest_log_playback = Some(owner);
 }
 
+fn recording_admission(g: &mut FireRedGame) {
+    let scene = firered_data::quest_log::NativeScene::from_bytes(include_bytes!(
+        "../../../docs/regression-quest-log-rom/pallet_scene.bin"
+    )).unwrap();
+    g.quest_log_recording = crate::quest_log::RecordingScene::begin(&mut g.quest_log, scene, 0);
+    assert_eq!(g.quest_log_state(), 1);
+}
+
+#[test]
+fn quest_log_clerk_guard_writes_the_native_result_in_all_three_states() {
+    const CLERK: &str = "IndigoPlateau_PokemonCenter_1F_EventScript_Clerk";
+    for state in 0..=2 {
+        let mut g = field();
+        match state {
+            1 => recording_admission(&mut g),
+            2 => scene_admission(&mut g),
+            _ => {}
+        }
+        g.vars.set("VAR_RESULT", 0xbeef);
+        let mut run = ScriptRun {
+            ram: Default::default(), engine: ScriptEngine::Legacy, label: CLERK.into(),
+            frames: vec![(CLERK.into(), 0)], owner: None, last_trainer: None,
+            text_pointer: None, wait: ScriptWait::None, delay: 0,
+        };
+        assert!(matches!(g.step_script(&mut run), ScriptFlow::Continue));
+        assert_eq!(g.vars.get("VAR_RESULT"), state);
+        let (label, index) = run.frames.last().unwrap();
+        assert_eq!((label.as_str(), *index), if state == 2 {
+            ("EventScript_ReleaseEnd", 0)
+        } else {
+            (CLERK, 1)
+        });
+    }
+}
+
+#[test]
+fn seafoam_current_records_the_north_dismount_and_defers_to_replayed_actions() {
+    use crate::quest_log::{PlaybackActionKind, PlaybackState};
+    let mut g = field();
+    g.force_surf_avatar();
+    recording_admission(&mut g);
+    g.seafoam_current_landing();
+    assert!(!g.surfing && g.stop_surf.is_some());
+    let actions = g.quest_log_recording.as_mut().unwrap().actions_mut().unwrap();
+    let last = actions.actions().last().unwrap();
+    assert_eq!((last.kind, last.data, actions.delay()), (PlaybackActionKind::Graphics, [0, 0, 0, 5], 16));
+
+    let mut g = field();
+    g.force_surf_avatar();
+    scene_admission(&mut g);
+    for state in [PlaybackState::Running, PlaybackState::ActionEnd] {
+        let q = g.quest_log_playback.as_mut().unwrap();
+        q.set_transition_pause(state == PlaybackState::ActionEnd);
+        assert_eq!(q.action_state(), state);
+        g.seafoam_current_landing();
+        assert!(g.surfing && g.stop_surf.is_none());
+    }
+}
+
 fn field() -> FireRedGame {
     let mut g = FireRedGame::new(MAP).unwrap();
     for flag in ["oak_intro_seen", "pika_intro_seen", "starter_chosen"] {

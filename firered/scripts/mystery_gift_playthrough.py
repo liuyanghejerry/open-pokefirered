@@ -193,6 +193,8 @@ class Startup:
         Normal saves resume where saved. A forced Hall of Fame save still
         names that room, but its original Continue warp leads to Pallet Town;
         its caller supplies that expected destination without editing the save.
+        Oak's first postgame conversation can take input as soon as the recap
+        ends. Leave the conversation open for its caller.
         """
         if self.state().get('mystery_gift'):
             if self.state()['mystery_gift']['phase'] == 'SaveResult':
@@ -210,10 +212,13 @@ class Startup:
             game = state.get('game') or {}
             recap = game.get('quest_log_playback') or {}
             require(not recap.get('error'), 'the original quest recap reported an error')
+            field_ready = game.get('mode') == 'overworld' and not game.get('locked')
+            oak_dialogue = (saved['map'] == 'PokemonLeague_HallOfFame'
+                            and game.get('map') == 'PalletTown' and game.get('mode') == 'dialog'
+                            and game.get('script') == 'PalletTown_OnFrame')
             if state.get('started') and (recap.get('controller') or recap.get('pending')):
                 self.tap('b')  # the player's normal skip for Previously...
-            elif (state.get('started') and game['mode'] == 'overworld'
-                  and not game.get('locked') and not game.get('warp')):
+            elif state.get('started') and not game.get('warp') and (field_ready or oak_dialogue):
                 require((game['map'], game['x'], game['y']) == destination,
                         'Continue must finish at the expected position, after the quest recap')
                 return state

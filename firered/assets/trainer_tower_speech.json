@@ -4,16 +4,16 @@
    {
     "after": "I WILL TRY\nTO GET BETTER",
     "before": "I AM GOING TO\nTRY HARD !",
-    "lose": "WAAAH !",
+    "lose": "WAAAH ! \n",
     "name": "JEN & KIRA",
-    "win": "EHEHE YAY"
+    "win": "EHEHE YAY \n"
    },
    {
-    "after": "WE HAVE TO\nWORK BETTER",
-    "before": "LET'S TRY HARD\n!",
-    "lose": "WAAAH !",
+    "after": "WE HAVE TO\nWORK BETTER ",
+    "before": "LET'S TRY HARD\n! ",
+    "lose": "WAAAH ! \n",
     "name": "JEN & KIRA",
-    "win": "GIGGLE …"
+    "win": "GIGGLE … \n"
    }
   ],
   "Double_2": [
@@ -34,7 +34,7 @@
   ],
   "Double_3": [
    {
-    "after": "BIG BROTHER FIGHT\n!",
+    "after": "BIG BROTHER FIGHT\n! ",
     "before": "MY BIG BROTHER\nIS REALLY AWESOME",
     "lose": "MY BIG BROTHER\nISN'T AWESOME ?",
     "name": "RIC & RENE",
@@ -42,19 +42,19 @@
    },
    {
     "after": "I WILL DO\nMY BEST !",
-    "before": "I AM REALLY AWESOME\n!",
-    "lose": "HUH?  I AM\nNOT VERY AWESOME ?",
+    "before": "I AM REALLY AWESOME\n! ",
+    "lose": "HUH? I AM\nNOT VERY AWESOME ?",
     "name": "RIC & RENE",
-    "win": "I AM TOO AWESOME\n!"
+    "win": "I AM TOO AWESOME\n! "
    }
   ],
   "Double_4": [
    {
     "after": "MY GIRL ISN'T\nSHAKY SHE IS LOVEY-DOVEY",
-    "before": "OUR ? WILL\nMAKE YOU SHAKY",
-    "lose": "I AM ALL SHAKY\n…",
+    "before": "OUR EARTHQUAKE WILL\nMAKE YOU SHAKY",
+    "lose": "I AM ALL SHAKY\n… ",
     "name": "ISAC & MAG",
-    "win": "FEELING SHAKY HUH?"
+    "win": "FEELING SHAKY HUH?\n"
    },
    {
     "after": "I AM LOVEY-DOVEY FOR\nHIM NOT SHAKY",
@@ -68,7 +68,7 @@
    {
     "after": "I AM DISAPPOINTED BUT\nYOU WIN …",
     "before": "I CAN'T LOSE\nTO YOU HERE",
-    "lose": "UNBELIEVABLE …",
+    "lose": "UNBELIEVABLE … \n",
     "name": "JOS & ANNE",
     "win": "VERY WELL DONE\n! GOOD BATTLE"
    },
@@ -82,7 +82,7 @@
   ],
   "Double_6": [
    {
-    "after": "WHO ARE YOU\n?",
+    "after": "WHO ARE YOU\n? ",
     "before": "I AM SO LOST\nIN LOVEY-DOVEY HAPPINESS",
     "lose": "AIYEEH !! YOU'RE\nNOT SERIOUS ?",
     "name": "EMY & ALEK",
@@ -98,9 +98,9 @@
   ],
   "Double_7": [
    {
-    "after": "THIS ? HAS\nME FEELING SHAKY",
+    "after": "THIS SHEER COLD HAS\nME FEELING SHAKY",
     "before": "IT'S GOING TO\nGET AWFULLY COLD",
-    "lose": "I CAN'T WIN IN\nTHIS ? …",
+    "lose": "I CAN'T WIN IN\nTHIS SHEER COLD …",
     "name": "AXE & REN",
     "win": "THAT'S THAT MAN\nI AM COLD !"
    },
@@ -125,21 +125,21 @@
     "before": "YOU'RE OUR FOE\n? GIGGLE …",
     "lose": "MY WORD THIS\nIS JUST INCREDIBLE",
     "name": "GEB&MEGAN",
-    "win": "GIGGLE … I AM\nSO SORRY"
+    "win": "GIGGLE … I AM\nSO SORRY "
    }
   ],
   "Double_Unused1": [
    {
-    "after": "EXCUSE ME BUT YOU'RE\nALL TOO STRONG",
+    "after": "EXCUSE ME BUT YOU'RE\nALL TOO STRONG ",
     "before": "ABSOLUTELY WE'RE GOING\nTO WIN !",
-    "lose": "AWW ! WAAAH\n!!",
+    "lose": "AWW ! WAAAH\n!! ",
     "name": "LISA&LEAH",
-    "win": "YEAH, YEAH !!"
+    "win": "YEAH, YEAH !! \n"
    },
    {
-    "after": "YOU SHOULD NOT\n? ON CHILDREN",
+    "after": "YOU SHOULD NOT\nBEAT UP ON CHILDREN",
     "before": "CAN WE WIN\n? IT'S EXCITING",
-    "lose": "AWW ! WAAAH\n!!",
+    "lose": "AWW ! WAAAH\n!! ",
     "name": "LISA&LEAH",
     "win": "YEAH, YEAH !! YOU\nMAKE ME HAPPY"
    }
@@ -148,14 +148,14 @@
    {
     "after": "MY INVINCIBLE STRATEGY\nWAS DESTROYED …",
     "before": "HERE GOES MY DIGITAL\nROMANTIC HERO STRATEGY",
-    "lose": "MY PERFECT STRATEGY\nWAS ? ?",
+    "lose": "MY PERFECT STRATEGY\nWAS BEAT UP ?",
     "name": "NIA & CARL",
     "win": "THAT'S THE DIGITAL\nHYPER MODE POWER"
    },
    {
     "after": "GO ON PLEASE\n! TCH …",
     "before": "MASTER COMPLETE FASHION\nSYSTEM START !",
-    "lose": "OKAY ! ?\nRUN AWAY SYSTEM START",
+    "lose": "OKAY ! THUNDERBOLT\nRUN AWAY SYSTEM START",
     "name": "NIA & CARL",
     "win": "THAT'S IT! THE POWER\nOF OUR SYSTEM"
    }
@@ -163,8 +163,8 @@
   "Double_Unused3": [
    {
     "after": "YOU'RE JUST A LITTLE\nKID AHAHA !",
-    "before": "WELCOME TO OUR\nLOVEY-DOVEY ? ?",
-    "lose": "I NEED TO\nLOSE MY ?",
+    "before": "WELCOME TO\nOUR LOVEY-DOVEY\\lTHUNDER WAVE SANDSTORM",
+    "lose": "I NEED TO\nLOSE MY FRUSTRATION",
     "name": "KATI & GEB",
     "win": "LALALA LALALA OUR\nLOVEY-DOVEY LALALA LIFE"
    },
@@ -189,12 +189,12 @@
     "before": "IT'S SLEEP TIME\nFOR CHILDREN !",
     "lose": "WHY DID YOU\nCRUSH ME ?",
     "name": "ERNEST",
-    "win": "NOT GUTSY ENOUGH"
+    "win": "NOT GUTSY ENOUGH\n"
    },
    {
     "after": "I AM GOING TO\nWIN NEXT TIME",
     "before": "YAHOO ! HERE I COME\nTO SWARM YOU",
-    "lose": "WHAT WAS THAT\n?",
+    "lose": "WHAT WAS THAT\n? ",
     "name": "GABRIEL",
     "win": "I AM INVINCIBLE YOU\nGOT THAT ?"
    }
@@ -203,14 +203,14 @@
    {
     "after": "OH, YEAH ! THAT'S\nPRETTY EXCELLENT !",
     "before": "MY POKéMON ARE\nFULL OF POWER",
-    "lose": "YOU GOT ME\nWITH YOUR ?",
+    "lose": "YOU GOT ME\nWITH YOUR FAKE OUT",
     "name": "MIKE",
     "win": "WHAT'S UP? WHERE IS\nYOUR POWER ?"
    },
    {
     "after": "YOU ANGER ME\nBUT YOU'RE TOUGH",
-    "before": "I WILL WIN\n!!",
-    "lose": "ARRGH !!",
+    "before": "I WILL WIN\n!! ",
+    "lose": "ARRGH !! \n",
     "name": "REBECCA",
     "win": "IT'S TOO BAD\nBUT I AM OVERWHELMING"
    },
@@ -224,30 +224,30 @@
   ],
   "Knockout_3": [
    {
-    "after": "YOU'RE TOO STRONG",
+    "after": "YOU'RE TOO STRONG \n",
     "before": "LET'S BATTLE I\nWON'T LOSE !",
     "lose": "OH? ……… DID\nI LOSE ?",
     "name": "CAMRYN",
     "win": "I SAID THAT\nI WOULD WIN"
    },
    {
-    "after": "I ? THINGS\nWITH REFRESHING ?",
-    "before": "THIS ? YOU\nLIKE IT ?",
-    "lose": "THAT WASN'T GOOD\n?",
+    "after": "I REFRESH THINGS\nWITH REFRESHING AROMATHERAPY",
+    "before": "THIS SWEET SCENT YOU\nLIKE IT ?",
+    "lose": "THAT WASN'T GOOD\n? ",
     "name": "NATALIA",
-    "win": "WASN'T THAT NICE\n?"
+    "win": "WASN'T THAT NICE\n? "
    },
    {
     "after": "YOU HAVE PURE POWER\nTHAT IS NATURAL",
     "before": "TOO BAD IT'S\nOVER FOR YOU",
     "lose": "THIS IS HARD\nTO BELIEVE …",
     "name": "KATHLEEN",
-    "win": "SORRY …"
+    "win": "SORRY … \n"
    }
   ],
   "Knockout_4": [
    {
-    "after": "I DON'T ?\nYOU BUT …",
+    "after": "I DON'T GRUDGE\nYOU BUT …",
     "before": "TAKE THINGS EASY\n… THAT'S IMPORTANT",
     "lose": "OOPS YOU GOT\nAN EASY WIN",
     "name": "BRENNAN",
@@ -271,13 +271,13 @@
   "Knockout_5": [
    {
     "after": "HEY ! THE\nGROUND IS SLIMY",
-    "before": "I AM THE GROUP\nLEADER !",
+    "before": "I AM THE GROUP\nLEADER ! ",
     "lose": "I AM NO LEADER\nIT'S A LITTLE LIE",
     "name": "MAURA",
     "win": "WHAT AM I\nLEADER OF ?"
    },
    {
-    "after": "YOU ? ME\nAS IF I AM NOTHING",
+    "after": "YOU SPIT UP ME\nAS IF I AM NOTHING",
     "before": "I AM REALLY THE\nNO. 1 TRAINER HERE",
     "lose": "NEXT TIME I\nWILL BE OVERWHELMING",
     "name": "MIKAELA",
@@ -285,33 +285,33 @@
    },
    {
     "after": "WHOAH ! I AM\nDROOLING ALL OVER",
-    "before": "I AM THE ?\nWORLD LEADER !",
+    "before": "I AM THE MILK DRINK\nWORLD LEADER !",
     "lose": "I CAN'T DRINK\nANY MORE DRINKS",
     "name": "FLINT",
-    "win": "I'VE WON THIS\n? MATCH !"
+    "win": "I'VE WON THIS\nMILK DRINK MATCH !"
    }
   ],
   "Knockout_6": [
    {
     "after": "ELECTRIC ! IT'S\nA NATURAL POWER",
-    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
+    "before": "LALALA LET'S SING\nABOUT ELECTRIC POWER",
     "lose": "ELECTRIC ABOUT MY\nDIGITAL TELEVISION I AM",
     "name": "BEN",
     "win": "STATIC IS ELECTRIC\nYES IT IS"
    },
    {
     "after": "ELECTRIC ! IT'S\nA TREASURE !",
-    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
+    "before": "LALALA LET'S SING\nABOUT ELECTRIC POWER",
     "lose": "ELECTRIC ! IT'S\nABOUT WIRELESS LINK",
     "name": "CAMDEN",
-    "win": "A ? IS\nELECTRIC TOO !"
+    "win": "A THUNDERBOLT IS\nELECTRIC TOO !"
    },
    {
-    "after": "ALL TOGETHER NOW\n! ? ?",
-    "before": "LALALA LET'S ?\nABOUT ELECTRIC POWER",
-    "lose": "ELECTRIC ! ?\n? ? !!",
+    "after": "ALL TOGETHER NOW\n! SPARK SPARK",
+    "before": "LALALA LET'S SING\nABOUT ELECTRIC POWER",
+    "lose": "ELECTRIC ! FLASH\nFLASH FLASH !!",
     "name": "ZACKERY",
-    "win": "? IS ELECTRIC\nYOU KNOW ?"
+    "win": "THUNDERSHOCK IS ELECTRIC\nYOU KNOW ?"
    }
   ],
   "Knockout_7": [
@@ -343,12 +343,12 @@
     "before": "THE GREEN WORLD\nIS IMPORTANT ISN'T IT?",
     "lose": "BE KIND TO\nTHE GREEN WORLD",
     "name": "CHELSEA",
-    "win": "YOU TAKE THE\nLOSS"
+    "win": "YOU TAKE THE\nLOSS "
    },
    {
-    "after": "? AND RESUSCITATE\nTHE GREEN WORLD",
-    "before": "I ? THE\nGREAT GREEN WORLD",
-    "lose": "? THE GREEN\nWORLD",
+    "after": "PROTECT AND RESUSCITATE\nTHE GREEN WORLD",
+    "before": "I PROTECT THE\nGREAT GREEN WORLD",
+    "lose": "PROTECT THE GREEN\nWORLD ",
     "name": "TRENTON",
     "win": "TAKE THAT ! THE\nLOSS IS YOURS"
    },
@@ -371,20 +371,20 @@
   ],
   "Mixed_2": [
    {
-    "after": "I WILL MAKE\nTHE ? HALL OF FAME",
+    "after": "I WILL MAKE\nTHE KINESIS HALL OF FAME",
     "before": "THIS POWER IS\nNOW COMPLETE !",
-    "lose": "HERE IT IS ! ?\n! … WHAT",
+    "lose": "HERE IT IS ! KINESIS\n! … WHAT",
     "name": "LORENZO",
     "win": "NO KEEN EYE CAN\nSTOP MY POWER"
    }
   ],
   "Mixed_3": [
    {
-    "after": "? SPIRALING\nSPIRALING ?",
-    "before": "HERE IT IS ? DON'T\n? ME !",
-    "lose": "? ? ELECTRIC\n? SPIRALING AROUND",
+    "after": "WHIRLWIND SPIRALING \nSPIRALING WHIRLWIND",
+    "before": "HERE IT IS THUNDER WAVE DON'T\nWRAP ME !",
+    "lose": "WRAP BIND ELECTRIC\nWHIRLWIND SPIRALING AROUND",
     "name": "OWEN",
-    "win": "ACCEPT MY ?\nOF ? !"
+    "win": "ACCEPT MY PRESENT\nOF THUNDER WAVE !"
    }
   ],
   "Mixed_5": [
@@ -414,7 +414,7 @@
   ],
   "Single_2": [
    {
-    "after": "POISON IS A\nTERRIBLE ? ISN'T IT?",
+    "after": "POISON IS A\nTERRIBLE TORMENT ISN'T IT?",
     "before": "POISON IS JUST\nSO AWFUL ISN'T IT?",
     "lose": "HUH? OUR POISON\nDIDN'T WORK ?",
     "name": "BRANDON",
@@ -424,19 +424,19 @@
   "Single_3": [
    {
     "after": "WANT TO PARTY\nSOME MORE ?",
-    "before": "LET'S HAVE AN\n? PARTY !",
-    "lose": "NICE ? THERE\n! YOU'RE PERFECT",
+    "before": "LET'S HAVE AN\nEXPLOSION PARTY !",
+    "lose": "NICE SELFDESTRUCT THERE\n! YOU'RE PERFECT",
     "name": "JARRETT",
     "win": "CONGRATS FOR YOUR\nLOSS PARTY KID"
    }
   ],
   "Single_4": [
    {
-    "after": "TCH TCH YOU'RE\nTOO STRONG",
+    "after": "TCH TCH YOU'RE\nTOO STRONG ",
     "before": "AHAHA YOU'RE NOT\nGOING ANYWHERE !",
     "lose": "HIYAH !! DONE\nIN TOTALLY !!",
     "name": "COLE",
-    "win": "ALL RIGHT ! BYE-BYE\n!"
+    "win": "ALL RIGHT ! BYE-BYE\n! "
    }
   ],
   "Single_5": [
@@ -454,13 +454,13 @@
     "before": "I AM PRETTY HAPPY\nWITH MY TOUGHNESS",
     "lose": "YOU SHOCKED ME\nOUT OF HAPPINESS",
     "name": "BRADEN",
-    "win": "WROOOAAR!  SERIOUSLY\nI WON ?"
+    "win": "WROOOAAR! SERIOUSLY\nI WON ?"
    }
   ],
   "Single_7": [
    {
-    "after": "I WILL STOP\nBEING A ?",
-    "before": "I AM A ?\n! GIVE ME SOMETHING",
+    "after": "I WILL STOP\nBEING A THIEF",
+    "before": "I AM A THIEF\n! GIVE ME SOMETHING",
     "lose": "EEK !! I AM\nSORRY I SURRENDER",
     "name": "JAC",
     "win": "YOU'VE GOT NOTHING\nTHAT I WANT"
@@ -469,8 +469,8 @@
   "Single_8": [
    {
     "after": "MY POKéMON HAVE\nMY TRUST FOREVER",
-    "before": "I WANT SOMETHING\nIN ? !",
-    "lose": "I NEED SOMETHING\nIN ? …",
+    "before": "I WANT SOMETHING\nIN RETURN !",
+    "lose": "I NEED SOMETHING\nIN RETURN …",
     "name": "LILY",
     "win": "I BELIEVE IN\nMY POKéMON !"
    }
@@ -478,8 +478,8 @@
   "Single_Unused": [
    {
     "after": "THIS IS A\nDREAM NOTHING MORE",
-    "before": "LOOK AT MY\nPOKéMON ? !",
-    "lose": "THIS IS AN\nAWFUL ? …!",
+    "before": "LOOK AT MY\nPOKéMON SUPERPOWER !",
+    "lose": "THIS IS AN\nAWFUL NIGHTMARE …!",
     "name": "MILY",
     "win": "ISN'T IT INCREDIBLE\n? POKéMON POWER"
    }

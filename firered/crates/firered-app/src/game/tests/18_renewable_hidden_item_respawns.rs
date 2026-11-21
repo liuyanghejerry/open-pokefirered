@@ -2429,9 +2429,9 @@
         g.teleport(9, 2);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        let blank = field082_registered_text(&g).unwrap();
+        let blank = field082_read_text(&mut g, "original blank wall chart");
         assert!(blank.contains("It's a blank chart of some sort."), "{blank}");
-        close_dialogue(&mut g);
+        field082_finish(&mut g, "close the wall chart before measuring");
 
         /// Talk to him with the party as it stands, walk the measuring page
         /// onto `want` and page the whole scene out; every box is collected.
@@ -2538,11 +2538,13 @@
         let all = boxes.join(" | ");
         assert!(all.contains("doesn't look much like"), "{all}");
 
-        // …and the chart now carries the record.
+        // A save carrying only the original flag must still show its record.
+        g.story_flags.retain(|flag| flag != "got_record_setting_magikarp");
         g.teleport(9, 2);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        let chart = field082_registered_text(&g).unwrap();
+        let chart = field082_read_text(&mut g, "original Magikarp chart");
+        assert_eq!(g.native_field_message.debug()["source"], "Route12_FishingHouse_Text_MostGiganticMagikarpXInches");
         assert!(chart.contains("The most gigantic MAGIKARP"), "{chart}");
         assert!(chart.contains("30.3 inches!"), "{chart}");
     }
@@ -2644,11 +2646,14 @@
         assert!(all.contains("It was 50.5 inches, the biggest"), "{all}");
         assert_eq!(g.bag.count("NEST_BALL"), 1, "no second NEST BALL");
 
-        // The wall chart follows the same flag.
+        // Old saves can carry just the legacy flag and their original size variable.
+        g.flags.clear("FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1");
+        g.story_flags.retain(|flag| flag != "FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1");
         g.teleport(9, 2);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        let chart = field082_registered_text(&g).unwrap();
+        let chart = field082_read_text(&mut g, "original Heracross chart");
+        assert_eq!(g.native_field_message.debug()["source"], "SixIsland_WaterPath_House1_Text_BiggestHeracrossIsXInches");
         assert!(chart.contains("The biggest HERACROSS"), "{chart}");
         assert!(chart.contains("50.5 inches!"), "{chart}");
     }

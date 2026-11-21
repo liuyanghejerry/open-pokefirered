@@ -469,26 +469,26 @@
         let mut g = game_on("ViridianCity", 34, 20);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        let d = g.dialogue.as_ref().expect("the mart sign answers");
-        assert!(d.text().contains("All your item needs fulfilled"), "{}", d.text());
-        assert!(g.msg_signpost, "and it is a sign: the grey plaque");
+        let text = field082_read_text(&mut g, "read the Viridian mart sign");
+        assert!(text.contains("All your item needs fulfilled"), "{text}");
+        assert_eq!(g.native_field_message.debug()["frame_visible"], "Signpost");
 
         // A tile with no behavior of its own stays silent.
         let mut g = game_on("PalletTown_PlayersHouse_1F", 6, 5);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(g.dialogue.is_none(), "plain floor has nothing to say");
+        assert!(field082_registered_text(&g).is_none(), "plain floor has nothing to say");
 
         // …and the boards answer a *bump* too: `TrySetUpWalkIntoSignpostScript`
         // (src/field_control_avatar.c:745) reads the sign when the player holds
         // a direction he already faces into it, no A pressed.
         let mut g = game_on("ViridianCity", 34, 20);
         press(&mut g, GbButton::Up); // turn north
-        assert!(g.dialogue.is_none(), "turning alone reads nothing");
+        assert!(field082_registered_text(&g).is_none(), "turning alone reads nothing");
         press(&mut g, GbButton::Up); // hold into the board
-        let d = g.dialogue.as_ref().expect("the bump reads the board");
-        assert!(d.text().contains("All your item needs fulfilled"), "{}", d.text());
-        assert!(g.msg_signpost, "on the plaque");
+        let text = field082_read_text(&mut g, "bump the Viridian mart sign");
+        assert!(text.contains("All your item needs fulfilled"), "{text}");
+        assert_eq!(g.native_field_message.debug()["frame_visible"], "Signpost");
     }
 
     /// M604: the Pikachu page's pieces come off their sheets *by tile grid*

@@ -44,7 +44,7 @@ fn seeded_save() -> firered_data::SaveState {
     save.pc_boxes[13].name="MEADOW".into();
     assert!(save.pc_boxes[13].insert_slot(29,
         firered_data::Mon::new(&dex,"PIDGEY",8,&["TACKLE"])).is_ok());
-    save.pc_items=Default::default();
+    save.pc_items=firered_data::Bag::pc();
     assert!(save.pc_items.add("ESCAPE_ROPE",3));
     save.money=98765;
     save.play_frames=678901;
@@ -108,7 +108,7 @@ fn quest_log_natural_title_continue_linux_private_fixed_slot_roundtrips() {
     let mut base=serde_json::to_value(seeded_save()).unwrap();
     let bytes=include_bytes!("../../../firered/docs/regression-quest-log-rom/pallet_scene.bin");
     let stage=std::env::var_os("FIRERED_QUEST_LOG_TITLE_OUTPUT").map(PathBuf::from)
-        .unwrap_or_else(||std::env::temp_dir().join("firered-quest-log-title"));
+        .unwrap_or_else(||crate::regression_scratch_dir().join("firered-quest-log-title"));
     let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let directory=stage.join(format!("native-title-{}-{stamp}",std::process::id()));std::fs::create_dir_all(&directory).unwrap();
     for case in ["zero","natural","skip","scene"] {

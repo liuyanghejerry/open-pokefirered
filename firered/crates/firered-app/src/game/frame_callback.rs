@@ -35,6 +35,7 @@ impl FireRedGame {
             self.native_field_message_vblank();
             self.field_pictures.vblank();
             self.daycare_level_menu.vblank();
+            self.game_corner_window.vblank();
             if let Some(text) = &mut self.whiteout_text { text.vblank(); }
             // The last restored-field callback can retire its Tutor owner.
             // Its final queued tile bytes still belong to the next field VB.

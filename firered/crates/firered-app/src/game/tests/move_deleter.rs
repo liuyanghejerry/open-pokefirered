@@ -14,7 +14,8 @@ fn move_deleter_summary() -> FireRedGame {
         .find(|n| n.script.ends_with("EventScript_MoveDeleter"))
         .unwrap()
         .tile();
-    g.actor.place(npc.0, npc.1 + 1, Direction::Up);
+    g.teleport(npc.0, npc.1 + 1);
+    g.set_player_facing(Direction::Up);
     field082_tap(&mut g, GbButton::A);
     field082_wait_choice(&mut g, "Move Deleter permission");
     assert_eq!(

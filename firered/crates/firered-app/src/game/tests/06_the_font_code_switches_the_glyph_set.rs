@@ -1263,24 +1263,11 @@
         }
         assert_eq!(g2.fade_level, 0.0, "the field is back");
         assert_eq!(g2.party[0].hp, g2.party[0].max_hp, "HealPlayerParty ran");
-        for _ in 0..80 {
-            if g2.dialogue.is_some() {
-                break;
-            }
-            idle_frames(&mut g2, 1);
-        }
-        assert!(field082_registered_text(&g2).is_some(), "the zone's own line is up");
+        let message = field082_read_text(&mut g2, "the purified zone's healing message");
+        assert!(message.contains("purified and protected"), "{message}");
+        assert_eq!(g2.vars.get("VAR_TEMP_1"), 0, "the healing text still owns input");
         // `setvar VAR_TEMP_1, 1` 在台词之后（它是重新武装那一格的标记）。
-        for _ in 0..80 {
-            if g2.script_run.is_none() && g2.dialogue.is_none() {
-                break;
-            }
-            if g2.dialogue.is_some() {
-                press(&mut g2, GbButton::A);
-            } else {
-                idle_frames(&mut g2, 1);
-            }
-        }
+        field082_finish(&mut g2, "the purified-zone script releases the field");
         assert_eq!(g2.vars.get("VAR_TEMP_1"), 1, "and its own re-arm var");
     }
 

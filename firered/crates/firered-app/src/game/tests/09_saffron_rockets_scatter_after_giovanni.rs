@@ -293,33 +293,14 @@
     /// fainted backup mid-battle.
     #[test]
     fn faint_auto_switch_and_revive() {
-        let mut g = game_on("Route1", 10, 6);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "PIDGEY", 6, &["TACKLE"]));
-        g.party[1].hp = 0; // the backup starts fainted
-        g.pending_encounter = Some(("RATICATE".to_string(), 8));
-        let mut input = InputState::new();
-        input.begin_frame();
-        g.update(&input);
-        pump_encounter(&mut g);
-        // Deterministic route: start the battle, then use REVIVE through the
-        // battle bag (like the X-item test).
+        // Use a REVIVE from the battle bag on a fainted reserve.
         let mut g2 = game_on("Route1", 10, 6);
         g2.party.push(firered_data::Mon::new(&g2.pokedex, "PIDGEY", 6, &["TACKLE"]));
         g2.party[1].hp = 0;
         g2.bag.add("REVIVE", 1);
         g2.pending_encounter = Some(("PIDGEY".to_string(), 2));
-        input.begin_frame();
-        g2.update(&input);
-        pump_encounter(&mut g);
-        let mut in_menu = false;
-        for _ in 0..240 {
-            press(&mut g2, GbButton::A);
-            if g2.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
-                in_menu = true;
-                break;
-            }
-        }
-        assert!(in_menu);
+        pump_encounter(&mut g2);
+        march_to_menu(&mut g2);
         battle_bag_use(&mut g2, "REVIVE");
         // Battle medicine opens the original party chooser. USE alone must
         // neither revive a backup nor spend the item: select that member.
@@ -330,12 +311,11 @@
         press(&mut g2, GbButton::Down);
         assert_eq!(g2.battle.as_ref().unwrap().debug_item_target().unwrap()["cursor"], 1);
         press(&mut g2, GbButton::A);
-        let mut ok = false;
-        for _ in 0..240 {
-            if g2.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { ok = true; break; }
-            press(&mut g2, GbButton::A);
+        for _ in 0..6000 {
+            if g2.battle.as_ref().unwrap().debug_phase_is_menu() { break; }
+            mash_frame(&mut g2, GbButton::A);
         }
-        assert!(ok, "back to the menu");
+        assert!(g2.battle.as_ref().unwrap().debug_phase_is_menu(), "back to the menu");
         assert_eq!(g2.battle.as_ref().unwrap().bag.count("REVIVE"), 0, "revive consumed");
         // The backup is healed inside the battle copy.
         let hp = g2.battle.as_ref().unwrap().debug_party_backup_hp();
@@ -345,15 +325,8 @@
         let mut g3 = game_on("Route1", 10, 6);
         g3.party.push(firered_data::Mon::new(&g3.pokedex, "PIDGEY", 6, &["TACKLE"]));
         g3.pending_encounter = Some(("RATICATE".to_string(), 99));
-        input.begin_frame();
-        g3.update(&input);
-        pump_encounter(&mut g);
-        let mut in_menu3 = false;
-        for _ in 0..240 {
-            press(&mut g3, GbButton::A);
-            if g3.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) { in_menu3 = true; break; }
-        }
-        assert!(in_menu3);
+        pump_encounter(&mut g3);
+        march_to_menu(&mut g3);
         // Declare the enemy before its first selected action. A Lv99
         // Raticate's default four moves include Super Fang and Endeavor,
         // which need not KO this lead at all. Use its original legal Lv1/7
@@ -365,17 +338,9 @@
             b.debug_set_enemy_level(80);
             b.enemy.moves=vec![("QUICK_ATTACK".into(),quick_attack_pp)];
         }
-        let battle_tap=|g:&mut FireRedGame,button:GbButton| {
-            // Exactly two actual Game callbacks. No high-level helper may
-            // consume a compulsory party page without this loop observing it.
-            init_keys();
-            let mut input=InputState::new();input.begin_frame();input.press(button);
-            g.update(&input);
-            input.begin_frame();input.release(button);g.update(&input);
-        };
         let mut replacement_selected = false;
         let mut completed_before_choice = None;
-        for _ in 0..3000 {
+        for _ in 0..12000 {
             if g3.battle.is_none() { break; }
             if g3.battle.as_ref().is_some_and(|b| {
                 b.debug_phase_is_menu() && b.debug_current_species() == "PIDGEY"
@@ -383,21 +348,17 @@
             }) {
                 break;
             }
-            if g3.battle.as_ref().is_some_and(|b| b.debug_phase()=="switch") {
+            if !replacement_selected && g3.battle.as_ref().unwrap().single_party_debug().is_some() {
                 let b=g3.battle.as_ref().unwrap();
                 assert_ne!(b.debug_current_species(),"PIDGEY",
                     "the required party menu precedes installing the backup");
                 assert!(!b.debug_substitute_state()["action_finished"]["pending"].is_null(),
                     "the fainting move still owns its actual TryFinish child");
                 completed_before_choice=b.debug_substitute_state()["action_finished"]["completed"].as_u64();
-                for _ in 0..7 {
-                    if g3.battle.as_ref().unwrap().debug_switch_cursor()==1 {break;}
-                    battle_tap(&mut g3,GbButton::Down);
-                }
-                assert_eq!(g3.battle.as_ref().unwrap().debug_switch_cursor(),1);
-                battle_tap(&mut g3,GbButton::A);
+                assert_eq!(b.single_party_debug().unwrap()["purpose"], "Required");
+                super::single_party_tests::confirm_battle_party_member(&mut g3, 1);
                 replacement_selected=true;
-            } else {battle_tap(&mut g3,GbButton::A);}
+            } else {mash_frame(&mut g3,GbButton::A);}
         }
         let switched = g3
             .battle
@@ -987,12 +948,21 @@
     /// otherwise (FRLG EventScript_TV facing check).
     #[test]
     fn tv_reads_movie_from_front() {
-        let mut g = game_on("PalletTown_PlayersHouse_1F", 6, 2);
-        press(&mut g, GbButton::Up); // face the TV at (6,1)
-        press(&mut g, GbButton::A);
-        let d = g.dialogue.as_ref().expect("tv");
-        assert!(d.text().contains("Four boys are walking"), "{}", d.text());
-        assert!(d.text().contains("I better go, too"), "{}", d.text());
+        for (female, x, y, direction, source, phrase) in [
+            (false, 6, 2, Direction::Up, "MovieOnTVFourBoysOnRailroad", "Four boys"),
+            (true, 6, 2, Direction::Up, "MovieOnTVGirlOnBrickRoad", "pigtails"),
+            (true, 5, 1, Direction::Right, "OopsWrongSide", "wrong side"),
+        ] {
+            let mut g = game_on("PalletTown_PlayersHouse_1F", x, y);
+            g.player_female = female;
+            g.set_player_facing(direction);
+            press(&mut g, GbButton::A);
+            let text = field082_read_text(&mut g, "TV checks the examination direction and player gender");
+            assert_eq!(g.native_field_message.debug()["source"], format!("PalletTown_PlayersHouse_1F_Text_{source}"));
+            assert!(text.contains(phrase), "{text}");
+            if direction == Direction::Up { assert!(text.contains("I better go, too"), "{text}"); }
+            field082_finish(&mut g, "the original TV script returns to the field");
+        }
     }
 
     /// Viridian City coord triggers: the private-property road block fires

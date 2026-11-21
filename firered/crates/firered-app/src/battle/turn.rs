@@ -50,7 +50,7 @@ impl Battle {
         if if player { self.player_quick_claw } else { self.enemy_quick_claw } {
             u32::MAX
         } else {
-            self.eff_speed(player) as u32
+            self.eff_speed(player)
         }
     }
 
@@ -388,8 +388,8 @@ impl Battle {
             Step::SingleRunFailure {player} => {
                 if self.start_single_replacement(player, 0, replacement::Reason::EscapeFailed) {return true;}
             },
-            Step::SingleRunRefusal(refusal) => {
-                if self.start_single_replacement(true, 0, replacement::Reason::RunRefusal(refusal)) {return true;}
+            Step::SingleSelectionRefusal(refusal) => {
+                if self.start_single_replacement(true, 0, replacement::Reason::SelectionRefusal(refusal)) {return true;}
             },
             _=>return false,
         }}

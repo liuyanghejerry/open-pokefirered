@@ -19,6 +19,7 @@
 | 战斗帧与 START 菜单交接 | `game/{battle_frame,double_battle_frame,start_menu_frame}` |
 | 角色移动、场地移动帧、碰撞/几何 | `game/{player_movement,field_movement_frame,collision,world_geometry}` |
 | 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters}` |
+| 中毒行走与遇敌交接 | `game/field_poison` 扣除 HP 并启动场地效果，`field_tasks` 按帧更新马赛克幅度，`game/field_render` 在人物合成前对地图背景采样。同一步的战斗入场等效果任务销毁后开始 |
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
 | 剧情准入、状态、消息确认及输入交还、命令、特殊服务 | `game/{script_admission,script_state,script_input,script_commands,script_special_dispatch,script_specials}` |

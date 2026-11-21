@@ -53,6 +53,27 @@ fn all_moves_dry_becomes_struggle() {
     assert!(b.player.hp < hp_before, "STRUGGLE's recoil applies");
 }
 
+#[test]
+fn all_moves_dry_against_haunter_can_finish_the_saffron_gym_fight() {
+    let d = dex();
+    let c = chart();
+    let mut lead = Mon::new(&d, "VENUSAUR", 55, &["RETURN", "CUT", "SYNTHESIS", "GIGA_DRAIN"]);
+    for (_, pp) in &mut lead.moves { *pp = 0; }
+    let mut b = Battle::new(&d, vec![lead], "HAUNTER", 33, 3);
+    b.enemy.hp = 4;
+    let mut input = InputState::new();
+    for _ in 0..2000 {
+        input.begin_frame();
+        input.press(GbButton::A);
+        b.update(&d, &c, &input);
+        input.release(GbButton::A);
+        if b.enemy.hp == 0 { break; }
+    }
+    assert_eq!(b.player_last_move.as_deref(), Some("STRUGGLE"));
+    assert_eq!(b.enemy.hp, 0);
+    assert!(b.player.hp > 0);
+}
+
 /// A move turned aside by an ability still costs its PP: the ROM's
 /// `ppreduce` runs at the head of every move script
 /// (BattleScript_EffectExplosion:379, BattleScript_SoundproofProtected:

@@ -669,7 +669,7 @@ impl ScenePreview {
   value["inputs"]=serde_json::json!([{"frame":5,"button":"Up"},{"frame":10,"button":"A"},{"frame":50,"button":"Right"},{"frame":60,"button":"A"}]);
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(8).unwrap();let tile=scene.game.actor.tile();
   let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);
-  assert_eq!(fb.get_pixel(80,100),Some(Rgba::rgb(88,120,104)),"initial focus skips locked buttons");fb.save_png(std::path::Path::new("/tmp/studio-interface-conditions.png")).unwrap();
+  assert_eq!(fb.get_pixel(80,100),Some(Rgba::rgb(88,120,104)),"initial focus skips locked buttons");fb.save_png(&crate::regression_scratch_dir().join("studio-interface-conditions.png")).unwrap();
   scene.render(15).unwrap();assert_eq!(scene.game.vars.get("VAR_RESULT"),0);assert!(!scene.game.has_flag("FLAG_INTERFACE_UNLOCK"));scene.render(40).unwrap();assert!(scene.game.has_flag("FLAG_INTERFACE_UNLOCK"));assert!(scene.game.studio_interface.is_some());
   scene.render(65).unwrap();assert_eq!(scene.game.vars.get("VAR_RESULT"),9);assert!(scene.game.studio_interface.is_none());assert_eq!(scene.game.actor.tile(),tile);
   // All locked remains cancellable, and A cannot return a locked result.
@@ -698,7 +698,7 @@ impl ScenePreview {
   scene.render(born+4).unwrap();scene.game.draw(&mut animation_fb);assert_eq!(animation_fb.get_pixel(8,8),Some(Rgba::rgb(255,136,0)),"original image after one complete loop");
   scene.render(15).unwrap();assert!(scene.game.studio_interface.is_some());assert!(!scene.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));assert_eq!(scene.game.actor.tile(),tile);
   assert_eq!(scene.game.vars.get("VAR_RESULT"),u16::MAX);
-  let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);assert_eq!(fb.get_pixel(4,4),Some(Rgba::rgb(24,48,64)));assert!(firered_data::studio_graphics::sprite_frame("draft-ui-art","logo",0).is_none());assert_eq!(fb.get_pixel(180,60),Some(Rgba::rgb(88,120,104)));fb.save_png(std::path::Path::new("/tmp/studio-interface-game.png")).unwrap();
+  let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);assert_eq!(fb.get_pixel(4,4),Some(Rgba::rgb(24,48,64)));assert!(firered_data::studio_graphics::sprite_frame("draft-ui-art","logo",0).is_none());assert_eq!(fb.get_pixel(180,60),Some(Rgba::rgb(88,120,104)));fb.save_png(&crate::regression_scratch_dir().join("studio-interface-game.png")).unwrap();
   scene.render(25).unwrap();assert!(scene.game.studio_interface.is_none());assert!(scene.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));assert_eq!(scene.game.vars.get("VAR_RESULT"),9);
   scene.render(45).unwrap();assert!(scene.game.menu.is_some(),"normal Start menu works after returning");
   value["inputs"]=serde_json::json!([{"frame":0,"button":"B"},{"frame":10,"button":"B"}]);let mut cancelled=ScenePreview::new(&value.to_string()).unwrap();cancelled.render(15).unwrap();assert_eq!(cancelled.game.vars.get("VAR_RESULT"),127);assert!(cancelled.game.has_flag("FLAG_STUDIO_INTERFACE_DONE"));
@@ -993,7 +993,7 @@ impl ScenePreview {
   advance_until(&mut scene,1200,|g|g.battle.as_ref().is_some_and(|b|b.message==["Wild SPROUT appeared!"]));
   assert_eq!(scene.game.battle.as_ref().unwrap().message,vec!["Wild SPROUT appeared!"]);
   assert_eq!(scene.game.battle.as_ref().unwrap().enemy.species,species);assert_eq!(scene.game.battle.as_ref().unwrap().enemy.level,7);
-  scene.render(scene.frame+120).unwrap();let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);fb.save_png(std::path::Path::new("/tmp/studio-draft-walk-encounter.png")).unwrap();
+  scene.render(scene.frame+120).unwrap();let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);scene.game.draw(&mut fb);fb.save_png(&crate::regression_scratch_dir().join("studio-draft-walk-encounter.png")).unwrap();
   assert!(firered_data::EncounterTables::load().land("Studio_Encounter_Draft").is_none());
   value["draft"]["encounters"]["Studio_Encounter_Draft"]=serde_json::Value::Null;
   let mut disabled=ScenePreview::new(&value.to_string()).unwrap();disabled.render(200).unwrap();assert!(disabled.game.battle.is_none());
