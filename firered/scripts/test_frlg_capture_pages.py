@@ -65,6 +65,16 @@ class CapturePages(unittest.TestCase):
             game.catch_mon()
         game.wait.assert_not_called()
 
+    def test_already_owned_species_finishes_capture_without_another_dex_entry(self):
+        prompt = {"phase": "nickname_ask", "printer": {"string_id": 269, "input_ready": True}}
+        game = self.catching_game([prompt, None])
+        game.st = Mock(side_effect=[{"dex": [12, 8]}, {"dex": [12, 8], "battle": prompt}])
+        self.assertEqual(game.catch_mon(weaken=False), "caught")
+        game.bag_use.assert_called_once_with("POKE_BALL")
+        self.assertEqual(game.tap.call_args_list, [
+            unittest.mock.call("down", gap=1), unittest.mock.call("a", gap=1)])
+        game.wait.assert_called_once_with("control_ready", 900, must=False)
+
     def test_unresolved_throw_does_not_spend_another_ball(self):
         game = self.game()
         game.st = Mock(return_value={"dex": [1, 0], "battle": {

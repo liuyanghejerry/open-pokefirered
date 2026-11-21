@@ -60,7 +60,7 @@ impl Script {
         } else {
             0
         });
-        if let Reason::RunRefusal(refusal) = reason {
+        if let Reason::SelectionRefusal(refusal) = reason {
             script.selection = true;
             if matches!(refusal, Refusal::Trainer | Refusal::Tutorial) {
                 script.phase = Phase::TrainerBranch;
@@ -156,8 +156,14 @@ impl Battle {
             ),
             Instruction::Caption => {
                 self.single_replacement.escape.menu_underlay = false;
-                if let Reason::RunRefusal(refusal) = r.reason {
+                if let Reason::SelectionRefusal(refusal) = r.reason {
+                    if refusal == Refusal::Items {
+                        self.put_native_message(323, "Items can't be used now.".into(), &[0xfc, 0x08, 64]);
+                        self.emit_single_replacement(r, Command::Text);
+                        return;
+                    }
                     let id = match refusal {
+                        Refusal::Items => unreachable!(),
                         Refusal::Trapped => 226,
                         Refusal::Ability => 33,
                         Refusal::Trainer => 225,

@@ -2,6 +2,27 @@
 
 use super::*;
 
+#[test]
+fn macho_brace_and_thunder_badge_change_single_action_order() {
+    for (brace, badge, link, player_first) in [
+        (false,false,false,true), (true,false,false,false),
+        (true,true,false,true), (true,true,true,false),
+    ] {
+        let mut b = test_battle(11);
+        b.speed_badge = badge;
+        if link { b.native_sendout_flags |= firered_data::battle_seen::LINK; }
+        b.player.held_item = brace.then(||"MACHO_BRACE".into());
+        b.player.speed = 101; b.enemy.speed = 53;
+        b.enemy.moves = vec![("TACKLE".into(),35)];
+        let steps = b.plan_turn(&dex(),&chart(),"TACKLE");
+        let first = steps.iter().find_map(|step| match step {
+            Step::Attack { attacker_is_player, .. } => Some(*attacker_is_player),
+            _ => None,
+        });
+        assert_eq!(first,Some(player_first),"brace={brace}, badge={badge}, link={link}");
+    }
+}
+
 /// SPEED_BOOST: +1 Speed stage at turn end.
 #[test]
 fn speed_boost_climbs() {

@@ -280,6 +280,29 @@
             "Script_BufferFanClubTrainerName",
             "ShouldShowBoxWasFullMessage",
             "GetPCBoxToSendMon",
+            "AnimatePcTurnOn",
+            "AnimatePcTurnOff",
+            "CreatePCMenu",
+            "BedroomPC",
+            "PlayerPC",
+            "ShowPokemonStorageSystemPC",
+            "HallOfFamePCBeginFade",
+            "DoPicboxCancel",
+            "AnimateTeleporterCable",
+            "AnimateTeleporterHousing",
+            "OpenMuseumFossilPic",
+            "CloseMuseumFossilPic",
+            "SpawnCameraObject",
+            "RemoveCameraObject",
+            "LoopWingFlapSound",
+            "DoCredits",
+            "ForcePlayerOntoBike",
+            "ForcePlayerToStartSurfing",
+            "SeafoamIslandsB4F_CurrentDumpsPlayerOnLand",
+            "GetStarterSpecies",
+            "StartMarowakBattle",
+            "ShowBerryCrushRankings",
+            "UpdateTrainerCardPhotoIcons",
             "StartLegendaryBattle",
             "CreateEnemyEventMon",
             "DoDeoxysTriangleInteraction",
@@ -332,6 +355,12 @@
             // writes its answer straight into VAR_RESULT).
             "CallTrainerTowerFunc",
             "ReadTrainerTowerAndValidate",
+            "ShowBattleRecords",
+            "SavePlayerParty",
+            "ChooseHalfPartyForBattle",
+            "ReducePlayerPartyToThree",
+            "StartSpecialBattle",
+            "LoadPlayerParty",
             // M580: the hidden-item flag, the dex mark, the camera shake, the
             // trash-can roll, the slot-machine id, the elevator four + its
             // shake, and the braille cursor's no-op.
@@ -421,15 +450,15 @@
             "IsWirelessAdapterConnected",
             "IsPokemonJumpSpeciesInParty",
             "IsDodrioInParty",
+            "ShowDodrioBerryPickingRecords",
+            "ShowPokemonJumpRecords",
             "ChooseMonForWirelessMinigame",
             "TryBecomeLinkLeader",
             "TryJoinLinkGroup",
         ];
         let mut g = game_on("PalletTown", 5, 6);
-        for label in firered_data::object_scripts::runnable_labels() {
-            let Some(script) = firered_data::object_scripts::get(label) else {
-                continue;
-            };
+        let mut unrecognized = std::collections::BTreeMap::new();
+        for (label, script) in firered_data::object_scripts::runnable_scripts() {
             for stmts in script.stmts.values() {
                 for s in stmts {
                     if s.cmd != "special" && s.cmd != "specialvar" {
@@ -437,10 +466,13 @@
                     }
                     let Some(name) = s.args.last() else { continue };
                     let known = INLINE.contains(name) || g.value_special(name).is_some();
-                    assert!(known, "{label}: `{name}` is whitelisted but unknown");
+                    if !known {
+                        unrecognized.entry(*name).or_insert(label);
+                    }
                 }
             }
         }
+        assert!(unrecognized.is_empty(), "unrecognized specials and first calling script: {unrecognized:?}");
     }
 
     /// M577：`GetPokedexCount` + `goto_if_lt` 两档（Route 10 的助手：图鉴抓够
@@ -2261,6 +2293,7 @@
         g.load_save(&SaveState {
             ereader_trainer: None,
             badge_flags_independent: true,
+            two_island_customers_scripted: true,
             registered_item: None,
             native_mail: None,
             fame_checker: None,
@@ -2270,6 +2303,7 @@
             berry_pressing_speeds: [0; 4],
             berry_picking_best: 0,
             pokemon_jump_best: 0,
+            game_corner_scores: Default::default(),
             ledges_hopped: 0,
             start_menu_opened: false,
             frame_type: 0,

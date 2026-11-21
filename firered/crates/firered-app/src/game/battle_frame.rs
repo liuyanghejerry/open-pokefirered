@@ -5,6 +5,7 @@ impl FireRedGame {
     pub(super) fn update_battle_frame(&mut self, input: &InputState) -> bool {
         // Battle takes over input until it ends.
         let national_dex = self.national_dex_enabled();
+        let speed_badge = self.has_flag("FLAG_BADGE03_GET");
         // Both the ordinary Bag callback and Safari's action selection refuse
         // a ball before consumption when the party and all PC cells are full.
         // PC storage belongs to Game, so publish its live capacity to Battle.
@@ -14,6 +15,7 @@ impl FireRedGame {
         let resume_after_battle = self.battle_exit_fade.as_ref()
             .is_some_and(|exit| exit.ready_to_return);
         if let Some(b) = self.battle.as_mut() {
+            b.speed_badge = speed_badge;
             b.set_capture_storage_full(capture_storage_full);
             // 对战消息框的打印机跟着 OPTION 的 TEXT SPEED 走（M898）：原作
             // `BattlePutTextOnWindow` 把 `GetTextSpeedSetting()` 交给
@@ -128,6 +130,8 @@ impl FireRedGame {
                 if set_seen && !self.dex_seen.contains(&species) { self.dex_seen.push(species); }
             }
             self.rng=b.rng.clone();
+            let bonus = b.pay_day.take_credit();
+            if bonus != 0 { self.money = self.money.saturating_add(bonus).min(999_999); }
             if b.take_capture_stat_request() {
                 self.game_stats.increment("GAME_STAT_POKEMON_CAPTURES");
             }
@@ -389,7 +393,17 @@ impl FireRedGame {
                 // CB2_EndScriptedWildBattle/CB2_EndTrainerBattle test defeat
                 // before entering CB2_ReturnToField. A loss must not execute
                 // this map's OnResume, return script, sprites or map music.
-                if matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew))
+                let lost = matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew));
+                let visiting = b.is_ereader_trainer();
+                if visiting {
+                    use firered_data::ereader_trainer::Speech;
+                    self.buffer_ereader_speech(match b.outcome {
+                        Some(crate::battle::BattleOutcome::Drew) => None,
+                        Some(crate::battle::BattleOutcome::Won) => Some(Speech::PlayerWon),
+                        _ => Some(Speech::PlayerLost),
+                    });
+                }
+                if lost && !visiting
                     && !(self.map.name().starts_with("TrainerTower_") && self.script_run.is_some())
                 {
                     self.whiteout();
@@ -424,7 +438,7 @@ impl FireRedGame {
                 // it from here, M712); a win hands the field back with
                 // `FieldCB_ContinueScriptHandleMusic`'s own `FadeInFromBlack`
                 // (src/field_fadetransition.c:155-161, M715).
-                if !matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew)) {
+                if !lost || visiting {
                     self.field_fade_in = Some(0);
                     self.fade_color = (0.0, 0.0, 0.0);
                     self.fade_level = 1.0;
@@ -435,7 +449,11 @@ impl FireRedGame {
                 // (`TrainerTower_EventScript_WarpToLobbyLost` heals the party
                 // and warps to the lobby counter), so the port leaves the
                 // field alone and lets the run's `waitstate` carry on (M579).
-                if matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew)) {
+                if visiting {
+                    self.battle_loss_keeps_script = lost;
+                    return true;
+                }
+                if lost {
                     let tower_scene = self.map.name().starts_with("TrainerTower_")
                         && self.script_run.is_some();
                     if tower_scene {

@@ -17,23 +17,26 @@ class ActivityInput(unittest.TestCase):
             (root / 'save.json').write_text(saved)
             host = gift.Startup.__new__(gift.Startup)
             host.directory = root
-            host.state = lambda: {'started': True, 'game': {
-                'mode': 'overworld', 'map': 'PalletTown', 'x': 6, 'y': 8}}
             host.main_menu = lambda: None
             host.step = lambda frames: self.fail('already at the final input owner')
-            for expected, accepted in ((None, False), (('PalletTown', 6, 8), True),
-                                       (('PalletTown', 6, 9), False)):
-                with self.subTest(expected=expected):
-                    keys = []
-                    host.tap = keys.append
-                    if accepted:
-                        self.assertEqual(host.continue_game(expected_position=expected)['game']['map'],
-                                         'PalletTown')
-                    else:
-                        with self.assertRaisesRegex(AssertionError, 'expected position'):
-                            host.continue_game(expected_position=expected)
-                    self.assertEqual(keys, ['a'])
-                    self.assertEqual((root / 'save.json').read_text(), saved)
+            for mode in ('overworld', 'dialog'):
+                game = {'map': 'PalletTown', 'x': 6, 'y': 8, 'mode': mode}
+                if mode == 'dialog':
+                    game.update(locked=True, script='PalletTown_OnFrame')
+                host.state = lambda: {'started': True, 'game': game}
+                for expected, accepted in ((None, False), (('PalletTown', 6, 8), True),
+                                           (('PalletTown', 6, 9), False)):
+                    with self.subTest(mode=mode, expected=expected):
+                        keys = []
+                        host.tap = keys.append
+                        if accepted:
+                            self.assertEqual(host.continue_game(expected_position=expected)['game'],
+                                             game)
+                        else:
+                            with self.assertRaisesRegex(AssertionError, 'expected position'):
+                                host.continue_game(expected_position=expected)
+                        self.assertEqual(keys, ['a'])
+                        self.assertEqual((root / 'save.json').read_text(), saved)
 
     def test_questionnaire_stops_at_native_yes_no_instead_of_auto_accepting(self):
         ready = {'field_interaction': {'yes_no': {'input_ready': True}}}

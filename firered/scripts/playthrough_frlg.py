@@ -3,13 +3,13 @@
 end-to-end through the debug server with real inputs, as a reachability
 regression baseline (open-pokered's fresh m01–m10 analog).
 
-  python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
+  python3 scripts/playthrough_frlg.py --output ../tmp/frlg-first-clear
   # capture the milestone archives into a checkpoint set (M1024)
   python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
-      --output /tmp/frlg-capture
+      --output ../tmp/frlg-capture
   # run one segment from a checkpoint: the milestones *after* m05_dex, through m07
   python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
-      --from m05_dex --until m07_boulder --output /tmp/frlg-segment
+      --from m05_dex --until m07_boulder --output ../tmp/frlg-segment
 
 `--checkpoints DIR` with `--from` unset is the **capture**: after each milestone's
 own `ev(mid, st)` the run saves the game and copies `play.json` to
@@ -114,12 +114,11 @@ import shutil
 import traceback
 import json
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
 from frlg import (FIELD_MOVES, Game, Replan, Whiteout, component_size,
-                  item_price, m01_boot, pocket_of, require, required_party_input, script_dialogue_active)
+                  item_price, m01_boot, new_run_dir, pocket_of, require, required_party_input, script_dialogue_active)
 from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -876,7 +875,10 @@ def m01_boot_milestone(g, ev):
     ev("m01", st)
 
 
-def m02_starter(g, ev):
+def play_lab_starter(g, starter, trigger_x):
+    """Choose a starter and play the rival encounter on the selected tile."""
+    balls = {"BULBASAUR": 8, "SQUIRTLE": 9, "CHARMANDER": 10}
+    require(starter in balls and trigger_x in (5, 6, 7), "unknown lab starter or rival trigger")
     enter_warp(g, (10, 2), "up", expect_map="PalletTown_PlayersHouse_1F")
     enter_warp(g, (4, 8), "down", expect_map="PalletTown")
     # off the door tile, then north to Oak's trigger
@@ -918,8 +920,7 @@ def m02_starter(g, ev):
     g.settle_scene()
     require(g.pos() == ("PalletTown_ProfessorOaksLab", 6, 4),
             f"not on the lab's ball row: {g.pos()}")
-    # CHARMANDER ball on the lab table
-    g.nav_to(10, 5)
+    g.nav_to(balls[starter], 5)
     # The leave-the-lab trigger can still be running if the walk clipped row 8
     # (`EventScript_LeaveStarterSceneTrigger`): Oak's box holds the buttons, so
     # page it out the way a player would before the ball.
@@ -939,7 +940,7 @@ def m02_starter(g, ev):
 
     text = g.interact(stop_at_choice=True)
     require(choice_ready(g.st()), "starter confirm never became input-ready")
-    require("CHARMANDER is your choice" in text, f"starter confirm: {text!r}")
+    require(f"{starter} is your choice" in text, f"starter confirm: {text!r}")
     g.tap("a", gap=1)                  # YES on the original confirmation task
     # Stop at the next task's own input-ready callback; an A held to advance
     # the receipt must not silently answer the nickname question.
@@ -951,30 +952,38 @@ def m02_starter(g, ev):
     # it and leaves the map var at 3; the scene ends on its own.
     page_scene(g)
     party = g.st()["party"]
-    require(len(party) == 1 and party[0]["sp"] == "CHARMANDER" and party[0]["lv"] == 5,
+    require(len(party) == 1 and party[0]["sp"] == starter and party[0]["lv"] == 5,
             f"starter party: {party}")
-    # The rival challenges from the map's own south row: stepping onto (6,8)
-    # with the var at 3 runs `…_RivalBattleTriggerMid` → `RivalBattle` →
-    # `trainerbattle_earlyrival` (data/maps/PalletTown_ProfessorOaksLab/map.json).
-    # Row 7 is safe on the way in — the trigger row is 8, and only x=5..7.
-    g.nav_to(6, 7)
+    # All three south-row approaches select a different walk-in for each ball.
+    g.nav_to(trigger_x, 7)
     # The press walks: a direction the player does not face is spent on the
     # turn beat (M994) — face it first, then the press is the step.
     g.face("down")
     g.d.press("down")
     g.step(20)
-    for _ in range(80):
-        if g.in_battle_chain():
+    for _ in range(600):
+        if g.battle_state():
             break
         if g.st()["mode"] == "dialog":
             g.interact()
         else:
             g.step(4)
+    opponent = {"BULBASAUR": "CHARMANDER", "SQUIRTLE": "BULBASAUR", "CHARMANDER": "SQUIRTLE"}[starter]
+    battle = g.battle_state() or {}
+    require(g.pos()[1:] == (trigger_x, 8) and battle.get("foe") == opponent and battle.get("foe_lv") == 5,
+            f"wrong lab rival for {starter} at {g.pos()}: {battle.get('foe')}")
     money_before = g.st()["money"]
     g.battle_loop()
     page_scene(g)   # `…_EndRivalBattle` heals, speaks and walks the rival out
     st = g.st()
     require("beat_rival_in_oaks_lab" in st["flags"], f"rival flag missing: {st['flags']}")
+    require(st["money"] in (money_before, min(999999, money_before + 80)),
+            f"unexpected lab settlement: {money_before} -> {st['money']}")
+    return st, money_before
+
+
+def m02_starter(g, ev):
+    st, money_before = play_lab_starter(g, "CHARMANDER", 6)
     # EndRivalBattle sets that flag even after a loss. The winning route
     # must also bank the original prize: 4 * level 5 * RIVAL_EARLY's 4.
     require(st["money"] == min(999999, money_before + 80),
@@ -1885,9 +1894,9 @@ def _boulder_attempt(g, target, heal, grind=True):
     if not grind:
         st = g.st()
         lead = st["party"][0]
-        require(lead["lv"] >= target and "METAL_CLAW" in lead["moves"],
+        require(lead["lv"] >= target,
                 f"the m07a_grind archive does not carry the ground lead "
-                f"(wanted L{target} + METAL_CLAW): {lead}")
+                f"(wanted L{target}): {lead}")
         print(f"  [gym] m07a_grind: {lead['sp']} L{lead['lv']} at {st['map']} "
               f"— straight to BROCK", flush=True)
     else:
@@ -1899,16 +1908,18 @@ def _boulder_attempt(g, target, heal, grind=True):
         require(lead["lv"] >= target,
                 f"grind ended at {lead['sp']} L{lead['lv']} after {battles} "
                 f"battles (wanted L{target})")
-        require("METAL_CLAW" in lead["moves"],
-                f"no METAL CLAW: {lead['moves']}")
         # top up, then the gym: middle aisle (x 5..7) all the way up to BROCK
         to_pewter(g)
         heal_at_center(g, (17, 25), "up", "PewterCity_PokemonCenter_1F",
                        stand=(7, 4))
         leave_center(g)
         at_boundary(g, "m07a_grind")
+    rock_move = next((move for move in ("METAL_CLAW", "VINE_WHIP", "WATER_GUN", "BUBBLE")
+                      if move in lead["moves"]), None)
+    require(rock_move is not None, f"no trained attack for BROCK: {lead['moves']}")
     enter_warp(g, (15, 16), "up", expect_map="PewterCity_Gym")
-    g.nav_to(6, 6)
+    walk(g, 6, 6, avoid=False,
+         battle_handler=lambda game, **_: fight(game, move=rock_move))
     g.face("up")
     g.d.press("a")
     g.step(10)
@@ -1917,7 +1928,7 @@ def _boulder_attempt(g, target, heal, grind=True):
             f"BROCK did not answer: {st['mode']}")
     if st["mode"] == "dialog":
         g.interact()
-    st = fight(g, move="METAL_CLAW")
+    st = fight(g, move=rock_move)
     require(st["mode"] == "overworld", f"gym scene left mode {st['mode']}")
     if "LEADER_BROCK" in g.cmd(cmd="get_flags")["defeated_trainers"]:
         # the win hands the frame back to `trainerbattle_single`'s own
@@ -2572,7 +2583,8 @@ def m08_route3(g, ev):
     require("FLAG_BADGE01_GET" in st["flags"], "the Boulder Badge still stands")
     # the party is intact, not rewritten: the same mon, at least the level the
     # leg's grind took it to (it may be *fainted* — the cave is a grind)
-    require(st["party"][0]["sp"] == "CHARMELEON", f"the lead is {st['party'][0]}")
+    require(st["party"][0]["sp"] == lead["sp"],
+            f"the trained Route 2 lead changed: {lead['sp']} -> {st['party'][0]['sp']}")
     require(st["party"][0]["lv"] >= 18, f"the lead lost levels: {st['party'][0]}")
     require(len(st["party"]) >= 2, f"no partner was caught: {st['party']}")
     require(g.bag_count("POTION") >= 1, f"the potions are gone: {st['bag']}")
@@ -2603,9 +2615,8 @@ def mt_moon_exit_west(g, item="POTION"):
     raise AssertionError(f"the west door did not open: {g.pos()}")
 
 
-def m09_cerulean(g, ev):
-    """Across Mt Moon: down to B2F's fossil room for the DOME FOSSIL, then
-    out the east mouth onto Route 4 and east into Cerulean City.
+def m09_cerulean(g, ev, *, fossil="DOME_FOSSIL"):
+    """Pick one of Mt Moon's two fossils, then leave through Route 4 for Cerulean.
 
     The doors are the ones measured for M589 (docs/regression-m589/notes.md
     §1): 1F (5,6) -> B1F (3,3); B1F (22,18) -> B2F (25,21); B2F (5,10) back
@@ -2617,11 +2628,13 @@ def m09_cerulean(g, ev):
     under half, a REPEL covers the two long stretches (the cave's wilds are
     all under the lead's level, so the 100 steps are quiet), and the caught
     partner is the body the port sends in when the lead faints."""
+    stands = {"DOME_FOSSIL": (13, 8), "HELIX_FOSSIL": (14, 8)}
+    require(fossil in stands, f"unknown Mt Moon fossil: {fossil}")
     cave = ("MtMoon_1F", "MtMoon_B1F", "MtMoon_B2F")
 
     def has_fossil(st=None):
         st = st or g.st()
-        return any(b.startswith("DOME_FOSSIL") for b in st["bag"])
+        return any(b.startswith(fossil) for b in st["bag"])
 
     def east_half():
         """Whether B1F's east mouth is reachable from where the player stands.
@@ -2661,7 +2674,7 @@ def m09_cerulean(g, ev):
     # then the heal point a loss inside hands the player, a handful of tiles
     # from the door. m08 leaves the player just inside the west door, so the
     # leg starts by walking back out for it.
-    if g.st()["map"] in cave:
+    if g.st()["map"] == "MtMoon_1F":
         mt_moon_exit_west(g)
     if g.st()["map"] in ("Route4", "Route4_PokemonCenter_1F"):
         heal_at_center(g, (12, 5), "up", "Route4_PokemonCenter_1F", stand=(7, 4))
@@ -2679,7 +2692,7 @@ def m09_cerulean(g, ev):
                            item="POTION")
             if g.st()["map"] == "MtMoon_B2F" and not has_fossil():
                 repel()
-                g.nav_to(13, 8, tries=240, item="POTION")
+                g.nav_to(*stands[fossil], tries=240, item="POTION")
                 g.face("up")
                 g.d.press("a")
                 g.step(8)
@@ -2690,7 +2703,8 @@ def m09_cerulean(g, ev):
                         g.tap("a")       # YES is the default row
                     else:
                         g.step(6)
-                require(has_fossil(), "the DOME FOSSIL was not handed over")
+                require(has_fossil(), f"the {fossil} was not handed over")
+                page_scene(g)
             if g.st()["map"] == "MtMoon_B2F":
                 enter_warp(g, (5, 10), "up", expect_map="MtMoon_B1F",
                            item="POTION")
@@ -2724,7 +2738,9 @@ def m09_cerulean(g, ev):
     st = g.st()
     require(st["map"] == "CeruleanCity", f"Cerulean arrival failed: {g.pos()}")
     require(has_fossil(st), f"no fossil in the bag: {st['bag']}")
-    require("FLAG_GOT_DOME_FOSSIL" in st["flags"], "FLAG_GOT_DOME_FOSSIL")
+    for candidate in stands:
+        require((f"FLAG_GOT_{candidate}" in st["flags"]) == (candidate == fossil),
+                f"wrong Mt Moon fossil receipt for {fossil}")
     require("FLAG_GOT_FOSSIL_FROM_MT_MOON" in st["flags"],
             "FLAG_GOT_FOSSIL_FROM_MT_MOON")
     ev("m09", st)
@@ -3085,8 +3101,10 @@ def m11_rival(g, ev, resume=None):
                     fight(g, moves=["QUICK_ATTACK" if swapped else "EMBER"],
                           item="POTION", floor=0.6, max_iters=6000)
                     continue
-                if st["mode"] == "dialog":
-                    g.interact()
+                if st.get("script") or st.get("locked") or st["mode"] == "dialog":
+                    # The purse lands during battle return. Read the original
+                    # Fame Checker dialogue before deciding whether to retry.
+                    page_scene(g)
                     continue
                 break
             st = g.st()
@@ -4107,14 +4125,21 @@ def m14_thunder_badge(g, ev):
                 restocked = True
                 print(f"  [gym] restocked: bag {g.st()['bag']}, "
                       f"money {g.st()['money']}", flush=True)
-                # HM01 is m13's prize and the tree is its first errand. The
-                # lead's GROWL (slot 1) is what goes: a gym of special
-                # attackers has no use for it, and EMBER/SCRATCH/METAL_CLAW
-                # stay.
-                mon = g.st()["party"][0]
-                moves = g.teach_machine("HM01", slot=0, forget=1)
-                print(f"  [gym] HM01 taught {mon['sp']}: "
-                      f"{mon['moves']} -> {moves}", flush=True)
+                party = g.st()["party"]
+                if not any("CUT" in mon["moves"] for mon in party if not mon.get("is_egg")):
+                    learnsets = json.loads((ROOT / "assets/tmhm_learnsets.json").read_text())
+                    slot = next((i for i, mon in enumerate(party) if not mon.get("is_egg")
+                                 and 51 in learnsets.get(mon["sp"], [])), None)
+                    require(slot is not None, "the party needs a compatible HM01 learner")
+                    mon = party[slot]
+                    move_data = dex_tables()["moves"]
+                    hms = {"CUT", "FLY", "SURF", "STRENGTH", "FLASH", "ROCK_SMASH", "WATERFALL"}
+                    replaceable = [(move_data[name]["power"], i) for i, name in enumerate(mon["moves"])
+                                   if name not in hms]
+                    require(len(mon["moves"]) < 4 or replaceable, "HM01 needs a replaceable move")
+                    forget = min(replaceable)[1] if replaceable else 0
+                    moves = g.teach_machine("HM01", slot=slot, forget=forget)
+                    print(f"  [gym] HM01 taught {mon['sp']}: {mon['moves']} -> {moves}", flush=True)
             # `FLAG_TEMP_12` makes the tree grow back on every map load, so the
             # cut belongs to each attempt's walk, not to the restock.
             cut_tree(g, VERMILION_TREE)
@@ -4138,8 +4163,10 @@ def m14_thunder_badge(g, ev):
                     print(f"  [gym] {b.get('trainer') or 'wild'}: {b.get('foe')} "
                           f"L{b.get('foe_lv')} (our {b.get('hp')}/{b.get('max')})",
                           flush=True)
-                    fight(g, moves=["EMBER"], item=GYM_POTION, floor=0.6,
-                          max_iters=6000)
+                    if "EMBER" in st["party"][0]["moves"]:
+                        fight(g, moves=["EMBER"], item=GYM_POTION, floor=0.6, max_iters=6000)
+                    else:
+                        road_battle(g, item=GYM_POTION, floor=0.6, max_iters=6000)
                     continue
                 if clear_prompts(g):
                     continue
@@ -10898,16 +10925,7 @@ def fuchsia_purse_top_up(g, need=600, item=None):
     # Back out of the counter first (the shop is still open after a sale: mode
     # "shop", M1085's first attempt at this walked the d-pad into it), the way
     # `saffron_mart` does after its own buys.
-    for _ in range(8):
-        st = g.st()
-        if st["mode"] == "overworld":
-            break
-        if st["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
-    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.shop_close()
     for _ in range(6):
         st = g.st()
         if st["map"] == "FuchsiaCity":
@@ -11364,10 +11382,11 @@ def fuchsia_house2(g, item=None, mark=None):
         g.step(10)
     require(g.bag_count("GOOD_ROD") == 1,
             f"the GOOD ROD never came: {g.st()['bag'][-6:]}")
+    # The original script sets the flag after the receipt and fishing advice.
+    page_scene(g)
     st = g.st()
     require("FLAG_GOT_GOOD_ROD" in st["flags"] or "rod_good" in st["flags"],
             f"the rod's own flag: {[f for f in st['flags'] if 'rod' in f.lower()]}")
-    page_scene(g)
     return leave_house2(g)
 
 
@@ -11445,15 +11464,7 @@ def fuchsia_surf_kit(g, super_potions=4, great_balls=4, max_repels=2,
             g.st()["money"] // item_price("FULL_HEAL"))
     if n:
         g.shop_buy("FULL_HEAL", n)
-    for _ in range(8):
-        if g.st()["mode"] == "overworld":
-            break
-        if g.st()["mode"] == "dialog":
-            g.interact()
-        else:
-            g.d.press("b")
-            g.step(6)
-    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    g.shop_close()
     print(f"  [mansion] the city's own kit: money {g.st()['money']}, bag "
           f"{g.st()['bag'][-5:]}", flush=True)
     return leave_mart24(g)
@@ -12033,8 +12044,8 @@ def fossil_scientist_talk(g, stop_at_choice=False):
     raise AssertionError("the scientist never accepted the interaction")
 
 
-def cinnabar_revive_fossil(g, fossil="DOME_FOSSIL"):
-    """Deposit, leave the room, collect and recheck a fossil using pad input."""
+def cinnabar_revive_fossil(g, fossil="DOME_FOSSIL", *, free_storage=None):
+    """Revive a fossil. A full-storage run can supply a visit that frees one slot."""
     species, receipt, kind = {
         "HELIX_FOSSIL": ("OMANYTE", "FLAG_REVIVED_HELIX", 1),
         "DOME_FOSSIL": ("KABUTO", "FLAG_REVIVED_DOME", 2),
@@ -12105,6 +12116,21 @@ def cinnabar_revive_fossil(g, fossil="DOME_FOSSIL"):
     require(saved_var(g, state_var) == 2, "leaving the room did not finish the revival")
     print("  [fossil] left the experiment room; original revival state 2", flush=True)
     take_door(g, (25, 6), "up", room)
+    if free_storage is not None:
+        require(len(before["party"]) == 6 and len(before["pc_boxes"]) == 14
+                and all(len(box["mons"]) == 30 for box in before["pc_boxes"]),
+                "the storage refusal needs a full party and 420 boxed Pokémon")
+        refusal = fossil_scientist_talk(g)
+        waiting = saved()
+        require("room" in refusal.lower() and receipt not in waiting["flags"]
+                and dict(waiting["vars"]).get(state_var) == 2
+                and dict(waiting["vars"]).get(kind_var) == kind
+                and identities(waiting) == identities(before),
+                f"full storage must keep the same fossil ready for collection: {refusal}")
+        free_storage(g)
+        before = saved()
+        require(g.pos()[0] == room and len(owned(before)) == 425,
+                "return to the scientist after freeing exactly one place")
     text = fossil_scientist_talk(g, stop_at_choice=True)
     confirm_ready()
     require("nickname" in text.lower(), f"the revived Pokemon nickname question is missing: {text}")
@@ -13383,34 +13409,15 @@ def bill_island_scene(g, item=None):
         print(f"  [island] BILL's own scene is already played — "
               f"{g.pos()}", flush=True)
         return ""
-    texts = []
-    for _ in range(600):
-        st = g.st()
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
-        # The scene's own end: the island is the player's again, no lock, no
-        # script, and every box it opened has been read.
-        if (st["mode"] == "overworld" and not st["locked"]
-                and not st["script"] and texts):
-            break
-        if st.get("dchoice_live"):
-            # One ISLAND? -> NO is the second row (`MSGBOX_YESNO`'s grid:
-            # YES on top, NO below).
-            for _ in range(6):
-                cur = g.st().get("dchoice_cursor", 0)
-                if cur == 1:
-                    break
-                g.d.press("down" if cur < 1 else "up")
-                g.step(6)
-            g.d.press("a")
-            g.step(10)
-            continue
-        if st["mode"] == "dialog":
-            g.tap("a")
-            continue
-        g.step(6)
-    text = " ".join(" ".join(texts).split())
+    invitation = g.interact(stop_at_choice=True)
+    state = g.st()
+    choice = (state.get("field_interaction") or {}).get("yes_no") or {}
+    source = (state.get("native_field_message") or {}).get("source")
+    require(choice.get("input_ready") and source == "CinnabarIsland_Text_ComeWithMeToOneIsland",
+            f"BILL's invitation never became ready: {source}, {invitation!r}")
+    g.tap("b", gap=1)  # The original YES/NO task returns NO on B.
+    reply = g.interact()
+    text = " ".join((invitation + " " + reply).split())
     require(g.st()["map"] == "CinnabarIsland",
             f"BILL's scene was answered YES — the boat sailed to One Island: "
             f"{g.pos()}")
@@ -13419,7 +13426,7 @@ def bill_island_scene(g, item=None):
     require("FLAG_HIDE_CINNABAR_POKECENTER_BILL" not in g.st()["flags"],
             "the decline walks BILL into the Poké Center "
             "(clearflag FLAG_HIDE_CINNABAR_POKECENTER_BILL)")
-    print(f"  [island] BILL's own scene: {len(texts)} boxes, declined — "
+    print(f"  [island] BILL's invitation declined — "
           f"{g.pos()}", flush=True)
     return text
 
@@ -15509,7 +15516,7 @@ def m27_strength(g, ev, resume=None):
     require(g.bag_count("HM04") == 1, f"HM04 in the bag: {st['bag'][-6:]}")
     require(g.bag_count("GOLD_TEETH") == 0,
             f"the teeth were handed over: {st['bag'][-6:]}")
-    require("got_hm04" in st["flags"],
+    require("FLAG_GOT_HM04" in st["flags"],
             f"the exchange's own flag: "
             f"{[f for f in st['flags'] if 'HM04' in f or 'hm04' in f]}")
     require("STRENGTH" in st["party"][0]["moves"],
@@ -15811,7 +15818,7 @@ def route22_cross(g, item=None, mark=None):
     return step_off_warp(g)
 
 
-def route22_rival(g, item=None, mark=None):
+def route22_rival(g, item=None, mark=None, *, row=ROUTE22_RIVAL[1]):
     """The late rival on Route 22's fence line — the leg's boss room.
 
     The prelude is m21's own X ATTACK pair (the stage moves the **physical**
@@ -15822,6 +15829,9 @@ def route22_rival(g, item=None, mark=None):
     physical answers are METAL CLAW into RHYHORN (rock: 2x), STRENGTH into the
     rest, and the lead's own bottles.  Winning sets
     `VAR_MAP_SCENE_ROUTE22` to 4 and disarms the row."""
+    require(row in (4, 5, 6), f"no late rival trigger on Route 22 row {row}")
+    trigger = (ROUTE22_RIVAL[0], row)
+    approach = (trigger[0] + 1, row)
     texts = []
     started = False
     for _ in range(400):
@@ -15834,22 +15844,21 @@ def route22_rival(g, item=None, mark=None):
             break
         # the boxes and the walk-in are the script's own: page the dialog
         # (`clear_prompts`), let the movement beats run, then the fence row's
-        # press — stepping onto (33,5) arms the trigger
+        # press onto the chosen trigger at x=33.
         if clear_prompts(g):
             continue
         if st["locked"] or st["script"]:
             g.step(6)
             continue
-        if (st["x"], st["y"]) != ROUTE22_RIVAL:
-            if (st["x"], st["y"]) != (ROUTE22_RIVAL[0] + 1, ROUTE22_RIVAL[1]):
-                walk(g, *ROUTE22_LANE, tries=1200, item=item)
-                walk(g, ROUTE22_RIVAL[0] + 1, ROUTE22_RIVAL[1], tries=600,
-                     item=item)
+        if (st["x"], st["y"]) not in (trigger, approach):
+            walk(g, *ROUTE22_LANE, tries=1200, item=item)
+            walk(g, *approach, tries=600, item=item)
         g.face("left")
         g.d.press("left")
         g.step(24)
     require(started,
             f"the late rival never challenged the party: {g.pos()} {texts[-3:]}")
+    require(g.pos() == ("Route22", *trigger), f"the rival challenged from {g.pos()}")
     print(f"  [route22] the rival's own row: {g.pos()}, bag "
           f"{g.st()['bag'][-4:]}", flush=True)
     boss_boost(g, "X_ATTACK", times=4 if g.bag_count("X_ATTACK") >= 4 else
@@ -15906,21 +15915,25 @@ def viridian_road_back(g, item=None, mark=None):
 
 
 def route22_north_gate(g, item=None, mark=None):
-    """Route 22's west half and the North Entrance: the pond surfed (m24's
-    HM03, the halves' only join), the (8,5) door entered from (8,6), the
-    Boulder Badge check's own row (7,2) paged through, and the (7,1) door out
-    onto Route 23."""
+    """Reach the Boulder check by Surf or the westbound ledge, then enter Route 23."""
     for _ in range(12):
         st = g.st()
         m = st["map"]
         if m == "Route23":
             return step_off_warp(g)
         if m == "Route22":
-            walk(g, *ROUTE22_POND_EDGE, tries=2000, item=item)
-            if not g.st().get("surfing"):
-                surf_water(g, item=item, mark=mark, facing="down")
-            walk(g, *ROUTE22_POND_LAND, tries=2000, item=item, water=True,
-                 elev_aware=True)
+            if "FLAG_BADGE05_GET" in st["flags"] and any("SURF" in mon["moves"] for mon in st["party"]):
+                walk(g, *ROUTE22_POND_EDGE, tries=2000, item=item)
+                if not g.st().get("surfing"):
+                    surf_water(g, item=item, mark=mark, facing="down")
+                walk(g, *ROUTE22_POND_LAND, tries=2000, item=item, water=True,
+                     elev_aware=True)
+            else:
+                walk(g, 20, 7, tries=900, item=item, elev_aware=True)
+                g.face("down")
+                g.d.press("down")
+                g.step(60)
+                require(g.pos()[1:] == (20, 9), f"westbound ledge did not land: {g.pos()}")
             walk(g, *ROUTE22_GATE_STAND, tries=1600, item=item)
             face_and_press(g, "up", expect_map="Route22_NorthEntrance")
         elif m == "Route22_NorthEntrance":
@@ -16637,7 +16650,7 @@ def m28_indigo(g, ev, resume=None):
             f"{[f for f in st['flags'] if 'BADGE' in f]}")
     require("FLAG_DEFEATED_LEADER_GIOVANNI" in st["flags"],
             "GIOVANNI's own defeat stands")
-    require("got_hm04" in st["flags"], "the WARDEN's own flag stands")
+    require("FLAG_GOT_HM04" in st["flags"], "the WARDEN's own flag stands")
     require(any(m["hp"] > 0 for m in st["party"]),
             f"the party is on its feet: {st['party']}")
     beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
@@ -21009,7 +21022,7 @@ MILESTONE_FNS = {
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path,
-                    help="new evidence directory (default /tmp)")
+                    help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--checkpoints", type=Path, metavar="DIR",
                     help="checkpoint directory (M1024).  Without --from this is "
                          "the capture destination: each milestone's archive is "
@@ -21065,7 +21078,7 @@ def main():
     # passing --save/trace paths across that working-directory boundary.
     if args.checkpoints is not None:
         args.checkpoints = args.checkpoints.resolve()
-    output = (args.output or Path(tempfile.mkdtemp(prefix="frlg-first-clear-"))).resolve()
+    output = (args.output or new_run_dir("frlg-first-clear-")).resolve()
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory")
     output.mkdir(parents=True, exist_ok=True)

@@ -1,14 +1,15 @@
-//! SetTrainerTowerNPCGraphics' facility-class lookup and precise variable
-//! slot writes. Gender/palette creation and NPC rendering belong to the field.
+//! Facility tables shared by SetTrainerTowerNPCGraphics and TrainerTowerGetOpponentTextColor.
 
 use crate::{object_graphics::ObjectGraphics, trainer_tower::FloorSet, vars::VarStore};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 #[derive(serde::Deserialize)]
 struct Tables {
     single: BTreeMap<String, String>,
     double: BTreeMap<String, [String; 2]>,
+    single_female: BTreeSet<String>,
+    double_female: BTreeMap<String, [bool; 2]>,
 }
 fn tables() -> &'static Tables {
     static TABLE: OnceLock<Tables> = OnceLock::new();
@@ -43,6 +44,19 @@ pub fn double_graphics(class: &str) -> [u8; 2] {
         .get(&class_key(class))
         .map(|pair| pair.each_ref().map(|name| graphics.num(name).unwrap()))
         .unwrap_or([graphics.num("OBJ_EVENT_GFX_YOUNGSTER").unwrap(); 2])
+}
+
+/// Doubles uses the first trainer's pair class and VAR_TEMP_3 to select a speaker.
+pub fn speech_color(set: &FloorSet, trainer: usize, second: bool) -> u16 {
+    let female = if set.challenge == "DOUBLE" {
+        set.trainers.first()
+            .and_then(|t| tables().double_female.get(&class_key(&t.class)))
+            .is_some_and(|pair| pair[usize::from(second)])
+    } else {
+        set.trainers.get(trainer)
+            .is_some_and(|t| tables().single_female.contains(&class_key(&t.class)))
+    };
+    u16::from(female)
 }
 /// SINGLE touches only slot1; DOUBLE uses the first trainer's paired class
 /// and slots0/3; KNOCKOUT's three trainers write slots2/0/1. Other slots keep
@@ -79,7 +93,7 @@ pub fn prepare_floor_graphics(set: &FloorSet, vars: &mut VarStore) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::trainer_tower::{floor_set, CHALLENGE_DOUBLE, CHALLENGE_KNOCKOUT, CHALLENGE_SINGLE};
+    use crate::trainer_tower::{floor_set, CHALLENGE_DOUBLE, CHALLENGE_KNOCKOUT, CHALLENGE_MIXED, CHALLENGE_SINGLE};
 
     #[test]
     fn native_class_tables_keep_fallback_and_distinct_double_partners() {
@@ -110,6 +124,12 @@ mod tests {
 
     #[test]
     fn floor_graphics_write_exact_native_slots_and_keep_other_values() {
+        let couple = floor_set(CHALLENGE_MIXED, 4).unwrap();
+        assert_eq!(speech_color(couple, 1, false), 0);
+        assert_eq!(speech_color(couple, 0, true), 1);
+        let twins = floor_set(CHALLENGE_DOUBLE, 1).unwrap();
+        assert_eq!(speech_color(twins, 0, false), 1);
+        assert_eq!(speech_color(twins, 1, true), 1);
         for (mode, expected) in [
             (CHALLENGE_SINGLE, vec![(1, "sailor")]),
             (

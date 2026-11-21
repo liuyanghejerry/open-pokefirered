@@ -57,6 +57,7 @@ impl FireRedGame {
                 Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend
                     |Function::ScriptListRedraw|Function::ScriptListArrows=>self.run_script_list_task(id),
                 Function::HandleDaycareLevelMenuInput=>self.run_daycare_level_menu_task(id),
+                Function::GameCornerRecords=>self.run_game_corner_records_task(id),
                 Function::ChoosePartyMon=>self.run_party_choose_field_task(id),
                 Function::InitMoveRelearner=>self.run_move_relearner_field_task(id),
                 Function::Battle(_)=>unreachable!("battle task reached native field RunTasks"),
@@ -79,6 +80,7 @@ impl FireRedGame {
                 Function::DestroyTrainerApproach=>self.destroy_native_trainer_approach(id),
                 Function::EggHatch=>self.run_egg_hatch_field_task(id),
                 Function::FieldPoisonWhiteOut=>self.run_field_poison_whiteout_task(id),
+                Function::FieldPoisonEffect=>self.native_field_tasks.tick_poison(id),
                 Function::FlashUpdate|Function::FlashWait=>{
                     if self.flash_screen.task(&mut self.native_field_tasks.pool,id) {self.native_script_enable();}
                 },

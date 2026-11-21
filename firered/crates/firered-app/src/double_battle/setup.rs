@@ -145,6 +145,7 @@ impl DoubleBattle {
             player_female: false,
             badge_count: 0,
             player_money: 0,
+            pay_day: Default::default(),
             trainer_defeat_text: None,
             turn: 0,
             box_entry_t: 0,

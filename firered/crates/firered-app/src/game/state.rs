@@ -82,6 +82,8 @@ pub struct FireRedGame {
     /// Their gameplay remains deferred; existing records must survive SAVE.
     pub(super) berry_picking_best: u16,
     pub(super) pokemon_jump_best: u16,
+    pub(super) game_corner_scores: firered_data::save::GameCornerScores,
+    pub(super) game_corner_window: game_corner_records::Window,
     /// `special ShowBerryCrushRankings`'s screen: up until A or B closes it.
     pub(super) berry_rankings: bool,
     /// `sBerryPowderVendorWindowId` (src/berry_powder.c:113-126): the

@@ -519,6 +519,26 @@ impl FireRedGame {
         if !self.can_stop_surfing(dir) {
             return;
         }
+        self.record_and_stop_surf(dir);
+    }
+
+    pub(super) fn seafoam_current_landing(&mut self) {
+        use crate::quest_log::PlaybackState;
+        if self.quest_log_playback.as_ref().is_some_and(|q|
+            matches!(q.action_state(), PlaybackState::Running | PlaybackState::ActionEnd))
+        {
+            return;
+        }
+        self.record_and_stop_surf(Direction::Up);
+    }
+
+    fn record_and_stop_surf(&mut self, dir: Direction) {
+        if self.quest_log_state() == 1 {
+            if let Some(actions) = self.quest_log_recording.as_mut().and_then(|r| r.actions_mut()) {
+                // QL_PLAYER_GFX_STOP_SURF_S through QL_PLAYER_GFX_STOP_SURF_E.
+                actions.record_graphics(4 + Self::saved_direction(dir), 16);
+            }
+        }
         self.create_stop_surf(dir);
     }
 

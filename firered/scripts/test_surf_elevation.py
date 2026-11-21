@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import frlg
 import icefall_playthrough as icefall
+import playthrough_frlg as playthrough
 
 
 class SurfElevationTests(unittest.TestCase):
@@ -12,28 +13,28 @@ class SurfElevationTests(unittest.TestCase):
                 'elev': ['320', '3f0', '330']}
         g = frlg.Game.__new__(frlg.Game)
         g.grid = Mock(return_value=grid)
-        g.st = Mock(return_value={'x': 0, 'y': 0})
+        g.st = Mock(return_value={'x': 0, 'y': 0, 'party': [], 'mode': 'overworld'})
         g.d = Mock()
         g.d.npcs.return_value = []
         return g
 
-    def test_elevation_route_enters_water_from_the_reachable_shore(self):
+    def planned_route(self, **options):
         g = self.game()
-        with patch.object(icefall, 'walk') as walk, patch.object(icefall, 'surf_water') as surf, patch.object(icefall, 'road_item', return_value=None):
-            icefall.surf_walk(g, 2, 0, elev_aware=True)
-        self.assertEqual(walk.call_args_list[0].args, (g, 1, 2))
-        self.assertTrue(walk.call_args_list[0].kwargs['elev_aware'])
-        self.assertEqual(walk.call_args_list[1].args, (g, 2, 0))
-        self.assertTrue(walk.call_args_list[1].kwargs['elev_aware'])
-        self.assertTrue(walk.call_args_list[1].kwargs['water'])
-        surf.assert_called_once_with(g, facing='right')
+        path = []
+        def navigate(x, y, *, water, elev_aware, **_):
+            path.extend(g.bfs(g.grid(), (0, 0), (x, y), water=water, elev_aware=elev_aware))
+            return g.st()
+        g.nav_to = navigate
+        with patch.object(playthrough, 'spray_repel'), patch.object(icefall, 'road_item', return_value=None):
+            icefall.surf_walk(g, 2, 0, **options)
+        return path
+
+    def test_elevation_route_enters_water_from_the_reachable_shore(self):
+        self.assertEqual(self.planned_route(elev_aware=True),
+                         [(0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0)])
 
     def test_default_route_preserves_existing_flat_map_contract(self):
-        g = self.game()
-        with patch.object(icefall, 'walk') as walk, patch.object(icefall, 'surf_water'), patch.object(icefall, 'road_item', return_value=None):
-            icefall.surf_walk(g, 2, 0)
-        self.assertEqual(walk.call_args_list[0].args, (g, 1, 0))
-
+        self.assertEqual(self.planned_route(), [(1, 0), (2, 0)])
 
     def test_surf_never_climbs_a_height_four_bank(self):
         g = self.game()

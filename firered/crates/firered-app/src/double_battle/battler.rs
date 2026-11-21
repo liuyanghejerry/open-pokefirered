@@ -559,14 +559,8 @@ impl DoubleBattle {
     /// [`DoubleBattler::speed`]'s stage and paralysis handling.
     pub(super) fn eff_speed(&self, side: Side, slot: usize) -> u32 {
         let b=self.battler(side,slot);
-        let pct=abilities::weather_speed_percent(b.mon.ability.as_deref(),self.eff_weather());
-        let stage=i32::from(b.stages.speed);
-        let (num,den)=if stage>=0 {(10+5*stage,10)} else {(10,10-5*stage)};
-        let mut speed=u32::from(b.mon.speed)*pct/100*num as u32/den as u32;
-        if side==Side::Player && self.speed_badge {speed=speed*110/100;}
-        if b.mon.held_behavior()==Some("MACHO_BRACE") {speed/=2;}
-        if matches!(b.status,StatusCondition::Paralysis) {speed/=4;}
-        speed
+        firered_data::battle::strike_order_speed(&b.mon, b.stages.speed, b.status,
+            self.eff_weather(), side == Side::Player && self.speed_badge)
     }
 
     pub(super) fn alive_foes(&self, side: Side) -> Vec<usize> {

@@ -180,6 +180,12 @@ fn tower_ghost_scope_and_flute() {
         if g.map.name() == "PokemonTower_7F" {
             break;
         }
+        // The staircase takes a held direction after the encounter check.
+        // An ordinary wild battle can interrupt this approach on 6F.
+        if g.battle.is_some() {
+            tower_escape_random_encounter(&mut g);
+            continue;
+        }
         g.update(&left);
     }
     pump_warp(&mut g);

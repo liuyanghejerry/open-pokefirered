@@ -431,14 +431,17 @@
             field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"original Memorial Man conversation");
             assert_eq!(g2.bag.count("TM42"),0);assert!(!g2.has_flag("FLAG_GOT_TM42_AT_MEMORIAL_PILLAR"));
         }
-        g2.actor.place(9,44,Direction::Up);
+        g2.teleport(9,44);
+        g2.set_player_facing(Direction::Up);
         field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"original memorial without a drink");assert_eq!(g2.bag.count("TM42"),0);
         assert!(g2.bag.add("LEMONADE",1));field082_tap(&mut g2,GbButton::A);field082_wait_choice(&mut g2,"original Lemonade offering");
         assert_eq!(g2.bag.count("LEMONADE"),1);assert_eq!(g2.bag.count("TM42"),0);
         field082_tap(&mut g2,GbButton::Down);field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"decline offering");assert_eq!(g2.bag.count("LEMONADE"),1);
         field082_tap(&mut g2,GbButton::A);field082_wait_choice(&mut g2,"accept offering");field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"original Lemonade offering and TM42 thanks");
         assert_eq!(g2.bag.count("LEMONADE"),0);assert_eq!(g2.bag.count("TM42"),1);assert!(g2.has_flag("FLAG_GOT_TM42_AT_MEMORIAL_PILLAR"));
-        g2.actor.place(8,45,Direction::Up);field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"original Memorial Man repeat after TM42");assert_eq!(g2.bag.count("TM42"),1);
+        g2.teleport(8,45);
+        g2.set_player_facing(Direction::Up);
+        field082_tap(&mut g2,GbButton::A);field082_finish(&mut g2,"original Memorial Man repeat after TM42");assert_eq!(g2.bag.count("TM42"),1);
     }
 
     #[test]
@@ -529,8 +532,11 @@
                     field029_drive_until(&mut g, "ineligible event route keeps ordinary Sevii list", |g|
                         g.script_overlay_kind() == Some("seagallop"));
                     assert!(!g.has_flag(shown), "{ticket}: item={has_ticket} flag={enabled}");
-                    assert!(g.multichoice.is_none());
-                    assert!(!g.seagallop_rows_for_test(0).iter().any(|row| row == label));
+                    let list = g.multichoice.as_ref().expect("Sevii destination window");
+                    assert_eq!(list.seagallop_page, Some(0));
+                    assert_eq!(list.rows(), g.seagallop_rows_for_test(0));
+                    assert!(!list.rows().contains(&label));
+                    idle_frames(&mut g, 3);
                     field029_tap(&mut g, GbButton::B);
                     field029_scene_done(&mut g, "cancel ordinary Sevii destination list");
                     assert_eq!(g.map.name(), "VermilionCity");
@@ -2169,14 +2175,20 @@
         assert_eq!(body(&g), firered_data::battle_transition::Transition::BigPokeball);
     }
 
+    fn facing_route12_couple() -> FireRedGame {
+        // Gia stands on the pier at elevation 3. The tile south of her is water.
+        let mut g = game_on("Route12", 18, 64);
+        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        g.set_player_facing(Direction::Right);
+        g
+    }
+
     /// M319: the Route 12 young couple (trainerbattle_double) opens the
     /// doubles skeleton — both actives out, the singles engine untouched.
     #[test]
     fn double_battle_starts_from_route12_couple() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        let mut g = facing_route12_couple();
         assert!(g.double_battle.is_none());
-        press(&mut g, GbButton::Up); // face Gia (19,64)
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         let db = g.double_battle.as_ref().expect("doubles battle opens");
@@ -2476,12 +2488,10 @@
 
     #[test]
     fn double_battle_exp_lands_when_the_faint_reward_controller_runs() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        let mut g = facing_route12_couple();
         let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 20, &["SCRATCH"]);
         lead.speed = 200;
         g.party[0] = lead;
-        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         assert!(g.double_battle.is_some());
@@ -2546,8 +2556,7 @@
     /// then the close writes back the record, exp and prize money.
     #[test]
     fn double_battle_win_flow() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        let mut g = facing_route12_couple();
         // A lead that outspeeds and outguns the level-24 foes (set up
         // BEFORE the battle clones the party).
         let mut lead = firered_data::Mon::new(&g.pokedex, "CHARMANDER", 50, &["SCRATCH"]);
@@ -2555,7 +2564,6 @@
         lead.max_hp = 300;
         lead.hp = 300;
         g.party[0] = lead;
-        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         assert!(g.double_battle.is_some());
@@ -2625,9 +2633,7 @@
     /// slot-1 hand-off all run through update_ui.
     #[test]
     fn double_battle_menu_navigation() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
-        press(&mut g, GbButton::Up);
+        let mut g = facing_route12_couple();
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         for _ in 0..4 {

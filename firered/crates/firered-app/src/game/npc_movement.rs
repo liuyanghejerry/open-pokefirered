@@ -323,13 +323,13 @@ impl FireRedGame {
         // AnimateSprites runs allocated Sprite slots in ascending order.
         // ObjectEvent order and the template vector can differ after holes,
         // addobject, camera allocation and ReturnToField sprite recreation.
-        let mut npc_order: Vec<(u8, usize)> = self.object_slots.iter().enumerate()
+        let mut npc_order: Vec<_> = self.object_slots.iter().enumerate()
             .filter_map(|(slot, owner)| match owner {
-                Some(ObjectSlotOwner::Npc(i)) => self.object_sprite_ids[slot].map(|sprite| (sprite, *i)),
+                Some(ObjectSlotOwner::Npc(i)) => self.object_sprite_ids[slot].map(|sprite| (sprite, slot, *i)),
                 _ => None,
             }).collect();
-        npc_order.sort_unstable_by_key(|&(sprite, _)| sprite);
-        for (_, i) in npc_order {
+        npc_order.sort_unstable_by_key(|&(sprite, _, _)| sprite);
+        for (_, slot, i) in npc_order {
             let npc = &mut self.npcs[i];
             if !npc.active || npc.frozen_frame.is_some() || held_targets.contains(&i) { continue; }
             if npc.first_dock_pending {
@@ -339,7 +339,17 @@ impl FireRedGame {
                 // their full delay. Wander Step2 continues into Step3 once;
                 // first_dock already accounts for that initial decrement.
                 // Walking loops initialize and start their action this frame.
-                if npc.movement.rom_movement_delay() {
+                let fixed_face = matches!(npc.movement_type.as_str(),
+                    "MOVEMENT_TYPE_FACE_UP" | "MOVEMENT_TYPE_FACE_DOWN"
+                    | "MOVEMENT_TYPE_FACE_LEFT" | "MOVEMENT_TYPE_FACE_RIGHT");
+                if fixed_face || npc.movement.rom_movement_delay() {
+                    // The first FaceDirection action releases the previous tile even
+                    // if the sprite was recreated in the middle of a scripted walk.
+                    let coordinates = &mut self.object_coordinates[slot];
+                    coordinates.still();
+                    if let Some(elevation) = &mut npc.elevation {
+                        elevation.previous_coords = firered_data::object_coordinates::ObjectCoordinates::port(coordinates.current);
+                    }
                     Self::record_quest_log_npc_action(&mut self.quest_log_recording,npc,
                         Self::saved_direction(npc.facing),quest_log_locked);
                     npc.face_animation(&self.vars);

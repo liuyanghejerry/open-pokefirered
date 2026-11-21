@@ -2,6 +2,64 @@
 
 use super::*;
 
+#[test]
+fn pickup_reads_original_party_order_after_switches_and_uses_permanent_abilities() {
+    let d = dex();
+    let mut party = vec![Mon::new(&d, "MEOWTH", 21, &["PAY_DAY"]); 3];
+    party[0].hp = 0;
+    party[1].held_item = Some("NUGGET".into());
+    let mut b = Battle::new(&d, party.clone(), "PIDGEY", 10, 1);
+    b.origin = vec![2, 0, 1];
+    b.party = b.origin.iter().map(|&idx| party[idx].clone()).collect();
+    b.player = b.party[0].clone();
+    b.player.ability = Some("LIMBER".into());
+    b.rng = firered_data::EncounterRng::from_native_state(85);
+    b.script = vec![Step::End(BattleOutcome::Won)];
+    b.script_pos = 0;
+    b.apply_step_text();
+    assert_eq!(b.rng.calls(), 4);
+    let mut bag = firered_data::Bag::default();
+    b.finish(&mut party, &mut bag);
+    assert_eq!(party.iter().map(|m|m.held_item.as_deref()).collect::<Vec<_>>(),
+        [Some("SPELON_BERRY"),Some("NUGGET"),Some("ORAN_BERRY")]);
+    b.apply_step_text();
+    assert_eq!(b.rng.calls(),4);
+}
+
+#[test]
+fn pay_day_pays_before_pickup_and_special_victories_only_run_pickup() {
+    use firered_data::battle_seen::{EREADER_TRAINER, TRAINER_TOWER, BATTLE_TOWER, LINK};
+    for (outcome, flags, coins, draws) in [
+        (BattleOutcome::Won,0,true,2), (BattleOutcome::Won,TRAINER_TOWER,false,2),
+        (BattleOutcome::Won,EREADER_TRAINER,false,2),(BattleOutcome::Won,BATTLE_TOWER,false,2),
+        (BattleOutcome::Won,LINK,false,0), (BattleOutcome::Caught,0,false,0),
+        (BattleOutcome::Lost,0,false,0), (BattleOutcome::Drew,0,false,0),
+    ] {
+        let d = dex();
+        let party = vec![Mon::new(&d,"MEOWTH",20,&["PAY_DAY"])];
+        let mut b = Battle::new(&d,party,"PIDGEY",10,1);
+        b.native_sendout_flags = flags;
+        b.loss_shown = true;
+        b.rng = firered_data::EncounterRng::from_native_state(85);
+        b.prize_doubled = true;
+        b.pay_day.scatter(20);
+        b.script = vec![Step::End(outcome)];
+        b.script_pos = 0;
+        b.apply_step_text();
+        if coins {
+            assert_eq!(b.message, [format!("{} picked up",b.player_name),"¥200!".into()]);
+            assert_eq!(b.pay_day.take_credit(),200);
+            assert_eq!(b.rng.calls(),0);
+            b.script_pos += 1;
+            b.apply_step_text();
+        }
+        assert_eq!(b.outcome,Some(outcome));
+        assert_eq!(b.pay_day.take_credit(),0);
+        assert_eq!(b.rng.calls(),draws);
+        assert_eq!(b.player.held_item.as_deref(),(draws==2).then_some("SPELON_BERRY"));
+    }
+}
+
 /// MEAN_LOOK / BLOCK / SPIDER_WEB (`STATUS2_ESCAPE_PREVENTION`), the trap
 /// moves (`STATUS2_WRAPPED`) and INGRAIN (`STATUS3_ROOTED`) forbid flight
 /// and the recall (`IsRunningFromBattleImpossible`, battle_main.c:
@@ -26,7 +84,7 @@ fn trapping_moves_refuse_the_run_and_the_recall() {
         "the locked runner cannot flee"
     );
     assert!(
-        run.iter().any(|s| matches!(s, Step::SingleRunRefusal(crate::battle::run::Refusal::Trapped))),
+        run.iter().any(|s| matches!(s, Step::SingleSelectionRefusal(crate::battle::run::Refusal::Trapped))),
         "the refusal enters the native selection paragraph"
     );
     assert_eq!(

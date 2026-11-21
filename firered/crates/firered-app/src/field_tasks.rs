@@ -48,11 +48,13 @@ pub(crate) enum Function {
     InitEasyChat,
     RunEasyChat,
     HandleDaycareLevelMenuInput,
+    GameCornerRecords,
     ChoosePartyMon,
     InitMoveRelearner,
     TrainerApproach,
     DestroyTrainerApproach,
     FieldPoisonWhiteOut,
+    FieldPoisonEffect,
     EggHatch,
     FlashUpdate,
     FlashWait,
@@ -84,11 +86,35 @@ impl<F:Copy+Default> TaskPool<F> {
 #[derive(Debug, Default)]
 pub(crate) struct FieldTasks {
     pub(crate) pool: TaskPool<Function>,
+    pub(crate) bg_mosaic: u8,
 }
 
 impl FieldTasks {
     pub(crate) fn reset(&mut self) {
         self.pool.reset();
+        self.bg_mosaic = 0;
+    }
+
+    pub(crate) fn poison_active(&self) -> bool {
+        self.pool.slots.iter().any(|task| task.active && task.function == Function::FieldPoisonEffect)
+    }
+
+    /// Task_FieldPoisonEffect, revision 0. State 2 destroys the task one
+    /// callback after the zero register write.
+    pub(crate) fn tick_poison(&mut self, id: u8) {
+        let data = &mut self.pool.slots[usize::from(id)].data;
+        match data[0] {
+            0 => {
+                data[1] += 1;
+                if data[1] > 4 { data[0] = 1; }
+            }
+            1 => {
+                data[1] -= 1;
+                if data[1] == 0 { data[0] = 2; }
+            }
+            _ => { self.pool.destroy(id); return; }
+        }
+        self.bg_mosaic = data[1] as u8;
     }
 
     /// The special plays the initial sound even when CreateTask cannot allocate.
@@ -102,9 +128,9 @@ impl FieldTasks {
         let mut sounds = Vec::new();
         self.pool
             .run(|pool, id| match pool.slots[id as usize].function {
-                Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
+                Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::GameCornerRecords|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
                     |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
-                Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
+                Function::FieldPoisonEffect|Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},
                 Function::ContinueScript|Function::ExitNonDoor|Function::DiplomaInit|Function::DiplomaInput => {},

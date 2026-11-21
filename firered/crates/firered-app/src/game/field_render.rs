@@ -308,10 +308,15 @@ impl FireRedGame {
         let mut objects=Self::transparent_field_layer();let mut priorities=vec![4u8;(SCREEN_W*SCREEN_H) as usize];
         self.draw_field_sprites_with_priorities(&mut objects,cam_x,cam_y,Some(&mut priorities));
         let (fade_target,bg_fade,obj_fade)=self.field_palette_fade();
+        let block = usize::from(self.native_field_tasks.bg_mosaic) + 1;
         // The OBJ buffer is no longer needed after selecting each pixel, so
         // compose into it in place and transfer complete rows at the end.
         for (index,pixel) in objects.data.chunks_exact_mut(4).enumerate() {
-            let at=index*4;
+            let at = if block == 1 { index * 4 } else {
+                let width = SCREEN_W as usize;
+                let (x, y) = (index % width, index / width);
+                ((y - y % block) * width + x - x % block) * 4
+            };
             let (bp,bg)=if backgrounds[0].data[at+3]!=0 {(1,&backgrounds[0].data[at..at+4])}
                 else if backgrounds[1].data[at+3]!=0 {(2,&backgrounds[1].data[at..at+4])}
                 else if backgrounds[2].data[at+3]!=0 {(3,&backgrounds[2].data[at..at+4])}

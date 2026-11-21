@@ -204,6 +204,12 @@ impl FireRedGame {
         if field_step {
             self.game_stats.increment("GAME_STAT_STEPS");
             self.total_steps = self.total_steps.saturating_add(1);
+            if let Some(gift) = self.mystery_gift.as_mut() {
+                let steps = self.vars.get("VAR_WONDER_NEWS_STEP_COUNTER");
+                if let Some(next) = gift.advance_wonder_news_steps(steps) {
+                    self.vars.set("VAR_WONDER_NEWS_STEP_COUNTER", next);
+                }
+            }
             self.increment_renewable_item_step_counter();
             // `RunMassageCooldownStepCounter` (src/field_specials.c:2067-2072):
             // one per step, capped at 500. The ROM counts in the save-block var

@@ -332,7 +332,7 @@ the report to be valid): ROM self-comparison = 0, Rust self-comparison = 0,
 an injected 8x8 patch is detected exactly.
 
 Run:
-  python3 scripts/visual_oracle.py --output /tmp/vo-run [--setup-only] [--scenes bedroom,house_1f]
+  python3 scripts/visual_oracle.py --output ../tmp/vo-run [--setup-only] [--scenes bedroom,house_1f]
 
 Exit 0 = experiment ran and calibration passed (NOT a parity verdict —
 per-scene diffs live in report.json).
@@ -347,17 +347,16 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
-from frlg import ROOT, Game, ensure_mgba, m01_boot, require
+from frlg import MGBA_HEADLESS, ROOT, SCRATCH_ROOT, Game, ensure_mgba, m01_boot, new_run_dir, require
 
 REPO = ROOT.parent
 ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
-MGBA_HEADLESS = Path("/tmp/mgba-headless")
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 # 真机 savestate 的共享缓存（`build_rom_states` 的产物）：`level_up` /
 # `dex_registration` / `field_move` 这几个阶段要的 `battle_oaks_lab_rival.ss1`
 # 与 `mail_text.ss1` 都出自这一套驱动。各脚本 `--state` 的默认路径若在就用
 # 那份，不在就查这里，都没有才跑一次 setup（~30 秒）补上 —— 见 `ensure_rom_state`。
-ROM_STATES_CACHE = Path("/tmp/vo-states/states")
+ROM_STATES_CACHE = SCRATCH_ROOT / "vo-states" / "states"
 # 缓存指纹（M872）：这一套 savestate 是"哪份驱动 + 哪份 ROM"造出来的，落在
 # `<cache>/.fingerprint`；对不上就重造（照 `scripts/.debug-binary-sha` 的做法，
 # 免得驱动或 ROM 改过之后大家还在吃旧帧）。
@@ -7638,7 +7637,7 @@ def calibrate(work, shots, rom_bedroom_png, ours_bedroom_png, mgba):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--output", type=Path, help="new evidence dir (default /tmp)")
+    ap.add_argument("--output", type=Path, help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--scenes", default=",".join(SCENES))
     ap.add_argument("--mgba", type=Path, default=MGBA_HEADLESS,
                     help=f"path to mgba-headless binary (build: clang "
@@ -7669,7 +7668,7 @@ def main():
     for s in scenes:
         require(s in SCENES, f"unknown scene {s}")
 
-    output = args.output or Path("/tmp/vo-run")
+    output = args.output or new_run_dir("vo-run-")
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory (evidence is never overwritten)")
     shots = output / "shots"

@@ -65,6 +65,47 @@ impl MysteryGiftSave876 {
             self.0[0x338 + 2*i..0x33a + 2*i].copy_from_slice(&word.to_le_bytes());
         }
     }
+    pub fn validate_saved_wonder_news(&self) -> bool {
+        let news = &self.0[4..0x1c0];
+        u16::from_le_bytes([news[0], news[1]]) != 0
+            && u32::from_le_bytes(self.0[..4].try_into().unwrap()) == u32::from(calc_crc16(news))
+    }
+    /// WonderNews_GetRewardInfo returns the script branch and writes VAR_RESULT
+    /// only for a gift. Native consumes its metadata before giveitem checks room.
+    pub fn wonder_news_reward(&mut self, enabled: bool) -> (u16, Option<u16>) {
+        if !enabled || !self.validate_saved_wonder_news() {
+            return (0, None);
+        }
+        // global.h WonderNewsMetadata packs newsType:2, sentRewardCounter:3,
+        // rewardCounter:3 in one byte, followed by the one-based berry number.
+        let metadata = self.0[0x340];
+        let sent = (metadata >> 2) & 7;
+        let count = metadata >> 5;
+        if count == 5 {
+            return (6, None);
+        }
+        let (reward, next_sent) = match metadata & 3 {
+            0 => return (3, None),
+            1 => (1, sent),
+            2 => (2, sent),
+            3 if sent < 3 => (4, sent + 1),
+            _ => (5, 0),
+        };
+        let item = crate::items::BERRY_FIRST_ITEM_ID as u16 + u16::from(self.0[0x341]) - 1;
+        let next_count = ((count + 1) & 7).min(5);
+        self.0[0x340] = (next_count << 5) | (next_sent << 2);
+        self.0[0x341] = 0;
+        (reward, Some(item))
+    }
+    /// WonderNews_IncrementStepCounter uses the same physical step as hidden
+    /// items. A queued news type, sent counter and berry survive the cooldown.
+    pub fn advance_wonder_news_steps(&mut self, steps: u16) -> Option<u16> {
+        if self.0[0x340] >> 5 < 5 { return None; }
+        let next = steps.wrapping_add(1);
+        if next < 500 { return Some(next); }
+        self.0[0x340] &= 0x1f;
+        Some(0)
+    }
     pub fn card(&self) -> WonderCardRef<'_> { WonderCardRef(self.0[0x1c4..0x310].try_into().unwrap()) }
     pub fn card_crc(&self) -> u32 { u32::from_le_bytes(self.0[0x1c0..0x1c4].try_into().unwrap()) }
     pub fn validate_saved_wonder_card(&self, ram: &RamScript1004) -> bool {

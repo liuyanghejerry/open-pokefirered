@@ -2876,18 +2876,10 @@
             dex.native_species_id("PONYTA").unwrap(),
             "the table asked for native SPECIES_PONYTA"
         );
-        // The trade scene owns the field until its original callback returns.
-        let mut saw_scene = false;
-        for _ in 0..2000 {
-            if g.script_overlay_kind() == Some("trade") {
-                saw_scene = true;
-            }
-            if saw_scene && g.script_overlay_kind().is_none() {
-                break;
-            }
-            idle_frames(&mut g, 1);
-        }
-        assert!(saw_scene, "the trade scene ran");
+        field029_wait_until(&mut g, "trade scene waits for its final confirmation", |g|
+            matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Confirmation, .. })));
+        assert_eq!(g.party[1].species, "PONYTA");
+        field029_tap(&mut g, GbButton::A);
         let said = field082_finish(&mut g, "trade thank-you and release");
         assert!(said.join(" ").contains("Hey, thanks!"), "{said:?}");
         assert!(g.has_flag("FLAG_DID_SEELOR_TRADE"));

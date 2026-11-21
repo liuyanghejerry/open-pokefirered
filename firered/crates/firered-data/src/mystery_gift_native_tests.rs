@@ -4,6 +4,57 @@ const AURORA: &[u8; 1420] = include_bytes!("../../../assets/recreation-mystery-g
 const MYSTIC: &[u8; 1420] = include_bytes!("../../../assets/recreation-mystery-gift/native/mystic-eng-us.wc3");
 
 #[test]
+fn saved_wonder_news_uses_the_full_crc_and_only_changes_reward_metadata() {
+    let mut original = MysteryGiftSave876::cleared();
+    original.0[4..6].copy_from_slice(&1u16.to_le_bytes());
+    let crc = u32::from(calc_crc16(&original.0[4..0x1c0]));
+    original.0[..4].copy_from_slice(&crc.to_le_bytes());
+    assert!(original.validate_saved_wonder_news());
+    original.0[0x340] = 2;
+    original.0[0x341] = 16; // RAZZ BERRY
+    let mut invalid = original.clone();
+    invalid.0[3] = 1;
+    let before = invalid.clone();
+    assert_eq!(invalid.wonder_news_reward(true), (0, None));
+    assert_eq!(invalid, before);
+    let before = original.clone();
+    assert_eq!(original.wonder_news_reward(false), (0, None));
+    assert_eq!(original, before);
+    let mut expected = original.clone();
+    expected.0[0x340] = 1 << 5;
+    expected.0[0x341] = 0;
+    assert_eq!(original.wonder_news_reward(true), (2, Some(148)));
+    assert_eq!(original, expected);
+    assert_eq!(original.wonder_news_reward(true), (3, None));
+    assert_eq!(original, expected);
+}
+
+#[test]
+fn fifth_wonder_news_reward_blocks_a_queued_gift_until_the_five_hundredth_step() {
+    let mut gift = MysteryGiftSave876::cleared();
+    gift.0[4] = 1;
+    let crc = u32::from(calc_crc16(&gift.0[4..0x1c0]));
+    gift.0[..4].copy_from_slice(&crc.to_le_bytes());
+    for (i, branch) in [4, 4, 4, 5, 4].into_iter().enumerate() {
+        gift.0[0x340] |= 3; // another send, as already recorded in the save
+        gift.0[0x341] = 1;
+        assert_eq!(gift.advance_wonder_news_steps(0), None);
+        assert_eq!(gift.wonder_news_reward(true), (branch, Some(133)));
+        assert_eq!(usize::from(gift.0[0x340] >> 5), i + 1);
+    }
+    gift.0[0x340] |= 1; // a friend receipt waiting behind the limit
+    gift.0[0x341] = 18;
+    assert_eq!(gift.wonder_news_reward(true), (6, None));
+    for step in 0..499 {
+        assert_eq!(gift.advance_wonder_news_steps(step), Some(step + 1));
+    }
+    assert_eq!(gift.wonder_news_reward(true), (6, None));
+    assert_eq!(gift.advance_wonder_news_steps(499), Some(0));
+    assert_eq!(gift.0[0x340], 5);
+    assert_eq!(gift.wonder_news_reward(true), (1, Some(150)));
+}
+
+#[test]
 fn original_c_received_card_and_ram_banks_match_both_preserved_us_cards() {
     let cases: [(&[u8; 1420], u16, u32, &[u8; 876], &[u8; 1004]); 2] = [
         (AURORA, 0xd06c, 0x755b,

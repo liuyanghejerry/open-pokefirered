@@ -12,7 +12,7 @@ is deterministic from a savestate).
 
 The port's side is the `dex_registration_frame_dump` test: the same screen
 with PIDGEY as the dex's only seen species, one frame an `.rgba` file in
-/tmp/m846.
+../tmp/m846.
 
 What is compared:
 
@@ -43,7 +43,7 @@ frames in between) and each layer of a screen takes its own bank's coefficient
 healthboxes and their bars the OBJ one).
 
   python3 scripts/dex_registration_compare.py [--state /path/to/mail_text.ss1]
-                                             [--output /tmp/m846] [--no-rom]
+                                             [--output ../tmp/m846] [--no-rom]
 
 Exit 1 when a beat's length or a page frame disagrees.
 """
@@ -56,7 +56,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import MGBA_HEADLESS, ROOT, ensure_mgba
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba
 
 ROM = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
@@ -66,7 +66,7 @@ CAPTURE_LUA = ROOT / "tools" / "mgba" / "dex_registration_capture.lua"
 DEFAULT_STATE = Path("/private/tmp/vo-m698b/states/mail_text.ss1")
 # 这一页的那份 savestate：`visual_oracle.ensure_rom_state` 认这个名字。
 STATE_NAME = "mail_text.ss1"
-WORK = Path("/tmp/m846")
+WORK = SCRATCH_ROOT / "m846"
 
 # The screen's own beats, in the ROM's own frames (`DexRegistration`), from
 # `t = 0` = the frame the fade toward white is started on.
@@ -235,9 +235,9 @@ def main() -> int:
     ap.add_argument("--state", type=Path, default=DEFAULT_STATE)
     ap.add_argument("--output", type=Path, default=WORK)
     ap.add_argument("--no-rom", action="store_true",
-                    help="reuse /tmp/m846's rom_*.png instead of capturing again")
+                    help="reuse ../tmp/m846's rom_*.png instead of capturing again")
     ap.add_argument("--mgba", type=Path, default=None,
-                    help="mGBA headless 驱动（默认 /tmp/mgba-headless，缺了就现编）")
+                    help="mGBA headless 驱动（默认 ../tmp/mgba-headless，缺了就现编）")
     args = ap.parse_args()
 
     rom_dir = args.output / "rom"

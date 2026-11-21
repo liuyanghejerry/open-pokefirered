@@ -156,14 +156,14 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
             for _ in 0..5 {
                 callback(&mut b, &InputState::new());
                 assert!(b.caught_pc_page_waits_for_input());
-                assert_eq!(b.native_pc_wait, Some(0));
+                assert_eq!(b.native_message_wait, Some(0));
                 assert!(!b.is_over());
             }
             tap(&mut b, GbButton::B);
             let mut increments = 0;
             for _ in 0..1200 {
                 let complete = b.native_text.as_ref().unwrap().complete();
-                let before = b.native_pc_wait.unwrap();
+                let before = b.native_message_wait.unwrap();
                 let mut edge = InputState::new();
                 if before == 1 || before == 5 {
                     edge.press(GbButton::A);
@@ -172,12 +172,12 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
                 if complete {
                     increments += 1;
                     assert_eq!(
-                        b.native_pc_wait,
+                        b.native_message_wait,
                         Some(if before + 1 >= 64 { 0 } else { before + 1 })
                     );
                 } else {
                     assert_eq!(
-                        b.native_pc_wait,
+                        b.native_message_wait,
                         Some(0),
                         "no waitmessage count while controller owns printer"
                     );
@@ -194,7 +194,7 @@ fn all_four_pc_strings_keep_one_raw_window_and_waitmessage_counts_only_after_con
                 "original ++counter>=64 grants exactly64 callbacks"
             );
             assert_eq!(
-                b.native_pc_wait,
+                b.native_message_wait,
                 Some(0),
                 "original Cmd_waitmessage resets counter on completion"
             );

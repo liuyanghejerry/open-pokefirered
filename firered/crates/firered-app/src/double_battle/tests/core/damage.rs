@@ -3,6 +3,44 @@
 use super::*;
 
 #[test]
+fn double_scene_off_holds_the_strike_without_swapping_out_the_attackers_substitute() {
+    let d = dex();
+    let c = chart();
+    let mut b = setup();
+    b.live_action_callbacks = true;
+    b.anim_on = false;
+    b.phase = DPhase::Resolve;
+    b.player[0].sub_hp = 25;
+    b.player[0].stages.accuracy = 6;
+    let action = Action {side:Side::Player,slot:0,move_name:"SCRATCH".into(),
+        target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+    b.messages = vec!["CHARMANDER used\nSCRATCH!".into()];
+    assert!(b.strike(&d,&c,&action,Side::Enemy,0,d.move_("SCRATCH").unwrap(),false));
+    let before_hp = b.enemy[0].mon.hp;
+    let mut waits = Vec::new();
+    let mut rng = None;
+    for _ in 0..400 {
+        let mut input = InputState::new();
+        input.press(GbButton::A);
+        b.update_live_strike_with_chart(&d,&c,&input);
+        let page = b.live_strike.as_ref().unwrap();
+        match page.phase {
+            DoubleStrikePhase::MoveAnimationPause(left) => {
+                waits.push(left);
+                assert_eq!(*rng.get_or_insert(b.rng.calls()),b.rng.calls());
+                assert!(page.swap_anim.is_none() && page.anim.is_none());
+                assert_eq!(b.enemy[0].mon.hp,before_hp);
+            }
+            DoubleStrikePhase::Text | DoubleStrikePhase::AnimationController => {}
+            DoubleStrikePhase::Healthbar => break,
+            other => panic!("unexpected strike phase {other:?}"),
+        }
+    }
+    assert_eq!(waits,(0..=32).rev().collect::<Vec<_>>());
+    assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::Healthbar);
+}
+
+#[test]
 fn multi_hit_families_execute_each_strike_and_heal() {
     let mut d=dex();let c=chart();
     d.set_preview_held_items(r#"{"STUDIO_MULTI_CHARM":{"display":"MULTI CHARM","consume":false,"rules":[{"kind":"after_hit_heal","hp_at_most":100,"percent":1}]}}"#).unwrap();

@@ -3,6 +3,23 @@
 use super::*;
 
 impl DoubleBattle {
+    fn start_live_attack_animation(&self, page: &mut LiveDoubleStrike) {
+        let (action, _, _) = page.roles().expect("strike with an attacker");
+        if !crate::move_anim::move_animation_enabled(self.anim_on, &action.move_name) {
+            page.anim = None;
+            page.phase = DoubleStrikePhase::MoveAnimationPause(32);
+            return;
+        }
+        page.move_substitute = self.battler(action.side, action.slot).sub_hp > 0;
+        page.phase = if page.move_substitute {
+            page.swap_anim = Some(self.attack_substitute_swap(page, true));
+            DoubleStrikePhase::AttackSubstituteOut
+        } else if page.ability_change.is_some() || page.stat_boost.is_some() {
+            DoubleStrikePhase::UtilityAnimation
+        } else {
+            DoubleStrikePhase::Animation
+        };
+    }
 
     pub(super) fn begin_live_post_stage(&mut self)->usize {
         self.post_hp_capture=Some(None);
@@ -305,15 +322,11 @@ impl DoubleBattle {
                             boost.caption=format!("{}'s {}\n{}rose!",self.prefixed_battler_name(a.side,a.slot),Self::boost_stat_label(stat),if delta==2 {"sharply "}else{""});
                         }
                         if boost.failed {self.native_move_flag(1);page.anim=None;if curl {page.phase=DoubleStrikePhase::BoostCaptionRegister;}else{page.utility_failed_wait=32;page.phase=DoubleStrikePhase::UtilityFailurePause;}}
-                        else {let a=&boost.action;page.move_substitute=self.battler(a.side,a.slot).sub_hp>0;
-                            if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
-                            else {page.phase=DoubleStrikePhase::UtilityAnimation;}}
+                        else { self.start_live_attack_animation(&mut page); }
                     } else if let Some(mut utility)=page.ability_change.take() {
                         let success=self.commit_ability_change(&mut utility,dex);page.ability_change=Some(utility);
                         if success {
-                            let (a,_,_)=page.roles().unwrap();page.move_substitute=self.battler(a.side,a.slot).sub_hp>0;
-                            if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
-                            else {page.phase=DoubleStrikePhase::UtilityAnimation;}
+                            self.start_live_attack_animation(&mut page);
                         } else {page.utility_failed_wait=32;page.anim=None;page.phase=DoubleStrikePhase::UtilityFailurePause;}
                     } else {
                     let chart=TypeChart::load();
@@ -321,9 +334,7 @@ impl DoubleBattle {
                     if let Some(hit)=page.prepared.as_ref() {
                         let damage=self.strike_animation_damage(hit);
                         if let Some(anim)=page.anim.as_mut() {anim.move_damage=damage;}
-                        page.move_substitute=self.battler(hit.action.side,hit.action.slot).sub_hp>0;
-                        if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
-                        else {page.phase=DoubleStrikePhase::Animation;}
+                        self.start_live_attack_animation(&mut page);
                     }
                     else {self.remove_front_message();page.phase=DoubleStrikePhase::AfterHit;}
                     }
@@ -400,6 +411,15 @@ impl DoubleBattle {
             DoubleStrikePhase::UtilityCaptionWait=>{
                 let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
                 if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::ImmunityScan;}
+            }
+            DoubleStrikePhase::MoveAnimationPause(remaining) => {
+                page.phase = if remaining > 0 {
+                    DoubleStrikePhase::MoveAnimationPause(remaining - 1)
+                } else if page.ability_change.is_some() || page.stat_boost.is_some() {
+                    DoubleStrikePhase::UtilityAnimationController
+                } else {
+                    DoubleStrikePhase::AnimationController
+                };
             }
             DoubleStrikePhase::Animation=>{
                 let hit=page.prepared.as_ref().unwrap();

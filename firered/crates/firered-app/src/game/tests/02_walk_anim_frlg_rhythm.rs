@@ -2219,8 +2219,7 @@
 
     #[test]
     fn doubles_battle_pp_is_written_back_to_the_party() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
+        let mut g = facing_route12_couple();
         // Both actives outrun and outlast the couple's level-24 Nidoran, so
         // their own actions get to run (a fainted battler's action is skipped,
         // along with its PP).
@@ -2229,7 +2228,6 @@
             m.max_hp = 300;
             m.hp = 300;
         }
-        press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         for _ in 0..4 {
@@ -2279,9 +2277,7 @@
     /// cries once, with the opponent pair preceding the player pair.
     #[test]
     fn doubles_sendout_plays_each_released_mons_cry() {
-        let mut g = game_on("Route12", 19, 65);
-        g.party.push(firered_data::Mon::new(&g.pokedex, "RATTATA", 20, &["TACKLE"]));
-        press(&mut g, GbButton::Up); // face Gia (19,64)
+        let mut g = facing_route12_couple();
         press(&mut g, GbButton::A);
         field029_drive_until(&mut g, "original contact callback", |g| g.battle.is_some() || g.double_battle.is_some());
         assert!(g.double_battle.is_some(), "the couple's battle opens");

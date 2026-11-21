@@ -16,7 +16,10 @@ impl FireRedGame {
                 poisoned = true;
             }
         }
-        if poisoned { self.sfx.play(firered_data::sfx::SE_FIELD_POISON); }
+        if poisoned {
+            self.sfx.play(firered_data::sfx::SE_FIELD_POISON);
+            self.native_field_tasks.pool.create(crate::field_tasks::Function::FieldPoisonEffect, 80);
+        }
         fainted
     }
 

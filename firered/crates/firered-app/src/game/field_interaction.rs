@@ -1517,24 +1517,10 @@ impl FireRedGame {
             // `…_SetBeamsOn`) and re-rolls with `special SetVermilionTrashCans`
             // on a wrong can. The hand-written branch that used to live here was
             // a second copy of exactly those scripts.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy, elevation) {
                 if sign.script.starts_with("VermilionCity_Gym_EventScript_TrashCan")
                     && self.start_script(&sign.script.clone(), None)
                 {
-                    return true;
-                }
-            }
-            // Player's house TV (FRLG EventScript_TV): facing north reads the
-            // movie; any other side gets the wrong-side line.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
-                if sign.script == "PalletTown_PlayersHouse_1F_EventScript_TV" {
-                    if facing == Direction::Up {
-                        self.dialogue = Some(Dialogue::new(
-                            "There's a movie on TV.\\nFour boys are walking on railroad\\ltracks.\\p…I better go, too.",
-                        ));
-                    } else {
-                        self.dialogue = Some(Dialogue::new("Oops, wrong side..."));
-                    }
                     return true;
                 }
             }
@@ -1543,7 +1529,7 @@ impl FireRedGame {
             // compiled script of its own since M757 — the camera object, the
             // teleporter task and Bill's walk-out are all in it; the
             // hand-written scene stays for a corpus that does not carry it.
-            if let Some(sign) = self.events.bg_at(fx, fy) {
+            if let Some(sign) = self.interactable_bg_at(fx, fy, elevation) {
                 if sign.script == "Route25_SeaCottage_EventScript_Computer" {
                     if self.start_script("Route25_SeaCottage_EventScript_Computer", None) {
                         return true;
@@ -1561,11 +1547,12 @@ impl FireRedGame {
             // used to sit here is gone, so there is only one path.
             // Route signs / trainer tips (bg events): read the text.
             let sign = self
-                .events
-                .bg_at(fx, fy)
+                .interactable_bg_at(fx, fy, elevation)
                 .map(|s| (s.script.clone(), s.text.clone()));
             if let Some((script, text)) = sign {
                 if !matches!(script.as_str(),""|"0"|"0x0"|"NULL") {
+                    // GetInteractedBackgroundEventScript publishes the direction before the script runs.
+                    self.vars.set("VAR_FACING", u16::from(Self::saved_direction(facing)) + 1);
                     self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
                 }
                 if (self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&script))
@@ -1589,42 +1576,6 @@ impl FireRedGame {
                     if let Some(person) = firered_data::fame_checker::PEOPLE.iter().position(|p| p.0 == key) {
                         self.grant_fame_flavor(person, page as u16);
                     }
-                }
-                // The two record charts (`Route12_FishingHouse/scripts.inc:
-                // 90-100` and `SixIsland_WaterPath_House1/scripts.inc:64-76`):
-                // blank until the keeper has written a record, then the
-                // biggest one, printed through the same size formula.
-                if script == "Route12_FishingHouse_EventScript_MagikarpRecordSign"
-                    || script == "SixIsland_WaterPath_House1_EventScript_SizeRecord"
-                {
-                    let hera = script.contains("Heracross") || script.contains("SizeRecord");
-                    let keeper = if hera {
-                        firered_data::size_record::HERACROSS_KEEPER
-                    } else {
-                        firered_data::size_record::MAGIKARP_KEEPER
-                    };
-                    let flag = if hera {
-                        "got_nest_ball_from_water_path_house_1"
-                    } else {
-                        "got_record_setting_magikarp"
-                    };
-                    let set = self.story_flags.iter().any(|f| f == flag);
-                    let key = match (hera, set) {
-                        (false, false) => "Route12_FishingHouse_EventScript_MagikarpRecordSign",
-                        (false, true) => {
-                            "Route12_FishingHouse_EventScript_MagikarpRecordSignRecordSet"
-                        }
-                        (true, false) => "SixIsland_WaterPath_House1_EventScript_SizeRecord",
-                        (true, true) => {
-                            "SixIsland_WaterPath_House1_EventScript_SizeRecordNonEmpty"
-                        }
-                    };
-                    let record = firered_data::size_record::record_size_text(
-                        keeper,
-                        self.vars.get(keeper.record_var),
-                    );
-                    self.say_branch_line_buffers(key, &[("STR_VAR_3", &record)]);
-                    return true;
                 }
                 // Sign scripts own their branches and message windows. Gym
                 // statues use their original badge check, lockall/releaseall

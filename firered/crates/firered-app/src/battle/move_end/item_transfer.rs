@@ -29,7 +29,7 @@ impl Battle {
         }
     }
 
-    fn single_item_knocked_off(&self, id: usize) -> bool {
+    pub(in crate::battle) fn single_item_knocked_off(&self, id: usize) -> bool {
         self.single_items.knocked_off[id] & (1 << self.single_item_slot(id)) != 0
     }
 

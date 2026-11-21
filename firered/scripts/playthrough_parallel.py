@@ -2,7 +2,7 @@
 """Segmented parallel playthrough (M1024/M1025) — the 16-milestone reachability
 gate without the 27-minute serial walk.
 
-    python3 scripts/playthrough_parallel.py --jobs 8 --output /tmp/frlg-parallel
+    python3 scripts/playthrough_parallel.py --jobs 8 --output ../tmp/frlg-parallel
     python3 scripts/playthrough_parallel.py --plan every --jobs 4   # per milestone
     python3 scripts/playthrough_parallel.py --plan auto --budget 240 --list
     python3 scripts/playthrough_parallel.py --plan 4 --jobs 4       # 4 segments
@@ -60,7 +60,7 @@ DRIVER = SCRIPTS / "playthrough_frlg.py"
 DEFAULT_CHECKPOINTS = SCRIPTS / "playthrough-checkpoints"
 sys.path.insert(0, str(SCRIPTS))
 
-from frlg import ensure_binary, require  # noqa: E402
+from frlg import ensure_binary, new_run_dir, require  # noqa: E402
 from playthrough_frlg import (  # noqa: E402
     MILESTONES, RECAPTURE_WHEN, START_MARKER, boundary_desc, boundary_ids,
     engine_commit, milestone_ids, partial_leg, segment_ids)
@@ -383,7 +383,7 @@ def main():
                     help="segments in flight at once (default 8; 0 = every "
                          "segment at once)")
     ap.add_argument("--output", type=Path,
-                    help="new evidence directory (default: a /tmp tempdir)")
+                    help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--segment-timeout", type=int, default=1800, metavar="SEC",
                     help="kill a segment that runs longer (default 1800 s, 0 = "
                          "no limit)")
@@ -433,8 +433,7 @@ def main():
 
     output = args.output
     if output is None:
-        import tempfile
-        output = Path(tempfile.mkdtemp(prefix="frlg-parallel-"))
+        output = new_run_dir("frlg-parallel-")
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory")
     output.mkdir(parents=True, exist_ok=True)

@@ -55,17 +55,26 @@ pub struct TTTrainer {
 /// two original gFacilityClassTo* tables, including their retail quirks.
 #[derive(Deserialize)]
 pub struct TrainerAppearance {
+    id: u8,
     pub picture: String,
     pub class_display: String,
 }
 
-pub fn trainer_appearance(facility: &str) -> Option<&'static TrainerAppearance> {
+fn trainer_appearances() -> &'static std::collections::BTreeMap<String, TrainerAppearance> {
     static TABLE: OnceLock<std::collections::BTreeMap<String, TrainerAppearance>> = OnceLock::new();
     TABLE.get_or_init(|| {
         serde_json::from_str(include_str!("../../../assets/trainer_tower_appearance.json"))
             .expect("native facility appearance table")
     })
-        .get(facility.trim_end_matches(','))
+}
+
+pub fn trainer_appearance(facility: &str) -> Option<&'static TrainerAppearance> {
+    trainer_appearances().get(facility.trim_end_matches(','))
+}
+
+/// The Trainer House card stores the numeric facility class from trainers.h.
+pub fn trainer_appearance_by_id(id: u8) -> Option<&'static TrainerAppearance> {
+    trainer_appearances().values().find(|row| row.id == id)
 }
 
 /// GetPartyMaxLevel counts fainted mons but excludes Eggs and empty records.

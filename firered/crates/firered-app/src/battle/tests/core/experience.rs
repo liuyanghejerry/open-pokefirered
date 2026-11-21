@@ -269,7 +269,8 @@ fn level_up_frame_dump() {
     // machine whose /tmp has never held it died on a NotFound in the first
     // frame write (M871).  `M845_DIR` lets the caller redirect it.
     let out_dir =
-        std::env::var("M845_DIR").unwrap_or_else(|_| "/tmp/m845".to_string());
+        std::env::var_os("M845_DIR").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::regression_scratch_dir().join("m845"));
     std::fs::create_dir_all(&out_dir).unwrap();
     let d = dex();
     let c = chart();
@@ -318,7 +319,7 @@ fn level_up_frame_dump() {
         // Only the level-up's own windows: from the exp beat until the
         // box is gone again.
         if b.script_pos >= first_beat {
-            std::fs::write(format!("{out_dir}/port_{f:04}.rgba"), &fb.data).unwrap();
+            std::fs::write(out_dir.join(format!("port_{f:04}.rgba")), &fb.data).unwrap();
             log.push_str(&format!(
                 "{f} pos={} flash={} box={} strip_level={:?} hp={}\n",
                 b.script_pos,
@@ -333,8 +334,8 @@ fn level_up_frame_dump() {
             break;
         }
     }
-    std::fs::write(format!("{out_dir}/port_frames.log"), log).unwrap();
-    eprintln!("dumped {n} frames to {out_dir}");
+    std::fs::write(out_dir.join("port_frames.log"), log).unwrap();
+    eprintln!("dumped {n} frames to {}", out_dir.display());
 }
 
 /// M381: the player's healthbox carries the ROM's EXP strip — frame y

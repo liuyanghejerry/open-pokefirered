@@ -1843,7 +1843,7 @@ def layer4_task_coverage(baseline_path, verbose):
 # a re-run.  (M876: the old code reused /tmp/move_anim_audit.json whenever it
 # existed, so a stale file made the gate report "ALL PASS" against numbers the
 # Rust side no longer produced.)
-AUDIT_DIR = Path("/tmp/move-anim-audit")
+AUDIT_DIR = ROOT.parent / "tmp" / "move-anim-audit"
 AUDIT_FILE = AUDIT_DIR / "audit.json"
 AUDIT_STAMP = AUDIT_DIR / ".fingerprint"
 

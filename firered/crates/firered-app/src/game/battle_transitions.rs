@@ -99,6 +99,50 @@ pub(crate) struct TrainerIntro {
     pub(super) faded: bool,
 }
 
+impl FireRedGame {
+    pub(super) fn begin_trainer_transition(&mut self, transition: firered_data::battle_transition::Transition) {
+        // Main chooses the side after Init, through the shared field RNG.
+        let trail = if transition == firered_data::battle_transition::Transition::PokeballsTrail {
+            Some(firered_data::battle_transition::PokeballsTrailState::new(0))
+        } else {
+            None
+        };
+        let angled = if transition == firered_data::battle_transition::Transition::AngledWipes {
+            Some(firered_data::battle_transition::AngledWipesState::new())
+        } else {
+            None
+        };
+        // The trainer rows' other bodies are the wild ones over again
+        // (`sBattleTransitionTable_Trainer`: CAVE = SHUFFLE/BIG_POKEBALL,
+        // WATER = SWIRL/RIPPLE, FLASH = BLUR/GRID_SQUARES).
+        use firered_data::battle_transition::Transition as T;
+        let shuffle = (transition == T::Shuffle)
+            .then(firered_data::battle_transition::ShuffleState::new);
+        let swirl = (transition == T::Swirl).then(firered_data::battle_transition::SwirlState::new);
+        let ripple =
+            (transition == T::Ripple).then(firered_data::battle_transition::RippleState::new);
+        let grid = (transition == T::GridSquares)
+            .then(firered_data::battle_transition::GridSquaresState::new);
+        let blur = (transition == T::Blur).then(firered_data::battle_transition::BlurState::new);
+        let big =
+            (transition == T::BigPokeball).then(firered_data::battle_transition::BigPokeballState::new);
+        if !self.native_field_tasks.poison_active() { self.help.disable(); }
+        self.trainer_intro = Some(TrainerIntro {
+            transition,
+            frame: 0,
+            trail,
+            angled,
+            shuffle,
+            swirl,
+            ripple,
+            grid,
+            blur,
+            big,
+            faded: false,
+        });
+    }
+}
+
 /// `BLDCNT`-less `BlendPalette(_, 16, y, RGB_BLACK)` over a whole frame: the
 /// 5-bit signed blend the ROM's software fade applies (`c - ceil(c * y / 16)`),
 /// then the GBA's own 5-bit-to-8-bit expansion.

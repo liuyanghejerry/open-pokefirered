@@ -849,7 +849,7 @@ fn arena_trap_spares_flyers_and_levitators() {
     ground.script = ground.plan_run(&d, &chart());
     assert!(matches!(
         ground.script.as_slice(),
-        [Step::SingleRunRefusal(crate::battle::run::Refusal::Ability)]
+        [Step::SingleSelectionRefusal(crate::battle::run::Refusal::Ability)]
     ));
     // The original refusal controller prints on subsequent callbacks; the
     // planner only selects it and must not spend a turn or advance RNG.

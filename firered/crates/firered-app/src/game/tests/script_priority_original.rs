@@ -4,7 +4,8 @@ fn script_priority_fixture(map: &str, script: &str) -> FireRedGame {
     g.text_speed = 2;
     let n = g.npcs.iter().find(|n| n.script == script && !n.hidden).expect(script);
     let (x, y) = n.tile();
-    g.actor.place(x, y + 1, Direction::Up);
+    g.teleport(x, y + 1);
+    g.set_player_facing(Direction::Up);
     g
 }
 #[test]

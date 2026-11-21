@@ -116,10 +116,7 @@ impl MysteryGiftMenu {
             .is_some_and(|(gift,ram)|gift.validate_saved_wonder_card(ram))
     }
     fn has_news(&self)->bool {
-        self.committed.mystery_gift.as_ref().is_some_and(|gift| {
-            u16::from_le_bytes(gift.0[4..6].try_into().unwrap())!=0
-                && u32::from_le_bytes(gift.0[..4].try_into().unwrap())==u32::from(firered_data::mystery_gift_native::calc_crc16(&gift.0[4..0x1c0]))
-        })
+        self.committed.mystery_gift.as_ref().is_some_and(MysteryGiftSave876::validate_saved_wonder_news)
     }
     fn has_gift(&self)->bool {if self.is_news {self.has_news()}else{self.has_card()}}
     fn gift_unreceived(&self)->bool {

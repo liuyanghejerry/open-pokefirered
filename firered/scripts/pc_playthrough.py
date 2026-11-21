@@ -23,8 +23,8 @@ def idle(g):
 
 
 def open_storage(g, option, terminal=(11, 1)):
-    """Select WITHDRAW (0) or DEPOSIT (1) from the real center terminal."""
-    require(option in (0, 1), 'this visit only deposits or withdraws')
+    """Select WITHDRAW (0), DEPOSIT (1) or MOVE POKéMON (2) at the terminal."""
+    require(option in (0, 1, 2), 'choose a Pokémon storage service')
     g.nav_to(terminal[0], terminal[1] + 1)
     g.face('up')
     g.tap('a')
@@ -112,9 +112,7 @@ def box_member(save, species):
     return matches[0]
 
 
-def withdraw(g, box_id, slot, name):
-    require(len(g.st()['party']) < 6, 'withdraw needs a free party slot')
-    before = len(g.st()['party'])
+def select_box_slot(g, box_id, slot):
     if g.st()['pc'][1] != box_id:
         idle(g)
         g.tap('start')
@@ -129,7 +127,7 @@ def withdraw(g, box_id, slot, name):
         g.tap('down')
     for _ in range(20):
         state = idle(g)
-        require(state['area'] == 0, 'withdraw must stay in the box grid')
+        require(state['area'] == 0, 'select the individual in the box grid')
         current = state['slot']
         if current == slot:
             break
@@ -139,6 +137,12 @@ def withdraw(g, box_id, slot, name):
             g.tap('right' if current % 6 < slot % 6 else 'left')
     else:
         raise AssertionError('box cursor did not reach the requested member')
+
+
+def withdraw(g, box_id, slot, name):
+    require(len(g.st()['party']) < 6, 'withdraw needs a free party slot')
+    before = len(g.st()['party'])
+    select_box_slot(g, box_id, slot)
     action(g, 2, name)
     idle(g)
     require(len(g.st()['party']) == before + 1, 'the withdrawal did not commit')

@@ -1365,8 +1365,9 @@
     #[ignore]
     fn field_move_frame_dump() {
         use dotzuki_engine::render_config::RenderConfig;
-        let dir = &std::env::var("M848_DIR").unwrap_or_else(|_| "/tmp/m848".to_string());
-        std::fs::create_dir_all(dir).unwrap();
+        let dir = std::env::var_os("M848_DIR").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| crate::regression_scratch_dir().join("m848"));
+        std::fs::create_dir_all(&dir).unwrap();
         let dex = firered_data::Pokedex::load();
         let mut g = game_on("PalletTown_ProfessorOaksLab", 5, 5);
         let mut mon =
@@ -1404,7 +1405,7 @@
             let lo = frame;
             for _ in 0..n {
                 g.draw(fb);
-                std::fs::write(format!("{dir}/port_{frame:05}.rgba"), &fb.data).unwrap();
+                std::fs::write(dir.join(format!("port_{frame:05}.rgba")), &fb.data).unwrap();
                 frame += 1;
                 // The beats run on a live game: the page's own animations (the
                 // cursor's bouncing icon above all) keep ticking, exactly as
@@ -1541,12 +1542,12 @@
                 held_up.begin_frame();
                 g.update(&held_up);
                 g.draw(&mut fb);
-                std::fs::write(format!("{dir}/port_{frame:05}.rgba"), &fb.data).unwrap();
+                std::fs::write(dir.join(format!("port_{frame:05}.rgba")), &fb.data).unwrap();
                 frame += 1;
             }
             log.push_str(&format!("{} {lo}..{}\n", tag.0, frame - 1));
         }
-        std::fs::write(format!("{dir}/port_frames.log"), log).unwrap();
+        std::fs::write(dir.join("port_frames.log"), log).unwrap();
     }
 
     /// M849：`FLDEFF_USE_SURF` 的整条链（`Task_FldEffUseSurf`，

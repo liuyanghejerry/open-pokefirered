@@ -322,21 +322,14 @@ impl Battle {
     /// ability multiplier (SWIFT_SWIM/CHLOROPHYLL, battle_main.c:3409-3421)
     /// into the raw speed first, then applies the stage ratio and the
     /// paralysis /4 (:3428-3464) — the integer order matters.
-    pub(super) fn eff_speed(&self, is_player: bool) -> u16 {
+    pub(super) fn eff_speed(&self, is_player: bool) -> u32 {
         let (mon, stages, status) = if is_player {
             (&self.player, &self.player_stages, self.player_status)
         } else {
             (&self.enemy, &self.enemy_stages, self.enemy_status)
         };
-        let base = (mon.speed as u32
-            * abilities::weather_speed_percent(mon.ability.as_deref(), self.eff_weather())
-            / 100)
-            .min(u16::MAX as u32) as u16;
-        let s = stages.apply(StatKind::Speed, base);
-        if matches!(status, StatusCondition::Paralysis) {
-            s / 4
-        } else {
-            s
-        }
+        let badge = is_player && self.speed_badge
+            && self.native_sendout_flags & firered_data::battle_seen::LINK == 0;
+        firered_data::battle::strike_order_speed(mon, stages.speed, status, self.eff_weather(), badge)
     }
 }

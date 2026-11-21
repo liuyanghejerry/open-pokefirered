@@ -2146,43 +2146,27 @@
         g.update(&input);
         pump_encounter(&mut g);
         assert_eq!(g.battle.as_ref().map(|b| b.debug_party_count()), Some(2));
-        battle_action(&mut g, 2); // SWITCH
-        // Party list: slot 0 (active), slot 1; Down to 1, A.
-        let mut input = InputState::new();
-        input.begin_frame();
-        input.press(GbButton::Down);
-        g.update(&input);
-        input.release(GbButton::Down);
-        input.begin_frame();
-        input.press(GbButton::A);
-        g.update(&input);
-        input.release(GbButton::A);
+        assert!(battle_action(&mut g, 2)); // POKéMON
+        let enemy_pp = g.battle.as_ref().unwrap().enemy.moves[0].1;
+        super::single_party_tests::confirm_battle_party_member(&mut g, 1);
         assert_eq!(g.battle.as_ref().unwrap().debug_player_species(),"CHARMANDER","confirmation only queues switch");
-        input.begin_frame();g.update(&input);
-        if let Some(b) = g.battle.as_ref() {
-            assert_eq!(b.debug_player_species(), "RATTATA", "active mon switched");
-        }
-        // The switch consumed the turn: drive the resolution and confirm the
-        // enemy retaliates before the menu returns (FRLG SwitchIn order).
+        // BattleScript_ActionSwitch reloads the chosen battler during the
+        // switch script. The opposing battler acts before the next command.
         let mut saw_enemy_move = false;
-        let mut back_to_menu = false;
-        // 400: the switch turn's own lines each hold `B_WAIT_TIME_LONG` now
-        // (M1014's beats), so the free hit is tens of frames out, not under
-        // forty.
-        for _ in 0..400 {
-            if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
-                back_to_menu = true;
-                break;
-            }
-            if g.battle.as_ref().is_some_and(|b| {
-                let msg = b.message.join(" ");
-                msg.contains("PIDGEY") && msg.contains("TACKLE")
-            }) {
+        for _ in 0..6000 {
+            let b = g.battle.as_ref().unwrap();
+            if b.debug_phase_is_menu() { break; }
+            let msg = b.message.join(" ");
+            if msg.contains("PIDGEY") && msg.contains("TACKLE") {
+                assert_eq!(b.debug_player_species(), "RATTATA", "the reserve faces the free hit");
                 saw_enemy_move = true;
             }
-            press(&mut g, GbButton::A);
+            mash_frame(&mut g, GbButton::A);
         }
-        assert!(back_to_menu, "menu after the free hit");
+        let b = g.battle.as_ref().unwrap();
+        assert!(b.debug_phase_is_menu(), "menu after the free hit");
+        assert_eq!(b.debug_player_species(), "RATTATA");
+        assert_eq!(b.enemy.moves[0].1, enemy_pp - 1);
         assert!(saw_enemy_move, "enemy free hit during the switch turn");
     }
 

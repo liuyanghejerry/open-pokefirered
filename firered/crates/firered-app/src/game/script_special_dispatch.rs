@@ -159,9 +159,8 @@ impl FireRedGame {
                 return self.call_trainer_tower_func(run);
             }
             // `src/cereader_tool.c:93-116`: the e-Reader trainer-tower set.
-            // The port has no e-Reader, so the scan finds no set and the
-            // built-in `gTrainerTowerFloors` table stands in — the answer
-            // the callers branch on is FALSE.
+            // BPRE revision 0 returns FALSE unconditionally and uses the
+            // built-in floors. The Seven Island guest trainer is a separate save.
             "ReadTrainerTowerAndValidate" => self.vars.set("VAR_RESULT", 0),
             // `SetHiddenItemFlag` (src/field_specials.c:158-161):
             // `FlagSet(gSpecialVar_0x8004)` — the pickup scripts leave the
@@ -451,6 +450,8 @@ impl FireRedGame {
                 if self.fade_level>0.0 {self.start_screen_fade("FADE_FROM_BLACK",0);}
             }
             "ChooseHalfPartyForBattle" => self.begin_native_party_choose(),
+            "ShowPokemonJumpRecords" => self.show_game_corner_records(game_corner_records::Kind::Jump, run.engine),
+            "ShowDodrioBerryPickingRecords" => self.show_game_corner_records(game_corner_records::Kind::Berries, run.engine),
             // `src/trade_scene.c:2522-2525`: build the partner's mon from
             // the trade table (the level follows the mon you offer).
             "CreateInGameTradePokemon" => {
@@ -616,9 +617,7 @@ impl FireRedGame {
             "HelpSystem_Enable" => self.enable_help_for_current_playback(),
             "HelpSystem_Disable" => self.help.disable(),
             // `src/fame_checker.c:1232-1246`: the page's pick state
-            // (silhouette / coloured). The port has no Fame Checker
-            // *screen*; the state is recorded for its own sake and the
-            // notes say so.
+            // (silhouette / coloured) for the Fame Checker screen.
             "UpdatePickStateFromSpecialVar8005" => {
                 self.update_fame_pick_state();
             }
@@ -635,10 +634,7 @@ impl FireRedGame {
                 self.force_surf_avatar();
             }
             "SeafoamIslandsB4F_CurrentDumpsPlayerOnLand" => {
-                // Normal field play calls the same northward stop-surf
-                // task as a shore exit. Quest Log playback remains outside
-                // the current runtime (as with goto_if_questlog).
-                self.create_stop_surf(Direction::Up);
+                self.seafoam_current_landing();
             }
             "ForcePlayerOntoBike" => {
                 if !self.bike_riding {
@@ -755,6 +751,20 @@ impl FireRedGame {
             // counter's `TimesUp` line goes through
             // (data/scripts/safari_zone.inc:7-12, :24-29).
             "SavePlayerParty" => self.save_player_party_to_bank(),
+            "StartSpecialBattle" if self.vars.get("VAR_0x8004") == 2 => {
+                if let Err(error) = self.start_ereader_battle() {
+                    self.note_script_gap(&error);
+                    if !self.saved_player_party.is_empty() {
+                        self.load_player_party_from_bank();
+                    }
+                    self.script_lock = false;
+                    self.script_lock_all = false;
+                    self.vars.set("VAR_TEMP_1", 1);
+                    return ScriptFlow::Done;
+                }
+                run.wait = ScriptWait::Battle(String::new());
+                return ScriptFlow::Wait;
+            }
             "LoadPlayerParty" => self.load_player_party_from_bank(),
             "ReducePlayerPartyToThree" => {
                 if let Err(error) = self.reduce_player_party_to_three() {
@@ -831,13 +841,15 @@ impl FireRedGame {
             "Script_HasEnoughBerryPowder" => {
                 u16::from(self.berry_powder >= self.vars.get("VAR_0x8004") as u32)
             }
-            // `WonderNews_GetRewardInfo` (`src/wonder_news.c:68-100`):
-            // the berry reward the saved Wonder News entitles the
-            // player to. The port has no Mystery Gift and no saved
-            // Wonder News, which is exactly the ROM's own first
-            // guard (`!IsMysteryGiftEnabled()`, :73-74) — the answer
-            // is `NEWS_REWARD_NONE` and the man says so (M725).
-            "WonderNews_GetRewardInfo" => 0,
+            "WonderNews_GetRewardInfo" => {
+                let enabled = self.has_flag("FLAG_SYS_MYSTERY_GIFT_ENABLED");
+                let (reward, item) = self.mystery_gift.as_mut()
+                    .map_or((0, None), |gift| gift.wonder_news_reward(enabled));
+                if let Some(item) = item {
+                    self.vars.set("VAR_RESULT", item);
+                }
+                reward
+            }
             // `GetStarterSpecies` (`src/field_specials.c:1532-1535` →
             // `GetStarterSpeciesById` :1525-1530): the species
             // `VAR_STARTER_MON` names (0 Bulbasaur / 1 Squirtle /
