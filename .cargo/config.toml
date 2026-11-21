@@ -2,3 +2,10 @@
 # In debug builds the web startup frame and its nested game initialization
 # already use over 8 MiB. Leave room for title, boot, and field callbacks.
 rustflags = ["-C", "link-arg=-z", "-C", "link-arg=stack-size=16777216"]
+
+# The Windows default main stack overflows during title initialization.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:16777216"]
+
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "link-arg=-Wl,--stack,16777216"]

@@ -34,7 +34,7 @@ fi
 
 echo "Step 1/3 — Compiling Rust → WASM ($BUILD_TYPE)..."
 if [ "$BUILD_TYPE" = "release" ]; then
-  cargo build -p "$CRATE_PKG" --target "$WASM_TARGET" --release \
+  cargo build --locked -p "$CRATE_PKG" --target "$WASM_TARGET" --release \
     --manifest-path "$WORKSPACE_ROOT/Cargo.toml"
   WASM_BIN="$WORKSPACE_ROOT/target/$WASM_TARGET/release/${CRATE_LIB}.wasm"
 else
