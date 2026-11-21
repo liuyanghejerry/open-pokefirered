@@ -169,7 +169,14 @@ jobs:
           sha256sum --check SHA256SUMS
           if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
             if [[ "$draft" != true ]]; then
-              echo "Release $TAG is already published. Its assets are preserved."
+              assets=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.size > 0) | .name')
+              for file in ./*; do
+                if ! grep -Fxq -- "${file#./}" <<< "$assets"; then
+                  echo "Published release $TAG is missing ${file#./}." >&2
+                  exit 1
+                fi
+              done
+              echo "Release $TAG already contains the complete set of files."
               exit 0
             fi
           else
