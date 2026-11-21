@@ -252,6 +252,24 @@ pub fn roll_sleep_duration(roll4: u32) -> u8 {
 /// per strike and increases its dynamic power by ten each time.
 #[derive(Clone,Copy,Debug)]
 pub struct MultiHitSpec { pub min:u8, pub max:u8, pub power_step:u8 }
+
+/// Cmd_scaledamagebyhealthratio scales base power before the damage formula.
+pub fn hp_scaled_power(base: u8, hp: u16, max_hp: u16) -> u16 {
+    (u32::from(base) * u32::from(hp) / u32::from(max_hp.max(1))).max(1) as u16
+}
+
+/// Cmd_trydobeatup uses a healthy party member's permanent base Attack and
+/// level, and the current defender species' base Defense.
+pub fn beat_up_damage(dex: &crate::Pokedex, member: &Mon, defender: &Mon, power: u8, helping: bool) -> Option<u32> {
+    if member.hp == 0 || member.summary_is_egg() || member.status.is_some_and(|s| !s.is_none()) {
+        return None;
+    }
+    let attack = u32::from(dex.species(&member.species)?.base_atk);
+    let defense = u32::from(dex.species(&defender.species)?.base_def).max(1);
+    let damage = attack * u32::from(power) * (u32::from(member.level) * 2 / 5 + 2) / defense / 50 + 2;
+    Some(if helping { damage * 15 / 10 } else { damage })
+}
+
 impl MultiHitSpec {
     pub fn from_move(mv:&MoveData)->Option<Self> {
         match move_effect(mv) {
@@ -777,8 +795,8 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         "EFFECT_MULTI_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 5, dmg_mult: 1 },
         "EFFECT_DOUBLE_HIT" => MoveEffect::MultiHit { min_hits: 2, max_hits: 2, dmg_mult: 1 },
         "EFFECT_TRIPLE_KICK" => MoveEffect::MultiHit { min_hits: 3, max_hits: 3, dmg_mult: 2 },
-        // TWINEEDLE: two strikes, each rolling the 20% poison (decomp
-        // BattleScript_EffectTwineedle sets sMULTIHIT_EFFECT = POISON).
+        // Twineedle stores poison in sMULTIHIT_EFFECT. The common multi-hit
+        // script runs seteffectwithchance once after the hit count.
         "EFFECT_TWINEEDLE" => MoveEffect::MultiHitStatus {
             min_hits: 2,
             max_hits: 2,

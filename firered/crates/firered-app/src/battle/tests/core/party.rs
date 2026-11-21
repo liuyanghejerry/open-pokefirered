@@ -835,8 +835,8 @@ fn a_voluntary_switch_in_fires_intimidate_unless_spikes_claim_it() {
     );
 }
 
-/// BEAT_UP: every healthy party member lands one 5 + atk/10 strike
-/// (summed into the single step; stat stages are not applied).
+/// Each healthy member uses its own base Attack and level, before the
+/// independent critical multiplier and random damage roll.
 #[test]
 fn beat_up_sums_party() {
     let d = dex();
@@ -850,20 +850,25 @@ fn beat_up_sums_party() {
     b.enemy.max_hp = 500;
     b.enemy_status = StatusCondition::Sleep(3);
     let steps = b.plan_turn(&d, &c, "BEAT_UP");
-    let dmg = steps.iter().find_map(|st| match st {
-        Step::Attack { move_name, damage, .. } if move_name == "BEAT_UP" => Some(*damage as u32),
+    let hits: Vec<_> = steps.iter().filter_map(|st| match st {
+        Step::MultiAttack { move_name, damage, .. } if move_name == "BEAT_UP" => Some(*damage as u32),
         _ => None,
-    }).unwrap_or(0);
-    let expected = b.party.iter().filter(|m| m.hp > 0)
-        .map(|m| 5 + m.attack as u32 / 10).sum::<u32>();
-    assert_eq!(dmg, expected, "sum of all members");
-    assert!(dmg > 10, "two members hit");
+    }).collect();
+    assert_eq!(hits.len(), 2);
+    let dmg: u32 = hits.iter().sum();
+    assert_eq!(u32::from(500 - b.enemy.hp), dmg);
+    for (hit, base) in hits.iter().zip([9u32, 3]) {
+        assert!((base * 85 / 100..=base).contains(hit) || (2 * base * 85 / 100..=2 * base).contains(hit));
+    }
     // Fainted members do not strike.
     b.party[1].hp = 0;
     let hp_before = b.enemy.hp;
-    b.plan_turn(&d, &c, "BEAT_UP");
-    let dmg2 = (hp_before - b.enemy.hp) as u32;
-    assert!(dmg2 < dmg, "fainted member skipped");
+    let second = b.plan_turn(&d, &c, "BEAT_UP");
+    let hits: Vec<_> = second.iter().filter_map(|s| match s {
+        Step::MultiAttack { move_name, damage, .. } if move_name == "BEAT_UP" => Some(*damage),
+        _ => None,
+    }).collect();
+    assert_eq!(hits, [hp_before - b.enemy.hp], "the fainted member is skipped");
 }
 
 /// NATURAL_CURE: when a mon is withdrawn (faint backup swap) it sheds

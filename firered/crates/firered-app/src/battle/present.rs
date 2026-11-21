@@ -111,7 +111,7 @@ impl Battle {
             self.foe_name()
         }
     }
-    fn present_accuracy(
+    pub(super) fn present_accuracy(
         &mut self,
         dex: &Pokedex,
         chart: &TypeChart,
@@ -250,7 +250,7 @@ impl Battle {
         );
         (power, amount, final_flags, full)
     }
-    fn present_critical(&mut self, player: bool) -> bool {
+    pub(super) fn present_critical(&mut self, player: bool) -> bool {
         let (actor, target, focus) = if player {
             (&self.player, &self.enemy, self.player_focus)
         } else {

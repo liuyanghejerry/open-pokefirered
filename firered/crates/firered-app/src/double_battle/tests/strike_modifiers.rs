@@ -70,24 +70,25 @@ fn target_both_halves_with_two_foes_up() {
         }
         let hit0 = (before[0] - b.enemy[0].mon.hp) as u32;
         let hit1 = (before[1] - b.enemy[1].mon.hp) as u32;
-        let (base, _) = calc_damage_ctx(
-            &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
-            &b.enemy[0].mon, &b.enemy[0].stages, &surf,
-        );
-        assert!(hit0 > 0 && hit1 > 0, "the wave reaches both foes");
-        assert_within_spread(hit0, base as u32 / 2, "first foe takes half");
-        assert_within_spread(hit1, base as u32 / 2, "second foe takes half too");
+        for (slot, hit) in [hit0, hit1].into_iter().enumerate() {
+            let (base, _) = calc_damage_ctx(
+                &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
+                &b.enemy[slot].mon, &b.enemy[slot].stages, &surf,
+            );
+            // In this neutral, non-STAB fixture CalculateBaseDamage divides
+            // before adding the final two points; each foe has its own SpDef.
+            let maximum = (u32::from(base) - 2) / 2 + 2;
+            assert!((maximum * 85 / 100..=maximum).contains(&hit), "foe {slot}: {hit} of {maximum}");
+        }
         return;
     }
     panic!("no crit-free SURF in 40 seeds");
 }
 
-/// The halving is read per hit, so a first target that faints lifts it
-/// off the second one: the ROM re-runs the whole hit script (and its
-/// CountAliveMonsInBattle) for the partner
-/// (battle_script_commands.c:4306-4330).
+/// CountAliveMonsInBattle counts occupied banks. A first-target knockout
+/// leaves its bank occupied until HandleFaintedMonActions after the sweep.
 #[test]
-fn target_both_halving_lifts_once_a_foe_falls() {
+fn target_both_halving_survives_a_ko_during_the_same_move() {
     let d = dex();
     let c = chart();
     let surf = d.move_("SURF").unwrap().clone();
@@ -108,7 +109,8 @@ fn target_both_halving_lifts_once_a_foe_falls() {
             &d, &c, &b.player[0].mon, &b.player[0].stages, StatusCondition::None,
             &b.enemy[1].mon, &b.enemy[1].stages, &surf,
         );
-        assert_within_spread(hit1, base as u32, "the survivor takes the full roll");
+        let maximum = (u32::from(base) - 2) / 2 + 2;
+        assert!((maximum * 85 / 100..=maximum).contains(&hit1), "later foe: {hit1} of {maximum}");
         return;
     }
     panic!("no crit-free SURF in 40 seeds");

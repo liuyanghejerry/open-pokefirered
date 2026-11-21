@@ -165,7 +165,7 @@ impl DoubleBattle {
         if !crate::battle::is_sound_move(&action.move_name) { return (None, false); }
         let both = mv.target == firered_data::pokedex::TARGET_BOTH;
         let targets: Vec<(Side, usize)> = if let Some(target)=only_target {vec![target]} else if both {
-            self.alive_foes(action.side).into_iter().map(|s| (action.side.other(), s)).collect()
+            self.spread_targets(action, mv, false)
         } else {
             let target = self.pick_target(action, mv);
             self.obedience_random_target = target;

@@ -107,7 +107,7 @@ impl DoubleBattle {
         format!("{target} took\n{actor} with it!")
     }
 
-    fn announce_faint_movie(&mut self, id: usize) {
+    pub(super) fn announce_faint_movie(&mut self, id: usize) {
         if self.native_absent[id] {
             return;
         }

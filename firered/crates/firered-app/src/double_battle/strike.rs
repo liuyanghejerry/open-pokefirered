@@ -55,14 +55,14 @@ impl DoubleBattle {
             return hit;
         }
         let triple_kick = mv.effect == "EFFECT_TRIPLE_KICK";
-        let started_asleep = matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_));
+        let sleep_talk = self.current_chosen_move.as_deref() == Some("SLEEP_TALK");
         let mut hits = 1;
         let mut landed = 0;
         let mut no_effect = false;
         while landed < hits {
             if (!self.battler(action.side, action.slot).alive() && move_effect(mv) != MoveEffect::Explosion)
                 || !self.battler(def_side, target_slot).alive()
-                || (!started_asleep && matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_)))
+                || (!sleep_talk && matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_)))
             { break; }
             let had_sub = self.battler(def_side, target_slot).sub_hp > 0;
             let mut strike = mv.clone();
@@ -93,26 +93,31 @@ impl DoubleBattle {
         // Both series end scripts call seteffectwithchance once, including
         // the zero-effect random draw for ordinary multi-hit / Triple Kick.
         if hits > 1 || triple_kick {
-            let roll = self.rng.next(100);
-            if let MoveEffect::MultiHitStatus { status, chance, .. } = move_effect(mv) {
-                let chance = chance as u32 * abilities::secondary_chance_percent(
-                    self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
-                let target = self.battler(def_side, target_slot);
-                if landed > 0 && !no_effect && roll <= chance && target.alive() && target.sub_hp == 0
-                    && matches!(target.status, StatusCondition::None)
-                    && !abilities::blocks_secondary(target.mon.ability.as_deref())
-                    && !self.safeguarded(def_side)
-                    && !firered_data::status_immune(dex, target.mon.ability.as_deref(), &target.mon.type_ids, status)
-                {
-                    let name = target.mon.display_name().to_string();
-                    self.battler_mut(def_side, target_slot).status = status.clone();
-                    self.messages.push(format!("{name} {}", status_verb(&status)));
-                    self.synchronize_reflect(dex, false, def_side, target_slot, action.side, action.slot, &status);
-                }
-            }
+            self.multi_hit_effect(dex, action, mv, def_side, target_slot, landed > 0 && !no_effect);
         }
         self.commit_native_move_pass();
         landed > 0
+    }
+
+    pub(super) fn multi_hit_effect(&mut self, dex: &Pokedex, action: &Action, mv: &MoveData, def_side: Side, target_slot: usize, affected: bool) {
+        let roll = self.rng.next(100);
+        if let MoveEffect::MultiHitStatus { status, chance, .. } = move_effect(mv) {
+            let chance = chance as u32 * abilities::secondary_chance_percent(
+                self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+            let target = self.battler(def_side, target_slot);
+            if affected && roll <= chance && target.alive() && target.sub_hp == 0
+                && matches!(target.status, StatusCondition::None)
+                && !abilities::blocks_secondary(target.mon.ability.as_deref())
+                && !self.safeguarded(def_side)
+                && !firered_data::status_immune(dex, target.mon.ability.as_deref(), &target.mon.type_ids, status)
+            {
+                let name = target.mon.display_name().to_string();
+                self.battler_mut(def_side, target_slot).status = status.clone();
+                self.messages.push(format!("{name} {}", status_verb(&status)));
+                self.record_major_status_visual(def_side, target_slot, status);
+                self.synchronize_reflect(dex, false, def_side, target_slot, action.side, action.slot, &status);
+            }
+        }
     }
 
     /// Rampage's Cmd_seteffectwithchance always draws, including an already
@@ -920,8 +925,14 @@ impl DoubleBattle {
     }
 
     pub(super) fn finish_strike_effects(&mut self,dex:&Pokedex,hit:CommittedDoubleStrike,bell_record:&mut u16)->bool {
-        self.apply_hit_riders(dex,&hit);
-        self.apply_hit_script_effects(&hit);
+        match hit.prepared.mv.target {
+            firered_data::pokedex::TARGET_BOTH => self.spread_secondary_effect(dex, &hit),
+            firered_data::pokedex::TARGET_FOES_AND_ALLY => {}
+            _ => {
+                self.apply_hit_riders(dex,&hit);
+                self.apply_hit_script_effects(&hit);
+            }
+        }
         self.apply_hit_user_hp(&hit);
         self.announce_hit_faint(&hit);
         self.apply_hit_contact(dex,&hit);
