@@ -441,6 +441,20 @@ impl DoubleBattle {
                 }
             }
             DoubleStrikePhase::AnimationController=>{
+                if let Some(wall) = page.prepared.as_mut().unwrap().broken_screen.take() {
+                    page.post_messages.clear();
+                    let hit = self.shatter_screen(wall, &mut page.post_messages);
+                    page.post_cursor = 0;
+                    page.post_faints = vec![None; page.post_messages.len()];
+                    page.post_visuals = vec![None; page.post_messages.len()];
+                    page.post_resume = if hit { DoubleStrikePhase::AnimationController } else {
+                        self.remove_front_message();
+                        DoubleStrikePhase::FaintRegistration
+                    };
+                    page.phase = DoubleStrikePhase::PostMessageRegister;
+                    self.live_strike = Some(page);
+                    return true;
+                }
                 let hit=page.prepared.as_ref().unwrap();let defender=self.battler(hit.foe_side,hit.target_slot);
                 let effect=move_effect(&hit.mv);
                 let damage=if hit.mv.effect=="EFFECT_FALSE_SWIPE" {hit.dmg.min(u32::from(defender.mon.hp.saturating_sub(1)))} else {hit.dmg};
@@ -559,7 +573,7 @@ impl DoubleBattle {
                     let r=requests.remove(0);self.synchronize_reflect(dex,r.from_contact,r.victim_side,r.victim_slot,r.source_side,r.source_slot,&r.status);
                 }
                 let next=if !requests.is_empty() {page.phase} else if target && Self::multi_final_faint(&page) {DoubleStrikePhase::ImmunityScan} else if target {DoubleStrikePhase::Contact} else if page.pursuit.is_some() {DoubleStrikePhase::PursuitChoice} else if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems} else {
-                    self.prepare_native_choice();self.mark_native_items_complete();DoubleStrikePhase::AttackerItem
+                    self.mark_native_items_complete();DoubleStrikePhase::AttackerItem
                 };
                 self.finish_live_post_stage(&mut page,before,next);
             }
@@ -575,7 +589,7 @@ impl DoubleBattle {
                 if self.tick_immunity_scan(&mut page, input) {
                     page.phase = if Self::group_active(&page) && page.committed.is_none() {
                         if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems}
-                        else {self.prepare_native_choice();self.mark_native_items_complete();DoubleStrikePhase::AfterHit}
+                        else {self.mark_native_items_complete();DoubleStrikePhase::AfterHit}
                     } else if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};
                 }
             }
@@ -655,7 +669,21 @@ impl DoubleBattle {
             DoubleStrikePhase::PostHpCaptionWait=>{
                 let per=crate::game::text_speed_per_char(self.text_speed) as usize;
                 let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
-                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::PostHpBar;}
+                if done || page.printer.script_wait_finished() {
+                    page.phase=DoubleStrikePhase::PostHpBar;
+                }
+            }
+            DoubleStrikePhase::RollKickCrash { actor, source, kick } => {
+                self.remove_front_message();
+                let damage = kick.roll(&mut self.rng);
+                let (side, slot) = battler_at(actor);
+                let mon = &self.battler(side, slot).mon;
+                let start = mon.hp;
+                let target = start.saturating_sub(damage);
+                page.post_hp_bar = Some(DoubleHpBar::new(mon.max_hp, start, target));
+                page.hp_effect = Some(PostHpPlan { actor, start, target, kind: PostHpKind::KickCrash { source, damage }, caption: None });
+                page.hp_resume = DoubleStrikePhase::FaintRegistration;
+                page.phase = DoubleStrikePhase::PostHpBar;
             }
             DoubleStrikePhase::PostHpBar=>{if page.post_hp_bar.as_mut().unwrap().tick() {page.phase=DoubleStrikePhase::PostHpData;}}
             DoubleStrikePhase::PostHpData=>{
@@ -666,6 +694,7 @@ impl DoubleBattle {
                 match plan.kind {
                     PostHpKind::User {action,target_side,target_slot,mv,dealt}=>self.user_hp_before_target_faint(&action,target_side,target_slot,&mv,dealt),
                     PostHpKind::RoughSkin {action,target_side,target_slot,actor_name,def_name}=>self.commit_rough_skin_hp(&action,target_side,target_slot,&actor_name,&def_name),
+                    PostHpKind::KickCrash {source, damage}=>self.commit_kick_crash(plan.actor, source, damage),
                     PostHpKind::ShellBell=>{self.battler_mut(side,slot).mon.hp=plan.target;page.bell_record=0;}
                     PostHpKind::DestinyBond {source}=>self.commit_destiny_bond(plan.actor,source),
                 }

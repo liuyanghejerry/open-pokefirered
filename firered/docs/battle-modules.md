@@ -251,8 +251,10 @@ ON_DAMAGE，每击只准入一次。变色写入两个属性槽；静电、毒�
 Choice 和历史共用 `move_end` 的规则，读取换入后的实际寄存器及 Current=NONE，
 不恢复旧 Pass 的攻击者／目标。成功接棒在这些子调用返回后标记 Pass 已结算，
 避免正常返回重复写历史。SpecialStatus 保留原作的精灵恢复标记。
-`move_end/item_transfer` 拥有戏法／小偷／渴望的 changedItems，以及拍落的物理
-队伍槽记录。转移时双方 SetMonData 先更新队伍，攻击者的战斗道具保持空；
+`firered_data::battle::DamageModifiers` 供单双打和替补伤害估算共用。攻击、防御、特攻和特防按原作顺序应用徽章、携带道具和特性，每一步单独取整，再计算能力等级与基础伤害。正电和负电读取当前战斗槽中的互补特性。
+
+单打的 `move_end/item_transfer` 和双打的 `held_items/transfer` 管理戏法／小偷／渴望的 changedItems，以及拍落的物理
+队伍槽记录。转移时先更新双方队伍记录，小偷取得的道具暂存到招式收尾。
 MoveEnd 的 Choice 检查完成后才安装 changedItems，再扫描恢复道具及攻击者道具，
 这些子调用返回后才提交历史和 ActionFinished。新得到的讲究头带不锁定本次招式，
 新得到的树果与贝壳之铃可以在同一次招式的后续阶段发动。

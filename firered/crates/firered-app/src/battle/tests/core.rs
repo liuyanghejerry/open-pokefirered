@@ -346,6 +346,8 @@ mod capture;
 mod combat_effects;
 #[path = "core/copy_moves.rs"]
 mod copy_moves;
+#[path = "core/strike_effects.rs"]
+mod strike_effects;
 #[path = "core/damage.rs"]
 mod damage;
 #[path = "core/entry.rs"]

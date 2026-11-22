@@ -125,7 +125,13 @@ pub(super) struct FocusSetupPage {
     pub(super) skip_animation: bool,
 }
 
+pub(super) enum ScreenBreak {
+    Hit,
+    Blocked { flag: u8, message: String },
+}
+
 pub(super) struct MatchedDoubleStrike {
+    pub(super) broken_screen: Option<ScreenBreak>,
     pub(super) action: Action,pub(super) mv: MoveData,pub(super) mv_use: MoveData,pub(super) foe_side:Side,pub(super) target_slot:usize,
     pub(super) dmg:u32,pub(super) eff:u16,pub(super) hh:bool,pub(super) ohko_hp:Option<u16>,pub(super) actor_name:String,pub(super) def_name:String,
     pub(super) fixed_damage:Option<u16>,pub(super) semi_mult:u32,pub(super) defender:Mon,pub(super) wonder_guard_blocked:bool,
@@ -133,6 +139,7 @@ pub(super) struct MatchedDoubleStrike {
 }
 
 pub(super) struct PreparedDoubleStrike {
+    pub(super) broken_screen: Option<ScreenBreak>,
     pub(super) action: Action, pub(super) mv: MoveData, pub(super) mv_use: MoveData, pub(super) foe_side: Side, pub(super) target_slot: usize,
     pub(super) dmg: u32, pub(super) eff: u16, pub(super) fixed_damage: Option<u16>, pub(super) actor_name: String, pub(super) def_name: String,
     pub(super) ohko_result: Option<String>, pub(super) ohko_effectiveness: Option<&'static str>,
@@ -140,6 +147,7 @@ pub(super) struct PreparedDoubleStrike {
 }
 
 pub(super) enum PostHpKind {
+    KickCrash { source: (Side, usize), damage: u16 },
     User {action:Action,target_side:Side,target_slot:usize,mv:MoveData,dealt:u16},
     RoughSkin {action:Action,target_side:Side,target_slot:usize,actor_name:String,def_name:String},
     ShellBell,
@@ -170,7 +178,7 @@ pub(super) struct StatBoostAction {pub(super) action:Action,pub(super) changes:V
 pub(super) struct AbilityChangeAction {pub(super) action:Action,pub(super) target_side:Side,pub(super) target_slot:usize,pub(super) swap:bool,pub(super) caption:String}
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub(super) enum DoubleStrikePhase {MoveAnimationPause(u8),ActionSwitch,NativePursuit,PursuitChoice,MoveEndReturn,MoveEndItems,Transform,Weather,HeldItem,EntryAbility,ForcedSwitch,BatonPass,NativeReplacement,NativePresent,Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
+pub(super) enum DoubleStrikePhase {RollKickCrash { actor: usize, source: (Side, usize), kick: crate::battle::kick_crash::KickCrash },MoveAnimationPause(u8),ActionSwitch,NativePursuit,PursuitChoice,MoveEndReturn,MoveEndItems,Transform,Weather,HeldItem,EntryAbility,ForcedSwitch,BatonPass,NativeReplacement,NativePresent,Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
 
 pub(super) struct LiveDoubleStrike {
     pub(super) mirror: Option<super::mirror_move::Call>,

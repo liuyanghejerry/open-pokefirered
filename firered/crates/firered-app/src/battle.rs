@@ -22,6 +22,7 @@ mod audio;
 mod bag;
 mod capture;
 mod combat_math;
+pub(crate) mod kick_crash;
 mod debug;
 mod drawing;
 mod end_turn;
@@ -113,9 +114,10 @@ use combat_math::{
     semi_target_move, semi_invul_bonus, status_option, stat_label,
 };
 pub(crate) use combat_math::{
-    is_sound_move, dynamic_move_view, held_type_boost, held_species_atk_mult,
-    held_species_def_mult, ability_dmg_mult, badge_boosted, primary_status,
+    is_sound_move, dynamic_move_view, studio_damage_percent, primary_status,
 };
+#[cfg(test)]
+use combat_math::badge_boosted;
 use drawing::{
     blend_pixel, latin_width, small_width_min_ls, draw_text_small_min_ls, draw_small_glyph,
     draw_type_chip_id, battle_gender,
@@ -285,7 +287,7 @@ pub(crate) use windows::{
 
 use firered_data::abilities;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, calc_damage_ctx_with_power, crit_rolls, crit_stage, hidden_power, move_effect,
+    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, hidden_power, move_effect,
     move_hits, move_high_crit, residual_damage, roll_sleep_duration, run_check,
     secondary_triggers, MoveEffect, RunCheck, RunState, StatKind, StatStages,
     StatusCondition, TypeChart,

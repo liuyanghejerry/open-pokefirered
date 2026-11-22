@@ -24,6 +24,7 @@ impl Battle {
         self.enemy_magic_coat = false;
         self.player_snatch = false;
         self.enemy_snatch = false;
+        self.follow_me = [false; 2];
         self.player_protect = false;
         self.enemy_protect = false;
         self.player_endure = false;
@@ -370,6 +371,13 @@ impl Battle {
                     steps.push(Step::End(outcome));
                 } else { self.finish_turn(pokedex,&mut steps); }
             },
+            Step::RollKickCrash {player, kick} => {
+                let damage = kick.roll(&mut self.rng);
+                let before = if player { self.player.hp } else { self.enemy.hp };
+                steps.push(Step::ChangeHp { enemy: !player, before, after: before.saturating_sub(damage) });
+                steps.push(Step::ApplyKickCrash { player, damage });
+            }
+            Step::ApplyKickCrash {player, damage} => self.apply_kick_crash(pokedex, player, damage, &mut steps),
             Step::ApplySingleFutureDamage {player,damage} => self.apply_future_attack_damage(pokedex,player,damage,&mut steps),
             Step::FinishSingleFutureAttack {player} => {
                 if (if player {self.player.hp}else {self.enemy.hp})==0 {self.faint_followup(pokedex,!player,&mut steps);}

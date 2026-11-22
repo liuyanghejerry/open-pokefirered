@@ -106,105 +106,33 @@ pub(crate) fn dynamic_move_view(
     }
 }
 
-/// Type-boost hold items (decomp `sHoldEffectToType`, pokemon.c:1461-1480 +
-/// the param read at :2450-2461): the held item boosts moves of its type only,
-/// and by its **own** `holdEffectParam` — the ten-percent family plus
-/// SEA_INCENSE's `HOLD_EFFECT_WATER_POWER` param 5 (×1.05, `src/data/items.json`
-/// :3525-3575). Shared by both engines.
-pub(crate) fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
-    const BOOSTS: &[(&str, &str, u32)] = &[
-        ("SILVER_POWDER", "TYPE_BUG", 110),
-        ("METAL_COAT", "TYPE_STEEL", 110),
-        ("SOFT_SAND", "TYPE_GROUND", 110),
-        ("HARD_STONE", "TYPE_ROCK", 110),
-        ("MIRACLE_SEED", "TYPE_GRASS", 110),
-        ("BLACK_GLASSES", "TYPE_DARK", 110),
-        ("BLACK_BELT", "TYPE_FIGHTING", 110),
-        ("MAGNET", "TYPE_ELECTRIC", 110),
-        ("MYSTIC_WATER", "TYPE_WATER", 110),
-        ("SEA_INCENSE", "TYPE_WATER", 105),
-        ("SHARP_BEAK", "TYPE_FLYING", 110),
-        ("POISON_BARB", "TYPE_POISON", 110),
-        ("NEVER_MELT_ICE", "TYPE_ICE", 110),
-        ("SPELL_TAG", "TYPE_GHOST", 110),
-        ("TWISTED_SPOON", "TYPE_PSYCHIC", 110),
-        ("CHARCOAL", "TYPE_FIRE", 110),
-        ("DRAGON_FANG", "TYPE_DRAGON", 110),
-        ("SILK_SCARF", "TYPE_NORMAL", 110),
-    ];
-    let Some(item) = mon.held_behavior() else { return 100 };
-    for (it, ty, percent) in BOOSTS {
-        if *it == item && *ty == mv_type {
-            return *percent;
-        }
-    }
-    100
-}
-
-/// Species-specific attack-side hold items (decomp CalculateBaseDamage):
-/// THICK_CLUB doubles attack, the others double the special attack.
-pub(crate) fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
-    let Some(item) = mon.held_behavior() else { return 100 };
-    match (item, mon.species.as_str(), physical) {
-        ("THICK_CLUB", "CUBONE" | "MAROWAK", true) => 200,
-        ("LIGHT_BALL", "PIKACHU", false) => 200,
-        ("DEEP_SEA_TOOTH", "CLAMPERL", false) => 200,
-        ("SOUL_DEW", "LATIAS" | "LATIOS", false) => 150,
-        _ => 100,
-    }
-}
-
-/// Defense-side species hold items: DEEP_SEA_SCALE doubles CLAMPERL
-/// spDef, SOUL_DEW ×1.5 for the Lati twins — the incoming hit scales by
-/// the inverse (50 ~ ×2 spDef, 67 ≈ 2/3 of ×1.5). METAL_POWDER doubles a
-/// DITTO's Defense for physical strikes (`pokemon.c:2476-2477`), which the
-/// species check makes "untransformed only": TRANSFORM copies the target's
-/// species into the battle mon (`Cmd_transformdataexecution`, :7420-7422).
-pub(crate) fn held_species_def_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
-    let Some(item) = mon.held_behavior() else { return 100 };
-    match (item, mon.species.as_str(), physical) {
-        ("DEEP_SEA_SCALE", "CLAMPERL", false) => 50,
-        ("SOUL_DEW", "LATIAS" | "LATIOS", false) => 67,
-        ("METAL_POWDER", "DITTO", true) => 50,
-        _ => 100,
-    }
-}
-
-pub(crate) fn ability_dmg_mult(
-    atk_mon: &firered_data::Mon,
-    def_mon: &firered_data::Mon,
-    mv: &firered_data::MoveData,
-    def_status: StatusCondition,
-    weather: u8,
-) -> u32 {
+/// Studio damage rules are expressed as percentages of the calculated damage.
+pub(crate) fn studio_damage_percent(atk: &Mon, def: &Mon, mv: &firered_data::MoveData, weather: u8) -> u32 {
     let physical = is_physical(mv);
-    let mut m: u32 = 100;
-    if physical && matches!(atk_mon.ability.as_deref(), Some("HUGE_POWER" | "PURE_POWER")) {
-        m *= 2;
+    let percent = firered_data::studio_abilities::damage_percent(100, atk, def, mv, physical, weather);
+    firered_data::studio_items::held_damage_percent(percent, atk, def, mv, physical, weather)
+}
+
+impl Battle {
+    pub(super) fn damage_modifiers(&self, player: bool) -> firered_data::battle::DamageModifiers {
+        let (a, d) = if player { (&self.player, &self.enemy) } else { (&self.enemy, &self.player) };
+        let plus_minus = firered_data::battle::complementary_ability(a.ability.as_deref())
+            .is_some_and(|other| d.ability.as_deref() == Some(other));
+        use firered_data::opponent_switch::native::{BATTLE_TYPE_LINK, BATTLE_TYPE_EREADER_TRAINER};
+        let badges_allowed = self.native_sendout_flags & (BATTLE_TYPE_LINK | BATTLE_TYPE_EREADER_TRAINER) == 0;
+        firered_data::battle::DamageModifiers::for_sides(self.badges, player && badges_allowed,
+            !player && badges_allowed,
+            self.native_sendout_flags & firered_data::opponent_switch::native::BATTLE_TYPE_BATTLE_TOWER != 0,
+            plus_minus)
     }
-    if physical && atk_mon.ability.as_deref() == Some("HUSTLE") {
-        m = m * 15 / 10;
-    }
-    if matches!(def_mon.ability.as_deref(), Some("THICK_FAT"))
-        && matches!(mv.move_type.as_str(), "TYPE_FIRE" | "TYPE_ICE")
-    {
-        m = m * 50 / 100;
-    }
-    if physical
-        && !matches!(def_status, StatusCondition::None)
-        && def_mon.ability.as_deref() == Some("MARVEL_SCALE")
-    {
-        m = m * 67 / 100;
-    }
-    let m = firered_data::studio_abilities::damage_percent(m, atk_mon, def_mon, mv, physical, weather);
-    firered_data::studio_items::held_damage_percent(m, atk_mon, def_mon, mv, physical, weather)
 }
 
 /// `CalculateBaseDamage`'s badge boosts (pokemon.c:2440-2446) on one side's
 /// copy of a battler: only the player's side carries badges, each boosting
 /// the stat the decomp multiplies. Cloned so the damage branches never touch
 /// the live battler.
-pub(crate) fn badge_boosted(
+#[cfg(test)]
+pub(super) fn badge_boosted(
     mon: &firered_data::Mon,
     player_side: bool,
     badges: firered_data::BadgeBoosts,

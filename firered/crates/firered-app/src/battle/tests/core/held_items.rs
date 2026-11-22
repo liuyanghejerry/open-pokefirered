@@ -623,15 +623,6 @@ fn kings_rock_needs_the_move_flag() {
 fn sea_incense_and_metal_powder_hold_items() {
     let d = dex();
     let c = chart();
-    // The table itself: the param-5 water item, and nothing off-type.
-    let mon = |item: &str, species: &str| {
-        let mut m = Mon::new(&d, species, 30, &["TACKLE"]);
-        m.held_item = Some(item.to_string());
-        m
-    };
-    assert_eq!(held_type_boost(&mon("MYSTIC_WATER", "SNORLAX"), "TYPE_WATER"), 110);
-    assert_eq!(held_type_boost(&mon("SEA_INCENSE", "SNORLAX"), "TYPE_WATER"), 105);
-    assert_eq!(held_type_boost(&mon("SEA_INCENSE", "SNORLAX"), "TYPE_FIRE"), 100);
     // Damage: a water strike gets the ×1.05, and it is the smaller of the
     // two water items.
     let shot = |item: Option<&str>| -> u16 {

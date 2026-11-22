@@ -1,8 +1,73 @@
 //! Strike for double battles.
 
-use super::*;
+use super::{state::ScreenBreak, *};
 
 impl DoubleBattle {
+
+    pub(super) fn damage_modifiers(&self, side: Side, slot: usize, def_side: Side) -> firered_data::battle::DamageModifiers {
+        let ability = self.battler(side, slot).mon.ability.as_deref();
+        let plus_minus = firered_data::battle::complementary_ability(ability).is_some_and(|other|
+            self.player.iter().chain(&self.enemy).any(|b| b.mon.ability.as_deref() == Some(other)));
+        firered_data::battle::DamageModifiers::for_sides(self.badges, side == Side::Player,
+            def_side == Side::Player, false, plus_minus)
+    }
+
+    fn strike_missed(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action, side: Side, slot: usize, mv: &MoveData) {
+        let effect = move_effect(mv);
+        match effect {
+            MoveEffect::Rage => self.battler_mut(action.side, action.slot).rage = false,
+            MoveEffect::FuryCutter => self.battler_mut(action.side, action.slot).fury_count = 0,
+            MoveEffect::RecoilIfMiss => {
+                let actor = self.battler(action.side, action.slot);
+                let target = self.battler(side, slot);
+                let screened = if self.reflect[side_index(side)] != 0 { self.alive_on(side) } else { 0 };
+                let Some(kick) = crate::battle::kick_crash::KickCrash::calculate(dex, chart, mv,
+                    self.damage_modifiers(action.side, action.slot, side), (&actor.mon, &actor.stages, actor.status),
+                    (&target.mon, &target.stages, target.status), target.foresight, screened,
+                    actor.helping_hand, target.sub_hp > 0, target.endured, self.eff_weather()) else {
+                    self.native_move_flag(8);
+                    return;
+                };
+                let actor_id = battler_index(action.side, action.slot);
+                let name = self.prefixed_battler_name(action.side, action.slot);
+                let caption = format!("{name} kept going and crashed!");
+                if self.live_action_callbacks {
+                    let printer = crate::game::BattleLearnPage::new_script_wait("", 0, 1);
+                    let mut page = LiveDoubleStrike::new_page(self.messages.len(), printer, None);
+                    page.post_messages.push(caption.clone());
+                    page.post_faints.push(None);
+                    page.post_visuals.push(None);
+                    page.phase = DoubleStrikePhase::PostMessageRegister;
+                    page.post_resume = DoubleStrikePhase::RollKickCrash { actor: actor_id, source: (side, slot), kick };
+                    self.live_strike = Some(page);
+                    self.messages.push(caption);
+                } else {
+                    self.messages.push(caption);
+                    let damage = kick.roll(&mut self.rng);
+                    self.commit_kick_crash(actor_id, (side, slot), damage);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn commit_kick_crash(&mut self, id: usize, source: (Side, usize), damage: u16) {
+        let (side, slot) = battler_at(id);
+        let actor = self.battler_mut(side, slot);
+        let dealt = actor.mon.hp.min(damage);
+        actor.mon.hp -= dealt;
+        actor.took_phys = dealt;
+        actor.physical_source = Some(source);
+        if actor.bide_phase != 0 {
+            actor.bide_stored = actor.bide_stored.saturating_add(u32::from(damage));
+            actor.bide_source = Some(source);
+        }
+        self.native_damage_commit(id, damage, dealt, Some(true));
+        if !self.battler(side, slot).alive() {
+            self.native_move_fainted(side, slot);
+            self.announce_faint_movie(id);
+        }
+    }
 
     /// One damage application; `spread_half` applies the MOVE_TARGET_BOTH
     /// `/2` (CalculateBaseDamage, pokemon.c:2552-2554 / 2603-2605 — before
@@ -33,7 +98,10 @@ impl DoubleBattle {
             && mv.target & (firered_data::pokedex::TARGET_BOTH|firered_data::pokedex::TARGET_FOES_AND_ALLY)==0 {
             let Some(matched)=self.match_strike(dex,chart,action,def_side,target_slot,mv,
                 spread_half,reflected_damage,false,None,&mut 0) else {return false;};
-            let mut anim=self.animation_for_move(&mv.name,action.side==Side::Player,def_side==Side::Player,self.turn);
+            let animation_turn = if move_effect(mv) == MoveEffect::BrickBreak {
+                u32::from(matched.broken_screen.is_some())
+            } else { self.turn };
+            let mut anim=self.animation_for_move(&mv.name,action.side==Side::Player,def_side==Side::Player,animation_turn);
             if let Some(anim)=&mut anim {
                 anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.bind_double_participants(battler_index(action.side,action.slot),battler_index(def_side,target_slot),
@@ -230,6 +298,7 @@ impl DoubleBattle {
                 .display_name()
                 .to_string();
             self.messages.push(format!("{dname} protected itself!"));
+            self.strike_missed(dex, chart, action, foe_side, target_slot, mv);
             return None;
         }
         let semi_mult=match (self.battler(foe_side,target_slot).semi_move(),action.move_name.as_str()) {
@@ -243,49 +312,13 @@ impl DoubleBattle {
         if semi_mult==0 && !self.sure_hit(action,foe_side,target_slot) {
             self.native_accuracy_missed((foe_side,target_slot),1);
             self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
-            self.messages.push(format!("{}'s attack missed!",self.battler(action.side,action.slot).mon.display_name()));return None;
+            self.messages.push(format!("{}'s attack missed!",self.battler(action.side,action.slot).mon.display_name()));
+            self.strike_missed(dex, chart, action, foe_side, target_slot, mv);
+            return None;
         }
-        // Streak-adjusted base power: ROLLOUT doubles over five hits,
-        // FURY_CUTTER doubles per consecutive use (power cap
-        // 255), FLAIL scales with the attacker's remaining HP
-        // (remaininghptopower: 48 fractions → 200/150/100/80/40/20).
-        // HIDDEN_POWER's power and type come from the attacker's IVs
-        // (Cmd_hiddenpowercalc, battle_script_commands.c:8503-8535) — the
-        // doubles reads them here so both engines share the data-layer helper.
-        let mut mv_use = mv.clone();
-        if let MoveEffect::HiddenPower = effect {
-            let (power, type_id) = firered_data::battle::hidden_power(
-                &self.battler(action.side, action.slot).mon.ivs,
-            );
-            mv_use.power = power;
-            mv_use.type_id = type_id;
-            if let Some(name) = dex.type_name(type_id) {
-                mv_use.move_type = name.to_string();
-            }
-        }
-        // WEATHER_BALL (`Cmd_setweatherballtype`, battle_script_commands.c:
-        // 9345-9367): any weather doubles the 50 power *and* retypes the blast
-        // — rain WATER, sandstorm ROCK, sun FIRE, hail ICE; a clear field
-        // leaves it NORMAL. Like the ROM, whose `type` variable honours
-        // `dynamicMoveType` (pokemon.c:2404-2407), the retyped id is what the
-        // weather / sport / FLASH_FIRE modifiers below read as well.
-        if let MoveEffect::WeatherBall = effect {
-            let weather = self.eff_weather();
-            mv_use.power = if weather != 0 { 100 } else { 50 };
-            let retype = match weather {
-                1 => Some("TYPE_WATER"),
-                2 => Some("TYPE_FIRE"),
-                3 => Some("TYPE_ROCK"),
-                4 => Some("TYPE_ICE"),
-                _ => None,
-            };
-            if let Some(name) = retype {
-                if let Some(id) = dex.type_id(name) {
-                    mv_use.type_id = id;
-                }
-                mv_use.move_type = name.to_string();
-            }
-        }
+        let actor = self.battler(action.side, action.slot);
+        let mut mv_use = crate::battle::dynamic_move_view(dex, mv, &actor.mon.ivs, self.eff_weather())
+            .unwrap_or_else(|| mv.clone());
         // SPIT_UP's power is `stockpile × count` (Cmd_stockpiletobasedamage,
         // battle_script_commands.c:6586-6610): the counter drains on release.
         if let MoveEffect::SpitUp = effect {
@@ -301,36 +334,21 @@ impl DoubleBattle {
         if matches!(effect, MoveEffect::HiddenPower | MoveEffect::WeatherBall) {
             self.script_registers.dynamic_type = Some(mv_use.type_id);
         }
-        let dynamic_power = match effect {
+        let mut dynamic_power = match effect {
             MoveEffect::Rollout => {
                 let actor = self.battler(action.side, action.slot);
                 Some((mv_use.power as u16) << (actor.rollout_count.min(4)
                     + u16::from(actor.defense_curl)))
             }
-            MoveEffect::FuryCutter => {
-                let n = self
-                    .battler(action.side, action.slot)
-                    .fury_count
-                    .min(5) as u32;
-                mv_use.power = ((mv_use.power as u32 * (1u32 << n)).min(255)) as u8;
-                None
+            _ => {
+                let actor = self.battler(action.side, action.slot);
+                firered_data::battle::variable_strike_power(dex, mv, &actor.mon,
+                    &self.battler(foe_side, target_slot).mon, u32::from(actor.fury_count))
             }
-            MoveEffect::Flail => {
-                let a = self.battler(action.side, action.slot);
-                let frac48 = ((a.mon.hp as u64 * 48) / a.mon.max_hp.max(1) as u64).max(1)
-                    as u32;
-                mv_use.power = match frac48 {
-                    0..=1 => 200,
-                    2..=4 => 150,
-                    5..=9 => 100,
-                    10..=16 => 80,
-                    17..=32 => 40,
-                    _ => 20,
-                } as u8;
-                None
-            }
-            _ => None,
         };
+        if let Some(power) = dynamic_power {
+            mv_use.power = power.min(u16::from(u8::MAX)) as u8;
+        }
         // MUD_SPORT / WATER_SPORT (pokemon.c:2492-2495): while any battler on
         // the field holds the sport, Electric / Fire *power* is halved — the
         // ROM divides `gBattleMovePower`, not the finished damage.
@@ -339,6 +357,7 @@ impl DoubleBattle {
                 || (mv_use.move_type == "TYPE_FIRE" && self.any_sport(false)))
         {
             mv_use.power = (mv_use.power / 2).max(1);
+            dynamic_power = dynamic_power.map(|power| (power / 2).max(1));
         }
         // DREAM_EATER only bites sleeping victims.
         if mv.effect == "EFFECT_DREAM_EATER" {
@@ -356,8 +375,7 @@ impl DoubleBattle {
         // for each target. Status moves and ordinary type immunity take
         // their own script paths rather than Wonder Guard's notice.
         let mut defender = self.battler(foe_side, target_slot).mon.clone();
-        if (fixed_damage.is_some() || multi_hit || effect == MoveEffect::Ohko)
-            && self.battler(foe_side, target_slot).foresight
+        if self.battler(foe_side, target_slot).foresight
             && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
         {
             defender.type_ids.retain(|t| Some(*t) != dex.type_id("TYPE_GHOST"));
@@ -366,13 +384,15 @@ impl DoubleBattle {
             && firered_data::wonder_guard_blocks(dex, chart, &mv_use, &defender);
         // Fixed-damage scripts run typecalc/typecalc2 after accuracy.
         // Psywave still rolls its number before reporting those flags.
-        let typecalc_after_accuracy = fixed_damage.is_some() || multi_hit || effect == MoveEffect::Rampage;
+        let typecalc_after_accuracy = fixed_damage.is_some() || multi_hit || matches!(effect,
+            MoveEffect::Rampage | MoveEffect::BrickBreak | MoveEffect::Rage | MoveEffect::RecoilIfMiss);
         if wonder_guard_blocked && !typecalc_after_accuracy {
             self.native_move_flag(1);
             self.native_clear_incoming((foe_side,target_slot));
             let name = if foe_side == Side::Enemy { format!("Foe {}", defender.display_name()) }
                 else { defender.display_name().to_string() };
             if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
+            if effect == MoveEffect::FuryCutter { self.battler_mut(action.side, action.slot).fury_count = 0; }
             self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
             return None;
         }
@@ -410,41 +430,14 @@ impl DoubleBattle {
                 });
                 return None;
             }
-            // STURDY: an OHKO move is stopped before it can land
-            // (Cmd_tryohko, battle_script_commands.c:7127).
-            // ShouldGetStatBadgeBoost (pokemon.c:2381): the player's badges
-            // lift his own side's stats, exactly as in the singles engine.
-            let attacker = crate::battle::badge_boosted(
-                &a.mon,
-                action.side == Side::Player,
-                self.badges,
-            );
-            let defender = crate::battle::badge_boosted(
-                &d.mon,
-                action.side != Side::Player,
-                self.badges,
-            );
-            let (dmg0, eff) = calc_damage_ctx_with_power(
-                dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
-                dynamic_power.unwrap_or(mv_use.power as u16),
-            );
-            // The item / ability damage modifiers the shared core does not
-            // carry: the type-boost family (SILK_SCARF / MYSTIC_WATER /
-            // SEA_INCENSE …), the species items (THICK_CLUB, LIGHT_BALL,
-            // METAL_POWDER …), HUGE_POWER / PURE_POWER / HUSTLE / THICK_FAT /
-            // MARVEL_SCALE (the singles engine's `ability_dmg_mult`), plus
-            // FLASH_FIRE's armed ×1.5 (pokemon.c:2450-2644). All of them read
-            // `mv_use`, the dynamic-type view.
-            let phys = is_physical_type(&mv_use);
-            let dmg0 = (dmg0 as u32
-                * crate::battle::held_type_boost(&attacker, &mv_use.move_type) / 100
-                * crate::battle::held_species_atk_mult(&attacker, phys) / 100
-                * crate::battle::held_species_def_mult(&defender, phys) / 100
-                * crate::battle::ability_dmg_mult(&attacker, &defender, &mv_use, d.status.clone(), self.eff_weather())
-                / 100
-                * abilities::flash_fire_percent(a.flash_fire, &mv_use.move_type)
-                / 100)
-                .min(u16::MAX as u32) as u16;
+            let mods = self.damage_modifiers(action.side, action.slot, def_side);
+            let (dmg0, eff) = mods.damage(dex, chart, &a.mon, &a.stages, a.status, &defender,
+                &d.stages, d.status, &mv_use, dynamic_power.unwrap_or(u16::from(mv_use.power)),
+                firered_data::battle::status_damage_multiplier(mv, a.status, d.status, d.sub_hp != 0));
+            let dmg0 = (u32::from(dmg0)
+                * crate::battle::studio_damage_percent(&a.mon, &defender, &mv_use, self.eff_weather()) / 100
+                * abilities::flash_fire_percent(a.flash_fire, &mv_use.move_type) / 100)
+                .min(u32::from(u16::MAX)) as u16;
             // MOVE_TARGET_BOTH's `/2` sits inside CalculateBaseDamage
             // (pokemon.c:2552-2554 physical, 2603-2605 special) — before the
             // weather modifier and before the crit / 85-100% steps.
@@ -516,46 +509,10 @@ impl DoubleBattle {
                 d.mon.display_name().to_string(),
             )
         };
-        // FORESIGHT's type half (the `TYPE_FORESIGHT` marker row of
-        // sTypeEffectiveness, battle_main.c:422, breaks the table look-up at
-        // battle_script_commands.c:1305-1313 *before* the NORMAL→GHOST and
-        // FIGHTING→GHOST rows): a marked Ghost can be hit by those two types.
-        let eff = if eff == 0
-            && self.battler(foe_side, target_slot).foresight
-            && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
-            && {
-                let ghost = dex.type_id("TYPE_GHOST");
-                self.battler(foe_side, target_slot)
-                    .mon
-                    .type_ids
-                    .iter()
-                    .any(|t| Some(*t) == ghost)
-            }
-        {
-            let mut bare = self.battler(foe_side, target_slot).mon.clone();
-            let ghost = dex.type_id("TYPE_GHOST");
-            bare.type_ids.retain(|t| Some(*t) != ghost);
-            let (dmg_bare, eff_bare) = calc_damage_ctx(
-                dex,
-                chart,
-                &{
-                    let a = self.battler(action.side, action.slot);
-                    crate::battle::badge_boosted(&a.mon, action.side == Side::Player, self.badges)
-                },
-                &self.battler(action.side, action.slot).stages,
-                self.battler(action.side, action.slot).status.clone(),
-                &bare,
-                &self.battler(foe_side, target_slot).stages,
-                &mv_use,
-            );
-            let _ = dmg_bare;
-            eff_bare
-        } else {
-            eff
-        };
         if eff == 0 && !typecalc_after_accuracy {
             self.native_move_flag(8);
             if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
+            if effect == MoveEffect::FuryCutter { self.battler_mut(action.side, action.slot).fury_count = 0; }
             self.messages.push(format!("It doesn't affect {def_name}..."));
             return None;
         }
@@ -600,13 +557,27 @@ impl DoubleBattle {
             self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
-            if matches!(effect, MoveEffect::Rollout | MoveEffect::FuryCutter) {
+            self.strike_missed(dex, chart, action, foe_side, target_slot, mv);
+            if effect == MoveEffect::Rollout {
                 let a = self.battler_mut(action.side, action.slot);
                 a.rollout_count = 0;
-                if effect==MoveEffect::Rollout {a.multiple_turns=false;}
-                a.fury_count = 0;
+                a.multiple_turns = false;
             }
             return None;
+        }
+        let opposing = side_index(action.side.other());
+        let broken_screen = if effect == MoveEffect::BrickBreak && (self.reflect[opposing] != 0 || self.light_screen[opposing] != 0) {
+            self.reflect[opposing] = 0;
+            self.light_screen[opposing] = 0;
+            Some(if eff == 0 {
+                ScreenBreak::Blocked { flag: 8, message: format!("It doesn't affect {def_name}...") }
+            } else if wonder_guard_blocked {
+                let target = self.prefixed_battler_name(foe_side, target_slot);
+                ScreenBreak::Blocked { flag: 1, message: format!("{target} avoided\ndamage with WONDER GUARD!") }
+            } else { ScreenBreak::Hit })
+        } else { None };
+        if effect == MoveEffect::Rage && self.battler(foe_side, target_slot).sub_hp == 0 {
+            self.battler_mut(action.side, action.slot).rage = true;
         }
         if let Some(count) = hit_count {
             *count = match effect {
@@ -621,7 +592,9 @@ impl DoubleBattle {
                 _ => 1,
             };
         }
-        if (fixed_damage.is_some() && effect != MoveEffect::Psywave) || multi_hit {
+        if (fixed_damage.is_some() && effect != MoveEffect::Psywave) || multi_hit
+            || (effect == MoveEffect::BrickBreak && broken_screen.is_none())
+            || matches!(effect, MoveEffect::Rage | MoveEffect::RecoilIfMiss) {
             if eff == 0 {
                 self.native_move_flag(8);
                 self.messages.push(format!("It doesn't affect {def_name}..."));
@@ -669,16 +642,17 @@ impl DoubleBattle {
         }
         Some(MatchedDoubleStrike {action:action.clone(),mv:mv.clone(),mv_use,foe_side,target_slot,
             dmg:dmg as u32,eff,hh,ohko_hp,actor_name,def_name,fixed_damage,semi_mult,
-            defender,wonder_guard_blocked,ohko_survival})
+            defender,wonder_guard_blocked,ohko_survival,broken_screen})
     }
 
     pub(super) fn calculate_strike(&mut self,dex:&Pokedex,chart:&TypeChart,matched:MatchedDoubleStrike)->Option<PreparedDoubleStrike> {
         let MatchedDoubleStrike {action,mv,mv_use,foe_side,target_slot,dmg,eff,hh,ohko_hp,
-            actor_name,def_name,fixed_damage,semi_mult,defender,wonder_guard_blocked,ohko_survival}=matched;
+            actor_name,def_name,fixed_damage,semi_mult,defender,wonder_guard_blocked,ohko_survival,broken_screen}=matched;
         let action=&action;let mv=&mv;let effect=move_effect(mv);
         let mut dmg = dmg;
         if fixed_damage.is_none() {
-            dmg*=semi_mult.max(1);
+            dmg *= semi_mult.max(1);
+
             // BattleScript_EffectStomp sets sDMG_MULTIPLIER before damagecalc.
             // Gen3 does not bypass accuracy/evasion or apply this to Body Slam.
             if mv.effect=="EFFECT_FLINCH_MINIMIZE_HIT" && self.battler(foe_side,target_slot).minimized {dmg*=2;}
@@ -805,11 +779,27 @@ impl DoubleBattle {
         Some(PreparedDoubleStrike {
             action: action.clone(), mv: mv.clone(), mv_use, foe_side, target_slot,
             dmg, eff, fixed_damage, actor_name, def_name, ohko_result,
-            ohko_effectiveness, focus_banded, critical: crit,
+            ohko_effectiveness, focus_banded, critical: crit, broken_screen,
         })
     }
 
-    pub(super) fn apply_prepared_strike(&mut self,dex:&Pokedex,prepared:PreparedDoubleStrike,bell_record:&mut u16)->bool {
+    pub(super) fn shatter_screen(&mut self, wall: ScreenBreak, messages: &mut Vec<String>) -> bool {
+        messages.push("The wall shattered!".into());
+        if let ScreenBreak::Blocked { flag, message } = wall {
+            self.native_move_flag(flag);
+            messages.push(message);
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn apply_prepared_strike(&mut self,dex:&Pokedex,mut prepared:PreparedDoubleStrike,bell_record:&mut u16)->bool {
+        if let Some(wall) = prepared.broken_screen.take() {
+            let mut pages = Vec::new();
+            let hit = self.shatter_screen(wall, &mut pages);
+            self.messages.extend(pages);
+            if !hit { return false; }
+        }
         let committed=self.commit_strike_hp(prepared);
         if committed.prepared.critical {self.messages.push("A critical hit!".into());}
         self.messages.extend(committed.results.iter().cloned());
@@ -961,6 +951,21 @@ impl DoubleBattle {
             return;
         }
         let had_sub=hit.sub_hp.is_some();
+        if mv.effect == "EFFECT_SMELLINGSALT" && !had_sub && !hit.ko
+            && self.battler(foe_side, target_slot).status == StatusCondition::Paralysis {
+            self.battler_mut(foe_side, target_slot).status = StatusCondition::None;
+            self.write_status_data(battler_index(foe_side, target_slot));
+            self.messages.push(format!("{} was cured of paralysis!", prepared.def_name));
+        }
+        if matches!(effect, MoveEffect::Thief | MoveEffect::KnockOff) {
+            // seteffectwithchance draws before Substitute and HP gates.
+            let chance = u32::from(mv.secondary_effect_chance) * abilities::secondary_chance_percent(
+                self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+            if self.rng.next(100) <= chance && !had_sub && (effect == MoveEffect::Thief || !hit.ko) {
+                self.transfer_hit_item(action, foe_side, target_slot, mv, effect);
+            }
+            return;
+        }
         // EffectHit applies the user-side certain effect before tryfaintmon
         // and move-end contact hooks, including a lethal hit on the target.
         self.rampage_hit_effect(action, mv, true);
@@ -995,6 +1000,12 @@ impl DoubleBattle {
         let hp_before=hit.hp_before;
         if hit.sub_hp.is_some() {return;}
         let dealt=hp_before.saturating_sub(self.battler(foe_side,target_slot).mon.hp);
+        let target = self.battler_mut(foe_side, target_slot);
+        if target.rage && target.alive() && action.side != foe_side && dealt > 0
+            && prepared.mv.power != 0 && target.stages.attack < 6 {
+            target.stages.modify(StatKind::Attack, 1);
+            self.messages.push(format!("{def_name}'s rage is building!"));
+        }
         self.move_end_other_hook(dex,action,foe_side,target_slot,mv_use,u32::from(dealt),actor_name,def_name);
     }
 

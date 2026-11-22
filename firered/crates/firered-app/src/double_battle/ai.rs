@@ -47,13 +47,11 @@ impl DoubleBattle {
                     {
                         score = score * 3 / 2;
                     }
-                    // The player's badges boost his Defense here too — the
-                    // AI's estimate must see the same stats the hit will.
-                    let target = crate::battle::badge_boosted(&self.player[t].mon, true, self.badges);
-                    let (dmg, _) = calc_damage_ctx(
-                        dex, chart, &self.enemy[slot].mon, &self.enemy[slot].stages,
-                        self.enemy[slot].status.clone(), &target,
-                        &self.player[t].stages, mv,
+                    let actor = &self.enemy[slot];
+                    let target = &self.player[t];
+                    let (dmg, _) = self.damage_modifiers(Side::Enemy, slot, Side::Player).damage(
+                        dex, chart, &actor.mon, &actor.stages, actor.status,
+                        &target.mon, &target.stages, target.status, mv, u16::from(mv.power), 1,
                     );
                     if dmg as u32 >= self.player[t].mon.hp as u32 {
                         score += 200;

@@ -407,7 +407,7 @@ impl Battle {
             self.bide_phase = 0;
             self.bide_stored = 0;
             self.bide_lock = None;
-            self.fury_count = 0;
+            self.fury_count[0] = 0;
             self.rollout_count = 0;
             self.player_defense_curl = false;
             self.player_minimized = false;
@@ -451,6 +451,7 @@ impl Battle {
             self.enemy_rage = false;
             self.enemy_uproar = 0;
             self.enemy_rollout_count = 0;
+            self.fury_count[1] = 0;
             self.enemy_defense_curl = false;
             self.enemy_minimized = false;
             self.enemy_grudge = false;
@@ -728,7 +729,7 @@ impl Battle {
             self.forced_move = None;
             self.bide_phase = 0;
             self.bide_lock = None;
-            self.fury_count = 0;
+            self.fury_count[0] = 0;
             self.rollout_count = 0;
             self.player_defense_curl = false;
             self.player_minimized = false;
@@ -775,6 +776,7 @@ impl Battle {
             self.enemy_rage = false;
             self.enemy_uproar = 0;
             self.enemy_rollout_count = 0;
+            self.fury_count[1] = 0;
             self.enemy_defense_curl = false;
             self.enemy_minimized = false;
             self.enemy_grudge = false;

@@ -90,6 +90,8 @@ mod audio;
 mod bag;
 #[path = "core/combat_effects.rs"]
 mod combat_effects;
+#[path = "core/strike_effects.rs"]
+mod strike_effects;
 #[path = "core/damage.rs"]
 mod damage;
 #[path = "core/entry.rs"]
