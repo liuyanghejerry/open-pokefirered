@@ -16,12 +16,24 @@ class MapNamePopupCompareTests(unittest.TestCase):
                         "display\t11\t0\t-4\t-6\t080982E7\t7F00\n")
         port = [{"popup": {"published_scroll": n}} for n in [-4, -6]]
         result = raster_evidence(path, [{"vblank": 10}, {"vblank": 11}], port, [1])
+        self.assertEqual(result["request_replay"], {"compared_frames": 1, "different_frames": []})
         self.assertEqual(result["different_windows"], [{
             "frame": 1, "vblank": 11, "displayed_scroll": -4, "port_scroll": -6,
             "requests": [{"scroll": -6, "scanline": 226, "forced_blank": False}],
         }])
         with self.assertRaises(AssertionError):
             raster_evidence(path, [{"vblank": 11}, {"vblank": 12}], port, [])
+        path.write_text(path.read_text().replace("request\t11", "sound_start\t10\t167\t-4\t-4\t080982E7\t7F00\n"
+                         "sound_start\t11\t165\t-4\t-4\t080982E7\t7F00\n"
+                         "sound_end\t11\t212\t-4\t-4\t080982E7\t7F00\n"
+                         "read_keys\t11\t212\t-4\t-4\t080982E7\t7F00\nrequest\t11"))
+        phases = raster_evidence(path, [{"vblank": 10}, {"vblank": 11}], port, [1])["different_windows"][0]
+        self.assertEqual(phases["callback_scanlines"], {"sound_start": 165, "sound_end": 212, "read_keys": 212})
+        # The next VBlank flushes the queued scroll. A hardware write row is unnecessary for this prediction.
+        with path.open("a") as handle:
+            handle.write("display\t12\t0\t-4\t-6\t080982E7\t7F00\n")
+        replay = raster_evidence(path, [{"vblank": n} for n in (10, 11, 12)], port, [])["request_replay"]
+        self.assertEqual(replay, {"compared_frames": 2, "different_frames": [2]})
 
     def setUp(self):
         scratch = ROOT.parent / "tmp"

@@ -783,6 +783,11 @@ def sprite_machine(env, template, argv):
         return ["fixed", falling + 1 + landing + orbit + 21, 1]
     if template == "gSpitUpOrbSpriteTemplate":
         return ["fixed", arg(1) + 1, 0]
+    if template == "gBatonPassPokeballSpriteTemplate":
+        # Six scaling callbacks (cases 1 and 2 fall through), then six pixels up
+        # per callback until the ball's center passes -32.
+        y = pic_offset_y(env, 0, env["attacker_is_player"])
+        return ["fixed", 6 + (y + 32) // 6 + 1, 1]
     if template == "gSwallowBlueOrbSpriteTemplate":
         y = anchor(env, 0)["y"] + arg(1) - pic_offset_y(env, 0, env["attacker_is_player"])
         velocity, callbacks = 0x900, 0
@@ -840,7 +845,7 @@ def sprite_machine(env, template, argv):
         # The affine END installs the translation callback. Its final call,
         # after all data[0] movement steps, destroys the sprite.
         return ["fixed", affine_total_frames(template, 0) + 1 + arg(4), 0]
-    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate"):
+    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate", "gAssistPawprintSpriteTemplate"):
         # AnimTranslateStinger / AnimWaterGunDroplet hand their flight to
         # StartAnimLinearTranslation with data[0] = args[4]: the spawn frame's
         # chained call runs the first step, and the call that finds data[0]
@@ -1071,14 +1076,17 @@ def sprite_machine(env, template, argv):
         return ["fixed", DEFAULT_SPRITE_LIFETIME, 0]
     if template == "gRedHeartBurstSpriteTemplate":
         return ["fixed", 41, 0]
-    if template == "gHealingBlueStarSpriteTemplate":
-        return ["fixed", 22, 0]
+    if template in ("gHealingBlueStarSpriteTemplate", "gExplosionSpriteTemplate"):
+        # AnimSpriteOnMonPos destroys on the callback after the image reaches
+        # END. AnimateSprites has already run once on the command frame.
+        duration = sum(frame["dur"] for frame in SPRITE_TABLE[template]["variants"][0])
+        return ["fixed", duration + 1, 1]
     if template == "gScratchSpriteTemplate":
         return ["fixed", 20, 0]
     if template == "gCuttingSliceSpriteTemplate":
         # 20 motion callbacks, three countdowns, a callback swap, then destruction.
         return ["fixed", 25, 1]
-    if template in ("gExplosionSpriteTemplate", "gToxicBubbleSpriteTemplate"):
+    if template == "gToxicBubbleSpriteTemplate":
         return ["fixed", 21, 0]
     if template == "gOctazookaSmokeSpriteTemplate":
         return ["fixed", 16, 0]
@@ -1534,8 +1542,6 @@ class PyInterpreter:
             # counter climbs and the copy's own task is released on the third.
             if clear_mon_bg[0] is not None and frame - clear_mon_bg[0] == CLEAR_MON_BG_RUNS:
                 mon_bg[0] = False
-            if fade[0] is not None:
-                fade[0].update()
             if env["hw_fade"][0] is not None:
                 env["hw_fade"][0].tick()
             keep = []
@@ -1547,6 +1553,8 @@ class PyInterpreter:
                     # script's own gates only see it on the *next* frame.
                     deferred[0] += 1
             sprites = keep
+            if fade[0] is not None:
+                fade[0].update()
             keep = []
             for t in visual_tasks:
                 if task_step(t[0], env):
@@ -1829,7 +1837,13 @@ class PyInterpreter:
                     wait -= 1
             else:
                 while True:
+                    previous_fade = fade[0]
                     exec_one()
+                    # A script sprite or task can call BeginNormalPaletteFade in
+                    # callback1. The new fade also receives callback2's update
+                    # on its creation frame, after Begin's own initial update.
+                    if fade[0] is not previous_fade and fade[0] is not None:
+                        fade[0].update()
                     if wait != 0 or not active or env.get("gpu_wait", 0):
                         break
             for machine in env["new_callbacks"]:

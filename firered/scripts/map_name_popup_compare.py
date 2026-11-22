@@ -174,6 +174,31 @@ def window_body(path):
         return bytes(channel >> 3 for channel in image.convert("RGB").crop((8, 0, 120, 16)).tobytes())
 
 
+def replay_scroll_requests(rows, displays, previous_display):
+    """Predict line-zero BG0VOFS from SetGpuReg requests and VBlank, ignoring register-write rows."""
+    seed = previous_display if previous_display is not None else displays[0]
+    published = shadow = int(rows[seed]["bg0vofs"])
+    vblank = rows[seed]["vblank"]
+    queued = False
+    samples = {index: frame for frame, index in enumerate(displays) if index > seed}
+    different = []
+    for index in range(seed + 1, displays[-1] + 1):
+        row = rows[index]
+        if row["vblank"] != vblank:
+            vblank = row["vblank"]
+            if queued:
+                published, queued = shadow, False
+        if row["event"] == "request":
+            shadow = int(row["requested"])
+            if int(row["dispcnt"], 16) & 0x80 or 161 <= int(row["scanline"]) <= 225:
+                published = shadow
+            else:
+                queued = True
+        if index in samples and published != int(row["bg0vofs"]):
+            different.append(samples[index])
+    return {"compared_frames": len(samples), "different_frames": different}
+
+
 def raster_evidence(path, tasks, port, differences):
     """Join the last uninterrupted display sequence to its captured screenshots."""
     with path.open() as handle:
@@ -181,8 +206,8 @@ def raster_evidence(path, tasks, port, differences):
     displays = [i for i, row in enumerate(rows) if row["event"] == "display"][-len(tasks):]
     require([int(rows[i]["vblank"]) for i in displays] == [r["vblank"] for r in tasks],
             "raster has a different display timeline from the captured game")
-    start = next((i + 1 for i in range(displays[0] - 1, -1, -1) if rows[i]["event"] == "display"), 0)
-    events = rows[start:]
+    previous = next((i for i in range(displays[0] - 1, -1, -1) if rows[i]["event"] == "display"), None)
+    events = rows[previous + 1 if previous is not None else 0:]
     # Task_MapNamePopup's SetGpuReg(BG0VOFS) call in the pinned BPRE v1.0.
     requests = [row for row in events if row["event"] == "request" and row["caller"] == "080982E7"]
     require(requests, "missing SetGpuReg request trace; rebuild the headless driver")
@@ -191,13 +216,19 @@ def raster_evidence(path, tasks, port, differences):
         display = rows[displays[frame]]
         popup = port[frame]["popup"]
         attempts = [r for r in requests if r["vblank"] == display["vblank"]]
-        observations.append({
+        observation = {
             "frame": frame, "vblank": int(display["vblank"]), "displayed_scroll": int(display["bg0vofs"]),
             "port_scroll": popup["published_scroll"] if popup else None,
             "requests": [{"scroll": int(r["requested"]), "scanline": int(r["scanline"]),
                           "forced_blank": bool(int(r["dispcnt"], 16) & 0x80)} for r in attempts],
-        })
+        }
+        phases = {r["event"]: int(r["scanline"]) for r in events if r["vblank"] == display["vblank"]
+                  and r["event"] in ("sound_start", "sound_end", "read_keys")}
+        if phases:
+            observation["callback_scanlines"] = phases
+        observations.append(observation)
     return {"display_frames": len(displays), "popup_scroll_requests": len(requests),
+            "request_replay": replay_scroll_requests(rows, displays, previous),
             "different_windows": observations}
 
 
@@ -266,6 +297,7 @@ def main():
             with (work / "rom" / route / "task.tsv").open() as f:
                 tasks = [{"vblank": int(r["vblank"])} for r in csv.DictReader(f, delimiter="\t")]
             result["raster"] = raster_evidence(work / f"{tag}-raster.tsv", tasks, port, result["different_window_frames"])
+            result["passed"] &= not result["raster"]["request_replay"]["different_frames"]
         routes[route] = result
         print(f"{route}: ROM/port {result['rom_frames']}/{result['port_frames']} frames, "
               f"{len(result['different_window_frames'])} window and "
