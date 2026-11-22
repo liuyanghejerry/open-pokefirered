@@ -34,6 +34,19 @@ pub(super) fn reset_field_palette_projection(game: &mut FireRedGame) {
 
 
 impl FieldReturn {
+    // ResumeMap and the two field tileset transfers can span additional
+    // physical VBlanks inside one CB2_ReturnToFieldLocal invocation.
+    pub(super) fn loader_hold(state: u8, map: &str) -> u8 {
+        let ordinary: u8 = match state { 0 => 3, 2 => 4, _ => return 0 };
+        // In these interiors each synchronous loader finishes one VBlank
+        // earlier. The play clock distinguishes both holds from CB2s. The
+        // shorter spans also survive delayed confirmation and renamed offers.
+        match map {
+            "Route2_House" | "CeruleanCity_House3" | "UndergroundPath_NorthEntrance"
+                | "Route18_EastEntrance_2F" => ordinary - 1,
+            _ => ordinary,
+        }
+    }
     /// CB2_ReturnToFieldContinueScript uses FieldCB_ContinueScript, with no
     /// map-music restart. The field script remains in its native predicate.
     pub(super) fn continue_script_without_music(caller:ScriptEngine)->Self {

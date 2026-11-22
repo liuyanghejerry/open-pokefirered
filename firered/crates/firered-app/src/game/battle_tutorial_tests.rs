@@ -20,12 +20,24 @@ fn game() -> FireRedGame {
 fn play(g: &mut FireRedGame, tutorial: bool) -> bool {
     let mut lesson = false;
     let mut action = false;
+    let wallet = g.money;
+    let expected_prize = g.battle.as_ref().unwrap().prize();
+    let mut saw_prize = false;
     let initial_pp = g.battle.as_ref().unwrap().player.moves[0].1;
     for frame in 0..32_000 {
         let Some(b) = &g.battle else {
             assert!(action, "battle did not execute an attack");
+            if expected_prize != 0 && g.battle_outcome == crate::battle::BattleOutcome::Won.code() {
+                assert!(saw_prize, "trainer win must run the original prize printer");
+            }
             return lesson;
         };
+        if b.native_text_debug().is_some_and(|text| text["string_id"] == 30) {
+            assert_eq!(g.money, wallet.saturating_add(expected_prize).min(999_999));
+            saw_prize = true;
+        } else if !saw_prize {
+            assert_eq!(g.money, wallet);
+        }
         assert_eq!(b.has_first_battle_tutorial(), tutorial);
         lesson |= b.debug_oak_page().is_some();
         if !tutorial {

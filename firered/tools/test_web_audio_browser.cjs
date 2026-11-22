@@ -3,19 +3,20 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({args:['--mute-audio'],executablePath:process.env.CHROMIUM_EXECUTABLE});
  const page=await browser.newPage(); const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  try {
   await page.route('http://audio.test/**',route=>route.fulfill({contentType:route.request().url().endsWith('.js')?'text/javascript':'text/html',body:route.request().url().endsWith('.js')?fs.readFileSync(path.join(__dirname,'../crates/firered-app/src/web_audio.js'),'utf8'):'<!doctype html><body>Audio backend verification</body>'}));
   await page.goto('http://audio.test/');
   await page.evaluate(async()=>{
-   window.audioNodes=[];window.audioContexts=[];window.audioGains=[];
+   window.audioNodes=[];window.audioContexts=[];window.audioGains=[];window.audioPanners=[];
    const Native=window.AudioContext;
    window.AudioContext=class extends Native {
     constructor(...args){super(...args);audioContexts.push(this);}
     createGain(){const g=super.createGain();audioGains.push(g);return g;}
     createBufferSource(){const s=super.createBufferSource();audioNodes.push(s);return s;}
+    createStereoPanner(){const p=super.createStereoPanner();audioPanners.push(p);return p;}
    };
    window.audio=await import('/audio.js'); audio.install();
    const data=Int16Array.from({length:32000},(_,i)=>Math.round(Math.sin(i*.1)*16000));
@@ -41,6 +42,23 @@ const path=require('node:path');
   assert.equal(await page.evaluate(()=>audioNodes[2].playbackRate.value),Math.fround(.8));
   const reverse=await page.evaluate(()=>[audioNodes[2].buffer.getChannelData(0)[0],audioNodes[0].buffer.getChannelData(0)[31999]]);
   assert.equal(reverse[0],reverse[1]);
+  const panSweep=await page.evaluate(()=>{
+   for(const player of [1,2]){
+    audio.request('tone',JSON.stringify({id:10+player,group:'se',player,pan:0,loop:true}));
+   }
+   const sourceCount=audioNodes.length;
+   const before=audioPanners.map(p=>p.pan.value);
+   audio.set_se_pan(-64);
+   const left=audioPanners.map(p=>p.pan.value);
+   audio.set_se_pan(63);
+   const right=audioPanners.map(p=>p.pan.value);
+   audio.stop(11);audio.stop(12);
+   return {before,left,right,started:audioNodes.length-sourceCount};
+  });
+  assert.deepEqual(panSweep.before,[0,0,-1,-1,0,0]);
+  assert.deepEqual(panSweep.left,[0,0,-1,-1,-1,-1]);
+  assert.deepEqual(panSweep.right,[0,0,-1,-1,63/64,63/64]);
+  assert.equal(panSweep.started,0,'panning should preserve the ongoing sources');
   await page.getByRole('button',{name:'声音：开启',exact:true}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('firered.audio.muted')),'true');
   await page.getByRole('button',{name:'声音：关闭',exact:true}).click();
@@ -61,6 +79,6 @@ const path=require('node:path');
     const after=audioNodes.length;audio.request(a,JSON.stringify({id:65534,group:'cry'}));if(audioNodes.length!==after)throw Error('released buffer must not replay');
   });
   assert.deepEqual(errors,[]);
-  console.log('Web Audio browser: gesture gate, pending BGM, no stale SE, copied PCM/rate, loop point, pause/resume, cry pitch/reversal/chorus, mute preference passed.');
+  console.log('Web Audio browser: gesture gate, pending BGM, no stale SE, copied PCM/rate, loop point, pause/resume, cry pitch/reversal/chorus, SE1/SE2 pan, mute preference passed.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

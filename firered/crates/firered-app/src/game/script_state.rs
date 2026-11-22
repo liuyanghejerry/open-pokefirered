@@ -1054,11 +1054,3 @@ impl ScriptWait {
 /// statement table cannot lock a frame up forever (a script this long would be
 /// a bug in the extractor, and the run simply continues next frame).
 pub(super) const SCRIPT_SANITY_CMDS: usize = 256;
-
-/// The in-game trade scene's length and the frame its second caption starts
-/// (M576): the port's own timing, pinned to the ROM's caption order — "…will
-/// be sent to…" while the player's mon is alone, then "{OT} sent over …" and
-/// "Take good care of …" once the partner's has arrived.
-pub(super) const TRADE_SCENE_FRAMES: u16 = 260;
-
-pub(super) const TRADE_PARTNER_AT: u16 = 120;

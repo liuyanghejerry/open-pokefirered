@@ -2877,7 +2877,7 @@
             "the table asked for native SPECIES_PONYTA"
         );
         field029_wait_until(&mut g, "trade scene waits for its final confirmation", |g|
-            matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Confirmation, .. })));
+            matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::Confirmation));
         assert_eq!(g.party[1].species, "PONYTA");
         field029_tap(&mut g, GbButton::A);
         let said = field082_finish(&mut g, "trade thank-you and release");

@@ -114,6 +114,49 @@ pub(super) fn step_egg_shards(sc: &mut EggHatchScene) {
     sc.shards.retain(|s| !(s.py / 256 > 20 && s.vy > 0));
 }
 
+/// Shared 512-pixel trade/hatch BG and the fixed battle textbox on BG0.
+pub(super) fn draw_trade_backdrop(fb: &mut FrameBuffer, scroll: usize) {
+    draw_trade_shadow_bg(fb, scroll);
+    draw_trade_window(fb);
+}
+
+pub(super) fn draw_trade_shadow_bg(fb: &mut FrameBuffer, scroll: usize) {
+    for ty in 0..20usize {
+        for tx in scroll / 8..(scroll + SCREEN_W as usize).div_ceil(8) {
+            let entry = firered_data::hatch::trade_map_entry(tx % firered_data::hatch::TRADE_MAP_W, ty);
+            let Some(tile) = firered_data::hatch::trade_tile((entry & 0x3ff) as usize) else {
+                continue;
+            };
+            for y in 0..8usize {
+                for x in 0..8usize {
+                    let sx = if entry & 0x400 != 0 { 7 - x } else { x };
+                    let sy = if entry & 0x800 != 0 { 7 - y } else { y };
+                    let c = firered_data::hatch::backdrop_colour(
+                        usize::from(entry >> 12),
+                        tile[sy * 8 + sx] as usize,
+                    );
+                    hatch_put(fb, (tx * 8 + x) as i32 - scroll as i32, (ty * 8 + y) as i32, c);
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn draw_trade_window(fb: &mut FrameBuffer) {
+    let frame = firered_data::battle_bg::textbox_frame();
+    for y in 112..160usize {
+        for x in 0..240usize {
+            let i = (y * 240 + x) * 4;
+            hatch_put(
+                fb,
+                x as i32,
+                y as i32,
+                [frame[i], frame[i + 1], frame[i + 2]],
+            );
+        }
+    }
+}
+
 impl FireRedGame {
     /// The loader's BGs, native window and VBlank-published OAM/PLTT. BG and
     /// OBJ retain their own palette passes during every black/white fade.
@@ -123,37 +166,7 @@ impl FireRedGame {
             fb.clear(Rgba::BLACK);
             return;
         }
-        for ty in 0..20usize {
-            for tx in 0..30usize {
-                let entry = firered_data::hatch::trade_map_entry(tx, ty);
-                let Some(tile) = firered_data::hatch::trade_tile((entry & 0x3ff) as usize) else {
-                    continue;
-                };
-                for y in 0..8usize {
-                    for x in 0..8usize {
-                        let sx = if entry & 0x400 != 0 { 7 - x } else { x };
-                        let sy = if entry & 0x800 != 0 { 7 - y } else { y };
-                        let c = firered_data::hatch::backdrop_colour(
-                            usize::from(entry >> 12),
-                            tile[sy * 8 + sx] as usize,
-                        );
-                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
-                    }
-                }
-            }
-        }
-        let frame = firered_data::battle_bg::textbox_frame();
-        for y in 112..160usize {
-            for x in 0..240usize {
-                let i = (y * 240 + x) * 4;
-                hatch_put(
-                    fb,
-                    x as i32,
-                    y as i32,
-                    [frame[i], frame[i + 1], frame[i + 2]],
-                );
-            }
-        }
+        draw_trade_backdrop(fb, 0);
         if let Some(window) = sc.message.as_ref().and_then(|m| m.visible()) {
             for y in 0..32usize {
                 for x in 0..208usize {

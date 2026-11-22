@@ -50,6 +50,18 @@ class ProjectIntegrityTests(unittest.TestCase):
         self.assertEqual(issues[0]['path'],['stmts','Studio_Engine_Caller',1,1,0])
         self.assertIn('compiled',issues[0]['message'])
 
+    def test_native_message_null_uses_the_script_local_pointer(self):
+        state = copy.deepcopy(self.base)
+        label = 'Studio_LocalPointer'
+        commands = [['message', ['0x0']], ['messageautoscroll', ['0']],
+                    ['braillemessage', ['NULL']], ['message', ['Absent_Dialogue']]]
+        state['tables']['scripts'][label] = dict(runnable=True, stmts={label: commands})
+        before = integrity.inspect(self.base)
+        result = integrity.inspect(state)
+        self.assertEqual(result['skipped']['dynamic_texts'], before['skipped']['dynamic_texts'] + 3)
+        issues = [issue for issue in result['issues'] if issue['id'] == label]
+        self.assertEqual([issue['path'] for issue in issues], [['stmts', label, 3, 1, 0]])
+
     def test_braille_references_use_separate_native_text_table(self):
         state=copy.deepcopy(self.base)
         state['tables']['scripts']['Studio_Braille']=dict(runnable=True,gap=None,stmts={'Studio_Braille':[['braillemessage',['Braille_Text_ABC']],['braillemessage',['Missing_Braille']],['message',['Braille_Text_ABC']]]})

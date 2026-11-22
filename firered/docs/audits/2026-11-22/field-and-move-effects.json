@@ -1,0 +1,8112 @@
+{
+  "measured_on": "2026-11-22",
+  "worktree_base": "656f519d5a612b6344607f8650765d345a213c10",
+  "reference": {
+    "edition": "FireRed USA BPRE v1.0",
+    "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+    "pret_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "emulator": "mGBA 0.10.5"
+  },
+  "port": {
+    "platform": "Linux",
+    "profile": "release",
+    "features": [
+      "debug-server"
+    ],
+    "executable_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+    "previous_audit_executable_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea"
+  },
+  "field": {
+    "inputs": {
+      "natural": "Viridian City (24,39), hold Down to enter Route 1, release",
+      "start": "Same border, press START for one input frame at index 36",
+      "reverse": "Same border, hold Up on input indices 36 through 71",
+      "door": "Walk south from the exit mat in Pallet Town player's house 1F",
+      "continue": "Use the in-game SAVE prompt in Viridian City (clear the four Quest Log scene start bytes beforehand); power-cycle, choose Continue and record from task creation."
+    },
+    "sample": "Task creation through the first frame with no task. Every original VBlank is consecutive.",
+    "task_fields": [
+      "phase",
+      "hold",
+      "position",
+      "reshow"
+    ],
+    "window": {
+      "roi_xyxy_exclusive": [
+        8,
+        0,
+        120,
+        22
+      ],
+      "colors_rgb555": [
+        [
+          12,
+          12,
+          12
+        ],
+        [
+          12,
+          14,
+          15
+        ],
+        [
+          25,
+          26,
+          26
+        ],
+        [
+          26,
+          26,
+          25
+        ],
+        [
+          31,
+          31,
+          31
+        ]
+      ],
+      "comparison": "Same-index five-color mask across the entire ROI on every VBlank, plus every RGB555 pixel in the fully exposed 112 x 16 body, including the door and Continue fades."
+    },
+    "routes": {
+      "natural": {
+        "rom_frames": 151,
+        "port_frames": 151,
+        "different_window_frames": [
+          5,
+          145
+        ],
+        "different_task_frames": [],
+        "different_body_frames": [],
+        "passed": false
+      },
+      "start": {
+        "rom_frames": 40,
+        "port_frames": 40,
+        "different_window_frames": [
+          5
+        ],
+        "different_task_frames": [],
+        "different_body_frames": [],
+        "passed": false
+      },
+      "reverse": {
+        "rom_frames": 208,
+        "port_frames": 208,
+        "different_window_frames": [
+          5,
+          62,
+          63,
+          64
+        ],
+        "different_task_frames": [],
+        "different_body_frames": [],
+        "passed": false
+      },
+      "door": {
+        "rom_frames": 151,
+        "port_frames": 151,
+        "different_window_frames": [],
+        "different_task_frames": [],
+        "different_body_frames": [],
+        "passed": true
+      },
+      "continue": {
+        "rom_frames": 152,
+        "port_frames": 152,
+        "different_window_frames": [],
+        "different_task_frames": [],
+        "different_body_frames": [],
+        "passed": true,
+        "input_to_task_vblanks": {
+          "rom": 61,
+          "port": 61
+        }
+      }
+    },
+    "raster": {
+      "register": "BG0VOFS",
+      "natural_frame_5": {
+        "task_position": -6,
+        "display_scroll": -4
+      },
+      "unmatched_display_frames": 7,
+      "matching_task_frames": 702,
+      "matching_window_frames": 695,
+      "scope": "Five Viridian-map baseline routes. all_routes also includes four additional Continue saves.",
+      "all_routes_requests": {
+        "register": "BG0VOFS",
+        "basis": "CPU VCOUNT read within the popup SetGpuReg call, hardware register writes, and BG0VOFS at visible line zero. Immediate writes require forced blank or VCOUNT 161..225.",
+        "rows": [
+          {
+            "map": "Route1",
+            "route": "continue",
+            "frame": 141,
+            "vblank": 2333,
+            "displayed_scroll": -16,
+            "port_scroll": -14,
+            "requests": [
+              {
+                "scroll": -14,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "natural",
+            "frame": 5,
+            "vblank": 13370,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "natural",
+            "frame": 145,
+            "vblank": 13510,
+            "displayed_scroll": -6,
+            "port_scroll": -4,
+            "requests": [
+              {
+                "scroll": -4,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "start",
+            "frame": 5,
+            "vblank": 13370,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "reverse",
+            "frame": 5,
+            "vblank": 13370,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "reverse",
+            "frame": 62,
+            "vblank": 13427,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "reverse",
+            "frame": 63,
+            "vblank": 13428,
+            "displayed_scroll": -6,
+            "port_scroll": -8,
+            "requests": [
+              {
+                "scroll": -8,
+                "scanline": 9,
+                "forced_blank": false
+              }
+            ]
+          },
+          {
+            "map": "ViridianCity",
+            "route": "reverse",
+            "frame": 64,
+            "vblank": 13429,
+            "displayed_scroll": -8,
+            "port_scroll": -10,
+            "requests": [
+              {
+                "scroll": -10,
+                "scanline": 6,
+                "forced_blank": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "marts": {
+      "inputs": "At a real clerk press BUY or SELL, Down at input index 90, B at 112. Record 190 consecutive VBlanks per route.",
+      "comparison": "Whole-screen black intervals and input continuity. Full SELL framebuffer or the BUY money, list/arrows and description/icon regions on each native page callback.",
+      "total_vblanks": 1900,
+      "interface_frames": 971,
+      "routes": {
+        "PewterCity_Mart/buy": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              38
+            ],
+            [
+              129,
+              149
+            ]
+          ],
+          "interface_frames": 98,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "list_and_arrows": [],
+            "money": [],
+            "description_and_icon": []
+          },
+          "passed": true
+        },
+        "PewterCity_Mart/sell": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              32
+            ],
+            [
+              122,
+              142
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "bag": []
+          },
+          "passed": true
+        },
+        "CeruleanCity_Mart/buy": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              39
+            ],
+            [
+              129,
+              149
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "list_and_arrows": [],
+            "money": [],
+            "description_and_icon": []
+          },
+          "passed": true
+        },
+        "CeruleanCity_Mart/sell": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              32
+            ],
+            [
+              122,
+              142
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "bag": []
+          },
+          "passed": true
+        },
+        "SaffronCity_Mart/buy": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              39
+            ],
+            [
+              129,
+              149
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "list_and_arrows": [],
+            "money": [],
+            "description_and_icon": []
+          },
+          "passed": true
+        },
+        "SaffronCity_Mart/sell": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              32
+            ],
+            [
+              122,
+              142
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "bag": []
+          },
+          "passed": true
+        },
+        "FourIsland_Mart/buy": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              39
+            ],
+            [
+              129,
+              149
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "list_and_arrows": [],
+            "money": [],
+            "description_and_icon": []
+          },
+          "passed": true
+        },
+        "FourIsland_Mart/sell": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              32
+            ],
+            [
+              122,
+              142
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "bag": []
+          },
+          "passed": true
+        },
+        "SixIsland_Mart/buy": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              39
+            ],
+            [
+              129,
+              149
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "list_and_arrows": [],
+            "money": [],
+            "description_and_icon": []
+          },
+          "passed": true
+        },
+        "SixIsland_Mart/sell": {
+          "black_intervals_inclusive": [
+            [
+              17,
+              32
+            ],
+            [
+              122,
+              142
+            ]
+          ],
+          "interface_frames": 97,
+          "different_black": [],
+          "different_pixels_by_region_on_frames": {
+            "bag": []
+          },
+          "passed": true
+        }
+      }
+    },
+    "mart_stock_probe": {
+      "basis": "Controlled retail ROM copies. Only the Pewter clerk stock pointer is redirected to each of the 23 original lists; the overworld, load and input callbacks are retained.",
+      "stock_lists": 23,
+      "recorded_cursor_inputs": 314,
+      "buy_callback_frames": {
+        "37": 17,
+        "35": 4,
+        "36": 2
+      },
+      "item_icon_entries_verified_against_rom": 376,
+      "unique_image_and_palette_pairs": 267,
+      "scope": "The ordinary five stores have pixel comparisons. Cursor IRQ holds on the remaining stock lists are reference measurements."
+    },
+    "continue_entry": {
+      "before_fix": {
+        "rom": 61,
+        "port": 24
+      },
+      "inputs": "Cold title start, Continue on an ordinary game save with four empty Quest Log headers. Port copies the saved map/position into the playthrough checkpoint for the four additional outdoor maps.",
+      "callback2": {
+        "0800C2D5": "CB2_MainMenu",
+        "08056939": "CB2_ContinueSavedGame",
+        "08056809": "CB2_ReturnToFieldLocal"
+      },
+      "maps": {
+        "ViridianCity": {
+          "rom_frames": 152,
+          "port_frames": 152,
+          "different_window_frames": [],
+          "different_task_frames": [],
+          "different_body_frames": [],
+          "passed": true,
+          "input_to_task_vblanks": {
+            "rom": 61,
+            "port": 61
+          },
+          "original_callback2_state_samples": [
+            [
+              "0800C2D5",
+              0,
+              51
+            ],
+            [
+              "08056939",
+              0,
+              1
+            ],
+            [
+              "08056809",
+              0,
+              3
+            ],
+            [
+              "08056809",
+              1,
+              1
+            ],
+            [
+              "08056809",
+              2,
+              4
+            ],
+            [
+              "08056809",
+              3,
+              1
+            ],
+            [
+              "08056809",
+              4,
+              1
+            ]
+          ]
+        },
+        "PalletTown": {
+          "rom_frames": 152,
+          "port_frames": 152,
+          "different_window_frames": [],
+          "different_task_frames": [],
+          "different_body_frames": [],
+          "passed": true,
+          "input_to_task_vblanks": {
+            "rom": 61,
+            "port": 61
+          },
+          "original_callback2_state_samples": [
+            [
+              "0800C2D5",
+              0,
+              51
+            ],
+            [
+              "08056939",
+              0,
+              1
+            ],
+            [
+              "08056809",
+              0,
+              3
+            ],
+            [
+              "08056809",
+              1,
+              1
+            ],
+            [
+              "08056809",
+              2,
+              4
+            ],
+            [
+              "08056809",
+              3,
+              1
+            ],
+            [
+              "08056809",
+              4,
+              1
+            ]
+          ]
+        },
+        "CeruleanCity": {
+          "rom_frames": 152,
+          "port_frames": 152,
+          "different_window_frames": [],
+          "different_task_frames": [],
+          "different_body_frames": [],
+          "passed": true,
+          "input_to_task_vblanks": {
+            "rom": 61,
+            "port": 61
+          },
+          "original_callback2_state_samples": [
+            [
+              "0800C2D5",
+              0,
+              51
+            ],
+            [
+              "08056939",
+              0,
+              1
+            ],
+            [
+              "08056809",
+              0,
+              3
+            ],
+            [
+              "08056809",
+              1,
+              1
+            ],
+            [
+              "08056809",
+              2,
+              4
+            ],
+            [
+              "08056809",
+              3,
+              1
+            ],
+            [
+              "08056809",
+              4,
+              1
+            ]
+          ]
+        },
+        "SixIsland": {
+          "rom_frames": 152,
+          "port_frames": 152,
+          "different_window_frames": [],
+          "different_task_frames": [],
+          "different_body_frames": [],
+          "passed": true,
+          "input_to_task_vblanks": {
+            "rom": 61,
+            "port": 61
+          },
+          "original_callback2_state_samples": [
+            [
+              "0800C2D5",
+              0,
+              51
+            ],
+            [
+              "08056939",
+              0,
+              1
+            ],
+            [
+              "08056809",
+              0,
+              3
+            ],
+            [
+              "08056809",
+              1,
+              1
+            ],
+            [
+              "08056809",
+              2,
+              4
+            ],
+            [
+              "08056809",
+              3,
+              1
+            ],
+            [
+              "08056809",
+              4,
+              1
+            ]
+          ]
+        },
+        "Route1": {
+          "rom_frames": 152,
+          "port_frames": 152,
+          "different_window_frames": [
+            141
+          ],
+          "different_task_frames": [],
+          "different_body_frames": [],
+          "passed": false,
+          "input_to_task_vblanks": {
+            "rom": 61,
+            "port": 61
+          },
+          "original_callback2_state_samples": [
+            [
+              "0800C2D5",
+              0,
+              51
+            ],
+            [
+              "08056939",
+              0,
+              1
+            ],
+            [
+              "08056809",
+              0,
+              3
+            ],
+            [
+              "08056809",
+              1,
+              1
+            ],
+            [
+              "08056809",
+              2,
+              4
+            ],
+            [
+              "08056809",
+              3,
+              1
+            ],
+            [
+              "08056809",
+              4,
+              1
+            ]
+          ]
+        }
+      },
+      "route1_raster_at_frame_141": {
+        "task_position": -14,
+        "display_scroll": -16,
+        "next_vblank_queued_write_scanline": 166
+      }
+    },
+    "all_routes": {
+      "distinct_routes": 9,
+      "task_vblanks": 1310,
+      "different_task_frames": 0,
+      "different_window_frames": 8,
+      "different_fully_exposed_body_frames": 0
+    },
+    "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+    "viridian_quantity_input": {
+      "inputs": "Normal Viridian clerk after the Parcel errand. On the BUY list, tap Down onto Potion, then tap A once at the specified VBlank offset. The no-A and late-A retail control pictures identify the settled item description and the quantity question; port checks the selected item and quantity.",
+      "rows": [
+        {
+          "a_after_down_vblanks": null,
+          "rom_quantity": false,
+          "port_quantity": false,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 1,
+          "rom_quantity": false,
+          "port_quantity": false,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 2,
+          "rom_quantity": false,
+          "port_quantity": false,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 3,
+          "rom_quantity": false,
+          "port_quantity": false,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 4,
+          "rom_quantity": false,
+          "port_quantity": false,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 5,
+          "rom_quantity": true,
+          "port_quantity": true,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 6,
+          "rom_quantity": true,
+          "port_quantity": true,
+          "passed": true
+        },
+        {
+          "a_after_down_vblanks": 10,
+          "rom_quantity": true,
+          "port_quantity": true,
+          "passed": true
+        }
+      ],
+      "transaction": "With the ordinary input gate observed, the content regression buys one Potion for 300, then verifies the refusal with only 100 remaining in the separate refusal fixture."
+    },
+    "npc_trades": {
+      "port_binary_sha256": "1eba358cf0d33579e5dcecc689d7b31611215c5c8281cbe0a74a832c90eb9251",
+      "basis": "Every physical VBlank of the wireless animation after ordinary NPC dialogue, party selection and field-script return. Zero is the first outgoing slide. Compare every RGB555 pixel up to CB2_ReturnToField, all phase edges, the new B / new A edges and party write. Then observe CB2_Overworld being installed. Timings are [retail, port].",
+      "sound_scope": "Successful SE-player starts and the evolved fanfare (frame and song ID). Original MPlayStart installs a header and resets the SE player clock. The port records accepted starts through its sound bus. Separate cry, BGM, mixed waveform and post-return dialogue are outside this sound comparison.",
+      "totals": {
+        "frames": 16098,
+        "equal_pictures": 16098,
+        "equal_phase_sequences": 9,
+        "equal_field_callbacks": 9,
+        "se_starts": 423,
+        "equal_sound_sequences": 9
+      },
+      "delayed_confirmation": {
+        "extra_vblanks": [
+          17,
+          119
+        ],
+        "measured": "Both games: nine exchanges per delay, with the same stage changes, accepted sounds, party write and return-to-field callback. Only the default confirmation timing has complete consecutive picture comparisons.",
+        "equal_timing_runs": {
+          "17": 9,
+          "119": 9
+        }
+      },
+      "print_work": {
+        "first_caption": "45 retail nickname variants at three clerks, including 6–10 narrow/wide letters and native species names. At 14 or more outgoing+trainer glyphs the synchronous two-line printer takes one more VBlank.",
+        "farewell": "18 retail nickname variants at two clerks, including narrow and wide names of lengths 1–6. Bye-bye is visible one VBlank earlier when the outgoing name has at most five glyphs."
+      },
+      "traders": {
+        "Elyssa": {
+          "frames": 1756,
+          "equal_pictures": 1756,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1727,
+            1727
+          ],
+          "swap": [
+            1733,
+            1733
+          ],
+          "field_return_entry": [
+            1756,
+            1756
+          ],
+          "overworld_callback": [
+            1769,
+            1769
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1415,
+              68
+            ],
+            [
+              1665,
+              69
+            ],
+            [
+              1726,
+              70
+            ],
+            [
+              1727,
+              71
+            ],
+            [
+              1732,
+              72
+            ],
+            [
+              1733,
+              73
+            ],
+            [
+              1734,
+              74
+            ],
+            [
+              1756,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1425,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Reyley": {
+          "frames": 1789,
+          "equal_pictures": 1789,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1760,
+            1760
+          ],
+          "swap": [
+            1766,
+            1766
+          ],
+          "field_return_entry": [
+            1789,
+            1789
+          ],
+          "overworld_callback": [
+            1800,
+            1800
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1448,
+              68
+            ],
+            [
+              1698,
+              69
+            ],
+            [
+              1759,
+              70
+            ],
+            [
+              1760,
+              71
+            ],
+            [
+              1765,
+              72
+            ],
+            [
+              1766,
+              73
+            ],
+            [
+              1767,
+              74
+            ],
+            [
+              1789,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1458,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Dontae": {
+          "frames": 1870,
+          "equal_pictures": 1870,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1841,
+            1841
+          ],
+          "swap": [
+            1847,
+            1847
+          ],
+          "field_return_entry": [
+            1870,
+            1870
+          ],
+          "overworld_callback": [
+            1881,
+            1881
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              144,
+              12
+            ],
+            [
+              210,
+              13
+            ],
+            [
+              296,
+              14
+            ],
+            [
+              297,
+              20
+            ],
+            [
+              319,
+              21
+            ],
+            [
+              320,
+              22
+            ],
+            [
+              338,
+              23
+            ],
+            [
+              354,
+              124
+            ],
+            [
+              375,
+              125
+            ],
+            [
+              418,
+              126
+            ],
+            [
+              519,
+              26
+            ],
+            [
+              551,
+              27
+            ],
+            [
+              552,
+              28
+            ],
+            [
+              602,
+              200
+            ],
+            [
+              647,
+              29
+            ],
+            [
+              648,
+              30
+            ],
+            [
+              666,
+              31
+            ],
+            [
+              667,
+              32
+            ],
+            [
+              685,
+              33
+            ],
+            [
+              697,
+              34
+            ],
+            [
+              698,
+              35
+            ],
+            [
+              699,
+              36
+            ],
+            [
+              700,
+              37
+            ],
+            [
+              701,
+              38
+            ],
+            [
+              772,
+              39
+            ],
+            [
+              816,
+              40
+            ],
+            [
+              834,
+              41
+            ],
+            [
+              835,
+              42
+            ],
+            [
+              853,
+              43
+            ],
+            [
+              874,
+              144
+            ],
+            [
+              925,
+              145
+            ],
+            [
+              926,
+              146
+            ],
+            [
+              985,
+              46
+            ],
+            [
+              995,
+              47
+            ],
+            [
+              1028,
+              48
+            ],
+            [
+              1029,
+              50
+            ],
+            [
+              1156,
+              51
+            ],
+            [
+              1175,
+              52
+            ],
+            [
+              1176,
+              60
+            ],
+            [
+              1198,
+              61
+            ],
+            [
+              1199,
+              62
+            ],
+            [
+              1221,
+              63
+            ],
+            [
+              1222,
+              64
+            ],
+            [
+              1223,
+              65
+            ],
+            [
+              1329,
+              66
+            ],
+            [
+              1330,
+              67
+            ],
+            [
+              1332,
+              167
+            ],
+            [
+              1393,
+              267
+            ],
+            [
+              1529,
+              68
+            ],
+            [
+              1779,
+              69
+            ],
+            [
+              1840,
+              70
+            ],
+            [
+              1841,
+              71
+            ],
+            [
+              1846,
+              72
+            ],
+            [
+              1847,
+              73
+            ],
+            [
+              1848,
+              74
+            ],
+            [
+              1870,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              165,
+              15
+            ],
+            [
+              176,
+              53
+            ],
+            [
+              232,
+              49
+            ],
+            [
+              253,
+              133
+            ],
+            [
+              389,
+              197
+            ],
+            [
+              404,
+              197
+            ],
+            [
+              418,
+              188
+            ],
+            [
+              469,
+              188
+            ],
+            [
+              561,
+              187
+            ],
+            [
+              571,
+              187
+            ],
+            [
+              581,
+              187
+            ],
+            [
+              591,
+              187
+            ],
+            [
+              601,
+              187
+            ],
+            [
+              611,
+              187
+            ],
+            [
+              621,
+              187
+            ],
+            [
+              631,
+              187
+            ],
+            [
+              641,
+              187
+            ],
+            [
+              651,
+              187
+            ],
+            [
+              661,
+              187
+            ],
+            [
+              685,
+              40
+            ],
+            [
+              751,
+              39
+            ],
+            [
+              843,
+              187
+            ],
+            [
+              853,
+              187
+            ],
+            [
+              863,
+              187
+            ],
+            [
+              873,
+              187
+            ],
+            [
+              883,
+              187
+            ],
+            [
+              884,
+              188
+            ],
+            [
+              893,
+              187
+            ],
+            [
+              903,
+              187
+            ],
+            [
+              913,
+              187
+            ],
+            [
+              923,
+              187
+            ],
+            [
+              935,
+              188
+            ],
+            [
+              1043,
+              197
+            ],
+            [
+              1058,
+              197
+            ],
+            [
+              1073,
+              197
+            ],
+            [
+              1088,
+              197
+            ],
+            [
+              1103,
+              197
+            ],
+            [
+              1118,
+              197
+            ],
+            [
+              1133,
+              197
+            ],
+            [
+              1148,
+              197
+            ],
+            [
+              1156,
+              152
+            ],
+            [
+              1242,
+              49
+            ],
+            [
+              1287,
+              50
+            ],
+            [
+              1313,
+              51
+            ],
+            [
+              1328,
+              52
+            ],
+            [
+              1351,
+              15
+            ],
+            [
+              1539,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Saige": {
+          "frames": 1763,
+          "equal_pictures": 1763,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1734,
+            1734
+          ],
+          "swap": [
+            1740,
+            1740
+          ],
+          "field_return_entry": [
+            1763,
+            1763
+          ],
+          "overworld_callback": [
+            1774,
+            1774
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1422,
+              68
+            ],
+            [
+              1672,
+              69
+            ],
+            [
+              1733,
+              70
+            ],
+            [
+              1734,
+              71
+            ],
+            [
+              1739,
+              72
+            ],
+            [
+              1740,
+              73
+            ],
+            [
+              1741,
+              74
+            ],
+            [
+              1763,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1432,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Clifton": {
+          "frames": 1806,
+          "equal_pictures": 1806,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1777,
+            1777
+          ],
+          "swap": [
+            1783,
+            1783
+          ],
+          "field_return_entry": [
+            1806,
+            1806
+          ],
+          "overworld_callback": [
+            1819,
+            1819
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1465,
+              68
+            ],
+            [
+              1715,
+              69
+            ],
+            [
+              1776,
+              70
+            ],
+            [
+              1777,
+              71
+            ],
+            [
+              1782,
+              72
+            ],
+            [
+              1783,
+              73
+            ],
+            [
+              1784,
+              74
+            ],
+            [
+              1806,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1475,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Norma": {
+          "frames": 1778,
+          "equal_pictures": 1778,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1749,
+            1749
+          ],
+          "swap": [
+            1755,
+            1755
+          ],
+          "field_return_entry": [
+            1778,
+            1778
+          ],
+          "overworld_callback": [
+            1791,
+            1791
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1437,
+              68
+            ],
+            [
+              1687,
+              69
+            ],
+            [
+              1748,
+              70
+            ],
+            [
+              1749,
+              71
+            ],
+            [
+              1754,
+              72
+            ],
+            [
+              1755,
+              73
+            ],
+            [
+              1756,
+              74
+            ],
+            [
+              1778,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1447,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Haden": {
+          "frames": 1778,
+          "equal_pictures": 1778,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1749,
+            1749
+          ],
+          "swap": [
+            1755,
+            1755
+          ],
+          "field_return_entry": [
+            1778,
+            1778
+          ],
+          "overworld_callback": [
+            1789,
+            1789
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1437,
+              68
+            ],
+            [
+              1687,
+              69
+            ],
+            [
+              1748,
+              70
+            ],
+            [
+              1749,
+              71
+            ],
+            [
+              1754,
+              72
+            ],
+            [
+              1755,
+              73
+            ],
+            [
+              1756,
+              74
+            ],
+            [
+              1778,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1447,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Turner": {
+          "frames": 1772,
+          "equal_pictures": 1772,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1743,
+            1743
+          ],
+          "swap": [
+            1749,
+            1749
+          ],
+          "field_return_entry": [
+            1772,
+            1772
+          ],
+          "overworld_callback": [
+            1785,
+            1785
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              144,
+              12
+            ],
+            [
+              210,
+              13
+            ],
+            [
+              296,
+              14
+            ],
+            [
+              297,
+              20
+            ],
+            [
+              319,
+              21
+            ],
+            [
+              320,
+              22
+            ],
+            [
+              338,
+              23
+            ],
+            [
+              354,
+              124
+            ],
+            [
+              375,
+              125
+            ],
+            [
+              418,
+              126
+            ],
+            [
+              519,
+              26
+            ],
+            [
+              551,
+              27
+            ],
+            [
+              552,
+              28
+            ],
+            [
+              602,
+              200
+            ],
+            [
+              647,
+              29
+            ],
+            [
+              648,
+              30
+            ],
+            [
+              666,
+              31
+            ],
+            [
+              667,
+              32
+            ],
+            [
+              685,
+              33
+            ],
+            [
+              697,
+              34
+            ],
+            [
+              698,
+              35
+            ],
+            [
+              699,
+              36
+            ],
+            [
+              700,
+              37
+            ],
+            [
+              701,
+              38
+            ],
+            [
+              772,
+              39
+            ],
+            [
+              816,
+              40
+            ],
+            [
+              834,
+              41
+            ],
+            [
+              835,
+              42
+            ],
+            [
+              853,
+              43
+            ],
+            [
+              874,
+              144
+            ],
+            [
+              925,
+              145
+            ],
+            [
+              926,
+              146
+            ],
+            [
+              985,
+              46
+            ],
+            [
+              995,
+              47
+            ],
+            [
+              1028,
+              48
+            ],
+            [
+              1029,
+              50
+            ],
+            [
+              1156,
+              51
+            ],
+            [
+              1175,
+              52
+            ],
+            [
+              1176,
+              60
+            ],
+            [
+              1198,
+              61
+            ],
+            [
+              1199,
+              62
+            ],
+            [
+              1221,
+              63
+            ],
+            [
+              1222,
+              64
+            ],
+            [
+              1223,
+              65
+            ],
+            [
+              1329,
+              66
+            ],
+            [
+              1330,
+              67
+            ],
+            [
+              1332,
+              167
+            ],
+            [
+              1393,
+              267
+            ],
+            [
+              1431,
+              68
+            ],
+            [
+              1681,
+              69
+            ],
+            [
+              1742,
+              70
+            ],
+            [
+              1743,
+              71
+            ],
+            [
+              1748,
+              72
+            ],
+            [
+              1749,
+              73
+            ],
+            [
+              1750,
+              74
+            ],
+            [
+              1772,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              165,
+              15
+            ],
+            [
+              176,
+              53
+            ],
+            [
+              232,
+              49
+            ],
+            [
+              253,
+              133
+            ],
+            [
+              389,
+              197
+            ],
+            [
+              404,
+              197
+            ],
+            [
+              418,
+              188
+            ],
+            [
+              469,
+              188
+            ],
+            [
+              561,
+              187
+            ],
+            [
+              571,
+              187
+            ],
+            [
+              581,
+              187
+            ],
+            [
+              591,
+              187
+            ],
+            [
+              601,
+              187
+            ],
+            [
+              611,
+              187
+            ],
+            [
+              621,
+              187
+            ],
+            [
+              631,
+              187
+            ],
+            [
+              641,
+              187
+            ],
+            [
+              651,
+              187
+            ],
+            [
+              661,
+              187
+            ],
+            [
+              685,
+              40
+            ],
+            [
+              751,
+              39
+            ],
+            [
+              843,
+              187
+            ],
+            [
+              853,
+              187
+            ],
+            [
+              863,
+              187
+            ],
+            [
+              873,
+              187
+            ],
+            [
+              883,
+              187
+            ],
+            [
+              884,
+              188
+            ],
+            [
+              893,
+              187
+            ],
+            [
+              903,
+              187
+            ],
+            [
+              913,
+              187
+            ],
+            [
+              923,
+              187
+            ],
+            [
+              935,
+              188
+            ],
+            [
+              1043,
+              197
+            ],
+            [
+              1058,
+              197
+            ],
+            [
+              1073,
+              197
+            ],
+            [
+              1088,
+              197
+            ],
+            [
+              1103,
+              197
+            ],
+            [
+              1118,
+              197
+            ],
+            [
+              1133,
+              197
+            ],
+            [
+              1148,
+              197
+            ],
+            [
+              1156,
+              152
+            ],
+            [
+              1242,
+              49
+            ],
+            [
+              1287,
+              50
+            ],
+            [
+              1313,
+              51
+            ],
+            [
+              1328,
+              52
+            ],
+            [
+              1351,
+              15
+            ],
+            [
+              1441,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        },
+        "Garett": {
+          "frames": 1786,
+          "equal_pictures": 1786,
+          "different_pixels": 0,
+          "first_unequal_picture": null,
+          "first_unequal_frames": [],
+          "confirmation": [
+            1757,
+            1757
+          ],
+          "swap": [
+            1763,
+            1763
+          ],
+          "field_return_entry": [
+            1786,
+            1786
+          ],
+          "overworld_callback": [
+            1799,
+            1799
+          ],
+          "rom_phase_changes": [
+            [
+              0,
+              1
+            ],
+            [
+              61,
+              10
+            ],
+            [
+              63,
+              11
+            ],
+            [
+              143,
+              12
+            ],
+            [
+              209,
+              13
+            ],
+            [
+              295,
+              14
+            ],
+            [
+              296,
+              20
+            ],
+            [
+              318,
+              21
+            ],
+            [
+              319,
+              22
+            ],
+            [
+              337,
+              23
+            ],
+            [
+              353,
+              124
+            ],
+            [
+              374,
+              125
+            ],
+            [
+              417,
+              126
+            ],
+            [
+              518,
+              26
+            ],
+            [
+              550,
+              27
+            ],
+            [
+              551,
+              28
+            ],
+            [
+              601,
+              200
+            ],
+            [
+              646,
+              29
+            ],
+            [
+              647,
+              30
+            ],
+            [
+              665,
+              31
+            ],
+            [
+              666,
+              32
+            ],
+            [
+              684,
+              33
+            ],
+            [
+              696,
+              34
+            ],
+            [
+              697,
+              35
+            ],
+            [
+              698,
+              36
+            ],
+            [
+              699,
+              37
+            ],
+            [
+              700,
+              38
+            ],
+            [
+              771,
+              39
+            ],
+            [
+              815,
+              40
+            ],
+            [
+              833,
+              41
+            ],
+            [
+              834,
+              42
+            ],
+            [
+              852,
+              43
+            ],
+            [
+              873,
+              144
+            ],
+            [
+              924,
+              145
+            ],
+            [
+              925,
+              146
+            ],
+            [
+              984,
+              46
+            ],
+            [
+              994,
+              47
+            ],
+            [
+              1027,
+              48
+            ],
+            [
+              1028,
+              50
+            ],
+            [
+              1155,
+              51
+            ],
+            [
+              1174,
+              52
+            ],
+            [
+              1175,
+              60
+            ],
+            [
+              1197,
+              61
+            ],
+            [
+              1198,
+              62
+            ],
+            [
+              1220,
+              63
+            ],
+            [
+              1221,
+              64
+            ],
+            [
+              1222,
+              65
+            ],
+            [
+              1328,
+              66
+            ],
+            [
+              1329,
+              67
+            ],
+            [
+              1331,
+              167
+            ],
+            [
+              1392,
+              267
+            ],
+            [
+              1445,
+              68
+            ],
+            [
+              1695,
+              69
+            ],
+            [
+              1756,
+              70
+            ],
+            [
+              1757,
+              71
+            ],
+            [
+              1762,
+              72
+            ],
+            [
+              1763,
+              73
+            ],
+            [
+              1764,
+              74
+            ],
+            [
+              1786,
+              -1
+            ]
+          ],
+          "all_phase_changes_equal": true,
+          "rom_se_starts": [
+            [
+              164,
+              15
+            ],
+            [
+              175,
+              53
+            ],
+            [
+              231,
+              49
+            ],
+            [
+              252,
+              133
+            ],
+            [
+              388,
+              197
+            ],
+            [
+              403,
+              197
+            ],
+            [
+              417,
+              188
+            ],
+            [
+              468,
+              188
+            ],
+            [
+              560,
+              187
+            ],
+            [
+              570,
+              187
+            ],
+            [
+              580,
+              187
+            ],
+            [
+              590,
+              187
+            ],
+            [
+              600,
+              187
+            ],
+            [
+              610,
+              187
+            ],
+            [
+              620,
+              187
+            ],
+            [
+              630,
+              187
+            ],
+            [
+              640,
+              187
+            ],
+            [
+              650,
+              187
+            ],
+            [
+              660,
+              187
+            ],
+            [
+              684,
+              40
+            ],
+            [
+              750,
+              39
+            ],
+            [
+              842,
+              187
+            ],
+            [
+              852,
+              187
+            ],
+            [
+              862,
+              187
+            ],
+            [
+              872,
+              187
+            ],
+            [
+              882,
+              187
+            ],
+            [
+              883,
+              188
+            ],
+            [
+              892,
+              187
+            ],
+            [
+              902,
+              187
+            ],
+            [
+              912,
+              187
+            ],
+            [
+              922,
+              187
+            ],
+            [
+              934,
+              188
+            ],
+            [
+              1042,
+              197
+            ],
+            [
+              1057,
+              197
+            ],
+            [
+              1072,
+              197
+            ],
+            [
+              1087,
+              197
+            ],
+            [
+              1102,
+              197
+            ],
+            [
+              1117,
+              197
+            ],
+            [
+              1132,
+              197
+            ],
+            [
+              1147,
+              197
+            ],
+            [
+              1155,
+              152
+            ],
+            [
+              1241,
+              49
+            ],
+            [
+              1286,
+              50
+            ],
+            [
+              1312,
+              51
+            ],
+            [
+              1327,
+              52
+            ],
+            [
+              1350,
+              15
+            ],
+            [
+              1455,
+              259
+            ]
+          ],
+          "port_se_starts": "same",
+          "se_starts_equal": true,
+          "passed": true
+        }
+      },
+      "latest_replay_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b"
+    }
+  },
+  "battle": {
+    "fixture": "Oak's Lab rival fight. Charmander selects the first move slot against Squirtle. Both sides start in the equivalent battle, with the tested move installed for the player.",
+    "comparison": "Entire 240 x 160 RGB555 framebuffer at every equal active-frame index, from the selected player move's rising edge through its final active frame; check the falling edge on both sides. No display-time shifts.",
+    "frame_cap": 1200,
+    "runs": {
+      "POUND": {
+        "executed": "POUND",
+        "rom_move_id": 1,
+        "rom_frames": 30,
+        "port_frames": 30,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 30,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "DOUBLE_SLAP": {
+        "executed": "DOUBLE_SLAP",
+        "rom_move_id": 3,
+        "rom_frames": 30,
+        "port_frames": 30,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 30,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "SCRATCH": {
+        "executed": "SCRATCH",
+        "rom_move_id": 10,
+        "rom_frames": 29,
+        "port_frames": 29,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 29,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "CUT": {
+        "executed": "CUT",
+        "rom_move_id": 15,
+        "rom_frames": 39,
+        "port_frames": 39,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 39,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "GUST": {
+        "executed": "GUST",
+        "rom_move_id": 16,
+        "rom_frames": 127,
+        "port_frames": 127,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 127,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "WING_ATTACK": {
+        "executed": "WING_ATTACK",
+        "rom_move_id": 17,
+        "rom_frames": 93,
+        "port_frames": 93,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 93,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "TACKLE": {
+        "executed": "TACKLE",
+        "rom_move_id": 33,
+        "rom_frames": 38,
+        "port_frames": 38,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 38,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "BODY_SLAM": {
+        "executed": "BODY_SLAM",
+        "rom_move_id": 34,
+        "rom_frames": 103,
+        "port_frames": 103,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 103,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "TAIL_WHIP": {
+        "executed": "TAIL_WHIP",
+        "rom_move_id": 39,
+        "rom_frames": 76,
+        "port_frames": 76,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 76,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "WATER_GUN": {
+        "executed": "WATER_GUN",
+        "rom_move_id": 55,
+        "rom_frames": 123,
+        "port_frames": 123,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 123,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "SURF": {
+        "executed": "SURF",
+        "rom_move_id": 57,
+        "rom_frames": 143,
+        "port_frames": 143,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 143,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "SUBMISSION": {
+        "executed": "SUBMISSION",
+        "rom_move_id": 66,
+        "rom_frames": 120,
+        "port_frames": 120,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 120,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "RAZOR_LEAF": {
+        "executed": "RAZOR_LEAF",
+        "rom_move_id": 75,
+        "rom_frames": 168,
+        "port_frames": 168,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 168,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "STRING_SHOT": {
+        "executed": "STRING_SHOT",
+        "rom_move_id": 81,
+        "rom_frames": 225,
+        "port_frames": 225,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 225,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "THUNDER_SHOCK": {
+        "executed": "THUNDER_SHOCK",
+        "rom_move_id": 84,
+        "rom_frames": 147,
+        "port_frames": 147,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 147,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "THUNDERBOLT": {
+        "executed": "THUNDERBOLT",
+        "rom_move_id": 85,
+        "rom_frames": 236,
+        "port_frames": 236,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 236,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "THUNDER_WAVE": {
+        "executed": "THUNDER_WAVE",
+        "rom_move_id": 86,
+        "rom_frames": 119,
+        "port_frames": 119,
+        "first_port_internal_frame": 1,
+        "compared_same_index": 119,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "EARTHQUAKE": {
+        "executed": "EARTHQUAKE",
+        "rom_move_id": 89,
+        "rom_frames": 207,
+        "port_frames": 207,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 207,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "AGILITY": {
+        "executed": "AGILITY",
+        "rom_move_id": 97,
+        "rom_frames": 83,
+        "port_frames": 83,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 83,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "QUICK_ATTACK": {
+        "executed": "QUICK_ATTACK",
+        "rom_move_id": 98,
+        "rom_frames": 29,
+        "port_frames": 29,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 29,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "HARDEN": {
+        "executed": "HARDEN",
+        "rom_move_id": 106,
+        "rom_frames": 101,
+        "port_frames": 101,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 101,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "SWIFT": {
+        "executed": "SWIFT",
+        "rom_move_id": 129,
+        "rom_frames": 74,
+        "port_frames": 74,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 74,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "SPARK": {
+        "executed": "SPARK",
+        "rom_move_id": 209,
+        "rom_frames": 125,
+        "port_frames": 125,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 125,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "FURY_CUTTER": {
+        "executed": "FURY_CUTTER",
+        "rom_move_id": 210,
+        "rom_frames": 39,
+        "port_frames": 39,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 39,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "STEEL_WING": {
+        "executed": "STEEL_WING",
+        "rom_move_id": 211,
+        "rom_frames": 193,
+        "port_frames": 193,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 193,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "RETURN": {
+        "executed": "RETURN",
+        "rom_move_id": 216,
+        "rom_frames": 96,
+        "port_frames": 96,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 96,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "IRON_TAIL": {
+        "executed": "IRON_TAIL",
+        "rom_move_id": 231,
+        "rom_frames": 131,
+        "port_frames": 131,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 131,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "VITAL_THROW": {
+        "executed": "VITAL_THROW",
+        "rom_move_id": 233,
+        "rom_frames": 115,
+        "port_frames": 115,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 115,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "NATURE_POWER": {
+        "executed": "SWIFT",
+        "rom_move_id": 129,
+        "rom_frames": 74,
+        "port_frames": 74,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 74,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "ERUPTION": {
+        "executed": "ERUPTION",
+        "rom_move_id": 284,
+        "rom_frames": 475,
+        "port_frames": 475,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 475,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "MUDDY_WATER": {
+        "executed": "MUDDY_WATER",
+        "rom_move_id": 330,
+        "rom_frames": 143,
+        "port_frames": 143,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 143,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "AERIAL_ACE": {
+        "executed": "AERIAL_ACE",
+        "rom_move_id": 332,
+        "rom_frames": 46,
+        "port_frames": 46,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 46,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      },
+      "IRON_DEFENSE": {
+        "executed": "IRON_DEFENSE",
+        "rom_move_id": 334,
+        "rom_frames": 101,
+        "port_frames": 101,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 101,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true
+      }
+    },
+    "port_frames_before_fixes": {
+      "STRING_SHOT": 223,
+      "NATURE_POWER": 64,
+      "THUNDERBOLT": 220,
+      "ERUPTION": 472
+    },
+    "task_counters": {
+      "POUND": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 30,
+        "rom_frames": 30,
+        "unchanged_play_clock_frames": [
+          16,
+          17
+        ]
+      },
+      "DOUBLE_SLAP": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 30,
+        "rom_frames": 30,
+        "unchanged_play_clock_frames": [
+          16,
+          17
+        ]
+      },
+      "SCRATCH": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 29,
+        "rom_frames": 29,
+        "unchanged_play_clock_frames": [
+          26,
+          27
+        ]
+      },
+      "CUT": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 39,
+        "rom_frames": 39,
+        "unchanged_play_clock_frames": [
+          31,
+          32
+        ]
+      },
+      "GUST": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 127,
+        "rom_frames": 127,
+        "unchanged_play_clock_frames": [
+          91,
+          92
+        ]
+      },
+      "WING_ATTACK": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 93,
+        "rom_frames": 93,
+        "unchanged_play_clock_frames": [
+          90,
+          91
+        ]
+      },
+      "TACKLE": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 38,
+        "rom_frames": 38,
+        "unchanged_play_clock_frames": [
+          24,
+          25
+        ]
+      },
+      "BODY_SLAM": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 103,
+        "rom_frames": 103,
+        "unchanged_play_clock_frames": [
+          100,
+          101
+        ]
+      },
+      "TAIL_WHIP": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 76,
+        "rom_frames": 76,
+        "unchanged_play_clock_frames": []
+      },
+      "WATER_GUN": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 123,
+        "rom_frames": 123,
+        "unchanged_play_clock_frames": [
+          120,
+          121
+        ]
+      },
+      "SURF": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 143,
+        "rom_frames": 143,
+        "unchanged_play_clock_frames": [
+          1,
+          2,
+          3,
+          137,
+          138,
+          139,
+          140
+        ]
+      },
+      "SUBMISSION": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 120,
+        "rom_frames": 120,
+        "unchanged_play_clock_frames": [
+          100,
+          101
+        ]
+      },
+      "RAZOR_LEAF": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 168,
+        "rom_frames": 168,
+        "unchanged_play_clock_frames": [
+          149,
+          150
+        ]
+      },
+      "STRING_SHOT": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 225,
+        "rom_frames": 225,
+        "unchanged_play_clock_frames": [
+          194,
+          195
+        ]
+      },
+      "THUNDER_SHOCK": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 147,
+        "rom_frames": 147,
+        "unchanged_play_clock_frames": []
+      },
+      "THUNDERBOLT": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 236,
+        "rom_frames": 236,
+        "unchanged_play_clock_frames": [
+          105
+        ]
+      },
+      "THUNDER_WAVE": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 119,
+        "rom_frames": 119,
+        "unchanged_play_clock_frames": []
+      },
+      "EARTHQUAKE": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 207,
+        "rom_frames": 207,
+        "unchanged_play_clock_frames": []
+      },
+      "AGILITY": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 83,
+        "rom_frames": 83,
+        "unchanged_play_clock_frames": [
+          72,
+          73
+        ]
+      },
+      "QUICK_ATTACK": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 29,
+        "rom_frames": 29,
+        "unchanged_play_clock_frames": [
+          24,
+          25
+        ]
+      },
+      "HARDEN": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 101,
+        "rom_frames": 101,
+        "unchanged_play_clock_frames": [
+          1,
+          2,
+          66,
+          67
+        ]
+      },
+      "SWIFT": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 74,
+        "rom_frames": 74,
+        "unchanged_play_clock_frames": [
+          71,
+          72
+        ]
+      },
+      "SPARK": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 125,
+        "rom_frames": 125,
+        "unchanged_play_clock_frames": [
+          51
+        ]
+      },
+      "FURY_CUTTER": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 39,
+        "rom_frames": 39,
+        "unchanged_play_clock_frames": [
+          31,
+          32
+        ]
+      },
+      "STEEL_WING": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 193,
+        "rom_frames": 193,
+        "unchanged_play_clock_frames": [
+          7,
+          8,
+          72,
+          73,
+          190,
+          191
+        ]
+      },
+      "RETURN": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 96,
+        "rom_frames": 96,
+        "unchanged_play_clock_frames": [
+          73,
+          74
+        ]
+      },
+      "IRON_TAIL": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 131,
+        "rom_frames": 131,
+        "unchanged_play_clock_frames": [
+          4,
+          5,
+          69,
+          70,
+          124,
+          125
+        ]
+      },
+      "VITAL_THROW": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 115,
+        "rom_frames": 115,
+        "unchanged_play_clock_frames": [
+          112,
+          113
+        ]
+      },
+      "NATURE_POWER": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 74,
+        "rom_frames": 74,
+        "unchanged_play_clock_frames": [
+          71,
+          72
+        ]
+      },
+      "ERUPTION": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 475,
+        "rom_frames": 475,
+        "unchanged_play_clock_frames": []
+      },
+      "MUDDY_WATER": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 143,
+        "rom_frames": 143,
+        "unchanged_play_clock_frames": [
+          1,
+          2,
+          3,
+          137,
+          138,
+          139,
+          140
+        ]
+      },
+      "AERIAL_ACE": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 46,
+        "rom_frames": 46,
+        "unchanged_play_clock_frames": [
+          31,
+          32
+        ]
+      },
+      "IRON_DEFENSE": {
+        "differences": [],
+        "passed": true,
+        "port_frames": 101,
+        "rom_frames": 101,
+        "unchanged_play_clock_frames": [
+          1,
+          2,
+          66,
+          67
+        ]
+      }
+    },
+    "consecutive_frames_compared": 3878,
+    "affine_burst": {
+      "unmodified_retail_clock_holds": {
+        "THUNDERBOLT": [
+          105
+        ],
+        "SPARK": [
+          51
+        ]
+      },
+      "controlled_script_variants": "With the same original callbacks, skipping successive createsprite commands left batches of five, six or seven electric affine objects with no repeated play-clock frame. For eight or nine the game clock held once while IRQ VBlank advanced. All other commands and callback bodies were preserved."
+    },
+    "full_table": {
+      "index": "move-screen-sweep.json",
+      "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+      "selected_moves": 354,
+      "counts": {
+        "different": 286,
+        "exact": 33,
+        "unobserved": 35
+      },
+      "retail_active_frames": 45247,
+      "equal_indices_compared": 41968,
+      "first_attempt_before_rule_fixes": {
+        "both_complete": 318,
+        "exact": 22,
+        "different": 296,
+        "unobserved": 34,
+        "retail_only": [
+          "PSYCH_UP"
+        ],
+        "port_only": [
+          "IMPRISON"
+        ]
+      },
+      "previous_replay_sha256": "1eba358cf0d33579e5dcecc689d7b31611215c5c8281cbe0a74a832c90eb9251",
+      "rows_identical_to_previous_replay": 341,
+      "changed_rows": {
+        "RAGE": {
+          "frames_before_after": [
+            79,
+            78
+          ],
+          "different_frames_before_after": [
+            56,
+            10
+          ],
+          "different_pixels_before_after": [
+            49959,
+            4400
+          ]
+        },
+        "DEFENSE_CURL": {
+          "frames_before_after": [
+            100,
+            100
+          ],
+          "different_frames_before_after": [
+            91,
+            43
+          ],
+          "different_pixels_before_after": [
+            28627,
+            7429
+          ]
+        },
+        "SUPER_FANG": {
+          "frames_before_after": [
+            200,
+            199
+          ],
+          "different_frames_before_after": [
+            96,
+            82
+          ],
+          "different_pixels_before_after": [
+            130767,
+            64415
+          ]
+        },
+        "FORESIGHT": {
+          "frames_before_after": [
+            164,
+            163
+          ],
+          "different_frames_before_after": [
+            147,
+            137
+          ],
+          "different_pixels_before_after": [
+            41327,
+            26924
+          ]
+        },
+        "SWAGGER": {
+          "frames_before_after": [
+            168,
+            168
+          ],
+          "different_frames_before_after": [
+            76,
+            54
+          ],
+          "different_pixels_before_after": [
+            20011,
+            12591
+          ]
+        },
+        "FRUSTRATION": {
+          "frames_before_after": [
+            188,
+            188
+          ],
+          "different_frames_before_after": [
+            57,
+            15
+          ],
+          "different_pixels_before_after": [
+            28947,
+            9315
+          ]
+        },
+        "HIDDEN_POWER": {
+          "frames_before_after": [
+            181,
+            180
+          ],
+          "different_frames_before_after": [
+            116,
+            109
+          ],
+          "different_pixels_before_after": [
+            117026,
+            99621
+          ]
+        },
+        "FAKE_OUT": {
+          "frames_before_after": [
+            97,
+            95
+          ],
+          "different_frames_before_after": [
+            83,
+            83
+          ],
+          "different_pixels_before_after": [
+            839502,
+            836520
+          ]
+        },
+        "STOCKPILE": {
+          "frames_before_after": [
+            98,
+            98
+          ],
+          "different_frames_before_after": [
+            73,
+            64
+          ],
+          "different_pixels_before_after": [
+            38413,
+            9400
+          ]
+        },
+        "SKILL_SWAP": {
+          "frames_before_after": [
+            191,
+            191
+          ],
+          "different_frames_before_after": [
+            176,
+            176
+          ],
+          "different_pixels_before_after": [
+            1544222,
+            1582806
+          ]
+        },
+        "ASTONISH": {
+          "frames_before_after": [
+            57,
+            57
+          ],
+          "different_frames_before_after": [
+            26,
+            26
+          ],
+          "different_pixels_before_after": [
+            20633,
+            11197
+          ]
+        },
+        "EXTRASENSORY": {
+          "frames_before_after": [
+            151,
+            151
+          ],
+          "different_frames_before_after": [
+            141,
+            143
+          ],
+          "different_pixels_before_after": [
+            1542232,
+            1548008
+          ]
+        },
+        "BULK_UP": {
+          "frames_before_after": [
+            107,
+            107
+          ],
+          "different_frames_before_after": [
+            76,
+            54
+          ],
+          "different_pixels_before_after": [
+            20011,
+            12591
+          ]
+        }
+      },
+      "exact_moves_with_equal_task_counters": 33,
+      "frames_with_equal_pixels_and_task_counters": 3878
+    },
+    "conditional_captures": {
+      "injured": {
+        "lab_party": {
+          "starting_hp": 5,
+          "second_move": "GROWL",
+          "starting_status": null,
+          "friendship": null
+        },
+        "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+        "rom_move_menu_checked": false,
+        "moves": {
+          "RECOVER": {
+            "executed": "RECOVER",
+            "rom_move_id": 105,
+            "rom_frames": 180,
+            "port_frames": 190,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 180,
+            "different_frame_count": 173,
+            "different_pixel_count": 100741,
+            "first_different_frame": 7,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "SOFT_BOILED": {
+            "executed": "SOFT_BOILED",
+            "rom_move_id": 135,
+            "rom_frames": 268,
+            "port_frames": 266,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 266,
+            "different_frame_count": 236,
+            "different_pixel_count": 162828,
+            "first_different_frame": 10,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "REST": {
+            "executed": "REST",
+            "rom_move_id": 156,
+            "rom_frames": 109,
+            "port_frames": 108,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 108,
+            "different_frame_count": 108,
+            "different_pixel_count": 38085,
+            "first_different_frame": 0,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 123,
+            "first_frame_bbox_xyxy_exclusive": [
+              142,
+              96,
+              162,
+              104
+            ]
+          },
+          "MILK_DRINK": {
+            "executed": "MILK_DRINK",
+            "rom_move_id": 208,
+            "rom_frames": 199,
+            "port_frames": 173,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 173,
+            "different_frame_count": 163,
+            "different_pixel_count": 85188,
+            "first_different_frame": 10,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "MORNING_SUN": {
+            "executed": "MORNING_SUN",
+            "rom_move_id": 234,
+            "rom_frames": 258,
+            "port_frames": 242,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 242,
+            "different_frame_count": 232,
+            "different_pixel_count": 480591,
+            "first_different_frame": 10,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "SYNTHESIS": {
+            "executed": "SYNTHESIS",
+            "rom_move_id": 235,
+            "rom_frames": 136,
+            "port_frames": 135,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 135,
+            "different_frame_count": 62,
+            "different_pixel_count": 22044,
+            "first_different_frame": 11,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "MOONLIGHT": {
+            "executed": "MOONLIGHT",
+            "rom_move_id": 236,
+            "rom_frames": 351,
+            "port_frames": 300,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 300,
+            "different_frame_count": 265,
+            "different_pixel_count": 1922563,
+            "first_different_frame": 12,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "SLACK_OFF": {
+            "executed": "SLACK_OFF",
+            "rom_move_id": 303,
+            "rom_frames": 114,
+            "port_frames": 114,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 114,
+            "different_frame_count": 87,
+            "different_pixel_count": 41256,
+            "first_different_frame": 6,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          },
+          "ENDEAVOR": {
+            "executed": "ENDEAVOR",
+            "rom_move_id": 283,
+            "rom_frames": 67,
+            "port_frames": 67,
+            "first_port_internal_frame": 0,
+            "compared_same_index": 67,
+            "different_frame_count": 50,
+            "different_pixel_count": 68205,
+            "first_different_frame": 8,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          }
+        }
+      },
+      "shared_move": {
+        "lab_party": {
+          "starting_hp": null,
+          "second_move": "TAIL_WHIP",
+          "starting_status": null,
+          "friendship": null
+        },
+        "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+        "rom_move_menu_checked": false,
+        "moves": {
+          "IMPRISON": {
+            "executed": "IMPRISON",
+            "rom_move_id": 286,
+            "rom_frames": 177,
+            "port_frames": 120,
+            "first_port_internal_frame": 0,
+            "compared_same_index": 120,
+            "different_frame_count": 100,
+            "different_pixel_count": 1413469,
+            "first_different_frame": 9,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null
+          }
+        }
+      },
+      "asleep": {
+        "lab_party": {
+          "starting_hp": null,
+          "second_move": "GROWL",
+          "starting_status": "sleep",
+          "friendship": null
+        },
+        "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+        "rom_move_menu_checked": true,
+        "moves": {
+          "SNORE": {
+            "executed": "SNORE",
+            "rom_move_id": 173,
+            "rom_frames": 66,
+            "port_frames": 66,
+            "first_port_internal_frame": 0,
+            "compared_same_index": 66,
+            "different_frame_count": 52,
+            "different_pixel_count": 120203,
+            "first_different_frame": 4,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null,
+            "different_task_counter_frames": 24,
+            "first_task_counter_difference": {
+              "frame": 17,
+              "port": [
+                5,
+                0
+              ],
+              "rom": [
+                4,
+                0
+              ]
+            }
+          },
+          "SLEEP_TALK": {
+            "executed": "SLEEP_TALK",
+            "rom_move_id": 214,
+            "rom_frames": 185,
+            "port_frames": 144,
+            "first_port_internal_frame": 0,
+            "compared_same_index": 144,
+            "different_frame_count": 118,
+            "different_pixel_count": 51882,
+            "first_different_frame": 26,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null,
+            "different_task_counter_frames": 94,
+            "first_task_counter_difference": {
+              "frame": 19,
+              "port": [
+                1,
+                0
+              ],
+              "rom": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "poisoned": {
+        "lab_party": {
+          "starting_hp": null,
+          "second_move": "GROWL",
+          "starting_status": "poison",
+          "friendship": null
+        },
+        "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+        "rom_move_menu_checked": true,
+        "moves": {
+          "REFRESH": {
+            "executed": "REFRESH",
+            "rom_move_id": 287,
+            "rom_frames": 208,
+            "port_frames": 208,
+            "first_port_internal_frame": 1,
+            "compared_same_index": 208,
+            "different_frame_count": 17,
+            "different_pixel_count": 124435,
+            "first_different_frame": 86,
+            "frame_exact": false,
+            "rom_status": "complete",
+            "port_status": "complete",
+            "first_frame_different_pixels": 0,
+            "first_frame_bbox_xyxy_exclusive": null,
+            "different_task_counter_frames": 1,
+            "first_task_counter_difference": {
+              "frame": 203,
+              "port": [
+                1,
+                0
+              ],
+              "rom": [
+                2,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "PSYCH_UP": "Cmd_copyfoestats copies all seven stages even when equal. On the default lab party both animations now run for 175 VBlanks; the pictures still differ.",
+      "IMPRISON": "Cmd_tryimprison requires a nonempty move shared with an opponent, including a shared move with zero PP. The separate charge for each opposing Pressure follows ordinary ppreduce and precedes the overlap check, except when already armed. Neither side played Imprison in the default fixture. Giving Charmander Tail Whip made both play it.",
+      "FURY_CUTTER": "Cmd_furycuttercalc publishes the successful hit count before the animation. Both instantaneous tasks read the attacker counter. First hit uses the rightward cut without a flash, second selects the medium flash, and subsequent hits use the stronger flash with alternating direction up to the cap of five.",
+      "REFRESH": "BattleScript_EffectRefresh clears the battler and party status, waits for the move animation and return-to-normal text, then updates the displayed healthbox. The single and double controllers implement these writes separately from the badge.",
+      "RETURN / FRUSTRATION": "The running move passes the attacking party member’s friendship to the native branch and sound commands. The helper verifies the supplied friendship again on the move-selection menu."
+    },
+    "cutting_slice": {
+      "source": "BPRE v1.0 gSprites before OAM upload, rival battle. The 24 samples run from indices 4 through 27 inclusive. FNV-1a 64 covers little-endian s16 x, y, x2, y2 and the invisible byte per callback.",
+      "frame_indices": [
+        4,
+        27
+      ],
+      "cut_fnv1a64": "70d527dd3481a9f6",
+      "fury_cutter_first_hit_fnv1a64": "2671df1e65086c7d",
+      "visual_scope": "First player hit for retail full-screen checks. The counter from one through five and both owners also exercise the script in Rust; the double battle snapshot is checked in live and queued controllers."
+    },
+    "palette_followup": {
+      "scope": "Selected movies whose total unequal pixels at equal VBlank indices increased since the measured build before ComplexPaletteBlend was implemented. All five movies already differed from retail. Other sprite and task timing still requires verification.",
+      "before_executable_sha256": "a9925aa70857b874b420229fa56dd2f3eab0c15e0e4f2d5a1deef8b1378c14ff",
+      "moves": {
+        "GUILLOTINE": {
+          "before_different_pixels": 1323214,
+          "after_different_pixels": 1355491,
+          "before_different_frames": 142,
+          "after_different_frames": 141
+        },
+        "MEGAHORN": {
+          "before_different_pixels": 1329087,
+          "after_different_pixels": 1425978,
+          "before_different_frames": 161,
+          "after_different_frames": 161
+        },
+        "MIST_BALL": {
+          "before_different_pixels": 1682208,
+          "after_different_pixels": 1748038,
+          "before_different_frames": 172,
+          "after_different_frames": 172
+        },
+        "WEATHER_BALL": {
+          "before_different_pixels": 65464,
+          "after_different_pixels": 95812,
+          "before_different_frames": 82,
+          "after_different_frames": 84
+        },
+        "ODOR_SLEUTH": {
+          "before_different_pixels": 92135,
+          "after_different_pixels": 138817,
+          "before_different_frames": 66,
+          "after_different_frames": 67
+        }
+      },
+      "after_executable_sha256": "a54027152aca2ca8fbc931e8f83d7e0190e34749aad31b9d5d67635caca19383"
+    },
+    "both_sides_observed_at_least_once": 345,
+    "still_without_a_complete_pair": [
+      "WHIRLWIND",
+      "ROAR",
+      "COUNTER",
+      "TELEPORT",
+      "ATTRACT",
+      "BATON_PASS",
+      "MIRROR_COAT",
+      "HELPING_HAND",
+      "ASSIST"
+    ],
+    "conditional_status_menu": {
+      "setup": "On both implementations set the player’s Charmander to sleep (4 turns) or poison at tile (6,7), immediately before stepping down onto the rival trigger. Check 20 HP and the status at the move menu. Earlier setup near the desk let the poisoned retail starter reach the menu with 19 HP.",
+      "first_animation_frame": "SNORE and SLEEP_TALK had 86 unequal sleeping-badge pixels and REFRESH had 116 unequal poisoned-badge pixels on earlier builds. The first full picture of all three now matches.",
+      "hud_regression": {
+        "rgb555_roi_xyxy_exclusive": [
+          142,
+          96,
+          166,
+          104
+        ],
+        "fnv1a64_rgb555_le": {
+          "SNORE": "193f4321fd9b7de1",
+          "REFRESH": "b4379aa4b660ef55"
+        },
+        "source": "BPRE v1.0 rival battle, first active animation frame, original OBJ status tile area audited in status_hp_label_tests.rs."
+      }
+    },
+    "comparison_to_previous_full_sweep": {
+      "previous_port_sha256": "a54027152aca2ca8fbc931e8f83d7e0190e34749aad31b9d5d67635caca19383",
+      "current_port_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea",
+      "basis": "Common VBlank index prefix with both original and both port pictures available, skipping any additional frames captured by the longer build.",
+      "complete_pairs": 319,
+      "previous_exact_lost": [],
+      "newly_screen_exact": [
+        "AERIAL_ACE",
+        "AGILITY",
+        "MUDDY_WATER",
+        "QUICK_ATTACK",
+        "RETURN",
+        "SUBMISSION",
+        "SURF"
+      ],
+      "fewer_unequal_pixels": [
+        "AERIAL_ACE",
+        "AGILITY",
+        "BONE_CLUB",
+        "BULK_UP",
+        "CALM_MIND",
+        "CRABHAMMER",
+        "CROSS_CHOP",
+        "DEFENSE_CURL",
+        "FRUSTRATION",
+        "HEAL_BELL",
+        "LUSTER_PURGE",
+        "MUDDY_WATER",
+        "QUICK_ATTACK",
+        "RAGE",
+        "RETURN",
+        "STOCKPILE",
+        "STRENGTH",
+        "SUBMISSION",
+        "SURF",
+        "SWAGGER",
+        "SWORDS_DANCE",
+        "TAKE_DOWN",
+        "TAUNT",
+        "TORMENT",
+        "WILL_O_WISP",
+        "WISH"
+      ],
+      "more_unequal_pixels": {
+        "AROMATHERAPY": {
+          "shared_picture_indices": 282,
+          "previous_different_pixels": 2834602,
+          "current_different_pixels": 2918787,
+          "indices_with_changed_pixel_counts": [
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            185,
+            186,
+            187,
+            189,
+            190,
+            191,
+            192,
+            193,
+            194,
+            196,
+            197,
+            198,
+            199,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            224,
+            225,
+            226,
+            227,
+            228,
+            229,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237,
+            238,
+            241,
+            242,
+            243,
+            246,
+            247,
+            248,
+            249,
+            272,
+            273,
+            274
+          ],
+          "previous_port_frames": 282,
+          "current_port_frames": 285,
+          "rom_frames": 396
+        },
+        "COSMIC_POWER": {
+          "shared_picture_indices": 239,
+          "previous_different_pixels": 1807296,
+          "current_different_pixels": 1807425,
+          "indices_with_changed_pixel_counts": [
+            138,
+            145,
+            148,
+            153,
+            155,
+            161,
+            163,
+            169,
+            171,
+            177,
+            179,
+            185,
+            187,
+            195,
+            199,
+            209
+          ],
+          "previous_port_frames": 252,
+          "current_port_frames": 252,
+          "rom_frames": 239
+        },
+        "FAINT_ATTACK": {
+          "shared_picture_indices": 215,
+          "previous_different_pixels": 1199553,
+          "current_different_pixels": 1204290,
+          "indices_with_changed_pixel_counts": [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73
+          ],
+          "previous_port_frames": 215,
+          "current_port_frames": 215,
+          "rom_frames": 215
+        },
+        "GUILLOTINE": {
+          "shared_picture_indices": 153,
+          "previous_different_pixels": 1355491,
+          "current_different_pixels": 1355670,
+          "indices_with_changed_pixel_counts": [
+            103
+          ],
+          "previous_port_frames": 153,
+          "current_port_frames": 153,
+          "rom_frames": 160
+        },
+        "MEGAHORN": {
+          "shared_picture_indices": 172,
+          "previous_different_pixels": 1425978,
+          "current_different_pixels": 1426716,
+          "indices_with_changed_pixel_counts": [
+            116
+          ],
+          "previous_port_frames": 176,
+          "current_port_frames": 176,
+          "rom_frames": 172
+        }
+      }
+    },
+    "friendship_branches": {
+      "values": {
+        "0": {
+          "RETURN": [
+            84,
+            84,
+            0,
+            0,
+            null,
+            null
+          ],
+          "FRUSTRATION": [
+            225,
+            225,
+            15,
+            9315,
+            8,
+            null
+          ]
+        },
+        "30": {
+          "RETURN": [
+            84,
+            84,
+            0,
+            0,
+            null,
+            0
+          ],
+          "FRUSTRATION": [
+            225,
+            225,
+            15,
+            9315,
+            8,
+            1
+          ]
+        },
+        "31": {
+          "RETURN": [
+            84,
+            84,
+            0,
+            0,
+            null,
+            null
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            null
+          ]
+        },
+        "60": {
+          "RETURN": [
+            84,
+            84,
+            0,
+            0,
+            null,
+            null
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            null
+          ]
+        },
+        "61": {
+          "RETURN": [
+            96,
+            96,
+            0,
+            0,
+            null,
+            0
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            0
+          ]
+        },
+        "91": {
+          "RETURN": [
+            96,
+            96,
+            0,
+            0,
+            null,
+            null
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            null
+          ]
+        },
+        "92": {
+          "RETURN": [
+            121,
+            121,
+            12,
+            10864,
+            83,
+            0
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            0
+          ]
+        },
+        "100": {
+          "RETURN": [
+            121,
+            121,
+            12,
+            10864,
+            83,
+            null
+          ],
+          "FRUSTRATION": [
+            188,
+            188,
+            57,
+            28947,
+            8,
+            null
+          ]
+        },
+        "101": {
+          "RETURN": [
+            121,
+            121,
+            12,
+            10864,
+            83,
+            0
+          ],
+          "FRUSTRATION": [
+            85,
+            85,
+            0,
+            0,
+            null,
+            0
+          ]
+        },
+        "200": {
+          "RETURN": [
+            121,
+            121,
+            12,
+            10864,
+            83,
+            null
+          ],
+          "FRUSTRATION": [
+            85,
+            85,
+            0,
+            0,
+            null,
+            null
+          ]
+        },
+        "201": {
+          "RETURN": [
+            278,
+            278,
+            0,
+            0,
+            null,
+            0
+          ],
+          "FRUSTRATION": [
+            96,
+            96,
+            0,
+            0,
+            null,
+            0
+          ]
+        },
+        "255": {
+          "RETURN": [
+            278,
+            278,
+            0,
+            0,
+            null,
+            null
+          ],
+          "FRUSTRATION": [
+            96,
+            96,
+            0,
+            0,
+            null,
+            null
+          ]
+        }
+      },
+      "counter_values": [
+        30,
+        61,
+        92,
+        101,
+        201
+      ],
+      "columns": [
+        "rom_vblanks",
+        "port_frames",
+        "unequal_pictures",
+        "unequal_pixels",
+        "first_unequal_picture",
+        "unequal_counter_frames_if_measured"
+      ]
+    },
+    "mon_trace": {
+      "callback": "AnimTask_TraceMonBlended",
+      "basis": "BPRE sprite-table reads of the live and cloned battlers. On QUICK_ATTACK three clones appear at movie indices 4, 9, 14; each retains its captured displacement. The four ReturnStrongestHit calls are reached through friendship selection.",
+      "exact_standard_fixture": [
+        "QUICK_ATTACK",
+        "AGILITY",
+        "AERIAL_ACE",
+        "SUBMISSION",
+        "RETURN"
+      ]
+    },
+    "surf_wave": {
+      "picture_and_gate_samples": [
+        "SURF",
+        "MUDDY_WATER"
+      ],
+      "basis": "BPRE gTasks and sAnimFramesToWait, plus same-index whole-screen movies. Native BG1 loads separate maps per side; this retail battle samples the player attacking.",
+      "retail_vblanks_per_move": 143,
+      "surf_sound_task_active_frames_inclusive": [
+        30,
+        92
+      ],
+      "muddy_water_sound_task_active_frames_inclusive": [
+        1,
+        66
+      ],
+      "surf_delay": {
+        "set_24_at": 3,
+        "first_decrement_at": 5
+      },
+      "scanline": {
+        "player_initial_rows_half_open": [
+          48,
+          112
+        ],
+        "maximum_eva": 13,
+        "palette_indices_rotated_every_four_callbacks": [
+          1,
+          7
+        ]
+      }
+    },
+    "native_affine_tasks": {
+      "reference": "RunAffineAnimFromTaskData; gSprites slot 6, Charmander back height 44, OAM matrix visible two VBlanks after the CPU-side y2 write.",
+      "callback_samples": [
+        "DEFENSE_CURL",
+        "STOCKPILE",
+        "BULK_UP",
+        "SWAGGER"
+      ],
+      "implemented_tables": [
+        "DefenseCurlDeformMon",
+        "StockpileDeformMon",
+        "GrowAndShrink",
+        "StrongFrustrationGrowAndShrink",
+        "SpitUpDeformMon",
+        "SwallowDeformMon"
+      ]
+    },
+    "task_followup": {
+      "QUICK_ATTACK": {
+        "executed": "QUICK_ATTACK",
+        "rom_move_id": 98,
+        "rom_frames": 29,
+        "port_frames": 29,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 29,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      },
+      "AGILITY": {
+        "executed": "AGILITY",
+        "rom_move_id": 97,
+        "rom_frames": 83,
+        "port_frames": 83,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 83,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      },
+      "AERIAL_ACE": {
+        "executed": "AERIAL_ACE",
+        "rom_move_id": 332,
+        "rom_frames": 46,
+        "port_frames": 46,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 46,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      },
+      "SUBMISSION": {
+        "executed": "SUBMISSION",
+        "rom_move_id": 66,
+        "rom_frames": 120,
+        "port_frames": 120,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 120,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      },
+      "SURF": {
+        "executed": "SURF",
+        "rom_move_id": 57,
+        "rom_frames": 143,
+        "port_frames": 143,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 143,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      },
+      "MUDDY_WATER": {
+        "executed": "MUDDY_WATER",
+        "rom_move_id": 330,
+        "rom_frames": 143,
+        "port_frames": 143,
+        "first_port_internal_frame": 0,
+        "compared_same_index": 143,
+        "different_frame_count": 0,
+        "different_pixel_count": 0,
+        "first_different_frame": null,
+        "frame_exact": true,
+        "different_task_counter_frames": 0,
+        "first_counter_difference": null
+      }
+    },
+    "prepared_turns": {
+      "basis": "Oak rival battle. Select FIGHT and the second slot, play the setup turn, return to FIGHT, choose the first slot. Three idle frames before setup produce the same opposing move or the same sleep duration. Compare setup move/PP, player and enemy HP/status, stockpile, opponent animation, then full same-index RGB555 and both active-task counters. SPIT_UP and SWALLOW start at 15 HP.",
+      "records": {
+        "SPIT_UP": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 255,
+          "setup_turn": {
+            "setup_move": 254,
+            "setup_pp_before": 10,
+            "setup_pp_after": 9,
+            "player_hp": 15,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 1,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            107,
+            106
+          ],
+          "first_different_frame": 8,
+          "different_frames": 26,
+          "different_pixels": 24978,
+          "frame_exact": false,
+          "differing_counter_frames": 5,
+          "counters_exact": false
+        },
+        "SWALLOW": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 256,
+          "setup_turn": {
+            "setup_move": 254,
+            "setup_pp_before": 10,
+            "setup_pp_after": 9,
+            "player_hp": 15,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 1,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            162,
+            162
+          ],
+          "first_different_frame": 7,
+          "different_frames": 34,
+          "different_pixels": 4954,
+          "frame_exact": false,
+          "differing_counter_frames": 0,
+          "counters_exact": true
+        },
+        "DISABLE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 50,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            109,
+            94
+          ],
+          "first_different_frame": 4,
+          "different_frames": 74,
+          "different_pixels": 78192,
+          "frame_exact": false,
+          "differing_counter_frames": 48,
+          "counters_exact": false
+        },
+        "ENCORE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 227,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            219,
+            219
+          ],
+          "first_different_frame": 8,
+          "different_frames": 206,
+          "different_pixels": 5307533,
+          "frame_exact": false,
+          "differing_counter_frames": 103,
+          "counters_exact": false
+        },
+        "MIMIC": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 102,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            114,
+            97
+          ],
+          "first_different_frame": 6,
+          "different_frames": 89,
+          "different_pixels": 59620,
+          "frame_exact": false,
+          "differing_counter_frames": 23,
+          "counters_exact": false
+        },
+        "MIRROR_MOVE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 39,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            76,
+            76
+          ],
+          "first_different_frame": null,
+          "different_frames": 0,
+          "different_pixels": 0,
+          "frame_exact": true,
+          "differing_counter_frames": 0,
+          "counters_exact": true
+        },
+        "SKETCH": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 166,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            277,
+            106
+          ],
+          "first_different_frame": 4,
+          "different_frames": 102,
+          "different_pixels": 127751,
+          "frame_exact": false,
+          "differing_counter_frames": 77,
+          "counters_exact": false
+        },
+        "SPITE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 180,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            216,
+            209
+          ],
+          "first_different_frame": 3,
+          "different_frames": 199,
+          "different_pixels": 1447975,
+          "frame_exact": false,
+          "differing_counter_frames": 114,
+          "counters_exact": false
+        },
+        "CONVERSION_2": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 176,
+          "setup_turn": {
+            "setup_move": 45,
+            "setup_pp_before": 40,
+            "setup_pp_after": 39,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 39,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 0
+          },
+          "equal_preparation": true,
+          "frames": [
+            179,
+            178
+          ],
+          "first_different_frame": 8,
+          "different_frames": 138,
+          "different_pixels": 63025,
+          "frame_exact": false,
+          "differing_counter_frames": 18,
+          "counters_exact": false
+        },
+        "DREAM_EATER": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 138,
+          "setup_turn": {
+            "setup_move": 147,
+            "setup_pp_before": 15,
+            "setup_pp_after": 14,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 0,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 2
+          },
+          "equal_preparation": true,
+          "frames": [
+            262,
+            262
+          ],
+          "first_different_frame": 9,
+          "different_frames": 219,
+          "different_pixels": 2047993,
+          "frame_exact": false,
+          "differing_counter_frames": 34,
+          "counters_exact": false
+        },
+        "NIGHTMARE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 171,
+          "setup_turn": {
+            "setup_move": 147,
+            "setup_pp_before": 15,
+            "setup_pp_after": 14,
+            "player_hp": 20,
+            "enemy_hp": 19,
+            "enemy_animation": 0,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 2
+          },
+          "equal_preparation": true,
+          "frames": [
+            164,
+            152
+          ],
+          "first_different_frame": 3,
+          "different_frames": 135,
+          "different_pixels": 1271619,
+          "frame_exact": false,
+          "differing_counter_frames": 64,
+          "counters_exact": false
+        }
+      },
+      "orb_callbacks": {
+        "reference": "AnimSpitUpOrb_Step applies its two sine-table velocities until its post-incremented timer expires. AnimSwallowBlueOrb uses the initial battler center, velocity 0x900, and gravity 96; it ends on descending past the original picture Y.",
+        "before_after": {
+          "SPIT_UP": {
+            "port_frames": [
+              106,
+              106
+            ],
+            "unequal_pixels": [
+              40458,
+              36688
+            ],
+            "differing_counter_frames": [
+              15,
+              5
+            ]
+          },
+          "SWALLOW": {
+            "port_frames": [
+              147,
+              162
+            ],
+            "unequal_pixels": [
+              51406,
+              27435
+            ],
+            "differing_counter_frames": [
+              65,
+              0
+            ]
+          }
+        },
+        "before_port_sha256": "975f8e73013f0ae8947bfb673e462e592759f65b8b3da82cf29a91c3895d0361",
+        "after_port_sha256": "1eba358cf0d33579e5dcecc689d7b31611215c5c8281cbe0a74a832c90eb9251"
+      },
+      "oam_publication": {
+        "reference": "Read the battler matrix and offsets at BuildOamBuffer, before RunTasks changes the sprite. A later move owns the opponent picture matrix after the send-out ends.",
+        "stockpile_prior_build_sha256": "1eba358cf0d33579e5dcecc689d7b31611215c5c8281cbe0a74a832c90eb9251",
+        "prior_unequal_pixels": {
+          "SWALLOW": 27435,
+          "SPIT_UP": 36688
+        }
+      }
+    },
+    "held_item_fixtures": {
+      "basis": "The original first FIGHT checks the persistent party and active battler item. Both games read each live battler at the start of the selected animation, after tryswapitems or tryrecycleitem. The item numbers are from the retail table. The sleep setup consumes one Spore PP and one Oran Berry before Recycle.",
+      "records": {
+        "TRICK": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 271,
+          "lab_party": {
+            "starting_hp": null,
+            "second_move": "GROWL",
+            "starting_status": null,
+            "friendship": null,
+            "use_second_move_first": false,
+            "setup_wait": 0,
+            "held_item": "POTION"
+          },
+          "items_at_animation_start": {
+            "player_item": 0,
+            "enemy_item": 13
+          },
+          "equal_items": true,
+          "frames": [
+            224,
+            224
+          ],
+          "first_different_frame": null,
+          "different_frames": 0,
+          "different_pixels": 0,
+          "frame_exact": true,
+          "differing_counter_frames": 0,
+          "counters_exact": true
+        },
+        "RECYCLE": {
+          "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+          "original_animation_id": 278,
+          "setup_turn": {
+            "setup_move": 147,
+            "setup_pp_before": 15,
+            "setup_pp_after": 14,
+            "player_hp": 19,
+            "enemy_hp": 19,
+            "enemy_animation": 0,
+            "stockpile": 0,
+            "player_status": 0,
+            "enemy_status": 2,
+            "player_item": 0,
+            "enemy_item": 0
+          },
+          "equal_preparation": true,
+          "lab_party": {
+            "starting_hp": 9,
+            "second_move": "SPORE",
+            "starting_status": null,
+            "friendship": null,
+            "use_second_move_first": true,
+            "setup_wait": 3,
+            "held_item": "ORAN_BERRY"
+          },
+          "items_at_animation_start": {
+            "player_item": 139,
+            "enemy_item": 0
+          },
+          "equal_items": true,
+          "frames": [
+            199,
+            199
+          ],
+          "first_different_frame": null,
+          "different_frames": 0,
+          "different_pixels": 0,
+          "frame_exact": true,
+          "differing_counter_frames": 0,
+          "counters_exact": true
+        }
+      },
+      "before_animation_callbacks": {
+        "port_binary_sha256": "89886cbcfcee710802754ade1232e8c7296a293495deddd96fdeed8721b3a75b",
+        "TRICK": {
+          "frames": [
+            224,
+            224
+          ],
+          "different_frames": 178,
+          "different_pixels": 128007,
+          "differing_counter_frames": 165
+        },
+        "RECYCLE": {
+          "frames": [
+            199,
+            106
+          ],
+          "different_frames": 98,
+          "different_pixels": 85331,
+          "differing_counter_frames": 26
+        }
+      },
+      "rejected_setup": {
+        "move": "RECYCLE",
+        "setup_move": "GROWL",
+        "retail_and_port_player_hp": [
+          19,
+          17
+        ],
+        "retail_and_port_enemy_animation": [
+          0,
+          33
+        ]
+      }
+    }
+  },
+  "web": {
+    "browser": "Chromium headless, muted audio, local debug build",
+    "actions": [
+      "title",
+      "continue",
+      "Viridian City to Route 1",
+      "START with banner visible",
+      "B to return"
+    ],
+    "observed": {
+      "frames": 2624,
+      "title": true,
+      "menu": true,
+      "banner": true
+    },
+    "map": "Route1",
+    "mode": "overworld",
+    "fps": "60 FPS",
+    "page_errors": [],
+    "optional_resource_responses": [
+      [
+        "/api/editor/projects",
+        404
+      ],
+      [
+        "/api/editor/projects",
+        "net::ERR_ABORTED"
+      ]
+    ],
+    "asset_responses": {
+      "/navigation-pointer.js": 200,
+      "/firered_web.js": 200,
+      "/snippets/firered-web-d499f1913e612559/inline0.js": 200,
+      "/snippets/firered-app-42a7dba7688abc03/src/web_audio.js": 200,
+      "/snippets/firered-web-d499f1913e612559/inline1.js": 200,
+      "/snippets/firered-web-d499f1913e612559/inline2.js": 200,
+      "/firered_web_bg.wasm.gz": 200
+    },
+    "sound_effect_pan": "In muted Chromium, the two existing sound effect nodes panned from center to -1 and 63/64 with no new buffer sources. The music and cry panners retained their original values."
+  },
+  "reproduce": {
+    "field": "python3 -B firered/scripts/map_name_popup_compare.py --rom \"assets/Pokemon - Fire Red.GBA\" --raster --output tmp/popup-replay",
+    "battle": "python3 firered/scripts/move_anim_sweep.py --rom \"assets/Pokemon - Fire Red.GBA\" --moves all --align 0 --output tmp/move-replay",
+    "sprite_trace": "--monprobe writes the retail sprite table. --gateprobe records the task trace. --raster on the field command records the hardware display writes.",
+    "states": "Both tools accept --states from visual_oracle.py --setup-only and --mgba to select the headless emulator.",
+    "level_move_slots": "python3 firered/tools/compare/verify_level_move_slots.py --reference path/to/pret/pokefirered",
+    "task_coverage": "python3 firered/scripts/move_anim_sweep.py --task-coverage --moves all",
+    "interpreter": "POKEFIRERED_DECOMP=path/to/pret/pokefirered python3 -B firered/scripts/move_animation_differential.py --selftest --port-binary path/to/the-same-release-executable",
+    "battle_counters": "Use --compare-gates and --moves POUND,DOUBLE_SLAP,SCRATCH,CUT,GUST,WING_ATTACK,TACKLE,BODY_SLAM,TAIL_WHIP,WATER_GUN,SURF,SUBMISSION,RAZOR_LEAF,STRING_SHOT,THUNDER_SHOCK,THUNDERBOLT,THUNDER_WAVE,EARTHQUAKE,AGILITY,QUICK_ATTACK,HARDEN,SWIFT,SPARK,FURY_CUTTER,STEEL_WING,RETURN,IRON_TAIL,VITAL_THROW,NATURE_POWER,ERUPTION,MUDDY_WATER,AERIAL_ACE,IRON_DEFENSE with a fresh output directory. Compare every original VBlank and both visual and sound task counters.",
+    "mart": "python3 firered/scripts/shop_transition_compare.py --rom \"assets/Pokemon - Fire Red.GBA\" --output tmp/mart-replay",
+    "battle_index": "python3 firered/scripts/move_anim_sweep.py --index tmp/move-replay/report.json",
+    "conditional_battles": "Use --starting-hp 5 with RECOVER,SOFT_BOILED,REST,MILK_DRINK,MORNING_SUN,SYNTHESIS,MOONLIGHT,SLACK_OFF,ENDEAVOR or --second-move TAIL_WHIP with IMPRISON. --reference-run reuses the saved party parameters and untouched retail frames. Use --starting-status sleep for SNORE,SLEEP_TALK or --starting-status poison for REFRESH.",
+    "mart_work": "python3 firered/tools/compare/measure_mart_work.py --rom \"assets/Pokemon - Fire Red.GBA\" --reference path/to/pret/pokefirered --states path/to/oracle/states --output tmp/mart-stock-replay",
+    "item_icons": "python3 firered/scripts/gen_item_icons.py path/to/pret/pokefirered --verify-rom \"assets/Pokemon - Fire Red.GBA\" --check",
+    "continue_maps": "Repeat the field command with --routes continue --continue-map MAP for ViridianCity, PalletTown, CeruleanCity, SixIsland and Route1, using a fresh output each time.",
+    "viridian_quantity": "Run the mart command with --quantity-boundary and a fresh output directory.",
+    "surf_tasks": "Run move_anim_sweep.py with --gateprobe --moves SURF,MUDDY_WATER to record gTasks and IWRAM/EWRAM writes. sAnimFramesToWait is the signed byte at 02037EE0; the sound task is Task_PanFromInitialToTarget at 08073CED in BPRE.",
+    "npc_trades": "python3 -B firered/scripts/npc_trade_compare.py --rom \"assets/Pokemon - Fire Red.GBA\" --rom-only --output tmp/trade-retail && python3 -B firered/scripts/npc_trade_compare.py --rom \"assets/Pokemon - Fire Red.GBA\" --reference-run tmp/trade-retail --output tmp/trade-replay",
+    "friendship": "Repeat the battle command with --moves RETURN,FRUSTRATION --friendship N at the values recorded under friendship_branches. Use --compare-gates separately for both native task counters.",
+    "sound_effect_pan": "Run node firered/tools/test_web_audio_browser.cjs with Playwright and Chromium. TEST_REGRESSION.md includes the native mixer command.",
+    "prepared_turns": [
+      "--setup-move STOCKPILE --setup-wait 3 --starting-hp 15 --moves SPIT_UP,SWALLOW",
+      "--setup-move GROWL --setup-wait 3 --moves DISABLE,ENCORE,MIMIC,MIRROR_MOVE,SKETCH,SPITE,CONVERSION_2",
+      "--setup-move SPORE --setup-wait 3 --moves DREAM_EATER,NIGHTMARE",
+      "Run each fixture with --align 0, then --compare-gates in a fresh output directory."
+    ],
+    "held_item_fixtures": [
+      "--held-item POTION --moves TRICK",
+      "--held-item ORAN_BERRY --starting-hp 9 --setup-move SPORE --setup-wait 3 --moves RECYCLE",
+      "Run each twice, with --align 0 and with --compare-gates."
+    ]
+  },
+  "level_move_slots": {
+    "basis": "Compiled GiveMoveToBoxMon and GiveMoveToBattleMon from the pinned original src/pokemon.c. The Rust executable calls the production Mon methods.",
+    "choices": [
+      "NONE",
+      "TACKLE",
+      "EMBER"
+    ],
+    "patterns": 81,
+    "owners": [
+      "party",
+      "live battler"
+    ],
+    "storage_forms": [
+      "explicit empty slots",
+      "omitted trailing empty slots"
+    ],
+    "cases_matched": 324,
+    "compared": [
+      "party result",
+      "moves",
+      "PP",
+      "PP Up bonuses"
+    ],
+    "original_rows_sha256": "123ee8486b4537cc0bd39c443da3a78cf2b72cc1ca278bb782a4cbf73d37a21d",
+    "battle_tests": [
+      "single free slot and temporary Mimic",
+      "both player slots in doubles",
+      "transformed and reserve recipients"
+    ]
+  },
+  "coverage": {
+    "scripts": 356,
+    "visual_task_call_sites_recognized": 787,
+    "unmatched_call_sites": 134,
+    "unmatched_names": 98,
+    "affected_scripts": 90,
+    "meaning": "Statically reached createvisualtask sites per move. Includes conditional jumps, calls, returns, and script fallthrough, with Rust task dispatch checked independently of rendering.",
+    "interpreter_differences": {
+      "CONFUSE_RAY": [
+        "frames",
+        "sfx"
+      ],
+      "CONFUSION": [
+        "frames",
+        "sfx"
+      ],
+      "CONSTRICT": [
+        "frames"
+      ],
+      "CONVERSION_2": [
+        "frames"
+      ],
+      "FAINT_ATTACK": [
+        "frames"
+      ],
+      "HELPING_HAND": [
+        "frames"
+      ],
+      "HYPNOSIS": [
+        "frames"
+      ],
+      "MINIMIZE": [
+        "frames"
+      ],
+      "NIGHT_SHADE": [
+        "frames"
+      ],
+      "POISON_FANG": [
+        "frames"
+      ],
+      "PRESENT": [
+        "frames",
+        "sfx"
+      ],
+      "PSYCHIC": [
+        "frames",
+        "sfx"
+      ],
+      "PSYWAVE": [
+        "frames"
+      ],
+      "REVENGE": [
+        "frames",
+        "sfx"
+      ],
+      "REVERSAL": [
+        "frames",
+        "sfx"
+      ],
+      "ROLE_PLAY": [
+        "frames"
+      ],
+      "SAFEGUARD": [
+        "frames"
+      ],
+      "SCREECH": [
+        "frames"
+      ],
+      "SKILL_SWAP": [
+        "frames"
+      ],
+      "SLUDGE_BOMB": [
+        "frames",
+        "sfx"
+      ],
+      "SMOG": [
+        "frames"
+      ],
+      "SOLAR_BEAM": [
+        "frames"
+      ],
+      "SPARK": [
+        "frames",
+        "sfx"
+      ],
+      "SPITE": [
+        "frames"
+      ],
+      "SUBSTITUTE": [
+        "frames",
+        "sfx"
+      ],
+      "SWEET_SCENT": [
+        "frames"
+      ],
+      "SYNTHESIS": [
+        "frames",
+        "sfx"
+      ]
+    },
+    "interpreter_selftest": {
+      "frame_or_sfx_differences": 37,
+      "differing_scripts": 27,
+      "assembly_samples_matched": 30,
+      "sound_ids_defined": 347,
+      "task_coverage_regression_passed": true
+    },
+    "screen_exact_samples_with_interpreter_differences": [
+      "SPARK"
+    ],
+    "unmatched_visual_tasks": {
+      "AnimTask_AcidArmor": [
+        "ACID_ARMOR"
+      ],
+      "AnimTask_AirCutterProjectile": [
+        "AIR_CUTTER"
+      ],
+      "AnimTask_AlphaFadeIn": [
+        "MOONLIGHT"
+      ],
+      "AnimTask_AttackerFadeToInvisible": [
+        "CAMOUFLAGE",
+        "FAINT_ATTACK",
+        "SKY_ATTACK"
+      ],
+      "AnimTask_AttackerPunchWithTrace": [
+        "MACH_PUNCH",
+        "SHADOW_PUNCH"
+      ],
+      "AnimTask_BarrageBall": [
+        "BARRAGE"
+      ],
+      "AnimTask_BlendBackground": [
+        "HEAT_WAVE"
+      ],
+      "AnimTask_BlendNonAttackerPalettes": [
+        "COSMIC_POWER",
+        "COSMIC_POWER"
+      ],
+      "AnimTask_BlendPalInAndOutByTag": [
+        "DRAGON_DANCE"
+      ],
+      "AnimTask_ConversionAlphaBlend": [
+        "CONVERSION"
+      ],
+      "AnimTask_CopyPalFadedToUnfaded": [
+        "OVERHEAT",
+        "OVERHEAT"
+      ],
+      "AnimTask_CopyPalUnfadedToBackup": [
+        "OVERHEAT",
+        "OVERHEAT"
+      ],
+      "AnimTask_CreateRaindrops": [
+        "RAIN_DANCE",
+        "RAIN_DANCE"
+      ],
+      "AnimTask_CreateSmallSolarBeamOrbs": [
+        "SOLAR_BEAM"
+      ],
+      "AnimTask_CurseStretchingBlackBg": [
+        "CURSE"
+      ],
+      "AnimTask_CycleMagicalLeafPal": [
+        "MAGICAL_LEAF",
+        "SECRET_POWER"
+      ],
+      "AnimTask_DestinyBondWhiteShadow": [
+        "DESTINY_BOND"
+      ],
+      "AnimTask_DigDownMovement": [
+        "DIG",
+        "DIG"
+      ],
+      "AnimTask_DigUpMovement": [
+        "DIG",
+        "DIG"
+      ],
+      "AnimTask_DoubleTeam": [
+        "DOUBLE_TEAM"
+      ],
+      "AnimTask_DragonDanceWaver": [
+        "DRAGON_DANCE"
+      ],
+      "AnimTask_DrawFallingWhiteLinesOnAttacker": [
+        "CURSE"
+      ],
+      "AnimTask_DrillPeckHitSplats": [
+        "DRILL_PECK"
+      ],
+      "AnimTask_ElectricChargingParticles": [
+        "CHARGE",
+        "SHOCK_WAVE"
+      ],
+      "AnimTask_ExtrasensoryDistortion": [
+        "EXTRASENSORY",
+        "EXTRASENSORY",
+        "EXTRASENSORY"
+      ],
+      "AnimTask_ExtremeSpeedImpact": [
+        "EXTREME_SPEED"
+      ],
+      "AnimTask_ExtremeSpeedMonReappear": [
+        "EXTREME_SPEED"
+      ],
+      "AnimTask_FacadeColorBlend": [
+        "FACADE"
+      ],
+      "AnimTask_FakeOut": [
+        "FAKE_OUT"
+      ],
+      "AnimTask_FlailMovement": [
+        "FLAIL"
+      ],
+      "AnimTask_Flash": [
+        "FLASH"
+      ],
+      "AnimTask_FlashAnimTagWithColor": [
+        "CONVERSION",
+        "HYPER_BEAM",
+        "SWORDS_DANCE"
+      ],
+      "AnimTask_FrozenIceCube": [
+        "SHEER_COLD"
+      ],
+      "AnimTask_GetBattleTerrain": [
+        "SECRET_POWER"
+      ],
+      "AnimTask_GetRolloutCounter": [
+        "ICE_BALL",
+        "ICE_BALL",
+        "ICE_BALL"
+      ],
+      "AnimTask_GetSeismicTossDamageLevel": [
+        "SEISMIC_TOSS"
+      ],
+      "AnimTask_GetTargetIsAttackerPartner": [
+        "SKY_ATTACK"
+      ],
+      "AnimTask_GetTargetSide": [
+        "SILVER_WIND"
+      ],
+      "AnimTask_GetWeather": [
+        "WEATHER_BALL"
+      ],
+      "AnimTask_GlareEyeDots": [
+        "GLARE"
+      ],
+      "AnimTask_GrowAndGrayscale": [
+        "DISABLE"
+      ],
+      "AnimTask_GrudgeFlames": [
+        "GRUDGE"
+      ],
+      "AnimTask_Hail": [
+        "HAIL"
+      ],
+      "AnimTask_HazeScrollingFog": [
+        "HAZE"
+      ],
+      "AnimTask_HeartsBackground": [
+        "ATTRACT"
+      ],
+      "AnimTask_HelpingHandAttackerMovement": [
+        "HELPING_HAND"
+      ],
+      "AnimTask_ImprisonOrbs": [
+        "IMPRISON"
+      ],
+      "AnimTask_InitAttackerFadeFromInvisible": [
+        "FAINT_ATTACK"
+      ],
+      "AnimTask_InitMementoShadow": [
+        "MEMENTO"
+      ],
+      "AnimTask_LeafBlade": [
+        "LEAF_BLADE"
+      ],
+      "AnimTask_LoadMusicNotesPals": [
+        "HEAL_BELL"
+      ],
+      "AnimTask_LoadSandstormBackground": [
+        "HEAT_WAVE",
+        "SANDSTORM"
+      ],
+      "AnimTask_MeditateStretchAttacker": [
+        "MEDITATE"
+      ],
+      "AnimTask_MementoHandleBg": [
+        "MEMENTO"
+      ],
+      "AnimTask_MistBallFog": [
+        "MIST_BALL"
+      ],
+      "AnimTask_MoonlightEndFade": [
+        "MOONLIGHT"
+      ],
+      "AnimTask_MorningSunLightBeam": [
+        "MORNING_SUN"
+      ],
+      "AnimTask_MoveAttackerMementoShadow": [
+        "MEMENTO"
+      ],
+      "AnimTask_MoveHeatWaveTargets": [
+        "HEAT_WAVE"
+      ],
+      "AnimTask_MoveSkyUppercutBg": [
+        "SKY_UPPERCUT"
+      ],
+      "AnimTask_MoveTargetMementoShadow": [
+        "MEMENTO"
+      ],
+      "AnimTask_NightShadeClone": [
+        "NIGHT_SHADE"
+      ],
+      "AnimTask_NightmareClone": [
+        "NIGHTMARE"
+      ],
+      "AnimTask_OdorSleuthMovement": [
+        "ODOR_SLEUTH"
+      ],
+      "AnimTask_PositionFissureBgOnBattler": [
+        "FISSURE"
+      ],
+      "AnimTask_RapinSpinMonElevation": [
+        "RAPID_SPIN",
+        "RAPID_SPIN"
+      ],
+      "AnimTask_RockMonBackAndForth": [
+        "CHARM",
+        "COVET",
+        "FAKE_TEARS",
+        "TICKLE"
+      ],
+      "AnimTask_Rollout": [
+        "ROLLOUT"
+      ],
+      "AnimTask_RotateAuroraRingColors": [
+        "AURORA_BEAM"
+      ],
+      "AnimTask_ScaryFace": [
+        "GLARE",
+        "SCARY_FACE"
+      ],
+      "AnimTask_SeismicTossBgAccelerateDownAtEnd": [
+        "SEISMIC_TOSS"
+      ],
+      "AnimTask_SetAttackerInvisibleWaitForSignal": [
+        "EXTREME_SPEED",
+        "FAINT_ATTACK"
+      ],
+      "AnimTask_SetCamouflageBlend": [
+        "CAMOUFLAGE",
+        "CAMOUFLAGE"
+      ],
+      "AnimTask_ShockWaveLightning": [
+        "SHOCK_WAVE"
+      ],
+      "AnimTask_ShockWaveProgressingBolt": [
+        "SHOCK_WAVE"
+      ],
+      "AnimTask_ShrinkTargetCopy": [
+        "MIMIC"
+      ],
+      "AnimTask_SketchDrawMon": [
+        "SKETCH"
+      ],
+      "AnimTask_SkullBashPosition": [
+        "SKULL_BASH",
+        "SKULL_BASH"
+      ],
+      "AnimTask_SmellingSaltsSquish": [
+        "SMELLING_SALT"
+      ],
+      "AnimTask_SpeedDust": [
+        "EXTREME_SPEED"
+      ],
+      "AnimTask_SpiteTargetShadow": [
+        "SPITE"
+      ],
+      "AnimTask_SporeDoubleBattle": [
+        "SPORE"
+      ],
+      "AnimTask_SquishAndSweatDroplets": [
+        "ENDEAVOR",
+        "FACADE"
+      ],
+      "AnimTask_StartSinAnimTimer": [
+        "FLAMETHROWER",
+        "HYDRO_PUMP",
+        "MUD_SHOT",
+        "PSYWAVE",
+        "SECRET_POWER",
+        "SIGNAL_BEAM"
+      ],
+      "AnimTask_TeeterDanceMovement": [
+        "TEETER_DANCE"
+      ],
+      "AnimTask_Teleport": [
+        "TELEPORT"
+      ],
+      "AnimTask_ThrashMoveMonHorizontal": [
+        "THRASH"
+      ],
+      "AnimTask_ThrashMoveMonVertical": [
+        "THRASH"
+      ],
+      "AnimTask_TormentAttacker": [
+        "TORMENT"
+      ],
+      "AnimTask_TransparentCloneGrowAndShrink": [
+        "EXTRASENSORY"
+      ],
+      "AnimTask_UproarDistortion": [
+        "UPROAR",
+        "UPROAR",
+        "UPROAR"
+      ],
+      "AnimTask_VoltTackleAttackerReappear": [
+        "VOLT_TACKLE"
+      ],
+      "AnimTask_WaterSport": [
+        "WATER_SPORT"
+      ],
+      "AnimTask_WaterSpoutLaunch": [
+        "WATER_SPOUT"
+      ],
+      "AnimTask_WaterSpoutRain": [
+        "WATER_SPOUT"
+      ],
+      "AnimTask_Withdraw": [
+        "WITHDRAW"
+      ],
+      "GetIsDoomDesireHitTurn": [
+        "DOOM_DESIRE"
+      ],
+      "SoundTask_AdjustPanningVar": [
+        "CONFUSE_RAY",
+        "WILL_O_WISP",
+        "WILL_O_WISP"
+      ]
+    },
+    "unmatched_visual_tasks_scope": "Each array lists one script name per unmatched createvisualtask call site. Repeated names indicate multiple calls in the same script.",
+    "historical_static_baseline": {
+      "commit": "90a240fd",
+      "matched_sites": 688,
+      "unmatched_sites": 233,
+      "unmatched_names": 126,
+      "total_reachable_sites": 921
+    }
+  },
+  "checks": {
+    "release_library_tests": {
+      "firered-app": {
+        "passed": 5259,
+        "failed": 0,
+        "ignored": 12
+      },
+      "firered-data": {
+        "passed": 829,
+        "failed": 0,
+        "ignored": 1
+      }
+    },
+    "architecture": "pass",
+    "wasm32_check": "pass",
+    "generated_sprite_assets": "pass",
+    "deliberately_truncated_capture": {
+      "selected": "NATURE_POWER",
+      "frame_cap": 1,
+      "exit_code": 1,
+      "attacker": 0,
+      "frames": 1,
+      "move_id": 129,
+      "status": "capped"
+    },
+    "python_offline_tests": 399,
+    "python_offline_scope": "unittest modules in firered/scripts, excluding the Android connected-device CLI",
+    "generated_item_icons": "pass",
+    "studio_integrity_tests": 14,
+    "release_library_features": [
+      "firered-app/debug-server"
+    ],
+    "rust_test_thread_stack_bytes": 33554432,
+    "default_stack_trial": "The forced-switch game-input library test overflowed the default test-thread stack. Full release runs use the 32 MiB setting in TEST_REGRESSION.md.",
+    "additional_retail_replays": {
+      "baseline-checked": {
+        "basis": "Fresh retail replay, compared every PNG and both animation edges with the original used by the full survey.",
+        "move_menu_hp": 20,
+        "move_menu_status_bits": 0,
+        "unchanged_frames": {
+          "POUND": 30,
+          "PSYCH_UP": 175,
+          "CUT": 39,
+          "FURY_CUTTER": 39
+        }
+      },
+      "injured-checked": {
+        "basis": "Fresh retail replay, compared every PNG and both animation edges with the original used by the full survey.",
+        "move_menu_hp": 5,
+        "move_menu_status_bits": 0,
+        "unchanged_frames": {
+          "RECOVER": 180,
+          "SOFT_BOILED": 268,
+          "REST": 109,
+          "MILK_DRINK": 199,
+          "MORNING_SUN": 258,
+          "SYNTHESIS": 136,
+          "MOONLIGHT": 351,
+          "SLACK_OFF": 114,
+          "ENDEAVOR": 67
+        }
+      },
+      "shared-checked": {
+        "basis": "Fresh retail replay, compared every PNG and both animation edges with the original used by the full survey.",
+        "move_menu_hp": 20,
+        "move_menu_status_bits": 0,
+        "unchanged_frames": {
+          "IMPRISON": 177
+        }
+      }
+    },
+    "content_regression": {
+      "passed": 51,
+      "failed": 0,
+      "prior_failure": "The Viridian Mart case pressed A before the item description finished rendering. Both the baseline and the corrected game input are recorded under field.viridian_quantity_input.",
+      "port_binary_sha256": "abf16387df98fcfdec6214775b44d94062ccda4736ba30c7e0b205a3ccb1cdea"
+    },
+    "studio_release_library_tests": {
+      "firered-app": {
+        "features": [
+          "debug-server",
+          "studio-preview"
+        ],
+        "passed": 5250,
+        "failed": 0,
+        "ignored": 12
+      },
+      "firered-data": {
+        "features": [
+          "studio-preview"
+        ],
+        "passed": 829,
+        "failed": 0,
+        "ignored": 1
+      }
+    },
+    "studio_release_library_scope": "Earlier checklist build. Current gameplay uses the release_library_tests profile.",
+    "panpot_mixer_test": "The in-memory portable mixer changes SE1 and SE2 gains while retaining both playback positions, the BGM gains, and the voice count.",
+    "trade_and_prepared_battle_replay": {
+      "port_binary_sha256": "1eba358cf0d33579e5dcecc689d7b31611215c5c8281cbe0a74a832c90eb9251",
+      "regular_move_results_unchanged": 354,
+      "prepared_move_full_movies_and_counter_traces": 11,
+      "complete_trade_pictures": 16098,
+      "trade_load_sections_verified_against_retail": 18,
+      "move_sweep_unit_tests_passed": 11
+    },
+    "stage_release_replay": {
+      "port_binary_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+      "regular_moves": 354,
+      "regular_moves_pixel_and_task_exact": 33,
+      "prepared_turns": 11,
+      "held_item_fixtures": 2,
+      "trade_frames": 16098,
+      "trade_sound_starts": 423,
+      "strict_trade_replays": 9,
+      "move_sweep_unit_tests_passed": 13,
+      "full_python_offline_tests": 399,
+      "release_library_tests": {
+        "firered-app": {
+          "passed": 5259,
+          "failed": 0,
+          "ignored": 12
+        },
+        "firered-data": {
+          "passed": 829,
+          "failed": 0,
+          "ignored": 1
+        }
+      },
+      "content_cases_passed": 51,
+      "web": {
+        "build": "local WebAssembly, muted Chromium",
+        "wasm_gzip_sha256": "a7dce82f5eee0df623f972689d77e63b785724250bf00c961a5d4cc791cf7022",
+        "result": {
+          "observed": {
+            "frames": 2418,
+            "title": true,
+            "menu": true,
+            "banner": true
+          },
+          "map": "Route1",
+          "mode": "overworld",
+          "fps": "60 FPS",
+          "page_errors": [],
+          "optional_resource_responses": [
+            [
+              "/api/editor/projects",
+              404
+            ],
+            [
+              "/api/editor/projects",
+              "net::ERR_ABORTED"
+            ]
+          ],
+          "asset_responses": {
+            "/navigation-pointer.js": 200,
+            "/firered_web.js": 200,
+            "/snippets/firered-web-d499f1913e612559/inline0.js": 200,
+            "/snippets/firered-web-d499f1913e612559/inline1.js": 200,
+            "/snippets/firered-app-42a7dba7688abc03/src/web_audio.js": 200,
+            "/snippets/firered-web-d499f1913e612559/inline2.js": 200,
+            "/firered_web_bg.wasm.gz": 200
+          }
+        }
+      }
+    }
+  }
+}

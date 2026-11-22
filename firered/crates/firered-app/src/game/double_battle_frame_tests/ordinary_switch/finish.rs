@@ -64,7 +64,15 @@ fn input(b: &DoubleBattle, id: usize, dies: bool, frame: usize) -> InputState {
             0
         };
         let wanted = b.bench_order().iter().position(|&i| i == index).unwrap();
-        if b.cursor < wanted {
+        let action = b.required_party_debug()
+            .and_then(|state| state["action_cursor"].as_u64());
+        if let Some(row) = action {
+            // A used for the preceding message can reach a newly opened slot
+            // menu. Navigate the visible actions before selecting a battler.
+            if b.cursor != wanted { GbButton::B }
+            else if row > 0 { GbButton::Up }
+            else { GbButton::A }
+        } else if b.cursor < wanted {
             GbButton::Down
         } else if b.cursor > wanted {
             GbButton::Up

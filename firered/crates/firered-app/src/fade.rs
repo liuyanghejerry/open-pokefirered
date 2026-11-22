@@ -173,11 +173,13 @@ impl PaletteFade {
     /// pending gate; using begin() here would silently consume that first pass.
     pub(crate) fn begin_native_unstepped(delay: i32, y: u8, target: u8,
         color: FadeColor, obj_first: bool) -> Self {
-        let mut delta = 2u8;
-        let mut delay = delay;
-        if delay < 0 { delta = delta.saturating_add((-delay).min(255) as u8); delay = 0; }
-        Self { y, target, delta, delay: delay.min(255) as u8,
-            delay_counter: delay.min(255) as u8, bg_shown: y, obj_shown: y,
+        // BeginNormalPaletteFade takes an s8. PaletteFadeControl stores
+        // deltaY in four bits and both delay counters in six bits.
+        let delay = delay as i8;
+        let delta = if delay < 0 { (2 + delay.unsigned_abs()) & 15 } else { 2 };
+        let delay = delay.max(0) as u8 & 63;
+        Self { y, target, delta, delay,
+            delay_counter: delay, bg_shown: y, obj_shown: y,
             color, target5: color.target5(),
             next: if obj_first { FadeBank::Obj } else { FadeBank::Bg },
             finishing: 0, active: true }
@@ -191,26 +193,8 @@ impl PaletteFade {
         color: FadeColor,
         obj_first: bool,
     ) -> Self {
-        let mut delta = 2u8;
-        let mut delay = delay;
-        if delay < 0 {
-            delta = delta.saturating_add((-delay).min(255) as u8);
-            delay = 0;
-        }
-        let mut fade = PaletteFade {
-            y,
-            target,
-            delta,
-            delay: delay.min(255) as u8,
-            delay_counter: delay.min(255) as u8,
-            bg_shown: y,
-            obj_shown: y,
-            color,
-            target5,
-            next: if obj_first { FadeBank::Obj } else { FadeBank::Bg },
-            finishing: 0,
-            active: true,
-        };
+        let mut fade = Self::begin_native_unstepped(delay, y, target, color, obj_first);
+        fade.target5 = target5;
         fade.tick();
         fade
     }

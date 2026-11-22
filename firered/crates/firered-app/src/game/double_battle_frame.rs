@@ -42,8 +42,7 @@ impl FireRedGame {
         );
         let running =
             opening_running || party_callback || db.update_ui(&self.pokedex, &self.chart, input);
-        let bonus = db.pay_day.take_credit();
-        if bonus != 0 { self.money = self.money.saturating_add(bonus).min(999_999); }
+        db.battle_money.apply_credit(&mut self.money);
         self.rng = db.rng.clone();
         if !running {
             let db = self.double_battle.take().unwrap();

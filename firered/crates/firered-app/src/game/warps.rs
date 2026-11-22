@@ -434,14 +434,14 @@ impl FireRedGame {
         } else if crate::map_preview::FlashEnterTask::applies(from_type,GameMap::map_type(self.map.name())) {
             self.screen_fade=None;self.freeze_rope_field();
             w.kind=WarpKind::FlashEnter {task:crate::map_preview::FlashEnterTask::new()};w.stage=4;w.frame=0;
-            w.forest=forest;if forest.is_some() {self.map_banner=None;}
+            w.forest=forest;if forest.is_some() {self.reset_map_name_popup();}
         } else if crate::map_preview::FlashExitTask::applies(from_type,GameMap::map_type(self.map.name())) {
             self.screen_fade=None;self.freeze_rope_field();
             w.kind=WarpKind::FlashExit {task:crate::map_preview::FlashExitTask::new()};w.stage=4;w.frame=0;
-            w.forest=forest;if forest.is_some() {self.map_banner=None;}
+            w.forest=forest;if forest.is_some() {self.reset_map_name_popup();}
         } else {
             self.start_default_warp_exit(w,from_type);w.forest=forest;
-            if forest.is_some() {self.map_banner=None;}
+            if forest.is_some() {self.reset_map_name_popup();}
         }
     }
 
@@ -473,7 +473,7 @@ impl FireRedGame {
         w.door = (x, y);
         w.stage = 4;
         w.frame = 0;
-        w.kind = WarpKind::DefaultExit { door, phase: if door { 6 } else if cave { 1 } else if stairs { 11 } else { 10 }, wipe_frame: 0, fade };
+        w.kind = WarpKind::DefaultExit { door, phase: if door { 5 } else if cave { 1 } else if stairs { 11 } else { 10 }, wipe_frame: 0, fade };
     }
 
     pub(super) fn start_warp_exit_walk(&mut self, direction: Direction) {
@@ -492,10 +492,22 @@ impl FireRedGame {
     }
 
     pub(super) fn advance_default_warp_exit(&mut self, w: &mut WarpAnim, door: bool, mut phase: u8, wipe_frame: u32, mut fade: crate::fade::PaletteFade) {
+        if w.stage < 4 {
+            w.stage += 1;
+            w.frame = 0;
+            return;
+        }
         let fading=w.weather_fade.as_ref().map_or(fade.active(),crate::fade::WeatherFadeIn::active);
         let ready = !fading && self.teleport_weather_palette_state != 1 && w.forest.is_none();
         let standing = self.held_state(ObjectSlotOwner::Player) != Some(HeldMovement::Running);
         match phase {
+            5 => {
+                // SetUpWarpExitTask only created the task. Task_ExitDoor's
+                // first invocation starts the wipe and its own 25-call timer.
+                w.frame = 0;
+                w.kind = WarpKind::DefaultExit { door, phase: 6, wipe_frame: 0, fade };
+                return;
+            }
             6 if w.frame == 25 => {
                 self.play_door_sound(w.door.0, w.door.1);
                 self.scene_door = Some(SceneDoor { x: w.door.0, y: w.door.1, opening: true, frame: 0, hold: true });
@@ -561,8 +573,11 @@ impl FireRedGame {
         if let Some(weather)=w.weather_fade.as_mut() {
             self.fade_level=weather.tick() as f32/16.0;
         } else {
+            // VBlank transfers the last completed BG palette. The task and
+            // this frame's UpdatePaletteFade run after that transfer.
+            let visible = fade.bg_coeff();
             fade.tick();
-            self.fade_level=fade.bg_coeff() as f32/16.0;
+            self.fade_level = visible as f32 / 16.0;
         }
         w.kind = WarpKind::DefaultExit { door, phase, wipe_frame: wipe_frame.saturating_add(1), fade };
     }

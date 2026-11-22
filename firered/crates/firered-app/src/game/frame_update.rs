@@ -182,6 +182,11 @@ impl FireRedGame {
                 if !cb1_admitted { cb1_admitted = self.process_a_field_interaction(field_input); }
                 if !cb1_admitted { cb1_admitted = self.process_unregistered_select(field_input); }
             }
+            let keys = field_override.as_ref().unwrap_or(input);
+            if cb1_admitted || (!field_movement_owned_input && (keys.is_just_pressed(GbButton::Start)
+                || keys.is_just_pressed(GbButton::Select) && self.registered_item.is_some())) {
+                self.dismiss_map_name_popup();
+            }
             self.cb1_script_setup_only = false;
         }
         self.native_trace_field_message_phase("Before");
@@ -463,8 +468,6 @@ impl FireRedGame {
                 self.fade_level = 1.0 - next as f32 / FIELD_FADE_IN_FRAMES as f32;
             }
         }
-
-        self.tick_map_name_banner();
 
         // The save dialog's own clock (`Task_SaveDialog`'s stages).
         if self.save_dialog.as_ref().is_some_and(|d| !matches!(d.stage, SaveStage::Ask | SaveStage::Overwrite)) {

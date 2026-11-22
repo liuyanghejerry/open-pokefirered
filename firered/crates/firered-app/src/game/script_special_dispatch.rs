@@ -479,9 +479,9 @@ impl FireRedGame {
                     self.script_strings[2] = trade.nickname.clone();
                 }
                 self.help.disable();
-                self.script_overlay = Some(ScriptOverlay::Trade {
-                    id, slot, frame: 0, stage: TradeStage::Animation,
-                });
+                let scene = TradeScene::new(self, id, slot);
+                self.sfx.play_new_map_music(firered_data::sfx::MUS_EVOLUTION);
+                self.script_overlay = Some(ScriptOverlay::Trade(scene));
             }
             // `src/script_menu.c:1234-1288`: the destination list.
             "DrawStudioFerryDestinationMenu" => { self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor:0,top:0}); }

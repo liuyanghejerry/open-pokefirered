@@ -588,7 +588,7 @@ pub(crate) fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: 
 /// the name centred at pen y = 2 (`MapNamePopupPrintMapNameOnWindow`,
 /// src/map_name_popup.c:186: `xpos = (112 - GetStringWidth(FONT_NORMAL, name,
 /// -1)) / 2` — the sum of the glyph widths, no letter spacing).
-pub(super) fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str, window_width:i32) {
+pub(super) fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str, window_width:i32, text_area:i32) {
     draw_std_tiles_window(fb, wx, wy, window_width, BANNER_WINDOW_H);
     let (ink, shadow) = (text_window_ink(), text_window_shadow());
     let width: i32 = firered_data::font::LatinFont::expand_codes(text)
@@ -597,7 +597,7 @@ pub(super) fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text:
         .sum();
     crate::battle::draw_text_shadow_ls(
         fb,
-        wx + (window_width - width) / 2,
+        wx + (text_area - width) / 2,
         wy + 2,
         text,
         ink,

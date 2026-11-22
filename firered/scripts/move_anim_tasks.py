@@ -17,7 +17,7 @@ M1019 把 M1015 那份审计（原先长在 `move_anim_sweep.py` 里、只有
 
 口径：把 `move_anim.rs` 里 `cmd_createvisualtask` 那张 dispatch 表抠出来
 （`name == "…"` 与 `name.starts_with("…")` 两种），与每一招的命令流
-（跟 `call`/`goto` 走）求差。
+（跟随调用、两回合选择、条件跳转和按原地址顺序的标签贯穿）求差。
 """
 
 import hashlib
@@ -34,14 +34,27 @@ BASELINE = Path(__file__).resolve().parent / "move_anim_tasks_baseline.json"
 
 
 def interpreter_tasks():
-    """解释器认得的 task 名字：精确名 + 前缀（`SoundTask_PlayCry*` 那种）。"""
+    """Read explicit dispatch cases, including the delegated form-change handler."""
     src = INTERPRETER.read_text()
-    body = re.search(r"\n    fn cmd_createvisualtask\(&mut self.*?\n    fn ", src, re.S)
+    body = re.search(r"\n    fn cmd_createvisualtask\(&mut self.*?\n    }", src, re.S)
     if body is None:
         raise SystemExit("move_anim_tasks: cmd_createvisualtask not found in move_anim.rs")
     text = body.group(0)
-    exact = set(re.findall(r'name == "([A-Za-z_][A-Za-z_0-9]*)"', text))
-    prefixes = set(re.findall(r'name\.starts_with\("([A-Za-z_0-9]+)"\)', text))
+    if "self.castform_task(&name," in text:
+        module = (INTERPRETER.parent / "move_anim" / "form_change.rs").read_text()
+        text += re.search(r"\bfn castform_task\(.*?\n    }", module, re.S).group(0)
+    if "battler_affine::Program::for_task(&name)" in text:
+        module = (INTERPRETER.parent / "move_anim" / "battler_affine.rs").read_text()
+        text += re.search(r"\bfn for_task\(.*?\n    }", module, re.S).group(0)
+    text = re.sub(r"//[^\n]*", "", text)
+    exact = set(re.findall(r'\bname\s*==\s*"([A-Za-z_][A-Za-z_0-9]*)"', text))
+    # A match arm may group names or guard them by a script argument.
+    case = r'"((?:AnimTask|SoundTask)_[A-Za-z_0-9]+)"'
+    for group in re.finditer(r'matches!\(\s*name\.as_str\(\),\s*' + case + r'(?:\s*\|\s*' + case + r')*\s*\)', text):
+        exact.update(re.findall(case, group.group()))
+    for arm in re.finditer(case + r'(?:\s*\|\s*' + case + r')*(?:\s+if [^\n{}]*)?\s*=>', text):
+        exact.update(re.findall(case, arm.group()))
+    prefixes = set(re.findall(r'\bname\s*\.\s*starts_with\(\s*"([A-Za-z_0-9]+)"\s*\)', text))
     return exact, prefixes
 
 
@@ -50,21 +63,34 @@ def load_db():
 
 
 def task_streams(moves=None, db=None):
-    """每一招**解析后**的 visualtask 名字序列（跟 `call`/`goto` 走、按命令序）。
-
-    `moves=None` = 全部招式。这个序列（而不是整条命令流）就是第 4 层基线的
-    指纹口径：只要它逐字不变，冻结的"名字 → 招式"映射就仍然描述现状。
-    """
+    """按招式列出脚本的静态调用处。条件两侧均计入，每一物理指令只计一次。"""
     db = db or load_db()
     labels = db["labels"]
+    order = db["label_order"]
+    following = dict(zip(order, order[1:]))
+    # Operands include the opcode at index zero. Both destinations of a
+    # two-turn selection transfer control unconditionally. Conditional targets
+    # describe the script, including contest branches, not proof of playback.
+    targets = {
+        "call": (1,), "goto": (1,), "choosetwoturnanim": (1, 2),
+        "jumpargeq": (3,), "jumpreteq": (2,), "jumpifmoveturn": (2,),
+        "jumprettrue": (1,), "jumpretfalse": (1,), "jumpifcontest": (1,),
+    }
 
     def stream(entry, seen):
-        for ins in labels.get(entry, []):
-            if ins[0] == "createvisualtask":
+        if entry in seen:
+            return
+        seen.add(entry)
+        for ins in labels[entry]:
+            op = ins[0]
+            if op == "createvisualtask":
                 yield ins[1]
-            if ins[0] in ("call", "goto") and ins[1] not in seen:
-                seen.add(ins[1])
-                yield from stream(ins[1], seen)
+            for operand in targets.get(op, ()):
+                yield from stream(ins[operand], seen)
+            if op in ("end", "return", "goto", "choosetwoturnanim"):
+                return
+        if entry in following:
+            yield from stream(following[entry], seen)
 
     out = {}
     for mv, meta in db["moves"].items():
@@ -75,7 +101,7 @@ def task_streams(moves=None, db=None):
 
 
 def task_coverage(moves=None, db=None):
-    """每一招的命令流（跟 `call`/`goto` 走）里出现的 visualtask，按"端口有没有"
+    """每一招的静态调用处里出现的 visualtask，按"端口有没有分派"
     分类。返回 `(实现处数, {缺失的名字: [招式…]})`。"""
     exact, prefixes = interpreter_tasks()
 

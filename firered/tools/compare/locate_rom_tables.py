@@ -5,19 +5,18 @@
 常量: 参考库 include/constants/{battle_move_effects,pokemon}.h
 布局: struct BattleMove = 9×u8 紧凑（include/pokemon.h:238）
 
-用法: python3 tools/compare/locate_rom_tables.py
+用法: python3 tools/compare/locate_rom_tables.py --rom ROM.gba --reference /path/to/pokefirered
 退出码: 表找到且 355 条全对 0，否则 1。
 """
 
+import argparse
 import json
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROM = Path("/Users/liuyanghe02/develop/open-pokefirered/assets/"
-           "1636 - Pokemon Fire Red (U)(Squirrels).gba")
-REF = Path("/Users/liuyanghe02/develop/pokefirered")
+ROOT = HERE.parents[2]
 TRUTH = HERE / "rom_truth" / "moves.json"
 ROM_BASE = 0x08000000
 
@@ -42,10 +41,17 @@ def u8(v):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    rom = ROOT / "assets" / "Pokemon - Fire Red.GBA"
+    if not rom.is_file():
+        rom = ROOT / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+    parser.add_argument("--rom", type=Path, default=rom)
+    parser.add_argument("--reference", type=Path, default=ROOT.parent / "pokefirered")
+    args = parser.parse_args()
     consts = {}
     for h in ("constants/battle_move_effects.h", "constants/pokemon.h",
               "battle.h"):
-        consts.update(load_defines(REF / "include" / h))
+        consts.update(load_defines(args.reference / "include" / h))
     moves = json.loads(TRUTH.read_text(encoding="utf-8"))
 
     table = bytearray()
@@ -67,7 +73,7 @@ def main():
             sys.exit(2)
         table.extend(row)
 
-    rom = ROM.read_bytes()
+    rom = args.rom.read_bytes()
     pound = bytes(table[9:18])  # moves[1] = POUND，单条 9 字节连续
     offs = [m.start() for m in re.finditer(re.escape(pound), rom)]
     if not offs:

@@ -19,7 +19,7 @@
 --     and both naming screens).
 --
 -- STILL MISSING before this driver can run end-to-end (documented in
--- docs/GAP_ANALYSIS.md "招式动画" row):
+-- docs/audits/2026-09-13/move-anim-semantics/README.md):
 --   * a state-aware NEW GAME walkthrough: typewriter dialogue absorbs a
 --     variable number of fixed-cadence A presses, so the open loop drifts;
 --     needs a Lua polling loop on a dialogue/window state flag (address

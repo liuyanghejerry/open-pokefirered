@@ -19,13 +19,31 @@ pub(super) struct ShopInventory {
 struct SellAdapter<'a> {
     inner: Adapter<'a>,
     blocked: bool,
+    text_vblank: bool,
+    win0_during_vblank: bool,
     selected: Option<u16>,
     child: Option<Container>,
 }
 impl Services for SellAdapter<'_> {
-    fn effect(&mut self, e: Effect) { self.inner.effect(e); }
+    fn effect(&mut self, e: Effect) {
+        if let Effect::SetWin0V(value) = e {
+            if self.win0_during_vblank {
+                self.inner.res.publish_win0_during_vblank(value);
+                return;
+            }
+        }
+        // CB2_LoadBagMenu crosses a display boundary while printing the
+        // pocket and again while ListMenuInit draws the sale list. The shop's
+        // retail state trace reaches states 10, 14, 14 and 18 on successive IRQs.
+        if matches!(e, Effect::PrintBagPocketName | Effect::InitBagList { .. }) {
+            self.text_vblank = true;
+        }
+        self.inner.effect(e);
+    }
     fn query(&mut self, q: Query) -> i32 { self.inner.query(q) }
-    fn should_yield_init(&mut self) -> bool { self.inner.should_yield_init() }
+    fn should_yield_init(&mut self) -> bool {
+        std::mem::take(&mut self.text_vblank) || self.inner.should_yield_init()
+    }
     fn run_ready_task(&mut self, task: Task) -> Action {
         if self.blocked && matches!(task, Task::BagInput | Task::PouchInput) { return Action::None; }
         let action = self.inner.run_ready_task(task);
@@ -96,7 +114,15 @@ impl ShopInventory {
         }
         self.resources.context = self.core.context;
         let (selected, child) = {
-            let mut adapter = SellAdapter { inner: Adapter { game, res: &mut self.resources, input }, blocked, selected: None, child: None };
+            // Starting the exit fade runs the WIN0 write outside VBlank.
+            // Retail queues it, then publishes both the pending and the next
+            // direct write at scanlines 164 and 208 of the following refresh.
+            let mut adapter = SellAdapter {
+                inner: Adapter { game, res: &mut self.resources, input }, blocked,
+                text_vblank: false, win0_during_vblank: self.core.callback == Callback::RunBag
+                    && self.core.task != Task::StartBagExit,
+                selected: None, child: None,
+            };
             self.core.main_callback(&mut adapter);
             (adapter.selected, adapter.child)
         };

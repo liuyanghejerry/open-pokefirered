@@ -107,7 +107,7 @@ fn shop_return_rebuilds_field_and_waits_for_old_weather_state_without_resuming_t
             }
         }
         assert_eq!(states.into_iter().collect::<Vec<_>>(),vec![0,1,2,3,4,5]);
-        assert_eq!(started,Some(callbacks),"weather{weather}");
+        assert_eq!(started,Some(callbacks + 7),"weather{weather}: local field graphics reload crosses seven extra VBlanks");
         assert_eq!(g.shop.as_ref().unwrap().phase,shop_menu::ShopPhase::ReturnMessage);
         assert!(matches!(g.script_run.as_ref().unwrap().wait,ScriptWait::Shop));
     }

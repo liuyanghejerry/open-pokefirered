@@ -136,13 +136,7 @@ impl DoubleBattle {
         let before = active.player.sfx_log.len();
         let cries = active.player.cry_log.len();
         let running = active.player.tick();
-        for se in &active.player.sfx_log[before..] {
-            self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                se.song as u16,
-                se.pan as i8,
-                crate::sfx::SfxSource::MoveAnim,
-            ));
-        }
+        active.player.queue_sound_requests(before, &mut self.pending_sfx);
         for cry in &active.player.cry_log[cries..] {
             let id = match cry.side {
                 1 => active.cue.target,

@@ -32,8 +32,10 @@ impl FireRedGame {
             self.move_deleter_vblank();
             self.field_naming_vblank();
             self.egg_hatch_vblank();
+            self.trade_return_vblank();
             self.native_field_message_vblank();
             self.field_pictures.vblank();
+            if let Some(popup) = &mut self.native_field_tasks.map_name_popup { popup.vblank(); }
             self.daycare_level_menu.vblank();
             self.game_corner_window.vblank();
             if let Some(text) = &mut self.whiteout_text { text.vblank(); }
@@ -279,6 +281,10 @@ impl FireRedGame {
             self.help_outer_sound_frame_started = false;
             self.tick_diploma_owner();
             self.finish_diploma_callback_frame();
+            return;
+        }
+        if matches!(self.script_overlay, Some(ScriptOverlay::TradeReturn(_))) {
+            self.tick_trade_return();
             return;
         }
         if self.egg_hatch_owns_callback() {

@@ -475,22 +475,22 @@ impl Growth {
         learned: &mut Vec<String>,
         pending: &mut Vec<String>,
     ) {
-        if mon.moves.iter().any(|(n, _)| n == name) {
-            return;
-        }
-        if mon.moves.len() < 4 {
-            mon.moves.push((name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0)));
-        } else if replace_oldest {
-            // Replace the oldest move; remember it for relearners.
-            let old_name = mon.remove_move_slot(0).expect("full moveset").0;
-            if !mon.known_moves.iter().any(|k| k == &old_name) {
-                mon.known_moves.push(old_name);
+        use crate::pokedex::GiveMoveError;
+        let pp = dex.move_(name).map(|mv| mv.pp).unwrap_or(0);
+        match mon.give_level_move(name, pp) {
+            Ok(_) => {}
+            Err(GiveMoveError::AlreadyKnown) => return,
+            Err(GiveMoveError::Full) if replace_oldest => {
+                let old_name = mon.remove_move_slot(0).expect("full moveset").0;
+                if !mon.known_moves.contains(&old_name) {
+                    mon.known_moves.push(old_name);
+                }
+                mon.moves.push((name.to_string(), pp));
             }
-            mon.moves.push((name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0)));
-        } else {
-            // Full: the move waits for the player's slot pick.
-            pending.push(name.to_string());
-            return;
+            Err(GiveMoveError::Full) => {
+                pending.push(name.to_string());
+                return;
+            }
         }
         learned.push(name.to_string());
     }

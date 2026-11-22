@@ -115,6 +115,8 @@ pub enum SfxSource {
     LoopSeStop,
     /// IsBattleSEPlaying's timeout stops SE1 and SE2, retaining BGM/cry.
     StopSePlayers,
+    /// SE12PanpotControl retunes both live SE players without restarting them.
+    SePanpot,
 }
 
 impl SfxSource {
@@ -139,6 +141,7 @@ impl SfxSource {
             SfxSource::LoopSe => "loop-se",
             SfxSource::LoopSeStop => "loop-se-stop",
             SfxSource::StopSePlayers => "stop-se-players",
+            SfxSource::SePanpot => "se-panpot",
         }
     }
 }
@@ -155,6 +158,10 @@ pub struct SfxRequest {
 }
 
 impl SfxRequest {
+    pub(crate) fn se_pan(pan: i8) -> Self {
+        Self { id: 0, pan: Some(pan), source: SfxSource::SePanpot, cry_mode: None }
+    }
+
     /// `PlaySE(id)`.
     pub fn se(id: u16) -> Self {
         Self { id, pan: None, source: SfxSource::PlaySe, cry_mode: None }
@@ -910,6 +917,18 @@ impl SfxBus {
     /// 1660-1700), so it never goes through the priority gate and never cuts
     /// the BGM or an SE.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
+        if req.source == SfxSource::SePanpot {
+            let pan = req.pan.unwrap_or(0);
+            self.output(AudioCommand::Request(req));
+            #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+            if !self.external_audio { crate::web_audio::set_se_pan(pan); }
+            let event = SfxEvent { frame: self.frame, id: 0, name: "SE12_PAN".into(), pan,
+                volume: 0, source: req.source, started: false, cry_mode: None };
+            self.total = self.total.wrapping_add(1);
+            self.recent.push_back(event.clone());
+            while self.recent.len() > RECENT_CAP { self.recent.pop_front(); }
+            return event;
+        }
         if req.source == SfxSource::StopSePlayers {
             let playing=self.native_se_playing();
             self.stop_player(1);self.stop_player(2);

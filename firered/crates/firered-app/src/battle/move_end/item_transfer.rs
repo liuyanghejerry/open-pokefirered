@@ -131,6 +131,12 @@ impl Battle {
         }
     }
 
+    pub(in crate::battle) fn single_recycle_message(&self, player: bool, item: &str, steps: &mut Vec<Step>) {
+        let (actor, _) = self.single_item_actor_names(player);
+        let name = self.single_item_name(item);
+        self.single_item_text(320, vec![format!("{actor} found\none {name}!")], steps);
+    }
+
     fn single_item_animation(&self, player: bool, label: &'static str, steps: &mut Vec<Step>) {
         if self.live_strike_execution {
             steps.push(Step::SingleItemAnimation { player, label });

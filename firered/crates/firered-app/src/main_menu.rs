@@ -109,8 +109,7 @@ const NORMAL_LETTER_SPACING: i32 = 0;
 pub enum MenuExit {
     /// `StartNewGameScene()`（:474）。
     NewGame,
-    /// `TryStartQuestLogPlayback(taskId)`（:481）—— port 的做法是把存档载进
-    /// `FireRedGame` 再进场地；原作中间还有 Quest Log 那一层，本切片没做。
+    /// `TryStartQuestLogPlayback(taskId)` selects the saved game's field or recap callback.
     Continue(Box<SaveState>),
     /// Original CB2_InitMysteryGift; it owns the loaded save independently.
     MysteryGift(Box<SaveState>),
@@ -135,6 +134,8 @@ enum Stage {
     UpdateVisualSelection,
     /// `Task_HandleMenuInput`。
     HandleMenuInput,
+    /// HandleMenuInput waits for the RFU identification attempt on A.
+    CheckWirelessAdapter(u8),
     /// `Task_ExecuteMainMenuSelection`。
     ExecuteSelection,
     /// `Task_ReturnToTileScreen`。
@@ -601,8 +602,9 @@ impl MainMenu {
         if input.is_just_pressed(GbButton::A) {
             // `PlaySE(SE_SELECT)` + `BeginNormalPaletteFade(PALETTES_ALL, 0, 0,
             // 16, RGB_BLACK)`；选中的落点在 `Task_ExecuteMainMenuSelection`。
-            self.fade.arm(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-            self.stage = Stage::ExecuteSelection;
+            // Without an adapter, rfu_LMAN_REQBN_softReset_and_checkID holds
+            // the sampled A edge across the next 27 VBlanks before fade-out.
+            self.stage = Stage::CheckWirelessAdapter(27);
             return false;
         }
         if input.is_just_pressed(GbButton::B) {
@@ -741,6 +743,13 @@ impl MainMenu {
                 if !self.fade.active && self.handle_menu_input(input) {
                     self.stage = Stage::UpdateVisualSelection;
                 }
+            }
+            Stage::CheckWirelessAdapter(1) => {
+                self.fade.arm(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+                self.stage = Stage::ExecuteSelection;
+            }
+            Stage::CheckWirelessAdapter(remaining) => {
+                self.stage = Stage::CheckWirelessAdapter(remaining - 1);
             }
             Stage::ExecuteSelection => {
                 if !self.fade.active {
@@ -1036,7 +1045,7 @@ mod tests {
         input.press(GbButton::A);
         m.tick(&input);
         let mut exit = None;
-        for _ in 0..40 {
+        for _ in 0..60 {
             if let Some(e) = m.tick(&InputState::new()) {
                 exit = Some(e);
                 break;
@@ -1057,7 +1066,7 @@ mod tests {
         input.press(GbButton::A);
         m.tick(&input);
         let mut exit = None;
-        for _ in 0..40 {
+        for _ in 0..60 {
             if let Some(e) = m.tick(&InputState::new()) {
                 exit = Some(e);
                 break;
@@ -1091,7 +1100,7 @@ mod tests {
         let mut input = InputState::new(); input.press(GbButton::A);
         m.tick(&input);
         let mut exit = None;
-        for _ in 0..40 {
+        for _ in 0..60 {
             if let Some(value) = m.tick(&InputState::new()) { exit = Some(value); break; }
         }
         match exit {

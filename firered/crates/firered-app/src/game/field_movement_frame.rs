@@ -416,12 +416,16 @@ impl FireRedGame {
             self.walk_player_animation(if self.surfing || running {firered_data::movement::Speed::Fast} else {firered_data::movement::Speed::Normal},
                 running && !self.bike_riding && !self.spin_push && !self.player_riding);
             let (nx, ny) = self.actor.tile();
+            // CameraMove crosses the connection on the first pixel of the step.
+            if let Some((name, _, _)) = connection_destination(&self.map, &self.events, &self.registry, nx, ny) {
+                self.show_connected_map_name(&name);
+            }
             self.spawn_grass_rustle(nx, ny, step_from, RustleOwner::Player, false);
         }
         if let Some((x, y)) = arrived {
             self.player_animation.paused=true;
             self.walk_parity = !self.walk_parity; // alternate legs next step
-            self.on_arrive(x, y);
+            self.finish_field_arrival(x, y, was_moving);
         } else {
             // Standing still does *not* reset the walk rhythm: the ROM's
             // sprite keeps the Go anim paused on the still of the leg the last

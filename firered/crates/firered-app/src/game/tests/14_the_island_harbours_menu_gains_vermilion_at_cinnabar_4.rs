@@ -840,13 +840,15 @@
         g.start_trainer_battle("LEADER_BROCK");
         pump_trainer_intro(&mut g);
         assert!(g.battle.is_some(), "the leader's battle is up");
-        // A 1 HP starter against a guaranteed damaging move checks the actual
-        // loss pipeline independently of the trainer's sampled choice.
-        {
-            let b=g.battle.as_mut().unwrap();
-            b.player.hp=1;b.player.moves=vec![("SPLASH".into(),40)];
-            b.enemy.moves=vec![("TACKLE".into(),35)];
-        }
+        // Drive both losses with the same guaranteed hit after the healer
+        // restores the party. This test exercises the two field handovers.
+        let set_up_loss = |g: &mut FireRedGame| {
+            let battle = g.battle.as_mut().unwrap();
+            battle.player.hp = 1;
+            battle.player.moves = vec![("SPLASH".into(), 40)];
+            battle.enemy.moves = vec![("AERIAL_ACE".into(), 20)];
+        };
+        set_up_loss(&mut g);
         for _ in 0..1600 {
             press(&mut g, GbButton::A);
             if g.battle.is_none() {
@@ -900,6 +902,7 @@
         // field again (the first one's lock is not re-entrant).
         g.start_trainer_battle("LEADER_BROCK");
         pump_trainer_intro(&mut g);
+        set_up_loss(&mut g);
         for _ in 0..3000 {
             press(&mut g, GbButton::A);
             if g.battle.is_none() {

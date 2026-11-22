@@ -970,7 +970,7 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                         }
                     }
                     MoveEffect::PayDay if e > 0 && !had_sub && passed => {
-                        if attacker_is_player { b.pay_day.scatter(b.player.level); }
+                        if attacker_is_player { b.battle_money.scatter(b.player.level); }
                         riders.push(Step::PrintAndWait {string_id:250,text:"Coins scattered everywhere!".into(),suffix:vec![]});
                     }
                     MoveEffect::Thief if e > 0 && (!live || !had_sub && passed) => {

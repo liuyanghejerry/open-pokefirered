@@ -7,6 +7,7 @@
 //! `#if defined(FIRERED)` branches into `assets/ingame_trades.json`.
 
 use std::sync::OnceLock;
+pub mod graphics;
 
 const TRADES_JSON: &str = include_str!("../../../assets/ingame_trades.json");
 

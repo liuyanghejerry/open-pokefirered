@@ -1698,11 +1698,10 @@
             "the scene taught the new species' L7 move: {:?}",
             g.party[0].moves
         );
-        assert!(
-            g.notice.as_deref().unwrap_or("").contains("Learned HARDEN!"),
-            "{:?}",
-            g.notice
-        );
+        assert!(g.notice.is_none(), "evolution owns the learned-move page");
+        g.enter_map("PalletTown_PlayersHouse_1F", 4, 8);
+        g.update(&InputState::new());
+        assert!(g.notice.is_none(), "returning to the field must not publish another learn banner");
         // The scene's own stat ride-along (evolution_scene.c:784).
         assert_eq!(g.game_stats.get("GAME_STAT_EVOLVED_POKEMON"), 1);
         // A full moveset instead: the move waits on the queue and the ask is

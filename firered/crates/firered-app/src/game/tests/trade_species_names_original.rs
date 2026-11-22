@@ -90,9 +90,7 @@ fn ingame_trade_requires_a_fresh_confirmation_and_swaps_on_the_next_callback() {
     let offered = g.party.clone();
     let dex_before = g.dex_caught.clone();
     g.help.disable();
-    g.script_overlay = Some(ScriptOverlay::Trade {
-        id: 7, slot: 1, frame: 0, stage: TradeStage::Animation,
-    });
+    g.script_overlay = Some(ScriptOverlay::Trade(TradeScene::new(&g, 7, 1)));
 
     let mut held_a = InputState::new();
     held_a.press(GbButton::A);
@@ -124,7 +122,7 @@ fn ingame_trade_requires_a_fresh_confirmation_and_swaps_on_the_next_callback() {
     assert_eq!(g.party[1], received);
     assert!(g.dex_caught.iter().any(|species| species == "TANGELA"));
     assert!(g.trade_mon.is_none());
-    assert!(g.script_overlay.is_none());
+    assert!(matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::EndFade));
     assert_eq!((g.rng.state(), g.rng.calls()), (expected_rng.state(), expected_rng.calls()));
     idle_frames(&mut g, 60);
     assert_eq!(g.party[1], received, "returning to the field must not exchange twice");
@@ -146,7 +144,11 @@ fn ingame_trade_return_restores_original_field_buffers_without_a_hud_notice() {
         g.script_strings[2] = trade.nickname.clone();
         g.notice = None;
 
-        g.finish_in_game_trade(id as u16, 0);
+        let mut scene = TradeScene::new(&g, id as u16, 0);
+        assert!(g.finish_in_game_trade(id as u16, 0));
+        assert_eq!(g.script_strings[1], "OUTGOING", "TradeMons precedes restoring the clerk's buffers");
+        scene.now = trade_scene::Moment { phase: trade_scene::Phase::WaitEndFade, age: 21 };
+        assert!(scene.tick(&mut g, &InputState::new()));
 
         assert_eq!(*g.script_strings, [trade.nickname.clone(), species.into(), trade.nickname.clone()],
                    "trade {id}: original return buffers");
@@ -269,11 +271,11 @@ fn ingame_trade_invalid_imported_mail_bank_cannot_lose_mons_or_resume_the_script
         let received = g.trade_mon.as_ref().unwrap().mon.clone();
         let slot = if case == 3 { g.party.len() } else { 0 };
         g.help.disable();
-        g.script_overlay = Some(ScriptOverlay::Trade {
-            id: 1, slot, frame: 260, stage: TradeStage::Commit,
-        });
+        let mut scene = TradeScene::new(&g, 1, slot);
+        scene.now.phase = trade_scene::Phase::Commit;
+        g.script_overlay = Some(ScriptOverlay::Trade(scene));
         assert!(g.tick_script_overlay(&InputState::new()));
-        assert!(matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Commit, .. })));
+        assert!(matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::Commit));
         assert_eq!(g.party, offered);
         assert_eq!(g.native_mail, bank);
         assert_eq!(g.dex_caught, dex);
@@ -294,7 +296,7 @@ fn ingame_trade_chding_keeps_original_identity_after_script_save_and_repeat() {
     pump_menu_entry(&mut g);
     field082_tap(&mut g, GbButton::A);
     field029_wait_until(&mut g, "trade completion confirmation", |g|
-        matches!(g.script_overlay, Some(ScriptOverlay::Trade { stage: TradeStage::Confirmation, .. })));
+        matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::Confirmation));
     field082_tap(&mut g, GbButton::A);
     field029_scene_done(&mut g, "trade animation and thank-you script");
 

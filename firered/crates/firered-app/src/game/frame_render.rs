@@ -187,6 +187,7 @@ impl FireRedGame {
             if !screen.draws_field() { screen.draw(fb); return; }
         }
         if self.draw_egg_hatch_owner(fb) { return; }
+        if self.draw_trade_return(fb) { return; }
         if self.draw_field_naming(fb) { return; }
         if self.draw_field_easy_chat(fb) { return; }
         if self.draw_diploma(fb) { return; }
@@ -601,31 +602,15 @@ impl FireRedGame {
             fb.clear(Rgba::new(0, 0, 0, 0));
             field
         });
+        if let Some(popup) = self.native_field_tasks.map_name_popup.as_ref().filter(|p| p.visible) {
+            draw_map_name_banner(fb, BANNER_WINDOW_X, popup.screen_y(), &popup.text, popup.width, popup.text_area);
+        }
         if self.draw_active_menu(fb) {
             self.finish_field_palette_windows(fb, palette_field);
             return;
         }
         // Growth banner after battles (level-up / learn / evolve).
         self.draw_notice(fb);
-
-        // Region-name banner (`Task_MapNamePopup`, src/map_name_popup.c:51):
-        // the map's own 112x16 window at (8, 3) in stdpal_3 (`std` tiles +
-        // `DrawTextBorderOuter`), the name printed centred in it at pen y = 2,
-        // and the whole box riding BG0's Y scroll — 12 frames of 2 px per frame
-        // down into place, a 121-frame hold, then the same 12 frames back out.
-        // The settled content row (y = 3) and the frame's ring geometry are
-        // measured off the ROM's own popup frame (docs/regression-m628).
-        if let Some((text, f)) = &self.map_banner {
-            let offset = if *f < BANNER_SLIDE_IN {
-                (*f as i32 + 1) * 2 - 24
-            } else if *f < BANNER_SLIDE_IN + BANNER_HOLD {
-                0
-            } else {
-                -((*f - BANNER_SLIDE_IN - BANNER_HOLD) as i32 * 2 + 2)
-            };
-            let (wx, wy) = (BANNER_WINDOW_X, BANNER_WINDOW_Y + offset);
-            draw_map_name_banner(fb, wx, wy, text, banner_window_width(self.map.name()));
-        }
 
         // The save dialog's stats window (`PrintSaveStats`, src/start_menu.c:966):
         // `sSaveStatsWindowTemplate` = bg 0, (1, 1) 14x9, palette 13 — the std
@@ -899,8 +884,8 @@ impl FireRedGame {
         match &self.script_overlay {
             Some(ScriptOverlay::StudioFerry { cursor, top }) => { self.draw_studio_ferry_menu(fb,*cursor,*top); }
             Some(ScriptOverlay::Ferry { frame }) => self.draw_seagallop_scene(fb, *frame),
-            Some(ScriptOverlay::Trade { id, slot, frame, .. }) => {
-                self.draw_trade_scene(fb, *id, *slot, *frame);
+            Some(ScriptOverlay::Trade(scene)) => {
+                self.draw_trade_scene(fb, scene);
             }
             _ => {}
         }

@@ -61,8 +61,12 @@ fn quest_log_game_no_scene_takes_real_ordinary_continue_branch() {
     save.quest_log = Some(SavedScenes::from_bank(&SceneBank::default()));
     let mut expected = game();
     expected.load_save(&save);
+    // The ordinary ReturnToFieldLocal callback freezes the loaded objects
+    // until the saved map has faded in.
+    expected.start_saved_field_warp_exit(true, true);
     let mut actual = game();
-    actual.begin_quest_log_continue(&save);
+    assert!(!actual.start_continue_playback_or_warp(&save));
+    actual.finish_local_continue(&save);
     assert!(actual.quest_log_playback.is_none());
     assert!(actual.quest_log_field.pending.is_none());
     assert_eq!(actual.quest_log_field.reads, 0);
@@ -80,7 +84,7 @@ fn quest_log_game_scene_only_mutates_ram_and_reconstructs_recorded_world() {
     let before = serde_json::to_value(&save).unwrap();
     let snapshot = recorded_scene().snapshot();
     let mut actual = game();
-    actual.begin_quest_log_continue(&save);
+    assert!(actual.start_continue_playback_or_warp(&save));
     assert!(actual.quest_log_playback.is_some());
     assert!(actual.quest_log_loader_callback());
     assert!(
@@ -124,7 +128,7 @@ fn quest_log_game_saved_restore_uses_fresh_private_payload_and_all_persistent_fi
     let mut first = seeded_save();
     one_scene(&mut first);
     let mut actual = game();
-    actual.begin_quest_log_continue(&first);
+    assert!(actual.start_continue_playback_or_warp(&first));
     actual.quest_log_loader_callback();
     assert!(actual.bag.slots.is_empty());
     // A different legitimate slot value appears after playback began. The
@@ -161,7 +165,7 @@ fn quest_log_game_replay_retains_legacy_national_magic_and_source_party_clear_in
     one_scene(&mut save);
     save.national_dex_magic = None;
     let mut actual = game();
-    actual.begin_quest_log_continue(&save);
+    assert!(actual.start_continue_playback_or_warp(&save));
     assert_eq!(
         actual.national_dex_magic, 0xB9,
         "legacy migration must also apply before scene callbacks"

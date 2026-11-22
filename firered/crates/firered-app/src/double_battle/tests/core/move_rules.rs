@@ -100,6 +100,10 @@ fn healing_and_helping_hand_queue_only_successful_actual_recipients() {
             anim.configure_doubles(2,3,species).unwrap();
             for _ in 0..20 { anim.tick(); if !anim.sprites().is_empty() { break; } }
             assert!(!anim.sprites().is_empty());
+            let band = AnimBand::of(anim.sprites()[0].rank());
+            assert!(anim.sprites_in_band(band).is_empty());
+            anim.tick();
+            assert_eq!(anim.sprites_in_band(band).len(), 1);
             b.active_animation = Some(DoubleMoveAnimation { page:0,anim,positions:[2,3],actors:(b.player.clone(),b.enemy.clone()) });
             let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(16,24,41,255));
             for band in [AnimBand::BehindBoth,AnimBand::Between,AnimBand::InFront] { b.draw_move_particles(&mut fb,band); }
@@ -108,7 +112,7 @@ fn healing_and_helping_hand_queue_only_successful_actual_recipients() {
         let transparent = render(0,16); let opaque = render(16,0); let half = render(8,8);
         let baseline = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(16,24,41,255)).data;
         assert_eq!(transparent,baseline);
-        assert_ne!(opaque,baseline);
+        assert!(opaque != baseline, "the displayed scratch must cover the background");
         for (index,(&source,&background)) in opaque.iter().zip(&baseline).enumerate() {
             if index%4!=3 { assert_eq!(half[index],((u16::from(source)+u16::from(background))/2) as u8); }
         }

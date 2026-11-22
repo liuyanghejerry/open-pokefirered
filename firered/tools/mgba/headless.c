@@ -25,6 +25,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "field_raster.h"
+
 struct mScriptFileInfo {
 	const char* name;
 	struct VFile* vf;
@@ -80,6 +82,10 @@ int main(int argc, char** argv) {
 	color_t* video = malloc(w * h * BYTES_PER_PIXEL);
 	core->setVideoBuffer(core, video, w);
 	core->reset(core);
+	if (!startFieldRaster(core, getenv("FIRERED_FIELD_RASTER"))) {
+		fprintf(stderr, "cannot record field raster: check output path, BPRE v1.0 ROM and mGBA internal headers\n");
+		return 1;
+	}
 	/* The adapter advances frames itself via emu:runFrame(); boot one frame
 	 * so the bus is live before the script touches memory. */
 	core->runFrame(core);
@@ -119,6 +125,7 @@ int main(int argc, char** argv) {
 	info.vf->close(info.vf);
 	mScriptContextDetachCore(&ctx);
 	mScriptContextDeinit(&ctx);
+	endFieldRaster();
 	core->deinit(core);
 	free(video);
 	return 0;

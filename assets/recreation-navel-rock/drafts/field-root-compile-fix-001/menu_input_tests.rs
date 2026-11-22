@@ -167,7 +167,7 @@ fn photo_multichoice_original_C_next_callback_resumes_real_BG_printer_bytecode()
     game.script_run = None;
     game.cutscene = None;
     game.dialogue = None;
-    game.map_banner = None;
+    game.reset_map_name_popup();
     game.script_lock = false;
     game.script_lock_all = false;
     for _ in 0..8 {
@@ -250,7 +250,7 @@ fn photo_multichoice_original_C_controlled_creation_callback_polls_once_and_owns
         game.teleport(16, 13);
         game.actor.set_facing(Direction::Right);
         game.cutscene = None;
-        game.map_banner = None;
+        game.reset_map_name_popup();
         game.multichoice = None;
         game.script_lock = true;
         game.script_lock_all = true;

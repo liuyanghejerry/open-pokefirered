@@ -19,7 +19,7 @@ fn fixture() -> FireRedGame {
     g.story_flags.extend(["oak_intro_seen".into(), "pika_intro_seen".into(), "starter_chosen".into()]);
     g.set_flag("FLAG_SYS_POKEMON_GET"); g.set_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
     g.teleport(16, 13); g.actor.set_facing(Direction::Right);
-    g.script_run = None; g.cutscene = None; g.dialogue = None; g.map_banner = None;
+    g.script_run = None; g.cutscene = None; g.dialogue = None; g.reset_map_name_popup();
     g.money = 150; g.money_box = Some((0,0));
     g.help.save_status = 1; g.help.enable(false);
     g

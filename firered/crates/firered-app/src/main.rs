@@ -202,6 +202,11 @@ struct Cli {
     #[arg(long, value_name = "FRAME:KEY,...")]
     boot_input: Option<String>,
 
+    /// With --boot or --title and --screenshot, capture every display frame
+    /// from just before the last scheduled input, including the startup owner.
+    #[arg(long, requires = "screenshot")]
+    startup_capture: Option<PathBuf>,
+
     /// With --screenshot: start the new-game cut-scene (controls guide +
     /// Pikachu pages + Oak speech) instead of the overworld.
     #[arg(long)]
@@ -788,6 +793,7 @@ fn run_title_screenshot(cli: &Cli, path: &PathBuf) {
 // they must not reserve their temporary stack slots while Game is updating.
 #[inline(never)]
 fn run_startup_screenshot(cli: &Cli, path: &PathBuf, from_title: bool) {
+    use std::io::Write;
     let mut root = match firered_app::boot::Root::for_map(&cli.map, from_title) {
         Ok(root) => root,
         Err(e) => {
@@ -800,15 +806,31 @@ fn run_startup_screenshot(cli: &Cli, path: &PathBuf, from_title: bool) {
         None => BootInput { frames: Vec::new() },
     };
     let mut input = InputState::new();
-    for frame in 1..=cli.frames {
-        input.begin_frame();
-        input.set_from_bitmask(taps.at(frame));
-        root.tick(&input);
-    }
     let mut fb = FrameBuffer::new(
         RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT),
         Rgba::BLACK,
     );
+    let mut capture = cli.startup_capture.as_ref().map(|dir| {
+        std::fs::create_dir_all(dir).expect("create startup capture directory");
+        let trace = std::fs::File::create(dir.join("frames.jsonl")).expect("create startup trace");
+        (dir, std::io::BufWriter::new(trace))
+    });
+    let capture_from = taps.frames.len().saturating_sub(2).max(1) as u32;
+    for frame in 1..=cli.frames {
+        input.begin_frame();
+        input.set_from_bitmask(taps.at(frame));
+        root.tick(&input);
+        if let Some((dir, trace)) = capture.as_mut().filter(|_| frame >= capture_from) {
+            let state = match &root {
+                firered_app::boot::Root::Boot(_) => String::from(r#"{"scene":"boot"}"#),
+                firered_app::boot::Root::Title(t) => t.runtime_debug_snapshot_json(),
+            };
+            writeln!(trace, r#"{{"frame":{frame},"state":{state}}}"#).expect("write startup trace");
+            root.draw_frame(&mut fb);
+            fb.save_png(&dir.join(format!("{frame}.png"))).expect("capture startup frame");
+        }
+    }
+    if let Some((_, mut trace)) = capture { trace.flush().expect("flush startup trace"); }
     root.draw_frame(&mut fb);
     finish_screenshot(path, &fb);
 }

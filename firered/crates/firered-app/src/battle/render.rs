@@ -3,6 +3,37 @@
 use super::*;
 
 impl Battle {
+    fn draw_trace_picture(
+        &self, fb: &mut FrameBuffer, anim: &crate::move_anim::MoveAnim<'_>,
+        trace: crate::move_anim::TracePicture, background: &FrameBuffer,
+    ) {
+        use std::borrow::Cow;
+        let player = trace.actor == 0;
+        let mon = if player { &self.player } else { &self.enemy };
+        let icons = self.studio_icons.as_deref().unwrap_or_else(|| firered_data::IconDb::shared());
+        let substitute = self.shown_substitute(player);
+        let ghost = !player && self.ghost_art_visible();
+        let transformed = self.single_transform_art(player);
+        let form = self.single_castform_art(icons, player);
+        let art = if ghost {
+            Some(Cow::Borrowed(include_bytes!("../../../../assets/battle_ghost.rgba").as_slice()))
+        } else if substitute {
+            Some(Cow::Borrowed(Self::substitute_art(player)))
+        } else if let Some(picture) = transformed.as_deref().or(form) {
+            Some(Cow::Borrowed(picture))
+        } else if player {
+            icons.back_for(&mon.species, self.player_picture_personality.unwrap_or(mon.personality)).map(Cow::Borrowed)
+        } else {
+            icons.front_for(&mon.species, self.enemy_picture_personality.unwrap_or(mon.personality))
+        };
+        let Some(art) = art else { return; };
+        let shiny = if mon.shiny && !ghost && !substitute && transformed.is_none() && form.is_none() {
+            firered_data::battle_bg::tint_shiny(&mon.species, &art)
+        } else { None };
+        let (x, mut y) = if substitute { Self::substitute_origin(player) } else { self.single_picture_origin(icons, player) };
+        if player { y += self.bounce_off(true) + i32::from(substitute && self.bounce_t.is_none()); }
+        draw_mon_trace(fb, anim, trace, (x, y), shiny.as_deref().unwrap_or(&art), background);
+    }
 
     pub(super) fn healthbox_mon(&self, is_player: bool) -> &Mon {
         if is_player {
@@ -51,7 +82,7 @@ impl Battle {
     pub(super) fn healthbox_status(&self,player:bool)->StatusCondition {
         if let Some(status) = self.single_status_icon(player) { return status; }
         if let Some(status) = self.single_held_icon(player) { return status; }
-        if let Some(p)=&self.single_move_heal {if p.actor==player&&p.move_name=="REST" {return p.visible_status;}}
+        if let Some(status) = self.single_move_heal.as_ref().and_then(|p| p.status_icon(player)) { return status; }
         if let Some(p)=self.single_shed_skin.filter(|p|p.player==player && p.phase<3) {return p.old_status;}
         if self.pending_defrost_icon==Some(player) {StatusCondition::Freeze}
         else if player {self.player_status}else {self.enemy_status}
@@ -572,12 +603,15 @@ impl Battle {
                     if substitute {placed.y=Self::substitute_origin(copy.id==0).1+32;}
                     else if form_art.is_some() || transformed.is_some() {placed.y=self.single_picture_origin(icons,copy.id==0).1+32;}
                     if substitute {
-                        let (dx,dy)=if placed.follow {anim.drawn_battler_offset(placed.id)}else{(0,0)};
+                        let [dx,dy]=placed.offset;
                         blit_affine_mon_alpha(fb,placed.x+dx,placed.y+dy,256,None,&art,anim.drawn_picture_alpha(placed.id),|r,g,b|anim.mon_bg_pixel(Rgba::rgb(r,g,b),&placed));
                     } else {draw_mon_bg_copy(fb,anim,&placed,shiny.as_deref().unwrap_or(&art));}
                 }
             }
         }
+        // BLDALPHA reads the nearest BG beneath the top OBJ, including any
+        // battler that monbg transferred there. Other OBJs share one layer.
+        let anim_background = self.move_anim.as_ref().filter(|a| a.draws_blended_sprites()).map(|_| fb.clone());
         let minimize_under=self.move_anim.as_ref().filter(|a|a.drawn_minimize().is_some()).map(|_|fb.data.clone());
         let role_play_under = self.move_anim.as_ref().filter(|a|a.drawn_role_play().is_some()).map(|_|fb.data.clone());
         let tray_under: Option<Vec<u8>> = self
@@ -676,7 +710,7 @@ impl Battle {
         // Animation sprites the ROM ranks behind the foe's picture — the
         // shadow above keeps its own 200/priority-3 rank, the farthest of all.
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth,obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth,anim_background.as_ref(),obj_mix);
         }
         foe_hidden |= self.forced_switch_picture_offscreen(false) || (self.faint_picture_hidden(true) && portrait.is_none()) || self.future_hit_hidden(false);
         if foe_hidden {
@@ -764,13 +798,20 @@ impl Battle {
                     // so its picture is OBJ palette 17 (M875).
                     mon_mix(c, 1)
                 };
-                match foe_sendout.filter(|&t| t >= FOE_BALL_OPEN) {
+                let picture_matrix = self.picture_animation().and_then(|anim| anim.drawn_picture_matrix(1));
+                match (picture_matrix, foe_sendout.filter(|&t| t >= FOE_BALL_OPEN)) {
+                    // The send-out timer can remain at its final value throughout the battle.
+                    // A later move writes a new matrix to the same OAM entry.
+                    (Some(matrix), _) => {
+                        blit_affine_mon_matrix(fb, enemy_ox + 32 + enemy_sprite_x,
+                            enemy_oy + 32 + enemy_sprite_y, matrix, front, paint);
+                    }
                     // `BATTLER_AFFINE_EMERGE`: the picture scales about the
                     // sprite's centre (the OAM matrix's pivot) as it climbs out
                     // of the ball.  A move script's tilt composes with it (the
                     // two never run at the same time, but the matrix is the
                     // hardware's own product either way).
-                    Some(t) => {
+                    (None, Some(t)) => {
                         let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
                         let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
                         blit_affine_mon(
@@ -788,14 +829,11 @@ impl Battle {
                     // picture goes through the affine box instead — 1:1
                     // (`SetSpriteRotScale(sprite, 0x100, 0x100, rot)`), which
                     // is where the resample and the box agree pixel for pixel.
-                    None if self.picture_animation().and_then(|a|a.drawn_picture_matrix(1)).is_some() => {
-                        blit_affine_mon_matrix(fb,enemy_ox+32+enemy_sprite_x,enemy_oy+32+enemy_sprite_y,self.picture_animation().unwrap().drawn_picture_matrix(1).unwrap(),front,paint);
-                    }
-                    None if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==1) => {
+                    (None, None) if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==1) => {
                         let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(1);
                         blit_affine_mon_matrix(fb,enemy_ox+32+enemy_sprite_x,enemy_oy+32+enemy_sprite_y,(matrix,0,0,matrix),front,paint);
                     }
-                    None if enemy_sprite_rot.is_some() => {
+                    (None, None) if enemy_sprite_rot.is_some() => {
                         blit_affine_mon(
                             fb,
                             enemy_ox + 32 + enemy_sprite_x,
@@ -806,10 +844,10 @@ impl Battle {
                             paint,
                         );
                     }
-                    None if enemy_picture_alpha<16 => {
+                    (None, None) if enemy_picture_alpha<16 => {
                         blit_affine_mon_alpha(fb,enemy_ox+32+enemy_sprite_x,enemy_oy+32+enemy_sprite_y,256,enemy_sprite_rot,front,enemy_picture_alpha,paint);
                     }
-                    None => {
+                    (None, None) => {
                         let size = ((64.0 * mon_scale) as i32).max(1);
                         let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
                         let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32
@@ -854,7 +892,7 @@ impl Battle {
         // …and the ones between the two pictures, drawn once the foe's is down
         // (M1040).
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::Between,obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::Between,anim_background.as_ref(),obj_mix);
         }
         // The player's side shows the trainer back picture until the send-out
         // replaces it with the mon's back sprite (PlayerHandleDrawTrainerPic:
@@ -1155,7 +1193,7 @@ impl Battle {
         // sprites in *one* list, so a `createsprite …, 66` sprite (two ranks
         // behind the picture it names) has to come out from behind it.
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront,obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront,anim_background.as_ref(),obj_mix);
             if let (Some(picture),Some(under))=(ma.drawn_role_play(),role_play_under.as_deref()) {
                 draw_role_play_silhouette(fb,picture,under);
             }
@@ -1171,13 +1209,20 @@ impl Battle {
                     draw_minimize_clones(fb,ma,origin,shiny.as_deref().unwrap_or(art),under,&blockers);
                 }
             }
-            if let Some(mask)=ma.drawn_stat_change() {
-                let mon=if mask.actor==0 {&self.player}else{&self.enemy};
-                let transformed=self.single_transform_art(mask.actor==0);
-                let art=transformed.as_deref().or_else(|| self.single_castform_art(icons,mask.actor==0)).map(std::borrow::Cow::Borrowed).or_else(|| if mask.actor==0 {icons.back_for(&mon.species,mon.personality).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&mon.species,mon.personality)});
+            draw_surf_wave(fb, ma);
+            if let Some(mask)=ma.picture_window() {
+                let player = mask.actor() == 0;
+                let mon=if player {&self.player}else{&self.enemy};
+                let transformed=self.single_transform_art(player);
+                let substitute = if player { player_substitute } else { enemy_substitute };
+                let art = if substitute {
+                    Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))
+                } else {
+                    transformed.as_deref().or_else(|| self.single_castform_art(icons,player)).map(std::borrow::Cow::Borrowed).or_else(|| if player {icons.back_for(&mon.species,mon.personality).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&mon.species,mon.personality)})
+                };
                 if let Some(art)=art {
-                    let (x,y)=self.single_picture_origin(icons,mask.actor==0);
-                    let (dx,dy)=ma.drawn_battler_offset(mask.actor);draw_stat_change_mask(fb,ma,mask,(x+dx,y+dy),&art,None);
+                    let (x,y) = if player { (player_ox, player_oy + player_bob) } else { (enemy_ox, enemy_oy) };
+                    let (dx,dy)=ma.drawn_battler_offset(mask.actor());draw_picture_window(fb,ma,mask,(x+dx,y+dy),&art,None);
                 }
             }
         }
@@ -1194,14 +1239,25 @@ impl Battle {
         /// `InFront` after the player's.  A nested fn because the body needs
         /// this function's `fb` and no `self`.
         fn draw_anim_sprite_band(
+            battle: &Battle,
             fb: &mut FrameBuffer,
             ma: &crate::move_anim::MoveAnim,
             attacker_is_player: bool,
             band: AnimBand,
+            background: Option<&FrameBuffer>,
             mix:impl Fn(Rgba)->Rgba,
         ) {
             let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
-            for sp in ma.sprites_in_band(band) {
+            for layer in ma.picture_layers(band) {
+                let sp = match layer {
+                    crate::move_anim::PictureLayer::Sprite(sprite) => sprite,
+                    crate::move_anim::PictureLayer::Trace(trace) => {
+                        if let Some(background) = background {
+                            battle.draw_trace_picture(fb, ma, trace, background);
+                        }
+                        continue;
+                    }
+                };
                 // `sprite->invisible` sprites (AnimStringWrap_Step's blink) are
                 // in `gSprites` but not on screen.
                 if crate::move_anim::MoveAnim::sprite_hidden(sp) {
@@ -1275,7 +1331,7 @@ impl Battle {
                         }
                         let drawn=if sp.template.starts_with("StudioSprite:")&&ma.preview_sprites.is_some(){
                             draw_studio_particle(fb,sp,x,y,ma.preview_sprites.as_deref())
-                        }else{draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,ma.alpha_blend(),&mix)};
+                        }else{draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,ma.alpha_blend(),background,&mix)};
                         if !drawn {
                             let c = mix(move_anim_tag_color(sp.tag));
                             for dy in -1i32..=1 {
@@ -1476,8 +1532,12 @@ impl Battle {
             draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, &lv, ink, ink_shadow);
             let player_status=self.healthbox_status(true);
             if !player_status.is_none() {
-                // Badge slot: art 16..40 x 24..32 -> screen (142, 96).
-                draw_status_badge_faded(fb, 142 + player_dx, 96 + dy, &player_status, player_box_mix);
+                // UpdateStatusIconInHealthbox copies three tiles starting at 0x1A
+                // in the player's single-battle OBJ (column 2, row 3).
+                draw_status_badge_faded(fb,
+                    PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x + 16,
+                    player_box_y + player_hit_y + player_future_y + 24,
+                    &player_status, player_box_mix);
             }
             // While a gain's bar is up the box's numbers are the pass's own
             // (`ExpPass::hp`) — the ROM's record only catches up on the

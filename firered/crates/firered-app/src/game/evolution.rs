@@ -430,7 +430,6 @@ impl FireRedGame {
             self.pending_learns.remove(0);
         } else if mon.moves.len()<4 {
             mon.moves.push((name.clone(),self.pokedex.move_(&name).map(|m|m.pp).unwrap_or(0)));
-            self.notice=Some(format!("Learned {}!",crate::battle::move_label(&name)));
             ev.learn_stage=EvolutionLearnStage::StartLearned;
         } else {self.begin_evolution_learn_page(ev,EvolutionLearnStage::Intro1);}
     }
@@ -604,7 +603,7 @@ impl FireRedGame {
     }
 
     pub(super) fn begin_evolution_summary_load(&mut self,ev:&mut EvolutionScene) {
-        let (who,name)=self.pending_learns[0].clone();self.announce_learn_ask(who,name);
+        let (who,name)=self.pending_learns[0].clone();self.enter_learn_move_summary(who,name);
         // The still-live evolution task owns setup, fade, cry and return.
         // Replace the unticked ordinary selection lifecycle before loading.
         if let Some(menu)=self.menu.as_mut() {menu.begin_move_selection(true);}
@@ -620,7 +619,7 @@ impl FireRedGame {
             if crate::bag_use::is_hm_move_name(&ev.learn_forgot) {
                 self.begin_evolution_learn_page(ev,EvolutionLearnStage::HmWarning);
             } else {
-                self.notice=self.write_learn_move(mon,&name,slot);
+                let _ = self.write_learn_move(mon, &name, slot);
                 self.begin_evolution_learn_page(ev,EvolutionLearnStage::Poof);
             }
         } else {self.begin_evolution_learn_page(ev,EvolutionLearnStage::StopText);}

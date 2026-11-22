@@ -10,6 +10,7 @@ extern "C" {
     pub fn unlock();
     pub fn set_audible(value:bool);
     pub fn set_stereo(stereo:bool);
+    pub fn set_se_pan(pan: i8);
     pub fn set_preview_frame(frame:u32);
     pub fn stop(id: u16);
     pub fn pause(paused: bool);

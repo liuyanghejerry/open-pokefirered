@@ -527,13 +527,35 @@ fn imprison_bars_shared_moves() {
     b.enemy.moves = vec![("TACKLE".into(), 35), ("GUST".into(), 20)];
     b.player.speed = 200;
     let steps = b.plan_turn(&d, &c, "IMPRISON");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It imprisoned the foe's moves!")), "imprison set");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX sealed the\nopponent's move(s)!")), "imprison set");
     // Turn 2: the foe's shared TACKLE is barred (the AI rerolls GUST),
     // so the foe still acts but our TACKLE lands on it.
     let hp_after_t1 = b.player.hp;
     b.plan_turn(&d, &c, "TACKLE");
     assert!(b.enemy.hp < 500, "our tackle lands");
     assert!(b.player.hp <= hp_after_t1, "unshared gust still hits back");
+}
+
+#[test]
+fn imprison_checks_all_four_moves_and_charges_pressure_before_the_overlap_test() {
+    let (d, c) = (dex(), chart());
+    for shared in [false, true] {
+        for armed in [false, true] {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["IMPRISON", "NONE", "GROWL", "TACKLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            b.player_imprison = armed;
+            b.enemy.ability = Some("PRESSURE".into());
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.enemy.moves = vec![("SPLASH".into(), 20), ("NONE".into(), 0),
+                ("GUST".into(), 10), (if shared { "TACKLE" } else { "PECK" }.into(), 0)];
+            b.player.moves[0].1 = 4;
+            let steps = b.plan_turn(&d, &c, "IMPRISON");
+            let success = shared && !armed;
+            assert_eq!(b.player_imprison, armed || success);
+            assert_eq!(b.player.moves[0].1, if armed { 3 } else { 2 });
+            assert_eq!(steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name=="IMPRISON")), success);
+        }
+    }
 }
 
 /// M1057: the other arm of the same rule — a **foe's** IMPRISON bars only

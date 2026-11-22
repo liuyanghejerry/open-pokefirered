@@ -137,13 +137,11 @@ fn the_doubles_end_pages_speak_the_singles_script() {
         "the trainer-loss pages, money from the shared whiteout formula"
     );
     // A win: "Player defeated" then the prize the battle itself names.
-    let pages = b.win_pages();
+    let pages = b.victory_speech();
     assert_eq!(pages[0], "Player defeated\nGIA & JES!");
-    assert!(
-        pages[1].starts_with("RED got ¥"),
-        "the prize page: {:?}",
-        pages
-    );
+    assert_eq!(pages.len(), 1);
+    assert!(b.finish_victory_rewards());
+    assert!(b.messages.last().unwrap().starts_with("RED got ¥"));
     assert!(
         b.messages
             .iter()
@@ -154,12 +152,12 @@ fn the_doubles_end_pages_speak_the_singles_script() {
     // M714: the macro's `lose_text` rides the middle page, split into the
     // box's two rows the way the singles' `text_pages` does.
     b.trainer_defeat_text = Some("You two are tough!\\pBetter luck\\nnext time.".into());
-    let pages = b.win_pages();
-    assert_eq!(pages.len(), 4, "defeated + two speech pages + prize: {pages:?}");
+    let pages = b.victory_speech();
+    assert_eq!(pages.len(), 3, "defeated + two speech pages: {pages:?}");
     assert_eq!(pages[0], "Player defeated\nGIA & JES!");
     assert_eq!(pages[1], "You two are tough!", "the speech's first page");
     assert_eq!(pages[2], "Better luck\nnext time.", "the page after the pause");
-    assert!(pages[3].starts_with("RED got ¥"), "the prize last: {pages:?}");
+    assert!(!b.finish_victory_rewards(), "the prize cannot repeat");
 }
 
 #[test]
@@ -206,7 +204,8 @@ fn double_prize_matches_original_trainers_and_rematches() {
         );
         battle.player_name = "RED".into();
         assert_eq!(battle.prize(), reward, "{id}");
-        assert_eq!(battle.win_pages().last().unwrap(),
+        assert!(battle.finish_victory_rewards());
+        assert_eq!(battle.messages.last().unwrap(),
                    &format!("RED got ¥{reward}\nfor winning!"), "{id}");
     }
 }
@@ -230,5 +229,5 @@ fn double_prize_uses_last_roster_level_and_keeps_coin_multiplier_separate() {
     assert_eq!(battle.prize(), 272, "the entry multiplier stays latched");
     battle.money_mult = 0;
     assert_eq!(battle.prize(), 0, "no-money encounters remain unpaid");
-    assert_eq!(battle.win_pages().len(), 1, "no zero-money prize page");
+    assert!(!battle.finish_victory_rewards(), "no zero-money prize page");
 }

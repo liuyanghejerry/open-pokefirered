@@ -355,6 +355,7 @@ pub enum Step {
     /// carries its own line break (`{TRAINER}\nused {ITEM}!`, the item-use
     /// pages: data/battle_scripts_2.s:134-172). Both rows print together.
     ShowTextPage(String, String),
+    TrainerPrize(u32),
     NativePcText(crate::battle_text::PcTransferText),
     /// Learn strings carry PAUSE/PLAY_SE/WAIT_SE and a terminal page prompt.
     LearnMoveText { text: String, learned: bool },
@@ -571,7 +572,7 @@ pub struct Battle {
     /// ON_SWITCH_IN latches Amulet Coin for the entire battle; EXP
     /// participation is reset independently for each opposing Pokémon.
     pub(super) prize_doubled: bool,
-    pub(crate) pay_day: firered_data::battle::rewards::PayDay,
+    pub(crate) battle_money: firered_data::battle::rewards::BattleMoney,
     /// Badge count at battle start, for the same formula.
     pub badge_count: u8,
     /// `gBattleCommunication[MULTISTRING_CHOOSER]` when the player is beaten

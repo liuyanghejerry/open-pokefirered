@@ -196,39 +196,52 @@ impl DoubleBattle {
             }
         }
         let minimize_background=anim.drawn_minimize().map(|_|fb.data.clone());
-        let mut layers: Vec<(i32, Option<usize>, Option<usize>)> = [30, 40, 20, 50]
-            .into_iter().enumerate().map(|(id, sub)| (sub | ((if anim.drawn_stat_change().is_some_and(|m|m.higher_partner==Some(id)) {1}else{2}) << 8), Some(id), None)).collect();
+        let trace_background = (!anim.traces().is_empty()).then(|| fb.clone());
+        enum Layer { Battler(usize), Particle(usize), Trace(crate::move_anim::TracePicture), Silhouette }
+        let mut layers: Vec<_> = [30, 40, 20, 50].into_iter().enumerate().map(|(id, sub)| {
+            let priority = if anim.picture_window().is_some_and(|m| m.higher_partner() == Some(id)) { 1 } else { 2 };
+            ((sub | (priority << 8), 0, 0), Layer::Battler(id))
+        }).collect();
         for (index, sprite) in anim.sprites().iter().enumerate() {
             let rank = (sprite.subpriority.max(3) & 255) | (sprite.oam_priority << 8);
-            layers.push((rank, None, Some(index)));
+            layers.push(((rank, 0, 0), Layer::Particle(index)));
+        }
+        for &trace in anim.traces() {
+            let order = if anim.trace_behind_actor(trace) { 1 } else { -1 };
+            layers.push(((trace.rank(), order, -trace.offset[1]), Layer::Trace(trace)));
         }
         let silhouette=anim.drawn_role_play();
         let silhouette_background=silhouette.map(|_|fb.data.clone());
-        if let Some(p)=silhouette {layers.push((5|(p.priority<<8),None,None));}
+        if let Some(p)=silhouette {layers.push(((5|(p.priority<<8),0,0),Layer::Silhouette));}
         layers.sort_by_key(|layer| std::cmp::Reverse(layer.0));
-        for (_, battler, sprite) in layers {
-            if battler.is_none() && sprite.is_none() {
+        for (_, layer) in layers {
+            if matches!(layer, Layer::Silhouette) {
                 if let (Some(p),Some(background))=(silhouette,silhouette_background.as_deref()) {
                     crate::battle::draw_role_play_silhouette(fb,p,background);
                 }
                 continue;
             }
-            if let Some(id) = battler {
+            if let Layer::Battler(id) | Layer::Trace(crate::move_anim::TracePicture { actor: id, .. }) = layer {
+                let trace = if let Layer::Trace(trace) = layer { Some(trace) } else { None };
                 let (side, slot) = battler_at(id);
                 let b = self.battler(side, slot);
-                if self.faint_hidden[id] || b.semi_move().is_some() || anim.battler_hidden(id) || (self.roar_target_offscreen(id) || self.baton_pass_actor_hidden(id)) { continue; }
+                if self.faint_hidden[id] || b.semi_move().is_some() || (trace.is_none() && anim.battler_hidden(id)) || (self.roar_target_offscreen(id) || self.baton_pass_actor_hidden(id)) { continue; }
                 let player = side == Side::Player;
                 let (mut x, mut y) = self.picture_origin(side,slot,b);
                 if player { y -= 1; }
                 let substitute=self.shown_substitute(side,slot,Some(anim));
                 if substitute {(x,y)=Self::substitute_origin(side,slot);}
                 let (dx,dy) = anim.drawn_battler_offset(id);
-                x += dx; y += dy;
                 let art = if substitute {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))} else if player { b.back_picture(icons,self.castform_picture_form(id,b)).map(std::borrow::Cow::Borrowed) }
                     else { b.front_picture(icons,self.castform_picture_form(id,b)) };
                 let Some(art) = art else { continue; };
                 let shiny = if b.mon.shiny && b.mon.species!="CASTFORM" && b.transform_picture.is_none() && !self.shown_substitute(side,slot,Some(anim)) { firered_data::battle_bg::tint_shiny(&b.mon.species, &art) } else { None };
                 let art = shiny.as_deref().unwrap_or(&art);
+                if let (Some(trace), Some(bg)) = (trace, trace_background.as_ref()) {
+                    crate::battle::draw_mon_trace(fb, anim, trace, (x, y), art, bg);
+                    continue;
+                }
+                x += dx; y += dy;
                 let (faint_art,drop)=self.faint_art(id,art);let art=faint_art.as_ref();y+=drop;
                 if let Some(matrix)=anim.drawn_picture_matrix(id) {
                     crate::battle::blit_affine_mon_matrix(fb,x+32,y+32,matrix,art,|r,g,b|anim.mon_palette_pixel(Rgba::rgb(r,g,b),id));
@@ -240,7 +253,7 @@ impl DoubleBattle {
                     color
                 });                }
 
-            } else if let Some(index) = sprite {
+            } else if let Layer::Particle(index) = layer {
                 let sprite = &anim.sprites()[index];
                 if crate::move_anim::MoveAnim::sprite_hidden(sprite) { continue; }
                 let anchor = sprite.anchor_override.unwrap_or(sprite.side);
@@ -268,7 +281,8 @@ impl DoubleBattle {
             let blockers:Vec<_>=objects.iter().map(|(id,x,y,art)|{let (dx,dy)=anim.drawn_battler_offset(*id);crate::battle::MinimizeOccluder {rank:512+[30,40,20,50][*id],origin:(*x+dx,*y+dy),matrix:anim.drawn_battler_matrix(*id),art:art.as_ref()}}).collect();
             if let Some((_,x,y,art))=objects.iter().find(|o|o.0==view.actor) {crate::battle::draw_minimize_clones(fb,anim,(*x,*y),art,under,&blockers);}
         }
-        if let Some(mask)=anim.drawn_stat_change() {
+        crate::battle::draw_surf_wave(fb, anim);
+        if let Some(mask)=anim.picture_window() {
             let window=|id:usize| {
                 let (side,slot)=battler_at(id);let b=self.battler(side,slot);let player=side==Side::Player;let sub=self.shown_substitute(side,slot,Some(anim));
                 let art=if sub {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))}else if player {b.back_picture(icons,self.castform_picture_form(id,b)).map(std::borrow::Cow::Borrowed)}else{b.front_picture(icons,self.castform_picture_form(id,b))};
@@ -276,9 +290,13 @@ impl DoubleBattle {
                 if player && !sub {y-=1;}let (dx,dy)=anim.drawn_battler_offset(id);x+=dx;y+=dy;
                 art.map(|art|(x,y,art))
             };
-            if let Some((x,y,art))=window(mask.actor) {
-                let other=mask.higher_partner.and_then(window);
-                crate::battle::draw_stat_change_mask(fb,anim,mask,(x,y),&art,other.as_ref().map(|(x,y,a)|(*x,*y,a.as_ref())));
+            if let Some((x,y,art))=window(mask.actor()) {
+                let other=mask.higher_partner().and_then(window);
+                crate::battle::draw_picture_window(fb,anim,mask,(x,y),&art,other.as_ref().map(|(x,y,a)|(*x,*y,a.as_ref())));
+                if let Some((px,py,partner)) = mask.masked_partner().and_then(window) {
+                    // Both OBJ windows enable the same BG1 pixel in their overlap.
+                    crate::battle::draw_picture_window(fb,anim,mask,(px,py),&partner,Some((x,y,&art)));
+                }
             }
         }
     }
