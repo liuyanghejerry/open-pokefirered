@@ -1,10 +1,6 @@
-# Current ImageGen pipeline audit
+# Studio image import and refinement
 
-Live assistant status reported codex=true, imagegen=false and no running jobs.
-The local Images API path requires OPENAI_API_KEY; none is configured in the
-service. The user was asked whether to continue with the built-in Codex import
-bridge or configure Images API locally, without sending credentials in chat.
-This is not a completed direct-generation acceptance.
+The recorded run used the Codex import bridge. The Studio guide describes the built-in generation workflow and the service configuration for direct Images API requests. [Studio image workflows](../../docs/studio-content-tools.md)
 
 Five backend image tests and two browser flows pass. The existing real
 codex-imagegen draft 5bec1368b2d2408a827821487703b80d imports to a transparent

@@ -1,5 +1,5 @@
 {
-  "revision": "7e1770fef998cf4a1564924d249a76f96a85c50d3bdfaf2e0195fd7fbfea244d",
+  "revision": "e6343cefab21f9531f1aad8c154da4051bb9719cf4f45580caa75d1ca987e08d",
   "issues": [
     {
       "severity": "warning",
@@ -123,18 +123,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "CeladonCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "CeruleanCity",
       "path": [
         "objects",
@@ -194,18 +182,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "CeruleanCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "CinnabarIsland_PokemonCenter_1F",
       "path": [
         "objects",
@@ -246,18 +222,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "CinnabarIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -325,18 +289,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "FiveIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "FourIsland_PokemonCenter_2F",
       "path": [
         "objects",
@@ -353,18 +305,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "FourIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -400,54 +340,6 @@
       "id": "FuchsiaCity_PokemonCenter_2F",
       "path": [
         "objects",
-        2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "FuchsiaCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "FuchsiaCity_SafariZone_Entrance",
-      "path": [
-        "coord_events",
-        0,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "FuchsiaCity_SafariZone_Entrance",
-      "path": [
-        "coord_events",
-        1,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "FuchsiaCity_SafariZone_Entrance",
-      "path": [
-        "coord_events",
         2,
         "script"
       ],
@@ -517,18 +409,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "IndigoPlateau_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "LavenderTown_PokemonCenter_2F",
       "path": [
         "objects",
@@ -545,30 +425,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "LavenderTown_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "NavelRock_Summit",
-      "path": [
-        "coord_events",
-        0,
         "script"
       ],
       "code": "script_unavailable",
@@ -601,18 +457,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "OneIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "PewterCity_PokemonCenter_2F",
       "path": [
         "objects",
@@ -637,42 +481,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "PewterCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "PokemonTower_6F",
-      "path": [
-        "coord_events",
-        0,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "PokemonTower_6F",
-      "path": [
-        "coord_events",
-        1,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "Route10_PokemonCenter_2F",
       "path": [
         "objects",
@@ -689,18 +497,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "Route10_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -777,18 +573,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "Route4_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "Route7",
       "path": [
         "objects",
@@ -848,18 +632,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "SaffronCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "SaffronCity_PokemonTrainerFanClub",
       "path": [
         "objects",
@@ -880,18 +652,6 @@
       ],
       "code": "native_graphics_unresolved",
       "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "SevenIsland_House_Room1",
-      "path": [
-        "objects",
-        0,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
     },
     {
       "severity": "warning",
@@ -956,18 +716,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "SevenIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "SevenIsland_SevaultCanyon_Entrance",
       "path": [
         "objects",
@@ -1003,18 +751,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "SixIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "ThreeIsland_PokemonCenter_2F",
       "path": [
         "objects",
@@ -1031,18 +767,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "ThreeIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -1459,42 +1183,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "TrainerTower_Lobby",
-      "path": [
-        "bg_events",
-        0,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "TwoIsland_JoyfulGameCorner",
-      "path": [
-        "bg_events",
-        0,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "TwoIsland_JoyfulGameCorner",
-      "path": [
-        "bg_events",
-        1,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "TwoIsland_PokemonCenter_2F",
       "path": [
         "objects",
@@ -1511,18 +1199,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "TwoIsland_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -1675,18 +1351,6 @@
     {
       "severity": "warning",
       "table": "events",
-      "id": "VermilionCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
       "id": "ViridianCity",
       "path": [
         "objects",
@@ -1715,18 +1379,6 @@
       "path": [
         "objects",
         2,
-        "script"
-      ],
-      "code": "script_unavailable",
-      "message": "事件引用尚未转换为可执行内容的脚本"
-    },
-    {
-      "severity": "warning",
-      "table": "events",
-      "id": "ViridianCity_PokemonCenter_2F",
-      "path": [
-        "objects",
-        3,
         "script"
       ],
       "code": "script_unavailable",
@@ -3163,18 +2815,10 @@
     {
       "severity": "warning",
       "table": "scripts",
-      "id": "CableClub_EventScript_MysteryGiftMan",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：command trywondercardscript；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
       "id": "Common_EventScript_DirectCornerAttendant",
       "path": [],
       "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
+      "message": "脚本尚未转换为可执行内容：special LoadPlayerBag；未展开内部引用，请先核查支持情况再用于剧情"
     },
     {
       "severity": "warning",
@@ -3182,15 +2826,7 @@
       "id": "Common_EventScript_UnionRoomAttendant",
       "path": [],
       "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SevenIsland_House_Room1_EventScript_OldWoman",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+      "message": "脚本尚未转换为可执行内容：special Script_ResetUnionRoomTrade；未展开内部引用，请先核查支持情况再用于剧情"
     },
     {
       "severity": "warning",
@@ -3227,46 +2863,6 @@
     {
       "severity": "warning",
       "table": "scripts",
-      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "NavelRock_Summit_EventScript_HoOh",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special LoopWingFlapSound；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "PokemonTower_6F_EventScript_MarowakGhost",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special StartMarowakBattle；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
       "id": "TradeCenter_EventScript_Chair0",
       "path": [],
       "code": "script_unconverted",
@@ -3283,146 +2879,10 @@
     {
       "severity": "warning",
       "table": "scripts",
-      "id": "TrainerTower_Lobby_EventScript_ShowRecords",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ShowBattleRecords；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowDodrioBerryPickingRecords",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ShowDodrioBerryPickingRecords；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowPokemonJumpRecords",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ShowPokemonJumpRecords；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
       "id": "CableClub_OnResume",
       "path": [],
       "code": "script_unconverted",
       "message": "脚本尚未转换为可执行内容：special InitUnionRoom；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "CableClub_OnTransition",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ValidateSavedWonderCard；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FourIsland_IcefallCave_1F_OnFrame",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：command warphole；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FourIsland_IcefallCave_1F_OnLoad",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special SetIcefallCaveCrackedIceMetatiles；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FourIsland_IcefallCave_1F_OnResume",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：command setstepcallback；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "FourIsland_LoreleisHouse_OnTransition",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special UpdateLoreleiDollCollection；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "IndigoPlateau_Exterior_OnFrame",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special DoCredits；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SaffronCity_PokemonTrainerFanClub_OnTransition",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special Script_TryLoseFansFromPlayTime；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SeafoamIslands_B4F_OnFrame",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special SeafoamIslandsB4F_CurrentDumpsPlayerOnLand；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SeafoamIslands_B4F_OnWarp",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ForcePlayerToStartSurfing；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SevenIsland_House_Room1_OnFrame",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special LoadPlayerParty；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SevenIsland_House_Room1_OnTransition",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special ValidateEReaderTrainer；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SevenIsland_House_Room2_OnFrame",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special BufferEReaderTrainerGreeting；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "SevenIsland_House_Room2_OnTransition",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：special SetEReaderTrainerGfxId；未展开内部引用，请先核查支持情况再用于剧情"
-    },
-    {
-      "severity": "warning",
-      "table": "scripts",
-      "id": "TrainerTower_Lobby_OnResume",
-      "path": [],
-      "code": "script_unconverted",
-      "message": "脚本尚未转换为可执行内容：command setobjectxy；未展开内部引用，请先核查支持情况再用于剧情"
     },
     {
       "severity": "warning",
@@ -3435,11 +2895,11 @@
   ],
   "counts": {
     "error": 0,
-    "warning": 298
+    "warning": 245
   },
   "checked": {
     "maps": 460,
-    "scripts": 1916,
+    "scripts": 1940,
     "trainers": 742,
     "rematches": 221,
     "encounters": 124,
@@ -3447,8 +2907,8 @@
   },
   "skipped": {
     "dynamic_warps": 19,
-    "unconverted_scripts": 34,
-    "dynamic_texts": 36
+    "dynamic_texts": 82,
+    "unconverted_scripts": 10
   },
   "limitations": [
     "检查已解析的静态引用；动态出入口、指针文本和未转换脚本需实际试玩。",

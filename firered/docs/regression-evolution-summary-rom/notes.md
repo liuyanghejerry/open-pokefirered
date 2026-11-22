@@ -12,7 +12,7 @@
 ```sh
 SUMMARY_STATE="$PWD/assets/recreation-oracle-group1/states/battle_oaks_lab_rival.ss1" \
 SUMMARY_DIR="$PWD/assets/recreation-evolution-summary-rom" \
-/tmp/mgba-headless assets/recreation-evolution-summary-rom/rom.gba \
+"$PWD/tmp/mgba-headless" assets/recreation-evolution-summary-rom/rom.gba \
   firered/tools/mgba/evolution_summary_probe.lua \
   > assets/recreation-evolution-summary-rom/mgba.log 2>&1
 ```
@@ -24,7 +24,7 @@ SUMMARY_DIR="$PWD/assets/recreation-evolution-summary-rom" \
 对 HM 警告、移动光标、退出和返回各保存截图；保存一个交互就绪的临时状态。
 探针断言未选招式不变、返回接受之前 TACKLE 不变，最终该槽变为 HARDEN。
 
-## 实测与当前端口差距
+## 零售版回调与硬件帧
 
 `retail-bpre-rev0.tsv` 是成功探针的逐硬件帧 RAM 记录，帧号来自 mGBA。
 它不是端口的输出，也不是仅按源码推算的 callback 计数。
@@ -44,8 +44,4 @@ SUMMARY_DIR="$PWD/assets/recreation-evolution-summary-rom" \
 * 已逐张检查 HM 警告、TACKLE 说明和返回画面；正常招式说明恢复，返回显示 Metapod。
   返回截图处在新招式写入后、下一条文本打印前，空文本框符合此取样点。
 
-端口目前按一次 update 对应一次逻辑 callback，实现加载 36 次、重印 2 次和返回加载 1 次。
-已有测试证明这套逻辑次序；本记录证明它尚未对齐零售 ROM 的硬件帧耗时。
-下一步需要明确渲染、VBlank 与回调推进的映射，并用不同长度文本/物种夹具校准。
-不能只把全部路径硬编码为本夹具的 47/12/5 帧；它们可能依赖实际执行负载。
-这次没有游戏运行时代码变更，也不新增“逐帧完成”的结论。
+对照其他构建时，需要分别记录逻辑回调和硬件帧。这份零售测量覆盖该只 Metapod 的 HM 警告、换招和返回。当前场地与战斗交接的待验行为见[回归待办](../RECREATION_TEST_TODO.md)。

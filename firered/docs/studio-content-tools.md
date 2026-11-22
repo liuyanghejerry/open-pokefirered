@@ -2,7 +2,7 @@
 
 本地入口为 `/studio/`。地图、洞穴源图层、素材集和游戏记录共用编辑工具；Codex 只提出修改方案，用户在编辑器预览、应用到草稿，再保存整组内容。工具不发布网页、不修改存档。
 
-本文后半部分保留了逐阶段实现记录，其中“尚未接入”等限制可能已由后续段落解除。当前操作 schema 以 `describe`、`authoring-schema` 为准；验收范围见 `studio-completion.json`，不能把某次单项测试视为全项目完成。
+可用操作和参数以 `describe`、`authoring-schema` 的输出为准。后半部分的逐阶段记录保留当时的测试条件。当前验收范围见[Studio 需求与证据](studio-completion.json)，仍需完成的行为见[能力差距](../examples/studio-delivery-audit/capability-gaps.json)。
 
 可导入章节样例见 [`examples/spring-garden`](../examples/spring-garden/README.md)，包含关联地图、任务、战斗、内容和音频，最终美术仍待精修。
 

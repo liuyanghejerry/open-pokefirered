@@ -24,4 +24,4 @@ Compared CB2_ContinueSavedGame/InitMapFromSavedGame against the normal map loade
 
 29 app save-filter tests and four variable-store tests passed. The native Icefall test serializes a cracked-tile save to JSON and loads a separate instance, verifies on-load restoration and no immediate re-break, then walks off/back to fall; the actual warp resets temps. `cracked-save-runtime-final/report.json` validates the same ordinary-input sequence after formal content save in an isolated build, including post-warp edited-script state and another reload; source assets remain unchanged. The first cracked-save-runtime report predates the named scratch-alias correction; use the final report for the final implementation. Debug web build succeeded.
 
-Updated coverage: ../editor-coverage-audit/after-icefall.json reports zero errors, 289 warnings and 28 unconverted scripts. These are static coverage diagnostics, not a claim that all gameplay/editor requirements are complete.
+Current script and map coverage is tracked in the [Studio integrity audit](../editor-coverage-audit/README.md).

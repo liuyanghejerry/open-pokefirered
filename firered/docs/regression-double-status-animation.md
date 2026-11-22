@@ -24,6 +24,4 @@ Native受控v57副本从原Route12情侣交互/菜单，经NPC Nidoran真实Pois
 
 首native检查在首movie回调因旧存档无状态表示Some(None)而失败，日志/协议保留first-schema目录；检查程序改为接受None与Some(None)两种无badge值，渲染器status_badge本来也不画None。复跑成功，未改变生产代码以适配该表示。招式/装备/速度为受控fixture，不声明自然获得。
 
-## 尚未完成
-
-本轮仅已接入live单目标后效的状态动画、caption与badge边界。主状态技能/回合残余/不能行动的状态控制器仍未接；NoAnimations选项门禁、各sprite/task的完整原作帧缓冲/CPUphase、完整monbg也未验收。反伤/回复HP控制器、濒死/经验脚本和部分旧secondary/stat/trap tail顺序、多目标/多段/Explosion/强化技能动画仍需继续。完整剧情/活动和全部Dotzuki平台goal保留。未提交、未部署、未改原存档。
+后续接入的控制器及其回归见[战斗模块](battle-modules.md)。当前仍需验收的交互见[回归待办](RECREATION_TEST_TODO.md)。
