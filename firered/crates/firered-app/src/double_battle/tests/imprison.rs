@@ -70,8 +70,15 @@ fn imprison_only_bars_shared_moves() {
     let mut b = session();
     b.player[0].mon.moves = vec![("IMPRISON".to_string(), 10)];
     b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
+    b.enemy[0].mon.ability = Some("PRESSURE".into());
+    b.enemy[1].mon.ability = Some("PRESSURE".into());
     b.choose_action(&d, &c, 0, "IMPRISON", 0);
     b.choose_action(&d, &c, 1, "TACKLE", 0);
+    assert!(!b.player[0].imprison);
+    assert_eq!(b.player[0].mon.moves[0].1, 7, "both opposing Pressure abilities apply on failure");
+    assert_eq!(b.player[0].party_moves[0].1, 7);
+    assert_eq!(b.player_party[b.slot_party_index[0]].moves[0].1, 7);
+    assert!(b.messages.iter().any(|line| line == "But it failed!"));
     assert!(
         !b.messages
             .iter()

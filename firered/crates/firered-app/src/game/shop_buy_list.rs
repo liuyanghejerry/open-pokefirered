@@ -11,6 +11,7 @@ struct Selection { cursor: usize, top: usize, message: bool }
 #[derive(Default)]
 pub(super) struct BuyList {
     cpu: Option<Selection>, visible: Option<Selection>,
+    cpu_objects: Option<Selection>, visible_objects: Option<Selection>,
     cpu_windows: Vec<(i32,i32,TextWindow)>, windows: Vec<(i32,i32,TextWindow)>,
     pending: bool, cpu_frame: u32, frame: u32,
     prepared_frames: Option<[Vec<u8>;2]>,
@@ -42,6 +43,30 @@ fn draw_frame(fb:&mut FrameBuffer,tm:bool,message:bool) {
     }}
 }
 impl ShopMenu {
+    /// Display refreshes crossed by BuyMenuDrawGraphics and ListMenuInit.
+    /// The variable work is the first description and the visible names with
+    /// their five-character prices. The fixed work also loads the map view.
+    /// Calibrated against all 23 retail stock lists (including the TM counter).
+    pub(super) fn buy_graphics_vblanks(&self) -> u8 {
+        let rows = crate::studio_ui::shop_rows(self.tm_mart);
+        let mut glyphs = self.stock.first().and_then(|item| self.items.description(item))
+            .map_or(0, |description| description.chars().count());
+        for item in self.stock.iter().take(rows) {
+            glyphs += self.items.display_name(item).chars().count() + 5;
+        }
+        if self.stock.len() < rows { glyphs += "CANCEL".len(); }
+        ((glyphs + 62 - usize::from(self.tm_mart)) / 20).min(usize::from(u8::MAX)) as u8
+    }
+
+    /// The selected item's text is drawn synchronously before CB2 can build
+    /// the new OAM. Scrolling the list also prints a new name and price.
+    pub(super) fn buy_description_vblanks(&self, scrolled: bool) -> u8 {
+        let text = self.stock.get(self.cursor).and_then(|item| self.items.description(item))
+            .unwrap_or("Quit shopping.");
+        let refreshes = text.chars().count().div_ceil(20) + usize::from(scrolled);
+        refreshes.clamp(1, usize::from(u8::MAX)) as u8
+    }
+
     /// Header-free ListMenuUpdateSelectedRowIndexAndScrollOffset. The two
     /// thresholds differ: six-row DOWN holds row3, UP holds row2.
     pub(super) fn move_buy_cursor(&mut self,down:bool) {
@@ -63,7 +88,13 @@ impl ShopMenu {
     }
     pub(super) fn queue_buy_list(&mut self) {
         let selection=Selection {cursor:self.cursor,top:self.scroll_top,message:self.buy_printer.is_some()};
-        self.buy_list.cpu_frame=if selection.message {0} else if self.buy_list.cpu.is_none_or(|s|s.message) {0} else {self.buy_list.cpu_frame.wrapping_add(1)};
+        self.buy_list.cpu_frame=if selection.message {0} else if self.buy_list.cpu_objects.is_none_or(|s|s.message) {0} else {self.buy_list.cpu_frame.wrapping_add(1)};
+        self.buy_list.cpu_objects = Some(selection);
+        self.queue_buy_background();
+    }
+
+    pub(super) fn queue_buy_background(&mut self) {
+        let selection=Selection {cursor:self.cursor,top:self.scroll_top,message:self.buy_printer.is_some()};
         if self.buy_list.cpu==Some(selection) {return;}
         let mut windows=Vec::new();
         let rows=crate::studio_ui::shop_rows(self.tm_mart);
@@ -123,7 +154,10 @@ impl BuyList {
     }
     pub(super) fn vblank(&mut self) {
         if self.pending {self.visible=self.cpu;self.windows=self.cpu_windows.clone();self.pending=false;}
-        self.frame=self.cpu_frame;
+        self.visible_objects = self.cpu_objects;
+        // The first AnimateSprites selects the arrow animation. The next
+        // callback uses sine position zero before advancing its phase.
+        self.frame = self.cpu_frame.saturating_sub(2);
     }
     pub(super) fn draw(&self,fb:&mut FrameBuffer,shop:&ShopMenu) {
         self.draw_bg(fb,shop);self.draw_obj(fb,shop);
@@ -138,7 +172,7 @@ impl BuyList {
         for (x,y,w) in &self.windows {draw_pixels(fb,*x,*y,w);}
     }
     pub(super) fn draw_obj(&self,fb:&mut FrameBuffer,shop:&ShopMenu) {
-        let Some(s)=self.visible else{return;};
+        let Some(s)=self.visible_objects else{return;};
         if !s.message {
             let (_,_,last)=shop.scroll_window(shop.stock.len());
             if s.top>0 {crate::battle::draw_scroll_arrow(fb,152,0,2,self.frame,1);}

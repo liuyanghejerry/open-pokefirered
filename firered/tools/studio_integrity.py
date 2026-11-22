@@ -86,8 +86,12 @@ def inspect(state):
             for i,(cmd,args) in enumerate(commands):
                 path=['stmts',label,i,1]
                 if cmd in ('msgbox','message','messageautoscroll','braillemessage') and args:
-                    # Native scripts may use pointer variables; those need runtime inspection.
-                    if (args[0].startswith(('VAR_','STR_VAR_')) or args[0] in ('gStringVar1','gStringVar2','gStringVar3','gStringVar4')):skipped['dynamic_texts']+=1
+                    # ScrCmd_message, messageautoscroll and braillemessage resolve a null
+                    # operand through ctx->data[0]. msgbox instead loads its literal first.
+                    operand = args[0]
+                    local_pointer = cmd != 'msgbox' and operand in ('0', '0x0', 'NULL')
+                    if local_pointer or operand.startswith(('VAR_', 'STR_VAR_')) or operand in ('gStringVar1', 'gStringVar2', 'gStringVar3', 'gStringVar4'):
+                        skipped['dynamic_texts'] += 1
                     else:
                         target=state['docs'][studio.table_root('texts')[0]].get('braille',{}) if cmd=='braillemessage' else tables['texts']
                         reference('scripts',id,path+[0],args[0],target,'盲文文本' if cmd=='braillemessage' else '对话文本')

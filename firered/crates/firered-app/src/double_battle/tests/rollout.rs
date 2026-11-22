@@ -115,6 +115,29 @@ fn fury_cutter_counts_climb() {
     assert!(deltas.iter().all(|&x| x > 0), "every cut lands: {deltas:?}");
 }
 
+#[test]
+fn fury_cutter_animation_snapshots_this_hit_before_damage() {
+    let d = dex();
+    let c = chart();
+    for live in [false, true] {
+        let mut b = session();
+        b.anim_on = true;
+        b.live_action_callbacks = live;
+        b.enemy[1].fury_count = 3;
+        b.enemy[1].stages.accuracy = 6;
+        let action = Action { side: Side::Enemy, slot: 1, move_name: "FURY_CUTTER".into(),
+            target_side: Side::Player, target: 0, is_switch: false, is_item: false, item: None };
+        assert!(b.strike(&d, &c, &action, Side::Player, 0, d.move_("FURY_CUTTER").unwrap(), false));
+        let count = if live {
+            b.live_strike.as_ref().unwrap().anim.as_ref().unwrap().fury_cutter_count
+        } else {
+            b.animation_queue.back().unwrap().anim.fury_cutter_count
+        };
+        assert_eq!(count, 4);
+        assert_eq!(b.enemy[1].fury_count, 4);
+    }
+}
+
 /// FLAIL scales with remaining HP: a weakened attacker deals far more
 /// than a full-HP one.
 #[test]

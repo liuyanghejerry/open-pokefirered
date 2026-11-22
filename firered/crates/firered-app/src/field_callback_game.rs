@@ -3,14 +3,6 @@
 use super::*;
 
 impl FireRedGame {
-    /// Task_MapNamePopup90 keeps running while a FLY task owns player input.
-    pub(super) fn tick_map_name_banner(&mut self) {
-        if let Some((_, frame))=&mut self.map_banner {
-            *frame+=1;
-            if *frame>=BANNER_FRAMES {self.map_banner=None;}
-        }
-    }
-
     pub(super) fn prepare_field_sprite_callbacks(&mut self) {
         for npc in &mut self.npcs {
             npc.animation_advanced = false;

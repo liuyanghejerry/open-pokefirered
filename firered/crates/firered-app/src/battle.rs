@@ -89,7 +89,7 @@ use animation_render::{
 pub use animation_render::draw_anim_sprite;
 pub(crate) use animation_render::{
     draw_studio_particle, draw_anim_sprite_blended, expand5, MinimizeOccluder,
-    draw_minimize_clones, draw_stat_change_mask, draw_role_play_silhouette, draw_mon_bg_copy,
+    draw_minimize_clones, draw_surf_wave, draw_picture_window, draw_role_play_silhouette, draw_mon_bg_copy, draw_mon_trace,
 };
 use bag::{
     bag_list_first, draw_authored_bag, TossStep, BAG_MENU_ITEMS, BAG_MENU_BALLS, BAG_MENU_KEY,

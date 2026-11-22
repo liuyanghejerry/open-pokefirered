@@ -9,6 +9,12 @@ fn shop_transition_matches_all_original_callback_frames_and_palette_publications
     let csv=include_str!("../../../../../assets/shop_transition_native/cases.csv");
     for line in csv.lines().skip(1) {
         let row:Vec<u32>=line.split(',').map(|v|v.parse().unwrap()).collect();
+        // The C fixture executes complete callbacks and uses a synchronous
+        // graphics host. Replay every intervening hardware refresh as well.
+        while g.shop.as_ref().unwrap().video.load_vblanks != 0 {
+            g.update(&InputState::new());
+            assert_eq!(g.shop.as_ref().unwrap().video.visible, (16,16));
+        }
         let was_ready=g.shop.as_ref().unwrap().buy_ready();
         let mut input=InputState::new();init_keys();input.begin_frame();
         if row[0]==0 {input.press(GbButton::A);}

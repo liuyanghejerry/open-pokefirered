@@ -107,6 +107,7 @@ impl DoubleBattle {
                 anim.bind_double_participants(battler_index(action.side,action.slot),battler_index(def_side,target_slot),
                     std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
                 anim.move_power=matched.mv_use.power;
+                anim.fury_cutter_count = self.battler(action.side, action.slot).fury_count as u8;
             }
             let position=self.messages.len().saturating_sub(1);
             let text=self.messages.get(position).cloned().unwrap_or_default();
@@ -616,6 +617,11 @@ impl DoubleBattle {
             a.multiple_turns=a.rollout_count!=0;
             a.locked_action=if a.rollout_count>0 {Some(action.clone())} else {None};
         }
+        if effect == MoveEffect::FuryCutter {
+            // Cmd_furycuttercalc publishes this hit before attackanimation.
+            let actor = self.battler_mut(action.side, action.slot);
+            actor.fury_count = (actor.fury_count + 1).min(5);
+        }
         if effect == MoveEffect::Psywave {
             // Cmd_psywavedamageeffect rejects 11..15 from Random()%16,
             // then computes level*(50 + bucket*10)/100, using integers.
@@ -944,7 +950,7 @@ impl DoubleBattle {
                 * abilities::secondary_chance_percent(self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
             if self.rng.next(100) <= chance && hit.sub_hp.is_none() && prepared.eff != 0 {
                 if action.side == Side::Player {
-                    self.pay_day.scatter(self.battler(action.side, action.slot).mon.level);
+                    self.battle_money.scatter(self.battler(action.side, action.slot).mon.level);
                 }
                 self.messages.push("Coins scattered everywhere!".into());
             }
@@ -1042,7 +1048,7 @@ impl DoubleBattle {
         let effect=move_effect(mv);
         // A target's Substitute does not suppress AFFECTS_USER effects.
         if hit.sub_hp.is_some() && !matches!(effect,MoveEffect::SelfSpAtkDown2|MoveEffect::SelfAtkDefDown|
-            MoveEffect::StatUpHit{..}|MoveEffect::AllStatUpHit|MoveEffect::Recharge|MoveEffect::FuryCutter) {return;}
+            MoveEffect::StatUpHit{..}|MoveEffect::AllStatUpHit|MoveEffect::Recharge) {return;}
         // SHIELD_DUST refuses every secondary rider of an incoming move and
         // SERENE_GRACE doubles the attacker's listed chance
         // (battle_script_commands.c:2132 and :2778).
@@ -1072,10 +1078,6 @@ impl DoubleBattle {
                 }
             }
             MoveEffect::FlinchHit { .. } => {} // Applied before faint/contact hooks.
-            MoveEffect::FuryCutter => {
-                let a = self.battler_mut(action.side, action.slot);
-                a.fury_count = (a.fury_count + 1).min(5);
-            }
             MoveEffect::TrapHit { chance } => {
                 // Cmd_seteffectwithchance still draws before SetMoveEffect's
                 // already-wrapped guard. SHIELD DUST's native effect range

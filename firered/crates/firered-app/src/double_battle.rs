@@ -81,7 +81,7 @@ use state::{
     InitialEntryPage, MoveSelectionPage, FocusSetupPhase, FocusSetupPage, MatchedDoubleStrike,
     PreparedDoubleStrike, PostHpKind, PostHpPlan, StatusVisual, StatusVisualCapture,
     SynchronizeRequest, CommittedDoubleStrike, ImmunityKind, ImmunityCure, StatBoostAction,
-    AbilityChangeAction, DoubleStrikePhase, LiveDoubleStrike, TurnContinuation, LearnEvent,
+    UtilityMove, UtilityMoveKind, DoubleStrikePhase, LiveDoubleStrike, TurnContinuation, LearnEvent,
 };
 pub use state::{
     DPhase, DoubleBattle,

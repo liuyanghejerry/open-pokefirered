@@ -541,6 +541,7 @@
             door: tile, dest: ("CeladonCity".into(), tile.0, tile.1), dest_warp_id: 0, offset: (0, 0), forest: None, weather_fade: None };
         g.start_default_warp_exit(&mut w, "MAP_TYPE_INDOOR");
         g.warp_anim = Some(w);
+        idle_frames(&mut g, 1); // Task_ExitDoor case 5 starts the wipe.
         let sound_frame = g.sfx.frame() + 25;
         idle_frames(&mut g, 24);
         assert!(!g.sfx.names_on(sound_frame - 1).contains(&"SE_SLIDING_DOOR"));
@@ -907,7 +908,7 @@
             let duration=if visited {40} else {120};
             assert_eq!(w.forest.unwrap().duration,duration);
             assert!(matches!(w.kind,WarpKind::DefaultExit {..}));
-            assert!(g.map_banner.is_none(),"forest window replaces the ordinary popup");
+            assert!(g.native_field_tasks.map_name_popup.is_none(),"forest window replaces the ordinary popup");
             let tile=g.actor.tile();g.warp_anim=Some(w);
             let mut input=InputState::new();input.begin_frame();
             input.press(GbButton::B);input.press(GbButton::Right);
@@ -1051,6 +1052,8 @@
         g.warp_anim = Some(w);
         let slot = g.object_slot_for(ObjectSlotOwner::Player).unwrap();
         let mut input = InputState::new();
+        idle_frames(&mut g, 1);
+        assert!(g.scene_door.is_none(), "case 5 starts the wipe before counting");
         for frame in 1..=25 {
             input.begin_frame(); input.press(GbButton::Start); g.update(&input);
             assert!(g.menu.is_none() && g.script_lock_all && g.object_invisible[slot]);
@@ -1801,14 +1804,20 @@
             ot_id: Some(11291),
             exp: None,
             hp: None,
+            status: Some(firered_data::battle::StatusCondition::Sleep(4)),
+            friendship: Some(91),
+            held_item: Some("ORAN_BERRY".into()),
         };
         let ivs = Some(vec![22, 13, 14, 20, 6, 22]);
         g.debug_give_pokemon("CHARMANDER", 6, None, ivs, meta)
             .expect("handed out");
         let given = g.party.last().expect("the new mon");
+        assert_eq!(given.held_item.as_deref(), Some("ORAN_BERRY"));
         assert_eq!(given.ot_name, "AAAAAAA", "the harness's own values win");
         assert_eq!(given.ot_id, 11291);
         assert_eq!(given.met_place, "PALLET TOWN");
+        assert_eq!(given.status, Some(firered_data::battle::StatusCondition::Sleep(4)));
+        assert_eq!(given.friendship, 91);
     }
 
     #[test]

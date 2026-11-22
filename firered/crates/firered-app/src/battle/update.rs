@@ -310,23 +310,7 @@ impl Battle {
             // side the script named, the battle resolves the species).
             let before_cries = self.move_anim.as_ref().unwrap().cry_log.len();
             let done = !self.move_anim.as_mut().unwrap().tick_shared(&mut self.rng);
-            let fresh: Vec<(u16, i8)> = self
-                .move_anim
-                .as_ref()
-                .map(|a| {
-                    a.sfx_log[before..]
-                        .iter()
-                        .map(|e| (e.song as u16, e.pan as i8))
-                        .collect()
-                })
-                .unwrap_or_default();
-            for (id, pan) in fresh {
-                self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                    id,
-                    pan,
-                    crate::sfx::SfxSource::MoveAnim,
-                ));
-            }
+            self.move_anim.as_mut().unwrap().queue_sound_requests(before, &mut self.pending_sfx);
             // `BattleAnimAdjustPanning` maps the anim's own panning constants:
             // the attacker's side is SOUND_PAN_ATTACKER, the target's
             // SOUND_PAN_TARGET (include/constants/battle_anim.h:317-318).

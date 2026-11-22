@@ -26,12 +26,14 @@ assets and diffs them against the ones on disk instead of writing.
 import json
 import os
 import re
+import struct
 import sys
 from pathlib import Path
 from PIL import Image
+from extract_teachy_tv_native import png4
 
-DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", "/Users/liuyanghe02/develop/pokefirered"))
 ROOT = Path(__file__).resolve().parent.parent
+DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", ROOT.parent.parent / "pokefirered")).expanduser()
 SPRITES_DIR = DECOMP / "graphics/battle_anims/sprites"
 TILE_W = 8
 SHEET_W_TILES = 4  # the PNG rasters are 32 px = 4 tiles wide
@@ -104,25 +106,17 @@ def oam_size(sym):
     return (int(m.group(1)), int(m.group(2))) if m else (32, 32)
 
 
-def oam_blend(sym, cache={}):
-    """Whether a template's OAM is in the hardware's semi-transparent mode
-    (`objMode = ST_OAM_OBJ_BLEND`): those sprites are alpha-blended against
-    what is behind them at the live BLDALPHA coefficients, while
-    `ST_OAM_OBJ_NORMAL` ones draw opaque.  `setalpha 12, 8` only *sets* those
-    coefficients (Cmd_setalpha writes BLDCNT's second target and the blend
-    effect, leaving the first target empty), so the OAM mode is what decides
-    who mixes with the background — M857 measured it on the ROM's own needle
-    (ObjNormal, raw palette pixels) against SCRATCH's slash (ObjBlend,
-    mixed)."""
-    if sym is None:
-        return False
+def oam_modes(sym, cache={}):
+    """Read the template's semi-transparent and double-size affine OAM bits."""
+    if not sym:
+        return False, False
     if sym in cache:
         return cache[sym]
     text = (DECOMP / "src" / "data" / "battle_anim.h").read_text()
     m = re.search(re.escape(sym) + r"\s*=\s*\{(.*?)\n\};", text, re.S)
-    blend = bool(m) and "ST_OAM_OBJ_BLEND" in m.group(1)
-    cache[sym] = blend
-    return blend
+    body = m.group(1) if m else ""
+    cache[sym] = ("ST_OAM_OBJ_BLEND" in body, "ST_OAM_AFFINE_DOUBLE" in body)
+    return cache[sym]
 
 
 def resolve_anim_table(sym, cache):
@@ -165,12 +159,12 @@ def resolve_anim_table(sym, cache):
                 for part in args.split(","):
                     if "=" in part:
                         k, v = part.split("=", 1)
-                        kv[k.strip()] = cval(v)
+                        kv[k.strip().lstrip(".")] = cval(v)
                 if kind == "FRAME":
-                    first = args.split(",")[0]
+                    positional = [p for p in args.split(",") if "=" not in p]
                     frames.append({
-                        "off": int(first, 0),
-                        "dur": kv.get("duration", int(args.split(",")[1], 0) if "," in args else 1),
+                        "off": int(positional[0], 0),
+                        "dur": kv.get("duration", int(positional[1], 0) if len(positional) > 1 else 1),
                         "hf": bool(kv.get("hFlip", False)),
                         "vf": bool(kv.get("vFlip", False)),
                     })
@@ -252,6 +246,29 @@ def resolve_affine_table(sym, cache):
     return cache[sym]
 
 
+def rgb555_palette(colors):
+    return struct.pack("<16H", *(sum((colors[i + ch] >> 3) << (5 * ch) for ch in range(3))
+                                  for i in range(0, 48, 3)))
+
+
+def picture_window_mask(name):
+    directory = DECOMP / "graphics/battle_anims/masks"
+    png = directory / f"{name}.png"
+    with Image.open(png) as image:
+        palette = rgb555_palette(image.getpalette())
+    return png4(png) + (directory / f"{name}.bin").read_bytes() + palette
+
+
+def surf_wave():
+    directory = DECOMP / "graphics/battle_anims/backgrounds"
+    png = directory / "water.png"
+    with Image.open(png) as image:
+        palette = rgb555_palette(image.getpalette())
+    return (png4(png) + (directory / "water_player.bin").read_bytes()
+            + (directory / "water_opponent.bin").read_bytes() + palette
+            + rgb555_palette(load_jasc_pal(directory / "water_muddy.pal")))
+
+
 def main(check=False):
     used = set()
     db = json.load(open(ROOT / "assets/move_anims.json"))
@@ -278,11 +295,14 @@ def main(check=False):
         for cmd in stream:
             if cmd[0] == "createsprite":
                 used.add(cmd[1])
-    # This visual task creates its orb from C rather than a createsprite
-    # command (battle_anim_psychic.c:AnimTask_SkillSwap_Step).
-    if any(cmd[:2] == ["createvisualtask", "AnimTask_SkillSwap"]
-           for stream in labels.values() for cmd in stream):
-        used.add("sSkillSwapOrbSpriteTemplate")
+    # These task callbacks create their child sprites directly in C.
+    task_children = {"AnimTask_SkillSwap": "sSkillSwapOrbSpriteTemplate",
+                     "AnimTask_ElectricBolt": "sElectricBoltSegmentSpriteTemplate",
+                     "AnimTask_EruptionLaunchRocks": "gEruptionLaunchRockSpriteTemplate"}
+    for stream in labels.values():
+        for cmd in stream:
+            if cmd[0] == "createvisualtask" and cmd[1] in task_children:
+                used.add(task_children[cmd[1]])
     print(f"used templates: {len(used)}")
 
     pic, pal = parse_pic_and_pal_tables()
@@ -342,11 +362,13 @@ def main(check=False):
         if tag not in tag_png:
             missing_tag.append((name, tag))
             continue
+        blend, double_size = oam_modes(info["oam"])
         out_templates[name] = {
             "tag": tag,
             "w": w,
             "h": h,
-            "blend": oam_blend(info["oam"]),
+            "blend": blend,
+            **({"double_size": True} if double_size else {}),
             "variants": variants,
             "loop": loops,
             # `affineAnims`: the table's symbol and its command lists, or
@@ -400,20 +422,25 @@ def main(check=False):
         blob += flat
 
     meta = {"tile_w": TILE_W, "tags": tags_out, "templates": out_templates}
-    payload = (bytes(blob), json.dumps(meta, separators=(",", ":")))
+    assets = {
+        "move_anim_gfx.bin": bytes(blob),
+        "move_anim_sprites.json": json.dumps(meta, separators=(",", ":")).encode(),
+        "metal_shine.bin": picture_window_mask("metal_shine"),
+        "cure_bubbles.bin": picture_window_mask("cure_bubbles"),
+        "surf_wave.bin": surf_wave(),
+    }
     if check:
         bad = 0
-        for path, want in ((ROOT / "assets/move_anim_gfx.bin", payload[0]),
-                           (ROOT / "assets/move_anim_sprites.json",
-                            payload[1].encode())):
+        for name, want in assets.items():
+            path = ROOT / "assets" / name
             got = path.read_bytes()
             if got != want:
                 print(f"DIFF {path}: {len(want)} bytes expected, {len(got)} on disk")
                 bad += 1
         print("checked" if not bad else f"{bad} differing")
         return 1 if bad else 0
-    (ROOT / "assets/move_anim_gfx.bin").write_bytes(payload[0])
-    (ROOT / "assets/move_anim_sprites.json").write_text(payload[1])
+    for name, payload in assets.items():
+        (ROOT / "assets" / name).write_bytes(payload)
     print(f"templates emitted: {len(out_templates)}; tags: {len(tags_out)}; "
           f"gfx blob: {len(blob)} bytes")
     print(f"dummy-anim fallbacks: {dummy_anims}; templates with no affine "

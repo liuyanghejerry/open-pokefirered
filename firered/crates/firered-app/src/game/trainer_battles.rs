@@ -62,6 +62,9 @@ impl FireRedGame {
     /// victory/loss bookkeeping (defeat record, exp per fainted foe with
     /// the two actives as participants, prize money or whiteout).
     pub(super) fn finish_double(&mut self, mut db: DoubleBattle) {
+        // A session paged outside the frame bridge can still have an
+        // undrained script credit. Returning never calculates another prize.
+        db.battle_money.apply_credit(&mut self.money);
         self.battle_actions = std::mem::take(&mut db.turn_actions);
         let rematch_base = self.active_rematch_base.take();
         if let Some(trainer) = db.trainer_id.as_deref() { self.clear_rematch_states_by_trainer(trainer); }
@@ -168,10 +171,6 @@ impl FireRedGame {
                     self.blocked_gates.clear();
                 }
             }
-            // The battle's own pages named the prize (`getmoneyreward`'s win
-            // half, M713); the field just pays it, like the singles' M693.
-            let prize = db.prize();
-            self.money = self.money.saturating_add(prize).min(999_999);
             // The exp landed at each faint (`Cmd_getexp`, M825): what is
             // left is the learn asks and evolution scenes.
             let (learns, evolutions) = (

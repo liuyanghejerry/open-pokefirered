@@ -808,10 +808,6 @@ pub struct FireRedGame {
     /// Last growth notice ("Learned EMBER!"), shown as a banner on the
     /// overworld after a battle.
     pub notice: Option<String>,
-    /// Region-name banner (text, frames since entry) on map entry. The
-    /// hardware Task_MapNamePopup slides in 12 frames (2px/frame, 24px),
-    /// holds 121, slides out 12 (map_name_popup.c).
-    pub(super) map_banner: Option<(String, u32)>,
     /// Door-warp cutscene in progress (see [`WarpAnim`]).
     pub(super) warp_anim: Option<WarpAnim>,
     pub(super) fall_arrival: Option<firered_data::fall_phase::PhaseState>,

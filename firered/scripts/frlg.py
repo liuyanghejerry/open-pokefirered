@@ -72,14 +72,14 @@ def _mgba_is_stale(mgba: Path) -> bool:
         return False
     when = mgba.stat().st_mtime
     return any(p.exists() and p.stat().st_mtime > when
-               for p in [MGBA_SOURCE, *MGBA_LUA])
+               for p in [MGBA_SOURCE, MGBA_SOURCE.with_name("field_raster.h"), *MGBA_LUA])
 
 
 def ensure_mgba(path=None) -> Path:
     """headless mGBA 二进制的路径：`path`（各脚本的 `--mgba` 覆盖）或默认
     项目内的 `tmp/mgba-headless`。不存在就现编；`headless.c` 或任一 `tools/mgba/*.lua`
     比它新也重编（重编失败退回旧二进制并警告——旧的总比没有强，但会说出来）。"""
-    mgba = Path(path) if path is not None else MGBA_HEADLESS
+    mgba = (Path(path) if path is not None else MGBA_HEADLESS).resolve()
     have = mgba.exists() and os.access(mgba, os.X_OK)
     stale = have and _mgba_is_stale(mgba)
     if have and not stale:
@@ -93,30 +93,27 @@ def ensure_mgba(path=None) -> Path:
         prefix = Path("/opt/homebrew") if Path("/opt/homebrew/include/mgba").exists() else Path("/usr/local")
         cflags = [f"-I{prefix}/include"]
         ldflags = [f"-L{prefix}/lib"]
-    cmd = [*shlex.split(compiler), str(MGBA_SOURCE), "-o", str(mgba),
-           *cflags, *ldflags, "-lmgba"]
-    print(f"[ensure_mgba] {mgba} "
-          f"{'比驱动源码旧，重编' if have else '不存在，编译'}："
-          f"{' '.join(cmd)}", flush=True)
     if not MGBA_SOURCE.exists():
         raise RuntimeError(f"缺少 mGBA 驱动源码 {MGBA_SOURCE}")
-    try:
-        mgba.parent.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
-    except FileNotFoundError:
-        raise RuntimeError(
-            f"编译 headless mGBA 失败：找不到 C 编译器。检查 CC 后重跑\n"
-            f"  {' '.join(cmd)}") from None
-    if proc.returncode != 0 or not (mgba.exists() and os.access(mgba, os.X_OK)):
-        tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-8:])
-        if have:
-            print(f"[ensure_mgba] 重编失败，继续用现有 {mgba}：\n{tail}", flush=True)
-            return mgba
-        raise RuntimeError(
-            f"编译 headless mGBA 失败（{' '.join(cmd)}）——需要带 Lua 脚本支持的 "
-            f"libmgba 开发库（Linux: libmgba-dev；macOS: brew install mgba）。"
-            f"非系统路径可设置 MGBA_CFLAGS / MGBA_LDFLAGS，或用 --mgba 指定现有驱动。"
-            f"编译器尾部输出：\n{tail}")
+    mgba.parent.mkdir(parents=True, exist_ok=True)
+    # A second oracle may still be executing the current driver.
+    with tempfile.TemporaryDirectory(prefix=".mgba-build-", dir=mgba.parent) as work:
+        candidate = Path(work) / mgba.name
+        cmd = [*shlex.split(compiler), str(MGBA_SOURCE), "-o", str(candidate),
+               *cflags, *ldflags, "-lmgba"]
+        print(f"[ensure_mgba] 编译 {mgba}：{' '.join(cmd)}", flush=True)
+        try:
+            proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+        except FileNotFoundError:
+            raise RuntimeError(f"找不到 mGBA 驱动编译器：{' '.join(cmd)}") from None
+        if proc.returncode == 0 and os.access(candidate, os.X_OK):
+            candidate.replace(mgba)
+        elif have:
+            print(f"[ensure_mgba] 重编失败，继续用现有 {mgba}：\n{proc.stderr[-1500:]}", flush=True)
+        else:
+            raise RuntimeError(
+                f"编译 headless mGBA 失败（{' '.join(cmd)}）。需要带 Lua 支持的 libmgba 开发库。"
+                f"非系统路径可设置 MGBA_CFLAGS / MGBA_LDFLAGS。\n{proc.stderr[-1500:]}")
     return mgba
 
 # Grid characters that block BFS pathing (from debug_map_snapshot).
@@ -395,8 +392,10 @@ class Game:
     START_ATTEMPTS = 3
 
     def __init__(self, port=None, save_path=None, trace=None, party=False, cwd=None,
-                 automatic_repels=True):
-        ensure_binary()
+                 automatic_repels=True, binary=None):
+        if binary is None:
+            ensure_binary()
+        binary = Path(binary or BIN).resolve()
         # Navigation input policy only. Capacity checks may keep every item
         # in the bag and handle the ordinary encounters instead of spraying.
         self.automatic_repels = automatic_repels
@@ -424,7 +423,7 @@ class Game:
             # start that never got as far as writing a save must boot the same
             # fresh game the first attempt would have.
             load = self.persistent and self.save_path.exists()
-            cmd = [str(BIN), "--debug-port", str(self.port), "--save", str(self.save_path)]
+            cmd = [str(binary), "--debug-port", str(self.port), "--save", str(self.save_path)]
             if load:
                 # Continuation run: the save exists (fresh boots write it on
                 # the first in-session save).
@@ -444,7 +443,7 @@ class Game:
                 transient = isinstance(error, (ConnectionError, TimeoutError))
                 if attempt == self.START_ATTEMPTS or not transient:
                     raise
-                print(f"[frlg] {BIN.name} never answered on port {self.port} "
+                print(f"[frlg] {binary.name} never answered on port {self.port} "
                       f"({error!r}{note}) — starting it again, attempt "
                       f"{attempt + 1}/{self.START_ATTEMPTS}", file=sys.stderr,
                       flush=True)
@@ -695,10 +694,11 @@ class Game:
         HM moves. Unknown books are declined through B rather than guessed.
         """
         menu = state.get("menu") or {}
-        if menu.get("state") != "summary" or "wants to learn" not in (state.get("notice") or ""):
+        selection = menu.get("move_select") or {}
+        if menu.get("state") != "summary" or selection.get("purpose") != "Learn":
             return False
         party = state.get("party") or []
-        target = int(menu.get("party_cursor") or 0)
+        target = int(selection["target"])
         moves = party[target].get("moves", []) if target < len(party) else []
         book = _move_type_book()
         hms = {"CUT", "FLY", "SURF", "STRENGTH", "FLASH", "ROCK_SMASH", "WATERFALL", "DIVE"}
@@ -1054,9 +1054,11 @@ class Game:
         two-page stand-in it replaced, and its closing page waits for a press.
         A player taps A until the field is back; B would stop a level-up one."""
         for _ in range(tries):
-            if self.st()["mode"] != "evolution":
+            state = self.st()
+            if state["mode"] != "evolution":
                 return True
-            self.tap("a")
+            if not self.steer_level_up_learning(state):
+                self.tap("a")
         return self.st()["mode"] != "evolution"
 
     def bag_use(self, item, tries=140):
@@ -1426,6 +1428,9 @@ class Game:
                 raise AssertionError(f"the clerk refused: {shop['message']!r}")
             if item not in stock:
                 raise AssertionError(f"{item} is not sold here: {stock}")
+            if not shop.get("buy_ready", True):
+                self.step(1)
+                continue
             row = stock.index(item)
             if shop["cursor"] != row:
                 self.d.press("down" if row > shop["cursor"] else "up")

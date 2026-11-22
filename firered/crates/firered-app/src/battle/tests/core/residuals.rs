@@ -575,7 +575,8 @@ fn refresh_ingrain_sleeptalk() {
     b.player_status = StatusCondition::Burn;
     let steps = b.plan_turn(&d, &c, "REFRESH");
     assert!(matches!(b.player_status, StatusCondition::None), "burn cleared");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It was refreshed!")), "refresh text");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t)
+        if t == "SNORLAX's status\nreturned to normal!")), "refresh text");
     let mut b2 = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
     b2.enemy.hp = 500;
     b2.enemy.max_hp = 500;

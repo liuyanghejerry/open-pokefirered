@@ -7,14 +7,14 @@ use crate::battle_sendout::Controller as SharedController;
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum Pc {
-    AttackString,PrepareRest,RestPause,RestString,RestWait,StatusIcon,WaitStatus,
+    AttackString,PrepareRest,PrepareRefresh,RestPause,RestString,RestWait,StatusIcon,WaitStatus,
     AttackAnimation,NoAnimationPause,WaitAnimation,IgnoreSubstitute,HealthBar,
     DataHp,ResultString,ResultWait,FullPause,FullString,Finish,
 }
 #[derive(Clone,Debug)]
 enum Controller {
     Idle,Print {id:u16,text:String},WaitPrinter,
-    HandleMove,DoMove(u8),HandleBar,BarDone,SetHp(u16),SetStatus,StatusIcon,StatusIconDone,
+    HandleMove,DoMove(u8),HandleBar,BarDone,SetHp(u16),SetStatus(Option<StatusCondition>),StatusIcon,StatusIconDone,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum Movie {Main,Special}
@@ -28,7 +28,7 @@ pub struct MoveHeal {
     pub(super) start:u16,pub(super) final_hp:u16,
     pub(super) pc:Pc,
     pub(super) visible_status:StatusCondition,
-    rest:Option<bool>,anim_turn:u32,move_power:u16,
+    rest:Option<bool>,refresh:bool,anim_turn:u32,move_power:u16,
     controllers:[Controller;2],local_exec:u32,
     sound_timer:[u8;2],
     movie:Option<Movie>,ignore_substitute:bool,counter:u16,
@@ -49,7 +49,7 @@ impl MoveHeal {
             start:mon.hp,final_hp:mon.hp.wrapping_sub(raw_damage as u16).min(mon.max_hp),
             pc:if print {Pc::AttackString}else if rest.is_some(){Pc::PrepareRest}else{Pc::AttackAnimation},
             visible_status:b.healthbox_status(context.player),
-            rest,anim_turn,move_power:b.studio_moves.get(&context.current).map(|(m,_)|m)
+            rest,refresh:false,anim_turn,move_power:b.studio_moves.get(&context.current).map(|(m,_)|m)
                 .or_else(||Pokedex::shared().move_(&context.current)).map_or(0,|m|u16::from(m.power)),
             controllers:[Controller::Idle,Controller::Idle],local_exec:0,sound_timer:[0;2],movie:None,
             ignore_substitute:false,counter:0,enemy_party_hp:b.enemy_party_mon().hp,result_flags:0}
@@ -59,7 +59,20 @@ impl MoveHeal {
         p.pc=if full {Pc::FullPause}else {Pc::AttackAnimation};
         if flags&0x29!=0 {p.final_hp=p.start;}p
     }
-    fn after_attack(&self)->Pc {if self.rest.is_some(){Pc::PrepareRest}else{Pc::AttackAnimation}}
+    pub(super) fn refresh(b: &Battle, context: &mut native_action::ActionContext) -> Self {
+        let mut state = Self::new(b, context, 0, None, 0);
+        state.refresh = true;
+        if state.pc != Pc::AttackString { state.pc = Pc::PrepareRefresh; }
+        state
+    }
+
+    pub(super) fn status_icon(&self, player: bool) -> Option<StatusCondition> {
+        (self.actor == player && (self.rest.is_some() || self.refresh)).then_some(self.visible_status)
+    }
+
+    fn after_attack(&self)->Pc {
+        if self.refresh { Pc::PrepareRefresh } else if self.rest.is_some() { Pc::PrepareRest } else { Pc::AttackAnimation }
+    }
 }
 
 impl Battle {
@@ -112,8 +125,14 @@ impl Battle {
             Pc::PrepareRest=>{
                 if p.actor {self.player_status=StatusCondition::Sleep(3);self.player_toxic_turns=0;}
                 else {self.enemy_status=StatusCondition::Sleep(3);self.enemy_toxic_turns=0;}
-                self.heal_register(p,usize::from(!p.actor),Controller::SetStatus,SharedController::SetMonData);
+                self.heal_register(p,usize::from(!p.actor),Controller::SetStatus(Some(StatusCondition::Sleep(3))),SharedController::SetMonData);
                 p.counter=0;p.pc=Pc::RestPause;
+            }
+            Pc::PrepareRefresh => {
+                if p.actor { self.player_status = StatusCondition::None; self.player_toxic_turns = 0; }
+                else { self.enemy_status = StatusCondition::None; self.enemy_toxic_turns = 0; }
+                self.heal_register(p, usize::from(!p.actor), Controller::SetStatus(None), SharedController::SetMonData);
+                p.pc = Pc::AttackAnimation;
             }
             Pc::RestPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::RestString;}},
             Pc::RestString=>{
@@ -124,20 +143,20 @@ impl Battle {
             }
             Pc::RestWait|Pc::ResultWait=>{
                 p.counter+=1;
-                if p.counter>=B_WAIT_TIME_LONG as u16 {p.counter=0;p.pc=if p.pc==Pc::RestWait {Pc::StatusIcon}else {Pc::Finish};}
+                if p.counter>=B_WAIT_TIME_LONG as u16 {p.counter=0;p.pc=if p.pc==Pc::RestWait || p.refresh {Pc::StatusIcon}else {Pc::Finish};}
             }
             Pc::StatusIcon=>{
                 self.heal_register(p,usize::from(!p.actor),Controller::StatusIcon,SharedController::StatusIcon);
                 p.pc=Pc::WaitStatus;
             }
-            Pc::WaitStatus=>{p.pc=Pc::AttackAnimation;},
+            Pc::WaitStatus=>{p.pc=if p.refresh {Pc::Finish}else {Pc::AttackAnimation};},
             Pc::AttackAnimation=>{
                 if !self.anim_on || p.result_flags&0x29!=0 {p.counter=0;p.pc=Pc::NoAnimationPause;}
                 else {self.heal_register(p,usize::from(!p.actor),Controller::HandleMove,SharedController::MoveAnimation);p.pc=Pc::WaitAnimation;}
             }
             // Original BattleScript_Pausex20, not an estimated movie duration.
             Pc::NoAnimationPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::WaitAnimation;}},
-            Pc::WaitAnimation=>{p.pc=Pc::IgnoreSubstitute;},
+            Pc::WaitAnimation=>{p.pc=if p.refresh {Pc::ResultString}else {Pc::IgnoreSubstitute};},
             Pc::IgnoreSubstitute=>{p.ignore_substitute=true;p.pc=Pc::HealthBar;},
             Pc::HealthBar=>{
                 assert!(p.ignore_substitute);
@@ -156,7 +175,12 @@ impl Battle {
                 p.pc=Pc::ResultString;
             }
             Pc::ResultString=>{
-                self.heal_print(p,75,format!("{} regained\nhealth!",self.heal_name(p.target)));p.pc=Pc::ResultWait;
+                if p.refresh {
+                    self.heal_print(p, 167, format!("{}'s status\nreturned to normal!", self.heal_name(p.actor)));
+                } else {
+                    self.heal_print(p,75,format!("{} regained\nhealth!",self.heal_name(p.target)));
+                }
+                p.pc=Pc::ResultWait;
             }
             Pc::FullPause=>{p.counter+=1;if p.counter>=32 {p.counter=0;p.pc=Pc::FullString;}},
             Pc::FullString=>{
@@ -173,6 +197,7 @@ impl Battle {
             a.preview_sprites=Some(sprites.clone());a
         }else {crate::move_anim::MoveAnim::new(db,self.move_animation_source(&p.move_name),p.actor,p.target,p.anim_turn).expect("original healing move animation")};
         anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());anim.species=[self.player.species.clone(),self.enemy.species.clone()];
+        anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
         anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
         anim.move_power=p.move_power.min(255) as u8;anim.move_damage=p.raw_damage;anim
     }
@@ -185,7 +210,7 @@ impl Battle {
             AnimationCallback::MainTail=>anim.native_main_cb2_shared(&mut self.rng),
             AnimationCallback::SpecialTail=>anim.native_special_cb2_shared(&mut self.rng),
         };
-        for cue in &anim.sfx_log[before..] {self.pending_sfx.push(crate::sfx::SfxRequest::panned(cue.song as u16,cue.pan as i8,crate::sfx::SfxSource::MoveAnim));}
+        anim.queue_sound_requests(before, &mut self.pending_sfx);
         let fresh=anim.cry_log[cries..].iter().map(|c|(c.mode,c.side)).collect::<Vec<_>>();
         if done&&phase!=AnimationCallback::MainScript {for id in 0..2 {self.substitute_picture[id]=anim.drawn_substitute_picture(id);}}
         for (mode,side) in fresh {
@@ -260,9 +285,9 @@ impl Battle {
                 self.hp_show[usize::from(!p.target)]=None;
                 self.heal_ack(p,id);
             }
-            Controller::SetStatus=>{
-                if p.actor {self.party.first_mut().expect("active player party").status=Some(StatusCondition::Sleep(3));self.player.status=Some(StatusCondition::Sleep(3));}
-                else {self.enemy.status=Some(StatusCondition::Sleep(3));if let Some(mon)=&mut self.enemy_transform_original {mon.status=Some(StatusCondition::Sleep(3));}}
+            Controller::SetStatus(status)=>{
+                if p.actor {self.party.first_mut().expect("active player party").status=status;self.player.status=status;}
+                else {self.enemy.status=status;if let Some(mon)=&mut self.enemy_transform_original {mon.status=status;}}
                 self.heal_ack(p,id);
             }
             Controller::StatusIcon=>{

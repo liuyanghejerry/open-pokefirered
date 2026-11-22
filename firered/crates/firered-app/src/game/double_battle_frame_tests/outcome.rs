@@ -19,7 +19,14 @@ fn win_lia_luc(wallet: u32, coin: bool, expected_reward: u32, expected_wallet: u
     let mut saw_reward = false;
     for frame in 0..24_000 {
         let Some(battle) = &g.double_battle else { break };
-        saw_reward |= battle.studio_snapshot()["message"] == expected_text;
+        let showing_prize = battle.studio_snapshot()["message"] == expected_text;
+        if !saw_reward && !showing_prize {
+            assert_eq!(g.money, wallet, "trainer speech precedes getmoneyreward");
+        }
+        if showing_prize {
+            assert_eq!(g.money, expected_wallet, "wallet must be credited before printing the prize");
+            saw_reward = true;
+        }
         let mut input = InputState::new();
         if frame % 2 == 0 && !party_transition_owns_input(battle) {
             input.press(GbButton::A);
@@ -74,7 +81,7 @@ fn game_double_pay_day_pays_after_the_trainer_prize_and_before_return() {
         if let Some((_, suffix)) = text.split_once("picked up\n¥") {
             let amount: u32 = suffix.trim_end_matches('!').parse().unwrap();
             assert!(saw_prize && amount >= 800 && amount % 800 == 0);
-            assert!(g.money >= 1000+amount);
+            assert_eq!(g.money, 1480 + amount, "trainer prize precedes Pay Day");
             bonus = Some(amount);
         }
         let mut input = InputState::new();

@@ -352,6 +352,37 @@ fn execute_fixture_hit(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart,name:&s
 }
 
 #[test]
+fn refresh_updates_only_the_users_party_data_and_waits_to_redraw_the_badge() {
+    let dex = Pokedex::load();
+    let chart = TypeChart::load();
+    for actor in 0..4 {
+        let (side, slot) = battler_at(actor);
+        let mut b = result_wait_fixture(&dex, 1, "REFRESH");
+        b.live_action_callbacks = true;
+        let mon = b.battler_mut(side, slot);
+        mon.mon.moves = vec![("REFRESH".into(), 20)];
+        mon.mon.status = Some(StatusCondition::Poison);
+        mon.status = StatusCondition::Poison;
+        mon.toxic = 3;
+        let action = Action { side, slot, move_name: "REFRESH".into(), target_side: side, target: slot,
+                              is_switch: false, is_item: false, item: None };
+        b.execute_action(&dex, &chart, &action);
+        advance_to_strike_phase(&mut b, &dex, &chart, DoubleStrikePhase::RefreshData);
+        assert_eq!(b.battler(side, slot).status, StatusCondition::None);
+        assert_eq!(b.battler(side, slot).mon.status, Some(StatusCondition::Poison));
+        advance_to_strike_phase(&mut b, &dex, &chart, DoubleStrikePhase::UtilityAnimation);
+        assert_eq!(b.battler(side, slot).mon.status, Some(StatusCondition::None));
+        assert_eq!(b.shown_box_status(side, slot), Some(StatusCondition::Poison));
+        assert_eq!(b.battler(side, slot).toxic, 0);
+        advance_to_strike_phase(&mut b, &dex, &chart, DoubleStrikePhase::RefreshIcon);
+        assert_eq!(b.shown_box_status(side, slot), Some(StatusCondition::Poison));
+        advance_to_strike_phase(&mut b, &dex, &chart, DoubleStrikePhase::RefreshIconController);
+        assert_eq!(b.shown_box_status(side, slot), Some(StatusCondition::None));
+        assert_eq!(b.battler(side, slot).mon.moves[0].1, 19);
+    }
+}
+
+#[test]
 fn live_double_critical_and_result_waits_hold_secondary_contact_rng_and_later_pp() {
     let dex=Pokedex::load();let chart=TypeChart::load();
     let mut b=result_wait_fixture(&dex,7,"THUNDER_PUNCH");

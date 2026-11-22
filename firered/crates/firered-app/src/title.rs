@@ -68,6 +68,8 @@ pub struct TitleScreen {
     boot_restart: bool,
     /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
     menu: Option<crate::main_menu::MainMenu>,
+    /// Direct Continue holds the faded menu until the saved map's field callback.
+    continue_load: Option<(Box<SaveState>, u8)>,
     /// CB2_MysteryGift owns the loaded save and its native menu independently
     /// of the fresh overworld retained by TitleScreen.
     mystery_gift: Option<Box<crate::mystery_gift_menu::MysteryGiftMenu>>,
@@ -1598,6 +1600,7 @@ impl TitleScreen {
             timer_alive: false,
             boot_restart: false,
             menu: None,
+            continue_load: None,
             mystery_gift: None,
             menu_draw_until: 0,
         }
@@ -1624,6 +1627,7 @@ impl TitleScreen {
         self.timer = 0;
         self.timer_alive = false;
         self.menu = None;
+        self.continue_load = None;
         self.mystery_gift = None;
         self.menu_draw_until = 0;
     }
@@ -1827,6 +1831,15 @@ impl TitleScreen {
 
     fn update_title_callback(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
+        if let Some((_, remaining)) = &mut self.continue_load {
+            *remaining -= 1;
+            if *remaining == 0 {
+                let (save, _) = self.continue_load.take().unwrap();
+                self.game.finish_local_continue(&save);
+                self.started = true;
+            }
+            return;
+        }
         if let Some(gift) = &mut self.mystery_gift {
             let exit=gift.tick_owned(input,self.game.sfx.fanfare_task_active(),|save|crate::storage::write_regular_save(&save.to_json(),false));
             for sound in gift.take_sounds() {
@@ -1949,8 +1962,11 @@ impl TitleScreen {
                 None => {}
                 Some(crate::main_menu::MenuExit::Continue(state)) => {
                     self.game.leave_help_startup_owner();
-                    self.game.begin_quest_log_continue(&state);
-                    self.started = true;
+                    if self.game.start_continue_playback_or_warp(&state) {
+                        self.started = true;
+                    } else {
+                        self.continue_load = Some((state, FireRedGame::LOCAL_CONTINUE_VBLANKS));
+                    }
                 }
                 Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
                     self.game.help.disable();

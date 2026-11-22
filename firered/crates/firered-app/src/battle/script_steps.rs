@@ -66,7 +66,7 @@ impl Battle {
         // off the lab rival battle, docs/regression-m1014 §1).
         let box_before = self.message.clone();
         self.learn_page = None;
-        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::PrintAndWait {..}|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.native_text=None;}
+        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::PrintAndWait {..}|Step::TrainerPrize(_)|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.native_text=None;}
         let who = |is_player: bool, b: &Battle| {
             if is_player {
                 b.player.display_name().to_string()
@@ -648,6 +648,12 @@ impl Battle {
                 if let Some(previous)=&self.native_text {next.reuse_window(previous);}
                 self.native_text=Some(next);self.native_message_wait=Some(0);
             }
+            Step::TrainerPrize(prize) => {
+                self.battle_money.award_trainer_prize(*prize);
+                self.message = vec![format!("{} got ¥{prize}", self.player_name), "for winning!".into()];
+                self.put_native_message(30, self.message.join("\n"), &[0xfb]);
+                self.native_message_wait = Some(0);
+            }
             Step::ShowTextPage(first, second) => {
                 self.message = vec![first.clone(), second.clone()];
             }
@@ -704,24 +710,28 @@ impl Battle {
                 }
             }
             Step::LearnMoveAsk { party_slot, name } => {
-                if self.party.get(*party_slot).is_some_and(|m|m.moves.iter().any(|(n,_)|n==name)) {
-                    self.script_pos+=1;self.apply_step_text();
-                } else if self.party[*party_slot].moves.len()<4 {
-                    let dex=Pokedex::load();
-                    let pp=dex.move_(name).map(|m|m.pp).unwrap_or(0);
-                    let index=self.party[*party_slot].moves.len();
-                    self.party[*party_slot].moves.push((name.clone(),pp));
-                    self.party[*party_slot].pp_ups[index]=0;
-                    if *party_slot==0 && !self.player_moves_are_transformed() && self.player.moves.len()==index {
-                        self.player.moves.push((name.clone(),pp));self.player.pp_ups[index]=0;
+                use firered_data::pokedex::GiveMoveError;
+                let pp = Pokedex::shared().move_(name).map(|mv| mv.pp).unwrap_or(0);
+                match self.party[*party_slot].give_level_move(name, pp) {
+                    Ok(_) => {
+                        if *party_slot == 0 && !self.player_moves_are_transformed() {
+                            self.player.give_battle_move(name, pp);
+                        }
+                        let mon = self.party[*party_slot].display_name();
+                        self.script[self.script_pos] = Step::LearnMoveText {
+                            text: format!("{mon} learned\n{}!{{WAIT_SE}}", move_label(name)), learned: true,
+                        };
+                        self.apply_step_text();
+                        return;
                     }
-                    let mon=self.party[*party_slot].display_name();
-                    self.script[self.script_pos]=Step::LearnMoveText {
-                        text:format!("{mon} learned\\n{}!{{WAIT_SE}}",move_label(name)),learned:true};
-                    self.apply_step_text();return;
-                } else {
-                    let who=self.origin.get(*party_slot).copied().unwrap_or(*party_slot);
-                    self.move_learn=Some((who,name.clone()));
+                    Err(GiveMoveError::AlreadyKnown) => {
+                        self.script_pos += 1;
+                        self.apply_step_text();
+                    }
+                    Err(GiveMoveError::Full) => {
+                        let who = self.origin.get(*party_slot).copied().unwrap_or(*party_slot);
+                        self.move_learn = Some((who, name.clone()));
+                    }
                 }
             }
             Step::LevelUpBox { rows } => {
@@ -795,7 +805,7 @@ impl Battle {
                     && self.pokedude.is_none() && !self.old_man {
                     use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, TRAINER_TOWER};
                     if self.native_sendout_flags & (BATTLE_TOWER | EREADER_TRAINER | TRAINER_TOWER) == 0 {
-                        if let Some(amount) = self.pay_day.give(self.money_multiplier()) {
+                        if let Some(amount) = self.battle_money.give(self.money_multiplier()) {
                             self.script.insert(self.script_pos, Step::PrintAndWait {
                                 string_id: 123, text: format!("{} picked up\n¥{amount}!", self.player_name),
                                 suffix: vec![0xfb],

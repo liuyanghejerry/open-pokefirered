@@ -152,8 +152,7 @@ pub struct MoveData {
     /// Copyable by MIRROR_MOVE (ROM flags bit4; 269 moves).
     #[serde(default)]
     pub mirror_move: bool,
-    /// King's Rock flinch chance on hit (ROM flags bit5; 131 moves; the
-    /// hold-item flinch itself is unwired — data-first).
+    /// Eligible for the King's Rock flinch roll on hit (ROM flags bit 5).
     #[serde(default)]
     pub kings_rock: bool,
     /// Raw `.target` bitmask (battle.h MOVE_TARGET_*): 0 selected,
@@ -535,6 +534,9 @@ pub struct MonMeta {
     /// M868: start the mon hurt — the item scene's fixture (the lab battle
     /// never hurts CHARMANDER, so a healing item would have nothing to heal).
     pub hp: Option<u16>,
+    pub status: Option<crate::battle::StatusCondition>,
+    pub friendship: Option<u8>,
+    pub held_item: Option<String>,
 }
 
 #[derive(Debug,Clone,PartialEq)]
@@ -768,6 +770,12 @@ mod storage_roundtrip_mon_ball_tests;
 fn default_mon_met_game() -> u8 { crate::summary_egg::VERSION_FIRE_RED }
 fn default_mon_pokeball() -> u8 { 4 }
 fn is_default_mon_pokeball(value: &u8) -> bool { *value == default_mon_pokeball() }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GiveMoveError {
+    AlreadyKnown,
+    Full,
+}
 
 impl Mon {
     /// CheckPartyPokerus(mon, 0): the low nibble distinguishes active PKRS.
@@ -1010,6 +1018,37 @@ impl Mon {
     pub fn shiny_value(&self) -> u32 {
         let v = self.ot_id ^ self.personality;
         (v >> 16) ^ (v & 0xFFFF)
+    }
+
+    /// Cmd_tryimprison compares move identities in the four active slots, including moves with zero PP.
+    pub fn shares_move_with(&self, other: &Self) -> bool {
+        self.moves.iter().take(4).any(|(name, _)| name != "NONE" &&
+            other.moves.iter().take(4).any(|(foe_move, _)| foe_move == name))
+    }
+
+    /// GiveMoveToBoxMon scans physical slots in order. Imported sets may
+    /// contain explicit MOVE_NONE entries as well as a short vector.
+    pub fn give_level_move(&mut self, name: &str, pp: u8) -> Result<usize, GiveMoveError> {
+        self.give_move(name, pp, true)
+    }
+
+    /// GiveMoveToBattleMon finds the active battler's own first free slot.
+    /// A temporary move such as Mimic can already have the new move's name.
+    pub fn give_battle_move(&mut self, name: &str, pp: u8) {
+        let _ = self.give_move(name, pp, false);
+    }
+
+    fn give_move(&mut self, name: &str, pp: u8, check_known: bool) -> Result<usize, GiveMoveError> {
+        for slot in 0..4 {
+            match self.moves.get_mut(slot) {
+                None => self.moves.push((name.into(), pp)),
+                Some(entry) if entry.0 == "NONE" => *entry = (name.into(), pp),
+                Some(entry) if check_known && entry.0 == name => return Err(GiveMoveError::AlreadyKnown),
+                Some(_) => continue,
+            }
+            return Ok(slot);
+        }
+        Err(GiveMoveError::Full)
     }
 
     /// Forget a move and shift its PP Up bonuses with the remaining slots

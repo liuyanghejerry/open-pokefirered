@@ -20,149 +20,90 @@ Output:
 
 Usage: python3 scripts/gen_item_icons.py [path/to/pokefirered]
 """
+import argparse
+import hashlib
 import json
+import os
 import re
-import sys
+import struct
 from pathlib import Path
 
-from PIL import Image
+from extract_teachy_tv_native import lz, pal, png4
 
-REPO = Path(__file__).resolve().parent.parent
-DECOMP_DEFAULT = Path.home() / "develop" / "pokefirered"
-
-# Symbols whose snake_case is irregular (the acronym runs in the symbol).
-OVERRIDES = {
-    "gItemIcon_HPUp": "hp_up",
-    "gItemIcon_PPUp": "pp_up",
-    "gItemIcon_PPMax": "pp_max",
-    "gItemIcon_SSTicket": "ss_ticket",
-    "gItemIcon_VSSeeker": "vs_seeker",
-    "gItemIcon_TMHM": "tm_hm",
-    "gItemIcon_TMCase": "tm_case",
-    "gItemIcon_TeachyTV": "teachy_tv",
-    "gItemIcon_IDCard": "id_card",
-    "gItemIcon_EonTicket": "eon_ticket",
-    "gItemIcon_SSAnneTicket": "ss_ticket",
-}
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_REF = Path(os.environ.get("POKEFIRERED_DECOMP", Path.home() / "develop/pokefirered"))
+ROM_SHA1 = "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc"
+ICON_TABLE = 0x3D4294  # sItemIconTable, BPRE v1.0
 
 
-def snake(sym: str, prefix: str) -> str:
-    if sym in OVERRIDES:
-        return OVERRIDES[sym]
-    s = sym[len(prefix):]
-    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", s)
-    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
-    return s.lower()
+def generate(reference, rom):
+    declarations = (reference / "src/data/graphics/items.h").read_text()
+    files = dict(re.findall(r'(gItemIcon(?:Palette)?_\w+)\[\]\s*=\s*INCBIN_U32\("([^"]+)"\)', declarations))
+    table = (reference / "src/data/item_icon_table.h").read_text()
+    pairs = re.findall(r"\[(ITEM_\w+|ITEMS_COUNT)\]\s*=\s*\{(gItemIcon_\w+),\s*(gItemIconPalette_\w+)\}", table)
+    constants = dict(re.findall(r"^#define\s+(ITEM_\w+|ITEMS_COUNT)\s+(\d+)\b",
+                                (reference / "include/constants/items.h").read_text(), re.M))
+    if set(int(constants[name]) for name, _, _ in pairs) != set(range(376)) or len(pairs) != 376:
+        raise ValueError("expected one table entry per BPRE item and the closing arrow")
+    if rom is not None and hashlib.sha1(rom).hexdigest() != ROM_SHA1:
+        raise ValueError("expected FireRed USA v1.0")
+    blob = bytearray()
+    icons, items, sheets, palettes = {}, {}, {}, {}
+    for item, sheet, colors in pairs:
+        image_path = reference / files[sheet].replace(".4bpp.lz", ".png")
+        palette_path = reference / files[colors].replace(".gbapal.lz", ".pal")
+        if sheet not in sheets:
+            raw = png4(image_path)
+            if len(raw) != 288:
+                raise ValueError(f"expected nine tiles in {image_path}")
+            sheets[sheet] = (raw, len(blob))
+            # ItemIcon::pixel uses the upper nibble for the left pixel.
+            blob.extend((v >> 4) | ((v & 15) << 4) for v in raw)
+        if colors not in palettes:
+            raw = pal(palette_path)
+            if len(raw) != 32:
+                raise ValueError(f"expected 16 colors in {palette_path}")
+            palettes[colors] = (raw, len(blob))
+            for (color,) in struct.iter_unpack("<H", raw):
+                for shift in (0, 5, 10):
+                    channel = (color >> shift) & 31
+                    blob.append((channel << 3) | (channel >> 2))
+                blob.append(255)
+        tiles, tile_offset = sheets[sheet]
+        rgb555, palette_offset = palettes[colors]
+        if rom is not None:
+            index = int(constants[item])
+            pointers = struct.unpack_from("<II", rom, ICON_TABLE + index * 8)
+            for pointer, expected in zip(pointers, (tiles, rgb555)):
+                offset = pointer - 0x08000000
+                if not 0 <= offset < len(rom) or rom[offset] != 0x10 or lz(rom, offset) != expected:
+                    raise ValueError(f"{item} differs from the retail icon table at slot {index}")
+        entry = {"tiles": tile_offset, "pal": palette_offset}
+        # Keep the first pair's existing icon key for authored references.
+        name = image_path.stem
+        if name in icons and icons[name] != entry:
+            name = f"{name}_{palette_path.stem}"
+        icons[name] = entry
+        items["__RETURN__" if item == "ITEMS_COUNT" else item.removeprefix("ITEM_")] = name
+    return bytes(blob), {"icons": icons, "items": items}
 
 
-def find_asset(root: Path, sym: str, prefix: str, suffix: str) -> Path | None:
-    """The icon/palette file a symbol names, trying its own snake_case first
-    and a few fallbacks (the decomp's names are hand-kept)."""
-    name = snake(sym, prefix)
-    cands = [name]
-    if sym in OVERRIDES:
-        cands.insert(0, OVERRIDES[sym])
-    for cand in cands:
-        p = root / f"{cand}{suffix}"
-        if p.exists():
-            return p
-    return None
-
-
-def main() -> None:
-    decomp = Path(sys.argv[1]) if len(sys.argv) > 1 else DECOMP_DEFAULT
-    table = (decomp / "src/data/item_icon_table.h").read_text()
-    pairs = re.findall(
-        r"\[(ITEM_\w+)\]\s*=\s*\{(gItemIcon_\w+),\s*(gItemIconPalette_\w+)\}", table
-    )
-    if len(pairs) < 375:
-        raise SystemExit(f"only {len(pairs)} icon-table rows parsed")
-
-    icons_dir = decomp / "graphics/items/icons"
-    pals_dir = decomp / "graphics/items/icon_palettes"
-    # The past-the-end row's icon (`sItemIconTable[ITEMS_COUNT]`, the "return
-    # to field arrow" the bag prints on its CANCEL row).
-    tail = re.search(
-        r"\[(ITEMS_COUNT)\]\s*=\s*\{(gItemIcon_\w+),\s*(gItemIconPalette_\w+)\}",
-        table,
-    )
-
-    bin_out = bytearray()
-    index: dict[str, dict] = {}
-    items: dict[str, str] = {}
-    missing: list[str] = []
-
-    def icon_entry(icon_sym: str) -> dict | None:
-        png = find_asset(icons_dir, icon_sym, "gItemIcon_", ".png")
-        if png is None:
-            return None
-        name = png.stem
-        if name in index:
-            return index[name]
-        img = Image.open(png)
-        if img.mode != "P":
-            raise SystemExit(f"{png}: expected an indexed PNG, got {img.mode}")
-        if img.size != (24, 24):
-            raise SystemExit(f"{png}: expected 24x24, got {img.size}")
-        pal = img.getpalette() or []
-        # 3x3 8x8 tiles, row-major over the 24x24 picture.
-        px = img.load()
-        tiles = bytearray()
-        for ty in range(3):
-            for tx in range(3):
-                for y in range(8):
-                    for x in range(8):
-                        tiles.append(px[tx * 8 + x, ty * 8 + y] & 0xF)
-        # The picture is 4bpp: two pixels a byte, row-major per tile.
-        packed = bytearray()
-        for t in range(9):
-            t8 = tiles[t * 64 : (t + 1) * 64]
-            for i in range(0, 64, 2):
-                packed.append((t8[i] << 4) | t8[i + 1])
-        entry = {"tiles": len(bin_out)}
-        bin_out.extend(packed)
-        entry["pal"] = len(bin_out)
-        # The GBA hands a palette back through its 5-bit channels, so the
-        # 8-bit PNG values are re-expanded before they reach the OBJ palette
-        # (M883: the item PC's own frame shows POTION's icon at (132, 99, 173)
-        # where the raw PNG says (131, 98, 172) — every channel one short).
-        bin_out.extend(
-            bytes(
-                (v >> 3) << 3 | (v >> 5)
-                for i in range(16)
-                for v in (*pal[i * 3 : i * 3 + 3], 255)
-            )
-        )
-        index[name] = entry
-        return entry
-
-    for item_id, icon_sym, pal_sym in pairs:
-        entry = icon_entry(icon_sym)
-        if entry is None:
-            missing.append(f"{item_id} -> {icon_sym}")
-            continue
-        # The palette comes from the icon's own PNG palette; the table's
-        # palette symbol only matters where two items share one picture
-        # (timer/repeat ball, premier/luxury ball) — those cases repeat the
-        # same PNG, so the picture's palette is already right.
-        name = item_id.removeprefix("ITEM_")
-        items[name] = next(k for k, v in index.items() if v is entry)
-
-    if tail is not None:
-        entry = icon_entry(tail.group(2))
-        if entry is not None:
-            items["__RETURN__"] = next(k for k, v in index.items() if v is entry)
-
-    out = REPO / "assets"
-    (out / "item_icons.bin").write_bytes(bytes(bin_out))
-    (out / "item_icons.json").write_text(
-        json.dumps({"icons": index, "items": items}, indent=1) + "\n"
-    )
-    print(
-        f"wrote {len(index)} icons ({len(bin_out)} bytes) for {len(items)} items"
-    )
-    if missing:
-        print("missing:", "; ".join(missing[:10]))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reference", type=Path, nargs="?", default=DEFAULT_REF)
+    parser.add_argument("--verify-rom", type=Path, help="verify every tile and palette against the retail pointer table")
+    parser.add_argument("--check", action="store_true", help="compare with checked-in assets without writing them")
+    args = parser.parse_args()
+    blob, index = generate(args.reference, args.verify_rom.read_bytes() if args.verify_rom else None)
+    files = {"item_icons.bin": blob, "item_icons.json": (json.dumps(index, indent=1) + "\n").encode()}
+    for name, content in files.items():
+        path = ROOT / "assets" / name
+        if args.check:
+            if path.read_bytes() != content:
+                raise SystemExit(f"{path} differs from generated data")
+        else:
+            path.write_bytes(content)
+    print(f"{len(index['items'])} entries, {len(index['icons'])} picture/palette pairs, {len(blob)} bytes")
 
 
 if __name__ == "__main__":

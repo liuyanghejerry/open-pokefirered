@@ -42,19 +42,19 @@ fn pay_day_pays_before_pickup_and_special_victories_only_run_pickup() {
         b.loss_shown = true;
         b.rng = firered_data::EncounterRng::from_native_state(85);
         b.prize_doubled = true;
-        b.pay_day.scatter(20);
+        b.battle_money.scatter(20);
         b.script = vec![Step::End(outcome)];
         b.script_pos = 0;
         b.apply_step_text();
         if coins {
             assert_eq!(b.message, [format!("{} picked up",b.player_name),"¥200!".into()]);
-            assert_eq!(b.pay_day.take_credit(),200);
+            assert_eq!(b.battle_money.take_credit(),200);
             assert_eq!(b.rng.calls(),0);
             b.script_pos += 1;
             b.apply_step_text();
         }
         assert_eq!(b.outcome,Some(outcome));
-        assert_eq!(b.pay_day.take_credit(),0);
+        assert_eq!(b.battle_money.take_credit(),0);
         assert_eq!(b.rng.calls(),draws);
         assert_eq!(b.player.held_item.as_deref(),(draws==2).then_some("SPELON_BERRY"));
     }
@@ -192,6 +192,13 @@ fn amulet_coin_doubles_the_prize() {
     b.trainer_money_mult = 10;
     let base = b.prize();
     assert_eq!(base, 4 * 20 * 10, "4 × last level × class multiple");
+    use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, LINK, TRAINER_TOWER};
+    let flags = b.native_sendout_flags;
+    for special in [LINK, TRAINER_TOWER, BATTLE_TOWER, EREADER_TRAINER] {
+        b.native_sendout_flags = flags | special;
+        assert_eq!(b.prize(), 0, "the original special victory script skips getmoneyreward");
+    }
+    b.native_sendout_flags = flags;
     // Negative: no coin anywhere.
     assert_eq!(b.money_multiplier(), 1);
     // A coin on a bench mon that never came out does not count.

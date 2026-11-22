@@ -175,10 +175,15 @@ pub(super) struct ImmunityCure {pub(super) battler:usize,pub(super) kind:Immunit
 
 pub(super) struct StatBoostAction {pub(super) action:Action,pub(super) changes:Vec<(StatKind,i8)>,pub(super) cursor:usize,pub(super) caption:String,pub(super) graphical_arg:u16,pub(super) failed:bool,pub(super) precommit:bool}
 
-pub(super) struct AbilityChangeAction {pub(super) action:Action,pub(super) target_side:Side,pub(super) target_slot:usize,pub(super) swap:bool,pub(super) caption:String}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum UtilityMoveKind { RolePlay, SkillSwap, Refresh }
+
+pub(super) struct UtilityMove {pub(super) action:Action,pub(super) target_side:Side,pub(super) target_slot:usize,pub(super) kind:UtilityMoveKind,pub(super) caption:String}
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub(super) enum DoubleStrikePhase {RollKickCrash { actor: usize, source: (Side, usize), kick: crate::battle::kick_crash::KickCrash },MoveAnimationPause(u8),ActionSwitch,NativePursuit,PursuitChoice,MoveEndReturn,MoveEndItems,Transform,Weather,HeldItem,EntryAbility,ForcedSwitch,BatonPass,NativeReplacement,NativePresent,Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
+pub(super) enum DoubleStrikePhase {
+    RefreshData, RefreshIcon, RefreshIconController,
+    RollKickCrash { actor: usize, source: (Side, usize), kick: crate::battle::kick_crash::KickCrash },MoveAnimationPause(u8),ActionSwitch,NativePursuit,PursuitChoice,MoveEndReturn,MoveEndItems,Transform,Weather,HeldItem,EntryAbility,ForcedSwitch,BatonPass,NativeReplacement,NativePresent,Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
 
 pub(super) struct LiveDoubleStrike {
     pub(super) mirror: Option<super::mirror_move::Call>,
@@ -192,7 +197,7 @@ pub(super) struct LiveDoubleStrike {
     pub(super) baton_pass: Option<replacement::baton_pass::Pass>,
     pub(super) native_present:Option<present::Present>,
     pub(super) stat_boost:Option<StatBoostAction>,
-    pub(super) ability_change:Option<AbilityChangeAction>,pub(super) immunity:Option<ImmunityCure>,pub(super) utility_failed_wait:u32,
+    pub(super) utility_move:Option<UtilityMove>,pub(super) immunity:Option<ImmunityCure>,pub(super) utility_failed_wait:u32,
     pub(super) position: usize, pub(super) phase: DoubleStrikePhase, pub(super) matched:Option<MatchedDoubleStrike>, pub(super) prepared: Option<PreparedDoubleStrike>,
     pub(super) printer: crate::game::BattleLearnPage, pub(super) anim: Option<crate::move_anim::MoveAnim<'static>>,
     pub(super) se_left: u32, pub(super) hp_bar: Option<DoubleHpBar>,
@@ -214,13 +219,13 @@ impl LiveDoubleStrike {
             .or_else(||self.roar.as_ref().map(forced_switch::Roar::roles))
             .or_else(||self.baton_pass.as_ref().map(replacement::baton_pass::Pass::roles))
             .or_else(||self.stat_boost.as_ref().map(|u|(&u.action,u.action.side,u.action.slot)))
-            .or_else(||self.ability_change.as_ref().map(|u|(&u.action,u.target_side,u.target_slot)))
+            .or_else(||self.utility_move.as_ref().map(|u|(&u.action,u.target_side,u.target_slot)))
             .or_else(||self.prepared.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.matched.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.committed.as_ref().map(|c|{let h=&c.prepared;(&h.action,h.foe_side,h.target_slot)}))
     }
     pub(super) fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Self {
-        Self {mirror:None,pursuit:None,hit_faint:None,transform:None,weather_effect:None,held_item:None,entry_effect:None,roar:None,baton_pass:None,native_present:None,stat_boost:None,ability_change:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
+        Self {mirror:None,pursuit:None,hit_faint:None,transform:None,weather_effect:None,held_item:None,entry_effect:None,roar:None,baton_pass:None,native_present:None,stat_boost:None,utility_move:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
             printer,anim,se_left:0,hp_bar:None,committed:None,result_cursor:0,message_active:false,post_messages:Vec::new(),post_cursor:0,post_resume:DoubleStrikePhase::AfterHit,
             synchronize_target:Vec::new(),synchronize_attacker:Vec::new(),bell_record:0,
             post_visuals:Vec::new(),status_visual:None,status_anim:None,icon_holds:[None;4],
@@ -399,7 +404,7 @@ pub struct DoubleBattle {
     /// charge it (M703's shared formula).
     pub badge_count: u8,
     pub player_money: u32,
-    pub(crate) pay_day: firered_data::battle::rewards::PayDay,
+    pub(crate) battle_money: firered_data::battle::rewards::BattleMoney,
     /// The `lose_text` the running `trainerbattle_double` carried — the line
     /// the trainer says when the player wins (`STRINGID_TRAINER1LOSETEXT`,
     /// printed between "Player defeated" and the prize, M713/M714).

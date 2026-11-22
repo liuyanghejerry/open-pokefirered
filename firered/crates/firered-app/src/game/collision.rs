@@ -81,7 +81,7 @@ impl Collide<'_> {
         let in_bounds=x>=0 && y>=0 && x<self.map.map_width() as i32 && y<self.map.map_height() as i32;
         let raw=virtual_grid_block(self.map,self.events,self.registry,x,y);
         if raw==firered_data::map_view::UNDEFINED || GameMap::block_collision(raw)!=0
-            || (!in_bounds && self.transition(x,y).is_none()) || self.directionally_blocked(x,y) {
+            || (!in_bounds && self.transition(x, y).is_none()) || self.directionally_blocked(x,y) {
             return FieldCollision::Impassable;
         }
         let here=self.elevation.unwrap_or_else(||virtual_grid_elevation(self.map,self.events,self.registry,self.from.0,self.from.1));
@@ -117,30 +117,34 @@ impl Collide<'_> {
         }
     }
 
-    /// Where a step onto off-map `(x, y)` leads: `(map_name, nx, ny)` in the
-    /// neighbor, requiring the landing tile to exist and be walkable there.
     pub(super) fn transition(&self, x: i32, y: i32) -> Option<(String, i32, i32)> {
-        let dims = |name: &str| {
-            let m = self.registry.find(name)?;
-            Some((m.map_width() as i32, m.map_height() as i32))
-        };
-        let (name, nx, ny) = resolve_connection(self.events, self.map.map_width() as i32,
-                                                self.map.map_height() as i32, x, y, &dims)?;
-        let Some(dest) = self.registry.find(&name) else {
-            return None;
-        };
-        if nx < 0 || ny < 0 || nx >= dest.map_width() as i32 || ny >= dest.map_height() as i32 {
-            return None;
-        }
-        if let Some(raw) = self.map.saved_padding_at(x, y) {
-            if raw == firered_data::map_view::UNDEFINED || GameMap::block_collision(raw) != 0 {
-                return None;
-            }
-        } else if dest.is_blocked(nx, ny) {
-            return None;
-        }
-        Some((name, nx, ny))
+        connection_destination(self.map, self.events, self.registry, x, y)
     }
+}
+
+/// Where a step onto off-map `(x, y)` leads: `(map_name, nx, ny)` in the
+/// neighbor, requiring the landing tile to exist and be walkable there.
+pub(super) fn connection_destination(map: &GameMap, events: &MapEvents, registry: &MapRegistry, x: i32, y: i32) -> Option<(String, i32, i32)> {
+    let dims = |name: &str| {
+        let m = registry.find(name)?;
+        Some((m.map_width() as i32, m.map_height() as i32))
+    };
+    let (name, nx, ny) = resolve_connection(events, map.map_width() as i32,
+                                            map.map_height() as i32, x, y, &dims)?;
+    let Some(dest) = registry.find(&name) else {
+        return None;
+    };
+    if nx < 0 || ny < 0 || nx >= dest.map_width() as i32 || ny >= dest.map_height() as i32 {
+        return None;
+    }
+    if let Some(raw) = map.saved_padding_at(x, y) {
+        if raw == firered_data::map_view::UNDEFINED || GameMap::block_collision(raw) != 0 {
+            return None;
+        }
+    } else if dest.is_blocked(nx, ny) {
+        return None;
+    }
+    Some((name, nx, ny))
 }
 
 /// The collision view a **scripted** walk uses: nothing blocks, because the

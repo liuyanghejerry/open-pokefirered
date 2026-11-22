@@ -172,6 +172,9 @@ pub enum StatusCondition {
 }
 
 impl StatusCondition {
+    pub fn curable_by_refresh(self) -> bool {
+        matches!(self, Self::Poison | Self::Burn | Self::Paralysis)
+    }
     pub fn is_none(self) -> bool {
         matches!(self, StatusCondition::None)
     }

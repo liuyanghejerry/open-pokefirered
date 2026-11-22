@@ -111,6 +111,12 @@ pub enum GameDebugCommand {
         /// nothing to heal). `None` = full HP.
         #[serde(default)]
         hp: Option<u16>,
+        #[serde(default)]
+        status: Option<firered_data::battle::StatusCondition>,
+        #[serde(default)]
+        friendship: Option<u8>,
+        #[serde(default)]
+        held_item: Option<String>,
         /// Mint an unhatched EGG (`MON_DATA_IS_EGG`) instead of a live mon:
         /// the summary shows its own page and it hatches after
         /// `MON_DATA_EGG_CYCLE_COUNTER` steps. `cycles_left` seeds that
@@ -562,6 +568,9 @@ impl FireRedGame {
                 egg,
                 egg_cycles_left,
                 hp,
+                status,
+                friendship,
+                held_item,
             }) => {
                 let meta = firered_data::pokedex::MonMeta {
                     ot_name,
@@ -572,6 +581,9 @@ impl FireRedGame {
                     egg: egg.unwrap_or(false),
                     egg_cycles_left,
                     hp,
+                    status,
+                    friendship,
+                    held_item,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
                     Ok(()) => DebugResponse::ok_with_data(self.debug_input_platform_state()),

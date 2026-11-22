@@ -823,12 +823,7 @@ impl FireRedGame {
         self.init_field_camera_helper();
         self.camera_locked = false;
         self.seed_return_ground_effects();
-        let banner_off = self.has_flag("FLAG_DONT_SHOW_MAP_NAME_POPUP");
-        self.map_banner = if self.map.show_map_name() && !banner_off {
-            Some((banner_text(map_name), 0))
-        } else {
-            None
-        };
+        if self.map.show_map_name() { self.show_map_name_popup(); }
         self.center_camera();
         self.camera.update(0.0);
         self.play_special_map_music();
@@ -912,9 +907,6 @@ impl FireRedGame {
         self.deoxys_rock_burst = None;
         self.photo_flash = None;
         self.photo_flash_last = None;
-        // Where the player came from: a few OnTransition scripts branch on it
-        // (the Seafoam ride below is one).
-        let from_map = self.map.name().to_string();
         if !from_connection {
             self.ice_step = None;
             self.player_script_hidden = false;
@@ -1079,15 +1071,7 @@ impl FireRedGame {
         // owns the state.
         // `FLAG_DONT_SHOW_MAP_NAME_POPUP` (hall_of_fame.c:701): the credits
         // warp arrives without the name banner.
-        let banner_off = self
-            .story_flags
-            .iter()
-            .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP");
-        self.map_banner = if self.map.show_map_name() && !banner_off {
-            Some((match self.map.preview_display_name(){Some(Some(name))=>name.to_owned(),Some(None)=>default_banner_text(self.map.name()),None=>banner_text(self.map.name())}, 0))
-        } else {
-            None
-        };
+        if !from_connection && self.map.show_map_name() { self.show_map_name_popup(); }
         let facing = if from_connection { self.actor.facing() } else {
             let behavior = virtual_grid_behavior(&self.map, &self.events, &self.registry, tx, ty);
             let map_type = GameMap::map_type(map_name);

@@ -35,4 +35,27 @@ fn single_foe_status_replaces_hp_label_and_cure_restores_complete_frame() {
     for y in 0..8 {for x in 0..8 {let k=(y*8+x)*4;if tile[k+3]!=0 {assert_eq!(poisoned.get_pixel((44+x) as u32,(30+y) as u32),Some(Rgba::new(tile[k],tile[k+1],tile[k+2],tile[k+3])));}}}
     b.player_status=StatusCondition::None;b.enemy_status=StatusCondition::None;let restored=render(&mut b,"single-restored");
     for y in 0..160 {for x in 0..240 {assert_eq!(restored.get_pixel(x,y),clear.get_pixel(x,y),"cure restores original frame pixel{x},{y}");}}
+
+    // BPRE rival battle, first active frame of SNORE and REFRESH. The original
+    // still displays PSN throughout the REFRESH animation. Hash the 24x8 OBJ
+    // strip at its screen coordinates, including its transparent corners.
+    b.bounce_t = None;
+    for (status, expected) in [
+        (StatusCondition::Sleep(4), 0x193f4321fd9b7de1),
+        (StatusCondition::Poison, 0xb4379aa4b660ef55),
+    ] {
+        b.player_status = status;
+        let frame = render(&mut b, "single-status-position");
+        let mut hash = 0xcbf29ce484222325_u64;
+        for y in 96..104 {
+            for x in 142..166 {
+                let c = frame.get_pixel(x, y).unwrap();
+                let rgb555 = u16::from(c.r >> 3) | (u16::from(c.g >> 3) << 5) | (u16::from(c.b >> 3) << 10);
+                for byte in rgb555.to_le_bytes() {
+                    hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+                }
+            }
+        }
+        assert_eq!(hash, expected, "{status:?} healthbox position and palette");
+    }
 }

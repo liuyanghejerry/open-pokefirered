@@ -59,16 +59,19 @@ fn tower_walk_to(g: &mut FireRedGame, direction: GbButton, tile: (i32, i32)) {
         }
         g.update(&input);
     }
-    // Release at the destination before the held direction starts another
-    // step; walk_moving is cleared by the subsequent idle input.
-    for _ in 0..64 {
+    // A destination step on 7F can itself roll a wild encounter. Let the
+    // transition finish and run away before pressing A on Fuji's tile.
+    for _ in 0..1000 {
         g.update(&InputState::new());
-        if !g.actor.is_moving() && !g.walk_moving {
-            break;
+        if g.battle.is_some() { tower_escape_random_encounter(g); }
+        if !g.actor.is_moving() && !g.walk_moving
+            && g.pending_encounter.is_none() && g.encounter_intro.is_none()
+        {
+            assert_eq!(g.actor.tile(), tile, "walk stops at the actual field tile");
+            return;
         }
     }
-    assert_eq!(g.actor.tile(), tile, "walk stops at the actual field tile");
-    assert!(!g.actor.is_moving());
+    panic!("Tower destination {tile:?} never returned control");
 }
 
 fn tower_next_rocket(g: &mut FireRedGame, trainer: &str) {

@@ -7,7 +7,7 @@ fn fixture(mode: u8) -> FireRedGame {
     g.set_flag("FLAG_SYS_POKEMON_GET");
     g.set_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
     g.teleport(4, 6); g.actor.set_facing(Direction::Right);
-    g.script_run = None; g.cutscene = None; g.dialogue = None; g.map_banner = None;
+    g.script_run = None; g.cutscene = None; g.dialogue = None; g.reset_map_name_popup();
     g.help.save_status = 1; g.help.enable(false);
     g.button_mode = mode; g.coins = 100;
     g.begin_slot_machine(0);
@@ -26,7 +26,7 @@ fn until(g: &mut FireRedGame, condition: impl Fn(&FireRedGame) -> bool) {
 #[test]
 fn slot_entry_retains_field_until_graphics_reset_after_first_palette_commit() {
     let mut g = FireRedGame::new("CeladonCity_GameCorner").unwrap();
-    g.script_run = None; g.cutscene = None; g.map_banner = None; g.help.disable();
+    g.script_run = None; g.cutscene = None; g.reset_map_name_popup(); g.help.disable();
     g.dialogue = Some(Dialogue::new("Play the SLOTS?"));
     let frame = || FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::BLACK);
     let mut before = frame(); g.draw_game_frame(&mut before);

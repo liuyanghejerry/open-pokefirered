@@ -7,8 +7,14 @@ impl DoubleBattle {
     /// its Pay Day message before Pickup reads the permanent party slots.
     pub(super) fn finish_victory_rewards(&mut self) -> bool {
         if !self.trainer_id.as_deref().is_some_and(|id| id.starts_with("TOWER_")) {
-            if let Some(amount) = self.pay_day.give(self.money_multiplier()) {
-                let text = format!("{} picked up\n¥{amount}!", self.player_name);
+            let prize = self.prize();
+            let text = if self.battle_money.award_trainer_prize(prize) {
+                Some(format!("{} got ¥{prize}\nfor winning!", self.player_name))
+            } else {
+                self.battle_money.give(self.money_multiplier())
+                    .map(|amount| format!("{} picked up\n¥{amount}!", self.player_name))
+            };
+            if let Some(text) = text {
                 let per = crate::game::text_speed_per_char(self.text_speed) as usize;
                 let prompt = format!(r"{}\p", text.replace('\n', r"\n"));
                 self.learn_page = Some(crate::game::BattleLearnPage::new_script_wait(
@@ -77,14 +83,14 @@ impl DoubleBattle {
             self.messages.extend(self.loss_pages());
         } else if !self.any_enemy_alive() {
             self.outcome = Some(BattleOutcome::Won);
-            self.messages.extend(self.win_pages());
+            self.messages.extend(self.victory_speech());
         }
     }
 
     /// `Cmd_getmoneyreward`: 4 × the original roster's last level × the
     /// class multiplier × the latched item multiplier × 2 for doubles.
     /// The winner page quotes this full amount; AddMoney caps the wallet
-    /// separately when the field settles the result.
+    /// separately before that page prints.
     pub fn prize(&self) -> u32 {
         4 * self.trainer_last_level as u32 * self.money_mult as u32 * self.money_multiplier() * 2
     }
@@ -113,19 +119,11 @@ impl DoubleBattle {
     /// The pages a **win** prints (`BattleScript_LocalTrainerBattleWon`, the
     /// same script the singles run): "Player defeated\n{CLASS} {NAME}!",
     /// the trainer's own defeat speech (`STRINGID_TRAINER1LOSETEXT`, the
-    /// macro's `lose_text`), then "{player} got ¥N\nfor winning!" when there
-    /// is prize money.
-    pub(super) fn win_pages(&self) -> Vec<String> {
+    /// macro's `lose_text`). The prize command follows this speech.
+    pub(super) fn victory_speech(&self) -> Vec<String> {
         let mut out = vec![format!("Player defeated\n{}!", self.trainer_name)];
         if let Some(text) = &self.trainer_defeat_text {
             out.extend(Self::text_boxes(text));
-        }
-        let prize = self.prize();
-        if prize > 0 {
-            out.push(format!(
-                "{} got ¥{}\nfor winning!",
-                self.player_name, prize
-            ));
         }
         out
     }

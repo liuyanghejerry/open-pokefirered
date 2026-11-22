@@ -128,6 +128,10 @@ impl FireRedGame {
     }
 
     pub(super) fn on_arrive(&mut self, x: i32, y: i32) {
+        self.finish_field_arrival(x, y, false);
+    }
+
+    pub(super) fn finish_field_arrival(&mut self, x: i32, y: i32, camera_step_started: bool) {
         if !self.object_slot_for(ObjectSlotOwner::Player).is_some_and(|s|self.object_ground_jump_finished[s]) {
             self.finish_object_ground_step(ObjectSlotOwner::Player,(x,y),(x,y),false);
         }
@@ -139,16 +143,10 @@ impl FireRedGame {
             && y < self.map.map_height() as i32;
         if !in_bounds {
             // Walked off the edge: follow the map connection.
-            let collide = Collide {
-                registry: &self.registry,
-                map: &self.map,
-                events: &self.events,
-                npcs: &self.npcs,
-                from: self.actor.tile(),
-                elevation: self.player_elevation.as_ref().map(|e| e.current),
-                    objects: Some(self.object_collision_samples()),
-            };
-            if let Some((name, nx, ny)) = collide.transition(x, y) {
+            if let Some((name, nx, ny)) = connection_destination(&self.map, &self.events, &self.registry, x, y) {
+                if !camera_step_started {
+                    self.show_connected_map_name(&name);
+                }
                 use firered_data::map_view::ConnectionDirection as C;
                 // Native CameraMove saves the window BEFORE the crossing
                 // step, then moves the overlap after LoadMapFromCameraTransition.

@@ -163,6 +163,9 @@ impl ShopMenu {
     /// Returns false when the player leaves (B).
     pub(super) fn update(&mut self, input: &InputState, game: &mut FireRedGame) -> bool {
         self.frame = self.frame.wrapping_add(1);
+        if self.video.loading_frame() {
+            return true;
+        }
         match self.phase {
             ShopPhase::Entry => {
                 // Menu_ProcessInputNoWrapAround: NEW keys, A > B > UP > DOWN.
@@ -217,11 +220,14 @@ impl ShopMenu {
                         self.buy_list=Default::default();
                         self.buy_windows=Default::default();
                         self.buy_list.prepare(self.tm_mart);
+                        // BG setup and frame decompression cross the first
+                        // VBlank with both display callbacks disabled.
+                        self.video.load_vblanks = 1;
                     }
-                    // Frame graphics are pre-extracted from the original LZ
-                    // data and copied synchronously by prepare. The native
-                    // FreeTempTileDataBuffersIfPossible gate is now clear.
-                    1 => {}
+                    // FreeTempTileDataBuffersIfPossible completes. The shop
+                    // viewport, text, and object graphics are built with the
+                    // display still black until VBlankCB_BuyMenu publishes them.
+                    1 => self.video.load_vblanks = self.buy_graphics_vblanks(),
                     _ => {
                         self.cursor=0;self.scroll_top=0;self.message.clear();
                         match shop_buy_viewport::BuyViewport::new(game) {
@@ -252,7 +258,13 @@ impl ShopMenu {
                 // CB2_ReturnToField only installs CB2_ReturnToFieldLocal.
                 if self.return_callback_pending {self.return_callback_pending=false;return true;}
                 if let Some(mut returning)=self.returning.take() {
+                    let state = returning.state;
                     if !returning.step_shop(game,|game|self.start_return_message(game)) {
+                        // ReturnToFieldLocal's ResumeMap and field tileset
+                        // loading span four and five retail VBlanks.
+                        if returning.state != state {
+                            self.video.load_vblanks = super::field_party_return::FieldReturn::loader_hold(state, game.map.name());
+                        }
                         self.returning=Some(returning);
                     }
                     return true;
@@ -272,7 +284,28 @@ impl ShopMenu {
         }
         // Task_BuyMenu gates input on the old palette state; AnimateSprites
         // and UpdatePaletteFade still run during the fade's finishing tail.
-        let keep = if self.video.active() {true}else{self.update_buy(input, game)};
+        let keep = if self.video.selection_vblanks > 0 {
+            self.video.selection_vblanks -= 1;
+            if self.video.selection_vblanks > 0 {
+                if self.video.selection_vblanks == 1 && self.video.selection_bg_before_oam {
+                    self.queue_buy_background();
+                }
+                return true;
+            }
+            true
+        } else if self.video.active() {
+            true
+        } else {
+            let old_cursor = self.cursor;
+            let old_top = self.scroll_top;
+            let keep = self.update_buy(input, game);
+            if self.cursor != old_cursor {
+                self.video.selection_vblanks = self.buy_description_vblanks(self.scroll_top != old_top);
+                self.video.selection_bg_before_oam = self.video.selection_vblanks >= 5;
+                return keep;
+            }
+            keep
+        };
         self.animate_buy_view(game);
         self.queue_buy_windows(game);
         self.video.tick();
@@ -289,7 +322,7 @@ impl ShopMenu {
         self.phase=ShopPhase::BuyExitFade;
     }
     pub(super) fn buy_ready(&self)->bool {
-        self.phase==ShopPhase::List&&!self.sell&&!self.video.active()
+        self.phase==ShopPhase::List&&!self.sell&&!self.video.active()&&self.video.selection_vblanks==0
     }
 
     pub(super) fn record_transaction(&mut self, kind: firered_data::quest_log::shop::Kind, item: &str, quantity: u16) {

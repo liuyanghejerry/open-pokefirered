@@ -11,6 +11,37 @@ use super::*;
 const START_HP:u16=34;
 const MAX_HP:u16=155;
 
+#[test]
+fn refresh_clears_party_data_before_the_movie_and_the_badge_after_the_caption() {
+    let dex = Pokedex::load();
+    let chart = TypeChart::load();
+    for player in [true, false] {
+        for status in [StatusCondition::Poison, StatusCondition::Burn, StatusCondition::Paralysis] {
+            let mut b = board(&dex, player, "REFRESH");
+            if player {
+                b.player_status = status;
+                b.player.status = Some(status);
+                b.party[0].status = Some(status);
+                b.player_toxic_turns = 4;
+            } else {
+                b.enemy_status = status;
+                b.enemy.status = Some(status);
+                b.enemy_toxic_turns = 4;
+            }
+            isolated_action(&mut b, player, "REFRESH");
+            single_test_tick_until(&mut b, &dex, &chart, |b| b.move_anim.is_some());
+            assert_eq!(actor(&b, player).status, None);
+            assert_eq!(b.healthbox_status(player), status);
+            assert_eq!(actor(&b, player).moves[0].1, 9);
+            assert_eq!(if player { b.player_toxic_turns } else { b.enemy_toxic_turns }, 0);
+            single_test_tick_until(&mut b, &dex, &chart, |b| b.single_move_heal.as_ref().is_some_and(|p| p.pc == move_heal::Pc::StatusIcon));
+            assert_eq!(b.healthbox_status(player), status);
+            single_test_tick_until(&mut b, &dex, &chart, |b| b.healthbox_status(player) == StatusCondition::None);
+            assert_eq!(actor(&b, player).hp, START_HP);
+        }
+    }
+}
+
 fn actor(b:&Battle,player:bool)->&Mon {if player {&b.player}else {&b.enemy}}
 
 fn board(d:&Pokedex,player:bool,name:&str)->Battle {

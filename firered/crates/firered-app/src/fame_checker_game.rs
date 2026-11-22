@@ -104,7 +104,7 @@ impl FireRedGame {
         }
         // UseRegisteredKeyItemOnField (CB1), then FieldUseFunc_FameChecker
         // (priority8 task in CB2). No scene assets/SE are loaded yet.
-        self.map_banner = None;
+        self.reset_map_name_popup();
         self.script_lock = true;
         self.freeze_field_item_objects();
         self.native_enforced_player_look();

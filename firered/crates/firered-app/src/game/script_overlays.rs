@@ -63,26 +63,14 @@ impl FireRedGame {
                 self.script_overlay = Some(ScriptOverlay::FieldNaming);
                 true
             }
-            ScriptOverlay::Trade { id, slot, mut frame, mut stage } => {
-                match stage {
-                    TradeStage::Animation => {
-                        frame += 1;
-                        if frame >= TRADE_SCENE_FRAMES { stage = TradeStage::Confirmation; }
-                    }
-                    // trade_scene.c: STATE_END_LINK_TRADE advances only on
-                    // JOY_NEW(A_BUTTON) for NPC trades. The swap belongs to
-                    // STATE_TRY_EVOLUTION on the following callback.
-                    TradeStage::Confirmation => {
-                        if input.is_just_pressed(GbButton::A) { stage = TradeStage::Commit; }
-                    }
-                    TradeStage::Commit => {
-                        if self.finish_in_game_trade(id, slot) {
-                            self.enable_help_for_current_playback();
-                            return true;
-                        }
-                    }
+            ScriptOverlay::Trade(mut scene) => {
+                if !scene.tick(self, input) {
+                    self.script_overlay = Some(ScriptOverlay::Trade(scene));
                 }
-                self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame, stage });
+                true
+            }
+            ScriptOverlay::TradeReturn(returning) => {
+                self.script_overlay = Some(ScriptOverlay::TradeReturn(returning));
                 true
             }
             // `playslotmachine` (M580): the minigame owns the field until
@@ -287,10 +275,6 @@ impl FireRedGame {
         self.trade_mon = None;
         let species = trade.species.clone();
         self.dex_catch_with_personality(&species,self.party[slot].personality);
-        // BufferInGameTradeMonName restores the field caller's strings after
-        // the scene used them for OT / outgoing nickname / incoming nickname.
-        self.script_strings[0] = self.party[slot].display_name().to_string();
-        self.script_strings[1] = firered_data::pokedex::species_display_name(&species).to_owned();
         true
     }
 
@@ -419,101 +403,6 @@ impl FireRedGame {
         }
     }
 
-    /// The in-game trade's scene (`CB2_InitInGameTrade` + `DoTradeAnim`):
-    /// the shared trade backdrop the hatch scene also uses, the two mons on
-    /// the ROM's own sprite coordinates (the player's at x 60, the partner's
-    /// at x 180, y 92), and the four lines the ROM prints in turn
-    /// (`gText_XWillBeSentToY` → `gText_ByeByeVar1` → `gText_XSentOverY` →
-    /// `gText_TakeGoodCareOfX`). The affine "mons cross the link" tween is
-    /// not modelled — see the notes.
-    pub(super) fn draw_trade_scene(&self, fb: &mut FrameBuffer, id: u16, slot: usize, frame: u16) {
-        // BG1: the trade backdrop (gTradeGba_Gfx over gTradeOrHatchMonShadow
-        // Tilemap), the same draw the hatch scene does.
-        for ty in 0..20usize {
-            for tx in 0..30usize {
-                let entry = firered_data::hatch::trade_map_entry(tx, ty);
-                let index = (entry & 0x3FF) as usize;
-                let bank = ((entry >> 12) & 0xF) as usize;
-                let Some(tile) = firered_data::hatch::trade_tile(index) else {
-                    continue;
-                };
-                for y in 0..8usize {
-                    for x in 0..8usize {
-                        let sx=if entry&0x400!=0{7-x}else{x};
-                        let sy=if entry&0x800!=0{7-y}else{y};
-                        let nibble = tile[sy * 8 + sx] as usize;
-                        let c = firered_data::hatch::backdrop_colour(bank,nibble);
-                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
-                    }
-                }
-            }
-        }
-        // The player's own mon, sliding in from the left over the first 60
-        // frames (`x2 = -180` → 0 in 3-px steps) and staying put afterwards.
-        if let Some(m) = self.party.get(slot) {
-            let pid = m.personality;
-            let species = m.species.clone();
-            let shift = if frame < 60 { -(60 - frame as i32) * 3 } else { 0 };
-            if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons).front_for(&species, pid) {
-                blit_hatch_mon(fb, &art, 60 + shift, 92, 256);
-            }
-        }
-        // The partner's mon arrives at x 180 once the "sent over" line is
-        // due.
-        if frame >= TRADE_PARTNER_AT {
-            if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() {
-                if let Some(art) = self.pokedex.preview_icons_ref().unwrap_or(&self.icons)
-                    .front_for(&trade.species, trade.personality)
-                {
-                    let rise = (frame - TRADE_PARTNER_AT).min(12) as i32 * 2;
-                    blit_hatch_mon(fb, &art, 180, 92 + 12 - rise, 256);
-                }
-            }
-        }
-        // The caption window: the battle textbox art at the screen's bottom
-        // (the ROM draws its own window 0 with the same palette).
-        let text_frame = firered_data::battle_bg::textbox_frame();
-        for y in 0..SCREEN_H as usize {
-            for x in 0..SCREEN_W as usize {
-                let i = (y * SCREEN_W as usize + x) * 4;
-                if text_frame[i + 3] == 0 {
-                    continue;
-                }
-                hatch_put(fb, x as i32, y as i32, [text_frame[i], text_frame[i + 1], text_frame[i + 2]]);
-            }
-        }
-        let ink = firered_data::battle_bg::textbox_color(5);
-        let name = self
-            .script_strings
-            .get(1)
-            .cloned()
-            .unwrap_or_default();
-        let ot = self.script_strings.first().cloned().unwrap_or_default();
-        let partner = self.script_strings.get(2).cloned().unwrap_or_default();
-        let line = if frame < TRADE_PARTNER_AT {
-            format!("{name} will be\nsent to {ot}.")
-        } else if frame < TRADE_PARTNER_AT + 80 {
-            format!("{ot} sent over {partner}!")
-        } else {
-            format!("Take good care of {partner}!")
-        };
-        // The ROM prints through `AddTextPrinterParameterized4(windowId,
-        // FONT_NORMAL, 0, 2, …)` on the box's own window (17, 12 in tiles,
-        // 26x4), so the rows sit at (8, 121) and (8, 135) on screen.
-        let mut row = 0;
-        for part in line.split('\n') {
-            crate::battle::draw_text_shadow_ls(
-                fb,
-                8,
-                121 + row * 14,
-                part,
-                Rgba::rgb(ink[0], ink[1], ink[2]),
-                Rgba::rgb(ink[0], ink[1], ink[2]),
-                0,
-            );
-            row += 1;
-        }
-    }
 
 
 }
@@ -537,7 +426,8 @@ pub(crate) enum ScriptOverlay {
     Ferry { frame: u16 },
     /// `DoInGameTradeScene` (`src/trade_scene.c:2774-2790`): the trade
     /// animation, then the party swap the scene ends with.
-    Trade { id: u16, slot: usize, frame: u16, stage: TradeStage },
+    Trade(TradeScene),
+    TradeReturn(trade_scene::Return),
     /// Wait marker only; field_naming owns CB2, publication and script return.
     FieldNaming,
     /// Wait marker; caught_naming owns the battle's naming callback.
@@ -570,14 +460,6 @@ pub(crate) enum ScriptOverlay {
     /// through `self.menu`, so this arm only watches it close and clears
     /// itself, which is what wakes the script's `waitstate`.
     DeleterSummary,
-}
-
-/// NPC trades retain their presentation until a new A confirms the exchange.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TradeStage {
-    Animation,
-    Confirmation,
-    Commit,
 }
 
 /// Whose nickname the naming screen is editing (M577).

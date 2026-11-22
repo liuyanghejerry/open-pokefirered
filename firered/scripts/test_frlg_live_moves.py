@@ -626,8 +626,8 @@ class Learning(unittest.TestCase):
         self.game.tap=lambda key:self.actions.append(('tap',key))
         self.game.d=type('Pad',(),{'press':lambda _,key:self.actions.append(('press',key))})()
         self.game.step=lambda frames:self.actions.append(('step',frames))
-        self.state={'notice':'ODDISH wants to learn SLEEP POWDER!',
-                    'menu':{'state':'summary','party_cursor':0,'summary_cursor':0},
+        self.state={'menu':{'state':'summary','party_cursor':0,'summary_cursor':0,
+                            'move_select':{'purpose':'Learn','target':0}},
                     'party':[{'moves':['ABSORB','SWEET_SCENT','POISON_POWDER','STUN_SPORE']}]}
 
     def test_only_attack_is_preserved_and_status_row_selected(self):
@@ -639,7 +639,7 @@ class Learning(unittest.TestCase):
 
     def test_learning_targets_summary_party_row(self):
         self.state['party'].append({'moves':['EMBER','METAL_CLAW','GROWL','SCARY_FACE']})
-        self.state['menu'].update(party_cursor=1,summary_cursor=2)
+        self.state['menu'].update(summary_cursor=2,move_select={'purpose':'Learn','target':1})
         self.assertTrue(self.game.steer_level_up_learning(self.state))
         self.assertEqual(self.actions,[('tap','a')])
 
@@ -649,7 +649,7 @@ class Learning(unittest.TestCase):
         self.assertEqual(self.actions,[('tap','b')])
 
     def test_ordinary_summary_does_not_trigger_a_lesson(self):
-        self.state['notice']=''
+        self.state['menu']['move_select'] = None
         self.assertFalse(self.game.steer_level_up_learning(self.state))
         self.assertEqual(self.actions,[])
 
