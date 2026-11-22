@@ -92,12 +92,4 @@ SAVE，得到带昵称 ODDISHAAAA 的 20 级队员。Linux 验证升到 21 级�
 `evolution-cross-platform.json` 和 `web-gl-review/`；
 早期失败的构建、测试与导航日志均保留。范围清单见本目录 `acceptance.json`。
 
-## 尚未完成
-
-完整进化场景的初始化／任务优先级／OAM／VRAM／DMA、ROM 像素与音频仍需
-逐项审计。现有 EvolutionScene 的复用和两种返回验证不能替代完整进化验收。
-Berry Pouch USE、进化石、圣灰、隐藏道具旧拾取通知，以及全部主线／支线／
-活动剧情仍需继续。神奇糖果的所有数值组合、任务／资源失败和 Quest Log
-回放期间的音乐门禁也未获得完整原作对照；整体复刻未完成。
-
-用户存档与 ROM 散列未变，点击移动保持关闭，未提交或部署。
+糖果的用量、能力页、升级及返回流程见[原始验收](acceptance.json)。进化后进入摘要的加载、HM 拒绝、换招、返回写入时点另有[零售版逐帧记录](../regression-evolution-summary-rom/notes.md)。回忆回放期间的音乐门禁尚需原作对照。

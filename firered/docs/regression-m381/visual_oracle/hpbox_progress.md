@@ -5,10 +5,10 @@
 | M381 前（子代理首次测量，HEAD `fbd5e5d`） | **31.888%（12245 px）** | 血条框美术未接（程序化面板）、精灵落点已修 |
 | M381 血条框接线后（本文件同目录 `report_m381_hpbox.json`） | **13.5469%（5202 px）** | 真美术 + 128 宽布局 + 条带/标签实测定位 + 2×2 菜单窗 |
 
-同一命令复跑：`python3 scripts/visual_oracle.py --output /tmp/m381-vo-battle --scenes bedroom,battle_oaks_lab_rival`
+同一命令复跑：`python3 scripts/visual_oracle.py --output ../tmp/m381-vo-battle --scenes bedroom,battle_oaks_lab_rival`
 （bedroom 仍 0px；校准 3/3；ROM 侧稳定性 +30 帧 0px）
 
-## 剩余差距分区（本目录 `ours_*.png` 与 `rom_*.png` 同帧逐像素）
+## M381 画面对照分区（本目录 `ours_*.png` 与 `rom_*.png` 同帧逐像素）
 
 | 区域 | 差异 |
 |---|---|
@@ -18,10 +18,4 @@
 | 消息框左半 (0,112)-(118,160) | 981/5664 = 17.3%（字体） |
 | 上半屏（背景 + 双方精灵） | 2036/26880 = **7.6%**（背景/精灵落点已对齐，余量为精灵图差异） |
 
-## 结论与下一步
-
-- 精灵落点（M381）+ 血条框真图/槽位（M381 附录）后，**背景与双方精灵已基本对齐**；
-  余量集中在**字体**（战斗文本用 FONT_SMALL，本项目用拉丁字体 `latin_normal`）
-  与少量美术细节（性别符号、菜单窗圆角、IV 生成的 HP 数值）。
-- 下一刀建议：抽 `FONT_SMALL`（`graphics/fonts/small_*`）并给战斗文本换字体，
-  预期可直接吃掉菜单/消息框/血条框三块的大部分差异。
+原始截图、区域统计及当时构建的结果见[测量记录](report_m381_hpbox.json)。当前战斗画面与窗口实现见[战斗模块](../../battle-modules.md)。

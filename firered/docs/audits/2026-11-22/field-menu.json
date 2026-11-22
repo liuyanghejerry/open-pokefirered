@@ -1,0 +1,285 @@
+{
+  "compared_on": "2026-11-22",
+  "base_commit": "54ffa9c8eb20ff0d4317c975c1b2aebed2d00202",
+  "reference": {
+    "decomp": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "gba_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+    "edition": "FireRed USA BPRE revision 0 (v1.0)"
+  },
+  "compare": "Full 240x160 RGB555, no offset. For periodic water and fog, one common phase was chosen for two frames eight updates apart. Region coordinates exclude the right and lower boundary.",
+  "field": {
+    "sand": {
+      "reference": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "31f1237eec39baa81a1e55795d6dd6321504a2f8cbbe10051119f167bf43f27d"
+      },
+      "before": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "68b626091f4a39d224d354c73ba696c35503c7a66bd483a85dcdadf124f0199f"
+      },
+      "after": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "31f1237eec39baa81a1e55795d6dd6321504a2f8cbbe10051119f167bf43f27d"
+      },
+      "roi_xyxy": [
+        0,
+        0,
+        240,
+        160
+      ],
+      "diff_pixels_before_after_full": [
+        56,
+        0
+      ],
+      "diff_pixels_before_after_region": [
+        56,
+        0
+      ]
+    },
+    "pond": {
+      "reference": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "dd2dddcabc36ad2ecfe94253d01be493a0ee487dc48a42b1abddb34124112b6a"
+      },
+      "before": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "b9b3bc820359f61d710d8eceae11336538b15857e96556de5d5fb4659b2854cb"
+      },
+      "after": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "a7069a41a302a8580d7f687bb1b331ef9697ff6a7a23666bacd28ee1a678083f"
+      },
+      "roi_xyxy": [
+        108,
+        86,
+        132,
+        116
+      ],
+      "diff_pixels_before_after_full": [
+        422,
+        244
+      ],
+      "diff_pixels_before_after_region": [
+        178,
+        0
+      ],
+      "eight_frames_later": {
+        "full_diff": 244,
+        "region_diff": 0
+      }
+    },
+    "spa": {
+      "reference": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "7ec49980a998f5316f0831276cb8c41068b208b06b199ca6c13a80fd22e5c203"
+      },
+      "before": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "8e05c4b51edbae0ea710a51ab3e1f78311d56259f32f06aaa40ce9aff3230dd3"
+      },
+      "after": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "9ea7340fe55c7a3947cb8762dbe857a2ec356a60526a63549953ed1d575a8110"
+      },
+      "roi_xyxy": [
+        103,
+        60,
+        137,
+        91
+      ],
+      "diff_pixels_before_after_full": [
+        1063,
+        863
+      ],
+      "diff_pixels_before_after_region": [
+        76,
+        0
+      ]
+    },
+    "fog": {
+      "reference": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "3158ffe46134cfd8def3eb4c09190abf1229fdf2a0f2d87dfff1026e20dfdf93"
+      },
+      "before": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "3d6295af9906d2275fce6184a074c6ffa54183b8e8264cf643b366f692432319"
+      },
+      "after": {
+        "width": 240,
+        "height": 160,
+        "rgb555_sha256": "3158ffe46134cfd8def3eb4c09190abf1229fdf2a0f2d87dfff1026e20dfdf93"
+      },
+      "roi_xyxy": [
+        0,
+        0,
+        240,
+        160
+      ],
+      "diff_pixels_before_after_full": [
+        38375,
+        0
+      ],
+      "diff_pixels_before_after_region": [
+        38375,
+        0
+      ],
+      "eight_frames_later": {
+        "full_diff": 0,
+        "region_diff": 0
+      }
+    }
+  },
+  "menu": {
+    "town_map": {
+      "initial_section": "ONE_ISLAND",
+      "one_step_right": "KINDLE_ROAD",
+      "switched_to": "KANTO",
+      "returned_to": "bag (same key-item pocket)",
+      "checkpoint_vs_original_full_difference": 144,
+      "matched_visited_flags_and_cursor_full_difference": 0,
+      "matched_setup": {
+        "clear_flags_on_copy": [
+          "FLAG_WORLD_MAP_MT_EMBER_EXTERIOR",
+          "FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST"
+        ],
+        "cursor_animation_frames_from_ready": 20
+      },
+      "registered_return": "field",
+      "visited_dungeon_guide": "VIRIDIAN FOREST"
+    },
+    "sound": {
+      "setting_after_reload": "STEREO",
+      "option_screen_changed_pixels_after_reload": 0,
+      "stereo_pcm": "independent left and right samples",
+      "mono_pcm": "both outputs equal arithmetic mean",
+      "old_save_default": "MONO"
+    },
+    "bag": {
+      "sampled": 75,
+      "before_black": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "rom_black": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "repaired_black": [
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ]
+    }
+  },
+  "sequences": {
+    "field_bump": {
+      "frames": 73,
+      "zero_difference": 73,
+      "maximum_changed_pixels": 0
+    },
+    "field_npc_rank": {
+      "frames": 136,
+      "zero_difference": 136,
+      "maximum_changed_pixels": 0
+    },
+    "field_grass": {
+      "frames": 40,
+      "zero_difference": 40,
+      "maximum_changed_pixels": 0
+    }
+  },
+  "repair_commit": "0a84b216",
+  "web": {
+    "keyboard": [
+      "Continue",
+      "SELECT Town Map",
+      "RIGHT",
+      "SELECT field",
+      "START",
+      "BAG",
+      "OPTION",
+      "SOUND",
+      "field"
+    ],
+    "fps_counter": "60 FPS",
+    "errors": [],
+    "tower_fog_samples": {
+      "canvas": [
+        640,
+        426
+      ],
+      "native_viewport_xywh": [
+        80,
+        53,
+        480,
+        320
+      ],
+      "comparison": "left 48 columns at matching scroll phase, original 240x160 image after removing presentation border",
+      "samples": [
+        {
+          "matched_native_phase": 29,
+          "left_48_columns_changed_pixels": 0,
+          "full_diff": 193
+        },
+        {
+          "matched_native_phase": 32,
+          "left_48_columns_changed_pixels": 0,
+          "full_diff": 101
+        }
+      ]
+    }
+  }
+}

@@ -124,10 +124,7 @@
     }
   ],
   "remaining": [
-    "任意新增战斗机制、全量动画与其他游戏内容尚未完成逐项能力审查，不能声称整个游戏完全可编辑。",
-    "双打已接入共享招式动画；全部回调、失败状态招式、完整血量变化时间线与主角背面开场仍未逐项验证。",
-    "其他未收录原生图片仍需审查；片尾18组图片和职员表增删／换序已接入；场景序列和时长也已接入；地面八帧和光环原生布局已修复；文字与图片的分镜、通用镜头关键帧与缩放现已开放；原作摄影机与转场任务的逐帧复刻仍未完成。两套秘传技横幅图块和完整布局已接入；其余场景特效仍未完成全量审查，秘传技横幅窗口和时序现已接入编辑器与AI，任意场景特效的触发编排仍未开放。",
-    "单打和双打连击已改为逐次结算并通过自制招式、替身、PP、三连踢和逐击HP条件检查；仍未穷尽原作调用招式、持有道具、睡眠／忍耐及随机数顺序组合，也未证明完整双打HP条与替换登场时序。"
+    "仍需逐项核实的编辑与运行时能力见 examples/studio-delivery-audit/capability-gaps.json。"
   ],
   "found_and_fixed": [
     "洞穴边界旧南岸限制：统一平地南岸及周期接缝支持",
@@ -326,7 +323,6 @@
   "move_background_evidence": "examples/studio-move-backgrounds/report.json",
   "double_animation_evidence": "examples/studio-double-animation/report.json",
   "battle_ball_art_evidence": "examples/studio-ball-art/report.json",
-  "remaining_art_inventory": "examples/studio-delivery-audit/pending-art-families.json",
   "field_art_evidence": "examples/studio-field-art/report.json",
   "hatch_art_evidence": "examples/studio-hatch-art/report.json",
   "ferry_art_evidence": "examples/studio-ferry-art/report.json",
@@ -444,5 +440,6 @@
   "full_editor_backend_regression_progress": "examples/studio-editor-regression/progress.json",
   "pending_map_manual_npc_evidence": "examples/studio-pending-map-manual-npc/report.json",
   "pending_map_event_properties_evidence": "examples/studio-pending-map-events/report.json",
-  "pending_map_encounters_evidence": "examples/studio-pending-map-encounters/report.json"
+  "pending_map_encounters_evidence": "examples/studio-pending-map-encounters/report.json",
+  "native_art_inventory": "examples/studio-delivery-audit/embedded-resource-inventory.json"
 }

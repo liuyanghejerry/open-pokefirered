@@ -20,6 +20,4 @@ Live rider/contact临时捕获 SynchronizeRequest，在目标/攻击者各自mov
 
 Native独立v57副本移除情侣训练师击败marker，设置SCRATCH/GROWL、速度、lead受伤持Shell Bell，经原Route12(19,65)对Gia交互与菜单选择进入双打。NPC原Nidoran的POISON_POINT真实触发，首次idle offset0即通过，没有设置RNG或改NPC能力。580观察回调：Contact阶段恰1VB+1原Random模3，1598598119→2346971945严格LCG2步；完整毒刺提示65typed回调期间只VB、actor HP150和partner PP40不变；到AttackerItem才heal至157。contact-full-text和after-shell-bell两PNG实际目视。binary SHA256 088e1dfd81a0fbb44fda6fe7a2fb9d1327f387608f19d8900dc8496d2a0fa1ad；原checkpoint SHA256 9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，独立native进程已退出。招式/装备/速度为受控fixture，不声明自然获得。
 
-## 尚未完成
-
-这是一轮后效控制器的真实暂停，不代表完整battle VM。仍需把每种效果内部status animation/icon、反伤/回复healthbar/datahp、faint animation/EXP控制器接入其原脚本；目前相应helper内部仍会集中改变自己的状态，faint/EXP登记仍保留在后效tail之后，未对齐原tryfaintmon经验脚本先于moveend的全部边界。免疫扫描、部分secondary/stat/trap effect目前仍在旧tail，需要按原脚本重排。多目标、多段、Explosion及状态强化类动画、完整monbg与原CPU/帧缓冲逐帧oracle也未验收。完整剧情/活动/全部Dotzuki平台goal保留。未提交、未部署、未改原存档。
+后续接入的控制器及其回归见[战斗模块](battle-modules.md)。当前仍需验收的交互见[回归待办](RECREATION_TEST_TODO.md)。

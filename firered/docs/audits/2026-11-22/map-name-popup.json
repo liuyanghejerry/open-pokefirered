@@ -1,0 +1,220 @@
+{
+  "measured_on": "2026-11-22",
+  "reference_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "worktree_base": "87503cb9cc265747a15f427b2981d8fa92d85792",
+  "start": {
+    "map": "ViridianCity",
+    "x": 24,
+    "y": 39,
+    "input": "Hold Down until the Route 1 popup task first appears. That observation is frame 0. Record through the first frame with no popup task."
+  },
+  "comparison": {
+    "roi_xyxy_exclusive": [
+      8,
+      0,
+      120,
+      22
+    ],
+    "window_colors_rgb555": [
+      [
+        12,
+        12,
+        12
+      ],
+      [
+        12,
+        14,
+        15
+      ],
+      [
+        25,
+        26,
+        26
+      ],
+      [
+        26,
+        26,
+        25
+      ],
+      [
+        31,
+        31,
+        31
+      ]
+    ],
+    "method": "At equal frame numbers retain these five window colors and ignore the other field colors. Compare every pixel in the region."
+  },
+  "routes": {
+    "natural": {
+      "input": "No further input.",
+      "rom_frames": 151,
+      "port_frames": 150,
+      "common_frames": 150,
+      "equal_window_frames": 148,
+      "different_window_frames": [
+        5,
+        145
+      ],
+      "rom_task_transitions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          14,
+          3
+        ],
+        [
+          135,
+          4
+        ],
+        [
+          147,
+          6
+        ],
+        [
+          148,
+          7
+        ],
+        [
+          149,
+          8
+        ],
+        [
+          150,
+          -1
+        ]
+      ]
+    },
+    "start": {
+      "input": "START during frame 36 only.",
+      "rom_frames": 40,
+      "port_frames": 40,
+      "common_frames": 40,
+      "equal_window_frames": 39,
+      "different_window_frames": [
+        5
+      ],
+      "rom_task_transitions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          14,
+          3
+        ],
+        [
+          37,
+          7
+        ],
+        [
+          38,
+          8
+        ],
+        [
+          39,
+          -1
+        ]
+      ]
+    },
+    "reverse": {
+      "input": "Up during frames 36 through 71 inclusive.",
+      "rom_frames": 208,
+      "port_frames": 206,
+      "common_frames": 206,
+      "equal_window_frames": 183,
+      "different_window_frames": [
+        5,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202
+      ],
+      "rom_task_transitions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          14,
+          3
+        ],
+        [
+          45,
+          4
+        ],
+        [
+          58,
+          1
+        ],
+        [
+          71,
+          3
+        ],
+        [
+          192,
+          4
+        ],
+        [
+          204,
+          6
+        ],
+        [
+          205,
+          7
+        ],
+        [
+          206,
+          8
+        ],
+        [
+          207,
+          -1
+        ]
+      ]
+    }
+  },
+  "pallet_house_exit": {
+    "reference_state": "map_banner.ss1, 30 frames later (hold timer 108)",
+    "game_route": "Leave the first floor from the south mat at (4,8). Wait for field control at PalletTown (6,8), facing down. Compare a 16-frame flower cycle around the held window.",
+    "full_frame_rgb555_difference": 0,
+    "offset_xy": [
+      0,
+      0
+    ],
+    "matched_flower_phase": 1,
+    "bedroom_control_full_frame_difference": 0,
+    "calibration_changed_pixels": 64
+  }
+}

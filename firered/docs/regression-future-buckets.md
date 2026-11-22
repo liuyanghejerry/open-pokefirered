@@ -13,4 +13,4 @@
 
 专项两个测试通过。完整回归、Linux/Web 检查、修改前源文件和增量 diff 由 `assets/recreation-future-buckets/acceptance.json` 与日志记录。本次 C 控制器为桩，不是 ARM 或全局 ABI 验证；没有新增截图或访问、修改存档。
 
-仍需继续：原生 healthbox 命中特效、完整 moveend 道具分支和其他记录、双打双槽、Enigma/教程等特殊命中流程及实际原生存档场景验收。游戏完整剧情、活动和全部 Dotzuki 平台仍未完成；本次不会把单个战斗修复视为完整复刻完成。
+后续的延迟命中血条和效果有[专项回归](regression-future-healthbox-hit.md)。携带物、补位和回合末相互作用仍需核验的部分见[回归待办](RECREATION_TEST_TODO.md)。

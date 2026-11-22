@@ -1,11 +1,13 @@
-# ROM 拆解笔记（方向 A：缺口定位）
+# 美版火红 ROM 表与战斗指令
 
-> 环境搭建与工作流速查（Ghidra/mGBA/工具链/坑清单）：`docs/GHIDRA_WORKFLOW.md`
+参考版本为 BPRE v1.0。招式表的位置、步长和字段来自原 ROM；符号名与固定版本的反编译源码对照。[Ghidra 工作流](GHIDRA_WORKFLOW.md) · [原作源码](https://github.com/pret/pokefirered/tree/037335f4c725d7c9aecdac87066f2002b4bd7e14)
 
-对照 ROM（BPRE，FireRed US）与参考反编译库 `/Users/liuyanghe02/develop/pokefirered`
-（只读）做缺口定位。每个条目给出：ROM 地址/源码行、验证方式、我方现状。
-工具：`tools/compare/{extract_rom_moves,diff_moves,locate_rom_tables}.py`，
-MCP 端点（GhidraMCP 127.0.0.1:8089，GUI 打开本项目后可用）。
+在仓库根目录用下列命令复验。第二条的 `--reference` 指向该版本的源码检出。两步分别检查复刻数据与参考表、参考表与零售 ROM 的字节。
+
+```bash
+python3 -B firered/tools/compare/diff_moves.py
+python3 -B firered/tools/compare/locate_rom_tables.py --rom 'assets/Pokemon - Fire Red.GBA' --reference tmp/story-branches/reference
+```
 
 ## 已验证的锚点
 
@@ -24,46 +26,11 @@ gBaseStats 槽位排布（M286 实测，对齐数据管线时注意）：
 （**非全国序**——签名唯一匹配解决；Chimecho 居表尾 411，Deoxys 410）。
 纯属性物种第二属性槽编码不统一：Johto 段 `0`、丰缘段重复第一属性。
 
-## 数据缺口（对照参考源码逐字段核实）
+## 数据与消费端
 
-- **招式表**：355/355 招在我方持有的全部字段上**零分歧**
-  （extract_rom_moves.py → diff_moves.py，exit 0）。旧账
-  "makesContact 参考数据缺失"闭环（我方 `makes_contact` 与 ROM
-  FLAG_MAKES_CONTACT 完全一致）。
-- **4 个 flag 位**（ROM `flags` 字段 bit2..5，M286 已落地）：
-  `magic_coat`(41)/`snatch`(44)/`mirror_move`(269)/`kings_rock`(131)
-  已进 `MoveData`（pokedex.json 由 rom_truth/moves.json 回填）。
-  消费方：SNATCH/MAGIC_COAT 触发改 flag 驱动、MIRROR_MOVE 复制校验
-  mirror_move 位；kings_rock 数据先行（持物畏缩未立项）。
-- **物种体重/基础好感度**（M286 已落地）：gBaseStats 0x08254784 全表
-  提取 → `rom_truth/base_stats.json` → pokedex.json
-  `base_friendship`。friendship 分布 {70:326, 35:43, 0:7, 140:5,
-  100:3, 90:2}；抽点 Chansey 140/Mew 100/Mewtwo 0/三鸟 35/Latias 90
-  全中。eggCycles 一并提取待孵蛋系统使用。
+零售招式表含编号 0 的保留槽和 354 个有效招式。接触、守住、魔法反射、抢夺、鹦鹉学舌和王者之证六个标志，以及原始目标掩码均已逐项核对。物种表同时提供基础好感度和孵化周期。[战斗模块](battle-modules.md)
 
-## 行为缺口（源码已定位，M286 全部接线）
-
-- **RETURN / FRUSTRATION**（已接线）：
-  `Cmd_friendshiptodamagecalculation`（`src/battle_script_commands.c:8228`）：
-  `power = 10 * friendship / 25`（Return）、`10 * (255 - friendship) / 25`
-  （Frustration），**整数除法、无下限钳制**（friendship 0 → 动态威力 0；
-  通用 min-damage=1 规则另行生效）。实现 = `MoveEffect::FriendshipPower`
-  + `friendship_damage_power`（firered-data/battle.rs）。配套好感度系统：
-  `Mon.friendship`（捕捉/交换=物种基值，升级 +5/+3/+2，濒死 -1）。
-- **物种体重**（已接线）：FRLG 消费方实测仅两处——图鉴体重显示
-  （M75 已做）与 LOW_KICK（M286 接线：sWeightToDamageTable，
-  `<100→20/<250→40/<500→60/<1000→80/<2000→100/≥2000→120` hg）。
-  旧账更正：**Heavy Ball 不在 FRLG 道具表**（Gen2 引入、Gen4 重返），
-  ROM_ANALYSIS 早先的推测作废。
-
-## Ghidra 分析状态
-
-- 项目：`~/develop/tools/ghidra-projects/FireRed`，GBA Loader 导入，
-  ARM:LE:32:v4t。首次 headless 分析因残留 GUI 锁 **未保存**（0 函数）；
-  已改在 GUI 进程内 `POST /reanalyze` 重跑（`analysis_status` 轮询）。
-- 分析完成后的下一步：`/get_xrefs_from?address=0x08250C04` 找消费
-  gBattleMoves 的战斗函数群 → 按 effect 分支定位缺口招式族
-  （BATON_PASS/BEAT_UP/MIRROR_MOVE 等）的 ROM 实现。
+报恩的动态威力为 `10 * friendship / 25`，迁怒为 `10 * (255 - friendship) / 25`，两者均为整数除法。踢倒以百克为单位分六档，在 100、250、500、1000、2000 处切换，威力依次为 20、40、60、80、100、120。
 
 ## 战斗指令层（M283，已命名）
 
@@ -87,6 +54,3 @@ gBaseStats 槽位排布（M286 实测，对齐数据管线时注意）：
 工具链：`extract_battle_cmds.py`（源码注释名 × ROM 指针表 → 全 248
 指令命名地图 `rom_truth/battle_cmds.json`）、`thumb_disasm.py`
 （capstone，`tools/.venv`，不入库）。
-RETURN/FRUSTRATION 公式的消费端已于 M286 落地（见上"行为缺口"）；
-其余缺口招式族（BATON_PASS/BEAT_UP/MIRROR_MOVE 等）已在
-M180-M243 轮次以框架实现（对照 PROGRESS.md 头部累积完成面）。

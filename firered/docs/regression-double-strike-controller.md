@@ -26,6 +26,4 @@
 
 最终 native v57 私有副本只移除Twins defeated marker、设置lead FLAIL/满HP、partner GROWL及速度，正常Route14交互和菜单选择。观察 227 回调：真实敌方HP61在动画和 45 血条回调期间保持61，血条走向17，DataHp提交为17；伙伴PP保持40。每回调核对原LCG，唯一动画额外draw在观测frame29，1VBlank+2动画draw，714587862→241061347。frame40和半程血条PNG实际目视；半程血条灰去一段，而真实HP仍61。最终binary SHA256 a11b332882063a3bb15ca76316b9857f723a15c2927398aa69f8997cd24a5d00；原checkpoint SHA256 9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，私有QA进程均已退出。招式为受控fixture，不声称自然合法获得。
 
-## 未完成
-
-此阶段接入真实单目标伤害控制器，不代表完整双打攻击脚本VM。多目标、连续命中和Explosion目前仍走同步路径；状态/强化类攻击尚需动画控制器。当前DataHp应用函数仍集中执行命中后效果，需要继续拆出 crit/result 的原waitmessage、seteffect、contact/items/moveend边界；effectivenesssound、hitanimation blink、Substitute控制器、完整monbg/BG效果、特殊固定伤害脚本独立命令时序及原CPU/帧缓冲逐帧对照也未验收。完整剧情/活动和全部Dotzuki平台复刻目标保留。未提交、未部署，未改用户原档。
+后续接入的控制器及其回归见[战斗模块](battle-modules.md)。当前仍需验收的交互见[回归待办](RECREATION_TEST_TODO.md)。
