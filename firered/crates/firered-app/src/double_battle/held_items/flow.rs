@@ -48,7 +48,7 @@ impl DoubleBattle {
                 self.commit_held_pp(&effect);
                 if effect.write_status || matches!(effect.payload, Payload::Pp { .. }) {
                     if effect.write_status {
-                        self.write_held_status(effect.actor);
+                        self.write_status_data(effect.actor);
                     }
                     effect.phase = Phase::DataController;
                 } else {

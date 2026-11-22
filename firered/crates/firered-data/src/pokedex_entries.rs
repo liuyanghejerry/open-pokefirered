@@ -111,6 +111,11 @@ pub struct DexEntries {
 }
 
 impl DexEntries {
+    pub(crate) fn shared() -> &'static std::sync::Arc<Self> {
+        static DATA: std::sync::OnceLock<std::sync::Arc<DexEntries>> = std::sync::OnceLock::new();
+        DATA.get_or_init(|| std::sync::Arc::new(Self::load()))
+    }
+
     pub fn load() -> Self {
         let map: BTreeMap<String, DexEntryText> =
             serde_json::from_str(ENTRIES_JSON).expect("pokedex entries parse");

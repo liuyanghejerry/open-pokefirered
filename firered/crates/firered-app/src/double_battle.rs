@@ -91,8 +91,10 @@ use targeting::TARGET_IDENTITIES;
 use crate::battle::BattleOutcome;
 use firered_data::abilities;
 use firered_data::authored_abilities::Trigger as AbilityTrigger;
+#[cfg(test)]
+use firered_data::battle::calc_damage_ctx;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, calc_damage_ctx_with_power, crit_rolls, crit_stage, move_effect, move_high_crit,
+    accuracy_eff, crit_rolls, crit_stage, move_effect, move_high_crit,
     move_hits, secondary_triggers, MoveEffect, StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;

@@ -112,8 +112,12 @@ pub struct DoubleBattler {
     /// STATUS2_DEFENSE_CURL: doubles Rollout power until switch-out.
     pub defense_curl: bool,
     pub minimized: bool,
-    /// FURY_CUTTER consecutive-use count (power ×2^count, cap ×32).
+    /// Successful Fury Cutter hits. The fifth and later hits use 16× base power.
     pub fury_count: u16,
+    pub(super) rage: bool,
+    /// Battle-only suppression and deferred MoveEnd installation have separate party writes.
+    pub(super) knocked_item: Option<String>,
+    pub(super) changed_item: Option<String>,
     /// BIDE: 0 = idle, 2 = first storage turn, 3 = release armed.
     /// These boundaries match singles after its end-turn preparation tick.
     pub bide_phase: u8,
@@ -316,13 +320,17 @@ impl DoubleBattler {
         self.picture_personality.unwrap_or(self.mon.personality)
     }
 
+    pub(super) fn party_item(&self) -> Option<&String> {
+        self.changed_item.as_ref().or(self.mon.held_item.as_ref()).or(self.knocked_item.as_ref())
+    }
+
     pub(super) fn outgoing_party_mon(&self) -> Mon {
         let mut mon = self.pre_transform.clone().unwrap_or_else(|| self.mon.clone());
         if let Some(ability) = &self.party_ability { mon.ability = ability.clone(); }
         mon.type_ids = self.party_types.clone();
         mon.hp = self.mon.hp;
         mon.status = Some(self.status);
-        mon.held_item = self.mon.held_item.clone();
+        mon.held_item = self.party_item().cloned();
         mon.moves = self.persistent_moves();
         mon
     }
@@ -380,6 +388,9 @@ impl DoubleBattler {
             defense_curl: false,
             minimized: false,
             fury_count: 0,
+            rage: false,
+            knocked_item: None,
+            changed_item: None,
             bide_phase: 0,
             bide_stored: 0,
             bide_source: None,
@@ -686,7 +697,7 @@ impl DoubleBattle {
         let (hp, status, held) = (
             b.mon.hp,
             b.status.clone(),
-            b.mon.held_item.clone(),
+            b.party_item().cloned(),
         );
         let live_moves = b.persistent_moves();
         let mon = &mut self.player_party[idx];

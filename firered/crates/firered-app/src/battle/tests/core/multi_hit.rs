@@ -49,7 +49,7 @@ fn taunt_and_fury_cutter() {
             _=>None,
         }).unwrap();
         assert_eq!(hit,damage,"power {power} before native rounding and variance");
-        assert_eq!(b.fury_count,turn as u32+1);
+        assert_eq!(b.fury_count[0],turn as u32+1);
         assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
     }
 }

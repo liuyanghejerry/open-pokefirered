@@ -14,21 +14,11 @@ pub(crate) fn future_attack_label(name:&str)->&'static str {
 /// store when they are used (`Cmd_trysetfutureattack`,
 /// battle_script_commands.c:8556-8560).
 ///
-/// The ROM's `CalculateBaseDamage` there is the *base* half of the port's
-/// ordinary damage core: [`firered_data::battle::calc_base_damage_ctx`] — the
-/// stats, stages, burn, GUTS and the `+2`, but no `typecalc` (the landing
-/// script runs none either, so STAB and the type matchup never enter the
-/// number). The riders `CalculateBaseDamage` carries inside it and the port's
-/// strike applies outside its core are added here: Reflect/Light Screen against the target's side (pokemon.c:2540-2548 /
-/// :2590-2598) and the ability riders (`ability_dmg_mult`: HUGE_POWER /
-/// PURE_POWER / HUSTLE / THICK_FAT / MARVEL_SCALE). Weather and MUD/WATER
-/// SPORT need no arm: they only move WATER/FIRE/ELECTRIC damage, and the two
-/// moves here are PSYCHIC and STEEL. Helping Hand ×1.5 is the one the caller
-/// supplies — `gProtectStructs[gBattlerAttacker].helpingHand`, a doubles-only
-/// field with no writer in the singles engine (:8562-8563).
+/// Snapshot the raw stats, stages, and side screen when the move is selected.
+/// The landing script uses the stored result without a type calculation.
+/// Doubles supply Helping Hand from the attacker's current field slot.
 pub(crate) fn future_attack_damage(
-    dex: &Pokedex,
-    chart: &TypeChart,
+    mods: firered_data::battle::DamageModifiers,
     atk: &Mon,
     atk_stages: &StatStages,
     atk_status: StatusCondition,
@@ -40,12 +30,9 @@ pub(crate) fn future_attack_damage(
     screen_half: bool,
     weather: u8,
 ) -> u16 {
-    let mv_use = mv.clone();
-    let base = firered_data::battle::calc_base_damage_untyped_ctx(
-        atk, atk_stages, atk_status, def, def_stages, &mv_use,
-    );
-    let mut dmg = base as u32 * ability_dmg_mult(atk, def, &mv_use, def_status, weather) / 100;
-    dmg = firered_data::battle::apply_authored_damage_rules(dmg, atk, def, &mv_use);
+    let base = mods.base_damage(atk, atk_stages, atk_status, def, def_stages, def_status, mv, u16::from(mv.power));
+    let mut dmg = base * studio_damage_percent(atk, def, mv, weather) / 100;
+    dmg = firered_data::battle::apply_authored_damage_rules(dmg, atk, def, mv);
     if screen_half {
         dmg = (dmg / 2).max(1);
     }

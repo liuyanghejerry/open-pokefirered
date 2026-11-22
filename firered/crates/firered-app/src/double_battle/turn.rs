@@ -106,6 +106,9 @@ impl DoubleBattle {
         }
 
         for (index,action) in actions.iter().enumerate() {
+            if action.is_item || action.is_switch || action.move_name != "RAGE" {
+                self.battler_mut(action.side, action.slot).rage = false;
+            }
             self.selected_move_slots[index]=self.controller_move_slots[battler_index(action.side,action.slot)];
         }
 

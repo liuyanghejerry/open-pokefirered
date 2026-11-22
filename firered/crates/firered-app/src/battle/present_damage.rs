@@ -33,45 +33,11 @@ pub(crate) fn normal_base_damage(
 )->u32 {
         // A zero override selects the original move-table power (Present: 1).
         let power=if power==0 {1}else {power};
-        // attack/defense are native u16 locals. Each assignment narrows before
-        // the next modifier; stat-stage results below are signed32, not u16.
-        let mut attack = attacker.attack;
-        let mut defense = defender.defense;
-        if matches!(attacker.ability.as_deref(), Some("HUGE_POWER" | "PURE_POWER")) {
-            attack = attack.wrapping_mul(2);
-        }
-        if attack_badge {attack = (110 * u32::from(attack) / 100) as u16;}
-        if defense_badge {defense = (110 * u32::from(defense) / 100) as u16;}
-
-        // sHoldEffectToType boosts the raw physical stat. NORMAL's only
-        // native member is SILK_SCARF, whose actual holdEffectParam is 10.
-        if attacker.held_behavior() == Some("SILK_SCARF") {
-            attack = (u32::from(attack) * 110 / 100) as u16;
-        }
-        if attacker.held_behavior() == Some("CHOICE_BAND") {
-            attack = (150 * u32::from(attack) / 100) as u16;
-        }
-        // TRANSFORM copies species into BattlePokemon, so checking the live
-        // species also preserves native METAL_POWDER's transformed boundary.
-        if defender.held_behavior() == Some("METAL_POWDER") && defender.species == "DITTO" {
-            defense = defense.wrapping_mul(2);
-        }
-        if attacker.held_behavior() == Some("THICK_CLUB")
-            && matches!(attacker.species.as_str(), "CUBONE" | "MAROWAK") {
-            attack = attack.wrapping_mul(2);
-        }
-        if attacker.ability.as_deref() == Some("HUSTLE") {
-            attack = (150 * u32::from(attack) / 100) as u16;
-        }
-        // Native ability tests use status1, never STATUS2_CONFUSION.
-        let has_status1 = |s| matches!(s, StatusCondition::Poison | StatusCondition::Burn
-            | StatusCondition::Paralysis | StatusCondition::Freeze | StatusCondition::Sleep(1..));
-        if attacker.ability.as_deref() == Some("GUTS") && has_status1(atk_status) {
-            attack = (150 * u32::from(attack) / 100) as u16;
-        }
-        if defender.ability.as_deref() == Some("MARVEL_SCALE") && has_status1(def_status) {
-            defense = (150 * u32::from(defense) / 100) as u16;
-        }
+        let mods = firered_data::battle::DamageModifiers {
+            badges: firered_data::BadgeBoosts { atk: attack_badge, def: defense_badge, ..Default::default() },
+            ..Default::default()
+        };
+        let [attack, defense, _, _] = mods.raw_stats(attacker, atk_status, defender, def_status, 0); // TYPE_NORMAL
 
         // APPLY_STAT_MOD's actual ratio table and signed32 destination.
         const RATIOS: [(i32,i32);13] = [(10,40),(10,35),(10,30),(10,25),(10,20),(10,15),

@@ -77,7 +77,8 @@ impl DoubleBattle {
             .and_then(|p| p.held_item.as_ref())
             .map(|e| e.caption.clone())
     }
-    pub(in super::super) fn moveend_items_needed(&self) -> bool {
+    pub(in super::super) fn moveend_items_needed(&mut self) -> bool {
+        self.prepare_moveend_items();
         (0..4).any(|id| {
             let (side, slot) = battler_at(id);
             self.plan_held_restore(side, slot, Timing::MoveEnd)
@@ -93,7 +94,7 @@ impl DoubleBattle {
     }
 
     pub(in super::super) fn moveend_held_restore_immediate(&mut self) {
-        self.prepare_native_choice();
+        self.prepare_moveend_items();
         while let Some(effect) = self.next_moveend_held_restore() {
             self.apply_held_item_immediate(effect);
         }
@@ -132,7 +133,7 @@ impl DoubleBattle {
         page: &mut LiveDoubleStrike,
         input: &InputState,
     ) -> bool {
-        self.prepare_native_choice();
+        self.prepare_moveend_items();
         if page.held_item.is_some() {
             if self.tick_held_item(page, input) {
                 page.held_item = None;

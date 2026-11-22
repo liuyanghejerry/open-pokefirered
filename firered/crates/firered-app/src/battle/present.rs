@@ -301,8 +301,7 @@ impl Battle {
         damage = chart.modulate_damage(dex, mv.type_id, &target, damage);
         if damage != 0 {
             // Preserve the ordinary pipeline's owned extension order after
-            // native STAB/typecalc. Native ability/item arithmetic already
-            // ran in present_base_damage; never apply ability_dmg_mult again.
+            // native STAB/typecalc. present_base_damage included the native items and abilities.
             damage = firered_data::battle::apply_authored_damage_rules(damage, actor, &target, mv);
             let physical = is_physical(mv);
             let weather = self.eff_weather();

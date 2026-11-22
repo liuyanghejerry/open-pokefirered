@@ -197,7 +197,7 @@ pub struct Pokedex {
     preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
     preview_authored_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::authored_abilities::Ability>>>,
     habitats:std::sync::Arc<crate::dex_habitats::DexHabitats>,
-    preview_entries:Option<std::sync::Arc<crate::DexEntries>>,
+    entries: std::sync::Arc<crate::DexEntries>,
     preview_icons:Option<std::sync::Arc<crate::IconDb>>,
     cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
     presentations:std::collections::BTreeMap<String,std::sync::Arc<SpeciesPresentation>>,
@@ -222,7 +222,7 @@ impl Pokedex {
         let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
         Self {
             habitats:crate::dex_habitats::DexHabitats::shared(),
-            preview_entries:None,
+            entries: crate::DexEntries::shared().clone(),
             preview_cries:Default::default(),
             preview_abilities:None,
             preview_authored_abilities:None,
@@ -375,10 +375,16 @@ impl Pokedex {
     pub fn preview_icons(&self)->Option<std::sync::Arc<crate::IconDb>>{self.preview_icons.clone()}
     pub fn set_preview_dex_entries(&mut self,entries:Vec<(String,crate::DexEntryText)>)->Result<(),String>{
         for (name,_) in &entries{if self.species(name).is_none(){return Err(format!("Unknown species: {name}"));}}
-        let owned=self.preview_entries.get_or_insert_with(||std::sync::Arc::new(crate::DexEntries::load()));
-        std::sync::Arc::make_mut(owned).apply_overrides(entries);Ok(())
+        std::sync::Arc::make_mut(&mut self.entries).apply_overrides(entries);
+        Ok(())
     }
-    pub fn preview_dex_entries(&self)->Option<std::sync::Arc<crate::DexEntries>>{self.preview_entries.clone()}
+    pub fn species_weight(&self, species: &str) -> u16 {
+        self.entries.get(species).map_or(0, |entry| entry.weight)
+    }
+
+    pub fn preview_dex_entries(&self) -> Option<std::sync::Arc<crate::DexEntries>> {
+        (!std::sync::Arc::ptr_eq(&self.entries, crate::DexEntries::shared())).then(|| self.entries.clone())
+    }
     pub fn preview_icons_ref(&self)->Option<&crate::IconDb>{self.preview_icons.as_deref()}
 
     /// Runtime presentation belongs to this catalog and is never serialized into a save.

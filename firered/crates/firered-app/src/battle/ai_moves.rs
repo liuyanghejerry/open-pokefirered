@@ -255,10 +255,9 @@ impl Battle {
     /// The considered move's damage estimate, `simulatedRNG` included
     /// (`Cmd_if_can_faint`, battle_ai_script_commands.c:1475-1507).
     pub(super) fn ai_move_damage(&self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll: f64) -> f64 {
-        let target = badge_boosted(&self.player, true, self.badges);
-        let (dmg, _) = calc_damage_ctx(
+        let (dmg, _) = self.damage_modifiers(false).damage(
             pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
-            &target, &self.player_stages, mv,
+            &self.player, &self.player_stages, self.player_status, mv, u16::from(mv.power), 1,
         );
         (dmg as f64 * roll).max(1.0)
     }

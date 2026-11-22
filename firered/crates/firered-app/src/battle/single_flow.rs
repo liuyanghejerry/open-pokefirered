@@ -6,7 +6,7 @@ impl Battle {
     /// ClearFuryCutterDestinyBondGrudge: admitted UseItem and failed RUN
     /// clear the player bank at action entry. Successful RUN leaves it alone.
     pub(super) fn clear_player_fury_destiny_grudge(&mut self) {
-        self.fury_count = 0;
+        self.fury_count[0] = 0;
         self.player_destiny = false;
         self.player_grudge = false;
     }

@@ -53,6 +53,9 @@ pub(super) fn dispatch_effect(
     if let Some(power)=context.present_power {mv.power=power as u8;}
     let followup = series.as_ref().is_some_and(|s| s.index > 0);
     let live_series = b.live_strike_execution && series.is_some();
+    if mv.effect != "EFFECT_FURY_CUTTER" && !followup {
+        b.fury_count[usize::from(!attacker_is_player)] = 0;
+    }
     if mv.effect == "EFFECT_TRIPLE_KICK" {
         if let Some(s) = series.as_ref() { mv.power = 10 * (s.index + 1) as u8; }
     }
@@ -2325,6 +2328,21 @@ pub(super) fn dispatch_effect(
 
     }
 
+    if mv.effect == "EFFECT_HELPING_HAND" {
+        steps.extend(context.attack_string(b));
+        b.native_single_move_flag(0x20);
+        steps.push(Step::ShowText("But it failed!".into()));
+        return;
+    }
+    if mv.effect == "EFFECT_FOLLOW_ME" {
+        b.follow_me[usize::from(!attacker_is_player)] = true;
+        push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name,
+            damage: 0, eff_x10: 10, missed: false, dyn_power: None });
+        let name = if attacker_is_player { b.player.display_name().to_string() } else { b.foe_name() };
+        steps.push(Step::ShowText(format!("{name} became the center of attention!")));
+        return;
+    }
+
     // Bide's storing/empty-counter scripts never run accuracycheck.
     // Continuations enter through CANCELLER_BIDE and have no ppreduce;
     // clear the lock before the damaging release's target gates.
@@ -2469,6 +2487,10 @@ pub(super) fn dispatch_effect(
         };
         if !exploding { steps.extend(context.attack_string(b)); }
         steps.push(Step::ShowTextPage(defender, "protected itself!".to_string()));
+        if move_effect(&mv) == MoveEffect::RecoilIfMiss { b.missed_kick(pokedex, chart, &mv, attacker_is_player, steps); }
+        if move_effect(&mv) == MoveEffect::FuryCutter {
+            b.fury_count[usize::from(!attacker_is_player)] = 0;
+        }
         return;
     }
     // attackstring/ppreduce and Protect precede the accuracy miss.
@@ -2479,6 +2501,10 @@ pub(super) fn dispatch_effect(
         push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(),
             damage: 0, eff_x10: 10, missed: true, dyn_power: None });
         steps.push(Step::ShowText("It missed because of evasiveness!".into()));
+        if move_effect(&mv) == MoveEffect::RecoilIfMiss { b.missed_kick(pokedex, chart, &mv, attacker_is_player, steps); }
+        if move_effect(&mv) == MoveEffect::FuryCutter {
+            b.fury_count[usize::from(!attacker_is_player)] = 0;
+        }
         return;
     }
     // Riders (stat/status effects) collected here, appended after the
@@ -2946,9 +2972,9 @@ pub(super) fn dispatch_effect(
             // neither STAB nor the type matchup is part of the stored
             // number. Helping Hand ×1.5 comes on top of it (:8562).
             let (atk_mon, def_mon) = if attacker_is_player {
-                (badge_boosted(&b.player, true, b.badges), badge_boosted(&b.enemy, false, b.badges))
+                (&b.player, &b.enemy)
             } else {
-                (badge_boosted(&b.enemy, false, b.badges), badge_boosted(&b.player, true, b.badges))
+                (&b.enemy, &b.player)
             };
             let (a_stages, a_status, d_stages, d_status) = if attacker_is_player {
                 (b.player_stages, b.player_status, b.enemy_stages, b.enemy_status)
@@ -2968,12 +2994,11 @@ pub(super) fn dispatch_effect(
                 b.player_light_screen > 0
             };
             let dmg = future_attack_damage(
-                pokedex,
-                chart,
-                &atk_mon,
+                b.damage_modifiers(attacker_is_player),
+                atk_mon,
                 &a_stages,
                 a_status,
-                &def_mon,
+                def_mon,
                 &d_stages,
                 d_status,
                 &mv,
@@ -3185,7 +3210,7 @@ pub(super) fn dispatch_effect(
                 let def_mon = if attacker_is_player { &b.enemy } else { &b.player };
                 if !matches!(move_effect(&mv), MoveEffect::Psywave | MoveEffect::Endeavor
                     | MoveEffect::FixedDamage(_) | MoveEffect::LevelDamage | MoveEffect::HalfTargetHp
-                    | MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::Rampage)
+                    | MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::Rampage | MoveEffect::RecoilIfMiss)
                     && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon) {
                     let defender_name = def_mon.display_name().to_string();
                     b.native_single_move_flag(1);
@@ -3197,6 +3222,9 @@ pub(super) fn dispatch_effect(
                         format!("{} can only be hit\nby super effective moves!", defender_name),
                     ));
                     if mv.effect == "EFFECT_ROLLOUT" { b.cancel_multi_turn(attacker_is_player); }
+                    if move_effect(&mv) == MoveEffect::FuryCutter {
+                        b.fury_count[usize::from(!attacker_is_player)] = 0;
+                    }
                     return;
                 }
                 // Absorb abilities: the type immunity comes from the
@@ -3207,24 +3235,6 @@ pub(super) fn dispatch_effect(
                 let absorbed = match (def_mon.ability.as_deref(), move_type) {
                     (Some("WATER_ABSORB"), Some("TYPE_WATER")) => true,
                     (Some("VOLT_ABSORB"), Some("TYPE_ELECTRIC")) => true,
-                    (Some("LIGHTNING_ROD"), Some("TYPE_ELECTRIC")) => {
-                        // LIGHTNING_ROD (solo battle): the draw
-                        // raises Sp.Atk one stage instead of healing.
-                        if !mv.target_user {
-                            let (stages, is_target) = if attacker_is_player {
-                                (&mut b.enemy_stages, false)
-                            } else {
-                                (&mut b.player_stages, true)
-                            };
-                            stages.modify(StatKind::SpAtk, 1);
-                            riders.push(Step::StatChange {
-                                is_player_target: is_target,
-                                text: "SP. ATK rose!".into(),
-                            });
-                            riders.push(Step::ShowText("The electric move was drawn in!".into()));
-                        }
-                        false
-                    }
                     _ => false,
                 };
                 // FLASH_FIRE (battle_util.c:1918-1943): the fire strike
@@ -3299,107 +3309,15 @@ pub(super) fn dispatch_effect(
                 b.native_single_move_flag(1);
                 b.native_single_clear_incoming(context.target);
                 rampage_miss_pp(b,context,&mv, rampage_continuing && !rebound);
-                // FURY_CUTTER: a miss resets the consecutive-hit streak.
-                if matches!(move_effect(&mv), MoveEffect::FuryCutter) {
-                    b.fury_count = 0;
+                if move_effect(&mv) == MoveEffect::FuryCutter {
+                    b.fury_count[usize::from(!attacker_is_player)] = 0;
                 }
-                // JUMP_KICK/HI_JUMP_KICK crash the user for 1/8 max
-                // HP (decomp DMG_RECOIL_FROM_MISS halves the computed
-                // self-damage; net ~ max/8, cap max/2).
-                if matches!(move_effect(&mv), MoveEffect::RecoilIfMiss) {
-                    let crash = ((if attacker_is_player { b.player.max_hp } else { b.enemy.max_hp }) / 8).max(1);
-                    // `BattleScript_MoveMissedDoDamage` (:868) is a
-                    // `datahpupdate BS_ATTACKER` too.
-                    b.bide_feed(attacker_is_player, crash as u32);
-                    let dead = if attacker_is_player {
-                        b.player.hp = b.player.hp.saturating_sub(crash);
-                        b.player.hp == 0
-                    } else {
-                        b.enemy.hp = b.enemy.hp.saturating_sub(crash);
-                        b.enemy.hp == 0
-                    };
-                    steps.push(Step::ShowText("It crashed!".into()));
-                    if dead {
-                        if attacker_is_player {
-                            steps.push(Step::Faint { enemy_fainted: false });
-                            if b.party.iter().skip(1).any(|m| m.hp > 0) {
-                                // SPIKES: the incoming backup is billed as it lands
-                                // (Cmd_switchineffects, src/battle_script_commands.c:
-                                // 4961-5000) — maxHP / ((5 - layers) * 2) for the
-                                // layers the foe laid; the line follows the send-out,
-                                // as `switchineffects` comes after the switch-in
-                                // string (data/battle_scripts_1.s:2878-2884).
-                                // `tryfaintmon_spikes` then walks the bench
-                                // (data/battle_scripts_1.s:3341-3390): one the bill
-                                // kills faints on the spot
-                                // (`BattleScript_SpikesOnTargetFainted` →
-                                // `BattleScript_HandleFaintedMon`) and the next
-                                // standing mon is billed in turn. A killed
-                                // replacement is billed but never sent out — its
-                                // own faint still runs where it drops, named off
-                                // the step (`Step::FaintNamed`).
-                                let chain = b.backup_spikes_chain(pokedex);
-                                let (doomed, survivor) = chain.split_at(chain.len().saturating_sub(1));
-                                for (name, species, i, dmg, _) in doomed {
-                                    if *dmg > 0 {
-                                        steps.push(Step::ShowText(format!(
-                                            "{} is hurt by SPIKES!",
-                                            b.party[*i].display_name()
-                                        )));
-                                    }
-                                    // The same `tryfaintmon` beat the foe's walk
-                                    // gets (`tryfaintmon BS_FAINTED` runs
-                                    // `BattleScript_FaintTarget` on either side,
-                                    // data/battle_scripts_1.s:3376-3384), ahead of
-                                    // the switch-out prompt and the send-out.
-                                    steps.push(Step::FaintNamed {
-                                        is_player: true,
-                                        name: name.clone(),
-                                        species: species.clone(),
-                                    });
-                                }
-                                if let Some((_, _, i, dmg, false)) = survivor.first() {
-                                    steps.push(Step::AutoSwitchBackup { slot: *i });
-                                    if *dmg > 0 {
-                                        steps.push(Step::ShowText(format!(
-                                            "{} is hurt by SPIKES!",
-                                            b.party[*i].display_name()
-                                        )));
-                                    }
-                                } else {
-                                    // The walk ran dry: the last entry died
-                                    // on its own bill too, so it still gets
-                                    // the pass every walked mon before it
-                                    // gets (`BattleScript_SpikesOnFaintedBattler`,
-                                    // data/battle_scripts_1.s:3371-3390) —
-                                    // hurt line, then `tryfaintmon` — and
-                                    // only then the loss.
-                                    if let Some((name, species, i, dmg, true)) = survivor.first() {
-                                        if *dmg > 0 {
-                                            steps.push(Step::ShowText(format!(
-                                                "{} is hurt by SPIKES!",
-                                                b.party[*i].display_name()
-                                            )));
-                                        }
-                                        steps.push(Step::FaintNamed {
-                                            is_player: true,
-                                            name: name.clone(),
-                                            species: species.clone(),
-                                        });
-                                    }
-                                    steps.push(Step::End(BattleOutcome::Lost));
-                                }
-                            } else {
-                                steps.push(Step::End(BattleOutcome::Lost));
-                            }
-                        } else {
-                            b.note_enemy_fainted();
-                            steps.push(Step::Faint { enemy_fainted: true });
-                            // `Cmd_getexp` runs at the faint, inside the battle (M824).
-                            steps.extend(b.grant_faint_exp(pokedex));
-                            steps.push(Step::End(BattleOutcome::Won));
-                        }
-                    }
+                if move_effect(&mv) == MoveEffect::RecoilIfMiss {
+                    steps.extend(context.attack_string(b));
+                    let name = if attacker_is_player { b.player.display_name().to_string() } else { b.foe_name() };
+                    steps.push(Step::ShowText(format!("{name}'s attack missed!")));
+                    b.missed_kick(pokedex, chart, &mv, attacker_is_player, steps);
+                    return;
                 }
                 (0, 10, true, false)
             } else {
@@ -3429,12 +3347,7 @@ pub(super) fn dispatch_effect(
                 } else {
                     (&b.enemy, &b.player)
                 };
-                // ShouldGetStatBadgeBoost (pokemon.c:2381/2440-2446):
-                // the player's own badges lift his side's stats by
-                // 110/100 inside CalculateBaseDamage. Applied to local
-                // copies so every damage branch below uses them.
-                let atk_mon = &badge_boosted(atk_mon, attacker_is_player, b.badges);
-                let def_mon = badge_boosted(def_mon, !attacker_is_player, b.badges);
+                let mods = b.damage_modifiers(attacker_is_player);
                 // FORESIGHT's type half (`Cmd_typecalc`'s walk over
                 // sTypeEffectiveness, src/battle_script_commands.c:
                 // 1305-1313 + src/battle_main.c:422): the marked
@@ -3444,23 +3357,18 @@ pub(super) fn dispatch_effect(
                 // GHOST id from the defender copy is that same cut —
                 // the only way either type reads 0 against it.
                 let marked = if attacker_is_player { b.enemy_foresight } else { b.player_foresight };
-                let def_mon = if marked
-                    && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
-                {
+                let mut defender = def_mon.clone();
+                if marked && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING") {
                     let ghost = pokedex.type_id("TYPE_GHOST");
-                    let mut bare = def_mon;
-                    bare.type_ids.retain(|t| Some(*t) != ghost);
-                    bare
-                } else {
-                    def_mon
-                };
-                let def_mon = &def_mon;
+                    defender.type_ids.retain(|t| Some(*t) != ghost);
+                }
+                let def_mon = &defender;
                 // Fixed-damage scripts run typecalc after accuracy;
                 // FORESIGHT's cut above also applies to WONDER GUARD.
                 // A chart immunity takes its own result-message path.
                 if matches!(move_effect(&mv), MoveEffect::FixedDamage(_)
                     | MoveEffect::LevelDamage | MoveEffect::HalfTargetHp
-                    | MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. })
+                    | MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::RecoilIfMiss)
                     && chart.effectiveness(pokedex, mv_use.type_id, def_mon) != 0
                     && firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon)
                 {
@@ -3475,17 +3383,10 @@ pub(super) fn dispatch_effect(
                         "damage with WONDER GUARD!".into()));
                     return;
                 }
-                // Type-boost/species/ability modifiers (SILK_SCARF
-                // ×1.1, THICK_CLUB ×2, HUGE_POWER ×2, ...).
-                let mut boost = held_type_boost(atk_mon, &mv_use.move_type)
-                    * held_species_atk_mult(atk_mon, is_physical(&mv_use)) / 100
-                    * held_species_def_mult(def_mon, is_physical(&mv_use)) / 100
-                    * ability_dmg_mult(atk_mon, def_mon, &mv_use, d_status, b.eff_weather()) / 100
-                    // FLASH_FIRE's armed ×1.5 (pokemon.c:2644).
+                let boost = studio_damage_percent(atk_mon, def_mon, &mv_use, b.eff_weather())
                     * abilities::flash_fire_percent(
                         if attacker_is_player { b.player_flash_fire } else { b.enemy_flash_fire },
-                        &mv_use.move_type,
-                    ) / 100;
+                        &mv_use.move_type) / 100;
                 // CHARGE (Cmd_damagecalc:1217): an electric strike
                 // doubles while the STATUS3_CHARGED_UP timer runs; the
                 // timer is not spent here — ENDTURN_CHARGE clears it.
@@ -3494,112 +3395,39 @@ pub(super) fn dispatch_effect(
                 // retyped strike does not arm it — kept static.
                 // REVENGE: doubled when hit this turn.
                 let charged = if attacker_is_player { b.player_charged } else { b.enemy_charged };
-                if charged > 0 && mv.move_type == "TYPE_ELECTRIC" {
-                    boost *= 2;
-                }
-                if matches!(move_effect(&mv), MoveEffect::Revenge)
-                    && b.took_body_damage(attacker_is_player)
-                {
-                    boost *= 2;
-                }
-                // Move-effect damage multipliers: FACADE ×2 while the
-                // user is poisoned/burned/paralyzed (decomp sets
-                // sDMG_MULTIPLIER 2); SMELLINGSALT ×2 against a
-                // paralyzed target (blocked by a substitute).
-                if mv.effect == "EFFECT_FACADE"
-                    && matches!(a_status, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis)
-                {
-                    boost *= 2;
-                }
-                if mv.effect == "EFFECT_SMELLINGSALT"
-                    && matches!(d_status, StatusCondition::Paralysis)
-                    && (if attacker_is_player { b.enemy_sub } else { b.player_sub }) == 0
-                {
-                    boost *= 2;
-                }
+                let mut multiplier = firered_data::battle::status_damage_multiplier(&mv, a_status, d_status,
+                    (if attacker_is_player { b.enemy_sub } else { b.player_sub }) != 0);
+                if charged > 0 && mv.move_type == "TYPE_ELECTRIC" { multiplier *= 2; }
+                if move_effect(&mv) == MoveEffect::Revenge && b.took_body_damage(attacker_is_player) { multiplier *= 2; }
+                let formula = |power: u16, count: u32| {
+                    let (base, eff) = mods.damage(pokedex, chart, atk_mon, a_stages, a_status,
+                        def_mon, d_stages, d_status, &mv_use, power, multiplier * count);
+                    ((u32::from(base) * boost / 100).min(u32::from(u16::MAX)) as u16, eff)
+                };
                 let (d, e) = match move_effect(&mv) {
                     MoveEffect::HpScaled => {
                         let power = firered_data::battle::hp_scaled_power(mv.power, atk_mon.hp, atk_mon.max_hp);
                         dyn_power = Some(DynPower { power, magnitude: None });
-                        let base = calc_damage_ctx_with_power(pokedex, chart, atk_mon, a_stages, a_status,
-                                                              def_mon, d_stages, &mv, power);
-                        ((u32::from(base.0) * boost / 100).min(u32::from(u16::MAX)) as u16, base.1)
+                        formula(power, 1)
                     }
                     MoveEffect::Rollout => {
                         let (count, curled) = if attacker_is_player {
                             (b.rollout_count, b.player_defense_curl)
                         } else { (b.enemy_rollout_count, b.enemy_defense_curl) };
-                        let power = (mv.power as u16) << (count.min(4) + u32::from(curled));
+                        let power = u16::from(mv.power) << (count.min(4) + u32::from(curled));
                         dyn_power = Some(DynPower { power, magnitude: None });
-                        let base = calc_damage_ctx_with_power(pokedex, chart, atk_mon,
-                            a_stages, a_status, def_mon, d_stages, &mv, power);
-                        ((base.0 as u32 * boost / 100).min(u16::MAX as u32) as u16, base.1)
+                        formula(power, 1)
                     }
-                    MoveEffect::FriendshipPower { frustration } => {
-                        // Ghidra-verified (Cmd_friendshiptodamagecalculation
-                        // 0x0802AE24): x = friendship / 255-friendship,
-                        // power = x*10/25 via the SWI divide helper —
-                        // integer division, no lower clamp (f=0 → 0).
-                        let f = if frustration {
-                            255 - atk_mon.friendship
-                        } else {
-                            atk_mon.friendship
-                        };
-                        let mut mv2 = mv.clone();
-                        mv2.power =
-                            firered_data::battle::friendship_damage_power(f, false) as u8;
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv2)
+                    MoveEffect::FuryCutter | MoveEffect::Flail | MoveEffect::FriendshipPower { .. } | MoveEffect::LowKick => {
+                        let cuts = &mut b.fury_count[usize::from(!attacker_is_player)];
+                        let power = firered_data::battle::variable_strike_power(pokedex, &mv, atk_mon, def_mon, *cuts).unwrap();
+                        if move_effect(&mv) == MoveEffect::FuryCutter {
+                            *cuts = if chart.effectiveness(pokedex, mv.type_id, def_mon) == 0 { 0 } else { (*cuts + 1).min(5) };
+                        }
+                        dyn_power = Some(DynPower { power, magnitude: None });
+                        formula(power, 1)
                     }
-                    MoveEffect::LowKick => {
-                        // decomp Cmd_weightdamagecalculation +
-                        // sWeightToDamageTable: target weight picks
-                        // 20..100, heavier than 2000 hg → 120.
-                        let weight = firered_data::pokedex_entries::DexEntries::load()
-                            .get(&def_mon.species)
-                            .map(|e| e.weight)
-                            .unwrap_or(0);
-                        let mut mv2 = mv.clone();
-                        mv2.power =
-                            firered_data::battle::low_kick_power(weight) as u8;
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv2)
-                    }
-                    MoveEffect::Flail => {
-                        // decomp remaininghptopower: HP fraction
-                        // scaled to 48 picks 200/150/100/80/40/20.
-                        let frac48 = ((atk_mon.hp as u64 * 48)
-                            / atk_mon.max_hp.max(1) as u64).max(1) as u32;
-                        let power = match frac48 {
-                            0..=1 => 200,
-                            2..=4 => 150,
-                            5..=9 => 100,
-                            10..=16 => 80,
-                            17..=32 => 40,
-                            _ => 20,
-                        };
-                        let mut mv2 = mv.clone();
-                        mv2.power = power as u8;
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv2)
-                    }
-                    MoveEffect::FuryCutter => {
-                        // Consecutive hits double the power (decomp
-                        // furycuttercalc: counter 0..5 -> 2^(n-1)x).
-                        let m = 2u32.pow(b.fury_count.min(5));
-                        let mut mv2 = mv.clone();
-                        mv2.power = ((mv.power as u32 * m).min(255)) as u8;
-                        b.fury_count = (b.fury_count + 1).min(5);
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv2)
-                    }
-                    // MAGNITUDE rolls one bucket up (M892), so `mv`
-                    // already carries the power the script picked and
-                    // the plain path computes with it.
-                    MoveEffect::Magnitude => {
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv)
-                    }
+                    MoveEffect::Magnitude => formula(u16::from(mv.power), 1),
                     MoveEffect::Psywave => {
                         // decomp psywavedamageeffect: re-roll until
                         // the 0..15 roll is ≤10, then level ×
@@ -3625,53 +3453,10 @@ pub(super) fn dispatch_effect(
                             ((atk_mon.level as u32 * (roll * 10 + 50) / 100).max(1) as u16, 10)
                         }
                     }
-                    MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } => {
-                        // Every strike uses the move's whole power;
-                        // repetition is owned by strike_inner's series.
-                        calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                            def_mon, d_stages, &mv)
-                    }
                     MoveEffect::SpitUp => {
-                        // decomp stockpiletobasedamage: base damage
-                        // × the stored charges; consumed on use.
-                        let count = if attacker_is_player { b.player_stockpile } else { b.enemy_stockpile };
-                        if count == 0 {
-                            (0, 0)
-                        } else {
-                            let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                        def_mon, d_stages, &mv);
-                            if attacker_is_player {
-                                b.player_stockpile = 0;
-                            } else {
-                                b.enemy_stockpile = 0;
-                            }
-                            ((base.0 as u32 * count as u32).min(u16::MAX as u32) as u16, base.1)
-                        }
-                    }
-                    MoveEffect::WeatherBall => {
-                        // `Cmd_setweatherballtype`
-                        // (battle_script_commands.c:9345-9367): any
-                        // weather doubles the 50 power *and* retypes the
-                        // blast — rain WATER, sandstorm ROCK, sun FIRE,
-                        // hail ICE; a clear field leaves it NORMAL.
-                        // `mv_use` already carries both halves (built
-                        // above), and the item/ability chain rides it
-                        // like any other strike — `CalculateBaseDamage`
-                        // reads the retyped `type` on every one of them.
-                        let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv_use);
-                        ((base.0 as u32 * boost / 100) as u16, base.1)
-                    }
-                    MoveEffect::HiddenPower => {
-                        // Cmd_hiddenpowercalc (battle_script_commands.c:
-                        // 8503-8535): both the power (30..70) and the
-                        // type come from the attacker's IVs — bit 1 of
-                        // each IV for the power, bit 0 for the type.
-                        // Same as WEATHER_BALL: `mv_use` is the IV-typed
-                        // view the item/ability chain reads.
-                        let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                        def_mon, d_stages, &mv_use);
-                        ((base.0 as u32 * boost / 100) as u16, base.1)
+                        let count = if attacker_is_player { &mut b.player_stockpile } else { &mut b.enemy_stockpile };
+                        let count = std::mem::take(count);
+                        if count == 0 { (0, 0) } else { formula(u16::from(mv.power), u32::from(count)) }
                     }
                     MoveEffect::Endeavor => {
                         if chart.effectiveness(pokedex, mv_use.type_id, def_mon) != 0
@@ -3702,10 +3487,7 @@ pub(super) fn dispatch_effect(
                         let r = b.rng.next(256);
                         if r < 204 {
                             let power = if r < 102 { 40 } else if r < 178 { 80 } else { 120 };
-                            let mut mv2 = mv.clone();
-                            mv2.power = power;
-                            calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                            def_mon, d_stages, &mv2)
+                            formula(power, 1)
                         } else {
                             // The foe heals 1/4 (fails at full HP).
                             let (thp, tmax) = if attacker_is_player {
@@ -3728,11 +3510,7 @@ pub(super) fn dispatch_effect(
                     MoveEffect::FixedDamage(v) => (v, 10),
                     MoveEffect::LevelDamage => (atk_mon.level as u16, 10),
                     MoveEffect::HalfTargetHp => ((def_mon.hp / 2).max(1), 10),
-                    _ => {
-                        let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                def_mon, d_stages, &mv);
-                        ((base.0 as u32 * boost / 100) as u16, base.1)
-                    }
+                    _ => formula(u16::from(mv_use.power), 1),
                 };
                 let (d, e) = if matches!(move_effect(&mv), MoveEffect::HalfTargetHp
                     | MoveEffect::FixedDamage(_) | MoveEffect::LevelDamage | MoveEffect::Endeavor)
@@ -3793,6 +3571,7 @@ pub(super) fn dispatch_effect(
                         move_effect(&mv),
                         MoveEffect::FixedDamage(_)
                             | MoveEffect::LevelDamage
+                            | MoveEffect::SpitUp
                             | MoveEffect::Psywave
                             | MoveEffect::HalfTargetHp
                             | MoveEffect::Endeavor
@@ -3834,6 +3613,7 @@ pub(super) fn dispatch_effect(
                         move_effect(&mv),
                         MoveEffect::FixedDamage(_)
                             | MoveEffect::LevelDamage
+                            | MoveEffect::SpitUp
                             | MoveEffect::Psywave
                             | MoveEffect::HalfTargetHp
                             | MoveEffect::Ohko

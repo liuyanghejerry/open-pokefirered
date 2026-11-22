@@ -1,8 +1,7 @@
 //! Battle core: Gen III damage formula, type effectiveness, and escape odds —
 //! following the decomp's `src/pokemon.c CalculateBaseDamage`,
 //! `src/battle_script_commands.c TypeCalc`, and `src/battle_main.c
-//! TryRunFromBattle`. No items/abilities/weather/stat stages (all zero in this
-//! simulation), which reduces the formulas to their base form.
+//! TryRunFromBattle`.
 
 use crate::pokedex::{Mon, MoveData};
 pub mod party;
@@ -12,6 +11,8 @@ pub mod yawn;
 pub mod forced_switch;
 pub mod wild_held_item;
 pub mod rewards;
+pub(crate) mod damage_stats;
+pub use damage_stats::{complementary_ability, DamageModifiers};
 
 const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
 
@@ -1007,6 +1008,33 @@ pub fn low_kick_power(weight_hg: u16) -> u16 {
     120
 }
 
+/// Script power overrides shared by both battle formats.
+pub fn variable_strike_power(dex: &crate::Pokedex, mv: &MoveData, attacker: &Mon,
+                             defender: &Mon, previous_cuts: u32) -> Option<u16> {
+    Some(match move_effect(mv) {
+        MoveEffect::FriendshipPower { frustration } => {
+            let power = friendship_damage_power(attacker.friendship, frustration) as u16;
+            // A zero gDynamicBasePower selects the move table entry.
+            if power == 0 { u16::from(mv.power) } else { power }
+        }
+        MoveEffect::LowKick => low_kick_power(dex.species_weight(&defender.species)),
+        MoveEffect::FuryCutter => u16::from(mv.power) << previous_cuts.min(4),
+        MoveEffect::Flail => match u32::from(attacker.hp) * 48 / u32::from(attacker.max_hp.max(1)) {
+            0..=1 => 200, 2..=4 => 150, 5..=9 => 100, 10..=16 => 80, 17..=32 => 40, _ => 20,
+        },
+        _ => return None,
+    })
+}
+
+pub fn status_damage_multiplier(mv: &MoveData, attacker: StatusCondition,
+                                defender: StatusCondition, substitute: bool) -> u32 {
+    match mv.effect.as_str() {
+        "EFFECT_FACADE" if matches!(attacker, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis) => 2,
+        "EFFECT_SMELLINGSALT" if defender == StatusCondition::Paralysis && !substitute => 2,
+        _ => 1,
+    }
+}
+
 impl TypeChart {
     /// Defense types that resist (×1/2) or are immune (×0) to the
     /// attacking type — CONVERSION_2's candidate pool (decomp
@@ -1151,116 +1179,21 @@ pub fn calc_base_damage_ctx(
     defender_stages: &StatStages,
     mv: &MoveData,
 ) -> (u32, u16) {
-    calc_base_damage_with_power(dex, chart, attacker, attacker_stages, attacker_status,
-        defender, defender_stages, mv, mv.power as u16)
+    let eff = strike_effectiveness(dex, chart, mv, defender);
+    if eff == 0 { return (0, 0); }
+    (calc_base_damage_untyped_ctx(attacker, attacker_stages, attacker_status, defender, defender_stages, mv), eff)
 }
 
-fn calc_base_damage_with_power(
-    dex: &crate::pokedex::Pokedex, chart: &TypeChart, attacker: &Mon,
-    attacker_stages: &StatStages, attacker_status: StatusCondition,
-    defender: &Mon, defender_stages: &StatStages, mv: &MoveData, power: u16,
-) -> (u32, u16) {
-    // Cmd_typecalc returns before the type table for Struggle. Its base
-    // damage still uses the move's ordinary physical attack/defense stats.
-    let eff_x10 = if mv.name == "STRUGGLE" { 10 } else {
-        chart.effectiveness(dex, mv.type_id, defender)
-    };
-    if eff_x10 == 0 {
-        return (0, 0);
-    }
-
-    (calc_base_damage_untyped_with_power(attacker,attacker_stages,attacker_status,defender,defender_stages,mv,power),eff_x10)
+fn strike_effectiveness(dex: &crate::Pokedex, chart: &TypeChart, mv: &MoveData, defender: &Mon) -> u16 {
+    if mv.name == "STRUGGLE" { 10 } else { chart.effectiveness(dex, mv.type_id, defender) }
 }
 
-/// Native base arithmetic without matchup or STAB, for delayed attack storage.
 pub fn calc_base_damage_untyped_ctx(
-    attacker:&Mon, attacker_stages:&StatStages, attacker_status:StatusCondition,
-    defender:&Mon, defender_stages:&StatStages, mv:&MoveData,
-)->u32 {
-    calc_base_damage_untyped_with_power(attacker,attacker_stages,attacker_status,defender,defender_stages,mv,mv.power as u16)
-}
-
-fn calc_base_damage_untyped_with_power(
-    attacker:&Mon, attacker_stages:&StatStages, attacker_status:StatusCondition,
-    defender:&Mon, defender_stages:&StatStages, mv:&MoveData, power:u16,
-)->u32 {
-    let mut power = power;
-    // CalculateBaseDamage modifies gBattleMovePower before the formula.
-    if attacker.hp <= attacker.max_hp / 3 {
-        let pinch = matches!(
-            (attacker.ability.as_deref(), mv.move_type.as_str()),
-            (Some("OVERGROW"), "TYPE_GRASS")
-                | (Some("BLAZE"), "TYPE_FIRE")
-                | (Some("TORRENT"), "TYPE_WATER")
-                | (Some("SWARM"), "TYPE_BUG")
-        );
-        if pinch {
-            power = (power as u32 * 150 / 100) as u16;
-        }
-    }
-
-    // Physical vs special split: Gen III physical types are
-    // NORMAL/FIGHTING/FLYING/GROUND/ROCK/BUG/GHOST/POISON/STEEL.
-    let physical = matches!(
-        mv.move_type.as_str(),
-        "TYPE_NORMAL"
-            | "TYPE_FIGHTING"
-            | "TYPE_FLYING"
-            | "TYPE_GROUND"
-            | "TYPE_ROCK"
-            | "TYPE_BUG"
-            | "TYPE_GHOST"
-            | "TYPE_POISON"
-            | "TYPE_STEEL"
-    );
-    let (atk, def) = if physical {
-        // CHOICE BAND multiplies the physical Attack *stat* by 1.5 before the
-        // stage modifier (`CalculateBaseDamage`, src/pokemon.c:2463-2464:
-        // `attack = (150 * attack) / 100` — the special branch reads spAttack,
-        // so only physical moves are boosted).
-        let mut raw_attack = if attacker.held_behavior() == Some("CHOICE_BAND") {
-            (attacker.attack as u32 * 150 / 100) as u16
-        } else {
-            attacker.attack
-        };
-        // CalculateBaseDamage boosts raw Attack for GUTS before stages;
-        // its burn damage division below explicitly excludes GUTS.
-        if attacker.ability.as_deref() == Some("GUTS")
-            && !matches!(attacker_status, StatusCondition::None)
-        {
-            raw_attack = (raw_attack as u32 * 150 / 100) as u16;
-        }
-        let a = attacker_stages.apply(StatKind::Attack, raw_attack);
-        // CalculateBaseDamage halves the raw Defense for explosion before
-        // applying its stat stages; doubling the finished hit changes floors
-        // and incorrectly doubles the trailing +2.
-        let raw_defense = if mv.effect == "EFFECT_EXPLOSION" { defender.defense / 2 } else { defender.defense };
-        (a as u32, defender_stages.apply(StatKind::Defense, raw_defense) as u32)
-    } else {
-        (
-            attacker_stages.apply(StatKind::SpAtk, attacker.sp_atk) as u32,
-            defender_stages.apply(StatKind::SpDef, defender.sp_def) as u32,
-        )
-    };
-
-    // Base damage: every intermediate step is integer division (like the C).
-    let level_term = 2 * attacker.level as u32 / 5 + 2;
-    let mut dmg = atk * power as u32;
-    dmg *= level_term;
-    // agbcc's ARM __divsi3 returns zero on a zero divisor. Very small
-    // Defense with explosion/negative stages can reach that path.
-    dmg = dmg.checked_div(def).unwrap_or(0);
-    dmg /= 50;
-    if physical && matches!(attacker_status, StatusCondition::Burn)
-        && attacker.ability.as_deref() != Some("GUTS")
-    {
-        dmg /= 2;
-    }
-    if dmg == 0 && physical {
-        dmg = 1;
-    }
-    dmg += 2; // the trailing +2 of CalculateBaseDamage
-    dmg
+    attacker: &Mon, attacker_stages: &StatStages, attacker_status: StatusCondition,
+    defender: &Mon, defender_stages: &StatStages, mv: &MoveData,
+) -> u32 {
+    DamageModifiers::for_pair(attacker, defender).base_damage(attacker, attacker_stages, attacker_status,
+        defender, defender_stages, defender.status.unwrap_or(StatusCondition::None), mv, u16::from(mv.power))
 }
 
 /// Ordered authored formula multipliers: attacker first, then defender,
@@ -1299,21 +1232,13 @@ pub fn calc_damage_ctx_with_power(
     attacker_stages: &StatStages, attacker_status: StatusCondition,
     defender: &Mon, defender_stages: &StatStages, mv: &MoveData, power: u16,
 ) -> (u16, u16) {
-    let (base, eff_x10) = calc_base_damage_with_power(
-        dex,
-        chart,
-        attacker,
-        attacker_stages,
-        attacker_status,
-        defender,
-        defender_stages,
-        mv,
-        power,
-    );
-    if eff_x10 == 0 {
-        return (0, 0);
-    }
-    let mut dmg = base;
+    DamageModifiers::for_pair(attacker, defender).damage(dex, chart, attacker, attacker_stages,
+        attacker_status, defender, defender_stages, defender.status.unwrap_or(StatusCondition::None), mv, power, 1)
+}
+
+/// Apply STAB, each type-table entry, and the authored damage rules in order.
+pub fn typed_damage(dex: &crate::Pokedex, chart: &TypeChart, attacker: &Mon, defender: &Mon,
+                    mv: &MoveData, mut dmg: u32) -> u32 {
     // Cmd_typecalc applies STAB first, then each matching table entry.
     if mv.name != "STRUGGLE" {
         if attacker.type_ids.contains(&mv.type_id) {
@@ -1322,8 +1247,7 @@ pub fn calc_damage_ctx_with_power(
         dmg = chart.modulate_damage(dex, mv.type_id, defender, dmg);
     }
     // Studio formula multipliers apply once after native type/STAB arithmetic.
-    dmg=apply_authored_damage_rules(dmg,attacker,defender,mv);
-    (dmg.min(u16::MAX as u32) as u16, eff_x10)
+    apply_authored_damage_rules(dmg, attacker, defender, mv)
 }
 
 /// Back-compat wrapper with neutral stages and no status.
@@ -1611,11 +1535,20 @@ pub fn status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,w
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrickItemCheck { Allowed, Failed, StickyHold }
 
+fn forbidden_transfer_item(mon: &Mon) -> bool {
+    mon.held_behavior().is_some_and(|item| item == "ENIGMA_BERRY" || crate::mail::index_of(item).is_some())
+}
+
+pub fn steal_item_check(actor: &Mon, target: &Mon) -> TrickItemCheck {
+    if target.held_item.is_none() { TrickItemCheck::Failed }
+    else if target.ability.as_deref() == Some("STICKY_HOLD") { TrickItemCheck::StickyHold }
+    else if actor.held_item.is_some() || forbidden_transfer_item(target) { TrickItemCheck::Failed }
+    else { TrickItemCheck::Allowed }
+}
+
 pub fn trick_item_check(actor:&Mon,target:&Mon)->TrickItemCheck {
-    let forbidden=|item:Option<&str>| item.is_some_and(|name|
-        name=="ENIGMA_BERRY" || crate::mail::index_of(name).is_some());
     if (actor.held_item.is_none() && target.held_item.is_none())
-        || forbidden(actor.held_behavior()) || forbidden(target.held_behavior()) {
+        || forbidden_transfer_item(actor) || forbidden_transfer_item(target) {
         TrickItemCheck::Failed
     } else if target.ability.as_deref()==Some("STICKY_HOLD") {
         TrickItemCheck::StickyHold

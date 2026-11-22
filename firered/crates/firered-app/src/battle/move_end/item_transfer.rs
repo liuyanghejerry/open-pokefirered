@@ -242,23 +242,15 @@ impl Battle {
         } else {
             (&self.enemy, &self.player)
         };
-        // Unlike Trick, Sticky Hold is checked before the attacker's item
-        // and before mail/Enigma restrictions in MOVE_EFFECT_STEAL_ITEM.
-        if target.held_item.is_some() && target.ability.as_deref() == Some("STICKY_HOLD") {
-            self.single_sticky_hold(player, move_name, steps);
-            return;
+        match firered_data::battle::steal_item_check(actor, target) {
+            TrickItemCheck::Failed => return,
+            TrickItemCheck::StickyHold => {
+                self.single_sticky_hold(player, move_name, steps);
+                return;
+            }
+            TrickItemCheck::Allowed => {}
         }
-        let Some(item) = target.held_item.clone() else {
-            return;
-        };
-        if actor.held_item.is_some()
-            || target.held_behavior() == Some("ENIGMA_BERRY")
-            || target
-                .held_behavior()
-                .is_some_and(|name| firered_data::mail::index_of(name).is_some())
-        {
-            return;
-        }
+        let item = target.held_item.clone().unwrap();
         if player {
             self.enemy.held_item = None;
             self.enemy_choiced = None;

@@ -326,14 +326,14 @@ fn real_fury_cutter_ball_fury_cutter_queue_breaks_consecutive_hit_count() {
     choose_first_move(&mut b, &d, &c);
     menu(&mut b, &d, &c);
     assert_eq!(
-        b.fury_count, 1,
+        b.fury_count[0], 1,
         "the first real hit, not an injected counter"
     );
     assert_eq!(b.player.moves[0].1, pp - 1);
     assert_eq!(b.single_action_owner.completed(), 2);
     throw(&mut b, &d, &c);
     assert_eq!(
-        b.fury_count, 0,
+        b.fury_count[0], 0,
         "UseItem clears the streak before native257"
     );
     assert_eq!(b.bag.count("POKE_BALL"), 1);
@@ -347,7 +347,7 @@ fn real_fury_cutter_ball_fury_cutter_queue_breaks_consecutive_hit_count() {
     choose_first_move(&mut b, &d, &c);
     menu(&mut b, &d, &c);
     assert_eq!(
-        b.fury_count, 1,
+        b.fury_count[0], 1,
         "the next actual hit restarts at the first multiplier"
     );
     assert_eq!(b.player.moves[0].1, pp - 2);
@@ -361,7 +361,7 @@ fn declared_useitem_boundary(d: &Pokedex) -> Battle {
     // combinations are command inputs, not a claim that prior turns were
     // naturally executed or that Destiny Bond's wider lifetime is complete.
     b.phase = BattlePhase::Menu;
-    b.fury_count = 3;
+    b.fury_count[0] = 3;
     b.player_destiny = true;
     b.player_grudge = true;
     b.enemy_destiny = true;
@@ -401,7 +401,7 @@ fn trainer_item_entry_clears_only_actor_fury_destiny_grudge_at_declared_command_
         let mut b = declared_useitem_boundary(&d);
         b.bag = firered_data::Bag::default();
         assert!(b.bag.add(ball, 2));
-        b.fury_count = value(before, "fury_count", 0);
+        b.fury_count[0] = value(before, "fury_count", 0);
         b.player_destiny = value(before, "status2", 0) & 0x0200_0000 != 0;
         b.player_grudge = value(before, "status3", 0) & 0x4000 != 0;
         b.enemy_destiny = value(before, "status2", 1) & 0x0200_0000 != 0;
@@ -417,7 +417,7 @@ fn trainer_item_entry_clears_only_actor_fury_destiny_grudge_at_declared_command_
         tap(&mut b, &d, &c, GbButton::A);
         assert!(b.bag_state.menu.is_some(), "real ball USE context");
         tick(&mut b, &d, &c, Some(GbButton::A)); // actual admission, before next CB1's257
-        assert_eq!(b.fury_count, value(after, "fury_count", 0), "{row}");
+        assert_eq!(b.fury_count[0], value(after, "fury_count", 0), "{row}");
         assert_eq!(
             b.player_destiny,
             value(after, "status2", 0) & 0x0200_0000 != 0,
@@ -468,7 +468,7 @@ fn capacity_refusal_and_real_bag_cancel_do_not_run_useitem_entry_clear() {
     let rng = (b.rng.state(), b.rng.calls());
     b.use_item(&d, "POKE_BALL");
     assert_eq!(
-        (b.fury_count, b.player_destiny, b.player_grudge),
+        (b.fury_count[0], b.player_destiny, b.player_grudge),
         (3, true, true)
     );
     assert!(b.enemy_destiny && b.enemy_grudge);
@@ -483,7 +483,7 @@ fn capacity_refusal_and_real_bag_cancel_do_not_run_useitem_entry_clear() {
     tap(&mut b, &d, &c, GbButton::B);
     assert!(matches!(b.phase, BattlePhase::Menu));
     assert_eq!(
-        (b.fury_count, b.player_destiny, b.player_grudge),
+        (b.fury_count[0], b.player_destiny, b.player_grudge),
         (3, true, true)
     );
     assert_eq!(b.bag.count("POKE_BALL"), 2);
@@ -515,7 +515,7 @@ fn ordinary_ball_useitem_entry_matches_original_actor_cleanup() {
             b.enemy.moves = vec![("SPLASH".into(), 40)];
             b.bag = firered_data::Bag::default();
             assert!(b.bag.add(ball, 2));
-            b.fury_count = value(&row["before"], "fury_count", 0);
+            b.fury_count[0] = value(&row["before"], "fury_count", 0);
             b.player_destiny = value(&row["before"], "status2", 0) & 0x0200_0000 != 0;
             b.player_grudge = value(&row["before"], "status3", 0) & 0x4000 != 0;
             b.enemy_destiny = value(&row["before"], "status2", 1) & 0x0200_0000 != 0;
@@ -534,7 +534,7 @@ fn ordinary_ball_useitem_entry_matches_original_actor_cleanup() {
             tap(&mut b, &d, &c, GbButton::A);
             assert!(b.bag_state.menu.is_some());
             tick(&mut b, &d, &c, Some(GbButton::A));
-            assert_eq!(b.fury_count, value(&row["after"], "fury_count", 0), "ghost={ghost}: {row}");
+            assert_eq!(b.fury_count[0], value(&row["after"], "fury_count", 0), "ghost={ghost}: {row}");
             assert_eq!(b.player_destiny, value(&row["after"], "status2", 0) & 0x0200_0000 != 0);
             assert_eq!(b.player_grudge, value(&row["after"], "status3", 0) & 0x4000 != 0);
             assert_eq!(b.enemy_destiny, value(&row["after"], "status2", 1) & 0x0200_0000 != 0);
@@ -563,7 +563,7 @@ fn ordinary_ball_refusal_empty_bag_and_cancel_preserve_useitem_entry_state() {
             let mut b = Battle::new(&d, vec![Mon::new(&d, "PORYGON", 50, &["TACKLE"])], "RATTATA", 5, 5);
             b.phase = BattlePhase::Menu;
             b.ghost_battle = ghost;
-            b.fury_count = 3;
+            b.fury_count[0] = 3;
             b.player_destiny = true;
             b.player_grudge = true;
             b.enemy_destiny = true;
@@ -581,7 +581,7 @@ fn ordinary_ball_refusal_empty_bag_and_cancel_preserve_useitem_entry_state() {
                 b.set_capture_storage_full(refusal == "full");
                 b.use_item(&d, "POKE_BALL");
             }
-            assert_eq!((b.fury_count, b.player_destiny, b.player_grudge), (3, true, true));
+            assert_eq!((b.fury_count[0], b.player_destiny, b.player_grudge), (3, true, true));
             assert!(b.enemy_destiny && b.enemy_grudge);
             assert_eq!((b.rng.state(), b.rng.calls()), rng);
             assert_eq!(b.bag.count("POKE_BALL"), if refusal == "empty" { 0 } else { 2 });
@@ -636,11 +636,11 @@ fn actual_wild_fury_cutter_ball_fury_cutter_restarts_streak() {
     let pp = g.battle.as_ref().unwrap().player.moves[0].1;
     attack(&mut g);menu(&mut g);
     let b = g.battle.as_ref().unwrap();
-    assert_eq!(b.fury_count, 1, "first real Fury Cutter hit");
+    assert_eq!(b.fury_count[0], 1, "first real Fury Cutter hit");
     assert_eq!(b.player.moves[0].1, pp - 1);
     for key in [GbButton::Right, GbButton::A, GbButton::Right, GbButton::A, GbButton::A] {tap(&mut g, key);}
     let b = g.battle.as_ref().unwrap();
-    assert_eq!(b.fury_count, 0, "actual Bag USE ends the consecutive streak");
+    assert_eq!(b.fury_count[0], 0, "actual Bag USE ends the consecutive streak");
     assert_eq!(b.bag.count("POKE_BALL"), 1);
     let mut movie = false;
     let mut broke_out = false;
@@ -656,7 +656,7 @@ fn actual_wild_fury_cutter_ball_fury_cutter_restarts_streak() {
     assert_eq!(g.battle.as_ref().unwrap().player.moves[0].1, pp - 1, "throw spends no move PP");
     attack(&mut g);menu(&mut g);
     let b = g.battle.as_ref().unwrap();
-    assert_eq!(b.fury_count, 1, "next real hit starts at the first multiplier");
+    assert_eq!(b.fury_count[0], 1, "next real hit starts at the first multiplier");
     assert_eq!(b.player.moves[0].1, pp - 2);
     assert_eq!(b.enemy.moves[0].1, 37, "one Splash per actual turn, including failed ball");
 }
