@@ -566,11 +566,13 @@
         assert!(trace["active"].is_null());
     }
 
-    /// An unsupported link session declines its whole script.
+    /// An authored event requires the entire script, including connected paths.
     #[test]
     fn an_unsupported_command_falls_back_whole() {
         let mut g = game_on("BirthIsland_Exterior", 10, 10);
-        assert!(!g.start_object_script("Common_EventScript_DirectCornerAttendant", None));
+        let counter = "Common_EventScript_DirectCornerAttendant";
+        assert!(!firered_data::object_scripts::get(counter).unwrap().runnable);
+        assert!(!g.start_authored_event_script(counter));
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(firered_data::object_scripts::get("BirthIsland_Exterior_EventScript_Triangle").unwrap().runnable,
             "seteventmon expands to CreateEnemyEventMon");

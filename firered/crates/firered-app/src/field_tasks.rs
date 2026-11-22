@@ -21,6 +21,7 @@ pub(crate) enum Function {
     FieldYesNo,
     FieldMultichoice,
     FieldMultichoiceGrid,
+    CableLinkup,
     ScriptShowMonPic,
     WaitMuseumFossilPic,
     ListMenuDummy,
@@ -131,7 +132,7 @@ impl FieldTasks {
                 Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::GameCornerRecords|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
                     |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
                 Function::FieldPoisonEffect|Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
-                Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish => {},
+                Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish|Function::CableLinkup => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},
                 Function::ContinueScript|Function::ExitNonDoor|Function::DiplomaInit|Function::DiplomaInput => {},
                 Function::DeoxysInteraction|Function::DeoxysWait|Function::DeoxysMove => {},

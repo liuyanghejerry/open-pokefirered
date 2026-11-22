@@ -1362,7 +1362,12 @@ class Game:
                 if shop.get("await_ack"):
                     self.tap("a")
                 elif shop.get("buy_text") or shop.get("sell_text"):
-                    self.step(3)
+                    printer = (shop.get("buy_printer") if shop.get("buy_text")
+                               else shop.get("sell_printer")) or {}
+                    if printer.get("waiting_new_ab"):
+                        self.tap("b")
+                    else:
+                        self.step(3)
                 elif phase == "Entry":
                     self.tap("b")
                 elif phase == "List":

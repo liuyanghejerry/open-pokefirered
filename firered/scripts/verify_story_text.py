@@ -368,7 +368,7 @@ RUST_COND = {
     "VermilionCity_PokemonFanClub_EventScript_WorkerF": 'Cond::FlagSet("national_dex_ready")',
     "VermilionCity_PokemonFanClub_EventScript_Woman": 'Cond::VarEq("FLAG_TEMP_3", 1)',
     "VermilionCity_PokemonFanClub_EventScript_FatMan": 'Cond::VarEq("FLAG_TEMP_2", 1)',
-    "Route11_EastEntrance_2F_EventScript_LeftBinoculars": 'Cond::FlagSet("woke_up_route12_snorlax")',
+    "Route11_EastEntrance_2F_EventScript_LeftBinoculars": 'Cond::FlagSet("FLAG_WOKE_UP_ROUTE_12_SNORLAX")',
     "SaffronCity_PokemonCenter_1F_EventScript_Youngster": 'Cond::FlagSet("saffron_rockets_gone")',
     # the three "behind the counter" facings (DIR_SOUTH/NORTH/WEST) all share
     # the same line; only DIR_EAST reaches the plain one

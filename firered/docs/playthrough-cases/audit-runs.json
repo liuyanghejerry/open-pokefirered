@@ -1,0 +1,844 @@
+{
+  "game": "54ffa9c8eb20ff0d4317c975c1b2aebed2d00202",
+  "original": "pret/pokefirered@037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "host": "Linux x86_64, headless, silent",
+  "build": "cargo build --release --locked --features debug-server -p firered-app --bin firered-app",
+  "binary_sha256": "a150ef379b0fd28b1a05313dce55bc5da0ea638fc494bb35c0a8bbad89562b9f",
+  "route_segments": [
+    {
+      "from": "m06_forest",
+      "until": "m08_route3",
+      "status": "pass",
+      "battles": 81,
+      "whiteouts": 1,
+      "reached": [
+        "m07",
+        "m08"
+      ]
+    },
+    {
+      "from": "m08_route3",
+      "until": "m11a_grind",
+      "status": "pass",
+      "battles": 86,
+      "whiteouts": 1,
+      "reached": [
+        "m09"
+      ]
+    },
+    {
+      "from": "m10a_kit",
+      "until": "m10b_caught",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m10b_caught",
+      "until": "m10c_grind",
+      "status": "pass",
+      "battles": 9,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m10c_grind",
+      "until": "m12_bill_ticket",
+      "status": "pass",
+      "battles": 44,
+      "whiteouts": 0,
+      "reached": [
+        "m10",
+        "m12"
+      ]
+    },
+    {
+      "from": "m11a_grind",
+      "until": "m10a_kit",
+      "status": "pass",
+      "battles": 171,
+      "whiteouts": 0,
+      "reached": [
+        "m11"
+      ]
+    },
+    {
+      "from": "m12_bill_ticket",
+      "until": "m17_saffron_city",
+      "status": "pass",
+      "battles": 27,
+      "whiteouts": 0,
+      "reached": [
+        "m13",
+        "m14",
+        "m15",
+        "m16",
+        "m17"
+      ]
+    },
+    {
+      "from": "m17_saffron_city",
+      "until": "m20a_saffron",
+      "status": "pass",
+      "battles": 26,
+      "whiteouts": 0,
+      "reached": [
+        "m18",
+        "m19"
+      ]
+    },
+    {
+      "from": "m20a_saffron",
+      "until": "m21a_kit",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 1,
+      "reached": [
+        "m20"
+      ]
+    },
+    {
+      "from": "m21a_kit",
+      "until": "m22b_snorlax",
+      "status": "pass",
+      "battles": 11,
+      "whiteouts": 1,
+      "reached": [
+        "m21"
+      ]
+    },
+    {
+      "from": "m22_surf_hm",
+      "until": "m23b_kit",
+      "status": "fail",
+      "battles": 5,
+      "whiteouts": 0,
+      "reached": [],
+      "error": "m23_soul_badge: AssertionError: no path (26, 30) -> (4, 6) (start 'w', goal '#', blocked 0, size 51x36)"
+    },
+    {
+      "from": "m22b_snorlax",
+      "until": "m22_surf_hm",
+      "status": "fail",
+      "battles": 16,
+      "whiteouts": 0,
+      "reached": [],
+      "error": "m22_surf_hm: AssertionError: the flute's own wake-up marker: ['FLAG_HIDE_ROUTE_12_SNORLAX']"
+    },
+    {
+      "from": "m23_soul_badge",
+      "until": "m24_secret_key",
+      "status": "pass",
+      "battles": 21,
+      "whiteouts": 0,
+      "reached": [
+        "m24"
+      ]
+    },
+    {
+      "from": "m23b_kit",
+      "until": "m23_soul_badge",
+      "status": "pass",
+      "battles": 3,
+      "whiteouts": 0,
+      "reached": [
+        "m23"
+      ]
+    },
+    {
+      "from": "m24_secret_key",
+      "until": "m25_volcano_badge",
+      "status": "pass",
+      "battles": 2,
+      "whiteouts": 0,
+      "reached": [
+        "m25"
+      ]
+    },
+    {
+      "from": "m25_volcano_badge",
+      "until": "m26_earth_badge",
+      "status": "pass",
+      "battles": 8,
+      "whiteouts": 0,
+      "reached": [
+        "m26"
+      ]
+    },
+    {
+      "from": "m26_earth_badge",
+      "until": "m27a_road",
+      "status": "pass",
+      "battles": 28,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27_strength",
+      "until": "m28a_road",
+      "status": "pass",
+      "battles": 11,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27a_road",
+      "until": "m27d_warden",
+      "status": "pass",
+      "battles": 9,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27d_warden",
+      "until": "m27ea_item",
+      "status": "pass",
+      "battles": 11,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker",
+      "until": "m27e_seeker2",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker2",
+      "until": "m27e_seeker3",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker3",
+      "until": "m27e_seeker4",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker4",
+      "until": "m27e_seeker5",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker5",
+      "until": "m27e_seeker6",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker6",
+      "until": "m27e_seeker7",
+      "status": "pass",
+      "battles": 8,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker7",
+      "until": "m27e_seeker8",
+      "status": "pass",
+      "battles": 15,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m27e_seeker8",
+      "until": "m27_strength",
+      "status": "pass",
+      "battles": 9,
+      "whiteouts": 0,
+      "reached": [
+        "m27"
+      ]
+    },
+    {
+      "from": "m27ea_item",
+      "until": "m27e_seeker",
+      "status": "fail",
+      "battles": 2,
+      "whiteouts": 0,
+      "reached": [],
+      "error": "m27_strength: AssertionError: nav_to(62,11) failed after 1600 replans at ('Route13', 61, 11)",
+      "on_foot_recheck": {
+        "saved_position": [
+          "Route13",
+          62,
+          11
+        ],
+        "nearby": [
+          [
+            63,
+            12,
+            "Route13_EventScript_Sebastian"
+          ]
+        ],
+        "tiles": "....",
+        "crossing": [
+          "Route13",
+          62,
+          11
+        ],
+        "mode": "overworld"
+      }
+    },
+    {
+      "from": "m28_indigo",
+      "until": "m29_game_clear",
+      "status": "fail",
+      "battles": 1,
+      "whiteouts": 1,
+      "reached": [],
+      "error": "m29_game_clear: Whiteout: whiteout: the party fainted, back at ('IndigoPlateau_PokemonCenter_1F', 13, 12)"
+    },
+    {
+      "from": "m28a_road",
+      "until": "m28a_route23",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m28a_route23",
+      "until": "m28b_victory",
+      "status": "pass",
+      "battles": 4,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m28b_victory",
+      "until": "m28_indigo",
+      "status": "pass",
+      "battles": 0,
+      "whiteouts": 0,
+      "reached": [
+        "m28"
+      ]
+    },
+    {
+      "from": "m29_game_clear",
+      "until": "m30_sevii_first_trip",
+      "status": "pass",
+      "battles": 4,
+      "whiteouts": 0,
+      "reached": [
+        "m30"
+      ]
+    },
+    {
+      "from": "m30_sevii_first_trip",
+      "until": "m31_lostelle",
+      "status": "pass",
+      "battles": 16,
+      "whiteouts": 0,
+      "reached": [
+        "m31"
+      ]
+    },
+    {
+      "from": "m31_lostelle",
+      "until": "m32_return_to_kanto",
+      "status": "pass",
+      "battles": 0,
+      "whiteouts": 0,
+      "reached": [
+        "m32"
+      ]
+    },
+    {
+      "from": "m32_return_to_kanto",
+      "until": "m33c_mansion",
+      "status": "pass",
+      "battles": 2,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33_national_dex",
+      "until": "m34a_harbor",
+      "status": "pass",
+      "battles": 17,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33c_mansion",
+      "until": "m33e_viridian",
+      "status": "pass",
+      "battles": 5,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33e_viridian",
+      "until": "m33g_route3",
+      "status": "pass",
+      "battles": 13,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33g_route3",
+      "until": "m33i_vermilion",
+      "status": "pass",
+      "battles": 17,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33i_vermilion",
+      "until": "m33k_sea",
+      "status": "pass",
+      "battles": 31,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m33k_sea",
+      "until": "m33_national_dex",
+      "status": "fail",
+      "battles": 0,
+      "whiteouts": 0,
+      "reached": [],
+      "error": "m33_national_dex: AssertionError: nav_to(5,4) failed after 900 replans at ('CinnabarIsland', 20, 5)"
+    },
+    {
+      "from": "m34_ruby",
+      "until": "m35a_icefall",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m34a_harbor",
+      "until": "m34b_kindle",
+      "status": "pass",
+      "battles": 5,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m34b_kindle",
+      "until": "m34c_ember",
+      "status": "pass",
+      "battles": 2,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m34c_ember",
+      "until": "m34d_ruby",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m34d_ruby",
+      "until": "m34_ruby",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": [
+        "m34"
+      ]
+    },
+    {
+      "from": "m35_sapphire",
+      "until": "m36a_cerulean",
+      "status": "pass",
+      "battles": 0,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m35c_stolen",
+      "until": "m35d_recovered",
+      "status": "pass",
+      "battles": 13,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m35d_recovered",
+      "until": "m35e_celio",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m36_mewtwo",
+      "until": "m37a_cerulean",
+      "status": "pass",
+      "battles": 3,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m36a_cerulean",
+      "until": "m36b_cave",
+      "status": "pass",
+      "battles": 1,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m36b_cave",
+      "until": "m36_mewtwo",
+      "status": "pass",
+      "battles": 6,
+      "whiteouts": 0,
+      "reached": [
+        "m36_mewtwo"
+      ]
+    },
+    {
+      "from": "m37_zapdos",
+      "until": "m38a_saffron",
+      "status": "pass",
+      "battles": 26,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m37a_cerulean",
+      "until": "m37b_funds",
+      "status": "pass",
+      "battles": 18,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m37b_funds",
+      "until": "m37c_kit",
+      "status": "pass",
+      "battles": 3,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m37c_kit",
+      "until": "m37d_plant",
+      "status": "pass",
+      "battles": 17,
+      "whiteouts": 0,
+      "reached": []
+    },
+    {
+      "from": "m37d_plant",
+      "until": "m37e_caught",
+      "status": "fail",
+      "battles": 0,
+      "whiteouts": 0,
+      "reached": [],
+      "error": "m37_zapdos: CaptureSuppliesExhausted: capture balls ran out; the ordinary escape checkpoint retains costs"
+    },
+    {
+      "from": "m37e_caught",
+      "until": "m37_zapdos",
+      "status": "pass",
+      "battles": 24,
+      "whiteouts": 0,
+      "reached": [
+        "m37_zapdos"
+      ]
+    },
+    {
+      "from": "start",
+      "until": "m06_forest",
+      "status": "pass",
+      "battles": 22,
+      "whiteouts": 1,
+      "reached": [
+        "m01",
+        "m02",
+        "m03",
+        "m04",
+        "m05",
+        "m06"
+      ]
+    }
+  ],
+  "content_driver_declared_oracle": "5fda11b",
+  "content_regression": [
+    {
+      "id": "bedroom-pc-flickers-on-and-opens-the-storage",
+      "status": "fail",
+      "error": "AssertionError: the PC never closed: pc"
+    },
+    {
+      "id": "berry-crush-rankings-screen",
+      "status": "pass"
+    },
+    {
+      "id": "bike-shop-flag-branch",
+      "status": "pass"
+    },
+    {
+      "id": "birth-island-deoxys-puzzle",
+      "status": "pass"
+    },
+    {
+      "id": "cerulean-cave-guard",
+      "status": "pass"
+    },
+    {
+      "id": "cinnabar-gym-quiz-door",
+      "status": "fail",
+      "error": "AssertionError: rules text missing: ''"
+    },
+    {
+      "id": "credits-cutscene",
+      "status": "fail",
+      "error": "AssertionError: the champion battle never finished: {'anim': None, 'bag': None, 'beat': {'len': 64, 't': 0}, 'cursor': 0, 'foe': 'PIDGEOT', 'foe_hp': 0, 'foe_lv': 59, 'foe_max': 185, 'foe_sendout': None, 'hp': 266, 'item_target': None, 'max': 266, 'message': ['CHAMPION BLUE is', 'about to use GYARAD"
+    },
+    {
+      "id": "cut-tree-grows-back-with-the-map",
+      "status": "pass"
+    },
+    {
+      "id": "cycling-road-gate-forces-the-bike",
+      "status": "fail",
+      "error": "AssertionError: face(up) failed: down"
+    },
+    {
+      "id": "dunsparce-tunnel-national-dex",
+      "status": "fail",
+      "error": "AssertionError: post-Dex the prospector is back at his dig: [(6, 3)]"
+    },
+    {
+      "id": "every-ingame-trade-swaps-the-requested-mon",
+      "status": "fail",
+      "error": "AssertionError: Route2_House: MR_MIME never arrived (mode overworld): [{'evs': [0, 0, 0, 0, 0, 0], 'hp': 32, 'id': 63, 'identity': [3932295394, 0, 'ABRA'], 'is_bad_egg': False, 'is_egg': False, 'item': None, 'lv': 15, 'markings': 0, 'max': 32, 'moves': ['TELEPORT'], 'national': 63, 'pokerus': 0, 'pp"
+    },
+    {
+      "id": "fishing-old-rod-cast-and-hook",
+      "status": "fail",
+      "error": "AssertionError: the rod was never used from the bag"
+    },
+    {
+      "id": "five-island-togepi-egg",
+      "status": "pass"
+    },
+    {
+      "id": "flag-driven-object-visibility",
+      "status": "pass"
+    },
+    {
+      "id": "full-bag-pickup-leaves-the-ball",
+      "status": "fail",
+      "error": "AssertionError: the no-room line, got ''"
+    },
+    {
+      "id": "game-corner-coin-counter",
+      "status": "fail",
+      "error": "AssertionError: the coin counter did not open"
+    },
+    {
+      "id": "game-corner-prize-counters",
+      "status": "fail",
+      "error": "AssertionError: no COIN CASE line: ''"
+    },
+    {
+      "id": "league-endgame-ladder",
+      "status": "fail",
+      "error": "AssertionError: gym door did not open: ViridianCity"
+    },
+    {
+      "id": "m35-sapphire-and-machine",
+      "status": "fail",
+      "error": "AssertionError: the POKéMON action is not unlocked"
+    },
+    {
+      "id": "mart-buy-potion-and-insufficient-funds",
+      "status": "fail",
+      "error": "AssertionError: A did not open the how-many dialogue"
+    },
+    {
+      "id": "mt-ember-braille-slab",
+      "status": "pass"
+    },
+    {
+      "id": "mt-ember-password-and-ruby-path",
+      "status": "fail",
+      "error": "AssertionError: the first password is actually spoken"
+    },
+    {
+      "id": "mt-moon-famechecker-page",
+      "status": "pass"
+    },
+    {
+      "id": "national-dex-upgrade",
+      "status": "fail",
+      "error": "AssertionError: the scene's own rating box: ''"
+    },
+    {
+      "id": "pallet-npc-dialogue-parity",
+      "status": "pass"
+    },
+    {
+      "id": "party-menu-cut-runs-the-field-move",
+      "status": "fail",
+      "error": "AssertionError: `EventScript_FldEffCut` → `EventScript_CutTreeDown` felled it"
+    },
+    {
+      "id": "party-menu-fly-opens-the-map",
+      "status": "fail",
+      "error": "AssertionError: B comes back to the party page: root"
+    },
+    {
+      "id": "party-menu-surf-carries-the-player-onto-the-water",
+      "status": "fail",
+      "error": "AssertionError: the page closed onto the water: menu"
+    },
+    {
+      "id": "party-menu-teleport-goes-back-to-the-heal-spot",
+      "status": "fail",
+      "error": "AssertionError: the row hands over to the ask: menu"
+    },
+    {
+      "id": "pewter-fatman-famechecker-page",
+      "status": "pass"
+    },
+    {
+      "id": "pewter-nidoran-call",
+      "status": "fail",
+      "error": "AssertionError: the opening box changed: ''"
+    },
+    {
+      "id": "pokemon-mansion-statue-switches",
+      "status": "pass"
+    },
+    {
+      "id": "route1-clerk-sample-potion",
+      "status": "fail",
+      "error": "AssertionError: notice: None"
+    },
+    {
+      "id": "route1-ledge-hop",
+      "status": "pass"
+    },
+    {
+      "id": "route14-twins-double-battle",
+      "status": "fail",
+      "error": "AssertionError: condition 'battle' not reached in 900 frames"
+    },
+    {
+      "id": "route2-itemball-ether-stack-merge-reload",
+      "status": "pass"
+    },
+    {
+      "id": "route5-daycare-deposit-steps-withdraw",
+      "status": "pass"
+    },
+    {
+      "id": "safari-zone-exit-scene",
+      "status": "fail",
+      "error": "AssertionError: the counter row's ask: no question came up (('SafariZone_Center', 26, 30), overworld)"
+    },
+    {
+      "id": "school-blackboard-grid-menu",
+      "status": "fail",
+      "error": "AssertionError: the FRZ topic read out: []"
+    },
+    {
+      "id": "selphy-rescue-and-request",
+      "status": "pass"
+    },
+    {
+      "id": "sevii-first-trip",
+      "status": "fail",
+      "error": "AssertionError: the METEORITE's own box: ''"
+    },
+    {
+      "id": "sevii-lostelle",
+      "status": "fail",
+      "error": "AssertionError: the father's own plea: ''"
+    },
+    {
+      "id": "sevii-return-to-kanto",
+      "status": "fail",
+      "error": "AssertionError: BILL's own opening: ''"
+    },
+    {
+      "id": "ss-anne-cabin-items",
+      "status": "pass"
+    },
+    {
+      "id": "ss-anne-departs-after-hm01",
+      "status": "fail",
+      "error": "AssertionError: the hull sprite is on the deck"
+    },
+    {
+      "id": "trainer-tower-single-floor",
+      "status": "fail",
+      "error": "AssertionError: the challenge never started"
+    },
+    {
+      "id": "vermilion-gym-trash-can-puzzle",
+      "status": "pass"
+    },
+    {
+      "id": "viridian-city-sign-parity",
+      "status": "pass"
+    },
+    {
+      "id": "viridian-itemball-potion-once-reload",
+      "status": "pass"
+    },
+    {
+      "id": "warden-hm04-gold-teeth-chain",
+      "status": "fail",
+      "error": "AssertionError: the WARDEN never asked his question"
+    },
+    {
+      "id": "warden-house-boulder-push",
+      "status": "fail",
+      "error": "AssertionError: using STRENGTH arms the field (`EventScript_UseStrength`)"
+    }
+  ],
+  "native": {
+    "firered_app": {
+      "passed": 5191,
+      "failed": 13,
+      "ignored": 12,
+      "failed_tests": [
+        "debug_proto::tests::golden_traces_hold",
+        "game::studio_scene_preview::tests::draft_animation_draws_custom_frames_in_real_battle_and_releases_assets",
+        "game::studio_scene_preview::tests::draft_moves_use_owned_stats_animation_and_pp_through_battle_finish",
+        "game::studio_scene_preview::tests::owned_species_names_and_images_render_in_both_battles_and_party_menus",
+        "game::studio_scene_preview::tests::pokemon_payload_creates_owned_party_and_runs_real_battle",
+        "game::studio_scene_preview::tests::unsaved_trainer_roster_drives_party_portrait_prize_and_stays_local",
+        "game::studio_scene_preview::tests::wild_draft_species_held_item_and_outcome_follow_real_battle",
+        "game::tests::cave_darkness_draws_mask",
+        "game::tests::surf_water_route_to_seafoam",
+        "game::tests::the_bag_page_fades_in_over_its_own_load",
+        "game::tests::the_signs_l_scroll_paints_the_scrolled_box",
+        "game::tests::the_storage_page_draws_the_drifting_plane_the_hand_and_the_name",
+        "game::tests::the_storage_root_menu_wraps_and_leaves"
+      ]
+    },
+    "firered_data": {
+      "passed": 826,
+      "failed": 0,
+      "ignored": 1,
+      "failed_tests": []
+    }
+  }
+}

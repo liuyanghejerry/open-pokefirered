@@ -68,8 +68,13 @@ fn table_lists(table: &MapTable, species: &str) -> bool {
 /// The ROM walks its wild-header list; the port walks the same tables by map
 /// name, so only the *draw order* of overlapping markers can differ.
 pub fn markers_for(species: &str, encounters: &EncounterTables) -> Vec<AreaMarker> {
+    markers_for_set(species, encounters, 0)
+}
+
+pub fn markers_for_set(species: &str, encounters: &EncounterTables, cave_set: u16) -> Vec<AreaMarker> {
     let mut out = Vec::new();
     for (map, table) in encounters.maps() {
+        let table = encounters.selected_table(map, table, cave_set);
         if !table_lists(table, species) {
             continue;
         }

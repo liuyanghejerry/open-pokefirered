@@ -2275,134 +2275,19 @@
         // SURF compatibility uses the decomp TMHM bitmaps now, so the lead
         // must be a water learner (SQUIRTLE) for the bag teach to apply.
         g.party[0] = firered_data::Mon::new(&g.pokedex, "SQUIRTLE", 20, &["TACKLE"]);
-        // Teach SURF from the bag (HM03 in the TMs tab: ITEMS->BALLS->TMs).
-        open_bag(&mut g);
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::Right);
-        press(&mut g, GbButton::A); // the bag's A menu
-        press(&mut g, GbButton::A); // USE
-        press(&mut g, GbButton::A); // target the lead in the party chooser
-        assert!(g.party[0].moves.iter().any(|(m, _)| m == "SURF"), "SURF learned");
-        // Surf down to Route19 (water).
-        let mut g = g;
-        g.teleport(24, 39);
-        // Fix: Fuchsia bottom open at x=19..24; step down fires the connection
-        // R19 (7,0)-ish. (Map switch happens on the edge cross.)
-        // g is in SecretHouse — use a fresh game on Fuchsia instead.
-        let mut g = FireRedGame::new("FuchsiaCity").unwrap();
-        g.load_save(&SaveState {
-            ereader_trainer: None,
-            badge_flags_independent: true,
-            two_island_customers_scripted: true,
-            registered_item: None,
-            native_mail: None,
-            fame_checker: None,
-            mystery_gift: None,
-            ram_script: None,
-            berry_powder: 0,
-            berry_pressing_speeds: [0; 4],
-            berry_picking_best: 0,
-            pokemon_jump_best: 0,
-            game_corner_scores: Default::default(),
-            ledges_hopped: 0,
-            start_menu_opened: false,
-            frame_type: 0,
-            button_mode: 0,
-            vars: Vec::new(),
-            selphy_request_is_native: false,
-            player_female: false,
-            vs_seeker_steps: 0,
-            trainer_rematches: Default::default(),
-            vs_seeker_ready_steps: 0,
-            rematch_wins: Vec::new(),
-            escape_warp: None,
-            escape_warp_data: None,
-            trainer_id: 0,
-            flash_active: false,
-            flash_level: None,
-            daycare2: None,
-            daycare_egg: None,
-            daycare_breeding: Default::default(),
-            tower_records: Vec::new(),
-            tower_prize_modes: Vec::new(),
-            tower_challenge: None,
-            location_warp_id: None,
-            map: "FuchsiaCity".into(),
-            x: 24,
-            y: 39,
-            facing: 0,
-            party: g.party.clone(),
-            bag: g.bag.clone(),
-            defeated_trainers: vec![],
-            picked_items: vec![],
-            cut_trees: vec![],
-            smashed_rocks: vec![],
-            money: 3000,
-            player_name: "RED".into(),
-            easy_chat_profile: Vec::new(),
-            easy_chat_profile_native_hints: Some([Some(0xffff);4]),
-            rival_name: "BLUE".into(),
-            got_bike: false,
-            safari_active: false,
-            safari_steps: 0,
-            coins: 200,
-            daycare: None,
-            daycare_four_island: None,
-            last_heal: None,
-            last_heal_id: None,
-            last_heal_warp: None,
-            continue_game_warp: None,
-            continue_game_warp_status: false,
-            total_steps: 0,
-            play_frames: 0,
-            hall_of_fame: Vec::new(),
-            hall_of_fame_records: Vec::new(),
-            trainer_card_photo: None,
-            dex_seen: Vec::new(),
-            dex_caught: Vec::new(),
-            dex_personalities: firered_data::save::DexPersonalities::default(),
-            national_dex_magic: None,
-            story_flags: vec![],
-            flags: vec![],
-            game_stats: vec![],
-            repel_steps: 0,
-            running_shoes: true,
-            text_speed: 1,
-            battle_anim: true,
-            battle_style_set: false,
-            sound_stereo: false,
-            dynamic_warp_origin: None,
-            dynamic_warp_origin_id: None, dynamic_warp_dest: None, dynamic_warp_dest_id: None,
-            boulder_moves: vec![],
-            object_template_writes: Vec::new(),
-            object_templates: None,
-            saved_bgm: None,
-            saved_weather: None,
-            map_view: None,
-            map_layout_id: None,
-            field_objects: None,
-            auxiliary_objects: None,
-            quest_log: None,
-            object_copyable_movements: None,
-            quest_log_object_components: None,
-            object_animation_pause_backups: None,
-            object_jump_landing_disabled: None,
-            object_offscreen: None,
-            object_invisible: None,
-            object_ground: None,
-            object_animation_control: None,
-            object_coordinates: None,
-            pc_mons: vec![],
-            pc_current_box: 0,
-            pc_boxes: Vec::new(),
-            pc_items: firered_data::Bag::default(),
-            roamer: None,
-        });
+        teach_story_hm(&mut g, "HM03", "SURF");
+        g.set_flag("FLAG_BADGE05_GET");
+        g.debug_warp_to("FuchsiaCity", 24, 39).unwrap();
         step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "Route19", "surf off the south dock");
-        // Walk west along the water (surf roll may fire: finish any battle).
-        g.teleport(2, 5);
-        step(&mut g, GbButton::Left, STEP);
+        g.teleport(15, 13);
+        g.set_player_facing(Direction::Down);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        field029_drive_until(&mut g, "board the Route 19 surf blob", |g|
+            g.surfing && g.surf_blob.is_some() && g.show_mon.is_none() && g.surf_effect.is_none());
+        assert_eq!(g.actor.tile(), (15, 14));
         // R19 -> R20 west (offset -40/40).
         g.teleport(0, 40);
         let mut hit = false;
@@ -2414,6 +2299,10 @@
             }
         }
         assert!(hit, "must reach Route20");
+        g.teleport(72, 15);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "SeafoamIslands_1F", "eastern entrance");
+
     }
 
     /// Cinnabar: Route20 west -> the island; Blaine's gym battle; lab door.

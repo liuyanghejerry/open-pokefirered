@@ -955,7 +955,7 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "Route11_EastEntrance_2F_EventScript_LeftBinoculars",
-        cond: Cond::FlagSet("woke_up_route12_snorlax"),
+        cond: Cond::FlagSet("FLAG_WOKE_UP_ROUTE_12_SNORLAX"),
         label: "Route11_EastEntrance_2F_Text_WhatABreathtakingView",
         text: "Let's see what the binoculars have\\nto show…\\pWhat a breathtaking view!$",
     },

@@ -1755,7 +1755,7 @@ impl ScenePreview {
   // EventScript_NoTrainerBattle uses the post-macro address on a repeat talk.
   assert!(!scene.game.has_flag("FLAG_STUDIO_COACH_DONE"));
   assert_eq!(scene.game.money,money+140);assert!(scene.game.defeated_trainers.contains(&"STUDIO_PREVIEW_COACH".into()));assert!(firered_data::TrainerDb::load().get("STUDIO_PREVIEW_COACH").is_none());
-  let entry=scene.config.script.clone();assert!(scene.game.start_script(&entry,None));
+  let entry=scene.game.studio_scene_draft.as_ref().unwrap().entry.clone();assert!(scene.game.start_script(&entry,None));
   advance_until(&mut scene,240,|game|game.has_flag("FLAG_STUDIO_COACH_DONE")&&game.exploration_menu_available());
   assert_eq!(scene.game.money,money+140,"repeat interaction cannot award the prize twice");
   assert!(scene.game.battle.is_none());
@@ -1772,10 +1772,12 @@ impl ScenePreview {
   for name in ["EMBER","STUDIO_PREVIEW_FLARE"]{
    let mut record=template.clone();record["name"]=serde_json::json!(name);record["display_name"]=serde_json::json!("FLARE");record["power"]=serde_json::json!(80);record["pp"]=serde_json::json!(40);record["effect"]=serde_json::json!("EFFECT_HIT");record["secondary_effect_chance"]=serde_json::json!(0);
    let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();value["party"]=serde_json::json!([{"species":"CHARMANDER","level":8,"moves":[name]}]);
-   value["draft"]=serde_json::json!({"moves":[{"record":record,"animation_source":"EMBER"}],"texts":{"Intro":"TRY MY MOVE!$","Lost":"WELL DONE!$"},"statements":[["trainerbattle_single",["TRAINER_BUG_CATCHER_RICK","Intro","Lost"]],["setflag",["FLAG_STUDIO_MOVE_DONE"]],["end",[]]]});
+   value["draft"]=serde_json::json!({"moves":[{"record":record,"animation_source":"EMBER"}],"texts":{"Intro":"TRY MY MOVE!$","Lost":"WELL DONE!$"},"statements":[["trainerbattle_no_intro",["TRAINER_BUG_CATCHER_RICK","Lost"]],["setflag",["FLAG_STUDIO_MOVE_DONE"]],["end",[]]]});
    value["inputs"]=serde_json::json!((120..6000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
-   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.player.moves[0],(name.into(),40));assert_eq!(battle.active_move_info()[0].0,40);assert_eq!(scene.game.pokedex.move_(name).unwrap().power,80);
-   let mut animated=false;for frame in (5..=6000).step_by(5){scene.render(frame).unwrap();if let Some(anim)=scene.game.battle.as_ref().and_then(|b|b.move_anim.as_ref()){animated|=anim.move_power==80;}if scene.game.has_flag("FLAG_STUDIO_MOVE_DONE"){break;}}
+   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+   advance_until(&mut scene,1200,|game|game.battle.is_some());
+   let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.player.moves[0],(name.into(),40));assert_eq!(battle.active_move_info()[0].0,40);assert_eq!(scene.game.pokedex.move_(name).unwrap().power,80);
+   let mut animated=false;for frame in (scene.frame()+1..=6000).step_by(5){scene.render(frame).unwrap();if let Some(anim)=scene.game.battle.as_ref().and_then(|b|b.move_anim.as_ref()){animated|=anim.move_power==80;}if scene.game.has_flag("FLAG_STUDIO_MOVE_DONE"){break;}}
    assert!(animated);assert_eq!(scene.game.battle_outcome,1);assert!(scene.game.has_flag("FLAG_STUDIO_MOVE_DONE"));let pp=scene.game.party[0].moves.iter().find(|(n,_)|n==name).unwrap().1;assert!((26..40).contains(&pp),"draft PP was clipped or not spent: {pp}");
    let mut weak_value=value.clone();weak_value["draft"]["moves"][0]["record"]["power"]=serde_json::json!(1);
    let mut weak=ScenePreview::new(&weak_value.to_string()).unwrap();weak.render(scene.frame()).unwrap();assert!(!weak.game.has_flag("FLAG_STUDIO_MOVE_DONE"));assert_ne!(weak.game.battle_outcome,1);assert!(weak.game.battle.as_ref().is_some_and(|b|b.enemy.hp>0&&b.player.moves[0].1<40));
@@ -1799,7 +1801,6 @@ impl ScenePreview {
   for frame in (2..=6000).step_by(2){let image=scene.render(frame).unwrap();
 
    for (i,color) in [[17,34,51,255],[171,205,239,255]].iter().enumerate(){let n=image[..240*160*4].chunks_exact(4).filter(|p|*p==color).count();maxima[i]=maxima[i].max(n);colors[i]|=n==63;}
-   if frame==650&&!colors.iter().all(|v|*v){break;}
    if colors.iter().all(|v|*v)&&scene.game.battle.is_none(){finished=true;break;}
   }
   assert_eq!(colors,[true,true],"both indexed particle frames must render in the actual battle: maxima={maxima:?}");assert!(finished);
@@ -1945,16 +1946,22 @@ impl ScenePreview {
   let chart=firered_data::TypeChart::load();
   for tick in 0..1500{let mut input=InputState::new();if tick%24==0{input.press(GbButton::A);}single.update(&dex,&chart,&input);if single.debug_phase()=="menu"{break;}}
   assert_eq!(single.debug_phase(),"menu");for _ in 0..24{single.update(&dex,&chart,&InputState::new());}let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));single.draw(&mut fb);if let Ok(dir)=std::env::var("STUDIO_SPECIES_CAPTURE_DIR"){std::fs::create_dir_all(&dir).unwrap();std::fs::write(format!("{dir}/single.rgba"),&fb.data).unwrap();}assert_eq!(count(&fb,[17,34,51,255]),64);assert_eq!(count(&fb,[173,206,239,255]),64);
+  check_cries(single.take_sfx_requests());
   for key in [GbButton::Down,GbButton::A]{let mut input=InputState::new();input.press(key);single.update(&dex,&chart,&input);single.update(&dex,&chart,&InputState::new());}
-  single.draw(&mut fb);assert!(count(&fb,[153,34,68,255])>=64,"single party menu must use owned icons");
+  for _ in 0..240 {
+   if single.single_party_debug().is_some_and(|d| d["phase"]=="Picking") {break;}
+   single.update(&dex,&chart,&InputState::new());
+  }
+  assert_eq!(single.single_party_debug().unwrap()["phase"],"Picking");
+  single.draw(&mut fb);assert!(count(&fb,[156,33,66,255])>=64,"single party OBJ must use the owned RGB555 icon");
   let mut double=crate::double_battle::DoubleBattle::new_trainer(&dex,&[player.clone(),player],"STUDIO_ART_PAIR","PAIR",1,vec![foe.clone(),foe],3);
   for tick in 0..1500{let mut input=InputState::new();if tick%24==0{input.press(GbButton::A);}double.update_ui(&dex,&chart,&input);if double.debug_phase()=="choose0"{break;}}
   assert_eq!(double.debug_phase(),"choose0");for _ in 0..240{double.update_ui(&dex,&chart,&InputState::new());}double.draw(&mut fb);if let Ok(dir)=std::env::var("STUDIO_SPECIES_CAPTURE_DIR"){std::fs::write(format!("{dir}/double.rgba"),&fb.data).unwrap();}assert!(count(&fb,[17,34,51,255])>=64);assert!(count(&fb,[173,206,239,255])>=64);
   if let Ok(dir)=std::env::var("STUDIO_SPECIES_CAPTURE_DIR"){std::fs::write(format!("{dir}/double.rgba"),&fb.data).unwrap();}
+  check_cries(double.take_sfx_requests());
   for key in [GbButton::Down,GbButton::A]{let mut input=InputState::new();input.press(key);double.update_ui(&dex,&chart,&input);double.update_ui(&dex,&chart,&InputState::new());}
   double.draw(&mut fb);assert!(count(&fb,[153,34,68,255])>=64,"double party menu must use owned icons");
   if let Ok(dir)=std::env::var("STUDIO_SPECIES_CAPTURE_DIR"){std::fs::write(format!("{dir}/party.rgba"),&fb.data).unwrap();}
-  check_cries(single.take_sfx_requests());check_cries(double.take_sfx_requests());
   drop(single);drop(double);
   let mut field=FireRedGame::new("PalletTown").unwrap();field.pokedex=dex;
   assert!(field.show_field_mon_picture("STUDIO_ART_FOE".into(),2,2));field.field_pictures.build_oam();field.field_pictures.vblank();field.draw(&mut fb);

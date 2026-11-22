@@ -234,6 +234,34 @@ class CaptureSafety(unittest.TestCase):
         self.assertEqual(trip.call_count, 1)
         self.assertEqual(game['spent'], 40)
 
+    def test_zapdos_retry_restocks_without_overwriting_first_visit_checkpoints(self):
+        game = SimpleNamespace(st=lambda: {'flags': []})
+        observed = []
+
+        def stage(name):
+            return lambda same_game, checkpoint: checkpoint(name)
+
+        with patch.object(legendary, 'restore_field_lead') as restore, \
+                patch.object(legendary, 'power_plant_to_saffron', stage('route10_return')), \
+                patch.object(legendary, 'raise_capture_funds', stage('capture_supplies_city')), \
+                patch.object(legendary, 'buy_capture_supplies', stage('capture_kit_ready')), \
+                patch.object(legendary, 'saffron_to_zapdos', stage('zapdos_approach')):
+            legendary.refill_zapdos(game, observed.append)
+        restore.assert_called_once_with(game)
+        self.assertEqual(observed, ['zapdos_refill_route10_return', 'zapdos_refill_capture_supplies_city',
+                                    'zapdos_refill_capture_kit_ready', 'zapdos_refill_zapdos_approach'])
+
+    def test_zapdos_leg_retries_exhausted_supplies_only_twice(self):
+        with patch.object(legendary, 'catch_zapdos',
+                          side_effect=legendary.CaptureSuppliesExhausted('empty')) as catch, \
+                patch.object(legendary, 'refill_zapdos') as restock, \
+                patch.object(legendary, 'revisit_zapdos') as revisit:
+            with self.assertRaises(legendary.CaptureSuppliesExhausted):
+                playthrough.m37_zapdos(object(), Mock(), resume='m37d_plant')
+        self.assertEqual(catch.call_count, 3)
+        self.assertEqual(restock.call_count, 2)
+        revisit.assert_not_called()
+
     def test_articuno_reports_failure_after_its_bounded_ordinary_retries(self):
         with patch.object(legendary, 'catch_static_bird',
                           side_effect=legendary.CaptureSuppliesExhausted('empty')) as catch, \

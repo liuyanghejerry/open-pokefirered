@@ -1603,13 +1603,13 @@
         // The scene's own state: an empty party, so the cursor opens on box
         // slot 0 (`InitCursor`: withdraw mode puts the area in the box).
         g.party.clear();
-        press(&mut g, GbButton::Up); // face the terminal above (11,1)
+        g.actor.set_facing(Direction::Up);
         press(&mut g, GbButton::A);
-        assert!(g.pc_menu.is_some(), "PC terminal opens");
-        for _ in 0..5 {
-            press(&mut g, GbButton::A); // M891's chain to the root menu's row 0
-        }
-        pump_pc_entry(&mut g); // the storage screen's 54-frame turn-on (M654)
+        pc_script_until(&mut g, |g| g.multichoice.is_some());
+        press(&mut g, GbButton::A);
+        pc_script_until(&mut g, |g| g.field_pc.owns(pc_field::Service::Storage));
+        press(&mut g, GbButton::A);
+        pump_pc_entry(&mut g);
         assert_eq!(g.pc_menu.as_ref().unwrap().page, 1, "the storage page");
         assert_eq!(
             g.pc_menu.as_ref().unwrap().storage_frame,
@@ -2256,11 +2256,12 @@
         }
         assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 4);
         press(&mut g, GbButton::A);
-        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting), "SEE YA! -> selector");
-        assert_eq!(g.pc_menu.as_ref().unwrap().cursor, 0, "the selector opens on row 0");
+        pc_script_until(&mut g, |g| g.multichoice.is_some());
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 0, "SEE YA! returns to the selector");
         let mut g = pc_menu_on_field();
         press(&mut g, GbButton::B);
-        assert!(g.pc_menu.as_ref().is_some_and(|p| p.selecting), "…and so does B");
+        pc_script_until(&mut g, |g| g.multichoice.is_some());
+        assert_eq!(g.multichoice.as_ref().unwrap().cursor(), 0, "B returns to the selector");
     }
 
     /// M890：选择器的行由三个 flag 决定（`CreatePCMenuWindow`，

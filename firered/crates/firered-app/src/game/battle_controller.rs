@@ -105,7 +105,7 @@ impl FireRedGame {
             return;
         }
         match run.wait.clone() {
-            ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
+            ScriptWait::CableLinkup | ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
             ScriptWait::None => {}
             ScriptWait::StudioInterface => {
                 if self.studio_interface.is_some() { self.script_run = Some(run); return; }
@@ -426,7 +426,7 @@ impl FireRedGame {
             return;
         }
         match run.wait.clone() {
-            ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
+            ScriptWait::CableLinkup | ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
             ScriptWait::None => {}
             ScriptWait::StudioInterface => {
                 if self.studio_interface.is_some() { self.script_run = Some(run); return; }

@@ -111,3 +111,5 @@ include!("tests/poke_flute_original.rs");
 include!("tests/vs_seeker_original.rs");
 
 include!("tests/whiteout_recovery.rs");
+
+include!("tests/cable_club.rs");
