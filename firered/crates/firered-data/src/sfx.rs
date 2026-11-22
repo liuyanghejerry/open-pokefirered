@@ -1055,6 +1055,7 @@ mod tests {
             (141, 24, 25, "SE_M_TOXIC"),        // POISON_STING's last
             (116, 24, 18, "SE_M_VITAL_THROW2"), // QUICK_ATTACK's last (220 BPM)
             (148, 24, 18, "SE_M_SCRATCH"),      // VINE_WHIP's last (220 BPM)
+            (217, 45, 46, "SE_M_BATON_PASS"),   // no TEMPO command; MPlayStart supplies 150 BPM
         ] {
             let e = se_for(id).unwrap_or_else(|| panic!("{cue} is rendered"));
             assert_eq!(e.track_ticks, ticks, "{cue}: the sequence's ticks");

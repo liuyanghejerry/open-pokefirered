@@ -7196,7 +7196,9 @@ def render_se(ref: Path, label: str, volume: int, group: int,
     """
     midi = ref / "sound" / "songs" / "midi" / f"{label}.mid"
     div, notes, tempos, pattern_ticks = midi_notes(midi)
-    secs = tick_to_seconds(div, tempos)
+    # MPlayStart sets tempoD/tempoI to 150 until the first TEMPO command.
+    # A MIDI with no tempo event compiles without that command (e.g. Baton Pass).
+    secs = tick_to_seconds(div, [(0, 400000), *tempos])
     programs = voicegroup_programs(ref, group)
 
     def ticks_to_samples(ticks: int) -> int:
@@ -7465,7 +7467,7 @@ def extract_sfx_wavs(ref: Path, out_root: Path, labels: list[str] | None = None)
         loop_ticks = 0
         if loops:
             song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
-            secs = tick_to_seconds(song["div"], song["tempo"])
+            secs = tick_to_seconds(song["div"], [(0, 400000), *song["tempo"]])
             loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
             loop_ticks = song["loop"][1] - song["loop"][0]
         pcm, track_ticks, track_frames = render_se(

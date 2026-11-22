@@ -4495,7 +4495,8 @@ def wait_party_icon_age(g, age=PARTY_ICON_CAPTURE_AGE, max_frames=400):
     raise AssertionError(f"the party page never reached icon age {age}")
 
 
-def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=None, held_item=None):
+def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=None, held_item=None,
+                               reserve_move=None, female_starter=False):
     """The Oak's-lab rival battle's own way in (M857, shared by M859): the
     savestate's story state as two var writes — the real starter scene's
     `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's own
@@ -4535,7 +4536,8 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=
         cmd="give_pokemon",
         species="CHARMANDER",
         level=5,
-        ivs=[31, 31, 31, 31, 31, 31],
+        # The alternate IVs produce a female PID with the same nature and level-five stats.
+        ivs=[30, 24, 31, 31, 31, 31] if female_starter else [31] * 6,
     )
     if moves is not None:
         give["moves"] = moves
@@ -4550,6 +4552,8 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=
     if held_item is not None:
         give["held_item"] = held_item
     g.cmd(**give)
+    if reserve_move is not None:
+        g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5, ivs=[31] * 6, moves=[reserve_move])
     if status is not None:
         shown = g.st()["party"][0]["status"]
         expected = f"Sleep({status['Sleep']})" if isinstance(status, dict) else status
@@ -4576,14 +4580,16 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=
 
 
 def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False,
-                           moves=None, hp=None, status=None, friendship=None, held_item=None):
+                           moves=None, hp=None, status=None, friendship=None, held_item=None,
+                           reserve_move=None, female_starter=False):
     """Drive a *fresh* battle to the rival's action menu (M583/M584):
     `rust_walk_into_rival_battle`'s injection and walk-on row, then real
     inputs paging the intro down to the menu.  Each move-animation scene gets
     its own battle so both start from the savestate's state (full HP);
     running them as consecutive turns of one battle would compare different
     HP bars."""
-    rust_walk_into_rival_battle(g, moves=moves, hp=hp, status=status, friendship=friendship, held_item=held_item)
+    rust_walk_into_rival_battle(g, moves=moves, hp=hp, status=status, friendship=friendship,
+                                held_item=held_item, reserve_move=reserve_move, female_starter=female_starter)
     # Indoor terrain (battle_bg.c: gym/lab interiors share the
     # indoor background) — pinned so a terrain regression is loud.
     require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,

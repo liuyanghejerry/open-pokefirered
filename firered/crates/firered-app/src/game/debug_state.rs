@@ -610,6 +610,7 @@ impl FireRedGame {
                     })
                 }),
                 "foe": b.enemy.species, "foe_lv": b.enemy.level,
+                "genders": [format!("{:?}", b.player.gender()), format!("{:?}", b.enemy.gender())],
                 // Turn order inputs (M583): the two effective speeds.
                 "speeds": [b.debug_eff_speed(true), b.debug_eff_speed(false)],
                 "player_first": b.debug_player_first(),

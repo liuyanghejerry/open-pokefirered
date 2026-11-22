@@ -1963,16 +1963,13 @@ light!"),
                     &defender.mon,defender.stages.evasion,defender.foresight,self.eff_weather());
                 if !move_hits(chance,self.rng.next(100)) {self.native_move_flag(0x21);self.messages.push(format!("{actor_name}'s\nattack missed!"));return;}
             }
-            let (a_gender, t_gender) = (
-                self.battler(action.side, action.slot).mon.female,
-                self.battler(foe_side, target).mon.female,
-            );
             if abilities::oblivious(self.battler(foe_side,target).mon.ability.as_deref()) {
                 let name=self.battler(foe_side,target).mon.display_name().to_string();
                 self.messages.push(format!("{name}'s OBLIVIOUS\nprevents romance!"));return;
             }
-            if a_gender.is_some() && t_gender.is_some() && a_gender != t_gender
-                && !self.battler(foe_side,target).infatuated {
+            let actor = self.battler(action.side, action.slot).healthbox_mon();
+            let defender = self.battler(foe_side, target);
+            if actor.is_opposite_gender(defender.healthbox_mon()) && !defender.infatuated {
                 let d = self.battler_mut(foe_side, target);
                 d.infatuated = true;
                 d.infatuated_by=Some((action.side,action.slot));

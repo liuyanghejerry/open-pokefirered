@@ -561,13 +561,14 @@ pub struct AnimSprite {
 impl AnimSprite {
     fn uses_buffered_oam(&self) -> bool {
         matches!(self.template.as_str(), "gScratchSpriteTemplate"
+            | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
             | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
             | "gAngerMarkSpriteTemplate" | "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate"
             | "gWaterGunProjectileSpriteTemplate" | "gWaterGunDropletSpriteTemplate") || matches!(self.machine,
             SpriteMachine::FallingAngerMark { .. } | SpriteMachine::LinearFixedPoint { .. } | SpriteMachine::WebThread { .. } | SpriteMachine::StringWrap { .. } | SpriteMachine::CuttingSlice(_)
             | SpriteMachine::SineWaveProjectile { .. } | SpriteMachine::LeafParticle(_)
             | SpriteMachine::SpitUpOrb { .. } | SpriteMachine::SwallowOrb { .. }
-            | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_)
+            | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_) | SpriteMachine::PresentOnMon { .. }
             | SpriteMachine::ThunderWave { .. } | SpriteMachine::ElectricBoltSegment { .. }
             | SpriteMachine::Gust(_) | SpriteMachine::FlashingSpark(_) | SpriteMachine::StaticSpark { .. } | SpriteMachine::ElectricOrb { .. }
             | SpriteMachine::Electricity { .. } | SpriteMachine::EruptionRock(_) | SpriteMachine::FallingRock(_))
@@ -1170,6 +1171,8 @@ fn arc_tan2_neg(dx: i32, dy: i32) -> u16 {
 /// `StartAnimLinearTranslation`; `AnimThrowProjectile` adds the arc on top.
 #[derive(Debug, Clone, Copy, Default)]
 struct LinearFlight {
+    /// The fast translation callback uses four fractional bits; the normal one uses eight.
+    fractional_bits: u8,
     /// The sprite's own anchor-relative x/y *after* its init callback placed
     /// it: `InitSpritePosToAnimAttacker`/`…Target` + `SetAnimSpriteInitialXOffset`.
     /// The renderer adds this to the anchor instead of the raw createsprite
@@ -1200,14 +1203,18 @@ impl LinearFlight {
     /// accumulator halves start empty.  `start` is where the sprite's init
     /// callback left it.
     fn new(speed: i32, start: (i32, i32), dest: (i32, i32)) -> LinearFlight {
+        Self::with_fractional_bits(speed, start, dest, 8)
+    }
+
+    fn with_fractional_bits(speed: i32, start: (i32, i32), dest: (i32, i32), fractional_bits: u8) -> Self {
         let speed = (speed as i16) as i32;
-        let mut f = LinearFlight {
+        Self {
             left: speed,
+            fractional_bits,
+            dx: linear_delta(dest.0 - start.0, speed, fractional_bits),
+            dy: linear_delta(dest.1 - start.1, speed, fractional_bits),
             ..Default::default()
-        };
-        f.dx = linear_delta(dest.0 - start.0, speed);
-        f.dy = linear_delta(dest.1 - start.1, speed);
-        f
+        }
     }
 
     /// The moving half of `AnimTranslateLinear`: the accumulators take the
@@ -1216,14 +1223,14 @@ impl LinearFlight {
         self.acc_x = (self.acc_x + self.dx) & 0xFFFF;
         self.acc_y = (self.acc_y + self.dy) & 0xFFFF;
         self.x2 = if self.dx & 1 != 0 {
-            -(self.acc_x >> 8)
+            -(self.acc_x >> self.fractional_bits)
         } else {
-            self.acc_x >> 8
+            self.acc_x >> self.fractional_bits
         };
         self.y2 = if self.dy & 1 != 0 {
-            -(self.acc_y >> 8)
+            -(self.acc_y >> self.fractional_bits)
         } else {
-            self.acc_y >> 8
+            self.acc_y >> self.fractional_bits
         };
         self.left -= 1;
     }
@@ -1441,8 +1448,8 @@ fn lcg_random(state: &mut u32) -> i32 {
 /// `InitAnimLinearTranslation`'s `u16 xDelta = abs(x) << 8; xDelta /= speed;`
 /// then `if (movingLeft) xDelta |= 1` (battle_anim_mons.c:994-1008) — both
 /// truncations matter, the low bit is the direction, not precision.
-fn linear_delta(delta: i32, speed: i32) -> i32 {
-    let shifted = ((delta.abs() << 8) as u16) as i32;
+fn linear_delta(delta: i32, speed: i32, fractional_bits: u8) -> i32 {
+    let shifted = ((delta.abs() << fractional_bits) as u16) as i32;
     let quotient = if speed == 0 { 0 } else { shifted / speed };
     let quotient = (quotient as u16) as i32;
     if delta < 0 {
@@ -2123,7 +2130,8 @@ impl SpriteMachine {
                 *ctx.blend_evb = Some(evb);
                 true
             }
-            SpriteMachine::BatonPass(ball) => ball.step(ctx),
+            SpriteMachine::BatonPass(ball) =>
+                ball.step(&mut ctx.picture_matrix[ctx.attacker_slot], &mut ctx.picture_alpha[ctx.attacker_slot]),
             SpriteMachine::TrickBag(bag) => bag.step(affine_ended),
             SpriteMachine::SafariProjectile(projectile) => projectile.step(ctx.safari.as_mut().expect("Safari projectile owner")),
             // RunStoredCallbackWhenAffineAnimEnds installs DestroySpriteAndMatrix.
@@ -5524,7 +5532,8 @@ impl<'a> MoveAnim<'a> {
 
     pub(crate) fn sprite_image_frame(sp: &AnimSprite) -> Option<usize> {
         match &sp.machine {
-            SpriteMachine::Conversion2 {image,..} | SpriteMachine::LinearFixedPoint {image,..} => Some(usize::from(image.state.command)),
+            SpriteMachine::Conversion2 { image, .. } | SpriteMachine::LinearFixedPoint { image, .. }
+            | SpriteMachine::PresentOnMon { image, .. } => Some(usize::from(image.state.command)),
             _ => None,
         }
     }
@@ -6879,10 +6888,23 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gAssistPawprintSpriteTemplate" => {
+                let start = (arg(0), arg(1));
+                let mut flight = LinearFlight::with_fractional_bits(arg(4), start, (arg(2), arg(3)), 4);
+                flight.init = ((start.0 - self.anchor(side).coord_x()) as i16,
+                               (start.1 - self.pic_offset_y_side(side)) as i16);
+                // In the combined controller the creation frame's AnimateSprites pass has already run.
+                if self.main_move_controller && !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
             "gBatonPassPokeballSpriteTemplate" => {
                 let id = self.battler_slot_of(ANIM_ATTACKER);
                 self.picture_matrix[id] = Some((256, 0, 0, 256));
-                SpriteMachine::BatonPass(baton_pass::Ball::new(self.pic_offset_y_side(ANIM_ATTACKER) as i16))
+                let mut ball = baton_pass::Ball::new(self.pic_offset_y_side(ANIM_ATTACKER) as i16);
+                if self.main_move_controller && !self.native_frame_open {
+                    ball.step(&mut self.picture_matrix[id], &mut self.picture_alpha[id]);
+                }
+                SpriteMachine::BatonPass(ball)
             }
             "gSafariBaitSpriteTemplate" | "gSafariRockTemplate" => {
                 let actor = self.anchor(ANIM_ATTACKER);
@@ -6976,10 +6998,16 @@ impl<'a> MoveAnim<'a> {
                 count:1,velocity:arg(2) as i16,y2:arg(2) as i16,image:SpriteImage::new(template),
                 init:(self.initial_x_offset(arg(0)) as i16,(self.anchor(ANIM_TARGET).coord_y()+arg(1)-self.pic_offset_y_side(ANIM_TARGET)) as i16),
             },
-            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => SpriteMachine::PresentOnMon {
-                image:SpriteImage::new(template),
-                init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+if arg(3)==0 {0} else {self.anchor(side).coord_y()-self.pic_offset_y_side(side)}) as i16),
-            },
+            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => {
+                let mut image = SpriteImage::new(template);
+                // CreateSpriteAndAnimate advances the image once. AnimateSprites
+                // advances it again in the same frame as a main script command.
+                if self.main_move_controller && !self.native_frame_open { image.advance(); }
+                SpriteMachine::PresentOnMon {
+                    image,
+                    init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+if arg(3)==0 {0} else {self.anchor(side).coord_y()-self.pic_offset_y_side(side)}) as i16),
+                }
+            }
             "gGreenStarSpriteTemplate"=> {
                 // This is the actual parent initialization, not a synthetic
                 // per-move RNG adjustment. Shared tick commits this one draw.
@@ -8424,6 +8452,12 @@ impl<'a> MoveAnim<'a> {
             for (i, v) in argv.iter().take(8).enumerate() {
                 a[i] = *v;
             }
+            // Both absolute shake initializers overwrite gSprites[id].x2/y2,
+            // including the foot offset left by an active scaling task.
+            if let Some(id) = slot.filter(|_| !matches!(kind, ShakeKind::InPlace)) {
+                self.battlers[id].x2 = 0;
+                self.battlers[id].y2 = 0;
+            }
             let mut shake = ShakeMon::new(kind, slot, &a, &mut self.shakes);
             // `ShakeMon::new` ran the init and its own `func(taskId)` call;
             // the frame's `RunTasks` pass then runs the task once more (the
@@ -8571,6 +8605,12 @@ impl<'a> MoveAnim<'a> {
             let id = self.battler_slot_of(if name == "AnimTask_StretchTargetUp" { ANIM_TARGET } else { ANIM_ATTACKER });
             if program.shake { self.shakes[id][0] = 4; }
             let mut task = battler_affine::Scaling::new(id, 64 - 2 * self.picture_y_delta(id, false), program);
+            // The first CB1 write can coincide with a shake. This display
+            // still uses the OAM built before either initializer ran.
+            if self.native_frame_open && self.scaling_oam[id].is_none() {
+                self.scaling_oam[id] = Some(battler_affine::Oam::capture(
+                    &self.battlers[id], self.picture_matrix[id], self.shakes[id]));
+            }
             self.picture_matrix[id] = Some((256, 0, 0, 256));
             if self.main_move_controller && !self.native_frame_open {
                 self.scaling_oam[id] = Some(battler_affine::Oam::capture(
@@ -8994,8 +9034,11 @@ mod tests {
                 a.bind_double_participants(actor,target,std::array::from_fn(|_|String::new()));
                 for (id,(x,y)) in positions.into_iter().enumerate() {a.battlers[id]=BattlerAnchor {x,y,x2:0,y2:0};}
                 let mut callbacks=0;
+                let mut rng = firered_data::EncounterRng::from_native_state(0);
                 for row in rows.iter().filter(|r|r["kind"]==kind && r["actor"]==actor && r["target"]==target && r["arg0"]==args[0]) {
-                    a.tick();
+                    // The C probe samples CreateSpriteAndAnimate before the
+                    // first AnimateSprites pass, then each individual callback.
+                    a.native_main_callback_shared(&mut rng);
                     assert_eq!(row["callback"].as_u64(),Some(callbacks));callbacks+=1;
                     checked+=1;
                     let alive=row["alive"]==1;
@@ -9025,6 +9068,7 @@ mod tests {
                         }
                     }
                     assert_eq!(a.rng_calls,0);assert!(a.sfx_log.is_empty());
+                    a.native_main_cb2_shared(&mut rng);
                 }
                 assert!(callbacks>=18,"fixture must include actual destruction");
             }

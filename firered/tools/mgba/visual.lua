@@ -529,6 +529,40 @@ local function party_copy()
                      lv, hp, maxhp, read32(PARTY_SLOT0)))
 end
 
+local function check_lab_reserve(move, pp)
+  local species, _, _, base = party_species(1)
+  assert(read8(0x02024029) == 2 and species == 4 and read8(base + 0x54) == 5 and read16(base + 0x56) == 20,
+    "expected a healthy level 5 Charmander in party slot 1")
+  local pid = read32(base)
+  local attacks = base + 0x20 + SUBSTRUCT_ORDER[pid % 24 + 1][2] * 12
+  local key = pid ~ read32(base + 4)
+  assert((read32(attacks) ~ key) == move and (read32(attacks + 4) ~ key) == 0
+    and (read32(attacks + 8) ~ key) == pp, "reserve moves or PP differ at move selection")
+end
+
+local function set_lab_starter_female()
+  assert(party_species(0) == 4)
+  local old, ot = read32(PARTY_SLOT0), read32(PARTY_SLOT0 + 4)
+  local function shiny(pid)
+    local key = pid ~ ot
+    return ((key ~ (key >> 16)) & 0xFFFF) < 8
+  end
+  -- A multiple of 600 preserves nature, ability slot and BoxMon substruct order.
+  local step = old > 0xFFFF0000 and -600 or 600
+  for i = 0, 63 do
+    local pid = old + step * i
+    if (pid & 0xFF) < 31 and shiny(pid) == shiny(old) then
+      for offset = 0x20, 0x4C, 4 do
+        local address = PARTY_SLOT0 + offset
+        emu:write32(address, read32(address) ~ old ~ pid)
+      end
+      emu:write32(PARTY_SLOT0, pid)
+      return
+    end
+  end
+  error("could not preserve starter attributes for the female fixture")
+end
+
 -- One `struct BoxPokemon` (0x50 bytes, `include/pokemon.h`).
 local BOX_MON_SIZE = 0x50
 
@@ -818,7 +852,7 @@ local function record_capture(path, n)
 end
 
 local held_snapshot
-local function waitanim(max_spec, move_spec)
+local function waitanim(max_spec, move_spec, retaliation_path)
   local max = assert(tonumber(max_spec))
   local held_path = held_snapshot
   held_snapshot = nil
@@ -828,12 +862,23 @@ local function waitanim(max_spec, move_spec)
     expected = setup_enemy_move
   end
   anim_ready, capture_move, capture_attacker = false, nil, nil
+  local hp_before = retaliation_path and read16(0x02023BE4 + 0x28)
+  local enemy_move = 0
   for i = 1, max do
     emu:runFrame()
+    if retaliation_path and read8(ANIM_SCRIPT_ACTIVE) ~= 0 and read8(ANIM_ATTACKER) == 1 then
+      enemy_move = read16(ANIM_MOVE)
+    end
     if read8(ANIM_SCRIPT_ACTIVE) ~= 0 and
        (not expected or (read16(ANIM_MOVE) == expected and read8(ANIM_ATTACKER) == 0)) then
       anim_ready = true
       capture_move, capture_attacker = read16(ANIM_MOVE), read8(ANIM_ATTACKER)
+      if retaliation_path then
+        local reply = assert(io.open(retaliation_path, "w"))
+        reply:write("player_hp_before\tplayer_hp\tenemy_hp\tenemy_move\n", hp_before, "\t",
+          read16(0x02023BE4 + 0x28), "\t", read16(0x02023BE4 + 0x58 + 0x28), "\t", enemy_move, "\n")
+        reply:close()
+      end
       if held_path then
         local file = assert(io.open(held_path, "w"))
         file:write("player_item\tenemy_item\n", read16(0x02023BE4+0x2E), "\t", read16(0x02023BE4+0x58+0x2E), "\n")
@@ -1307,6 +1352,20 @@ for line in f:lines() do
       emit(string.format("checked party slot %s: HP %d, status %d", a, hp, status))
     elseif cmd == "party_copy" then
       party_copy()
+    elseif cmd == "set_lab_reserve" then
+      assert(read8(0x02024029) == 1 and party_species(0) == 4 and party_species(1) == 0,
+        "expected the single lab starter before adding a reserve")
+      party_copy()
+      for slot = 0, 3 do set_move(1, slot == 0 and a or 0, slot == 0 and b or 0, slot) end
+      emu:write8(0x02024029, 2)
+    elseif cmd == "check_lab_reserve" then
+      check_lab_reserve(assert(tonumber(a)), assert(tonumber(b)))
+    elseif cmd == "set_lab_starter_female" then
+      set_lab_starter_female()
+    elseif cmd == "check_lab_genders" then
+      local player, foe = 0x02023BE4, 0x02023BE4 + 0x58
+      assert(read16(player) == 4 and read16(foe) == 7 and read8(player + 0x48) < 31
+        and read8(foe + 0x48) >= 31, "expected female Charmander and male Squirtle at FIGHT")
     elseif cmd == "grab_box_mon" then
       grab_box_mon(a)
     elseif cmd == "put_box_mon" then
@@ -1340,7 +1399,7 @@ for line in f:lines() do
     elseif cmd == "capturepopup" then
       capture_popup(a, b)
     elseif cmd == "waitanim" then
-      waitanim(a, b)
+      waitanim(a, b, parts[4])
     elseif cmd == "prepareturn" then
       prepare_battle_turn(assert(tonumber(a)), b, parts[4] == "items")
     elseif cmd == "animshots" then

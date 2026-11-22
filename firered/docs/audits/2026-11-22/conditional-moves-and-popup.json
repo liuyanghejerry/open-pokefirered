@@ -1,0 +1,635 @@
+{
+  "reference": {
+    "edition": "FireRed USA BPRE v1.0",
+    "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+    "pret_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+    "emulator": "mGBA 0.10.5"
+  },
+  "port_binary_sha256": "5fce2ffda685dcf1ae29ce9342bf05c6243eaf5f0429ed84154474b351042e44",
+  "frame_origin": 0,
+  "default_first_turn": {
+    "baseline_index": "move-screen-sweep.json",
+    "baseline_port_sha256": "2782ad86066f6823138b0ac85e1beea6d81ae7c7d91a6f918507e2f5c7c5ce8b",
+    "comparison": "Oak's Lab, player first move. Entire 240x160 RGB555 picture at equal active-frame indices. Exact requires both edges. Unobserved means neither side played the selected animation.",
+    "moves": 354,
+    "counts": {
+      "different": 286,
+      "exact": 33,
+      "unobserved": 35
+    },
+    "exact_screen_and_task_count_frames": 3878,
+    "exact_moves_lost": [],
+    "unchanged_rows": 344,
+    "changed_rows_columns": [
+      "move_id",
+      "selected",
+      "verdict",
+      "rom_status",
+      "port_status",
+      "rom_frames",
+      "port_frames",
+      "compared",
+      "different_frames",
+      "different_pixels",
+      "first_different_frame"
+    ],
+    "replacements_by_move_id": [
+      [71, "ABSORB", "different", "complete", "complete", 202, 203, 202, 112, 63115, 41],
+      [72, "MEGA_DRAIN", "different", "complete", "complete", 214, 215, 214, 114, 116754, 47],
+      [120, "SELF_DESTRUCT", "different", "complete", "complete", 126, 126, 126, 126, 210795, 0],
+      [121, "EGG_BOMB", "different", "complete", "complete", 103, 103, 103, 42, 17979, 7],
+      [141, "LEECH_LIFE", "different", "complete", "complete", 232, 245, 232, 207, 830229, 19],
+      [153, "EXPLOSION", "different", "complete", "complete", 216, 216, 216, 216, 294336, 0],
+      [202, "GIGA_DRAIN", "different", "complete", "complete", 226, 227, 226, 116, 161724, 53],
+      [217, "PRESENT", "different", "complete", "complete", 200, 201, 200, 23, 9306, 4],
+      [223, "DYNAMIC_PUNCH", "different", "complete", "complete", 117, 121, 117, 57, 77667, 16],
+      [344, "VOLT_TACKLE", "different", "complete", "complete", 282, 264, 264, 215, 257526, 18]
+    ]
+  },
+  "conditional_battles": {
+    "prior_evidence": "field-and-move-effects.json",
+    "fixture_options": {
+      "swallow": "--setup-move STOCKPILE --starting-hp 15 --setup-wait 3",
+      "reserve": "--reserve-move TACKLE",
+      "attract": "--female-starter",
+      "counter": "--setup-move TACKLE --setup-wait 11 --menu-wait 3",
+      "trick": "--held-item POTION",
+      "recycle": "--held-item ORAN_BERRY --starting-hp 9 --setup-move SPORE --setup-wait 3"
+    },
+    "newly_observed": [
+      "COUNTER",
+      "ATTRACT",
+      "BATON_PASS",
+      "ASSIST"
+    ],
+    "both_sides_observed_at_least_once": 349,
+    "still_without_a_complete_pair": [
+      "WHIRLWIND",
+      "ROAR",
+      "TELEPORT",
+      "MIRROR_COAT",
+      "HELPING_HAND"
+    ],
+    "moves": {
+      "ASSIST": {
+        "fixture": "reserve",
+        "rom_frames": 58,
+        "port_frames": 58,
+        "compared_frames": 58,
+        "different_frames": 0,
+        "first_different_frame": null,
+        "different_pixels": 0,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": true,
+        "screen_and_task_counts_exact": true
+      },
+      "ATTRACT": {
+        "fixture": "attract",
+        "rom_frames": 434,
+        "port_frames": 322,
+        "compared_frames": 322,
+        "different_frames": 290,
+        "first_different_frame": 21,
+        "different_pixels": 3016526,
+        "different_task_count_frames": 275,
+        "task_counts_and_edges_match": false,
+        "screen_and_task_counts_exact": false
+      },
+      "BATON_PASS": {
+        "fixture": "reserve",
+        "rom_frames": 52,
+        "port_frames": 52,
+        "compared_frames": 52,
+        "different_frames": 0,
+        "first_different_frame": null,
+        "different_pixels": 0,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": true,
+        "screen_and_task_counts_exact": true
+      },
+      "COUNTER": {
+        "fixture": "counter",
+        "rom_frames": 83,
+        "port_frames": 84,
+        "compared_frames": 83,
+        "different_frames": 26,
+        "first_different_frame": 31,
+        "different_pixels": 15561,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": false,
+        "screen_and_task_counts_exact": false,
+        "matching_setup_turn": {
+          "setup_move": 33,
+          "setup_pp_before": 35,
+          "setup_pp_after": 34,
+          "player_hp": 20,
+          "enemy_hp": 15,
+          "enemy_animation": 39,
+          "stockpile": 0,
+          "player_status": 0,
+          "enemy_status": 0
+        },
+        "matching_retaliation": {
+          "player_hp_before": 20,
+          "player_hp": 15,
+          "enemy_hp": 15,
+          "enemy_move": 33
+        }
+      },
+      "RECYCLE": {
+        "fixture": "recycle",
+        "rom_frames": 199,
+        "port_frames": 199,
+        "compared_frames": 199,
+        "different_frames": 0,
+        "first_different_frame": null,
+        "different_pixels": 0,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": true,
+        "screen_and_task_counts_exact": true,
+        "matching_setup_turn": {
+          "setup_move": 147,
+          "setup_pp_before": 15,
+          "setup_pp_after": 14,
+          "player_hp": 19,
+          "enemy_hp": 19,
+          "enemy_animation": 0,
+          "stockpile": 0,
+          "player_status": 0,
+          "enemy_status": 2,
+          "player_item": 0,
+          "enemy_item": 0
+        },
+        "matching_animation_items": {
+          "player_item": 139,
+          "enemy_item": 0
+        }
+      },
+      "SPIT_UP": {
+        "fixture": "swallow",
+        "rom_frames": 107,
+        "port_frames": 106,
+        "compared_frames": 106,
+        "different_frames": 27,
+        "first_different_frame": 8,
+        "different_pixels": 25319,
+        "different_task_count_frames": 5,
+        "task_counts_and_edges_match": false,
+        "screen_and_task_counts_exact": false,
+        "matching_setup_turn": {
+          "setup_move": 254,
+          "setup_pp_before": 10,
+          "setup_pp_after": 9,
+          "player_hp": 15,
+          "enemy_hp": 19,
+          "enemy_animation": 39,
+          "stockpile": 1,
+          "player_status": 0,
+          "enemy_status": 0
+        }
+      },
+      "SWALLOW": {
+        "fixture": "swallow",
+        "rom_frames": 162,
+        "port_frames": 162,
+        "compared_frames": 162,
+        "different_frames": 0,
+        "first_different_frame": null,
+        "different_pixels": 0,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": true,
+        "screen_and_task_counts_exact": true,
+        "matching_setup_turn": {
+          "setup_move": 254,
+          "setup_pp_before": 10,
+          "setup_pp_after": 9,
+          "player_hp": 15,
+          "enemy_hp": 19,
+          "enemy_animation": 39,
+          "stockpile": 1,
+          "player_status": 0,
+          "enemy_status": 0
+        }
+      },
+      "TRICK": {
+        "fixture": "trick",
+        "rom_frames": 224,
+        "port_frames": 224,
+        "compared_frames": 224,
+        "different_frames": 0,
+        "first_different_frame": null,
+        "different_pixels": 0,
+        "different_task_count_frames": 0,
+        "task_counts_and_edges_match": true,
+        "screen_and_task_counts_exact": true,
+        "matching_animation_items": {
+          "player_item": 0,
+          "enemy_item": 13
+        }
+      }
+    },
+    "supplemental_columns": [
+      "move",
+      "rom_frames",
+      "port_frames",
+      "different_frames",
+      "different_pixels"
+    ],
+    "other_conditions_rerun_on_this_build": {
+      "--starting-hp 5": [
+        ["RECOVER", 180, 190, 173, 101203],
+        ["SOFT_BOILED", 268, 266, 232, 160154],
+        ["REST", 109, 108, 108, 38085],
+        ["MILK_DRINK", 199, 173, 163, 85187],
+        ["MORNING_SUN", 258, 242, 232, 480745],
+        ["SYNTHESIS", 136, 135, 48, 18467],
+        ["MOONLIGHT", 351, 300, 265, 1922596],
+        ["SLACK_OFF", 114, 114, 55, 37598],
+        ["ENDEAVOR", 67, 67, 47, 53706]
+      ],
+      "--second-move TAIL_WHIP": [
+        ["IMPRISON", 177, 120, 100, 1413469]
+      ],
+      "--starting-status sleep": [
+        ["SNORE", 66, 66, 52, 120203],
+        ["SLEEP_TALK", 185, 144, 118, 51882]
+      ],
+      "--starting-status poison": [
+        ["REFRESH", 208, 208, 17, 124435]
+      ],
+      "--setup-move GROWL --setup-wait 3": [
+        ["DISABLE", 109, 94, 74, 78192],
+        ["ENCORE", 219, 219, 206, 5307533],
+        ["MIMIC", 114, 97, 89, 59620],
+        ["MIRROR_MOVE", 76, 76, 0, 0],
+        ["SKETCH", 277, 106, 102, 127751],
+        ["SPITE", 216, 209, 199, 1447975],
+        [
+          "CONVERSION_2",
+          179,
+          178,
+          138,
+          63025
+        ]
+      ],
+      "--setup-move SPORE --setup-wait 3": [
+        ["DREAM_EATER", 262, 261, 219, 1918652],
+        ["NIGHTMARE", 164, 152, 135, 1271619]
+      ]
+    },
+    "additional_exact_moves_with_task_counts": [
+      "ASSIST",
+      "BATON_PASS",
+      "MIRROR_MOVE",
+      "RECYCLE",
+      "SWALLOW",
+      "TRICK"
+    ],
+    "unique_selected_moves_with_at_least_one_exact_screen_and_gate_sample": 39
+  },
+  "map_name_popup": {
+    "routes": {
+      "natural": {
+        "frames": 151,
+        "request_replay_compared_frames": 150,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [
+          5,
+          145
+        ],
+        "different_window_observations": [
+          {
+            "frame": 5,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 165,
+              "sound_end": 212,
+              "read_keys": 212
+            }
+          },
+          {
+            "frame": 145,
+            "displayed_scroll": -6,
+            "port_scroll": -4,
+            "requests": [
+              {
+                "scroll": -4,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 167,
+              "sound_end": 215,
+              "read_keys": 215
+            }
+          }
+        ]
+      },
+      "start": {
+        "frames": 40,
+        "request_replay_compared_frames": 39,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [
+          5
+        ],
+        "different_window_observations": [
+          {
+            "frame": 5,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 165,
+              "sound_end": 212,
+              "read_keys": 212
+            }
+          }
+        ]
+      },
+      "reverse": {
+        "frames": 208,
+        "request_replay_compared_frames": 207,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [
+          5,
+          62,
+          63,
+          64
+        ],
+        "different_window_observations": [
+          {
+            "frame": 5,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 165,
+              "sound_end": 212,
+              "read_keys": 212
+            }
+          },
+          {
+            "frame": 62,
+            "displayed_scroll": -4,
+            "port_scroll": -6,
+            "requests": [
+              {
+                "scroll": -6,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 165,
+              "sound_end": 212,
+              "read_keys": 212
+            }
+          },
+          {
+            "frame": 63,
+            "displayed_scroll": -6,
+            "port_scroll": -8,
+            "requests": [
+              {
+                "scroll": -8,
+                "scanline": 9,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 165,
+              "sound_end": 205,
+              "read_keys": 205
+            }
+          },
+          {
+            "frame": 64,
+            "displayed_scroll": -8,
+            "port_scroll": -10,
+            "requests": [
+              {
+                "scroll": -10,
+                "scanline": 6,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 177,
+              "sound_end": 220,
+              "read_keys": 220
+            }
+          }
+        ]
+      },
+      "door": {
+        "frames": 151,
+        "request_replay_compared_frames": 151,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": []
+      },
+      "continue-ViridianCity": {
+        "frames": 152,
+        "request_replay_compared_frames": 152,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [],
+        "continue_to_task": {
+          "rom": 61,
+          "port": 61
+        }
+      },
+      "continue-PalletTown": {
+        "frames": 152,
+        "request_replay_compared_frames": 152,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [],
+        "continue_to_task": {
+          "rom": 61,
+          "port": 61
+        }
+      },
+      "continue-CeruleanCity": {
+        "frames": 152,
+        "request_replay_compared_frames": 152,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [],
+        "continue_to_task": {
+          "rom": 61,
+          "port": 61
+        }
+      },
+      "continue-SixIsland": {
+        "frames": 152,
+        "request_replay_compared_frames": 152,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [],
+        "continue_to_task": {
+          "rom": 61,
+          "port": 61
+        }
+      },
+      "continue-Route1": {
+        "frames": 152,
+        "request_replay_compared_frames": 152,
+        "different_task_frames": [],
+        "different_window_body_frames": [],
+        "different_window_frames": [
+          141
+        ],
+        "continue_to_task": {
+          "rom": 61,
+          "port": 61
+        },
+        "different_window_observations": [
+          {
+            "frame": 141,
+            "displayed_scroll": -16,
+            "port_scroll": -14,
+            "requests": [
+              {
+                "scroll": -14,
+                "scanline": 226,
+                "forced_blank": false
+              }
+            ],
+            "callback_scanlines": {
+              "sound_start": 166,
+              "sound_end": 217,
+              "read_keys": 217
+            }
+          }
+        ]
+      }
+    },
+    "total_frames": 1310,
+    "request_replay_compared_frames": 1307,
+    "request_replay_different_frames": 0,
+    "request_replay_note": "Predict BG0VOFS at visible line 0 from timed SetGpuReg requests, forced blank and VBlank changes. Ignore hardware register-write events. Use the preceding display as the initial value when available. Three recordings start at the first display and exclude that seed from the count.",
+    "port_different_window_frames": 8
+  },
+  "independent_interpreter": {
+    "tested_scripts": 356,
+    "differing_scripts": 10,
+    "frame_or_sfx_differences": 12,
+    "moves": [
+      "CONSTRICT",
+      "CONVERSION_2",
+      "FAINT_ATTACK",
+      "HELPING_HAND",
+      "MINIMIZE",
+      "PRESENT",
+      "ROLE_PLAY",
+      "SCREECH",
+      "SKILL_SWAP",
+      "SUBSTITUTE"
+    ],
+    "decomp_command_streams_checked": 356,
+    "known_sfx_ids": 347,
+    "unimplemented_task_names": 98,
+    "unimplemented_task_calls": 134,
+    "previous_differing_scripts": 27,
+    "previous_frame_or_sfx_differences": 37
+  },
+  "regressions": {
+    "npc_trades": {
+      "count": 9,
+      "equal_whole_screens": 16098,
+      "equal_sound_starts": 423,
+      "all_field_callbacks_match": true
+    },
+    "content_cases_passed": 51,
+    "local_web": {
+      "map": "Route1",
+      "mode": "overworld",
+      "fps": "60 FPS",
+      "page_errors": [],
+      "asset_responses": {
+        "/navigation-pointer.js": 200,
+        "/firered_web.js": 200,
+        "/snippets/firered-web-d499f1913e612559/inline0.js": 200,
+        "/snippets/firered-app-42a7dba7688abc03/src/web_audio.js": 200,
+        "/snippets/firered-web-d499f1913e612559/inline1.js": 200,
+        "/snippets/firered-web-d499f1913e612559/inline2.js": 200,
+        "/firered_web_bg.wasm.gz": 200
+      },
+      "optional_resource_responses": [
+        [
+          "/api/editor/projects",
+          404
+        ],
+        [
+          "/api/editor/projects",
+          "net::ERR_ABORTED"
+        ]
+      ],
+      "observed": {
+        "frames": 2439,
+        "title": true,
+        "menu": true,
+        "banner": true
+      }
+    },
+    "linux_release_library_tests": {
+      "firered-app": {
+        "passed": 5259,
+        "ignored": 12
+      },
+      "firered-data": {
+        "passed": 829,
+        "ignored": 1
+      }
+    },
+    "python_script_unit_tests": 401,
+    "architecture_check_passed": true,
+    "wasm32_unknown_unknown_checked": true
+  },
+  "sound_sequences": {
+    "sequences_with_initial_tempo_checked": 255,
+    "default_bpm": 150,
+    "no_initial_tempo": [
+      {
+        "name": "se_ball_trade",
+        "sequence_ticks": 12,
+        "sequence_frames": 13
+      },
+      {
+        "name": "se_m_baton_pass",
+        "sequence_ticks": 45,
+        "sequence_frames": 46
+      }
+    ],
+    "retail_baton_pass": {
+      "sound_player_1_active_from_frame": 5,
+      "sound_player_1_active_through_frame": 50,
+      "sound_player_1_stopped_frame": 51
+    }
+  }
+}
