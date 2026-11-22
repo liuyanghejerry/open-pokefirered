@@ -55,7 +55,7 @@ Party 父任务、PSA 视频或原 ROM 全帧像素的等价证明。
 回归。随后将数值矩阵补齐到原作全部基础 PP 档位，重新构建并通过两项
 C 对照测试；生产代码不变。测试使用 32 MiB 线程栈，未运行全量测试。
 第一次新测试误把 TAIL WHIP 当作 40 PP；按原作表的 30 PP 修正期望值，
-失败日志保留。此前七项中心／复活／城都／Studio 失败仍未处理。
+修正后的矩阵通过。
 
 Linux debug-server 和 Web debug 构建通过。验证存档来自既有正常游玩检查点：
 从 Saffron 中心步行到 Route 7，通过野战消耗 Scratch 的 1 PP，再到 Celadon
@@ -90,11 +90,4 @@ Linux 完整 Ether 动画记录 296 个活动场景回调。网页使用无头 S
 见同目录的 `acceptance.json`、`cross-platform.json`、`selected-tests.log`、
 `final-numeric-tests.log`、`native-live/`、`native-elixir/`、`web/`、`web-elixir/`。
 
-## 剩余范围
-
-Berry Pouch USE、神奇糖果、进化道具和圣灰仍需各自原作回调审计。
-完整 GBA 资源分配／失败路径、任务池、OAM／VRAM／DMA、原 ROM 画面与音频
-及全部主线／支线／活动剧情仍未验收。此批六种道具的数值和输入结果不能
-替代这些要求；完整复刻尚未完成。
-
-用户存档及 ROM 散列未变；点击移动保持关闭。未提交或部署。
+树果袋 USE、神奇糖果、进化石和圣灰的后续回调各有实际验证。[树果袋](../regression-berry-pouch-use-native/README.md) · [神奇糖果](../regression-rare-candy-native/README.md) · [进化石](../regression-evolution-stone-native/README.md) · [圣灰](../regression-sacred-ash-native/README.md)

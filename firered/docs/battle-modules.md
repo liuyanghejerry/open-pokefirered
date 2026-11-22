@@ -30,7 +30,7 @@
 | 特性、天气、回合末、延迟攻击 | `entry_abilities.rs`、`weather.rs`、`weather/{forms,flow,pictures}.rs`、`end_turn.rs`、`future_attack.rs` |
 | 换人、经验、胜负 | `switching.rs`、`experience.rs`、`outcome.rs` |
 | 单打与双打的出手速度 | data 的 `battle::strike_order_speed` 依次计算天气特性、速度等级、枯叶道馆徽章、强制锻炼器、麻痹。对战入口决定徽章是否适用，回合控制器处理招式优先度、先制之爪与同速抽签 |
-| 聚宝功与捡拾 | data 的 `battle::rewards` 管金币累计、一次性入账和捡拾掉落。单双打的 `strike` 在命中时撒钱，胜利脚本在奖金提示后按原队伍槽位执行捡拾，场地战斗桥负责写入钱包 |
+| 聚宝功与捡拾 | data 的 `battle::rewards::BattleMoney` 管基础奖金与聚宝功。普通训练家胜利时，战斗脚本先记基础奖金并打印完整金额，再结算聚宝功，最后按原队伍槽位执行捡拾。单双打的场地战斗桥在对应脚本运行的当帧更新钱包，余额封顶 999999 |
 | 单打收球、资料回复、出球、撒菱入场及尾部控制器 | `replacement.rs`、`replacement/{host,scene,text,entry,continuation,decision,move_end,immunity,status,items,item_transfer}.rs` |
 | 逃跑准入、选定行动、拒绝提示与结尾 | `run.rs`、`turn.rs`、`replacement/escape.rs`；教学战制止提示在 `replacement/escape/oak.rs`，判定在 data 的 `battle/escape.rs` |
 | 战斗队伍菜单、接棒的行动交接 | `party.rs`、`party/input.rs`、`baton_pass.rs` |

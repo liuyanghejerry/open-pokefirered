@@ -22,6 +22,4 @@ BattleLearnPage 新增只读 script_wait_finished 查询。完整消息页面的
 
 Native受控v57私有副本移除Twins defeated marker，将lead设WATER_GUN/满HP和partner GROWL、加速度，经正常Route14交互/菜单到首击。连续441回调中，HP61先在DataHp提交为0，然后显示效果拔群。完整结果文字后恰65回调，结果register/wait期间仅1VBlank RNG/回调，逐步raw LCG核对；partner PP40保持，之后到Effects再到AfterHit。此次无要害，CriticalWait实际提示计数0，要害路径由上述seed7 component覆盖。result-full-text.png实际目视：敌方血条空、人物仍在、效果拔群提示完整。binary SHA256 e7ddb39da3fe9e7fdadce7e9787a5956055d364069215892968bf0b567b5ae9a；源checkpoint SHA256 9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120不变，私有native进程已关闭。WATER_GUN/Charizard等为受控fixture，不声称自然合法获得。
 
-## 仍未完成
-
-本轮是已接入的live单目标命中路径；副作用、faint/contact/items仍在结果等待后的一个Effects阶段集中运行，需继续拆附加状态提示、faint动画、接触/道具脚本的等待边界。多目标、连续命中、Explosion和状态强化动画仍缺控制器；Substitute fade、effectivenesssound/hitanimation、monbg/BG、特殊固定伤害独立脚本时序和原CPU/帧缓冲逐帧oracle也未验收。完整剧情/活动和所有Dotzuki平台的复刻goal继续，未提交/部署或改用户原档。
+后续接入的控制器及其回归见[战斗模块](battle-modules.md)。当前仍需验收的交互见[回归待办](RECREATION_TEST_TODO.md)。

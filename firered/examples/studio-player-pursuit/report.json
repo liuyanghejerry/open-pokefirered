@@ -27,13 +27,16 @@
     "screenshots_inspected": [
       "current-build/johto-preview.png",
       "current-build/firered-boot.png"
+    ],
+    "truant_alternation": [
+      "crates/firered-app/src/battle/tests/core/ability_effects.rs",
+      "crates/firered-app/src/double_battle/tests/party_status.rs"
     ]
   },
   "test_fixture_correction": "Initial forced-switch fixtures gave the bench only Splash, so AI correctly selected no suitable replacement. Updated to legal damaging bench moves and assertions proving actual switch/interception order.",
   "limits": [
     "Double-battle interception remains unverified.",
-    "Battle rendering of the entire switch choreography is not covered by these native state/step tests; browser smoke covers build/startup, movement and checkpoint refresh.",
-    "Existing Truant action/loaf alternation still needs the separate check recorded in capability-gaps.json."
+    "Battle rendering of the entire switch choreography is not covered by these native state/step tests; browser smoke covers build/startup, movement and checkpoint refresh."
   ],
   "completion_boundary": "Only the single-battle player interception and enemy replacement scope described here is complete; global editor/game capability audit remains open."
 }

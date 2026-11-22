@@ -1,19 +1,13 @@
 {
   "complete": false,
   "initial_full_suite": {
-    "status": "running",
-    "pid": 127282,
-    "session_id": 81571,
-    "owned_root": "firered/target/editor-regression-owned/repo/firered",
+    "status": "archived_partial",
     "log": "run.log",
     "inventory": "run/inventory.json",
-    "note": "Frozen baseline predates dependency fixes; inspect all failures, then validate updated source.",
     "completed_ok_lines": 318,
-    "latest_test_line": "test_tutor_last_write_rollback_and_new_species_template (test_studio_growth.GrowthTests.test_tutor_last_write_rollback_and_new_species_template) ... "
+    "note": "The archived run ends during the tutor test and has no final suite result."
   },
   "related_scope_suite": {
-    "pid": 155374,
-    "session_id": 33251,
     "log": "scope-fix.log",
     "note": "Started before move-animation scope guard; ability-text error resolved by separately recorded current run.",
     "status": "finished",
@@ -51,5 +45,10 @@
     "test_studio_authoring.AuthoringTests.test_quadrants_use_inner_corner_and_runtime_metatiles": "authoring-current.log",
     "test_studio_authoring.AuthoringTests.test_resize_roundtrip_crop_and_conflict": "authoring-current.log"
   },
-  "fixture_repair": "AuthoringTests now uses the maintained full isolated game fixture; assertions and production landing guards retained."
+  "fixture_repair": "AuthoringTests now uses the maintained full isolated game fixture; assertions and production landing guards retained.",
+  "current_integrity_tests": {
+    "date": "2026-11-22",
+    "suite": "tools/test_studio_integrity.py",
+    "passed": 14
+  }
 }

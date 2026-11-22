@@ -215,13 +215,11 @@ $ python3 scripts/blocking_dependencies.py --out docs/regression-m875/blocking_d
   `ComplexBlend` 都还读同一个单例的 `active`）。它的两段往返要落在同一个 `ScriptFade`
   上才算真的建模。
 * **双打**：`F_PAL_ATK_PARTNER` / `F_PAL_DEF_PARTNER` 的位端口恒为 0（单打里
-  `IsBattlerSpriteVisible` 就是假），端口也没有双打的招式动画。
+  `IsBattlerSpriteVisible` 就是假）。当前双打由共享解释器播放招式动画。
 * **`obj_palette_toggle` 的全局相位**只在这**一次动画内部**串起来（第一次 Begin 钉在
   BG 半边，之后的 Begin 接上一次最后一拍）；战斗里更早的那些淡入淡出（开场、送出球）
   各自钉自己的相位，没有跨动画地串。
-* **动画总时长仍比真机短**：`STRING_SHOT` 端口 220 / 真机 225（`anim=1` 从
-  24129 到 24353 共 225 帧），差 5 帧在结尾附近；`GRASS_WHISTLE` 180 / 真机 220。
-  这两条都不在门控的那一帧上（门控帧在前 1/3），留着以后按帧对齐。
+* 吐丝与草笛的当前时长见[原版与复刻对照](../regression-m876/notes.md)。
 * **`hp_anim` 只有一个槽**：一个回合里攻守两边的血条都要追时，只有受害者的会"爬"，
   攻击方（自己反击受伤）直接跳到新值；真机两条同时爬。
 * `gFlashingHitSplat` 的闪（M874 §7 记的）仍未做，与本次无关。

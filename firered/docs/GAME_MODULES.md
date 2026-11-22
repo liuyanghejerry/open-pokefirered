@@ -18,6 +18,7 @@
 | 输入采样、回调/发布、帧调度、画面合成 | `game/{input_dispatch,frame_callback,frame_update,frame_render}` |
 | 战斗帧与 START 菜单交接 | `game/{battle_frame,double_battle_frame,start_menu_frame}` |
 | 角色移动、场地移动帧、碰撞/几何 | `game/{player_movement,field_movement_frame,collision,world_geometry}` |
+| 地名牌 | `game/map_banner` 在共享场地任务池以优先级 90 处理滑动、停留、折返重显和清窗。跨区步行在越过边界的第一步请求显示，窗口与滚动由 VBlank 发布 |
 | 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters}` |
 | 中毒行走与遇敌交接 | `game/field_poison` 扣除 HP 并启动场地效果，`field_tasks` 按帧更新马赛克幅度，`game/field_render` 在人物合成前对地图背景采样。同一步的战斗入场等效果任务销毁后开始 |
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
