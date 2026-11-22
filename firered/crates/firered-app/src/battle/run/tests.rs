@@ -62,7 +62,7 @@ fn run_selection_order_rng_and_action_entry_match_original_c() {
         b.ghost_concealed = profile == 5;
         b.player_rage = true;
         b.enemy_rage = true;
-        b.fury_count = 4;
+        b.fury_count[0] = 4;
         b.player_destiny = true;
         b.player_grudge = true;
         b.script = b.plan_run(d, &c);
@@ -88,7 +88,7 @@ fn run_selection_order_rng_and_action_entry_match_original_c() {
         assert_eq!(b.run_tries, r[12] as u8);
         assert_eq!(b.rng.calls(), u64::from(r[13]));
         assert_eq!(b.rng.state(), r[14]);
-        assert_eq!(u32::from(b.fury_count), r[15]);
+        assert_eq!(u32::from(b.fury_count[0]), r[15]);
         assert_eq!(b.player_destiny, r[16] != 0);
         assert_eq!(b.player_grudge, r[17] != 0);
         assert!(
@@ -117,7 +117,7 @@ fn failed_run_end2_precedes_focus_punch_and_keeps_the_original_run_marker() {
     let c = TypeChart::load();
     let mut b = battle(d);
     b.enemy.moves = vec![("FOCUS_PUNCH".into(), 20)];
-    b.fury_count = 4;
+    b.fury_count[0] = 4;
     b.player_destiny = true;
     b.player_grudge = true;
     let hp = b.player.hp;
@@ -137,7 +137,7 @@ fn failed_run_end2_precedes_focus_punch_and_keeps_the_original_run_marker() {
         (Kind::Run, Stage::Script, None)
     );
     assert_eq!(
-        (b.fury_count, b.player_destiny, b.player_grudge),
+        (b.fury_count[0], b.player_destiny, b.player_grudge),
         (0, false, false)
     );
     let mut run_returned = false;

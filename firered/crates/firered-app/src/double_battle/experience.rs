@@ -162,7 +162,7 @@ impl DoubleBattle {
         for slot in 0..2 {
             let idx=self.slot_party_index[slot];
             self.sync_party_row_from_live(idx);
-            if let Some(row)=self.player_party.get_mut(idx) {row.held_item=self.player[slot].mon.held_item.clone();}
+            if let Some(row)=self.player_party.get_mut(idx) {row.held_item=self.player[slot].party_item().cloned();}
         }
         let g=dex.growth();
         let participants:Vec<usize>=(0..self.player_party.len())

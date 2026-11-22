@@ -40,42 +40,26 @@ impl State {
         let mv=self.current_move;
         self.move_power=if self.dynamic_power == 0 {u16::from(mv.power)} else {self.dynamic_power};
         let kind=if self.dynamic_type == 0 {mv.kind} else {self.dynamic_type & 63};
-        let [mut attack,_,mut spatk,_]=a.stats;
-        let [_,mut defense,_,mut spdef]=d.stats;
-        let scaled=|value:u16,n:u32,den:u32| (u32::from(value)*n/den) as u16;
-        if matches!(a.ability,ABILITY_HUGE_POWER | ABILITY_PURE_POWER) {attack=attack.wrapping_mul(2);}
-        if self.stat_badge(1,attacker) {attack=scaled(attack,110,100);}
-        if self.stat_badge(2,defender) {defense=scaled(defense,110,100);}
-        if self.stat_badge(4,attacker) {spatk=scaled(spatk,110,100);}
-        if self.stat_badge(4,defender) {spdef=scaled(spdef,110,100);}
-        for &[effect,item_type] in &HOLD_EFFECT_TO_TYPE {
-            if a.hold_effect == effect && kind == item_type {
-                if kind < TYPE_MYSTERY {attack=scaled(attack,100+u32::from(a.hold_param),100);}
-                else {spatk=scaled(spatk,100+u32::from(a.hold_param),100);}
-                break;
-            }
-        }
-        if a.hold_effect == HOLD_EFFECT_CHOICE_BAND {attack=scaled(attack,150,100);}
-        if self.battle_type & BATTLE_TYPE_BATTLE_TOWER == 0 {
-            if a.hold_effect == HOLD_EFFECT_SOUL_DEW && matches!(a.species,SPECIES_LATIAS | SPECIES_LATIOS) {spatk=scaled(spatk,150,100);}
-            if d.hold_effect == HOLD_EFFECT_SOUL_DEW && matches!(d.species,SPECIES_LATIAS | SPECIES_LATIOS) {spdef=scaled(spdef,150,100);}
-        }
-        if a.hold_effect == HOLD_EFFECT_DEEP_SEA_TOOTH && a.species == SPECIES_CLAMPERL {spatk=spatk.wrapping_mul(2);}
-        if d.hold_effect == HOLD_EFFECT_DEEP_SEA_SCALE && d.species == SPECIES_CLAMPERL {spdef=spdef.wrapping_mul(2);}
-        if a.hold_effect == HOLD_EFFECT_LIGHT_BALL && a.species == SPECIES_PIKACHU {spatk=spatk.wrapping_mul(2);}
-        if d.hold_effect == HOLD_EFFECT_METAL_POWDER && d.species == SPECIES_DITTO {defense=defense.wrapping_mul(2);}
-        if a.hold_effect == HOLD_EFFECT_THICK_CLUB && matches!(a.species,SPECIES_CUBONE | SPECIES_MAROWAK) {attack=attack.wrapping_mul(2);}
-        if d.ability == ABILITY_THICK_FAT && matches!(kind,TYPE_FIRE | TYPE_ICE) {spatk/=2;}
-        if a.ability == ABILITY_HUSTLE {attack=scaled(attack,150,100);}
-        if a.ability == ABILITY_PLUS && self.field_effect(ABILITY_MINUS,0) {spatk=scaled(spatk,150,100);}
-        if a.ability == ABILITY_MINUS && self.field_effect(ABILITY_PLUS,0) {spatk=scaled(spatk,150,100);}
-        if a.ability == ABILITY_GUTS && a.status1 != 0 {attack=scaled(attack,150,100);}
-        if d.ability == ABILITY_MARVEL_SCALE && d.status1 != 0 {defense=scaled(defense,150,100);}
+        let plus_minus = match a.ability {
+            ABILITY_PLUS => self.field_effect(ABILITY_MINUS, 0),
+            ABILITY_MINUS => self.field_effect(ABILITY_PLUS, 0),
+            _ => false,
+        };
+        let modifiers = crate::battle::DamageModifiers {
+            badges: crate::BadgeBoosts {
+                atk: self.stat_badge(1, attacker), def: self.stat_badge(2, defender),
+                sp_atk: self.stat_badge(4, attacker), sp_def: self.stat_badge(4, defender),
+            },
+            battle_tower: self.battle_type & BATTLE_TYPE_BATTLE_TOWER != 0,
+            plus_minus,
+        };
+        let [attack, mut defense, spatk, spdef] =
+            crate::battle::damage_stats::modified_stats((&a).into(), (&d).into(), kind, modifiers);
         if kind == TYPE_ELECTRIC && self.field_effect(0,STATUS3_MUDSPORT) {self.move_power/=2;}
         if kind == TYPE_FIRE && self.field_effect(0,STATUS3_WATERSPORT) {self.move_power/=2;}
         if matches!((kind,a.ability),(TYPE_GRASS,ABILITY_OVERGROW) | (TYPE_FIRE,ABILITY_BLAZE)
             | (TYPE_WATER,ABILITY_TORRENT) | (TYPE_BUG,ABILITY_SWARM)) && a.hp <= a.max_hp/3 {
-            self.move_power=scaled(self.move_power,150,100);
+            self.move_power=(u32::from(self.move_power) * 150 / 100) as u16;
         }
         if mv.effect == EFFECT_EXPLOSION {defense/=2;}
 

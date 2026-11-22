@@ -20,9 +20,9 @@ impl DoubleBattle {
         }
         for (idx, mon) in self.player_party.iter_mut().take(6).enumerate() {
             let active = self.slot_party_index.iter().position(|&slot| slot == idx);
-            let holder = active.map(|slot| &self.player[slot].mon).unwrap_or(mon);
+            let held = active.map_or(mon.held_item.as_ref(), |slot| self.player[slot].party_item());
             if let Some(item) = firered_data::battle::rewards::pickup(
-                mon, holder.held_item.as_deref(), &mut self.rng,
+                mon, held.map(String::as_str), &mut self.rng,
             ) {
                 mon.held_item = Some(item.into());
                 if let Some(slot) = active {

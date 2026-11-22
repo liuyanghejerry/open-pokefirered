@@ -59,6 +59,7 @@ fn committed(dex: &Pokedex, actor: usize, target: usize, name: &str) -> Committe
             fixed_damage: None,
             actor_name: "unused".into(),
             def_name: "unused".into(),
+            broken_screen: None,
             ohko_result: None,
             ohko_effectiveness: None,
             focus_banded: false,

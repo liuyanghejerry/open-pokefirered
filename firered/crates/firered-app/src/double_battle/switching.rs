@@ -473,6 +473,7 @@ impl DoubleBattle {
     /// SwitchInClearSetData: normal switches clear outgoing owners' marks;
     /// BATON PASS keeps incoming marks and refreshes opposing targets only.
     pub(super) fn install_battler(&mut self,side:Side,slot:usize,mut incoming:DoubleBattler,baton:bool)->DoubleBattler {
+        if self.item_knocked_off(side, slot) { incoming.knocked_item = incoming.mon.held_item.take(); }
         self.mirror_move.clear(battler_index(side,slot));
         self.native_action_replaced(side,slot);
         self.native_absent[battler_index(side,slot)]=false;
@@ -542,7 +543,7 @@ impl DoubleBattle {
         b.confusion=0;b.bound=0;b.wrap_move=None;b.bound_by=None;
         b.trapped=false;b.trapped_by=None;b.charge=0;b.flinched=false;
         b.recharging=false;b.infatuated=false;b.infatuated_by=None;
-        b.defense_curl=false;b.minimized=false;b.encored=None;b.encore_pos=0;b.encore_timer_start=0;
+        b.rage=false;b.defense_curl=false;b.minimized=false;b.encored=None;b.encore_pos=0;b.encore_timer_start=0;
         b.taunted=0;b.tormented=false;b.disabled=None;
         b.imprison=false;b.snatch=false;b.magic_coat=false;b.transformed=false;
         // pre_transform and party_moves are persistence metadata, not STATUS2.

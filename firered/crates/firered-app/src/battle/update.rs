@@ -837,6 +837,7 @@ impl Battle {
             BattlePhase::Resolving { t } => {
                 let t = *t;
                 if self.single_substitute_cost.as_ref().is_some_and(|p|p.phase==1) {return;}
+                if hp_controller_busy_at_start && matches!(self.script.get(self.script_pos), Some(Step::ApplyKickCrash { .. })) { return; }
                 if self.execute_deferred_single_step(pokedex,chart) {return;}
                 // The first battle's Oak page owns the frame while it is up
                 // (M1014): the script sits where it is (`gBattlerControllerFuncs`

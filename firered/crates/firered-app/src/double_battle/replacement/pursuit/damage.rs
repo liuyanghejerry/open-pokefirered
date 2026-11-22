@@ -105,6 +105,7 @@ impl DoubleBattle {
                 .display_name()
                 .into(),
             def_name: self.battler(side, slot).mon.display_name().into(),
+            broken_screen: None,
             ohko_result: None,
             ohko_effectiveness: None,
             focus_banded: p.banded,

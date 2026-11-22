@@ -491,6 +491,7 @@ impl DoubleBattle {
                 .mon
                 .display_name()
                 .to_owned(),
+            broken_screen: None,
             ohko_result: None,
             ohko_effectiveness: None,
             focus_banded: p.band,

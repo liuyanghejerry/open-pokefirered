@@ -288,14 +288,19 @@ impl DoubleBattle {
         self.messages.push("But it failed!".into());
     }
 
-    pub(super) fn prepare_native_choice(&mut self) {
-        let Some(end)=self.native_move_end.as_ref() else {return;};
-        let Some(pass)=end.pass.as_ref().filter(|p|!p.choice_done) else {return;};
-        let (actor,obeyed,failed)=(pass.actor,self.script_registers.obeyed,pass.result & 0x20 != 0);
-        if let Some(chosen)=self.current_chosen_move.clone() {
-            self.record_choice_moveend(actor.0,actor.1,&chosen,obeyed,failed);
+    pub(super) fn prepare_moveend_items(&mut self) {
+        let pass = self.native_move_end.as_ref().and_then(|end| end.pass.as_ref())
+            .filter(|pass| !pass.choice_done);
+        if let Some(pass) = pass {
+            let (actor, failed) = (pass.actor, pass.result & 0x20 != 0);
+            if let Some(chosen) = self.current_chosen_move.clone() {
+                self.record_choice_moveend(actor.0, actor.1, &chosen, self.script_registers.obeyed, failed);
+            }
+            self.native_move_end.as_mut().unwrap().pass.as_mut().unwrap().choice_done = true;
         }
-        self.native_move_end.as_mut().unwrap().pass.as_mut().unwrap().choice_done=true;
+        for battler in self.player.iter_mut().chain(&mut self.enemy) {
+            if let Some(item) = battler.changed_item.take() { battler.mon.held_item = Some(item); }
+        }
     }
 
     pub(super) fn native_items_pending(&self) -> bool {
@@ -310,7 +315,7 @@ impl DoubleBattle {
     /// latter's SWAP changes history/ActionFinished roles, never Choice's
     /// preceding holder. Both are one script pass, not one selected action.
     pub(super) fn commit_native_move_pass(&mut self) {
-        self.prepare_native_choice();
+        self.prepare_moveend_items();
         if self.native_items_pending() {self.moveend_held_restore_immediate();}
         let Some(mut end) = self.native_move_end.take() else {
             return;

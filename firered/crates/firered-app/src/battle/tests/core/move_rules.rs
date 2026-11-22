@@ -125,9 +125,9 @@ fn move_effect_multipliers() {
         (b, dmg)
     };
     // FACADE: poison doubles (no stat penalty, unlike burn).
-    assert_eq!(run("FACADE", StatusCondition::Poison, StatusCondition::Sleep(3)).1,
-               run("FACADE", StatusCondition::None, StatusCondition::Sleep(3)).1 * 2,
-               "facade ×2 while poisoned");
+    let clean = run("FACADE", StatusCondition::None, StatusCondition::Sleep(3)).1;
+    let poisoned = run("FACADE", StatusCondition::Poison, StatusCondition::Sleep(3)).1;
+    assert_eq!((clean, poisoned), (97, 195), "double before STAB and the damage roll");
     // SMELLINGSALT: ×2 vs paralysis and cures it.
     let (b_para, dmg_para) = run("SMELLING_SALT", StatusCondition::None, StatusCondition::Paralysis);
     let (_, dmg_clean) = run("SMELLING_SALT", StatusCondition::None, StatusCondition::Sleep(3));
@@ -188,7 +188,7 @@ fn self_down_hits() {
 }
 
 /// SPLASH (nothing), PAIN_SPLIT (average HP), BELLY_DRUM (halve + max
-/// Attack), jump-kick crash on miss (1/8 max HP).
+/// Attack), jump-kick crash on a miss.
 #[test]
 fn move_effect_specials_four() {
     let d = dex();
@@ -231,19 +231,20 @@ fn move_effect_specials_four() {
     assert_eq!(b.player.hp, 10, "low hp unchanged");
     assert_eq!(b.player_stages.attack, 0, "no boost at low hp");
     assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")), "failed message");
-    // Jump kick: a miss crashes the user for 1/8 max HP.
+    // A lethal would-be hit is capped at half of the target's maximum HP.
     let mut saw_miss = false;
     for seed in 0..60u32 {
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["JUMP_KICK"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
-        b.enemy.hp = 500;
-        b.enemy.max_hp = 500;
+        b.enemy.hp = 19;
+        b.enemy.max_hp = 19;
+        b.player.attack = 500;
         b.enemy_status = StatusCondition::Sleep(3);
         let before = b.player.hp;
         let steps = b.plan_turn(&d, &c, "JUMP_KICK");
         if b.player.hp < before {
-            assert_eq!(before - b.player.hp, (b.player.max_hp / 8).max(1), "crash 1/8 max");
-            assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "It crashed!")), "crash message");
+            assert_eq!(before - b.player.hp, 9, "target HP cap");
+            assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.ends_with("crashed!"))), "crash message");
             saw_miss = true;
             break;
         }

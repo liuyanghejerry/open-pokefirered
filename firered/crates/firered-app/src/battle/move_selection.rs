@@ -93,11 +93,11 @@ impl Battle {
             self.forced_move = None; self.player_rampage = 0; self.player_uproar = 0;
             self.bide_phase = 0; self.bide_lock = None; self.bide_stored = 0;
             self.invuln_phase = 2; self.invuln_lock = None;
-            self.player_chargeup = None; self.rollout_count = 0; self.fury_count = 0;
+            self.player_chargeup = None; self.rollout_count = 0; self.fury_count[0] = 0;
         } else {
             self.enemy_forced_move = None; self.enemy_rampage = 0; self.enemy_uproar = 0;
             self.enemy_bide_phase = 0; self.enemy_bide_lock = None; self.enemy_bide_stored = 0;
-            self.enemy_chargeup = None; self.enemy_rollout_count = 0;
+            self.enemy_chargeup = None; self.enemy_rollout_count = 0; self.fury_count[1] = 0;
         }
     }
 

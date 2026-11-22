@@ -563,8 +563,7 @@ fn the_future_sight_blast_is_the_use_time_damage() {
         let st = StatStages::default();
         let call = |helping_hand: bool, screen_half: bool| {
             future_attack_damage(
-                &d,
-                &c,
+                firered_data::battle::DamageModifiers::default(),
                 &atk,
                 &st,
                 StatusCondition::None,

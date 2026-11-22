@@ -242,6 +242,8 @@ pub enum Step {
     ExecuteEnemySwitch {slot:usize},
     ExecuteTrainerItem {name:String,kind:AiItemType,flags:u8},
     FinishSingleTurn,
+    RollKickCrash { player: bool, kick: super::kick_crash::KickCrash },
+    ApplyKickCrash { player: bool, damage: u16 },
     ApplySingleFutureDamage {player:bool,damage:u16},
     ArmSingleFutureAttack(FutureShot),
     FinishSingleFutureAttack {player:bool},
@@ -1022,6 +1024,7 @@ pub struct Battle {
     /// UPROAR lock turns per side + RAGE flag per side.
     pub(super) player_uproar: u8,
     pub(super) enemy_uproar: u8,
+    pub(super) follow_me: [bool; 2],
     pub(super) player_rage: bool,
     pub(super) enemy_rage: bool,
     /// SPIKES layers per side (`gSideTimers[side].spikesAmount`, 0..=3):
@@ -1105,7 +1108,7 @@ pub struct Battle {
     pub(super) player_water_sport: u8,
     pub(super) enemy_water_sport: u8,
     /// FURY_CUTTER consecutive-hit counter (0..5, resets on a miss).
-    pub(super) fury_count: u32,
+    pub(super) fury_count: [u32; 2],
     /// One pending FUTURE_SIGHT / DOOM_DESIRE
     /// (`gWishFutureKnock.futureSight*`).  The ROM keys those arrays by
     /// *target* battler; the singles engine has exactly one target battler, so

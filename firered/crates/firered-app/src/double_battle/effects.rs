@@ -427,6 +427,7 @@ impl DoubleBattle {
             return;
         };
         let mv = &mv;
+        if move_effect(mv) != MoveEffect::FuryCutter { self.battler_mut(action.side, action.slot).fury_count = 0; }
         // EffectFocusPunch prints no attack string/animation on interruption;
         // its PP was paid above, after the attack-canceller gates.
         if mv.effect=="EFFECT_FOCUS_PUNCH" {
@@ -855,9 +856,8 @@ light!"),
             let index=battler_index(side,slot);
             if self.future_shots[index].is_some(){self.native_but_it_failed();return;}
             let a=self.battler(action.side,action.slot);let d=self.battler(side,slot);
-            let mut attacker=crate::battle::badge_boosted(&a.mon,action.side==Side::Player,self.badges);attacker.status=Some(a.status);
-            let mut defender=crate::battle::badge_boosted(&d.mon,side==Side::Player,self.badges);defender.status=Some(d.status);
-            let mut damage=u32::from(crate::battle::future_attack_damage(dex,chart,&attacker,&a.stages,a.status,&defender,&d.stages,d.status,mv,false,false,self.eff_weather()));
+            let mut damage=u32::from(crate::battle::future_attack_damage(self.damage_modifiers(action.side, action.slot, side),
+                &a.mon,&a.stages,a.status,&d.mon,&d.stages,d.status,mv,false,false,self.eff_weather()));
             let screen=if is_physical_type(mv){self.reflect[side_index(side)]>0}else{self.light_screen[side_index(side)]>0};
             if screen {damage=if self.alive_on(side)==2{2*(damage/3)}else{damage/2};damage=damage.max(1);}
             if a.helping_hand {damage=damage*3/2;}
@@ -1276,7 +1276,7 @@ light!"),
             };
             if !self.normal_status_target_lands(action,mv,tgt_side,target) {return;}
             // Even a tower/opponent failure occurs after accuracycheck.
-            if !self.trick_allowed || action.side==Side::Enemy {
+            if !self.item_transfer_allowed(action) || (self.trainer_id.as_deref() != Some("SECRET_BASE") && self.item_knocked_off(tgt_side, target)) {
                 self.native_but_it_failed();return;
             }
             let foe_side = tgt_side;
@@ -1298,8 +1298,10 @@ light!"),
                 firered_data::battle::TrickItemCheck::Allowed => {}
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
-            self.battler_mut(action.side, action.slot).mon.held_item = theirs;
+            self.battler_mut(action.side, action.slot).mon.held_item = None;
+            self.battler_mut(action.side, action.slot).changed_item = theirs;
             self.battler_mut(foe_side, target).mon.held_item = mine;
+            self.write_transfer_items(action, foe_side, target);
             self.battler_mut(action.side,action.slot).choiced=None;
             self.battler_mut(foe_side,target).choiced=None;
             self.messages
@@ -1489,6 +1491,7 @@ light!"),
             }
             let eaten = ate.clone().unwrap_or_default();
             let b = self.battler_mut(action.side, action.slot);
+            b.knocked_item = None;
             b.mon.held_item = ate;
             b.last_consumed = None;
             self.messages
@@ -1901,18 +1904,12 @@ light!"),
         }
 
 
-        // A different move breaks the ROLLOUT / FURY_CUTTER streaks.
+        // A different move breaks the ROLLOUT streak.
         if !matches!(
             move_effect(mv),
             firered_data::battle::MoveEffect::Rollout
         ) {
             self.battler_mut(action.side, action.slot).rollout_count = 0;
-        }
-        if !matches!(
-            move_effect(mv),
-            firered_data::battle::MoveEffect::FuryCutter
-        ) {
-            self.battler_mut(action.side, action.slot).fury_count = 0;
         }
 
         // SWAGGER: confuse the target AND raise its attack two stages.

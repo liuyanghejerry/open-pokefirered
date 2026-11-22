@@ -7,6 +7,7 @@ use firered_data::StatusCondition;
 
 mod flow;
 mod move_end;
+mod transfer;
 mod normal;
 use normal::Payload;
 
@@ -28,6 +29,7 @@ struct Restoration {
 #[derive(Default)]
 pub(super) struct Runtime {
     prize_doubled: bool,
+    knocked_off: [u8; 2],
 }
 
 pub(super) struct Activation {
@@ -281,7 +283,7 @@ impl DoubleBattle {
         }
     }
 
-    fn write_held_status(&mut self, actor: usize) {
+    pub(super) fn write_status_data(&mut self, actor: usize) {
         let (side, slot) = battler_at(actor);
         let status = self.battler(side, slot).status;
         self.battler_mut(side, slot).mon.status = Some(status);
@@ -308,7 +310,7 @@ impl DoubleBattle {
     fn apply_held_item_immediate(&mut self, effect: Activation) {
         self.commit_held_pp(&effect);
         if effect.write_status {
-            self.write_held_status(effect.actor);
+            self.write_status_data(effect.actor);
         }
         self.commit_held_stat(&effect);
         self.messages.push(effect.caption.clone());
