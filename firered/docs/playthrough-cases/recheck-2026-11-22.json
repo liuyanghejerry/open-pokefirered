@@ -1,0 +1,1940 @@
+{
+  "date": "2026-11-22",
+  "base_commit": "1ee4b151",
+  "original": "pret/pokefirered@037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "playtest_binary_sha256": "91c185a21798453bb18816ddcd4458d337d752ae6aa9c37ffccc3b05cce1624f",
+  "host": "Linux x86_64, headless, silent",
+  "totals": {
+    "通过": 167,
+    "部分验证": 128,
+    "已复现缺失": 4
+  },
+  "cases": {
+    "I03-06": {
+      "status": "通过",
+      "result": "同一份未设置配信变量的存档从两端往返穿过记号树丛，草地遇到9级圆丝蛛。经外岛的洞口两次进入变化洞穴，实遇12级和6级超音蝠。"
+    },
+    "E02-02": {
+      "status": "通过",
+      "result": "选择值0至8各经游戏内保存、标题继续，按值各遇敌两次。18场的物种及等级全部命中原作对应表，重进后选择仍有效。"
+    },
+    "A01-06": {
+      "status": "部分验证",
+      "result": "火红的132组遭遇表、2,176个槽位已逐项匹配。普通存档第9步实遇10级超音蝠。初测未取到样本的草地和水域及各槽发生概率仍缺实测。"
+    },
+    "A01-05": {
+      "status": "部分验证",
+      "result": "19家宝可梦中心二楼的联盟房与直连柜台共38处按A均有原作回应。联盟房提示未接适配器，直连打开服务菜单，退出后能行动。其他NPC与背景按剧情重访尚未逐一验证。"
+    },
+    "E01-06": {
+      "status": "已复现缺失",
+      "result": "两端分别携带勇基拉、豪力，均能选择通信交换并保存。两端同时等待240帧仍停在柜台，按B可退出。尚不能互换个体或触发交换进化。"
+    },
+    "E01-07": {
+      "status": "已复现缺失",
+      "result": "单打两端、多人对战四端均能选择模式和保存。各端同时等待240帧仍停在柜台，按B可退出。双打的队伍资格已验证，玩家间对战尚不能开始。"
+    },
+    "E01-08": {
+      "status": "已复现缺失",
+      "result": "三端均带皮卡丘和嘟嘟利访问二岛游戏角。原作柜台提示无线适配器未连接，尚不能进入跳绳或嘟嘟利接果。"
+    },
+    "E02-01": {
+      "status": "已复现缺失",
+      "result": "两端均带粉末瓶和橙橙果，直连柜台能显示有线交换、对战和退出三项。无线树果碾碎尚不能组队，未产生粉末。"
+    }
+  },
+  "wild_headers": {
+    "maps": 124,
+    "groups": 132,
+    "slots": 2176,
+    "slots_by_method": {
+      "land_mons": 1356,
+      "water_mons": 250,
+      "fishing_mons": 500,
+      "rock_smash_mons": 70
+    },
+    "mismatches": 0,
+    "rates_and_slot_weights_match": true,
+    "fishing_groups_match": true
+  },
+  "ordinary_save": {
+    "SixIsland_AlteringCave": {
+      "map": "SixIsland_AlteringCave",
+      "species": "ZUBAT",
+      "level": 10,
+      "trainer": "",
+      "step": 9,
+      "start": [
+        6,
+        2
+      ],
+      "matched": true
+    },
+    "SixIsland_PatternBush": {
+      "map": "SixIsland_PatternBush",
+      "species": "SPINARAK",
+      "level": 9,
+      "trainer": "",
+      "step": 7,
+      "start": [
+        6,
+        4
+      ],
+      "matched": true
+    }
+  },
+  "six_island_route_setup": "m34e_celio 的存档副本，清除喷雾持续步数，用场地调试分别定位绿之步道和外岛的入口。每段的过门、往返与遇敌都以手柄输入完成。",
+  "six_island_route": [
+    {
+      "door": [
+        63,
+        10
+      ],
+      "destination": [
+        "SixIsland_PatternBush",
+        55,
+        26
+      ]
+    },
+    {
+      "map": "SixIsland_PatternBush",
+      "species": "SPINARAK",
+      "level": 9
+    },
+    {
+      "door": [
+        4,
+        26
+      ],
+      "destination": [
+        "SixIsland_GreenPath",
+        45,
+        10
+      ]
+    },
+    {
+      "door": [
+        45,
+        10
+      ],
+      "destination": [
+        "SixIsland_PatternBush",
+        4,
+        26
+      ]
+    },
+    {
+      "door": [
+        55,
+        26
+      ],
+      "destination": [
+        "SixIsland_GreenPath",
+        63,
+        10
+      ]
+    },
+    {
+      "door": [
+        7,
+        21
+      ],
+      "destination": [
+        "SixIsland_AlteringCave",
+        18,
+        22
+      ]
+    },
+    {
+      "map": "SixIsland_AlteringCave",
+      "species": "ZUBAT",
+      "level": 12
+    },
+    {
+      "door": [
+        18,
+        22
+      ],
+      "destination": [
+        "SixIsland_OutcastIsland",
+        7,
+        22
+      ]
+    },
+    {
+      "door": [
+        7,
+        21
+      ],
+      "destination": [
+        "SixIsland_AlteringCave",
+        18,
+        22
+      ]
+    },
+    {
+      "map": "SixIsland_AlteringCave",
+      "species": "ZUBAT",
+      "level": 6
+    }
+  ],
+  "altering_cave_saved_selectors": [
+    {
+      "variable": 0,
+      "visit": 1,
+      "species": "ZUBAT",
+      "level": 12,
+      "expected": "ZUBAT",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 0,
+      "visit": 2,
+      "species": "ZUBAT",
+      "level": 8,
+      "expected": "ZUBAT",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 1,
+      "visit": 1,
+      "species": "MAREEP",
+      "level": 9,
+      "expected": "MAREEP",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 1,
+      "visit": 2,
+      "species": "MAREEP",
+      "level": 5,
+      "expected": "MAREEP",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 2,
+      "visit": 1,
+      "species": "PINECO",
+      "level": 25,
+      "expected": "PINECO",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 2,
+      "visit": 2,
+      "species": "PINECO",
+      "level": 27,
+      "expected": "PINECO",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 3,
+      "visit": 1,
+      "species": "HOUNDOUR",
+      "level": 18,
+      "expected": "HOUNDOUR",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 3,
+      "visit": 2,
+      "species": "HOUNDOUR",
+      "level": 22,
+      "expected": "HOUNDOUR",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 4,
+      "visit": 1,
+      "species": "TEDDIURSA",
+      "level": 24,
+      "expected": "TEDDIURSA",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 4,
+      "visit": 2,
+      "species": "TEDDIURSA",
+      "level": 28,
+      "expected": "TEDDIURSA",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 5,
+      "visit": 1,
+      "species": "AIPOM",
+      "level": 24,
+      "expected": "AIPOM",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 5,
+      "visit": 2,
+      "species": "AIPOM",
+      "level": 26,
+      "expected": "AIPOM",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 6,
+      "visit": 1,
+      "species": "SHUCKLE",
+      "level": 24,
+      "expected": "SHUCKLE",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 6,
+      "visit": 2,
+      "species": "SHUCKLE",
+      "level": 26,
+      "expected": "SHUCKLE",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 7,
+      "visit": 1,
+      "species": "STANTLER",
+      "level": 24,
+      "expected": "STANTLER",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 7,
+      "visit": 2,
+      "species": "STANTLER",
+      "level": 20,
+      "expected": "STANTLER",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 8,
+      "visit": 1,
+      "species": "SMEARGLE",
+      "level": 24,
+      "expected": "SMEARGLE",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    },
+    {
+      "variable": 8,
+      "visit": 2,
+      "species": "SMEARGLE",
+      "level": 28,
+      "expected": "SMEARGLE",
+      "match": true,
+      "title_map": "SixIsland_AlteringCave"
+    }
+  ],
+  "counter_points": [
+    {
+      "id": "CeladonCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "CeladonCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "CeruleanCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "CeruleanCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "CinnabarIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "CinnabarIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FiveIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FiveIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FourIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FourIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FuchsiaCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "FuchsiaCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "IndigoPlateau_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "IndigoPlateau_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "LavenderTown_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "LavenderTown_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "OneIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "OneIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "PewterCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "PewterCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "Route10_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "Route10_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "Route4_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "Route4_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SaffronCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SaffronCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SevenIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SevenIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SixIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "SixIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "ThreeIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "ThreeIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "TwoIsland_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "TwoIsland_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "VermilionCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "VermilionCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "ViridianCity_PokemonCenter_2F.O0",
+      "stand": [
+        6,
+        4
+      ],
+      "script": "Common_EventScript_UnionRoomAttendant",
+      "menu": null,
+      "text": [
+        "This is the POKéMON WIRELESS CLUB\nUNION ROOM.\nUnfortunately, your Wireless\nAdapter is not connected properly.\nPlease do come again."
+      ],
+      "returned_to_field": true
+    },
+    {
+      "id": "ViridianCity_PokemonCenter_2F.O2",
+      "stand": [
+        10,
+        4
+      ],
+      "script": "Common_EventScript_DirectCornerAttendant",
+      "menu": [
+        "TRADE CENTER",
+        "COLOSSEUM",
+        "EXIT"
+      ],
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "returned_to_field": true
+    }
+  ],
+  "counter_branches": {
+    "single": {
+      "branch": "single",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Which Battle Mode would you like\nto play?",
+        "Please wait.\n… … B Button: Cancel",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ],
+        [
+          "SINGLE BATTLE",
+          "DOUBLE BATTLE",
+          "MULTI BATTLE",
+          "INFO",
+          "EXIT"
+        ]
+      ],
+      "wait": [
+        "Common_EventScript_DirectCornerAttendant",
+        "Common_EventScript_DirectCornerAttendant"
+      ],
+      "declined": false,
+      "finished": true,
+      "did_save": true
+    },
+    "decline": {
+      "branch": "decline",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ]
+      ],
+      "wait": [],
+      "declined": true,
+      "finished": true,
+      "did_save": false
+    },
+    "no-dex": {
+      "branch": "no-dex",
+      "text": [
+        "I’m terribly sorry.\nThe POKéMON WIRELESS CLUB is\nundergoing adjustments now."
+      ],
+      "menus": [],
+      "wait": [],
+      "declined": false,
+      "finished": true,
+      "did_save": false
+    },
+    "double-one": {
+      "branch": "double-one",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Which Battle Mode would you like\nto play?",
+        "For a DOUBLE BATTLE, you must\nhave at least two POKéMON.",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ],
+        [
+          "SINGLE BATTLE",
+          "DOUBLE BATTLE",
+          "MULTI BATTLE",
+          "INFO",
+          "EXIT"
+        ],
+        [
+          "SINGLE BATTLE",
+          "DOUBLE BATTLE",
+          "MULTI BATTLE",
+          "INFO",
+          "EXIT"
+        ]
+      ],
+      "wait": [],
+      "declined": false,
+      "finished": true,
+      "did_save": false
+    },
+    "multi": {
+      "branch": "multi",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Which Battle Mode would you like\nto play?",
+        "Please wait.\n… … B Button: Cancel",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ],
+        [
+          "SINGLE BATTLE",
+          "DOUBLE BATTLE",
+          "MULTI BATTLE",
+          "INFO",
+          "EXIT"
+        ]
+      ],
+      "wait": [
+        "Common_EventScript_DirectCornerAttendant",
+        "Common_EventScript_DirectCornerAttendant"
+      ],
+      "declined": false,
+      "finished": true,
+      "did_save": true
+    },
+    "one": {
+      "branch": "one",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "For trading, you must have at\nleast two POKéMON with you.",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ]
+      ],
+      "wait": [],
+      "declined": false,
+      "finished": true,
+      "did_save": false
+    },
+    "bad": {
+      "branch": "bad",
+      "text": [
+        "You have at least one POKéMON\nthat can’t be taken."
+      ],
+      "menus": [],
+      "wait": [],
+      "declined": false,
+      "finished": true,
+      "did_save": false
+    },
+    "double": {
+      "branch": "double",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Which Battle Mode would you like\nto play?",
+        "Please wait.\n… … B Button: Cancel",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ],
+        [
+          "SINGLE BATTLE",
+          "DOUBLE BATTLE",
+          "MULTI BATTLE",
+          "INFO",
+          "EXIT"
+        ]
+      ],
+      "wait": [
+        "Common_EventScript_DirectCornerAttendant",
+        "Common_EventScript_DirectCornerAttendant"
+      ],
+      "declined": false,
+      "finished": true,
+      "did_save": true
+    },
+    "trade": {
+      "branch": "trade",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "Please wait.\n… … B Button: Cancel",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ]
+      ],
+      "wait": [
+        "Common_EventScript_DirectCornerAttendant",
+        "Common_EventScript_DirectCornerAttendant"
+      ],
+      "declined": false,
+      "finished": true,
+      "did_save": true
+    },
+    "enigma": {
+      "branch": "enigma",
+      "text": [
+        "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+        "A POKéMON holding the ENIGMA\nBERRY can’t be traded.",
+        "Please do visit again."
+      ],
+      "menus": [
+        [
+          "TRADE CENTER",
+          "COLOSSEUM",
+          "EXIT"
+        ]
+      ],
+      "wait": [],
+      "declined": false,
+      "finished": true,
+      "did_save": false
+    }
+  },
+  "independent_clients": {
+    "trade": [
+      {
+        "client": 0,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 1,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      }
+    ],
+    "single": [
+      {
+        "client": 0,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 1,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      }
+    ],
+    "multi": [
+      {
+        "client": 0,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 1,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 2,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 3,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ],
+          [
+            "SINGLE BATTLE",
+            "DOUBLE BATTLE",
+            "MULTI BATTLE",
+            "INFO",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Which Battle Mode would you like\nto play?",
+          "Please wait.\n… … B Button: Cancel",
+          "Please do visit again."
+        ],
+        "waiting": [
+          [
+            "ViridianCity_PokemonCenter_2F",
+            10,
+            4
+          ],
+          "dialog",
+          true
+        ],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      }
+    ],
+    "crush": [
+      {
+        "client": 0,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Please do visit again."
+        ],
+        "waiting": [],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      },
+      {
+        "client": 1,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [
+          [
+            "TRADE CENTER",
+            "COLOSSEUM",
+            "EXIT"
+          ]
+        ],
+        "text": [
+          "Welcome to the POKéMON CABLE\nCLUB.\nWhich of our services do you wish\nto use?",
+          "Please do visit again."
+        ],
+        "waiting": [],
+        "returned": [
+          "ViridianCity_PokemonCenter_2F",
+          10,
+          4
+        ]
+      }
+    ],
+    "joyful": [
+      {
+        "client": 0,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [],
+        "text": [
+          "Hi, welcome!\nYou can play games over the\nWireless Communication System.\nCan you wait just a little bit?",
+          "The Wireless Adapter isn’t\nconnected.\nCome back when it’s hooked up!"
+        ],
+        "waiting": [],
+        "returned": [
+          "TwoIsland_JoyfulGameCorner",
+          6,
+          3
+        ]
+      },
+      {
+        "client": 1,
+        "party": [
+          "CHARMELEON",
+          "MACHOKE",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [],
+        "text": [
+          "Hi, welcome!\nYou can play games over the\nWireless Communication System.\nCan you wait just a little bit?",
+          "The Wireless Adapter isn’t\nconnected.\nCome back when it’s hooked up!"
+        ],
+        "waiting": [],
+        "returned": [
+          "TwoIsland_JoyfulGameCorner",
+          6,
+          3
+        ]
+      },
+      {
+        "client": 2,
+        "party": [
+          "CHARMELEON",
+          "KADABRA",
+          "PIKACHU",
+          "DODRIO"
+        ],
+        "jar": 1,
+        "berry": 1,
+        "menus": [],
+        "text": [
+          "Hi, welcome!\nYou can play games over the\nWireless Communication System.\nCan you wait just a little bit?",
+          "The Wireless Adapter isn’t\nconnected.\nCome back when it’s hooked up!"
+        ],
+        "waiting": [],
+        "returned": [
+          "TwoIsland_JoyfulGameCorner",
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  "legacy_snorlax_save": {
+    "checkpoint": "m22b_snorlax",
+    "original_story_flag": "woke_up_route12_snorlax",
+    "after_continue": "FLAG_WOKE_UP_ROUTE_12_SNORLAX",
+    "map": "Route11_EastEntrance_2F",
+    "stand": [
+      4,
+      2
+    ],
+    "text": "Let’s see what the binoculars have to show… What a breathtaking view!",
+    "saved_and_continued": true
+  },
+  "regressions": {
+    "content_regression": {
+      "cases": {
+        "bedroom-pc-flickers-on-and-opens-the-storage": "pass",
+        "berry-crush-rankings-screen": "pass",
+        "bike-shop-flag-branch": "pass",
+        "birth-island-deoxys-puzzle": "pass",
+        "cerulean-cave-guard": "pass",
+        "cinnabar-gym-quiz-door": "pass",
+        "credits-cutscene": "pass",
+        "cut-tree-grows-back-with-the-map": "pass",
+        "cycling-road-gate-forces-the-bike": "pass",
+        "dunsparce-tunnel-national-dex": "pass",
+        "every-ingame-trade-swaps-the-requested-mon": "pass",
+        "fishing-old-rod-cast-and-hook": "pass",
+        "five-island-togepi-egg": "pass",
+        "flag-driven-object-visibility": "pass",
+        "full-bag-pickup-leaves-the-ball": "pass",
+        "game-corner-coin-counter": "pass",
+        "game-corner-prize-counters": "pass",
+        "league-endgame-ladder": "pass",
+        "m35-sapphire-and-machine": "pass",
+        "mart-buy-potion-and-insufficient-funds": "pass",
+        "mt-ember-braille-slab": "pass",
+        "mt-ember-password-and-ruby-path": "pass",
+        "mt-moon-famechecker-page": "pass",
+        "national-dex-upgrade": "pass",
+        "pallet-npc-dialogue-parity": "pass",
+        "party-menu-cut-runs-the-field-move": "pass",
+        "party-menu-fly-opens-the-map": "pass",
+        "party-menu-surf-carries-the-player-onto-the-water": "pass",
+        "party-menu-teleport-goes-back-to-the-heal-spot": "pass",
+        "pewter-fatman-famechecker-page": "pass",
+        "pewter-nidoran-call": "pass",
+        "pokemon-mansion-statue-switches": "pass",
+        "route1-clerk-sample-potion": "pass",
+        "route1-ledge-hop": "pass",
+        "route14-twins-double-battle": "pass",
+        "route2-itemball-ether-stack-merge-reload": "pass",
+        "route5-daycare-deposit-steps-withdraw": "pass",
+        "safari-zone-exit-scene": "pass",
+        "school-blackboard-grid-menu": "pass",
+        "selphy-rescue-and-request": "pass",
+        "sevii-first-trip": "pass",
+        "sevii-lostelle": "pass",
+        "sevii-return-to-kanto": "pass",
+        "ss-anne-cabin-items": "pass",
+        "ss-anne-departs-after-hm01": "pass",
+        "trainer-tower-single-floor": "pass",
+        "vermilion-gym-trash-can-puzzle": "pass",
+        "viridian-city-sign-parity": "pass",
+        "viridian-itemball-potion-once-reload": "pass",
+        "warden-hm04-gold-teeth-chain": "pass",
+        "warden-house-boulder-push": "pass"
+      },
+      "passed": 51,
+      "fixture_reference_commit": "5fda11b",
+      "calibration": {
+        "id": "viridian-itemball-potion-once-reload",
+        "expected_count": 2,
+        "observed_count": 1,
+        "result": "detected"
+      }
+    },
+    "firered_app": {
+      "passed": 5212,
+      "failed": 0,
+      "ignored": 12
+    },
+    "firered_data": {
+      "passed": 827,
+      "failed": 0,
+      "ignored": 1
+    },
+    "previously_failing_firered_app_tests": [
+      "debug_proto::tests::golden_traces_hold",
+      "game::studio_scene_preview::tests::draft_animation_draws_custom_frames_in_real_battle_and_releases_assets",
+      "game::studio_scene_preview::tests::draft_moves_use_owned_stats_animation_and_pp_through_battle_finish",
+      "game::studio_scene_preview::tests::owned_species_names_and_images_render_in_both_battles_and_party_menus",
+      "game::studio_scene_preview::tests::pokemon_payload_creates_owned_party_and_runs_real_battle",
+      "game::studio_scene_preview::tests::unsaved_trainer_roster_drives_party_portrait_prize_and_stays_local",
+      "game::studio_scene_preview::tests::wild_draft_species_held_item_and_outcome_follow_real_battle",
+      "game::tests::cave_darkness_draws_mask",
+      "game::tests::surf_water_route_to_seafoam",
+      "game::tests::the_bag_page_fades_in_over_its_own_load",
+      "game::tests::the_signs_l_scroll_paints_the_scrolled_box",
+      "game::tests::the_storage_page_draws_the_drifting_plane_the_hand_and_the_name",
+      "game::tests::the_storage_root_menu_wraps_and_leaves"
+    ],
+    "python_host_tests": {
+      "passed": 381
+    },
+    "checks": {
+      "architecture": "pass",
+      "object_script_extraction": "up_to_date",
+      "authored_story_branches": 191,
+      "authored_story_corpus": 191,
+      "story_text_differences": 0,
+      "linux_debug_server_and_studio_preview": "cargo check passed",
+      "web_wasm32_with_web_audio": "cargo check passed"
+    }
+  },
+  "title_playtest_sha256": "55fd50f469f5db7ebd647a92197a791d4c47af65c78c012d6823e9775412b62f",
+  "hall_of_fame_title_continue": {
+    "raw_save_sha256": "b3bcb28979ce54443a216319f54eb063c6a1f61fcab416f5834e64b5c3ce98de",
+    "save_map": "PokemonLeague_HallOfFame",
+    "saved_continue_warp_status": true,
+    "record_count": 1,
+    "title_continue": [
+      "PalletTown",
+      6,
+      8
+    ],
+    "party": [
+      [
+        "CHARIZARD",
+        75
+      ],
+      [
+        "ODDISH",
+        19
+      ],
+      [
+        "RATICATE",
+        24
+      ],
+      [
+        "PIDGEY",
+        15
+      ],
+      [
+        "KRABBY",
+        10
+      ]
+    ],
+    "game_cleared": true
+  },
+  "previously_interrupted_route_segments": [
+    {
+      "from": "m22_surf_hm",
+      "until": "m23b_kit",
+      "starting_save_sha256": "2455053ddd457770d80bb72c463a9300c929a7294cce0924e5a135db6f49e3a8",
+      "status": "pass",
+      "battles": 5,
+      "whiteouts": 0,
+      "milestones": [],
+      "error": null,
+      "stopped_at": {
+        "boundary": "m23b_kit",
+        "leg": "m23_soul_badge",
+        "map": "FuchsiaCity",
+        "x": 11,
+        "y": 16
+      }
+    },
+    {
+      "from": "m22b_snorlax",
+      "until": "m22_surf_hm",
+      "starting_save_sha256": "04604ec488270769052c8df53f78cc20c1ea2b2294afcd900917a9622556dcef",
+      "status": "pass",
+      "battles": 16,
+      "whiteouts": 0,
+      "milestones": [
+        "m22"
+      ],
+      "error": null
+    },
+    {
+      "from": "m27ea_item",
+      "until": "m27e_seeker",
+      "starting_save_sha256": "484e845f0fe0f3925586f40d9b5c91aee4ce030f6e74426c310e1b9b45ba701b",
+      "status": "pass",
+      "battles": 7,
+      "whiteouts": 0,
+      "milestones": [],
+      "error": null,
+      "stopped_at": {
+        "boundary": "m27e_seeker",
+        "leg": "m27_strength",
+        "map": "Route13",
+        "x": 41,
+        "y": 7
+      }
+    },
+    {
+      "from": "m28_indigo",
+      "until": "m29_game_clear",
+      "starting_save_sha256": "a6db7b3b1dde8e76493a2173fdd7f267cb30ffa97c727f4e389922519bcf1a2a",
+      "status": "pass",
+      "battles": 5,
+      "whiteouts": 0,
+      "milestones": [
+        "m29"
+      ],
+      "error": null,
+      "continued_at": [
+        "PalletTown",
+        6,
+        8
+      ],
+      "hall_of_fame_entries": 1,
+      "party_after_continue": [
+        [
+          "CHARIZARD",
+          75
+        ],
+        [
+          "ODDISH",
+          19
+        ],
+        [
+          "RATICATE",
+          24
+        ],
+        [
+          "PIDGEY",
+          15
+        ],
+        [
+          "KRABBY",
+          10
+        ]
+      ]
+    },
+    {
+      "from": "m33k_sea",
+      "until": "m33_national_dex",
+      "starting_save_sha256": "0b4ee670f379c7faebc6f650e4c01ff9ed7067a5fc936aa7fa79b2e6e7347e16",
+      "status": "pass",
+      "battles": 4,
+      "whiteouts": 0,
+      "milestones": [
+        "m33"
+      ],
+      "error": null
+    },
+    {
+      "from": "m37d_plant",
+      "until": "m37e_caught",
+      "starting_save_sha256": "f0653ee8b99bbdcd7b77bdeb6888e08862ad85ebb120884984d4786b8595a887",
+      "status": "pass",
+      "battles": 51,
+      "whiteouts": 0,
+      "milestones": [],
+      "error": null,
+      "stopped_at": {
+        "boundary": "m37e_caught",
+        "leg": "m37_zapdos",
+        "map": "PowerPlant",
+        "x": 5,
+        "y": 12
+      },
+      "first_visit_balls_spent": {
+        "ULTRA_BALL": 40,
+        "POKE_BALL": 14
+      },
+      "return_visit_balls_spent": {
+        "ULTRA_BALL": 6
+      },
+      "caught": {
+        "species": "ZAPDOS",
+        "level": 50,
+        "party_size": 6,
+        "pc_box": 2
+      }
+    }
+  ],
+  "standard_cli_replay_with_isolated_saves": {
+    "league": {
+      "from": "m28_indigo",
+      "until": "m29_game_clear",
+      "status": "pass",
+      "battles": 5,
+      "whiteouts": 0
+    },
+    "zapdos": {
+      "from": "m37d_plant",
+      "until": "m37e_caught",
+      "status": "pass",
+      "battles": 51,
+      "whiteouts": 0,
+      "caught_species": "ZAPDOS"
+    },
+    "content": {
+      "mart-buy-potion-and-insufficient-funds": "pass",
+      "league-endgame-ladder": "pass"
+    }
+  }
+}

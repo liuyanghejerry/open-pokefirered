@@ -2473,7 +2473,9 @@
         // Light it and redraw.
         g.party[0].moves.push(("FLASH".to_string(), 20));
         g.set_flag("FLAG_BADGE01_GET");
-        g.field_move_from_party("FLASH", 0);
+        assert_eq!(g.field_move_from_party("FLASH", 0), None);
+        field029_wait_until(&mut g, "Flash finishes the scanline transition", |g|
+            g.flash_active && g.flash_screen.level == 0 && !g.field_controls_locked());
         let mut lit = fb();
         g.draw(&mut lit);
         assert_ne!(dark.data, lit.data, "dark mask changes the frame");

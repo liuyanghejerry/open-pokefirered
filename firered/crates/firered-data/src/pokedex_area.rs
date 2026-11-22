@@ -33,7 +33,7 @@ pub fn markers_for(species: u16, context: &AreaContext) -> Vec<AreaMarker> {
                 .map(|&(_, area)| AreaMarker::for_area(area as usize))
         }).into_iter().collect();
     }
-    let altering = if context.altering_cave >= 9 { 0 } else { context.altering_cave };
+    let altering = crate::encounters::altering_cave_set(context.altering_cave);
     let mut cave_count = 0u16;
     let mut out = Vec::new();
     for &(section, mons) in original::HEADERS {

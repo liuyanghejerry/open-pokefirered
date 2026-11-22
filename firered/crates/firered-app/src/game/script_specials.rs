@@ -204,6 +204,18 @@ impl FireRedGame {
             }
             // `CalculatePlayerPartyCount` (src/pokemon.c:3743-3752).
             "CalculatePlayerPartyCount" => self.party.len() as u16,
+            "IsBadEggInParty" => u16::from(self.party.iter().any(|mon| mon.is_bad_egg)),
+            "HasEnoughMonsForDoubleBattle" => firered_data::battle::party::doubles_state(&self.party) as u16,
+            "DoesPartyHaveEnigmaBerry" => {
+                let held = self.party.iter().any(|mon| {
+                    !matches!(mon.species_or_egg(), "EGG" | "NONE" | "")
+                        && mon.held_item.as_deref() == Some("ENIGMA_BERRY")
+                });
+                if held {
+                    self.script_strings[0] = "ENIGMA".into();
+                }
+                u16::from(held)
+            }
             // field_specials.c:432: scan all 14 boxes, not just the current one.
             "IsThereRoomInAnyBoxForMorePokemon" => u16::from(self.pc_boxes.iter()
                 .any(|b| b.mons.len() < firered_data::save::PC_BOX_CAPACITY)),

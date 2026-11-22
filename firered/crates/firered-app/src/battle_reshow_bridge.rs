@@ -19,21 +19,22 @@ impl ReshowResources<'_>{
             tasks:self.tasks,sfx:self.sfx,mons:crate::battle_sendout::LiveParty{player,enemy},
             growth:&battle.growth,dex_seen:&battle.caught_species,dex_caught:&battle.caught_species})
     }
-    fn reshow_picture(&self,b:u8)->Result<(crate::battle_sendout::PictureRequest,crate::battle_sendout::PictureRequest,bool,bool,u16,u16),String>{
+    fn reshow_picture(&mut self,b:u8)->Result<(crate::battle_sendout::PictureRequest,crate::battle_sendout::PictureRequest,bool,bool,u16,u16),String>{
         self.b.native_single_picture(b)
     }
 }
 impl Battle {
-    pub(super) fn native_single_picture(&self,b:u8)->Result<(crate::battle_sendout::PictureRequest,crate::battle_sendout::PictureRequest,bool,bool,u16,u16),String>{
+    pub(super) fn native_single_picture(&mut self,b:u8)->Result<(crate::battle_sendout::PictureRequest,crate::battle_sendout::PictureRequest,bool,bool,u16,u16),String>{
         use crate::battle_sendout::{PictureRequest,PictureKind};
-        let scene=&self.native_sendout.as_ref().ok_or("Reshow shared resources missing")?.owner;let i=usize::from(b);
+        let i=usize::from(b);
         let party=if b==0{self.party.first().ok_or("Reshow active player party empty")?}
             else if b==1{self.enemy_transform_original.as_ref().unwrap_or(&self.enemy)}else{return Err("ordinary single Reshow has no absent flank party owner".into());};
         let current=if b==0{&self.player}else{&self.enemy};let transformed=if b==0{self.player_transformed}else{self.enemy_transformed};
         let image_pid=if b==0{self.player_picture_personality}else{self.enemy_picture_personality}.unwrap_or(party.personality);
         let species_name=if transformed{current.species_data()}else{party.species_data()};
-        let species=Pokedex::shared().native_species_id(species_name).ok_or("native Reshow picture species absent")?;
-        let party_species=Pokedex::shared().native_species_id(party.species_data()).ok_or("native Reshow party species absent")?;
+        let scene=&mut self.native_sendout.as_mut().ok_or("Reshow shared resources missing")?.owner;
+        let species=scene.state.species_id(species_name);
+        let party_species=scene.state.species_id(party.species_data());
         let kind=if b&1!=0&&scene.state.flags.ghost_without_scope(){PictureKind::Ghost}else{PictureKind::RealMon};
         let image=PictureRequest{species,species_name:species_name.into(),kind,ot_id:party.ot_id,personality:image_pid,form:self.single_picture_form(i) as u8,side:b&1};
         let mut palette=image.clone();palette.personality=party.personality;

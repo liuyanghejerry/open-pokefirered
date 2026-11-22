@@ -15,6 +15,13 @@ use serde::Deserialize;
 pub mod rate;
 
 const ENCOUNTERS_JSON: &str = include_str!("../../../assets/encounters.json");
+const ALTERING_CAVE: &str = "SixIsland_AlteringCave";
+
+/// The original GetCurrentMapWildMonHeaderId and Pokédex area lookup
+/// both fall back to the first header for an out-of-range save value.
+pub(crate) const fn altering_cave_set(value: u16) -> u16 {
+    if value < 9 { value } else { 0 }
+}
 
 /// `MAX_ENCOUNTER_RATE` — rate*16 tested against this.
 const MAX_ENCOUNTER_RATE: u32 = 1600;
@@ -67,6 +74,8 @@ struct EncountersFile {
     #[serde(default)]
     fishing_groups: Option<std::collections::BTreeMap<String, Vec<u8>>>,
     maps: std::collections::BTreeMap<String, MapTable>,
+    #[serde(default)]
+    altering_cave_sets: Vec<MapTable>,
 }
 
 /// Simple deterministic LCG (same shape as the GBA's Random()).
@@ -122,6 +131,7 @@ impl EncounterRng {
 /// All imported encounter tables, keyed by asset map name.
 pub struct EncounterTables {
     maps: std::collections::BTreeMap<String, MapTable>,
+    altering_cave_sets: Vec<MapTable>,
     land_slot_weights: Vec<u8>,
     water_slot_weights: Vec<u8>,
     rock_smash_slot_weights: Vec<u8>,
@@ -138,6 +148,7 @@ impl EncounterTables {
         let land_slot_weights = f.land_slot_weights.unwrap_or_default();
         Self {
             maps: f.maps,
+            altering_cave_sets: f.altering_cave_sets,
             land_slot_weights,
             water_slot_weights: f.water_slot_weights,
             rock_smash_slot_weights: f.rock_smash_slot_weights,
@@ -153,7 +164,17 @@ impl EncounterTables {
             let valid=|rate:u16,mons:&[WildMon],count:usize,land:bool|rate<=100 && (mons.len()==count || (land&&rate==0&&mons.is_empty())) && mons.iter().all(|m|m.min_level>=1&&m.max_level<=100&&m.min_level<=m.max_level&&valid_species(&m.species));
             if !valid(t.rate,&t.mons,12,true)||[(&t.water,5),(&t.fishing,10),(&t.rock_smash,5)].into_iter().any(|(group,n)|group.as_ref().is_some_and(|g|!valid(g.rate,&g.mons,n,false))) {return Err(format!("遭遇草稿槽位、等级、概率或物种无效：{name}"));}
         }
-        for(name,table)in tables {if let Some(t)=table{self.maps.insert(name.clone(),t.clone());}else{self.maps.remove(name);}}
+        for (name, table) in tables {
+            if name == ALTERING_CAVE {
+                // Studio replaces the entire map's encounter table for this preview.
+                self.altering_cave_sets.clear();
+            }
+            if let Some(table) = table {
+                self.maps.insert(name.clone(), table.clone());
+            } else {
+                self.maps.remove(name);
+            }
+        }
         Ok(())
     }
 
@@ -165,6 +186,20 @@ impl EncounterTables {
 
     pub fn land(&self, map_name: &str) -> Option<&MapTable> {
         self.maps.get(map_name)
+    }
+
+    /// The active map header, including the saved Altering Cave distribution.
+    pub fn land_for_set(&self, map_name: &str, cave_set: u16) -> Option<&MapTable> {
+        let base = self.land(map_name)?;
+        Some(self.selected_table(map_name, base, cave_set))
+    }
+
+    pub(crate) fn selected_table<'a>(&'a self, map_name: &str, base: &'a MapTable, cave_set: u16) -> &'a MapTable {
+        let index = altering_cave_set(cave_set);
+        if map_name == ALTERING_CAVE && index != 0 {
+            return self.altering_cave_sets.get(usize::from(index - 1)).unwrap_or(base);
+        }
+        base
     }
 
     /// Surf table for `map_name` (water encounters), if any.
@@ -281,7 +316,11 @@ impl EncounterTables {
     /// TryGenerateWildMon(WILD_AREA_WATER, flags=0): only slot and level,
     /// with no rate or repel test (SweetScentWildEncounter's path).
     pub fn generate_water(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
-        let table = self.water(map_name)?;
+        self.generate_water_from(self.land(map_name)?, rng)
+    }
+
+    pub fn generate_water_from(&self, header: &MapTable, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
+        let table = header.water.as_ref()?;
         if table.mons.is_empty() { return None; }
         let slot = Self::weighted_slot(&self.water_slot_weights, rng.next(100));
         let mon = table.mons.get(slot)?;
@@ -340,6 +379,10 @@ impl EncounterTables {
     /// Tanoby. Sweet Scent bypasses the walking rate and entering gates.
     pub fn generate_land(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
         let table = self.land(map_name)?;
+        self.generate_land_from(table, rng)
+    }
+
+    pub fn generate_land_from(&self, table: &MapTable, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
         if table.mons.is_empty() { return None; }
         let slot = self.pick_slot(rng.next(100));
         let mon = table.mons.get(slot)?;
@@ -351,6 +394,35 @@ impl EncounterTables {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn altering_cave_headers_preserve_the_original_slot_order() {
+        let tables = EncounterTables::load();
+        let expected = [
+            ("ZUBAT", 10), ("MAREEP", 7), ("PINECO", 23), ("HOUNDOUR", 16),
+            ("TEDDIURSA", 22), ("AIPOM", 22), ("SHUCKLE", 22), ("STANTLER", 22),
+            ("SMEARGLE", 22),
+        ];
+        assert_eq!(tables.altering_cave_sets.len(), expected.len() - 1);
+        for (index, (species, first_level)) in expected.into_iter().enumerate() {
+            let table = tables.land_for_set(ALTERING_CAVE, index as u16).unwrap();
+            assert_eq!((table.rate, table.mons.len()), (5, 12));
+            assert!(table.mons.iter().all(|mon| mon.species == species));
+            assert_eq!(table.mons[0].min_level, first_level);
+            assert_eq!(table.mons[11].max_level, first_level + 4);
+        }
+        for index in [9, u16::MAX] {
+            assert!(std::ptr::eq(tables.land_for_set(ALTERING_CAVE, index).unwrap(),
+                                 tables.land(ALTERING_CAVE).unwrap()));
+        }
+        assert!(std::ptr::eq(tables.land_for_set("Route1", 8).unwrap(), tables.land("Route1").unwrap()));
+        let replacement = tables.land("Route1").unwrap().clone();
+        let mut preview = tables;
+        preview.apply_preview(&[(ALTERING_CAVE.to_owned(), Some(replacement))].into(), |_| true).unwrap();
+        assert!(std::ptr::eq(preview.land_for_set(ALTERING_CAVE, 8).unwrap(), preview.land(ALTERING_CAVE).unwrap()));
+        preview.apply_preview(&[(ALTERING_CAVE.to_owned(), None)].into(), |_| true).unwrap();
+        assert!(preview.land_for_set(ALTERING_CAVE, 8).is_none());
+    }
 
     #[test]
     fn fishing_rod_slot_groups_follow_decomp() {

@@ -6,7 +6,7 @@ impl FireRedGame {
     /// hand-written line: a half-executed scene would be worse than the one
     /// line the port shows today.
     pub(super) fn start_object_script(&mut self, label: &str, owner: Option<usize>) -> bool {
-        if self.script_run.is_some() || (!firered_data::object_scripts::is_runnable(label) && !self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))) {
+        if self.script_run.is_some() || (!firered_data::object_scripts::is_runnable_without_link(label) && !self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))) {
             return false;
         }
         if let Some(i) = owner {

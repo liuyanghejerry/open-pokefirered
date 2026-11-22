@@ -931,6 +931,28 @@
         assert_eq!(g.bag.count("POKE_FLUTE"), 1, "no second flute");
     }
 
+    #[test]
+    fn old_route12_flute_marker_restores_the_binoculars_after_continue() {
+        let mut g = game_on("Route12", 14, 71);
+        let mut old = g.to_save();
+        old.story_flags.push("woke_up_route16_snorlax".into());
+        g.load_save(&old);
+        assert!(!g.has_flag("FLAG_WOKE_UP_ROUTE_12_SNORLAX"));
+        old.story_flags.push("woke_up_route12_snorlax".into());
+        g.load_save(&old);
+        let saved = g.to_save();
+        assert!(g.has_flag("FLAG_WOKE_UP_ROUTE_12_SNORLAX"));
+        assert!(g.has_flag("FLAG_HIDE_ROUTE_12_SNORLAX"));
+        assert!(!saved.story_flags.iter().any(|flag| flag == "woke_up_route12_snorlax"));
+        g.load_save(&saved);
+        assert_eq!(saved.flags, g.to_save().flags);
+        g.enter_map("Route11_EastEntrance_2F", 4, 2);
+        g.actor.set_facing(Direction::Up);
+        field082_tap(&mut g, GbButton::A);
+        let text = field082_finish(&mut g, "legacy Route 12 binoculars").join(" ");
+        assert!(text.contains("breathtaking view"), "{text}");
+    }
+
     /// The sleeping SNORLAX (Route12_EventScript_Snorlax): without the flute it
     /// just snores; with it, YES wakes it into the Lv30 wild battle, the
     /// beast leaves the map for good, and a win plays the "returned to the

@@ -321,9 +321,10 @@ impl FireRedGame {
         let (px, py) = self.actor.tile();
         let map_name = self.map.name().to_string();
         let enc_type = self.map.encounter_type_at(px, py);
-        if !matches!(enc_type, 1 | 2) || self.encounters.land(&map_name).is_none() {
+        if !matches!(enc_type, 1 | 2) {
             return false;
         }
+        let Some(table) = self.encounters.land_for_set(&map_name, self.vars.get("VAR_ALTERING_CAVE_WILD_SET")) else { return false; };
         self.pending_roamer = self.roamer.as_ref()
             .map(|r| r.try_encounter(&map_name, &mut self.rng)).unwrap_or(false);
         if self.pending_roamer {
@@ -334,9 +335,9 @@ impl FireRedGame {
             return true;
         }
         let rolled = if enc_type == 1 {
-            self.encounters.generate_land(&map_name, &mut self.rng)
+            self.encounters.generate_land_from(table, &mut self.rng)
         } else {
-            self.encounters.generate_water(&map_name, &mut self.rng)
+            self.encounters.generate_water_from(table, &mut self.rng)
         };
         let Some((species, level, slot)) = rolled else { return false; };
         self.prepared_enemy_mon = Some(self.create_field_wild_mon(&species, level, slot));

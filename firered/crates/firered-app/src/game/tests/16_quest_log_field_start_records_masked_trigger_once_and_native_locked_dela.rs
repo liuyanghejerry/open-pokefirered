@@ -464,6 +464,22 @@
     }
 
     #[test]
+    fn altering_cave_walking_and_sweet_scent_read_the_current_save_variable() {
+        let map = "SixIsland_AlteringCave";
+        let mut g = game_on(map, 6, 2);
+        assert_eq!(g.map.encounter_type_at(6, 2), 1);
+        for (set, species) in [(0, "ZUBAT"), (1, "MAREEP"), (8, "SMEARGLE"), (9, "ZUBAT")] {
+            g.vars.set("VAR_ALTERING_CAVE_WILD_SET", set);
+            assert!(g.sweet_scent_encounter());
+            assert_eq!(g.pending_encounter.take().unwrap().0, species);
+            g.wild_encounter = firered_data::encounters::rate::WildEncounterState::seeded(0);
+            g.wild_encounter.steps = u8::MAX;
+            g.roll_step_encounter(map, false, false);
+            assert_eq!(g.pending_encounter.take().unwrap().0, species);
+        }
+    }
+
+    #[test]
     fn native_sweet_scent_preserves_tanoby_rare_slot() {
         let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber",10,3);
         let tile = (0..g.map.map_height() as i32).flat_map(|y|

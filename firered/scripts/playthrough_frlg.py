@@ -5022,7 +5022,7 @@ def road_double_input(g, state, style=None, recover=False, focus=()):
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
                 avoid_disable=False, cure_status=False, observe=None, recover=False, focus=(),
-                reserve_items=0):
+                reserve_items=0, opening_foe=None):
     """Drive a battle through its actual menus, text and live party state.
 
     Choose usable moves against the current opponent; `style` can favor the
@@ -5046,6 +5046,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     Bag medicine and `revive` remain single-battle strategies.
     `reserve_items` keeps that many of each medicine in the real bag. Capacity
     checks can reserve one without hiding stock or changing item consumption.
+    With `opening_foe`, return at the next opponent's first action menu so
+    the caller can prepare there. The ongoing battle is counted on victory.
     """
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
@@ -5083,6 +5085,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
             fought = True
             b = st.get("battle") or {}
             phase = b.get("phase")
+            if opening_foe is not None and phase == "menu" and b.get("foe") != opening_foe:
+                return st
             identity = tuple((p.get("sp"), p.get("max"))
                              for p in (b.get("party") or [])[:1])
             if identity != active_identity:
@@ -10794,6 +10798,22 @@ def safari_house_out(g, item=None):
                 f"the house's exit scene never closed the visit: "
                 f"safari {st['safari']} at {g.pos()}, mode {st.get('mode')}"
             )
+        # Continue clears Safari mode. A save inside the park can therefore
+        # arrive north of the clerk without the original ExitEarly walk.
+        # Declining the ticket at row 3 moves the player one tile south.
+        if st["y"] < 3:
+            g.face("down")
+            for _ in range(8):
+                g.d.press("down")
+                g.step(16)
+                if g.st().get("script"):
+                    break
+            ticket = g.interact(stop_at_choice=True)
+            require("500" in ticket, f"the clerk never asked about a new ticket: {ticket}")
+            g.tap("b", gap=1)
+            g.interact()
+            require(g.st()["money"] == st["money"] and g.pos()[2] >= 4,
+                    f"the refusal did not return the player to the exit: {g.pos()}")
         walk(g, *SAFARI_HOUSE_OUT_AISLE, tries=400, item=item)
         take_door(g, SAFARI_HOUSE_OUT_AISLE, "down", "FuchsiaCity", item=item)
         return g.st()
@@ -13448,7 +13468,8 @@ def route21_cross(g, item=None, mark=None):
         if m == "CinnabarIsland_PokemonCenter_1F":
             leave_center(g)
         elif m == "CinnabarIsland":
-            walk(g, 5, 4, tries=900, item=item)
+            walk(g, *CINNABAR_FISH_STAND, tries=900, item=item, elev_aware=True,
+                 extra_blocked={CINNABAR_GYM_DOOR_STAND})
             surf_water(g, facing="left")
             walk(g, *ROUTE21_SURF_LEAD, tries=900, item=item, water=True,
                  elev_aware=True)
@@ -14527,7 +14548,7 @@ SHEILA_TILE = (42, 7)                    # BEAUTY SHEILA (faces down)
 SHEILA_STAND = (41, 7)
 SHEILA_FACE = "right"
 SEEKER_LANE_A = (33, 11)                 # the charge lane: Route 13's row 11
-SEEKER_LANE_B = (62, 11)                 # ...its corridor (64+ is the lake)
+SEEKER_LANE_B = (60, 11)                 # outside Sebastian's roaming range at x=62..64
 SEEKER_USE_STAND = (36, 11)              # the seeker's own press: seven tiles
                                          # from her, on the lane itself
 FUCHSIA_ROUTE15_SEAM = (46, 21)          # Fuchsia's east edge (47,21) -> Route 15
@@ -15122,7 +15143,7 @@ def seeker_to_lane(g, item=None):
 def seeker_charge(g, item=None, need=VS_SEEKER_STEPS):
     """Walk Route 13's own row-11 corridor until the charge reads `need`
     (`vs_seeker.c UpdateVsSeekerStepCounter`: one per step while the item is in
-    the bag, 100 to a use).  The lane's two ends are 33 tiles apart, four tiles
+    the bag, 100 to a use).  The lane's two ends are 27 tiles apart, four tiles
     under SHEILA — inside the eight-tile mark and outside her three-tile sight
     line — and `walk`'s own sight avoidance keeps the party out of the cone, so
     the walk starts no battle of its own."""
@@ -16884,7 +16905,7 @@ def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7, item=M29_ITEM):
 
 def league_fight(g, room, who, stand, flag, item=None, mark=None,
                  floor=M29_FLOOR, boost=M29_BOOST, *, style="physical",
-                 observe=None, recover=False):
+                 observe=None, recover=False, opening_foe=None):
     """One Elite Four room: the leader's own stand, the press onto the trigger
     tile, the X-item prelude and the fight.
 
@@ -16927,6 +16948,9 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
         g.step(12)
     require(started,
             f"{who} never challenged the party: {g.pos()} {texts[-2:]}")
+    if opening_foe is not None:
+        road_battle(g, item=M29_ITEM, lead_only=True, follow_lead=True, revive=True,
+                    cure_status=True, observe=observe, opening_foe=opening_foe)
     league_boost(g, mark, boost)
     # The first-League default favors its X ATTACK preparation; later parties
     # can select their own live moves through the same battle input owner.
@@ -17238,8 +17262,15 @@ def m29_game_clear(g, ev, resume=None):
         league_climb(g, room, item=road_item(g), mark=mark)
         st = g.st()
         if flag not in st["flags"]:
-            league_fight(g, room, who, stand, flag, item=road_item(g),
-                         mark=mark)
+            for slot, mon in enumerate(st["party"][1:], start=1):
+                if not mon["hp"] and g.bag_count("REVIVE") > 1:
+                    g.field_use_item("REVIVE", slot=slot)
+            # Bruno's first Onix can use Roar, clearing every X-item boost.
+            # Set up against the next opponent after beating it.
+            opening = "ONIX" if who == "BRUNO" else None
+            boost = (("X_DEFEND", 4), ("X_ATTACK", 5)) if opening else M29_BOOST
+            league_fight(g, room, who, stand, flag, item=road_item(g), mark=mark,
+                         opening_foe=opening, boost=boost)
         at_boundary(g, cut)
 
     def the_lorelei():
@@ -20571,12 +20602,22 @@ def m37_zapdos(g, ev, resume=None):
         legendary.prepare_capture_party(g, checkpoint)
         legendary.buy_capture_supplies(g, checkpoint)
 
+    def catch():
+        for attempt in range(3):
+            try:
+                legendary.catch_zapdos(g, checkpoint)
+                return
+            except legendary.CaptureSuppliesExhausted:
+                if attempt == 2:
+                    raise
+                legendary.refill_zapdos(g, checkpoint)
+
     parts = [
         ("m37a_cerulean", lambda: legendary.leave_cerulean_cave(g, checkpoint)),
         ("m37b_funds", lambda: legendary.raise_capture_funds(g, checkpoint)),
         ("m37c_kit", kit),
         ("m37d_plant", lambda: legendary.saffron_to_zapdos(g, checkpoint)),
-        ("m37e_caught", lambda: legendary.catch_zapdos(g, checkpoint)),
+        ("m37e_caught", catch),
     ]
     for part in leg_parts(resume, parts, "m37"):
         part()
@@ -21074,8 +21115,7 @@ def main():
     require(segment or tail,
             f"nothing to run: --from {args.frm} --until {args.until}")
 
-    # Game launches the native binary from ROOT; resolve user paths before
-    # passing --save/trace paths across that working-directory boundary.
+    # Resolve the input archive before starting the game in its own output directory.
     if args.checkpoints is not None:
         args.checkpoints = args.checkpoints.resolve()
     output = (args.output or new_run_dir("frlg-first-clear-")).resolve()
@@ -21112,7 +21152,7 @@ def main():
                   flush=True)
 
     trace = output / "protocol.jsonl"
-    g = Game(save_path=output / "play.json", trace=trace)
+    g = Game(save_path=output / "play.json", trace=trace, cwd=output)
     progress = {"milestones": [], "engine_commit": engine_commit()}
     if args.frm is not None or args.until is not None:
         progress["segment"] = {"from": args.frm or START_MARKER,

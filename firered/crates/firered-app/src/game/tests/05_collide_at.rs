@@ -2131,53 +2131,32 @@
     /// those last two lines would paint, and nothing is drawn over the frame.
     #[test]
     fn the_signs_l_scroll_paints_the_scrolled_box() {
-        let mut g = game_on("CeladonCity", 16, 32); // the gym sign at (16,31)
-        press(&mut g, GbButton::Up);
+        fn printed_sign(text: &str) -> Vec<[u8; 3]> {
+            let mut g = game_on("CeladonCity", 16, 32);
+            g.msg_signpost = true;
+            g.vars.set("VAR_TEXT_COLOR", 255);
+            let raw = firered_data::field_text_native::authored_source(text).unwrap();
+            assert!(g.native_show_field_message(raw, false).unwrap());
+            field029_wait_until(&mut g, "two reference lines reach the window", |g|
+                g.native_field_message.debug()["printer"]["active"] == false);
+            field082_window_pixels(&g)
+        }
+        let mut g = game_on("CeladonCity", 16, 32);
+        g.set_player_facing(Direction::Up);
         press(&mut g, GbButton::A);
-        assert!(field082_registered_text(&g).is_some(), "the plaque opens a box");
-        // One press prints the first segment up to the `\l`.
-        press(&mut g, GbButton::A);
-        {
-            let d = g.dialogue.as_ref().unwrap();
-            assert_eq!(d.scroll_wait(), Some(1), "parked on the `\\l`");
-            assert_eq!(d.top_line(), 0);
-        }
-        let before = box_pixels(&g, g.dialogue.as_ref().unwrap());
-        let wanted_before = box_pixels(
-            &g,
-            &revealed_box("CELADON CITY POKéMON GYM\\nLEADER: ERIKA"),
-        );
-        assert_eq!(before, wanted_before, "the pre-scroll box is those two lines");
-
-        // The press starts the scroll; the harness's taps are the frames it
-        // runs on (they are swallowed while it moves): the press frame itself,
-        // the frame the arrow's erase lands on and eight for the 15-px line at
-        // 2 px a frame.
-        for _ in 0..12 {
-            if g.dialogue.as_ref().is_some_and(|d| d.scrolls_done == 1) {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        {
-            let d = g.dialogue.as_ref().unwrap();
-            assert_eq!(d.scrolls_done, 1, "the line scrolled");
-            assert!(!d.scroll_running);
-            assert_eq!(d.top_line(), 1);
-        }
-        // Print the rest and compare the box: ERIKA over the princess line.
-        for _ in 0..200 {
-            if g.dialogue.as_ref().is_some_and(|d| d.finished_page()) {
-                break;
-            }
-            press(&mut g, GbButton::A);
-        }
-        let after = box_pixels(&g, g.dialogue.as_ref().unwrap());
-        let wanted_after = box_pixels(
-            &g,
-            &revealed_box("LEADER: ERIKA\\nThe Nature-Loving Princess!"),
-        );
-        assert_eq!(after, wanted_after, "the scrolled box is those two lines");
+        field029_wait_until(&mut g, "gym sign reaches its scroll", |g|
+            g.native_field_message.debug()["printer"]["state"] == "ScrollStart");
+        assert_eq!(g.native_field_message.debug()["source"], "CeladonCity_Text_GymSign");
+        let before = field082_window_pixels(&g);
+        let first_lines = printed_sign(r"CELADON CITY POKéMON GYM\nLEADER: ERIKA");
+        assert!(before == first_lines, "the first two printed lines match the sign");
+        field082_tap(&mut g, GbButton::A);
+        field029_wait_until(&mut g, "gym sign prints the line after the scroll", |g|
+            g.native_field_message.debug()["printer"]["active"] == false);
+        let after = field082_window_pixels(&g);
+        let last_lines = printed_sign(r"LEADER: ERIKA\nThe Nature-Loving Princess!");
+        assert!(after == last_lines, "the scrolled window shows ERIKA over the princess line");
+        assert_ne!(before, after);
     }
 
     /// A running `\l` scroll rides the content up through the box — and the

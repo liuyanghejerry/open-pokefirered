@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Early-Kanto content regression (M356) — fixed pret/pokefirered-source
-expectations exercised through the live debug server with real inputs.
+"""Kanto and Sevii Islands content regression with real player inputs.
 
 Modeled on open-pokered's content_regression MVP. Python stdlib only.
 Every case boots a fresh headless game, uses debug warp / give_* only as
@@ -23,15 +22,20 @@ import time
 from pathlib import Path
 
 from frlg import (
-    FIELD_MOVES,
     ROOT,
     TURN_BEAT_FRAMES,
     Game,
-    boot_fresh,
     new_run_dir,
-    pocket_of,
     require,
 )
+
+from playthrough_frlg import (
+    LEAGUE_ROOMS, cast_rod, enter_warp, league_champion, league_climb, league_credits, league_ending,
+    league_fight, pick_field_move, remember_field_text, road_battle,
+)
+from trainer_tower_playthrough import begin as begin_tower
+from sapphire_playthrough import scene as field_scene, warehouse_maze
+
 
 FIXTURES = Path(__file__).resolve().parent / "oracle_fixtures"
 ORACLE_COMMIT = "5fda11b"  # reference pokefirered snapshot these files were pinned from
@@ -46,20 +50,34 @@ def case(name, probe=False):
     return register
 
 
+def field_text(state):
+    lines = []
+    remember_field_text(state, lines)
+    return " ".join(" ".join(lines).split())
+
+
+def field_choice_cursor(state):
+    choice = (state.get("field_interaction") or {}).get("yes_no") or {}
+    window = (state.get("native_field_message") or {}).get("yes_no") or {}
+    if choice.get("input_ready") and window.get("visible_shown"):
+        return window["cursor"]
+    return state.get("dchoice_cursor") if state.get("dchoice_live") else None
+
+
 class Session:
     """One case's game process + evidence trail."""
 
     def __init__(self, output):
-        self.output = output
+        self.output = output.resolve()
         output.mkdir(parents=True, exist_ok=False)
         self.observed = []
-        self.trace_path = output / "protocol.jsonl"
-        self.save = output / "play.json"
+        self.trace_path = self.output / "protocol.jsonl"
+        self.save = self.output / "save.json"
         self.g = None
 
     def boot(self, reload=False):
         """Fresh game (or --load continuation) with protocol tracing."""
-        self.g = Game(save_path=self.save, trace=self.trace_path)
+        self.g = Game(save_path=self.save, trace=self.trace_path, cwd=self.output)
         self.g.wait("control_ready", 300)
 
     def observe(self, label):
@@ -144,7 +162,7 @@ class Session:
         for _ in range(240):
             st = self.g.st()
             if st["mode"] == "dialog":
-                page = " ".join(st.get("dtext") or [])
+                page = field_text(st)
                 if page and page != last:
                     boxes.append(page)
                     last = page
@@ -180,7 +198,11 @@ def ss_anne_departure(s):
     g = s.g
     g.cmd(cmd="set_flag", name="FLAG_GOT_HM01", value=True)
     g.cmd(cmd="set_var", name="VAR_MAP_SCENE_VERMILION_CITY", value=1)
-    g.cmd(cmd="warp", map="SSAnne_Exterior", x=33, y=6)
+    g.cmd(cmd="warp", map="SSAnne_Exterior", x=33, y=8)
+    for _ in range(100):
+        if any(n.get("sprite") == "ss_anne" for n in g.d.npcs()):
+            break
+        g.step(2)
     require(any(n.get("sprite") == "ss_anne" for n in g.d.npcs()),
             "the hull sprite is on the deck")
     # The cutscene's clock is ~11 s of game time (50 + 1100 + 40 frames); the
@@ -206,7 +228,7 @@ def ss_anne_departure(s):
     for _ in range(60):
         st = g.st()
         if st["mode"] == "dialog":
-            said += (st.get("dtext") or [""])[-1]
+            said += field_text(st)
             g.interact()
             continue
         if st["mode"] == "overworld" and not st.get("locked"):
@@ -313,87 +335,45 @@ def daycare_errand(s):
 
 @case("every-ingame-trade-swaps-the-requested-mon")
 def ingame_trades(s):
-    """All eight in-game trades (M806). Each trader's own script runs from the
-    corpus (M805 made it the authority): the ask's YES/NO, the party page and
-    `EventScript_DoInGameTrade`'s scene — so each errand is the same drive with
-    the trader's own answer checked: the mon the game asked for leaves, the one
-    it promised arrives at the offered mon's level and its flag goes up. Two of
-    them also pin the held item the trade hands over."""
+    """Offer the requested party member to each FireRed trader and verify the handover."""
     trades = [
-        # map, player tile, wanted, received, held item, wandering trader
-        ("Route2_House", (7, 3), "ABRA", "MR_MIME", None, None),
-        ("UndergroundPath_NorthEntrance", (5, 7), "NIDORAN_M", "NIDORAN_F", "TINY_MUSHROOM", None),
-        ("CeruleanCity_House3", (2, 3), "POLIWHIRL", "JYNX", "FAB_MAIL", None),
-        ("CinnabarIsland_PokemonLab_Lounge", (4, 7), "RAICHU", "ELECTRODE", None, None),
-        ("CinnabarIsland_PokemonLab_Lounge", (10, 6), "VENONAT", "TANGELA", "STARDUST", None),
-        ("Route18_EastEntrance_2F", (5, 4), "GOLDUCK", "LICKITUNG", None, None),
-        # Turner walks his gate house (`MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT`,
-        # range x2 y1 — `Route11_EastEntrance_2F/events.json`), so the tile
-        # below him is only the *first* guess: the drive re-finds him below.
-        ("Route11_EastEntrance_2F", (7, 4), "NIDORINO", "NIDORINA", None,
-         "Route11_EastEntrance_2F_EventScript_Turner"),
-        ("VermilionCity_House2", (4, 5), "SPEAROW", "FARFETCHD", "STICK", None),
+        # Map, approach, direction, requested mon, received mon, held item, NPC.
+        ("Route2_House", 7, 1, "down", "ABRA", "MR_MIME", None, "Reyley"),
+        ("UndergroundPath_NorthEntrance", 5, 5, "down", "NIDORAN_M", "NIDORAN_F", "TINY_MUSHROOM", "Saige"),
+        ("CeruleanCity_House3", 2, 3, "up", "POLIWHIRL", "JYNX", "FAB_MAIL", "Dontae"),
+        ("CinnabarIsland_PokemonLab_Lounge", 4, 7, "up", "RAICHU", "ELECTRODE", None, "Clifton"),
+        ("CinnabarIsland_PokemonLab_Lounge", 10, 6, "up", "VENONAT", "TANGELA", "STARDUST", "Norma"),
+        ("Route18_EastEntrance_2F", 5, 4, "up", "GOLDUCK", "LICKITUNG", None, "Haden"),
+        ("Route11_EastEntrance_2F", 7, 4, "up", "NIDORINO", "NIDORINA", None, "Turner"),
+        ("VermilionCity_House2", 4, 3, "down", "SPEAROW", "FARFETCHD", "STICK", "Elyssa"),
+        ("CinnabarIsland_PokemonLab_ExperimentRoom", 11, 7, "down", "PONYTA", "SEEL", None, "Garett"),
     ]
-    for map_name, (x, y), want, get, held, rover in trades:
+    for map_name, x, y, direction, want, get, held, trainer in trades:
         g = s.g
-        # The whole party is replaced per trade: the trader only offers when the
-        # mon it wants is aboard, and the drive below takes the lead.
         g.cmd(cmd="give_pokemon", species=want, level=15)
         g.cmd(cmd="warp", map=map_name, x=x, y=y)
-        g.step(20)
-        g.wait("control_ready", 300, must=False)
-        g.face("up")
-
-        def stand_below_the_trader():
-            """A wandering trader is wherever its own draws took it (the ROM
-            wanders it too): stand on the tile below its live position."""
-            nonlocal x, y
-            if rover is None:
-                return
-            live = next((n for n in g.d.npcs() if n.get("script") == rover), None)
-            if live and (live["x"], live["y"] + 1) != (x, y):
-                x, y = live["x"], live["y"] + 1
-                g.cmd(cmd="warp", map=map_name, x=x, y=y)
-                g.step(10)
-                g.wait("control_ready", 300, must=False)
-                g.face("up")  # the warp drops the facing with the old tile
-
-        for _ in range(400):
-            st = g.st()
-            if any(m["sp"] == get for m in st["party"]):
+        g.wait("control_ready", 600)
+        if trainer == "Turner":
+            npc = next(n for n in g.d.npcs() if n["script"].endswith("_Turner"))
+            g.nav_to(npc["x"], npc["y"] + 1)
+        g.face(direction)
+        question = g.interact(stop_at_choice=True)
+        require(field_choice_cursor(g.st()) == 0, f"{trainer}: {question}")
+        g.tap("a")
+        for _ in range(600):
+            picker = g.st().get("party_choose_native") or {}
+            if picker.get("task") == "Picker" and picker.get("ready"):
                 break
-            if st["mode"] == "dialog":
-                if st.get("dchoice"):
-                    g.d.press("a")  # the cursor opens on YES
-                    g.step(10)
-                    continue
-                g.interact()
-                continue
-            if st["mode"] == "menu":
-                g.tap("a")  # the party page: the mon just handed to the lead
-                g.step(10)
-                continue
-            if st["mode"] == "overworld" and not st.get("locked"):
-                stand_below_the_trader()
-                g.tap("a")
-                g.step(10)
-                continue
-            g.step(8)
-        # The scene delivers the mon before the script's thanks and its
-        # `setflag` — page the rest out before the assertions.
-        for _ in range(200):
+            g.step(4)
+        else:
+            raise AssertionError(f"{trainer}: party picker did not open")
+        require(picker["slot"] == 0 and g.st()["party"][0]["sp"] == want, f"{trainer}: offered party slot")
+        g.tap("a")
+        for _ in range(1600):
             st = g.st()
-            if not (g.in_battle_chain(st) or st["mode"] == "dialog" or st.get("locked")
-                    or st["mode"] == "menu"):
+            if not st.get("script") and not st.get("locked") and st["mode"] == "overworld":
                 break
-            if st["mode"] == "dialog":
-                g.interact()
-                continue
-            if st["mode"] == "menu":
-                g.tap("a")
-                g.step(10)
-                continue
-            g.step(8)
+            g.tap("a", gap=6)
         st = g.st()
         require(any(m["sp"] == get for m in st["party"]),
                 f"{map_name}: {get} never arrived (mode {st['mode']}): {st['party']}")
@@ -541,11 +521,21 @@ def mart_purchase(s):
     stock = s.g.st().get("shop", {}).get("stock")
     require(stock == ["POKE_BALL", "POTION", "ANTIDOTE", "PARALYZE_HEAL"],
             f"unexpected stock: {stock}")
+    s.g.shop_select()
+
+    def finish_printer():
+        for _ in range(240):
+            if not s.g.st()["shop"].get("buy_text"):
+                return
+            s.g.step(4)
+        raise AssertionError("the clerk did not finish printing")
+
     # cursor sits on POKE_BALL; step down to POTION (300) and ask to buy one
     s.g.d.press("down")
     s.g.step(4)
     s.g.d.press("a")
     s.g.step(6)
+    finish_printer()
     shop = s.g.st()["shop"]
     prompt = shop.get("prompt")
     require(prompt is not None, "A did not open the how-many dialogue")
@@ -564,11 +554,13 @@ def mart_purchase(s):
     # A takes the amount, the YES row buys it
     s.g.d.press("a")
     s.g.step(4)
+    finish_printer()
     shop = s.g.st()["shop"]
     require(shop["prompt"]["confirm"] is True, f"no confirm row: {shop}")
     require(shop["message"] == "", "the confirm step printed the receipt early")
     s.g.d.press("a")
     s.g.step(6)
+    finish_printer()
     st = s.g.st()
     require(st["money"] == 3000 - 300, f"money after buy: {st['money']}")
     require(s.qty("POTION") == 1, f"bag after buy: {st['bag']}")
@@ -589,13 +581,7 @@ def mart_purchase(s):
     require(st.get("shop", {}).get("prompt") is None, "refusal opened the dialogue")
     require(st["money"] == 100, "refusal changed money")
     require(s.qty("POTION") == 1, "refusal granted an item")
-    # leave the shop through B (once to dismiss the clerk's line)
-    s.g.d.press("a")
-    s.g.step(4)
-    for _ in range(6):
-        s.g.d.press("b")
-        s.g.step(4)
-    require(s.g.st()["mode"] == "overworld", "did not exit the shop")
+    s.g.shop_close()
     s.observe("mart after buy + refusal")
 
 
@@ -623,249 +609,86 @@ def clerk_talk(s):
     raise AssertionError("could not reach the wandering clerk")
 
 
+def champion_party(g):
+    for species, moves in (
+        ("KYOGRE", ["WATER_SPOUT", "SURF", "ICE_BEAM", "THUNDER"]),
+        ("RAYQUAZA", ["EXTREME_SPEED", "DRAGON_CLAW", "EARTHQUAKE", "FLAMETHROWER"]),
+        ("MEWTWO", ["PSYCHIC", "THUNDERBOLT", "ICE_BEAM", "BRICK_BREAK"]),
+    ):
+        g.cmd(cmd="give_pokemon", species=species, level=100, moves=moves)
+
+
 @case("league-endgame-ladder")
 def league_endgame(s):
-    """The endgame chain, driven with real inputs (audit §1.3's outstanding
-    verification): seven badges open the Viridian Gym door, beating GIOVANNI
-    makes eight, the Route 22 gatehouse lets the player through to the
-    league, and the LORELEI -> BRUNO -> AGATHA -> LANCE -> CHAMPION ladder
-    ends in the Hall of Fame. Documented setup: a champion-grade party
-    (give_pokemon) and the seven badge wins (defeat_trainer); everything
-    after that is walking and battles."""
+    """Check the gym and badge gates, then beat Giovanni, the Elite Four and
+    the Champion. The fixture supplies the earlier badges and a late-game party."""
     g = s.g
-    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100,
-          moves=["PSYCHIC", "ICE_BEAM", "THUNDERBOLT", "FLAMETHROWER"])
-    for tid in ("LEADER_BROCK", "LEADER_MISTY", "LEADER_LT_SURGE", "LEADER_KOGA",
-                "LEADER_ERIKA", "LEADER_SABRINA", "LEADER_BLAINE"):
-        g.cmd(cmd="defeat_trainer", trainer_id=tid)
-
-    def fight(max_iters=600):
-        """Mash A like `battle_loop`, but step down to the next move when the
-        cursor sits on a dry one (a player would), and read out any message box
-        the win leaves behind — a gym leader's hand-over is one
-        (`ViridianCity_Gym_EventScript_GiveTM26` after GIOVANNI,
-        ViridianCity_Gym/scripts.inc:16-30)."""
-        force_a = False
-        dry = 0
-        for _ in range(max_iters):
-            st = g.st()
-            mode = st.get("mode")
-            if mode in ("battle", "dbattle"):
-                msg = (st.get("battle") or {}).get("msg", "")
-                # The refusal message lingers after the cursor moves, so the
-                # step to the next slot is followed by a forced A. The slots
-                # are the ROM's 2x2 grid, so the step is a bit walk, and the
-                # rotation keeps a dry slot from being picked twice.
-                if "PP left" in msg and not force_a:
-                    dry += 1
-                    moves_n = max(1, len(st["party"][0]["moves"]))
-                    g.battle_move_to(dry % moves_n)
-                    force_a = True
-                else:
-                    g.tap("a")
-                    # M1067: the battle's own intro clock wants frames as well
-                    # as A taps (the champion's room's scene hands the fight
-                    # over with its send-out still running, and a tap-only loop
-                    # spun on the state without advancing it)
-                    g.step(6)
-                    force_a = False
-            elif mode in ("encounter", "sight", "trainer_intro"):
-                g.step(10)
-            elif mode == "dialog":
-                # The win's own message box (a TM hand-over, the champion's
-                # record line): read it out, then look again.
-                g.tap("a")
-            elif mode == "evolution":
-                # A level-up evolution owed by the win (M822): A takes the
-                # confirm and the field comes back after the scene.
-                g.tap("a")
-            else:
-                # A win can hand off straight to the credits roll (the
-                # champion's fall sets SetWarpsToRollCredits), which is not
-                # `overworld` — the battle itself is over either way, so the
-                # caller takes it from here.
-                if mode != "credits":
-                    g.wait("control_ready", 600)
-                return st
-        raise AssertionError(f"battle did not finish: {json.dumps(g.st().get('battle'))}")
-
-    def walk_into(direction, target_map, tries=8):
-        """Doors are walked into: tap the direction until the map changes."""
-        g.face(direction)
-        for _ in range(tries):
-            g.d.press(direction)
-            g.step(20)
-            if g.st().get("map") == target_map:
-                return True
-        return False
-
-    # 1) The Viridian Gym door: locked without badges, open with seven.
+    champion_party(g)
     g.cmd(cmd="warp", map="ViridianCity", x=36, y=12)
-    g.step(20)
-    g.wait("control_ready", 300)
-    require(walk_into("up", "ViridianCity_Gym"),
-            f"gym door did not open: {g.st().get('map')}")
-    s.observe("viridian gym door open")
-
-    # 2) GIOVANNI -> the eighth badge.
-    g.cmd(cmd="warp", map="ViridianCity_Gym", x=2, y=3)
-    g.step(10)
-    g.face("up")
-    g.d.press("a")
-    g.step(6)
-    g.wait("battle", 600)
-    require(g.st().get("mode") in ("battle", "dbattle"), "Giovanni battle started")
-    # BATTLE_TERRAIN_LEADER (battle_bg.c:32 reads the trainer class before the
-    # map scene): a gym leader's battle uses the leader screen, not the gym's.
-    giova_terrain = (g.st().get("battle") or {}).get("terrain")
-    require(giova_terrain == 12,
-            f"Giovanni terrain {giova_terrain} (expected 12/LEADER)")
-    fight()
-    st = g.st()
-    require(st.get("mode") == "overworld", f"Giovanni battle stuck in {st.get('mode')}")
-    s.observe("Giovanni beaten")
-
-    # 3) The Route 22 gatehouse: eight badges let the player through.
-    g.cmd(cmd="warp", map="Route22_NorthEntrance", x=7, y=3)
-    g.step(10)
-    # The guard's BOULDER-badge checkpoint sits on the doorway tile
-    # (Route22_NorthEntrance/scripts.inc:12-19 -> data/scripts/route23.inc):
-    # it recognizes the badge in a message box that has to be read out before
-    # the walk continues. Face north first: the warp lands the player facing
-    # elsewhere, and the turning press would spend the turn beat (M994) before
-    # the step it is meant to be.
+    g.step(36)
     g.face("up")
     g.d.press("up")
-    g.step(20)
-    require(g.st().get("mode") == "dialog", "gatehouse checkpoint did not fire")
-    checkpoint = g.interact()
-    # The guard reads the badge out of the decomp's own `STDSTRING_*_BADGE`
-    # (`src/strings.c:557`) — "BOULDERBADGE", no space (M756).
-    require("BOULDERBADGE" in checkpoint, f"checkpoint text: {checkpoint!r}")
-    # The recognition then plays the fanfare and parks on `waitbuttonpress`
-    # **with no box up** (`data/scripts/route23.inc:109-114`) — `interact`
-    # stops at the box, so press the button wait out before walking on.
-    for _ in range(40):
-        st = g.st()
-        if not st.get("script") and not st.get("locked"):
-            break
-        if st.get("mode") == "dialog":
-            g.tap("a")
-        else:
-            g.d.press("a")
-            g.step(4)
-    require(walk_into("up", "Route23"),
-            f"league gatehouse blocked: {g.st().get('map')}")
+    g.step(28)
+    locked = []
+    field_scene(g, locked, [])
+    require("doors are locked" in " ".join(locked) and g.st()["map"] == "ViridianCity",
+            f"the closed gym did not turn the player back: {locked}")
+    for n, leader in enumerate(("BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA", "BLAINE"), 1):
+        g.cmd(cmd="defeat_trainer", trainer_id=f"LEADER_{leader}")
+        g.cmd(cmd="set_flag", name=f"FLAG_BADGE{n:02}_GET", value=True)
+    g.cmd(cmd="warp", map="ViridianCity", x=36, y=12)
+    g.step(36)
+    enter_warp(g, (36, 10), "up", expect_map="ViridianCity_Gym")
+    s.observe("viridian gym door open")
+
+    g.cmd(cmd="warp", map="ViridianCity_Gym", x=2, y=3)
+    g.step(36)
+    g.face("up")
+    g.tap("a", gap=1)
+    field_scene(g, [], [], stop_when=g.in_battle_chain)
+    g.wait("battle", 1200)
+    require(g.st()["battle"].get("terrain") == 12, "Giovanni uses the leader background")
+    road_battle(g)
+    field_scene(g, [], [])
+    require("FLAG_BADGE08_GET" in g.st()["flags"], "Giovanni did not award the eighth badge")
+    s.observe("Giovanni beaten")
+
+    g.cmd(cmd="warp", map="Route22_NorthEntrance", x=7, y=3)
+    g.step(36)
+    g.face("up")
+    g.d.press("up")
+    g.step(24)
+    checkpoint = []
+    field_scene(g, checkpoint, [])
+    require("BOULDERBADGE" in " ".join(checkpoint), f"guard's badge check: {checkpoint}")
+    enter_warp(g, (7, 1), "up", expect_map="Route23")
     s.observe("league gate open")
 
-    # 4) The ladder: Lorelei -> Bruno -> Agatha -> Lance -> Champion -> HOF.
-    g.cmd(cmd="warp", map="IndigoPlateau_Exterior", x=11, y=2)
-    g.step(10)
-    require(walk_into("up", "PokemonLeague_LoreleisRoom"),
-            f"bridge to Lorelei: {g.st().get('map')}")
-    # M1065: the room's own entry scene walks the player in from the doorway
-    # (`..._OnFrame` → `..._EventScript_EnterRoom` → `WalkUp5` + the entry
-    # closing) — the field is the script's until it ends.
-    for _ in range(80):
-        st = g.st()
-        if not st.get("script") and not st.get("locked"):
-            break
-        g.step(6)
-    for room, stand, terrain, ladder in (
-        # Each leader stands at (6,5) — LANCE at (6,8) — so the party tile is
-        # the one directly below him, which is where the room's own entry scene
-        # leaves the player anyway.
-        # (stand is replaced below by the room's party tile; the tuple keeps the
-        # order the case's own report reads.)
-        ("PokemonLeague_LoreleisRoom", 6, 15, 0),
-        ("PokemonLeague_BrunosRoom", 6, 16, 1),
-        ("PokemonLeague_AgathasRoom", 6, 17, 2),
-        ("PokemonLeague_LancesRoom", 9, 18, 3),
-    ):
-        stand = {"PokemonLeague_LoreleisRoom": (6, 6),
-                 "PokemonLeague_BrunosRoom": (6, 6),
-                 "PokemonLeague_AgathasRoom": (6, 6),
-                 "PokemonLeague_LancesRoom": (6, 9)}[room]
-        # The league's Pokémon Center sits behind the plateau: heal between
-        # rooms (documented setup — the long ladder otherwise runs out of PP).
+    g.cmd(cmd="warp", map="IndigoPlateau_Exterior", x=11, y=7)
+    g.step(36)
+    terrains = set()
+    def observe(state):
+        battle = state.get("battle") or {}
+        if battle.get("terrain") is not None:
+            terrains.add(battle["terrain"])
+
+    for expected_terrain, (room, who, stand, _, flag, _) in enumerate(LEAGUE_ROOMS, 15):
+        league_climb(g, room)
+        terrains.clear()
         g.cmd(cmd="heal_party")
-        # M1065: each room's own entry scene (`..._OnFrame` →
-        # `..._EventScript_EnterRoom`) is armed by the *next* value of
-        # `VAR_MAP_SCENE_POKEMON_LEAGUE` and walks the player five tiles up from
-        # the warp-in tile; the room's party tile is the tile below the leader.
-        # The case teleports straight onto that tile, so it marks the room as
-        # already entered first — the same documented-fixture style as the
-        # `give_pokemon` at the top (the walk itself is covered by
-        # `the_league_rooms_walk_the_player_in_from_data`).
-        g.cmd(cmd="set_var", name="VAR_MAP_SCENE_POKEMON_LEAGUE", value=ladder + 1)
-        g.cmd(cmd="warp", map=room, x=stand[0], y=stand[1])
-        g.step(10)
-        g.face("up")
-        g.d.press("a")
-        g.step(6)
-        # M1066: the leader's own script is what the talk runs now
-        # (`PokemonLeague_*Room_EventScript_<Leader>`): its intro box comes
-        # first and the battle follows once it is paged, exactly as the
-        # cartridge's own talk does. Page it out, then wait for the fight.
-        for _ in range(60):
-            if g.st().get("mode") in ("battle", "dbattle") or g.st().get("battle"):
-                break
-            if g.st().get("mode") == "dialog":
-                g.tap("a")
-            else:
-                g.step(4)
-        g.wait("battle", 900)
-        require(g.st().get("mode") in ("battle", "dbattle"),
-                f"no battle in {room}")
-        # sMapBattleSceneMapping: each league room's battle_scene picks its
-        # own background palette (lorelei/bruno/agatha/lance).
-        room_terrain = (g.st().get("battle") or {}).get("terrain")
-        require(room_terrain == terrain,
-                f"{room} terrain {room_terrain} (expected {terrain})")
-        fight()
+        league_fight(g, room, who, stand, flag, observe=observe, boost=(), style=None)
+        require(terrains == {expected_terrain}, f"{room} battle terrain: {terrains}")
         s.observe(f"{room} cleared")
 
-    # 5) The Champion's room plays its own scene on entry (M1067): the room's
-    # `OnFrame` walks the party in from the warp tile, shows the intro and
-    # starts the fight itself (`trainerbattle_no_intro`, the team picked by
-    # `VAR_STARTER_MON`) — the old hand-written story binding that stood in
-    # for it is gone, so the case pages the boxes and waits for the fight
-    # instead of walking into a sight line.
     g.cmd(cmd="heal_party")
-    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=19)
-    g.step(10)
-    for _ in range(600):
-        st = g.st()
-        if st.get("mode") in ("battle", "dbattle"):
-            break
-        if st.get("mode") == "dialog":
-            g.tap("a")
-        else:
-            g.step(4)
-    require(g.st().get("mode") in ("battle", "dbattle"),
-            f"champion trigger did not fire: {g.st().get('mode')}")
-    # TRAINER_CLASS_CHAMPION overrides the location (battle_bg.c:36).
-    chmp_terrain = (g.st().get("battle") or {}).get("terrain")
-    require(chmp_terrain == 19,
-            f"champion terrain {chmp_terrain} (expected 19/CHAMPION)")
-    # Six mons at L57-63 against one MEWTWO: the intro's own taps cost an
-    # iteration each now (M1067), so the budget is the whole fight's.
-    fight(max_iters=3000)
-    champ_mode = g.st().get("mode")
-    require(champ_mode in ("overworld", "credits"),
-            f"champion battle stuck in {champ_mode}")
-    s.observe(f"Champion beaten ({champ_mode})")
-    # Beating the champion rolls the credits right after the record is
-    # written; the Hall of Fame room is the next stop here.
-    g.cmd(cmd="skip_credits")
-
-    # 6) Hall of Fame.
-    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=3)
-    g.step(10)
-    require(walk_into("up", "PokemonLeague_HallOfFame"),
-            f"Hall of Fame door: {g.st().get('map')}")
-    s.observe("Hall of Fame")
-    print("    (7 badges -> gym door -> Giovanni -> Route22 gate -> E4 ladder -> HOF)")
+    league_climb(g, "PokemonLeague_ChampionsRoom")
+    terrains.clear()
+    league_champion(g, boost=(), style=None, observe=observe)
+    require(terrains == {19}, f"the Champion's battle terrain: {terrains}")
+    league_ending(g)
+    require(g.st()["hof"] and "FLAG_SYS_GAME_CLEAR" in g.st()["flags"],
+            "the Champion's scene did not enter and record the Hall of Fame")
+    s.observe("Hall of Fame recorded")
 
 
 @case("warden-hm04-gold-teeth-chain")
@@ -883,48 +706,22 @@ def warden_hm04(s):
     g.step(20)
     g.wait("control_ready", 300)
 
-    def talk_until_choice(budget=30):
-        """A on the WARDEN, paging until the YES/NO row is live."""
-        for _ in range(budget):
-            st = g.st()
-            if st.get("dchoice_live"):
-                return st
-            g.d.press("a")
-            g.step(4)
-        raise AssertionError("the WARDEN never asked his question")
-
     g.face("up")
-    g.d.press("a")
-    g.step(6)
-    st = talk_until_choice()
-    text = " ".join(st.get("dtext") or [])
+    g.interact(stop_at_choice=True)
+    st = g.st()
+    text = field_text(st)
     require("Hif fuff hefifoo" in text, f"gibberish question: {text!r}")
-    require(st.get("dchoice") == ["YES", "NO"], f"choice row: {st.get('dchoice')!r}")
+    require(field_choice_cursor(st) == 0, "the WARDEN offers YES first")
     s.observe("warden question")
-    g.d.press("a")  # YES
-    g.step(6)
-    for _ in range(10):
-        if "howhee" in " ".join(g.st().get("dtext") or []):
-            break
-        g.d.press("a")
-        g.step(4)
-    require("howhee" in " ".join(g.st().get("dtext") or []),
-            f"gibberish reply: {g.st().get('dtext')!r}")
+    reply = g.interact()
+    require("howhee" in reply, f"gibberish reply: {reply!r}")
     require(s.qty("HM04") == 0, "no HM04 before the teeth")
-
-    # Hand over the teeth: HM04 in, teeth out.
     g.cmd(cmd="give_item", item="GOLD_TEETH", qty=1)
-    for _ in range(16):
-        if g.st().get("mode") == "overworld":
-            break
-        g.d.press("a")
-        g.step(4)
-    g.d.press("a")
-    g.step(6)
+    g.cmd(cmd="set_flag", name="FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH", value=True)
+    receipt = g.interact()
     require(s.qty("HM04") == 1, f"HM04 missing, bag {g.st()['bag']}")
     require(s.qty("GOLD_TEETH") == 0, "the teeth were handed over")
-    require(g.st().get("notice") == "Obtained the HM04!",
-            f"notice: {g.st().get('notice')!r}")
+    require("HM04" in receipt, f"the WARDEN's handover: {receipt!r}")
     s.observe("HM04 received")
 
     # The teach -> boulder -> Rare Candy consequence needs menu-driving the
@@ -943,6 +740,7 @@ def warden_boulder_push(s):
     `MOVE_SPEED_SLOWER` 一格、灰尘 + `SE_M_STRENGTH`，`DoBoulderFinish` 落账）——
     它守着的壁龛 (11,5) 随之打开，里面的 RARE CANDY 那口球可以拿。全程真按键。"""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="warp", map="FuchsiaCity_WardensHouse", x=12, y=6)
     g.step(20)
     g.wait("control_ready", 300)
@@ -1037,42 +835,19 @@ def cinnabar_quiz_door(s):
     # Walk to door 1's sign (22,10) and read it: the rules pages run first.
     g.nav_to(22, 11)
     g.face("up")
-    g.d.press("a")
-    g.step(6)
-    text = ""
-    for _ in range(30):
-        st = g.st()
-        text = " ".join(st.get("dtext") or [])
-        if st.get("dchoice_live"):
-            break
-        g.d.press("a")
-        g.step(4)
-    require("POKéMON Quiz!" in text, f"rules text missing: {text!r}")
+    rules = g.interact(stop_at_choice=True)
     st = g.st()
-    page = (st.get("dtext") or [""])[st.get("dpage", 0)]
+    require("POKéMON Quiz!" in rules, f"rules text missing: {rules!r}")
+    page = field_text(st)
     require("CATERPIE evolves into METAPOD?" in page, f"question: {page!r}")
-    require(st.get("dchoice") == ["YES", "NO"], f"choice row: {st.get('dchoice')!r}")
-    require(st.get("dchoice_live") is True, "the option row must be live")
-    require(st.get("dchoice_cursor") == 0, "cursor starts on YES")
-    g.cmd(cmd="capture_frame", path=str(s.output / "quiz-prompt.png"))
+    require(field_choice_cursor(st) == 0, "the quiz opens on YES")
     s.observe("quiz prompt")
 
     # YES is quiz 1's answer: confirm it with A and the door opens.
-    g.d.press("a")
-    g.step(6)
-    for _ in range(6):
-        st = g.st()
-        if "absolutely correct" in " ".join(st.get("dtext") or []):
-            break
-        g.d.press("a")
-        g.step(4)
-    st = g.st()
-    require("absolutely correct" in " ".join(st.get("dtext") or []),
-            f"answer feedback: {st.get('dtext')!r}")
-    require(door_reachable(), "doorway not walkable after the right answer")
-    path = g.bfs(g.grid(), (24, 23), (26, 8))
+    feedback = g.interact()
+    require("absolutely correct" in feedback, f"answer feedback: {feedback!r}")
+    require(door_reachable(), "the first doorway remained blocked after the correct answer")
     s.observe("door 1 open")
-    print(f"    (quiz prompt captured; door 1 opened, {len(path)} steps in)")
 
 
 @case("vermilion-gym-trash-can-puzzle")
@@ -1158,18 +933,7 @@ def trainer_tower_single_floor(s):
     g.step(20)
     g.wait("control_ready", 300)
     require(g.st()["tower"] is None, "a run already exists on entry")
-    # Walk onto the counter tile (9,7): the entry trigger opens.
-    # The walk pages the greeting boxes out on its own (`nav_to` does that);
-    # what is left are the lists and the "get set" box — A through them all the
-    # way a player would.
-    g.nav_to(9, 7)
-    s.observe("greeting paged")
-    for _ in range(24):
-        if g.st()["tower"] is not None:
-            break
-        g.d.press("a")
-        g.step(16)
-    g.step(30)
+    begin_tower(g, "SINGLE")
     tower = g.st()["tower"]
     require(tower is not None, "the challenge never started")
     require(tower["mode"] == 0, f"mode is {tower['mode']}, wanted SINGLE")
@@ -1198,13 +962,7 @@ def trainer_tower_single_floor(s):
         g.step(16)
     require(g.in_battle_chain(), f"the fight never came: {g.st()['mode']}")
     s.observe("floor battle")
-    # Fight it out with A (the tower's own fight, not `battle_loop`: the
-    # script's own continuation runs the moment the battle resolves).
-    for _ in range(600):
-        if not g.in_battle_chain():
-            break
-        g.d.press("a")
-        g.step(8)
+    road_battle(g, follow_lead=True)
     require(not g.in_battle_chain(), f"the fight never ended: {g.st()['mode']}")
     for _ in range(60):
         if g.st()["tower"]["floors_cleared"] == 1:
@@ -1264,18 +1022,14 @@ def pewter_nidoran_call(s):
     # own frame semantics (M585: a script runs until it waits) the `call`'s box
     # can open in the very frame the first one closes, so `interact`'s own
     # "one box" reading is not what pins the two lines — the state is.
-    opening = " ".join(g.st().get("dtext") or [])
-    require("NIDORAN, sit!" in opening, f"the opening box changed: {opening!r}")
+    seen = []
+    remember_field_text(g.st(), seen)
+    require(seen and "NIDORAN, sit!" in seen[0], f"the opening box changed: {seen!r}")
     s.observe("first box")
     called = g.interact()
     require("Bowbow!" in called, f"the called label's line is missing: {called!r}")
-    s.observe("called label's line")
-    # Close that box: the script's remaining `waitmoncry` (the cry's own
-    # length, M585), `call EventScript_RestorePrevTextColor`, `release` and
-    # `end` then run out.
-    g.cmd(cmd="skip_dialogue")
-    g.step(60)
     require(g.st().get("script") is None, "the script did not finish")
+    s.observe("called label and cry finished")
 
 
 @case("bike-shop-flag-branch")
@@ -1324,65 +1078,29 @@ def bike_shop_flag_branch(s):
 
 @case("credits-cutscene")
 def credits_cutscene(s):
-    """The ending chain runs end to end (M564): beating the champion warps
-    the player to the League door (`SetWarpsToRollCredits`, hall_of_fame.c:
-    699-707), the rival and Oak walk out and away, the player is pushed out
-    of the doorway and runs off six tiles — and only then do the credits
-    start (`special DoCredits`). Skipping the roll returns to the field."""
+    """Beat the champion, follow Oak into the Hall of Fame, watch the outdoor
+    exit scene and staff roll, then continue from the Hall of Fame SAVE."""
     g = s.g
-    # A party that can actually take the champion down (his mons are ~lv60).
-    for species in ("CHARIZARD", "BLASTOISE", "VENUSAUR"):
-        g.cmd(cmd="give_pokemon", species=species, level=100,
-              moves=["FLAMETHROWER", "SURF", "RAZOR_LEAF", "BODY_SLAM"])
-    # The room's own scene (M1067) walks the party in from its warp tile and
-    # starts the fight after the intro box — page it until the battle opens.
+    champion_party(g)
     g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=19)
-    g.step(20)
-    for _ in range(600):
-        if g.st()["mode"] in ("battle", "dbattle"):
-            break
-        if g.st()["mode"] == "dialog":
-            g.tap("a")
-        else:
-            g.step(4)
-    g.wait("battle", 900)
+    g.step(36)
+    field_scene(g, [], [], stop_when=g.in_battle_chain)
+    g.wait("battle", 1200)
     s.observe("champion battle")
-    # The fight itself: A taps with the frames the intro's own clock needs
-    # (M1067's note in `league-endgame-ladder`).
-    for _ in range(4000):
-        if g.st()["mode"] not in ("battle", "dbattle"):
-            break
-        g.tap("a")
-        g.step(6)
-    require(g.st()["mode"] not in ("battle", "dbattle"),
-            f"the champion battle never finished: {g.st().get('battle')}")
-    s.observe("champion beaten")
-    # The win's own scene (M1067): the room's script pages its post-battle box,
-    # OAK walks in, the party is warped into the Hall of Fame and *its* scene
-    # writes the record and hands over to the plateau's roll — so the boxes are
-    # paged out here and the roll is what ends the loop.
-    for _ in range(9000):
-        st = g.st()
-        if st["mode"] == "credits":
-            break
-        if st["mode"] == "dialog":
-            g.tap("a")
-        else:
-            g.step(6)
-    require(g.st()["mode"] == "credits",
-            f"the credits never started: {g.st()['mode']}")
-    state = g.st()
-    require(state["map"] == "IndigoPlateau_Exterior",
-            f"credits rolled on {state['map']}")
-    require((state["x"], state["y"]) == (11, 14),
-            f"the player did not run off the plateau: {(state['x'], state['y'])}")
+    road_battle(g)
+    state = league_ending(g)
+    # From the door at (11,6), the walk out adds one tile, then the script
+    # moves two tiles south and runs six more before DoCredits.
+    require((state["map"], state["x"], state["y"]) == ("IndigoPlateau_Exterior", 11, 15),
+            f"the player did not run off the plateau before the credits: {g.pos()}")
+    require(g.st()["hof"] and "FLAG_SYS_GAME_CLEAR" in g.st()["flags"],
+            "the Hall of Fame was not recorded before the roll")
     s.observe("credits rolling")
-    # Skipping the roll hands the field back.
-    g.cmd(cmd="skip_credits")
-    g.wait("control_ready", 300)
-    require(g.st()["mode"] == "overworld", "the field did not come back")
-    require(g.st()["map"] == "IndigoPlateau_Exterior", "still at the plateau")
-    s.observe("back on the field")
+    league_credits(g)
+    state = g.continue_after_reset()
+    require(g.pos() == ("PalletTown", 6, 8) and state["hof"],
+            f"did not continue from the Hall of Fame save: {g.pos()}")
+    s.observe("continue after the staff roll")
 
 
 @case("route1-ledge-hop")
@@ -1427,8 +1145,7 @@ def route1_clerk(s):
     require("give you a sample" in text, f"pitch text changed: {text!r}")
     s.observe("sample granted")
     require(s.qty("POTION") == 1, f"sample missing, bag {s.g.st()['bag']}")
-    require(s.g.st().get("notice") == "Obtained the POTION!",
-            f"notice: {s.g.st().get('notice')!r}")
+    require("POTION" in text and "Obtained" in text, f"pickup message: {text!r}")
     text = clerk_talk(s)
     require("POKé BALLS" in text, f"repeat text: {text!r}")
     require(s.qty("POTION") == 1, "sample duplicated on repeat")
@@ -1462,9 +1179,15 @@ def route14_twins(s):
             break
     require(g.st()["mode"] in ("battle", "dbattle", "sight", "encounter", "trainer_intro"),
             f"the twins never noticed us: {g.st()['mode']}")
-    g.wait("battle", 900)
-    require(g.st()["mode"] == "dbattle",
-            f"twins battle ran as {g.st()['mode']} (expected dbattle)")
+    for _ in range(600):
+        st = g.st()
+        if st["mode"] == "dbattle":
+            break
+        if st.get("script") and st["mode"] == "dialog":
+            g.interact()
+        else:
+            g.step(8)
+    require(g.st()["mode"] == "dbattle", "twins start a double battle")
     s.observe("twins double battle")
     g.battle_loop()
     require(g.st()["mode"] == "overworld",
@@ -1481,218 +1204,119 @@ def route14_twins(s):
             f"the twins re-challenged: {g.st()['mode']}")
 
 
+def counter_menu(g, rows, texts):
+    g.face("up")
+    g.tap("a", gap=1)
+    field_scene(g, texts, [], stop_when=lambda st: bool(st.get("mchoice")))
+    menu = g.st().get("mchoice") or {}
+    require(menu.get("items") == rows and menu["cursor"] == 0, f"counter rows: {menu}")
+    g.step(16)
+
+
+def select_counter_row(g, row):
+    for _ in range(row):
+        g.tap("down")
+    require(g.st()["mchoice"]["cursor"] == row, "the selected counter row")
+    g.tap("a", gap=1)
+
+
 @case("game-corner-prize-counters")
 def game_corner_prizes(s):
-    """The Celadon Game Corner prize room's three counters (the PrizeRoom
-    script's `…_EventScript_PrizeClerkMons` / `…TMs` / `…Items`): every clerk
-    wants the COIN CASE, opens his own multichoice (five prizes + NO THANKS,
-    each row a `{CLEAR_TO}` label with its small-font price), one YES/NO
-    confirms, `checkcoins` refuses politely and the handover takes the coins."""
+    """Check the three FireRed prize lists, the amount taken and the actual handover."""
     g = s.g
-
-    def dtext():
-        return " ".join(" ".join(g.st().get("dtext") or []).split())
-
-    def tap_until(pred, what, taps=12):
-        for _ in range(taps):
-            if pred():
-                return g.st()
-            g.tap("a")
-            g.step(6)
-        raise AssertionError(f"never reached: {what}")
-
-    def stage():
-        return (g.st().get("prize") or {}).get("stage")
-
-    g.cmd(cmd="set_name", who="player", value="RED")
-    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=4, y=3)
-    g.step(20)
-    g.wait("control_ready", 300)
-    # Without the COIN CASE the monsters clerk turns the player away
-    # (`goto_if_unset FLAG_GOT_COIN_CASE, …_NeedCoinCase`).
+    room = "CeladonCity_GameCorner_PrizeRoom"
+    g.cmd(cmd="warp", map=room, x=4, y=4)
+    g.wait("control_ready", 600)
     g.face("up")
-    g.d.press("a")
-    g.step(8)
-    require(g.st().get("prize") is None,
-            f"a counter opened without the CASE: {g.st().get('prize')}")
-    require("COIN CASE" in dtext(), f"no COIN CASE line: {dtext()!r}")
-    g.interact()
+    require("COIN CASE" in g.interact(), "the clerk refuses a player without the Coin Case")
     g.cmd(cmd="give_item", item="COIN_CASE", qty=1)
-    g.cmd(cmd="set_coins", amount=6000)
-    g.step(4)
-    # The monsters counter: the greeting hands over to the list.
-    g.d.press("a")
-    g.step(8)
-    prize = g.st().get("prize")
-    require(prize is not None, "the monsters counter did not open")
-    require(prize["kind"] == "mons", f"kind: {prize['kind']}")
-    require(prize["stage"] == "greeting", f"stage: {prize['stage']}")
-    require("We exchange your COINS" in dtext(), f"greeting: {dtext()!r}")
-    tap_until(lambda: stage() == "choose", "the monsters list")
-    require("Which prize would you like?" in dtext(), f"list line: {dtext()!r}")
-    rows = [(r["key"], r["coins"]) for r in g.st()["prize"]["rows"]]
-    require(rows == [("ABRA", 180), ("CLEFAIRY", 500), ("DRATINI", 2800),
-                     ("SCYTHER", 5500), ("PORYGON", 9999)], f"rows: {rows}")
-    # Six rows: the five prizes and NO THANKS.
-    for _ in range(6):
-        g.d.press("down")
-        g.step(4)
-    require(g.st()["prize"]["cursor"] == 5,
-            f"cursor: {g.st()['prize']['cursor']}")
-    for _ in range(4):
-        g.d.press("up")
-        g.step(4)
-    require(g.st()["prize"]["cursor"] == 1, "the cursor did not walk back")
-    g.d.press("up")
-    g.step(4)
-    # A on ABRA asks "So, you want the ABRA?"; YES pays its 180 coins.
-    coins = g.st()["coins"]
-    party = len(g.st()["party"])
-    g.tap("a")
-    tap_until(lambda: stage() == "confirm", "the ABRA confirm row")
-    require("you want the ABRA" in dtext(), f"confirm: {dtext()!r}")
-    tap_until(lambda: stage() == "result", "the ABRA handover")
-    st = g.st()
-    require(st["coins"] == coins - 180, f"coins: {st['coins']}")
-    require(len(st["party"]) == party + 1, "ABRA did not join the party")
-    last = st["party"][-1]
-    require((last["sp"], last["lv"]) == ("ABRA", 9),
-            f"ABRA should arrive at level 9: {last}")
-    require("RED obtained the ABRA!" in dtext(), f"handover: {dtext()!r}")
-    g.interact()
-    require(g.st().get("prize") is None, "the coins box stayed up")
-    # The battle-item counter: SMOKE BALL 800 for the first row.
-    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=2, y=3)
-    g.step(20)
-    g.face("up")
-    g.d.press("a")
-    g.step(8)
-    tap_until(lambda: stage() == "choose", "the battle-item list")
-    require(g.st()["prize"]["kind"] == "items", f"kind: {g.st()['prize']['kind']}")
-    rows = [(r["key"], r["coins"]) for r in g.st()["prize"]["rows"]]
-    require(rows == [("SMOKE_BALL", 800), ("MIRACLE_SEED", 1000), ("CHARCOAL", 1000),
-                     ("MYSTIC_WATER", 1000), ("YELLOW_FLUTE", 1600)], f"rows: {rows}")
-    smoke = s.qty("SMOKE_BALL")
-    g.tap("a")
-    tap_until(lambda: stage() == "confirm", "the SMOKE BALL confirm row")
-    tap_until(lambda: stage() == "result", "the SMOKE BALL handover")
-    require(s.qty("SMOKE_BALL") == smoke + 1, "SMOKE BALL not handed over")
-    g.interact()
-    # The TM counter: the confirm names the move ("a TM of ICE BEAM") and a
-    # B-answered confirm leaves the coins alone.
-    g.cmd(cmd="warp", map="CeladonCity_GameCorner_PrizeRoom", x=6, y=3)
-    g.step(20)
-    g.face("up")
-    g.d.press("a")
-    g.step(8)
-    tap_until(lambda: stage() == "choose", "the TM list")
-    st = g.st()
-    require(st["prize"]["kind"] == "tms", f"kind: {st['prize']['kind']}")
-    require(st["prize"]["rows"][0]["key"] == "TM13", f"rows: {st['prize']['rows']}")
-    g.tap("a")
-    tap_until(lambda: stage() == "confirm", "the TM confirm row")
-    require("a TM of ICE BEAM is what you want?" in dtext(),
-            f"TM confirm: {dtext()!r}")
-    coins = g.st()["coins"]
-    g.step(200)  # let the row finish typing onto its YES/NO
-    g.tap("b")  # B on the row reads as NO
-    g.step(8)
-    st = g.st()
-    require(st.get("prize") is None, "the exchange outlived the NO")
-    require(st["coins"] == coins, f"a NO spent coins: {st['coins']}")
-    require(s.qty("TM13") == 0, "a NO handed the TM over")
-    s.observe("prize counters")
+    g.cmd(cmd="set_flag", name="FLAG_GOT_COIN_CASE", value=True)
+    prize_levels = {"ABRA": 9, "CLEFAIRY": 8, "DRATINI": 18, "SCYTHER": 25, "PORYGON": 26}
+    counters = [
+        (4, [("ABRA", 180), ("CLEFAIRY", 500), ("DRATINI", 2800), ("SCYTHER", 5500), ("PORYGON", 9999)]),
+        (2, [("SMOKE_BALL", 800), ("MIRACLE_SEED", 1000), ("CHARCOAL", 1000), ("MYSTIC_WATER", 1000), ("YELLOW_FLUTE", 1600)]),
+        (6, [("TM13", 4000), ("TM23", 3500), ("TM24", 4000), ("TM30", 4500), ("TM35", 4000)]),
+    ]
+    for x, prizes in counters:
+        g.cmd(cmd="warp", map=room, x=x, y=4)
+        g.wait("control_ready", 600)
+        rows = [name.replace("_", " ") for name, _ in prizes] + ["NO THANKS"]
+        for index, (name, price) in enumerate(prizes):
+            g.cmd(cmd="set_coins", amount=price)
+            before = len(g.st()["party"]) if x == 4 else s.qty(name)
+            texts = []
+            counter_menu(g, rows, texts)
+            require(any("We exchange your COINS" in t for t in texts), f"counter greeting: {texts}")
+            require(any("Which prize" in t for t in texts), f"prize list greeting: {texts}")
+            if index == 0:
+                g.tap("up")
+                require(g.st()["mchoice"]["cursor"] == len(prizes), "UP wraps to NO THANKS")
+                g.tap("down")
+            select_counter_row(g, index)
+            field_scene(g, texts, [], stop_when=lambda st: field_choice_cursor(st) is not None)
+            require(field_choice_cursor(g.st()) == 0, f"confirm the selected prize: {texts}")
+            if name == "TM13":
+                require("ICE BEAM" in " ".join(texts), "the TM confirmation names its move")
+                g.tap("b")
+                field_scene(g, [], [])
+                require(g.st()["coins"] == price and s.qty(name) == before, "declining keeps both balances")
+                counter_menu(g, rows, [])
+                select_counter_row(g, index)
+                field_scene(g, [], [], stop_when=lambda st: field_choice_cursor(st) is not None)
+            g.tap("a", gap=1)
+            if x == 4:
+                field_scene(g, texts, [], stop_when=lambda st: field_choice_cursor(st) is not None
+                            and any("nickname" in t.lower() for t in texts))
+                spoken = " ".join(" ".join(texts).split())
+                require(f"you want the {name}" in spoken and f"obtained the {name}" in spoken,
+                        f"the selected Pokémon's confirmation and receipt: {spoken}")
+                require(field_choice_cursor(g.st()) is not None, "nickname choice")
+                g.tap("b", gap=1)
+            field_scene(g, texts, [])
+            after = g.st()
+            require(after["coins"] == 0, f"{name} costs {price} coins")
+            if x == 4:
+                require(len(after["party"]) == before + 1 and after["party"][-1]["sp"] == name
+                        and after["party"][-1]["lv"] == prize_levels[name],
+                        f"the selected Pokémon joins the party: {name}")
+            else:
+                require(s.qty(name) == before + 1, f"the selected item enters the bag: {name}")
+        s.observe(f"{room} counter at x={x}")
 
 
 @case("game-corner-coin-counter")
 def game_corner_coin_counter(s):
-    """The Game Corner's coin counter (`…_EventScript_CoinsClerk`): the money
-    box and the coin case come up, the clerk offers his own three-row
-    multichoice (50 COINS ¥1,000 / 500 COINS ¥10,000 / EXIT) and the script's
-    `checkcoins` / `checkmoney` gates answer; EXIT and B say goodbye."""
+    """The clerk's two prices, wallet and Coin Case limits, EXIT and B."""
     g = s.g
-
-    def st():
-        return g.st()
-
-    def dtext():
-        return " ".join(" ".join(st().get("dtext") or []).split())
-
-    def stage():
-        return (st().get("coin_counter") or {}).get("stage")
-
-    def page_greeting():
-        for _ in range(10):
-            if stage() == "choose":
-                return
-            g.tap("a")
-            g.step(20)
-        raise AssertionError("the greeting never handed over to the list")
-
-    g.cmd(cmd="set_name", who="player", value="RED")
-    g.cmd(cmd="set_money", amount=12000)
-    g.cmd(cmd="set_coins", amount=200)
     g.cmd(cmd="give_item", item="COIN_CASE", qty=1)
-    g.step(4)
-    g.cmd(cmd="warp", map="CeladonCity_GameCorner", x=6, y=3)
-    g.step(20)
-    g.wait("control_ready", 300)
-    g.face("up")
-    g.tap("a")
-    g.step(8)
-    cc = st().get("coin_counter")
-    require(cc is not None, "the coin counter did not open")
-    require(cc["stage"] == "greeting", f"stage: {cc['stage']}")
-    require("ROCKET GAME CORNER" in dtext(), f"the welcome: {dtext()!r}")
-    page_greeting()
-    cc = st()["coin_counter"]
-    require(cc["stage"] == "choose", f"stage: {cc['stage']}")
-    require("Would you like to buy some?" in dtext(), f"the list's line: {dtext()!r}")
-    require([r["label"] for r in cc["rows"]] == [" 50 COINS", "500 COINS", "EXIT"],
-            f"rows: {cc['rows']}")
-    require([r["tail"] for r in cc["rows"]] == ["¥1,000", "¥10,000", ""],
-            f"tails: {cc['rows']}")
-    # Row 1: 500 coins for ¥10,000.
-    coins, money = st()["coins"], st()["money"]
-    g.tap("down")
-    g.step(6)
-    require(st()["coin_counter"]["cursor"] == 1, "the cursor did not walk")
-    g.tap("a")
-    g.step(10)
-    state = st()
-    require(state["coins"] == coins + 500, f"coins: {state['coins']}")
-    require(state["money"] == money - 10000, f"money: {state['money']}")
-    require("Here are your COINS!" in dtext(), f"the receipt: {dtext()!r}")
-    g.interact()
-    require(st().get("coin_counter") is None, "the boxes stayed up")
-    # A full case (`(MAX_COINS + 1) - 50` = 9,950) is refused outright.
-    g.cmd(cmd="set_coins", amount=9990)
-    g.cmd(cmd="set_money", amount=20000)
-    g.step(4)
-    g.tap("a")
-    g.step(8)
-    page_greeting()
-    coins, money = st()["coins"], st()["money"]
-    g.tap("a")
-    g.step(10)
-    require("COIN CASE is full" in dtext(), f"the full-case line: {dtext()!r}")
-    require(st()["coins"] == coins and st()["money"] == money, "the refusal moved state")
-    g.interact()
-    # EXIT (row 2) ends the visit with the clerk's goodbye.
-    g.tap("a")
-    g.step(8)
-    page_greeting()
-    g.tap("down")
-    g.step(6)
-    g.tap("down")
-    g.step(6)
-    require(st()["coin_counter"]["cursor"] == 2, "the cursor did not reach EXIT")
-    g.tap("a")
-    g.step(10)
-    require("Please come play sometime" in dtext(), f"the goodbye: {dtext()!r}")
-    g.interact()
-    require(st().get("coin_counter") is None, "EXIT left the boxes up")
-    s.observe("coin counter")
+    g.cmd(cmd="set_flag", name="FLAG_GOT_COIN_CASE", value=True)
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner", x=6, y=4)
+    g.wait("control_ready", 600)
+    rows = ["50 COINS", "500 COINS", "EXIT"]
+    for row, money, coins, cost, gain, expected in [
+        (0, 1000, 0, 1000, 50, "Here are your COINS"),
+        (1, 10000, 0, 10000, 500, "Here are your COINS"),
+        (0, 999, 0, 0, 0, "afford the COINS"),
+        (1, 10000, 9500, 0, 0, "COIN CASE is full"),
+        (2, 1000, 0, 0, 0, "come play sometime"),
+        (None, 1000, 0, 0, 0, "come play sometime"),
+    ]:
+        g.cmd(cmd="set_money", amount=money)
+        g.cmd(cmd="set_coins", amount=coins)
+        texts = []
+        counter_menu(g, rows, texts)
+        require(any("ROCKET GAME CORNER" in t for t in texts), "the clerk's greeting")
+        require(g.st().get("money_box") is not None, "the clerk shows the money window")
+        if row is None:
+            g.tap("b")
+        else:
+            select_counter_row(g, row)
+        field_scene(g, texts, [])
+        words = " ".join(" ".join(texts).split())
+        require(expected.lower() in words.lower(), f"coin clerk reply: {words}")
+        require((g.st()["money"], g.st()["coins"]) == (money - cost, coins + gain), "coin purchase balances")
+        require(g.st().get("money_box") is None and not g.st().get("mchoice"), "the clerk closes the windows")
+    s.observe("coin purchases and refusals")
 
 
 @case("pewter-fatman-famechecker-page")
@@ -1856,6 +1480,7 @@ def party_menu_cut(s):
     `EventScript_FldEffCut`（`dofieldeffect` + `waitstate` + 倒下 + `removeobject`）。
     这一幕全程真按键：START → POKéMON → 那只能学 CUT 的 → 动作窗里的 CUT 行。"""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="warp", map="CeruleanCity", x=26, y=33)
     g.step(20)
     g.wait("control_ready", 300)
@@ -1899,6 +1524,7 @@ def party_menu_teleport(s):
     （`FieldCallback_Teleport`，src/fldeff_teleport.c:23-28）。全程真按键：
     START → POKéMON → TELEPORT。"""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="warp", map="Route1", x=10, y=6)
     g.step(20)
     g.wait("control_ready", 300)
@@ -1907,65 +1533,17 @@ def party_menu_teleport(s):
     pick_field_move(g, "TELEPORT")
     st = g.st()
     require(st["mode"] == "dialog", f"the row hands over to the ask: {st['mode']}")
-    page = " ".join(st.get("dtext") or [])
+    page = field_text(st)
     require("healing spot" in page, f"the ask's own wording: {page!r}")
     require("PALLET TOWN" in page.upper(), f"and it names the place: {page!r}")
     s.observe("teleport ask")
     g.interact()  # the default cursor is YES
     for _ in range(300):
-        if g.st()["map"] == "PalletTown_PlayersHouse_1F":
+        if g.pos() == ("PalletTown", 6, 8) and not g.st().get("locked"):
             break
         g.step(4)
-    require(
-        g.st()["map"] == "PalletTown_PlayersHouse_1F",
-        f"the warp landed on the heal spot, not {g.st()['map']}",
-    )
+    require(g.pos() == ("PalletTown", 6, 8), f"the Pallet healing location: {g.pos()}")
 
-
-def pick_field_move(g, move, tries=60):
-    """START → POKéMON → the lead's action window → the `move` row → A. The
-    rows are the ROM's own (`SetPartyMonFieldSelectionActions`): SUMMARY, then
-    the mon's field moves in slot order."""
-    for _ in range(tries):
-        st = g.st()
-        menu = st.get("menu") or {}
-        state = menu.get("state")
-        if state is None:
-            if st["mode"] == "overworld":
-                g.tap("start")
-                g.step(8)
-                continue
-            if st["mode"] == "dialog":
-                g.interact()
-                continue
-            raise AssertionError(f"the party page never opened: {st['mode']}")
-        if state == "root":
-            for _ in range(8):          # pin the cursor, then POKéMON (row 1)
-                g.d.press("up")
-                g.step(2)
-            g.d.press("down")
-            g.step(2)
-            g.tap("a")
-            g.step(6)
-            continue
-        if state == "party":
-            g.tap("a")                  # the mon's action window
-            g.step(6)
-            continue
-        if state == "other":
-            mon = st["party"][0]
-            rows = ["SUMMARY"] + [m for m in mon["moves"] if m in FIELD_MOVES]
-            want = rows.index(move)     # the case gives the mon `move`
-            for _ in range(8):          # pin, then walk to the row
-                g.d.press("up")
-                g.step(2)
-            for _ in range(want):
-                g.d.press("down")
-                g.step(2)
-            g.tap("a")
-            g.step(6)
-            return
-        raise AssertionError(f"unexpected menu state {state}")
 
 
 def back_to_field(g, tries=40):
@@ -1990,6 +1568,7 @@ def party_menu_surf(s):
     所以落点是等出来的、不是按下就到；上去以后 SURF 那行照原作拒绝
     （`PartyHasMonWithSurf` 在冲浪时是 FALSE）。"""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="warp", map="PalletTown", x=7, y=16)
     g.step(20)
     g.wait("control_ready", 300)
@@ -2072,7 +1651,7 @@ def mansion_statue_switches(s):
             if flag_up() == want_up:
                 break
             st = g.st()
-            if st.get("dchoice_live"):
+            if field_choice_cursor(st) is not None:
                 g.d.press("a")          # 光标就在 YES 上
                 g.step(10)
                 continue
@@ -2157,6 +1736,7 @@ def party_menu_fly(s):
     （`CB2_ReturnToPartyMenuFromFlyMap` 的 `keepCursorPos`），A 选一个落点
     就真的飞过去（`SetFlyWarpDestination`）。"""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="warp", map="MtMoon_1F", x=5, y=5)
     g.step(20)
     g.wait("control_ready", 300)
@@ -2169,33 +1749,43 @@ def party_menu_fly(s):
     require(st["mode"] == "menu", f"FLY stays refused underground: {st['mode']}")
     back_to_field(g)
     # 城镇里：页面交给飞行图。
+    g.cmd(cmd="warp", map="SaffronCity", x=24, y=39)
+    g.step(30)
     g.cmd(cmd="warp", map="CeruleanCity", x=10, y=10)
     g.step(20)
     g.wait("control_ready", 300)
     pick_field_move(g, "FLY")
+    def fly_state():
+        return ((g.st().get("menu") or {}).get("region_map") or {}).get("native") or {}
+
+    def wait_for_fly_map():
+        for _ in range(300):
+            if fly_state().get("ready"):
+                return
+            g.step(4)
+        raise AssertionError(f"Fly Map did not accept input: {fly_state()}")
+
+    wait_for_fly_map()
     s.observe("the fly map is up")
-    # B 退回队伍页（`CB2_ReturnToPartyMenuFromFlyMap`），再选一次落点。
-    g.d.press("b")
-    g.step(8)
-    st = g.st()
-    require(
-        (st.get("menu") or {}).get("state") == "party",
-        f"B comes back to the party page: {(st.get('menu') or {}).get('state')}",
-    )
-    g.d.press("b")
-    g.step(8)
+    g.tap("b")
+    for _ in range(300):
+        if (g.st().get("menu") or {}).get("state") == "party":
+            break
+        g.step(4)
+    require((g.st().get("menu") or {}).get("state") == "party", "cancel returns to the party")
     back_to_field(g)
     pick_field_move(g, "FLY")
-    # 飞行图上的方向键挪光标（原作的地区图光标），A 确认 = 真的换图。
-    g.d.press("down")
-    g.step(4)
+    wait_for_fly_map()
+    for _ in range(3):
+        g.tap("down", gap=16)
+    require(fly_state().get("section") == "SAFFRON_CITY", f"Saffron destination: {fly_state()}")
     g.tap("a")
-    st = g.st()
-    require(
-        st["map"] != "CeruleanCity",
-        f"the destination really warps: still {st['map']}",
-    )
-    s.observe(f"flew to {st['map']}")
+    for _ in range(600):
+        if g.pos() == ("SaffronCity", 24, 39) and not g.st().get("locked"):
+            break
+        g.step(4)
+    require(g.pos() == ("SaffronCity", 24, 39), f"Saffron landing: {g.pos()}")
+    s.observe("flew to Saffron")
 
 
 @case("bedroom-pc-flickers-on-and-opens-the-storage")
@@ -2203,8 +1793,8 @@ def bedroom_pc(s):
     """The player's bedroom PC (`PalletTown_PlayersHouse_2F_EventScript_PC`,
     M763): `special AnimatePcTurnOn` runs the five-state flicker, the boot line
     comes up, and `special BedroomPC` opens the item storage the script's
-    `waitstate` waits on. B → "Continue BOX?" → NO runs the turn-off and the
-    scene hands the field back."""
+    `waitstate` waits on. B at the item PC's top menu closes the terminal
+    and the scene hands the field back."""
     g = s.g
     g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=1, y=2)
     g.step(20)
@@ -2226,16 +1816,15 @@ def bedroom_pc(s):
     require(st["mode"] == "pc", f"the storage never opened: {st['mode']} {seen}")
     require(any("booted up" in t for t in seen), f"no boot line: {seen}")
     s.observe("storage open")
-    # The prompt's NO leaves: DOWN + A, then the turn-off chain runs itself.
-    g.d.press("b")
-    g.step(6)
-    g.d.press("down")
-    g.step(6)
-    g.d.press("a")
     for _ in range(600):
-        if g.st().get("mode") == "overworld":
+        mailbox = g.st().get("mailbox_native") or {}
+        if (mailbox.get("controller") or {}).get("task") == "Task_TopMenuHandleInput":
             break
-        g.d.press("b")  # swallowed while the screen turns off
+        g.step(4)
+    else:
+        raise AssertionError("the bedroom PC did not finish drawing the command menu")
+    g.tap("b")
+    g.wait("control_ready", 600)
     require(g.st()["mode"] == "overworld", f"the PC never closed: {g.st()['mode']}")
     s.observe("back on the field")
 
@@ -2289,9 +1878,7 @@ def school_blackboard(s):
         if st.get("mchoice"):
             break
         if st["mode"] == "dialog":
-            for t in st.get("dtext") or []:
-                if t not in said:
-                    said.append(t)
+            remember_field_text(st, said)
             g.tap("a")
             continue
         g.step(2)
@@ -2349,75 +1936,29 @@ def fishing_old_rod(s):
     # end in).
     g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5,
           moves=["SCRATCH", "GROWL"])
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     g.cmd(cmd="give_item", item="OLD_ROD", qty=1)
-    g.cmd(cmd="warp", map="VermilionCity", x=1, y=1)
+    g.cmd(cmd="warp", map="VermilionCity", x=8, y=7)
     g.step(20)
     g.wait("control_ready", 300)
-    g.face("down")  # open water below (1,2)
+    g.face("left")  # water west of the pier
     # The field's own A is nothing: no cast, no bite.
     g.d.press("a")
     g.step(8)
     require(g.st().get("fishing") is None, "a cast came from the field")
     require(g.st()["mode"] == "overworld", f"the water answered: {g.st()['mode']}")
 
-    def cast_from_bag():
-        """START -> BAG -> KEY ITEMS -> OLD ROD -> USE, real input only."""
-        pocket = pocket_of("OLD_ROD")
-        for _ in range(240):
-            st = g.st()
-            if st.get("fishing") is not None:
-                return st["fishing"]
-            menu = st.get("menu") or {}
-            state = menu.get("state")
-            if state is None:
-                if st["mode"] == "overworld":
-                    g.tap("start")
-                    g.step(8)
-                    continue
-                if st["mode"] == "dialog":
-                    g.interact()
-                    continue
-                raise AssertionError(f"the start menu never opened: {st['mode']}")
-            if state == "root":
-                for _ in range(2):      # POKéDEX, POKéMON, BAG
-                    g.d.press("down")
-                    g.step(4)
-                g.tap("a")
-                g.step(6)
-                continue
-            if state == "bag":
-                if menu.get("pocket", 0) != pocket:
-                    g.d.press("right")
-                    g.step(6)
-                    continue
-                rows = [row.rpartition("x")[0] for row in st["bag"]
-                        if pocket_of(row.rpartition("x")[0]) == pocket]
-                require("OLD_ROD" in rows, f"the rod is not in KEY ITEMS: {rows}")
-                row = rows.index("OLD_ROD")
-                for _ in range(8):      # pin the cursor to the top row
-                    g.d.press("up")
-                    g.step(2)
-                for _ in range(row):
-                    g.d.press("down")
-                    g.step(2)
-                g.tap("a")              # the pocket's context menu
-                g.step(6)
-                g.tap("a")              # its first row: USE
-                g.step(8)
-                continue
-            g.d.press("b")              # any other page: back out
-            g.step(6)
-        raise AssertionError("the rod was never used from the bag")
-
     bites = 0
     nibbles = 0
     for attempt in range(8):
-        f = cast_from_bag()
+        f = cast_rod(g, "OLD_ROD")
         # The USE frame itself already ran the lock and the budget, so the task
         # is on Fishing1..Fishing3 — its states' own order is below.
         require(f["step"] <= 2, f"the task opens on Fishing1/Fishing2: {f}")
         require(f["rod"] == 0, f"OLD ROD's secondaryId is 0: {f}")
-        require(g.st()["locked"], "the field is locked from Fishing1")
+        if f["step"] == 0:
+            g.step(1)
+        require(g.st()["locked"], "the field is locked after Fishing1")
         # Fishing1 + Fishing2, then the one-second wait: the window comes up
         # with the round's own dot target.
         for _ in range(80):
@@ -2505,27 +2046,23 @@ def cycling_road_gate(s):
     g = s.g
     g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20)
 
-    def walk_out_of_the_lane(x, trigger_y):
-        """The 1F is three rooms split by wall rows (y=6/7/9): the exits to
-        Route 16 sit at (x,3) and (x,12), and the lane triggers at
-        `(x, 11)`/`(x, 13)` — a step fires them, an arrival does not. Warp just
-        south of the trigger, step onto it, then step onto the warp tile."""
-        g.cmd(cmd="warp", map="Route16_NorthEntrance_1F", x=x, y=trigger_y + 1)
+    def walk_out_of_the_lane(exit_x):
+        # Each bidirectional mat has a control trigger one tile inside the gate.
+        direction, start = ("right", 9) if exit_x == 11 else ("left", 3)
+        g.cmd(cmd="warp", map="Route16_NorthEntrance_1F", x=start, y=12)
         g.step(20)
         g.wait("control_ready", 300)
-        g.face("up")
-        g.d.drive(["up"], frames=18)   # onto the trigger tile
-        g.step(4)
-        g.d.drive(["up"], frames=18)   # onto the warp tile
-        # The door tile is an `MB_*_ARROW_WARP` (east at x=11, west at x=1):
-        # the step onto it is ordinary floor and the mat answers the pad held
-        # its own way (`TryArrowWarp`, src/field_control_avatar.c:826-853), so
-        # the way out is a hold in the arrow's direction (M1064).
-        g.d.drive(["right" if x == 11 else "left"], frames=18)
+        g.face(direction)
+        for _ in range(4):
+            g.d.drive([direction], frames=18)
+            g.step(8)
+            if g.st()["map"] == "Route16":
+                break
         for _ in range(40):
             if g.st()["map"] == "Route16":
                 break
             g.step(10)
+        g.wait("control_ready", 600)
         st = g.st()
         require(st["map"] == "Route16",
                 f"never got out of the gate: {st['map']} at {st['x']},{st['y']}")
@@ -2535,13 +2072,13 @@ def cycling_road_gate(s):
     # (it fires on `VAR_MAP_SCENE_ROUTE16 == 1`), so with the road state unset it
     # leaves the var at 0 — the warp table then matches no row and runs nothing,
     # and the player walks out on foot (a table has no default body).
-    st = walk_out_of_the_lane(11, 13)
+    st = walk_out_of_the_lane(11)
     require(not st["riding"], "the exit lane leaves the player on foot")
     s.observe("out on foot")
 
     # The road's lane (x=1): `EventScript_SetEnteringCyclingRoad` sets the var
     # to 1, and the same door then forces the bike on with the bike's song.
-    st = walk_out_of_the_lane(1, 13)
+    st = walk_out_of_the_lane(1)
     require(st["riding"], "the road's gate forces the bike on")
     songs = [e["name"] for e in st["sfx"]]
     require("MUS_CYCLING" in songs, f"the bike's song never played: {songs[-4:]}")
@@ -2571,14 +2108,14 @@ def safari_exit_scene(s):
     g.wait("control_ready", 300)
 
     def text():
-        return " ".join(g.st().get("dtext") or [])
+        return field_text(g.st())
 
     def until_choice(what, budget=600):
         """Page the box's own pages out until the YES/NO row is live — one A
         per page (`interact` would answer the row it finds)."""
         for _ in range(budget):
             st = g.st()
-            if st.get("dchoice_live"):
+            if field_choice_cursor(st) is not None:
                 return st
             if st["mode"] == "dialog":
                 g.tap("a")
@@ -2590,9 +2127,9 @@ def safari_exit_scene(s):
         """Walk the live YES/NO cursor to `row` and press A."""
         for _ in range(12):
             st = g.st()
-            if not st.get("dchoice_live"):
+            if field_choice_cursor(st) is None:
                 break
-            cur = st.get("dchoice_cursor", 0)
+            cur = field_choice_cursor(st)
             if cur == row:
                 g.d.press("a")
                 g.step(8)
@@ -2633,7 +2170,7 @@ def safari_exit_scene(s):
     g.d.press("up")
     st = until_choice("the counter row's ask")
     require("SAFARI GAME" in text(), f"the counter's ask: {text()!r}")
-    require(st.get("dchoice") == ["YES", "NO"], f"choice row: {st.get('dchoice')!r}")
+    require(field_choice_cursor(st) == 0, "the YES/NO row opens on YES")
     s.observe("the counter row asks")
     answer(0)  # YES
     settle("the receipt", lambda st: st["safari"][0] and st["mode"] == "overworld")
@@ -2673,10 +2210,11 @@ def safari_exit_scene(s):
                       "the CENTER's exit mats (second time)")
     until_choice("the early-leave ask (second time)")
     require("SAFARI ZONE early" in text(), f"the second ask: {text()!r}")
+    exit_map, exit_x, exit_y = g.pos()
     answer(0)  # YES
     settle("the exit scene", lambda st: not st["safari"][0] and st["mode"] == "overworld")
     st = g.st()
-    require((st["x"], st["y"]) == (4, 3),
+    require(g.pos() == (exit_map, exit_x, exit_y + 2),
             f"the scene's own walk (`Movement_Exit`): ({st['x']},{st['y']})")
     require(s.qty("SAFARI_BALL") == 0,
             f"`ExitSafariMode` returns the balls: {st['bag']}")
@@ -2687,7 +2225,7 @@ def safari_exit_scene(s):
     #    the ask never comes back (a second ¥500 would show up here).
     st = walk_through((4, 6), "down", "FuchsiaCity", "the house's front door")
     require(st["money"] == 2500, f"the row asked for the fee again: money {st['money']}")
-    require(not st.get("dchoice_live"), "no question on the way out")
+    require(field_choice_cursor(st) is None, "no question on the way out")
     s.observe("out in Fuchsia City")
 
 
@@ -2706,9 +2244,7 @@ def sevii_lostelle(s):
         texts: list[str] = []
         for _ in range(budget):
             st = g.st()
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
+            remember_field_text(st, texts)
             if stop(st):
                 return st, texts
             if st["mode"] == "dialog":
@@ -2733,7 +2269,7 @@ def sevii_lostelle(s):
         and g_saved_var(g, s, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 1,
         label="the father's plea")
     text = " ".join(" ".join(texts).split())
-    require("where's LOSTELLE gotten to" in text,
+    require("where’s LOSTELLE gotten to" in text,
             f"the father's own plea: {text[:220]!r}")
     require("Is this the only THREE ISLAND" in text,
             f"the punk's own line: {text[:220]!r}")
@@ -2856,9 +2392,7 @@ def sevii_return_to_kanto(s):
         texts: list[str] = []
         for _ in range(budget):
             st = g.st()
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
+            remember_field_text(st, texts)
             if stop(st):
                 return st, texts
             if st["mode"] == "dialog":
@@ -3032,9 +2566,7 @@ def national_dex_upgrade(s):
         texts: list[str] = []
         for _ in range(budget):
             st = g.st()
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
+            remember_field_text(st, texts)
             if stop(st):
                 return st, texts
             # A on the field *starts* the interaction and A in a box pages it:
@@ -3149,9 +2681,7 @@ def sevii_first_trip(s):
     texts: list[str] = []
     for _ in range(1200):
         st = g.st()
-        for t in st.get("dtext") or []:
-            if t not in texts:
-                texts.append(t)
+        remember_field_text(st, texts)
         if (st["mode"] == "overworld" and not st.get("script")
                 and not st.get("locked")):
             break
@@ -3257,7 +2787,7 @@ def dunsparce_tunnel_national_dex(s):
     is the witness that the family ran at all (nothing else writes it, M587),
     and the two halves are then the layout and the prospector's tile.
 
-    Documented setup only: the save's National-Dex pair (what Oak's scene
+    Documented setup only: the save's National-Dex flag, variable and magic byte (what Oak's scene
     leaves) and, as the control, the port's own Hall-of-Fame marker
     (`national_dex_ready`) on its own — the divergence M1079 §6.1 left open
     must not dig the room out any more."""
@@ -3296,10 +2826,21 @@ def dunsparce_tunnel_national_dex(s):
     g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0x6258)
     g.cmd(cmd="set_flag", name="FLAG_SYS_NATIONAL_DEX", value=True)
     enter()
+    require(prospector() == [(6, 3)] and not corridor_open(),
+            "the flag and variable still require the saved Pokédex magic byte")
+    g.save()
+    s.stop_game()
+    saved = json.loads(s.save.read_text())
+    saved["national_dex_magic"] = 0xB9
+    s.save.write_text(json.dumps(saved))
+    s.boot(reload=True)
+    g = s.g
+    enter()
+    require(corridor_open(), "the dug-out east corridor is open")
+    g.nav_to(25, 4)
     require(prospector() == [(23, 2)],
             f"post-Dex the prospector is back at his dig: {prospector()}")
-    require(corridor_open(), "the dug-out east corridor is open")
-    s.observe("post-Dex: the pair opens the room")
+    s.observe("post-Dex: flag, variable and magic byte open the room")
 
     # …and the pair is the *pair*: the flag without the var is still no.
     g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0)
@@ -3320,48 +2861,6 @@ PIT_HOPS = [
     ("SixIsland_DottedHole_B4F", (11, 5), (6, 7)),
     ("SixIsland_DottedHole_SapphireRoom", (6, 9), (5, 9)),
 ]
-
-# The Rocket Warehouse's own maze, solved against the layout's **spin arrows**
-# (`MB_SPIN_*`, 0x54-0x57, and `MB_STOP_SPINNING`, 0x58 — constants/metatile_behaviors.h):
-# stepping onto a spin tile forces a step its way and the chain keeps going
-# while the player lands on spin tiles, so the pair of shafts at x=22/23 and
-# x=26/27 is one-way *down* and the road to GIDEON climbs the west half.  Each
-# row is `(stand, pad, where the chain leaves the player)`; the port's own
-# planner (`nav_to`) refuses those tiles, so the walk is pressed step by step
-# and every landing is checked.
-WAREHOUSE_MAZE = [
-    ((24, 25), "up", (24, 24)), ((24, 24), "up", (24, 23)),
-    ((24, 23), "up", (24, 22)), ((24, 22), "left", (23, 22)),
-    ((23, 22), "left", (22, 22)), ((22, 22), "left", (21, 22)),
-    ((21, 22), "left", (20, 22)), ((20, 22), "left", (16, 22)),
-    ((16, 22), "left", (14, 22)), ((14, 22), "left", (9, 21)),
-    ((9, 21), "up", (9, 20)), ((9, 20), "right", (14, 20)),
-    ((14, 20), "up", (14, 19)), ((14, 19), "right", (15, 19)),
-    ((15, 19), "up", (15, 18)), ((15, 18), "up", (15, 17)),
-    ((15, 17), "up", (15, 16)), ((15, 16), "up", (15, 15)),
-    ((15, 15), "up", (15, 14)), ((15, 14), "up", (15, 13)),
-    ((15, 13), "up", (15, 12)), ((15, 12), "left", (14, 12)),
-    ((14, 12), "up", (14, 11)), ((14, 11), "up", (12, 10)),
-    ((12, 10), "up", (12, 9)), ((12, 9), "right", (13, 9)),
-    ((13, 9), "right", (14, 9)), ((14, 9), "right", (15, 9)),
-    ((15, 9), "right", (16, 9)), ((16, 9), "down", (16, 10)),
-    ((16, 10), "right", (17, 12)), ((17, 12), "down", (17, 13)),
-    ((17, 13), "right", (18, 13)), ((18, 13), "down", (18, 14)),
-    ((18, 14), "down", (18, 15)), ((18, 15), "down", (18, 16)),
-    ((18, 16), "down", (20, 17)), ((20, 17), "right", (21, 17)),
-    ((21, 17), "right", (22, 17)), ((22, 17), "up", (22, 16)),
-    ((22, 16), "right", (23, 16)), ((23, 16), "right", (24, 16)),
-    ((24, 16), "up", (24, 15)), ((24, 15), "up", (24, 14)),
-    ((24, 14), "up", (24, 13)), ((24, 13), "up", (24, 12)),
-    ((24, 12), "up", (24, 11)), ((24, 11), "up", (24, 10)),
-    ((24, 10), "up", (24, 9)), ((24, 9), "left", (23, 9)),
-    ((23, 9), "left", (22, 9)), ((22, 9), "up", (22, 8)),
-    ((22, 8), "up", (22, 7)), ((22, 7), "up", (22, 6)),
-    ((22, 6), "up", (22, 5)), ((22, 5), "right", (23, 5)),
-    ((23, 5), "right", (24, 5)), ((24, 5), "right", (25, 5)),
-    ((25, 5), "right", (26, 5)), ((26, 5), "right", (27, 5)),
-]
-
 
 @case("birth-island-deoxys-puzzle")
 def birth_island_deoxys_puzzle(s):
@@ -3433,7 +2932,7 @@ def mt_ember_password_and_ruby_path(s):
         texts = []
         for _ in range(3000):
             st = g.st()
-            texts.extend(t for t in (st.get("dtext") or []) if t not in texts)
+            remember_field_text(st, texts)
             if g.in_battle_chain(st):
                 g.tap("a")
                 g.step(12)
@@ -3665,6 +3164,7 @@ def m35_sapphire_and_machine(s):
     Everything else is real input: sixty-odd maze steps, the fights, and
     CELIO's boxes."""
     g = s.g
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
     # ── documented setup ────────────────────────────────────────────────
     # The fighter (the warehouse's trainer row is L30s); the scene var m34's
     # hand-over leaves; the scientist's own flag (see the docstring).  The
@@ -3676,8 +3176,8 @@ def m35_sapphire_and_machine(s):
     g.step(16)
     require("FLAG_HIDE_RUIN_VALLEY_SCIENTIST" not in g.st()["flags"],
             "entering the chamber must not skip Lorelei's scene")
-    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
-          value=5)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", value=5)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_MT_EMBER_EXTERIOR", value=2)
 
     def settle(budget=3000):
         """Page whatever is up out and hand the field back: boxes with A, a
@@ -3768,9 +3268,7 @@ def m35_sapphire_and_machine(s):
         texts: list[str] = []
         for _ in range(budget):
             st = g.st()
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
+            remember_field_text(st, texts)
             if stop(st, texts):
                 return st, texts
             mode = st.get("mode")
@@ -3784,48 +3282,6 @@ def m35_sapphire_and_machine(s):
         raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
                              f"{g.st().get('script')!r}")
 
-    def walk_maze():
-        """Press the warehouse's spin-tile maze step by step: every landing is
-        checked, because the chain the arrows leave is the proof the model of
-        the layout is right (a spin tile sends the player on, `MB_STOP_SPINNING`
-        stops the ride)."""
-        for i, (stand, pad, want) in enumerate(WAREHOUSE_MAZE):
-            settle()
-            st = g.st()
-            require((st["x"], st["y"]) == stand,
-                    f"maze step {i}: standing at {g.pos()}, the row wants "
-                    f"{stand}")
-            for _ in range(4):
-                g.face(pad)
-                g.d.press(pad)
-                g.step(20)
-                last, still = None, 0
-                for _ in range(40):
-                    settled = settle()
-                    here = (settled["x"], settled["y"])
-                    if here == last:
-                        still += 1
-                        if still >= 3:
-                            break
-                    else:
-                        still, last = 0, here
-                    g.step(8)
-                st = g.st()
-                if (st["x"], st["y"]) == want:
-                    break
-            require((st["x"], st["y"]) == want,
-                    f"maze step {i}: {stand} --{pad}--> "
-                    f"{(st['x'], st['y'])}, expected {want} (the spin chain)")
-
-    # ── ① the braille door and the Dotted Hole's mouth ─────────────────
-    g.cmd(cmd="warp", map="SixIsland_RuinValley", x=24, y=26)
-    g.step(20)
-    g.wait("control_ready", 400)
-    require(g.st()["map"] == "SixIsland_RuinValley",
-            f"Ruin Valley's own floor: {g.pos()}")
-    require(g.npc_at(24, 25) is None,
-            "the setup's own flag cleared the door's approach tile")
-
     def knock_on_the_door(budget=900):
         """Examine the door's dots through its original YES/NO and braille scene."""
         walk_to(24, 25)
@@ -3835,9 +3291,7 @@ def m35_sapphire_and_machine(s):
         texts: list[str] = []
         for _ in range(budget):
             st = g.st()
-            for t in st.get("dtext") or []:
-                if t not in texts:
-                    texts.append(t)
+            remember_field_text(st, texts)
             if st["mode"] == "dialog":
                 g.tap("a")
                 continue
@@ -3852,6 +3306,11 @@ def m35_sapphire_and_machine(s):
             g.step(6)
         require(not st.get("script") and not st.get("locked"), "door scene did not finish")
         return " ".join(" ".join(texts).split()), st
+
+    g.cmd(cmd="warp", map="SixIsland_RuinValley", x=24, y=26)
+    g.step(20)
+    g.wait("control_ready", 400)
+    require(g.npc_at(24, 25) is None, "Lorelei's scene clears the door approach")
 
     # ①a the gate is CUT: the party that does not know it gets the refusal and
     # the door stays shut (the wall holds the press, so the warp never fires).
@@ -3930,8 +3389,8 @@ def m35_sapphire_and_machine(s):
         # a task of its own, and the field reads idle while it plays (the box
         # that carries the password is the last one before his exit).
         lambda st, texts: idle(st)
-        and any("Yes, nah, CHANSEY" in t for t in texts)
-        and not g.d.npcs(),
+        and "FLAG_LEARNED_YES_NAH_CHANSEY" in st["flags"]
+        and not any(n.get("script", "").endswith(("_Sapphire", "_Thief")) for n in g.d.npcs()),
         label="the thief's scene")
     text = " ".join(" ".join(thief_texts).split())
     require("found a SAPPHIRE" in text, f"the pickup's own box: {text[:200]!r}")
@@ -3991,13 +3450,10 @@ def m35_sapphire_and_machine(s):
     g.wait("control_ready", 400)
     require(g.st()["map"] == "FiveIsland_Meadow",
             f"the meadow's own floor: {g.pos()}")
-    for _ in range(20):
-        if g.st()["map"] == "FiveIsland_RocketWarehouse":
-            break
-        g.face("up")
-        g.d.press("up")
-        g.step(24)
-        g.wait("control_ready", 400, must=False)
+    g.face("up")
+    password = g.interact()
+    require("FLAG_UNLOCKED_ROCKET_WAREHOUSE" in g.st()["flags"], f"warehouse passwords: {password!r}")
+    enter_warp(g, (12, 21), "up", expect_map="FiveIsland_RocketWarehouse")
     st = g.st()
     require(st["map"] == "FiveIsland_RocketWarehouse",
             f"the warehouse's own door (the password is the thief's gift): "
@@ -4007,16 +3463,11 @@ def m35_sapphire_and_machine(s):
     settle()
     s.observe("into the Rocket Warehouse on the blurted password")
 
-    walk_maze()
-    st = g.st()
-    require((st["x"], st["y"]) == (27, 5),
-            f"the maze's own end, under GIDEON: {g.pos()}")
-    g.face("up")
-    g.d.press("a")
-    g.step(20)
-    fight()
-    st, gideon_texts = page_all(lambda st, texts: idle(st),
-                                label="GIDEON's defeat")
+    # Supply the same late-game party with healing items for the maze's consecutive fights.
+    g.cmd(cmd="give_item", item="FULL_RESTORE", qty=6)
+    gideon_texts = []
+    warehouse_maze(g, s.observe, gideon_texts, [])
+    require(g.pos() == ("FiveIsland_RocketWarehouse", 27, 5), f"GIDEON's tile: {g.pos()}")
     gideon = " ".join(" ".join(gideon_texts).split())
     require("SAPPHIRE" in gideon,
             f"`…_Text_GideonPostBattle` + the gem's own box: {gideon[:300]!r}")
@@ -4025,7 +3476,7 @@ def m35_sapphire_and_machine(s):
     require("SCIENTIST_GIDEON" in saved.get("defeated_trainers", []),
             f"the battle that has to be won: "
             f"{[t for t in saved.get('defeated_trainers', []) if 'GIDEON' in t]}")
-    require("FLAG_RECOVERED_SAPPHIRE" in st["flags"],
+    require("FLAG_RECOVERED_SAPPHIRE" in g.st()["flags"],
             "`…_EventScript_DefeatedGideon`'s own `setflag "
             "FLAG_RECOVERED_SAPPHIRE`")
     require(s.qty("SAPPHIRE") == 1, "GIDEON gives one SAPPHIRE, once")

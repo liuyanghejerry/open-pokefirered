@@ -5,6 +5,7 @@ impl FireRedGame {
     pub(super) fn execute_special_command(&mut self, run: &mut ScriptRun, arguments: &[&str]) -> ScriptFlow {
         let arg = |i: usize| arguments.get(i).copied().unwrap_or("");
         match arg(0) {
+            "TryTradeLinkup" | "TryBattleLinkup" => self.start_cable_linkup(run.engine),
             "EggHatch" => self.start_egg_hatch(usize::from(self.vars.get("VAR_0x8004"))),
             "ScriptHatchMon" => self.commit_hatched_mon(usize::from(self.vars.get("VAR_0x8004"))),
             "UpdateTrainerCardPhotoIcons" => {

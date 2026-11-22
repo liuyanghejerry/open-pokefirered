@@ -28,14 +28,12 @@ impl FireRedGame {
         // FLAG_HIDE_ROUTE_12/16_SNORLAX (the beast leaves) plus the
         // FLAG_WOKE_UP_* marker its scripts branch on (Route 11's binoculars
         // read FLAG_WOKE_UP_ROUTE_12_SNORLAX, Route11_EastEntrance_2F/scripts.inc:9).
-        self.set_flag(&format!("FLAG_HIDE_{}_SNORLAX", match map.as_str() {
-            "Route12" => "ROUTE_12",
-            _ => "ROUTE_16",
-        }));
-        self.story_flags.push(match map.as_str() {
-            "Route12" => "woke_up_route12_snorlax".to_string(),
-            _ => "woke_up_route16_snorlax".to_string(),
-        });
+        if map == "Route12" {
+            self.set_flag("FLAG_HIDE_ROUTE_12_SNORLAX");
+            self.set_flag("FLAG_WOKE_UP_ROUTE_12_SNORLAX");
+        } else {
+            self.set_flag("FLAG_HIDE_ROUTE_16_SNORLAX");
+        }
         self.pending_snorlax_aftermath = true;
         self.dialogue = Some(Dialogue::new(&format!(
             "{} played the POKé FLUTE.\nSNORLAX woke up!",

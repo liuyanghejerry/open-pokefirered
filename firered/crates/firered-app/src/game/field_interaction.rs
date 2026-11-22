@@ -120,7 +120,7 @@ impl FireRedGame {
                 // Compiled object scripts issue their own faceplayer after
                 // lock. A blanket write here bypasses busy/finished held state.
                 if has_object_script
-                    && !firered_data::object_scripts::is_runnable(&self.npcs[i].script)
+                    && !firered_data::object_scripts::is_runnable_without_link(&self.npcs[i].script)
                 {
                     self.npcs[i].facing = opposite(facing);
                 }
@@ -345,7 +345,7 @@ impl FireRedGame {
                     // encounter roll); the hand-written branch below stays as
                     // the corpus-missing fallback.
                     let label = self.npcs[i].script.clone();
-                    if firered_data::object_scripts::is_runnable(&label) {
+                    if firered_data::object_scripts::is_runnable_without_link(&label) {
                         self.start_object_script(&label, Some(i));
                         return true;
                     }
@@ -375,7 +375,7 @@ impl FireRedGame {
                 // `dofieldeffect`, the fall movement and the `removeobject`.
                 if self.npcs[i].is_cut_tree {
                     let label = self.npcs[i].script.clone();
-                    if firered_data::object_scripts::is_runnable(&label) {
+                    if firered_data::object_scripts::is_runnable_without_link(&label) {
                         // The script is the authority. A start that *fails*
                         // means another script owns the field (the press is
                         // re-read next frame) — never a silent instant cut,
