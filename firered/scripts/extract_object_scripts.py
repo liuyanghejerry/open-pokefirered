@@ -296,6 +296,11 @@ SPECIALS = frozenset(
     QuestLog_StartRecordingInputsAfterDeferredEvent
     Field_AskSaveTheGame
     IsWirelessAdapterConnected
+    IsBadEggInParty
+    DoesPartyHaveEnigmaBerry
+    HasEnoughMonsForDoubleBattle
+    TryTradeLinkup
+    TryBattleLinkup
     IsPokemonJumpSpeciesInParty
     IsDodrioInParty
     ChooseMonForWirelessMinigame
@@ -770,6 +775,40 @@ def special_result_writers(decomp: Path):
     return sorted(set(names))
 
 
+def disconnected_cable_program(scripts):
+    """Reachability with no RFU adapter or cable partner. For admission only:
+    the runtime still executes the unchanged original statements."""
+    program = dict(scripts)
+    if scripts["EventScript_RestorePrevTextColor"] != [
+        ["copyvar", ["VAR_TEXT_COLOR", "VAR_PREV_TEXT_COLOR"]], ["return", []]
+    ]:
+        raise ValueError("changed text-color callback before cable result dispatch")
+    for label in ("CableClub_EventScript_DirectCornerAttendant", "CableClub_EventScript_UnionRoomAttendant"):
+        body = scripts[label]
+        check = body.index(["specialvar", ["VAR_RESULT", "IsWirelessAdapterConnected"]])
+        op, args = body[check + 1]
+        if op != "goto_if_eq" or args[:2] != ["VAR_RESULT", "FALSE"]:
+            raise ValueError(f"changed adapter check in {label}")
+        program[label] = body[:check + 1] + [["goto", [args[2]]]]
+    for label, special in (("CableClub_EventScript_TradeCenter", "TryTradeLinkup"),
+                           ("CableClub_EventScript_TryEnterColosseum", "TryBattleLinkup")):
+        body = scripts[label]
+        wait = body.index(["special", [special]]) + 1
+        if body[wait:wait + 2] != [["waitstate", []], ["call", ["EventScript_RestorePrevTextColor"]]]:
+            raise ValueError(f"changed link wait in {label}")
+        # A lone player can wait indefinitely or cancel with B. The latter
+        # returns LINKUP_FAILED before the ROM's dispatch of link outcomes.
+        for op, args in body[wait + 2:]:
+            if op != "goto_if_eq" or args[0] != "VAR_RESULT":
+                raise ValueError(f"changed link result dispatch in {label}")
+            if args[1] == "LINKUP_FAILED":
+                program[label] = body[:wait + 2] + [["goto", [args[2]]]]
+                break
+        else:
+            raise ValueError(f"missing cable cancellation in {label}")
+    return program
+
+
 def source_text(path):
     # Keep the packaged event IDs stable across upstream's Quiz1 typo fix.
     # Existing native map assets reference Quz1; symbol spelling has no effect
@@ -834,21 +873,21 @@ def main():
     # out here, at extraction time.
     missing_targets: dict[str, set] = {}
 
-    def closed(label: str, seen: set, missing: set):
+    def closed(label: str, seen: set, missing: set, program):
         """The labels reachable from `label` through the control flow; any
         target the table does not carry lands in `missing`."""
         if label in seen:
             return seen
         seen.add(label)
-        for cmd, cargs in scripts.get(label, []):
+        for cmd, cargs in program.get(label, []):
             for target in control_targets(cmd, cargs):
-                if target in scripts:
-                    closed(target, seen, missing)
+                if target in program:
+                    closed(target, seen, missing, program)
                 elif target:
                     missing.add(target)
         return seen
 
-    def compile_labels(labels) -> tuple[dict, int]:
+    def compile_labels(labels, program=scripts) -> tuple[dict, int]:
         """The `runnable` closure of every label: the port may only take a
         script over when every command — and every `special` — in it is one it
         implements."""
@@ -858,7 +897,7 @@ def main():
             if label not in scripts:
                 continue
             missing: set = set()
-            reach = closed(label, set(), missing)
+            reach = closed(label, set(), missing, program)
             if missing:
                 missing_targets[label] = missing
             # Why a script stays out of the runnable set: the first blocking
@@ -869,7 +908,7 @@ def main():
             # `reach` is a set: walk it sorted so the recorded `gap` (the
             # first blocking command) is the same on every run.
             for r in sorted(reach):
-                for index, (cmd, cargs) in enumerate(scripts[r]):
+                for index, (cmd, cargs) in enumerate(program[r]):
                     if cmd == "map_script_2":
                         continue  # a table row: data the runtime reads (M586)
                     if cmd not in SUPPORTED:
@@ -955,6 +994,8 @@ def main():
     map_table, map_runnable = compile_labels(map_script_labels)
 
     kept, runnable = compile_labels(objects)
+    counters = ("Common_EventScript_DirectCornerAttendant", "Common_EventScript_UnionRoomAttendant")
+    disconnected, _ = compile_labels(counters, disconnected_cable_program(scripts))
 
     # M706/M708: the scripts the *engine* starts — C code calls
     # `ScriptContext_SetupScript` with them, so no map data references them and
@@ -1041,6 +1082,7 @@ def main():
         "supported": sorted(SUPPORTED),
         "objects": len(set(objects)),
         "compiled": len(kept),
+        "disconnected_counters": sorted(label for label, script in disconnected.items() if script["runnable"]),
         "runnable": runnable,
         "engine": {
             "labels": sorted([

@@ -989,6 +989,7 @@ pub(super) enum ScriptWait {
     FieldPoison,
     /// Task_HandleDaycareLevelMenuInput owns the matching waitstate return.
     DaycareLevelMenu,
+    CableLinkup,
     GameCornerRecords,
     /// A battle this script started (by trainer id).
     Battle(String),
@@ -1036,7 +1037,7 @@ impl ScriptWait {
     /// are migrated as their actual return callbacks are connected.
     pub(super) fn context_stopped(&self) -> bool {
         matches!(self, Self::PcService | Self::DeoxysTriangle | Self::Diploma | Self::Shop | Self::SsAnne | Self::Shake | Self::FieldYesNo | Self::Multichoice | Self::ListMenu | Self::TrainerApproach
-            | Self::FieldPoison | Self::GameCornerRecords | Self::DaycareLevelMenu | Self::Ending)
+            | Self::FieldPoison | Self::GameCornerRecords | Self::DaycareLevelMenu | Self::CableLinkup | Self::Ending)
     }
 }
 

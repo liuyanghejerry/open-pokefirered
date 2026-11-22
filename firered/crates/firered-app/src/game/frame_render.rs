@@ -15,7 +15,8 @@ impl FireRedGame {
                     crate::battle::MenuState::DexArea => menu
                         .detail_species
                         .as_deref()
-                        .map(|sp| firered_data::dex_area::markers_for(sp, &self.encounters))
+                        .map(|sp| firered_data::dex_area::markers_for_set(
+                            sp, &self.encounters, self.vars.get("VAR_ALTERING_CAVE_WILD_SET")))
                         .unwrap_or_default(),
                     _ => Vec::new(),
                 };

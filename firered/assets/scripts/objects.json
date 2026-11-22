@@ -1,5 +1,9 @@
 {
  "compiled": 1250,
+ "disconnected_counters": [
+  "Common_EventScript_DirectCornerAttendant",
+  "Common_EventScript_UnionRoomAttendant"
+ ],
  "engine": {
   "compiled": 33,
   "labels": [
@@ -29302,7 +29306,7 @@
    }
   },
   "Common_EventScript_DirectCornerAttendant": {
-   "gap": "special DoesPartyHaveEnigmaBerry",
+   "gap": "special LoadPlayerBag",
    "runnable": false,
    "stmts": {
     "CableClub_EventScript_AbortLink": [
@@ -31964,7 +31968,7 @@
    }
   },
   "Common_EventScript_UnionRoomAttendant": {
-   "gap": "special DoesPartyHaveEnigmaBerry",
+   "gap": "special Script_ResetUnionRoomTrade",
    "runnable": false,
    "stmts": {
     "CableClub_EventScript_AbortLink": [

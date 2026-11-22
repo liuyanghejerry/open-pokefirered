@@ -1473,9 +1473,7 @@ def extract_wild_encounters(ref: Path, out_root: Path, metas: list[dict], map_id
             wm = e.get("water_mons")
             if not lm and not wm:
                 continue
-            # FireRed table wins (LeafGreen differs only on some maps).
-            existing = out["maps"].get(name)
-            if existing and "LeafGreen" in e["base_label"]:
+            if "LeafGreen" in e["base_label"]:
                 continue
             entry = {
                 "rate": lm["encounter_rate"] if lm else 0,
@@ -1527,7 +1525,12 @@ def extract_wild_encounters(ref: Path, out_root: Path, metas: list[dict], map_id
                         for m in fm["mons"]
                     ],
                 }
-            out["maps"][name] = entry
+            # GetCurrentMapWildMonHeaderId offsets the first cave header by a
+            # saved variable. Keep the following eight headers in source order.
+            if e["map"] == "MAP_SIX_ISLAND_ALTERING_CAVE" and name in out["maps"]:
+                out.setdefault("altering_cave_sets", []).append(entry)
+            else:
+                out["maps"][name] = entry
     (out_root / "encounters.json").write_text(json.dumps(out, indent=1) + "\n")
 
 

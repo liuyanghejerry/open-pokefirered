@@ -26,10 +26,11 @@ impl FireRedGame {
 
     pub(super) fn roll_step_encounter(&mut self, map_name: &str, water: bool, entering: bool) {
         if self.quest_log_field.wild_disabled { return; }
+        let Some(table) = self.encounters.land_for_set(map_name, self.vars.get("VAR_ALTERING_CAVE_WILD_SET")) else { return; };
         let rate = if water {
-            self.encounters.water(map_name).filter(|t| !t.mons.is_empty()).map(|t| t.rate)
+            table.water.as_ref().filter(|t| !t.mons.is_empty()).map(|t| t.rate)
         } else {
-            self.encounters.land(map_name).filter(|t| !t.mons.is_empty()).map(|t| t.rate)
+            (!table.mons.is_empty()).then_some(table.rate)
         };
         let Some(rate) = rate else { return; };
         let mods = self.encounter_rate_modifiers();
@@ -46,10 +47,10 @@ impl FireRedGame {
         let encounter = if roamer {
             self.roamer.as_ref().map(|r| (r.species.clone(), r.level, None))
         } else if water {
-            self.encounters.generate_water(map_name, &mut self.rng)
+            self.encounters.generate_water_from(table, &mut self.rng)
                 .map(|(species, level, _)| (species, level, None))
         } else {
-            self.encounters.generate_land(map_name, &mut self.rng)
+            self.encounters.generate_land_from(table, &mut self.rng)
                 .map(|(species, level, slot)| (species, level, Some(slot)))
         };
         if let Some((species, level, slot)) = encounter {

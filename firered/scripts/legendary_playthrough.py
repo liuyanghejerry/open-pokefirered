@@ -264,6 +264,19 @@ def catch_zapdos(g, checkpoint):
     catch_static_bird(g, checkpoint, species="ZAPDOS", map_name="PowerPlant", stand=(5, 12))
 
 
+def refill_zapdos(g, checkpoint):
+    require("FLAG_FOUGHT_ZAPDOS" not in g.st()["flags"], "the escaped Zapdos must remain available")
+    # A return trip must preserve the first visit's archived kit and approach.
+    def restock(name):
+        checkpoint(f"zapdos_refill_{name}")
+
+    restore_field_lead(g)
+    power_plant_to_saffron(g, restock)
+    raise_capture_funds(g, restock)
+    buy_capture_supplies(g, restock)
+    saffron_to_zapdos(g, restock)
+
+
 def catch_articuno(g, checkpoint):
     for attempt in range(3):
         try:
@@ -481,6 +494,11 @@ def zapdos_to_saffron(g, checkpoint):
     """Leave the plant and use the established Rock Tunnel road back to town."""
     require(g.pos()[0] == "PowerPlant" and "FLAG_FOUGHT_ZAPDOS" in g.st()["flags"],
             "start at the completed Zapdos checkpoint")
+    power_plant_to_saffron(g, checkpoint)
+    checkpoint("articuno_saffron")
+
+
+def power_plant_to_saffron(g, checkpoint):
     p.enter_warp(g, (5, 38), "down", expect_map="Route10", item=p.road_item(g))
     p.power_plant_return_to_route10(g, item=p.road_item(g))
     p.heal_at_center(g, (13, 20), "up", "Route10_PokemonCenter_1F", stand=(7, 4))
@@ -489,7 +507,6 @@ def zapdos_to_saffron(g, checkpoint):
     p.road_to_lavender(g, item=p.road_item(g))
     p.lavender_to_saffron(g, item=p.road_item(g))
     p.saffron_center(g, item=p.road_item(g))
-    checkpoint("articuno_saffron")
 
 
 def prepare_articuno_supplies(g, checkpoint):

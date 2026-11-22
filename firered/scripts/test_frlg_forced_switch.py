@@ -187,6 +187,20 @@ class RequiredParty(unittest.TestCase):
         driver.road_battle(g, max_iters=4)
         self.assertEqual(actions, ['b', ('menu', 0), 'a'])
 
+    def test_opening_matchup_hands_over_at_the_next_foes_first_action_menu(self):
+        battle = {'phase': 'resolving', 'foe': 'HITMONCHAN', 'hp': 170}
+        state = {'mode': 'battle', 'party': [{'sp': 'CHARIZARD', 'max': 202}], 'battle': battle}
+        keys = []
+
+        def tap(key):
+            keys.append(key)
+            battle['phase'] = 'menu'
+
+        game = SimpleNamespace(st=lambda: state, steer_level_up_learning=lambda s: False,
+                               whiteouts=0, battles=0, tap=tap)
+        self.assertIs(driver.road_battle(game, opening_foe='ONIX', max_iters=2), state)
+        self.assertEqual((keys, game.battles), (['a'], 0))
+
     def test_wrong_members_action_menu_is_closed_before_party_navigation(self):
         g = Course()
         g.battle['switch_cursor'] = 0

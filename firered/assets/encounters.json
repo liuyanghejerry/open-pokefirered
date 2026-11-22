@@ -11568,6 +11568,528 @@
    "rate": 5,
    "mons": [
     {
+     "species": "ZUBAT",
+     "min_level": 10,
+     "max_level": 10
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 12,
+     "max_level": 12
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 8,
+     "max_level": 8
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 14,
+     "max_level": 14
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 10,
+     "max_level": 10
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 12,
+     "max_level": 12
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 16,
+     "max_level": 16
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 6,
+     "max_level": 6
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 8,
+     "max_level": 8
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 14,
+     "max_level": 14
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 8,
+     "max_level": 8
+    },
+    {
+     "species": "ZUBAT",
+     "min_level": 14,
+     "max_level": 14
+    }
+   ]
+  }
+ },
+ "altering_cave_sets": [
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "MAREEP",
+     "min_level": 7,
+     "max_level": 7
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 9,
+     "max_level": 9
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 5,
+     "max_level": 5
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 11,
+     "max_level": 11
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 7,
+     "max_level": 7
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 9,
+     "max_level": 9
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 13,
+     "max_level": 13
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 3,
+     "max_level": 3
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 5,
+     "max_level": 5
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 11,
+     "max_level": 11
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 5,
+     "max_level": 5
+    },
+    {
+     "species": "MAREEP",
+     "min_level": 11,
+     "max_level": 11
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "PINECO",
+     "min_level": 23,
+     "max_level": 23
+    },
+    {
+     "species": "PINECO",
+     "min_level": 25,
+     "max_level": 25
+    },
+    {
+     "species": "PINECO",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "PINECO",
+     "min_level": 27,
+     "max_level": 27
+    },
+    {
+     "species": "PINECO",
+     "min_level": 23,
+     "max_level": 23
+    },
+    {
+     "species": "PINECO",
+     "min_level": 25,
+     "max_level": 25
+    },
+    {
+     "species": "PINECO",
+     "min_level": 29,
+     "max_level": 29
+    },
+    {
+     "species": "PINECO",
+     "min_level": 19,
+     "max_level": 19
+    },
+    {
+     "species": "PINECO",
+     "min_level": 21,
+     "max_level": 21
+    },
+    {
+     "species": "PINECO",
+     "min_level": 27,
+     "max_level": 27
+    },
+    {
+     "species": "PINECO",
+     "min_level": 21,
+     "max_level": 21
+    },
+    {
+     "species": "PINECO",
+     "min_level": 27,
+     "max_level": 27
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "HOUNDOUR",
+     "min_level": 16,
+     "max_level": 16
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 14,
+     "max_level": 14
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 16,
+     "max_level": 16
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 12,
+     "max_level": 12
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 14,
+     "max_level": 14
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 14,
+     "max_level": 14
+    },
+    {
+     "species": "HOUNDOUR",
+     "min_level": 20,
+     "max_level": 20
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "TEDDIURSA",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 28,
+     "max_level": 28
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "TEDDIURSA",
+     "min_level": 26,
+     "max_level": 26
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "AIPOM",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 28,
+     "max_level": 28
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "AIPOM",
+     "min_level": 26,
+     "max_level": 26
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "SHUCKLE",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 28,
+     "max_level": 28
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "SHUCKLE",
+     "min_level": 26,
+     "max_level": 26
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
+     "species": "STANTLER",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 22,
+     "max_level": 22
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 24,
+     "max_level": 24
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 28,
+     "max_level": 28
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 18,
+     "max_level": 18
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 26,
+     "max_level": 26
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 20,
+     "max_level": 20
+    },
+    {
+     "species": "STANTLER",
+     "min_level": 26,
+     "max_level": 26
+    }
+   ]
+  },
+  {
+   "rate": 5,
+   "mons": [
+    {
      "species": "SMEARGLE",
      "min_level": 22,
      "max_level": 22
@@ -11629,5 +12151,5 @@
     }
    ]
   }
- }
+ ]
 }

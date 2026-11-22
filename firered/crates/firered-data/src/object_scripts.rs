@@ -35,6 +35,7 @@ pub struct Script {
 
 struct Tables {
     authored: std::collections::HashSet<String>,
+    disconnected_counters: std::collections::HashSet<String>,
     scripts: HashMap<&'static str, Script>,
     supported: Vec<&'static str>,
     objects: usize,
@@ -149,6 +150,8 @@ fn tables() -> &'static Tables {
         struct Raw {
             #[serde(default)]
             studio_authored_scripts: Vec<String>,
+            #[serde(default)]
+            disconnected_counters: std::collections::HashSet<String>,
             supported: Vec<String>,
             objects: usize,
             compiled: usize,
@@ -208,6 +211,7 @@ fn tables() -> &'static Tables {
         attach_item_standard_scripts(&mut scripts);
         link_external_scripts(&mut scripts);
         Tables {
+            disconnected_counters: raw.disconnected_counters,
             authored: raw.studio_authored_scripts.into_iter().collect(),
             scripts,
             supported: raw.supported.into_iter().map(leak).chain(["showinterface"]).collect(),
@@ -287,6 +291,11 @@ pub fn statements(root: &str, label: &str) -> Option<&'static [Stmt]> {
 /// Whether the executor may take this object's script over.
 pub fn is_runnable(label: &str) -> bool {
     get(label).map(|s| s.runnable).unwrap_or(false)
+}
+
+/// Includes counters whose no-partner branches the extractor verified.
+pub fn is_runnable_without_link(label: &str) -> bool {
+    is_runnable(label) || tables().disconnected_counters.contains(label)
 }
 
 /// The map-script table (M586): every map's `<Map>_MapScripts::` block
@@ -484,6 +493,7 @@ fn trigger_tables() -> &'static Tables {
             .collect();
         Tables {
             authored: Default::default(),
+            disconnected_counters: Default::default(),
             scripts,
             supported: Vec::new(),
             objects: raw.triggers,

@@ -49,6 +49,7 @@ impl FireRedGame {
                 Function::Dummy|Function::ListMenuDummy=>{},
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow=>self.run_field_shake_task(id),
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish=>self.run_ss_anne_task(id),
+                Function::CableLinkup => self.run_cable_linkup_task(id),
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage=>self.run_shop_field_task(id),
                 Function::ContinueScript|Function::ExitNonDoor=>continue_script(self,id),
                 Function::DiplomaInit|Function::DiplomaInput=>self.run_diploma_task(id),

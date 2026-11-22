@@ -87,7 +87,8 @@ mod ereader_save_tests {
 }
 
 impl FireRedGame {
-    const LEGACY_STATIC_MON_FLAGS: [(&'static str,&'static str,&'static str);6] = [
+    const LEGACY_STATIC_MON_FLAGS: [(&'static str,&'static str,&'static str);7] = [
+            ("woke_up_route12_snorlax","FLAG_WOKE_UP_ROUTE_12_SNORLAX","FLAG_HIDE_ROUTE_12_SNORLAX"),
             ("mewtwo_fought","FLAG_FOUGHT_MEWTWO","FLAG_HIDE_MEWTWO"),
             ("zapdos_fought","FLAG_FOUGHT_ZAPDOS","FLAG_HIDE_ZAPDOS"),
             ("articuno_fought","FLAG_FOUGHT_ARTICUNO","FLAG_HIDE_ARTICUNO"),
