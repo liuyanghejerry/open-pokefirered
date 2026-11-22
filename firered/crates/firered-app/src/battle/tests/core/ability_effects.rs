@@ -550,8 +550,8 @@ fn oblivious_blocks_attract() {
             &d, &c, "CHARMANDER", &["ATTRACT"], "RATTATA", "ATTRACT", 29,
             &|b| {
                 b.enemy.ability = def_ability.map(String::from);
-                b.player.female = Some(false);
-                b.enemy.female = Some(true);
+                b.player.personality = 255;
+                b.enemy.personality = 0;
                 b.player.speed = 999;
                 b.enemy.max_hp = 900;
                 b.enemy.hp = 900;
@@ -779,7 +779,7 @@ fn attract_single_accuracy_before_oblivious_passes_sub_and_has_no_duration_roll(
     for seed in 0..32 {
         let make=|| {
             let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",30,&["ATTRACT"])],"SNORLAX",30,seed);
-            b.player.female=Some(false);b.enemy.female=Some(true);
+            b.player.personality=255;b.enemy.personality=0;
             b.player.speed=200;b.enemy.speed=100;b.player.ability=None;
             b.enemy.ability=Some("OBLIVIOUS".into());b.enemy_stages.evasion=6;
             b.enemy_sub=20;b.enemy.moves=vec![("SPLASH".into(),20)];b.enemy_status=StatusCondition::Sleep(3);b
@@ -802,8 +802,16 @@ fn attract_single_accuracy_before_oblivious_passes_sub_and_has_no_duration_roll(
     }
     assert!(saw_hit && saw_miss);
     let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",30,&["ATTRACT"])],"SNORLAX",30,5);
-    b.player.female=Some(false);b.enemy.female=Some(true);b.player.ability=None;b.enemy.ability=None;
+    b.player.personality=255;b.enemy.personality=0;b.player.ability=None;b.enemy.ability=None;
     b.player.speed=200;b.enemy.speed=100;b.enemy.moves=vec![("SPLASH".into(),30)];
+    // Both battlers currently show a genderless species. The original
+    // Snorlax in the parties still have opposite genders.
+    b.party[0] = b.player.clone();
+    b.enemy_transform_original = Some(b.enemy.clone());
+    b.player_transformed = true;
+    b.enemy_transformed = true;
+    b.player.species = "MAGNEMITE".into();
+    b.enemy.species = "MAGNEMITE".into();
     b.plan_turn(&d,&c,"ATTRACT");assert_eq!(b.enemy_love,1);
     b.player.moves=vec![("SPLASH".into(),30)];
     for _ in 0..12 {b.plan_turn(&d,&c,"SPLASH");assert_eq!(b.enemy_love,1,"turn ends cannot expire attraction");}

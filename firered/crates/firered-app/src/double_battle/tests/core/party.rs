@@ -108,8 +108,8 @@ fn departing_source_clears_only_its_links_and_baton_keeps_escape_prevention() {
     for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for exit in 0..3 {
         let mut b=setup();
         b.battler_mut(side,slot).mon.moves=vec![("MEAN_LOOK".into(),5),("ATTRACT".into(),5)];
-        b.battler_mut(side,slot).mon.female=Some(false);
-        b.battler_mut(side.other(),0).mon.female=Some(true);
+        b.battler_mut(side,slot).mon.personality=255;
+        b.battler_mut(side.other(),0).mon.personality=0;
         b.battler_mut(side.other(),0).mon.ability=None;
         let mut action=Action {side,slot,move_name:"MEAN_LOOK".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
         b.execute_action(&d,&c,&action);

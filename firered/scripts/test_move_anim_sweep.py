@@ -9,6 +9,17 @@ from move_anim_tasks import task_streams
 
 
 class MoveAnimSweepTests(unittest.TestCase):
+    def test_party_conditions_and_input_delay_survive_reference_replay(self):
+        party = LabParty(reserve_move="TACKLE", female_starter=True, menu_wait=9)
+        drive = rom_drive_tail(Path("."), "test", party)
+        self.assertLess(drive.index("set_lab_reserve 33 35"), drive.index("hold DOWN 16"))
+        self.assertLess(drive.index("set_lab_starter_female"), drive.index("hold DOWN 16"))
+        self.assertEqual(drive[-3:], ["check_lab_reserve 33 35", "check_lab_genders", "wait 9"])
+        original = {"lab_party": {"reserve_move": "TACKLE", "female_starter": True, "menu_wait": 9}}
+        with self.assertRaisesRegex(AssertionError, "move menu"):
+            LabParty.from_report(original)
+        self.assertEqual(LabParty.from_report(dict(original, rom_move_menu_checked=True)), party)
+
     def test_mirror_move_replays_the_opponents_actual_move(self):
         self.assertEqual(lab_animation("MIRROR_MOVE"), "MIRROR_MOVE")
         self.assertEqual(lab_animation("MIRROR_MOVE", {"enemy_animation": 39}), "TAIL_WHIP")
@@ -23,6 +34,16 @@ class MoveAnimSweepTests(unittest.TestCase):
         self.assertTrue(frame_exact(retail, retail, 1, 0))
         incomplete = {"frames": 1, "status": "complete"}
         self.assertFalse(frame_exact(incomplete, incomplete, 1, 0, LabParty(use_second_move_first=True)))
+
+    def test_counter_requires_observed_same_turn_damage_on_both_sides(self):
+        sample = {"frames": 1, "status": "complete", "move_id": 68}
+        reply = dict(player_hp_before=20, player_hp=17, enemy_hp=15, enemy_move=33)
+        original = dict(sample, retaliation=reply)
+        self.assertTrue(frame_exact(original, original, 1, 0))
+        for changed in [sample, dict(original, retaliation=dict(reply, player_hp=18))]:
+            self.assertFalse(frame_exact(original, changed, 1, 0))
+        untouched = dict(sample, retaliation=dict(reply, player_hp=20))
+        self.assertFalse(frame_exact(untouched, untouched, 1, 0))
 
     def test_held_item_must_be_observed_on_both_battlers_at_animation_start(self):
         party = LabParty(held_item="POTION")

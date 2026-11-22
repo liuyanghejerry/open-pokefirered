@@ -144,8 +144,8 @@ fn attract_sets_infatuation() {
     let c = chart();
     let mut b = session();
     b.player[0].mon.moves = vec![("ATTRACT".to_string(), 15)];
-    b.enemy[0].mon.female = Some(true);
-    b.player[0].mon.female = Some(false);
+    b.enemy[0].mon.personality = 0;
+    b.player[0].mon.personality = 255;
     b.choose_action(&d, &c, 0, "ATTRACT", 0);
     b.choose_action(&d, &c, 1, "TACKLE", 1);
     assert!(b.enemy[0].infatuated, "opposite genders → infatuated");
@@ -153,8 +153,8 @@ fn attract_sets_infatuation() {
     // Same gender: fails.
     let mut b2 = session();
     b2.player[0].mon.moves = vec![("ATTRACT".to_string(), 15)];
-    b2.enemy[0].mon.female = Some(false);
-    b2.player[0].mon.female = Some(false);
+    b2.enemy[0].mon.personality = 255;
+    b2.player[0].mon.personality = 255;
     b2.choose_action(&d, &c, 0, "ATTRACT", 0);
     b2.choose_action(&d, &c, 1, "TACKLE", 1);
     assert!(!b2.enemy[0].infatuated, "same genders → no infatuation");

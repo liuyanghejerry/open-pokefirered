@@ -1204,13 +1204,14 @@ pub(super) fn dispatch_effect(
             let actor=if attacker_is_player {b.player.display_name().to_string()} else {b.foe_name()};
             steps.push(Step::ShowTextPage(format!("{actor}'s"),"attack missed!".into()));return;
         }
-        let (actor,target,love)=if attacker_is_player {(&b.player,&b.enemy,&mut b.enemy_love)}
-            else {(&b.enemy,&b.player,&mut b.player_love)};
+        // Cmd_tryinfatuating reads the original party species and personality, even after Transform.
+        let compatible = b.healthbox_mon(attacker_is_player).is_opposite_gender(b.healthbox_mon(!attacker_is_player));
+        let (target,love)=if attacker_is_player {(&b.enemy,&mut b.enemy_love)} else {(&b.player,&mut b.player_love)};
         if abilities::oblivious(target.ability.as_deref()) {
             steps.extend(context.attack_string(b));
             steps.push(Step::ShowTextPage(format!("{target_name}'s OBLIVIOUS"),"prevents romance!".into()));return;
         }
-        if *love>0 || !matches!((actor.female,target.female),(Some(a),Some(d)) if a!=d) {
+        if *love>0 || !compatible {
             steps.extend(context.attack_string(b));
             b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));return;
         }

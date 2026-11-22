@@ -113,18 +113,25 @@ class LabParty:
     use_second_move_first: bool = False
     setup_wait: int = 0
     held_item: str | None = None
+    reserve_move: str | None = None
+    female_starter: bool = False
+    menu_wait: int = 0
 
     @classmethod
     def from_report(cls, report):
         party = cls(**report.get("lab_party", {}))
         if (party.starting_status is not None or party.friendship is not None
-                or party.use_second_move_first or party.held_item):
+                or party.use_second_move_first or party.held_item or party.reserve_move or party.female_starter):
             require(report.get("rom_move_menu_checked") is True,
                     "re-record this fixture to verify the original party at the move menu")
         return party
 
     def rom_commands(self):
         commands = []
+        if self.reserve_move:
+            commands.append(f"set_lab_reserve {_MOVE_ID[self.reserve_move]} {_MOVE_PP[self.reserve_move]}")
+        if self.female_starter:
+            commands.append("set_lab_starter_female")
         if self.starting_hp is not None:
             commands.append(f"set_hp 0 {self.starting_hp}")
         if self.second_move != "GROWL":
@@ -166,10 +173,14 @@ from move_anim_tasks import INTERPRETER, interpreter_tasks, task_coverage  # noq
 
 
 # ── 真机一侧 ────────────────────────────────────────────────────────────
-def rom_waitanim(move, drive_tail, limit):
+RETALIATION_MOVES = {"COUNTER", "MIRROR_COAT"}
+
+
+def rom_waitanim(move, drive_tail, limit, stem):
     prepared = any(line.startswith("prepareturn ") for line in drive_tail)
     target = "lastfoe" if prepared and move == "MIRROR_MOVE" else _MOVE_ID[lab_animation(move)]
-    return f"waitanim {limit} {target}"
+    watch = f" {Path(stem).parent}/{_MOVE_ID[move]}.reply.tsv" if move in RETALIATION_MOVES else ""
+    return f"waitanim {limit} {target}{watch}"
 
 
 def rom_move_block(state, move, stem, max_frames, drive_tail, frame_cap=WAITANIM_MAX):
@@ -185,7 +196,7 @@ def rom_move_block(state, move, stem, max_frames, drive_tail, frame_cap=WAITANIM
         f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
         *drive_tail,
         "hold A 4",                      # 选第 1 格 = 刚写进去的那一招
-        rom_waitanim(move, drive_tail, frame_cap),
+        rom_waitanim(move, drive_tail, frame_cap, stem),
         f"animshots {max_frames} {stem}",
     ]
 
@@ -229,7 +240,7 @@ def rom_monprobe_block(state, move, path, frames, drive_tail,
         f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
         *drive_tail,
         "hold A 4",
-        rom_waitanim(move, drive_tail, frame_cap),
+        rom_waitanim(move, drive_tail, frame_cap, path),
         f"monsprites {frames} {path}",
     ]
 
@@ -245,7 +256,7 @@ def rom_gateprobe_block(state, move, stem, frames, drive_tail, watches=(),
         f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
         *drive_tail,
         "hold A 4",
-        rom_waitanim(move, drive_tail, frame_cap),
+        rom_waitanim(move, drive_tail, frame_cap, stem),
         f"{probe} {frames} {stem}{tail}",
     ]
 
@@ -321,12 +332,18 @@ def rom_drive_tail(work, tag, party=LabParty()):
     if party.friendship is not None:
         check += f" {party.friendship}"
     tail = drive[1:-4] + [check]
+    if party.reserve_move:
+        tail.append(f"check_lab_reserve {_MOVE_ID[party.reserve_move]} {_MOVE_PP[party.reserve_move]}")
+    if party.female_starter:
+        tail.append("check_lab_genders")
     if party.held_item:
         tail.append(f"check_held_item 0 {_ITEM_ID[party.held_item]} {work}/rom/")
     if party.use_second_move_first:
         if party.setup_wait:
             tail.append(f"wait {party.setup_wait}")
         tail.append(f"prepareturn {_MOVE_ID[party.second_move]} {work}/rom/" + (" items" if party.held_item else ""))
+    if party.menu_wait:
+        tail.append(f"wait {party.menu_wait}")
     return tail
 
 
@@ -358,7 +375,7 @@ def prepare_port_turn(game, initial, move, watch_items=False):
             used = True
         elif animation and animation.get("attacker_is_player") is False:
             enemy = animation["label"]
-        if used and battle["phase"] == "menu":
+        if used and battle["phase"] == "menu" and not battle.get("oak_page"):
             break
         game.cmd(cmd="input_frame", buttons=["a"] if frame % 24 == 1 else [])
     else:
@@ -400,10 +417,20 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
         # Lv5 CHARMANDER、同样的 IV —— 让逐帧差量的是渲染不是骰子）。
         status = LAB_STATUS[party.starting_status][1] if party.starting_status else None
         vo.rust_enter_rival_battle(g, shots, pngs, False, moves=[move, party.second_move],
-                                   hp=party.starting_hp, status=status, friendship=party.friendship, held_item=party.held_item)
+                                   hp=party.starting_hp, status=status, friendship=party.friendship,
+                                   held_item=party.held_item, reserve_move=party.reserve_move,
+                                   female_starter=party.female_starter)
         g.tap("a")               # FIGHT
         g.step(81)               # 真机的 94 帧表间隙
         menu = g.st()
+        if party.female_starter:
+            require(menu["battle"]["genders"] == ["Female", "Male"], "battler genders differ at move selection")
+        if party.reserve_move:
+            require(len(menu["party"]) == 2, "expected one reserve at move selection")
+            reserve = menu["party"][1]
+            require((reserve["sp"], reserve["lv"], reserve["hp"], reserve["moves"], reserve["pp"])
+                    == ("CHARMANDER", 5, 20, [party.reserve_move], [_MOVE_PP[party.reserve_move]]),
+                    "reserve species, level, HP, moves or PP differ at move selection")
         if party.held_item:
             require(menu["party"][0]["item"] == party.held_item and
                     menu["battle"]["turn_history"]["player_item"] == party.held_item, "held item differs at move selection")
@@ -420,6 +447,12 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
             if party.setup_wait:
                 g.step(party.setup_wait)
             capture["setup_turn"] = prepare_port_turn(g, menu["battle"], party.second_move, party.held_item is not None)
+        if party.menu_wait:
+            g.step(party.menu_wait)
+        retaliating = move in RETALIATION_MOVES
+        if retaliating:
+            hp_before = g.battle_state()["hp"]
+            enemy_move = 0
         g.d.drive(["a"], frames=1)   # 选第 1 格，后面不留 idle 帧
         # 先等动画**建起来**（端口是"这一行字打完"才建，M1014），再逐帧读。
         expected = _MOVE_ANIMS["moves"][lab_animation(move, capture.get("setup_turn"))]["entry"]
@@ -428,6 +461,8 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
             return (g.st().get("battle") or {}).get("anim")
         for _ in range(WAITANIM_MAX):
             anim = current()
+            if retaliating and anim and anim.get("attacker_is_player") is False:
+                enemy_move = next((row["id"] for row in _MOVE_ANIMS["moves"].values() if row["entry"] == anim["label"]), 0)
             if (anim and anim.get("label") == expected
                     and anim.get("attacker_is_player") is True):
                 break
@@ -435,6 +470,10 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
         else:
             return pngs, labels, f"missing {expected} for player"
         first = anim["frame"]
+        if retaliating:
+            battle = g.battle_state()
+            capture["retaliation"] = dict(player_hp_before=hp_before, player_hp=battle["hp"],
+                                          enemy_hp=battle["foe_hp"], enemy_move=enemy_move)
         if party.held_item:
             history = g.battle_state()["turn_history"]
             capture["animation_items"] = {key: _ITEM_ID[history[key]] if history[key] is not None else 0
@@ -520,6 +559,11 @@ def read_capture_status(path, move):
     result = {"status": status, "frames": count, "move_id": int(row["move_id"]),
               "attacker": int(row["attacker"])}
     folder = path.parent.parent if path.name == "capture.tsv" else path.parent
+    reply = folder / f"{_MOVE_ID[move]}.reply.tsv"
+    if reply.is_file():
+        with reply.open() as handle:
+            snapshot, = csv.DictReader(handle, delimiter="\t")
+        result["retaliation"] = {key: int(value) for key, value in snapshot.items()}
     items = folder / f"{_MOVE_ID[move]}.items.tsv"
     if items.is_file():
         with items.open() as handle:
@@ -563,8 +607,17 @@ def animation_items_match(rom, port):
             and original == port.get("animation_items"))
 
 
+def retaliation_matches(rom, port):
+    reply = rom.get("retaliation") or {}
+    return (reply.keys() == {"player_hp_before", "player_hp", "enemy_hp", "enemy_move"}
+            and reply["enemy_move"] > 0 and reply["player_hp_before"] > reply["player_hp"]
+            and reply == port.get("retaliation"))
+
+
 def frame_exact(rom, port, compared, total_px, party=LabParty()):
     frames = rom["frames"]
+    if rom.get("move_id") in (_MOVE_ID["COUNTER"], _MOVE_ID["MIRROR_COAT"]) and not retaliation_matches(rom, port):
+        return False
     setup = compare_setup_turn(rom, port)
     if party.use_second_move_first and setup is None:
         return False
@@ -645,6 +698,11 @@ def run(files):
     ap.add_argument("--friendship", type=int, choices=range(256), metavar="0..255",
                     help="friendship before crossing the lab battle trigger")
     real_moves = sorted(n for n in _MOVE_PP if 0 < _MOVE_ID.get(n, 0) < _MOVE_ID["COUNT"])
+    ap.add_argument("--reserve-move", choices=real_moves, metavar="MOVE",
+                    help="add a healthy second Charmander with this single move before the lab battle")
+    ap.add_argument("--female-starter", action="store_true", help="use a female Charmander against the male Squirtle")
+    ap.add_argument("--menu-wait", type=int, metavar="FRAMES",
+                    help="idle at FIGHT immediately before selecting the measured move")
     slot_two = ap.add_mutually_exclusive_group()
     slot_two.add_argument("--second-move", choices=real_moves, metavar="MOVE",
                     help="Charmander's second move (default: GROWL); TAIL_WHIP is shared with Squirtle")
@@ -712,11 +770,17 @@ def run(files):
             "--reference-run supplies the original frames for a screen comparison")
     require(args.setup_wait is None or args.setup_wait >= 0 and (args.setup_move or args.reference_run),
             "--setup-wait requires a setup turn and a nonnegative frame count")
+    require(args.menu_wait is None or args.menu_wait >= 0, "--menu-wait must be nonnegative")
     party = LabParty(args.starting_hp, args.setup_move or args.second_move or "GROWL", args.starting_status,
-                     args.friendship, args.setup_move is not None, args.setup_wait or 0, args.held_item)
+                     args.friendship, args.setup_move is not None, args.setup_wait or 0, args.held_item,
+                     args.reserve_move, args.female_starter, args.menu_wait or 0)
     if args.reference_run:
         source = json.loads((args.reference_run / "report.json").read_text())
         saved = LabParty.from_report(source)
+        require(not args.female_starter or saved.female_starter, "--female-starter differs from the recorded party")
+        require(args.menu_wait is None or args.menu_wait == saved.menu_wait, "--menu-wait differs from the recorded turn")
+        require(args.reserve_move is None or args.reserve_move == saved.reserve_move,
+                "--reserve-move differs from the recorded party")
         require(args.held_item is None or args.held_item == saved.held_item, "--held-item differs from the recorded party")
         require(args.friendship is None or args.friendship == saved.friendship,
                 "--friendship differs from the recorded ROM party")
@@ -793,6 +857,9 @@ def run(files):
                 capture_port_move(output, mv, args.frames, states, capture, capture_pixels=False, binary=binary, party=party)
                 comparison = compare_gate_counts(Path(p), states)
                 comparison["passed"] &= capture["status"] == "complete" and report["rom_captures"][mv]["status"] == "complete"
+                if mv in RETALIATION_MOVES:
+                    comparison["retaliation_matches"] = retaliation_matches(report["rom_captures"][mv], capture)
+                    comparison["passed"] &= comparison["retaliation_matches"]
                 if party.held_item:
                     comparison["animation_items_match"] = animation_items_match(report["rom_captures"][mv], capture)
                     comparison["passed"] &= comparison["animation_items_match"]

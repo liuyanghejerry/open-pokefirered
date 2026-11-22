@@ -799,6 +799,11 @@ impl Mon {
         gender_of(&self.species, self.personality)
     }
 
+    pub fn is_opposite_gender(&self, other: &Self) -> bool {
+        matches!((self.gender(), other.gender()),
+            (Gender::Male, Gender::Female) | (Gender::Female, Gender::Male))
+    }
+
     /// MON_DATA_NICKNAME: bad and normal eggs override the stored nickname
     /// before the language branch. CreateEgg's raw Japanese name is retained
     /// in the save, while the English game prints EGG (or Bad EGG).

@@ -7,10 +7,11 @@ fn attract_accuracy_precedes_oblivious_gender_and_repeat_and_passes_substitutes(
     let d=dex();let c=chart();let mut saw_hit=false;let mut saw_miss=false;
     for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for seed in 0..8 {for guard in 0..4 {for gate in 0..5 {
         let mut b=setup();b.messages.clear();b.rng=EncounterRng::new(seed);
-        let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("ATTRACT".into(),5)];actor.mon.female=Some(false);actor.mon.ability=None;
+        let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("ATTRACT".into(),5)];actor.mon.personality=255;actor.mon.ability=None;
         let target=b.battler_mut(side.other(),0);target.mon.ability=if gate==1 {Some("OBLIVIOUS".into())} else {None};
         target.mon.held_item=None;target.stages.evasion=6;
-        target.mon.female=if gate==2 {Some(false)} else if gate==3 {None} else {Some(true)};
+        target.mon.personality=if gate==2 {255} else {0};
+        if gate==3 {target.mon.species="MAGNEMITE".into();}
         target.sub_hp=if guard==1 {20} else {0};target.protected=guard==2;
         target.always_hit=if guard==3 {2} else {0};target.sure_hit_by=(guard==3).then_some((side,slot));
         target.infatuated=gate==4;target.infatuated_by=(gate==4).then_some((side,1-slot));

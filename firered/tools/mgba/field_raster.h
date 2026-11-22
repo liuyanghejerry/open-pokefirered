@@ -32,6 +32,14 @@ static uint32_t traceVCount(struct ARMCore* cpu, uint32_t address, int* cycles) 
         rasterRequested = (int16_t) (rasterBoard->memory.iwram[0x10 / 4] >> 16);
         rasterCaller = (uint32_t) cpu->gprs[14];
         rasterRow("request", (int) (value & 0xFF));
+    } else if (address == 0x04000006 && cpu->gprs[15] == 0x0800077A) {
+        // VBlankIntr reads VCOUNT on either side of m4aSoundMain.
+        rasterRow("sound_start", (int) value);
+    } else if (address == 0x04000006 && cpu->gprs[15] == 0x08000784) {
+        rasterRow("sound_end", (int) value);
+    } else if (address == 0x04000130 && cpu->gprs[15] == 0x080005F0) {
+        // ReadKeys samples KEYINPUT before running the field callbacks.
+        rasterRow("read_keys", rasterBoard->video.vcount);
     }
     return value;
 }

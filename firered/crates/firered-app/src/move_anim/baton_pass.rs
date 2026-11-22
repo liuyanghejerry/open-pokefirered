@@ -1,6 +1,5 @@
 //! AnimBatonPassPokeball (battle_anim_effects_3.c). Its first callback runs
 //! on creation; case 1 deliberately falls through into case 2.
-use super::AnimCtx;
 
 #[derive(Clone, Debug)]
 pub(super) struct Ball {
@@ -14,7 +13,6 @@ pub(super) struct Ball {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::move_anim::{MoveAnim, MoveAnimsDb, SpriteMachine};
 
     #[test]
@@ -30,8 +28,9 @@ mod tests {
             a.bind_double_participants(id, id, std::array::from_fn(|_| "STARMIE".into()));
             a.battlers[id].y =
                 expected[0][1] - a.picture_y_delta(id, true) - if id & 1 == 0 { 8 } else { 0 };
+            let mut rng = firered_data::EncounterRng::from_native_state(0);
             for row in expected {
-                a.tick();
+                a.native_main_callback_shared(&mut rng);
                 assert_eq!(a.sprites.len(), row[12] as usize, "{row:?}");
                 if let Some(sprite) = a.sprites.first() {
                     let SpriteMachine::BatonPass(ball) = &sprite.machine else {
@@ -61,6 +60,7 @@ mod tests {
                         assert_eq!(a.picture_matrix[partner], None);
                     }
                 }
+                a.native_main_cb2_shared(&mut rng);
             }
             assert_eq!(a.rng_calls, 0);
         }
@@ -97,8 +97,7 @@ impl Ball {
         }
     }
 
-    pub(super) fn step(&mut self, ctx: &mut AnimCtx<'_>) -> bool {
-        let id = ctx.attacker_slot;
+    pub(super) fn step(&mut self, matrix: &mut Option<(i32, i32, i32, i32)>, alpha: &mut u8) -> bool {
         if self.phase == 3 {
             self.y2 = self.y2.wrapping_sub(6);
             return i32::from(self.y) + i32::from(self.y2) >= -32;
@@ -113,12 +112,12 @@ impl Ball {
         }
         self.x_scale = self.x_scale.wrapping_add(96);
         self.y_scale = self.y_scale.wrapping_add(48);
-        ctx.picture_matrix[id] = Some((i32::from(self.x_scale), 0, 0, i32::from(self.y_scale)));
+        *matrix = Some((i32::from(self.x_scale), 0, 0, i32::from(self.y_scale)));
         self.count += 1;
         if self.count == 9 {
             self.count = 0;
-            ctx.picture_alpha[id] = 0;
-            ctx.picture_matrix[id] = None;
+            *alpha = 0;
+            *matrix = None;
             self.phase = 3;
         }
         true
