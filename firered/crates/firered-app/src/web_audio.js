@@ -5,6 +5,13 @@ let previewFrame = null;
 export function set_preview_frame(frame) { if(frame===0 || (previewFrame!==null && frame<previewFrame)) ducking.clear(); previewFrame = frame; duck(); }
 const buffers = new Map(), voices = new Set(), ducking = new Set();
 let stereo = false;
+export function set_se_pan(value) {
+  for (const voice of voices) {
+    if (voice.options.group === 'se' && (voice.options.player === 1 || voice.options.player === 2)) {
+      voice.pan.pan.value = Math.max(-1, Math.min(1, value / 64));
+    }
+  }
+}
 export function set_stereo(value) {
   stereo = value;
   if (master) {

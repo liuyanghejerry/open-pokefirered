@@ -949,6 +949,7 @@ impl DoubleBattle {
         self.present_bind_movie(&mut anim, p, p.actor(), p.target_id());
         anim.move_power = p.group.as_ref().map_or(p.power, group::Group::animation_power).min(255) as u8;
         anim.move_damage = p.raw_damage;
+        anim.fury_cutter_count = self.battler(p.action.side, p.action.slot).fury_count as u8;
         anim
     }
     fn present_bind_movie(
@@ -1017,13 +1018,7 @@ impl DoubleBattle {
             Callback::MainTail => anim.native_main_cb2_shared(&mut self.rng),
             Callback::SpecialTail => anim.native_special_cb2_shared(&mut self.rng),
         };
-        for cue in &anim.sfx_log[start..] {
-            self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                cue.song as u16,
-                cue.pan as i8,
-                crate::sfx::SfxSource::MoveAnim,
-            ));
-        }
+        anim.queue_sound_requests(start, &mut self.pending_sfx);
         for cue in &anim.cry_log[cries..] {
             let id = match cue.side {
                 1 => p.target_id(),

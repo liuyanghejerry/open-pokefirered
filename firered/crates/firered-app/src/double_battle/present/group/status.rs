@@ -191,7 +191,7 @@ impl DoubleBattle {
                 format!("{name}'s SOUNDPROOF\nblocks {}!", self.move_label(&mv.name)),
             ));
         } else if !dance && mv.magic_coat && target.magic_coat {
-            self.reduce_interception_pressure(actor, p.target, "MAGIC_COAT");
+            self.lose_named_move_pp_to_pressure(actor, p.target, "MAGIC_COAT");
             self.battler_mut(side, slot).magic_coat = false;
             let reflected = self.followme[side_index(side.other())]
                 .filter(|&s| self.battler(side.other(), s).alive())

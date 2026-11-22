@@ -229,6 +229,7 @@ impl FireRedGame {
             "party": self.party.iter().map(|m| json!({
                 "sp": m.species, "lv": m.level, "hp": m.hp, "max": m.max_hp,
                 "identity": [m.ot_id, m.personality, m.species],
+                "friendship": m.friendship,
                 "status": m.status.map(|status| format!("{status:?}"))
                     .unwrap_or_else(|| "None".into()),
                 // Native MON_DATA_SPECIES id, matching the ROM decrypted field.
@@ -509,8 +510,15 @@ impl FireRedGame {
                 v["menu"].as_object_mut().unwrap().extend(summary_debug(m).as_object().unwrap().clone());
             }
         }
-        if let Some((_, f)) = &self.map_banner {
-            v["banner"] = json!({ "frame": f });
+        if let Some(popup) = &self.native_field_tasks.map_name_popup {
+            v["banner"] = popup.debug_snapshot();
+        }
+        if let Some(ScriptOverlay::Trade(scene)) = &self.script_overlay {
+            v["trade_scene"] = json!({ "id": scene.id, "slot": scene.slot, "frame": scene.frame, "stage": scene.stage(),
+                                      "phase": scene.now.phase as u16, "age": scene.now.age });
+        }
+        if let Some(ScriptOverlay::TradeReturn(returning)) = &self.script_overlay {
+            v["trade_return"] = json!({"local_state": returning.local_state()});
         }
         if let Some(sa) = &self.sight_anim {
             v["sight"] = if let Some(id)=sa.task {
@@ -556,6 +564,7 @@ impl FireRedGame {
                 // wants to throw a ball or use a potion has to *walk* these
                 // menus, not mash A. `bag` rides along while the bag is up.
                 "minimize_state": b.debug_minimize_state(),
+                "turn_history": b.debug_turn_history(),
                 "substitute_state": b.debug_substitute_state(),
                 "cursor": b.debug_action_cursor(),
                 "move_cursor": b.debug_move_cursor_dbg(),
@@ -646,10 +655,15 @@ impl FireRedGame {
                     // carries on that frame), `rot_drawn` the same value one
                     // frame on — the one the frame draws (M1029).
                     let (rot, rotd) = (a.mon_rotation(), a.drawn_mon_rotation());
+                    let (visual_count, sound_count) = a.live_task_counts();
                     json!({
                         "label": a.script_label(),
+                        "attacker_is_player": a.attacker_is_player(),
                         "frame": a.frame,
+                        "visual_count": visual_count,
+                        "sound_count": sound_count,
                         "terrain_x": a.terrain_x(),
+                        "cpu_terrain_x": a.cpu_terrain_x(),
                         // `AnimTask_ShakeBattleTerrain`'s own register
                         // (`gBattle_BG3_Y`, M1027) — nothing renders it yet,
                         // so a driver reads the shake's vertical phase here.
@@ -1478,6 +1492,9 @@ impl FireRedGame {
         if self.pokedex.species(species).is_none() {
             return Err(format!("unknown species '{species}'"));
         }
+        if let Some(item) = &meta.held_item {
+            if self.items.get(item).is_none() { return Err(format!("unknown held item '{item}'")); }
+        }
         let owned: Vec<String> = match moves {
             Some(m) => m,
             None => {
@@ -1534,6 +1551,9 @@ impl FireRedGame {
         if let Some(hp) = meta.hp {
             mon.hp = hp.min(mon.max_hp);
         }
+        mon.status = meta.status;
+        if let Some(friendship) = meta.friendship { mon.friendship = friendship; }
+        mon.held_item = meta.held_item;
         if meta.egg {
             mon.is_egg = true;
             mon.egg_steps = meta

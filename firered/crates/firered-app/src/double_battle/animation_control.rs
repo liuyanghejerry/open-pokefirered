@@ -17,6 +17,10 @@ impl DoubleBattle {
                 attacker_player, target_player, turn)
         }?;
         anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
+        anim.friendship = std::array::from_fn(|id| {
+            let (side, slot) = battler_at(id);
+            self.battler(side, slot).mon.friendship
+        });
         Some(anim)
     }
     pub(super) fn move_label<'a>(&'a self,name:&'a str)->&'a str{self.studio_moves.get(name).and_then(|(m,_)|m.display_name.as_deref().or(m.display.as_deref())).unwrap_or_else(||crate::battle::move_label(name))}
@@ -94,8 +98,14 @@ impl DoubleBattle {
         if anim.configure_doubles(battler_index(action.side,action.slot),
             battler_index(target_side,target),species).is_err() { return; }
         anim.move_power = mv.power;
+        anim.friendship = std::array::from_fn(|id| {
+            let (side, slot) = battler_at(id);
+            if side == Side::Player { checkpoint.actors.0[slot].mon.friendship }
+            else { checkpoint.actors.1[slot].mon.friendship }
+        });
+        let actor = if action.side == Side::Player { &checkpoint.actors.0[action.slot] } else { &checkpoint.actors.1[action.slot] };
+        anim.fury_cutter_count = actor.fury_count as u8;
         if mv.name == "TRANSFORM" {
-            let actor = if action.side == Side::Player {&checkpoint.actors.0[action.slot]} else {&checkpoint.actors.1[action.slot]};
             if let Some(picture) = &actor.transform_picture {anim.bind_battle_animation_arg(picture.after.form as u16);}
         }
         if let Some(damage)=damage {anim.move_damage=damage;}

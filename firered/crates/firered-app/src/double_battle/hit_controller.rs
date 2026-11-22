@@ -14,7 +14,7 @@ impl DoubleBattle {
         page.phase = if page.move_substitute {
             page.swap_anim = Some(self.attack_substitute_swap(page, true));
             DoubleStrikePhase::AttackSubstituteOut
-        } else if page.ability_change.is_some() || page.stat_boost.is_some() {
+        } else if page.utility_move.is_some() || page.stat_boost.is_some() {
             DoubleStrikePhase::UtilityAnimation
         } else {
             DoubleStrikePhase::Animation
@@ -43,17 +43,30 @@ impl DoubleBattle {
         page.stat_boost=Some(StatBoostAction {action:action.clone(),changes,cursor:0,caption,graphical_arg,failed,precommit});self.live_strike=Some(page);
     }
 
-    pub(super) fn start_live_ability_change(&mut self,action:&Action,target_side:Side,target_slot:usize,swap:bool) {
+    pub(super) fn start_live_utility_move(&mut self,action:&Action,target_side:Side,target_slot:usize,kind:UtilityMoveKind) {
         let position=self.messages.len().saturating_sub(1);let per=crate::game::text_speed_per_char(self.text_speed) as usize;
         let text=format!("{} used\n{}!",self.prefixed_battler_name(action.side,action.slot),self.move_label(&action.move_name));
         if let Some(message)=self.messages.get_mut(position) {*message=text.clone();}
         let mut anim=self.animation_for_move(&action.move_name,action.side==Side::Player,target_side==Side::Player,self.turn);
         if let Some(a)=anim.as_mut() {a.preview_icons=self.studio_icons.clone();a.bind_picture_forms(self.animation_forms());a.bind_double_participants(battler_index(action.side,action.slot),battler_index(target_side,target_slot),std::array::from_fn(|id|{let (s,i)=battler_at(id);self.battler(s,i).mon.species.clone()}));}
         let mut page=LiveDoubleStrike::new_page(position,crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),1,per),anim);
-        page.ability_change=Some(AbilityChangeAction {action:action.clone(),target_side,target_slot,swap,caption:String::new()});self.live_strike=Some(page);
+        page.utility_move=Some(UtilityMove {action:action.clone(),target_side,target_slot,kind,caption:String::new()});self.live_strike=Some(page);
     }
 
-    pub(super) fn commit_ability_change(&mut self,u:&mut AbilityChangeAction,dex:&Pokedex)->bool {
+    pub(super) fn commit_utility_move(&mut self,u:&mut UtilityMove,dex:&Pokedex)->bool {
+        if u.kind == UtilityMoveKind::Refresh {
+            let a = &u.action;
+            let b = self.battler_mut(a.side, a.slot);
+            if !b.status.curable_by_refresh() {
+                u.caption = "But it failed!".into();
+                self.native_move_flag(0x20);
+                return false;
+            }
+            b.status = StatusCondition::None;
+            b.toxic = 0;
+            u.caption = format!("{}'s status\nreturned to normal!", self.prefixed_battler_name(a.side, a.slot));
+            return true;
+        }
         let a=&u.action;let target=self.battler(u.target_side,u.target_slot);
         // NO_ACC_CALC_CHECK_LOCK_ON: no accuracy draw; matching sure-hit bypasses the following gates.
         if !self.sure_hit(a,u.target_side,u.target_slot)
@@ -62,11 +75,11 @@ impl DoubleBattle {
         }
         let mine=self.battler(a.side,a.slot).mon.ability.clone();let theirs=target.mon.ability.clone();
         let none=|v:&Option<String>|matches!(v.as_deref(),None|Some("NONE"));
-        let blocked=if u.swap {(none(&mine) && none(&theirs)) || mine.as_deref()==Some("WONDER_GUARD") || theirs.as_deref()==Some("WONDER_GUARD")}
+        let blocked=if u.kind == UtilityMoveKind::SkillSwap {(none(&mine) && none(&theirs)) || mine.as_deref()==Some("WONDER_GUARD") || theirs.as_deref()==Some("WONDER_GUARD")}
             else {none(&theirs) || theirs.as_deref()==Some("WONDER_GUARD")};
         if blocked {u.caption="But it failed!".into();return false;}
         let actor_name=self.prefixed_battler_name(a.side,a.slot);let target_name=self.prefixed_battler_name(u.target_side,u.target_slot);
-        if u.swap {
+        if u.kind == UtilityMoveKind::SkillSwap {
             self.battler_mut(a.side,a.slot).set_temporary_ability(theirs);
             self.battler_mut(u.target_side,u.target_slot).set_temporary_ability(mine);
             u.caption=format!("{actor_name} swapped abilities\nwith its opponent!");
@@ -323,9 +336,15 @@ impl DoubleBattle {
                         }
                         if boost.failed {self.native_move_flag(1);page.anim=None;if curl {page.phase=DoubleStrikePhase::BoostCaptionRegister;}else{page.utility_failed_wait=32;page.phase=DoubleStrikePhase::UtilityFailurePause;}}
                         else { self.start_live_attack_animation(&mut page); }
-                    } else if let Some(mut utility)=page.ability_change.take() {
-                        let success=self.commit_ability_change(&mut utility,dex);page.ability_change=Some(utility);
-                        if success {
+                    } else if let Some(mut utility)=page.utility_move.take() {
+                        let actor = battler_index(utility.action.side, utility.action.slot);
+                        let old_icon = box_status(self.battler(utility.action.side, utility.action.slot));
+                        let refresh = utility.kind == UtilityMoveKind::Refresh;
+                        let success=self.commit_utility_move(&mut utility,dex);page.utility_move=Some(utility);
+                        if success && refresh {
+                            page.icon_holds[actor] = Some(old_icon);
+                            page.phase = DoubleStrikePhase::RefreshData;
+                        } else if success {
                             self.start_live_attack_animation(&mut page);
                         } else {page.utility_failed_wait=32;page.anim=None;page.phase=DoubleStrikePhase::UtilityFailurePause;}
                     } else {
@@ -348,10 +367,10 @@ impl DoubleBattle {
                 let (action,_,_)=page.roles().unwrap();let actor=battler_index(action.side,action.slot);
                 let mut pictures=std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).sub_hp>0});pictures[actor]=false;
                 if let Some(anim)=page.anim.as_mut() {anim.bind_substitute_pictures(pictures);}
-                page.swap_anim=None;page.phase=if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimation} else {DoubleStrikePhase::Animation};
+                page.swap_anim=None;page.phase=if page.utility_move.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimation} else {DoubleStrikePhase::Animation};
             }
             DoubleStrikePhase::AttackSubstituteBackController=>{
-                page.swap_anim=None;page.anim=None;page.phase=if page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimationController} else if page.ability_change.is_some() {DoubleStrikePhase::UtilityCaptionRegister} else {DoubleStrikePhase::AnimationController};
+                page.swap_anim=None;page.anim=None;page.phase=if page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimationController} else if page.utility_move.is_some() {DoubleStrikePhase::UtilityCaptionRegister} else {DoubleStrikePhase::AnimationController};
             }
             DoubleStrikePhase::UtilityAnimation=>{
                 let done=page.anim.as_mut().map_or(true,|anim|{anim.tick_shared(&mut self.rng);
@@ -406,16 +425,32 @@ impl DoubleBattle {
             DoubleStrikePhase::UtilityFailurePause=>{page.utility_failed_wait-=1;if page.utility_failed_wait==0 {page.phase=if page.stat_boost.is_some() {DoubleStrikePhase::BoostCaptionRegister} else {DoubleStrikePhase::UtilityCaptionRegister};}}
             DoubleStrikePhase::UtilityCaptionRegister=>{
                 self.remove_front_message();let per=crate::game::text_speed_per_char(self.text_speed) as usize;
-                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.ability_change.as_ref().unwrap().caption.replace(char::from(10),r"\n"),64,per);page.phase=DoubleStrikePhase::UtilityCaptionWait;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.utility_move.as_ref().unwrap().caption.replace(char::from(10),r"\n"),64,per);page.phase=DoubleStrikePhase::UtilityCaptionWait;
             }
             DoubleStrikePhase::UtilityCaptionWait=>{
                 let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
-                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::ImmunityScan;}
+                if done || page.printer.script_wait_finished() {
+                    page.phase = if page.utility_move.as_ref().is_some_and(|u| u.kind == UtilityMoveKind::Refresh
+                        && page.icon_holds[battler_index(u.action.side, u.action.slot)].is_some()) {
+                        DoubleStrikePhase::RefreshIcon
+                    } else { DoubleStrikePhase::ImmunityScan };
+                }
             }
+            DoubleStrikePhase::RefreshData => {
+                let a = &page.utility_move.as_ref().unwrap().action;
+                self.write_status_data(battler_index(a.side, a.slot));
+                self.start_live_attack_animation(&mut page);
+            }
+            DoubleStrikePhase::RefreshIcon => {
+                let a = &page.utility_move.as_ref().unwrap().action;
+                page.icon_holds[battler_index(a.side, a.slot)] = None;
+                page.phase = DoubleStrikePhase::RefreshIconController;
+            }
+            DoubleStrikePhase::RefreshIconController => { page.phase = DoubleStrikePhase::ImmunityScan; }
             DoubleStrikePhase::MoveAnimationPause(remaining) => {
                 page.phase = if remaining > 0 {
                     DoubleStrikePhase::MoveAnimationPause(remaining - 1)
-                } else if page.ability_change.is_some() || page.stat_boost.is_some() {
+                } else if page.utility_move.is_some() || page.stat_boost.is_some() {
                     DoubleStrikePhase::UtilityAnimationController
                 } else {
                     DoubleStrikePhase::AnimationController
@@ -590,7 +625,7 @@ impl DoubleBattle {
                     page.phase = if Self::group_active(&page) && page.committed.is_none() {
                         if self.moveend_items_needed() {DoubleStrikePhase::MoveEndItems}
                         else {self.mark_native_items_complete();DoubleStrikePhase::AfterHit}
-                    } else if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};
+                    } else if page.utility_move.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};
                 }
             }
             DoubleStrikePhase::AttackerItem=>{

@@ -532,7 +532,9 @@ def mart_purchase(s):
 
     # cursor sits on POKE_BALL; step down to POTION (300) and ask to buy one
     s.g.d.press("down")
-    s.g.step(4)
+    s.g.step(1)
+    s.g.shop_select()  # wait for the selected item's description to finish drawing
+    require(s.g.st()["shop"]["cursor"] == stock.index("POTION"), "DOWN did not select POTION")
     s.g.d.press("a")
     s.g.step(6)
     finish_printer()

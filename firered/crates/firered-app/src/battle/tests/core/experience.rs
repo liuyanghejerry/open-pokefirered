@@ -1026,6 +1026,23 @@ fn live_learning_releases_only_the_recipients_missing_choice_after_result_text()
 }
 
 #[test]
+fn free_level_move_uses_the_party_and_live_battlers_own_empty_slots() {
+    let d = dex();
+    let mon = Mon::new(&d, "CHARMANDER", 7, &["SCRATCH", "GROWL", "TACKLE", "CUT"]);
+    let mut b = Battle::new(&d, vec![mon], "RATTATA", 5, 7);
+    b.party[0].moves[1] = ("NONE".into(), 0);
+    b.player.moves[2] = ("NONE".into(), 0);
+    b.player.moves[0] = ("EMBER".into(), 3); // temporary Mimic slot
+    b.script = vec![Step::LearnMoveAsk { party_slot: 0, name: "EMBER".into() }];
+    b.script_pos = 0;
+    b.apply_step_text();
+    assert_eq!(b.party[0].moves[1], ("EMBER".into(), 25));
+    assert_eq!(b.player.moves[0], ("EMBER".into(), 3));
+    assert_eq!(b.player.moves[2], ("EMBER".into(), 25));
+    assert!(b.move_learn.is_none() && b.learn_page.is_some());
+}
+
+#[test]
 fn free_level_move_is_available_in_the_live_battle_without_resetting_old_slots() {
     let d=dex();let growth=firered_data::Growth::load();
     for transformed in [false,true] {

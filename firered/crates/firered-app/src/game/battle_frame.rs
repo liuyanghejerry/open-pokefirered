@@ -130,8 +130,7 @@ impl FireRedGame {
                 if set_seen && !self.dex_seen.contains(&species) { self.dex_seen.push(species); }
             }
             self.rng=b.rng.clone();
-            let bonus = b.pay_day.take_credit();
-            if bonus != 0 { self.money = self.money.saturating_add(bonus).min(999_999); }
+            b.battle_money.apply_credit(&mut self.money);
             if b.take_capture_stat_request() {
                 self.game_stats.increment("GAME_STAT_POKEMON_CAPTURES");
             }
@@ -247,9 +246,6 @@ impl FireRedGame {
                 let defeated = b.trainer_id.clone();
                 let trainer_name = b.trainer_name.clone();
                 let trainer_last_level = b.trainer_last_level;
-                // `4 * lastLevel * classMoneyMult` — computed once, by the
-                // battle, so its "got ¥N" line and the money agree (M693).
-                let prize = b.prize();
                 // finish() hands the caught mon to the party, so read its
                 // species first (wild catches skip exp entirely in Gen 3 —
                 // the ball scripts never run Cmd_getexp).
@@ -335,12 +331,6 @@ impl FireRedGame {
                     self.early_rival_battle = None;
                     let lost = matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew));
                     self.vars.set("VAR_RESULT", u16::from(lost));
-                    // FIRST_BATTLE still executes Cmd_getmoneyreward on a
-                    // win. This callback returns before the ordinary trainer
-                    // settlement below, so bank its prize here exactly once.
-                    if b.outcome == Some(crate::battle::BattleOutcome::Won) {
-                        self.money = self.money.saturating_add(prize).min(999_999);
-                    }
                     // A defeat without HEAL_AFTER returns straight to whiteout;
                     // CB2_EndTrainerBattle never reaches SetBattledTrainerFlag.
                     if (!lost || flags & 1 != 0) && !self.defeated_trainers.contains(&tid) {
@@ -521,7 +511,7 @@ impl FireRedGame {
                     // For configured original trainer macros, map story
                     // effects belong to the bytecode reached after the battle,
                     // not this generic victory callback. Keep only the actual
-                    // trainer defeated bit, rematch accounting and prize here.
+                    // trainer defeated bit and rematch accounting here.
                     if !original_common {
                     // M1079: the Three Island bike gang's own "the last of the
                     // four sends the rest packing" block left with the
@@ -714,11 +704,6 @@ impl FireRedGame {
                     // Silph's compiled Giovanni row owns postbattle text,
                     // fades, object removal and the city flags. Winning the
                     // fight alone must not perform those later scene steps.
-                    // Prize: the battle itself named the amount when it
-                    // printed "{player} got ¥N for winning!" (M693, the ROM's
-                    // `getmoneyreward`); AddMoney caps the wallet separately
-                    // from the full amount announced by the battle.
-                    self.money = self.money.saturating_add(prize).min(999_999);
                     // (the compiled `giveitem` prints its own box — the port's
                     // field notice would be a second one: M1090's G4)
                 }

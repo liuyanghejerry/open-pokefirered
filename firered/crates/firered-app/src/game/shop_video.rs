@@ -7,8 +7,17 @@ pub(super) struct ShopVideo {
     pub fade: Option<PaletteFade>,
     pub visible: (u8, u8),
     pub init_state: u8,
+    pub(super) load_vblanks: u8,
+    pub(super) selection_vblanks: u8,
+    pub(super) selection_bg_before_oam: bool,
 }
 impl ShopVideo {
+    pub(super) fn loading_frame(&mut self) -> bool {
+        if self.load_vblanks == 0 { return false; }
+        self.load_vblanks -= 1;
+        true
+    }
+
     pub fn begin(&mut self, from: u8, to: u8) {
         let obj_first=self.fade.as_ref().is_some_and(|f|!f.next_is_bg());
         self.fade=Some(PaletteFade::begin(0,from,to,FadeColor::Black,obj_first));

@@ -31,24 +31,22 @@ impl DoubleBattle {
                 self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));
             }
             LearnEvent::Ask {party_index,name} => {
-                if self.player_party[party_index].moves.iter().any(|m|m.0==name) {
-                    self.page();return;
+                use firered_data::pokedex::GiveMoveError;
+                let dex = self.catalog.clone();
+                let pp = dex.move_(&name).map(|mv| mv.pp).unwrap_or(0);
+                match self.player_party[party_index].give_level_move(&name, pp) {
+                    Err(GiveMoveError::AlreadyKnown) => { self.page(); return; }
+                    Err(GiveMoveError::Full) => { self.move_learn = Some((party_index, name)); return; }
+                    Ok(slot) => self.refresh_recipient_moves(party_index, Some(slot)),
                 }
-                if self.player_party[party_index].moves.len()<4 {
-                    let dex=self.catalog.clone();
-                    let pp=dex.move_(&name).map(|m|m.pp).unwrap_or(0);
-                    let row=&mut self.player_party[party_index];
-                    let slot=row.moves.len();row.moves.push((name.clone(),pp));row.pp_ups[slot]=0;
-                    self.refresh_recipient_moves(party_index,Some(slot));
-                    let mon=self.player_party[party_index].display_name();
-                    let text=format!("{mon} learned\\n{}!{{WAIT_SE}}",self.move_label(&name));
-                    self.learn_events.retain(|(p,_)|*p!=0);
-                    self.learn_events.push((0,LearnEvent::Text {text:text.clone(),learned:true}));
-                    self.messages[0]=crate::game::BattleLearnPage::new(&text,true,1).lines().join("\n");
-                    self.learned_recipient=Some(party_index);
-                    self.refresh_move_info(&dex);self.start_front_learn_event();return;
-                }
-                self.move_learn=Some((party_index,name));
+                let mon=self.player_party[party_index].display_name();
+                let text=format!("{mon} learned\\n{}!{{WAIT_SE}}",self.move_label(&name));
+                self.learn_events.retain(|(p,_)|*p!=0);
+                self.learn_events.push((0,LearnEvent::Text {text:text.clone(),learned:true}));
+                self.messages[0]=crate::game::BattleLearnPage::new(&text,true,1).lines().join("\n");
+                self.learned_recipient=Some(party_index);
+                self.refresh_move_info(&dex);
+                self.start_front_learn_event();
             }
             LearnEvent::Text {text,learned} => {
                 let per=match self.text_speed {0=>8,2=>1,_=>4};
@@ -185,9 +183,8 @@ impl DoubleBattle {
             if let Some(original)=battler.pre_transform.as_mut() {*original=row.clone();}
             if !battler.transformed {
                 if let Some(slot)=appended {
-                    if slot==battler.mon.moves.len() {
-                        battler.mon.moves.push(row.moves[slot].clone());battler.mon.pp_ups[slot]=row.pp_ups[slot];
-                    }
+                    let (name, pp) = &row.moves[slot];
+                    battler.mon.give_battle_move(name, *pp);
                 }
             }
         }

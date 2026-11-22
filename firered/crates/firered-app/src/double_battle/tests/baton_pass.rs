@@ -140,4 +140,6 @@ fn refresh_tickle_skill_swap_and_recycle() {
         "the item is back: {:?}",
         rc.messages
     );
+    let actor = rc.prefixed_battler_name(Side::Player, 0);
+    assert!(rc.messages.contains(&format!("{actor} found\none ORAN BERRY!")));
 }

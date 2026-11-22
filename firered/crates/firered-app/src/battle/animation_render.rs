@@ -2,6 +2,27 @@
 
 use super::*;
 
+/// BG1 has priority one, above the battler OBJs and below the healthboxes.
+pub(crate) fn draw_surf_wave(fb: &mut FrameBuffer, anim: &crate::move_anim::MoveAnim) {
+    let Some(wave) = anim.surf_wave() else { return };
+    let alpha = u32::from(wave.alpha());
+    if alpha == 0 { return; }
+    let (dx, dy) = wave.scroll();
+    for y in wave.rows() {
+        for x in 0..SCREEN_W {
+            if let Some(color) = firered_data::battle_bg::surf_wave_color(
+                wave.opponent, wave.muddy, wave.age / 4, x + dx, y + dy,
+            ) {
+                let channel = |shift: u32| {
+                    let c = ((color >> shift) & 31) as u8;
+                    (c << 3) | (c >> 2)
+                };
+                blend_pixel(fb, x, y, Rgba::rgb(channel(0), channel(5), channel(10)), alpha, None);
+            }
+        }
+    }
+}
+
 /// 12px four-point star burst for the hit-splat sprites (gBasicHitSplat*
 /// family render as a white flash on the victim in the decomp).
 /// Draw an AnimSprite's real sheet graphics (decomp anim variant 0, frame
@@ -46,12 +67,13 @@ pub(crate) fn draw_anim_sprite_blended(
     y: i32,
     blend: Option<(u8, u8)>,
 ) -> bool {
-    draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,blend,|color|color)
+    draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,blend,None,|color|color)
 }
 
 pub(super) fn draw_anim_sprite_blended_with_mix(
     fb:&mut FrameBuffer,gfx:&firered_data::move_anim_gfx::MoveAnimGfx,
     sp:&crate::move_anim::AnimSprite,x:i32,y:i32,blend:Option<(u8,u8)>,
+    background:Option<&FrameBuffer>,
     mix:impl Fn(Rgba)->Rgba,
 )->bool {
     if sp.template.starts_with("StudioSprite:"){return draw_studio_particle(fb,sp,x,y,None);}
@@ -68,7 +90,9 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
     }
     // Walk the frame list by age; looped tables wrap, others clamp on the
     // last frame (the sprite is destroyed by its own callback anyway).
-    let mut t = sp.age as i32;
+    // These sprites run AnimateSprite both at creation and in the same
+    // frame's AnimateSprites pass before their first OAM upload.
+    let mut t = crate::move_anim::MoveAnim::sprite_image_age(sp) as i32;
     let total: i32 = frames.iter().map(|f| f.dur.max(0)).sum();
     if tg.loops && total > 0 {
         t %= total;
@@ -90,17 +114,20 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
     let Some(pal) = gfx.palette(&tg.tag) else {
         return false;
     };
-    let (w, h) = (tg.w as i32, tg.h as i32);
-    let tw = tg.w / 8;
+    let (w, h, tile_offset) = crate::move_anim::MoveAnim::sprite_tile_layout(sp)
+        .unwrap_or((tg.w as i32, tg.h as i32, 0));
+    let tw = w / 8;
+    // Changing an OAM shape in a callback keeps the template's centerToCornerVec.
+    let (x, y) = (x + (w - tg.w as i32) / 2, y + (h - tg.h as i32) / 2);
     // Only the semi-transparent OAM templates take the animation layer's
     // BLDALPHA coefficients: an `ST_OAM_OBJ_NORMAL` sprite draws its palette
     // outright, whether or not a `setalpha` is in force (M857: the ROM's own
     // needle frame carries the raw palette values while SCRATCH's slash, an
     // ObjBlend sheet, is visibly mixed).
     let blend = if tg.blend { blend } else { None };
-    // Native AffineDouble expands the OAM canvas, not the source texture.
-    // Only C2 opts into this ported flag; all other templates keep their bounds.
-    let (draw_w, draw_h) = if crate::move_anim::MoveAnim::sprite_double_size(sp) {
+    let matrix = crate::move_anim::MoveAnim::sprite_matrix(sp);
+    // A double-size affine OBJ samples the same source on a wider canvas.
+    let (draw_w, draw_h) = if tg.double_size && matrix.is_some() {
         (w * 2, h * 2)
     } else { (w, h) };
     let (left, top) = (x - draw_w / 2, y - draw_h / 2);
@@ -112,7 +139,6 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
     // sampling).  Every other ported template carries no rotation.
     // The sprite's OAM matrix: its affine animation's own per-frame scales and
     // rotation (M866), or the fixed rotation a callback set.
-    let matrix = crate::move_anim::MoveAnim::sprite_matrix(sp);
     for ry in 0..draw_h {
         for rx in 0..draw_w {
             let (bx, by) = match matrix {
@@ -130,7 +156,7 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
             // The sprite's own `hFlip`/`vFlip` compose with the frame's.
             let sx = if frame.hf ^ sp.flip.0 { w - 1 - bx } else { bx };
             let sy = if frame.vf ^ sp.flip.1 { h - 1 - by } else { by };
-            let tile = (frame.off + (sy / 8) * tw as i32 + sx / 8) as usize;
+            let tile = (frame.off + tile_offset + (sy / 8) * tw + sx / 8) as usize;
             let Some(tdata) = gfx.tile(&tg.tag, tile) else {
                 continue;
             };
@@ -138,7 +164,10 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
             if idx == 0 {
                 continue;
             }
-            let Some(c) = pal.get(idx) else {
+            let color_index = if tg.tag == "ANIM_TAG_GUST" && (1..=8).contains(&idx) {
+                1 + (idx - 1 + 8 - usize::from(sp.gust_palette_rotation)) % 8
+            } else { idx };
+            let Some(c) = pal.get(color_index) else {
                 continue;
             };
             let (px, py) = (left + rx, top + ry);
@@ -162,7 +191,7 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
                         // with it (docs/regression-m866/notes.md has the
                         // arithmetic, and every one of the 8 pixels solves).
                         let src = expand5(src);
-                        match fb.get_pixel(px as u32, py as u32) {
+                        match background.unwrap_or(fb).get_pixel(px as u32, py as u32) {
                             Some(dst) => {
                                 let dst = expand5(dst);
                                 Rgba::new(
@@ -257,6 +286,42 @@ pub(super) fn move_anim_tag_color(tag: i32) -> Rgba {
 /// Semi-transparent OBJ reads the BG below the entire OBJ layer.
 pub(crate) struct MinimizeOccluder<'a> {pub rank:i32,pub origin:(i32,i32),pub matrix:i32,pub art:&'a[u8]}
 
+/// The clone's OBJ reads its actor's tile and palette. The PPU blends
+/// against the highest visible BG, including a picture transferred by monbg.
+pub(crate) fn draw_mon_trace(
+    fb: &mut FrameBuffer, anim: &crate::move_anim::MoveAnim<'_>,
+    trace: crate::move_anim::TracePicture, origin: (i32, i32), art: &[u8], bg: &FrameBuffer,
+) {
+    let (cx, cy) = (origin.0 + 32 + trace.offset[0], origin.1 + 32 + trace.offset[1]);
+    let matrix = anim.drawn_picture_matrix(trace.actor).unwrap_or_else(|| {
+        let scale = anim.drawn_battler_matrix(trace.actor);
+        anim.drawn_battler_rotation(trace.actor).map_or((scale, 0, 0, scale),
+            |rot| mon_affine_matrix(256, rot as u16))
+    });
+    let alpha = anim.alpha_blend();
+    for dy in -32..32 {
+        let y = cy + dy;
+        if !(0..112).contains(&y) { continue; }
+        for dx in -32..32 {
+            let x = cx + dx;
+            if !(0..240).contains(&x) { continue; }
+            let u = 32 + ((matrix.0 * dx + matrix.1 * dy) >> 8);
+            let v = 32 + ((matrix.2 * dx + matrix.3 * dy) >> 8);
+            if !(0..64).contains(&u) || !(0..64).contains(&v) { continue; }
+            let pixel = &art[((v * 64 + u) * 4) as usize..];
+            if pixel[3] == 0 { continue; }
+            let mut color = anim.mon_palette_pixel(Rgba::rgb(pixel[0], pixel[1], pixel[2]), trace.actor);
+            if let Some((eva, evb)) = alpha {
+                let under = expand5(bg.get_pixel(x as u32, y as u32).unwrap());
+                let source = expand5(color);
+                let channel = |s, d| blend_alpha(s, d, u32::from(eva.min(16)), u32::from(evb.min(16)));
+                color = Rgba::rgb(channel(source.r, under.r), channel(source.g, under.g), channel(source.b, under.b));
+            }
+            fb.set_pixel(x as u32, y as u32, color);
+        }
+    }
+}
+
 /// Only the top OBJ contributes: blend its clone against BG, not another OBJ.
 pub(crate) fn draw_minimize_clones(fb:&mut FrameBuffer,anim:&crate::move_anim::MoveAnim<'_>,origin:(i32,i32),art:&[u8],background:&[u8],blockers:&[MinimizeOccluder<'_>]) {
     let Some(view)=anim.drawn_minimize() else {return;};
@@ -281,8 +346,8 @@ pub(crate) fn draw_minimize_clones(fb:&mut FrameBuffer,anim:&crate::move_anim::M
 }
 
 /// BG1 is visible only inside the nontransparent OBJ-window sprite copy.
-pub(crate) fn draw_stat_change_mask(fb:&mut FrameBuffer,anim:&crate::move_anim::MoveAnim<'_>,mask:&crate::move_anim::StatChangeMask,origin:(i32,i32),art:&[u8],occluder:Option<(i32,i32,&[u8])>) {
-    if !mask.enabled {return;}
+pub(crate) fn draw_picture_window(fb:&mut FrameBuffer,anim:&crate::move_anim::MoveAnim<'_>,mask:crate::move_anim::PictureWindow,origin:(i32,i32),art:&[u8],occluder:Option<(i32,i32,&[u8])>) {
+    use crate::move_anim::PictureWindow;
     for py in 0..64usize {for px in 0..64usize {
         if art[(py*64+px)*4+3]==0 {continue;}
         let x=origin.0+px as i32;let y=origin.1+py as i32;
@@ -291,7 +356,26 @@ pub(crate) fn draw_stat_change_mask(fb:&mut FrameBuffer,anim:&crate::move_anim::
             let sx=x-ox;let sy=y-oy;
             if (0..64).contains(&sx) && (0..64).contains(&sy) && other[((sy*64+sx)*4+3) as usize]!=0 {continue;}
         }
-        if let Some(color)=anim.stat_mask_color(mask,x,y) {blend_pixel(fb,x,y,color,mask.alpha as u32,None);}
+        let (color, eva, evb) = match mask {
+            PictureWindow::Stats(stat) => {
+                if let Some(color) = anim.stat_mask_color(&stat, x, y) {
+                    blend_pixel(fb, x, y, color, u32::from(stat.alpha), None);
+                }
+                continue;
+            }
+            PictureWindow::Metal(metal) => (metal.color(x, y), 8, 12),
+            PictureWindow::Cure(cure) => {
+                let alpha = u32::from(cure.alpha());
+                (cure.color(x, y), alpha, 16 - alpha)
+            }
+        };
+        if let Some(src) = color {
+            let dst = expand5(fb.get_pixel(x as u32, y as u32).unwrap());
+            fb.set_pixel(x as u32, y as u32, Rgba::rgb(
+                blend_alpha(src.r, dst.r, eva, evb),
+                blend_alpha(src.g, dst.g, eva, evb),
+                blend_alpha(src.b, dst.b, eva, evb)));
+        }
     }}
 }
 
@@ -310,7 +394,7 @@ pub(crate) fn draw_role_play_silhouette(fb: &mut FrameBuffer, picture: &crate::m
 }
 
 pub(crate) fn draw_mon_bg_copy(fb: &mut FrameBuffer,anim: &crate::move_anim::MoveAnim<'_>,copy:&crate::move_anim::MonBgCopy,art:&[u8]) {
-    let (dx,dy)=if copy.follow {anim.drawn_battler_offset(copy.id)}else{(0,0)};
+    let [dx,dy]=copy.offset;
     if let Some(view)=anim.drawn_castform().filter(|v|v.actor==copy.id && v.mosaic>0) {
         let size=i32::from(view.mosaic)+1;
         let (ox,oy)=(copy.x+dx-32,copy.y+dy-32);

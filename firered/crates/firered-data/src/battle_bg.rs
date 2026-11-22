@@ -1006,7 +1006,7 @@ mod tests {
     fn terrains_differ_from_each_other() {
         // 19 distinct screens: only gym and leader match, because their
         // palettes differ solely in the entry-animation bank (the terrain
-        // tilemap never samples it) — documented in docs/PROGRESS.md.
+        // tilemap never samples it).
         let mut screens: Vec<&[u8]> = BattleTerrain::ALL
             .iter()
             .map(|t| t.image().unwrap().pixels)
@@ -1324,6 +1324,51 @@ pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
 }
 
 const STAT_MASK: &[u8] = include_bytes!("../../../assets/stat_change_mask.bin");
+/// Native 4bpp BG tiles, 32×32 screen entries and RGB555 palette, in load order.
+const METAL_SHINE: &[u8; 4128] = include_bytes!("../../../assets/metal_shine.bin");
+const CURE_BUBBLES: &[u8; 2592] = include_bytes!("../../../assets/cure_bubbles.bin");
+
+pub fn metal_shine_color(x: i32, y: i32) -> Option<u16> {
+    picture_window_color(METAL_SHINE, x, y)
+}
+
+pub fn cure_bubbles_color(x: i32, y: i32) -> Option<u16> {
+    picture_window_color(CURE_BUBBLES, x, y)
+}
+
+/// Regular 4bpp BGs store each 256×256 screen block contiguously.
+fn bg4_index(tiles: &[u8], screen: &[u8], x: usize, y: usize) -> u8 {
+    let entry = (x / 256) * 2048 + 2 * ((y / 8) * 32 + (x & 255) / 8);
+    let tile = u16::from_le_bytes([screen[entry], screen[entry + 1]]);
+    let px = (x & 7) ^ if tile & 0x400 != 0 { 7 } else { 0 };
+    let py = (y & 7) ^ if tile & 0x800 != 0 { 7 } else { 0 };
+    let packed = tiles[usize::from(tile & 0x3ff) * 32 + py * 4 + px / 2];
+    (packed >> (4 * (px & 1))) & 15
+}
+
+fn bg4_color(palette: &[u8], index: u8) -> Option<u16> {
+    let offset = 2 * usize::from(index);
+    (index != 0).then(|| u16::from_le_bytes([palette[offset], palette[offset + 1]]))
+}
+
+fn picture_window_color(data: &[u8], x: i32, y: i32) -> Option<u16> {
+    let (tiles, rest) = data.split_at(data.len() - 2048 - 32);
+    let (screen, palette) = rest.split_at(2048);
+    bg4_color(palette, bg4_index(tiles, screen, (x & 255) as usize, (y & 255) as usize))
+}
+
+/// BG1 for AnimTask_CreateSurfWave. The two sides load separate 512×256 maps.
+/// The task rotates only palette entries 1 through 7, every four callbacks.
+pub fn surf_wave_color(opponent: bool, muddy: bool, rotations: u8, x: i32, y: i32) -> Option<u16> {
+    const GFX: &[u8; 16448] = include_bytes!("../../../assets/surf_wave.bin");
+    let (tiles, rest) = GFX.split_at(8192);
+    let (screens, palettes) = rest.split_at(8192);
+    let screen = &screens[usize::from(opponent) * 4096..];
+    let mut index = bg4_index(tiles, screen, (x & 511) as usize, (y & 255) as usize);
+    if (1..=7).contains(&index) { index = 1 + (index - 1 + 7 - rotations % 7) % 7; }
+    bg4_color(&palettes[usize::from(muddy) * 32..], index)
+}
+
 #[derive(serde::Deserialize)]
 struct StatMaskPalettes {palettes:[[u16;16];8]}
 pub fn stat_change_mask_index(down:bool,x:usize,y:usize)->u8 {

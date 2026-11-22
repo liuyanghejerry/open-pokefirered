@@ -354,7 +354,7 @@ fn focus_punch_and_recycle() {
     b.player.hp = b.player.max_hp * 3 / 4;
     let steps = b.plan_turn(&d, &c, "RECYCLE");
     assert_eq!(b.player.held_item.as_deref(), Some("ORAN_BERRY"), "recycled");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It recycled the item!")), "recycle text");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "SNORLAX found\none ORAN BERRY!")), "recycle text");
 }
 
 #[test]
@@ -484,7 +484,7 @@ fn tickle_payday_hiddenpower() {
     b.enemy_status = StatusCondition::Sleep(3);
     let steps = b.plan_turn(&d, &c, "PAY_DAY");
     assert!(steps.iter().any(|st| matches!(st, Step::PrintAndWait {string_id:250,text,..} if text == "Coins scattered everywhere!")), "coins text");
-    assert_eq!(b.pay_day.give(1), Some(150));
+    assert_eq!(b.battle_money.give(1), Some(150));
     assert!(b.enemy.hp < 500, "pay day hurts");
     // HIDDEN_POWER: power 30..70 off this mon's own IVs (`CalculateBasePower`),
     // landing as a normal hit; the IV maths has its own test

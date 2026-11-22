@@ -356,7 +356,7 @@ pub(super) fn dispatch_effect(
                 (b.player_snatch, b.player.display_name().to_string(), b.enemy.display_name().to_string())
             };
             if armed {
-                b.reduce_interception_pressure(attacker_is_player,!attacker_is_player,"SNATCH");
+                b.lose_named_move_pp_to_pressure(attacker_is_player,!attacker_is_player,"SNATCH");
                 if attacker_is_player {
                     b.enemy_snatch = false;
                 } else {
@@ -383,7 +383,7 @@ pub(super) fn dispatch_effect(
                 (b.player_magic_coat, b.enemy.display_name().to_string())
             };
             if coated {
-                b.reduce_interception_pressure(attacker_is_player,!attacker_is_player,"MAGIC_COAT");
+                b.lose_named_move_pp_to_pressure(attacker_is_player,!attacker_is_player,"MAGIC_COAT");
                 if attacker_is_player {
                     b.enemy_magic_coat = false;
                 } else {
@@ -1040,13 +1040,19 @@ pub(super) fn dispatch_effect(
     }
     // IMPRISON: the user's known moves are barred to the foe.
     if matches!(move_effect(&mv), MoveEffect::Imprison) {
-        let f = if attacker_is_player { &mut b.player_imprison } else { &mut b.enemy_imprison };
-        if !*f {
+        if !followup { context.pp(b, &mv, false); }
+        let armed = if attacker_is_player { b.player_imprison } else { b.enemy_imprison };
+        if !armed {
+            // Cmd_tryimprison bills opposing Pressure before comparing the moves.
+            b.lose_named_move_pp_to_pressure(!attacker_is_player, attacker_is_player, "IMPRISON");
+        }
+        if !armed && b.player.shares_move_with(&b.enemy) {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
-            *f = true;
-            steps.push(Step::ShowText("It imprisoned the foe's moves!".into()));
+            if attacker_is_player { b.player_imprison = true; } else { b.enemy_imprison = true; }
+            let actor = if attacker_is_player { b.player.display_name().to_string() } else { b.foe_name() };
+            steps.push(Step::ShowText(format!("{actor} sealed the\nopponent's move(s)!")));
         } else {
             // `BattleScript_EffectImprison` (:2508
             // `tryimprison BattleScript_ButItFailed` < :2509).
@@ -1322,17 +1328,25 @@ pub(super) fn dispatch_effect(
     }
     // REFRESH: cure own poison/burn/paralysis (fails when clean).
     if matches!(move_effect(&mv), MoveEffect::Refresh) {
+        if !followup { context.pp(b, &mv, false); }
         let status = if attacker_is_player { b.player_status } else { b.enemy_status };
-        if matches!(status, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis) {
+        if status.curable_by_refresh() {
+            if b.live_strike_execution {
+                steps.push(Step::ArmSingleMoveHeal(Box::new(move_heal::MoveHeal::refresh(b, context))));
+                return;
+            }
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
             if attacker_is_player {
                 b.player_status = StatusCondition::None;
+                b.player_toxic_turns = 0;
             } else {
                 b.enemy_status = StatusCondition::None;
+                b.enemy_toxic_turns = 0;
             }
-            steps.push(Step::ShowText("It was refreshed!".into()));
+            let name = if attacker_is_player { b.player.display_name().to_owned() } else { b.foe_name() };
+            steps.push(Step::ShowText(format!("{name}'s status\nreturned to normal!")));
         } else {
             // `BattleScript_EffectRefresh` (:2519
             // `cureifburnedparalysedorpoisoned BattleScript_ButItFailed`
@@ -1612,25 +1626,16 @@ pub(super) fn dispatch_effect(
         steps.push(Step::ShowText("All stat changes were eliminated!".into()));
         return;
     }
-    // PSYCH_UP: copy the foe's stat stages (fails when equal).
+    // Cmd_copyfoestats consumes its unused jump pointer and always advances.
     if matches!(move_effect(&mv), MoveEffect::PsychUp) {
-        let (mine, theirs) = if attacker_is_player {
-            (&mut b.player_stages, &b.enemy_stages)
-        } else {
-            (&mut b.enemy_stages, &b.player_stages)
-        };
-        if *mine != *theirs {
-            push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                dyn_power: None,
-            });
-            *mine = *theirs;
-            steps.push(Step::ShowText("It copied the foe's stat changes!".into()));
-        } else {
-            // `BattleScript_EffectPsychUp` (:1790 `copyfoestats
-            // BattleScript_ButItFailed` < :1791).
-            steps.extend(context.attack_string(b));
-            b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
-        }
+        if !followup { context.pp(b, &mv, false); }
+        if attacker_is_player { b.player_stages = b.enemy_stages; } else { b.enemy_stages = b.player_stages; }
+        push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+            dyn_power: None,
+        });
+        let (player, foe) = (b.player.display_name().to_string(), b.foe_name());
+        let (actor, target) = if attacker_is_player { (player, foe) } else { (foe, player) };
+        steps.push(Step::ShowText(format!("{actor} copied\n{target}'s stat changes!")));
         return;
     }
     // jumpifnodamage reads the current physical/special buckets;
@@ -1649,14 +1654,13 @@ pub(super) fn dispatch_effect(
         } else {
             (&mut b.enemy.held_item, &mut b.enemy_last_consumed)
         };
-        if held.is_none() && last.is_some() {
+        if let Some(item) = last.take_if(|_| held.is_none()) {
             push_attack!(b, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
-            *held = last.take();
-            let item = held.clone();
-            b.write_single_item_packet(usize::from(!attacker_is_player), item);
-            steps.push(Step::ShowText("It recycled the item!".into()));
+            *held = Some(item.clone());
+            b.write_single_item_packet(usize::from(!attacker_is_player), Some(item.clone()));
+            b.single_recycle_message(attacker_is_player, &item, steps);
         } else {
             // `BattleScript_EffectRecycle` (:2402
             // `tryrecycleitem BattleScript_ButItFailed` < :2403).

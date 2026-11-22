@@ -18,6 +18,7 @@
         assert_eq!(shop.debug_scroll(6), (0, 5, 2));
         for _ in 0..5 {
             press(&mut g, GbButton::Down);
+            shop_buy_wait_ready(&mut g);
         }
         // Original ListMenu starts scrolling after row3, reaching the last
         // offset before the cursor reaches CANCEL.

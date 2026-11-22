@@ -69,9 +69,10 @@
             press(&mut g, GbButton::A); // the offered mon
             // trade_scene.c: STATE_END_LINK_TRADE waits for a new A in NPC
             // trades; time alone must not reach STATE_TRY_EVOLUTION's swap.
-            idle_frames(&mut g, 900);
+            field029_wait_until(&mut g, "native exchange confirmation", |g|
+                matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::Confirmation));
             assert_eq!(g.party[0].species, asked, "{map}: no swap before confirmation");
-            assert!(matches!(g.script_overlay, Some(ScriptOverlay::Trade { .. })));
+            assert!(matches!(g.script_overlay, Some(ScriptOverlay::Trade(_))));
             press(&mut g, GbButton::B);
             assert_eq!(g.party[0].species, asked, "{map}: B is not confirmation");
             press(&mut g, GbButton::A);

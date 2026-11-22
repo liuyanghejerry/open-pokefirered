@@ -116,7 +116,10 @@ mod tests {
             assert!(!game.has_flag("FLAG_SYS_USE_STRENGTH"));assert!(!game.has_flag("FLAG_SYS_QL_DEPARTED"));
             assert!(!game.flash_player_pose&&!game.player_riding&&!game.player_inanimate);
             assert!(!game.field_sprite_slots.contains(&Some(FieldSpriteOwner::FlyBird)));
-            assert!(game.map_banner.is_none(), "arrival popup ran with the field tasks during flight");
+            // Fly's input lock and Task_MapNamePopup have independent lifetimes.
+            assert_eq!(game.native_field_tasks.map_name_popup.as_ref().map(|p|p.age), Some(145));
+            for _ in 0..4 { game.update(&InputState::new()); }
+            assert!(game.native_field_tasks.map_name_popup.is_none());
             for (actual,old) in game.party.iter().zip(party) {assert_eq!(actual.moves,old.moves);assert_eq!(actual.hp,old.hp);}
             assert!(game.native_script.error.is_none(),"{:?}",game.native_script.error);
         }
@@ -136,7 +139,7 @@ impl FireRedGame {
         }
         self.warp_destination=Self::native_warp_data(map,x,y,-1);
         self.menu=None;self.script_lock=true;self.notice=None;
-        self.map_banner=None; // ReturnToFieldLocal resets the departed map's tasks.
+        self.reset_map_name_popup(); // ReturnToFieldLocal resets the departed map's tasks.
         self.fly_flow=Some(FlyFlow {stage:Stage::Return,state:0,timer:0,
             mon:if mon>=6 {0}else{mon},destination:(map.into(),x,y),
             returning:Some(field_party_return::FieldReturn::new()),fade:None,weather:None,
@@ -188,13 +191,17 @@ impl FireRedGame {
         } else if fly.stage==Stage::Load {
             // The ordinary map entry runs the real transition/load scripts.
             // This field callback replaces the normal door/non-door exit.
+            // It occupies the load frame without running any field tasks.
+            if let Some(popup) = &mut self.native_field_tasks.map_name_popup {
+                popup.map_load_callback_finished();
+            }
             self.play_special_map_music();self.freeze_field_item_objects();self.script_lock=true;
             fly.weather=WeatherFadeIn::for_weather(crate::field_weather::weather_name(self.field_weather));
             fly.weather_coefficient=if fly.weather.is_some(){16}else{0};
             fly.fade=fly.weather.is_none().then(||PaletteFade::begin(0,16,0,FadeColor::Black,false));
             fly.stage=Stage::ArrivalFade;
         } else {
-            self.tick_script_run();self.tick_native_field_tasks();self.tick_map_name_banner();
+            self.tick_script_run();self.tick_native_field_tasks();
             match fly.stage {
                 Stage::Out=>self.tick_fly_out(&mut fly),
                 Stage::ArrivalFade if fly.fade.as_ref().is_none_or(|f|!f.active())=>{

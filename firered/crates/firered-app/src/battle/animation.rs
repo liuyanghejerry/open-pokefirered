@@ -95,6 +95,7 @@ impl Battle {
                 // The anchor model's picture offsets need the species (M583).
                 anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = std::array::from_fn(|id| self.single_animation_species(id));
+                anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
                 // `gAnimMovePower`: the scripts that shake with an amplitude
                 // of 0 fall back to the move's own power
                 // (battle_anim_ground.c:560-563) — the *dynamic* one when the
@@ -110,6 +111,7 @@ impl Battle {
                         .unwrap_or(0)
                 });
                 let id=usize::from(!attacker_is_player);
+                anim.fury_cutter_count = self.fury_count[id] as u8;
                 let behind=move_name!="SUBSTITUTE" && (self.shown_substitute(attacker_is_player) || self.substitute_move_body[id] && if attacker_is_player {self.player_sub>0}else{self.enemy_sub>0});
                 if behind {
                     let remaining=match self.script.get(self.script_pos) {
@@ -184,6 +186,7 @@ impl Battle {
                 // The anchor model's picture offsets need the species (M583).
                 anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = std::array::from_fn(|id| self.single_animation_species(id));
+                anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or(0);
                 self.move_anim = Some(anim);

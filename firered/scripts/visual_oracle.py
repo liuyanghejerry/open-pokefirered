@@ -342,6 +342,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -1880,19 +1881,19 @@ def composite(rom_path, ours_path, out_path, stats):
 
 # ── ROM side ────────────────────────────────────────────────────────────
 
-def run_rom_script(work, script_lines, tag, mgba_headless):
+def run_rom_script(work, script_lines, tag, mgba_headless, *, env=None):
     """One headless mGBA run over `script_lines`; returns its log text."""
+    work = work.resolve()
     script = work / f"{tag}.txt"
     log = work / f"{tag}.log"
     script.write_text("\n".join(script_lines) + "\n")
-    sidecar = ROOT / "tools" / "mgba" / "visual_script.txt"
-    sidecar.write_text(f"{script}\n{log}\n")
-    proc = subprocess.run(
-        [str(mgba_headless), str(work / "rom.gba"), "visual.lua"],
-        cwd=str(ROOT / "tools" / "mgba"), capture_output=True, text=True,
-        timeout=600)
-    require("script finished" in proc.stdout + proc.stderr,
-            f"rom run {tag} failed: {proc.stderr[-400:]}")
+    with tempfile.TemporaryDirectory(prefix="mgba-", dir=work) as control_dir:
+        (Path(control_dir) / "visual_script.txt").write_text(f"{script}\n{log}\n")
+        proc = subprocess.run(
+            [str(Path(mgba_headless).resolve()), str(work / "rom.gba"), str(VISUAL_LUA)],
+            cwd=control_dir, env=env, capture_output=True, text=True, timeout=600)
+    require(proc.returncode == 0 and "script finished" in proc.stdout,
+            f"rom run {tag} failed: {(proc.stderr or proc.stdout)[-500:]}")
     return log.read_text()
 
 
@@ -2371,7 +2372,7 @@ def rom_setup_pewter_shop_lines(work, shots):
     ]
 
 
-def rom_battle_scene_lines(state, png, png_stability):
+def rom_battle_scene_lines(state, png, png_stability, *, before_trigger=()):
     """Battle scene script: walk into the rival's sight/step trigger, page
     the rival-battle cut-scene and stop on the action menu.
 
@@ -2388,6 +2389,7 @@ def rom_battle_scene_lines(state, png, png_stability):
         "wait 30",
         "hold DOWN 32", "wait 30",   # (10,5) -> (10,7), the desk row
         "hold LEFT 64", "wait 30",   # -> (6,7), the rival's column
+        *before_trigger,            # same starting tile as the port's fixture
         "hold DOWN 16", "wait 90",   # -> (6,8): the battle trigger tile
         *[x for _ in range(39) for x in ("hold A 4", "wait 84")],
         "wait 60",
@@ -3812,9 +3814,9 @@ def rom_field_furniture_scene_lines(state, png):
     ]
 
 
-def rom_moves_scene_lines(state, png, png_stability):
+def rom_moves_scene_lines(state, png, png_stability, *, before_trigger=()):
     """Move-list scene: the battle drive plus the A that opens FIGHT's list."""
-    lines = rom_battle_scene_lines(state, png, png_stability)
+    lines = rom_battle_scene_lines(state, png, png_stability, before_trigger=before_trigger)
     return lines[:-4] + ["hold A 4", "wait 90"] + lines[-4:]
 
 
@@ -4493,7 +4495,7 @@ def wait_party_icon_age(g, age=PARTY_ICON_CAPTURE_AGE, max_frames=400):
     raise AssertionError(f"the party page never reached icon age {age}")
 
 
-def rust_walk_into_rival_battle(g, moves=None, hp=None):
+def rust_walk_into_rival_battle(g, moves=None, hp=None, status=None, friendship=None, held_item=None):
     """The Oak's-lab rival battle's own way in (M857, shared by M859): the
     savestate's story state as two var writes — the real starter scene's
     `VAR_STARTER_MON` (2 = CHARMANDER) and the lab's own
@@ -4541,7 +4543,17 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None):
         # M868's item scene: the starter is handed out hurt so a healing item
         # has something to heal (the ROM's twin is the `set_hp` fixture).
         give["hp"] = hp
+    if status is not None:
+        give["status"] = status
+    if friendship is not None:
+        give["friendship"] = friendship
+    if held_item is not None:
+        give["held_item"] = held_item
     g.cmd(**give)
+    if status is not None:
+        shown = g.st()["party"][0]["status"]
+        expected = f"Sleep({status['Sleep']})" if isinstance(status, dict) else status
+        require(shown == expected, f"lab party status: expected {expected}, got {shown}")
     g.cmd(cmd="set_flag", name="starter_chosen", value=True)
     g.step(30)
     # A debug warp keeps whatever facing the drive had, and the press that
@@ -4564,14 +4576,14 @@ def rust_walk_into_rival_battle(g, moves=None, hp=None):
 
 
 def rust_enter_rival_battle(g, shots, pngs, capture_sendout, capture_throw=False,
-                           moves=None, hp=None):
+                           moves=None, hp=None, status=None, friendship=None, held_item=None):
     """Drive a *fresh* battle to the rival's action menu (M583/M584):
     `rust_walk_into_rival_battle`'s injection and walk-on row, then real
     inputs paging the intro down to the menu.  Each move-animation scene gets
     its own battle so both start from the savestate's state (full HP);
     running them as consecutive turns of one battle would compare different
     HP bars."""
-    rust_walk_into_rival_battle(g, moves=moves, hp=hp)
+    rust_walk_into_rival_battle(g, moves=moves, hp=hp, status=status, friendship=friendship, held_item=held_item)
     # Indoor terrain (battle_bg.c: gym/lab interiors share the
     # indoor background) — pinned so a terrain regression is loud.
     require(g.st()["battle"]["terrain"] == BATTLE_TERRAIN_INDOOR,
@@ -7064,34 +7076,30 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 if i + 1 < ANIMATED_FRAMES:
                     g.step(2)
         if "map_banner" in scenes:
-            # The map-name popup (M628): the ROM's savestate is the popup held
-            # open over Pallet Town, the player on the doorstep tile the entry
-            # left them on. Ours re-enters the same map through the debug
-            # warp — the same banner, the same tile — and settles into the
-            # hold before capturing (the box is static for 121 frames).
+            # Walk through the same house exit as the ROM. A debug warp onto
+            # the outdoor doorstep skips the door callback and its camera step.
             if not booted:
                 m01_boot(g)
                 booted = True
-            # (6, 8): the tile the ROM's savestate stands on (the doorstep
-            # (6, 7) is one tile north, and no longer re-fires the door on a
-            # warp, but it is a tile the scene does not want).
-            # The ROM's savestate came out of its own door cutscene: the
-            # player walked south off the doorstep and stands at (6, 8)
-            # *facing down*. A debug warp keeps whatever facing the drive had
-            # (after `m01_boot` that is the back of the player's head), and
-            # `face()` presses the d-pad — which would walk another tile. So
-            # the scene replays the cutscene's own last step: warped onto the
-            # doorstep, one step south, which is exactly where the ROM's
-            # savestate stands.
-            g.cmd(cmd="warp", map="PalletTown", x=6, y=7)
-            # The warp keeps the drive's facing (up): pay the turn beat (M994)
-            # before the step south this scene replays.
-            g.face("down")
-            g.d.press("down")
-            g.step(18)
-            g.step(24)
-            # Pallet Town's flower tiles step on a 16-frame cycle, so the
-            # capture runs a whole cycle and the comparison docks the phase.
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=4, y=7)
+            g.step(10)
+            for _ in range(240):
+                st = g.st()
+                outside = st["map"] == "PalletTown"
+                if outside and st["mode"] == "overworld" and not st["moving"] and st["y"] == 8:
+                    break
+                leave = not outside or (st["mode"] == "overworld" and st["y"] == 7)
+                g.cmd(cmd="input_frame", buttons=["down"] if leave else [])
+            st = g.st()
+            require(g.pos() == ("PalletTown", 6, 8) and st["dir"] == "down"
+                    and st["mode"] == "overworld" and not st["moving"] and st.get("banner"),
+                    f"map banner door exit: {g.pos()}, {st['dir']}, {st['mode']}")
+            # At the reference capture Task_MapNamePopup is holding, tTimer=108.
+            # The port reaches hold at age 13. Center one flower cycle on that
+            # sample so every candidate still shows the held name.
+            first_frame = 13 + 108 - 8
+            require(st["banner"]["frame"] <= first_frame, "map banner passed the capture window")
+            g.step(first_frame - st["banner"]["frame"])
             for i in range(16):
                 png = shots / f"ours_map_banner_f{i:02d}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
@@ -7585,7 +7593,9 @@ def calibrate(work, shots, rom_bedroom_png, ours_bedroom_png, mgba):
 
 
 def main():
+    global ROM_SRC
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--rom", type=Path, default=ROM_SRC, help="BPRE v1.0 reference ROM")
     ap.add_argument("--output", type=Path, help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--scenes", default=",".join(SCENES))
     ap.add_argument("--mgba", type=Path, default=MGBA_HEADLESS,
@@ -7606,6 +7616,7 @@ def main():
                          "(the pre-M681 behaviour)")
     args = ap.parse_args()
 
+    ROM_SRC = args.rom.resolve()
     mgba = ensure_mgba(args.mgba)
     require(ROM_SRC.exists(), f"missing ROM {ROM_SRC}")
 
@@ -7617,7 +7628,7 @@ def main():
     for s in scenes:
         require(s in SCENES, f"unknown scene {s}")
 
-    output = args.output or new_run_dir("vo-run-")
+    output = (args.output or new_run_dir("vo-run-")).resolve()
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory (evidence is never overwritten)")
     shots = output / "shots"
@@ -7627,8 +7638,7 @@ def main():
 
     # The setup's isolated ROM copy (no battery file next to it, so the drive
     # can never touch the real-progress .sav in assets/) is `build_rom_states`'
-    # own job; scripts+logs live in the output dir, and cwd for the sidecar is
-    # tools/mgba.
+    # own job. Scripts, logs and each emulator's control file stay in the run directory.
     work = output
 
     report = {"scenes": scenes, "started": time.strftime("%Y-%m-%d %H:%M:%S")}

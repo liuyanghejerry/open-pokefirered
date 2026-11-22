@@ -1,14 +1,27 @@
-//! Pay Day and Pickup in the local victory scripts (battle_script_commands.c).
+//! Trainer prizes, Pay Day and Pickup in the local victory scripts.
 
 use crate::{EncounterRng, Mon, Pokedex};
 
 #[derive(Default, Debug)]
-pub struct PayDay {
+pub struct BattleMoney {
     scattered: u16,
     credit: u32,
+    trainer_paid: bool,
 }
 
-impl PayDay {
+// Older callers use this owner only for the Pay Day command.
+pub use BattleMoney as PayDay;
+
+impl BattleMoney {
+    /// Cmd_getmoneyreward precedes the prize printer; givepaydaymoney runs
+    /// after it. A caller may drain the wallet credit after either command.
+    pub fn award_trainer_prize(&mut self, prize: u32) -> bool {
+        if self.trainer_paid || prize == 0 { return false; }
+        self.trainer_paid = true;
+        self.credit = self.credit.saturating_add(prize);
+        true
+    }
+
     pub fn scatter(&mut self, attacker_level: u8) {
         self.scattered = self.scattered.saturating_add(u16::from(attacker_level) * 5);
     }
@@ -19,8 +32,14 @@ impl PayDay {
         if scattered == 0 {
             return None;
         }
-        self.credit = u32::from(scattered) * multiplier;
-        Some(self.credit as u16)
+        let amount = u32::from(scattered) * multiplier;
+        self.credit = self.credit.saturating_add(amount);
+        Some(amount as u16)
+    }
+
+    pub fn apply_credit(&mut self, wallet: &mut u32) {
+        let credit = self.take_credit();
+        if credit != 0 { *wallet = wallet.saturating_add(credit).min(999_999); }
     }
 
     pub fn take_credit(&mut self) -> u32 {
@@ -132,6 +151,20 @@ mod tests {
         assert_eq!(coins.give(2), None);
         assert_eq!(coins.take_credit(), 131_070);
         assert_eq!(coins.take_credit(), 0);
+    }
+
+    #[test]
+    fn trainer_prize_and_pay_day_survive_a_single_wallet_update() {
+        let mut money = BattleMoney::default();
+        assert!(money.award_trainer_prize(240));
+        assert!(!money.award_trainer_prize(240));
+        money.scatter(20);
+        assert_eq!(money.give(2), Some(200));
+        let mut wallet = 1000;
+        money.apply_credit(&mut wallet);
+        assert_eq!(wallet, 1440);
+        money.apply_credit(&mut wallet);
+        assert_eq!(wallet, 1440);
     }
 
     #[test]

@@ -76,6 +76,9 @@ pub struct TemplateGfx {
     /// who mixes with the background.
     #[serde(default)]
     pub blend: bool,
+    /// The affine OBJ can draw outside its source tile rectangle.
+    #[serde(default)]
+    pub double_size: bool,
     /// Animation variants (index = StartSpriteAnim argument).
     pub variants: Vec<Vec<AnimFrame>>,
     #[serde(rename = "loop", default)]

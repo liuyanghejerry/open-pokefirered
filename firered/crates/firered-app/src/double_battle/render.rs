@@ -654,7 +654,7 @@ impl DoubleBattle {
                 self.draw_entry_battlers(fb,action.side,action.slot,anim);
             }
         } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::AttackSubstituteOut|DoubleStrikePhase::AttackSubstituteOutController|DoubleStrikePhase::AttackSubstituteBack|DoubleStrikePhase::AttackSubstituteBackController|DoubleStrikePhase::SubstituteFadeAnimation|DoubleStrikePhase::SubstituteFadeController)) {
-            if let Some(anim)=&page.swap_anim {let (side,slot)=if page.ability_change.is_some() || page.stat_boost.is_some() || page.prepared.is_some() {let (action,_,_)=page.roles().unwrap();(action.side,action.slot)} else {let h=&page.committed.as_ref().unwrap().prepared;(h.foe_side,h.target_slot)};self.draw_entry_battlers(fb,side,slot,anim);}
+            if let Some(anim)=&page.swap_anim {let (side,slot)=if page.utility_move.is_some() || page.stat_boost.is_some() || page.prepared.is_some() {let (action,_,_)=page.roles().unwrap();(action.side,action.slot)} else {let h=&page.committed.as_ref().unwrap().prepared;(h.foe_side,h.target_slot)};self.draw_entry_battlers(fb,side,slot,anim);}
         } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::FaintSwap|DoubleStrikePhase::FaintSwapController)) {
             if let Some(anim)=&page.faint_anim {let (side,slot)=battler_at(page.faint_visual.as_ref().unwrap().battler);self.draw_entry_battlers(fb,side,slot,anim);}
         } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::PostHpAnimation|DoubleStrikePhase::PostHpAnimationController)) {

@@ -2205,12 +2205,14 @@
         // ListMenu holds DOWN at row3; the fourth move begins scrolling.
         for _ in 0..4 {
             press(&mut g, GbButton::Down);
+            shop_buy_wait_ready(&mut g);
         }
         assert_eq!(g.shop.as_ref().unwrap().debug_scroll(9), (1, 6, 4));
         // …and the ninth row (the trailing CANCEL) is where the cursor can
         // reach: A leaves the shop (`case LIST_CANCEL: ExitBuyMenu`).
         for _ in 0..5 {
             press(&mut g, GbButton::Down);
+            shop_buy_wait_ready(&mut g);
         }
         assert_eq!(g.shop.as_ref().unwrap().debug_cursor(), 9);
         assert_eq!(g.shop.as_ref().unwrap().debug_scroll(9), (4, 6, 4));

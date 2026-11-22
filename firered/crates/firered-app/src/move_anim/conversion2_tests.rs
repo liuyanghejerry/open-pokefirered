@@ -73,7 +73,7 @@ fn check_image(a: &MoveAnim<'_>, row: &Value) {
         MoveAnim::sprite_image_frame(sp),
         Some(number(row, "image_cmd") as usize)
     );
-    assert!(MoveAnim::sprite_double_size(sp));
+    assert!(firered_data::move_anim_gfx::MoveAnimGfx::shared().template(&sp.template).unwrap().double_size);
     assert!(!sp.default_lifetime);
 }
 

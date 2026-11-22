@@ -13,6 +13,15 @@ impl Battle {
         }))
     }
 
+    pub(crate) fn debug_turn_history(&self) -> serde_json::Value {
+        serde_json::json!({
+            "player_status": self.player_status, "enemy_status": self.enemy_status,
+            "stockpile": self.player_stockpile, "enemy_stockpile": self.enemy_stockpile,
+            "player_item": self.player.held_item, "enemy_item": self.enemy.held_item,
+            "player_last_move": self.player_last_move, "enemy_last_move": self.enemy_last_move,
+        })
+    }
+
     pub(crate) fn debug_minimize_state(&self) -> serde_json::Value {
         serde_json::json!({"flags":[self.player_minimized,self.enemy_minimized],
             "evasion":[self.player_stages.evasion,self.enemy_stages.evasion],

@@ -69,25 +69,27 @@ impl DoubleBattle {
 
     pub(super) fn commit_action_pp(&mut self,action:&Action,payment:Option<(usize,u8)>) {
         let Some((index,pp))=payment else {return;};
-        self.battler_mut(action.side,action.slot).party_moves[index].1=pp;
-        if action.side==Side::Player {
-            if let Some(row)=self.player_party.get_mut(self.slot_party_index[action.slot]).and_then(|m|m.moves.get_mut(index)) {row.1=pp;}
+        self.write_party_pp(action.side, action.slot, index, pp);
+    }
+
+    fn write_party_pp(&mut self, side: Side, slot: usize, index: usize, pp: u8) {
+        self.battler_mut(side, slot).party_moves[index].1 = pp;
+        if side == Side::Player {
+            if let Some(row) = self.player_party.get_mut(self.slot_party_index[slot]).and_then(|m| m.moves.get_mut(index)) {
+                row.1 = pp;
+            }
         }
     }
 
-    /// Original PressurePPLose: charge the armed move held by the actual
-    /// interceptor when the current user has Pressure, without RNG or a
-    /// side restriction. Permanent controller data receives the new byte.
-    pub(super) fn reduce_interception_pressure(&mut self, source: (Side,usize), holder: (Side,usize), armed_move: &str) {
-        if self.battler(source.0,source.1).mon.ability.as_deref()!=Some("PRESSURE") {return;}
-        let holder=self.battler_mut(holder.0,holder.1);
-        if let Some(index)=holder.mon.moves.iter().position(|(name,_)|name==armed_move) {
-            holder.mon.moves[index].1=holder.mon.moves[index].1.saturating_sub(1);
-            if !holder.transformed {
-                if let Some(entry)=holder.party_moves.get_mut(index) {
-                    if entry.0==armed_move {entry.1=holder.mon.moves[index].1;}
-                }
-            }
+    /// Native Pressure helpers search for the named move independently of gCurrMovePos.
+    pub(super) fn lose_named_move_pp_to_pressure(&mut self, source: (Side,usize), holder: (Side,usize), move_name: &str) {
+        if self.battler(source.0, source.1).mon.ability.as_deref() != Some("PRESSURE") { return; }
+        let mon = self.battler_mut(holder.0, holder.1);
+        let Some(index) = mon.mon.moves.iter().position(|(name, _)| name == move_name) else { return; };
+        let pp = mon.mon.moves[index].1.saturating_sub(1);
+        mon.mon.moves[index].1 = pp;
+        if !mon.transformed && mon.pre_transform.is_none() && mon.party_moves.get(index).is_some_and(|entry| entry.0 == move_name) {
+            self.write_party_pp(holder.0, holder.1, index, pp);
         }
     }
 
@@ -146,7 +148,7 @@ impl DoubleBattle {
         let victim = self.battler(action.side, action.slot);
         let victim_name = if action.side == Side::Enemy { format!("Foe {}", victim.mon.display_name()) }
             else { victim.mon.display_name().to_string() };
-        self.reduce_interception_pressure((action.side,action.slot),(thief_side,thief_slot),"SNATCH");
+        self.lose_named_move_pp_to_pressure((action.side,action.slot),(thief_side,thief_slot),"SNATCH");
         let thief = self.battler_mut(thief_side, thief_slot);
         thief.snatch = false;
         let thief_name = if thief_side == Side::Enemy { format!("Foe {}", thief.mon.display_name()) }
@@ -250,7 +252,7 @@ impl DoubleBattle {
                 if self.battler(action.target_side,action.target).magic_coat {
                     let coater=(action.target_side,action.target);
                     let old_user=(action.side,action.slot);
-                    self.reduce_interception_pressure(old_user,coater,"MAGIC_COAT");
+                    self.lose_named_move_pp_to_pressure(old_user,coater,"MAGIC_COAT");
                     self.battler_mut(coater.0,coater.1).magic_coat=false;
                     self.prepare_spread_script(dex,original,&mut printed,locked_multi);
                     self.messages.push(format!("{}'s {} was bounced back by MAGIC COAT!",

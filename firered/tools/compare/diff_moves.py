@@ -7,7 +7,6 @@
 
 import json
 import sys
-from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -16,7 +15,25 @@ TRUTH = HERE / "rom_truth" / "moves.json"
 
 # 我方字段名 -> 真值字段名；target_user 需由 target 派生
 DIRECT = ["power", "accuracy", "pp", "effect", "secondary_effect_chance", "priority"]
-TYPE_KEY = "move_type"
+FLAG_FIELDS = {
+    "makes_contact": "contact",
+    "protect_affected": "protect",
+    "magic_coat": "magic_coat",
+    "snatch": "snatch",
+    "mirror_move": "mirror_move",
+    "kings_rock": "kings_rock",
+}
+# include/battle.h, MOVE_TARGET_* in gBattleMoves.
+TARGETS = {
+    "MOVE_TARGET_SELECTED": 0,
+    "MOVE_TARGET_DEPENDS": 1,
+    "MOVE_TARGET_USER_OR_SELECTED": 2,
+    "MOVE_TARGET_RANDOM": 4,
+    "MOVE_TARGET_BOTH": 8,
+    "MOVE_TARGET_USER": 16,
+    "MOVE_TARGET_FOES_AND_ALLY": 32,
+    "MOVE_TARGET_OPPONENTS_FIELD": 64,
+}
 
 
 def ours_target_user(m):
@@ -35,26 +52,23 @@ def main():
     only_rom = sorted(set(truth_ix) - set(ours_ix))
     only_ours = sorted(set(ours_ix) - set(truth_ix))
     mism = []
-    flag_missing = Counter()
     for name in sorted(set(ours_ix) & set(truth_ix)):
         o, t = ours_ix[name], truth_ix[name]
         bad = []
         for f in DIRECT:
             if o.get(f) != t[f]:
                 bad.append(f"{f}: ours={o.get(f)!r} rom={t[f]!r}")
-        if o.get(TYPE_KEY) != t["type"]:
-            bad.append(f"{TYPE_KEY}: ours={o.get(TYPE_KEY)!r} rom={t['type']!r}")
+        if o.get("move_type") != t["type"]:
+            bad.append(f"move_type: ours={o.get('move_type')!r} rom={t['type']!r}")
         if ours_target_user(o) != (t["target"] == "MOVE_TARGET_USER"):
             bad.append(f"target_user: ours={ours_target_user(o)} "
                        f"rom={t['target']}")
-        # 我方仅存 2/6 flag 位：保护位可比，其余 4 位直接报缺
-        if o.get("makes_contact") != t["contact"]:
-            bad.append(f"makes_contact: ours={o.get('makes_contact')} rom={t['contact']}")
-        if o.get("protect_affected") != t["protect"]:
-            bad.append(f"protect_affected: ours={o.get('protect_affected')} rom={t['protect']}")
-        for rom_key in ("magic_coat", "snatch", "mirror_move", "kings_rock"):
-            if t[rom_key]:
-                flag_missing[rom_key] += 1
+        target = TARGETS[t["target"]]
+        if o.get("target") != target:
+            bad.append(f"target: ours={o.get('target')!r} rom={target} ({t['target']})")
+        for port_key, rom_key in FLAG_FIELDS.items():
+            if o.get(port_key) != t[rom_key]:
+                bad.append(f"{port_key}: ours={o.get(port_key)!r} rom={t[rom_key]!r}")
         if bad:
             mism.append((name, bad))
 
@@ -68,9 +82,6 @@ def main():
         print(f"  {name}: {'; '.join(bad)}")
     if len(mism) > 25:
         print(f"  … +{len(mism) - 25} more")
-    print("ROM flag bits 我方数据缺失的招数统计（字段级缺口，非错误值）:")
-    for k in ("magic_coat", "snatch", "mirror_move", "kings_rock"):
-        print(f"  {k}: {flag_missing[k]} moves 为 true（我方无此字段）")
     total_bad = len(mism) + len(only_rom) + len(only_ours)
     sys.exit(1 if total_bad else 0)
 

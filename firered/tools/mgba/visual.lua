@@ -1,12 +1,10 @@
 -- visual.lua — ROM-side screenshot driver for the visual oracle (M358).
 --
--- The framebuffer-only cousin of trace.lua: the same line-command subset
--- (tap/press/release/hold/wait/shot) plus savestate `save`/`load`, and no
--- memory *reads* for state — no snapshot schema, no save-block offsets read
--- to observe the game. The visual oracle treats the real ROM as a rendering
--- oracle only; state alignment is by savestate.
+-- Drives input and captures the original framebuffer from a named savestate.
+-- Optional BPRE v1.0 probes also read display clocks, task records and sprite
+-- tables to locate timing and rendering differences.
 --
--- Five commands write (setup drives only): `bag_item <itemId> <qty>`
+-- Setup command `bag_item <itemId> <qty>`
 -- puts an item in the BAG's ITEMS pocket, so a scene can open something the
 -- ROM's own new game never hands out (the MAIL scene — the ROM has no mail
 -- in Pallet Town). It is the ROM-side twin of the debug server's
@@ -57,6 +55,9 @@
 -- half of the party struct, +0x56; `gPlayerParty` = 0x02024284).  The ITEM
 -- scene's fixture (M868): the lab battle never hurts CHARMANDER (the
 -- tutorial's own guards), so a healing item would have nothing to heal.
+-- `set_status <slot> <bits>` sets its major status. `check_party <slot> <hp>
+-- <bits>` verifies both values without advancing a frame. `set_var <id> <value>`
+-- sets a saved field script variable, such as the Viridian clerk's Parcel state.
 --
 -- `waitanim <maxFrames>` / `animshots <count> <pathStem>` bound a move
 -- animation by the ROM's own `gAnimScriptActive` (M1015's sweep; see the
@@ -146,6 +147,14 @@ local function read16(a) return emu:read16(a) & 0xFFFF end
 local function read32(a) return emu:read32(a) end
 local function s16(v) if v >= 0x8000 then return v - 0x10000 end return v end
 
+-- AgbMain advances this clock after CB1/CB2, independently of VBlankIntr.
+local function play_ticks()
+  local sb2 = read32(0x0300500C)
+  if sb2 < 0x02000000 or sb2 >= 0x02040000 - 0x13 then return -1 end
+  return ((read16(sb2 + 0xE) * 60 + read8(sb2 + 0x10)) * 60
+          + read8(sb2 + 0x11)) * 60 + read8(sb2 + 0x12)
+end
+
 local function save_block1()
   for _, slot in ipairs({ 0x03005008, 0x0300500C, 0x03005D8C }) do
     local p = read32(slot)
@@ -222,6 +231,14 @@ end
 -- the ROM's slot 0 sits; the level byte at +0x54 was verified in M536 by
 -- writing it and watching the party page print the new level.
 local PARTY_SLOT0 = 0x02024284
+-- struct Pokemon.status follows the 0x50-byte BoxPokemon in the live party.
+local function set_status(slot, value)
+  local s, bits = tonumber(slot), tonumber(value)
+  assert(s and s >= 0 and s < 6 and bits and bits >= 0 and bits <= 255, "invalid party status")
+  local address = PARTY_SLOT0 + s * 0x64 + 0x50
+  emu:write32(address, bits)
+  assert(read32(address) == bits, "party status readback failed")
+end
 -- sWarpDestination (overworld.c:97, EWRAM_DATA struct WarpData). Found by
 -- scanning EWRAM for the record the last warp left behind (Pallet Town, warp
 -- 0) and confirmed by writing Route 12's record into it and watching the
@@ -250,6 +267,164 @@ local SUBSTRUCT_ORDER = {
 -- the debug server's `give_pokemon … moves`: the scenes that need a move the
 -- new-game drive never hands out (Poison Sting on a Lv5 CHARMANDER) patch one
 -- in and let the game's own battle copy pick it up.
+local function friendship_field(slot)
+  local base = PARTY_SLOT0 + slot * 0x64
+  local personality = read32(base)
+  local growth = SUBSTRUCT_ORDER[personality % 24 + 1][1]
+  local address = base + 0x20 + growth * 12 + 9
+  local key = ((personality ~ read32(base + 4)) >> 8) & 0xFF
+  return read8(address) ~ key, address, key, base + 0x1C
+end
+
+local function set_friendship(slot, value)
+  local before, address, key, checksum = friendship_field(assert(tonumber(slot)))
+  local v = assert(tonumber(value))
+  assert(v >= 0 and v <= 255)
+  emu:write8(address, v ~ key)
+  -- Friendship is the high byte of the ppBonuses/friendship checksum halfword.
+  emu:write16(checksum, (read16(checksum) + ((v - before) << 8)) & 0xFFFF)
+end
+
+local function party_species(slot)
+  local base = PARTY_SLOT0 + slot * 0x64
+  local personality = read32(base)
+  local address = base + 0x20 + SUBSTRUCT_ORDER[personality % 24 + 1][1] * 12
+  local key = (personality ~ read32(base + 4)) & 0xFFFF
+  return read16(address) ~ key, address, key, base
+end
+
+local function party_held_item(slot)
+  local _, growth, _, base = party_species(slot)
+  local key = ((read32(base) ~ read32(base + 4)) >> 16) & 0xFFFF
+  return read16(growth + 2) ~ key, growth + 2, key, base + 0x1C
+end
+
+-- The setup drive keeps the starter's personality and supplies the trader's
+-- requested species. The saved scene then runs the ordinary in-game exchange.
+local function set_trade_offer(species, nickname)
+  local before, address, key, base = party_species(0)
+  assert(before == 4 and species > 0 and species <= 151, "expected lab starter for trade fixture")
+  local name, gender = nickname:match("^([A-Z]+)_([MF])$")
+  name = name or nickname
+  assert(name:match("^[A-Z]+$") and #name + (gender and 1 or 0) <= 10)
+  emu:write16(address, species ~ key)
+  emu:write16(base + 0x1C, (read16(base + 0x1C) + species - before) & 0xFFFF)
+  for i = 1, 10 do
+    local letter = name:byte(i)
+    local char = letter and (0xBB + letter - 65) or 0xFF
+    if gender and i == #name + 1 then char = gender == "M" and 0xB5 or 0xB6 end
+    emu:write8(base + 7 + i, char)
+  end
+  assert(party_species(0) == species)
+end
+
+local function capture_trade(offered, received, dir, opening_frames, confirm_wait)
+  assert(party_species(0) == offered)
+  local field_cb2 = read32(0x030030F4)
+  local personality = read32(PARTY_SLOT0)
+  local file = assert(io.open(dir .. "/trade.tsv", "w"))
+  file:write("vblank\tstate\ttimer\tspecies\tinput\tcallback2\tcable\tmon_x\tmon_y\tplay_ticks\n")
+  local sounds = assert(io.open(dir .. "/sound.tsv", "w"))
+  sounds:write("frame\tplayer\tsong\n")
+  local se_headers, last_player = {}, {}
+  for id = 1, 346 do
+    local entry = 0x084A32CC + 8 * id -- BPRE gSongTable
+    if read16(entry + 4) ~= 0 then se_headers[read32(entry)] = id end
+  end
+  local function capture_sound(frame)
+    for index, player in ipairs({0x03007340, 0x03007380, 0x030073D0}) do
+      local header, status, clock = read32(player), read32(player+4), read32(player+12)
+      local prior = last_player[index]
+      -- MPlayStart installs the header and zeroes clock/status immediately.
+      -- Waiting for TRACK status would report the next SoundMain instead.
+      if frame > 0 and se_headers[header] and prior and (header ~= prior[1] or clock < prior[2]) then
+        sounds:write(string.format("%d\t%d\t%d\n", frame, index, se_headers[header]))
+      end
+      last_player[index] = {header, clock, status}
+    end
+  end
+  local video = assert(io.open(dir .. "/video.tsv", "w"))
+  video:write("frame\tplay_ticks\tstate\tdispcnt\tbg1y\tbg2x\tbg2y\tzoom\tbg2pa\tbg2pc\tbg2refx\tbg2refy\tbldcnt\tbldalpha\tbg2cnt\tbg2texX\tbg2srcX\tbg2texY\tbg2srcY\tpal0\tpal33\tpal37\tpal48\twin0h")
+  for _, name in ipairs({"outgoing", "incoming", "release", "bounce", "link1", "link2"}) do
+    for _, field in ipairs({"slot", "callback", "x", "y", "matrix", "invisible", "d0", "d1", "d2", "tile", "palette", "pa", "pd", "color1", "color4"}) do
+      video:write("\t", name, "_", field)
+    end
+  end
+  video:write("\n")
+  local owner, previous, confirming, first, committed, scene_cb2
+  for i = 0, 5999 + confirm_wait do
+    local key = "-"
+    if not owner and i % 32 < 2 then key = "A" end
+    if confirming then
+      local age = i - confirming
+      if age == 2 then key = "B" elseif age == 5 + confirm_wait then key = "A" end
+    end
+    emu:clearKey(KEYS.A)
+    emu:clearKey(KEYS.B)
+    if key ~= "-" then emu:addKey(KEYS[key]) end
+    emu:runFrame()
+    if not owner then
+      -- BPRE v1.0 sTradeAnim. Validate the initialized heap object before following it.
+      local at = read32(0x02031DAC)
+      if at >= 0x02000000 and at < 0x0203FEF0 and read32(at + 0x68) == personality
+          and read16(at + 0xF0) == offered and read16(at + 0xF2) == received
+          and read16(at + 0xD4) == 64 and read16(at + 0xD6) == 64
+          and read8(at + 0xEE) == 0 and read16(at + 0x94) == 0 then
+        owner = at
+      end
+    end
+    if owner then
+      local cb = read32(0x030030F4)
+      if committed and cb ~= scene_cb2 then
+        -- The cleanup callback frees the heap object during field reload.
+        file:write(string.format("%u\t-1\t0\t%u\t%s\t%08X\t-1\t0\t0\t%d\n",
+          read32(0x03003114), party_species(0), key, cb, play_ticks()))
+        if cb == field_cb2 then sounds:close(); video:close(); file:close(); return end
+      else
+        local state = read16(owner + 0x94)
+        if state == 1 and not first then first, scene_cb2 = i, cb end
+        if first then
+          capture_sound(i-first)
+          local species = party_species(0)
+          if species == received then committed = true end
+          local sprite = 0x0202063C + read8(owner + 0x8E) * 0x44
+          local mx = read16(sprite + 0x20) + read16(sprite + 0x24)
+          local my = read16(sprite + 0x22) + read16(sprite + 0x26)
+          file:write(string.format("%u\t%u\t%u\t%u\t%s\t%08X\t%u\t%d\t%d\t%d\n",
+            read32(0x03003114), state, read32(owner + 0x64), species, key, cb,
+            read8(owner + 0x108), ((mx + 0x8000) & 0xFFFF) - 0x8000,
+            ((my + 0x8000) & 0xFFFF) - 0x8000, play_ticks()))
+          video:write(table.concat({i-first, play_ticks(), state, read16(0x04000000), s16(read16(owner+0xE0)),
+            s16(read16(owner+0xE6)), s16(read16(owner+0xE4)), read16(owner+0xEA), s16(read16(0x03000020)),
+            s16(read16(0x03000024)), read32(0x03000028), read32(0x0300002C), read16(0x03000050), read16(0x03000052),
+            read16(0x0300000C), read16(owner+0xD4), read16(owner+0xDC), read16(owner+0xD6), read16(owner+0xDE),
+            read16(0x05000000), read16(0x05000042), read16(0x0500004A), read16(0x05000060), read16(0x03000040)}, "\t"))
+          for _, offset in ipairs({0x8E, 0x8F, 0xD2, 0xD3, 0x90, 0x91}) do
+            local slot = read8(owner + offset)
+            local s = 0x0202063C + slot * 0x44
+            local attr2 = read16(s + 4)
+            local matrix = 0x02021BCC + 8*((read16(s + 2)>>9)&31)
+            local pal = 0x05000200 + (attr2>>12)*32
+            video:write("\t", table.concat({slot, string.format("%08X", read32(s+0x1C)), s16((read16(s+0x20)+read16(s+0x24))&0xFFFF),
+              s16((read16(s+0x22)+read16(s+0x26))&0xFFFF), (read16(s+2)>>9)&31, (read8(s+0x3E)>>2)&1,
+              s16(read16(s+0x2E)), s16(read16(s+0x30)), s16(read16(s+0x32)), attr2&1023, attr2>>12, s16(read16(matrix)), s16(read16(matrix+6)), read16(pal+2), read16(pal+8)}, "\t"))
+          end
+          video:write("\n")
+          if state == 71 and not confirming then confirming = i end
+          if (state ~= previous and not committed) or i - first < opening_frames then
+            emu:screenshot(string.format("%s/%04d.png", dir, i-first))
+          end
+          previous = state
+        end
+      end
+    end
+  end
+  file:close()
+  video:close()
+  sounds:close()
+  error("NPC trade did not reach confirmation, swap, and field return")
+end
+
 local function set_move(slot, move_spec, pp_spec, which_spec)
   local slot_i = tonumber(slot) or error("set_move: slot required")
   local move = tonumber(move_spec) or error("set_move: move id required")
@@ -574,37 +749,114 @@ end
 local ANIM_SCRIPT_ACTIVE = 0x02037EE1
 local anim_ready = false
 
-local function waitanim(max_spec)
-  local max = tonumber(max_spec) or error("waitanim: frame cap required")
-  anim_ready = false
+-- Retail BPRE v1.0 sAnimMoveIndex and gBattleAnimAttacker. General/status
+-- animations may also raise the active flag while the chosen move is waiting.
+local ANIM_MOVE, ANIM_ATTACKER = 0x02037F18, 0x02037F1A
+local capture_move, capture_attacker
+local setup_enemy_move
+
+-- Play an entire first turn using slot 2, then leave the next FIGHT menu on slot 1.
+-- The input handlers are native Thumb pointers in gBattlerControllerFuncs[0].
+local function prepare_battle_turn(move, prefix, watch_items)
+  local controller, action, moves = 0x03004FE0, 0x080E763D, 0x080E7989
+  local mon, cursor = 0x02023BE4, 0x02023FFC
+  local function press(key)
+    emu:addKey(KEYS[key]); emu:runFrame(); emu:clearKey(KEYS[key]); emu:runFrame()
+  end
+  local function wait_for(handler)
+    for i=1,180 do
+      if read32(controller) == handler then return end
+      emu:runFrame()
+    end
+    error(string.format("expected input handler %08X, found %08X",handler,read32(controller)))
+  end
+  wait_for(moves)
+  assert(read8(cursor)==0 and read16(mon+0x0E)==move, "setup move must be in slot 2")
+  local previous_pp = read8(mon+0x25)
+  press("RIGHT"); assert(read8(cursor)==1, "failed to select the setup move")
+  press("A")
+  local used, enemy = false, 0
+  for i=1,3200 do
+    if read8(ANIM_SCRIPT_ACTIVE)~=0 then
+      if read8(ANIM_ATTACKER)==0 and read16(ANIM_MOVE)==move then used = true end
+      if read8(ANIM_ATTACKER)==1 then enemy = read16(ANIM_MOVE) end
+    end
+    if used and read32(controller)==action then break end
+    if i%24==1 then emu:addKey(KEYS.A) else emu:clearKey(KEYS.A) end
+    emu:runFrame()
+  end
+  emu:clearKey(KEYS.A); emu:runFrame()
+  assert(used and read32(controller)==action and read8(0x02023FF8)==0, "setup turn failed to reach FIGHT")
+  press("A"); wait_for(moves)
+  assert(read8(cursor)==1 and read8(mon+0x25)==previous_pp-1, "setup PP or menu cursor mismatch")
+  press("LEFT"); assert(read8(cursor)==0, "failed to select the measured move")
+  local f = assert(io.open(prefix .. read16(mon+0x0C) .. ".turn.tsv","w"))
+  f:write("move\tsetup_move\tsetup_pp_before\tsetup_pp_after\tplayer_hp\tenemy_hp\tenemy_animation\tstockpile\tplayer_status\tenemy_status")
+  local values = {read16(mon+0x0C),move,previous_pp,read8(mon+0x25),read16(mon+0x28),
+    read16(mon+0x58+0x28),enemy,read8(0x02023E0C+9),read32(mon+0x4C),read32(mon+0x58+0x4C)}
+  if watch_items then
+    f:write("\tplayer_item\tenemy_item")
+    values[#values+1] = read16(mon+0x2E)
+    values[#values+1] = read16(mon+0x58+0x2E)
+  end
+  f:write("\n", table.concat(values, "\t"), "\n")
+  f:close()
+  setup_enemy_move = enemy
+end
+local function same_animation()
+  return anim_ready and read8(ANIM_SCRIPT_ACTIVE) ~= 0 and
+         read16(ANIM_MOVE) == capture_move and read8(ANIM_ATTACKER) == capture_attacker
+end
+
+local function record_capture(path, n)
+  local status = not anim_ready and "missing" or (same_animation() and "capped" or "complete")
+  local file = assert(io.open(path, "w"))
+  file:write("move_id\tattacker\tframes\tstatus\n",
+             string.format("%d\t%d\t%d\t%s\n", capture_move or -1, capture_attacker or -1, n, status))
+  file:close()
+  return status
+end
+
+local held_snapshot
+local function waitanim(max_spec, move_spec)
+  local max = assert(tonumber(max_spec))
+  local held_path = held_snapshot
+  held_snapshot = nil
+  local expected = tonumber(move_spec)
+  if move_spec == "lastfoe" then
+    assert(setup_enemy_move and setup_enemy_move > 0, "Mirror Move requires an observed opposing move")
+    expected = setup_enemy_move
+  end
+  anim_ready, capture_move, capture_attacker = false, nil, nil
   for i = 1, max do
     emu:runFrame()
-    if read8(ANIM_SCRIPT_ACTIVE) ~= 0 then
+    if read8(ANIM_SCRIPT_ACTIVE) ~= 0 and
+       (not expected or (read16(ANIM_MOVE) == expected and read8(ANIM_ATTACKER) == 0)) then
       anim_ready = true
-      emit(string.format("waitanim: gAnimScriptActive up after %d frames", i))
+      capture_move, capture_attacker = read16(ANIM_MOVE), read8(ANIM_ATTACKER)
+      if held_path then
+        local file = assert(io.open(held_path, "w"))
+        file:write("player_item\tenemy_item\n", read16(0x02023BE4+0x2E), "\t", read16(0x02023BE4+0x58+0x2E), "\n")
+        file:close()
+      end
+      emit(string.format("waitanim: move %d attacker %d after %d frames",
+                         read16(ANIM_MOVE), read8(ANIM_ATTACKER), i))
       return
     end
   end
-  emit(string.format("waitanim: TIMEOUT, gAnimScriptActive still 0 after %d frames",
-                     max))
+  emit(string.format("waitanim: TIMEOUT move %s after %d frames", tostring(expected), max))
 end
 
 local function animshots(count_spec, stem)
-  local count = tonumber(count_spec) or error("animshots: frame count required")
+  local count = assert(tonumber(count_spec))
   local n = 0
-  if not anim_ready then
-    emit("animshots: skipped (no animation)")
-    return
-  end
-  for k = 0, count - 1 do
-    -- The frame just emulated is the one the buffer holds: `waitanim` stopped
-    -- on the animation's first active frame, so PNG 0 is that frame.
-    emu:screenshot(string.format("%s%03d.png", stem, k))
-    n = k + 1
+  while same_animation() and n < count do
+    emu:screenshot(string.format("%s%03d.png", stem, n))
+    n = n + 1
     emu:runFrame()
-    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
   end
-  emit(string.format("animshots: %d frames to %s", n, stem))
+  local status = record_capture(stem .. "capture.tsv", n)
+  emit(string.format("animshots: %d frames to %s (%s)", n, stem, status))
 end
 
 -- `monsprites <count> <path>`: the same frames as `animshots` (it stops on the
@@ -690,6 +942,7 @@ end
 local function monsprites(count_spec, path)
   local count = tonumber(count_spec) or error("monsprites: frame count required")
   if not anim_ready then
+    record_capture(path .. ".capture.tsv", 0)
     emit("monsprites: skipped (no animation)")
     return
   end
@@ -710,8 +963,9 @@ local function monsprites(count_spec, path)
     h:flush()
     n = k + 1
     emu:runFrame()
-    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+    if not same_animation() then break end
   end
+  record_capture(path .. ".capture.tsv", n)
   emit(string.format("monsprites: %d frames to %s", n, path))
 end
 
@@ -741,6 +995,71 @@ local function find_tasks()
     if ok then return GATE_IWRAM_BASE + o end
   end
   return nil
+end
+
+-- Task_MapNamePopup is priority 90. Identify its callback in the known
+-- held-window state before observing it at the map connection.
+local popup_tasks, popup_callback
+local function identify_popup()
+  popup_tasks = assert(find_tasks(), "gTasks not found")
+  popup_callback = nil
+  for slot = 0, GATE_NUM_TASKS - 1 do
+    local p = popup_tasks + slot * GATE_TASK_SIZE
+    if read8(p + 4) == 1 and read8(p + 7) == 90 then
+      assert(not popup_callback, "multiple priority-90 tasks")
+      popup_callback = read32(p)
+    end
+  end
+  assert(popup_callback, "load the held map_banner state before identifying the popup")
+end
+
+local function active_popup()
+  for slot = 0, GATE_NUM_TASKS - 1 do
+    local p = popup_tasks + slot * GATE_TASK_SIZE
+    if read8(p + 4) == 1 and read32(p) == popup_callback then return p end
+  end
+end
+
+local function capture_popup(mode, dir)
+  assert(popup_callback and (mode == "natural" or mode == "start" or mode == "reverse" or mode == "door" or mode == "continue"))
+  local key = mode == "continue" and KEYS.A or KEYS.DOWN
+  local entry
+  if mode == "continue" then
+    entry = assert(io.open(dir .. "/entry.tsv", "w"))
+    entry:write("vblank\tcallback2\tstate\tkeys\n")
+  end
+  emu:addKey(key)
+  for i = 1, 91 do
+    if entry then
+      entry:write(string.format("%d\t%08X\t%d\t%d\n", read32(0x03003114),
+        read32(0x030030F4), read8(0x03003528), read16(0x0300311E)))
+    end
+    if active_popup() then break end
+    if i == 91 then break end
+    if mode == "continue" and i == 3 then emu:clearKey(key) end
+    emu:runFrame()
+  end
+  if entry then entry:close() end
+  emu:clearKey(key)
+  assert(active_popup(), "no popup after the field input")
+  local file = assert(io.open(dir .. "/task.tsv", "w"))
+  file:write("frame\tphase\thold\tposition\treshow\tvblank\n")
+  for frame = 0, 300 do
+    local p = active_popup()
+    file:write(string.format("%d\t%d\t%d\t%d\t%d\t%d\n", frame,
+      p and read16(p + 8) or -1, p and read16(p + 10) or 0,
+      p and s16(read16(p + 12)) or 0, p and read16(p + 14) or 0,
+      read32(0x03003114))) -- gMain.vblankCounter2, BPRE v1.0
+    emu:screenshot(string.format("%s/%03d.png", dir, frame))
+    if not p then file:close(); return end
+    if mode == "start" and frame == 36 then emu:addKey(KEYS.START) end
+    if mode == "start" and frame == 37 then emu:clearKey(KEYS.START) end
+    if mode == "reverse" and frame == 36 then emu:addKey(KEYS.UP) end
+    if mode == "reverse" and frame == 72 then emu:clearKey(KEYS.UP) end
+    emu:runFrame()
+  end
+  file:close()
+  error("map-name popup did not finish")
 end
 
 -- Every `struct MusicPlayerInfo` carries `ident` (m4a.c sets it to
@@ -778,9 +1097,10 @@ local function delta_emit(h, frame, tag, base, old, new)
   end
 end
 
-local function endgates(count_spec, stem, watches)
+local function endgates(count_spec, stem, watches, compact)
   local count = tonumber(count_spec) or error("endgates: frame count required")
   if not anim_ready then
+    record_capture(stem .. ".capture.tsv", 0)
     emit("endgates: skipped (no animation)")
     return
   end
@@ -792,7 +1112,27 @@ local function endgates(count_spec, stem, watches)
   local gh = assert(io.open(stem .. ".gates.tsv", "w"))
   local header = { "frame", "active", "vtc", "stc" }
   for i = 1, #watch do header[#header + 1] = string.format("%08X", watch[i]) end
+  header[#header + 1] = "vblank"
+  header[#header + 1] = "play_ticks"
   gh:write("# " .. table.concat(header, "\t") .. "\n")
+  local function write_counts(frame)
+    local row = { frame, read8(GATE_ACTIVE), read8(GATE_VTC), read8(GATE_STC) }
+    for i = 1, #watch do row[#row + 1] = string.format("%08X", read32(watch[i])) end
+    row[#row + 1] = read32(0x03003114)
+    row[#row + 1] = play_ticks()
+    gh:write(table.concat(row, "\t") .. "\n")
+  end
+  if compact then
+    local n = 0
+    while same_animation() and n < count do
+      write_counts(n)
+      n = n + 1
+      emu:runFrame()
+    end
+    gh:close()
+    record_capture(stem .. ".capture.tsv", n)
+    return
+  end
   local th = assert(io.open(stem .. ".tasks.tsv", "w"))
   th:write("# frame\tslot\tfunc\tprio\td0\td1\td2\td3\td4\td5\td6\td7\n")
   local dh = assert(io.open(stem .. ".delta.tsv", "w"))
@@ -807,9 +1147,7 @@ local function endgates(count_spec, stem, watches)
   local prev_i = snap(GATE_IWRAM_BASE, GATE_IWRAM_LEN)
   local n = 0
   for k = 0, count - 1 do
-    local row = { k, read8(GATE_ACTIVE), read8(GATE_VTC), read8(GATE_STC) }
-    for i = 1, #watch do row[#row + 1] = string.format("%08X", read32(watch[i])) end
-    gh:write(table.concat(row, "\t") .. "\n")
+    write_counts(k)
     if tasks then
       for slot = 0, GATE_NUM_TASKS - 1 do
         local p = tasks + slot * GATE_TASK_SIZE
@@ -830,9 +1168,10 @@ local function endgates(count_spec, stem, watches)
     gh:flush(); th:flush(); dh:flush()
     n = k + 1
     emu:runFrame()
-    if read8(ANIM_SCRIPT_ACTIVE) == 0 then break end
+    if not same_animation() then break end
   end
   gh:close(); th:close(); dh:close()
+  record_capture(stem .. ".capture.tsv", n)
   emit(string.format("endgates: %d frames to %s", n, stem))
 end
 
@@ -911,6 +1250,19 @@ for line in f:lines() do
     elseif cmd == "wait" then
       run_frames(tonumber(a) or error("wait N missing"))
       emit(trimmed)
+    elseif cmd == "menuframe" then
+      emu:runFrame()
+      if a ~= "-" then emu:screenshot(a) end
+      local trace = assert(io.open(b, "a"))
+      if trace:seek("end") == 0 then
+        trace:write("vblank\tplay_ticks\tcb2\tvblank_cb\tstate\tnew_keys\tmoney\n")
+      end
+      -- SaveBlock1.money and SaveBlock2.encryptionKey in BPRE v1.0.
+      local money = (read32(read32(0x03005008) + 0x290) ~ read32(read32(0x0300500C) + 0xF20)) & 0xFFFFFFFF
+      trace:write(string.format("%d\t%d\t%08X\t%08X\t%d\t%d\t%d\n",
+        read32(0x03003114), play_ticks(), read32(0x030030F4), read32(0x030030FC),
+        read8(0x03003528), read16(0x0300311E), money))
+      trace:close()
     elseif cmd == "shot" then
       run_frames(1)
       -- mGBA 0.10 emu:screenshot returns a truthy-falsy value that is not
@@ -928,6 +1280,31 @@ for line in f:lines() do
       bag_item(a, b)
     elseif cmd == "set_hp" then
       set_hp(a, b)
+    elseif cmd == "set_status" then
+      set_status(a, b)
+    elseif cmd == "set_friendship" then
+      set_friendship(a, b)
+    elseif cmd == "set_held_item" then
+      local old, addr, key, checksum = party_held_item(assert(tonumber(a)))
+      local id = assert(tonumber(b))
+      emu:write16(addr, id ~ key)
+      emu:write16(checksum, (read16(checksum) + id - old) & 0xFFFF)
+      assert(party_held_item(tonumber(a)) == id)
+    elseif cmd == "check_held_item" then
+      assert(party_held_item(assert(tonumber(a))) == tonumber(b) and read16(0x02023BE4 + 0x2E) == tonumber(b),
+        "held item differs in the party or on the active battler")
+      held_snapshot = assert(parts[4]) .. read16(0x02023BE4 + 0x0C) .. ".items.tsv"
+    elseif cmd == "set_trade_offer" then
+      set_trade_offer(assert(tonumber(a)), b)
+    elseif cmd == "capturetrade" then
+      capture_trade(assert(tonumber(a)), assert(tonumber(b)), assert(parts[4]), assert(tonumber(parts[5])), tonumber(parts[6]) or 0)
+    elseif cmd == "check_party" then
+      local base = PARTY_SLOT0 + assert(tonumber(a)) * 0x64
+      local hp, status = read16(base + 0x56), read32(base + 0x50)
+      assert(hp == tonumber(b) and status == tonumber(parts[4]),
+        string.format("party slot %s has HP %d and status %d; expected %s/%s", a, hp, status, b, parts[4]))
+      if parts[5] then assert(friendship_field(tonumber(a)) == tonumber(parts[5]), "move-menu friendship mismatch") end
+      emit(string.format("checked party slot %s: HP %d, status %d", a, hp, status))
     elseif cmd == "party_copy" then
       party_copy()
     elseif cmd == "grab_box_mon" then
@@ -946,14 +1323,32 @@ for line in f:lines() do
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then
       stamp_warp(lineno, a, b, parts[4], parts[5], parts[6], parts[7])
+    elseif cmd == "set_var" then
+      local id, value = tonumber(a), tonumber(b)
+      assert(id and id >= 0x4000 and id < 0x4100 and value and value >= 0 and value <= 0xffff, "invalid saved map variable")
+      -- FireRed SaveBlock1.vars, used by VarGet/VarSet on permanent variables.
+      local address = save_block1() + 0x1000 + (id - 0x4000) * 2
+      emu:write16(address, value)
+      assert(read16(address) == value, "saved map variable readback failed")
+    elseif cmd == "emptyquestlog" then
+      -- BPRE v1.0 SaveBlock1.questLog[4].startType. The subsequent
+      -- ordinary SAVE computes all checksums. This selects direct Continue.
+      local base = save_block1()
+      for slot = 0, 3 do emu:write8(base + 0x1300 + slot * 0x668, 0) end
+    elseif cmd == "identifypopup" then
+      identify_popup()
+    elseif cmd == "capturepopup" then
+      capture_popup(a, b)
     elseif cmd == "waitanim" then
-      waitanim(a)
+      waitanim(a, b)
+    elseif cmd == "prepareturn" then
+      prepare_battle_turn(assert(tonumber(a)), b, parts[4] == "items")
     elseif cmd == "animshots" then
       animshots(a, b)
     elseif cmd == "monsprites" then
       monsprites(a, b)
-    elseif cmd == "endgates" then
-      endgates(a, b, { table.unpack(parts, 4) })
+    elseif cmd == "endgates" or cmd == "animcounts" then
+      endgates(a, b, { table.unpack(parts, 4) }, cmd == "animcounts")
     elseif cmd == "bgscroll" then
       bgscroll(a, b)
     else

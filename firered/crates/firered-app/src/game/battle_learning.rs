@@ -235,6 +235,10 @@ impl FireRedGame {
             "{species} wants to learn {learn}!\nBut {species} already knows\nfour moves.",
             learn = crate::battle::move_label(&name)
         ));
+        self.enter_learn_move_summary(who, name);
+    }
+
+    pub(super) fn enter_learn_move_summary(&mut self, who: usize, name: String) {
         if self.menu.is_none() {
             self.menu = Some(self.new_start_menu());
         }

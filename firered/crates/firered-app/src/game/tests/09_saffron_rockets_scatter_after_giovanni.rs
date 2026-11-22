@@ -1098,7 +1098,7 @@
             .story_flags
             .iter()
             .any(|f| f == "FLAG_DONT_SHOW_MAP_NAME_POPUP"));
-        assert!(g.map_banner.is_none(), "no name banner for this arrival");
+        assert!(g.native_field_tasks.map_name_popup.is_none(), "no name banner for this arrival");
         assert!(g.warp_anim.is_some(), "the original map load and door exit still own arrival");
         assert!(g.credits.is_none(), "credits wait for the scene");
 
@@ -2378,7 +2378,7 @@
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "Route1");
         assert_eq!(
-            g.map_banner.as_ref().map(|(t, _)| t.clone()),
+            g.native_field_tasks.map_name_popup.as_ref().map(|p| p.text.clone()),
             Some("ROUTE 1".into()),
             "banner set on entry"
         );
@@ -2388,10 +2388,60 @@
             input.begin_frame();
             g.update(&input);
         }
-        assert!(g.map_banner.is_none(), "banner expired");
+        assert!(g.native_field_tasks.map_name_popup.is_none(), "banner expired");
         // Interior map: no banner.
         let g2 = game_on("PalletTown_PlayersHouse_1F", 4, 8);
-        assert!(g2.map_banner.is_none(), "no banner indoors");
+        assert!(g2.native_field_tasks.map_name_popup.is_none(), "no banner indoors");
+    }
+
+    #[test]
+    fn connection_name_popup_reshows_on_the_first_pixel_and_start_clears_the_next_frame() {
+        // Original BPRE v1.0, south edge of Viridian (24,39). FNV-1a of the
+        // window's opaque RGB555 pixels, x=8..119, y=0..18, R/G/B byte order.
+        fn window_pixels(game: &mut FireRedGame) -> u64 {
+            let mut fb = FireRedGame::transparent_field_layer();
+            game.draw(&mut fb);
+            let mut hash = 0xcbf29ce484222325_u64;
+            for y in 0..19 {
+                for x in 8..120 {
+                    let p = fb.get_pixel(x, y).unwrap();
+                    for c in [p.r, p.g, p.b] {
+                        hash = (hash ^ u64::from(c >> 3)).wrapping_mul(0x100000001b3);
+                    }
+                }
+            }
+            hash
+        }
+        let mut game = game_on("ViridianCity", 24, 39);
+        let idle = InputState::new();
+        for _ in 0..160 { game.update(&idle); }
+        let mut down = InputState::new();
+        down.press(GbButton::Down);
+        for _ in 0..32 {
+            game.update(&down);
+            if game.native_field_tasks.map_name_popup.is_some() { break; }
+        }
+        assert!(game.actor.is_moving());
+        assert_eq!(game.native_field_tasks.map_name_popup.as_ref().unwrap().text, "ROUTE 1");
+        for _ in 0..36 { game.update(&idle); }
+        assert_eq!(game.map.name(), "Route1");
+        assert_eq!(window_pixels(&mut game), 0x9614d9a3dd83ce61);
+
+        let mut up = InputState::new();
+        up.press(GbButton::Up);
+        for _ in 0..36 { game.update(&up); }
+        for _ in 0..13 { game.update(&idle); }
+        assert_eq!(game.map.name(), "ViridianCity");
+        assert_eq!(window_pixels(&mut game), 0xaed4c64bbb970218);
+        let mut start = InputState::new();
+        start.press(GbButton::Start);
+        game.update(&start);
+        assert!(game.menu.is_some());
+        assert_eq!(window_pixels(&mut game), 0xaed4c64bbb970218);
+        game.update(&idle);
+        assert_ne!(window_pixels(&mut game), 0xaed4c64bbb970218);
+        game.update(&idle);
+        assert!(game.native_field_tasks.map_name_popup.is_none());
     }
 
     #[test]
@@ -2410,7 +2460,7 @@
             assert_eq!(banner_text(map),expected);
             assert_eq!(banner_window_width(map),width);
             let mut g=game_on("Route1",12,6);g.enter_map(map,4,4);
-            assert_eq!(g.map_banner.as_ref().map(|(name,_)|name.as_str()),
+            assert_eq!(g.native_field_tasks.map_name_popup.as_ref().map(|p|p.text.as_str()),
                 g.map.show_map_name().then_some(expected),"actual map entry {map}");
         }
     }

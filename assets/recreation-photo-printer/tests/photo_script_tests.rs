@@ -12,7 +12,7 @@ fn setup(money:u32)->FireRedGame {
  let mut g=FireRedGame::new("CeladonCity_GameCorner").unwrap();
  g.player_name="RED".into();g.story_flags.extend(["oak_intro_seen".into(),"pika_intro_seen".into(),"starter_chosen".into()]);g.set_flag("FLAG_SYS_POKEMON_GET");
  g.party=["CHARIZARD","ODDISH","RATICATE","PIDGEY","HORSEA"].iter().map(|s|firered_data::Mon::new(&g.pokedex,s,5,&["TACKLE"])).collect();
- g.money=money;g.text_speed=2;g.teleport(16,13);g.actor.set_facing(Direction::Right);g.script_run=None;g.cutscene=None;g.dialogue=None;g.map_banner=None;g.script_lock=false;g.script_lock_all=false;
+ g.money=money;g.text_speed=2;g.teleport(16,13);g.actor.set_facing(Direction::Right);g.script_run=None;g.cutscene=None;g.dialogue=None;g.reset_map_name_popup();g.script_lock=false;g.script_lock_all=false;
  for(i,v)in OLD.iter().enumerate(){g.vars.set(&format!("VAR_TRAINER_CARD_MON_ICON_{}",i+1),*v);}g.vars.set("VAR_TRAINER_CARD_MON_ICON_TINT_IDX",3);idle(&mut g,8);g
 }
 fn until(g:&mut FireRedGame,label:&str,ready:impl Fn(&FireRedGame)->bool) {

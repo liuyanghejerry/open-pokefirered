@@ -62,6 +62,7 @@ pub(crate) enum Function {
     FlashShowMon,
     FieldMoveBanner,
     QuestLogOpenStartMenu,
+    MapNamePopup,
 }
 
 impl<F:Copy+Default> TaskPool<F> {
@@ -88,12 +89,14 @@ impl<F:Copy+Default> TaskPool<F> {
 pub(crate) struct FieldTasks {
     pub(crate) pool: TaskPool<Function>,
     pub(crate) bg_mosaic: u8,
+    pub(crate) map_name_popup: Option<crate::game::map_banner::MapNamePopup>,
 }
 
 impl FieldTasks {
     pub(crate) fn reset(&mut self) {
         self.pool.reset();
         self.bg_mosaic = 0;
+        self.map_name_popup = None;
     }
 
     pub(crate) fn poison_active(&self) -> bool {
@@ -130,7 +133,7 @@ impl FieldTasks {
         self.pool
             .run(|pool, id| match pool.slots[id as usize].function {
                 Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::GameCornerRecords|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
-                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu => {}
+                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu|Function::MapNamePopup => {}
                 Function::FieldPoisonEffect|Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish|Function::CableLinkup => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},

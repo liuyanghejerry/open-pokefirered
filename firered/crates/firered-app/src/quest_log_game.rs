@@ -45,20 +45,36 @@ impl Default for PlaybackField {
 }
 
 impl FireRedGame {
-    pub(crate) fn begin_quest_log_continue(&mut self, save: &SaveState) {
+    pub(crate) fn start_continue_playback_or_warp(&mut self, save: &SaveState) -> bool {
         // TryStartQuestLogPlayback runs before CB2_ContinueSavedGame. Do not
         // execute the saved map's scripts/roamer/one-use warp before a replay.
         let bank = save.quest_log.as_ref().map(|s| s.bank()).unwrap_or_default();
         let start_types = std::array::from_fn(|i| bank.scenes()[i].start_type());
         let Some(owner) = QuestLogPlayback::new(start_types) else {
-            self.load_save(save);
-            return;
+            if save.continue_game_warp_status && save.continue_game_warp.and_then(|w| w.map()).is_some() {
+                self.load_save(save);
+                return true;
+            }
+            return false;
         };
         self.restore_save_components(save);
         self.quest_log = bank;
         self.quest_log_field = Default::default();
         self.quest_log_playback = Some(owner);
         self.apply_quest_log_effects();
+        true
+    }
+
+    /// CB2_ContinueSavedGame, followed by ReturnToFieldLocal states 0–3.
+    /// Rebuilding the objects takes three VBlanks and InitViewGraphics four.
+    pub(crate) const LOCAL_CONTINUE_VBLANKS: u8 = 1 + 3 + 1 + 4 + 1;
+
+    pub(crate) fn finish_local_continue(&mut self, save: &SaveState) {
+        self.load_save(save);
+        if let Some(popup) = self.native_field_tasks.map_name_popup.as_mut() {
+            popup.wait_for_resume_tiles();
+        }
+        self.start_saved_field_warp_exit(true, true);
     }
 
     /// CommitQuestLogWindow1 puts only the bottom bar's tilemap back after
@@ -128,7 +144,7 @@ impl FireRedGame {
         self.quest_log_field.tone = 16;
         self.start_quest_log_warp_exit(true);
         self.help.enabled = 0;
-        self.map_banner = None;
+        self.reset_map_name_popup();
         let context = self.quest_log_text_context();
         let text = firered_data::quest_log::text::saved_game_at_location(
             firered_data::quest_log::native_map_section(self.map.name()).unwrap_or(0), &context);
@@ -293,7 +309,7 @@ impl FireRedGame {
             self.object_coordinates[slot].previous=r.previous;
             self.object_coordinates[slot].initial=r.initial;
         }
-        self.map_banner=None; self.camera_locked=false; self.center_camera(); self.camera.update(0.0);
+        self.reset_map_name_popup(); self.camera_locked=false; self.center_camera(); self.camera.update(0.0);
         // State2 ResumeMap starts with ResetTasks, after recorded objects load.
         // Movement program pointers live outside the shared task pool and survive.
         self.native_field_tasks.reset();
@@ -316,14 +332,25 @@ impl FireRedGame {
         Ok(())
     }
 
-    fn start_quest_log_warp_exit(&mut self, disable_stairs:bool) {
+    fn start_quest_log_warp_exit(&mut self, disable_stairs: bool) {
+        self.start_saved_field_warp_exit(disable_stairs, false);
+    }
+
+    fn start_saved_field_warp_exit(&mut self, disable_stairs:bool, resume_from_black:bool) {
         self.quest_log_field.fade=None;
         self.quest_log_field.visible_fade=0;
         self.quest_log_field.disable_stairs=disable_stairs;
         let name=self.map.name().to_string(); let (x,y)=self.actor.tile();
         let mut warp=WarpAnim {kind:WarpKind::Fade,stage:0,frame:0,door:(x,y),
             dest:(name,x,y),dest_warp_id:self.location_warp_id,offset:(0,0),forest:None,weather_fade:None};
-        self.start_default_warp_exit(&mut warp,"MAP_TYPE_ROUTE");
+        let from_type = if resume_from_black { GameMap::map_type(self.map.name()) } else { "MAP_TYPE_ROUTE" };
+        self.start_default_warp_exit(&mut warp,from_type);
+        if resume_from_black {
+            // ReturnToFieldLocal runs the field callback in state 3. Its
+            // final loader callback installs VBlank and CB2_Overworld before
+            // the regular field palette updates take over.
+            warp.stage = 2;
+        }
         self.quest_log_field.disable_stairs=false;
         self.warp_anim=Some(warp);
     }
@@ -608,7 +635,7 @@ impl FireRedGame {
                     self.clear_held_owner(ObjectSlotOwner::Player);self.unfreeze_npcs();
                 }
                 Effect::RestoreMapMusic=>{self.quest_log_field.music_disabled=false;self.play_special_map_music();},
-                Effect::ShowMapNamePopup=>self.map_banner=Some((banner_text(self.map.name()),0)),
+                Effect::ShowMapNamePopup=>self.show_map_name_popup(),
                 Effect::SetTintMode(value)=>self.quest_log_field.tint=value,
                 Effect::Graphics(event)=>self.quest_log_field.graphics.apply(&event),
                 Effect::RestorePaletteTint{tone}=>self.quest_log_field.tone=tone,

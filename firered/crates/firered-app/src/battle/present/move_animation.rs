@@ -56,6 +56,7 @@ impl Battle {
             .expect("original status animation")
         };
         anim.preview_icons = self.studio_icons.clone();
+        anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
         anim.bind_picture_forms(self.animation_forms());
         anim.species = [self.player.species.clone(), self.enemy.species.clone()];
         anim.bind_substitute_pictures([
@@ -65,6 +66,7 @@ impl Battle {
             false,
         ]);
         anim.move_power = 0;
+        anim.fury_cutter_count = self.fury_count[usize::from(!actor)] as u8;
         // A power-zero typecalc can still modify the signed damage register.
         anim.move_damage = if p.direct_status.is_some() || p.roar.is_some() {
             self.single_move_registers.damage
@@ -87,13 +89,7 @@ impl Battle {
             Callback::MainTail => anim.native_main_cb2_shared(&mut self.rng),
             Callback::SpecialTail => anim.native_special_cb2_shared(&mut self.rng),
         };
-        for cue in &anim.sfx_log[sfx..] {
-            self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                cue.song as u16,
-                cue.pan as i8,
-                crate::sfx::SfxSource::MoveAnim,
-            ));
-        }
+        anim.queue_sound_requests(sfx, &mut self.pending_sfx);
         let fresh = anim.cry_log[cries..]
             .iter()
             .map(|cue| (cue.mode, cue.side))

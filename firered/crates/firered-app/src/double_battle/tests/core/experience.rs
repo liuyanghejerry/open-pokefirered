@@ -3,6 +3,34 @@
 use super::*;
 
 #[test]
+fn free_level_move_updates_the_correct_active_row_in_doubles() {
+    let d = dex();
+    let learner = Mon::new(&d, "CHARMANDER", 7, &["SCRATCH", "GROWL", "TACKLE", "CUT"]);
+    let foe = Mon::new(&d, "RATTATA", 5, &["TACKLE"]);
+    for (active, transformed) in [(Some(0), false), (Some(1), false), (Some(1), true), (None, false)] {
+        let party = vec![foe.clone(), foe.clone(), learner.clone()];
+        let mut b = DoubleBattle::new_trainer(&d, &party, "TEST", "TEST", 1, vec![foe.clone(), foe.clone()], 42);
+        b.player_party[2].moves[1] = ("NONE".into(), 0);
+        if let Some(slot) = active {
+            b.slot_party_index[slot] = 2;
+            b.player[slot] = DoubleBattler::new(learner.clone());
+            b.player[slot].mon.moves[2] = ("NONE".into(), 0);
+            b.player[slot].transformed = transformed;
+        }
+        b.phase = DPhase::Resolve;
+        b.messages = vec!["".into()];
+        b.learn_events = vec![(0, LearnEvent::Ask { party_index: 2, name: "EMBER".into() })];
+        b.start_front_learn_event();
+        assert_eq!(b.player_party[2].moves[1], ("EMBER".into(), 25));
+        assert!(b.move_learn.is_none() && b.learn_page.is_some());
+        for (slot, battler) in b.player.iter().enumerate() {
+            assert_eq!(battler.mon.moves.iter().position(|(mv, _)| mv == "EMBER"),
+                       (active == Some(slot) && !transformed).then_some(2));
+        }
+    }
+}
+
+#[test]
 fn live_learning_choice_cleanup_uses_the_party_recipient_and_live_moves() {
     let d = dex();
     for active in [Some(0), Some(1), None] {

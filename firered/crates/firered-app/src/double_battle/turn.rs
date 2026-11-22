@@ -338,7 +338,7 @@ impl DoubleBattle {
                 self.messages.extend(self.loss_pages());
             } else if !self.any_enemy_alive() {
                 self.outcome = Some(BattleOutcome::Won);
-                self.messages.extend(self.win_pages());
+                self.messages.extend(self.victory_speech());
             }
         // The slots may have switched, Transformed or been replaced above;
         // the move list reads this at the next Choose phase.

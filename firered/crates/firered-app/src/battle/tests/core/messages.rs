@@ -544,7 +544,7 @@ fn an_already_armed_move_prints_and_ends_its_beat() {
 /// SKILL_SWAP (:2497 < :2498), ROLE_PLAY (:2346 < :2347), CONVERSION2
 /// (:1275 < :1276), MIMIC (:1134-1136 < :1137), SPITE (:1350 < :1351),
 /// DISABLE (:1184 < :1185), ENCORE (:1228 < :1229), RECYCLE
-/// (:2402 < :2403), PSYCH_UP (:1790 < :1791), NIGHTMARE (:1459-1462,
+/// (:2402 < :2403), IMPRISON (:2508 < :2509), NIGHTMARE (:1459-1462,
 /// ahead of `BattleScript_NightmareWorked`'s :1464), YAWN (:2452-2456
 /// < :2457), PAIN_SPLIT (:1240 < :1241), BELLY_DRUM (:1776 < :1778),
 /// TRICK (:2330-2332 < :2333), CAMOUFLAGE (:2794 < :2795), MEMENTO
@@ -629,15 +629,12 @@ fn a_move_with_nothing_to_work_on_prints_and_ends_its_beat() {
     plan_player_move(&mut b, &d, &c, "RECYCLE");
     assert_fails_without_a_strike(&mut b, &d, &c, "RECYCLE", true, "But it failed!");
 
-    let party = vec![Mon::new(&d, "SNORLAX", 30, &["PSYCH_UP"])];
+    let party = vec![Mon::new(&d, "SNORLAX", 30, &["IMPRISON"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 15);
     b.enemy_status = StatusCondition::Sleep(3);
-    assert_eq!(
-        b.player_stages.attack, b.enemy_stages.attack,
-        "no stat changes to copy"
-    );
-    plan_player_move(&mut b, &d, &c, "PSYCH_UP");
-    assert_fails_without_a_strike(&mut b, &d, &c, "PSYCH_UP", true, "But it failed!");
+    assert!(!b.player.shares_move_with(&b.enemy));
+    plan_player_move(&mut b, &d, &c, "IMPRISON");
+    assert_fails_without_a_strike(&mut b, &d, &c, "IMPRISON", true, "But it failed!");
 
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["NIGHTMARE"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 16);

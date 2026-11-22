@@ -61,6 +61,10 @@ impl Battle {
     /// ITEMEFFECT_ON_SWITCH_IN half); nothing ever resets it, including
     /// later switches, EXP participant resets or losing the held item.
     pub fn prize(&self) -> u32 {
+        use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, LINK, TRAINER_TOWER};
+        if self.native_sendout_flags & (BATTLE_TOWER | EREADER_TRAINER | LINK | TRAINER_TOWER) != 0 {
+            return 0;
+        }
         4 * self.trainer_last_level as u32 * self.trainer_money_mult * self.money_multiplier()
     }
 
@@ -110,10 +114,7 @@ impl Battle {
         }
         let prize = self.prize();
         if prize > 0 {
-            steps.push(Step::ShowTextPage(
-                format!("{} got ¥{}", self.player_name, prize),
-                "for winning!".to_string(),
-            ));
+            steps.push(Step::TrainerPrize(prize));
         }
         steps
     }

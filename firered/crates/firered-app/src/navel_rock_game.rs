@@ -47,6 +47,7 @@ impl FireRedGame {
         loop {
             match self.native_field_tasks.pool.slots[usize::from(id)].function {
                 Function::Dummy|Function::ListMenuDummy=>{},
+                Function::MapNamePopup => self.run_map_name_popup(id),
                 Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow=>self.run_field_shake_task(id),
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish=>self.run_ss_anne_task(id),
                 Function::CableLinkup => self.run_cable_linkup_task(id),

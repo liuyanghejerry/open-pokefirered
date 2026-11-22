@@ -14,7 +14,7 @@ fn game() -> FireRedGame {
     game.script_run = None;
     game.cutscene = None;
     game.dialogue = None;
-    game.map_banner = None;
+    game.reset_map_name_popup();
     game.help.save_status = 1;
     game.help.enable(false);
     game

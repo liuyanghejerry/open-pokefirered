@@ -547,6 +547,13 @@ impl Mixer {
                 for pending in &mut self.cry_clear_at { pending.get_or_insert(at); }
                 return true;
             }
+            AudioCommand::Request(req) if req.source == SfxSource::SePanpot => {
+                for voice in self.voices.iter_mut().filter(|v| matches!(v.player, 1 | 2)) {
+                    let volume = voice.gain_l.max(voice.gain_r);
+                    (voice.gain_l, voice.gain_r) = pan_gains(volume, req.pan.unwrap_or(0));
+                }
+                return true;
+            }
             AudioCommand::Request(req) => req,
         };
         if req.source == SfxSource::LoopSeStop { self.stop_song(req.id); return true; }
@@ -764,7 +771,10 @@ const BGM_DUCK: f32 = 85.0 / 256.0;
 /// `volume`/`pan` → per-channel gains: linear panning, the song's `VOL`
 /// scale times the module's master.
 fn gains(volume: u8, pan: i8) -> (f32, f32) {
-    let v = MASTER * (volume.min(127) as f32 / 127.0);
+    pan_gains(MASTER * (volume.min(127) as f32 / 127.0), pan)
+}
+
+fn pan_gains(v: f32, pan: i8) -> (f32, f32) {
     let p = (pan.clamp(-64, 63) as f32) / 64.0;
     (v * (1.0 - p.max(0.0)), v * (1.0 + p.min(0.0)))
 }
@@ -1661,6 +1671,24 @@ mod tests_portable_output {
     use super::*;
     use crate::sfx::{AudioCommand, SfxRequest};
     fn bgm(id: u16) -> AudioCommand { AudioCommand::Request(SfxRequest::bgm(id)) }
+
+    #[test]
+    fn panpot_repositions_both_se_players_without_restarting_voices() {
+        let rate = sfx::WAV_RATE;
+        let pcm = sfx::wav("se_select").unwrap();
+        let mut mixer = Mixer::default();
+        for player in 0..=2 { mixer.play(pcm, 90, 0, player, rate, rate, 1); }
+        mixer.next_frame();
+        let pos = mixer.voices[1].pos;
+        let control = crate::sfx::SfxRequest::se_pan(-64);
+        assert!(mixer.command(crate::sfx::AudioCommand::Request(control), rate));
+        assert_eq!(mixer.voices.len(), 3);
+        for voice in &mixer.voices {
+            let pan = if voice.player == 0 { 0 } else { -64 };
+            assert_eq!((voice.gain_l, voice.gain_r), gains(90, pan));
+            assert_eq!(voice.pos, pos);
+        }
+    }
 
     #[test]
     fn sound_option_downmixes_both_channels_and_restores_stereo() {

@@ -405,7 +405,7 @@ fn multi_boost_family() {
     assert_eq!(b.player_stages.attack, 0, "haze clears player side");
     assert_eq!(b.enemy_stages.sp_def, 0, "haze clears enemy side");
     assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "All stat changes were eliminated!")), "haze text");
-    // PSYCH_UP copies the foe's stages; equal stages fail.
+    // Cmd_copyfoestats copies every stage and ignores its jump pointer.
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["PSYCH_UP"])];
     let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
     b.enemy.hp = 500;
@@ -414,13 +414,15 @@ fn multi_boost_family() {
     b.enemy_stages.attack = 4;
     let steps = b.plan_turn(&d, &c, "PSYCH_UP");
     assert_eq!(b.player_stages.attack, 4, "copied");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "It copied the foe's stat changes!")), "copy text");
+    let message = format!("SNORLAX copied\n{}'s stat changes!", b.foe_name());
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == &message)));
     let mut b2 = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
     b2.enemy.hp = 500;
     b2.enemy.max_hp = 500;
     b2.enemy_status = StatusCondition::Sleep(3);
     let steps2 = b2.plan_turn(&d, &c, "PSYCH_UP");
-    assert!(steps2.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "equal fails");
+    assert!(steps2.iter().any(|st| matches!(st, Step::Attack { move_name, .. } if move_name == "PSYCH_UP")));
+    assert!(steps2.iter().any(|st| matches!(st, Step::ShowText(t) if t == &message)));
 }
 
 /// ROAR/WHIRLWIND: a wild battle ends in a flee; a trainer battle

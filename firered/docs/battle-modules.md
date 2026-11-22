@@ -329,6 +329,9 @@ data 的 `CastformDataTypeChange`。`weather/flow` 接入现有动画、原生�
 同一回调换图，不重复执行规则。`move_anim/picture_anchors` 读取漂浮泡泡当前形态的
 尺寸、高度和飘浮偏移；常规招式及天气等动画创建时绑定当前四槽形态。
 
+招式演出使用同一个解释器。`move_anim/trick_bag` 负责戏法的两个道具袋落地、绕行和闪烁，
+`move_anim/battler_affine` 负责双方精灵的拉伸，`move_anim/battle_palette` 按任务优先级更新颜色和背景上的精灵副本。
+
 ## 双打
 
 以下文件均相对于 `crates/firered-app/src/double_battle/`。

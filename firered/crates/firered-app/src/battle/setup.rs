@@ -118,7 +118,7 @@ impl Battle {
             loss_shown: false,
             player_money: 0,
             prize_doubled: false,
-            pay_day: Default::default(),
+            battle_money: Default::default(),
             badge_count: 0,
             loss_multistring: 0,
             first_battle_tutorial: false,

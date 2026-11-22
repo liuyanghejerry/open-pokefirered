@@ -1637,6 +1637,10 @@ impl Services for Adapter<'_> {
 mod pocket_switch_original_tests;
 
 impl Resources {
+    pub(super) fn publish_win0_during_vblank(&mut self, value: u16) {
+        self.win0_v = value;
+        self.visible_win0_v = value;
+    }
     pub(super) fn field_rows(&self)->&[BagRow]{&self.rows}
     pub(super) fn field_projection(&mut self){self.schedule_bag_copy();}
     pub(super) fn field_moving(&mut self){self.scroll_arrows=true;self.switch_arrows=false;self.schedule_bag_copy();}

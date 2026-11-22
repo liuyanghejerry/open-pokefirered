@@ -327,7 +327,7 @@ impl DoubleBattle {
                 self.obedience_random_target=coat_target;
             }
             if let Some((coater_side,coater_slot))=coat_target.filter(|&(side,slot)|self.battler(side,slot).magic_coat) {
-                self.reduce_interception_pressure((action.side,action.slot),(coater_side,coater_slot),"MAGIC_COAT");
+                self.lose_named_move_pp_to_pressure((action.side,action.slot),(coater_side,coater_slot),"MAGIC_COAT");
                 self.battler_mut(coater_side, coater_slot).magic_coat = false;
                 // BattleScript_MagicCoatBounce pays/prints the original
                 // action before installing the no-PP replay marker.
@@ -1032,7 +1032,7 @@ light!"),
         // target's, unless that ability is one of the uncopyable ones.
         if let MoveEffect::RolePlay = move_effect(mv) {
             if self.live_action_callbacks && !rebound {
-                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,false);}
+                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_utility_move(action,side,slot,UtilityMoveKind::RolePlay);}
                 else {self.native_but_it_failed();}
                 return;
             }
@@ -1415,18 +1415,17 @@ light!"),
         // REFRESH (Cmd_cureifburnedparalysedorpoisoned): the user shakes off
         // poison, burn or paralysis — nothing else.
         if let MoveEffect::Refresh = move_effect(mv) {
-            let cured = {
-                let b = self.battler(action.side, action.slot);
-                matches!(
-                    b.status,
-                    StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
-                )
-            };
-            if cured {
+            if self.live_action_callbacks {
+                self.start_live_utility_move(action, action.side, action.slot, UtilityMoveKind::Refresh);
+                return;
+            }
+            if self.battler(action.side, action.slot).status.curable_by_refresh() {
+                self.queue_move_animation(action, action.side, action.slot, mv);
                 let b = self.battler_mut(action.side, action.slot);
                 b.status = StatusCondition::None;
                 b.toxic = 0;
-                self.messages.push(format!("{actor_name} became healthy!"));
+                self.write_status_data(battler_index(action.side, action.slot));
+                self.messages.push(format!("{actor_name}'s status\nreturned to normal!"));
             } else {
                 self.native_but_it_failed();
             }
@@ -1450,7 +1449,7 @@ light!"),
         // ability-less or holds WONDER_GUARD.
         if let MoveEffect::SkillSwap = move_effect(mv) {
             if self.live_action_callbacks && !rebound {
-                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,true);}
+                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_utility_move(action,side,slot,UtilityMoveKind::SkillSwap);}
                 else {self.native_but_it_failed();}
                 return;
             }
@@ -1481,21 +1480,16 @@ light!"),
         // RECYCLE (Cmd_tryrecycleitem, battle_script_commands.c:9366-9385):
         // the item this battler last ate comes back, if its hands are free.
         if let MoveEffect::Recycle = move_effect(mv) {
-            let (ate, held) = {
-                let b = self.battler(action.side, action.slot);
-                (b.last_consumed.clone(), b.mon.held_item.clone())
-            };
-            if ate.is_none() || held.is_some() {
+            let b = self.battler_mut(action.side, action.slot);
+            let Some(item) = b.last_consumed.take_if(|_| b.mon.held_item.is_none()) else {
                 self.native_but_it_failed();
                 return;
-            }
-            let eaten = ate.clone().unwrap_or_default();
-            let b = self.battler_mut(action.side, action.slot);
+            };
             b.knocked_item = None;
-            b.mon.held_item = ate;
-            b.last_consumed = None;
-            self.messages
-                .push(format!("{actor_name} found one {eaten}!"));
+            b.mon.held_item = Some(item.clone());
+            let name = self.studio_items.as_deref().unwrap_or(firered_data::ItemDb::shared()).display_name(&item);
+            let actor = self.prefixed_battler_name(action.side, action.slot);
+            self.messages.push(format!("{actor} found\none {name}!"));
             return;
         }
 
@@ -1812,11 +1806,19 @@ light!"),
                 // IMPRISON: this battler's moveset is barred to the foe
                 // side (persists until switch-out).
                 "EFFECT_IMPRISON" => {
-                    let b = self.battler_mut(action.side, action.slot);
-                    if !b.imprison {
-                        b.imprison = true;
-                        self.messages
-                            .push(format!("{actor_name} sealed the opponent's move(s)!"));
+                    let user = (action.side, action.slot);
+                    if self.battler(user.0, user.1).imprison {
+                        self.native_but_it_failed();
+                        return;
+                    }
+                    let foe = action.side.other();
+                    for slot in 0..2 {
+                        self.lose_named_move_pp_to_pressure((foe, slot), user, "IMPRISON");
+                    }
+                    if (0..2).any(|slot| self.battler(user.0, user.1).mon
+                        .shares_move_with(&self.battler(foe, slot).mon)) {
+                        self.battler_mut(user.0, user.1).imprison = true;
+                        self.messages.push(format!("{actor_name} sealed the\nopponent's move(s)!"));
                     } else {
                         self.native_but_it_failed();
                     }
