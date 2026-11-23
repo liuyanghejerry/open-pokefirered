@@ -119,7 +119,7 @@ impl FireRedGame {
                 // Read the platform's fixed slot again. No scene-mutated RAM
                 // copy may substitute for a lost or unreadable persistent slot.
                 self.quest_log_field.reads += 1;
-                let state = crate::storage::read_save()
+                let state = self.save_slot.read()
                     .ok_or_else(|| "Quest Log: saved slot is unavailable".to_string())
                     .and_then(|s| s).and_then(|s| SaveState::from_json(&s));
                 state.map(|state| self.restore_quest_log_saved_field(&state))

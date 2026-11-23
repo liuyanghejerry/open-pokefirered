@@ -957,9 +957,8 @@ impl FireRedGame {
         // Ordinary Continue restores the saved avatar after placement;
         // the one-use continue warp creates a fresh on-foot avatar.
         self.surfing = false;
-        // Old saves keep mons in the flat legacy box: migrate into box 0
-        // (new saves carry pc_boxes directly).
-        self.pc_boxes = if s.pc_boxes.is_empty() && !s.pc_mons.is_empty() {
+        // Legacy saves need all 14 boxes even when their flat box is empty.
+        self.pc_boxes = if s.pc_boxes.is_empty() {
             let mut box0 = firered_data::save::PcBox::new_default(0);
             box0.mons = s.pc_mons.clone();
             box0.slot_positions = (0..box0.mons.len()).map(|i| i as u8).collect();
@@ -1150,16 +1149,23 @@ impl FireRedGame {
         Ok(game)
     }
 
+    /// New Game and the ending both replace game RAM while keeping the
+    /// host's save destination and pointer setting.
+    pub(crate) fn fresh_pallet_town(&mut self, run_entry_hooks: bool) -> Self {
+        let slot = std::mem::take(&mut self.save_slot);
+        let mut fresh = Self::new_with_slot("PalletTown", run_entry_hooks, slot).expect("embedded Pallet Town map");
+        fresh.enable_touch_ui(self.touch_ui.enabled);
+        #[cfg(feature = "debug-server")]
+        { fresh.debug_save_path = self.debug_save_path.take(); }
+        fresh
+    }
+
     /// The ending's SoftReset(RESET_ALL) resets RAM before the copyright /
-    /// title chain reloads the fixed save slot. Keep only the host audio
-    /// device and debug output configuration; do not carry the live party,
-    /// post-save play time or flags into the next adventure.
+    /// title chain reloads the fixed save slot.
     pub fn take_soft_reset(&mut self) -> Option<Self> {
         if !std::mem::take(&mut self.soft_reset_requested) { return None; }
-        let mut fresh = Self::new("PalletTown").expect("embedded Pallet Town map");
+        let mut fresh = self.fresh_pallet_town(true);
         fresh.sfx = self.sfx.take_after_soft_reset();
-        #[cfg(feature = "debug-server")]
-        { fresh.debug_save_path = self.debug_save_path.clone(); }
         Some(fresh)
     }
 

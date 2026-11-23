@@ -127,7 +127,7 @@ impl FireRedGame {
         pc.tick(input);
         for effect in pc.take_effects() {
             match effect {
-                Effect::ReadBank => pc.provide_bank(crate::hall_of_fame_pc_bank::read()),
+                Effect::ReadBank => pc.provide_bank(crate::hall_of_fame_pc_bank::read(&self.save_slot)),
                 Effect::StopCryAndClear => { self.sfx.request(crate::sfx::SfxRequest::stop_cry_and_clear(false)); }
                 Effect::PlayCry(species) => { self.sfx.cry(&species, firered_data::cries::CryMode::Normal, 0); }
                 Effect::ExitCryCleanup => {
