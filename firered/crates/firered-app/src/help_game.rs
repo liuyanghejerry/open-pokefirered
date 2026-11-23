@@ -15,7 +15,7 @@ impl FireRedGame {
     }
     pub(crate) fn load_cold_help_save_globals_once(&mut self) {
         if self.help_save_globals_loaded { return; }
-        let save = crate::storage::read_save().map(|raw| raw.and_then(|raw|
+        let save = self.save_slot.read().map(|raw| raw.and_then(|raw|
             SaveState::from_json(&raw).map_err(|error| error.to_string())));
         self.import_help_save_globals(save.as_ref());
     }

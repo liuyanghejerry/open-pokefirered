@@ -2161,7 +2161,7 @@
 
     #[test]
     fn new_game_coins_start_empty_and_continue_keeps_saved_balance() {
-        let mut g = FireRedGame::new_for_intro().unwrap();
+        let mut g = FireRedGame::new_internal("PalletTown", false).unwrap();
         assert_eq!(g.coins, 0, "ClearSav1, not a funded Game Corner fixture");
         assert_eq!(g.to_save().coins, 0);
         for balance in [0, 200, 9999] {

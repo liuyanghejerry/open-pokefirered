@@ -22,6 +22,59 @@
 //! `cargo test`'s threads happened to overlap, which is what made the
 //! routine battery red at random.
 
+/// A game normally uses the platform's fixed slot. Each Studio scene owns
+/// a fresh in-memory slot for the lifetime of that preview.
+#[derive(Default)]
+pub(crate) enum SaveSlot {
+    #[default]
+    Platform,
+    Memory(Option<String>),
+}
+
+impl SaveSlot {
+    pub(crate) fn read(&self) -> Option<Result<String, String>> {
+        match self {
+            Self::Platform => read_save(),
+            Self::Memory(saved) => saved.clone().map(Ok),
+        }
+    }
+
+    pub(crate) fn exists(&self) -> bool {
+        match self {
+            Self::Platform => has_save(),
+            Self::Memory(saved) => saved.is_some(),
+        }
+    }
+
+    pub(crate) fn read_hall_of_fame(&self) -> Result<String, String> {
+        match self {
+            Self::Platform => read_hall_of_fame_save(),
+            Self::Memory(saved) => saved.clone().ok_or_else(|| "Hall of Fame save is absent".into()),
+        }
+    }
+
+    pub(crate) fn write(&mut self, json: &str) -> Result<(), String> {
+        match self {
+            Self::Platform => write_save(json),
+            Self::Memory(saved) => {
+                *saved = Some(json.to_owned());
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn write_regular(&mut self, json: &str, overwrite_different_file: bool) -> Result<(), String> {
+        match self {
+            Self::Platform => write_regular_save(json, overwrite_different_file),
+            Self::Memory(saved) => {
+                let payload = regular_save_payload(json, saved.clone().map(Ok), overwrite_different_file)?;
+                *saved = Some(payload);
+                Ok(())
+            }
+        }
+    }
+}
+
 /// Native save file name (working-directory relative, repo root for the CLI).
 #[cfg(not(target_arch = "wasm32"))]
 const SAVE_FILE: &str = "save.json";
@@ -182,6 +235,22 @@ fn web_storage() -> Option<web_sys::Storage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regular_preview_saves_preserve_the_local_hall_of_fame_until_overwrite() {
+        let mut slot = SaveSlot::Memory(None);
+        assert!(slot.read_hall_of_fame().is_err());
+        let bank = r#"{"money":1,"hall_of_fame":[1],"hall_of_fame_records":[2]}"#;
+        slot.write(bank).unwrap();
+        slot.write_regular(r#"{"money":2,"hall_of_fame":[9]}"#, false).unwrap();
+        let saved = slot.read().unwrap().unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&saved).unwrap(),
+            serde_json::json!({"money":2, "hall_of_fame":[1], "hall_of_fame_records":[2]}));
+        assert!(slot.write_regular("invalid", false).is_err());
+        assert_eq!(slot.read_hall_of_fame().unwrap(), saved);
+        slot.write_regular(bank, true).unwrap();
+        assert_eq!(slot.read().unwrap().unwrap(), r#"{"money":1}"#);
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
