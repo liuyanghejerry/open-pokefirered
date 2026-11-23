@@ -38,6 +38,7 @@ mod tests {
         let mut g = FireRedGame::new("PalletTown_PlayersHouse_1F").unwrap();
         g.enter_map("PalletTown_PlayersHouse_1F", 4, 4);
         g.player_name = "NEW".into();
+        g.different_save_file = true; // First SAVE after NewGameInitData.
         g.enable_touch_ui(true);
         g.save_dialog = Some(SaveDialog {
             stage: SaveStage::Ask,
