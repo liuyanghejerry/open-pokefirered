@@ -5,7 +5,7 @@ use dotzuki_engine::{
     render_config::RenderConfig,
 };
 use dotzuki_renderer::input::InputState;
-use firered_app::{boot::BootScreens, game::FireRedGame, johto::JohtoDemo, title::TitleScreen};
+use firered_app::{boot::Root, johto::JohtoDemo};
 use std::{
     ffi::{c_char, CStr},
     path::PathBuf,
@@ -15,30 +15,22 @@ use std::{
 
 pub const FRAME_BYTES: usize = 240 * 160 * 4;
 enum Game {
-    Title(Box<TitleScreen>),
-    Boot(Box<BootScreens>),
+    Kanto(Root),
     Johto(Box<JohtoDemo>),
 }
 impl Game {
     fn enable_ui(&mut self) {
         if !cfg!(feature="click-navigation") { return; }
         match self {
-            Self::Title(t) => t.enable_touch_ui(true),
+            Self::Kanto(Root::Title(t)) => t.enable_touch_ui(true),
             Self::Johto(t) => t.game.enable_touch_ui(true),
-            Self::Boot(_) => {}
+            Self::Kanto(Root::Boot(_)) => {}
         }
     }
     fn pointer(&mut self, phase: u32, id: u64, x: f32, y: f32) {
         if !cfg!(feature="click-navigation") { return; }
         match self {
-            Self::Title(t) => match phase {
-                0 => t.pointer_down(id, x, y),
-                1 => t.pointer_move(id, x, y),
-                2 => {
-                    t.pointer_up(id, x, y);
-                }
-                _ => t.pointer_cancel(),
-            },
+            Self::Kanto(root) => root.pointer(phase, id, x, y),
             Self::Johto(t) => match phase {
                 0 => t.game.pointer_down(id, x, y),
                 1 => t.game.pointer_move(id, x, y),
@@ -47,29 +39,17 @@ impl Game {
                 }
                 _ => t.game.pointer_cancel(),
             },
-            Self::Boot(_) => {}
         }
     }
     fn update(&mut self, input: &InputState) {
         match self {
-            Self::Title(t) => {
-                t.update(input);
-                if let Some(g) = t.take_boot_restart() {
-                    *self = Self::Boot(Box::new(BootScreens::after_title(g)));
-                }
-            }
-            Self::Boot(b) => {
-                if let Some(g) = b.update(input) {
-                    *self = Self::Title(Box::new(TitleScreen::new(g)));
-                }
-            }
+            Self::Kanto(root) => root.tick(input),
             Self::Johto(j) => j.update(input),
         }
     }
     fn draw(&mut self, fb: &mut FrameBuffer) {
         match self {
-            Self::Title(t) => t.draw(fb),
-            Self::Boot(b) => b.draw(fb),
+            Self::Kanto(root) => root.draw_frame(fb),
             Self::Johto(j) => j.draw(fb),
         }
     }
@@ -115,7 +95,7 @@ fn create(path: PathBuf, mode: u32) -> Option<Engine> {
                     let mut game = if mode == 1 {
                         Game::Johto(Box::new(JohtoDemo::new()?))
                     } else {
-                        Game::Title(Box::new(TitleScreen::new(FireRedGame::new("PalletTown")?)))
+                        Game::Kanto(Root::for_map("PalletTown", true)?)
                     };
                     game.enable_ui();
                     let mut fb =
@@ -228,6 +208,50 @@ pub unsafe extern "C" fn fr_destroy(engine: *mut Engine) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kanto_continue_through_hall_of_fame_and_credits_returns_to_title() {
+        use firered_app::storage;
+        const COPYRIGHT: &[u8] = include_bytes!("../../../assets/boot/copyright.bin");
+
+        let dir = std::env::temp_dir().join(format!("firered-mobile-ending-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let slot = dir.join("save.json");
+        let save = serde_json::json!({
+            "map":"PokemonLeague_HallOfFame", "x":5, "y":12, "facing":1, "bag":{"slots":[]},
+            "party":[{"species":"PIDGEY", "level":6, "hp":20, "max_hp":20, "attack":11,
+                "defense":11, "speed":12, "sp_atk":8, "sp_def":9, "type_ids":[0,2],
+                "moves":[["TACKLE",35],["SAND_ATTACK",15]], "exp":179}]
+        });
+        storage::write_save_at(&slot, &save.to_string()).unwrap();
+
+        let mut engine = create(dir.clone(), 0).unwrap();
+        let mut pixels = vec![0; FRAME_BYTES];
+        let mut frame = |mask: u8, pixels: &mut [u8]| {
+            assert_eq!(unsafe { fr_frame(&mut engine, mask, pixels.as_mut_ptr(), pixels.len()) }, 0);
+        };
+        for _ in 0..300 { frame(0, &mut pixels); }
+        let title = pixels.clone();
+        assert!(title.chunks_exact(4).any(|p| p != &title[..4]));
+
+        // A selects CONTINUE, advances Oak's dialogue and dismisses THE END.
+        for tick in 0..30_000 {
+            frame(u8::from(tick % 18 == 0), &mut pixels);
+            if pixels == COPYRIGHT { break; }
+        }
+        assert!(pixels == COPYRIGHT, "credits must return to the copyright screen");
+        let saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&slot).unwrap()).unwrap();
+        assert_eq!(saved["party"][0]["champion_ribbon"], true);
+        assert!(saved["hall_of_fame_records"][0].is_object());
+        for _ in 0..2000 {
+            frame(0, &mut pixels);
+            if pixels == title { break; }
+        }
+        assert!(pixels == title, "the boot chain must show the title screen again");
+        drop(engine);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn ffi_frames_input_and_shutdown() {
         let path = std::env::temp_dir().join(format!("firered-mobile-{}", std::process::id()));

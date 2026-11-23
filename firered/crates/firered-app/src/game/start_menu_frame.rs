@@ -139,7 +139,7 @@ impl FireRedGame {
                                 ));
                             }
                             crate::battle::MenuAction::Load => {
-                                match crate::storage::read_save() {
+                                match self.save_slot.read() {
                                     Some(Ok(raw)) => match SaveState::from_json(&raw) {
                                         Ok(state) => self.load_save(&state),
                                         Err(e) => {

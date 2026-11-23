@@ -20,9 +20,11 @@ impl FireRedGame {
 
     pub fn new(map_name: &str) -> Result<Self, String> { Self::new_internal(map_name,true) }
 
-    pub(crate) fn new_for_intro() -> Result<Self, String> { Self::new_internal("PalletTown",false) }
-
     pub(super) fn new_internal(map_name: &str, run_entry_hooks:bool) -> Result<Self, String> {
+        Self::new_with_slot(map_name, run_entry_hooks, crate::storage::SaveSlot::Platform)
+    }
+
+    pub(crate) fn new_with_slot(map_name: &str, run_entry_hooks: bool, save_slot: crate::storage::SaveSlot) -> Result<Self, String> {
         let registry = MapRegistry::load_all();
         let mut map = registry
             .find(map_name)
@@ -323,6 +325,7 @@ money: 3000,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
             tileset_anim_counters: std::collections::HashMap::new(),
             return_field_tileset_copies: Vec::new(),
+            save_slot,
             pc_boxes: {
                 // InitPokemonStorage: 14 empty boxes, default names
                 // "BOX1".."BOX14", wallpaper cycling boxId % 4.

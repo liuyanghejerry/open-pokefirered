@@ -3,8 +3,8 @@
 //! bytes, so only the newest uninterrupted run of complete records is shown.
 use firered_data::hall_of_fame::{HallOfFameTeam, MAX_TEAMS};
 
-pub(crate) fn read() -> Result<Vec<Option<HallOfFameTeam>>, String> {
-    parse(&crate::storage::read_hall_of_fame_save()?)
+pub(crate) fn read(slot: &crate::storage::SaveSlot) -> Result<Vec<Option<HallOfFameTeam>>, String> {
+    parse(&slot.read_hall_of_fame()?)
 }
 
 fn parse(raw: &str) -> Result<Vec<Option<HallOfFameTeam>>, String> {

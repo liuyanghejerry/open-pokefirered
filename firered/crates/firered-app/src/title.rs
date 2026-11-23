@@ -1392,14 +1392,14 @@ impl CryScene {
                         // `LoadGameSave(SAVE_NORMAL)`：读存档 + `Sav2_ClearSetDefault()`
                         // （空存档时把 SaveBlock2 还原成默认值）。flash 那一段的
                         // 白屏用实测帧数补。
-                        self.save = Some(crate::storage::read_save().map(|raw| {
+                        self.save = Some(game.save_slot.read().map(|raw| {
                             raw.and_then(|raw| {
                                 SaveState::from_json(&raw).map_err(|e| e.to_string())
                             })
                         }));
                         game.import_help_save_globals(self.save.as_ref().and_then(|save| save.as_ref()));
                         // 空 flash 上签名一读就挂，整份存档要读 + 校验，两者差几帧。
-                        self.load_hold = if crate::storage::has_save() {
+                        self.load_hold = if game.save_slot.exists() {
                             SAVE_LOAD_FRAMES_OK
                         } else {
                             SAVE_LOAD_FRAMES_EMPTY
@@ -1841,7 +1841,9 @@ impl TitleScreen {
             return;
         }
         if let Some(gift) = &mut self.mystery_gift {
-            let exit=gift.tick_owned(input,self.game.sfx.fanfare_task_active(),|save|crate::storage::write_regular_save(&save.to_json(),false));
+            let exit = gift.tick_owned(input, self.game.sfx.fanfare_task_active(), |save| {
+                self.game.save_slot.write_regular(&save.to_json(), false)
+            });
             for sound in gift.take_sounds() {
                 if sound&0x8000!=0 {self.game.sfx.fanfare(sound&0x7fff);}else{self.game.sfx.play(sound);}
             }
@@ -1986,7 +1988,9 @@ impl TitleScreen {
                     // 只有走到 `Task_WaitDma3AndFadeIn` 才装上 —— 无存档那条路
                     // 走不到，PAL RAM 里还是 CRY 那一拍留下的陈旧白。
                     let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
-                    if firered_data::new_game::settings().enabled { self.game=FireRedGame::new_for_intro().expect("native title map"); }
+                    if firered_data::new_game::settings().enabled {
+                        self.game = self.game.fresh_pallet_town(false);
+                    }
                     self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
                     if let Some(menu) = &mut self.menu {
                         menu.start_new_game_backdrop_black();
@@ -3095,7 +3099,9 @@ mod root_soft_reset_handoff_tests {
     fn root_consumes_the_real_credits_reset_then_installs_an_unticked_cold_boot() {
         // Declared original THEENDGFX boundary, exactly the existing credits
         // integration entry. No test writes a pending SoftReset or Root phase.
-        let mut game = FireRedGame::new("PalletTown").unwrap();
+        let mut game = FireRedGame::new_with_slot("PalletTown", true, crate::storage::SaveSlot::Memory(None)).unwrap();
+        let saved = game.to_save().to_json();
+        game.save_slot.write(&saved).unwrap();
         game.money = 123_456;
         let map = crate::credits_roll_map::CreditsMapScene::new(
             firered_data::GameMap::load("PalletTown").unwrap(), 0, 0,
@@ -3171,5 +3177,6 @@ mod root_soft_reset_handoff_tests {
         assert_eq!((t.game.rng.state(),t.game.rng.calls()),(expected,1458));
         assert_eq!(t.game.sfx.frame(),1458);
         assert_ne!(t.game.money,123_456,"SoftReset does not retain the old live RAM");
+        assert_eq!(t.game.save_slot.read().unwrap().unwrap(), saved);
     }
 }
