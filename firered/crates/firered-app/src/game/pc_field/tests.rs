@@ -170,6 +170,34 @@ fn pc_rating_accept_decline_and_cancel_return_through_original_script() {
 }
 
 #[test]
+fn continue_with_empty_legacy_boxes_opens_the_first_storage_wallpaper() {
+    let mut old = serde_json::to_value(game(false).to_save()).unwrap();
+    let object = old.as_object_mut().unwrap();
+    object.remove("pc_boxes");
+    object.remove("pc_current_box");
+    object.insert("pc_mons".into(), json!([]));
+    let old = firered_data::SaveState::from_json(&old.to_string()).unwrap();
+    let mut g = FireRedGame::new("PalletTown").unwrap();
+    g.load_save(&old);
+    for _ in 0..120 { step(&mut g, None); }
+    open(&mut g);
+    choose(&mut g, 0);
+    until(&mut g, |g| g.field_pc.owns(Service::Storage), true);
+    tap(&mut g, GbButton::A); // WITHDRAW
+    until(&mut g, |g| g.pc_menu.as_ref().is_some_and(|p| p.page == 1 && p.enter.is_none()), false);
+    let mut fb = dotzuki_engine::render::FrameBuffer::new(
+        dotzuki_engine::render_config::RenderConfig::new(240, 160), dotzuki_engine::render::Rgba::BLACK,
+    );
+    g.draw(&mut fb);
+    assert!(fb.data.chunks_exact(4).any(|pixel| pixel[..3] != [0, 0, 0]));
+    let saved = firered_data::SaveState::from_json(&g.to_save().to_json()).unwrap();
+    let defaults: Vec<_> = (0..firered_data::save::TOTAL_PC_BOXES)
+        .map(firered_data::save::PcBox::new_default).collect();
+    assert_eq!(saved.pc_current_box, 0);
+    assert_eq!(saved.pc_boxes, defaults);
+}
+
+#[test]
 fn pc_storage_and_player_pc_exits_resume_the_same_original_terminal() {
     let mut g = game(false);
     let old = preserved(&g);

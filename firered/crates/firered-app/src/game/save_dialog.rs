@@ -10,11 +10,11 @@ impl FireRedGame {
             self.save_dialog = None;
             return;
         }
-        self.save_after_confirmation(Self::save_slot_requires_overwrite());
+        self.save_after_confirmation(self.save_slot_requires_overwrite());
     }
 
-    pub(super) fn save_slot_requires_overwrite() -> bool {
-        match crate::storage::read_save() {
+    fn save_slot_requires_overwrite(&self) -> bool {
+        match self.save_slot.read() {
             None => false,
             Some(Ok(raw)) => SaveState::from_json(&raw).is_ok(),
             // Unreadable storage is not proof of an empty/invalid slot.
@@ -72,7 +72,7 @@ impl FireRedGame {
             self.save_dialog = None;
             return;
         }
-        self.save_after_confirmation(Self::save_slot_requires_overwrite());
+        self.save_after_confirmation(self.save_slot_requires_overwrite());
     }
 
     pub(super) fn save_field_overwrite_answer(&mut self, yes: bool) {
@@ -129,7 +129,8 @@ impl FireRedGame {
             SaveStage::Saving => {
                 self.save_player_party_to_bank();
                 self.game_stats.increment("GAME_STAT_SAVED_GAME");
-                let failed = crate::storage::write_regular_save(&self.to_save().to_json(), self.different_save_file).is_err();
+                let payload = self.to_save().to_json();
+                let failed = self.save_slot.write_regular(&payload, self.different_save_file).is_err();
                 self.different_save_file = false;
                 let d = self.save_dialog.as_mut().unwrap();
                 d.failed = failed;
