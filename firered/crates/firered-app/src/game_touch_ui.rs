@@ -38,6 +38,7 @@ mod tests {
         let mut g = FireRedGame::new("PalletTown_PlayersHouse_1F").unwrap();
         g.enter_map("PalletTown_PlayersHouse_1F", 4, 4);
         g.player_name = "NEW".into();
+        g.different_save_file = true; // First SAVE after NewGameInitData.
         g.enable_touch_ui(true);
         g.save_dialog = Some(SaveDialog {
             stage: SaveStage::Ask,
@@ -81,6 +82,7 @@ mod tests {
     #[test]
     fn touch_save_writes_once_then_dismisses_without_confirmation() {
         let (mut g, slot) = setup();
+        let idle = InputState::new();
         if let Ok(path) = std::env::var("FIRERED_TOUCH_FIXTURE") {
             std::fs::write(path, g.to_save().to_json()).unwrap();
         }
@@ -90,17 +92,36 @@ mod tests {
         assert_eq!(g.touch_ui_snapshot()["phase"], "writing");
         assert!(!slot.0.join("save.json").exists());
         assert!(!g.click_to_move(120.0, 80.0));
-        g.tick_save_dialog();
+        g.tick_save_dialog(&idle);
         assert_eq!(g.touch_ui_snapshot()["phase"], "writing");
-        g.tick_save_dialog();
+        g.tick_save_dialog(&idle);
         assert_eq!(g.touch_ui_snapshot()["phase"], "success");
         let raw = crate::storage::read_save().unwrap().unwrap();
         assert_eq!(SaveState::from_json(&raw).unwrap().player_name, "NEW");
         for _ in 0..75 {
-            g.tick_save_dialog();
+            g.tick_save_dialog(&idle);
         }
         assert!(g.touch_ui_snapshot().is_null());
         assert!(g.dialogue.is_none());
+    }
+
+    #[test]
+    fn touch_save_in_a_private_session_ignores_the_platform_slot() {
+        let (mut g, _slot) = setup();
+        let mut player = g.to_save();
+        player.player_name = "ORIGINAL".into();
+        let original = player.to_json();
+        crate::storage::write_save(&original).unwrap();
+        g.save_slot = crate::storage::SaveSlot::Memory(None);
+        let r = revision(&mut g);
+        assert!(g.touch_ui_action(r, "save"));
+        assert_eq!(g.touch_ui_snapshot()["phase"], "writing");
+        let idle = InputState::new();
+        g.tick_save_dialog(&idle);
+        g.tick_save_dialog(&idle);
+        let saved = SaveState::from_json(&g.save_slot.read().unwrap().unwrap()).unwrap();
+        assert_eq!(saved.player_name, "NEW");
+        assert_eq!(crate::storage::read_save().unwrap().unwrap(), original);
     }
 
     #[test]
@@ -128,6 +149,7 @@ mod tests {
     #[test]
     fn touch_save_failure_preserves_old_slot_and_allows_retry() {
         let (mut g, slot) = setup();
+        let idle = InputState::new();
         let mut old = g.to_save();
         old.player_name = "OLD".into();
         let old_raw = old.to_json();
@@ -137,15 +159,15 @@ mod tests {
         let r = revision(&mut g);
         assert!(g.touch_ui_action(r, "overwrite"));
         std::fs::create_dir(slot.0.join("save.json.tmp")).unwrap();
-        g.tick_save_dialog();
-        g.tick_save_dialog();
+        g.tick_save_dialog(&idle);
+        g.tick_save_dialog(&idle);
         assert_eq!(g.touch_ui_snapshot()["phase"], "failure");
         assert_eq!(crate::storage::read_save().unwrap().unwrap(), old_raw);
         let r = revision(&mut g);
         std::fs::remove_dir(slot.0.join("save.json.tmp")).unwrap();
         assert!(g.touch_ui_action(r, "retry"));
-        g.tick_save_dialog();
-        g.tick_save_dialog();
+        g.tick_save_dialog(&idle);
+        g.tick_save_dialog(&idle);
         assert_eq!(g.touch_ui_snapshot()["phase"], "success");
         assert!(crate::storage::read_save().is_some());
     }
@@ -586,7 +608,7 @@ impl FireRedGame {
         let summary = if let Some(summary) = &self.touch_ui.summary {
             summary.clone()
         } else if d.stage == SaveStage::Overwrite {
-            crate::storage::read_save().and_then(Result::ok).and_then(|raw| SaveState::from_json(&raw).ok())
+            self.save_slot.read().and_then(Result::ok).and_then(|raw| SaveState::from_json(&raw).ok())
                 .map(|s| json!({"location": place_of(&s.map), "player": s.player_name,
                     "time": format!("{}:{:02}", s.play_frames / (60 * 3600), s.play_frames / (60 * 60) % 60),
                     "badges": (["BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA", "BLAINE", "GIOVANNI"]
@@ -705,7 +727,8 @@ impl FireRedGame {
         let d = self.save_dialog.as_mut().unwrap();
         d.timer += 1;
         if d.stage == SaveStage::Saving && d.timer >= 2 {
-            let result = crate::storage::write_save(&self.to_save().to_json());
+            let payload = self.to_save().to_json();
+            let result = self.save_slot.write(&payload);
             let d = self.save_dialog.as_mut().unwrap();
             d.stage = if result.is_ok() {
                 SaveStage::Result

@@ -1,6 +1,7 @@
 use super::*;
 
 pub struct FireRedGame {
+    pub(crate) save_slot: crate::storage::SaveSlot,
     pub(super) touch_ui: game_touch_ui::TouchUiState,
     pub(super) navigation: crate::navigation::Navigation,
     pub(super) registry: MapRegistry,
