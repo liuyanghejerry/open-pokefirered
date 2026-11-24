@@ -233,7 +233,7 @@ impl ScenePreview {
             if !seen.insert(bootstrap){return Err("地图模板存在循环".into());}
             bootstrap=config.draft.as_ref().and_then(|draft|draft.templates.get(bootstrap)).ok_or("新地图缺少已构建模板")?;
         }
-        let mut game=FireRedGame::new(bootstrap)?;
+        let mut game = FireRedGame::new_with_slot(bootstrap, true, crate::storage::SaveSlot::Memory(None))?;
         if let Some(draft)=&config.draft{
             game.registry.apply_preview_maps(&draft.layouts,&draft.templates)?;
             game.map=game.registry.find(&config.map).ok_or("初始草稿地图不存在")?.clone();
@@ -418,6 +418,37 @@ impl ScenePreview {
 
 #[cfg(test)]mod tests{
  use super::*;
+
+ #[cfg(not(target_arch = "wasm32"))]
+ #[test]
+ fn hall_of_fame_preview_writes_only_its_own_save_slot() {
+     let dir = std::env::temp_dir().join(format!("firered-studio-hof-{}", std::process::id()));
+     crate::storage::set_save_directory(&dir).unwrap();
+     let config = serde_json::json!({
+         "map": "PokemonLeague_HallOfFame", "script": "RecordCorner_EventScript_Attendant",
+         "x": 5, "y": 12, "party": [{"species": "PIDGEY", "level": 5, "moves": ["TACKLE"]}],
+         "inputs": (180..3500).step_by(18).map(|frame| serde_json::json!({"frame": frame, "button": "A"})).collect::<Vec<_>>()
+     }).to_string();
+     let mut player = FireRedGame::new("PalletTown").unwrap();
+     player.player_name = "ORIGINAL".into();
+     let original = player.to_save().to_json();
+     for platform_save in [None, Some(&original)] {
+         if let Some(raw) = platform_save { crate::storage::write_save(raw).unwrap(); }
+         let mut preview = ScenePreview::new(&config).unwrap();
+         assert!(!preview.game.save_slot.exists());
+         preview.render(3500).unwrap();
+         let saved = preview.game.save_slot.read_hall_of_fame().unwrap();
+         let saved = firered_data::SaveState::from_json(&saved).unwrap();
+         assert_eq!(saved.party[0].species, "PIDGEY");
+         assert!(saved.party[0].champion_ribbon);
+         assert!(saved.hall_of_fame_records[0].is_some());
+         let other = ScenePreview::new(&config).unwrap();
+         assert!(!other.game.save_slot.exists());
+         assert_eq!(crate::storage::read_save().transpose().unwrap().as_ref(), platform_save);
+     }
+     std::fs::remove_dir_all(dir).unwrap();
+ }
+
  // Observe the actual published field printer; never create a Dialogue for
  // a script just to retain the old preview-test representation.
  fn published_text(g:&FireRedGame)->Option<String>{crate::game::tests::field082_text_now(g)}

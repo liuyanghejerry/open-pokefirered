@@ -983,6 +983,7 @@ dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
  "firered-app",
+ "serde_json",
 ]
 
 [[package]]

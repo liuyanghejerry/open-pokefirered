@@ -14,3 +14,6 @@ click-navigation = ["firered-app/click-navigation"]
 firered-app = { path = "../firered-app", default-features = false }
 dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -112,18 +112,15 @@ impl FireRedGame {
     pub(super) fn write_hall_of_fame_save(&mut self) -> Result<(), String> {
         let payload = self.hall_of_fame_save_payload();
         #[cfg(test)]
-        {
+        if matches!(self.save_slot, crate::storage::SaveSlot::Platform) {
             self.hof_test_saves.push(payload);
-            self.hof_test_save_outcomes.pop_front().unwrap_or(Ok(()))
+            return self.hof_test_save_outcomes.pop_front().unwrap_or(Ok(()));
         }
-        #[cfg(not(test))]
-        {
-            #[cfg(all(feature = "debug-server", not(target_arch = "wasm32")))]
-            if let Some(path) = self.debug_save_path.as_deref() {
-                return crate::storage::write_save_at(path, &payload);
-            }
-            crate::storage::write_save(&payload)
+        #[cfg(all(feature = "debug-server", not(target_arch = "wasm32")))]
+        if let (crate::storage::SaveSlot::Platform, Some(path)) = (&self.save_slot, self.debug_save_path.as_deref()) {
+            return crate::storage::write_save_at(path, &payload);
         }
+        self.save_slot.write(&payload)
     }
 
     pub(super) fn tick_hall_of_fame_screen(&mut self, input: &InputState) {
