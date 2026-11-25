@@ -277,6 +277,12 @@ impl<'a> MoveAnim<'a> {
             }
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
             "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
+            // AnimHelpingHandClap_Step: 9 + 4 + 12 + 2 + 12 + 6 + 9 + 1 + 5 = 60 callbacks,
+            // first run in the creation frame's AnimateSprites pass.
+            "gHelpingHandClapSpriteTemplate" => SpriteMachine::Fixed {
+                total: if self.main_move_controller && !self.native_frame_open { 59 } else { 60 },
+                age: 0,
+            },
             // AnimSimplePaletteBlend: bound to the fade singleton.
             "gSimplePaletteBlendSpriteTemplate" => {
                 // BeginNormalPaletteFade (returns FALSE when busy — the

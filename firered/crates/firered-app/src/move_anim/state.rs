@@ -131,6 +131,11 @@ pub struct MoveAnim<'a> {
     pub(crate) fury_cutter_count: u8,
     /// gAnimMoveDmg decoded by the actual move-animation controller.
     pub move_damage: i32,
+    pub(crate) battle_terrain: i32,
+    pub(crate) rollout_counter: u8,
+    pub(crate) anim_weather: i32,
+    pub(crate) water_spout_power: u8,
+    pub(in crate::move_anim) custom_pan: i32,
     /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
     pub(in crate::move_anim) bg_fade: Option<BgFade>,
 
@@ -552,10 +557,17 @@ impl<'a> MoveAnim<'a> {
             drawn_rotation: [None; 4],
             species: [String::new(), String::new()],
             double_participants: None,
-            move_power: 0,
+            move_power: firered_data::Pokedex::shared()
+                .move_(seed_src)
+                .map_or(0, |m| m.power),
             friendship: [0; 4],
             fury_cutter_count: 0,
             move_damage: 0,
+            battle_terrain: 0,
+            rollout_counter: 1,
+            anim_weather: 0,
+            water_spout_power: 3,
+            custom_pan: 0,
             bg_fade: None,
             frame: 0,
             sfx_log: Vec::new(),

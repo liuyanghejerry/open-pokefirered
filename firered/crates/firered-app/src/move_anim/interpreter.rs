@@ -294,9 +294,11 @@ impl<'a> MoveAnim<'a> {
         let mut shakes = self.shakes;
         let mut sprite_rot = self.sprite_rot;
         let mut spawned: Vec<AnimSprite> = Vec::new();
+        let mut spawned_tasks: Vec<LiveTask> = Vec::new();
         let mut awaited = self.awaited;
         let mut rng = self.rng;
         let mut rng_calls=self.rng_calls;
+        let cpu_terrain_x = self.cpu_terrain_x();
         // InsertTask keeps lower numerical priority first and appends equal
         // priority in creation order, independent of reused native task ids.
         // BG copy tasks are normal priority-10 tasks, not a pre-task pass.
@@ -330,9 +332,13 @@ impl<'a> MoveAnim<'a> {
                 raw_bg_base:&mut self.raw_bg_base,raw_bg_faded:&mut self.raw_bg_faded,drawn_raw_bg:&mut self.drawn_raw_bg,
                 minimize:&mut self.minimize,
                 stat_change:&mut self.stat_change,frame,sfx:&mut self.sfx_log,
+                se_until:&mut self.se_until,
                 metal: &mut self.metal, cure: &mut self.cure, surf: &mut self.surf, gray: &mut self.gray, video_work: &mut self.video_work,
                 form_change:&mut self.form_change,
-                arg7:self.args[7],bg_scroll:&mut self.bg_scroll,bg_small_screen:&mut self.bg_small_screen,
+                arg7:&mut self.args[7],custom_pan:&mut self.custom_pan,hidden:&mut self.hidden,
+                move_power:self.move_power,cpu_terrain_x,
+                spawned_tasks:&mut spawned_tasks,next_task_serial:&mut self.next_task_serial,
+                bg_scroll:&mut self.bg_scroll,bg_small_screen:&mut self.bg_small_screen,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
                 sprite_subpriority: 0,
@@ -447,8 +453,9 @@ impl<'a> MoveAnim<'a> {
         self.awaited = awaited;
         self.rng = rng;
         self.rng_calls=rng_calls;
-        // Sprites a task created this frame first step next frame.
+        // Sprites and child tasks a task created this frame first step next frame.
         self.sprites.append(&mut spawned);
+        self.visual_tasks.append(&mut spawned_tasks);
 
     }
 

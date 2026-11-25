@@ -49,6 +49,9 @@ def interpreter_tasks():
     if "battler_affine::Program::for_task(&name)" in text:
         module = (INTERPRETER.parent / "move_anim" / "battler_affine.rs").read_text()
         text += re.search(r"\bfn for_task\(.*?\n    }", module, re.S).group(0)
+    if "self.dispatch_extra_task(&name," in text:
+        module = (INTERPRETER.parent / "move_anim" / "extra_tasks.rs").read_text()
+        text += re.search(r"\bfn dispatch_extra_task\(.*?\n    }", module, re.S).group(0)
     text = re.sub(r"//[^\n]*", "", text)
     exact = set(re.findall(r'\bname\s*==\s*"([A-Za-z_][A-Za-z_0-9]*)"', text))
     # A match arm may group names or guard them by a script argument.

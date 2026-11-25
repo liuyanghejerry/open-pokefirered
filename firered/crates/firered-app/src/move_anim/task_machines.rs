@@ -1017,6 +1017,7 @@ pub(in crate::move_anim) enum VideoWork {
 }
 
 pub(in crate::move_anim) enum TaskMachine {
+    Extra(Box<extra_tasks::ExtraTask>),
     MonTrace(mon_trace::MonTrace),
     TrainerBallWait,
     Sway(safari::Sway),
@@ -1110,6 +1111,7 @@ impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
     pub(in crate::move_anim) fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
+            TaskMachine::Extra(task) => task.step(ctx),
             TaskMachine::TrainerBallWait => ctx.trainer_ball.as_ref().is_some_and(|b| b.wait_task()),
             TaskMachine::Sway(sway) => {
                 let mon = &mut ctx.battlers[sway.slot];
@@ -1204,7 +1206,7 @@ impl TaskMachine {
                     ctx.bg_scroll[axis]=ctx.bg_scroll[axis].wrapping_add(accumulator[axis]>>8);
                     accumulator[axis]&=0xFF;
                 }
-                if ctx.arg7 as i16==*stop {
+                if *ctx.arg7 as i16==*stop {
                     *ctx.bg_scroll=[0;2];*ctx.bg_small_screen=false;return false;
                 }
                 true
@@ -1216,7 +1218,7 @@ impl TaskMachine {
                     if let Some(palette)=ctx.raw_bg_faded[2].as_mut() {palette[1..12].rotate_right(1);}
                     if *rotate_base {if let Some(palette)=ctx.raw_bg_base[2].as_mut() {palette[1..12].rotate_right(1);}}
                 }
-                (ctx.arg7 as u16)!=0xFFFF
+                (*ctx.arg7 as u16)!=0xFFFF
             }
             TaskMachine::GustPalette(cycle) => cycle.step(ctx.gust_palette_rotation),
             TaskMachine::BattlePal(task) => task.step(ctx.bg_palette_blend, ctx.mon_palette_blend,

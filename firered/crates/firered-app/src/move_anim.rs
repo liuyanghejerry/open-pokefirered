@@ -99,6 +99,7 @@ mod state;
 mod interpreter;
 mod sprite_dispatch;
 mod visual_dispatch;
+mod extra_tasks;
 
 #[allow(unused_imports)]
 use types::*;

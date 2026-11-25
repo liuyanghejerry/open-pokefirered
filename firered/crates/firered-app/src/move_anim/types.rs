@@ -979,7 +979,14 @@ pub(in crate::move_anim) struct AnimCtx<'a> {
     pub(in crate::move_anim) video_work: &'a mut Option<VideoWork>,
     pub(in crate::move_anim) form_change: &'a mut Option<form_change::State>,
     pub(in crate::move_anim) frame:u32,pub(in crate::move_anim) sfx: &'a mut Vec<SfxEvent>,
-    pub(in crate::move_anim) arg7: i32,
+    pub(in crate::move_anim) se_until: &'a mut [u32; 2],
+    pub(in crate::move_anim) arg7: &'a mut i32,
+    pub(in crate::move_anim) custom_pan: &'a mut i32,
+    pub(in crate::move_anim) hidden: &'a mut [bool; 4],
+    pub(in crate::move_anim) move_power: u8,
+    pub(in crate::move_anim) cpu_terrain_x: i32,
+    pub(in crate::move_anim) spawned_tasks: &'a mut Vec<LiveTask>,
+    pub(in crate::move_anim) next_task_serial: &'a mut u64,
     pub(in crate::move_anim) bg_scroll: &'a mut [i16;2],
     pub(in crate::move_anim) bg_small_screen: &'a mut bool,
     pub(in crate::move_anim) blend_eva: &'a mut Option<u8>, pub(in crate::move_anim) blend_evb: &'a mut Option<u8>,
@@ -1030,6 +1037,16 @@ impl AnimCtx<'_> {
     pub(in crate::move_anim) fn random(&mut self) -> i32 {
         *self.rng_calls+=1;
         lcg_random(self.rng)
+    }
+
+    pub(in crate::move_anim) fn emit_se(&mut self, song: i32, pan: i32) {
+        self.sfx.push(SfxEvent { frame: self.frame, song, pan });
+        if let Some(se) = firered_data::sfx::se_for(song as u16) {
+            if matches!(se.player, 1 | 2) {
+                let len = if se.loops { u32::MAX } else { se.track_frames + SE_CLEAR_FRAME };
+                self.se_until[(se.player - 1) as usize] = self.frame.saturating_add(len);
+            }
+        }
     }
 
     /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).

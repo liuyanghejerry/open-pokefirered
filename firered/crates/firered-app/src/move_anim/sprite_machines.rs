@@ -1308,7 +1308,7 @@ impl SpriteMachine {
                 x2,
                 y2,
                 x,
-                y,
+                y: _,
                 mirrored,
                 init,
                 side,
@@ -1385,7 +1385,7 @@ impl SpriteMachine {
             SpriteMachine::RedX { timer, age, hidden } => red_x_step(timer, age, hidden),
             SpriteMachine::ConstrictBinding {released,repeats,restart,..} => {
                 *restart=false;
-                if !*released {if ctx.arg7 as u16==0xffff {*released=true;}return true;}
+                if !*released {if *ctx.arg7 as u16==0xffff {*released=true;}return true;}
                 if affine_ended {*repeats-=1;if *repeats<=0 {return false;}*restart=true;}
                 true
             }

@@ -40,6 +40,9 @@ impl Program {
             "AnimTask_SwallowDeformMon" => (&[
                 (0, 6, 20), (0, 0, 20), (7, -30, 6), (0, 0, 20), (-2, 3, 20),
             ], 0),
+            "AnimTask_MeditateStretchAttacker" => (&[(-8, 10, 16), (18, -18, 16), (-20, 16, 8)], 0),
+            "AnimTask_ThrashMoveMonHorizontal" => (&[(-10, 9, 7), (20, -20, 7), (-20, 20, 7), (10, -9, 7)], 2),
+            "AnimTask_UproarDistortion" => (&[(-12, 8, 4), (20, -20, 4), (-8, 12, 4)], 0),
             _ => return None,
         };
         Some(Self { frames, repeat, shake: matches!(name, "AnimTask_StretchAttackerUp" | "AnimTask_StretchTargetUp") })

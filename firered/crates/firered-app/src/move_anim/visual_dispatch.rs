@@ -7,6 +7,7 @@ impl<'a> MoveAnim<'a> {
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
         if self.castform_task(&name,arg(0)) {return;}
+        if self.dispatch_extra_task(&name, &argv) { return; }
         if matches!(name.as_str(), "AnimTask_SafariOrGhost_DecideAnimSides" | "AnimTask_LoadBaitGfx" | "AnimTask_FreeBaitGfx" | "AnimTask_SafariGetReaction") {
             for (slot, value) in self.args.iter_mut().zip(&argv) {*slot = *value as i16 as i32;}
             match name.as_str() {
@@ -566,7 +567,18 @@ impl<'a> MoveAnim<'a> {
             let total = arg(0).max(0) as u32;
             (TaskMachine::Fixed { total, age: 0 }, total)
         } else if let Some(program) = battler_affine::Program::for_task(&name) {
-            let id = self.battler_slot_of(if name == "AnimTask_StretchTargetUp" { ANIM_TARGET } else { ANIM_ATTACKER });
+            let role = if name == "AnimTask_StretchTargetUp" {
+                ANIM_TARGET
+            } else if name == "AnimTask_UproarDistortion" {
+                arg(0)
+            } else {
+                ANIM_ATTACKER
+            };
+            let Some(side) = self.anchor_side_of(role) else {
+                self.pc += 1;
+                return;
+            };
+            let id = self.battler_slot_of(side);
             if program.shake { self.shakes[id][0] = 4; }
             let mut task = battler_affine::Scaling::new(id, 64 - 2 * self.picture_y_delta(id, false), program);
             // The first CB1 write can coincide with a shake. This display
