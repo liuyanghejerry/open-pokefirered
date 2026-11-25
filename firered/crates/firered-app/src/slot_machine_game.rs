@@ -4,7 +4,7 @@ use crate::fade::{FadeColor, PaletteFade};
 use serde_json::json;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-slot-machine/tests/game_owner.rs"]
+#[path = "tests/slot_machine_game_tests.rs"]
 mod tests;
 
 pub(super) struct SlotsFieldReturn {

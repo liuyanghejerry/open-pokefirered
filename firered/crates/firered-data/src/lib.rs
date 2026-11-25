@@ -127,7 +127,7 @@ pub mod heal_locations;
 pub mod hall_of_fame;
 #[cfg(test)]
 mod hof_pc_original_record_tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-hof-viewer/oracle/hof_native_original_tests.rs"));
+    include!("tests/hof_native_original_tests.rs");
 }
 /// The decomp's `GAME_STAT_*` counters (M574).
 pub mod game_stats;
@@ -367,7 +367,7 @@ pub mod movement_native;
 pub mod field_text_native;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/raw-slow-run-entry-next-001/data_raw_slow_run_entry_original_001.rs"]
+#[path = "tests/data_raw_slow_run_entry_original.rs"]
 mod data_raw_slow_run_entry_original_001;
 pub mod authored_abilities;
 

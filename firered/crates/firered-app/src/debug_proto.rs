@@ -20,7 +20,7 @@ use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/debug_proto.rs"]
+#[path = "tests/debug_proto_input_platform_debug_proto_tests.rs"]
 mod input_platform_debug_proto_tests;
 use firered_data::{EncounterRng, GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 use serde_json::{json, Value};

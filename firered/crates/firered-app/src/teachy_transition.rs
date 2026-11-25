@@ -148,5 +148,5 @@ impl PokedudeReshow {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/battle-transition.rs"]
+#[path = "tests/teachy_transition_tests.rs"]
 mod tests;

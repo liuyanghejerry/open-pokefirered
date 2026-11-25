@@ -97,10 +97,10 @@ pub(crate) enum NicknameCommand { WaitState, ResetState, CreateChoice, Input, De
 
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/battle_printer_original_001.rs"]
+#[path = "battle_text/original_control.rs"]
 mod original_control;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/battle_text_replacement_001.rs"]
+#[path = "battle_text/replacement_control.rs"]
 mod replacement_control;
 
 /// Native gCaughtMonStringIds selection and expanded original PC text. The
@@ -176,5 +176,5 @@ pub(crate) fn intro_player_single(raw_flags:u32,nickname:&str)->IntroPlayerSingl
     IntroPlayerSingleText {display:INTRO_GO_PLAYER_DISPLAY.replacen("{B_PLAYER_MON1_NAME}",&display_name,1),raw}
 }
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/battle-sendout-go-native-next-001/text_original_tests.rs"]
+#[path = "battle_text/intro_player_single_original.rs"]
 mod intro_player_single_original;

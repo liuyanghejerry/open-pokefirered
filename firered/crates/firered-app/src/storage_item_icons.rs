@@ -6,7 +6,7 @@
 
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 
-#[path = "../../../../assets/recreation-storage-items/effects/graphics/data.rs"]
+#[path = "storage_item_icons/data.rs"]
 mod data;
 const TILES: &[u8] = include_bytes!(
     "../../../../assets/recreation-storage-items/effects/graphics/assets/item_tiles.bin"
@@ -780,5 +780,5 @@ fn draw_info_tile(fb: &mut FrameBuffer, tile: usize, x: i32, y: i32, flip: bool)
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/effects/graphics/tests.rs"]
+#[path = "tests/storage_item_icons_tests.rs"]
 mod tests;

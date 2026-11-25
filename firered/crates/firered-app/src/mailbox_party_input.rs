@@ -91,5 +91,5 @@ impl Cursor {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_party_input_original.rs"]
+#[path = "tests/mailbox_party_input_tests.rs"]
 mod tests;

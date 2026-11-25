@@ -1090,14 +1090,14 @@ where
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/data-current-box-tests.rs"]
+#[path = "tests/save_current_box_save_tests.rs"]
 mod current_box_save_tests;
 
 #[cfg(test)]
 mod tests {
     mod trainer_card_records {
         use super::*;
-        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-trainer-card/tests/data_save_tests.rs"));
+        include!("tests/save_data_save_tests.rs");
     }
     mod hof_pc_compatibility {
         use super::*;
@@ -2101,7 +2101,7 @@ mod tests {
         assert!(SaveState::from_json("{}").is_err());
     }
 
-    include!("../../../../assets/recreation-slot-machine/effects/species-numbers/tests/save_compat_tests.rs");
+    include!("tests/save_compat_tests.rs");
     include!("save_native_mail_tests.rs");
     include!("save_daycare_tests.rs");
 }

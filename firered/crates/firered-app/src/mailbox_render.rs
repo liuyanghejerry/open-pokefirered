@@ -693,9 +693,9 @@ fn draw_arrow(fb: &mut FrameBuffer, cx: i32, cy: i32, down: bool, age: u32) {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_render.rs"]
+#[path = "tests/mailbox_render_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_yesno_original.rs"]
+#[path = "tests/mailbox_render_yesno_original.rs"]
 mod yesno_original;

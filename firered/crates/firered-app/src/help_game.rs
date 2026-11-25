@@ -3,7 +3,7 @@ use super::*;
 use crate::help_content::{self as content, ProgressFacts};
 use crate::help_system::{Effect, Facts};
 
-include!("../../../../assets/recreation-help-system/center-map-ids.rs");
+include!("help_game/center_map_ids.rs");
 
 impl FireRedGame {
     pub(crate) fn debug_help_owner(&self) -> serde_json::Value {
@@ -218,5 +218,5 @@ impl FireRedGame {
 }
 
 #[cfg(all(test, feature = "debug-server"))]
-#[path = "../../../../assets/recreation-help-system/runtime/integration-tests.rs"]
+#[path = "tests/help_game_integration_tests.rs"]
 mod integration_tests;

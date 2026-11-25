@@ -696,23 +696,23 @@ impl MailMessage {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/field_message_original.rs"]
+#[path = "tests/mail_message_original_replay.rs"]
 mod original_replay;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/message_replacement_original.rs"]
+#[path = "tests/mail_message_replacement_original_replay.rs"]
 mod replacement_original_replay;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/field_message_paragraph_original.rs"]
+#[path = "tests/mail_message_paragraph_original_replay.rs"]
 mod paragraph_original_replay;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/mail_live_window_001.rs"]
+#[path = "tests/mail_message_live_window_original.rs"]
 mod live_window_original;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/region-map-printer-fix-next-001/tests.rs"]
+#[path = "tests/mail_message_keypad_icon_original.rs"]
 mod keypad_icon_original;
 
 #[cfg(test)]

@@ -223,5 +223,5 @@ pub(crate) fn mail_species_to_icon_species(species: u16) -> u16 {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-trainer-card/tests/data_projection_tests.rs"]
+#[path = "tests/trainer_card_data_original_data_tests.rs"]
 mod original_data_tests;

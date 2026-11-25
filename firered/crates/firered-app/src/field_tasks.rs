@@ -159,5 +159,5 @@ impl FieldTasks {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/field_tasks_original.rs"]
+#[path = "tests/field_tasks_tests.rs"]
 mod tests;

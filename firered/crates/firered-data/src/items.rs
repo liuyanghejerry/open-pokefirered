@@ -16,11 +16,11 @@ pub const BERRY_FIRST_ITEM_ID: usize = 133;
 pub const BERRY_LAST_ITEM_ID: usize = 175;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/data-tests.rs"]
+#[path = "tests/items_storage_items_data_tests.rs"]
 mod storage_items_data_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/item_importance_native.rs"]
+#[path = "tests/items_item_importance_native.rs"]
 mod item_importance_native;
 
 const ITEMS_JSON: &str = include_str!("../../../assets/items.json");

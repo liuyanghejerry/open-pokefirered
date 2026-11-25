@@ -114,7 +114,7 @@ pub(crate) fn draw_elevator_current_floor(fb: &mut FrameBuffer, floor: u16) {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/script_menu_render_tests.rs"]
+#[path = "tests/script_menu_render_tests.rs"]
 mod tests;
 
 #[cfg(test)]

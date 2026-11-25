@@ -290,5 +290,5 @@ pub(crate) fn parties(dex:&Pokedex,course:Course,rng:&mut EncounterRng,ot_id:u32
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/battle.rs"]
+#[path = "tests/teachy_battle_tests.rs"]
 mod tests;

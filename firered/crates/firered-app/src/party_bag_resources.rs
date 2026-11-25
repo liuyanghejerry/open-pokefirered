@@ -1633,7 +1633,7 @@ impl Services for Adapter<'_> {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/party_bag_pocket_switch_original.rs"]
+#[path = "tests/party_bag_resources_pocket_switch_original_tests.rs"]
 mod pocket_switch_original_tests;
 
 impl Resources {

@@ -34,11 +34,14 @@ BASELINE = Path(__file__).resolve().parent / "move_anim_tasks_baseline.json"
 
 
 def interpreter_tasks():
-    """Read explicit dispatch cases, including the delegated form-change handler."""
+    """Read explicit dispatch cases, including delegated submodules."""
     src = INTERPRETER.read_text()
-    body = re.search(r"\n    fn cmd_createvisualtask\(&mut self.*?\n    }", src, re.S)
+    visual_dispatch = INTERPRETER.parent / "move_anim" / "visual_dispatch.rs"
+    if visual_dispatch.is_file():
+        src += "\n" + visual_dispatch.read_text()
+    body = re.search(r"\n    (?:pub(?:\([^)]+\))?\s+)?fn cmd_createvisualtask\(&mut self.*?\n    }", src, re.S)
     if body is None:
-        raise SystemExit("move_anim_tasks: cmd_createvisualtask not found in move_anim.rs")
+        raise SystemExit("move_anim_tasks: cmd_createvisualtask not found in move_anim")
     text = body.group(0)
     if "self.castform_task(&name," in text:
         module = (INTERPRETER.parent / "move_anim" / "form_change.rs").read_text()

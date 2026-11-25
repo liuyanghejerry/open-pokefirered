@@ -297,5 +297,5 @@ fn print_normal(window:&mut TextWindow,bytes:&[u8],mut x:i32,y:i32,fg:u8,bg:u8,s
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-teachy-tv/tests/graphics.rs"]
+#[path = "tests/teachy_tv_render_tests.rs"]
 mod tests;

@@ -22,7 +22,7 @@ use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/debug_srv.rs"]
+#[path = "tests/debug_srv_input_platform_debug_srv_tests.rs"]
 mod input_platform_debug_srv_tests;
 use dotzuki_renderer::window::GameLoop;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};

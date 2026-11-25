@@ -470,7 +470,7 @@ pub fn species_display_name(species: &str) -> &str {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/species-display-names-next-001/names_data_original_001.rs"]
+#[path = "tests/pokedex_original_species_display_names.rs"]
 mod original_species_display_names_001;
 
 /// `GetGenderFromSpeciesAndPersonality` (pokemon.c:2733) against the cached
@@ -765,7 +765,7 @@ impl MonMail {
 fn default_mon_language() -> u8 { 2 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/data-mon-ball-tests.rs"]
+#[path = "tests/pokedex_storage_roundtrip_mon_ball_tests.rs"]
 mod storage_roundtrip_mon_ball_tests;
 fn default_mon_met_game() -> u8 { crate::summary_egg::VERSION_FIRE_RED }
 fn default_mon_pokeball() -> u8 { 4 }

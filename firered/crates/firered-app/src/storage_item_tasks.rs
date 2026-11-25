@@ -292,5 +292,5 @@ impl ItemTask {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/integration/task-tests.rs"]
+#[path = "tests/storage_item_tasks_original_storage_items_task_tests.rs"]
 mod original_storage_items_task_tests;

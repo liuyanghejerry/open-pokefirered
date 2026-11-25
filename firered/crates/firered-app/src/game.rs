@@ -31,7 +31,7 @@ use dotzuki_engine::overworld::player_movement::direction_delta;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
-#[path = "../../../../assets/recreation-storage-roundtrip/effects/naming/box_icon.rs"]
+#[path = "game/naming_box_icon.rs"]
 mod box_naming_icon;
 #[cfg(test)]
 #[path = "storage_scroll_render_tests.rs"]
@@ -43,13 +43,13 @@ mod storage_group_move_quest_tests;
 #[path = "storage_group_move_compositor_tests.rs"]
 mod storage_group_move_compositor_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/game-current-box-tests.rs"]
+#[path = "game/tests/storage_current_box_tests.rs"]
 mod storage_current_box_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/game-field-return-tests.rs"]
+#[path = "game/tests/field_return_tests.rs"]
 mod field_return_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/naming-render-tests.rs"]
+#[path = "game/tests/box_naming_render_tests.rs"]
 mod box_naming_render_tests;
 #[cfg(test)]
 #[path = "hall_of_fame_integration_tests.rs"]
@@ -138,37 +138,37 @@ mod questionnaire_game;
 #[path = "mystery_gift_field_tests.rs"]
 mod mystery_gift_field_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-cape-brink/tests/field_flow.rs"]
+#[path = "game/tests/cape_brink_field_flow_tests.rs"]
 mod cape_brink_field_flow_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/game_party_bag_parent.rs"]
+#[path = "game/tests/game_party_bag_parent_tests.rs"]
 mod game_party_bag_parent_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/game_party_bag_tm.rs"]
+#[path = "game/tests/game_party_bag_tm_tests.rs"]
 mod game_party_bag_tm_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/game_party_mail_take.rs"]
+#[path = "game/tests/party_mail_game_tests.rs"]
 mod party_mail_game_tests;
 #[cfg(test)]
-#[path="../../../../assets/recreation-mailbox/tests/game_party_item_give.rs"]
+#[path = "game/tests/game_party_item_give_tests.rs"]
 mod game_party_item_give_tests;
 #[cfg(test)]
-#[path="../../../../assets/recreation-mailbox/tests/game_mail_write_commit.rs"]
+#[path = "game/tests/mail_write_commit_tests.rs"]
 mod mail_write_commit_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/game_host_mailbox.rs"]
+#[path = "game/tests/mailbox_game_tests.rs"]
 mod mailbox_game_tests;
 #[path = "quest_log_field_input.rs"]
 mod quest_log_field_input;
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/printer.rs"]
+#[path = "game/tests/teachy_printer_tests.rs"]
 mod teachy_printer_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/field-root-compile-fix-001/game_species_numbers_tests.rs"]
+#[path = "game/tests/species_numbers_tests.rs"]
 mod species_numbers_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-story-coverage/tests/hof_original_owner_tests.rs"]
+#[path = "game/tests/hof_original_owner_tests.rs"]
 mod hof_original_owner_tests;
 #[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 use dotzuki_renderer::window::GameLoop;
@@ -346,25 +346,25 @@ impl Default for FireRedGame {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/species-display-names-game-next-002/game_names_original_002.rs"]
+#[path = "game/tests/original_species_display_names_game.rs"]
 mod original_species_display_names_game_001;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/field-message-native-game-next-002/game_script_movement_original_002.rs"]
+#[path = "game/tests/game_script_movement_original.rs"]
 mod game_script_movement_original_002;
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/field-message-native-game-next-002/game_field_message_original_002.rs"]
+#[path = "game/tests/game_field_message_original.rs"]
 mod game_field_message_original_002;
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/field-root-course-fix-001/game_native_field_admission_002.rs"]
+#[path = "game/tests/game_native_field_admission.rs"]
 mod game_native_field_admission_002;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/field-task-bridge-correction-next-001/game_typed_bridge_original_001.rs"]
+#[path = "game/tests/game_typed_bridge_original.rs"]
 mod game_typed_bridge_original_001;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/field-input-lock-boundary-next-001/game_field_input_lock_original_001.rs"]
+#[path = "game/tests/game_field_input_lock_original.rs"]
 mod game_field_input_lock_original_001;
 
 #[cfg(test)]
@@ -424,11 +424,11 @@ mod battle_message_scroll_tests;
 mod battle_plain_scroll_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/game_capture_text_original_001.rs"]
+#[path = "game/tests/native_capture_text_original.rs"]
 mod native_capture_text_original;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/game_capture_pc_original_002.rs"]
+#[path = "game/tests/capture_pc_original.rs"]
 mod capture_pc_original;
 
 #[cfg(test)]
@@ -440,15 +440,15 @@ mod capture_admission_tests;
 mod safari_selection_game_tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/raw-slow-run-entry-next-001/game_avatar_action_leaves_original_002.rs"]
+#[path = "game/tests/game_avatar_action_leaves_original.rs"]
 mod game_avatar_action_leaves_original_001;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/raw-slow-run-entry-next-001/game_raw_slow_run_entry_original_001.rs"]
+#[path = "game/tests/game_raw_slow_run_entry_original.rs"]
 mod game_raw_slow_run_entry_original_001;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/return_sprite_held_reset_002.rs"]
+#[path = "game/tests/return_sprite_held_reset.rs"]
 mod return_sprite_held_reset_001;
 
 #[path="battle_reshow_game.rs"]

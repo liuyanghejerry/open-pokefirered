@@ -1473,12 +1473,12 @@ fn list_input(count: u8, position: &mut ListPosition, new: u16, repeated: u16) -
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_original_replay.rs"]
+#[path = "tests/mailbox_original_replay.rs"]
 mod original_replay;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_input_original.rs"]
+#[path = "tests/mailbox_input_original.rs"]
 mod input_original;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mailbox_runtime.rs"]
+#[path = "tests/mailbox_runtime_tests.rs"]
 mod runtime_tests;

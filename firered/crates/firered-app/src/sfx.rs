@@ -1885,7 +1885,7 @@ mod tests_external_output {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/effects/sfx_tests.rs"]
+#[path = "tests/sfx_help_effects_sfx_tests.rs"]
 mod help_effects_sfx_tests;
 
 #[cfg(test)]

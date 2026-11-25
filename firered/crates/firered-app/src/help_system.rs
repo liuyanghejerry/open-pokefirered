@@ -477,5 +477,5 @@ fn copy_frame(from: &FrameBuffer, to: &mut FrameBuffer) {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/controller-tests.rs"]
+#[path = "tests/help_system_original_c_conformance_tests.rs"]
 mod original_c_conformance_tests;

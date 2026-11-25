@@ -138,5 +138,5 @@ impl TeachyCamera {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-teachy-tv/tests/battle-camera.rs"]
+#[path = "tests/teachy_camera_tests.rs"]
 mod tests;

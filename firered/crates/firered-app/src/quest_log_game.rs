@@ -720,25 +720,25 @@ impl FireRedGame {
 mod continue_input_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/game_persistence.rs"]
+#[path = "quest_log_game/persistence_tests.rs"]
 mod persistence_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/field_palette.rs"]
+#[path = "quest_log_game/palette_tests.rs"]
 mod palette_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/bank_colors.rs"]
+#[path = "quest_log_game/bank_color_tests.rs"]
 mod bank_color_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/movement_timing.rs"]
+#[path = "quest_log_game/movement_timing_tests.rs"]
 mod movement_timing_tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/renewable_quest_log_original_001.rs"]
+#[path = "quest_log_game/renewable_owner_tests.rs"]
 mod renewable_owner_tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/quest_log_scene_reset_001.rs"]
+#[path = "quest_log_game/scene_reset_tests.rs"]
 mod scene_reset_tests;

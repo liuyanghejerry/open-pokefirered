@@ -38,9 +38,8 @@
 | 非联机单打开场：普通／训练家之塔训练家与普通／传奇／Safari／游走／未识别幽灵野战 | `opening.rs`；复用 `battle_sendout` 的资源、人物／野生宝可梦滑入、球栏、收出球与文字控制器 |
 | 野生携带道具初始化 | `opening.rs`；data 的 `battle/wild_held_item.rs` 负责战斗类型门禁、抽样和槽位选择，物种数据由 `SpeciesData.wild_held_items` 提供 |
 | 入场、招式动画、整场绘制、血条、绘图工具、音效 | `sendout.rs`、`animation.rs`、`animation_render.rs`、`render.rs`、`healthbox.rs`、`drawing.rs`、`audio.rs` |
-| 开始菜单状态、输入、绘制 | `field_menu.rs`、`field_menu_input.rs`、`field_menu_render.rs` |
-| 背包、摘要、选项、窗口和训练家卡 | `bag.rs`、`summary.rs`、`options.rs`、`windows.rs`、`trainer_card.rs` |
-| 图鉴列表、页面与捕获登记 | `pokedex_list.rs`、`pokedex_pages.rs`、`pokedex_registration.rs` |
+| 开始菜单、设置、摘要、训练家卡与图鉴页面 | 已迁入 `../ui/{field_menu,field_menu_input,field_menu_render,options,summary,trainer_card,pokedex_list,pokedex_pages}.rs`；`battle` 保留兼容重导出 |
+| 战斗背包、窗口和图鉴捕获登记 | `bag.rs`、`windows.rs`、`pokedex_registration.rs` |
 | 调试观察接口 | `debug.rs` |
 
 原有 `native_action`、`native_pp`、`status_pp`、`single_flow`、`move_end`、`action_finished`、`opponent_switch`、捕获及 Present 等模块保留原有职责。新增代码应进入负责该阶段的模块，避免继续向入口文件堆积实现。

@@ -1320,9 +1320,9 @@ impl MailRead {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mail_read_original_replay.rs"]
+#[path = "tests/mail_read_original_replay.rs"]
 mod original_replay;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mail_read_runtime.rs"]
+#[path = "tests/mail_read_runtime_tests.rs"]
 mod runtime_tests;

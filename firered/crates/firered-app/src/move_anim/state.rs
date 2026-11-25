@@ -1,0 +1,1374 @@
+use super::*;
+
+/// One frame's worth of the counters the script's own gates read.  It is both
+/// the *view* [`MoveAnim::gate_view`] hands the script (the live lists plus the
+/// deaths the frame's own callbacks have just applied, which the script must
+/// not see yet — see [`MoveAnim::deferred_deaths`]) and the tally of those
+/// deferred deaths itself, so the two can be added apart.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct GateCounters {
+    /// `gAnimVisualTaskCount`'s task half.
+    pub visual_tasks: usize,
+    /// The same counter's sprite half (the `createsprite` sprites).
+    pub counted_sprites: usize,
+    /// `gAnimSoundTaskCount`.
+    pub sound_tasks: usize,
+    /// `sMonAnimTaskIdArray[0..1]`'s "still live" bits (`monbg`).
+    pub mon_bg: [bool; 2],
+}
+
+/// Interpreter over one move's animation command stream.
+pub struct MoveAnim<'a> {
+    pub(in crate::move_anim) trainer_ball: Option<ball_throw::State>,
+    pub(in crate::move_anim) safari: Option<safari::State>,
+    pub(in crate::move_anim) db: &'a MoveAnimsDb,
+    pub(in crate::move_anim) entry: std::borrow::Cow<'a,[AnimCmd]>,
+    pub(in crate::move_anim) owned_db: Option<std::sync::Arc<MoveAnimsDb>>,
+    pub(crate) preview_icons:Option<std::sync::Arc<firered_data::IconDb>>,
+    pub(crate) preview_sprites: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
+    /// Name of the current label stream (fall-through lookups).
+    pub(in crate::move_anim) entry_name: String,
+    pub(in crate::move_anim) pc: usize,
+    /// Call frames: the *label name* and the return pc. The name is what the
+    /// linear fall-through needs when a called label runs off its end
+    /// (`entry_name` must follow `entry`, docs/regression-m458).
+    pub(in crate::move_anim) stack: Vec<(String, usize)>,
+    /// sAnimFramesToWait (negative = resume next frame, per `delay 0`).
+    pub(in crate::move_anim) wait: i32,
+    /// gAnimScriptCallback (RunAnimScriptCommand / WaitAnimFrameCount).
+    pub(in crate::move_anim) callback: Callback,
+    pub(in crate::move_anim) active: bool,
+    /// gBattleAnimArgs (setarg writes, createsprite overwrites, jumpargeq reads).
+    pub(in crate::move_anim) args: [i32; 16],
+    /// gAnimMoveTurn (choosetwoturnanim / jumpifmoveturn).
+    pub(in crate::move_anim) turn: u32,
+    /// Active Random state: live battle callbacks adopt their owner via
+    /// tick_shared; standalone animation fixtures retain a fixed script seed.
+    pub(in crate::move_anim) rng: u32,
+    pub(in crate::move_anim) rng_calls: u64,
+    pub(in crate::move_anim) attacker_is_player: bool,
+    pub(in crate::move_anim) target_is_player: bool,
+    /// Most recent loadspritegfx tag (sprite colour keying).
+    pub(in crate::move_anim) cur_tag: i32,
+    /// The gPaletteFade singleton; software blends bind to it (and, from
+    /// M875, the battle's draw reads its mask and coefficient off it).
+    pub(in crate::move_anim) palette_fade: Option<ScriptFade>,
+    /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
+    pub hw_fade: Option<HwFade>,
+    /// The battler sprite offsets as the screen shows them — see
+    /// [`MoveAnim::drawn_mon_sprite_offsets`].
+    pub(in crate::move_anim) drawn_offsets: (i32, i32, i32, i32),
+    /// The two battler sprites' own `x2`/`y2` as the `ShakeMon` family leaves
+    /// them, `[slot][axis]` — one shared field per sprite, like the ROM's
+    /// `gSprites[gBattlerSpriteIds[..]].x2` — read by
+    /// [`MoveAnim::mon_shake`] and written by the shake tasks in place.
+    pub(in crate::move_anim) shakes: [[i32; 2]; 4],
+    /// The same field as the screen shows it: the ROM builds the OAM buffer a
+    /// frame after the write, so a shake's offset lands one frame late (the
+    /// `drawn_offsets` above, for the tasks' own channel).
+    pub(in crate::move_anim) drawn_shakes: [[i32; 2]; 4],
+    pub(in crate::move_anim) drawn_battler_offsets: [[i32; 2]; 4],
+    /// BG3 is copied by VBlankCB_Battle. RunTasks writes battler x2 after
+    /// BuildOamBuffer, so that write crosses one additional display boundary.
+    pub(in crate::move_anim) uploaded_shake_bg3: Option<i32>,
+    pub(in crate::move_anim) gust_palette_rotation: u8,
+    pub(in crate::move_anim) queued_shake_oam_x: [Option<i32>; 4],
+    pub(in crate::move_anim) queued_task_oam: [Option<[i32; 2]>; 4],
+    pub(in crate::move_anim) scaling_oam: [Option<battler_affine::Oam>; 4],
+    pub(in crate::move_anim) substitute_picture: [Option<bool>;4],
+    pub(in crate::move_anim) drawn_substitute_picture: [Option<bool>;4],
+    pub(in crate::move_anim) picture_alpha:[u8;4],pub(in crate::move_anim) drawn_picture_alpha:[u8;4],
+    pub(in crate::move_anim) picture_matrix:[Option<(i32,i32,i32,i32)>;4],pub(in crate::move_anim) drawn_picture_matrix:[Option<(i32,i32,i32,i32)>;4],
+    pub(in crate::move_anim) mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
+    pub(in crate::move_anim) drawn_mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
+    pub(in crate::move_anim) role_play: Option<RolePlaySilhouette>, pub(in crate::move_anim) drawn_role_play: Option<RolePlaySilhouette>,
+    pub(in crate::move_anim) bg_palette_blend: [Option<(u8,[i32;3])>;16], pub(in crate::move_anim) drawn_bg_palette_blend: [Option<(u8,[i32;3])>;16],
+    pub(in crate::move_anim) mon_bg_copies: [Option<MonBgCopy>;2], pub(in crate::move_anim) drawn_mon_bg_copies: [Option<MonBgCopy>;2],
+    pub(in crate::move_anim) mon_bg_hidden: [bool;4], pub(in crate::move_anim) drawn_mon_bg_hidden: [bool;4],
+    pub(in crate::move_anim) next_task_serial: u64, pub(in crate::move_anim) current_task_priority: u8,
+    pub(in crate::move_anim) minimize:Option<MinimizeAnimation>,pub(in crate::move_anim) drawn_minimize:Option<MinimizeAnimation>,
+    pub(in crate::move_anim) buffered_traces: Vec<TracePicture>,
+    pub(in crate::move_anim) drawn_traces: Vec<TracePicture>,
+    pub(in crate::move_anim) battle_animation_arg:u16,pub(in crate::move_anim) battler_visible:[bool;4],pub(in crate::move_anim) stat_change:Option<StatChangeMask>,pub(in crate::move_anim) drawn_stat_change:Option<StatChangeMask>,
+    pub(in crate::move_anim) metal: Option<MetallicShine>,
+    pub(in crate::move_anim) drawn_metal: Option<MetallicShine>,
+    pub(in crate::move_anim) cure: Option<CureBubbles>,
+    pub(in crate::move_anim) drawn_cure: Option<CureBubbles>,
+    pub(in crate::move_anim) surf: Option<SurfWave>,
+    pub(in crate::move_anim) drawn_surf: Option<SurfWave>,
+    pub(in crate::move_anim) gray: [bool; 4],
+    pub(in crate::move_anim) drawn_gray: [bool; 4],
+    pub(in crate::move_anim) video_work: Option<VideoWork>,
+    pub(in crate::move_anim) form_change:Option<form_change::State>,pub(in crate::move_anim) drawn_form_change:Option<form_change::State>,
+    pub(in crate::move_anim) picture_forms: [firered_data::castform::Form; 4],
+    pub(in crate::move_anim) bg_scroll:[i16;2], pub(in crate::move_anim) drawn_bg_scroll:[i16;2], pub(in crate::move_anim) bg_small_screen:bool, pub(in crate::move_anim) drawn_bg_small_screen:bool,
+    pub(in crate::move_anim) raw_bg_base: Box<RawBgPalettes>, pub(in crate::move_anim) raw_bg_faded: Box<RawBgPalettes>, pub(in crate::move_anim) drawn_raw_bg: Box<RawBgPalettes>,
+    /// Each battler sprite's own rotation, `[slot]` indexed 0 the player's
+    /// sprite and 1 the enemy's — the `RotateMon*` tasks' `SetSpriteRotScale`
+    /// writes, which the picture samples through (see
+    /// [`MoveAnim::mon_rotation`]).  One field per *sprite*, like the shake
+    /// offsets above and the ROM's own OAM matrix: a task that walks away
+    /// without resetting leaves it standing for the next one (DOUBLE_EDGE and
+    /// ARM_THRUST pair a mode 0 leg with a mode 1 leg that carries on from it).
+    pub(in crate::move_anim) sprite_rot: [Option<i32>; 4],
+    /// The same as the screen shows it — see
+    /// [`MoveAnim::drawn_mon_rotation`].  It rides the same one-frame OAM lag
+    /// as the offsets above: the matrix a tile is sampled through reaches the
+    /// OAM a frame after the write.
+    pub(in crate::move_anim) drawn_rotation: [Option<i32>; 4],
+    /// The two battlers' species, [player, enemy] — what the anchor model's
+    /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
+    /// Empty until the battle tells us (M583).
+    pub species: [String; 2],
+    pub(in crate::move_anim) double_participants: Option<(usize, usize, [String; 4])>,
+    /// `gAnimMovePower`: the running move's own power, which
+    /// `AnimTask_HorizontalShake` falls back to for its amplitude when a
+    /// script passes 0 (battle_anim_ground.c:560-563).  The battle fills it in
+    /// with the move's table entry (M877).
+    pub move_power: u8,
+    pub(crate) friendship: [u8; 4],
+    /// Attacker's disable-struct counter in the move-animation packet.
+    pub(crate) fury_cutter_count: u8,
+    /// gAnimMoveDmg decoded by the actual move-animation controller.
+    pub move_damage: i32,
+    /// Task_FadeToBg state (fadetobg/restorebg; polled by waitbgfade*).
+    pub(in crate::move_anim) bg_fade: Option<BgFade>,
+
+    pub frame: u32,
+    pub sfx_log: Vec<SfxEvent>,
+    /// Cries the animation produced this tick (M554) — the battle drains it
+    /// the same way it drains `sfx_log`.
+    pub cry_log: Vec<CryCue>,
+    /// Cues scheduled for a later frame (the double-cry / echo tasks' second
+    /// call).
+    pub(in crate::move_anim) pending_cries: Vec<(u32, CryCue)>,
+    pub fx_log: Vec<FxEvent>,
+    /// The blend registers' EVA while a `setalpha` is in force (None after
+    /// `blendoff`): the animation layer mixes with the frame at eva/16
+    /// (src/battle_anim.c Cmd_setalpha sets BLDCNT/BLDALPHA outright).
+    /// `setalpha`'s BLDALPHA pair: the sprite's own weight and the
+    /// background's. The hardware blends `(src * EVA + dst * EVB) / 16`, so
+    /// the destination's weight is EVB — *not* `16 - EVA` (they only coincide
+    /// when the two add up to 16, and `setalpha 12, 8` does not).
+    pub(in crate::move_anim) blend_eva: Option<u8>,
+    pub(in crate::move_anim) blend_evb: Option<u8>,
+    /// `invisible`/`visible` on a battler's own sprite, indexed
+    /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
+    /// battle's target side factors in).
+    pub(in crate::move_anim) hidden: [bool; 4],
+    /// M572 anchor model: the two battler sprites' geometry, indexed
+    /// [player, enemy].  Single-battle `sBattlerCoords` only.
+    pub battlers: [BattlerAnchor; 4],
+    /// Sprites a task spawned and is waiting on (Eruption's
+    /// tActiveSprites, Volt Tackle's live-bolt count).
+    pub(in crate::move_anim) awaited: i32,
+    /// The effect background `changebg`/`fadetobg` switched to (an index into
+    /// gBattleAnimBackgroundTable); None while the field's own background is
+    /// up (also after `restorebg`).
+    pub(in crate::move_anim) bg: Option<u8>,
+    pub sprites: Vec<AnimSprite>,
+    pub(in crate::move_anim) displayed_projectiles: Vec<AnimSprite>,
+    pub(in crate::move_anim) visual_tasks: Vec<LiveTask>,
+    pub(in crate::move_anim) sound_tasks: Vec<SoundTask>,
+    /// Ordered against the play requests in sfx_log; never counted as a new song.
+    pub(in crate::move_anim) pan_writes: Vec<(usize, i8)>,
+    pub(in crate::move_anim) sound_paused_through: u32,
+    /// What the script's own gates see this frame — the counters as of the
+    /// **end of the previous one**.
+    ///
+    /// The ROM runs the two halves of a frame in two different callbacks:
+    /// the anim script in `gMain.callback1` (`BattleMainCB1` →
+    /// `gBattleMainFunc` + the battler controllers → `gAnimScriptCallback`,
+    /// src/battle_main.c:2204-2209, battle_controller_player.c:2355) and
+    /// every sprite/task callback in `callback2` (`BattleMainCB2` →
+    /// `AnimateSprites` + `RunTasks`, :1447-1455; `main.c` calls callback1
+    /// before callback2).  So `gAnimVisualTaskCount` / `gAnimSoundTaskCount`
+    /// are read by the script a frame *before* the death it gates on has
+    /// happened in that same frame — M1035 measured it on ROCK_TOMB: the
+    /// terrain task's last body call runs in frame 25 (`gAnimVisualTaskCount`
+    /// 1 → 0 across that frame) and the script's `waitforvisualfinish` only
+    /// lets go on frame 26.  The port used to hand the script the counts the
+    /// same frame's `tick_tasks` had just left, which released every counted
+    /// gate one frame early.  What the counters gain *this* frame is still
+    /// visible (the script's own `createvisualtask`/`createsprite` bump them
+    /// in place), so only the callbacks' deaths are deferred — see
+    /// [`MoveAnim::gate_view`].
+    pub(in crate::move_anim) deferred_deaths: GateCounters,
+    /// A native Main CB1 script callback and its following CB2 tail share
+    /// one animation frame. Legacy tick never opens this split callback.
+    pub(in crate::move_anim) native_frame_open: bool,
+    pub(in crate::move_anim) electric_oam_hold: Option<u32>,
+    pub(in crate::move_anim) main_move_controller: bool,
+    /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
+    /// the frame each player's current cue runs out of *sequence*. The port
+    /// reads a cue's own pattern off the rendered SE table
+    /// (`assets/sfx/index.json`'s `track_frames`, M1026 — not the WAV's
+    /// `seconds`, which stops at the audible tail); a *looping* cue never runs
+    /// out, which is what the ROM's 90-frame halt is for
+    /// (src/battle_anim.c:479-490).
+    pub(in crate::move_anim) se_until: [u32; 2],
+    /// `sSoundAnimFramesToWait`: how many `end`/`waitsound` calls have found
+    /// an SE still playing. The ROM resets it whenever the task counts are up
+    /// again and halts both players once it passes 90.
+    pub(in crate::move_anim) se_wait: u32,
+    /// `sMonAnimTaskIdArray[0]` / `[1]` (src/battle_anim.c:36, written by
+    /// `Cmd_monbg` :580/:611): whether each side's `monbg` copy still has its
+    /// live `Task_InitUpdateMonBg`.  `Cmd_end` (:470) refuses to clear
+    /// `gAnimScriptActive` while either is set, so the copy's *whole*
+    /// lifetime — not just the `monbg` command — is part of the animation
+    /// (M1023: 174 of the 356 move scripts call `monbg`).
+    pub(in crate::move_anim) mon_bg_task: [bool; 2],
+    /// Display frame that launched Task_ClearMonBg with a live BG copy.
+    pub(in crate::move_anim) clear_mon_bg: Option<u32>,
+    /// Every sprite/task spawned so far with its lifetime provenance — the
+    /// M571 lifetime audit's input.
+    pub spawn_log: Vec<SpawnRecord>,
+    /// M571 audit knock: treat every un-ported lifetime as 0 (the
+    /// "no guessed defaults" counterfactual).
+    pub zero_all_defaults: bool,
+    /// M571 audit knock: treat these named templates/tasks as if their
+    /// lifetime were 0, everything else unchanged (per-template attribution).
+    pub zeroed: Vec<String>,
+    /// Set by `sprite_machine` when it fell through to the declared default.
+    pub(in crate::move_anim) last_sprite_default: bool,
+    /// The sprite the machine factory just built should start on (the anim
+    /// table's variant index — `StartSpriteAnim(sprite, 1)` in
+    /// `AnimRoarNoiseLine_Init` is the sheet's second half), and whether its
+    /// art is flipped (`sprite->hFlip` / `vFlip`).
+    pub(in crate::move_anim) last_sprite_variant: usize,
+    pub(in crate::move_anim) last_sprite_flip: (bool, bool),
+    /// Set by `cmd_createvisualtask`'s final branch — the ported `else if`
+    /// arms in front of it share the same tail, so they say so explicitly.
+    pub(in crate::move_anim) last_task_default: bool,
+}
+
+impl<'a> MoveAnim<'a> {
+    /// Own a preview script database without leaking it into a static table.
+    pub fn from_owned(db:std::sync::Arc<MoveAnimsDb>,move_name:&str,attacker:bool,target:bool,turn:u32)->Option<Self>{
+        let entry=db.script_for(move_name)?.to_vec();let label=db.moves.get(move_name)?.entry.clone();
+        let mut anim=Self::from_entry(MoveAnimsDb::shared(),&[],label,move_name,attacker,target,turn);
+        anim.entry=std::borrow::Cow::Owned(entry);anim.owned_db=Some(db);Some(anim)
+    }
+    pub(in crate::move_anim) fn label_stream(&self,label:&str)->Option<std::borrow::Cow<'a,[AnimCmd]>>{
+        match &self.owned_db {
+            Some(db)=>db.label(label).map(|rows|std::borrow::Cow::Owned(rows.to_vec())),
+            None=>self.db.label(label).map(std::borrow::Cow::Borrowed),
+        }
+    }
+    pub fn new(
+        db: &'a MoveAnimsDb,
+        move_name: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> Option<MoveAnim<'a>> {
+        let entry = db.script_for(move_name)?;
+        let entry_name = db.moves.get(move_name).map(|m| m.entry.clone()).unwrap_or_default();
+        Some(Self::from_entry(
+            db,
+            entry,
+            entry_name,
+            move_name,
+            attacker_is_player,
+            target_is_player,
+            turn,
+        ))
+    }
+
+    /// The same interpreter over a **label** of the general animation table
+    /// (M1072): the `General_*` scripts `playanimation` names
+    /// (`data/battle_anim_scripts.s:10804-10822` for the delayed-hit pair),
+    /// which have no `moves` entry — `script_for` only resolves moves, the
+    /// general table's ids are reached by their own label.
+    ///
+    /// `target_is_player` is the script's `gAnimTarget` *after* the
+    /// `AnimTask_SetAnimTargetToBattlerTarget` redirect the scripts open
+    /// with: the general table launches with attacker == target
+    /// (`battle_gfx_sfx_util.c:230-231`, one battler for all three operands
+    /// in `playanimation`, `battle_controller_player.c:2833`), and the task
+    /// rewrites `gBattleAnimTarget = gBattlerTarget`
+    /// (`battle_anim_utility_funcs.c:935-939`) — the caller passes the
+    /// landing's own target here because the port has no such global.
+    pub fn from_label(
+        db: &'a MoveAnimsDb,
+        label: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> Option<MoveAnim<'a>> {
+        let entry = db.label(label)?;
+        let mut anim = Self::from_entry(
+            db,
+            entry,
+            label.to_string(),
+            label,
+            attacker_is_player,
+            target_is_player,
+            turn,
+        );
+        // General/status scripts are polled by a RunTasks callback in CB2.
+        anim.main_move_controller = false;
+        Some(anim)
+    }
+
+    /// Native battler ids: player left, enemy left, player right, enemy right.
+    /// Bind before the first callback; roles can also name a same-side target.
+    pub(crate) fn bind_double_participants(&mut self, attacker: usize, target: usize, species: [String; 4]) {
+        assert!(attacker < 4 && target < 4);
+        self.attacker_is_player = attacker & 1 == 0;
+        self.target_is_player = target & 1 == 0;
+        self.double_participants = Some((attacker, target, species));
+        for (anchor, (x, y)) in self.battlers.iter_mut().zip([(32,80),(200,40),(90,88),(152,32)]) {
+            anchor.x = x; anchor.y = y;
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::move_anim) fn bind_double_pair(&mut self, player_right: bool, enemy_right: bool) {
+        let player = usize::from(player_right) * 2;
+        let enemy = usize::from(enemy_right) * 2 + 1;
+        let attacker = if self.attacker_is_player { player } else { enemy };
+        let target = if self.target_is_player { player } else { enemy };
+        self.bind_double_participants(attacker, target, std::array::from_fn(|id| self.species[id & 1].clone()));
+    }
+
+    pub(crate) fn bind_substitute_pictures(&mut self,pictures:[bool;4]) {
+        self.substitute_picture=pictures.map(Some);self.drawn_substitute_picture=self.substitute_picture;
+    }
+    /// OBJ palette entries 1..15 are tinted; index 0 stays transparent.
+    pub(crate) fn mon_palette_pixel(&self, color: dotzuki_engine::render::Rgba, id: usize) -> dotzuki_engine::render::Rgba {
+        if let Some((amount, target)) = self.drawn_mon_palette_blend[id] {
+            crate::fade::blend_rgb_target(color, target, amount)
+        } else if self.drawn_gray[id] {
+            let c = ((color.r >> 3) + (color.g >> 3) + (color.b >> 3)) / 3;
+            let c = c << 3 | c >> 2;
+            dotzuki_engine::render::Rgba::rgb(c, c, c)
+        } else { color }
+    }
+    pub(crate) fn drawn_role_play(&self) -> Option<&RolePlaySilhouette> { self.drawn_role_play.as_ref() }
+    pub(crate) fn drawn_picture_matrix(&self,id:usize)->Option<(i32,i32,i32,i32)> {self.drawn_picture_matrix[id]}
+    pub(crate) fn drawn_picture_alpha(&self,id:usize)->u8 {self.drawn_picture_alpha[id]}
+    pub(crate) fn drawn_substitute_picture(&self,id:usize)->Option<bool> {self.drawn_substitute_picture[id]}
+
+    pub(crate) fn battler_hidden(&self, id: usize) -> bool { self.hidden[id] || self.drawn_mon_bg_hidden[id] }
+    pub(crate) fn drawn_mon_bg_copies(&self) -> impl Iterator<Item=&MonBgCopy> {
+        self.drawn_mon_bg_copies.iter().flatten()
+    }
+    pub(crate) fn mon_bg_pixel(&self,color:dotzuki_engine::render::Rgba,copy:&MonBgCopy)->dotzuki_engine::render::Rgba {
+        // This is one shared faded BG bank: the last writer wins, including
+        // a copy callback that restores the source's unblended colours.
+        let value=self.drawn_bg_palette_blend[copy.bank];
+        value.map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    pub(in crate::move_anim) fn flush_initial_fade(&mut self) -> bool {
+        let pending=self.palette_fade.as_mut().and_then(|f|f.pending_initial.take().map(|pass|(*f,pass)));
+        if let Some((fade,pass))=pending {
+            apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);
+            self.drawn_mon_palette_blend=self.mon_palette_blend;
+            self.drawn_bg_palette_blend=self.bg_palette_blend;
+            *self.drawn_raw_bg=*self.raw_bg_faded;
+            return true;
+        }
+        false
+    }
+    pub(in crate::move_anim) fn flush_command_fade(&mut self) {
+        if self.flush_initial_fade() {
+            // CB1 creates the fade before CB2's UpdatePaletteFade on the same
+            // frame. The script stream is normalized after callbacks here,
+            // like the shake factories: account for that birth-frame pass.
+            let update=self.palette_fade.as_mut().and_then(|f|f.walk.tick().map(|pass|(*f,pass)));
+            if let Some((fade,pass))=update {apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);}
+        }
+    }
+    pub(crate) fn drawn_minimize(&self)->Option<&MinimizeAnimation> {self.drawn_minimize.as_ref()}
+    pub(crate) fn drawn_battler_matrix(&self,id:usize)->i32 {self.drawn_minimize.as_ref().filter(|m|m.actor==id).map_or(256,|m|m.matrix)}
+    pub(crate) fn bind_battle_animation_arg(&mut self,arg:u16) {self.battle_animation_arg=arg;}
+    pub(crate) fn bind_battler_visibility(&mut self,visible:[bool;4]) {self.battler_visible=visible;}
+    pub(in crate::move_anim) fn visible_anim_battler(&self, id: usize) -> bool {
+        (id < 2 || self.double_participants.is_some()) && self.battler_visible[id] && !self.hidden[id]
+    }
+    pub(in crate::move_anim) fn selected_palette_mask(&self, selector: i32) -> u32 {
+        let attacker = self.battler_slot_of(ANIM_ATTACKER);
+        let target = self.battler_slot_of(ANIM_TARGET);
+        let mut mask = unpack_selected_palettes(selector, attacker as u8, target as u8);
+        for (bit, id) in [(F_PAL_ATK_PARTNER, attacker ^ 2), (F_PAL_DEF_PARTNER, target ^ 2)] {
+            if selector & bit != 0 && self.visible_anim_battler(id) {
+                mask |= 1 << (16 + id);
+            }
+        }
+        mask
+    }
+    pub(crate) fn drawn_stat_change(&self)->Option<&StatChangeMask> {self.drawn_stat_change.as_ref()}
+    pub(crate) fn surf_wave(&self) -> Option<SurfWave> { self.drawn_surf }
+
+    pub(crate) fn picture_window(&self) -> Option<PictureWindow> {
+        self.drawn_metal.filter(|metal| metal.age < 64).map(PictureWindow::Metal)
+            .or_else(|| self.drawn_cure.filter(|m| m.alpha() != 0).map(PictureWindow::Cure))
+            .or_else(|| self.drawn_stat_change.filter(|m| m.enabled).map(PictureWindow::Stats))
+    }
+    pub(crate) fn stat_mask_color(&self,mask:&StatChangeMask,x:i32,y:i32)->Option<dotzuki_engine::render::Rgba> {
+        let index=firered_data::battle_bg::stat_change_mask_index(mask.down,(x+mask.scroll[0] as i32).rem_euclid(256) as usize,(y+mask.scroll[1] as i32).rem_euclid(256) as usize);
+        if index==0 {return None;}
+        let palette=self.drawn_raw_bg[8].unwrap_or_else(||firered_data::battle_bg::stat_change_mask_palette(mask.stat));let c=palette[index as usize];
+        let ch=|shift:u32|{let v=((c>>shift)&31u16) as u8;(v<<3)|(v>>2)};
+        Some(dotzuki_engine::render::Rgba::rgb(ch(0),ch(5),ch(10)))
+    }
+    pub(crate) fn drawn_bg_scroll_state(&self)->([i16;2],bool) {(self.drawn_bg_scroll,self.drawn_bg_small_screen)}
+    pub(crate) fn effect_background_pixel(&self,image:&firered_data::battle_bg::MoveAnimBg,x:usize,y:usize)->Option<dotzuki_engine::render::Rgba> {
+        let offset=y*image.width+x;
+        let (index,bank)=if self.drawn_bg_small_screen && !image.screen.is_empty() {
+            let sx=(x as i32+self.drawn_bg_scroll[0] as i32).rem_euclid(256) as usize;
+            let sy=(y as i32+self.drawn_bg_scroll[1] as i32).rem_euclid(256) as usize;
+            let pixel=image.screen[sy*256+sx];((pixel&15) as usize,pixel>>4)
+        } else {(image.indices[offset] as usize,image.palette_bank)};
+        if index==0 {return None;}
+        // Native sliding scripts only expose bank 2: the other bank cells
+        // are padding below the horizontal-only backgrounds' playfield.
+        if bank!=image.palette_bank {return None;}
+        if let Some(palette)=self.drawn_raw_bg[image.palette_bank as usize] {
+            let color=palette[index];let channel=|shift:u32|{let c=((color>>shift)&31u16) as u8;(c<<3)|(c>>2)};
+            Some(dotzuki_engine::render::Rgba::rgb(channel(0),channel(5),channel(10)))
+        } else {
+            let p=offset*4;Some(self.bg_palette_pixel(dotzuki_engine::render::Rgba::rgb(image.pixels[p],image.pixels[p+1],image.pixels[p+2]),image.palette_bank))
+        }
+    }
+    pub(crate) fn bg_palette_pixel(&self,color:dotzuki_engine::render::Rgba,bank:u8)->dotzuki_engine::render::Rgba {
+        self.drawn_bg_palette_blend[bank as usize].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    pub(in crate::move_anim) fn load_background(&mut self,id:Option<u8>) {
+        self.bg=id;
+        // LoadCompressedPalette writes both buffers; LoadDefaultBg reloads
+        // the normal field banks instead of inheriting an earlier blend.
+        if let Some(id)=id {
+            self.bg_palette_blend[2]=None;
+            let palette=firered_data::battle_bg::move_anim_bg(id).map(|image|image.palette);
+            self.raw_bg_base[2]=palette;self.raw_bg_faded[2]=palette;
+        } else {for bank in 1..=3 {self.bg_palette_blend[bank]=None;self.raw_bg_base[bank]=None;self.raw_bg_faded[bank]=None;}}
+    }
+    pub(crate) fn field_palette_pixel(&self,color:dotzuki_engine::render::Rgba)->dotzuki_engine::render::Rgba {
+        self.drawn_bg_palette_blend[1].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    pub(in crate::move_anim) fn install_mon_bg(&mut self,role:i32,follow:bool) {
+        let attacker=role==0||role==2;
+        let primary=self.battler_slot_of(if attacker {0}else{1});
+        for (slot,id) in [primary,primary^2].into_iter().enumerate() {
+            if (self.double_participants.is_none() && id>=2) || self.hidden[id] {continue;}
+            let (coords,_)=firered_data::battle_bg::mon_coords(self.species_at(id));
+            let y=self.battlers[id].y+if id&1==0 {coords.back_y as i32}else{coords.front_y as i32};
+            let bank=if id==1||id==2 {8}else{9};
+            self.next_task_serial+=1;
+            self.mon_bg_copies[slot]=Some(MonBgCopy {id,bank,
+                x:self.battlers[id].x,y,
+                offset:[self.battlers[id].x2+self.shakes[id][0],self.battlers[id].y2+self.shakes[id][1]],
+                follow,palette:None,task_serial:self.next_task_serial});
+            // MoveBattlerSpriteToBG loads the unfaded OBJ palette initially.
+            self.bg_palette_blend[bank]=None;
+            self.mon_bg_hidden[id]=true;
+            self.mon_bg_task[slot]=follow;
+        }
+    }
+
+
+
+    pub(crate) fn drawn_battler_offset(&self, id: usize) -> (i32, i32) {
+        self.drawn_battler_offsets.get(id).zip(self.drawn_shakes.get(id))
+            .map_or((0, 0), |(offset, shake)| (offset[0] + shake[0], offset[1] + shake[1]))
+    }
+
+    pub(crate) fn set_table_arguments(&mut self, args: &[i32]) {
+        self.args.fill(0);
+        for (slot,value) in self.args.iter_mut().zip(args) {*slot=*value;}
+    }
+
+    /// Shared body of `new`/`from_label`; `seed_src` is what the RNG seed
+    /// hashes (the move's name, or the label for a table animation).
+    pub(in crate::move_anim) fn from_entry(
+        db: &'a MoveAnimsDb,
+        entry: &'a [AnimCmd],
+        entry_name: String,
+        seed_src: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> MoveAnim<'a> {
+        MoveAnim {
+            trainer_ball: None,
+            safari: None,
+            db,
+            entry: std::borrow::Cow::Borrowed(entry),
+            owned_db: None,
+            preview_icons:None,
+            preview_sprites: None,
+            entry_name,
+            pc: 0,
+            stack: Vec::new(),
+            wait: 0,
+            callback: Callback::Run,
+            active: true,
+            args: [0; 16],
+            turn,
+            rng: {
+                // A fixed seed mixed with the animation's own name (the move,
+                // or the general table's label): deterministic (scenes replay
+                // identically) and different per script.
+                let mut seed = 0x9E37_79B9u32 ^ turn.wrapping_mul(2_654_435_761);
+                for b in seed_src.bytes() {
+                    seed = seed.wrapping_mul(31).wrapping_add(b as u32);
+                }
+                seed
+            },
+            rng_calls: 0,
+            attacker_is_player,
+            target_is_player,
+            cur_tag: 0,
+            palette_fade: None,
+            hw_fade: None,
+            drawn_offsets: (0, 0, 0, 0),
+            shakes: [[0, 0]; 4],
+            drawn_shakes: [[0, 0]; 4],
+            drawn_battler_offsets: [[0, 0]; 4],
+            uploaded_shake_bg3: None,
+            gust_palette_rotation: 0,
+            queued_shake_oam_x: [None; 4],
+            queued_task_oam: [None; 4],
+            scaling_oam: [None; 4],
+            substitute_picture:[None;4],drawn_substitute_picture:[None;4],picture_alpha:[16;4],drawn_picture_alpha:[16;4],picture_matrix:[None;4],drawn_picture_matrix:[None;4],
+            mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
+            role_play: None, drawn_role_play: None,
+            bg_palette_blend: [None;16], drawn_bg_palette_blend: [None;16],
+            mon_bg_copies: [None,None], drawn_mon_bg_copies: [None,None],
+            mon_bg_hidden: [false;4], drawn_mon_bg_hidden: [false;4],
+            next_task_serial: 0, current_task_priority: 0,
+            minimize:None,drawn_minimize:None,
+            buffered_traces: Vec::new(),
+            drawn_traces: Vec::new(),
+            battle_animation_arg:0,battler_visible:[true;4],stat_change:None,drawn_stat_change:None,
+            metal: None, drawn_metal: None, cure: None, drawn_cure: None, surf: None, drawn_surf: None, gray: [false; 4], drawn_gray: [false; 4], video_work: None,
+            form_change:None,drawn_form_change:None,
+            picture_forms: [firered_data::castform::Form::Normal; 4],
+            bg_scroll:[0;2],drawn_bg_scroll:[0;2],bg_small_screen:false,drawn_bg_small_screen:false,
+            raw_bg_base:Box::new([None;16]),raw_bg_faded:Box::new([None;16]),drawn_raw_bg:Box::new([None;16]),
+            sprite_rot: [None; 4],
+            drawn_rotation: [None; 4],
+            species: [String::new(), String::new()],
+            double_participants: None,
+            move_power: 0,
+            friendship: [0; 4],
+            fury_cutter_count: 0,
+            move_damage: 0,
+            bg_fade: None,
+            frame: 0,
+            sfx_log: Vec::new(),
+            cry_log: Vec::new(),
+            pending_cries: Vec::new(),
+            fx_log: Vec::new(),
+            blend_eva: None,
+            blend_evb: None,
+            hidden: [false; 4],
+            battlers: [
+                BattlerAnchor {
+                    x: firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
+                    y: firered_data::battle_bg::PLAYER_LEFT_CENTER.1,
+                    ..Default::default()
+                },
+                BattlerAnchor {
+                    x: firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
+                    y: firered_data::battle_bg::OPPONENT_LEFT_CENTER.1,
+                    ..Default::default()
+                },
+                BattlerAnchor { x: 48, y: 40, ..Default::default() },
+                BattlerAnchor { x: 112, y: 80, ..Default::default() },
+            ],
+            bg: None,
+            awaited: 0,
+            sprites: Vec::new(),
+            displayed_projectiles: Vec::new(),
+            visual_tasks: Vec::new(),
+            sound_tasks: Vec::new(), pan_writes: Vec::new(), sound_paused_through: 0,
+            deferred_deaths: GateCounters::default(),
+            native_frame_open: false,
+            electric_oam_hold: None,
+            main_move_controller: true,
+            se_until: [0, 0],
+            se_wait: 0,
+            mon_bg_task: [false, false],
+            clear_mon_bg: None,
+            spawn_log: Vec::new(),
+            zero_all_defaults: false,
+            zeroed: Vec::new(),
+            last_sprite_default: false,
+            last_sprite_variant: 0,
+            last_sprite_flip: (false, false),
+            last_task_default: false,
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        !self.active
+    }
+
+    /// Ordinary PlayerHandleBallThrowAnim's BALL_TRAINER_BLOCK context.
+    /// Bind before launching the real Special_BallThrow command stream.
+    pub(crate) fn bind_trainer_ball(&mut self, kind: crate::ball_anim::BallKind) {
+        assert_eq!(self.frame, 0, "ball context precedes the animation callback");
+        self.trainer_ball = Some(ball_throw::State::new(kind));
+    }
+    pub(crate) fn trainer_ball_doing(&self) -> bool {
+        self.trainer_ball.as_ref().is_some_and(|b| b.doing)
+    }
+    pub(crate) fn drawn_trainer_ball(&self) -> Option<(crate::ball_anim::BallKind, i32, i32)> {
+        self.trainer_ball.as_ref().and_then(|b| b.drawn.map(|(x,y)| (b.kind,x,y)))
+    }
+    pub(crate) fn trainer_ball_projection(&self) -> Option<serde_json::Value> {
+        self.trainer_ball.as_ref().map(ball_throw::State::projection)
+    }
+
+    /// General Safari scripts receive the controller's actual battler roles;
+    /// the DecideAnimSides task changes them on the command that owns it.
+    pub(crate) fn bind_safari(&mut self, reaction: u8) {
+        assert_eq!(self.frame, 0, "Safari context precedes the animation callback");
+        self.safari = Some(safari::State::new(reaction));
+    }
+    pub(crate) fn safari_animation_projection(&self) -> Option<serde_json::Value> {
+        self.safari.as_ref().map(safari::State::projection)
+    }
+    pub(crate) fn drawn_safari_player_pose(&self) -> Option<(usize, i32)> {
+        self.safari.as_ref().map(|state| state.drawn_player)
+    }
+
+    /// Whether the enemy side is the animation's attacker (single battles).
+    pub fn enemy_is_attacker(&self) -> bool {
+        !self.attacker_is_player
+    }
+
+    /// Whether ANIM_ATTACKER (as opposed to ANIM_TARGET) is the player's side —
+    /// what a `cry_log` cue's `side` resolves against.
+    /// Configure all four physical anchors before the first interpreter tick.
+    pub fn set_doubles(&mut self, attacker:usize, target:usize, species:[String;4]) {
+        self.configure_doubles(attacker,target,species).expect("valid doubles participants before playback");
+    }
+
+    pub fn battler_draw_state(&self,id:usize)->(i32,i32,bool,Option<i32>) {
+        let (x,y)=self.drawn_battler_offset(id);
+        (x,y,self.battler_hidden(id),self.drawn_battler_rotation(id))
+    }
+
+    pub fn attacker_is_player(&self) -> bool {
+        self.attacker_is_player
+    }
+
+    /// The battle terrain's horizontal scroll (`gBattle_BG3_X`) as the running
+    /// `AnimTask_HorizontalShake` left it: nonzero while the terrain half of
+    /// Earthquake/Fissure/Magnitude's shake is in its write states, and back to
+    /// the value the init captured at the end (M877).  The port's terrain
+    /// assets carry the margin a scroll needs (M881), so this is the number of
+    /// pixels the field is shifted by — on the frame it is written: the ROM's
+    /// own frames show this half leading the battlers' `x2` by one (see
+    /// [`MoveAnim::drawn_mon_sprite_offsets`] for that lag).
+    ///
+    /// `AnimTask_ShakeBattleTerrain` writes the same global (`±xOffset`), so
+    /// whichever of the two tasks is on the list last is what the field
+    /// scrolls by — the ROM's single global, one writer at a time.
+    pub fn terrain_x(&self) -> i32 {
+        self.uploaded_shake_bg3.unwrap_or_else(|| self.cpu_terrain_x())
+    }
+
+    pub(crate) fn cpu_terrain_x(&self) -> i32 {
+        let mut x = 0;
+        for t in &self.visual_tasks {
+            match &t.machine {
+                TaskMachine::HorizontalShake(shake) => {
+                    if shake.kind == HShakeKind::Terrain {
+                        x = shake.bg3_x;
+                    }
+                }
+                TaskMachine::ShakeBattleTerrain(shake) => x = shake.bg3_x,
+                _ => {}
+            }
+        }
+        x
+    }
+
+    /// The battle terrain's vertical scroll (`gBattle_BG3_Y`) as
+    /// `AnimTask_ShakeBattleTerrain` left it — ROCK_TOMB, BLAST_BURN and
+    /// HYPER_VOICE's half of the shake, `-yOffset` on its write frames and 0
+    /// once the task dies (M1027 pinned the numbers; M1034 renders them: the
+    /// terrain assets carry `BATTLE_VMARGIN` rows of the map above and below
+    /// the view, so `battle.rs`'s field blit shows the shifted window).  Like
+    /// [`MoveAnim::terrain_x`] this is the value the draw uses on the frame it
+    /// is written — the BG registers go up the frame they are set.
+    pub fn terrain_y(&self) -> i32 {
+        let mut y = 0;
+        for t in &self.visual_tasks {
+            if let TaskMachine::ShakeBattleTerrain(shake) = &t.machine {
+                y = shake.bg3_y;
+            }
+        }
+        y
+    }
+
+    /// The rotation each battler sprite's own matrix holds as the *tasks* last
+    /// handed it to `SetSpriteRotScale` — `(enemy, player)`, like
+    /// [`MoveAnim::mon_sprite_offsets`]; `None` on a side no `RotateMon*` task
+    /// has written (or one whose sprite the task could not find).  The ROM unit
+    /// is 1/65536 of a turn (the hardware only ever reads the high byte).
+    /// This is the tasks' own write, one frame *ahead* of the screen; a probe
+    /// comparing against the ROM's `gSprites`/`gOamMatrices` reads it, and the
+    /// renderer reads [`MoveAnim::drawn_mon_rotation`] instead.
+    pub fn mon_rotation(&self) -> (Option<i32>, Option<i32>) {
+        (self.sprite_rot[1], self.sprite_rot[0])
+    }
+
+    /// The same rotation **as the screen shows it**: the write of the frame
+    /// before, exactly like [`MoveAnim::drawn_mon_sprite_offsets`] and
+    /// [`MoveAnim::mon_shake`] carry the `x2`/`y2` half.  `SetSpriteRotScale`
+    /// leaves the matrix in the OAM's own matrix area, and the display samples
+    /// through it a frame later — the port's `battle.rs` draws the battler
+    /// picture with this value, so a scene that pins the tilt pins the lag
+    /// with it too.
+    pub fn drawn_mon_rotation(&self) -> (Option<i32>, Option<i32>) {
+        (self.drawn_rotation[1], self.drawn_rotation[0])
+    }
+
+    /// Current ShakeMon offsets: (enemy_dx, enemy_dy, player_dx, player_dy)
+    /// for the frames where a mirror polarity is active.
+    /// The live BLDALPHA EVA coefficient while a `setalpha` blend is in force.
+    pub fn alpha_blend(&self) -> Option<(u8, u8)> {
+        self.blend_eva.map(|eva| (eva, self.blend_evb.unwrap_or(16 - eva)))
+    }
+
+    /// The effect background currently up (gBattleAnimBackgroundTable index),
+    /// and the hardware fade's 0..16 progress — the field darkens to black by
+    /// `out_done`, the new background takes over, and light returns by
+    /// `in_done` (Task_FadeToBg).
+    pub fn bg_state(&self) -> (Option<u8>, u32) {
+        let level = match &self.bg_fade {
+            None => 0,
+            Some(f) if self.frame < f.out_done => {
+                (self.frame.saturating_sub(f.out_done.saturating_sub(18))) * 16 / 18
+            }
+            Some(f) => {
+                let back = self.frame.saturating_sub(f.out_done);
+                let total = f.in_done.saturating_sub(f.out_done).max(1);
+                16 - (back * 16 / total).min(16)
+            }
+        };
+        (self.bg, level.min(16))
+    }
+
+    /// `invisible`/`visible` state per battler: (enemy, player).
+    pub fn mon_hidden(&self) -> (bool, bool) {
+        (self.battler_hidden(1), self.battler_hidden(0))
+    }
+
+
+
+    pub fn drawn_battler_rotation(&self, position: usize) -> Option<i32> {
+        self.drawn_rotation.get(position).copied().flatten()
+    }
+
+    pub(in crate::move_anim) fn set_battler_hidden(&mut self,role:i32,hidden:bool) {
+        let slot=self.battler_slot_of(role);self.hidden[slot]=hidden;
+    }
+
+    /// The animation's own palette fade while a script has one up (M875):
+    /// the battle draw reads the mask and the two banks' coefficients off it
+    /// (`ScriptFade::field_coeff` / `plates_coeff` / `battler_coeff`).  The
+    /// fade stays up — and keeps the last coefficient the walk carried —
+    /// until the script begins another one, exactly as `gPlttBufferFaded`
+    /// does in the ROM.
+    pub fn script_fade(&self) -> Option<ScriptFade> {
+        self.palette_fade.map(|mut fade| {
+            if let Some([attacker, target]) = self.double_participants.as_ref().map(|(a,t,_)| [*a,*t]) {
+                fade.mask = unpack_selected_palettes(fade.selector, attacker as u8, target as u8);
+                if fade.selector & F_PAL_ATK_PARTNER != 0 {
+                    fade.mask |= 1 << (16 + (attacker ^ 2));
+                }
+                if fade.selector & F_PAL_DEF_PARTNER != 0 {
+                    fade.mask |= 1 << (16 + (target ^ 2));
+                }
+            }
+            fade
+        })
+    }
+
+    /// Start one SE the way `PlaySE` / `PlaySE12WithPanning` do: on the player
+    /// its cue belongs to (`assets/sfx/index.json`'s `player` — 1 and 2 are
+    /// `gMPlayInfo_SE1`/`SE2`, the two `IsSEPlaying` watches; SE3 and the BGM
+    /// player's ids are outside it, src/sound.c:612-619) and for the cue's own
+    /// *sequence*, not its waveform: `track_frames` is what the m4a player
+    /// spends walking the pattern and [`SE_CLEAR_FRAME`] the frame on which the
+    /// cleared `MUSICPLAYER_STATUS_TRACK` reaches `Cmd_end`. A *looping* cue
+    /// (the low-HP beep's kind) never runs out: only `stopsound` or the ROM's
+    /// 90-frame halt ends it.
+    pub(in crate::move_anim) fn play_se(&mut self, id: i32, frame: u32) {
+        let Some(se) = firered_data::sfx::se_for(id as u16) else {
+            // A cue the converter did not render (any of the move sounds it
+            // skipped) has no length to hold the animation for and is silent
+            // in the port either way.
+            return;
+        };
+        let slot = match se.player {
+            1 => 0,
+            2 => 1,
+            _ => return,
+        };
+        let len = if se.loops {
+            u32::MAX
+        } else {
+            se.track_frames + SE_CLEAR_FRAME
+        };
+        self.se_until[slot] = frame.saturating_add(len);
+    }
+
+    /// `IsSEPlaying()`: either player still has a cue's sequence left.
+    pub(in crate::move_anim) fn se_playing(&self) -> bool {
+        self.se_until.iter().any(|&until| until > self.frame)
+    }
+
+    /// One `Cmd_end` / `Cmd_waitsound` call's decision (src/battle_anim.c:
+    /// 466-494 and :1526-1553): `true` = wait another frame with the command
+    /// re-run. `tasks_done` is the caller's own "the counts are zero" test —
+    /// `end` watches the visual tasks *and* the sound ones, `waitsound` only
+    /// the sound ones — and while they are not, the SE countdown is reset.
+    /// Once they are, a playing SE holds the script for up to 90 calls; the
+    /// 91st halts both players outright ("Wait 90 frames, then halt the sound
+    /// effect") and the command falls through the same call.
+    pub(in crate::move_anim) fn se_wait_step(&mut self, tasks_done: bool) -> bool {
+        if !tasks_done {
+            self.se_wait = 0;
+            return true;
+        }
+        if self.se_playing() {
+            self.se_wait += 1;
+            if self.se_wait <= 90 {
+                return true;
+            }
+            // m4aMPlayStop(&gMPlayInfo_SE1 / SE2).
+            self.se_until = [0, 0];
+        }
+        self.se_wait = 0;
+        false
+    }
+
+    /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
+    /// names the player's side.
+    /// The shake tasks' displacement of the two battler sprites **as this
+    /// frame draws it** — `(enemy_dx, enemy_dy, player_dx, player_dy)`, one
+    /// frame behind the tasks' own writes (the ROM's OAM lag; M1017 pinned it
+    /// frame for frame: the ROM's `x2 = 3` writes sit on the frame *before*
+    /// the screenshot that carries the shift, so its own `battle_turn` window
+    /// pairs the two sides 1:1).
+    pub fn mon_shake(&self) -> (i32, i32, i32, i32) {
+        (
+            self.drawn_shakes[1][0],
+            self.drawn_shakes[1][1],
+            self.drawn_shakes[0][0],
+            self.drawn_shakes[0][1],
+        )
+    }
+
+    /// Per-position displacement for the doubles renderer, including the
+    /// same one-frame OAM delay as the legacy single-battle accessors.
+
+
+    /// The tasks' own offset this frame, before the OAM lag — what a probe
+    /// compares against the ROM's `gSprites[].x2` dump (M1017's `monsprites`).
+    pub fn live_mon_shake(&self) -> (i32, i32, i32, i32) {
+        (
+            self.shakes[1][0],
+            self.shakes[1][1],
+            self.shakes[0][0],
+            self.shakes[0][1],
+        )
+    }
+
+    /// Current mon displacement — the two battler anchors' own x2/y2, which
+    /// TranslateSpriteLinearById (Lunge/Dip) and the screen-slide tasks
+    /// write: (enemy_dx, enemy_dy, player_dx, player_dy).  `battlers[0]` is
+    /// the player, `[1]` the enemy.
+    pub fn mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
+        (
+            self.battlers[1].x2,
+            self.battlers[1].y2,
+            self.battlers[0].x2,
+            self.battlers[0].y2,
+        )
+    }
+
+    /// The same offsets **as the screen shows them**: the tasks write
+    /// `gSprites[].x2` and the OAM buffer is built in the next VBlank, so a
+    /// write lands a frame later — which is why the ROM's own frames show the
+    /// battlers' half of Earthquake's shake one frame *behind* the terrain's
+    /// (M881), the terrain's scroll being written straight into its register.
+    /// The renderer reads this; the drivers read the live values above.
+    pub fn drawn_mon_sprite_offsets(&self) -> (i32, i32, i32, i32) {
+        self.drawn_offsets
+    }
+
+    /// `sprite->invisible` for the templates whose own callback flips it
+    /// (`AnimStringWrap_Step`'s blink): the renderer skips those sprites, while
+    /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
+    /// `waitforvisualfinish` count do not change.
+    pub fn sprite_hidden(sp: &AnimSprite) -> bool {
+        if let SpriteMachine::ThunderWave { ticks, .. } = sp.machine { return ticks / 3 % 2 != 0; }
+        if let SpriteMachine::GreenStar {group,part,..}=&sp.machine {return group.lock().unwrap().parts[*part].hidden;}
+        if let SpriteMachine::SafariProjectile(projectile) = &sp.machine {return projectile.invisible;}
+        if let SpriteMachine::TrickBag(bag) = &sp.machine { return bag.invisible; }
+        matches!(
+            &sp.machine,
+            SpriteMachine::ElectricOrb { hidden: true, .. }
+                | SpriteMachine::FlashingSpark(FlashingSpark { hidden: true, .. })
+                | SpriteMachine::SineWaveProjectile { hidden: true, .. }
+                | SpriteMachine::StringWrap { hidden: true, .. }
+                | SpriteMachine::YawnCloud { hidden: true, .. }
+                | SpriteMachine::MiniStar { hidden: true, .. }
+                | SpriteMachine::RedX { hidden: true, .. }
+        )
+    }
+
+    /// The running script's label (the move's own, e.g. `Move_SCRATCH`).
+    pub fn script_label(&self) -> &str {
+        &self.entry_name
+    }
+
+    #[cfg(test)]
+    pub(crate) fn debug_script_pc(&self) -> usize { self.pc }
+
+    /// `BATTLER_COORD_Y_PIC_OFFSET` for a script side, with the party
+    /// species' own picture offset (the anim callbacks' `respectMonPicOffsets`
+    /// path).
+    pub fn pic_offset_y_side(&self, side: i32) -> i32 {
+        let slot=self.battler_slot_of(side);
+        (self.battlers[slot].y + self.picture_y_delta(slot, true) + if slot & 1 == 0 {8} else {0}).min(MON_PIC_BOTTOM_CAP)
+    }
+
+    /// Native picture attributes come from the named battler, including
+    /// self-targeted animations whose target is on the attacker's side.
+    pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
+        let slot=self.battler_slot_of(side);
+        if slot & 1 != 0 && self.species_at(slot) == "CASTFORM" {
+            return [(32,32),(48,48),(32,48),(64,48)][self.picture_form(slot) as usize];
+        }
+        let (c,_)=firered_data::battle_bg::mon_coords(self.species_at(slot));
+        if slot & 1==0 {(c.back_w as i32,c.back_h as i32)} else {(c.front_w as i32,c.front_h as i32)}
+    }
+
+    pub(in crate::move_anim) fn projectile_target(&self, average: bool) -> (i32, i32) {
+        if average { self.average_target_position(true) }
+        else { (self.anchor(ANIM_TARGET).coord_x(), self.pic_offset_y_side(ANIM_TARGET)) }
+    }
+
+    /// SetAverageBattlerPositions uses both target-side positions in a double battle.
+    pub(in crate::move_anim) fn average_target_position(&self, picture_offsets: bool) -> (i32, i32) {
+        let coord = |role| {
+            let anchor = self.anchor(role);
+            (anchor.coord_x(), if picture_offsets { self.pic_offset_y_side(role) } else { anchor.coord_y() })
+        };
+        let target = coord(ANIM_TARGET);
+        if self.double_participants.is_none() {
+            return target;
+        }
+        let partner = coord(3); // ANIM_DEF_PARTNER
+        ((target.0 + partner.0) / 2, (target.1 + partner.1) / 2)
+    }
+
+    /// The native id of the script attacker.
+    pub(in crate::move_anim) fn attacker_slot(&self) -> usize {
+        self.double_participants.as_ref().map_or(usize::from(!self.attacker_is_player), |p| p.0)
+    }
+
+    /// Configure real doubles positions before executing any commands. IDs
+    /// follow the native order: player left, enemy left, player right, enemy right.
+    pub fn configure_doubles(&mut self, attacker:usize,target:usize,species:[String;4])->Result<(),&'static str> {
+        if self.frame != 0 || attacker >= 4 || target >= 4 {
+            return Err("doubles participants must be valid and configured before playback");
+        }
+        self.bind_double_participants(attacker,target,species);
+        Ok(())
+    }
+
+    pub(in crate::move_anim) fn species_at(&self,slot:usize)->&str {
+        let species=match &self.double_participants {
+            Some((_,_,species))=>species[slot].as_str(),
+            None=>self.species[slot & 1].as_str(),
+        };
+        self.preview_icons.as_ref().map_or(species,|icons|icons.graphics_source(species))
+    }
+
+    /// The script-side anchor (ANIM_ATTACKER / ANIM_TARGET) of a battler.
+    pub fn anchor(&self, side: i32) -> &BattlerAnchor {
+        &self.battlers[self.battler_slot_of(side)]
+    }
+
+    /// Resolve attacker, target, and their partners into native positions.
+    pub(in crate::move_anim) fn battler_slot_of(&self, side: i32) -> usize {
+        let attacker = self.attacker_slot();
+        let target = self.double_participants.as_ref().map_or(usize::from(!self.target_is_player), |p| p.1);
+        role_slot(side, attacker, target)
+    }
+
+    pub(in crate::move_anim) fn picture_subpriority(&self, role:i32)->i32 {
+        let id=self.battler_slot_of(role);
+        if self.double_participants.is_some() {[30,40,20,50][id]}
+        else if id&1==0 {PLAYER_PIC_SUBPRIORITY} else {FOE_PIC_SUBPRIORITY}
+    }
+
+    /// The first `_Step` call of a `SlideMon` sprite, run at creation.
+    ///
+    /// `CreateSpriteAndAnimate` calls the init callback and the sprite is then
+    /// already in `gSprites` for that same frame's `AnimateSprites`
+    /// (src/sprite.c:583-605 — the two `Callback` calls are in one frame, the
+    /// battle's own order being the controller's script first and
+    /// `BattleMainCB2` after it, src/main.c:227-237), so a `createsprite`'s
+    /// first step *is* its creation frame.  The port's sprites step from the
+    /// next tick instead (a task's `cmd_createsprite` runs after
+    /// `tick_tasks`), so the inits whose first write the ROM's own dump shows
+    /// on the creation frame run it here: LOW_KICK's mon carries `x2 = 5` on
+    /// the frame its sprite is made, and DOUBLE_EDGE's five-call
+    /// `...ToOriginalPos` already stands at 16 on its own (M1031 §1).
+    pub(in crate::move_anim) fn slide_mon_spawn(&mut self, m: &mut SpriteMachine) {
+        let SpriteMachine::SlideMon {
+            side,
+            left,
+            dx,
+            dy,
+            acc_x,
+            acc_y,
+            base_x,
+            base_y,
+            ..
+        } = m
+        else {
+            return;
+        };
+        if *left > 0 {
+            *left -= 1;
+            let (x, y) = slide_accumulate(acc_x, acc_y, *dx, *dy);
+            let slot = self.battler_slot_of(*side);
+            self.battlers[slot].x2 = x + *base_x;
+            self.battlers[slot].y2 = y + *base_y;
+        }
+    }
+
+    /// `GetAnimBattlerSpriteId(args[0])`: which slot the script names.
+    pub(in crate::move_anim) fn anchor_side_of(&self, arg: i32) -> Option<i32> {
+        match arg {
+            ANIM_ATTACKER | ANIM_TARGET => Some(arg),
+            2 | 3 if self.double_participants.is_some() => Some(arg),
+            _ => None,
+        }
+    }
+
+    /// The `ShakeMon` family's own lookup: which battler *sprite* the task
+    /// writes, as `battlers`' index (0 the player's, 1 the enemy's) — or
+    /// `None` for the ROM's `SPRITE_NONE` / invisible-battler paths, where the
+    /// task destroys itself on the frame it was created and nothing moves.
+    ///
+    /// `AnimTask_ShakeMon`/`InPlace` go through `GetAnimBattlerSpriteId`
+    /// alone, so in a single battle the partner ids (2 = the attacker's
+    /// partner, 3 = the target's) find no sprite.  `AnimTask_ShakeMon2` has
+    /// its own second branch for the ids 4..8: those name *positions*, and
+    /// the right-hand ones (`PLAYER_RIGHT` for 5, `OPPONENT_RIGHT` for 7 and
+    /// anything above 8) belong to battlers a single battle does not have
+    /// (`IsBattlerSpriteVisible` is false, so the task aborts) — which is why
+    /// GROWL's second `ShakeMon2` (side 3 then, 5 in a double battle) does
+    /// nothing on the ROM's single battle.
+    pub(in crate::move_anim) fn shake_slot(&self, kind: ShakeKind, anim_battler: i32) -> Option<usize> {
+        match anim_battler {
+            0 | 1 => Some(self.battler_slot_of(anim_battler)),
+            2 | 3 if self.double_participants.is_some() => Some(self.battler_slot_of(anim_battler)),
+            4 if matches!(kind, ShakeKind::Mon2) => Some(0),
+            5 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(2),
+            6 if matches!(kind, ShakeKind::Mon2) => Some(1),
+            7 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(3),
+            8 if matches!(kind, ShakeKind::Mon2) => Some(self.attacker_slot()),
+            _ => None,
+        }
+    }
+
+    pub fn sprites(&self) -> &[AnimSprite] {
+        &self.sprites
+    }
+
+    pub(crate) fn draws_blended_sprites(&self) -> bool {
+        if !self.drawn_traces.is_empty() { return true; }
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        self.alpha_blend().is_some() && self.sprites.iter().chain(&self.displayed_projectiles)
+            .any(|sp| gfx.template(&sp.template).is_some_and(|g| g.blend))
+    }
+
+    /// The sprites of one [`AnimBand`], in the order the port has to *paint*
+    /// them: the ROM's `gSpriteOrder` (front to back, `SortSprites`) walked the
+    /// other way, so the largest rank comes first (M1040).
+    ///
+    /// Within a rank, lower objects cover higher ones. Equal OAM Y keeps
+    /// the preceding frame's order (SortSprites, src/sprite.c).
+    pub fn sprites_in_band(&self, band: AnimBand) -> Vec<&AnimSprite> {
+        let mut out: Vec<&AnimSprite> = self
+            .sprites
+            .iter()
+            .filter(|sp| !sp.uses_buffered_oam())
+            // AnimHitSplatBasic initializes its affine sprite before the first
+            // OAM upload. Its matrix and later callbacks already use display time.
+            .chain(self.displayed_projectiles.iter())
+            .filter(|sp| AnimBand::of(sp.rank()) == band)
+            .collect();
+        out.sort_by_cached_key(|sp| std::cmp::Reverse(self.sprite_oam_key(sp)));
+        out
+    }
+
+    pub(in crate::move_anim) fn sprite_oam_key(&self, sp: &AnimSprite) -> (i32, std::cmp::Reverse<i32>, usize) {
+        let side = sp.anchor_override.unwrap_or(sp.side);
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared().template(&sp.template);
+        let half_height = gfx.map_or(0, |g| if g.double_size { g.h } else { g.h / 2 }) as i32;
+        let y = self.pic_offset_y_side(side) + i32::from(sp.y) + Self::offset(sp).1 - half_height;
+        let wrapped = i32::from(y as u8);
+        let tall_affine = gfx.is_some_and(|g| g.double_size && g.h == 64 && g.w >= 32);
+        let signed_y = if wrapped >= DISPLAY_HEIGHT || (tall_affine && wrapped > 128) {
+            wrapped - 256
+        } else { wrapped };
+        (sp.rank(), std::cmp::Reverse(signed_y), sp.oam_order)
+    }
+
+    /// `gAnimVisualTaskCount`'s sprite half: whether any sprite on screen is
+    /// one `Cmd_createsprite` made.  A sprite a *callback* made with
+    /// `CreateSpriteAndAnimate` — `AnimWishStar_Step`'s mini twinkling stars —
+    /// is in `gSprites` but never in the count, so `waitforvisualfinish` and
+    /// `end` cannot see it.  The gates themselves read that half through
+    /// [`MoveAnim::gate_view`] (M1035); only the tests ask this question
+    /// directly now.
+    #[cfg(test)]
+    pub(in crate::move_anim) fn counted_sprite_alive(&self) -> bool {
+        self.sprites.iter().any(|sp| sp.counted)
+    }
+
+    /// gAnimVisualTaskCount and gAnimSoundTaskCount after this frame's CB2.
+    pub(crate) fn live_task_counts(&self) -> (usize, usize) {
+        (self.visual_tasks.iter().filter(|t| t.counted).count() + self.sprites.iter().filter(|s| s.counted).count(),
+         self.sound_tasks.len())
+    }
+
+    /// The counters the script's own gates (`waitforvisualfinish`, `end`,
+    /// `waitsound`) read this frame: the live counts plus whatever the
+    /// frame's sprite/task callbacks have just destroyed, which the script
+    /// must not see yet (see [`MoveAnim::deferred_deaths`]).
+    pub(in crate::move_anim) fn gate_view(&self) -> GateCounters {
+        GateCounters {
+            visual_tasks: self.visual_tasks.iter().filter(|t|t.counted).count() + self.deferred_deaths.visual_tasks,
+            counted_sprites: self
+                .sprites
+                .iter()
+                .filter(|s| s.counted)
+                .count()
+                + self.deferred_deaths.counted_sprites,
+            sound_tasks: self.sound_tasks.len(),
+            // `sMonAnimTaskIdArray` is released by `Task_ClearMonBg`, whose
+            // own run counter the port models in `tick` (M1023 pinned the
+            // release frame against the probe), so it is not deferred here.
+            mon_bg: self.mon_bg_task,
+        }
+    }
+
+    /// `sprite->x2` / `y2` as the sprite's own callback left them: several
+    /// templates drift away from their anchor (`AnimRoarNoiseLine_Step`
+    /// accumulates in data[6..7], the music notes and the flying sand keep
+    /// their own x/y), and the renderer adds this to the anchor position.
+    pub fn offset(sp: &AnimSprite) -> (i32, i32) {
+        match &sp.machine {
+            SpriteMachine::SpitUpOrb { delta, age, .. } =>
+                (i32::from(delta.0) * i32::from(*age), i32::from(delta.1) * i32::from(*age)),
+            SpriteMachine::SwallowOrb {y2,..} => (0, i32::from(*y2)),
+            SpriteMachine::TrickBag(bag) => bag.offset(),
+            SpriteMachine::CuttingSlice(slice) => slice.offset(),
+            SpriteMachine::BatonPass(ball) => (0, i32::from(ball.y2)),
+            SpriteMachine::SafariProjectile(projectile) => (i32::from(projectile.raw.x2), i32::from(projectile.raw.y2)),
+            SpriteMachine::Conversion2 {sprite,..} => (i32::from(sprite.offset[0]), i32::from(sprite.offset[1])),
+            SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
+            SpriteMachine::PresentHeal {y2,..} => (0,i32::from(*y2)),
+            SpriteMachine::GreenStar {group,part,..}=>(0,i32::from(group.lock().unwrap().parts[*part].y2)),
+            SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
+            SpriteMachine::Endure { dy, .. } => (0, *dy),
+            SpriteMachine::SplatAffine { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
+            SpriteMachine::PowderParticle { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::LinearFixedPoint { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::FallingAngerMark { falling, direction, y2, .. } => (
+                i32::from(*direction) * (i32::from(*falling) * 160 >> 8), i32::from(*y2)),
+            SpriteMachine::SleepLetterZ { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::WishStar { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::MiniStar { y2, .. } => (0, *y2),
+            // The rock's `x2` is args[0], which the renderer already carries as
+            // the sprite's own `x` (the placement above): only `y2` — the
+            // parabola `AnimRockTomb_Step` writes — rides here.
+            SpriteMachine::RockTomb { y2, .. } => (0, *y2),
+            // The orb walks its own absolute x (the sprite's `x` is the
+            // attacker's `X_2`, i.e. the anchor the renderer adds).
+            SpriteMachine::VoltOrbSlide { x, start_x, .. } => (*x - *start_x, 0),
+            // `UpdateYawnCloudPosition` writes `sprite->x`/`y` outright, on top
+            // of the wave's own `y2`.
+            SpriteMachine::YawnCloud { x, y, y2, start, .. } => {
+                (*x - start.0 as i32, *y - start.1 as i32 + *y2)
+            }
+            SpriteMachine::FlashingSpark(spark) => spark.offset,
+            SpriteMachine::LeafParticle(leaf) => leaf.offset(),
+            SpriteMachine::Gust(gust) => gust.offset(),
+            SpriteMachine::EruptionRock(rock) => rock.offset(),
+            SpriteMachine::FallingRock(rock) => rock.offset(),
+            SpriteMachine::LinearFlight(flight) | SpriteMachine::WebThread { flight, .. }
+            | SpriteMachine::SineWaveProjectile { arc: ArcFlight { flight, .. }, .. }
+            | SpriteMachine::ArcFlight(ArcFlight { flight, .. })
+            | SpriteMachine::SkillSwapOrb(ArcFlight { flight, .. }) => {
+                (flight.x2, flight.y2)
+            }
+            // The walk's own `y2` (0 here — its y delta is empty) plus the
+            // sine the same call added on top of it (`sprite->y2 += …`).
+            SpriteMachine::SlidingKick(kick) => (kick.flight.x2, kick.flight.y2 + kick.sine),
+            SpriteMachine::CrossChop { flight, carry, .. } => (
+                flight.x2 + carry.0 as i32,
+                flight.y2 + carry.1 as i32,
+            ),
+            SpriteMachine::FistFootRandomPos { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
+            _ => (0, 0),
+        }
+    }
+
+    /// Native image callbacks can pause independently of sprite motion.
+    /// Other templates retain the renderer's existing age-based walk.
+    pub(crate) fn sprite_tile_layout(sp: &AnimSprite) -> Option<(i32, i32, i32)> {
+        match sp.machine {
+            SpriteMachine::FlashingSpark(ref spark) => Some((16, 16, spark.tile)),
+            SpriteMachine::ElectricBoltSegment { tile, wide, .. } => Some((if wide { 16 } else { 8 }, 16, tile)),
+            SpriteMachine::ThunderWave { right_half, .. } => Some((32, 16, if right_half { 8 } else { 0 })),
+            SpriteMachine::Electricity { tile, .. } => Some((16, 16, tile)),
+            SpriteMachine::EruptionRock(ref rock) => Some((16, 16, rock.tile)),
+            SpriteMachine::FallingRock(ref rock) => Some((32, 32, rock.tile)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn sprite_image_age(sp: &AnimSprite) -> u32 {
+        if let SpriteMachine::CuttingSlice(slice) = &sp.machine {
+            return u32::from(slice.ticks);
+        }
+        sp.age + u32::from(matches!(sp.template.as_str(),
+            "gScratchSpriteTemplate" | "gRazorLeafParticleSpriteTemplate" |
+            "gRazorLeafCutterSpriteTemplate" | "gThunderboltOrbSpriteTemplate"))
+    }
+
+    pub(crate) fn sprite_image_frame(sp: &AnimSprite) -> Option<usize> {
+        match &sp.machine {
+            SpriteMachine::Conversion2 { image, .. } | SpriteMachine::LinearFixedPoint { image, .. }
+            | SpriteMachine::PresentOnMon { image, .. } => Some(usize::from(image.state.command)),
+            _ => None,
+        }
+    }
+
+    /// The sprite's own OAM rotation for the templates whose init callback
+    /// calls `TrySetSpriteRotScale` — the renderer samples their sheet through
+    /// the hardware's affine matrix instead of blitting it square.  Only
+    /// `AnimTranslateStinger` sets one of the ported templates (M857); the
+    /// droplet's own wobble is an *affine anim* (its sheet entry's
+    /// `gAffineAnims_Droplet`), not a fixed rotation.
+    pub fn sprite_rot(sp: &AnimSprite) -> Option<u16> {
+        match &sp.machine {
+            SpriteMachine::LinearFlight(flight) => flight.rot,
+            _ => None,
+        }
+    }
+
+    /// The sprite's OAM matrix: its affine animation when the template has
+    /// one (M866 — the droplet's wobble and the rest of the 115 emitted
+    /// templates), otherwise the fixed rotation `TrySetSpriteRotScale` gave
+    /// the needle. `None` draws the sheet square.
+    pub fn sprite_matrix(sp: &AnimSprite) -> Option<(i32, i32, i32, i32)> {
+        if let SpriteMachine::StaticSpark { rotation, .. } = sp.machine {
+            let sin = firered_data::trig::sin_scaled(rotation, 256);
+            let cos = firered_data::trig::cos_scaled(rotation, 256);
+            return Some((cos, sin, -sin, cos));
+        }
+        if let Some(affine) = sp.affine.as_ref() {
+            return Some(affine.matrix());
+        }
+        // The needle's fixed rotation is the same maths with both scales at
+        // 1.0 and the angle taken from the flight.
+        Self::sprite_rot(sp).map(|rot| {
+            let table = firered_data::trig::sine_table();
+            let index = (rot >> 8) as usize & 0xFF;
+            let sin = table[index] as i32;
+            let cos = table[(index + 64) & 0xFF] as i32;
+            ((cos * 0x100) >> 8, (-sin * 0x100) >> 8, (sin * 0x100) >> 8, (cos * 0x100) >> 8)
+        })
+    }
+
+    /// Advance exactly one display frame; returns false once `end` passed.
+    /// Live animation callbacks consume the current battle/field Random.
+    /// The standalone tick retains its fixed fixture stream.
+    pub(crate) fn tick_shared(&mut self, rng: &mut firered_data::EncounterRng) -> bool {
+        self.rng=rng.state();
+        let before=self.rng_calls;
+        let active=self.tick();
+        for _ in before..self.rng_calls {rng.next(65536);}
+        debug_assert_eq!(self.rng,rng.state(),"all animation Random paths must enter the shared audit");
+        active
+    }
+
+    /// Actual Player/OpponentDoMoveAnimation state2 in CB1: advance the
+    /// animation script only. LaunchBattleAnimation itself never invokes it.
+    /// Call native_main_cb2_shared afterwards even when this returns false;
+    /// script inactivity does not skip that cycle's sprite/task callbacks.
+    pub(crate) fn native_main_callback_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        assert!(!self.native_frame_open,"native CB1 needs its preceding CB2 tail");
+        if !self.active {return false;}
+        self.native_frame_open = true;
+        if !self.begin_display_frame() { return true; }
+        // Unlike legacy tick, no current-CB2 deaths need to be hidden: CB1
+        // genuinely precedes them, and must see the preceding CB2's deaths.
+        self.deferred_deaths=GateCounters::default();
+        self.shared_callback(rng,Self::tick_script_callback);
+        self.active
+    }
+
+    /// The same native frame's AnimateSprites/visual-task tail. Newly created
+    /// Main sprites get their first callback here, after their CB1 initializer.
+    /// A stage1 Launch without a script callback still has this CB2 phase.
+    pub(crate) fn native_main_cb2_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        if !self.native_frame_open {
+            if !self.active {return false;}
+            if !self.begin_display_frame() { return true; }
+        } else if self.electric_oam_hold == Some(self.frame) || self.video_busy()
+            || matches!(self.video_work, Some(VideoWork::FinishWaveLoad { frame }) if frame == self.frame) {
+            self.native_frame_open = false;
+            return true;
+        }
+        self.shared_callback(rng,Self::tick_visual_callbacks);
+        self.tick_sound_tasks();
+        self.native_frame_open=false;
+        self.active
+    }
+
+    /// InitAndLaunchSpecialAnimation creates a priority10 callback task.
+    /// AnimateSprites and the substitute swap's priority2 visual task run
+    /// before that script task in CB2. Their deaths are visible immediately
+    /// to this callback; the legacy Main-CB1 counter shadow must not apply.
+    pub(crate) fn native_special_cb2_shared(&mut self,rng:&mut firered_data::EncounterRng)->bool {
+        assert!(!self.native_frame_open,"a Main CB1 must finish its own CB2 tail");
+        if !self.active {return false;}
+        if !self.begin_display_frame() { return true; }
+        self.shared_callback(rng,Self::tick_visual_callbacks);
+        self.tick_sound_tasks();
+        self.deferred_deaths=GateCounters::default();
+        self.shared_callback(rng,Self::tick_script_callback);
+        self.active
+    }
+
+    /// Rejoin the shared Random at each actual callback boundary, allowing
+    /// another native owner to draw between CB1 and CB2 without rewinding it.
+    pub(in crate::move_anim) fn shared_callback(&mut self,rng:&mut firered_data::EncounterRng,callback:fn(&mut Self)) {
+        self.rng=rng.state();let before=self.rng_calls;
+        callback(self);
+        for _ in before..self.rng_calls {rng.next(65536);}
+        debug_assert_eq!(self.rng,rng.state(),"native animation callback Random ownership");
+    }
+
+}
