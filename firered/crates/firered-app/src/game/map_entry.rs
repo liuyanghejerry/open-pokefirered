@@ -1173,7 +1173,9 @@ impl FireRedGame {
         // saved one during the load — the Cycling Road's
         // `special ForcePlayerOntoBike` is the one that does (M767) — wins over
         // the map's own song, exactly as the ROM's fade-in does.
-        self.play_special_map_music();
+        if !from_connection || self.saved_bgm.is_some() {
+            self.play_special_map_music();
+        }
     }
 
     pub(super) fn studio_script_warp(&mut self, run: &mut ScriptRun, args: &[&str], hole: bool) -> ScriptFlow {

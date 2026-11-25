@@ -826,7 +826,7 @@ impl FireRedGame {
             Some(ScriptOverlay::PartyPick) => Some("party"),
             Some(ScriptOverlay::StudioFerry { .. }) => Some("studio_ferry"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
-            Some(ScriptOverlay::Trade(_) | ScriptOverlay::TradeReturn(_)) => Some("trade"),
+            Some(ScriptOverlay::TradeEntry(_) | ScriptOverlay::Trade(_) | ScriptOverlay::TradeReturn(_)) => Some("trade"),
             Some(ScriptOverlay::FieldNaming) => Some("naming"),
             Some(ScriptOverlay::CaughtNaming) => Some("naming"),
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),

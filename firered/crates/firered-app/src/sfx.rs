@@ -357,6 +357,7 @@ pub struct SfxBus {
     /// advances this counter (Party Rare Candy), including while text prints.
     polled_fanfare_counter: Option<u16>,
     bgm_fade: BgmFade,
+    bgm_raster: firered_data::bgm_scanlines::BgmRasterClock,
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
     /// itself works identically either way.
@@ -495,7 +496,15 @@ impl SfxBus {
         if self.bgm_fade.tick() {
             self.bgm_tracks_active = false;
             self.players[0].current = None;
+            self.bgm_raster.reset();
         }
+    }
+    /// VBlankIntr's m4aSoundMain pass, advancing the BGM sequencer/voice load.
+    pub(crate) fn vblank_sound_tick(&mut self) {
+        self.bgm_raster.step_vblank(self.music_paused || !self.bgm_tracks_active);
+    }
+    pub(crate) fn last_sound_scanlines(&self) -> u16 {
+        self.bgm_raster.last_scanlines()
     }
     /// IsCryFinished checks the ducking task, not the raw sample duration.
     pub fn script_cry_finished(&mut self) -> bool {
@@ -728,6 +737,11 @@ impl SfxBus {
         let id=if self.music_disabled || id==sfx::MUS_NONE {sfx::MUS_DUMMY}else{id};
         self.bgm_tracks_active = id != sfx::MUS_DUMMY;
         self.bgm_fade = BgmFade::default();
+        if self.bgm_tracks_active {
+            self.bgm_raster.start_song(id);
+        } else {
+            self.bgm_raster.reset();
+        }
         // A new song replaces the stopped one (`MPlayStart` on the same
         // player), so the pause no longer applies.
         self.music_paused = false;

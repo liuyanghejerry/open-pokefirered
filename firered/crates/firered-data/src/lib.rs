@@ -7,6 +7,7 @@
 //! See `firered/docs/ARCHITECTURE.md` in the repository for module boundaries.
 
 pub mod map_music;
+pub mod bgm_scanlines;
 pub mod abilities;
 pub mod castform;
 pub mod studio_abilities;
