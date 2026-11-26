@@ -229,6 +229,10 @@ pub struct SaveState {
     /// data; loading does not validate, clear, or fabricate a visiting trainer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ereader_trainer: Option<crate::ereader_trainer::EReaderTrainer>,
+    /// SaveBlock1.enigmaBerry (`src/berry.c:926-994`). Absent in saves without
+    /// a custom card; loading preserves raw fields without repairing bad CRCs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enigma_berry: Option<crate::enigma_berry::EnigmaBerry>,
     /// Asset map name (registry key).
     pub map: String,
     /// Native SaveBlock1.location.warpId; absent legacy saves have no identity.
@@ -1447,6 +1451,7 @@ mod tests {
         bag.add("GREAT_BALL", 2);
         SaveState {
             ereader_trainer: None,
+            enigma_berry: None,
             native_mail: None,
             fame_checker: None,
             mystery_gift: None,

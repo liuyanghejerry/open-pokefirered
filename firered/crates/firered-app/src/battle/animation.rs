@@ -19,6 +19,15 @@ impl Battle {
                     label, attacker_is_player, target_is_player, None, controller_behind_substitute,
                 )
             }
+            PendingAnim::StatChange { target_is_player, arg, controller_behind_substitute } => {
+                let started = self.start_label_anim_with_substitute_state(
+                    "General_StatsChange", target_is_player, target_is_player, None, controller_behind_substitute,
+                );
+                if let Some(anim) = self.move_anim.as_mut().filter(|_| started) {
+                    anim.bind_battle_animation_arg(arg);
+                }
+                started
+            }
         }
     }
 

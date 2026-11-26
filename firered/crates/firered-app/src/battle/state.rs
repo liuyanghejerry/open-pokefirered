@@ -99,6 +99,11 @@ pub(super) enum PendingAnim {
         // can break or create a substitute in the eager logical state.
         controller_behind_substitute: bool,
     },
+    StatChange {
+        target_is_player: bool,
+        arg: u16,
+        controller_behind_substitute: bool,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -302,6 +307,12 @@ pub enum Step {
         target_is_player: bool,
         // Captured when this script step was planned, before later actions
         // can break or create a substitute in the eager logical state.
+        controller_behind_substitute: bool,
+    },
+    /// `playanimation BS_TARGET, B_ANIM_STATS_CHANGE, sB_ANIM_ARG1`.
+    PlayStatChangeAnim {
+        target_is_player: bool,
+        arg: u16,
         controller_behind_substitute: bool,
     },
     /// tryexplosion / setatkhptozero: instant user HP drop before animation.

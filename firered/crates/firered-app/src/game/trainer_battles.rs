@@ -614,6 +614,7 @@ impl FireRedGame {
             db.obedience = self.obedience_context();
             db.badge_count = self.badge_count() as u8;
             db.player_money = self.money;
+            db.set_enigma_berry(self.enigma_berry.clone());
             db.turn_actions = std::mem::take(&mut self.battle_actions);
             self.double_battle = Some(db);
             return;
@@ -627,6 +628,7 @@ impl FireRedGame {
             format!("{} {}", appearance.class_display, trainer.name),
             seed,
         );
+        b.set_enigma_berry(self.enigma_berry.clone());
         b.trainer_id = Some(marker);
         b.trainer_pic = Some(appearance.picture.clone());
         b.trainer_name_only = trainer.name.clone();
@@ -811,6 +813,7 @@ impl FireRedGame {
             // `trainerbattle_double`'s own `lose_text` rides the win's middle
             // page (M714), exactly like the singles' `pending_defeat_text`.
             db.trainer_defeat_text = self.pending_defeat_text.take();
+            db.set_enigma_berry(self.enigma_berry.clone());
             db.turn_actions = std::mem::take(&mut self.battle_actions);
             self.double_battle = Some(db);
             return;
@@ -829,6 +832,7 @@ impl FireRedGame {
             display,
             self.rng.state(),
         );
+        b.set_enigma_berry(self.enigma_berry.clone());
         if let Some(draft)=&self.studio_scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;

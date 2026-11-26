@@ -560,6 +560,8 @@ pub struct Mon {
     pub preview_authored_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::authored_abilities::Ability>>>,
     #[serde(skip)]
     pub presentation:Option<std::sync::Arc<SpeciesPresentation>>,
+    #[serde(skip)]
+    pub enigma_berry:Option<std::sync::Arc<crate::enigma_berry::EnigmaBerry>>,
     pub species: String,
     pub level: u8,
     pub max_hp: u16,
@@ -858,7 +860,38 @@ impl Mon {
     /// Resolve an item's authored behavior without changing its saved identity.
     pub fn held_behavior(&self)->Option<&str> {
         let name=self.held_item.as_deref()?;
+        if name == "ENIGMA_BERRY" {
+            if let Some(effect) = self.enigma_berry.as_deref().and_then(|e| e.canonical_hold_behavior()) {
+                return Some(effect);
+            }
+        }
         Some(self.preview_held_behaviors.get(name).map(String::as_str).unwrap_or_else(||crate::ItemDb::shared().behavior_name(name)))
+    }
+
+    pub fn bind_enigma_berry(&mut self, berry: Option<std::sync::Arc<crate::enigma_berry::EnigmaBerry>>) {
+        self.enigma_berry = berry;
+    }
+
+    pub fn held_enigma_param(&self) -> Option<u8> {
+        if self.held_item.as_deref() != Some("ENIGMA_BERRY") {
+            return None;
+        }
+        self.enigma_berry
+            .as_deref()
+            .filter(|e| e.is_valid())
+            .map(|e| e.hold_effect_param)
+    }
+
+    pub fn held_display_name(&self, db: &crate::ItemDb) -> String {
+        let Some(name) = self.held_item.as_deref() else {
+            return String::new();
+        };
+        if name == "ENIGMA_BERRY" {
+            if let Some(e) = self.enigma_berry.as_deref().filter(|e| e.is_valid()) {
+                return e.display_name();
+            }
+        }
+        db.display_name(name)
     }
 
     /// Build a wild-style mon (EV 0, IV 0 unless `ivs` given) with moves.
@@ -904,6 +937,7 @@ impl Mon {
         };
         Self {
             presentation:dex.presentations.get(species).cloned(),
+            enigma_berry:None,
             preview_abilities:dex.preview_abilities.clone(),
             preview_authored_abilities:dex.preview_authored_abilities.clone(),
             preview_item_effects:dex.preview_item_effects.clone(),

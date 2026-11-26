@@ -205,8 +205,15 @@ let (item, status, hp, max_hp) = if is_player {
 } else {
     (self.enemy.held_item.clone(), self.enemy_status, self.enemy.hp, self.enemy.max_hp)
 };
-let Some(item) = item else { return false };
-let effect_name = (if is_player {self.player.held_behavior()} else {self.enemy.held_behavior()}).unwrap_or(&item).to_owned();
+let Some(raw_item) = item else { return false };
+let effect_name = (if is_player {self.player.held_behavior()} else {self.enemy.held_behavior()}).unwrap_or(&raw_item).to_owned();
+let enigma_param = if is_player { self.player.held_enigma_param() } else { self.enemy.held_enigma_param() };
+let item = if raw_item == "ENIGMA_BERRY" {
+    if is_player { self.player.held_display_name(firered_data::ItemDb::shared()) }
+    else { self.enemy.held_display_name(firered_data::ItemDb::shared()) }
+} else {
+    raw_item
+};
 let confusion = if is_player { self.player_confusion } else { self.enemy_confusion };
 let own_tempo = if is_player { self.player.ability.as_deref() } else { self.enemy.ability.as_deref() } == Some("OWN_TEMPO");
 let status_cure = match effect_name.as_str() {
@@ -225,7 +232,7 @@ let heal = if crisis && !move_turn {
     // param is the flat heap — ORAN 10, SITRUS 30 (`src/data/items.json`),
     // BERRY_JUICE 20 (the same branch; M1077).
     match effect_name.as_str() {
-        "ORAN_BERRY" => 10,
+        "ORAN_BERRY" => u16::from(enigma_param.unwrap_or(10)),
         "SITRUS_BERRY" => 30,
         "BERRY_JUICE" => 20,
         _ => 0,
@@ -373,7 +380,7 @@ if status_cure
     }
     if pp_restored {
         if let Some((_, pp)) = moves.iter_mut().find(|(_, p)| *p == 0) {
-            *pp = 10;
+            *pp = enigma_param.unwrap_or(10);
         }
     }
     if let Some(kind) = pinch {

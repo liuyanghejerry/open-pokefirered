@@ -240,7 +240,7 @@ impl Battle {
                 self.enemy.ability.as_deref()
             }) == Some("INTIMIDATE")
             {
-                steps.extend(self.intimidate_drop(player).into_iter().map(Step::ShowText));
+                steps.extend(self.intimidate_steps(player));
             }
             self.single_entry_items(player, steps);
             steps.push(Step::RecordSingleSwitchHp { player });
@@ -302,7 +302,7 @@ impl Battle {
                     let player = cursor == 2;
                     let mon = if player { &self.player } else { &self.enemy };
                     if mon.hp != 0 && mon.ability.as_deref() == Some("INTIMIDATE") {
-                        steps.extend(self.intimidate_drop(player).into_iter().map(Step::ShowText));
+                        steps.extend(self.intimidate_steps(player));
                     }
                 }
                 4 | 5 => steps.extend(

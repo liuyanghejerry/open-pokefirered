@@ -522,8 +522,9 @@ impl DoubleBattle {
         // and its own level-based chance, without accuracy/evasion modifiers.
         let mut ohko_survival = None;
         if effect == MoveEffect::Ohko {
+            let band_chance = u32::from(self.battler(foe_side, target_slot).mon.held_enigma_param().unwrap_or(10));
             let band = self.battler(foe_side, target_slot).mon.held_behavior() == Some("FOCUS_BAND")
-                && self.rng.next(100) < 10;
+                && self.rng.next(100) < band_chance;
             if abilities::blocks_ohko(self.battler(foe_side, target_slot).mon.ability.as_deref()) {
                 self.messages.push(format!("{def_name} was protected by STURDY!"));
                 return None;
@@ -750,9 +751,10 @@ impl DoubleBattle {
         // adjustnormaldamage/adjustsetdamage draw Focus Band before testing
         // Substitute or whether the hit is lethal. Super Fang has neither
         // adjustment command; OHKO already drew its band in Cmd_tryKO.
+        let band_chance = u32::from(self.battler(foe_side, target_slot).mon.held_enigma_param().unwrap_or(10));
         let focus_banded = effect != MoveEffect::HalfTargetHp && effect != MoveEffect::Ohko
             && self.battler(foe_side, target_slot).mon.held_behavior() == Some("FOCUS_BAND")
-            && self.rng.next(100) < 10;
+            && self.rng.next(100) < band_chance;
         if rampage_no_effect {
             self.native_move_flag(if eff==0 {8}else{1});
             if wonder_guard_blocked {self.native_clear_incoming((foe_side,target_slot));}
@@ -931,6 +933,7 @@ impl DoubleBattle {
         }
         self.apply_hit_user_hp(&hit);
         self.announce_hit_faint(&hit);
+        self.apply_hit_rage(&hit);
         self.apply_hit_contact(dex,&hit);
         self.apply_hit_attacker_item(&hit,bell_record);
         true
@@ -995,6 +998,33 @@ impl DoubleBattle {
         self.user_hp_before_target_faint(action,foe_side,target_slot,mv_use,dealt);
     }
 
+    pub(super) fn hit_rage_needed(&self, hit: &CommittedDoubleStrike) -> bool {
+        if hit.sub_hp.is_some() {
+            return false;
+        }
+        let prepared = &hit.prepared;
+        let foe_side = prepared.foe_side;
+        let target_slot = prepared.target_slot;
+        let target = self.battler(foe_side, target_slot);
+        let dealt = hit.hp_before.saturating_sub(target.mon.hp);
+        target.rage
+            && target.alive()
+            && prepared.action.side != foe_side
+            && dealt > 0
+            && prepared.mv.power != 0
+            && target.stages.attack < 6
+    }
+
+    pub(super) fn apply_hit_rage(&mut self, hit: &CommittedDoubleStrike) {
+        if !self.hit_rage_needed(hit) {
+            return;
+        }
+        let prepared = &hit.prepared;
+        let target = self.battler_mut(prepared.foe_side, prepared.target_slot);
+        target.stages.modify(StatKind::Attack, 1);
+        self.messages.push(format!("{}'s rage is building!", prepared.def_name));
+    }
+
     pub(super) fn apply_hit_contact(&mut self,dex:&Pokedex,hit:&CommittedDoubleStrike) {
         let prepared=&hit.prepared;
         let action=&prepared.action;
@@ -1006,12 +1036,6 @@ impl DoubleBattle {
         let hp_before=hit.hp_before;
         if hit.sub_hp.is_some() {return;}
         let dealt=hp_before.saturating_sub(self.battler(foe_side,target_slot).mon.hp);
-        let target = self.battler_mut(foe_side, target_slot);
-        if target.rage && target.alive() && action.side != foe_side && dealt > 0
-            && prepared.mv.power != 0 && target.stages.attack < 6 {
-            target.stages.modify(StatKind::Attack, 1);
-            self.messages.push(format!("{def_name}'s rage is building!"));
-        }
         self.move_end_other_hook(dex,action,foe_side,target_slot,mv_use,u32::from(dealt),actor_name,def_name);
     }
 

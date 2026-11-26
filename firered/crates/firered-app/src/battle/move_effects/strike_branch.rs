@@ -465,7 +465,8 @@ pub(super) fn resolve_strike_branch(
                 steps.push(Step::ShowTextPage(format!("{name} avoided"), "damage with WONDER GUARD!".into()));
                 return None;
             } else {
-                let band = target.held_behavior() == Some("FOCUS_BAND") && b.rng.next(100) < 10;
+                let band_chance = u32::from(target.held_enigma_param().unwrap_or(10));
+                let band = target.held_behavior() == Some("FOCUS_BAND") && b.rng.next(100) < band_chance;
                 if abilities::blocks_ohko(target.ability.as_deref()) {
                     b.native_single_move_flag(1);
                     steps.extend(context.attack_string(b));

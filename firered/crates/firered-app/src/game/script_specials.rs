@@ -212,7 +212,12 @@ impl FireRedGame {
                         && mon.held_item.as_deref() == Some("ENIGMA_BERRY")
                 });
                 if held {
-                    self.script_strings[0] = "ENIGMA".into();
+                    self.script_strings[0] = self
+                        .enigma_berry
+                        .as_ref()
+                        .filter(|e| e.is_valid() && !e.name.is_empty())
+                        .map(|e| e.name.clone())
+                        .unwrap_or_else(|| "ENIGMA".into());
                 }
                 u16::from(held)
             }

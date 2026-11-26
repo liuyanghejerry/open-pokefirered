@@ -41,6 +41,16 @@ impl DoubleBattle {
         battle
     }
 
+    pub fn set_enigma_berry(&mut self, berry: Option<firered_data::enigma_berry::EnigmaBerry>) {
+        let arc = berry.map(std::sync::Arc::new);
+        for slot in &mut self.player {
+            slot.mon.bind_enigma_berry(arc.clone());
+        }
+        for mon in &mut self.player_party {
+            mon.bind_enigma_berry(arc.clone());
+        }
+    }
+
     pub(super) fn new_trainer_rng(
         dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
         trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: EncounterRng,

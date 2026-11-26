@@ -122,11 +122,11 @@ impl Battle {
         } else {
             self.foe_name()
         };
-        let display = self
-            .studio_items
-            .as_deref()
-            .unwrap_or(firered_data::ItemDb::shared())
-            .display_name(&item);
+        let display = mon.held_display_name(
+            self.studio_items
+                .as_deref()
+                .unwrap_or(firered_data::ItemDb::shared()),
+        );
         let effect = Activation {
             id,
             item,

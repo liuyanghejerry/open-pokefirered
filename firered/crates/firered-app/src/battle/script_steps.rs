@@ -405,6 +405,22 @@ impl Battle {
                     self.strike = Some(StrikeBeat::Anim);
                 }
             }
+            Step::PlayStatChangeAnim { target_is_player, arg, controller_behind_substitute } => {
+                self.pending_hit = None;
+                self.strike_show_side = None;
+                self.strike_result = None;
+                let animation = PendingAnim::StatChange {
+                    target_is_player: *target_is_player,
+                    arg: *arg,
+                    controller_behind_substitute: *controller_behind_substitute,
+                };
+                if self.message_typed() {
+                    self.start_strike_animation(animation);
+                } else {
+                    self.pending_anim = Some(animation);
+                    self.strike = Some(StrikeBeat::Anim);
+                }
+            }
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
                 self.message = vec![name, text.clone()];

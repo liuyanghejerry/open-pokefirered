@@ -133,3 +133,77 @@ fn cute_charm_infatuates_and_oblivious_blocks() {
     assert!(got > 0, "CUTE_CHARM infatuates sometimes ({got}/24)");
     assert_eq!(blocked, 24, "OBLIVIOUS blocks every roll");
 }
+
+#[test]
+fn live_double_raging_rough_skin_orders_rage_before_rough_skin_and_enigma_berry_heals() {
+    use dotzuki_renderer::input::{GbButton, InputState};
+    use firered_data::enigma_berry::EnigmaBerry;
+
+    let d = dex();
+    let c = chart();
+    let mut b = session(5, &["SCRATCH"], &["SPLASH"]);
+    b.live_action_callbacks = true;
+    b.enemy[0].mon.ability = Some("ROUGH_SKIN".to_string());
+    b.enemy[0].rage = true;
+
+    let heal_berry = EnigmaBerry::new_custom("NUTPEA", 1, 35);
+    b.player[1].mon.max_hp = 100;
+    b.player[1].mon.hp = 40;
+    b.player[1].mon.held_item = Some("ENIGMA_BERRY".into());
+    b.player_party[1].held_item = Some("ENIGMA_BERRY".into());
+    b.set_enigma_berry(Some(heal_berry));
+
+    // Enemy holding ENIGMA_BERRY must NOT inherit player's custom EnigmaBerry.
+    b.enemy[1].mon.held_item = Some("ENIGMA_BERRY".into());
+    assert_eq!(b.enemy[1].mon.held_behavior(), Some("ENIGMA_BERRY"));
+
+    let p0_before = b.player[0].mon.hp;
+    let action = Action {
+        side: Side::Player,
+        slot: 0,
+        move_name: "SCRATCH".into(),
+        target_side: Side::Enemy,
+        target: 0,
+        is_switch: false,
+        is_item: false,
+        item: None,
+    };
+    b.execute_action(&d, &c, &action);
+
+    let mut saw_rage = false;
+    let mut saw_post_hp = false;
+    for frame in 0..4000 {
+        if let Some(strike) = b.live_strike.as_ref() {
+            saw_rage |= strike.phase == DoubleStrikePhase::Rage;
+            saw_post_hp |= strike.phase == DoubleStrikePhase::PostHpBar;
+        } else {
+            break;
+        }
+        let mut input = InputState::new();
+        input.begin_frame();
+        if frame % 2 == 0 {
+            input.press(GbButton::A);
+        }
+        b.update_ui(&d, &c, &input);
+    }
+    assert!(b.live_strike.is_none());
+    assert!(saw_rage && saw_post_hp, "live strike walked Rage before Rough Skin PostHpBar");
+    assert_eq!(b.enemy[0].stages.attack, 1, "Rage boosted enemy Attack before Rough Skin");
+    assert!(b.player[0].mon.hp < p0_before, "Rough Skin damaged contact attacker via live PostHpBar");
+
+    let act = b.prepare_normal_item(Side::Player, 1, false).expect("Enigma Berry activates at <=50% HP");
+    b.dispatch_held_item(act);
+    for frame in 0..1000 {
+        if b.live_strike.is_none() {
+            break;
+        }
+        let mut input = InputState::new();
+        input.begin_frame();
+        if frame % 2 == 0 {
+            input.press(GbButton::A);
+        }
+        b.update_ui(&d, &c, &input);
+    }
+    assert_eq!(b.player[1].mon.hp, 75, "Player Enigma Berry healed custom 35 HP");
+    assert!(b.player[1].mon.held_item.is_none());
+}

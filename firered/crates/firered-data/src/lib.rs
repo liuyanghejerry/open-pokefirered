@@ -65,6 +65,7 @@ pub mod trainer_tower_layouts;
 pub mod encounters;
 pub mod fan_club;
 pub mod easy_chat;
+pub mod enigma_berry;
 pub mod ereader_trainer;
 pub mod battle_tower_pokemon;
 pub mod battle_tower_mon;

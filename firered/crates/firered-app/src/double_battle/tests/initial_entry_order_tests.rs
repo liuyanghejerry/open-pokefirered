@@ -75,7 +75,9 @@ fn live_initial_entry_pages_delay_weather_overwrite_and_block_actions() {
         input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
     }
     assert!(saw_sun && saw_animation);assert_eq!(b.phase,DPhase::Choose {slot:0});
-    assert!(b.messages.is_empty());assert_eq!(b.weather,2);assert_eq!(b.rng.calls(),0);
+    // Weather_Rain's AnimTask_CreateRaindrops (battle_anim_water.c:488-489)
+    // spawns 40 raindrops over 80 ticks (interval=2), drawing x and y via Random().
+    assert!(b.messages.is_empty());assert_eq!(b.weather,2);assert_eq!(b.rng.calls(),80);
 }
 #[test]
 fn live_initial_intimidate_targets_mutate_on_their_own_pages() {
