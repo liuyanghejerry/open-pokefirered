@@ -18,7 +18,7 @@
 | 输入采样、回调/发布、帧调度、画面合成 | `game/{input_dispatch,frame_callback,frame_update,frame_render}` |
 | 战斗帧与 START 菜单交接 | `game/{battle_frame,double_battle_frame,start_menu_frame}` |
 | 角色移动、场地移动帧、碰撞/几何 | `game/{player_movement,field_movement_frame,collision,world_geometry}` |
-| 地名牌 | `game/map_banner` 在共享场地任务池以优先级 90 处理滑动、停留、折返重显和清窗。跨区步行在越过边界的第一步请求显示，窗口与滚动由 VBlank 发布 |
+| 地名牌 | `game/map_banner` 在共享场地任务池以优先级 90 处理滑动、停留、折返重显和清窗。跨区步行在越过边界的第一步请求显示，结合 BGM 混音、BG DMA 与回调扫描线预算决定立即发布或排队至下一 VBlank |
 | 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters}` |
 | 中毒行走与遇敌交接 | `game/field_poison` 扣除 HP 并启动场地效果，`field_tasks` 按帧更新马赛克幅度，`game/field_render` 在人物合成前对地图背景采样。同一步的战斗入场等效果任务销毁后开始 |
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
@@ -39,12 +39,12 @@
 | 道具使用表现、机器教学 | `medicine_animation*`、`field_tutor_game`、`tm_learning_animation`、`tm_learning_tasks` |
 | 队伍选物、邮件、返回场地 | `party_choose_game`、`party_item_give`、`party_mail_game`、`field_party_return` |
 | 育成屋寄存、成长与繁殖 | `game/script_specials` 分发，`game/daycare_service` 管队伍／寄存槽／邮件交接，`party_choose_game` 管寄存选人、摘要与场地返回，`game/daycare_breeding` 接计步与领蛋；规则在 data 的 `daycare/{boarding,mail,breeding,hatching}` |
-| 对话、开场、命名、进化 | `game/{dialogue,intro_scene,name_entry,evolution,evolution_scene}` |
+| 对话、开场、命名、进化 | `game/{dialogue,intro_scene,name_entry,evolution,evolution_scene}`；进化学招的 Poof／忘记按确认推进，And／学会在打印及音效结束后自动进入 64 帧收尾等待 |
 | 电脑盒子、孵化、场地与捕获昵称输入 | `naming_screen` 管载入、淡入、输入锁、同步窗口绘制、画面发布和退出；`game/name_entry` 管共用键盘、光标、换页和文字，调用方拥有名称提交及返回目的地；`game/naming_frame` 接 Game／Title 的跨 VBlank 回调续跑 |
 | 场地改名与赠送宝可梦命名 | `game/field_naming` 接 `ChangePokemonNickname`／`ChangeBoxPokemonNickname`；special 复制原名及输入缓冲，退出回调才写队伍／电脑昵称，再经 `FieldReturn` 重建场地和恢复原脚本。鉴定师的身份限制与赠送剧情仍由原地图脚本承担 |
 | 捕获后的命名与转存提示 | `game/caught_naming` 接战斗 CB1 到命名 CB2 的交接；`naming_screen` 复用原生文字打印器显示转存提示。退出即释放命名所有者，下一战斗 CB1 提交昵称并继续同帧 CB2，之后的捕获命令才交付队伍／电脑；载入按原阶段重置旧战斗调色板控制与精灵资源，普通队伍捕获不改场地字符串缓冲 |
 | 孵化 | `game/egg_hatch_flow` 管场地任务、分步载入、个体提交与返回；`game/evolution` 推进演出，状态在 `evolution_scene`；`egg_hatch_render` 按原作仿射取样与 OAM 顺序合成 VBlank 发布的精灵和调色板，文字复用 `MailMessage` |
-| NPC 交换 | `game/trade_scene` 推进无线交换、声音请求、确认和返回场地。队伍与邮件在 `script_overlays::finish_in_game_trade` 一起提交。`game/trade_render` 绘制已发布的背景、宝可梦和精灵球，场地重建复用 `FieldReturn`。 |
+| NPC 交换 | `game/trade_scene` 推进场地淡出任务、分步载入、无线交换、声音请求、确认和返回场地。队伍与邮件在 `script_overlays::finish_in_game_trade` 一起提交。`game/trade_render` 绘制已发布的背景、宝可梦和精灵球，场地重建复用 `FieldReturn`。 |
 | 治疗机器、轮船离港、战败 | `game/healing_scene`、`game/ss_anne_scene`、`game/whiteout` 及 `whiteout/recovery` |
 | 剧情摇屏与电梯 | `game/field_shake` 持有相机偏移及任务调用者；共享任务池持有原作有符号计数。优先级9摇屏／电梯任务结束后明确恢复脚本，优先级8任务更新电梯窗景，绘制只读取偏移与地图 |
 | 诞生之岛三角岩石 | `game/deoxys_triangle` 管优先级8交互／等待与优先级80移动任务；共享任务槽持有原作有符号位移，组件持有调用者和独立的场地效果活动位。路线与步数表复用 data 的 `deoxys` |
