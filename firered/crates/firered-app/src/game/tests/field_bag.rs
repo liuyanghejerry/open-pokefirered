@@ -185,3 +185,43 @@ fn field_bag_final_repel_returns_to_empty_native_item_list(){
     assert_eq!(field_bag_state(&g)["bag_row"][0],0);assert_eq!(field_bag_state(&g)["bag_scroll"][0],0);assert_eq!(g.repel_steps,100);
     press(&mut g,GbButton::A);tm_field_wait(&mut g,"empty CANCEL returns START",|g|g.native_party_bag_parent.is_none()&&g.menu.as_ref().is_some_and(|m|m.state==crate::battle::MenuState::Root));
 }
+
+#[test]
+fn field_bag_escape_rope_defers_consumption_to_field_and_warps_out(){
+    let mut g=field_bag_fixture();
+    g.player_name="RED".into();
+    g.set_flag("FLAG_SYS_CAN_LINK_WITH_RS");
+    g.set_escape_warp("Route4",-1,19,6);
+    assert!(g.bag.add("ESCAPE_ROPE",2));
+    // 1. Disallowed indoor map: Oak refusal inside Bag, no item spent, no Quest Log event.
+    field_bag_root(&mut g);
+    field_bag_select(&mut g,"ESCAPE_ROPE");
+    field_bag_choice(&mut g,"USE");
+    assert_eq!(field_bag_state(&g)["task"],"BagWaitMessage");
+    assert_eq!(g.bag.count("ESCAPE_ROPE"),2);
+    assert!(field_bag_used_item_events(&g).is_empty());
+    tm_field_wait(&mut g,"Oak refusal pause",|g|field_bag_state(g)["resources"]["printer"]["state"]=="Wait");
+    press(&mut g,GbButton::A);
+    field_bag_ready(&mut g);
+    press(&mut g,GbButton::B);
+    tm_field_wait(&mut g,"Bag exit to START",|g|g.native_party_bag_parent.is_none());
+    press(&mut g,GbButton::B);
+
+    // 2. Allowed dungeon map (MtMoon_1F -> Route4): item consumed only on field callback, then rope_task warps out.
+    g.enter_map("MtMoon_1F",5,5);
+    g.set_escape_warp("Route4",-1,19,6);
+    let rope_id=g.items.iter().position(|i|i.name=="ESCAPE_ROPE").unwrap() as u16;
+    let section=firered_data::quest_log::native_map_section("MtMoon_1F").unwrap();
+    field_bag_root(&mut g);
+    field_bag_select(&mut g,"ESCAPE_ROPE");
+    field_bag_choice(&mut g,"USE");
+    tm_field_wait(&mut g,"Bag returning to field",|g|field_bag_state(g)["field_bag"]["stage"]=="Returning");
+    assert_eq!(g.bag.count("ESCAPE_ROPE"),2,"ItemUseOnFieldCB_EscapeRope removes item after returning to field");
+    assert_eq!(field_bag_used_item_events(&g),vec![firered_data::quest_log::UsedItem{item:rope_id,species:0xffff,param:section}]);
+    tm_field_wait(&mut g,"Escape Rope field message",|g|g.native_party_bag_parent.is_none());
+    assert_eq!(g.bag.count("ESCAPE_ROPE"),1);
+    assert!(g.rope_item_pending && g.dialogue.is_some());
+    finish_rope_for_test(&mut g);
+    assert_eq!(g.map.name(),"Route4");
+    assert_eq!(g.actor.tile(),(19,6));
+}
