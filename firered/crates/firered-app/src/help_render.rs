@@ -396,5 +396,5 @@ fn font_width(font: u8, glyph: usize) -> i32 {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/render/tests.rs"]
+#[path = "tests/help_render_tests.rs"]
 mod tests;

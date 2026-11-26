@@ -109,5 +109,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/field_object_pictures_indexed_001.rs"]
+#[path = "tests/object_pictures_indexed_original_tests.rs"]
 mod indexed_original_tests;

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 from pathlib import Path
+import re
 import tomllib
 
 # Only workspace edges are listed; third-party libraries keep their own graph.
@@ -16,15 +17,13 @@ ALLOWED_DEPENDENCIES = {
     "map_probe": {"firered-data"},
 }
 FACADE_LIMITS = {"game.rs": 600, "battle.rs": 900, "double_battle.rs": 600}
-# Main's exact pre-split files at 9768392d. The split is still separate work:
-# freeze these predecessors instead of accepting arbitrary giant entry points.
-# Remove each exception once its split is committed; never refresh its hash to
-# accommodate more implementation in an old entry point.
-LEGACY_FACADES = {
-    "game.rs": "4aef0e079c90c763475ff16539bfa99612d347789e92fa2b47fe417e2d055bb1",
-    "battle.rs": "11049f6c41032d9368c3eff4ef3edc6da249048cc3c407d6fd5c2487df910e4d",
-    "double_battle.rs": "93f4eb483cd873ccbf37298a428951b61c23bf8fb5d6c23cf4088d99e708c421",
-}
+# Pre-split compatibility exceptions have all been retired once split in tree;
+# kept as an empty mapping so fault-injection tests can still exercise the guard.
+LEGACY_FACADES: dict[str, str] = {}
+EXTERNAL_RS_MOUNT_RE = re.compile(
+    r'(?:#\[path\s*=\s*"([^"]+\.rs)"\]|\binclude!\s*\(\s*"([^"]+\.rs)"\s*\)'
+    r'|\binclude!\s*\(\s*concat!\s*\(\s*env!\("CARGO_MANIFEST_DIR"\)\s*,\s*"([^"]+\.rs)"\s*\)\s*\))'
+)
 DEPENDENCY_KINDS = ("dependencies", "build-dependencies", "dev-dependencies")
 
 
@@ -170,6 +169,23 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
                     notes.append(f"{filename}: unchanged pre-split baseline; split not yet in this tree")
             else:
                 errors.append(f"{filename}: {lines} lines exceeds {limit}; move implementation to its owner")
+    for crate_name, crate_dir in sorted(directories.items()):
+        src_dir = crate_dir / "src"
+        if not src_dir.is_dir():
+            continue
+        for rs_file in sorted(src_dir.rglob("*.rs")):
+            text = rs_file.read_text(encoding="utf-8", errors="replace")
+            for match in EXTERNAL_RS_MOUNT_RE.finditer(text):
+                rel = match.group(1) or match.group(2)
+                if rel is not None:
+                    resolved = (rs_file.parent / rel).resolve()
+                else:
+                    resolved = (crate_dir / match.group(3).lstrip("/")).resolve()
+                if not resolved.is_relative_to(crate_dir):
+                    errors.append(
+                        f"{rs_file.relative_to(root)}: mounts external Rust source ({match.group(0)}); "
+                        f"move implementation/tests into {crate_name}/src/"
+                    )
     return errors
 
 

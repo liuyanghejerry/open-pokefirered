@@ -15,8 +15,8 @@ use std::rc::Rc;
 use dotzuki_engine::render::FrameBuffer;
 use dotzuki_renderer::input::InputState;
 use dotzuki_web::{run_game, GameLoop, GameShellConfig};
+use firered_app::boot::Root;
 use firered_app::game::FireRedGame;
-use firered_app::title::TitleScreen;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
 struct JohtoTrial {
@@ -65,13 +65,10 @@ const SCALE: u32 = 3;
 /// Newtype so this crate (not the orphan rule) implements dotzuki-web's
 /// [`GameLoop`] for the shared title+overworld flow.
 ///
-/// The web build has no boot chain of its own (it starts on the title screen),
-/// but the ROM's `TITLESCREENSCENE_RESTART` — the screen's 2700-frame timer —
-/// hands the callback back to `CB2_InitCopyrightScreenAfterTitleScreen`
-/// (`SetUpCopyrightScreen`), so from there on the boot chain runs here too.
+/// The web build starts on the title screen via [`Root::from_title`] and shares
+/// [`Root`]'s exact soft-reset and `TITLESCREENSCENE_RESTART` boot handoffs.
 enum WebScene {
-    Title(TitleScreen),
-    Boot(firered_app::boot::BootScreens),
+    Kanto(Root),
     Johto(Box<JohtoTrial>),
 }
 
@@ -122,8 +119,7 @@ impl WebGame {
             let result = serde_json::from_str::<serde_json::Value>(&raw)
                 .map_err(|e| e.to_string()).and_then(|request| match &mut self.scene {
                     WebScene::Johto(trial) => trial.demo.game.studio_script_debug(&request),
-                    WebScene::Title(title) => title.studio_script_debug(&request),
-                    WebScene::Boot(_) => Err("Game is booting; retry shortly".into()),
+                    WebScene::Kanto(root) => root.studio_script_debug(&request),
                 });
             let response = match result {
                 Ok(data) => serde_json::json!({"data":data}),
@@ -200,14 +196,7 @@ impl GameLoop for WebGame {
         {
         for (phase, id, x, y) in POINTER_EVENTS.with(|q| std::mem::take(&mut *q.borrow_mut())) {
             match &mut self.scene {
-                WebScene::Title(t) => match phase {
-                    0 => t.pointer_down(id as u64, x, y),
-                    1 => t.pointer_move(id as u64, x, y),
-                    2 => {
-                        t.pointer_up(id as u64, x, y);
-                    }
-                    _ => t.pointer_cancel(),
-                },
+                WebScene::Kanto(root) => root.pointer(phase, id as u64, x, y),
                 WebScene::Johto(t) => match phase {
                     0 => t.demo.game.pointer_down(id as u64, x, y),
                     1 => t.demo.game.pointer_move(id as u64, x, y),
@@ -216,19 +205,17 @@ impl GameLoop for WebGame {
                     }
                     _ => t.demo.game.pointer_cancel(),
                 },
-                WebScene::Boot(_) => {}
             }
         }
         #[cfg(target_arch = "wasm32")]
         if let Some((revision, action)) = TOUCH_UI_ACTION.with(|s| s.borrow_mut().take()) {
             match &mut self.scene {
-                WebScene::Title(t) => {
-                    t.touch_ui_action(revision, &action);
+                WebScene::Kanto(root) => {
+                    root.touch_ui_action(revision, &action);
                 }
                 WebScene::Johto(t) => {
                     t.demo.game.touch_ui_action(revision, &action);
                 }
-                WebScene::Boot(_) => {}
             }
         }
         #[cfg(target_arch = "wasm32")]
@@ -240,37 +227,23 @@ impl GameLoop for WebGame {
                     }
                     None => trial.demo.cancel_navigation(),
                 },
-                WebScene::Title(t) => match request {
+                WebScene::Kanto(root) => match request {
                     Some((x, y)) => {
-                        t.click_to_move(x, y);
+                        root.click_to_move(x, y);
                     }
-                    None => t.cancel_navigation(),
+                    None => root.cancel_navigation(),
                 },
-                WebScene::Boot(_) => {}
             }
         }
         }
         match &mut self.scene {
             WebScene::Johto(trial) => trial.update(input),
-            WebScene::Title(t) => {
-                t.update(input);
-                if let Some(game) = t.take_soft_reset() {
-                    self.scene = WebScene::Boot(firered_app::boot::BootScreens::new(game));
-                } else if let Some(game) = t.take_boot_restart() {
-                    self.scene = WebScene::Boot(firered_app::boot::BootScreens::after_title(game));
-                }
-            }
-            WebScene::Boot(b) => {
-                if let Some(game) = b.update(input) {
-                    self.scene = WebScene::Title(TitleScreen::new(game));
-                }
-            }
+            WebScene::Kanto(root) => root.tick(input),
         }
         #[cfg(target_arch = "wasm32")]
         {
             let bus = match &mut self.scene {
-                WebScene::Title(t) => t.sound_bus_mut(),
-                WebScene::Boot(b) => b.sound_bus_mut(),
+                WebScene::Kanto(root) => root.sound_bus_mut(),
                 WebScene::Johto(trial) => &mut trial.demo.game.sfx,
             };
             if let Some(audio) = &mut self.audio { audio.update(bus); }
@@ -278,9 +251,8 @@ impl GameLoop for WebGame {
             #[cfg(feature="click-navigation")]
             {
             let model = match &mut self.scene {
-                WebScene::Title(t) => t.touch_ui_snapshot(),
+                WebScene::Kanto(root) => root.touch_ui_snapshot(),
                 WebScene::Johto(t) => t.demo.game.touch_ui_snapshot(),
-                WebScene::Boot(_) => serde_json::Value::Null,
             };
             TOUCH_UI_MODEL.with(|s| *s.borrow_mut() = model.to_string());
             }
@@ -291,8 +263,7 @@ impl GameLoop for WebGame {
         if self.observation_enabled {
             match &self.scene {
                 WebScene::Johto(_) => publish_observation("{\"scene\":\"johto\"}"),
-                WebScene::Title(title) => publish_observation(&title.runtime_debug_snapshot_json()),
-                WebScene::Boot(_) => publish_observation("{\"scene\":\"boot\"}"),
+                WebScene::Kanto(root) => publish_observation(&root.runtime_debug_snapshot_json()),
             }
         }
     }
@@ -300,8 +271,7 @@ impl GameLoop for WebGame {
     fn draw(&mut self, fb: &mut FrameBuffer) {
         match &mut self.scene {
             WebScene::Johto(trial) => trial.demo.draw(fb),
-            WebScene::Title(t) => t.draw(fb),
-            WebScene::Boot(b) => b.draw(fb),
+            WebScene::Kanto(root) => root.draw_frame(fb),
         }
     }
 
@@ -396,7 +366,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut game = game;
         #[cfg(target_arch = "wasm32")]
         game.sfx.enable_external_audio();
-        WebScene::Title(TitleScreen::new(game))
+        WebScene::Kanto(Root::from_title(game))
     };
     #[cfg(target_arch = "wasm32")]
     let audio = match audio::WebAudio::new() {

@@ -210,5 +210,5 @@ impl RegistrationGate {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/registration_gate.rs"]
+#[path = "tests/pokedex_registration_gate_tests.rs"]
 mod tests;

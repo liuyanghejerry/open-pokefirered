@@ -6,7 +6,7 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/storage_wallpaper_menu.rs"]
+#[path = "tests/storage_wallpaper_menu_input_platform_wallpaper_menu_tests.rs"]
 mod input_platform_wallpaper_menu_tests;
 
 const THEMES: [&str; 4] = ["SCENERY 1", "SCENERY 2", "SCENERY 3", "ETCETERA"];

@@ -81,6 +81,7 @@ impl FireRedGame {
                 Function::TrainerApproach=>self.run_native_trainer_approach(id),
                 Function::DestroyTrainerApproach=>self.destroy_native_trainer_approach(id),
                 Function::EggHatch=>self.run_egg_hatch_field_task(id),
+                Function::InGameTrade=>self.run_in_game_trade_field_task(id),
                 Function::FieldPoisonWhiteOut=>self.run_field_poison_whiteout_task(id),
                 Function::FieldPoisonEffect=>self.native_field_tasks.tick_poison(id),
                 Function::FlashUpdate|Function::FlashWait=>{

@@ -145,6 +145,7 @@ impl FireRedGame {
             // Walked off the edge: follow the map connection.
             if let Some((name, nx, ny)) = connection_destination(&self.map, &self.events, &self.registry, x, y) {
                 if !camera_step_started {
+                    self.transition_connected_map_music(&name);
                     self.show_connected_map_name(&name);
                 }
                 use firered_data::map_view::ConnectionDirection as C;

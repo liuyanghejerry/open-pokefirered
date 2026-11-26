@@ -9,7 +9,7 @@ pub const CAPACITY: usize = 64;
 pub const MAX_COPIES: usize = 64;
 pub const OBJ_TILES: usize = 1024;
 #[cfg(test)]
-#[path="../../../../../assets/recreation-navel-rock/drafts/battle-sendout-host-next-002/image_original_tests.rs"]
+#[path = "image_original_tests.rs"]
 mod image_original_tests;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

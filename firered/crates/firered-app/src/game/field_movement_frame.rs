@@ -418,7 +418,9 @@ impl FireRedGame {
             let (nx, ny) = self.actor.tile();
             // CameraMove crosses the connection on the first pixel of the step.
             if let Some((name, _, _)) = connection_destination(&self.map, &self.events, &self.registry, nx, ny) {
+                self.transition_connected_map_music(&name);
                 self.show_connected_map_name(&name);
+                self.native_field_tasks.connection_slice_lag = 2;
             }
             self.spawn_grass_rustle(nx, ny, step_from, RustleOwner::Player, false);
         }

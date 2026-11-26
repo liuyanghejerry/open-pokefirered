@@ -618,5 +618,5 @@ impl TrainerCard {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-trainer-card/tests/controller.rs"]
+#[path = "tests/trainer_card_tests.rs"]
 mod tests;

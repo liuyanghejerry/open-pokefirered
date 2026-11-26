@@ -47,5 +47,5 @@ pub(super) fn perish_pressure(battlers:&[Battler],attacker:usize,slot_present:bo
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/drafts/shared-status-pp-next-001/core_original_tests.rs"]
+#[path = "tests/battle_pp_original_control.rs"]
 mod original_control;

@@ -561,5 +561,5 @@ pub(crate) fn text_display_duration(native_text: &[u8]) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/controller.rs"]
+#[path = "tests/quest_log_playback_tests.rs"]
 mod tests;

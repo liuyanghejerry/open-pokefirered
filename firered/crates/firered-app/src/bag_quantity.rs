@@ -34,5 +34,5 @@ pub(crate) fn visible(key_pocket: bool, importance: Option<u8>) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/bag_quantity_original.rs"]
+#[path = "tests/bag_quantity_original_tests.rs"]
 mod original_tests;

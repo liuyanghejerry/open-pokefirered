@@ -3306,8 +3306,56 @@ impl Root {
     }
 
     #[inline(never)]
-    fn from_title(game: FireRedGame) -> Self {
+    pub fn from_title(game: FireRedGame) -> Self {
         Self::Title(Box::new(crate::title::TitleScreen::new(game)))
+    }
+
+    pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus {
+        match self {
+            Self::Boot(b) => b.sound_bus_mut(),
+            Self::Title(t) => t.sound_bus_mut(),
+        }
+    }
+
+    pub fn click_to_move(&mut self, x: f32, y: f32) -> bool {
+        match self {
+            Self::Title(t) => t.click_to_move(x, y),
+            Self::Boot(_) => false,
+        }
+    }
+
+    pub fn cancel_navigation(&mut self) {
+        if let Self::Title(t) = self {
+            t.cancel_navigation();
+        }
+    }
+
+    pub fn touch_ui_snapshot(&mut self) -> serde_json::Value {
+        match self {
+            Self::Title(t) => t.touch_ui_snapshot(),
+            Self::Boot(_) => serde_json::Value::Null,
+        }
+    }
+
+    pub fn touch_ui_action(&mut self, revision: u32, action: &str) -> bool {
+        match self {
+            Self::Title(t) => t.touch_ui_action(revision, action),
+            Self::Boot(_) => false,
+        }
+    }
+
+    pub fn studio_script_debug(&mut self, request: &serde_json::Value) -> Result<serde_json::Value, String> {
+        match self {
+            Self::Title(title) => title.studio_script_debug(request),
+            Self::Boot(_) => Err("Game is booting; retry shortly".into()),
+        }
+    }
+
+    pub fn runtime_debug_snapshot_json(&self) -> String {
+        match self {
+            Self::Title(title) => title.runtime_debug_snapshot_json(),
+            Self::Boot(_) => "{\"scene\":\"boot\"}".into(),
+        }
     }
 
     /// Construction is a cold operation, separate from every outer frame.

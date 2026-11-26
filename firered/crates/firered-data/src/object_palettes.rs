@@ -156,5 +156,5 @@ pub fn apply_global_tint(unfaded:&mut [u16;512],faded:&mut [u16;512],offset:usiz
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/field_object_palettes_original_001.rs"]
+#[path = "tests/object_palettes_original_tests.rs"]
 mod original_tests;

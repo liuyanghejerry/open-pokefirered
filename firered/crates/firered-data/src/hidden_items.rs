@@ -186,5 +186,5 @@ pub fn flag_name(flag:u16)->Option<&'static str> {match flag {
 }}
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/renewable_data_original_001.rs"]
+#[path = "tests/hidden_items_original_tests.rs"]
 mod original_tests;

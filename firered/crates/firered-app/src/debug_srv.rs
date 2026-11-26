@@ -22,7 +22,7 @@ use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/debug_srv.rs"]
+#[path = "tests/debug_srv_input_platform_debug_srv_tests.rs"]
 mod input_platform_debug_srv_tests;
 use dotzuki_renderer::window::GameLoop;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
@@ -197,6 +197,17 @@ pub enum GameDebugCommand {
     /// whose move has a dynamic power; 0 leaves the roll alone.
     #[serde(rename = "force_move_power")]
     ForceMovePower { power: u16 },
+    /// Configure battle-side move-animation sweep fixtures (enemy reserve mon
+    /// for Whirlwind/Roar, enemy Special move for Mirror Coat, or the pinned
+    /// Route 1 wild foe for Teleport).
+    SetBattleFixture {
+        #[serde(default)]
+        enemy_reserve: bool,
+        #[serde(default)]
+        enemy_move: Option<String>,
+        #[serde(default)]
+        wild_route1: bool,
+    },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -655,6 +666,20 @@ impl FireRedGame {
                 }
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
+            DebugCommand::Game(GameDebugCommand::SetBattleFixture {
+                enemy_reserve,
+                enemy_move,
+                wild_route1,
+            }) => {
+                if let Some(b) = self.battle.as_mut() {
+                    b.debug_set_fixture(
+                        enemy_reserve,
+                        enemy_move.as_deref(),
+                        wild_route1,
+                    );
+                }
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
+            }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
                 "player" => {
                     self.player_name = value;
@@ -812,6 +837,18 @@ mod tests {
         assert!(matches!(
             cmd,
             DebugCommand::Game(GameDebugCommand::DaycareStep { count: 255 })
+        ));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"set_battle_fixture","enemy_reserve":true,"enemy_move":"PURSUIT"}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            cmd,
+            DebugCommand::Game(GameDebugCommand::SetBattleFixture {
+                enemy_reserve: true,
+                enemy_move: Some(mv),
+                wild_route1: false,
+            }) if mv == "PURSUIT"
         ));
         let cmd: DebugCommand =
             serde_json::from_str(r#"{"cmd":"step_frames","count":40}"#).unwrap();

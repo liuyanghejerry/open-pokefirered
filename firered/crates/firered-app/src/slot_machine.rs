@@ -23,7 +23,7 @@ use dotzuki_engine::render::FrameBuffer;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/slot_machine.rs"]
+#[path = "tests/slot_machine_input_platform_slot_machine_tests.rs"]
 mod input_platform_slot_machine_tests;
 use firered_data::{sfx, EncounterRng};
 

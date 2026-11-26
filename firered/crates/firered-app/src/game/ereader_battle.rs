@@ -52,6 +52,7 @@ impl FireRedGame {
         let shiny = mons[0].shiny;
         let mut b = Battle::new_trainer(&self.pokedex, self.party.clone(), Vec::from(mons),
             format!("{} {name}", appearance.class_display), self.rng.state());
+        b.set_enigma_berry(self.enigma_berry.clone());
         // The card supplies a fixed personality and OT even for the first opponent.
         b.enemy.shiny = shiny;
         b.trainer_name_only = name;

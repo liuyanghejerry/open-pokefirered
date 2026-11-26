@@ -46,6 +46,47 @@ impl FireRedGame {
         }
     }
 
+    /// `Overworld_TryMapConnectionMusicTransition` (`src/overworld.c:1058-1087`).
+    pub(super) fn transition_connected_map_music(&mut self, destination: &str) {
+        if self.quest_log_field.music_disabled || self.has_flag("FLAG_DONT_TRANSITION_MUSIC") {
+            return;
+        }
+        let current = self.sfx.current_bgm().unwrap_or(0);
+        if current == firered_data::sfx::MUS_SURF {
+            return;
+        }
+        let target_map = self.registry.get(destination);
+        let name = match self.studio_map_music.get(target_map.name()) {
+            Some(Some(name)) => name.as_str(),
+            Some(None) => target_map.instance_default_music(),
+            None => target_map.instance_music(),
+        };
+        let Some(mut new_music) = self.sfx.music_id(name) else {
+            return;
+        };
+        let can_surf_override = !matches!(
+            target_map.name(),
+            "VictoryRoad_1F"
+                | "VictoryRoad_2F"
+                | "VictoryRoad_3F"
+                | "Route23"
+                | "Route23_UnusedHouse"
+                | "IndigoPlateau_Exterior"
+                | "IndigoPlateau_PokemonCenter_1F"
+                | "IndigoPlateau_PokemonCenter_2F"
+        );
+        if self.surfing && can_surf_override {
+            new_music = firered_data::sfx::MUS_SURF;
+        }
+        if new_music != current {
+            if self.bike_riding {
+                self.sfx.fade_out_and_fade_in_new_map_music(new_music, 4, 4);
+            } else {
+                self.sfx.fade_out_and_play_new_map_music(new_music, 8);
+            }
+        }
+    }
+
     /// `Overworld_MusicCanOverrideMapMusic` (src/overworld.c:1193-1200): the
     /// bike's and surf's songs are held back over the three sections around
     /// Indigo Plateau — Victory Road, Route 23 and the plateau itself

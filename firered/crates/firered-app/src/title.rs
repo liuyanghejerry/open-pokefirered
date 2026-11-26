@@ -2159,7 +2159,7 @@ impl GameLoop for TitleScreen {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/runtime/title-tests.rs"]
+#[path = "tests/title_help_title_tests.rs"]
 mod help_title_tests;
 
 #[cfg(test)]
@@ -3087,7 +3087,7 @@ mod tests {
 mod input_runtime_integration_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/title_continue.rs"]
+#[path = "tests/title_quest_log_continue_tests.rs"]
 mod quest_log_continue_tests;
 
 #[cfg(test)]

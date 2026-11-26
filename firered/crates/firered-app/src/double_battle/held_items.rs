@@ -215,11 +215,11 @@ impl DoubleBattle {
                 _ => return None,
             };
         let old_icon = super::box_status(b);
-        let item_name = self
-            .studio_items
-            .as_deref()
-            .unwrap_or(firered_data::ItemDb::shared())
-            .display_name(&item);
+        let item_name = b.mon.held_display_name(
+            self.studio_items
+                .as_deref()
+                .unwrap_or(firered_data::ItemDb::shared()),
+        );
         let caption = format!(
             "{}'s {item_name}\n{text}",
             self.prefixed_battler_name(side, slot)

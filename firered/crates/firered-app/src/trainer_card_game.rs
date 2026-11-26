@@ -194,7 +194,7 @@ impl FireRedGame {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/trainer_card_compatibility.rs"]
+#[path = "trainer_card_game/tests.rs"]
 mod tests;
 
 #[cfg(test)]

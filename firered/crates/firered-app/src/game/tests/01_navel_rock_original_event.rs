@@ -1,31 +1,31 @@
     use super::*;
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-navel-rock/drafts/field-root-remaining-courses-001/held_observers.rs"));
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-navel-rock/drafts/field-root-phase-courses-001/movement_test_support.rs"));
+    include!("navel_rock/held_observers.rs");
+    include!("navel_rock/movement_test_support.rs");
 
     mod navel_rock_original_event {
-        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-navel-rock/drafts/field-root-movement-observers-001/game_hooh_seen_revision004.rs"));
+        include!("navel_rock/game_hooh_seen.rs");
     }
     mod strength_cb1_original {
-        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-navel-rock/drafts/field-root-remaining-courses-001/game_strength_cb1_002.rs"));
+        include!("navel_rock/game_strength_cb1.rs");
     }
     mod continue_elevation_original {
-        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-navel-rock/tests/game_continue_elevation_002.rs"));
+        include!("navel_rock/game_continue_elevation.rs");
     }
     mod native_sendout_actual {
-        include!("../../../../../../assets/recreation-navel-rock/drafts/sendout-root-compile-fix-001/game_original_tests.rs");
+        include!("navel_rock/game_original_tests.rs");
     }
     mod native_intro_go_actual {
-        include!("../../../../../../assets/recreation-navel-rock/drafts/battle-sendout-go-native-next-001/go_game_original_tests.rs");
+        include!("navel_rock/go_game_original_tests.rs");
     }
     mod roamer_capture_original {
-        include!("../../../../../../assets/recreation-navel-rock/tests/game_roamer_capture_001.rs");
+        include!("navel_rock/game_roamer_capture.rs");
     }
     mod roamer_outcome_retail_original {
-        include!("../../../../../../assets/recreation-navel-rock/tests/game_roamer_outcome_retail_001.rs");
+        include!("navel_rock/game_roamer_outcome_retail.rs");
     }
 
     mod renewable_native_original {
-        include!("../../../../../../assets/recreation-navel-rock/tests/renewable_game_original_001.rs");
+        include!("navel_rock/renewable_game_original.rs");
     }
 
     // The shared stream advances in VBlank even when an effect is waiting.

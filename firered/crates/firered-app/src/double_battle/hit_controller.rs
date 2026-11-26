@@ -598,8 +598,13 @@ impl DoubleBattle {
             }
             DoubleStrikePhase::Faint=>{
                 if self.tick_hit_faint(&mut page) {
-                    page.phase=if Self::triple_final_faint(&page) {DoubleStrikePhase::AfterHit} else if page.pursuit.is_some() {DoubleStrikePhase::Contact}else{DoubleStrikePhase::SynchronizeTarget};
+                    page.phase=if Self::triple_final_faint(&page) {DoubleStrikePhase::AfterHit} else if page.pursuit.is_some() {DoubleStrikePhase::Contact} else if page.committed.as_ref().is_some_and(|hit| self.hit_rage_needed(hit)) {DoubleStrikePhase::Rage} else {DoubleStrikePhase::SynchronizeTarget};
                 }
+            }
+            DoubleStrikePhase::Rage=>{
+                let before=self.begin_live_post_stage();
+                self.apply_hit_rage(page.committed.as_ref().unwrap());
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::SynchronizeTarget);
             }
             DoubleStrikePhase::SynchronizeTarget|DoubleStrikePhase::SynchronizeAttacker=>{
                 let target=page.phase==DoubleStrikePhase::SynchronizeTarget;let before=self.begin_live_post_stage();

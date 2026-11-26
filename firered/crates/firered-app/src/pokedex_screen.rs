@@ -1425,8 +1425,5 @@ fn list_change(items: &[i32], top: &mut u16, row: &mut u16, count: u8, down: boo
 
 #[cfg(test)]
 mod original_tests {
-    include!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../assets/recreation-pokedex-native/tests/controller-original-tests.rs"
-    ));
+    include!("tests/pokedex_screen_controller_original_tests.rs");
 }

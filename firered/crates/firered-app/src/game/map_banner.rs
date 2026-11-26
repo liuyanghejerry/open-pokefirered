@@ -25,9 +25,11 @@ pub(crate) struct MapNamePopup {
     hold: u8,
     position: i16,
     published_scroll: i16,
+    queued_scroll: Option<i16>,
     reshow: Option<(String, i32)>,
     copy_vblanks: u8,
     initial_copy_vblanks: u8,
+    from_continue: bool,
     map_loading: bool,
     mapped: bool,
     pub(super) visible: bool,
@@ -44,9 +46,11 @@ impl MapNamePopup {
             hold: 0,
             position: 0,
             published_scroll: 0,
+            queued_scroll: None,
             reshow: None,
             copy_vblanks: 0,
             initial_copy_vblanks: 1,
+            from_continue: false,
             map_loading: true,
             mapped: false,
             visible: false,
@@ -62,9 +66,13 @@ impl MapNamePopup {
         // ReturnToFieldLocal rebuilds both field tilesets before creating
         // the popup. Its first COPYWIN_FULL shares the outstanding DMA queue.
         self.initial_copy_vblanks = 2;
+        self.from_continue = true;
     }
 
     pub(super) fn vblank(&mut self) {
+        if let Some(scroll) = self.queued_scroll.take() {
+            self.published_scroll = scroll;
+        }
         if self.copy_vblanks > 0 {
             self.copy_vblanks -= 1;
             if self.copy_vblanks == 0 {
@@ -168,15 +176,17 @@ impl FireRedGame {
             return;
         }
         popup.age = popup.age.saturating_add(1);
+        let mut request_scroll = false;
         match popup.phase {
             Phase::Create => {
                 popup.mapped = true;
                 popup.copy_vblanks = popup.initial_copy_vblanks;
                 popup.phase = Phase::SlideIn;
+                request_scroll = true;
             }
             Phase::SlideIn if popup.copy_vblanks == 0 => {
                 popup.position -= 2;
-                popup.published_scroll = popup.position;
+                request_scroll = true;
                 if popup.position <= -24 {
                     popup.hold = 0;
                     popup.phase = Phase::Hold;
@@ -188,11 +198,12 @@ impl FireRedGame {
                     popup.hold = 0;
                     popup.phase = Phase::SlideOut;
                 }
+                request_scroll = true;
             }
             Phase::SlideOut => {
                 popup.position += 2;
                 if popup.position < 0 {
-                    popup.published_scroll = popup.position;
+                    request_scroll = true;
                 } else if let Some((text, text_area)) = popup.reshow.take() {
                     // COPYWIN_GFX keeps the first window's dimensions and map.
                     popup.text = text;
@@ -200,7 +211,7 @@ impl FireRedGame {
                     // The replacement graphics still occupy the DMA queue on the next callback.
                     popup.copy_vblanks = 2;
                     popup.phase = Phase::SlideIn;
-                    popup.published_scroll = popup.position;
+                    request_scroll = true;
                 } else {
                     // The original returns before its last SetGpuReg.
                     popup.phase = Phase::Clear;
@@ -213,13 +224,41 @@ impl FireRedGame {
             }
             Phase::Remove if popup.copy_vblanks == 0 => {
                 popup.published_scroll = 0;
+                popup.queued_scroll = None;
                 popup.phase = Phase::Destroy;
             }
             Phase::Destroy => {
                 self.native_field_tasks.pool.destroy(id);
                 return;
             }
-            Phase::SlideIn | Phase::Remove => {}
+            Phase::SlideIn | Phase::Remove => {
+                if popup.phase == Phase::SlideIn {
+                    request_scroll = true;
+                }
+            }
+        }
+        if request_scroll {
+            let dma_lines = u16::from(self.native_field_tasks.vblank_bg_dma_lines);
+            let sound_lines = self.sfx.last_sound_scanlines();
+            let cb_base: u16 = if popup.copy_vblanks > 0 {
+                120
+            } else if self.native_field_tasks.cb1_walking && popup.reshow.is_none() {
+                14
+            } else if popup.reshow.is_some() {
+                7
+            } else if popup.from_continue {
+                9
+            } else {
+                11
+            };
+            let slice_lines: u16 = if self.native_field_tasks.cb1_camera_slice { 18 } else { 0 };
+            let scanline = (166 + dma_lines + sound_lines + cb_base + slice_lines) % 228;
+            if (161..=225).contains(&scanline) {
+                popup.published_scroll = popup.position;
+                popup.queued_scroll = None;
+            } else {
+                popup.queued_scroll = Some(popup.position);
+            }
         }
         self.native_field_tasks.map_name_popup = Some(popup);
     }

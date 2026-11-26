@@ -22,6 +22,35 @@ impl Battle {
         })
     }
 
+    pub(crate) fn debug_set_fixture(
+        &mut self,
+        enemy_reserve: bool,
+        enemy_move: Option<&str>,
+        wild_route1: bool,
+    ) {
+        let pokedex = firered_data::Pokedex::shared();
+        if enemy_reserve && self.enemy_queue.is_empty() {
+            self.enemy_queue.push(self.enemy.clone());
+            self.enemy_queue_slots.push(1);
+        }
+        if let Some(mv) = enemy_move {
+            let pp = pokedex.move_(mv).map(|m| m.pp).unwrap_or(20);
+            self.enemy.moves = vec![(mv.to_string(), pp)];
+        }
+        if wild_route1 {
+            let mut foe = Mon::new_with_ivs(pokedex, "PIDGEY", 4, &["TACKLE"], [31; 6]);
+            foe.hp = 17;
+            foe.max_hp = 17;
+            self.enemy = foe;
+            self.player.hp = 20;
+            self.player.max_hp = 20;
+            if let Some(lead) = self.party.first_mut() {
+                lead.hp = 20;
+                lead.max_hp = 20;
+            }
+        }
+    }
+
     pub(crate) fn debug_minimize_state(&self) -> serde_json::Value {
         serde_json::json!({"flags":[self.player_minimized,self.enemy_minimized],
             "evasion":[self.player_stages.evasion,self.enemy_stages.evasion],

@@ -84,6 +84,54 @@ mod ereader_save_tests {
         assert_eq!(g.value_special("ValidateEReaderTrainer"), Some(1));
         assert_eq!(g.to_save().ereader_trainer, None);
     }
+
+    #[test]
+    fn enigma_berry_save_roundtrip_special_and_evolution_learned_auto_advance() {
+        use firered_data::enigma_berry::EnigmaBerry;
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        let legacy_json = g.to_save().to_json();
+        assert!(!legacy_json.contains("\"enigma_berry\""));
+
+        let berry = EnigmaBerry::new_custom("NUTPEA", 29, 0);
+        g.enigma_berry = Some(berry.clone());
+        g.party = vec![firered_data::Mon::new(&g.pokedex, "METAPOD", 7, &["TACKLE", "HARDEN"])];
+        g.party[0].held_item = Some("ENIGMA_BERRY".into());
+
+        let save = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut continued = FireRedGame::new("PalletTown").unwrap();
+        continued.load_save(&save);
+        assert_eq!(continued.enigma_berry, Some(berry));
+        assert_eq!(continued.party[0].held_behavior(), Some("CHOICE_BAND"));
+        assert_eq!(continued.value_special("DoesPartyHaveEnigmaBerry"), Some(1));
+        assert_eq!(continued.script_strings[0], "NUTPEA");
+
+        // Verify EvolutionLearnStage::And and Learned auto-advance without extra A/B presses.
+        continued.pending_learns = vec![(0, "HARDEN".into())];
+        let mut ev = EvolutionScene::new(0, "CATERPIE".into(), "METAPOD".into(), false, None, None);
+        ev.phase = EVO_LEARN_MOVES;
+        ev.t = 2;
+        ev.learn_forgot = "STRING_SHOT".into();
+        continued.begin_evolution_learn_page(&mut ev, EvolutionLearnStage::And);
+        continued.evolution_scene = Some(ev);
+
+        let idle = InputState::new();
+        let mut saw_learned = false;
+        let mut saw_next = false;
+        for _ in 0..400 {
+            if let Some(scene) = continued.evolution_scene.as_ref() {
+                saw_learned |= scene.learn_stage == EvolutionLearnStage::Learned;
+                saw_next |= scene.learn_stage == EvolutionLearnStage::Next;
+                if continued.pending_learns.is_empty() {
+                    break;
+                }
+            } else {
+                break;
+            }
+            continued.update(&idle);
+        }
+        assert!(saw_learned && saw_next, "And -> Learned -> Next advanced without button presses");
+        assert!(continued.pending_learns.is_empty(), "64-frame wait drained the learned move");
+    }
 }
 
 impl FireRedGame {
@@ -612,6 +660,7 @@ impl FireRedGame {
             fame_checker: Some(self.fame_checker_bank.clone()),
             mystery_gift: self.mystery_gift.clone(),
             ereader_trainer: self.ereader_trainer.clone(),
+            enigma_berry: self.enigma_berry.clone(),
             ram_script: self.ram_script.clone(),
             defeated_trainers: self.defeated_trainers.clone(),
             badge_flags_independent: true,
@@ -1006,6 +1055,14 @@ impl FireRedGame {
         self.native_mail = s.native_mail.clone();
         self.mystery_gift = s.mystery_gift.clone();
         self.ereader_trainer = s.ereader_trainer.clone();
+        self.enigma_berry = s.enigma_berry.clone();
+        let enigma_arc = self.enigma_berry.clone().map(std::sync::Arc::new);
+        for mon in &mut self.party {
+            mon.bind_enigma_berry(enigma_arc.clone());
+        }
+        for mon in &mut self.saved_player_party {
+            mon.bind_enigma_berry(enigma_arc.clone());
+        }
         self.ram_script = s.ram_script.clone();
         self.money = s.money;
     }

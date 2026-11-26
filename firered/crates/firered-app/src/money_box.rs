@@ -65,5 +65,5 @@ pub(crate) fn amount_window(label: &str, amount: &str) -> TextWindow {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/money_box_tests.rs"]
+#[path = "tests/money_box_tests.rs"]
 mod tests;

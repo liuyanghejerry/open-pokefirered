@@ -115,5 +115,5 @@ fn voice_box(fb:&mut FrameBuffer,voice:&VoiceView<'_>,fade:u8) {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-teachy-tv/tests/bag_graphics.rs"]
+#[path = "tests/teachy_bag_render_tests.rs"]
 mod tests;

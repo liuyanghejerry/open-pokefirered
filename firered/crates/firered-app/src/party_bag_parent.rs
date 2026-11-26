@@ -1471,12 +1471,12 @@ pub(crate) fn update_scroll_offset(
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/party_bag_parent_original.rs"]
+#[path = "tests/party_bag_parent_original_selection_tests.rs"]
 mod original_selection_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/party_bag_parent_control_original.rs"]
+#[path = "tests/party_bag_parent_control_original_tests.rs"]
 mod control_original_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/party_bag_parent_routes_original.rs"]
+#[path = "tests/party_bag_parent_routes_original_tests.rs"]
 mod routes_original_tests;

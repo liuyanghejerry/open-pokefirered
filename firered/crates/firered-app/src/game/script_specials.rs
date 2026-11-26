@@ -212,7 +212,12 @@ impl FireRedGame {
                         && mon.held_item.as_deref() == Some("ENIGMA_BERRY")
                 });
                 if held {
-                    self.script_strings[0] = "ENIGMA".into();
+                    self.script_strings[0] = self
+                        .enigma_berry
+                        .as_ref()
+                        .filter(|e| e.is_valid() && !e.name.is_empty())
+                        .map(|e| e.name.clone())
+                        .unwrap_or_else(|| "ENIGMA".into());
                 }
                 u16::from(held)
             }
@@ -826,7 +831,7 @@ impl FireRedGame {
             Some(ScriptOverlay::PartyPick) => Some("party"),
             Some(ScriptOverlay::StudioFerry { .. }) => Some("studio_ferry"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
-            Some(ScriptOverlay::Trade(_) | ScriptOverlay::TradeReturn(_)) => Some("trade"),
+            Some(ScriptOverlay::TradeEntry(_) | ScriptOverlay::Trade(_) | ScriptOverlay::TradeReturn(_)) => Some("trade"),
             Some(ScriptOverlay::FieldNaming) => Some("naming"),
             Some(ScriptOverlay::CaughtNaming) => Some("naming"),
             Some(ScriptOverlay::TowerBoard) => Some("tower_board"),
