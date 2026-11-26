@@ -1362,6 +1362,44 @@ for line in f:lines() do
       check_lab_reserve(assert(tonumber(a)), assert(tonumber(b)))
     elseif cmd == "set_lab_starter_female" then
       set_lab_starter_female()
+    elseif cmd == "set_enemy_reserve" then
+      local e0, e1 = 0x0202402C, 0x0202402C + 0x64
+      assert(read8(e0 + 0x54) == 5 and read16(e0 + 0x56) > 0, "expected active Squirtle in enemy slot 0")
+      for i = 0, 0x64 - 1 do emu:write8(e1 + i, read8(e0 + i)) end
+      emu:write8(0x0202402A, 2)
+    elseif cmd == "set_enemy_move" then
+      local foe = 0x02023BE4 + 0x58
+      local id, pp = assert(tonumber(a)), assert(tonumber(b))
+      emu:write16(foe + 0x0C, id); emu:write16(foe + 0x0E, 0); emu:write16(foe + 0x10, 0); emu:write16(foe + 0x12, 0)
+      emu:write8(foe + 0x24, pp); emu:write8(foe + 0x25, 0); emu:write8(foe + 0x26, 0); emu:write8(foe + 0x27, 0)
+    elseif cmd == "wild_move_menu" then
+      emu:write8(0x02024029, 1)
+      run_frames(30)
+      emu:addKey(KEYS.RIGHT); run_frames(80); emu:clearKey(KEYS.RIGHT)
+      local reached = false
+      for i = 1, 900 do
+        if i > 150 and i % 24 == 1 then emu:addKey(KEYS.A) else emu:clearKey(KEYS.A) end
+        emu:runFrame()
+        if read32(0x03004FE0) == 0x0802E439 then reached = true; break end
+      end
+      emu:clearKey(KEYS.A); emu:runFrame()
+      assert(reached, "wild battle did not reach HandleInputChooseAction")
+      emu:addKey(KEYS.A); run_frames(4); emu:clearKey(KEYS.A); run_frames(30)
+    elseif cmd == "double_select_first" then
+      local id, pp = assert(tonumber(a)), assert(tonumber(b))
+      local m0 = 0x02023BE4
+      emu:write16(m0 + 0x0C, id); emu:write8(m0 + 0x24, pp)
+      assert(read32(0x03004FE0) == 0x0802E439, "double.ss1 not at slot 0 action menu")
+      emu:addKey(KEYS.A); run_frames(4); emu:clearKey(KEYS.A); run_frames(24)
+      emu:addKey(KEYS.A); run_frames(4); emu:clearKey(KEYS.A)
+      local partner_ready = false
+      for _ = 1, 120 do
+        emu:runFrame()
+        if read32(0x03004FE8) == 0x0802E439 then partner_ready = true; break end
+      end
+      assert(partner_ready, "double battle did not reach partner HandleInputChooseAction")
+      emu:addKey(KEYS.A); run_frames(4); emu:clearKey(KEYS.A); run_frames(24)
+      emu:addKey(KEYS.A); run_frames(4); emu:clearKey(KEYS.A); run_frames(24)
     elseif cmd == "check_lab_genders" then
       local player, foe = 0x02023BE4, 0x02023BE4 + 0x58
       assert(read16(player) == 4 and read16(foe) == 7 and read8(player + 0x48) < 31

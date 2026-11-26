@@ -129,9 +129,9 @@ impl Demo {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/demo.rs"]
+#[path = "tests/teachy_demo_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/demo-original.rs"]
+#[path = "tests/teachy_demo_original_tests.rs"]
 mod original_tests;

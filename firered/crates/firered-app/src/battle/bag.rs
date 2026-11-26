@@ -8,9 +8,9 @@ use super::*;
 /// bag.c:199-203), and the battle location only changes which rows the A menu
 /// offers (`OpenContextMenu`, item_menu.c:1344-1358). Drawing it once keeps the
 /// two identical, which is what the ROM does.
-pub(super) fn bag_list_first(cursor:usize,rows:usize)->usize {cursor.saturating_sub(rows.saturating_sub(1))}
+pub(crate) fn bag_list_first(cursor:usize,rows:usize)->usize {cursor.saturating_sub(rows.saturating_sub(1))}
 
-pub(super) fn draw_authored_bag(fb:&mut FrameBuffer,bag:&firered_data::Bag,items:&firered_data::ItemDb,pocket:usize,cursor:usize,s:&crate::studio_ui::BagStyle) {
+pub(crate) fn draw_authored_bag(fb:&mut FrameBuffer,bag:&firered_data::Bag,items:&firered_data::ItemDb,pocket:usize,cursor:usize,s:&crate::studio_ui::BagStyle) {
     let rect=|fb:&mut FrameBuffer,x:i32,y:i32,w:i32,h:i32,c:Rgba| {
         for py in y.max(0)..(y+h).min(160) {for px in x.max(0)..(x+w).min(240) {fb.set_pixel(px as u32,py as u32,c);}}
     };
@@ -548,15 +548,15 @@ pub(crate) fn draw_item_icon(
 /// chain behind it.
 pub struct BagMenu {
     /// `sContextMenuItems_Field` and friends: the rows this pocket's item gets.
-    pub(super) rows: &'static [&'static str],
-    pub(super) cursor: usize,
+    pub(crate) rows: &'static [&'static str],
+    pub(crate) cursor: usize,
     /// `Task_TossItem_SelectMultiple` and the screens behind it.
-    pub(super) toss: Option<TossStep>,
+    pub(crate) toss: Option<TossStep>,
 }
 
 /// The toss chain's own steps (they print into the bag's message window, so
 /// they live in the menu's state rather than the field's).
-pub(super) enum TossStep {
+pub(crate) enum TossStep {
     /// The amount picker (`AdjustQuantityAccordingToDPadInput`).
     HowMany { qty: u16 },
     /// `Task_TossItem_Confirm`: the YES/NO.
@@ -566,22 +566,22 @@ pub(super) enum TossStep {
 }
 
 /// `sContextMenuItems_Field[0]` — the ITEMS pocket's own four rows.
-pub(super) const BAG_MENU_ITEMS: [&str; 4] = ["USE", "GIVE", "TOSS", "CANCEL"];
+pub(crate) const BAG_MENU_ITEMS: [&str; 4] = ["USE", "GIVE", "TOSS", "CANCEL"];
 
 /// `sContextMenuItems_Field[2]` — the POKé BALLS pocket's three.
-pub(super) const BAG_MENU_BALLS: [&str; 3] = ["GIVE", "TOSS", "CANCEL"];
+pub(crate) const BAG_MENU_BALLS: [&str; 3] = ["GIVE", "TOSS", "CANCEL"];
 
 /// The KEY ITEMS pocket's own (`OPEN_BAG_KEYITEMS`): row 0 opens or uses, row 1
 /// is REGISTER (or DESELECT on the registered item).
-pub(super) const BAG_MENU_KEY: [&str; 3] = ["USE", "REGISTER", "CANCEL"];
+pub(crate) const BAG_MENU_KEY: [&str; 3] = ["USE", "REGISTER", "CANCEL"];
 
 /// Mail's own first row (`sContextMenuItems_CheckGiveTossCancel`): CHECK reads
 /// the letter, and the ROM routes it through the same task as USE.
-pub(super) const BAG_MENU_MAIL: [&str; 4] = ["CHECK", "GIVE", "TOSS", "CANCEL"];
+pub(crate) const BAG_MENU_MAIL: [&str; 4] = ["CHECK", "GIVE", "TOSS", "CANCEL"];
 
 /// `sWindowTemplates` (src/bag.c — the table the pouch shares): the menu windows
 /// at 10..13 by item count and the "…is selected." line at 6.
-pub(super) const BAG_WINDOWS: [(i32, i32, i32, i32); 5] = [
+pub(crate) const BAG_WINDOWS: [(i32, i32, i32, i32); 5] = [
     (176, 136, 56, 16),
     (176, 120, 56, 32),
     (176, 104, 56, 48),
@@ -608,7 +608,7 @@ pub(crate) fn adjust_quantity(qty: u16, max: u16, dir: Direction) -> u16 {
 
 impl BagMenu {
     /// What this pocket's item gets on A (`OpenContextMenu`'s own switch).
-    pub(super) fn rows_for(
+    pub(crate) fn rows_for(
         pocket: usize,
         registered: bool,
         name: &str,
@@ -638,7 +638,7 @@ impl BagMenu {
 
     /// One frame of the menu and the toss chain. Returns (keep it up, the one
     /// request the frame produced).
-    pub(super) fn update(
+    pub(crate) fn update(
         &mut self,
         input: &InputState,
         count: u16,
@@ -755,7 +755,7 @@ impl BagMenu {
     }
 
     /// The message line the toss chain is showing, if any.
-    pub(super) fn message(&self, name: &str) -> Option<String> {
+    pub(crate) fn message(&self, name: &str) -> Option<String> {
         match self.toss {
             Some(TossStep::HowMany { .. }) => Some(format!("Toss out how many\n{}?", name)),
             Some(TossStep::Confirm { qty, .. }) => {
@@ -768,7 +768,7 @@ impl BagMenu {
 
     /// The own `×NNN` strip while the amount is being picked (`Task_TossItem_
     /// SelectMultiple`'s window 0 at the bag's (24,15) 5x4).
-    pub(super) fn quantity(&self) -> Option<u16> {
+    pub(crate) fn quantity(&self) -> Option<u16> {
         match self.toss {
             Some(TossStep::HowMany { qty }) => Some(qty),
             _ => None,
@@ -776,7 +776,7 @@ impl BagMenu {
     }
 
     /// The YES/NO window's own cursor, while it is up.
-    pub(super) fn yes_no(&self) -> Option<bool> {
+    pub(crate) fn yes_no(&self) -> Option<bool> {
         match self.toss {
             Some(TossStep::Confirm { yes, .. }) => Some(yes),
             _ => None,

@@ -20,7 +20,7 @@ pub(in crate::game) mod tm_animation;
 mod observation;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-cape-brink/tests/field_return_sprites_002.rs"]
+#[path = "tests/field_tutor_game_field_return_sprites.rs"]
 mod field_return_sprites_001;
 
 const CANT: &[u8] = include_bytes!("../../../assets/field_tutor_native/cant_learn.bin");

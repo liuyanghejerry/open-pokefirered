@@ -4,7 +4,7 @@
 
 use crate::storage_item_bag::{BagMessage, BagScreen, BagView};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
-#[path = "../../../../assets/recreation-storage-items/effects/baggraphics/data.rs"]
+#[path = "storage_item_bag_render/data.rs"]
 mod data;
 #[path = "teachy_bag_render.rs"]
 pub(crate) mod teachy;
@@ -1288,9 +1288,9 @@ fn draw_border_tile(fb: &mut FrameBuffer, tile: usize, x: i32, y: i32, flip: boo
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/effects/baggraphics/tests.rs"]
+#[path = "tests/storage_item_bag_render_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/effects/baggraphics/bag-sprite-tests.rs"]
+#[path = "tests/storage_item_bag_render_original_bag_sprite_tests.rs"]
 mod original_bag_sprite_tests;

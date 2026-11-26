@@ -120,7 +120,7 @@ impl ProgressFacts {
     }
 }
 
-include!("../../../../assets/recreation-help-system/content/data.rs");
+include!("help_content/data.rs");
 
 pub fn all_texts() -> &'static [Text] { &TEXTS }
 
@@ -222,5 +222,5 @@ pub fn map_context(
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/content/tests.rs"]
+#[path = "tests/help_content_tests.rs"]
 mod tests;

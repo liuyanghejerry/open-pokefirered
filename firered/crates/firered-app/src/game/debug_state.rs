@@ -513,6 +513,9 @@ impl FireRedGame {
         if let Some(popup) = &self.native_field_tasks.map_name_popup {
             v["banner"] = popup.debug_snapshot();
         }
+        if let Some(ScriptOverlay::TradeEntry(entry)) = &self.script_overlay {
+            v["trade_entry"] = entry.debug();
+        }
         if let Some(ScriptOverlay::Trade(scene)) = &self.script_overlay {
             v["trade_scene"] = json!({ "id": scene.id, "slot": scene.slot, "frame": scene.frame, "stage": scene.stage(),
                                       "phase": scene.now.phase as u16, "age": scene.now.age });

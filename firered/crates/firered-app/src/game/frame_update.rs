@@ -22,6 +22,52 @@ impl FireRedGame {
         // FieldInput_HandleCancelSignpost is CB1 input work, before the real
         // ScriptContext and Task80 passes, not a late Dialogue advance.
         self.process_signpost_cancel(field_override.as_ref().unwrap_or(input));
+        {
+            let cb1_pad = Self::held_direction(field_override.as_ref().unwrap_or(input));
+            let mut starts_slice = false;
+            if self.native_field_tasks.deferred_slice_countdown > 0 {
+                self.native_field_tasks.deferred_slice_countdown -= 1;
+                if self.native_field_tasks.deferred_slice_countdown == 0 {
+                    starts_slice = true;
+                    self.native_field_tasks.next_vblank_bg_dma_lines = 12;
+                }
+            }
+            if field_owner_at_entry
+                && !field_actions_were_locked
+                && !field_movement_owned_input
+                && !self.field_controls_locked()
+                && !self.actor.is_moving()
+                && self.turn_beat == 0
+                && self.bump_frames == 0
+            {
+                if let Some(d) = cb1_pad.filter(|&d| !self.pad_wants_turn(d)) {
+                    let (tx, ty) = self.actor.tile();
+                    let (nx, ny) = match d {
+                        Direction::Up => (tx, ty - 1),
+                        Direction::Down => (tx, ty + 1),
+                        Direction::Left => (tx - 1, ty),
+                        Direction::Right => (tx + 1, ty),
+                    };
+                    let in_bounds = nx >= 0
+                        && ny >= 0
+                        && nx < self.map.map_width() as i32
+                        && ny < self.map.map_height() as i32;
+                    if in_bounds && !self.map.is_blocked(nx, ny) {
+                        if self.native_field_tasks.connection_slice_lag > 0 {
+                            self.native_field_tasks.deferred_slice_countdown =
+                                std::mem::take(&mut self.native_field_tasks.connection_slice_lag);
+                        } else {
+                            starts_slice = true;
+                            self.native_field_tasks.next_vblank_bg_dma_lines = 12;
+                        }
+                    }
+                } else if cb1_pad.is_none() {
+                    self.native_field_tasks.connection_slice_lag = 0;
+                }
+            }
+            self.native_field_tasks.cb1_camera_slice = starts_slice;
+            self.native_field_tasks.cb1_walking = self.actor.is_moving() || starts_slice;
+        }
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame);
         self.last_frame = now;

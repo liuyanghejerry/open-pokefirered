@@ -97,5 +97,5 @@ impl PhotoFlash {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/flash_controller.rs"]
+#[path = "tests/photo_flash_tests.rs"]
 mod tests;

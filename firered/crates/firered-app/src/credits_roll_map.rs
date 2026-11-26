@@ -402,5 +402,5 @@ impl CreditsMapScene {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-credits-roll/oracle/credits_roll_map_tests.rs"]
+#[path = "tests/credits_roll_map_original_rom_tests.rs"]
 mod original_rom_tests;

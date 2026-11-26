@@ -501,10 +501,15 @@ impl FireRedGame {
                     }
                 }
             }
-            Poof|Forgot|And|Learned if printed && press && self.sfx.se_busy_until().is_none()=> {
+            Poof|Forgot if printed && press && self.sfx.se_busy_until().is_none()=> {
                 match ev.learn_stage {
                     Poof=>self.begin_evolution_learn_page(ev,Forgot),
                     Forgot=>self.begin_evolution_learn_page(ev,And),
+                    _=>{}
+                }
+            }
+            And|Learned if printed && self.sfx.se_busy_until().is_none()=> {
+                match ev.learn_stage {
                     And=> {
                         self.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP);
                         self.begin_evolution_learn_page(ev,Learned);

@@ -20,12 +20,13 @@ label references (goto/call/...) are kept verbatim as the label name.
 """
 
 import json
+import os
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
-DECOMP = Path("/Users/liuyanghe02/develop/pokefirered")
+DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", "/Users/liuyanghe02/develop/pokefirered"))
 SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 OUT = Path(__file__).resolve().parent.parent / "assets/move_anims.json"
 
@@ -230,8 +231,27 @@ def parse_scripts():
 
     current = None
     in_moves_table = False
+    cond_stack = []  # list of bool: whether each enclosing .if/.else branch is active
 
     for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(".if "):
+            expr = stripped[4:].split("@", 1)[0].strip()
+            # Retail USA FireRed v1.0 baseline has REVISION == 0.
+            active = (not cond_stack or cond_stack[-1]) and bool(
+                eval(expr, {"__builtins__": {}}, {"REVISION": 0})
+            )
+            cond_stack.append(active)
+            continue
+        if stripped == ".else":
+            parent_active = len(cond_stack) < 2 or cond_stack[-2]
+            cond_stack[-1] = parent_active and not cond_stack[-1]
+            continue
+        if stripped == ".endif":
+            cond_stack.pop()
+            continue
+        if cond_stack and not cond_stack[-1]:
+            continue
         if line.startswith("gBattleAnims_Moves::"):
             in_moves_table = True
             current = None
@@ -341,6 +361,7 @@ def main():
         },
         "moves": moves,
         "labels": out_labels,
+        "label_order": list(out_labels.keys()),
     }
     OUT.write_text(json.dumps(data, separators=(",", ":")))
 

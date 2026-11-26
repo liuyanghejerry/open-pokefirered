@@ -60,6 +60,11 @@ impl Battle {
             return None;
         }
         let item = holder.held_item.clone().unwrap();
+        let display = holder.held_display_name(
+            self.studio_items
+                .as_deref()
+                .unwrap_or(firered_data::ItemDb::shared()),
+        );
         let damage = -(bank.first_damage / 8).max(1);
         let name = if actor == 0 {
             self.player.display_name().to_string()
@@ -72,7 +77,7 @@ impl Battle {
             id: actor as u8,
             item,
             string_id: 301,
-            caption: format!("{name}'s SHELL BELL\nrestored its HP a little!"),
+            caption: format!("{name}'s {display}\nrestored its HP a little!"),
             write_status: false,
             update_icon: false,
             old_icon: None,

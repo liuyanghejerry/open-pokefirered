@@ -12,7 +12,7 @@ use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/main.rs"]
+#[path = "tests/input_platform_boot_input_tests.rs"]
 mod input_platform_boot_input_tests;
 use firered_app::debug_proto;
 use firered_app::game::FireRedGame;

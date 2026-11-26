@@ -38,9 +38,8 @@
 | 非联机单打开场：普通／训练家之塔训练家与普通／传奇／Safari／游走／未识别幽灵野战 | `opening.rs`；复用 `battle_sendout` 的资源、人物／野生宝可梦滑入、球栏、收出球与文字控制器 |
 | 野生携带道具初始化 | `opening.rs`；data 的 `battle/wild_held_item.rs` 负责战斗类型门禁、抽样和槽位选择，物种数据由 `SpeciesData.wild_held_items` 提供 |
 | 入场、招式动画、整场绘制、血条、绘图工具、音效 | `sendout.rs`、`animation.rs`、`animation_render.rs`、`render.rs`、`healthbox.rs`、`drawing.rs`、`audio.rs` |
-| 开始菜单状态、输入、绘制 | `field_menu.rs`、`field_menu_input.rs`、`field_menu_render.rs` |
-| 背包、摘要、选项、窗口和训练家卡 | `bag.rs`、`summary.rs`、`options.rs`、`windows.rs`、`trainer_card.rs` |
-| 图鉴列表、页面与捕获登记 | `pokedex_list.rs`、`pokedex_pages.rs`、`pokedex_registration.rs` |
+| 开始菜单、设置、摘要、训练家卡与图鉴页面 | 已迁入 `../ui/{field_menu,field_menu_input,field_menu_render,options,summary,trainer_card,pokedex_list,pokedex_pages}.rs`；`battle` 保留兼容重导出 |
+| 战斗背包、窗口和图鉴捕获登记 | `bag.rs`、`windows.rs`、`pokedex_registration.rs` |
 | 调试观察接口 | `debug.rs` |
 
 原有 `native_action`、`native_pp`、`status_pp`、`single_flow`、`move_end`、`action_finished`、`opponent_switch`、捕获及 Present 等模块保留原有职责。新增代码应进入负责该阶段的模块，避免继续向入口文件堆积实现。
@@ -293,7 +292,7 @@ BG 图块／DMA，暗场后等待 A/B，再恢复场景；重复 RUN 会重复�
 敌方 RUN 在执行时重查束缚／逃脱禁止，失败的 357 号文字与成功的 224 号
 文字均为普通 EOS，随后 wait64，无额外 A/B 确认。失败返回 TryFinish；成功
 取消剩余行动和回合末，保留物理队伍昵称，经共用淡出返回场地。
-动态 Enigma Berry 尚无完整效果所有者。
+`firered-data::enigma_berry` 持有 52 字节 GBA Enigma Berry 布局、校验和及 66 种携带效果映射；存档与场地 special 绑定玩家侧自定义果名、携带效果与参数，敌方持有的 `ENIGMA_BERRY` 不继承玩家存档配置，戏法／小偷／渴望保留转移限制，拍落按常规携带物失效并战后保留。
 不得将上述必选补位及尾部控制器视为整段原作流程已逐帧等价。
 
 单打 `move_end/registers` 保留 Chosen、Target、Result、Fainted、Damage、动态类型
@@ -318,7 +317,7 @@ data 的 `CastformDataTypeChange`。`weather/flow` 接入现有动画、原生�
 开场天气按首次速度排序；换入特性在撒菱后准入，濒死成员不发动。
 无变化的回合末直接继续，不为轮询增加空帧。`weather/pictures` 提供对应形态的
 前后图、普通／闪光颜色和显示坐标；类型先写入，图像等动画回调提交。
-天气动画仍使用独立 MoveAnim，单打威吓／复制等入场特性的完整原生表现尚未迁入。
+天气动画与单打威吓的能力下降动画（`General_StatsChange`）复用独立 `MoveAnim`，单打入场特性的共享原生控制器池仍待迁入。
 
 单双打各自的 `transform` 拥有复制数据、重置选择、替身收回／恢复、动画及
 结果文字的返回点。`battle_picture` 缓存变身前后的图像身份：使用目标外形与
@@ -343,7 +342,7 @@ data 的 `CastformDataTypeChange`。`weather/flow` 接入现有动画、原生�
 | 行动选择、目标选择、回合和招式执行 | `selection.rs`、`targeting.rs`、`turn.rs`、`execution.rs` |
 | 跨脚本的攻击标志、结果、伤害记录及清理边界 | `script_state.rs`；`use_move` 与 `action_finished` 在原命令边界写入 |
 | 行动限制、命中、效果、伤害与后续效果 | `mobility.rs`、`accuracy.rs`、`effects.rs`、`strike.rs`、`hit_effects.rs` |
-| HP 和招式结算控制器、气合拳预备 | `hit_controller.rs`、`focus_punch.rs` |
+| HP 和招式结算控制器、气合拳预备 | `hit_controller.rs`（含受击愤怒先于同步／接触反伤的实时阶段）、`focus_punch.rs` |
 | AI、训练家道具、玩家道具、特性 | `ai.rs`、`trainer_items.rs`、`items.rs`、`entry_abilities.rs`、`entry_effects.rs` |
 | 入场携带物、道具规则、招式结束扫描及实时提示 | `held_items.rs`、`held_items/{flow,move_end,normal}.rs` |
 | 天气、阴晴不定扫描、形态动画与图片 | `weather.rs`、`weather/{flow,pictures}.rs` |
@@ -388,8 +387,8 @@ IntroSlide 控制器。场地入口分别提供位置地形和入场素材类型
 `backgrounds` 在 VBlank 发布滚动／扫描线，并在全局尾部发布 GPU 配置快照；
 `obj_composite` 只读已发布状态，按 WIN0／WIN1 遮罩和优先级选择相邻可见层，
 执行原作 RGB5 透明混合及明暗效果。文字框与过渡共用实际 BG VRAM。
-原作加载与导演时序已接入共享资源；字段使用当前 Mon／战斗成员模型，尚未
-实现完整 BattlePokemon 字节控制器协议和 Enigma Berry 的动态入场数据。
+原作加载与导演时序已接入共享资源；字段使用当前 Mon／战斗成员模型与玩家侧绑定的 `EnigmaBerry` 数据，尚未
+实现完整 BattlePokemon 字节控制器协议。
 独立 `DoubleBattle::update_ui` 规则调用保留既有开场，Game 不再使用该计时路径。
 
 `forced_switch` 持有吼叫／吹飞的实时文字和招式动画等待。关闭战斗动画时
@@ -566,7 +565,7 @@ ITEMS2 仍只允许恢复类规则。HP 在道具动画、字幕和原作血条�
 此时才取混乱时长随机数。能力树果在道具动画后变更能力，能力动画保留原作
 无视 OFF、受替身控制器门禁限制的例外；星桃果按原作拒绝重抽选择能力。
 天气、普通伤害、未来攻击及濒死替补仍沿用各阶段既有实现；回合末调度接入
-不等于这些脚本均已逐帧迁入。谜芝果动态效果及道具动画共享原生资源池仍缺失。
+不等于这些脚本均已逐帧迁入。玩家侧谜芝果动态效果与参数已接入；道具动画共享原生资源池仍缺失。
 
 共享 `battle_sendout/switch_in` 实现玩家／对手单槽换人的回调链，借用真实的
 精灵、血条、闪光、调色板和音效所有者；不使用开场成对放出的控制器。

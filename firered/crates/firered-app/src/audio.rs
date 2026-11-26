@@ -1129,7 +1129,7 @@ mod tests {
     #[test]
     fn stereo_resampling_keeps_channels_separate_and_pause_holds_position() {
         let samples: &'static [i16]=Box::leak(vec![1200,-800,1200,-800,1200,-800,1200,-800].into_boxed_slice());
-        let voice=Voice{samples,pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,channels:2,looping:true,loop_start:0,song:0,reverse:false,hold:0,release:0,age:0,fade:None};
+        let voice=Voice{samples:VoiceSamples::Static(samples),pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,cry_track:0,channels:2,looping:true,loop_start:0,song:0,reverse:false,cry_envelope:None,start_at:0,cry_link_until:None,fade:None};
         assert_eq!(voice.frame(),(1200.0/32768.0,-800.0/32768.0));
         let mut m=Mixer::default();m.voices.push(voice);m.music_paused=true;
         for _ in 0..32 {assert_eq!(m.next_frame(),(0.0,0.0));}
@@ -1663,7 +1663,7 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-help-system/effects/audio_tests.rs"]
+#[path = "tests/audio_help_effects_audio_tests.rs"]
 mod help_effects_audio_tests;
 
 #[cfg(test)]

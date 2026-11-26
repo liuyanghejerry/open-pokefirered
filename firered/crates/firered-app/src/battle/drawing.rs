@@ -268,7 +268,7 @@ pub(crate) fn draw_scroll_arrow(fb: &mut FrameBuffer, x: i32, y: i32, anim: usiz
 
 /// FONT_NORMAL's own string width — the flavour text's centring measures the
 /// longest of its lines with it (`GetStringWidth(FONT_NORMAL, …)`).
-pub(super) fn latin_width(s: &str) -> i32 {
+pub(crate) fn latin_width(s: &str) -> i32 {
     s.chars()
         .map(|ch| {
             firered_data::LatinFont::code_char(ch)
@@ -281,7 +281,7 @@ pub(super) fn latin_width(s: &str) -> i32 {
 /// The small font's own string width for a run printed under
 /// `MIN_LETTER_SPACING` (`{EXT_CTRL_CODE_MIN_LETTER_SPACING}`, src/text.c:841):
 /// every glyph advances by at least `min` pixels.
-pub(super) fn small_width_min_ls(s: &str, min: i32) -> i32 {
+pub(crate) fn small_width_min_ls(s: &str, min: i32) -> i32 {
     s.chars()
         .map(|ch| {
             let w = firered_data::SmallFont::code_char(ch)
@@ -296,7 +296,7 @@ pub(super) fn small_width_min_ls(s: &str, min: i32) -> i32 {
 /// spacing in force: the dex page's height and weight values are printed
 /// under `MIN_LETTER_SPACING 5`, which widens the narrow glyphs (the
 /// apostrophe, the period) to five pixels.
-pub(super) fn draw_text_small_min_ls(
+pub(crate) fn draw_text_small_min_ls(
     fb: &mut FrameBuffer,
     x: i32,
     y: i32,
@@ -332,7 +332,7 @@ pub(super) fn draw_text_small_min_ls(
 
 /// One small-font glyph by raw code — the `{NO}`/`{LV}`/`{PP}` ligatures have
 /// no character of their own, so the string-drawing helpers cannot reach them.
-pub(super) fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, ink: Rgba, shadow: Rgba) {
+pub(crate) fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, ink: Rgba, shadow: Rgba) {
     use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
     for gy in 0..SMALL_GLYPH_H {
         for gx in 0..SMALL_GLYPH_W {
@@ -350,7 +350,7 @@ pub(super) fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, 
 }
 
 /// One 32x12 type chip by `TYPE_*` id (`BlitMenuInfoIcon(type + 1, ...)`).
-pub(super) fn draw_type_chip_id(fb: &mut FrameBuffer, id: usize, x: i32, y: i32) {
+pub(crate) fn draw_type_chip_id(fb: &mut FrameBuffer, id: usize, x: i32, y: i32) {
     let art = firered_data::summary::type_icon(id);
     let w = firered_data::summary::TYPE_ICON_W;
     let h = firered_data::summary::TYPE_ICON_H;

@@ -57,6 +57,7 @@ pub(crate) enum Function {
     FieldPoisonWhiteOut,
     FieldPoisonEffect,
     EggHatch,
+    InGameTrade,
     FlashUpdate,
     FlashWait,
     FlashShowMon,
@@ -90,6 +91,12 @@ pub(crate) struct FieldTasks {
     pub(crate) pool: TaskPool<Function>,
     pub(crate) bg_mosaic: u8,
     pub(crate) map_name_popup: Option<crate::game::map_banner::MapNamePopup>,
+    pub(crate) cb1_walking: bool,
+    pub(crate) cb1_camera_slice: bool,
+    pub(crate) vblank_bg_dma_lines: u8,
+    pub(crate) next_vblank_bg_dma_lines: u8,
+    pub(crate) connection_slice_lag: u8,
+    pub(crate) deferred_slice_countdown: u8,
 }
 
 impl FieldTasks {
@@ -97,6 +104,12 @@ impl FieldTasks {
         self.pool.reset();
         self.bg_mosaic = 0;
         self.map_name_popup = None;
+        self.cb1_walking = false;
+        self.cb1_camera_slice = false;
+        self.vblank_bg_dma_lines = 0;
+        self.next_vblank_bg_dma_lines = 0;
+        self.connection_slice_lag = 0;
+        self.deferred_slice_countdown = 0;
     }
 
     pub(crate) fn poison_active(&self) -> bool {
@@ -133,7 +146,7 @@ impl FieldTasks {
         self.pool
             .run(|pool, id| match pool.slots[id as usize].function {
                 Function::Dummy|Function::ListMenuDummy|Function::ScriptListCreate|Function::ScriptListInput|Function::ScriptListSuspend|Function::ScriptListRedraw|Function::ScriptListArrows|Function::FieldMultichoice|Function::FieldMultichoiceGrid|Function::GameCornerRecords|Function::HandleDaycareLevelMenuInput|Function::ChoosePartyMon|Function::InitMoveRelearner|Function::ScriptMovement|Function::FreezePlayer
-                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu|Function::MapNamePopup => {}
+                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo|Function::TrainerApproach|Function::DestroyTrainerApproach|Function::FieldPoisonWhiteOut|Function::EggHatch|Function::InGameTrade|Function::FlashUpdate|Function::FlashWait|Function::FlashShowMon|Function::FieldMoveBanner|Function::ScriptShowMonPic|Function::WaitMuseumFossilPic|Function::QuestLogOpenStartMenu|Function::MapNamePopup => {}
                 Function::FieldPoisonEffect|Function::ScreenShake|Function::ElevatorShake|Function::ElevatorWindow => {},
                 Function::SsAnneInit|Function::SsAnneRun|Function::SsAnneFinish|Function::CableLinkup => {},
                 Function::ShopMenu|Function::ShopGoToBuyOrSell|Function::ShopReturnMessage => {},
@@ -159,5 +172,5 @@ impl FieldTasks {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/field_tasks_original.rs"]
+#[path = "tests/field_tasks_tests.rs"]
 mod tests;

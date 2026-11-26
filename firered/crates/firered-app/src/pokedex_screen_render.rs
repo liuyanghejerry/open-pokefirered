@@ -33,10 +33,10 @@ fn picture_catalog() -> &'static BTreeMap<String, Chunk> {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/graphics_native_leaves.rs"]
+#[path = "tests/pokedex_screen_render_native_leaves_tests.rs"]
 mod native_leaves_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/graphics_rom_tests.rs"]
+#[path = "tests/pokedex_screen_render_graphics_rom_tests.rs"]
 mod graphics_rom_tests;
 fn mon_palette_catalog(shiny: bool) -> &'static BTreeMap<String, Chunk> {
     static NORMAL: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();

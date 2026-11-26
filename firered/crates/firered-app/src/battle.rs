@@ -30,9 +30,6 @@ mod end_turn;
 mod yawn;
 mod entry_abilities;
 mod experience;
-mod field_menu;
-mod field_menu_input;
-mod field_menu_render;
 mod future_attack;
 mod healthbox;
 mod hit_controller;
@@ -43,7 +40,6 @@ mod mobility;
 mod move_effects;
 mod multi_hit;
 mod move_selection;
-mod options;
 mod outcome;
 mod party;
 mod baton_pass;
@@ -55,8 +51,6 @@ mod ghost_intro;
 #[path = "battle/tests/ghost_turn.rs"]
 mod ghost_turn_tests;
 mod replacement;
-mod pokedex_list;
-mod pokedex_pages;
 mod pokedex_registration;
 mod render;
 mod script_steps;
@@ -65,9 +59,7 @@ mod setup;
 mod state;
 mod status_effect;
 mod strike;
-mod summary;
 mod switching;
-mod trainer_card;
 mod trainer_items;
 mod turn;
 mod run;
@@ -75,7 +67,7 @@ mod tutorial;
 mod update;
 mod weather;
 mod transform;
-mod windows;
+pub(crate) mod windows;
 
 use ai_moves::{
     mirror_move_encouraged, encore_encouraged, ability_encouraged, ai_hold_effect,
@@ -93,7 +85,7 @@ pub(crate) use animation_render::{
 };
 use bag::{
     bag_list_first, draw_authored_bag, TossStep, BAG_MENU_ITEMS, BAG_MENU_BALLS, BAG_MENU_KEY,
-    BAG_MENU_MAIL, BAG_WINDOWS,
+    BAG_MENU_MAIL,
 };
 pub use bag::{
     BattleBagAction, BattleBag, BagMenu,
@@ -102,7 +94,7 @@ pub(crate) use bag::{
     draw_bag_page, draw_bag_page_at, draw_bag_option_window, draw_bag_selected_line,
     draw_bag_message, draw_item_party_message, battle_bag_rows, draw_battle_bag,
     draw_battle_bag_with_catalog, ITEM_MENU_ICON, BERRY_POUCH_ICON, draw_item_icon,
-    adjust_quantity,
+    adjust_quantity, BAG_WINDOWS,
 };
 use windows::BATTLE_YES_NO_CURSOR;
 pub use capture::debug_ball_flow_meta;
@@ -119,10 +111,10 @@ pub(crate) use combat_math::{
 #[cfg(test)]
 use combat_math::badge_boosted;
 use drawing::{
-    blend_pixel, latin_width, small_width_min_ls, draw_text_small_min_ls, draw_small_glyph,
-    draw_type_chip_id, battle_gender,
+    blend_pixel, battle_gender,
 };
 pub(crate) use drawing::{
+    latin_width, small_width_min_ls, draw_text_small_min_ls, draw_small_glyph, draw_type_chip_id,
     mix_silhouette, blit_rgba, blit_rgba_faded, blit_rgba_tinted, draw_cursor,
     draw_cursor_colored, draw_list_cursor, draw_panel, draw_text, move_label, draw_glyph_small,
     draw_scroll_arrow, CHAR_MALE, CHAR_FEMALE, gender_ink, CHAR_LV_2, gender_symbol,
@@ -138,15 +130,11 @@ pub use experience::{
     ExpGrant, ExpPass, ExpBar, exp_bar_rest_pixels,
 };
 pub(crate) use experience::draw_level_up_box;
-use field_menu::{
-    ITEM_WINDOW, MAIL_MSG, PARTY_LOAD_FRAMES, BAG_LOAD_FRAMES, OPTION_LOAD_FRAMES,
+pub use crate::ui::{MenuAction, MenuState, StartMenu};
+pub(crate) use crate::ui::{
+    AfterFade, EntryPage, MenuEntry, PartyAction, PartyPick, BAG_LOAD_FRAMES, ITEM_ROWS,
+    ITEM_WINDOW, MAIL_MSG, MAIL_ROWS, MAIL_WINDOW, OPTION_LOAD_FRAMES, PARTY_LOAD_FRAMES,
     POKEDEX_LOAD_FRAMES,
-};
-pub use field_menu::{
-    MenuState, MenuAction, StartMenu,
-};
-pub(crate) use field_menu::{
-    PartyAction, MAIL_ROWS, ITEM_ROWS, MAIL_WINDOW, AfterFade, PartyPick, EntryPage, MenuEntry,
 };
 pub(crate) use future_attack::{
     future_attack_label, future_attack_damage,
@@ -175,34 +163,23 @@ pub use move_effects::{
 pub(crate) use move_selection::{
     sync_battle_pp, sync_battle_pp_for_moves,
 };
-use options::{
-    bldy2, option_step, OPTION_BUTTON_MODE_LABELS, OptionCloseStage,
-};
-use pokedex_list::{
-    dex_toc_icon, draw_dex_selection_icon, blit_dex_tile, blit_dex_tile_flip,
-};
-pub(crate) use pokedex_list::{
-    LIST_HEADER, LIST_CANCEL, DEX_TOC_ROWS, DEX_TOC_ROWS_SHOWN, draw_pokedex_toc_bg,
-    draw_pokedex_toc, draw_pokedex_toc_with_catalog, draw_dex_numerical_list,
-    draw_dex_list_with_catalog,
-};
-use pokedex_pages::{
-    marker_shape, draw_dex_mon_page_band,
-};
-pub(crate) use pokedex_pages::{
-    DexFlip, DexCategoryPage, draw_dex_category_page, draw_dex_category_with_catalog,
-    DexAreaPage, draw_dex_area_page, draw_dex_area_with_catalog, draw_dex_mon_page,
-    draw_dex_mon_page_with_catalog,
+pub(crate) use crate::ui::{
+    bldy2, blit_dex_tile, blit_dex_tile_flip, dex_toc_icon, draw_dex_area_page,
+    draw_dex_area_with_catalog, draw_dex_category_page, draw_dex_category_with_catalog,
+    draw_dex_list_with_catalog, draw_dex_mon_page, draw_dex_mon_page_band,
+    draw_dex_mon_page_with_catalog, draw_dex_numerical_list, draw_dex_selection_icon,
+    draw_pokedex_toc, draw_pokedex_toc_bg, draw_pokedex_toc_with_catalog, marker_shape,
+    option_step, DexAreaPage, DexCategoryPage, DexFlip, OptionCloseStage, DEX_TOC_ROWS,
+    DEX_TOC_ROWS_SHOWN, LIST_CANCEL, LIST_HEADER, OPTION_BUTTON_MODE_LABELS,
 };
 use pokedex_registration::{
     draw_dex_page_zoom, blend_toward_white, blend_toward_black, draw_dex_registration,
-    draw_dex_registration_with_catalog,
 };
 pub use pokedex_registration::{
     DexInfo, draw_dex_info_overlay, draw_dex_info_overlay_with_catalog,
 };
 pub(crate) use pokedex_registration::{
-    page_icon_coords, DexRegistration, blend_frame,
+    page_icon_coords, DexRegistration, blend_frame, draw_dex_registration_with_catalog,
 };
 use sendout::{
     tray_ball, INTRO_LEAD_FRAMES, TRAY_FADE_FRAMES, SEND_OUT_TRAINER_OUT, SEND_OUT_TRAINER_WALK,
@@ -240,19 +217,12 @@ use strike::{
     HitSeries, finish_explosion, strike_inner, strike_selected_inner, strike_action_sequence,
     apply_single_damage_tail, apply_single_riders, commit_single_data_only,
 };
-use summary::{
-    summary_move_rows, summary_move_rows_with_catalog,
-};
-pub(crate) use summary::{
-    summary_ailment, move_window_info, MoveSelect, MovePurpose, SummaryFlip, FieldSummaryFlow,
-};
-use trainer_card::{
-    draw_keypad_icon, trainer_card_tile_images,
-};
-pub(crate) use trainer_card::{
-    draw_trainer_card_photo, draw_trainer_card_back, draw_trainer_card_back_with_assets,
-    draw_trainer_card_back_with_layout, draw_trainer_card, draw_trainer_card_with_assets,
-    draw_trainer_card_with_layout,
+pub(crate) use crate::ui::{
+    draw_keypad_icon, draw_trainer_card, draw_trainer_card_back,
+    draw_trainer_card_back_with_assets, draw_trainer_card_back_with_layout,
+    draw_trainer_card_photo, draw_trainer_card_with_assets, draw_trainer_card_with_layout,
+    move_window_info, summary_ailment, summary_move_rows, summary_move_rows_with_catalog,
+    trainer_card_tile_images, FieldSummaryFlow, MovePurpose, MoveSelect, SummaryFlip,
 };
 use trainer_items::ai_item_type;
 pub use trainer_items::{
@@ -356,11 +326,11 @@ mod healing_prefix_native_tests;
 mod move_heal_live_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/registration_battle_002.rs"]
+#[path = "battle/tests/pokedex_registration_gate_tests.rs"]
 mod pokedex_registration_gate_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/capture_flag_timing_003.rs"]
+#[path = "battle/tests/pokedex_capture_flag_timing_tests.rs"]
 mod pokedex_capture_flag_timing_tests;
 
 /// The player's own window frame (frame type 1, `gUserFrames[0]`): the
@@ -398,7 +368,7 @@ mod button_mode_option_tests;
 mod field_summary_flow_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/battle-integration-tests.rs"]
+#[path = "battle/tests/storage_roundtrip_integration_tests.rs"]
 mod storage_roundtrip_integration_tests;
 
 #[cfg(test)]
@@ -406,7 +376,7 @@ mod storage_roundtrip_integration_tests;
 mod egg_view_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-memento/drafts/root-action-context-tests-002/tests.rs"]
+#[path = "battle/tests/memento_pre_faint_original.rs"]
 mod memento_pre_faint_original_004;
 
 #[cfg(test)]
@@ -717,15 +687,15 @@ mod status_hp_label_tests;
 
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-teachy-tv/tests/battle-integration.rs"]
+#[path = "battle/tests/teachy_pokedude_battle_tests.rs"]
 mod teachy_pokedude_battle_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/capture_tail_window_original_001.rs"]
+#[path = "battle/tests/capture_tail_window_original.rs"]
 mod capture_tail_window_original;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-perish-song/drafts/next-002/tests.rs"]
+#[path = "battle/tests/perish_original_tests.rs"]
 mod perish_original_tests;
 
 #[path="battle_pp.rs"]
@@ -733,7 +703,7 @@ mod native_pp;
 #[path="battle_status_pp.rs"]
 mod status_pp;
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/drafts/shared-status-pp-next-002/status_original_tests.rs"]
+#[path = "battle/tests/early_status_pp_original.rs"]
 mod early_status_pp_original;
 
 #[path="battle_action.rs"]
@@ -742,15 +712,15 @@ mod native_action;
 #[path = "battle/move_heal.rs"]
 mod move_heal;
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/drafts/sleep-talk-dispatch-next-002/actual_tests.rs"]
+#[path = "battle/tests/called_action_original_tests.rs"]
 mod called_action_original_tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/drafts/called-action-followups-next-001/actual_tests.rs"]
+#[path = "battle/tests/called_action_followup_tests.rs"]
 mod called_action_followup_tests;
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/drafts/disobedient-action-next-002/actual_tests.rs"]
+#[path = "battle/tests/disobedient_action_original_tests.rs"]
 mod disobedient_action_original_tests;
 
 

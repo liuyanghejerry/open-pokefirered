@@ -4,7 +4,7 @@
 use dotzuki_renderer::input::InputState;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/storage_cursor.rs"]
+#[path = "tests/storage_cursor_input_platform_storage_cursor_tests.rs"]
 mod input_platform_storage_cursor_tests;
 
 const A: u16 = 1;

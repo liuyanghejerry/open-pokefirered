@@ -63,6 +63,10 @@ impl FireRedGame {
                 self.script_overlay = Some(ScriptOverlay::FieldNaming);
                 true
             }
+            ScriptOverlay::TradeEntry(entry) => {
+                self.script_overlay = Some(ScriptOverlay::TradeEntry(entry));
+                false
+            }
             ScriptOverlay::Trade(mut scene) => {
                 if !scene.tick(self, input) {
                     self.script_overlay = Some(ScriptOverlay::Trade(scene));
@@ -426,6 +430,7 @@ pub(crate) enum ScriptOverlay {
     Ferry { frame: u16 },
     /// `DoInGameTradeScene` (`src/trade_scene.c:2774-2790`): the trade
     /// animation, then the party swap the scene ends with.
+    TradeEntry(trade_scene::Entry),
     Trade(TradeScene),
     TradeReturn(trade_scene::Return),
     /// Wait marker only; field_naming owns CB2, publication and script return.

@@ -1526,7 +1526,10 @@ pub fn status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,w
     if target.ability.as_deref()==Some("SAND_VEIL") && weather==3 {calc=calc*80/100;}
     if physical && actor.ability.as_deref()==Some("HUSTLE") {calc=calc*80/100;}
     match target.held_behavior() {
-        Some("BRIGHT_POWDER")=>calc*90/100,
+        Some("BRIGHT_POWDER")=>{
+            let drop=u32::from(target.held_enigma_param().unwrap_or(10)).min(100);
+            calc*(100-drop)/100
+        }
         Some("LAX_INCENSE")=>calc*95/100,
         _=>calc,
     }
@@ -1539,7 +1542,8 @@ pub fn status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,w
 pub enum TrickItemCheck { Allowed, Failed, StickyHold }
 
 fn forbidden_transfer_item(mon: &Mon) -> bool {
-    mon.held_behavior().is_some_and(|item| item == "ENIGMA_BERRY" || crate::mail::index_of(item).is_some())
+    mon.held_item.as_deref() == Some("ENIGMA_BERRY")
+        || mon.held_behavior().is_some_and(|item| item == "ENIGMA_BERRY" || crate::mail::index_of(item).is_some())
 }
 
 pub fn steal_item_check(actor: &Mon, target: &Mon) -> TrickItemCheck {

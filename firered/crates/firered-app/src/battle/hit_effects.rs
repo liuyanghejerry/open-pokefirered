@@ -234,10 +234,15 @@ pub(super) fn shell_bell_after_hit(b: &mut Battle, player: bool, dealt: u16, ste
     let name=if player {b.player.display_name().to_string()} else {b.foe_name()};
     let actor=if player {&mut b.player} else {&mut b.enemy};
     if actor.hp==0 || actor.hp>=actor.max_hp || actor.held_behavior()!=Some("SHELL_BELL") {return false;}
+    let item_label = if actor.held_item.as_deref() == Some("ENIGMA_BERRY") {
+        actor.held_display_name(firered_data::ItemDb::shared())
+    } else {
+        "SHELL BELL".to_string()
+    };
     actor.hp=actor.hp.saturating_add((dealt/8).max(1)).min(actor.max_hp);
     b.single_move_registers.special[usize::from(player)].first_damage = 0;
     b.single_passive_hp_packet(-i32::from((dealt/8).max(1)));
-    steps.push(Step::ShowTextPage(format!("{name}'s SHELL BELL"),"restored its HP a little!".into()));
+    steps.push(Step::ShowTextPage(format!("{name}'s {item_label}"),"restored its HP a little!".into()));
     true
 }
 

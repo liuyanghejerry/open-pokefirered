@@ -846,5 +846,5 @@ const GRASS: [u8; 144] = [
 ];
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-teachy-tv/tests/controller.rs"]
+#[path = "tests/teachy_tv_original_tests.rs"]
 mod original_tests;

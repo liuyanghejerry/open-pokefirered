@@ -39,11 +39,12 @@ impl DoubleBattle {
         }
         let item = b.mon.held_item.clone()?;
         let name = b.mon.held_behavior().unwrap_or(&item);
-        let item_name = self
+        let item_db = self
             .studio_items
             .as_deref()
-            .unwrap_or(firered_data::ItemDb::shared())
-            .display_name(&item);
+            .unwrap_or(firered_data::ItemDb::shared());
+        let item_name = b.mon.held_display_name(item_db);
+        let enigma_param = b.mon.held_enigma_param();
         let holder = self.prefixed_battler_name(side, slot);
         let (hp, max) = (b.mon.hp, b.mon.max_hp);
         let flavor = flavor_berry_flavor(name);
@@ -62,7 +63,7 @@ impl DoubleBattle {
             && (matches!(name, "ORAN_BERRY" | "SITRUS_BERRY" | "BERRY_JUICE") || flavor.is_some())
         {
             let amount = match name {
-                "ORAN_BERRY" => 10,
+                "ORAN_BERRY" => u16::from(enigma_param.unwrap_or(10)),
                 "SITRUS_BERRY" => 30,
                 "BERRY_JUICE" => 20,
                 _ => (max / 8).max(1),
@@ -86,10 +87,11 @@ impl DoubleBattle {
             let mv = self.catalog.move_(move_name)?;
             let max_pp =
                 u16::from(mv.pp) * (5 + u16::from(b.healthbox_mon().pp_ups[index].min(3))) / 5;
+            let restore_cap = u16::from(enigma_param.unwrap_or(10));
             (
                 Payload::Pp {
                     slot: index,
-                    value: max_pp.min(10) as u8,
+                    value: max_pp.min(restore_cap) as u8,
                 },
                 format!(
                     "{holder}'s {item_name}\nrestored {}'s PP!",

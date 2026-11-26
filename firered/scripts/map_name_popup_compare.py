@@ -129,7 +129,9 @@ def port_route(work, route, continue_map="ViridianCity", binary=None):
         return port_continue(directory, continue_map, binary or BIN)
     rows = []
     with closing(Game(save_path=save, cwd=directory, binary=binary)) as game:
-        game.step(240)
+        # border.ss1 has 210 post-start MUS_PEWTER VBlanks before capturepopup's
+        # initial Down step; 203 idle steps + 8 Up->Down turn-beat frames = 210.
+        game.step(203)
         require(game.pos() == ("ViridianCity", 24, 39), f"unexpected starting tile {game.pos()}")
         if route == "door":
             game.cmd(cmd="warp", map="PalletTown_PlayersHouse_1F", x=4, y=8)

@@ -511,5 +511,5 @@ pub fn national_species_name(national: u16) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-slot-machine/effects/species-numbers/tests/mapping_tests.rs"]
+#[path = "tests/species_numbers_tests.rs"]
 mod tests;

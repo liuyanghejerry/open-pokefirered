@@ -15,7 +15,7 @@ use crate::storage_wallpaper_menu::WallpaperMenu;
 use dotzuki_renderer::input::{GbButton, InputState};
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-input-platform/app-tests/storage_core.rs"]
+#[path = "tests/storage_core_input_platform_storage_core_tests.rs"]
 mod input_platform_storage_core_tests;
 use dotzuki_renderer::{FrameBuffer, Rgba};
 use firered_data::save::PcBox;
@@ -120,11 +120,11 @@ use crate::naming_screen;
 #[path = "storage_item_flow_tests.rs"]
 mod item_flow_tests;
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-roundtrip/tests/core-roundtrip-tests.rs"]
+#[path = "tests/storage_core_roundtrip_tests.rs"]
 mod roundtrip_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-release/runtime/controller-tests.rs"]
+#[path = "tests/storage_core_original_storage_release_controller_tests.rs"]
 mod original_storage_release_controller_tests;
 #[cfg(test)]
 #[path = "storage_scroll_flow_tests.rs"]

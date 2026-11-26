@@ -378,7 +378,7 @@ pub fn button_window() -> &'static [u8] {
 
 #[cfg(test)]
 mod tests {
-    include!("../../../../assets/recreation-mailbox/tests/easy-chat-alpha-data.rs");
+    include!("easy_chat/alpha_data.rs");
     use super::*;
 
     #[test]

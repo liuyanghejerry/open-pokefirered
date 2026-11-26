@@ -263,5 +263,5 @@ pub fn lookup_category(species: u16, flags: &DexFlags, national: bool) -> Option
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-pokedex-native/tests/data_rules.rs"]
+#[path = "tests/pokedex_screen_source_tests.rs"]
 mod source_tests;

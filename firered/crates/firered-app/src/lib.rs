@@ -115,6 +115,7 @@ mod slot_machine_render;
 pub mod sprite_anim;
 pub mod storage;
 pub mod summary;
+pub mod ui;
 pub mod title;
 pub mod trainer_tower_records;
 #[cfg(feature = "audio-mixer")]

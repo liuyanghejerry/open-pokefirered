@@ -149,5 +149,5 @@ impl StorageItemPalette {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/integration/palette-tests.rs"]
+#[path = "tests/storage_item_palette_storage_items_palette_tests.rs"]
 mod storage_items_palette_tests;

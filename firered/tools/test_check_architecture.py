@@ -155,6 +155,16 @@ app = { package = "firered-app", path = "crates/firered-app", features = ["click
         path.write_text(path.read_text().replace('name = "firered-mobile"', 'name = "another-game"'))
         self.assertIn("another-game: declare its responsibility", self.failures())
 
+    def test_external_assets_rust_source_mounts_are_rejected(self):
+        (self.source / "external.rs").write_text(
+            '#[path = "../../../../assets/recreation-demo/tests.rs"]\nmod tests;\n'
+        )
+        self.assertIn("mounts external Rust source", self.failures())
+        (self.source / "external.rs").write_text(
+            'include!("../../../../assets/recreation-demo/fragment.rs");\n'
+        )
+        self.assertIn("mounts external Rust source", self.failures())
+
 
 if __name__ == "__main__":
     unittest.main()

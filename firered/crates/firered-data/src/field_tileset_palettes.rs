@@ -40,5 +40,5 @@ pub fn for_key(key:&str) -> Option<&'static TilesetPalette> {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/tests/field_tileset_palette_native_001.rs"]
+#[path = "tests/field_tileset_palettes_tests.rs"]
 mod tests;

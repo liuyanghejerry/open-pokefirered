@@ -52,7 +52,7 @@ pub const fn intro_draw_sets_seen(
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/opening-seen-correction-next-001/tests/opening_seen_original.rs"]
+#[path = "tests/battle_seen_original.rs"]
 mod original;
 
 #[cfg(test)]

@@ -684,5 +684,5 @@ pub fn format_event(
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/event_text.rs"]
+#[path = "tests/quest_log_text_tests.rs"]
 mod tests;

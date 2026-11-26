@@ -447,5 +447,5 @@ pub(crate) fn draw(fb: &mut FrameBuffer, view: &SlotsVisual) {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-slot-machine/tests/render_rom.rs"]
+#[path = "tests/slot_machine_render_tests.rs"]
 mod tests;

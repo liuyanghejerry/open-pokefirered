@@ -82,5 +82,5 @@ pub(crate) fn stamp(tutor: u16, learned: &mut [bool; 3]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-cape-brink/tests/rules_original.rs"]
+#[path = "tests/cape_brink_rules_original.rs"]
 mod rules_original;

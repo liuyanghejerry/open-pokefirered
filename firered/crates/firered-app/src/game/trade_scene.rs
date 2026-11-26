@@ -377,6 +377,59 @@ pub(crate) struct Return {
     hold: u8,
 }
 
+enum EntryStage {
+    FieldFade {
+        fade: crate::fade::PaletteFade,
+        visible: (u8, u8),
+    },
+    Load {
+        state: u8,
+        hold: u8,
+    },
+    Start,
+}
+
+pub(crate) struct Entry {
+    id: u16,
+    slot: usize,
+    stage: EntryStage,
+}
+
+impl Entry {
+    fn new(id: u16, slot: usize) -> Self {
+        Self {
+            id,
+            slot,
+            stage: EntryStage::FieldFade {
+                fade: crate::fade::PaletteFade::begin(
+                    0,
+                    0,
+                    16,
+                    crate::fade::FadeColor::Black,
+                    false,
+                ),
+                visible: (0, 0),
+            },
+        }
+    }
+
+    pub(super) fn debug(&self) -> serde_json::Value {
+        match &self.stage {
+            EntryStage::FieldFade { fade, visible } => serde_json::json!({
+                "stage": "FieldFade",
+                "active": fade.active(),
+                "visible": visible,
+            }),
+            EntryStage::Load { state, hold } => serde_json::json!({
+                "stage": "Load",
+                "state": state,
+                "hold": hold,
+            }),
+            EntryStage::Start => serde_json::json!({ "stage": "Start" }),
+        }
+    }
+}
+
 impl Return {
     pub(super) fn local_state(&self) -> Option<u8> {
         self.local.as_ref().map(|loader| loader.state)
@@ -384,9 +437,130 @@ impl Return {
 }
 
 impl FireRedGame {
-    pub(super) fn trade_return_vblank(&mut self) {
-        if !matches!(self.script_overlay, Some(ScriptOverlay::TradeReturn(_))) {
+    pub(super) fn begin_in_game_trade(&mut self, id: u16, slot: usize) {
+        self.script_lock = true;
+        self.help.disable();
+        self.native_field_tasks
+            .pool
+            .create(crate::field_tasks::Function::InGameTrade, 10);
+        self.script_overlay = Some(ScriptOverlay::TradeEntry(Entry::new(id, slot)));
+    }
+
+    pub(super) fn run_in_game_trade_field_task(&mut self, id: u8) {
+        let ready = matches!(
+            &self.script_overlay,
+            Some(ScriptOverlay::TradeEntry(Entry {
+                stage: EntryStage::FieldFade { fade, .. },
+                ..
+            })) if !fade.active()
+        );
+        if ready {
+            self.native_free_field_message_windows();
+            if let Some(ScriptOverlay::TradeEntry(entry)) = &mut self.script_overlay {
+                entry.stage = EntryStage::Load { state: 0, hold: 0 };
+            }
+            self.native_field_tasks.pool.destroy(id);
+        }
+    }
+
+    pub(super) fn tick_trade_entry_field_fade(&mut self) {
+        if let Some(ScriptOverlay::TradeEntry(Entry {
+            stage: EntryStage::FieldFade { fade, .. },
+            ..
+        })) = &mut self.script_overlay
+        {
+            fade.tick();
+        }
+    }
+
+    pub(super) fn trade_entry_field_coeffs(&self) -> Option<(u8, u8)> {
+        if let Some(ScriptOverlay::TradeEntry(Entry {
+            stage: EntryStage::FieldFade { visible, .. },
+            ..
+        })) = &self.script_overlay
+        {
+            Some(*visible)
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn trade_entry_owns_callback(&self) -> bool {
+        matches!(
+            &self.script_overlay,
+            Some(ScriptOverlay::TradeEntry(Entry {
+                stage: EntryStage::Load { .. } | EntryStage::Start,
+                ..
+            }))
+        )
+    }
+
+    pub(super) fn tick_trade_entry(&mut self) {
+        let Some(ScriptOverlay::TradeEntry(mut entry)) = self.script_overlay.take() else {
             return;
+        };
+        if !self.help_outer_sound_frame_started {
+            self.sfx.begin_frame();
+        }
+        self.help_outer_sound_frame_started = false;
+        match &mut entry.stage {
+            EntryStage::FieldFade { .. } => unreachable!("field owns Task_InGameTrade"),
+            EntryStage::Load { state, hold } => {
+                if *hold > 0 {
+                    *hold -= 1;
+                    self.sfx.finish_interrupted_callback_frame();
+                    self.script_overlay = Some(ScriptOverlay::TradeEntry(entry));
+                    return;
+                }
+                match *state {
+                    0 => {
+                        self.native_field_tasks.reset();
+                        super::field_party_return::reset_field_palette_projection(self);
+                        *state = 5;
+                        *hold = 2;
+                    }
+                    5..=10 => *state += 1,
+                    11 => {
+                        if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(entry.id)
+                        {
+                            let offered = self
+                                .party
+                                .get(entry.slot)
+                                .map(|m| m.display_name().to_string())
+                                .unwrap_or_default();
+                            self.script_strings[0] = trade.ot_name.clone();
+                            self.script_strings[1] = offered;
+                            self.script_strings[2] = trade.nickname.clone();
+                        }
+                        *state = 12;
+                    }
+                    _ => entry.stage = EntryStage::Start,
+                }
+                self.tick_play_time();
+                self.sfx.finish_frame();
+                self.script_overlay = Some(ScriptOverlay::TradeEntry(entry));
+            }
+            EntryStage::Start => {
+                let scene = TradeScene::new(self, entry.id, entry.slot);
+                self.sfx.play_new_map_music(firered_data::sfx::MUS_EVOLUTION);
+                self.script_overlay = Some(ScriptOverlay::Trade(scene));
+                self.tick_play_time();
+                self.sfx.finish_frame();
+            }
+        }
+    }
+
+    pub(super) fn trade_return_vblank(&mut self) {
+        match &mut self.script_overlay {
+            Some(ScriptOverlay::TradeEntry(Entry {
+                stage: EntryStage::FieldFade { fade, visible },
+                ..
+            })) => {
+                *visible = (fade.bg_coeff(), fade.obj_coeff());
+                return;
+            }
+            Some(ScriptOverlay::TradeReturn(_)) => {}
+            _ => return,
         }
         if let Some(ScriptOverlay::TradeReturn(mut returning)) = self.script_overlay.take() {
             if let Some(loader) = &mut returning.local {
@@ -428,6 +602,10 @@ impl FireRedGame {
     }
 
     pub(super) fn draw_trade_return(&mut self, fb: &mut FrameBuffer) -> bool {
+        if self.trade_entry_owns_callback() {
+            fb.clear(Rgba::BLACK);
+            return true;
+        }
         if !matches!(self.script_overlay, Some(ScriptOverlay::TradeReturn(_))) {
             return false;
         }

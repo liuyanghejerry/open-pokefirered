@@ -34,11 +34,14 @@ BASELINE = Path(__file__).resolve().parent / "move_anim_tasks_baseline.json"
 
 
 def interpreter_tasks():
-    """Read explicit dispatch cases, including the delegated form-change handler."""
+    """Read explicit dispatch cases, including delegated submodules."""
     src = INTERPRETER.read_text()
-    body = re.search(r"\n    fn cmd_createvisualtask\(&mut self.*?\n    }", src, re.S)
+    visual_dispatch = INTERPRETER.parent / "move_anim" / "visual_dispatch.rs"
+    if visual_dispatch.is_file():
+        src += "\n" + visual_dispatch.read_text()
+    body = re.search(r"\n    (?:pub(?:\([^)]+\))?\s+)?fn cmd_createvisualtask\(&mut self.*?\n    }", src, re.S)
     if body is None:
-        raise SystemExit("move_anim_tasks: cmd_createvisualtask not found in move_anim.rs")
+        raise SystemExit("move_anim_tasks: cmd_createvisualtask not found in move_anim")
     text = body.group(0)
     if "self.castform_task(&name," in text:
         module = (INTERPRETER.parent / "move_anim" / "form_change.rs").read_text()
@@ -46,6 +49,9 @@ def interpreter_tasks():
     if "battler_affine::Program::for_task(&name)" in text:
         module = (INTERPRETER.parent / "move_anim" / "battler_affine.rs").read_text()
         text += re.search(r"\bfn for_task\(.*?\n    }", module, re.S).group(0)
+    if "self.dispatch_extra_task(&name," in text:
+        module = (INTERPRETER.parent / "move_anim" / "extra_tasks.rs").read_text()
+        text += re.search(r"\bfn dispatch_extra_task\(.*?\n    }", module, re.S).group(0)
     text = re.sub(r"//[^\n]*", "", text)
     exact = set(re.findall(r'\bname\s*==\s*"([A-Za-z_][A-Za-z_0-9]*)"', text))
     # A match arm may group names or guard them by a script argument.

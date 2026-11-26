@@ -327,7 +327,7 @@ fn the_future_sight_landing_plays_its_own_label_anim() {
     assert_eq!(runs.len(), 1, "exactly one animation runs in the landing's beat: {runs:?}");
     let (label, anim_frames, last_anim_frame) = &runs[0];
     assert_eq!(label, "General_FutureSightHit", "and it is the landing's own label");
-    assert_eq!(*anim_frames, 155, "the label's own 155 frames");
+    assert_eq!(*anim_frames, 158, "the label's own 158 frames (including fadetobg/restorebg 17f legs)");
     assert!(
         menu_frame - line_frame >= *anim_frames,
         "the beat is at least as long as its animation ({menu_frame} - {line_frame} vs {anim_frames})"

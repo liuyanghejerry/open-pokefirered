@@ -1844,5 +1844,5 @@ mod native_bg_plane_tests {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/map_terrain_native_001.rs"]
+#[path = "tests/maps_map_terrain_native.rs"]
 mod map_terrain_native_001;

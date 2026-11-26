@@ -329,7 +329,8 @@ impl Battle {
         } else {
             &self.enemy
         };
-        let band = (target.held_behavior() == Some("FOCUS_BAND")).then(|| self.rng.next(100) < 10);
+        let band_chance = u32::from(target.held_enigma_param().unwrap_or(10));
+        let band = (target.held_behavior() == Some("FOCUS_BAND")).then(|| self.rng.next(100) < band_chance);
         let sub = if ctx.target == 0 {
             self.player_sub
         } else {

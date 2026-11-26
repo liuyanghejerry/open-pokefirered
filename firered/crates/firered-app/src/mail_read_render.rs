@@ -446,5 +446,5 @@ fn tile(data: &[u8], index: usize, x: usize, y: usize) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/mail_read_font_original.rs"]
+#[path = "tests/mail_read_render_original_font_tests.rs"]
 mod original_font_tests;

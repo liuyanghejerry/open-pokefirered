@@ -3,6 +3,13 @@
 use super::*;
 
 impl Battle {
+    pub fn set_enigma_berry(&mut self, berry: Option<firered_data::enigma_berry::EnigmaBerry>) {
+        let arc = berry.map(std::sync::Arc::new);
+        self.player.bind_enigma_berry(arc.clone());
+        for mon in &mut self.party {
+            mon.bind_enigma_berry(arc.clone());
+        }
+    }
 
     /// ABILITYEFFECT_TRACE (battle_util.c:2231-2288): the incoming mon copies
     /// the opposing active's ability — TRACE itself is what it keeps on
@@ -83,6 +90,32 @@ impl Battle {
             self.player_stages.attack -= 1;
         }
         vec![format!("{name}'s INTIMIDATE\ncut {foe}'s ATTACK!")]
+    }
+
+    pub(super) fn intimidate_steps(&mut self, user_is_player: bool) -> Vec<Step> {
+        let before = if user_is_player {
+            self.enemy_stages.attack
+        } else {
+            self.player_stages.attack
+        };
+        let lines = self.intimidate_drop(user_is_player);
+        let after = if user_is_player {
+            self.enemy_stages.attack
+        } else {
+            self.player_stages.attack
+        };
+        let mut out = Vec::new();
+        if after < before {
+            // BattleScript_IntimidateActivates: playanimation BS_TARGET,
+            // B_ANIM_STATS_CHANGE, STAT_ANIM_MINUS1 + STAT_ATK (22).
+            out.push(Step::PlayStatChangeAnim {
+                target_is_player: !user_is_player,
+                arg: 22,
+                controller_behind_substitute: false,
+            });
+        }
+        out.extend(lines.into_iter().map(Step::ShowText));
+        out
     }
 
     /// INTIMIDATE on entry, both battlers at the battle's start (the weather /
