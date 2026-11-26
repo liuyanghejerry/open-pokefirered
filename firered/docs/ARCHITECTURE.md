@@ -73,7 +73,7 @@ dotzuki `MobileRuntime` 则由宿主串行调用并拥有 PCM／存档导入导�
 | 场地 | `game/{player_movement,field_movement_frame,collision,warps,map_entry,field_objects}` | 人物/NPC、碰撞、出入口、场地任务、相机 |
 | 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
 | 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
-| 菜单与服务 | `party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
+| 菜单与服务 | `ui/`、`party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 开始菜单、设置、图鉴页面、摘要、训练家卡、背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
 | 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
 | 持久化 | `game/save_state`、`storage`；模型在 data 的 `save` | 游戏状态映射、兼容读档、存储介质 |
 | 内容扩展与预览 | `johto`、`studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
@@ -189,13 +189,13 @@ Game 和 Title 的输入采样之前续跑未完成回调：继续中断时钟�
 
 ## 6. 已知结构债务与推进顺序
 
-| 顺序 | 当前事实 | 收敛方式与完成条件 |
+| 顺序 | 当前状态 | 持续约束 |
 | --- | --- | --- |
-| 1 | 一部分正式实现/测试通过 `#[path]` 位于根 `assets/recreation-*` | 按功能迁回 src/测试目录；路径、生成器和工具注入点同步调整，编译与相关行为不变后再清理旧文件 |
+| 1 | 原 `assets/recreation-*` 下的 Rust 实现与测试已全部迁回 `crates/*/src/`；`check_architecture.py` 拒绝外部 `.rs` 挂载 | 新增代码与测试直接放入所属 crate 的 `src/` 或对应 `tests/`，保留 `assets/` 内的原始对照数据夹具 |
 | 2 | `FireRedGame` 与战斗结构仍是大状态集合，子模块共享父作用域 | 每次开发一个功能时确定单一状态所有者，减少新增散字段和跨模块直接写入；以调用边界而非目录数验收 |
-| 3 | `StartMenu`、摘要/图鉴绘图等历史 UI 仍在 `battle/`，双打也复用其中类型 | 按需提取真正公共的 UI/战斗表现模块，旧公共路径暂时重导出；不能让场地菜单新增对战斗状态的依赖 |
-| 4 | `move_anim.rs` 仍约 1.39 万行；单打/双打效果分发仍约 4,000/2,500 行 | 后续按解释器、任务、精灵、绘制及招式效果族拆分，固定指令/随机数顺序；保持原作对照 |
-| 5 | Web 壳仍独立处理 Title/Boot 交接，Studio 预览接线散布多处 | 修改 Web 壳时复用 `boot::Root`。预览复用游戏解释器，专用工具入口用 feature 隔离，保持普通构建可用 |
+| 3 | `StartMenu`、设置、图鉴页、摘要与训练家卡绘制已迁至 `crates/firered-app/src/ui/`，`battle` 保留兼容重导出 | 新增场地菜单直接依赖 `ui` 或各自功能模块，不得新增对活动 `Battle` 运行状态的依赖 |
+| 4 | `move_anim`、`battle/move_effects`、`double_battle/effects` 已按解释器/任务/精灵及招式效果阶段拆分子模块 | 后续新增视觉任务或招式效果进入对应子模块，固定指令与随机数顺序，保持原作对照 |
+| 5 | Web、桌面与移动端的关都启动/片尾软复位/标题重启统一复用 `boot::Root` | 预览复用游戏解释器，不另建平台专用的启动或规则循环 |
 
 这些是待收敛项，不是本次已完成的重构，也不构成游戏已经完整复刻的声明。
 无需在继续游戏功能前先做全仓库迁移；一次修改只处理一个可验证的边界。

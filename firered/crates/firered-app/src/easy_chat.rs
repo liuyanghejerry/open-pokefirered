@@ -2010,7 +2010,7 @@ fn draw_rectangle_cursor(fb: &mut FrameBuffer, x: i32, y: i32, animation: u8) {
 
 #[cfg(test)]
 mod tests {
-    include!("../../../../assets/recreation-mailbox/tests/easy-chat-alpha-owner.rs");
+    include!("easy_chat/alpha_owner.rs");
     use super::*;
     use dotzuki_engine::render_config::RenderConfig;
 
@@ -2470,9 +2470,9 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/easy_chat_owner_original.rs"]
+#[path = "tests/easy_chat_owner_original_tests.rs"]
 mod owner_original_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/easy_chat_runtime.rs"]
+#[path = "tests/easy_chat_runtime_tests.rs"]
 mod runtime_tests;

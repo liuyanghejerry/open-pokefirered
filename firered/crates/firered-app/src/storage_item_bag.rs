@@ -903,5 +903,5 @@ impl PcItemBag {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/integration/bag-tests.rs"]
+#[path = "tests/storage_item_bag_storage_items_bag_tests.rs"]
 mod storage_items_bag_tests;

@@ -34,7 +34,7 @@ pub(crate) struct PopupTick {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-items/integration/popup-tests.rs"]
+#[path = "tests/storage_action_menu_storage_items_popup_tests.rs"]
 mod storage_items_popup_tests;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

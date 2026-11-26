@@ -488,7 +488,7 @@ pub(super) fn draw_dex_registration(
     draw_dex_registration_with_catalog(Pokedex::shared(),fb,reg,fade_color,bg_coeff,dex_seen,dex_caught,dex_personalities,dex_entries,footprints,icons);
 }
 
-pub(super) fn draw_dex_registration_with_catalog(
+pub(crate) fn draw_dex_registration_with_catalog(
     dex: &Pokedex,
     fb: &mut FrameBuffer,
     reg: &DexRegistration,

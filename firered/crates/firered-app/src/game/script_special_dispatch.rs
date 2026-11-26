@@ -468,20 +468,7 @@ impl FireRedGame {
             "DoInGameTradeScene" => {
                 let id = self.vars.get("VAR_0x8004");
                 let slot = self.vars.get("VAR_0x8005") as usize;
-                if let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id) {
-                    let offered = self
-                        .party
-                        .get(slot)
-                        .map(|m| m.display_name().to_string())
-                        .unwrap_or_default();
-                    self.script_strings[0] = trade.ot_name.clone();
-                    self.script_strings[1] = offered;
-                    self.script_strings[2] = trade.nickname.clone();
-                }
-                self.help.disable();
-                let scene = TradeScene::new(self, id, slot);
-                self.sfx.play_new_map_music(firered_data::sfx::MUS_EVOLUTION);
-                self.script_overlay = Some(ScriptOverlay::Trade(scene));
+                self.begin_in_game_trade(id, slot);
             }
             // `src/script_menu.c:1234-1288`: the destination list.
             "DrawStudioFerryDestinationMenu" => { self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor:0,top:0}); }

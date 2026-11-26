@@ -188,6 +188,7 @@ impl FireRedGame {
             }
         }
         Self::initialize_capture_dex(&mut b, &self.dex_seen, &self.dex_caught);
+        b.set_enigma_berry(self.enigma_berry.clone());
         b.rng = self.rng.clone();
         b.turn_actions = std::mem::take(&mut self.battle_actions);
         self.battle = Some(b);
@@ -306,6 +307,7 @@ impl FireRedGame {
         assert!(b.connect_native_wild_opening(animation, entry,
             crate::battle_sendout::NativeFlags(firered_data::battle_seen::ROAMER)));
         Self::initialize_capture_dex(&mut b, &self.dex_seen, &self.dex_caught);
+        b.set_enigma_berry(self.enigma_berry.clone());
         b.turn_actions = std::mem::take(&mut self.battle_actions);
         self.battle = Some(b);
     }

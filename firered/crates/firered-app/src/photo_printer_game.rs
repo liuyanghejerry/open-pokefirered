@@ -68,13 +68,13 @@ impl FireRedGame {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/photo_script_tests.rs"]
+#[path = "tests/photo_printer_game_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/field_palette_tests.rs"]
+#[path = "tests/photo_printer_game_field_palette_tests.rs"]
 mod field_palette_tests;
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-navel-rock/drafts/field-root-compile-fix-001/menu_input_tests.rs"]
+#[path = "tests/photo_printer_game_menu_input_tests.rs"]
 mod menu_input_tests;

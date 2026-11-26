@@ -321,3 +321,50 @@ fn ingame_trade_chding_keeps_original_identity_after_script_save_and_repeat() {
     assert_eq!(loaded.party[0], mon, "repeat dialogue must not create another recipient");
     assert_eq!(loaded.party.len(), saved.party.len());
 }
+
+#[test]
+fn ingame_trade_entry_runs_field_fade_init_states_and_state_start_before_slide() {
+    let mut g = game_on("VermilionCity_House2", 4, 5);
+    g.party[0] = Mon::new(&g.pokedex, "SPEAROW", 13, &["PECK"]);
+    g.party[0].nickname = "SPEARY".into();
+    g.vars.set("VAR_0x8004", 3);
+    g.vars.set("VAR_0x8005", 0);
+    g.create_in_game_trade_mon(3, 0);
+    for (i, s) in ["BEFORE0", "BEFORE1", "BEFORE2"].into_iter().enumerate() {
+        g.script_strings[i] = s.into();
+    }
+    g.begin_in_game_trade(3, 0);
+    assert!(g.trade_entry_field_coeffs().is_some());
+    assert!(g.native_field_tasks.pool.slots.iter().any(|t| t.active && t.function == crate::field_tasks::Function::InGameTrade));
+
+    // 22 active PaletteFade::begin(0, 0, 16) ticks + 1 destroy check in Task_InGameTrade = 23 VBlanks:
+    for step in 0..23 {
+        g.update(&InputState::new());
+        if step < 22 {
+            assert!(g.trade_entry_field_coeffs().is_some(), "fade step {step}");
+        }
+    }
+    assert!(g.trade_entry_field_coeffs().is_none());
+    assert!(g.trade_entry_owns_callback());
+    assert!(!g.native_field_tasks.pool.slots.iter().any(|t| t.active && t.function == crate::field_tasks::Function::InGameTrade));
+    assert_eq!(g.script_strings[0], "BEFORE0", "TradeBufferOTnameAndNicknames has not run before state 11");
+
+    // CB2_InitInGameTrade: state 0 (1 callback + 2 VBlank decompression holds = 3 VBlanks)
+    // + states 5..=12 (8 VBlanks) = 11 VBlanks total.
+    let frames_before_init = g.play_frames;
+    for step in 0..11 {
+        g.update(&InputState::new());
+        if step == 9 {
+            // State 11 just ran TradeBufferOTnameAndNicknames.
+            assert_eq!(*g.script_strings, ["ELYSSA", "SPEARY", "CH'DING"].map(str::to_owned));
+        }
+    }
+    // Two VBlanks during state 0 decompression did not advance AgbMain's play_frames.
+    assert_eq!(g.play_frames - frames_before_init, 9);
+    assert!(g.trade_entry_owns_callback(), "STATE_START remains before Slide");
+
+    // CB2_InGameTrade STATE_START -> queues MUS_EVOLUTION and transitions to Phase::Slide.
+    g.update(&InputState::new());
+    assert!(matches!(&g.script_overlay, Some(ScriptOverlay::Trade(scene)) if scene.now.phase == trade_scene::Phase::Slide && scene.now.age == 0));
+    assert_eq!(g.sfx.current_bgm(), Some(firered_data::sfx::MUS_EVOLUTION));
+}

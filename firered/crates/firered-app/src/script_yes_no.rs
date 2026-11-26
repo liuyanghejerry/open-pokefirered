@@ -62,5 +62,5 @@ impl ScriptYesNo {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-photo-printer/tests/script_yes_no_tests.rs"]
+#[path = "tests/script_yes_no_tests.rs"]
 mod tests;

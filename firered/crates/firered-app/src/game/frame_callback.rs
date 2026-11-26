@@ -11,6 +11,9 @@ impl FireRedGame {
     pub(crate) fn advance_vblank_rng(&mut self) {
         self.startup_timer.advance_cycles(280896);
         self.rng.next(0x1_0000);
+        self.sfx.vblank_sound_tick();
+        self.native_field_tasks.vblank_bg_dma_lines =
+            std::mem::take(&mut self.native_field_tasks.next_vblank_bg_dma_lines);
         // HBlank consumes the array copied by the interrupt BEFORE this
         // frame's CB2 updates WIN0/BLDY and the next CPU scanline buffer.
         // HELP saves/nulls this callback until its state8 restoration.
@@ -188,6 +191,7 @@ impl FireRedGame {
         if let Some(coeffs) = self.pokedex_field_coeffs() { return Some(coeffs); }
         if let Some(coeffs) = self.slot_machine_field_coeffs() { return Some(coeffs); }
         if let Some(coeffs) = self.trainer_card_field_coeffs() { return Some(coeffs); }
+        if let Some(coeffs) = self.trade_entry_field_coeffs() { return Some(coeffs); }
         if let Some(pc) = self.hall_of_fame_pc.as_ref().filter(|pc| pc.owner() == crate::hall_of_fame_pc::Owner::FieldPrefix) {
             return Some(pc.field_fade_coeffs());
         }
@@ -281,6 +285,10 @@ impl FireRedGame {
             self.help_outer_sound_frame_started = false;
             self.tick_diploma_owner();
             self.finish_diploma_callback_frame();
+            return;
+        }
+        if self.trade_entry_owns_callback() {
+            self.tick_trade_entry();
             return;
         }
         if matches!(self.script_overlay, Some(ScriptOverlay::TradeReturn(_))) {
@@ -564,6 +572,7 @@ impl FireRedGame {
         self.tick_trainer_card_field_fade();
         self.tick_photo_flash_field();
         self.tick_egg_hatch_field_fade();
+        self.tick_trade_entry_field_fade();
         self.tick_party_choose_field_fade();
         self.tick_move_relearner_field_fade();
         self.tick_slot_machine_field_fade();

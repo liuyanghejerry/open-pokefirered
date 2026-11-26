@@ -256,10 +256,11 @@ impl Battle {
                     self.typing=false;self.typed_frames=self.typed_cost();
                 } else if caller_animation {
                     self.typing=false;
-                } else if matches!(step, Step::MultiAttack { first: false, .. })
-                    || self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. })
-                {
+                } else if matches!(step, Step::MultiAttack { first: false, .. }) {
                     self.message.clear(); self.typing = false; self.typed_frames = 0;
+                } else if self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. }) {
+                    self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
+                    self.typing = false; self.typed_frames = self.typed_cost();
                 } else {
                     self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
                     self.typing = true; self.typed_frames = self.per_char();
@@ -396,6 +397,22 @@ impl Battle {
                     }
                 } else {
                     PendingAnim::Pause { hit_sound: None }
+                };
+                if self.message_typed() {
+                    self.start_strike_animation(animation);
+                } else {
+                    self.pending_anim = Some(animation);
+                    self.strike = Some(StrikeBeat::Anim);
+                }
+            }
+            Step::PlayStatChangeAnim { target_is_player, arg, controller_behind_substitute } => {
+                self.pending_hit = None;
+                self.strike_show_side = None;
+                self.strike_result = None;
+                let animation = PendingAnim::StatChange {
+                    target_is_player: *target_is_player,
+                    arg: *arg,
+                    controller_behind_substitute: *controller_behind_substitute,
                 };
                 if self.message_typed() {
                     self.start_strike_animation(animation);

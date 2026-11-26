@@ -234,9 +234,10 @@ pub(super) fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut
             // in the sequence — and the band is **not** consumed: the
             // save clamps the blow to `hp - 1` (`MOVE_RESULT_FOE_HUNG_ON`)
             // and the item stays put.
+            let enemy_band_chance = u32::from(b.enemy.held_enigma_param().unwrap_or(10));
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
                 && b.enemy.held_behavior() == Some("FOCUS_BAND")
-                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
+                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < enemy_band_chance)
                 && b.enemy.hp == 0
                 && b.enemy_sub == 0
             {
@@ -585,9 +586,10 @@ pub(super) fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut
             // FOCUS BAND, player side: same `Cmd_adjustnormaldamage`
             // draw (battle_script_commands.c:1587-1612) — one roll per
             // damaging hit, no consumption.
+            let player_band_chance = u32::from(b.player.held_enigma_param().unwrap_or(10));
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
                 && b.player.held_behavior() == Some("FOCUS_BAND")
-                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
+                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < player_band_chance)
                 && b.player.hp == 0
                 && b.player_sub == 0
             {
@@ -840,7 +842,8 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                     else if let MoveEffect::FlinchHit {chance}=move_effect(&mv) {Some(chance)} else {None};
                 if let Some(chance)=flinch_percent {
                     if !live && def_mon.held_behavior()==Some("FOCUS_BAND") {
-                        flinch_focus_band=Some(b.rng.next(100)<10);
+                        let band_chance=u32::from(def_mon.held_enigma_param().unwrap_or(10));
+                        flinch_focus_band=Some(b.rng.next(100)<band_chance);
                     }
                     pending_flinch=if live {passed.then_some(effect_certain)}else{flinch_chance(b,attacker_is_player,chance)};
                 }
@@ -873,7 +876,8 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                 match move_effect(&mv) {
                     MoveEffect::StatusHit { status: StatusCondition::Confusion(_), chance } if e > 0 => {
                         if !live && def_mon.held_behavior() == Some("FOCUS_BAND") {
-                            flinch_focus_band = Some(b.rng.next(100) < 10);
+                            let band_chance = u32::from(def_mon.held_enigma_param().unwrap_or(10));
+                            flinch_focus_band = Some(b.rng.next(100) < band_chance);
                         }
                         let fires = if live {passed && target_allowed}else{flinch_chance(b, attacker_is_player, chance).is_some()};
                         let safeguard = if attacker_is_player { b.enemy_safeguard > 0 } else { b.player_safeguard > 0 };
@@ -1067,9 +1071,10 @@ pub(super) fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepare
             // in the sequence — and the band is **not** consumed: the
             // save clamps the blow to `hp - 1` (`MOVE_RESULT_FOE_HUNG_ON`)
             // and the item stays put.
+            let enemy_band_chance = u32::from(b.enemy.held_enigma_param().unwrap_or(10));
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
                 && b.enemy.held_behavior() == Some("FOCUS_BAND")
-                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
+                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < enemy_band_chance)
                 && b.enemy.hp == 0
                 && b.enemy_sub == 0
             {
@@ -1120,9 +1125,10 @@ pub(super) fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepare
             // FOCUS BAND, player side: same `Cmd_adjustnormaldamage`
             // draw (battle_script_commands.c:1587-1612) — one roll per
             // damaging hit, no consumption.
+            let player_band_chance = u32::from(b.player.held_enigma_param().unwrap_or(10));
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
                 && b.player.held_behavior() == Some("FOCUS_BAND")
-                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
+                && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < player_band_chance)
                 && b.player.hp == 0
                 && b.player_sub == 0
             {

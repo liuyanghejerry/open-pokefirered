@@ -227,5 +227,5 @@ fn print_native(w: &mut TextWindow, bytes: &[u8], x: i32, y: i32, line_spacing: 
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/graphics.rs"]
+#[path = "tests/quest_log_playback_render_graphics_original_c_tests.rs"]
 mod graphics_original_c_tests;

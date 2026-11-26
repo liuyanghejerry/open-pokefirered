@@ -1044,5 +1044,5 @@ impl SlotMachine {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-slot-machine/tests/controller.rs"]
+#[path = "tests/slot_machine_runtime_tests.rs"]
 mod tests;

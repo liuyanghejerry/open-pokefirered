@@ -217,7 +217,7 @@ impl DoubleBattle {
         for (_, layer) in layers {
             if matches!(layer, Layer::Silhouette) {
                 if let (Some(p),Some(background))=(silhouette,silhouette_background.as_deref()) {
-                    crate::battle::draw_role_play_silhouette(fb,p,background);
+                    crate::battle::draw_role_play_silhouette(fb,anim.alpha_blend(),p,background);
                 }
                 continue;
             }

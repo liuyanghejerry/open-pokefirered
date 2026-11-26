@@ -261,5 +261,5 @@ impl ReleaseAffine {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-release/pure-tests.rs"]
+#[path = "tests/storage_release_original_c_pure_tests.rs"]
 mod original_c_pure_tests;

@@ -1473,5 +1473,5 @@ mod raw_pokerus_ev_tests {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-battle-pp/tests/learnsets_source_original_001.rs"]
+#[path = "tests/growth_learnsets_source_original_tests.rs"]
 mod learnsets_source_original_tests;

@@ -67,5 +67,5 @@ impl Reshow {
 }
 
 #[cfg(test)]
-#[path="../../../../../assets/recreation-battle-pp/drafts/move-end-owner-next-004/reshow_original_tests.rs"]
+#[path = "original_control_tests.rs"]
 mod original_control_tests;

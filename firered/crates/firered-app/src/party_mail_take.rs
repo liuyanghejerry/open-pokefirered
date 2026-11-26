@@ -508,5 +508,5 @@ pub fn mail_bag_full_message() -> Vec<u8> {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-mailbox/tests/party_mail_take_original.rs"]
+#[path = "tests/party_mail_take_tests.rs"]
 mod tests;

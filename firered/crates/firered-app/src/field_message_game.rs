@@ -632,5 +632,5 @@ impl FireRedGame {
 }
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/tests/item_field_message_game_002.rs"]
+#[path = "tests/field_message_game_item_field_message_game.rs"]
 mod item_field_message_game_001;

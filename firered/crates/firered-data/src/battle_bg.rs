@@ -1327,6 +1327,7 @@ const STAT_MASK: &[u8] = include_bytes!("../../../assets/stat_change_mask.bin");
 /// Native 4bpp BG tiles, 32×32 screen entries and RGB555 palette, in load order.
 const METAL_SHINE: &[u8; 4128] = include_bytes!("../../../assets/metal_shine.bin");
 const CURE_BUBBLES: &[u8; 2592] = include_bytes!("../../../assets/cure_bubbles.bin");
+const ATTRACT_BG: &[u8] = include_bytes!("../../../assets/attract_bg.bin");
 
 pub fn metal_shine_color(x: i32, y: i32) -> Option<u16> {
     picture_window_color(METAL_SHINE, x, y)
@@ -1334,6 +1335,10 @@ pub fn metal_shine_color(x: i32, y: i32) -> Option<u16> {
 
 pub fn cure_bubbles_color(x: i32, y: i32) -> Option<u16> {
     picture_window_color(CURE_BUBBLES, x, y)
+}
+
+pub fn attract_bg_color(x: i32, y: i32) -> Option<u16> {
+    picture_window_color(ATTRACT_BG, x, y)
 }
 
 /// Regular 4bpp BGs store each 256×256 screen block contiguously.

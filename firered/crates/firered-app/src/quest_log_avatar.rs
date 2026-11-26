@@ -144,5 +144,5 @@ pub(crate) fn fishing_animation(direction: u8, put_away: bool) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-quest-log-playback/tests/avatar.rs"]
+#[path = "tests/quest_log_avatar_tests.rs"]
 mod tests;

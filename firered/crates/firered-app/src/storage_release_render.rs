@@ -49,5 +49,5 @@ pub(crate) fn draw_affine_icon(
 }
 
 #[cfg(test)]
-#[path = "../../../../assets/recreation-storage-release/effects/graphics/tests.rs"]
+#[path = "tests/storage_release_render_tests.rs"]
 mod tests;

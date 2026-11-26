@@ -331,7 +331,7 @@ def create_volt_bolt(env, sign, x3, x4, y, phase):
     crossed the target.  Returns (crossed, new x3, new phase)."""
     env["rocks_alive"][0] += 1
     env.setdefault("spawned", []).append(
-        [["voltbolt", 13], "particle", 0, "gVoltTackleBoltSpriteTemplate", True])
+        [["voltbolt", 13], "particle", 0, "gVoltTackleBoltSpriteTemplate", False])
     phase += sign
     if phase < 0:
         phase = 3
@@ -550,6 +550,20 @@ def sprite_step(m, env):
         # 61st call (never DestroyAnimSprite: the starlet was never counted).
         m[1] += 1
         return m[1] <= 60
+    if k == "constrict":
+        # [kind, released, repeats, step_in_aff]
+        if not m[1]:
+            if (env["bargs"][7] & 0xFFFF) == 0xFFFF:
+                m[1] = True
+                m[3] = 1  # affine unpauses and steps cmd 1 on this same frame
+            return True
+        if m[3] == 13:
+            m[2] -= 1
+            if m[2] <= 0:
+                return False
+            m[3] = -1
+        m[3] += 1
+        return True
     if k == "fadebound":
         return fade_active
     if k == "cmplx":
@@ -618,12 +632,16 @@ def task_step(m, env):
             env["gpu_wait"] = 4
         return m[1] <= 134
     if k == "cure":
-        if m[1] == 90:
-            return False
         m[1] += 1
-        if m[1] == 90:
-            env["gpu_wait"] = 1
+        if m[1] >= 90:
+            env["gpu_wait"] = 2
+            return False
         return True
+    if k == "hearts_bg":
+        m[1] += 1
+        if m[1] == 270:
+            env["gpu_wait"] = 2
+        return m[1] < 271
     if k == "hshake":
         sh = m[1]
         state, delay, timer = sh["hstate"], sh["delay"], sh["timer"]
@@ -758,7 +776,723 @@ def task_step(m, env):
         m[2] = not m[2]
         m[1] -= 1
         return True
+    if k == "extra":
+        return extra_task_step(m, env)
     raise AssertionError(f"unknown task machine {k}")
+
+
+SINE_TABLE_256 = [
+    0, 6, 12, 18, 25, 31, 37, 43, 49, 56, 62, 68, 74, 80, 86, 92,
+    97, 103, 109, 115, 120, 126, 131, 136, 142, 147, 152, 157, 162, 167, 171, 176,
+    181, 185, 189, 193, 197, 201, 205, 209, 212, 216, 219, 222, 225, 228, 231, 234,
+    236, 238, 241, 243, 244, 246, 248, 249, 251, 252, 253, 254, 254, 255, 255, 255,
+    256, 255, 255, 255, 254, 254, 253, 252, 251, 249, 248, 246, 244, 243, 241, 238,
+    236, 234, 231, 228, 225, 222, 219, 216, 212, 209, 205, 201, 197, 193, 189, 185,
+    181, 176, 171, 167, 162, 157, 152, 147, 142, 136, 131, 126, 120, 115, 109, 103,
+    97, 92, 86, 80, 74, 68, 62, 56, 49, 43, 37, 31, 25, 18, 12, 6,
+    0, -6, -12, -18, -25, -31, -37, -43, -49, -56, -62, -68, -74, -80, -86, -92,
+    -97, -103, -109, -115, -120, -126, -131, -136, -142, -147, -152, -157, -162, -167, -171, -176,
+    -181, -185, -189, -193, -197, -201, -205, -209, -212, -216, -219, -222, -225, -228, -231, -234,
+    -236, -238, -241, -243, -244, -246, -248, -249, -251, -252, -253, -254, -254, -255, -255, -255,
+    -256, -255, -255, -255, -254, -254, -253, -252, -251, -249, -248, -246, -244, -243, -241, -238,
+    -236, -234, -231, -228, -225, -222, -219, -216, -212, -209, -205, -201, -197, -193, -189, -185,
+    -181, -176, -171, -167, -162, -157, -152, -147, -142, -136, -131, -126, -120, -115, -109, -103,
+    -97, -92, -86, -80, -74, -68, -62, -56, -49, -43, -37, -31, -25, -18, -12, -6,
+]
+
+HAIL_COORDS = [
+    (100, 120, 0, 2), (85, 120, 0, 0), (242, 120, 1, 1), (66, 120, 2, 1), (182, 120, 3, 0),
+    (60, 120, 0, 2), (214, 120, 1, 0), (113, 120, 0, 1), (210, 120, 3, 1), (38, 120, 2, 0),
+]
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v >= 0x8000 else v
+
+
+def s8(v):
+    v &= 0xFF
+    return v - 0x100 if v >= 0x80 else v
+
+
+def adjust_pan_py(env, pan):
+    pan = s8(pan)
+    ap, tp = env["attacker_is_player"], env["target_is_player"]
+    if ap:
+        if tp:
+            if pan == 63:
+                pan = -64
+            elif pan != -64:
+                pan = -pan
+    elif tp:
+        pan = -pan
+    elif pan == -64:
+        pan = 63
+    return max(-64, min(63, pan))
+
+
+def emit_se_py(env, song, pan):
+    fr = env["frame_ref"][0]
+    env["sfx"].append((fr, song, pan))
+    env["play_se"](song, fr)
+
+
+def sway_total_calls(argv):
+    speed = (argv[2] if len(argv) > 2 else 0) & 0xFFFF
+    d3 = s16(argv[3] if len(argv) > 3 else 0)
+    d10, d11, d12 = 0, 0, 1
+    calls = 0
+    for _ in range(4096):
+        calls += 1
+        d10 = (d10 + speed) & 0xFFFF
+        wave = d10 >> 8
+        if (wave > 0x7F and d11 == 0 and d12 == 1) or (wave < 0x7F and d11 == 1 and d12 == 0):
+            d11 ^= 1
+            d12 ^= 1
+            d3 = s16(d3 - 1)
+            if d3 == 0:
+                return calls
+    return calls
+
+
+def extra_task_step(m, env):
+    sub, st = m[1], m[2]
+    fade = env["fade"]
+    fade_active = fade[0] is not None and fade[0].active
+    bargs = env["bargs"]
+    if sub == "calls":
+        if st["left"] <= 1:
+            return False
+        st["left"] -= 1
+        return True
+    if sub == "wait_i16":
+        return s16(bargs[7]) != st["stop"]
+    if sub == "wait_eq":
+        return bargs[7] != st["stop"]
+    if sub == "shrink_copy":
+        if st["phase"] == 0:
+            st["steps"] -= 1
+            if st["steps"] <= 0:
+                st["phase"] = 1
+            return True
+        if st["phase"] == 1:
+            if (bargs[7] & 0xFFFF) == 0xFFFF:
+                st["phase"] = 2
+            return True
+        st["phase"] += 1
+        return st["phase"] < 4
+    if sub == "conv_alpha":
+        if st["phase"] == 1:
+            bargs[7] = 0xFFFF
+            st["phase"] = 2
+            return True
+        if st["phase"] >= 2:
+            return False
+        st["tick"] += 1
+        if st["tick"] == 4:
+            st["tick"] = 0
+            st["alpha"] += 1
+            if st["alpha"] == 16:
+                st["phase"] = 1
+        return True
+    if sub == "sin_timer":
+        bargs[7] = (bargs[7] + 3) & 0xFF
+        st["left"] -= 1
+        return st["left"] >= 0
+    if sub == "adjust_pan":
+        old_t = st["timer"]
+        st["timer"] += 1
+        if old_t == st["wait"]:
+            st["timer"] = 0
+            st["cur"] = max(-64, min(63, st["cur"] + st["inc"]))
+        return st["cur"] != st["target"]
+    if sub == "curse_bg":
+        if st["step"] < 16:
+            st["step"] += 1
+            return True
+        if st["step"] == 16:
+            if fade[0] is None or not fade[0].active:
+                fade[0] = PaletteFade(0, 16, 16)
+            st["step"] = 17
+            return True
+        return fade_active
+    if sub == "flash_tag":
+        if st["phase"] == 0:
+            if st["timer"] > 0:
+                st["timer"] -= 1
+                return True
+            if fade_active:
+                return True
+            if st["flashes"] == 0:
+                st["phase"] = 1
+                return True
+            amt = st["amt1"] if (st["flags"] & 0x100) else st["amt2"]
+            fade[0] = PaletteFade(0, amt, amt)
+            st["flags"] ^= 0x100
+            st["timer"] = st["flags"] & 0xFF
+            st["flashes"] -= 1
+            return True
+        if not fade_active:
+            fade[0] = PaletteFade(0, 0, 0)
+            return False
+        return True
+    if sub == "moonlight_end":
+        ph = st["phase"]
+        if ph == 0:
+            st["timer"] += 1
+            if st["timer"] > 0:
+                st["timer"] = 0
+                st["step"] += 1
+                if st["step"] > 15:
+                    st["phase"] = 1
+            return True
+        if ph == 1:
+            if not fade_active:
+                st["timer"] = 0
+                st["phase"] = 2
+            return True
+        if ph == 2:
+            st["timer"] += 1
+            if st["timer"] > 30:
+                fade[0] = PaletteFade(0, 16, 0)
+                st["phase"] = 3
+            return True
+        return fade_active
+    if sub == "morning_sun":
+        ph = st["phase"]
+        if ph == 0:
+            emit_se_py(env, 172, st["pan"])
+            st["phase"] = 1
+            return True
+        if ph == 1:
+            old = st["delay"]
+            st["delay"] += 1
+            if old > 0:
+                st["delay"] = 0
+                st["alpha"] = min(st["alpha"] + 1, 12)
+                if st["alpha"] == 12:
+                    st["phase"] = 2
+            return True
+        if ph == 2:
+            st["alpha"] = max(st["alpha"] - 1, 0)
+            if st["alpha"] == 0:
+                st["beam"] += 1
+                st["phase"] = 4 if st["beam"] == 4 else 3
+            return True
+        if ph == 3:
+            st["delay"] += 1
+            if st["delay"] == 4:
+                st["delay"] = 0
+                st["phase"] = 1
+                emit_se_py(env, 172, st["pan"])
+            return True
+        return False
+    if sub == "drill_peck":
+        ang = st["angle"]
+        if ang % 32 == 0:
+            env.setdefault("spawned", []).append(
+                [["fixed", 13 - (1 if ang == 0 else 0), 0], "hitsplat", 1,
+                 "gFlashingHitSplatSpriteTemplate", True])
+        st["angle"] += 8
+        return st["angle"] <= 255
+    if sub == "air_cutter":
+        st["children"] = [t - 1 for t in st["children"] if t - 1 > 0]
+        if st["phase"] == 0:
+            prev = st["timer"]
+            st["timer"] -= 1
+            if prev <= 0:
+                st["children"].append(st["first_leg"] + 41)
+                st["timer"] = st["delay"]
+                st["count"] += 1
+                emit_se_py(env, 198, st["pan"])
+                if st["count"] > 2:
+                    st["phase"] = 1
+            return True
+        return len(st["children"]) > 0
+    if sub == "elec_charge":
+        st["children"] = [t - 1 for t in st["children"] if t - 1 > 0]
+        if st["left"] != 0:
+            st["timer"] += 1
+            if st["timer"] > st["interval"]:
+                st["timer"] = 0
+                st["children"].append(48 - st["stage"] * 5)
+                st["scount"] += 1
+                if st["scount"] >= st["slimit"]:
+                    st["scount"] = 0
+                    if st["stage"] <= 5:
+                        st["stage"] += 1
+                st["left"] -= 1
+            return True
+        return len(st["children"]) > 0
+    if sub == "shock_bolt":
+        st["children"] = [t - 1 for t in st["children"] if t - 1 > 0]
+        s = st["state"]
+        if s == 0:
+            st["state"] = 1
+            return True
+        if s == 1:
+            st["timer"] += 1
+            if st["timer"] > 0:
+                st["timer"] = 0
+                st["children"].append(13)
+                st["tile"] += st["dir"]
+                if st["tile"] < 0:
+                    st["tile"] = 7
+                elif st["tile"] > 7:
+                    st["tile"] = 0
+                if st["tile"] == 0 and st["dir"] > 0:
+                    st["pan"] = s16(st["pan"] + st["pan_step"])
+                    emit_se_py(env, 206, st["pan"])
+                if (st["dir"] < 0 and st["y"] <= st["ty"]) or (st["dir"] > 0 and st["y"] >= st["ty"]):
+                    st["leg"] += 1
+                    st["state"] = 3 if st["leg"] == 5 else 2
+                else:
+                    st["y"] += st["dir"] * 8
+            if st["hold"] > 0:
+                st["hold"] -= 1
+            return True
+        if s == 2:
+            if st["hold"] > 0:
+                st["hold"] -= 1
+            st["timer"] += 1
+            if st["timer"] > 4:
+                st["timer"] = 0
+                if st["leg"] & 1:
+                    st["y"], st["ty"], st["tile"], st["dir"] = 4, 68, 0, 1
+                else:
+                    st["y"], st["ty"], st["tile"], st["dir"] = 68, 4, 7, -1
+                st["state"] = 4 if st["hold"] != 0 else 1
+            return True
+        if s == 3:
+            return len(st["children"]) > 0
+        if st["hold"] != 0:
+            st["hold"] -= 1
+        else:
+            st["state"] = 1
+        return True
+    if sub == "shock_ltng":
+        st["children"] = [t - 1 for t in st["children"] if t - 1 > 0]
+        if st["state"] == 0:
+            st["state"] = 1
+            return True
+        if st["state"] == 1:
+            st["timer"] += 1
+            if st["timer"] > 1:
+                st["timer"] = 0
+                st["children"].append(30)
+                if st["y"] >= st["end_y"]:
+                    st["state"] = 2
+                else:
+                    st["y"] += 32
+            return True
+        return len(st["children"]) > 0
+    if sub == "rollout":
+        st["children"] = [t - 1 for t in st["children"] if t - 1 > 0]
+        s = st["state"]
+        if s == 0:
+            st["counter"] += 1
+            if st["counter"] == 10:
+                st["hold"] = 20
+                st["state"] = 1
+            emit_se_py(env, 123, st["pan"])
+            return True
+        if s == 1:
+            st["hold"] -= 1
+            if st["hold"] == 0:
+                st["state"] = 2
+            return True
+        if s == 2:
+            st["counter"] -= 1
+            if st["counter"] == 0:
+                st["state"] = 3
+            return True
+        if s == 3:
+            st["counter"] += 1
+            if st["counter"] >= st["dirt_iv"]:
+                st["counter"] = 0
+                st["children"].append(19)
+                st["pan"] = s16(st["pan"] + st["pan_step"])
+                emit_se_py(env, 203, st["pan"])
+            st["steps"] -= 1
+            if st["steps"] == 0:
+                st["state"] = 4
+            return True
+        return len(st["children"]) > 0
+    if sub == "torment":
+        if st["bubbles"] > 0:
+            st["bubbles"] -= 1
+        s = st["state"]
+        if s == 0:
+            emit_se_py(env, 221, st["pan"])
+            st["aff"] = 0
+            st["count"] += 1
+            st["state"] = 1
+            return True
+        if s == 1:
+            if st["aff"] < 12:
+                st["aff"] += 1
+            else:
+                if st["count"] == 6:
+                    st["wait"] = 8
+                    st["state"] = 3
+                else:
+                    st["wait"] = 10 if st["count"] <= 2 else 0
+                    st["state"] = 2
+            return True
+        if s == 2:
+            if st["wait"] != 0:
+                st["wait"] -= 1
+            else:
+                st["state"] = 0
+            return True
+        if s == 3:
+            if st["wait"] != 0:
+                st["wait"] -= 1
+            else:
+                st["state"] = 4
+            return True
+        if s == 4:
+            st["bubbles"] = 10
+            st["state"] = 5
+            return True
+        return st["bubbles"] > 0
+    if sub == "leaf_blade":
+        nxt = []
+        for d0, d1 in st["children"]:
+            d0 += 1
+            if d0 > 1:
+                d0 = 0
+                d1 += 1
+                if d1 > 8:
+                    continue
+            nxt.append([d0, d1])
+        st["children"] = nxt
+        s = st["state"]
+        if s in (0, 2, 4, 6, 8, 10):
+            st["toggle"] += 1
+            if st["toggle"] > 0:
+                st["children"].append([(st["arc"] & 1) ^ 1, 0])
+                st["toggle"] = 0
+            if st["arc"] <= 0:
+                st["next"] = s + 1
+                st["state"] = 0xFF
+            else:
+                st["arc"] -= 1
+            return True
+        if s in (1, 3, 5, 7, 9, 11):
+            st["arc"] = 10
+            st["state"] = s + 1
+            return True
+        if s == 12:
+            st["toggle"] += 1
+            if st["toggle"] > 0:
+                st["children"].append([(st["arc"] & 1) ^ 1, 0])
+                st["toggle"] = 0
+            if st["arc"] <= 0:
+                st["state"] = 13
+            else:
+                st["arc"] -= 1
+            return True
+        if s == 13:
+            return len(st["children"]) > 0
+        st["pause"] += 1
+        if st["pause"] > 5:
+            st["pause"] = 0
+            st["state"] = st["next"]
+        return True
+    if sub == "hail":
+        nxt = []
+        for x, y, tx, ty, poss, aff, cont in st["children"]:
+            if cont > 0:
+                cont += 1
+                if cont <= 20:
+                    nxt.append([x, y, tx, ty, poss, aff, cont])
+                continue
+            x += 4
+            y += 8
+            if x < tx and y < ty:
+                nxt.append([x, y, tx, ty, poss, aff, cont])
+            elif poss and aff == 0:
+                nxt.append([x, y, tx, ty, poss, aff, 1])
+        st["children"] = nxt
+        if st["state"] == 0:
+            st["wait"] += 1
+            if st["wait"] > 2:
+                st["wait"] = 0
+                st["delay"] = 0
+                st["sub"] = 0
+                st["state"] = 1
+            return True
+        if st["state"] == 1:
+            if st["delay"] == 0:
+                hx, hy, pos, unk = HAIL_COORDS[st["idx"]]
+                poss = False
+                bx, by = hx, hy
+                if unk != 2 and pos < 2:
+                    poss = True
+                    bx, by = st["coords"][pos]
+                    if unk == 0:
+                        bx -= 64 // 6
+                        by -= 64 // 6
+                    elif unk == 1:
+                        bx += 64 // 6
+                        by += 64 // 6
+                sx = bx - cdiv(by + 8, 2)
+                st["children"].append([sx, -8, bx, by, poss, st["sub"], 0])
+                st["sub"] += 1
+                if st["sub"] == 3:
+                    st["idx"] += 1
+                    st["state"] = 2 if st["idx"] == 10 else 0
+                else:
+                    st["delay"] = 1
+            else:
+                st["delay"] -= 1
+            return True
+        return len(st["children"]) > 0
+    if sub == "water_sport":
+        nxt = []
+        for cst, cleft in st["children"]:
+            if cleft <= 0:
+                if cst == 0:
+                    nxt.append([1, 6])
+                else:
+                    st["landed"] = True
+            else:
+                nxt.append([cst, cleft - 1])
+        st["children"] = nxt
+
+        def sp():
+            st["toggle"] += 1
+            if st["toggle"] > 1:
+                st["toggle"] = 0
+                st["children"].append([0, 16])
+
+        s = st["state"]
+        if s == 0:
+            sp()
+            if st["landed"]:
+                st["state"] = 1
+            return True
+        if s == 1:
+            sp()
+            st["timer"] += 1
+            if st["timer"] > 16:
+                st["timer"] = 0
+                st["state"] = 2
+            return True
+        if s == 2:
+            sp()
+            st["x"] += st["sign"] * 6
+            if not (-16 <= st["x"] <= 256):
+                st["passes"] += 1
+                st["timer"] = 0
+                st["state"] = 6 if st["passes"] > 2 else 3
+            return True
+        if s == 3:
+            sp()
+            st["timer"] += 1
+            if st["timer"] > 7:
+                st["state"] = 4
+            return True
+        if s == 4:
+            sp()
+            st["x"] -= st["sign"] * 6
+            if not (-16 <= st["x"] <= 256):
+                st["passes"] += 1
+                st["timer"] = 0
+                st["state"] = 5
+            return True
+        if s == 5:
+            sp()
+            st["timer"] += 1
+            if st["timer"] > 7:
+                st["state"] = 2
+            return True
+        if s == 6:
+            if not st["children"]:
+                st["state"] = 7
+            return True
+        return False
+    if sub == "ws_launch":
+        nxt = []
+        for ost, idx, px, py, vx, vy in st["children"]:
+            if ost == 0:
+                vx += (idx % 6) * 3
+                vy += (idx % 3) * 3
+                ost = 1
+            px += vx
+            py += vy
+            if -8 <= (px >> 4) <= 248 and -8 <= (py >> 4) <= 120:
+                nxt.append([ost, idx, px, py, vx, vy])
+        st["children"] = nxt
+        s = st["state"]
+        if s == 0:
+            st["squash"] = 31
+            st["timer"] += 1
+            st["state"] = 1
+            return True
+        if s == 1:
+            st["timer"] += 1
+            if st["timer"] > 1:
+                st["timer"] = 0
+                st["wobble"] += 1
+            st["squash"] -= 1
+            if st["squash"] <= 0:
+                st["timer"] = st["wobble"] = 0
+                st["state"] = 2
+            return True
+        if s == 2:
+            st["timer"] += 1
+            if st["timer"] > 4:
+                st["squash"] = 8
+                st["timer"] = 0
+                st["state"] = 3
+            return True
+        if s == 3:
+            st["squash"] -= 1
+            if st["squash"] <= 0:
+                st["timer"] = st["wobble"] = 0
+                st["state"] = 4
+            return True
+        if s == 4:
+            inc = max(1, 4 - st["power"])
+            trig, cnt, i = 172, 0, 0
+            while i < 20:
+                vx = (SINE_TABLE_256[(trig + 64) & 0xFF] * 64) >> 8
+                vy = (SINE_TABLE_256[trig & 0xFF] * 64) >> 8
+                px, py, ost = st["bx"] * 16, st["by"] * 16, 0
+                if cnt & 1:
+                    vx += (i % 6) * 3
+                    vy += (i % 3) * 3
+                    ost = 1
+                    px += vx
+                    py += vy
+                if -8 <= (px >> 4) <= 248 and -8 <= (py >> 4) <= 120:
+                    st["children"].append([ost, i, px, py, vx, vy])
+                cnt += 1
+                trig = (trig + inc * 2) & 0xFF
+                i += inc
+            st["state"] = 5
+            st["timer"] += 1
+            return True
+        if s == 5:
+            st["timer"] += 1
+            if st["timer"] > 1:
+                st["timer"] = 0
+                st["wobble"] += 1
+                if st["wobble"] == 10:
+                    st["squash"] = 8
+                    st["timer"] = st["wobble"] = 0
+                    st["state"] = 6
+            return True
+        if s == 6:
+            st["squash"] -= 1
+            if st["squash"] <= 0:
+                st["state"] = 7
+            return True
+        return len(st["children"]) > 0
+    if sub == "ws_rain":
+        nxt_sp = []
+        for d1, d2 in st["splats"]:
+            d1 += 1
+            if d1 > 1:
+                d1 = 0
+                d2 += 1
+                if d2 == 12:
+                    continue
+            nxt_sp.append([d1, d2])
+        st["splats"] = nxt_sp
+        nxt_f = []
+        for y, ty in st["falls"]:
+            y += 8
+            if y >= ty:
+                st["hit"] = True
+                st["splats"].append([0, 0])
+            else:
+                nxt_f.append([y, ty])
+        st["falls"] = nxt_f
+        if st["state"] == 0:
+            st["timer"] += 1
+            if st["timer"] > 2:
+                st["timer"] = 0
+                ty = ((SINE_TABLE_256[st["sine"]] + 3) >> 4) + st["y_base"]
+                st["falls"].append([0, ty])
+                st["spawned"] += 1
+                st["sine"] = (st["sine"] + 39) & 0xFF
+            if st["hit"] and not st["shook"]:
+                st["shook"] = True
+                amp = (env["move_power"] // 10) + 3
+                sh = {
+                    "hstate": 0, "delay": 1, "timer": 0,
+                    "offset": amp, "init": amp, "max": 12,
+                    "terrain": False, "all": False, "side": 1,
+                }
+                env.setdefault("spawned_tasks", []).append([["hshake", sh], 0])
+            if st["spawned"] >= st["total"]:
+                st["state"] = 1
+            return True
+        return len(st["falls"]) > 0 or len(st["splats"]) > 0
+    if sub == "dig_down":
+        s = st["state"]
+        if s == 0:
+            st["state"] = 1
+            return True
+        if s == 1:
+            st["state"] = 2
+            return True
+        if s == 2:
+            st["sine"] = (st["sine"] + 6) & 0x7F
+            st["sub"] += 1
+            if st["sub"] > 2:
+                st["sub"] = 0
+                st["rise"] += 1
+            if st["rise"] + (SINE_TABLE_256[st["sine"]] >> 4) > 63:
+                st["state"] = 3
+            return True
+        if s == 3:
+            st["state"] = 4
+            return True
+        return False
+    if sub == "mon_to_sub":
+        ph = st["phase"]
+        a = env["battlers"][st["slot"]]
+        if ph == 0:
+            st["phase"] = 1
+        elif ph == 1:
+            st["count"] += 1
+            if st["count"] == 9:
+                st["phase"] = 2
+        elif ph == 2:
+            st["vel"] = 0
+            st["phase"] = 3
+        elif ph == 3:
+            a["y2"] = -200
+            a["x2"] = 200
+            st["phase"] = 4
+        elif ph == 4:
+            st["vel"] += 112
+            a["y2"] += st["vel"] >> 8
+            if a["y"] + (17 if st["slot"] % 2 == 0 else 16) + a["y2"] >= -32:
+                a["x2"] = 0
+            a["y2"] = min(a["y2"], 0)
+            if a["y2"] == 0:
+                env["sfx"].append((env["frame_ref"][0], 118, -64 if st["slot"] % 2 == 0 else 63))
+                st["vel"] -= 0x800
+                st["phase"] = 5
+        elif ph == 5:
+            st["vel"] = max(st["vel"] - 112, 0)
+            a["y2"] -= st["vel"] >> 8
+            if st["vel"] == 0:
+                st["phase"] = 6
+        else:
+            st["vel"] += 112
+            a["y2"] = min(a["y2"] + (st["vel"] >> 8), 0)
+            if a["y2"] == 0:
+                env["sfx"].append((env["frame_ref"][0], 118, -64 if st["slot"] % 2 == 0 else 63))
+                return False
+        return True
+    raise AssertionError(f"unknown extra task {sub}")
 
 
 def sprite_machine(env, template, argv):
@@ -782,7 +1516,7 @@ def sprite_machine(env, template, argv):
         orbit = sum(t + 1 for t in (24, 4, 16, 2, 16, 2, 16, 2, 16, 16)) + 1
         return ["fixed", falling + 1 + landing + orbit + 21, 1]
     if template == "gSpitUpOrbSpriteTemplate":
-        return ["fixed", arg(1) + 1, 0]
+        return ["fixed", max(arg(1), 0), 0]
     if template == "gBatonPassPokeballSpriteTemplate":
         # Six scaling callbacks (cases 1 and 2 fall through), then six pixels up
         # per callback until the ball's center passes -32.
@@ -854,7 +1588,7 @@ def sprite_machine(env, template, argv):
         if m[1] > 0:
             m[1] -= 1
         return m
-    if template == "gWaterGunProjectileSpriteTemplate":
+    if template in ("gWaterGunProjectileSpriteTemplate", "gEggThrowSpriteTemplate"):
         # AnimThrowProjectile → TranslateAnimHorizontalArc: a plain countdown
         # of args[4], first step chained (`spawned`).
         m = ["count", arg(4)]
@@ -959,7 +1693,7 @@ def sprite_machine(env, template, argv):
         return ["fixed", 21, 0]
     if template == "gMagentaHeartSpriteTemplate":
         return ["fixed", 60, 0]
-    if template in ("gJumpKickSpriteTemplate", "gKarateChopSpriteTemplate"):
+    if template in ("gJumpKickSpriteTemplate", "gKarateChopSpriteTemplate", "gSnoreZSpriteTemplate"):
         # AnimSlideHandOrFootToTarget → AnimTravelDiagonally: a linear flight
         # of args[4] frames whose destination is the target's anchor (M870).
         # KARATE CHOP's template *is* that callback (battle_anim_fight.c:88-97);
@@ -1075,7 +1809,47 @@ def sprite_machine(env, template, argv):
         # spawned by AnimTask_EruptionLaunchRocks, not by a script
         return ["fixed", DEFAULT_SPRITE_LIFETIME, 0]
     if template == "gRedHeartBurstSpriteTemplate":
-        return ["fixed", 41, 0]
+        return ["fixed", 40, 0]
+    if template == "gRedHeartProjectileSpriteTemplate":
+        return ["fixed", 95, 0]
+    if template == "gRedHeartRisingSpriteTemplate":
+        wait = max(arg(2) - 1, 0) if arg(2) > 0 else 0
+        swapped_wait = wait + (1 if arg(2) > 0 else 0)
+        acc, steps = 0, 0
+        while True:
+            acc = (acc + arg(1)) & 0xFFFF
+            if acc >= 0x8000:
+                acc -= 0x10000
+            y2 = -((acc & 0xFFFF) >> 8)
+            steps += 1
+            if DISPLAY_HEIGHT + y2 <= 64:
+                break
+        return ["fixed", swapped_wait + steps - 1, 0]
+    if template == "gShakeMonOrTerrainSpriteTemplate":
+        return ["count", max(arg(2) - 1, 0)]
+    if template == "gLetterZSpriteTemplate":
+        ax = anchor(env, 0)["x"]
+        init_x = ax - arg(0) if ax > anchor(env, 1)["x"] else ax + arg(0)
+        sign = 1 if env["attacker_is_player"] else -1
+        dx = sign * arg(2)
+        acc = ((dx & 0xFFFF) - 0x10000 if (dx & 0xFFFF) >= 0x8000 else (dx & 0xFFFF))
+        calls = 0
+        while True:
+            acc = (acc + dx) & 0xFFFF
+            if acc >= 0x8000:
+                acc -= 0x10000
+            x2 = cdiv(acc, 2)
+            calls += 1
+            if ((init_x + x2) & 0xFFFF) > 240:
+                return ["fixed", calls - 1, 0]
+    if template == "gLeechLifeNeedleSpriteTemplate":
+        m = ["linear", arg(2)]
+        if m[1] > 0:
+            m[1] -= 1
+        return m
+    if template == "gElectricPuffSpriteTemplate":
+        duration = sum(frame["dur"] for frame in SPRITE_TABLE[template]["variants"][0])
+        return ["fixed", duration + 1, 0]
     if template in ("gHealingBlueStarSpriteTemplate", "gExplosionSpriteTemplate"):
         # AnimSpriteOnMonPos destroys on the callback after the image reaches
         # END. AnimateSprites has already run once on the command frame.
@@ -1112,7 +1886,10 @@ def sprite_machine(env, template, argv):
         # rotation, Step2 4 linear, Step3 9 + 3 rotation, else Step4 now).
         return ["fixed", {0: 13, 1: 7, 2: 13}.get(arg(0), 1), 0]
     if template == "gAbsorptionOrbSpriteTemplate":
-        return ["count", arg(3)]
+        m = ["count", arg(3)]
+        if m[1] > 0:
+            m[1] -= 1
+        return m
     if template == "gSlideMonToOffsetAndBackSpriteTemplate":
         # InitSpriteDataForLinearTranslation + TranslateSpriteLinearByIdFixedPoint
         # (battle_anim_mons.c:553-554, :977-987): `data[0] = args[4]` frames of
@@ -1146,6 +1923,17 @@ def sprite_machine(env, template, argv):
         # `exec_one`, so its own first step would land a frame late) — ROCK
         # TOMB's total went 162 → 173, the ROM's own 173.
         return ["redx", arg(1), 1]
+    if template == "gConstrictBindingSpriteTemplate":
+        return ["constrict", False, arg(3), 0]
+    if template == "gConversion2SpriteTemplate":
+        return ["fixed", arg(2) + 33, 0]
+    if template == "gPresentSpriteTemplate":
+        return ["fixed", 110, 0]
+    if template == "gPresentHealParticleSpriteTemplate":
+        duration = sum(frame["dur"] for frame in SPRITE_TABLE[template]["variants"][0])
+        return ["fixed", duration + 1, 0]
+    if template == "gHelpingHandClapSpriteTemplate":
+        return ["fixed", 59, 0]
     return ["fixed", sprite_lifetime(template), 0]
 
 
@@ -1179,8 +1967,13 @@ def task_machine(env, name, argv):
         "AnimTask_GrowAndShrink": ((12, 24, 12), 0),
         "AnimTask_StretchAttackerUp": ((10, 10), 0),
         "AnimTask_StretchTargetUp": ((10, 10), 0),
+        "AnimTask_MeditateStretchAttacker": ((16, 16, 8), 0),
+        "AnimTask_ThrashMoveMonHorizontal": ((7, 7, 7, 7), 2),
+        "AnimTask_UproarDistortion": ((4, 4, 4), 0),
     }
     if name in affine:
+        if name == "AnimTask_UproarDistortion" and arg(0) not in (0, 1):
+            return (None, 0)
         durations, repeats = affine[name]
         total = (sum(durations) + bool(repeats)) * (repeats + 1) + 1
         return (["fixed", total, 1], total)
@@ -1220,7 +2013,15 @@ def task_machine(env, name, argv):
                 x5 = n * 10 + 40
                 x3, x4 = x4, x3
         sign = 1 if x3 < x4 else -1
-        return (["volt", 1, sign, 0, x3, x4, x5, 0 if sign == 1 else 3], 0)
+        x6 = 0 if sign == 1 else 3
+        state = 1
+        crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+        if crossed:
+            state = 2
+        else:
+            _crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+        env["sprites_ref"].extend(env.pop("spawned", []))
+        return (["volt", state, sign, 0, x3, x4, x5, x6], 0)
     if name == "AnimTask_EruptionLaunchRocks":
         # battle_anim_fire.c:754-875: squash chain, then wait the rocks out.
         squash = {"left": 0, "x": 0, "y": 0, "dx": 0, "dy": 0, "xe": 0, "ye": 0}
@@ -1291,6 +2092,11 @@ def task_machine(env, name, argv):
         # `CreateSprite`), so no `waitforvisualfinish` ever waits on them.
         return (None, 0)
     if name.startswith("AnimTask_ShakeMon"):
+        if name == "AnimTask_ShakeMon2":
+            if arg(0) not in (0, 1, 4, 6, 8):
+                return (None, 0)
+        elif arg(0) not in (0, 1):
+            return (None, 0)
         in_place = name == "AnimTask_ShakeMonInPlace"
         interval = max(arg(4), 0)
         if in_place:
@@ -1325,8 +2131,8 @@ def task_machine(env, name, argv):
         return (["metal", 1], 96)
     if name == "AnimTask_ShakeTargetBasedOnMovePowerOrDmg":
         per = max(arg(1), 0) + 1
-        total = max(arg(2), 0) * per
-        return (["fixed", total, 0], total)
+        total = max(arg(2), 1) * per
+        return (["extra", "calls", {"left": total}, False], 0)
     if name == "AnimTask_ShakeTargetInPattern":
         total = max(arg(0), 0)
         return (["fixed", total, 0], total)
@@ -1344,13 +2150,11 @@ def task_machine(env, name, argv):
     if name == "AnimTask_MoveSeismicTossBg":
         return (["fixed", 121, 0], 121)
     if name == "AnimTask_ScaleMonAndRestore":
-        steps = max(arg(2), 0)
-        return (["fixed", 2 * steps + 1, 0], 2 * steps + 1)
+        steps = max(arg(2), 1)
+        return (["extra", "calls", {"left": 2 * steps}, False], 0)
     if name == "AnimTask_SwayMon":
-        speed = max(arg(2), 1)
-        cycles = max(arg(3), 0)
-        total = cycles * 32768 // speed + 1
-        return (["fixed", total, 0], total)
+        total = max(sway_total_calls(argv) - 1, 0)
+        return ((["fixed", total, 0], total) if total > 0 else (None, 0))
     if name == "AnimTask_RotateMonSpriteToSide":
         # battle_anim_mon_movement.c:778-804 (M1030): the *same* `_Step` body as
         # `AnimTask_RotateMonToSideAndRestore` above, behind the sprite-to-side
@@ -1455,6 +2259,279 @@ def task_machine(env, name, argv):
         else:
             ret = 0  # not a contest / opposite sides
         return (["query", ret], 0)
+    if name == "AnimTask_Conversion2AlphaBlend":
+        return (["fixed", 63, 0], 63)
+    if name == "AnimTask_Minimize":
+        return (["fixed", 150, 0], 150)
+    if name == "AnimTask_RolePlaySilhouette":
+        return (["fixed", 40, 0], 40)
+    if name == "AnimTask_SkillSwap":
+        return (["fixed", 95, 0], 95)
+    if name == "AnimTask_MonToSubstitute":
+        return (["extra", "mon_to_sub", {"phase": 0, "count": 0, "vel": 0, "slot": env["atk"]}], 0)
+    if name == "AnimTask_SubstituteFadeToInvisible":
+        return (["fixed", 50, 0], 50)
+    if name == "AnimTask_IsHealingMove":
+        return (["query", 1 if env.get("move_damage", 0) <= 0 else 0], 0)
+    if name == "GetIsDoomDesireHitTurn":
+        return (["query", 1 if env.get("turn", 0) == 2 else 0], 0)
+    if name == "AnimTask_GetBattleTerrain":
+        return (["query_arg", 0, env.get("battle_terrain", 0)], 0)
+    if name == "AnimTask_GetRolloutCounter":
+        dst = max(0, min(15, arg(0)))
+        return (["query_arg", dst, env.get("rollout_counter", 1) - 1], 0)
+    if name == "AnimTask_GetSeismicTossDamageLevel":
+        dmg = env.get("move_damage", 0)
+        return (["query", 0 if dmg < 33 else (1 if dmg < 66 else 2)], 0)
+    if name == "AnimTask_GetTargetIsAttackerPartner":
+        return (["query", 0], 0)
+    if name == "AnimTask_GetTargetSide":
+        return (["query", 0 if env["target_is_player"] else 1], 0)
+    if name == "AnimTask_GetWeather":
+        return (["query", env.get("anim_weather", 0)], 0)
+    if name in ("AnimTask_InitAttackerFadeFromInvisible", "AnimTask_BlendBackground",
+                "AnimTask_CopyPalFadedToUnfaded", "AnimTask_CopyPalUnfadedToBackup",
+                "AnimTask_InitMementoShadow", "AnimTask_LoadMusicNotesPals",
+                "AnimTask_MementoHandleBg", "AnimTask_SporeDoubleBattle",
+                "AnimTask_SetAttackerInvisibleWaitForSignal",
+                "AnimTask_PositionFissureBgOnBattler", "AnimTask_SetAnimTargetToBattlerTarget"):
+        return (None, 0)
+    if name == "AnimTask_SetCamouflageBlend":
+        delay = max(arg(1), 0)
+        steps = abs(arg(3) - arg(2))
+        if delay == 0 and steps == 0:
+            return (None, 0)
+        total = max(0, delay + steps * (delay + 1) - 1)
+        return (["fixed", total, 0] if total > 0 else None, total)
+    if name == "AnimTask_BlendNonAttackerPalettes":
+        delay = max(arg(0), 0)
+        steps = abs(arg(2) - arg(1))
+        if delay == 0 and steps == 0:
+            return (None, 0)
+        total = max(0, delay + steps * (delay + 1) - 1)
+        return (["fixed", total, 0] if total > 0 else None, total)
+    if name == "AnimTask_BlendPalInAndOutByTag":
+        total = 2 * max(arg(2), 0) * max(arg(3), 1) * max(arg(4), 0)
+        return ((["extra", "calls", {"left": total}, False], 0) if total > 0 else (None, 0))
+    if name in ("AnimTask_CycleMagicalLeafPal", "AnimTask_MoveSkyUppercutBg"):
+        return (["extra", "wait_i16", {"stop": -1}, True], 0)
+    if name == "AnimTask_SeismicTossBgAccelerateDownAtEnd":
+        return (["extra", "wait_eq", {"stop": 0xFFF}, True], 0)
+    if name == "AnimTask_ShrinkTargetCopy":
+        return (["extra", "shrink_copy", {"steps": max(arg(1), 1), "phase": 0}, False], 0)
+    if name == "AnimTask_ConversionAlphaBlend":
+        return (["extra", "conv_alpha", {"tick": 0, "alpha": 0, "phase": 0}, True], 0)
+    if name == "AnimTask_StartSinAnimTimer":
+        env["bargs"][7] = 0
+        return (["extra", "sin_timer", {"left": s16(arg(0))}, False], 0)
+    if name == "SoundTask_AdjustPanningVar":
+        src = adjust_pan_py(env, arg(0))
+        dst = adjust_pan_py(env, arg(1))
+        mag = abs(s8(arg(2)))
+        inc = mag if src < dst else (-mag if src > dst else 0)
+        return (["extra", "adjust_pan", {"cur": src, "target": dst, "inc": inc, "wait": s16(arg(3)), "timer": 0}, True], 0)
+    if name == "AnimTask_CreateRaindrops":
+        return (["extra", "calls", {"left": max(arg(2), 1)}, True], 0)
+    if name == "AnimTask_CreateSmallSolarBeamOrbs":
+        return (["extra", "calls", {"left": 105}, True], 0)
+    if name == "AnimTask_CurseStretchingBlackBg":
+        return (["extra", "curse_bg", {"step": 0}, False], 0)
+    if name == "AnimTask_FlashAnimTagWithColor":
+        if fade[0] is None or not fade[0].active:
+            fade[0] = PaletteFade(0, arg(4), arg(4))
+        return (["extra", "flash_tag", {
+            "timer": s16(arg(1)), "flags": s16(arg(1)), "flashes": s16(arg(2)),
+            "amt1": arg(4), "amt2": arg(6), "phase": 0,
+        }, False], 0)
+    if name == "AnimTask_MoonlightEndFade":
+        if fade[0] is None or not fade[0].active:
+            fade[0] = PaletteFade(0, 0, 16)
+        return (["extra", "moonlight_end", {"phase": 0, "timer": 0, "step": 0}, True], 0)
+    if name == "AnimTask_MorningSunLightBeam":
+        return (["extra", "morning_sun", {"phase": 0, "alpha": 0, "beam": 0, "delay": 0, "pan": adjust_pan_py(env, -64)}, True], 0)
+    if name == "AnimTask_DrillPeckHitSplats":
+        return (["extra", "drill_peck", {"angle": 0}, True], 0)
+    if name == "AnimTask_AirCutterProjectile":
+        a0, a1, a2 = s16(arg(0)), s16(arg(1)), s16(arg(2))
+        if env["target_is_player"]:
+            a0, a1 = -a0, -a1
+            a2 = (a2 & ~1) if (a2 & 1) else (a2 | 1)
+        ax = anchor(env, 0)["x"]
+        tx = anchor(env, 1)["x"] + a0
+        xdiff = abs(tx - ax)
+        inv = cdiv(0x10000, a2 & ~1) if (a2 & ~1) else 0
+        d5 = s16((xdiff * s16(inv)) >> 8)
+        d6 = s16((d5 * 0x80) >> 8)
+        return (["extra", "air_cutter", {
+            "phase": 0, "timer": 0, "delay": s16(arg(3)), "count": 0,
+            "pan": adjust_pan_py(env, -63), "children": [], "first_leg": s16(d5 - d6),
+        }, False], 0)
+    if name == "AnimTask_ElectricChargingParticles":
+        return (["extra", "elec_charge", {
+            "left": s16(arg(1)), "timer": 0, "interval": s16(arg(2)),
+            "stage": 0, "scount": 0, "slimit": s16(arg(3)), "children": [],
+        }, False], 0)
+    if name == "AnimTask_ShockWaveProgressingBolt":
+        ay = pic_offset_y(env, 0, env["attacker_is_player"])
+        p1, p2 = adjust_pan_py(env, -64), adjust_pan_py(env, 63)
+        return (["extra", "shock_bolt", {
+            "state": 0, "timer": 0, "leg": 0, "y": ay, "ty": 4, "dir": -1, "tile": 7,
+            "hold": 12, "pan": p1, "pan_step": cdiv(p2 - p1, 3), "children": [],
+        }, True], 0)
+    if name == "AnimTask_ShockWaveLightning":
+        end_y = anchor(env, 1)["y"] + 32
+        y = end_y
+        while y > 16:
+            y -= 32
+        return (["extra", "shock_ltng", {"state": 0, "timer": 0, "y": y, "end_y": end_y, "children": []}, True], 0)
+    if name == "AnimTask_Rollout":
+        p1, p2 = adjust_pan_py(env, -64), adjust_pan_py(env, 63)
+        steps = 32
+        return (["extra", "rollout", {
+            "state": 0, "counter": 0, "hold": 0, "steps": steps, "dirt_iv": 3,
+            "pan": p1, "pan_step": cdiv(p2 - p1, steps), "children": [],
+        }, False], 0)
+    if name == "AnimTask_TormentAttacker":
+        return (["extra", "torment", {
+            "state": 0, "count": 0, "wait": 0, "aff": 0,
+            "pan": adjust_pan_py(env, -64), "bubbles": 0,
+        }, False], 0)
+    if name == "AnimTask_LeafBlade":
+        return (["extra", "leaf_blade", {"state": 0, "next": 0, "pause": 0, "toggle": 0, "arc": 10, "children": []}, False], 0)
+    if name == "AnimTask_Hail":
+        coords = [
+            (PLAYER_ANCHOR[0], pic_offset_y(env, 0 if attacker_is_player else 1, True)),
+            (ENEMY_ANCHOR[0], pic_offset_y(env, 1 if attacker_is_player else 0, False)),
+        ]
+        return (["extra", "hail", {"state": 0, "wait": 0, "sub": 0, "idx": 0, "delay": 0, "coords": coords, "children": []}, False], 0)
+    if name == "AnimTask_WaterSport":
+        ax = anchor(env, 0)["x"]
+        sign = 1 if attacker_is_player else -1
+        return (["extra", "water_sport", {
+            "state": 0, "sign": sign, "timer": 0, "toggle": 0,
+            "x": ax + sign * 8, "passes": 0, "landed": False, "children": [],
+        }, False], 0)
+    if name == "AnimTask_WaterSpoutLaunch":
+        bx = anchor(env, 0)["x"]
+        by = pic_offset_y(env, 0, attacker_is_player)
+        return (["extra", "ws_launch", {
+            "state": 0, "power": 3, "timer": 0, "wobble": 0, "squash": 0,
+            "bx": bx, "by": by, "children": [],
+        }, False], 0)
+    if name == "AnimTask_WaterSpoutRain":
+        xb = 136 if attacker_is_player else 16
+        yb = 40 if attacker_is_player else 80
+        return (["extra", "ws_rain", {
+            "state": 0, "timer": 0, "spawned": 0, "total": 20,
+            "y_base": yb, "sine": 0, "hit": False, "shook": False, "falls": [], "splats": [],
+        }, False], 0)
+    if name == "AnimTask_DigDownMovement":
+        if arg(0) == 0:
+            return (["extra", "dig_down", {"state": 0, "sine": 0, "rise": 0, "sub": 0}, True], 0)
+        return (None, 0)
+    if name == "AnimTask_DigUpMovement":
+        return (["extra", "calls", {"left": 1 if arg(0) == 0 else 15}, False], 0)
+    if name == "AnimTask_HeartsBackground":
+        return (["hearts_bg", 0], 271)
+    fixed_extra = {
+        "AnimTask_AcidArmor": 109,
+        "AnimTask_AttackerPunchWithTrace": 17,
+        "AnimTask_BarrageBall": 58,
+        "AnimTask_DoubleTeam": 130,
+        "AnimTask_DragonDanceWaver": 75,
+        "AnimTask_DrawFallingWhiteLinesOnAttacker": 64,
+        "AnimTask_ExtremeSpeedImpact": 60,
+        "AnimTask_ExtremeSpeedMonReappear": 28,
+        "AnimTask_FakeOut": 16,
+        "AnimTask_Flash": 40,
+        "AnimTask_FrozenIceCube": 106,
+        "AnimTask_GlareEyeDots": 89,
+        "AnimTask_GrowAndGrayscale": 81,
+        "AnimTask_GrudgeFlames": 88,
+        "AnimTask_HazeScrollingFog": 194,
+        "AnimTask_HelpingHandAttackerMovement": 61,
+        "AnimTask_ImprisonOrbs": 79,
+        "AnimTask_LoadSandstormBackground": 159,
+        "AnimTask_MistBallFog": 121,
+        "AnimTask_MoveHeatWaveTargets": 129,
+        "AnimTask_NightmareClone": 84,
+        "AnimTask_OdorSleuthMovement": 73,
+        "AnimTask_ScaryFace": 78,
+        "AnimTask_SpeedDust": 133,
+        "AnimTask_SpiteTargetShadow": 134,
+        "AnimTask_TeeterDanceMovement": 161,
+        "AnimTask_ThrashMoveMonVertical": 84,
+        "AnimTask_Withdraw": 74,
+    }
+    if name in fixed_extra:
+        return (["extra", "calls", {"left": fixed_extra[name]}, False], 0)
+    if name == "AnimTask_VoltTackleAttackerReappear":
+        return (["extra", "calls", {"left": 52}, True], 0)
+    if name == "AnimTask_AlphaFadeIn":
+        d0, d1 = abs(arg(2) - arg(0)), abs(arg(3) - arg(1))
+        pairs = max(d0, d1) * 2 - (1 if d0 > d1 else 0)
+        return (["extra", "calls", {"left": max(pairs, 1) * (max(arg(4), 0) + 1)}, False], 0)
+    if name == "AnimTask_AttackerFadeToInvisible":
+        return (["extra", "calls", {"left": 16 * (max(arg(0), 0) + 1)}, False], 0)
+    if name == "AnimTask_DestinyBondWhiteShadow":
+        return (["extra", "calls", {"left": max(48, max(arg(0), 0) + 1) + 50}, False], 0)
+    if name == "AnimTask_ExtrasensoryDistortion":
+        return (["extra", "calls", {"left": 26}, False], 0)
+    if name == "AnimTask_TransparentCloneGrowAndShrink":
+        if arg(0) not in (0, 1):
+            return (None, 0)
+        return (["extra", "calls", {"left": 26}, False], 0)
+    if name == "AnimTask_FacadeColorBlend":
+        return (["extra", "calls", {"left": max(arg(1), 0) + 1}, False], 0)
+    if name == "AnimTask_FlailMovement":
+        if arg(0) not in (0, 1):
+            return (None, 0)
+        return (["extra", "calls", {"left": 42}, False], 0)
+    if name == "AnimTask_MoveAttackerMementoShadow":
+        top = pic_offset_y(env, 0, attacker_is_player) - 32 - 7
+        limit = -12 if attacker_is_player else -64
+        c1 = max(1, (top - limit) // 8 + 1)
+        return (["extra", "calls", {"left": 56 + c1}, False], 0)
+    if name == "AnimTask_MoveTargetMementoShadow":
+        y_bot = anchor(env, 1)["y"] + 31
+        top = pic_offset_y(env, 1, env["target_is_player"]) - 32 - 7
+        start = -12 if env["target_is_player"] else -64
+        c0 = max(1, (y_bot - start + 7) // 8)
+        c1 = max(8, max(1, (top - start + 7) // 8))
+        return (["extra", "calls", {"left": 5 + c0 + c1 + 48}, True], 0)
+    if name == "AnimTask_NightShadeClone":
+        return (["extra", "calls", {"left": 44 + max(arg(0), 0)}, False], 0)
+    if name == "AnimTask_RapinSpinMonElevation":
+        side = 0 if arg(0) == 0 else 1
+        var0 = anchor(env, side)["y"]
+        d0, d2 = var0 + 36, max(0, var0 - 33)
+        shrink = max(1, (d0 - d2) // max(arg(1), 1) + 1)
+        return (["extra", "calls", {"left": 8 + shrink}, False], 0)
+    if name == "AnimTask_RockMonBackAndForth":
+        if arg(1) == 0 or arg(0) not in (0, 1):
+            return (None, 0)
+        a2 = max(0, min(2, arg(2)))
+        return (["extra", "calls", {"left": max(arg(1), 1) * (4 * (8 - 2 * a2)) + 1}, False], 0)
+    if name == "AnimTask_RotateAuroraRingColors":
+        return (["extra", "calls", {"left": max(arg(0), 1)}, False], 0)
+    if name == "AnimTask_SketchDrawMon":
+        return (["extra", "calls", {"left": 22 + 63 * 4}, False], 0)
+    if name == "AnimTask_SkullBashPosition":
+        if arg(0) == 0:
+            return (["extra", "calls", {"left": 52}, False], 0)
+        if arg(0) == 1:
+            return (["extra", "calls", {"left": 9}, False], 0)
+        return (None, 0)
+    if name == "AnimTask_SmellingSaltsSquish":
+        if arg(0) == 0 or arg(0) not in (0, 1) or arg(1) <= 0:
+            return (None, 0)
+        return (["extra", "calls", {"left": 13 * arg(1)}, False], 0)
+    if name == "AnimTask_SquishAndSweatDroplets":
+        if arg(1) <= 0 or arg(0) not in (0, 1):
+            return (None, 0)
+        return (["extra", "calls", {"left": 25 * arg(1) + 1}, False], 0)
+    if name == "AnimTask_Teleport":
+        return (["extra", "calls", {"left": 20 + (9 if attacker_is_player else 5)}, False], 0)
     return (["fixed", DEFAULT_SPRITE_LIFETIME, 0], DEFAULT_SPRITE_LIFETIME)
 
 
@@ -1484,6 +2561,7 @@ class PyInterpreter:
         se_wait = 0        # sSoundAnimFramesToWait
         mon_bg = [False]   # sMonAnimTaskIdArray[0]: the monbg copy is live
         clear_mon_bg = [None]  # Task_ClearMonBg's own data[1] run counter
+        clear_runs = [CLEAR_MON_BG_RUNS]
         cur_tag = 0
         bargs = [0] * 16   # gBattleAnimArgs
         fade = [None]      # gPaletteFade singleton
@@ -1502,6 +2580,12 @@ class PyInterpreter:
             "rocks_alive": [0],
             "hw_fade": [None],
             "new_callbacks": [],
+            "bargs": bargs,
+            "sfx": sfx,
+            "frame_ref": [0],
+            "turn": turn,
+            "spawned_tasks": [],
+            "sprites_ref": sprites,
         }
 
         def jump(name):
@@ -1522,6 +2606,7 @@ class PyInterpreter:
             if player not in (1, 2):
                 return
             se_until[player - 1] = at + (SE_NEVER_ENDS if loops else frames)
+        env["play_se"] = play_se
 
         def se_wait_step(tasks_done):
             nonlocal se_wait, se_until
@@ -1540,7 +2625,7 @@ class PyInterpreter:
             nonlocal sprites, visual_tasks, sound_tasks, sfx
             # Task_ClearMonBg (src/battle_anim.c:792-813, M1023): the run
             # counter climbs and the copy's own task is released on the third.
-            if clear_mon_bg[0] is not None and frame - clear_mon_bg[0] == CLEAR_MON_BG_RUNS:
+            if clear_mon_bg[0] is not None and frame - clear_mon_bg[0] == clear_runs[0]:
                 mon_bg[0] = False
             if env["hw_fade"][0] is not None:
                 env["hw_fade"][0].tick()
@@ -1552,7 +2637,7 @@ class PyInterpreter:
                     # DestroyAnimSprite's gAnimVisualTaskCount-- (M1035): the
                     # script's own gates only see it on the *next* frame.
                     deferred[0] += 1
-            sprites = keep
+            sprites[:] = keep
             if fade[0] is not None:
                 fade[0].update()
             keep = []
@@ -1564,6 +2649,7 @@ class PyInterpreter:
             visual_tasks = keep
             # sprites a task created this frame first step next frame
             sprites.extend(env.pop("spawned", []))
+            visual_tasks.extend(env.pop("spawned_tasks", []))
         def tick_sound_tasks():
             nonlocal sound_tasks
             for st in sound_tasks:
@@ -1621,7 +2707,7 @@ class PyInterpreter:
                 # stream layout (asm/macros/battle_anim_script.inc):
                 # [op, template, anim_battler, subpriority_offset, a0, ...]
                 template = args[0]
-                if template in ("gThunderboltOrbSpriteTemplate", "gSparkElectricityFlashingSpriteTemplate"):
+                if template in ("gThunderboltOrbSpriteTemplate", "gSparkElectricityFlashingSpriteTemplate", "gSpitUpOrbSpriteTemplate"):
                     electric_sprites += 1
                 side = num(args[1])
                 argv = [num(v) for v in args[3:]]
@@ -1636,11 +2722,13 @@ class PyInterpreter:
                 pc += 1
             elif op == "createvisualtask":
                 name = args[0]
-                if name in ("AnimTask_MetallicShine", "AnimTask_StatusClearedEffect", "AnimTask_CreateSurfWave"):
+                if name in ("AnimTask_MetallicShine", "AnimTask_StatusClearedEffect", "AnimTask_CreateSurfWave", "AnimTask_HeartsBackground"):
                     if not env.pop("window_loaded", False):
-                        # Two VBlanks pass within the initializer before
+                        # VBlanks pass within the initializer before
                         # Cmd_createvisualtask increments its visual count.
-                        env.update(window_loaded=True, gpu_wait=1, pan_block_through=frame+2)
+                        wait_vblanks = 2 if name == "AnimTask_HeartsBackground" else 1
+                        block = 3 if name == "AnimTask_HeartsBackground" else 2
+                        env.update(window_loaded=True, gpu_wait=wait_vblanks, pan_block_through=frame+block)
                         return
                 if name == "AnimTask_CreateSurfWave":
                     env["wave_tail"] = frame + 1
@@ -1656,7 +2744,16 @@ class PyInterpreter:
                     # `ARG_RET_ID` (M892's `AnimTask_IsPowerOver99` -> args[15]).
                     bargs[machine[1]] = machine[2]
                 elif machine is not None:
-                    if machine[0] in ("shake", "calls", "bg3shake", "eruption"):
+                    if machine[0] == "extra" and len(machine) == 4:
+                        cb1_steps = machine.pop()
+                        alive = True
+                        if cb1_steps:
+                            alive = task_step(machine, env)
+                        if alive:
+                            alive = task_step(machine, env)
+                        if alive:
+                            visual_tasks.append([machine, 0])
+                    elif machine[0] in ("shake", "calls", "bg3shake", "eruption", "hearts_bg"):
                         # The frame's own callback pass runs the task once more,
                         # so the body runs *twice* on the frame it was created
                         # (M1017 for the shake family, M1022 for the ellipse:
@@ -1715,6 +2812,7 @@ class PyInterpreter:
                 if se_wait_step(gate_view()[2] == 0):
                     wait = 1
                 else:
+                    wait = 0
                     pc += 1
             elif op == "stopsound":
                 se_until = [0, 0]
@@ -1738,6 +2836,7 @@ class PyInterpreter:
             elif op == "monbg_static":
                 pc += 1
             elif op == "clearmonbg":
+                clear_runs[0] = CLEAR_MON_BG_RUNS
                 clear_mon_bg[0] = frame if mon_bg[0] else None
                 pc += 1
             elif op == "clearmonbg_static":
@@ -1757,7 +2856,7 @@ class PyInterpreter:
                 pc += 1
             elif op in ("fadetobg", "fadetobgfromset", "restorebg"):
                 # Task_FadeToBg is outside gAnimVisualTaskCount.
-                bg_fade[0] = {"out_done": frame + 18, "in_done": frame + 36}
+                bg_fade[0] = {"out_done": frame + 19, "in_done": frame + 38}
                 pc += 1
             elif op == "call":
                 stack.append((entry_name, pc + 1))
@@ -1812,6 +2911,7 @@ class PyInterpreter:
 
         while active and frame < max_frames:
             frame += 1
+            env["frame_ref"][0] = frame
             if env.get("gpu_wait", 0):
                 env["gpu_wait"] -= 1
                 continue
@@ -1826,7 +2926,10 @@ class PyInterpreter:
             if env.get("wave_tail") == frame:
                 tick_sound_tasks()
                 continue
-            if clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= CLEAR_MON_BG_RUNS:
+            if clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= clear_runs[0]:
+                if bg_fade[0] is not None:
+                    bg_fade[0]["out_done"] += 1
+                    bg_fade[0]["in_done"] += 1
                 tick_sound_tasks()
                 continue
             if callback == "wait":

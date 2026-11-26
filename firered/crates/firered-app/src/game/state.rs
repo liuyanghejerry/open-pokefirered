@@ -1041,6 +1041,7 @@ pub struct FireRedGame {
     pub(super) native_mail: Option<firered_data::native_mail::NativeMailBank>,
     pub(super) mystery_gift: Option<firered_data::mystery_gift_native::MysteryGiftSave876>,
     pub(super) ereader_trainer: Option<firered_data::ereader_trainer::EReaderTrainer>,
+    pub(super) enigma_berry: Option<firered_data::enigma_berry::EnigmaBerry>,
     pub(super) ram_script: Option<firered_data::ram_script_native::RamScript1004>,
     /// When false, skip pass 3 (top layers over the player) — debug aid for
     /// verifying the walk-behind compositing.

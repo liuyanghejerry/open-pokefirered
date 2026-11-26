@@ -251,5 +251,5 @@ const ACTIONS:&[(&str,u8,Terminal)]=&[
 ];
 
 #[cfg(test)]
-#[path="../../../../assets/recreation-navel-rock/drafts/avatar-action-leaves-next-001/data_avatar_action_leaves_original_001.rs"]
+#[path = "tests/movement_native_data_avatar_action_leaves_original.rs"]
 mod data_avatar_action_leaves_original_001;

@@ -116,12 +116,17 @@ class LabParty:
     reserve_move: str | None = None
     female_starter: bool = False
     menu_wait: int = 0
+    enemy_reserve: bool = False
+    enemy_move: str | None = None
+    wild_battle: bool = False
+    double_battle: bool = False
 
     @classmethod
     def from_report(cls, report):
         party = cls(**report.get("lab_party", {}))
         if (party.starting_status is not None or party.friendship is not None
-                or party.use_second_move_first or party.held_item or party.reserve_move or party.female_starter):
+                or party.use_second_move_first or party.held_item or party.reserve_move or party.female_starter
+                or party.enemy_reserve or party.enemy_move or party.wild_battle or party.double_battle):
             require(report.get("rom_move_menu_checked") is True,
                     "re-record this fixture to verify the original party at the move menu")
         return party
@@ -183,12 +188,24 @@ def rom_waitanim(move, drive_tail, limit, stem):
     return f"waitanim {limit} {target}{watch}"
 
 
-def rom_move_block(state, move, stem, max_frames, drive_tail, frame_cap=WAITANIM_MAX):
-    """一招的真机块：`load` → `set_move` → 走到招式表 → 选第 1 格 →
-    `waitanim` → `animshots`。
-
-    `drive_tail` 沿用八张已校准场景的输入，在不推进帧的情况下设置前置条件，
-    并在招式表核对 HP 和状态。"""
+def rom_prefix_lines(state, move, stem, drive_tail, party=LabParty(), frame_cap=WAITANIM_MAX):
+    if party.wild_battle:
+        return [
+            f"load {state}",
+            f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
+            "wild_move_menu",
+            *([f"wait {party.menu_wait}"] if party.menu_wait else []),
+            "hold A 4",
+            rom_waitanim(move, drive_tail, frame_cap, stem),
+        ]
+    if party.double_battle:
+        return [
+            f"load {state}",
+            f"double_select_first {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
+            *([f"wait {party.menu_wait}"] if party.menu_wait else []),
+            "hold A 4",
+            rom_waitanim(move, drive_tail, frame_cap, stem),
+        ]
     return [
         f"load {state}",
         # fixture 要在 state 之后（savestate 会把 party 一起恢复）、
@@ -197,6 +214,17 @@ def rom_move_block(state, move, stem, max_frames, drive_tail, frame_cap=WAITANIM
         *drive_tail,
         "hold A 4",                      # 选第 1 格 = 刚写进去的那一招
         rom_waitanim(move, drive_tail, frame_cap, stem),
+    ]
+
+
+def rom_move_block(state, move, stem, max_frames, drive_tail, frame_cap=WAITANIM_MAX, party=LabParty()):
+    """一招的真机块：`load` → `set_move` → 走到招式表 → 选第 1 格 →
+    `waitanim` → `animshots`。
+
+    `drive_tail` 沿用八张已校准场景的输入，在不推进帧的情况下设置前置条件，
+    并在招式表核对 HP 和状态。"""
+    return [
+        *rom_prefix_lines(state, move, stem, drive_tail, party=party, frame_cap=frame_cap),
         f"animshots {max_frames} {stem}",
     ]
 
@@ -209,7 +237,7 @@ def run_rom(work, mgba, state, moves, frames, tag="rom_move_sweep", party=LabPar
         # `animshots` 只写文件，不建目录（mGBA 的 screenshot 写不进去是静默
         # 失败），所以每一招的目录在这里就建好。
         (rom / mv).mkdir(parents=True, exist_ok=True)
-        return rom_move_block(state, mv, str(rom / mv) + "/", frames, rom_drive_tail(work, tag, party))
+        return rom_move_block(state, mv, str(rom / mv) + "/", frames, rom_drive_tail(work, tag, party), party=party)
     log = run_move_blocks(work, mgba, tag, moves, block)
     counts = {}
     for mv in moves:
@@ -231,32 +259,24 @@ def run_move_blocks(work, mgba, tag, moves, block):
 
 
 def rom_monprobe_block(state, move, path, frames, drive_tail,
-                       frame_cap=WAITANIM_MAX):
+                       frame_cap=WAITANIM_MAX, party=LabParty()):
     """`--monprobe` 的真机块：与 `rom_move_block` 逐字相同的驱动，只是把
     `animshots`（逐帧 PNG）换成 `monsprites`（逐帧 sprite 表 TSV）——**同一批帧**
     （两条命令都从 `gAnimScriptActive` 立起来那一帧起、倒了就停）。"""
     return [
-        f"load {state}",
-        f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
-        *drive_tail,
-        "hold A 4",
-        rom_waitanim(move, drive_tail, frame_cap, path),
+        *rom_prefix_lines(state, move, path, drive_tail, party=party, frame_cap=frame_cap),
         f"monsprites {frames} {path}",
     ]
 
 
 def rom_gateprobe_block(state, move, stem, frames, drive_tail, watches=(),
-                        frame_cap=WAITANIM_MAX, compact=False):
+                        frame_cap=WAITANIM_MAX, compact=False, party=LabParty()):
     """`--gateprobe`（M1023）的真机块：同一个驱动、同一批帧，把 `monsprites`
     换成 `endgates`（`Cmd_end` 四道闸的逐帧读数 + IWRAM/EWRAM 的变化字节）。"""
     tail = " " + " ".join(watches) if watches else ""
     probe = "animcounts" if compact else "endgates"
     return [
-        f"load {state}",
-        f"set_move 0 {_MOVE_ID[move]} {_MOVE_PP.get(move, 30)}",
-        *drive_tail,
-        "hold A 4",
-        rom_waitanim(move, drive_tail, frame_cap, stem),
+        *rom_prefix_lines(state, move, stem, drive_tail, party=party, frame_cap=frame_cap),
         f"{probe} {frames} {stem}{tail}",
     ]
 
@@ -266,7 +286,7 @@ def run_rom_gateprobe(work, mgba, state, moves, frames, watches=(), compact=Fals
     (work / "rom").mkdir(parents=True, exist_ok=True)
     log = run_move_blocks(work, mgba, "rom_gateprobe", moves, lambda mv:
         rom_gateprobe_block(state, mv, f"{work}/rom/{mv}", frames,
-                            rom_drive_tail(work, "rom_gateprobe", party), watches, compact=compact))
+                            rom_drive_tail(work, "rom_gateprobe", party), watches, compact=compact, party=party))
     out = {}
     for mv in moves:
         gates = work / "rom" / f"{mv}.gates.tsv"
@@ -279,7 +299,7 @@ def run_rom_monprobe(work, mgba, state, moves, frames, party=LabParty()):
     (work / "rom").mkdir(parents=True, exist_ok=True)
     log = run_move_blocks(work, mgba, "rom_monprobe", moves, lambda mv:
         rom_monprobe_block(state, mv, f"{work}/rom/{mv}.sprites.tsv", frames,
-                           rom_drive_tail(work, "rom_monprobe", party)))
+                           rom_drive_tail(work, "rom_monprobe", party), party=party))
     out = {}
     for mv in moves:
         tsv = work / "rom" / f"{mv}.sprites.tsv"
@@ -338,10 +358,14 @@ def rom_drive_tail(work, tag, party=LabParty()):
         tail.append("check_lab_genders")
     if party.held_item:
         tail.append(f"check_held_item 0 {_ITEM_ID[party.held_item]} {work}/rom/")
+    if party.enemy_reserve:
+        tail.append("set_enemy_reserve")
     if party.use_second_move_first:
         if party.setup_wait:
             tail.append(f"wait {party.setup_wait}")
         tail.append(f"prepareturn {_MOVE_ID[party.second_move]} {work}/rom/" + (" items" if party.held_item else ""))
+    if party.enemy_move:
+        tail.append(f"set_enemy_move {_MOVE_ID[party.enemy_move]} {_MOVE_PP[party.enemy_move]}")
     if party.menu_wait:
         tail.append(f"wait {party.menu_wait}")
     return tail
@@ -413,52 +437,146 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
     labels = {}
     g = Game(cwd=work, binary=binary)
     try:
-        # 与既有的招式场景同一条入场（同一份 savestate 的剧情状态、同一只
-        # Lv5 CHARMANDER、同样的 IV —— 让逐帧差量的是渲染不是骰子）。
-        status = LAB_STATUS[party.starting_status][1] if party.starting_status else None
-        vo.rust_enter_rival_battle(g, shots, pngs, False, moves=[move, party.second_move],
-                                   hp=party.starting_hp, status=status, friendship=party.friendship,
-                                   held_item=party.held_item, reserve_move=party.reserve_move,
-                                   female_starter=party.female_starter)
-        g.tap("a")               # FIGHT
-        g.step(81)               # 真机的 94 帧表间隙
-        menu = g.st()
-        if party.female_starter:
-            require(menu["battle"]["genders"] == ["Female", "Male"], "battler genders differ at move selection")
-        if party.reserve_move:
-            require(len(menu["party"]) == 2, "expected one reserve at move selection")
-            reserve = menu["party"][1]
-            require((reserve["sp"], reserve["lv"], reserve["hp"], reserve["moves"], reserve["pp"])
-                    == ("CHARMANDER", 5, 20, [party.reserve_move], [_MOVE_PP[party.reserve_move]]),
-                    "reserve species, level, HP, moves or PP differ at move selection")
-        if party.held_item:
-            require(menu["party"][0]["item"] == party.held_item and
-                    menu["battle"]["turn_history"]["player_item"] == party.held_item, "held item differs at move selection")
-        if party.friendship is not None:
-            require(menu["party"][0]["friendship"] == party.friendship,
-                    f"{move}: move-menu friendship differs from the original fixture")
-        shown_status = menu["party"][0]["status"] or "None"
-        expected_status = f"Sleep({status['Sleep']})" if isinstance(status, dict) else status or "None"
-        require(menu["battle"]["hp"] == party.hp_at_move_menu and shown_status == expected_status,
-                f"{move}: move-menu fixture has HP {menu['battle']['hp']} and status {shown_status!r}, "
-                f"expected {party.hp_at_move_menu} and {expected_status!r}")
-        capture = {} if capture is None else capture
-        if party.use_second_move_first:
-            if party.setup_wait:
-                g.step(party.setup_wait)
-            capture["setup_turn"] = prepare_port_turn(g, menu["battle"], party.second_move, party.held_item is not None)
-        if party.menu_wait:
-            g.step(party.menu_wait)
-        retaliating = move in RETALIATION_MOVES
-        if retaliating:
-            hp_before = g.battle_state()["hp"]
-            enemy_move = 0
+        if party.double_battle:
+            vo.m01_boot(g)
+            g.step(60)
+            g.cmd(cmd="reset_party")
+            g.cmd(cmd="warp", map="Route12", x=18, y=64)
+            g.step(40)
+            for idx in range(2):
+                g.cmd(cmd="give_pokemon", species="CHARMANDER", level=6,
+                      ivs=[22, 13, 14, 20, 6, 22], exp=205,
+                      ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
+                      ot_id=11291,
+                      moves=[move, party.second_move] if idx == 0 else ["SCRATCH", "GROWL"])
+            g.step(6)
+            g.face("right")
+            g.tap("a")
+            for _ in range(40):
+                s = g.st()
+                if s["mode"] in ("battle", "dbattle"):
+                    break
+                if s["mode"] == "dialog":
+                    g.tap("a")
+                else:
+                    g.step(10)
+            g.wait("battle", 600)
+            for frame in range(2400):
+                if (g.st().get("dbattle") or {}).get("phase") == "choose0":
+                    break
+                g.cmd(cmd="input_frame", buttons=["a"] if frame % 12 == 1 else [])
+            else:
+                raise AssertionError(f"{move}: double battle did not reach choose0 (st={(g.st().get('dbattle') or {}).get('phase')})")
+            g.step(4)
+            g.tap("a")
+            g.step(12)
+            g.tap("a")
+            g.step(12)
+            if (g.st().get("dbattle") or {}).get("phase") == "target":
+                g.tap("a")
+            for _ in range(120):
+                if (g.st().get("dbattle") or {}).get("phase") == "choose1":
+                    break
+                g.step(1)
+            require((g.st().get("dbattle") or {}).get("phase") == "choose1",
+                    "double battle did not reach choose1")
+            g.tap("a")
+            g.step(12)
+            g.tap("a")
+            g.step(12)
+            capture = {} if capture is None else capture
+            if party.menu_wait:
+                g.step(party.menu_wait)
+            retaliating = False
+        elif party.wild_battle:
+            vo.m01_boot(g)
+            g.step(60)
+            g.cmd(cmd="reset_party")
+            g.cmd(cmd="give_pokemon", species="CHARMANDER", level=10, ivs=[31] * 6,
+                  exp=560, moves=[move, party.second_move], hp=20)
+            g.face("down")
+            g.cmd(cmd="warp", map="Route1", x=12, y=7)
+            g.step(vo.SCENE_TRANS_SETTLE)
+            direction = "right"
+            for attempt in range(40):
+                if g.st()["mode"] in ("battle", "encounter"):
+                    break
+                x = g.st()["x"]
+                if x >= 16:
+                    direction = "left"
+                elif x <= 12:
+                    direction = "right"
+                g.d.press_sequence([direction])
+                g.d.step(1)
+                g.step(15)
+            g.wait("battle", 400)
+            g.cmd(cmd="set_battle_fixture", wild_route1=True)
+            for frame in range(900):
+                st = g.st()
+                if (st.get("battle") or {}).get("phase") == "menu":
+                    break
+                g.cmd(cmd="input_frame", buttons=["a"] if frame % 24 == 1 else [])
+            else:
+                raise AssertionError(f"{move}: wild battle did not reach FIGHT")
+            g.step(1)
+            g.tap("a")
+            g.step(30)
+            capture = {} if capture is None else capture
+            if party.menu_wait:
+                g.step(party.menu_wait)
+            retaliating = False
+        else:
+            # 与既有的招式场景同一条入场（同一份 savestate 的剧情状态、同一只
+            # Lv5 CHARMANDER、同样的 IV —— 让逐帧差量的是渲染不是骰子）。
+            status = LAB_STATUS[party.starting_status][1] if party.starting_status else None
+            vo.rust_enter_rival_battle(g, shots, pngs, False, moves=[move, party.second_move],
+                                       hp=party.starting_hp, status=status, friendship=party.friendship,
+                                       held_item=party.held_item, reserve_move=party.reserve_move,
+                                       female_starter=party.female_starter)
+            g.tap("a")               # FIGHT
+            g.step(81)               # 真机的 94 帧表间隙
+            if party.enemy_reserve:
+                g.cmd(cmd="set_battle_fixture", enemy_reserve=True)
+            menu = g.st()
+            if party.female_starter:
+                require(menu["battle"]["genders"] == ["Female", "Male"], "battler genders differ at move selection")
+            if party.reserve_move:
+                require(len(menu["party"]) == 2, "expected one reserve at move selection")
+                reserve = menu["party"][1]
+                require((reserve["sp"], reserve["lv"], reserve["hp"], reserve["moves"], reserve["pp"])
+                        == ("CHARMANDER", 5, 20, [party.reserve_move], [_MOVE_PP[party.reserve_move]]),
+                        "reserve species, level, HP, moves or PP differ at move selection")
+            if party.held_item:
+                require(menu["party"][0]["item"] == party.held_item and
+                        menu["battle"]["turn_history"]["player_item"] == party.held_item, "held item differs at move selection")
+            if party.friendship is not None:
+                require(menu["party"][0]["friendship"] == party.friendship,
+                        f"{move}: move-menu friendship differs from the original fixture")
+            shown_status = menu["party"][0]["status"] or "None"
+            expected_status = f"Sleep({status['Sleep']})" if isinstance(status, dict) else status or "None"
+            require(menu["battle"]["hp"] == party.hp_at_move_menu and shown_status == expected_status,
+                    f"{move}: move-menu fixture has HP {menu['battle']['hp']} and status {shown_status!r}, "
+                    f"expected {party.hp_at_move_menu} and {expected_status!r}")
+            capture = {} if capture is None else capture
+            if party.use_second_move_first:
+                if party.setup_wait:
+                    g.step(party.setup_wait)
+                capture["setup_turn"] = prepare_port_turn(g, menu["battle"], party.second_move, party.held_item is not None)
+            if party.enemy_move:
+                g.cmd(cmd="set_battle_fixture", enemy_move=party.enemy_move)
+            if party.menu_wait:
+                g.step(party.menu_wait)
+            retaliating = move in RETALIATION_MOVES
+            if retaliating:
+                hp_before = g.battle_state()["hp"]
+                enemy_move = 0
         g.d.drive(["a"], frames=1)   # 选第 1 格，后面不留 idle 帧
         # 先等动画**建起来**（端口是"这一行字打完"才建，M1014），再逐帧读。
         expected = _MOVE_ANIMS["moves"][lab_animation(move, capture.get("setup_turn"))]["entry"]
         capture.update(status="missing", expected_entry=expected, frames=0)
+        battle_key = "dbattle" if party.double_battle else "battle"
         def current():
-            return (g.st().get("battle") or {}).get("anim")
+            return (g.st().get(battle_key) or {}).get("anim")
         for _ in range(WAITANIM_MAX):
             anim = current()
             if retaliating and anim and anim.get("attacker_is_player") is False:
@@ -701,6 +819,11 @@ def run(files):
     ap.add_argument("--reserve-move", choices=real_moves, metavar="MOVE",
                     help="add a healthy second Charmander with this single move before the lab battle")
     ap.add_argument("--female-starter", action="store_true", help="use a female Charmander against the male Squirtle")
+    ap.add_argument("--enemy-reserve", action="store_true", help="add a healthy reserve Squirtle to the rival party")
+    ap.add_argument("--enemy-move", choices=real_moves, metavar="MOVE", help="override active enemy move 0 at FIGHT")
+    battle_mode = ap.add_mutually_exclusive_group()
+    battle_mode.add_argument("--wild-battle", action="store_true", help="run in Route 1 wild battle instead of Oak's Lab")
+    battle_mode.add_argument("--double-battle", action="store_true", help="run in Route 12 double battle instead of Oak's Lab")
     ap.add_argument("--menu-wait", type=int, metavar="FRAMES",
                     help="idle at FIGHT immediately before selecting the measured move")
     slot_two = ap.add_mutually_exclusive_group()
@@ -773,11 +896,16 @@ def run(files):
     require(args.menu_wait is None or args.menu_wait >= 0, "--menu-wait must be nonnegative")
     party = LabParty(args.starting_hp, args.setup_move or args.second_move or "GROWL", args.starting_status,
                      args.friendship, args.setup_move is not None, args.setup_wait or 0, args.held_item,
-                     args.reserve_move, args.female_starter, args.menu_wait or 0)
+                     args.reserve_move, args.female_starter, args.menu_wait or 0,
+                     args.enemy_reserve, args.enemy_move, args.wild_battle, args.double_battle)
     if args.reference_run:
         source = json.loads((args.reference_run / "report.json").read_text())
         saved = LabParty.from_report(source)
         require(not args.female_starter or saved.female_starter, "--female-starter differs from the recorded party")
+        require(not args.enemy_reserve or saved.enemy_reserve, "--enemy-reserve differs from the recorded party")
+        require(args.enemy_move is None or args.enemy_move == saved.enemy_move, "--enemy-move differs from the recorded party")
+        require(not args.wild_battle or saved.wild_battle, "--wild-battle differs from the recorded party")
+        require(not args.double_battle or saved.double_battle, "--double-battle differs from the recorded party")
         require(args.menu_wait is None or args.menu_wait == saved.menu_wait, "--menu-wait differs from the recorded turn")
         require(args.reserve_move is None or args.reserve_move == saved.reserve_move,
                 "--reserve-move differs from the recorded party")
@@ -818,8 +946,11 @@ def run(files):
         else:
             states = output / "states"
             vo.build_rom_states(output, mgba, log=print)
-        state = states / "battle_oaks_lab_rival.ss1"
-        require(state.is_file(), f"missing rival battle state at {state}")
+        state_name = ("route1_slice.ss1" if party.wild_battle
+                      else "double.ss1" if party.double_battle
+                      else "battle_oaks_lab_rival.ss1")
+        state = states / state_name
+        require(state.is_file(), f"missing battle state at {state}")
 
     report = {"moves": moves, "rom_sha1": rom_sha1, "align": args.align, "frames_cap": args.frames,
               "lab_party": asdict(party), "started": time.strftime("%Y-%m-%d %H:%M:%S")}
