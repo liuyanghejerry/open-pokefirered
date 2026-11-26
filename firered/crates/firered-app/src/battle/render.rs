@@ -493,7 +493,11 @@ impl Battle {
             for y in 0..112u32 {
                 for x in 0..SCREEN_W as u32 {
                     if let Some(c) = fb.get_pixel(x, y) {
-                        let f = |v: u8| (v as u32 * (16 - bg_fade) / 16) as u8;
+                        let f = |v: u8| {
+                            let c5 = (v >> 3) as u32;
+                            let out5 = c5 - ((c5 * bg_fade) >> 4);
+                            ((out5 << 3) | (out5 >> 2)) as u8
+                        };
                         fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
                     }
                 }
@@ -589,6 +593,28 @@ impl Battle {
         // fades are all in), so this is the layer to read; it is only taken
         // while a fade is actually in flight.
         if let Some(anim)=self.move_anim.as_ref() {
+            let attract_alpha = anim.attract_bg_alpha();
+            if attract_alpha > 0 {
+                let a = u32::from(attract_alpha.min(16));
+                let b = 16 - a;
+                for y in 0..112i32 {
+                    for x in 0..SCREEN_W {
+                        if let Some(color) = firered_data::battle_bg::attract_bg_color(x, y) {
+                            let ch = |shift: u32| {
+                                let c = ((color >> shift) & 31) as u8;
+                                (c << 3) | (c >> 2)
+                            };
+                            let src = Rgba::rgb(ch(0), ch(5), ch(10));
+                            let dst = expand5(fb.get_pixel(x as u32, y as u32).unwrap());
+                            fb.set_pixel(x as u32, y as u32, Rgba::rgb(
+                                blend_alpha(src.r, dst.r, a, b),
+                                blend_alpha(src.g, dst.g, a, b),
+                                blend_alpha(src.b, dst.b, a, b),
+                            ));
+                        }
+                    }
+                }
+            }
             let mut copies:Vec<_>=anim.drawn_mon_bg_copies().collect();copies.sort_by_key(|c|std::cmp::Reverse(c.bank));
             let icons=self.studio_icons.as_deref().unwrap_or_else(|| firered_data::IconDb::shared());
             for copy in copies {
@@ -803,8 +829,8 @@ impl Battle {
                     // The send-out timer can remain at its final value throughout the battle.
                     // A later move writes a new matrix to the same OAM entry.
                     (Some(matrix), _) => {
-                        blit_affine_mon_matrix(fb, enemy_ox + 32 + enemy_sprite_x,
-                            enemy_oy + 32 + enemy_sprite_y, matrix, front, paint);
+                        blit_affine_mon_matrix_alpha(fb, enemy_ox + 32 + enemy_sprite_x,
+                            enemy_oy + 32 + enemy_sprite_y, matrix, front, enemy_picture_alpha, paint);
                     }
                     // `BATTLER_AFFINE_EMERGE`: the picture scales about the
                     // sprite's centre (the OAM matrix's pivot) as it climbs out
@@ -1023,7 +1049,7 @@ impl Battle {
                 mon_mix(c, 0)
             };
             if let Some(matrix)=self.picture_animation().and_then(|a|a.drawn_picture_matrix(0)) {
-                blit_affine_mon_matrix(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,matrix,back,paint);
+                blit_affine_mon_matrix_alpha(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,matrix,back,player_picture_alpha,paint);
             } else if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==0) {
                 let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(0);
                 blit_affine_mon_matrix(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,(matrix,0,0,matrix),back,paint);
@@ -1195,7 +1221,7 @@ impl Battle {
         if let Some(ma) = self.move_anim.as_ref() {
             draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront,anim_background.as_ref(),obj_mix);
             if let (Some(picture),Some(under))=(ma.drawn_role_play(),role_play_under.as_deref()) {
-                draw_role_play_silhouette(fb,picture,under);
+                draw_role_play_silhouette(fb,ma.alpha_blend(),picture,under);
             }
             if let (Some(view),Some(under))=(ma.drawn_minimize(),minimize_under.as_deref()) {
                 let transform_front=self.single_transform_art(false);let transform_back=self.single_transform_art(true);

@@ -197,7 +197,11 @@
                     let y=delta(end.1-start.1)+firered_data::trig::sin_scaled((age*8) as u8,if role==1 {-10} else {10});
                     assert_eq!(MoveAnim::offset(orb),(x,y));
                     assert_eq!((a.anchor(role).coord_x()+orb.x as i32,a.pic_offset_y_side(role)+orb.y as i32),start);
-                    let expected_scale=if age==0 {256} else if affine.anim_num==0 {
+                    let expected_scale=if a.frame as i32 - age == 1 {
+                        if age<8 {248-8*age} else if age<16 {192+8*(age-7)} else {248}
+                    } else if age==0 {
+                        256
+                    } else if affine.anim_num==0 {
                         if age<=8 {256-8*age} else {192+8*(age-8)}
                     } else {
                         let v=affine.anim_num as i32;
@@ -210,8 +214,8 @@
                 assert_eq!(a.rng_calls,0);
             }
             assert!(a.is_done() && a.sprites().is_empty());
-            assert_eq!(calls,96);assert_eq!(max_age,16);
-            assert_eq!(born,(0..12).map(|i|(1+7*i,i as usize&3)).collect::<Vec<_>>());
+            assert_eq!(calls,95);assert_eq!(max_age,16);
+            assert_eq!(born,(0..12).map(|i|(7*i,i as usize&3)).collect::<Vec<_>>());
             assert!(a.spawn_log.iter().all(|r|!r.default_lifetime));
         } } }
     }
@@ -1243,7 +1247,7 @@
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx.len(), 2, "both plays fired: {sfx:?}");
-        assert_eq!(frames, 25, "the first cue drains, then the cue-less end");
+        assert_eq!(frames, 23, "the first cue drains, then the cue-less end");
         // stopsound: the same cue cut short by `m4aMPlayStop` does not drain.
         let d = db(r#"{"E":[["playse",136],["delay",1],["stopsound"],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
@@ -2390,8 +2394,8 @@
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx[0].0, 1, "fadetobg does not block waitforvisualfinish");
-        assert_eq!(sfx[1].0, 19, "waitbgfadeout passes when state hits 2 (T+18)");
-        assert_eq!(frames, 19);
+        assert_eq!(sfx[1].0, 20, "waitbgfadeout passes when state hits 2 (T+19)");
+        assert_eq!(frames, 20);
     }
 
     #[test]
@@ -3670,7 +3674,7 @@
         let short = spawn_end_frame(
             r#"["createsprite","gAbsorptionOrbSpriteTemplate",0,2,0,0,0,10]"#,
         );
-        assert_eq!((short, long), (13, 33), "args[3] sets the orb's life, + the poll frame");
+        assert_eq!((short, long), (12, 32), "args[3] sets the orb's life, + the poll frame");
     }
 
     /// AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step
@@ -3685,7 +3689,7 @@
         let packed = spawn_end_frame(
             r#"["createvisualtask","AnimTask_ShakeTargetBasedOnMovePowerOrDmg",2,0,0,4,1,0]"#,
         );
-        assert_eq!((spaced, packed), (22, 6));
+        assert_eq!((spaced, packed), (21, 5));
     }
 
     /// AnimTask_MetallicShine_Step (src/battle_anim_dark.c:833-862):
@@ -4724,7 +4728,7 @@
             );
         }
         assert_eq!(most, 11, "eleven 16px steps from 72 to 248");
-        assert_eq!(a.frame, 21, "six frames of pairs + thirteen bolt frames, + the poll frame");
+        assert_eq!(a.frame, 20, "five remaining frames of pairs + thirteen bolt frames, + the poll frame");
         assert!(a.sprites.is_empty(), "every bolt is gone");
     }
 
@@ -4734,7 +4738,7 @@
     #[test]
     fn volt_tackle_bolt_off_screen_variant() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_VoltTackleBolt",5,1]"#);
-        assert_eq!(frames, 24, "seventeen calls = nine frames, + thirteen, + the poll frame");
+        assert_eq!(frames, 23, "seventeen calls starting in CB1 = eight more frames, + thirteen, + the poll frame");
     }
     /// M572 unlocked a batch of sprite callbacks the anchor model made
     /// readable: each row spawns the template alone and waits it out, so the
@@ -5303,7 +5307,7 @@
             }
         }
         assert!(a.is_done(), "the label's own script reaches its `end`");
-        assert_eq!(a.frame, 155, "…in its own 155 frames");
+        assert_eq!(a.frame, 158, "…in its own 158 frames");
         assert_eq!(target_shakes.len(), 36, "both ShakeMon legs move the target");
         assert!(
             target_shakes.iter().all(|&p| p == (4, 0)),
@@ -5311,7 +5315,7 @@
         );
         assert_eq!(
             a.sfx_log.iter().map(|e| (e.frame, e.song, e.pan)).collect::<Vec<_>>(),
-            vec![(1, 182, -64), (37, 177, 63), (46, 177, 63)],
+            vec![(1, 182, -64), (39, 177, 63), (48, 177, 63)],
             "SE_M_PSYBEAM then the two SE_M_SUPERSONIC cues"
         );
         assert!(
@@ -5338,7 +5342,7 @@
                 player_shakes += 1;
             }
         }
-        assert_eq!(b.frame, 155, "the same script runs the same length");
+        assert_eq!(b.frame, 158, "the same script runs the same length");
         assert_eq!(player_shakes, 36, "the mirrored cast shakes the player's mon");
     }
 
@@ -5480,4 +5484,120 @@
             ],
             "SOUND_PAN_ATTACKER / SOUND_PAN_TARGET resolve the other way round"
         );
+    }
+
+    #[test]
+    fn opponent_and_double_four_slot_move_animations_complete_and_mirror_panning() {
+        let db = MoveAnimsDb::shared();
+        let representative = [
+            "WHIRLWIND",
+            "ROAR",
+            "TELEPORT",
+            "MIRROR_COAT",
+            "VOLT_TACKLE",
+            "SKILL_SWAP",
+            "EXTRASENSORY",
+            "ATTRACT",
+            "REFRESH",
+            "SLEEP_TALK",
+        ];
+        for mv in representative {
+            let mut player_cast = MoveAnim::new(db, mv, true, false, 0)
+                .unwrap_or_else(|| panic!("missing player script for {mv}"));
+            player_cast.species = ["CHARMANDER".into(), "CHARMANDER".into()];
+            let (p_frames, p_sfx) = run(&mut player_cast, 1200);
+            assert!(player_cast.is_done(), "{mv} player cast did not finish");
+            assert!(
+                player_cast.sprites.is_empty() && player_cast.visual_tasks.is_empty(),
+                "{mv} player cast leaked sprites or tasks"
+            );
+
+            let mut foe_cast = MoveAnim::new(db, mv, false, true, 0)
+                .unwrap_or_else(|| panic!("missing foe script for {mv}"));
+            foe_cast.species = ["CHARMANDER".into(), "CHARMANDER".into()];
+            assert_eq!(foe_cast.initial_x_offset(24), -player_cast.initial_x_offset(24));
+            let (f_frames, f_sfx) = run(&mut foe_cast, 1200);
+            assert!(foe_cast.is_done(), "{mv} foe cast did not finish");
+            // Move_ROAR branches on AnimTask_IsTargetPlayerSide (+4 frames on player target),
+            // and VOLT_TACKLE / SLEEP_TALK run off-screen boundary flights (+2..3 frames).
+            let side_branched = matches!(mv, "ROAR" | "VOLT_TACKLE" | "SLEEP_TALK");
+            if !side_branched {
+                assert_eq!(
+                    p_frames, f_frames,
+                    "{mv} frame count should match between player and opponent casts"
+                );
+            }
+            assert_eq!(
+                p_sfx.len(),
+                f_sfx.len(),
+                "{mv} sfx cue count should match between player and opponent casts"
+            );
+            for ((pf, ps, pp), (ff, fs, fp)) in p_sfx.iter().zip(f_sfx.iter()) {
+                assert_eq!(ps, fs, "{mv} sfx song mismatch");
+                if !side_branched {
+                    assert_eq!(pf, ff, "{mv} sfx frame mismatch");
+                }
+                if *pp != 0 {
+                    assert_eq!(
+                        pp.signum(),
+                        -fp.signum(),
+                        "{mv} side panning should invert for opponent cast ({pp} vs {fp})"
+                    );
+                }
+            }
+            assert!(
+                foe_cast.sprites.is_empty() && foe_cast.visual_tasks.is_empty(),
+                "{mv} foe cast leaked sprites or tasks"
+            );
+        }
+
+        let double_cases = [
+            ("HELPING_HAND", 0usize, 2usize),
+            ("HELPING_HAND", 2, 0),
+            ("HELPING_HAND", 1, 3),
+            ("HELPING_HAND", 3, 1),
+            ("SURF", 0, 1),
+            ("SURF", 3, 2),
+            ("EARTHQUAKE", 2, 1),
+            ("SKILL_SWAP", 0, 3),
+            ("SKILL_SWAP", 1, 2),
+            ("ATTRACT", 2, 3),
+            ("EXTRASENSORY", 3, 0),
+            ("WHIRLWIND", 1, 0),
+            ("MIRROR_COAT", 2, 3),
+        ];
+        let species = [
+            "CHARMANDER".to_string(),
+            "NIDORAN_M".to_string(),
+            "PIKACHU".to_string(),
+            "NIDORAN_F".to_string(),
+        ];
+        let expected_coords = [(32, 80), (200, 40), (90, 88), (152, 32)];
+        for (mv, attacker, target) in double_cases {
+            let mut anim = MoveAnim::new(db, mv, attacker & 1 == 0, target & 1 == 0, 0)
+                .unwrap_or_else(|| panic!("missing double script for {mv}"));
+            anim.bind_double_participants(attacker, target, species.clone());
+            assert_eq!(
+                (
+                    anim.anchor(ANIM_ATTACKER).coord_x(),
+                    anim.anchor(ANIM_ATTACKER).coord_y()
+                ),
+                expected_coords[attacker],
+                "{mv} double attacker anchor slot {attacker}"
+            );
+            assert_eq!(
+                (
+                    anim.anchor(ANIM_TARGET).coord_x(),
+                    anim.anchor(ANIM_TARGET).coord_y()
+                ),
+                expected_coords[target],
+                "{mv} double target anchor slot {target}"
+            );
+            let (frames, _) = run(&mut anim, 1200);
+            assert!(frames > 0 && anim.is_done(), "{mv} {attacker}->{target} did not finish");
+            assert!(
+                anim.sprites.is_empty() && anim.visual_tasks.is_empty(),
+                "{mv} {attacker}->{target} leaked sprites or tasks"
+            );
+        }
     }

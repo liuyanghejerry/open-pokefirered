@@ -379,17 +379,33 @@ pub(crate) fn draw_picture_window(fb:&mut FrameBuffer,anim:&crate::move_anim::Mo
     }}
 }
 
-pub(crate) fn draw_role_play_silhouette(fb: &mut FrameBuffer, picture: &crate::move_anim::RolePlaySilhouette, background: &[u8]) {
+pub(crate) fn draw_role_play_silhouette(fb: &mut FrameBuffer, alpha_blend: Option<(u8, u8)>, picture: &crate::move_anim::RolePlaySilhouette, background: &[u8]) {
     let icons=firered_data::IconDb::shared();
     let art=if picture.back { icons.back_for(&picture.species,0).map(std::borrow::Cow::Borrowed) }
         else { icons.front_for(&picture.species,0) };
     let Some(art)=art else {return;};
     let half=if picture.double_size {64} else {32};
+    let (eva, evb) = if picture.white_only {
+        (u32::from(picture.alpha), 16u32.saturating_sub(u32::from(picture.alpha)))
+    } else {
+        alpha_blend.map(|(a, b)| (u32::from(a), u32::from(b))).unwrap_or((u32::from(picture.alpha), 16u32.saturating_sub(u32::from(picture.alpha))))
+    };
     for dy in -half..half {for dx in -half..half {
         let sx=32+((dx*picture.x_scale)>>8);let sy=32+((dy*picture.y_scale)>>8);
         if !(0..64).contains(&sx) || !(0..64).contains(&sy) {continue;}
-        if art[(sy as usize*64+sx as usize)*4+3]==0 {continue;}
-        blend_pixel(fb,picture.x+dx,picture.y+dy,Rgba::WHITE,picture.alpha as u32,Some(background));
+        let p = &art[(sy as usize*64+sx as usize)*4..];
+        if p[3]==0 {continue;}
+        let (x, y) = (picture.x + dx, picture.y + dy);
+        if !(0..240).contains(&x) || !(0..112).contains(&y) {continue;}
+        let src = if picture.white_only { Rgba::WHITE } else { Rgba::rgb(p[0], p[1], p[2]) };
+        let bi = ((y as usize) * 240 + (x as usize)) * 4;
+        let dst = expand5(Rgba::rgb(background[bi], background[bi + 1], background[bi + 2]));
+        let src5 = expand5(src);
+        fb.set_pixel(x as u32, y as u32, Rgba::rgb(
+            blend_alpha(src5.r, dst.r, eva, evb),
+            blend_alpha(src5.g, dst.g, eva, evb),
+            blend_alpha(src5.b, dst.b, eva, evb),
+        ));
     }}
 }
 
@@ -406,6 +422,23 @@ pub(crate) fn draw_mon_bg_copy(fb: &mut FrameBuffer,anim: &crate::move_anim::Mov
             let p=&art[((sy*64+sx)*4) as usize..];
             if p[3]!=0 {fb.set_pixel(x as u32,y as u32,anim.mon_bg_pixel(Rgba::new(p[0],p[1],p[2],p[3]),copy));}
         }}
+        return;
+    }
+    if anim.has_extrasensory_scanline() {
+        let (ox, oy) = (copy.x + dx - 32, copy.y + dy - 32);
+        for y in 0..112i32 {
+            let sdx = anim.extrasensory_scanline_dx(y);
+            let sy = y - oy;
+            if !(0..64).contains(&sy) { continue; }
+            for x in 0..240i32 {
+                let sx = x + sdx - ox;
+                if !(0..64).contains(&sx) { continue; }
+                let p = &art[((sy * 64 + sx) * 4) as usize..];
+                if p[3] != 0 {
+                    fb.set_pixel(x as u32, y as u32, anim.mon_bg_pixel(Rgba::new(p[0], p[1], p[2], p[3]), copy));
+                }
+            }
+        }
         return;
     }
     blit_rgba_tinted(fb,art,64,64,copy.x+dx-32,copy.y+dy-32,None,|c|anim.mon_bg_pixel(c,copy));

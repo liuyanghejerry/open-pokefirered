@@ -256,10 +256,11 @@ impl Battle {
                     self.typing=false;self.typed_frames=self.typed_cost();
                 } else if caller_animation {
                     self.typing=false;
-                } else if matches!(step, Step::MultiAttack { first: false, .. })
-                    || self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. })
-                {
+                } else if matches!(step, Step::MultiAttack { first: false, .. }) {
                     self.message.clear(); self.typing = false; self.typed_frames = 0;
+                } else if self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. }) {
+                    self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
+                    self.typing = false; self.typed_frames = self.typed_cost();
                 } else {
                     self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
                     self.typing = true; self.typed_frames = self.per_char();

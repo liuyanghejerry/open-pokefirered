@@ -77,6 +77,8 @@ impl<'a> MoveAnim<'a> {
             self.drawn_surf = self.surf;
             self.drawn_gray = self.gray;
             self.drawn_mon_palette_blend = self.mon_palette_blend;
+            self.drawn_attract_alpha = self.live_attract_bg_alpha();
+            self.drawn_scanline_dx = self.scanline_dx;
             if self.frame >= resume { self.video_work = None; }
         }
         if self.video_busy() { return false; }
@@ -99,7 +101,7 @@ impl<'a> MoveAnim<'a> {
             // RunTasks creates these after BuildOamBuffer. Their first uploaded
             // OAM comes from the following frame's AnimateSprites pass.
             .filter(|sp| !matches!(sp.machine, SpriteMachine::ElectricBoltSegment { ticks: 1, .. }))
-            .filter(|sp| sp.age != 0 || !matches!(sp.machine, SpriteMachine::EruptionRock(_))).cloned());
+            .filter(|sp| sp.age != 0 || !matches!(sp.machine, SpriteMachine::EruptionRock(_) | SpriteMachine::VoltBolt { .. } | SpriteMachine::SkillSwapOrb(_))).cloned());
         true
     }
 
@@ -132,6 +134,7 @@ impl<'a> MoveAnim<'a> {
         // ride the same one-frame lag (M1017: the ROM's own `gSprites[]` dump
         // shows `x2 = 3` on the frames the *next* screenshot carries it).
         let uploaded_x = std::mem::take(&mut self.queued_shake_oam_x);
+        let uploaded_y = std::mem::take(&mut self.queued_shake_oam_y);
         let uploaded_task_oam = std::mem::take(&mut self.queued_task_oam);
         self.uploaded_shake_bg3 = None;
         for task in &self.visual_tasks {
@@ -139,6 +142,21 @@ impl<'a> MoveAnim<'a> {
                 if let Some(id) = shake.slot.filter(|&id| matches!(shake.kind, ShakeKind::Mon)
                     && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
                     self.queued_task_oam[id] = Some(self.shakes[id]);
+                }
+            }
+            if let TaskMachine::Sway(sway) = &task.machine {
+                self.queued_shake_oam_x[sway.slot] = Some(self.battlers[sway.slot].x2);
+                self.queued_shake_oam_y[sway.slot] = Some(self.battlers[sway.slot].y2);
+            }
+            if let TaskMachine::Extra(extra) = &task.machine {
+                if let extra_tasks::ExtraTask::ShakeTargetPowerDmg { slot, .. } = **extra {
+                    if !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == slot) {
+                        self.queued_task_oam[slot] = Some(self.shakes[slot]);
+                    }
+                }
+                if let extra_tasks::ExtraTask::VoltTackleReappear { slot, .. } = **extra {
+                    self.queued_shake_oam_x[slot] = Some(self.battlers[slot].x2);
+                    self.queued_shake_oam_y[slot] = Some(self.battlers[slot].y2);
                 }
             }
             if let TaskMachine::Elliptical(ellipse) = &task.machine {
@@ -161,8 +179,14 @@ impl<'a> MoveAnim<'a> {
                 }
             }
         }
+        for sp in &self.sprites {
+            if let SpriteMachine::TerrainOrMonShake { kind: 0, val, .. } = &sp.machine {
+                self.uploaded_shake_bg3 = Some(*val);
+            }
+        }
         self.drawn_battler_offsets = std::array::from_fn(|i| [
-            uploaded_x[i].unwrap_or(self.battlers[i].x2), self.battlers[i].y2,
+            uploaded_x[i].unwrap_or(self.battlers[i].x2),
+            uploaded_y[i].unwrap_or(self.battlers[i].y2),
         ]);
         self.drawn_shakes = std::array::from_fn(|i| uploaded_task_oam[i].unwrap_or(self.shakes[i]));
         // The rotation rides the very same channel: `SetSpriteRotScale` writes
@@ -175,7 +199,9 @@ impl<'a> MoveAnim<'a> {
             if let Some(oam) = uploaded {
                 self.drawn_picture_matrix[id] = oam.matrix;
                 self.drawn_battler_offsets[id] = oam.offset;
-                self.drawn_shakes[id] = oam.shake;
+                if uploaded_task_oam[id].is_none() {
+                    self.drawn_shakes[id] = oam.shake;
+                }
             }
         }
         let [[px, py], [ex, ey], ..] = self.drawn_battler_offsets;
@@ -187,12 +213,15 @@ impl<'a> MoveAnim<'a> {
         self.drawn_cure = self.cure;
         self.drawn_surf = self.surf;
         self.drawn_gray = self.gray;
+        self.drawn_attract_alpha = self.live_attract_bg_alpha();
+        self.drawn_scanline_dx = self.scanline_dx;
         self.drawn_form_change=self.form_change;
         self.drawn_bg_palette_blend = self.bg_palette_blend;
         *self.drawn_raw_bg=*self.raw_bg_faded;
         self.drawn_bg_scroll=self.bg_scroll;self.drawn_bg_small_screen=self.bg_small_screen;
         self.drawn_mon_bg_copies = self.mon_bg_copies.clone();
         self.drawn_mon_bg_hidden = self.mon_bg_hidden;
+        self.drawn_hidden = self.hidden;
 
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
@@ -220,10 +249,10 @@ impl<'a> MoveAnim<'a> {
         // side's `sMonAnimTaskIdArray[]` — comes later.
         if let Some(start) = self.clear_mon_bg {
             let age = self.frame - start;
-            if age == CLEAR_MON_BG_RUNS {
+            if age == self.clear_mon_bg_runs {
                 self.mon_bg_task = [false, false];
                 self.mon_bg_copies = [None, None];
-            } else if age > CLEAR_MON_BG_RUNS {
+            } else if age > self.clear_mon_bg_runs {
                 self.clear_mon_bg = None;
             }
         }
@@ -242,7 +271,12 @@ impl<'a> MoveAnim<'a> {
         // In the retail trace the preceding CB1 runs on the first clear-task
         // callback, then two VBlanks pass inside its second callback. Even a
         // delay that already reached zero cannot resume CB1 during the copy.
-        if self.main_move_controller && self.clear_mon_bg.is_some_and(|start| (2..=CLEAR_MON_BG_RUNS).contains(&(self.frame - start))) {
+        if self.main_move_controller && self.clear_mon_bg.is_some_and(|start| (2..=self.clear_mon_bg_runs).contains(&(self.frame - start))) {
+            if let Some(f) = self.bg_fade.as_mut() {
+                f.start += 1;
+                f.out_done += 1;
+                f.in_done += 1;
+            }
             return;
         }
         match self.callback {
@@ -271,7 +305,7 @@ impl<'a> MoveAnim<'a> {
                 // these affine initializers. With seven or fewer, AgbMain
                 // finishes in the same refresh (measured with the play clock).
                 if self.spawn_log[first_spawn..].iter().filter(|spawn| matches!(spawn.name.as_str(),
-                    "gSparkElectricityFlashingSpriteTemplate" | "gThunderboltOrbSpriteTemplate")).count() >= 8 {
+                    "gSparkElectricityFlashingSpriteTemplate" | "gThunderboltOrbSpriteTemplate" | "gSpitUpOrbSpriteTemplate")).count() >= 8 {
                     self.electric_oam_hold = Some(self.frame + 1);
                 }
             }
@@ -347,6 +381,7 @@ impl<'a> MoveAnim<'a> {
                 battler_count: if self.double_participants.is_some() {4} else {2},
                 rng: &mut rng,
                 rng_calls: &mut rng_calls,
+                scanline_dx: &mut self.scanline_dx,
             };
             let mut dead_sprites = 0usize;
             self.sprites.retain_mut(|s| {
@@ -394,10 +429,19 @@ impl<'a> MoveAnim<'a> {
             });
             self.deferred_deaths.counted_sprites += dead_sprites;
             for task in &self.visual_tasks {
-                if let TaskMachine::BattlerAffine(scaling) = &task.machine {
-                    let id = scaling.slot;
-                    self.scaling_oam[id] = Some(battler_affine::Oam::capture(
-                        &ctx.battlers[id], ctx.picture_matrix[id], ctx.shakes[id]));
+                match &task.machine {
+                    TaskMachine::BattlerAffine(scaling) => {
+                        let id = scaling.slot;
+                        self.scaling_oam[id] = Some(battler_affine::Oam::capture(
+                            &ctx.battlers[id], ctx.picture_matrix[id], ctx.shakes[id]));
+                    }
+                    TaskMachine::Extra(extra) => {
+                        if let extra_tasks::ExtraTask::ScaleMonAndRestore { slot: id, .. } = **extra {
+                            self.scaling_oam[id] = Some(battler_affine::Oam::capture(
+                                &ctx.battlers[id], ctx.picture_matrix[id], ctx.shakes[id]));
+                        }
+                    }
+                    _ => {}
                 }
             }
             ctx.update_fade();
@@ -777,6 +821,7 @@ impl<'a> MoveAnim<'a> {
             "clearmonbg" => {
                 self.fx(FxKind::ClearMonBg(cmd.arg(0)));
                 self.mon_bg_hidden=[false;4];
+                self.clear_mon_bg_runs = CLEAR_MON_BG_RUNS;
                 self.clear_mon_bg = self.mon_bg_task.contains(&true).then_some(self.frame);
                 self.pc += 1;
             }
@@ -828,8 +873,9 @@ impl<'a> MoveAnim<'a> {
                     else if cmd.op()=="fadetobgfromset" {Some(if self.target_is_player {cmd.arg(1)}else{cmd.arg(0)} as u8)}
                     else {Some(cmd.arg(0) as u8)};
                 self.bg_fade = Some(BgFade {
-                    out_done: t + 18,
-                    in_done: t + 36,
+                    start: t,
+                    out_done: t + 19,
+                    in_done: t + 38,
                     target, loaded:false,
                 });
                 self.pc += 1;
@@ -842,12 +888,16 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "invisible" => {
-                self.hidden[self.battler_slot_of(cmd.arg(0))] = true;
+                let slot = self.battler_slot_of(cmd.arg(0));
+                self.hidden[slot] = true;
+                self.drawn_hidden[slot] = true;
                 self.fx(FxKind::Invisible(cmd.arg(0)));
                 self.pc += 1;
             }
             "visible" => {
-                self.hidden[self.battler_slot_of(cmd.arg(0))] = false;
+                let slot = self.battler_slot_of(cmd.arg(0));
+                self.hidden[slot] = false;
+                self.drawn_hidden[slot] = false;
                 self.fx(FxKind::Visible(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -869,6 +919,7 @@ impl<'a> MoveAnim<'a> {
                 if self.se_wait_step(self.gate_view().sound_tasks == 0) {
                     self.wait = 1;
                 } else {
+                    self.wait = 0;
                     self.pc += 1;
                 }
             }
@@ -1000,7 +1051,12 @@ impl<'a> MoveAnim<'a> {
             // alone: IMPRISON's `…, ANIM_ATTACKER, 5, ANIM_ATTACKER, 40`
             // stamps the X on the user, ROCK_TOMB's `…, ANIM_TARGET, 5,
             // ANIM_TARGET, 50` leaves it over the target (M1051).
-            "gRedXSpriteTemplate" => Some(if argv.first() == Some(&0) {
+            "gRedXSpriteTemplate" | "gElectricPuffSpriteTemplate" => Some(if argv.first() == Some(&0) {
+                ANIM_ATTACKER
+            } else {
+                ANIM_TARGET
+            }),
+            "gFistFootSpriteTemplate" => Some(if argv.get(3) == Some(&0) {
                 ANIM_ATTACKER
             } else {
                 ANIM_TARGET
@@ -1017,7 +1073,7 @@ impl<'a> MoveAnim<'a> {
             // template is the same callback behind a second name
             // (battle_anim_fight.c:88-97 and :100-109 both end in
             // `AnimSlideHandOrFootToTarget`).
-            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" => {
+            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" | "gSnoreZSpriteTemplate" => {
                 Some(if argv.get(5) == Some(&0) {
                     ANIM_ATTACKER
                 } else {
@@ -1043,7 +1099,9 @@ impl<'a> MoveAnim<'a> {
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
             "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate"
-            | "gPresentHealParticleSpriteTemplate" | "gConversion2SpriteTemplate" => Some(ANIM_TARGET),
+            | "gPresentHealParticleSpriteTemplate" | "gConversion2SpriteTemplate"
+            | "gAbsorptionOrbSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate"
+            | "gRedHeartBurstSpriteTemplate" => Some(ANIM_TARGET),
             "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate"
             | "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => Some(if argv.get(2) == Some(&0) {ANIM_ATTACKER} else {ANIM_TARGET}),
             // `AnimSlidingKick` does the same (`InitSpritePosToAnimTarget`,
@@ -1063,7 +1121,8 @@ impl<'a> MoveAnim<'a> {
             // (`GetBattlerSpriteCoord(gBattleAnimAttacker, …)`) and
             // `AnimSludgeProjectile` (`InitSpritePosToAnimAttacker`).
             "gVoltTackleOrbSlideSpriteTemplate" | "gSludgeProjectileSpriteTemplate" | "gGreenStarSpriteTemplate"
-            | "gPresentSpriteTemplate" | "gWeakFrustrationAngerMarkSpriteTemplate" => {
+            | "gPresentSpriteTemplate" | "gWeakFrustrationAngerMarkSpriteTemplate"
+            | "gEggThrowSpriteTemplate" | "gLetterZSpriteTemplate" | "gRedHeartProjectileSpriteTemplate" => {
                 Some(ANIM_ATTACKER)
             }
             _ => match kind {
@@ -1109,6 +1168,7 @@ impl<'a> MoveAnim<'a> {
                 | "gPersistHitSplatSpriteTemplate"
                 | "gMonEdgeHitSplatSpriteTemplate"
                 | "gRandomPosHitSplatSpriteTemplate"
+                | "gFlashingHitSplatSpriteTemplate"
         );
         // `AnimHitSplatRandom`'s variant is `args[1]` (already drawn when it was
         // -1, `sprite_machine` leaves it in `last_sprite_variant`); the other
@@ -1144,12 +1204,15 @@ impl<'a> MoveAnim<'a> {
                             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" |
                             "gSparkElectricityFlashingSpriteTemplate" | "gThunderboltOrbSpriteTemplate" |
                             "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" |
-                            "gAngerMarkSpriteTemplate" | "gRecycleSpriteTemplate" | "gTrickBagSpriteTemplate") {
+                            "gAngerMarkSpriteTemplate" | "gRecycleSpriteTemplate" | "gTrickBagSpriteTemplate" |
+                            "gPresentSpriteTemplate" | "gVoltTackleOrbSlideSpriteTemplate" |
+                            "gAbsorptionOrbSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate" |
+                            "gSpitUpOrbSpriteTemplate" | "gFlashingHitSplatSpriteTemplate") {
                     // CreateSpriteAndAnimate and the creation frame's AnimateSprites.
                     anim.tick();
                     if !self.native_frame_open { anim.tick(); }
                 } else if constrict {anim.paused=true;anim.tick();}
-                else if splat || matches!(template.as_str(), "gPresentSpriteTemplate" | "gConversion2SpriteTemplate") {anim.tick();}
+                else if splat || matches!(template.as_str(), "gConversion2SpriteTemplate" | "gLetterZSpriteTemplate") {anim.tick();}
                 Some(anim)
             });
         let green_group=if let SpriteMachine::GreenStar {group,init,..}=&machine {Some((group.clone(),*init))}else {None};

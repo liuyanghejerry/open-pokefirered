@@ -453,16 +453,26 @@ pub(in crate::move_anim) fn create_volt_tackle_bolt(
     x3: &mut i32,
     x4: i32,
     y: i32,
+    anchor: (i32, i32),
     phase: &mut i32,
 ) -> bool {
     let x = *x3;
     *ctx.awaited += 1;
+    let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+        .template("gVoltTackleBoltSpriteTemplate")
+        .and_then(|t| t.affine.as_ref())
+        .and_then(|a| a.variants.first())
+        .map(|ops| {
+            let mut anim = AffineAnim::new_variant(ops.clone(), 0);
+            anim.tick();
+            anim
+        });
     ctx.spawned.push(AnimSprite {
         template: "gVoltTackleBoltSpriteTemplate".to_string(),
         kind: SpriteKind::Particle,
         side: ANIM_ATTACKER,
-        x: x as i16,
-        y: y as i16,
+        x: (x - anchor.0) as i16,
+        y: (y - anchor.1) as i16,
         anchor_override: None,
         tag: 0,
         variant: 0,
@@ -475,9 +485,9 @@ pub(in crate::move_anim) fn create_volt_tackle_bolt(
         age: 0,
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
-        affine: None,
-        // See the eruption rocks above: the spawning task holds the wait.
-        counted: true,
+        affine,
+        // CreateSprite does not bump gAnimVisualTaskCount; the spawning task holds the wait.
+        counted: false,
     });
     *phase += sign;
     if *phase < 0 {
@@ -1104,6 +1114,7 @@ pub(in crate::move_anim) enum TaskMachine {
         x5: i32,
         /// data[6]: the bolt's animation phase, cycling 0..3.
         x6: i32,
+        anchor: (i32, i32),
     },
 }
 
@@ -1163,15 +1174,13 @@ impl TaskMachine {
             }
             TaskMachine::CureBubbles => {
                 let mask = ctx.cure.as_mut().expect("scrolling BG1 task");
-                if mask.age == 90 {
-                    *ctx.cure = None;
-                    return false;
-                }
                 mask.age += 1;
-                if mask.age == 90 {
-                    // ResetBattleAnimBg runs across two VBlanks before the
-                    // original callback releases its OBJ windows and task count.
-                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 2 });
+                if mask.age >= 90 {
+                    *ctx.cure = None;
+                    // ResetBattleAnimBg runs across two VBlanks inside the
+                    // final callback before DestroyAnimVisualTask releases the count.
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
+                    return false;
                 }
                 true
             }
@@ -1343,6 +1352,7 @@ impl TaskMachine {
                 x4,
                 x5,
                 x6,
+                anchor,
             } => {
                 if *state == 1 {
                     *gate += 1;
@@ -1350,10 +1360,10 @@ impl TaskMachine {
                         *gate = 0;
                         // CreateVoltTackleBolt twice: the head advances 16px
                         // a call and the pair stops as soon as it crosses.
-                        if create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, x6) {
+                        if create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6) {
                             *state = 2;
                         } else {
-                            create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, x6);
+                            create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6);
                         }
                     }
                 } else if *ctx.awaited == 0 {

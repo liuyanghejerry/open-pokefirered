@@ -462,6 +462,7 @@ impl PresentBag {
 #[derive(Debug, Clone)]
 pub(in crate::move_anim) enum SpriteMachine {
     SpitUpOrb { delta: (i16, i16), age: i16, duration: i16 },
+    FlashingHitSplat { age: u8, hidden: bool, init: (i16, i16) },
     SwallowOrb { init: (i16, i16), velocity: i16, y2: i16 },
     Recycle { age: u8, top_offset: i16 },
     TrickBag(trick_bag::Bag),
@@ -929,6 +930,59 @@ pub(in crate::move_anim) enum SpriteMachine {
         /// `sprite->invisible` as the last step left it.
         hidden: bool,
     },
+    FistFoot {
+        left: i32,
+        init: (i16, i16),
+    },
+    TerrainOrMonShake {
+        delta: i32,
+        timer: i32,
+        delay: i32,
+        left: i32,
+        kind: i32,
+        who: i32,
+        val: i32,
+    },
+    LetterZ {
+        age: i32,
+        dx: i32,
+        dy: i32,
+        acc_x: i32,
+        acc_y: i32,
+        x0: i32,
+        x2: i32,
+        y2: i32,
+        init: (i16, i16),
+    },
+    RedHeartProjectile {
+        flight: LinearFlight,
+        angle: u8,
+    },
+    ParticleBurst {
+        vx: i32,
+        amp: i32,
+        angle: i32,
+        acc_x: i32,
+        x2: i32,
+        y2: i32,
+        hidden: bool,
+    },
+    RedHeartRising {
+        wait: i32,
+        swapped: bool,
+        speed: i32,
+        acc_y: i32,
+        angle: i32,
+        x2: i32,
+        y2: i32,
+        hidden: bool,
+        init: (i16, i16),
+    },
+    ElectricPuff {
+        image: SpriteImage,
+        swapped: bool,
+        init: (i16, i16),
+    },
 }
 
 impl SpriteMachine {
@@ -942,6 +996,12 @@ impl SpriteMachine {
             Self::SpitUpOrb { age, duration, .. } => {
                 *age += 1;
                 *age <= *duration
+            }
+            Self::FlashingHitSplat { age, hidden, .. } => {
+                *hidden = !*hidden;
+                let prev = *age;
+                *age = age.saturating_add(1);
+                prev <= 12
             }
             Self::SwallowOrb { init, velocity, y2 } => {
                 *y2 -= *velocity >> 8;
@@ -1383,6 +1443,108 @@ impl SpriteMachine {
                 *age <= 60
             }
             SpriteMachine::RedX { timer, age, hidden } => red_x_step(timer, age, hidden),
+            SpriteMachine::FistFoot { left, .. } => {
+                if *left > 0 {
+                    *left -= 1;
+                    true
+                } else {
+                    false
+                }
+            }
+            SpriteMachine::TerrainOrMonShake { delta, timer, delay, left, kind, who, val } => {
+                if *left > 0 {
+                    *left -= 1;
+                    if *timer > 0 {
+                        *timer -= 1;
+                    } else {
+                        *timer = *delay;
+                        *val += *delta;
+                        *delta = -*delta;
+                        if *kind == 1 {
+                            ctx.bg_scroll[1] = *val as i16;
+                        } else if *kind >= 2 {
+                            let apply = |b: &mut BattlerAnchor, v: i32, k: i32| {
+                                if k == 2 { b.x2 = v; } else { b.y2 = v; }
+                            };
+                            if *who == 2 || *who == 0 { apply(&mut ctx.battlers[ctx.attacker_slot], *val, *kind); }
+                            if *who == 2 || *who != 0 { apply(&mut ctx.battlers[ctx.target_slot], *val, *kind); }
+                        }
+                    }
+                    true
+                } else {
+                    *val = 0;
+                    if *kind == 1 {
+                        ctx.bg_scroll[1] = 0;
+                    } else if *kind >= 2 {
+                        let apply = |b: &mut BattlerAnchor, k: i32| {
+                            if k == 2 { b.x2 = 0; } else { b.y2 = 0; }
+                        };
+                        if *who == 2 || *who == 0 { apply(&mut ctx.battlers[ctx.attacker_slot], *kind); }
+                        if *who == 2 || *who != 0 { apply(&mut ctx.battlers[ctx.target_slot], *kind); }
+                    }
+                    false
+                }
+            }
+            SpriteMachine::LetterZ { age, dx, dy, acc_x, acc_y, x0, x2, y2, .. } => {
+                *age += 1;
+                let var0 = ((*age * 20) & 0xFF) as u8;
+                *acc_x = (*acc_x as i16).wrapping_add(*dx as i16) as i32;
+                *acc_y = (*acc_y as i16).wrapping_add(*dy as i16) as i32;
+                *x2 = div_trunc(*acc_x, 2);
+                *y2 = firered_data::trig::sin_scaled(var0, 5) + div_trunc(*acc_y, 2);
+                ((*x0 + *x2) as u16) <= 240
+            }
+            SpriteMachine::RedHeartProjectile { flight, angle } => {
+                if !flight.step_direct() {
+                    return false;
+                }
+                flight.y2 += firered_data::trig::sin_scaled(*angle, 14);
+                *angle = angle.wrapping_add(4);
+                true
+            }
+            SpriteMachine::ParticleBurst { vx, amp, angle, acc_x, x2, y2, hidden } => {
+                *acc_x = (*acc_x as i16).wrapping_add(*vx as i16) as i32;
+                *x2 = (*acc_x as i16 >> 8) as i32;
+                *y2 = firered_data::trig::sin_scaled((*angle & 0xFF) as u8, *amp);
+                *angle = (*angle + 3) & 0xFF;
+                if *angle > 100 {
+                    *hidden = (*angle % 2) != 0;
+                }
+                *angle <= 120
+            }
+            SpriteMachine::RedHeartRising { wait, swapped, speed, acc_y, angle, x2, y2, hidden, .. } => {
+                if !*swapped {
+                    if *wait > 0 {
+                        *wait -= 1;
+                    } else {
+                        *swapped = true;
+                    }
+                    return true;
+                }
+                *acc_y = (*acc_y as i16).wrapping_add(*speed as i16) as i32;
+                *y2 = -((( *acc_y as u16 ) >> 8) as i32);
+                *x2 = firered_data::trig::sin_scaled((*angle & 0xFF) as u8, 4);
+                *angle = (*angle + 3) & 0xFF;
+                let y = DISPLAY_HEIGHT + *y2;
+                if y <= 72 {
+                    *hidden = (*angle % 2) != 0;
+                    if y <= 64 {
+                        return false;
+                    }
+                }
+                true
+            }
+            SpriteMachine::ElectricPuff { image, swapped, .. } => {
+                if *swapped {
+                    false
+                } else if image.state.ended {
+                    *swapped = true;
+                    true
+                } else {
+                    image.advance();
+                    true
+                }
+            }
             SpriteMachine::ConstrictBinding {released,repeats,restart,..} => {
                 *restart=false;
                 if !*released {if *ctx.arg7 as u16==0xffff {*released=true;}return true;}
@@ -1651,6 +1813,13 @@ impl SpriteMachine {
             // of which are pure anchor choices here (the `anchor_override`
             // below), leaving no offset of its own.
             SpriteMachine::RedX { .. } => Some((0, 0)),
+            SpriteMachine::FistFoot { init, .. }
+            | SpriteMachine::FlashingHitSplat { init, .. }
+            | SpriteMachine::LetterZ { init, .. }
+            | SpriteMachine::RedHeartRising { init, .. }
+            | SpriteMachine::ElectricPuff { init, .. } => Some(*init),
+            SpriteMachine::RedHeartProjectile { flight, .. } => Some(flight.init),
+            SpriteMachine::ParticleBurst { .. } => Some((0, 0)),
             _ => None,
         }
     }

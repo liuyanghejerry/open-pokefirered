@@ -162,7 +162,7 @@ impl<'a> MoveAnim<'a> {
                 x: self.battlers[id].coord_x() + if back { -20 } else { 20 },
                 y: self.battlers[id].coord_y() + if back {coords.back_y as i32} else {coords.front_y as i32},
                 priority: if self.mon_bg_copies.iter().flatten().any(|copy|copy.id==id) || id == 0 || id == 3 {2} else {1}, alpha: 0,
-                x_scale: 256, y_scale: 256, double_size: false });
+                x_scale: 256, y_scale: 256, double_size: false, white_only: true });
             self.blend_eva = Some(0); self.blend_evb = Some(16);
             self.push_task(&name,(TaskMachine::RolePlay {phase:0,counter:0,distortions:0},0),false);
             self.pc += 1; return;
@@ -178,9 +178,36 @@ impl<'a> MoveAnim<'a> {
                 else { (anchor.coord_x()+width/2-8, y+height/2-8) }
             };
             let origin = (self.anchor(role).coord_x(), self.pic_offset_y_side(role));
-            self.push_task(&name, (TaskMachine::SkillSwap { counter: 6, emitted: 0, tail: false,
-                role, start: edge(role), dest: edge(destination), origin,
-                amplitude: if role == ANIM_TARGET { -10 } else { 10 } }, 0), false);
+            let start = edge(role);
+            let dest = edge(destination);
+            let amplitude = if role == ANIM_TARGET { -10 } else { 10 };
+            let (counter, emitted, life) = if self.main_move_controller && !self.native_frame_open {
+                let template = "sSkillSwapOrbSpriteTemplate";
+                let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                    .template(template).and_then(|t| t.affine.as_ref())
+                    .and_then(|table| table.variants.first())
+                    .map(|ops| {
+                        let mut a = AffineAnim::new_variant(ops.clone(), 0);
+                        a.tick();
+                        a
+                    });
+                self.sprites.push(AnimSprite {
+                    template: template.into(), kind: SpriteKind::Particle, side: role,
+                    x: (start.0 - origin.0) as i16, y: (start.1 - origin.1) as i16,
+                    anchor_override: None, tag: 0, variant: 0, flip: (false, false),
+                    subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, gust_palette_rotation: 0, age: 0,
+                    machine: SpriteMachine::SkillSwapOrb(ArcFlight {
+                        flight: LinearFlight::new(16, start, dest),
+                        amplitude, angle_step: 0x8000 / 16, angle: 0,
+                    }),
+                    default_lifetime: false, affine, counted: false,
+                });
+                (0, 1, 95)
+            } else {
+                (6, 0, 96)
+            };
+            self.push_task(&name, (TaskMachine::SkillSwap { counter, emitted, tail: false,
+                role, start, dest, origin, amplitude }, life), false);
             self.pc += 1;
             return;
         }
@@ -423,6 +450,7 @@ impl<'a> MoveAnim<'a> {
                 self.battlers[id].x2 = 0;
                 self.battlers[id].y2 = 0;
             }
+            let before_shake = slot.map(|id| self.shakes[id]);
             let mut shake = ShakeMon::new(kind, slot, &a, &mut self.shakes);
             // `ShakeMon::new` ran the init and its own `func(taskId)` call;
             // the frame's `RunTasks` pass then runs the task once more (the
@@ -438,7 +466,11 @@ impl<'a> MoveAnim<'a> {
             // and RunTasks. A battler copied onto BG follows the later write.
             if let Some(id) = slot.filter(|&id| matches!(kind, ShakeKind::Mon)
                 && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
-                self.queued_task_oam[id] = Some(self.shakes[id]);
+                if self.native_frame_open {
+                    self.queued_task_oam[id].get_or_insert(before_shake.unwrap());
+                } else {
+                    self.queued_task_oam[id] = Some(self.shakes[id]);
+                }
             }
             let alive = !shake.dead && (self.native_frame_open || shake.step(&mut self.shakes));
             self.fx_log.push(FxEvent {
@@ -554,13 +586,34 @@ impl<'a> MoveAnim<'a> {
                 (TaskMachine::MetallicShine, 96)
             }
         } else if name == "AnimTask_ShakeTargetBasedOnMovePowerOrDmg" {
-            // AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step mirrors the
-            // target once every args[1]+1 frames and destroys itself on the
-            // args[2]th mirror.  (The mirror count itself — move power or
-            // damage / 12 clamped to 16 — only scales, never times.)
-            let per = arg(1).max(0) as u32 + 1;
-            let total = arg(2).max(0) as u32 * per;
-            (TaskMachine::Fixed { total, age: 0 }, total)
+            let slot = self.battler_slot_of(ANIM_TARGET);
+            let raw = if arg(0) == 0 {
+                i32::from(self.move_power) / 12
+            } else {
+                self.move_damage / 12
+            };
+            let d15 = raw.clamp(1, 16);
+            let d14 = d15 / 2;
+            let d13 = d14 + (d15 & 1);
+            let base_x = self.shakes[slot][0];
+            self.push_extra_task(
+                &name,
+                extra_tasks::ExtraTask::ShakeTargetPowerDmg {
+                    slot,
+                    timer: 0,
+                    delay: arg(1).max(0),
+                    left: arg(2).max(1),
+                    phase: 0,
+                    base_x,
+                    shake_x: arg(3) != 0,
+                    shake_y: arg(4) != 0,
+                    x_pos: d13,
+                    x_neg: d14,
+                    y_amp: d15,
+                },
+                false,
+            );
+            return;
         } else if name == "AnimTask_ShakeTargetInPattern" {
             // AnimTask_ShakeTargetInPattern: tShakeNum counts one shake a
             // frame and the args[0]th shake destroys the task.
@@ -643,17 +696,18 @@ impl<'a> MoveAnim<'a> {
                 *self.anchor(ANIM_ATTACKER),
                 *self.anchor(ANIM_TARGET),
             );
-            let (x3, x4, x5, x6) = match arg(0) {
+            let anchor = (a.coord_x(), self.pic_offset_y_side(ANIM_ATTACKER));
+            let (mut x3, x4, x5, x6) = match arg(0) {
                 0 => (
                     a.coord_x(),
                     sign * 128 + 120,
-                    a.pic_offset_y(self.attacker_is_player),
+                    self.pic_offset_y_side(ANIM_ATTACKER),
                     0,
                 ),
                 4 => (
                     120 - sign * 128,
                     t.coord_x() - sign * 32,
-                    t.pic_offset_y(self.target_is_player),
+                    self.pic_offset_y_side(ANIM_TARGET),
                     0,
                 ),
                 n => {
@@ -668,16 +722,61 @@ impl<'a> MoveAnim<'a> {
                     (p, q, y, 0)
                 }
             };
-            let (sign, x6) = if x3 < x4 { (1, x6) } else { (-1, 3) };
+            let (sign, mut x6) = if x3 < x4 { (1, x6) } else { (-1, 3) };
+            let mut state = 1;
+            if self.main_move_controller && !self.native_frame_open {
+                let mut spawn_one = |this: &mut Self, x3: &mut i32, x6: &mut i32| -> bool {
+                    let x = *x3;
+                    this.awaited += 1;
+                    let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                        .template("gVoltTackleBoltSpriteTemplate")
+                        .and_then(|t| t.affine.as_ref())
+                        .and_then(|a| a.variants.first())
+                        .map(|ops| {
+                            let mut anim = AffineAnim::new_variant(ops.clone(), 0);
+                            anim.tick();
+                            anim
+                        });
+                    this.sprites.push(AnimSprite {
+                        template: "gVoltTackleBoltSpriteTemplate".to_string(),
+                        kind: SpriteKind::Particle,
+                        side: ANIM_ATTACKER,
+                        x: (x - anchor.0) as i16,
+                        y: (x5 - anchor.1) as i16,
+                        anchor_override: None,
+                        tag: 0,
+                        variant: 0,
+                        flip: (false, false),
+                        subpriority: 35,
+                        oam_priority: ANIM_OAM_PRIORITY,
+                        oam_order: usize::MAX, gust_palette_rotation: 0,
+                        age: 0,
+                        machine: SpriteMachine::VoltBolt { left: 13 },
+                        default_lifetime: false,
+                        affine,
+                        counted: false,
+                    });
+                    *x6 += sign;
+                    if *x6 < 0 { *x6 = 3; } else if *x6 > 3 { *x6 = 0; }
+                    *x3 += sign * 16;
+                    (sign == 1 && *x3 >= x4) || (sign == -1 && *x3 <= x4)
+                };
+                if spawn_one(self, &mut x3, &mut x6) {
+                    state = 2;
+                } else {
+                    spawn_one(self, &mut x3, &mut x6);
+                }
+            }
             (
                 TaskMachine::VoltTackleBolt {
-                    state: 1,
+                    state,
                     sign,
                     gate: 0,
                     x3,
                     x4,
                     x5,
                     x6,
+                    anchor,
                 },
                 0,
             )
@@ -708,14 +807,54 @@ impl<'a> MoveAnim<'a> {
                                                height, !self.native_frame_open);
             (TaskMachine::EruptionLaunchRocks(launch), 0)
         } else if name == "AnimTask_ScaleMonAndRestore" {
-            // data[2] steps down, reversed, data[2] steps up, destroyed.
-            let steps = arg(2).max(0) as u32;
-            (TaskMachine::Fixed { total: 2 * steps + 1, age: 0 }, 2 * steps + 1)
+            let slot = self.battler_slot_of(arg(3));
+            let steps = arg(2).max(1) as i16;
+            let obj_mode = arg(4) as u8;
+            self.mon_bg_hidden[slot] = false;
+            if (self.native_frame_open && self.scaling_oam[slot].is_none())
+                || (self.main_move_controller && !self.native_frame_open)
+            {
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot],
+                    self.picture_matrix[slot],
+                    self.shakes[slot],
+                ));
+            }
+            self.picture_alpha[slot] = if obj_mode == 1 { self.blend_eva.unwrap_or(16) } else { 16 };
+            self.picture_matrix[slot] = Some((256, 0, 0, 256));
+            self.push_extra_task(
+                &name,
+                extra_tasks::ExtraTask::ScaleMonAndRestore {
+                    slot,
+                    dx: arg(0) as i16,
+                    dy: arg(1) as i16,
+                    left: steps,
+                    orig: steps,
+                    sx: 0x100,
+                    sy: 0x100,
+                    obj_mode,
+                },
+                false,
+            );
+            return;
         } else if name == "AnimTask_SwayMon" {
             let slot = self.battler_slot_of(arg(4));
             for (destination, value) in self.args.iter_mut().zip(&argv) {*destination = *value as i16 as i32;}
             if !self.attacker_is_player {self.args[1] = (self.args[1] as i16).wrapping_neg() as i32;}
-            (TaskMachine::Sway(safari::Sway::new(&argv, slot, self.attacker_slot(), self.battler_slot_of(ANIM_TARGET))), 0)
+            let mut sway = safari::Sway::new(&argv, slot, self.attacker_slot(), self.battler_slot_of(ANIM_TARGET));
+            if self.main_move_controller && !self.native_frame_open {
+                self.queued_shake_oam_x[slot] = Some(self.battlers[slot].x2);
+                self.queued_shake_oam_y[slot] = Some(self.battlers[slot].y2);
+                let alive = sway.step(&mut self.battlers[slot]);
+                if let Some(state) = self.safari.as_mut() {
+                    state.last_sway = Some(sway.projection(&self.battlers[slot], alive));
+                }
+                if !alive {
+                    self.pc += 1;
+                    return;
+                }
+            }
+            (TaskMachine::Sway(sway), 0)
         } else if name.starts_with("AnimTask_TranslateMonElliptical") {
             // `AnimTask_TranslateMonElliptical[RespectSide]` (see
             // `Elliptical`): `argv` is `[animBattler, width, height, laps,

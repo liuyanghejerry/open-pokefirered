@@ -213,6 +213,61 @@ pub(in crate::move_anim) enum ExtraTask {
         rise: i16,
         sub: i16,
     },
+    ShakeTargetPowerDmg {
+        slot: usize,
+        timer: i32,
+        delay: i32,
+        left: i32,
+        phase: i32,
+        base_x: i32,
+        shake_x: bool,
+        shake_y: bool,
+        x_pos: i32,
+        x_neg: i32,
+        y_amp: i32,
+    },
+    ScaleMonAndRestore {
+        slot: usize,
+        dx: i16,
+        dy: i16,
+        left: i16,
+        orig: i16,
+        sx: i16,
+        sy: i16,
+        obj_mode: u8,
+    },
+    ExtrasensoryDistortion {
+        step: i16,
+        shift: u8,
+        base_idx: i16,
+        y_start: i16,
+        y_end: i16,
+        state: u8,
+        timer: i16,
+    },
+    TransparentClone {
+        species: String,
+        back: bool,
+        x: i32,
+        y: i32,
+        height: i32,
+        priority: i32,
+        state: u8,
+        d1: i16,
+    },
+    VoltTackleReappear {
+        slot: usize,
+        state: u8,
+        timer: i16,
+        blinks: i16,
+        x2: i16,
+        step_x: i16,
+    },
+    HeartsBackground {
+        phase: u8,
+        timer: u8,
+        alpha: u8,
+    },
 }
 
 impl ExtraTask {
@@ -224,6 +279,210 @@ impl ExtraTask {
                 } else {
                     *left -= 1;
                     true
+                }
+            }
+            ExtraTask::ShakeTargetPowerDmg {
+                slot,
+                timer,
+                delay,
+                left,
+                phase,
+                base_x,
+                shake_x,
+                shake_y,
+                x_pos,
+                x_neg,
+                y_amp,
+            } => {
+                *timer += 1;
+                if *timer > *delay {
+                    *timer = 0;
+                    *phase = (*phase + 1) & 1;
+                    if *shake_x {
+                        ctx.shakes[*slot][0] = if *phase != 0 {
+                            *base_x + *x_pos
+                        } else {
+                            *base_x - *x_neg
+                        };
+                    }
+                    if *shake_y {
+                        ctx.shakes[*slot][1] = if *phase != 0 { *y_amp } else { 0 };
+                    }
+                    *left -= 1;
+                    if *left <= 0 {
+                        ctx.shakes[*slot] = [0, 0];
+                        return false;
+                    }
+                }
+                true
+            }
+            ExtraTask::ScaleMonAndRestore { slot, dx, dy, left, orig, sx, sy, obj_mode } => {
+                *sx = sx.wrapping_add(*dx);
+                *sy = sy.wrapping_add(*dy);
+                let mx = if *sx != 0 { 0x10000 / i32::from(*sx) } else { 0 };
+                let my = if *sy != 0 { 0x10000 / i32::from(*sy) } else { 0 };
+                ctx.picture_matrix[*slot] = Some((mx, 0, 0, my));
+                ctx.picture_alpha[*slot] = if *obj_mode == 1 { ctx.blend_eva.unwrap_or(16) } else { 16 };
+                *left -= 1;
+                if *left == 0 {
+                    if *orig > 0 {
+                        *dx = -*dx;
+                        *dy = -*dy;
+                        *left = *orig;
+                        *orig = 0;
+                    } else {
+                        ctx.picture_matrix[*slot] = None;
+                        ctx.picture_alpha[*slot] = 16;
+                        return false;
+                    }
+                }
+                true
+            }
+            ExtraTask::ExtrasensoryDistortion { step, shift, base_idx, y_start, y_end, state, timer } => {
+                match *state {
+                    0 => {
+                        let mut buf = [0i16; 112];
+                        let mut sine_idx = *base_idx;
+                        let table = firered_data::trig::sine_table();
+                        let s = (*y_start).clamp(0, 111) as usize;
+                        let e = (*y_end).clamp(0, 111) as usize;
+                        for y in s..=e {
+                            let mut var2 = table[(sine_idx as usize) & 0xFF] >> *shift;
+                            if var2 > 0 {
+                                var2 += *timer & 3;
+                            } else if var2 < 0 {
+                                var2 -= *timer & 3;
+                            }
+                            buf[y] = var2;
+                            sine_idx = sine_idx.wrapping_add(*step);
+                        }
+                        *ctx.scanline_dx = Some(buf);
+                        *timer += 1;
+                        if *timer > 23 {
+                            *state = 1;
+                        }
+                        true
+                    }
+                    1 => {
+                        *ctx.scanline_dx = None;
+                        *state = 2;
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            ExtraTask::TransparentClone { species, back, x, y, height, priority, state, d1 } => {
+                match *state {
+                    0 | 1 => {
+                        if *state == 0 { *d1 += 4; } else { *d1 -= 4; }
+                        let table = firered_data::trig::sine_table();
+                        let scale = 256 - (i32::from(table[(*d1 as usize) & 0xFF]) >> 1);
+                        let matrix = if scale != 0 { 0x10000 / scale } else { 256 };
+                        let displayed = ((*height << 8) / matrix).min(128);
+                        let y_off = (*height - displayed) / 2;
+                        *ctx.role_play = Some(RolePlaySilhouette {
+                            species: species.clone(),
+                            back: *back,
+                            x: *x,
+                            y: *y + y_off,
+                            priority: *priority,
+                            alpha: ctx.blend_eva.unwrap_or(12),
+                            x_scale: matrix,
+                            y_scale: matrix,
+                            double_size: true,
+                            white_only: false,
+                        });
+                        if *state == 0 && *d1 == 48 { *state = 1; }
+                        else if *state == 1 && *d1 == 0 { *state = 2; }
+                        true
+                    }
+                    2 => {
+                        *ctx.role_play = None;
+                        *state = 3;
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            ExtraTask::VoltTackleReappear { slot, state, timer, blinks, x2, step_x } => {
+                match *state {
+                    0 => {
+                        ctx.battlers[*slot].x2 = i32::from(*x2);
+                        ctx.hidden[*slot] = false;
+                        *state = 1;
+                        true
+                    }
+                    1 => {
+                        *timer += 1;
+                        if *timer > 1 {
+                            *timer = 0;
+                            ctx.hidden[*slot] = !ctx.hidden[*slot];
+                            if *x2 != 0 {
+                                *x2 = x2.wrapping_add(*step_x);
+                                ctx.battlers[*slot].x2 = i32::from(*x2);
+                            } else {
+                                *state = 2;
+                            }
+                        }
+                        true
+                    }
+                    2 => {
+                        *timer += 1;
+                        if *timer > 1 {
+                            *timer = 0;
+                            ctx.hidden[*slot] = !ctx.hidden[*slot];
+                            *blinks += 1;
+                            if *blinks == 8 {
+                                *state = 3;
+                            }
+                        }
+                        true
+                    }
+                    _ => {
+                        ctx.hidden[*slot] = false;
+                        false
+                    }
+                }
+            }
+            ExtraTask::HeartsBackground { phase, timer, alpha } => {
+                match *phase {
+                    0 => {
+                        *timer += 1;
+                        if *timer == 4 {
+                            *timer = 0;
+                            *alpha += 1;
+                            if *alpha == 16 {
+                                *phase = 1;
+                            }
+                        }
+                        true
+                    }
+                    1 => {
+                        *timer += 1;
+                        if *timer == 141 {
+                            *timer = 0;
+                            *alpha = 16;
+                            *phase = 2;
+                        }
+                        true
+                    }
+                    2 => {
+                        *timer += 1;
+                        if *timer == 4 {
+                            *timer = 0;
+                            *alpha -= 1;
+                            if *alpha == 0 {
+                                *phase = 3;
+                            }
+                        }
+                        true
+                    }
+                    3 => {
+                        *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
+                        *phase = 4;
+                        true
+                    }
+                    _ => false,
                 }
             }
             ExtraTask::WaitArg7I16 { stop, scroll_bg3_y } => {
@@ -1416,6 +1675,7 @@ impl<'a> MoveAnim<'a> {
                 battler_count,
                 rng: &mut rng,
                 rng_calls: &mut rng_calls,
+                scanline_dx: &mut self.scanline_dx,
             };
             if cb1_steps {
                 alive = task.step(&mut ctx);
@@ -2093,11 +2353,25 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_ExtrasensoryDistortion" => {
-                if self.anchor_side_of(arg(0)).is_none() {
-                    self.pc += 1;
-                    return true;
-                }
-                self.push_extra_task(name, ExtraTask::Calls { left: 26 }, false);
+                let target = self.battler_slot_of(ANIM_TARGET);
+                let (_, elev) = firered_data::battle_bg::mon_coords(self.species_at(target));
+                let y_off = self.battlers[target].y - if target & 1 != 0 {
+                    i32::from(elev)
+                } else {
+                    0
+                };
+                let (step, shift, base_idx) = match arg(0) {
+                    0 => (2, 5, 64),
+                    1 => (2, 5, 192),
+                    _ => (4, 4, 0),
+                };
+                let y_start = (y_off - 32).max(0) as i16;
+                let y_end = (y_off + 32) as i16;
+                self.push_extra_task(
+                    name,
+                    ExtraTask::ExtrasensoryDistortion { step, shift, base_idx, y_start, y_end, state: 0, timer: 0 },
+                    false,
+                );
                 return true;
             }
             "AnimTask_ExtremeSpeedImpact" => {
@@ -2151,7 +2425,13 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_HeartsBackground" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 271 }, false);
+                if !matches!(self.video_work, Some(VideoWork::LoadWindow { .. })) {
+                    self.sound_paused_through = self.frame + 3;
+                    self.video_work = Some(VideoWork::LoadWindow { resume: self.frame + 3 });
+                    return true;
+                }
+                self.video_work = None;
+                self.push_extra_task(name, ExtraTask::HeartsBackground { phase: 0, timer: 0, alpha: 0 }, false);
                 return true;
             }
             "AnimTask_HelpingHandAttackerMovement" => {
@@ -2304,15 +2584,51 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_TransparentCloneGrowAndShrink" => {
-                if self.anchor_side_of(arg(0)).is_none() {
+                let Some(side) = self.anchor_side_of(arg(0)) else {
                     self.pc += 1;
                     return true;
-                }
-                self.push_extra_task(name, ExtraTask::Calls { left: 26 }, false);
+                };
+                let slot = self.battler_slot_of(side);
+                let species = self.species_at(slot).to_string();
+                let back = slot & 1 == 0;
+                let (coords, _) = firered_data::battle_bg::mon_coords(&species);
+                let x = self.battlers[slot].coord_x();
+                let y = self.battlers[slot].coord_y()
+                    + if back { i32::from(coords.back_y) } else { i32::from(coords.front_y) };
+                let height = 64 - 2 * self.picture_y_delta(slot, false);
+                let priority = if self.mon_bg_copies.iter().flatten().any(|copy| copy.id == slot) || slot == 0 || slot == 3 {
+                    2
+                } else {
+                    1
+                };
+                self.push_extra_task(
+                    name,
+                    ExtraTask::TransparentClone {
+                        species,
+                        back,
+                        x,
+                        y,
+                        height,
+                        priority,
+                        state: 0,
+                        d1: 0,
+                    },
+                    false,
+                );
                 return true;
             }
             "AnimTask_VoltTackleAttackerReappear" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 52 }, true);
+                let slot = self.attacker_slot();
+                let (x2, step_x) = if slot & 1 == 0 { (-32, 2) } else { (32, -2) };
+                self.push_extra_task(
+                    name,
+                    ExtraTask::VoltTackleReappear { slot, state: 0, timer: 0, blinks: 0, x2, step_x },
+                    true,
+                );
+                self.drawn_hidden[slot] = self.hidden[slot];
+                self.drawn_battler_offsets[slot][0] = self.battlers[slot].x2;
+                let [[px, py], [ex, ey], ..] = self.drawn_battler_offsets;
+                self.drawn_offsets = (ex, ey, px, py);
                 return true;
             }
             "AnimTask_Withdraw" => {

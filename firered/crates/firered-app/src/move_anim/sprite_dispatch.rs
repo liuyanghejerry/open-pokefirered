@@ -66,7 +66,8 @@ impl<'a> MoveAnim<'a> {
                 let angle = arg(0) as u8;
                 SpriteMachine::SpitUpOrb {
                     delta: (crate::battle::sin_scaled(angle, 10) as i16, crate::battle::cos_scaled(angle, 7) as i16),
-                    age: 0, duration: arg(1) as i16,
+                    age: i16::from(self.main_move_controller && !self.native_frame_open),
+                    duration: arg(1) as i16,
                 }
             }
             "gSwallowBlueOrbSpriteTemplate" => {
@@ -118,8 +119,10 @@ impl<'a> MoveAnim<'a> {
                 let start=(self.anchor(ANIM_ATTACKER).coord_x()+self.initial_x_offset(arg(0)),self.anchor(ANIM_ATTACKER).coord_y()+arg(1));
                 let target=(self.anchor(ANIM_TARGET).coord_x(),self.anchor(ANIM_TARGET).coord_y()+10);
                 let init=(self.initial_x_offset(arg(0)) as i16,(start.1-self.pic_offset_y_side(ANIM_ATTACKER)) as i16);
-                SpriteMachine::PresentBag(PresentBag::new((start.0 as i16,start.1 as i16),(target.0 as i16,target.1 as i16),
-                    self.battler_slot_of(ANIM_ATTACKER)^2==self.battler_slot_of(ANIM_TARGET),init))
+                let mut bag = PresentBag::new((start.0 as i16,start.1 as i16),(target.0 as i16,target.1 as i16),
+                    self.battler_slot_of(ANIM_ATTACKER)^2==self.battler_slot_of(ANIM_TARGET),init);
+                if self.main_move_controller && !self.native_frame_open { bag.step(); }
+                SpriteMachine::PresentBag(bag)
             }
             "gPresentHealParticleSpriteTemplate" => SpriteMachine::PresentHeal {
                 count:1,velocity:arg(2) as i16,y2:arg(2) as i16,image:SpriteImage::new(template),
@@ -276,7 +279,12 @@ impl<'a> MoveAnim<'a> {
                 }
             }
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
-            "gFlashingHitSplatSpriteTemplate" => SpriteMachine::Fixed { total: 13, age: 0 },
+            "gFlashingHitSplatSpriteTemplate" => {
+                let target_side = if arg(2) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                let x0 = if self.battler_slot_of(target_side) & 1 != 0 { -arg(0) } else { arg(0) };
+                let (age, hidden) = if self.main_move_controller && !self.native_frame_open { (1, true) } else { (0, false) };
+                SpriteMachine::FlashingHitSplat { age, hidden, init: (x0 as i16, arg(1) as i16) }
+            }
             // AnimHelpingHandClap_Step: 9 + 4 + 12 + 2 + 12 + 6 + 9 + 1 + 5 = 60 callbacks,
             // first run in the creation frame's AnimateSprites pass.
             "gHelpingHandClapSpriteTemplate" => SpriteMachine::Fixed {
@@ -316,9 +324,33 @@ impl<'a> MoveAnim<'a> {
             }
             // AnimFlatterConfetti_Step: destroyed at data[3] == 31.
             "gFlatterConfettiSpriteTemplate" => SpriteMachine::Confetti { count: 0 },
-            // WaitAnimForDuration family (data[0] = args[2]).
+            // AnimBasicFistOrFoot (battle_anim_fight.c:445-455).
             "gFistFootSpriteTemplate" => {
-                SpriteMachine::Countdown { left: arg(2) }
+                self.last_sprite_variant = arg(4).max(0) as usize;
+                SpriteMachine::FistFoot {
+                    left: arg(2),
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                }
+            }
+            "gShakeMonOrTerrainSpriteTemplate" => {
+                let mut delta = -arg(0);
+                let delay = arg(1);
+                let mut timer = delay;
+                let mut left = arg(2);
+                let kind = arg(3);
+                let who = arg(4);
+                let mut val = 0;
+                if self.main_move_controller && !self.native_frame_open && left > 0 {
+                    left -= 1;
+                    if timer > 0 {
+                        timer -= 1;
+                    } else {
+                        timer = delay;
+                        val += delta;
+                        delta = -delta;
+                    }
+                }
+                SpriteMachine::TerrainOrMonShake { delta, timer, delay, left, kind, who, val }
             }
             // StartAnimLinearTranslation family (data[0] = args[2], first
             // step chained on the spawn frame).
@@ -416,12 +448,9 @@ impl<'a> MoveAnim<'a> {
             // (`StartSpriteAnim`), 7 the y-flip gate.  args[6] is zeroed before
             // the flight runs, which is what picks the
             // `respectMonPicOffsets = TRUE` arm of both init calls.
-            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" => {
-                self.last_sprite_variant = arg(6).max(0) as usize;
-                // AnimSlideHandOrFootToTarget flips the *y* offsets for an
-                // enemy attacker (:418-422), AnimTravelDiagonally the aim's x
-                // (:1507-1508).
-                let flip = arg(7) == 1 && !self.attacker_is_player;
+            "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate" | "gSnoreZSpriteTemplate" => {
+                self.last_sprite_variant = if template == "gSnoreZSpriteTemplate" { 0 } else { arg(6).max(0) as usize };
+                let flip = template != "gSnoreZSpriteTemplate" && arg(7) == 1 && !self.attacker_is_player;
                 let a1 = if flip { -arg(1) } else { arg(1) };
                 let a3 = if flip { -arg(3) } else { arg(3) };
                 let a2 = if self.attacker_is_player { arg(2) } else { -arg(2) };
@@ -671,7 +700,7 @@ impl<'a> MoveAnim<'a> {
             // the target offsets mirrored for an enemy attacker) for the
             // target's centre + args[3] at args[4] frames a flight, arcing by
             // args[5] through TranslateAnimHorizontalArc's own sine.
-            "gWaterGunProjectileSpriteTemplate" => {
+            "gWaterGunProjectileSpriteTemplate" | "gEggThrowSpriteTemplate" => {
                 let a2 = if self.attacker_is_player { arg(2) } else { -arg(2) };
                 let x0 = self.initial_x_offset(arg(0));
                 let start = (
@@ -892,8 +921,100 @@ impl<'a> MoveAnim<'a> {
                     vy,
                 }
             }
-            // AnimParticleBurst: data[3] += 3/frame, destroyed past 120.
-            "gRedHeartBurstSpriteTemplate" => SpriteMachine::Fixed { total: 41, age: 0 },
+            // AnimParticleBurst (battle_anim_effects_2.c:3216-3236).
+            "gRedHeartBurstSpriteTemplate" => {
+                let vx = arg(0);
+                let amp = arg(1);
+                let mut acc_x = 0i32;
+                let mut x2 = 0i32;
+                let mut y2 = 0i32;
+                let mut angle = 0i32;
+                if self.main_move_controller && !self.native_frame_open {
+                    acc_x = (vx as i16) as i32;
+                    x2 = (acc_x as i16 >> 8) as i32;
+                    y2 = firered_data::trig::sin_scaled(0, amp);
+                    angle = 3;
+                }
+                SpriteMachine::ParticleBurst { vx, amp, angle, acc_x, x2, y2, hidden: false }
+            }
+            "gRedHeartProjectileSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_ATTACKER).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_ATTACKER) + arg(1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x(),
+                    self.pic_offset_y_side(ANIM_TARGET),
+                );
+                let mut flight = LinearFlight::new(95, start, dest);
+                flight.init = (x0 as i16, arg(1) as i16);
+                let mut angle = 0u8;
+                if self.main_move_controller && !self.native_frame_open {
+                    flight.step_direct();
+                    flight.y2 += firered_data::trig::sin_scaled(0, 14);
+                    angle = 4;
+                }
+                SpriteMachine::RedHeartProjectile { flight, angle }
+            }
+            "gRedHeartRisingSpriteTemplate" => {
+                let init = (
+                    (arg(0) - self.anchor(side).coord_x()) as i16,
+                    (DISPLAY_HEIGHT - self.pic_offset_y_side(side)) as i16,
+                );
+                let mut wait = arg(2);
+                let mut swapped = false;
+                if self.main_move_controller && !self.native_frame_open {
+                    if wait > 0 { wait -= 1; } else { swapped = true; }
+                }
+                SpriteMachine::RedHeartRising {
+                    wait, swapped, speed: arg(1), acc_y: 0, angle: 0, x2: 0, y2: 0, hidden: false, init,
+                }
+            }
+            "gLetterZSpriteTemplate" => {
+                let x0_off = self.initial_x_offset(arg(0));
+                let init = (x0_off as i16, 0);
+                let sign = if self.attacker_is_player { 1 } else { -1 };
+                let dx = sign * arg(2);
+                let dy = sign * arg(3);
+                let x0 = self.anchor(ANIM_ATTACKER).coord_x() + x0_off;
+                let mut age = 1;
+                let mut acc_x = (dx as i16) as i32;
+                let mut acc_y = (dy as i16) as i32;
+                let mut x2 = div_trunc(acc_x, 2);
+                let mut y2 = firered_data::trig::sin_scaled(20, 5) + div_trunc(acc_y, 2);
+                if self.main_move_controller && !self.native_frame_open {
+                    age = 2;
+                    acc_x = (acc_x as i16).wrapping_add(dx as i16) as i32;
+                    acc_y = (acc_y as i16).wrapping_add(dy as i16) as i32;
+                    x2 = div_trunc(acc_x, 2);
+                    y2 = firered_data::trig::sin_scaled(40, 5) + div_trunc(acc_y, 2);
+                }
+                SpriteMachine::LetterZ { age, dx, dy, acc_x, acc_y, x0, x2, y2, init }
+            }
+            "gLeechLifeNeedleSpriteTemplate" => {
+                let (a0, a1) = if self.target_is_player { (-arg(0), -arg(1)) } else { (arg(0), arg(1)) };
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + a0,
+                    self.pic_offset_y_side(ANIM_TARGET) + a1,
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x(),
+                    self.pic_offset_y_side(ANIM_TARGET),
+                );
+                SpriteMachine::LinearFlight(LinearFlight::new(arg(2), start, dest).spawned((a0 as i16, a1 as i16)))
+            }
+            "gElectricPuffSpriteTemplate" => {
+                let mut image = SpriteImage::new(template);
+                if self.main_move_controller && !self.native_frame_open {
+                    image.advance();
+                }
+                SpriteMachine::ElectricPuff {
+                    image,
+                    swapped: false,
+                    init: (arg(1) as i16, arg(2) as i16),
+                }
+            }
             // AnimSpriteOnMonPos users: destroyed when their anim table
             // ends (durations summed from the decomp ANIMCMD_FRAME delays).
             "gScratchSpriteTemplate" => SpriteMachine::Fixed { total: 20, age: 0 },
@@ -933,9 +1054,26 @@ impl<'a> MoveAnim<'a> {
                 },
                 age: 0,
             },
-            // AnimAbsorptionOrb_Step: destroyed on the first step that finds
-            // the args[3] countdown in data[0] already 0.
-            "gAbsorptionOrbSpriteTemplate" => SpriteMachine::Countdown { left: arg(3) },
+            // AnimAbsorptionOrb (battle_anim_effects_1.c:2357-2372): starts on
+            // the target (InitSpritePosToAnimTarget(TRUE)) and arcs to the attacker.
+            "gAbsorptionOrbSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(1),
+                );
+                let dest = (
+                    self.anchor(ANIM_ATTACKER).coord_x(),
+                    self.pic_offset_y_side(ANIM_ATTACKER),
+                );
+                SpriteMachine::ArcFlight(ArcFlight::new(
+                    arg(3),
+                    (x0 as i16, arg(1) as i16),
+                    start,
+                    dest,
+                    arg(2),
+                ))
+            }
             // AnimRoarNoiseLine (_Init, :1005-1034): x/y sit on the attacker
             // (`GetBattlerSpriteCoord` + args[0..1]), args[2] picks the drift
             // (0 = up-right, 1 = down-right flipped, else straight right with

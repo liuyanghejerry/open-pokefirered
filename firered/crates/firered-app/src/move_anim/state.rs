@@ -73,8 +73,13 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) uploaded_shake_bg3: Option<i32>,
     pub(in crate::move_anim) gust_palette_rotation: u8,
     pub(in crate::move_anim) queued_shake_oam_x: [Option<i32>; 4],
+    pub(in crate::move_anim) queued_shake_oam_y: [Option<i32>; 4],
     pub(in crate::move_anim) queued_task_oam: [Option<[i32; 2]>; 4],
     pub(in crate::move_anim) scaling_oam: [Option<battler_affine::Oam>; 4],
+    pub(in crate::move_anim) drawn_attract_alpha: u8,
+    pub(in crate::move_anim) clear_mon_bg_runs: u32,
+    pub(in crate::move_anim) scanline_dx: Option<[i16; 112]>,
+    pub(in crate::move_anim) drawn_scanline_dx: Option<[i16; 112]>,
     pub(in crate::move_anim) substitute_picture: [Option<bool>;4],
     pub(in crate::move_anim) drawn_substitute_picture: [Option<bool>;4],
     pub(in crate::move_anim) picture_alpha:[u8;4],pub(in crate::move_anim) drawn_picture_alpha:[u8;4],
@@ -161,6 +166,7 @@ pub struct MoveAnim<'a> {
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
     pub(in crate::move_anim) hidden: [bool; 4],
+    pub(in crate::move_anim) drawn_hidden: [bool; 4],
     /// M572 anchor model: the two battler sprites' geometry, indexed
     /// [player, enemy].  Single-battle `sBattlerCoords` only.
     pub battlers: [BattlerAnchor; 4],
@@ -355,7 +361,7 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn drawn_picture_alpha(&self,id:usize)->u8 {self.drawn_picture_alpha[id]}
     pub(crate) fn drawn_substitute_picture(&self,id:usize)->Option<bool> {self.drawn_substitute_picture[id]}
 
-    pub(crate) fn battler_hidden(&self, id: usize) -> bool { self.hidden[id] || self.drawn_mon_bg_hidden[id] }
+    pub(crate) fn battler_hidden(&self, id: usize) -> bool { self.drawn_hidden[id] || self.drawn_mon_bg_hidden[id] }
     pub(crate) fn drawn_mon_bg_copies(&self) -> impl Iterator<Item=&MonBgCopy> {
         self.drawn_mon_bg_copies.iter().flatten()
     }
@@ -377,7 +383,7 @@ impl<'a> MoveAnim<'a> {
         false
     }
     pub(in crate::move_anim) fn flush_command_fade(&mut self) {
-        if self.flush_initial_fade() {
+        if self.flush_initial_fade() && !self.native_frame_open {
             // CB1 creates the fade before CB2's UpdatePaletteFade on the same
             // frame. The script stream is normalized after callbacks here,
             // like the shake factories: account for that birth-frame pass.
@@ -535,8 +541,13 @@ impl<'a> MoveAnim<'a> {
             uploaded_shake_bg3: None,
             gust_palette_rotation: 0,
             queued_shake_oam_x: [None; 4],
+            queued_shake_oam_y: [None; 4],
             queued_task_oam: [None; 4],
             scaling_oam: [None; 4],
+            drawn_attract_alpha: 0,
+            clear_mon_bg_runs: CLEAR_MON_BG_RUNS,
+            scanline_dx: None,
+            drawn_scanline_dx: None,
             substitute_picture:[None;4],drawn_substitute_picture:[None;4],picture_alpha:[16;4],drawn_picture_alpha:[16;4],picture_matrix:[None;4],drawn_picture_matrix:[None;4],
             mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
             role_play: None, drawn_role_play: None,
@@ -577,6 +588,7 @@ impl<'a> MoveAnim<'a> {
             blend_eva: None,
             blend_evb: None,
             hidden: [false; 4],
+            drawn_hidden: [false; 4],
             battlers: [
                 BattlerAnchor {
                     x: firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
@@ -756,16 +768,43 @@ impl<'a> MoveAnim<'a> {
     pub fn bg_state(&self) -> (Option<u8>, u32) {
         let level = match &self.bg_fade {
             None => 0,
-            Some(f) if self.frame < f.out_done => {
-                (self.frame.saturating_sub(f.out_done.saturating_sub(18))) * 16 / 18
-            }
             Some(f) => {
-                let back = self.frame.saturating_sub(f.out_done);
-                let total = f.in_done.saturating_sub(f.out_done).max(1);
-                16 - (back * 16 / total).min(16)
+                let age = self.frame.saturating_sub(f.start);
+                match age {
+                    0..=1 => 0,
+                    2..=16 => age - 1,
+                    17..=20 => 16,
+                    21..=35 => 36 - age,
+                    _ => 0,
+                }
             }
         };
         (self.bg, level.min(16))
+    }
+
+    pub fn attract_bg_alpha(&self) -> u8 {
+        self.drawn_attract_alpha
+    }
+
+    pub(in crate::move_anim) fn live_attract_bg_alpha(&self) -> u8 {
+        for t in &self.visual_tasks {
+            if let TaskMachine::Extra(extra) = &t.machine {
+                if let extra_tasks::ExtraTask::HeartsBackground { alpha, .. } = **extra {
+                    return alpha;
+                }
+            }
+        }
+        0
+    }
+
+    pub(crate) fn has_extrasensory_scanline(&self) -> bool {
+        self.drawn_scanline_dx.is_some()
+    }
+
+    pub(crate) fn extrasensory_scanline_dx(&self, y: i32) -> i32 {
+        self.drawn_scanline_dx
+            .and_then(|buf| buf.get(y as usize).copied())
+            .map_or(0, i32::from)
     }
 
     /// `invisible`/`visible` state per battler: (enemy, player).
@@ -780,7 +819,7 @@ impl<'a> MoveAnim<'a> {
     }
 
     pub(in crate::move_anim) fn set_battler_hidden(&mut self,role:i32,hidden:bool) {
-        let slot=self.battler_slot_of(role);self.hidden[slot]=hidden;
+        let slot=self.battler_slot_of(role);self.hidden[slot]=hidden;self.drawn_hidden[slot]=hidden;
     }
 
     /// The animation's own palette fade while a script has one up (M875):
@@ -936,6 +975,9 @@ impl<'a> MoveAnim<'a> {
                 | SpriteMachine::YawnCloud { hidden: true, .. }
                 | SpriteMachine::MiniStar { hidden: true, .. }
                 | SpriteMachine::RedX { hidden: true, .. }
+                | SpriteMachine::ParticleBurst { hidden: true, .. }
+                | SpriteMachine::RedHeartRising { hidden: true, .. }
+                | SpriteMachine::FlashingHitSplat { hidden: true, .. }
         )
     }
 
@@ -1089,11 +1131,14 @@ impl<'a> MoveAnim<'a> {
     pub(in crate::move_anim) fn shake_slot(&self, kind: ShakeKind, anim_battler: i32) -> Option<usize> {
         match anim_battler {
             0 | 1 => Some(self.battler_slot_of(anim_battler)),
-            2 | 3 if self.double_participants.is_some() => Some(self.battler_slot_of(anim_battler)),
-            4 if matches!(kind, ShakeKind::Mon2) => Some(0),
-            5 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(2),
-            6 if matches!(kind, ShakeKind::Mon2) => Some(1),
-            7 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(3),
+            2 | 3 if self.double_participants.is_some() => {
+                let id = self.battler_slot_of(anim_battler);
+                self.visible_anim_battler(id).then_some(id)
+            }
+            4 if matches!(kind, ShakeKind::Mon2) && self.visible_anim_battler(0) => Some(0),
+            5 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() && self.visible_anim_battler(2) => Some(2),
+            6 if matches!(kind, ShakeKind::Mon2) && self.visible_anim_battler(1) => Some(1),
+            7 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() && self.visible_anim_battler(3) => Some(3),
             8 if matches!(kind, ShakeKind::Mon2) => Some(self.attacker_slot()),
             _ => None,
         }
@@ -1228,11 +1273,15 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::EruptionRock(rock) => rock.offset(),
             SpriteMachine::FallingRock(rock) => rock.offset(),
             SpriteMachine::LinearFlight(flight) | SpriteMachine::WebThread { flight, .. }
+            | SpriteMachine::RedHeartProjectile { flight, .. }
             | SpriteMachine::SineWaveProjectile { arc: ArcFlight { flight, .. }, .. }
             | SpriteMachine::ArcFlight(ArcFlight { flight, .. })
             | SpriteMachine::SkillSwapOrb(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
+            SpriteMachine::LetterZ { x2, y2, .. }
+            | SpriteMachine::ParticleBurst { x2, y2, .. }
+            | SpriteMachine::RedHeartRising { x2, y2, .. } => (*x2, *y2),
             // The walk's own `y2` (0 here — its y delta is empty) plus the
             // sine the same call added on top of it (`sprite->y2 += …`).
             SpriteMachine::SlidingKick(kick) => (kick.flight.x2, kick.flight.y2 + kick.sine),
@@ -1271,7 +1320,8 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn sprite_image_frame(sp: &AnimSprite) -> Option<usize> {
         match &sp.machine {
             SpriteMachine::Conversion2 { image, .. } | SpriteMachine::LinearFixedPoint { image, .. }
-            | SpriteMachine::PresentOnMon { image, .. } => Some(usize::from(image.state.command)),
+            | SpriteMachine::PresentOnMon { image, .. }
+            | SpriteMachine::ElectricPuff { image, .. } => Some(usize::from(image.state.command)),
             _ => None,
         }
     }

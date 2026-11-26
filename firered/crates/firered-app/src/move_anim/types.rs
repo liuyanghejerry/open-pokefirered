@@ -473,12 +473,16 @@ impl AnimSprite {
             | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
             | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
             | "gAngerMarkSpriteTemplate" | "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate"
-            | "gWaterGunProjectileSpriteTemplate" | "gWaterGunDropletSpriteTemplate") || matches!(self.machine,
+            | "gWaterGunProjectileSpriteTemplate" | "gEggThrowSpriteTemplate" | "gAbsorptionOrbSpriteTemplate"
+            | "gLeechLifeNeedleSpriteTemplate" | "gFistFootSpriteTemplate" | "gSnoreZSpriteTemplate"
+            | "gLetterZSpriteTemplate" | "gRedHeartProjectileSpriteTemplate" | "gRedHeartBurstSpriteTemplate"
+            | "gRedHeartRisingSpriteTemplate" | "gElectricPuffSpriteTemplate" | "gVoltTackleOrbSlideSpriteTemplate"
+            | "gVoltTackleBoltSpriteTemplate" | "sSkillSwapOrbSpriteTemplate" | "gWaterGunDropletSpriteTemplate") || matches!(self.machine,
             SpriteMachine::FallingAngerMark { .. } | SpriteMachine::LinearFixedPoint { .. } | SpriteMachine::WebThread { .. } | SpriteMachine::StringWrap { .. } | SpriteMachine::CuttingSlice(_)
             | SpriteMachine::SineWaveProjectile { .. } | SpriteMachine::LeafParticle(_)
-            | SpriteMachine::SpitUpOrb { .. } | SpriteMachine::SwallowOrb { .. }
-            | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_) | SpriteMachine::PresentOnMon { .. }
-            | SpriteMachine::ThunderWave { .. } | SpriteMachine::ElectricBoltSegment { .. }
+            | SpriteMachine::SpitUpOrb { .. } | SpriteMachine::SwallowOrb { .. } | SpriteMachine::SkillSwapOrb(_)
+            | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_) | SpriteMachine::PresentBag(_) | SpriteMachine::PresentOnMon { .. }
+            | SpriteMachine::ThunderWave { .. } | SpriteMachine::ElectricBoltSegment { .. } | SpriteMachine::VoltBolt { .. }
             | SpriteMachine::Gust(_) | SpriteMachine::FlashingSpark(_) | SpriteMachine::StaticSpark { .. } | SpriteMachine::ElectricOrb { .. }
             | SpriteMachine::Electricity { .. } | SpriteMachine::EruptionRock(_) | SpriteMachine::FallingRock(_))
     }
@@ -751,6 +755,7 @@ pub(in crate::move_anim) fn begin_script_fade(
 /// out-leg completes (sAnimBackgroundFadeState == 2) and `waitbgfadein`
 /// until the whole task is gone (state == 0).
 pub(in crate::move_anim) struct BgFade {
+    pub(in crate::move_anim) start: u32,
     pub(in crate::move_anim) out_done: u32,
     pub(in crate::move_anim) in_done: u32,
     pub(in crate::move_anim) target: Option<u8>,
@@ -935,7 +940,7 @@ pub(crate) struct MonBgCopy {
 pub(crate) struct RolePlaySilhouette {
     pub species: String, pub back: bool, pub x: i32, pub y: i32,
     pub priority: i32, pub alpha: u8, pub x_scale: i32, pub y_scale: i32,
-    pub double_size: bool,
+    pub double_size: bool, pub white_only: bool,
 }
 
 pub(in crate::move_anim) struct AnimCtx<'a> {
@@ -964,6 +969,7 @@ pub(in crate::move_anim) struct AnimCtx<'a> {
     pub(in crate::move_anim) picture_matrix: &'a mut [Option<(i32,i32,i32,i32)>;4],
     pub(in crate::move_anim) mon_palette_blend: &'a mut [Option<(u8, [i32; 3])>; 4],
     pub(in crate::move_anim) role_play: &'a mut Option<RolePlaySilhouette>,
+    pub(in crate::move_anim) scanline_dx: &'a mut Option<[i16; 112]>,
     pub(in crate::move_anim) bg_palette_blend: &'a mut [Option<(u8,[i32;3])>;16],
     pub(in crate::move_anim) mon_bg_copies: &'a mut [Option<MonBgCopy>;2],
     pub(in crate::move_anim) drawn_mon_palette_blend: &'a mut [Option<(u8,[i32;3])>;4],

@@ -223,7 +223,7 @@ def resolve_affine_table(sym, cache):
             # runner run off the list's end instead of stopping where the
             # decomp says (`AffineAnimCmd_end`, src/sprite.c:1164-1170).
             for cm in re.finditer(
-                    r"AFFINEANIMCMD_(FRAME|JUMP|LOOP)\(([^)]*)\)|AFFINEANIMCMD_END\b",
+                    r"AFFINEANIMCMD_(FRAME|JUMP|LOOP)\(([^)]*)\)|AFFINEANIMCMD_END(?:_ALT\([^)]*\))?\b",
                     vm.group(1)):
                 kind = cm.group(1)
                 if kind is None:
@@ -298,7 +298,8 @@ def main(check=False):
     # These task callbacks create their child sprites directly in C.
     task_children = {"AnimTask_SkillSwap": "sSkillSwapOrbSpriteTemplate",
                      "AnimTask_ElectricBolt": "sElectricBoltSegmentSpriteTemplate",
-                     "AnimTask_EruptionLaunchRocks": "gEruptionLaunchRockSpriteTemplate"}
+                     "AnimTask_EruptionLaunchRocks": "gEruptionLaunchRockSpriteTemplate",
+                     "AnimTask_VoltTackleBolt": "gVoltTackleBoltSpriteTemplate"}
     for stream in labels.values():
         for cmd in stream:
             if cmd[0] == "createvisualtask" and cmd[1] in task_children:

@@ -101,6 +101,15 @@ impl Battle {
                 // (battle_anim_ground.c:560-563) — the *dynamic* one when the
                 // strike has it, the table's otherwise.
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
+                let explosion_fainted_player = self.script_pos > 0 && matches!(
+                    self.script.get(self.script_pos - 1),
+                    Some(Step::ExplosionHpZero { is_player }) if *is_player == attacker_is_player
+                );
+                if explosion_fainted_player {
+                    let mut vis = [true, true, false, false];
+                    vis[usize::from(!attacker_is_player)] = false;
+                    anim.bind_battler_visibility(vis);
+                }
                 anim.move_damage=self.next_animation_damage.take().unwrap_or_else(||match self.script.get(self.script_pos) {
                     Some(Step::Attack {damage,..}|Step::MultiAttack {damage,..})=>i32::from(*damage),_=>0,
                 });
