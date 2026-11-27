@@ -41,6 +41,7 @@ impl Host<'_> {
                         "AnimTask_ShakeMon2"|"AnimTask_StretchTargetUp"=>self.fear_visual(&mut r,cmd.args()[0].sym().unwrap(),cmd),
                         "AnimTask_AttackerFadeToInvisible"=>self.begin_attacker_fade(&mut r,cmd.arg(1)as u8,cmd.arg(2)as i16),
                         "AnimTask_GhostGetOut"=>self.begin_ghost_get_out(&mut r,cmd.arg(1)as u8),
+                        "AnimTask_StatsChange"=>self.begin_stats_change(&mut r,cmd.arg(1)as u8),
                         "AnimTask_TransformMon"=>{
                             assert_eq!(cmd.arg(2),255,"this General path owns the Silph Scope branch");
                             self.begin_ghost_transform(&mut r,cmd.arg(1)as u8);

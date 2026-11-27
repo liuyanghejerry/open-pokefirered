@@ -78,7 +78,10 @@ impl FireRedGame {
             WarpKind::DefaultExit { door, phase, wipe_frame, fade } => self.advance_default_warp_exit(w, door, phase, wipe_frame, fade),
             WarpKind::Stairs { task } => self.advance_warp_stairs(w, task),
             WarpKind::Fall => self.advance_warp_fall(w),
-            WarpKind::Escalator { up } => self.advance_warp_escalator(w, up),
+            WarpKind::Escalator { ref task } => {
+                let task = task.clone();
+                self.advance_warp_escalator(w, task);
+            }
         }
     }
 
@@ -365,20 +368,6 @@ impl FireRedGame {
     /// DoWarp / Task_Teleport2Warp: ladders, arrow mats, warp pads and
     /// walk-in doors — fade out, switch, fade in. No slide, player stays
     /// visible (the fade covers the switch).
-    /// `DoEscalatorWarp` (src/field_fadetransition.c:591-595): the ride's own
-    /// task, not `DoWarp` — no SE_EXIT, `SE_ESCALATOR` instead.
-    pub(super) fn start_escalator_warp(&mut self, warp: &WarpEvent, up: bool) {
-        if let Some(dest) = self.resolve_warp_dest(warp) {
-            self.warp_anim = Some(WarpAnim {
-                kind: WarpKind::Escalator { up },
-                stage: 0,
-                frame: 0,
-                door: self.actor.tile(),
-                dest, dest_warp_id: warp.dest_warp_id as u8 as i8,
-                offset: (0, 0), forest: None, weather_fade: None,
-            });
-        }
-    }
 
     pub(super) fn advance_warp_fade(&mut self, w: &mut WarpAnim, stage_len: u32) {
         match w.stage {
@@ -699,62 +688,6 @@ impl FireRedGame {
         }
     }
 
-    /// Riding an escalator (`StartEscalatorWarp` → `sEscalatorWarpFieldEffectFuncs`,
-    /// src/field_effect.c:1323-1400): the ride plays `SE_ESCALATOR`
-    /// (`EscalatorWarpEffect_2`, `:1348-1364`), staggers the sprite aside over
-    /// 4 steps (`Escalator_AnimatePlayerGoingDown/Up`, `:1404-1430`, one step
-    /// every other frame), fades out and switches floors, then slides the
-    /// arrival back into place over 16 more steps
-    /// (`EscalatorWarpInEffect_2/3`, `:1495-1525`).
-    pub(super) fn advance_warp_escalator(&mut self, w: &mut WarpAnim, up: bool) {
-        /// `Escalator_BeginFadeOutToNewMap` + `FieldCB_EscalatorWarpIn`.
-        const SLIDE_OUT_END: u32 = 9;
-        const SLIDE_IN_END: u32 = 32;
-        match w.stage {
-            0 => {
-                // `advance_warp` bumps the frame before dispatching, so the
-                // ride's first frame reads 1.
-                if w.frame <= 1 {
-                    self.sfx.play(firered_data::sfx::SE_ESCALATOR);
-                }
-                let want = escalator_offset(w.frame, up);
-                self.actor
-                    .nudge((want.0 - w.offset.0) as f32, (want.1 - w.offset.1) as f32);
-                w.offset = want;
-                if w.frame >= SLIDE_OUT_END {
-                    w.stage = 1;
-                    w.frame = 0;
-                }
-            }
-            1 => {
-                self.fade_level = w.frame as f32 / WARP_FADE_LEN as f32;
-                if w.frame >= WARP_FADE_LEN {
-                    let (m, x, y) = w.dest.clone();
-                    self.enter_map_at_warp(&m,x,y,w.dest_warp_id);
-                    w.offset = (0, 0);
-                    w.stage = 2;
-                    w.frame = 0;
-                }
-            }
-            2 => {
-                self.fade_level = 1.0 - (w.frame as f32 / SLIDE_IN_END as f32);
-                let want = escalator_arrival_offset(w.frame);
-                self.actor
-                    .nudge((want.0 - w.offset.0) as f32, (want.1 - w.offset.1) as f32);
-                w.offset = want;
-                if w.frame >= SLIDE_IN_END {
-                    // Land exactly in place.
-                    self.actor
-                        .nudge(-(w.offset.0 as f32), -(w.offset.1 as f32));
-                    w.offset = (0, 0);
-                    self.fade_level = 0.0;
-                    w.stage = 5;
-                }
-            }
-            _ => {}
-        }
-    }
-
     /// DoStairWarp calls Task_StairWarp immediately: lock/freeze/reset-camera
     /// precede the first scheduled wait-for-held-movement frame.
     pub(super) fn start_stair_warp(&mut self, warp:&WarpEvent, behavior:u16) {
@@ -885,10 +818,9 @@ pub(super) enum WarpKind {
     Fade,
     /// Task_ExitDoor phases 6/7/8/9/4; NonAnimDoor 1/2; NonDoor 10.
     DefaultExit { door: bool, phase: u8, wipe_frame: u32, fade: crate::fade::PaletteFade },
-    /// Riding an escalator (`StartEscalatorWarp`, src/field_effect.c:1323-1400):
-    /// the player staggers aside over ~8 frames, the screen fades, the map
-    /// switches and the arrival slides back into place over 32.
-    Escalator { up: bool },
+    /// Riding an escalator (`StartEscalatorWarp`, src/field_effect.c:1323-1587
+    /// + `Task_DrawEscalator`, src/special_field_anim.c:19-209).
+    Escalator { task: EscalatorWarpTask },
     /// Falling through a hole (`EventScript_DoFallWarp`, data/scripts/hole.inc:
     /// 23-32): 20 frames of standing, the player sprite goes invisible
     /// (`Movement_SetInvisible`) with SE_FALL, 60 more frames of nothing, then
@@ -939,34 +871,6 @@ impl WarpAnim {
             _ => false,
         }
     }
-}
-
-/// `Escalator_AnimatePlayerGoingDown/Up` (src/field_effect.c:1404-1430): the
-/// outgoing ride shifts the player's sprite by `Cos(0x84, n)` / `Sin(0x94, n)`
-/// (down) or `Cos(0x7c, n)` / `Sin(0x76, n)` (up), where the amplitude `n` is
-/// the step counter — it grows by one every *other* frame and the ride ends
-/// once `n > 3` (`EscalatorWarpEffect_3/5`), i.e. 4 steps over 9 frames.
-/// `Sin(index, amplitude) = (amplitude * gSineTable[index]) >> 8`,
-/// `Cos(index, amplitude) = (amplitude * gSineTable[index + 64]) >> 8`
-/// (src/trig.c:1-9); the table is `battle::SINE_TABLE`.
-pub(crate) fn escalator_offset(frame: u32, up: bool) -> (i16, i16) {
-    let n = (frame / 2).min(4) as i32;
-    let (x_angle, y_angle) = if up { (0x7c, 0x76) } else { (0x84, 0x94) };
-    (
-        crate::battle::sin_scaled((x_angle + 64) as u8, n) as i16,
-        crate::battle::sin_scaled(y_angle as u8, n) as i16,
-    )
-}
-
-/// `EscalatorWarpInEffect_2/3` (src/field_effect.c:1495-1525): the arrival
-/// slides the sprite back into place — the amplitude starts at 16 and drops by
-/// one every other frame until it reaches 0 (32 frames).
-pub(crate) fn escalator_arrival_offset(frame: u32) -> (i16, i16) {
-    let n = 16 - (frame / 2).min(16) as i32;
-    (
-        crate::battle::sin_scaled((0x84 + 64) as u8, n) as i16,
-        crate::battle::sin_scaled(0x94, n) as i16,
-    )
 }
 
 /// The fall-hole timeline's two halves; frame `FALL_DELAY_BEFORE_HIDE` is the

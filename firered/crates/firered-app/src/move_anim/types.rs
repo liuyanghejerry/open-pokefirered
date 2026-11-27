@@ -469,12 +469,16 @@ pub struct AnimSprite {
 
 impl AnimSprite {
     pub(in crate::move_anim) fn uses_buffered_oam(&self) -> bool {
-        matches!(self.template.as_str(), "gScratchSpriteTemplate"
+        matches!(self.template.as_str(), "gScratchSpriteTemplate" | "gSpinningSparkleSpriteTemplate"
             | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
             | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
+            | "gHandleInvertHitSplatSpriteTemplate" | "gFlashingHitSplatSpriteTemplate"
             | "gAngerMarkSpriteTemplate" | "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate"
             | "gWaterGunProjectileSpriteTemplate" | "gEggThrowSpriteTemplate" | "gAbsorptionOrbSpriteTemplate"
-            | "gLeechLifeNeedleSpriteTemplate" | "gFistFootSpriteTemplate" | "gSnoreZSpriteTemplate"
+            | "gLinearStingerSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate"
+            | "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate"
+            | "gFistFootSpriteTemplate" | "gFistFootRandomPosSpriteTemplate"
+            | "gSlidingKickSpriteTemplate" | "gSnoreZSpriteTemplate"
             | "gLetterZSpriteTemplate" | "gRedHeartProjectileSpriteTemplate" | "gRedHeartBurstSpriteTemplate"
             | "gRedHeartRisingSpriteTemplate" | "gElectricPuffSpriteTemplate" | "gVoltTackleOrbSlideSpriteTemplate"
             | "gVoltTackleBoltSpriteTemplate" | "sSkillSwapOrbSpriteTemplate" | "gWaterGunDropletSpriteTemplate") || matches!(self.machine,

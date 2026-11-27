@@ -67,10 +67,10 @@ fn move_once(g:&mut FireRedGame,b:GbButton) {
     assert!(started,"real direction {b:?} never moved from {map}{tile:?}; before={before}, after={}",g.debug_server_state());
 }
 fn upstairs(g:&mut FireRedGame) {
-    // Fixture placement only: the actual floor change is the original stair
-    // at(1,6), with its real destination and CableClub_OnTransition admission.
-    g.enter_map("ViridianCity_PokemonCenter_1F",1,7);idle(g,120);
-    for _ in 0..4 {if g.map.name().ends_with("_2F") {break;}move_once(g,GbButton::Up);}
+    // Fixture placement only: approach the Center escalator at (1,6) from the
+    // open east floor (3,6) -> (2,6) -> (1,6), triggering CableClub_OnTransition.
+    g.enter_map("ViridianCity_PokemonCenter_1F",3,6);idle(g,120);
+    for _ in 0..4 {if g.map.name().ends_with("_2F") {break;}move_once(g,GbButton::Left);}
     assert_eq!(g.map.name(),"ViridianCity_PokemonCenter_2F");idle(g,120);
     assert_eq!(man_visible(g),g.saved_wonder_card_valid(),"original OnTransition validates both received banks");
     let man=g.npcs.iter().find(|n|n.script=="CableClub_EventScript_MysteryGiftMan").unwrap();

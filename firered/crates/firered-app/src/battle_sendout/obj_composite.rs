@@ -29,6 +29,7 @@ impl Pool {
         };
         let [bldcnt, bldalpha, bldy] = bg.blend_registers();
         let mut objects = vec![None::<(u8, usize, bool)>; 240 * 160];
+        let mut obj_win = vec![false; 240 * 160];
         // Published OAM order is already the native priority/subpriority/Y
         // sort. At OBJ/OBJ overlap the lower OAM entry wins, not priority bits.
         for o in &self.published_oam {
@@ -70,7 +71,11 @@ impl Pool {
                         continue;
                     }
                     let pixel = y as usize * 240 + x as usize;
-                    if objects[pixel].is_some() {
+                    if o.obj_window {
+                        if obj_win[pixel] {
+                            continue;
+                        }
+                    } else if objects[pixel].is_some() {
                         continue;
                     }
                     let tile =
@@ -80,18 +85,22 @@ impl Pool {
                     if q == 0 {
                         continue;
                     }
-                    objects[pixel] = Some((
-                        o.priority,
-                        256 + usize::from(o.palette) * 16 + usize::from(q),
-                        o.semi_transparent,
-                    ));
+                    if o.obj_window {
+                        obj_win[pixel] = true;
+                    } else {
+                        objects[pixel] = Some((
+                            o.priority,
+                            256 + usize::from(o.palette) * 16 + usize::from(q),
+                            o.semi_transparent,
+                        ));
+                    }
                 }
             }
         }
         for y in 0..160 {
             for x in 0..240 {
                 let at = (y * 240 + x) * 4;
-                let mask = bg.window_mask(x, y);
+                let mask = bg.window_mask_with_objwin(x, y, obj_win[y * 240 + x]);
                 // Each pixel keeps the closest two visible layers, including OBJ.
                 // Alpha blending uses the immediate second layer, not the next
                 // layer that happens to be enabled as a blending target.

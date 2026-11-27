@@ -14,6 +14,8 @@ pub(super) struct NativeSendout {
     pub capture_request:Option<(u16,u8)>,pub capture_result_pending:bool,
     pub safari_count_pending:bool,
     pub general_request:Option<(&'static str,u8)>,
+    pub stat_change_request:Option<(u8,u8,bool)>,pub stat_change_active:bool,
+    pub host_connected:bool,
 }
 impl Battle {
     /// Compatibility post-greeting admission for standalone Battle callers.
@@ -34,7 +36,21 @@ impl Battle {
         owner.state.icons=self.studio_icons.clone();
         owner.state.safari_balls=self.bag.count("SAFARI_BALL")as u8;
         if self.safari {self.party_tray=None;}
-        self.native_sendout=Some(NativeSendout{owner,stage:Stage::SeedPending,opening:None,task_tail_pending:false,task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None});
+        self.native_sendout=Some(NativeSendout{owner,stage:Stage::SeedPending,opening:None,task_tail_pending:false,task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false});
+    }
+    pub(super) fn queue_native_stat_change(&mut self,target_is_player:bool,arg:u8,behind_substitute:bool)->bool {
+        if behind_substitute {return false;}
+        let Some(n)=self.native_sendout.as_mut()else{return false;};
+        let b=u8::from(!target_is_player);
+        let sprite=n.owner.state.mon_sprites[usize::from(b)];
+        if !n.host_connected||n.stage!=Stage::Done||n.task_passes==0||n.owner.sprites.published_oam.is_empty()
+            ||sprite>=64||!n.owner.sprites.slot(sprite).in_use
+            ||n.owner.state.reaction.as_ref().is_some_and(|r|r.active)
+            ||n.owner.state.capture.as_ref().is_some_and(|c|c.active) {return false;}
+        n.stat_change_request=Some((b,arg,behind_substitute));n.stat_change_active=true;true
+    }
+    pub(super) fn native_stat_change_active(&self)->bool {
+        self.native_sendout.as_ref().is_some_and(|n|n.stat_change_active)
     }
     pub(super) fn publish_native_safari_count(&mut self,count:u8) {
         if let Some(n)=&mut self.native_sendout {n.owner.state.safari_balls=count;n.safari_count_pending=true;}
@@ -71,6 +87,7 @@ impl Battle {
     /// AnimateSprites. The animation's script task lives in Game's RunTasks.
     pub(crate) fn native_capture_controllers(&mut self,tasks:&mut FieldTasks,sfx:&mut SfxBus,
         growth:&Growth,seen:&[String],caught:&[String]) {
+        if let Some(n)=&mut self.native_sendout {n.host_connected=true;}
         let request=self.native_sendout.as_mut().and_then(|n|n.capture_request.take());
         let count_pending=self.native_sendout.as_mut().is_some_and(|n|std::mem::take(&mut n.safari_count_pending));
         if count_pending {self.sendout_host(tasks,sfx,growth,seen,caught).unwrap().update_safari_balls_text(0);}
@@ -78,6 +95,20 @@ impl Battle {
         else if let Some(mut host)=self.sendout_host(tasks,sfx,growth,seen,caught) {host.capture_controller();}
         let reaction=self.native_sendout.as_mut().and_then(|n|n.general_request.take());
         if let Some((label,chooser))=reaction{self.sendout_host(tasks,sfx,growth,seen,caught).unwrap().start_safari_general(label,chooser);}
+        let stat_req=self.native_sendout.as_mut().and_then(|n|n.stat_change_request.take());
+        if let Some((b,arg,behind_sub))=stat_req {
+            let mut host=self.sendout_host(tasks,sfx,growth,seen,caught).unwrap();
+            host.state.behind_substitute[usize::from(b)]=behind_sub;
+            host.command_general_animation(b,sendout::GeneralAnimation::StatsChange(arg));
+            if self.native_sendout.as_ref().is_some_and(|n|n.owner.state.exec_mask==0) {
+                self.native_sendout.as_mut().unwrap().stat_change_active=false;
+            }
+        } else if self.native_sendout.as_ref().is_some_and(|n|n.stat_change_active) {
+            self.sendout_host(tasks,sfx,growth,seen,caught).unwrap().run_controllers();
+            if self.native_sendout.as_ref().is_some_and(|n|n.owner.state.exec_mask==0) {
+                self.native_sendout.as_mut().unwrap().stat_change_active=false;
+            }
+        }
     }
     pub(super) fn sendout_host<'a>(&'a mut self,tasks:&'a mut FieldTasks,sfx:&'a mut SfxBus,
         growth:&'a Growth,seen:&'a [String],caught:&'a [String])->Option<sendout::Host<'a>> {
@@ -96,6 +127,7 @@ impl Battle {
     /// owns Intro. New input is ignored during automatic Go/sendout waits.
     pub(crate) fn native_sendout_main(&mut self,tasks:&mut FieldTasks,sfx:&mut SfxBus,
         growth:&Growth,seen:&[String],caught:&[String])->bool {
+        if let Some(n)=&mut self.native_sendout {n.host_connected=true;}
         let Some(stage)=self.native_sendout.as_ref().map(|n|n.stage)else{return false;};
         if stage==Stage::Done{return false;}
         if stage==Stage::Opening{return self.native_single_opening_main(tasks,sfx,growth,seen,caught);}
@@ -208,6 +240,7 @@ impl Battle {
         self.native_sendout.as_ref().is_some_and(|n|!n.owner.sprites.published_oam.is_empty()
             &&(self.single_replacement_active()||n.stage!=Stage::Done||matches!(self.phase,BattlePhase::Intro)||n.task_tail_pending||n.owner.palettes.active()
                 ||n.owner.state.capture.as_ref().is_some_and(|c|c.active||c.case==4)
+                ||n.stat_change_active
                 ||n.owner.state.reaction.as_ref().is_some_and(|r|r.active)))
     }
     pub(super) fn native_sendout_draw_scene(&self,fb:&mut FrameBuffer,

@@ -2154,6 +2154,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn select_move_summary_icon_respects_no_flip_vs_flipped_species() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let icons = firered_data::IconDb::shared();
+        for (species, expect_no_flip) in [("POLIWHIRL", true), ("CHARMELEON", false)] {
+            assert_eq!(sprites::no_flip(species), expect_no_flip);
+            let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+            draw_mon_icon_with_icons(icons, &mut fb, species, 0);
+            let art = icons.icon_for(species, 0).unwrap();
+            let mut checked = 0usize;
+            for y in 0..32usize {
+                for x in 0..32usize {
+                    let sx = if expect_no_flip { x } else { 31 - x };
+                    let i = (y * 32 + sx) * 4;
+                    if art[i + 3] != 0 {
+                        let got = fb.get_pixel(8 + x as u32, 16 + y as u32).unwrap();
+                        assert_eq!([got.r, got.g, got.b], [art[i], art[i + 1], art[i + 2]]);
+                        checked += 1;
+                    }
+                }
+            }
+            assert!(checked > 50, "{species} icon rendered on PSS_MODE_SELECT_MOVE header");
+        }
+    }
+
     use dotzuki_engine::render_config::RenderConfig;
 
     /// A minimal page: two real moves and two empty slots (the ROM's "-" name

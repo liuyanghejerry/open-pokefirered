@@ -94,7 +94,11 @@ from PIL import Image
 from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ensure_mgba
 
 ROOT = Path(__file__).resolve().parent.parent
-ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+_ROM_CANDIDATES = [
+    ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba",
+    ROOT.parent / "assets" / "Pokemon - Fire Red.GBA",
+]
+ROM_BIN = next((p for p in _ROM_CANDIDATES if p.exists()), _ROM_CANDIDATES[0])
 q = lambda im: im.point(lambda v: (v >> 3) << 3)
 
 # The probe run's own window (M863/M864).  Its script first walks the menu
