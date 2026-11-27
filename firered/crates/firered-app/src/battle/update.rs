@@ -1118,7 +1118,10 @@ impl Battle {
                             }
                             if self.pending_anim.is_some() || matches!(self.strike, Some(StrikeBeat::AnimationPause { .. })) {
                                 true
-                            } else if self.move_anim.is_some() || self.single_move_controller.is_some() {
+                            } else if self.move_anim.is_some()
+                                || self.single_move_controller.is_some()
+                                || self.native_stat_change_active()
+                            {
                                 true
                             } else {
                                 // A move without an animation script has no

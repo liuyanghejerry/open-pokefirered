@@ -10,9 +10,11 @@ enum Phase {
     Wish,
     Weather,
     Battlers(usize, usize),
+    ReplaceAfterBattlers,
     Future,
     Replace,
     Perish(usize),
+    ReplaceAfterPerish,
     End,
 }
 
@@ -57,7 +59,7 @@ impl DoubleBattle {
                 }
                 Phase::Battlers(index, step) => {
                     if index == run.order.len() {
-                        Phase::Future
+                        Phase::ReplaceAfterBattlers
                     } else {
                         let (side, slot) = run.order[index];
                         self.ent_battler_step(side, slot, step);
@@ -66,6 +68,15 @@ impl DoubleBattle {
                         } else {
                             Phase::Battlers(index, step + 1)
                         }
+                    }
+                }
+                Phase::ReplaceAfterBattlers => {
+                    self.faint_pass(dex);
+                    self.replace_fainted(dex);
+                    if self.outcome.is_some() {
+                        Phase::End
+                    } else {
+                        Phase::Future
                     }
                 }
                 Phase::Future => {
@@ -85,10 +96,15 @@ impl DoubleBattle {
                     let (side, slot) = run.order[index];
                     self.ent_perish(side, slot);
                     if index == 3 {
-                        Phase::End
+                        Phase::ReplaceAfterPerish
                     } else {
                         Phase::Perish(index + 1)
                     }
+                }
+                Phase::ReplaceAfterPerish => {
+                    self.faint_pass(dex);
+                    self.replace_fainted(dex);
+                    Phase::End
                 }
                 Phase::End => return true,
             };

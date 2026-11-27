@@ -26,7 +26,7 @@ pub struct Slot {
     pub center_x: i16, pub center_y: i16,
     pub width: u8, pub height: u8,
     pub tile_num: u16, pub palette: u8, pub priority: u8, pub subpriority: u8,
-    pub invisible: bool, pub affine_double: bool,pub semi_transparent:bool,
+    pub invisible: bool, pub affine_double: bool,pub semi_transparent:bool,pub obj_window:bool,
     pub affine_param: u16, pub matrix: Option<u8>,
     pub hflip: bool, pub vflip: bool,
     pub non_affine_matrix_low:u8,pub oam_hflip:bool,pub oam_vflip:bool,
@@ -51,7 +51,7 @@ impl Default for Slot {
             in_use: false, callback: SpriteFunction::Dummy, followup: SpriteFunction::Dummy,
             data: [0;8], x:304,y:160,x2:0,y2:0, center_x:0,center_y:0,
             width:8,height:8,tile_num:0,palette:0,priority:3,subpriority:255,
-            invisible:false,affine_double:false,semi_transparent:false,affine_param:0,matrix:None,
+            invisible:false,affine_double:false,semi_transparent:false,obj_window:false,affine_param:0,matrix:None,
             hflip:false,vflip:false,non_affine_matrix_low:0,oam_hflip:false,oam_vflip:false,coord_offset:false,using_sheet:true,sheet_start:0,
             frame_bytes:0,frames:Vec::new(),image_bank:None,image:SpriteAnim::new(),
             image_program:vec![AnimCmd::End],image_paused:false,image_flips:Vec::new(),affine:None,
@@ -90,7 +90,7 @@ impl Slot {
 #[derive(Clone, Debug)]
 pub struct Oam {
     pub sprite:u8,pub x:u16,pub y:u8,pub width:u8,pub height:u8,
-    pub tile:u16,pub palette:u8,pub priority:u8,pub semi_transparent:bool,
+    pub tile:u16,pub palette:u8,pub priority:u8,pub semi_transparent:bool,pub obj_window:bool,
     pub hflip:bool,pub vflip:bool,pub affine_double:bool,pub matrix:Option<u8>,
 }
 #[derive(Clone)]
@@ -254,7 +254,7 @@ impl Pool {
             let s=self.slot(id);if !s.in_use||s.invisible {continue;}
             let entries=if s.subsprites.is_empty() {
                 vec![Oam{sprite:id,x:s.oam_x,y:s.oam_y,width:s.width,height:s.height,
-                    tile:s.tile_num,palette:s.palette,priority:s.priority,semi_transparent:s.semi_transparent,hflip:s.oam_hflip,vflip:s.oam_vflip,
+                    tile:s.tile_num,palette:s.palette,priority:s.priority,semi_transparent:s.semi_transparent,obj_window:s.obj_window,hflip:s.oam_hflip,vflip:s.oam_vflip,
                     affine_double:s.affine_double,matrix:s.matrix}]
             } else {
                 let base_x=s.oam_x.wrapping_sub(s.center_x as u16);
@@ -264,7 +264,7 @@ impl Pool {
                     let y=if s.oam_vflip {sub.y.wrapping_add(i16::from(sub.height)).wrapping_neg()}else{sub.y};
                     Oam{sprite:id,x:base_x.wrapping_add(x as u16)&0x1ff,y:base_y.wrapping_add(y)as u8,
                         width:sub.width,height:sub.height,tile:s.tile_num.wrapping_add(sub.tile_offset)&0x3ff,
-                        palette:s.palette,semi_transparent:s.semi_transparent,priority:if s.subsprite_ignore_priority{s.priority}else{sub.priority},
+                        palette:s.palette,semi_transparent:s.semi_transparent,obj_window:s.obj_window,priority:if s.subsprite_ignore_priority{s.priority}else{sub.priority},
                         hflip:s.oam_hflip,vflip:s.oam_vflip,affine_double:s.affine_double,matrix:s.matrix}
                 }).collect()
             };
@@ -293,6 +293,7 @@ impl Pool {
         // Lower OAM index wins OBJ/OBJ ties, regardless OBJ priority. BG/OBJ
         // priority composition must be performed by the caller's BG planes.
         for o in self.published_oam.iter().rev() {
+            if o.obj_window {continue;}
             let w=i32::from(o.width);let h=i32::from(o.height);
             let bw=if o.affine_double {w*2}else{w};let bh=if o.affine_double {h*2}else{h};
             let sx=if o.x>=256 {i32::from(o.x)-512}else{i32::from(o.x)};

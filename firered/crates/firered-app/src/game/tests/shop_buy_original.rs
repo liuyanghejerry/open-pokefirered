@@ -20,6 +20,8 @@ fn shop_buy_receipt_separates_goods_history_and_money_stat_and_waits_for_new_ack
     press(&mut g,GbButton::A);shop_buy_wait_text(&mut g);
     press(&mut g,GbButton::A);shop_buy_wait_text(&mut g);
     press(&mut g,GbButton::A);
+    assert_eq!(g.shop.as_ref().unwrap().buy_text,Some(shop_buy::BuyText::TryMakePurchase));
+    idle_frames(&mut g,1); // Task_CallYesOrNoCallback -> BuyMenuTryMakePurchase
     assert_eq!(g.bag.count("POKE_BALL"),6);
     assert_eq!(g.shop.as_ref().unwrap().history.entries()[0].quantity,1);
     assert_eq!(g.money,money);assert_eq!(g.game_stats.get("GAME_STAT_SHOPPED"),stats);
@@ -98,6 +100,7 @@ fn shop_buy_combined_keys_do_not_adjust_diagonals_and_confirm_a_precedes_down() 
     shop_buy_wait_text(&mut g);
     init_keys();let mut input=InputState::new();input.begin_frame();
     input.press(GbButton::A);input.press(GbButton::Down);g.update(&input);
+    idle_frames(&mut g,1); // Task_CallYesOrNoCallback -> BuyMenuTryMakePurchase
     assert_eq!(g.bag.count("POKE_BALL"),6,"A chooses the old YES before DOWN moves the cursor");
     assert_eq!(g.money,money);shop_buy_wait_text(&mut g);assert_eq!(g.money,money-200);
 }

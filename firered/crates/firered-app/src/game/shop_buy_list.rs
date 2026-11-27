@@ -12,8 +12,9 @@ struct Selection { cursor: usize, top: usize, message: bool }
 pub(super) struct BuyList {
     cpu: Option<Selection>, visible: Option<Selection>,
     cpu_objects: Option<Selection>, visible_objects: Option<Selection>,
+    cpu_arrow_top: Option<usize>, visible_arrow_top: Option<usize>,
     cpu_windows: Vec<(i32,i32,TextWindow)>, windows: Vec<(i32,i32,TextWindow)>,
-    pending: bool, cpu_frame: u32, frame: u32,
+    pending: bool, delay_vblanks: u8, cpu_frame: u32, frame: u32,
     prepared_frames: Option<[Vec<u8>;2]>,
 }
 fn print(w: &mut TextWindow,x:i32,y:i32,raw:&[u8],font:u8,colors:[u8;3]) {
@@ -88,6 +89,20 @@ impl ShopMenu {
     }
     pub(super) fn queue_buy_list(&mut self) {
         let selection=Selection {cursor:self.cursor,top:self.scroll_top,message:self.buy_printer.is_some()};
+        // Task_ScrollIndicatorArrowPair (priority 0) runs before Task_BuyMenu
+        // (priority 8): arrow visibility observes the previous callback's top,
+        // and newly created arrows after a message start invisible for 1 frame.
+        let returning_from_msg = self.buy_list.delay_vblanks > 0
+            || self.buy_list.visible_objects.is_some_and(|v| v.message);
+        self.buy_list.cpu_arrow_top = if selection.message || returning_from_msg {
+            None
+        } else {
+            match self.buy_list.cpu_objects {
+                None => Some(selection.top),
+                Some(prev) if prev.message => None,
+                Some(prev) => Some(prev.top),
+            }
+        };
         self.buy_list.cpu_frame=if selection.message {0} else if self.buy_list.cpu_objects.is_none_or(|s|s.message) {0} else {self.buy_list.cpu_frame.wrapping_add(1)};
         self.buy_list.cpu_objects = Some(selection);
         self.queue_buy_background();
@@ -152,9 +167,22 @@ impl BuyList {
             "cpu_cursor":self.cpu.map(|s|s.cursor),"visible_cursor":self.visible.map(|s|s.cursor),
             "visible_message":self.visible.map(|s|s.message),"pending":self.pending,"arrow_frame":self.frame})
     }
+    pub(super) fn delay_publish(&mut self, vblanks: u8) {
+        self.delay_vblanks = vblanks;
+    }
     pub(super) fn vblank(&mut self) {
+        if self.delay_vblanks > 0 {
+            self.delay_vblanks -= 1;
+            // BuyMenuPrintCursor copies Window 4's GFX immediately before the
+            // scheduled BG0/BG1 tilemap copies clear the message window.
+            if let (Some(list), Some(dst)) = (self.cpu_windows.first(), self.windows.first_mut()) {
+                *dst = list.clone();
+            }
+            return;
+        }
         if self.pending {self.visible=self.cpu;self.windows=self.cpu_windows.clone();self.pending=false;}
         self.visible_objects = self.cpu_objects;
+        self.visible_arrow_top = self.cpu_arrow_top;
         // The first AnimateSprites selects the arrow animation. The next
         // callback uses sine position zero before advancing its phase.
         self.frame = self.cpu_frame.saturating_sub(2);
@@ -169,14 +197,24 @@ impl BuyList {
                 if src[3]!=0 {dst.copy_from_slice(src);}
             }
         } else {draw_frame(fb,shop.tm_mart,s.message);}
-        for (x,y,w) in &self.windows {draw_pixels(fb,*x,*y,w);}
+        for (x,y,w) in &self.windows {
+            for py in 0..w.height() {for px in 0..w.width() {
+                let (sx, sy) = (*x + px as i32, *y + py as i32);
+                if shop.buy_windows.covers_bg0(sx, sy) {continue;}
+                let c=w.at(px,py);if c==0 {continue;}
+                let [r,g,b]=firered_data::text_codes::WINDOW_PALETTE[usize::from(c)];
+                fb.set_pixel(sx as u32,sy as u32,Rgba::rgb(r,g,b));
+            }}
+        }
     }
     pub(super) fn draw_obj(&self,fb:&mut FrameBuffer,shop:&ShopMenu) {
         let Some(s)=self.visible_objects else{return;};
         if !s.message {
-            let (_,_,last)=shop.scroll_window(shop.stock.len());
-            if s.top>0 {crate::battle::draw_scroll_arrow(fb,152,0,2,self.frame,1);}
-            if s.top<last {crate::battle::draw_scroll_arrow(fb,152,if shop.tm_mart {80}else{96},3,self.frame,-1);}
+            if let Some(top)=self.visible_arrow_top {
+                let (_,_,last)=shop.scroll_window(shop.stock.len());
+                if top>0 {crate::battle::draw_scroll_arrow(fb,152,0,2,self.frame,1);}
+                if top<last {crate::battle::draw_scroll_arrow(fb,152,if shop.tm_mart {80}else{96},3,self.frame,-1);}
+            }
             if !shop.tm_mart {
                 let icon=shop.stock.get(s.cursor).and_then(|n|shop.items.icon(n)).or_else(||shop.items.cancel_icon());
                 if let Some(icon)=icon {crate::battle::draw_item_icon(fb,&icon,8,124);}
