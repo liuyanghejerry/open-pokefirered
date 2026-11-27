@@ -491,7 +491,10 @@ impl PartyBagHost {
             Stage::Returning => {
                 let itemfinder=field.field_use_after_return.is_some_and(|id|game.items.iter().nth(id as usize)
                     .is_some_and(|item|item.field_use_func.as_deref()==Some("ItemUseOutOfBattle_Itemfinder")));
-                let done=if itemfinder {field.returning.as_mut().unwrap().step_item(game)}
+                let escape_rope=field.field_use_after_return.is_some_and(|id|game.items.iter().nth(id as usize)
+                    .is_some_and(|item|matches!(game.pokedex.item_effect(&item.name),Some(firered_data::studio_items::Effect::Escape{..}))
+                        || (item.field_use_func.as_deref()==Some("ItemUseOutOfBattle_EscapeRope") && game.pokedex.item_effect(&item.name).is_none())));
+                let done=if itemfinder || escape_rope {field.returning.as_mut().unwrap().step_item(game)}
                     else {field.returning.as_mut().unwrap().step_shop(game, |_| {})};
                 if done {
                     if let Some(item) = field.field_use_after_return.take() {
@@ -603,6 +606,50 @@ impl PartyBagHost {
                     field.callback_message=true;
                     Adapter {game,res:&mut self.resources,input:&InputState::new()}.field_callback_message(text,4);
                     self.core.task=Task::BagWaitMessage;
+                }
+                return;
+            }
+            let authored_escape = match game.pokedex.item_effect(&name) {
+                Some(firered_data::studio_items::Effect::Escape { all_maps, maps, .. }) => {
+                    Some(*all_maps || maps.iter().any(|m| m == game.map.name()))
+                }
+                _ => None,
+            };
+            if authored_escape.is_some()
+                || (function == "ItemUseOutOfBattle_EscapeRope"
+                    && game.pokedex.item_effect(&name).is_none())
+            {
+                let map_allowed = authored_escape.unwrap_or_else(|| {
+                    game.map
+                        .instance_allow_escaping()
+                        .unwrap_or_else(|| GameMap::allow_escaping(game.map.name()))
+                });
+                if map_allowed && game.escape_destination().is_some() {
+                    if let Some(section) = firered_data::quest_log::native_map_section(game.map.name()) {
+                        let payload = firered_data::quest_log::UsedItem {
+                            item,
+                            species: 0xffff,
+                            param: section,
+                        }
+                        .payload();
+                        game.record_quest_log_event(
+                            firered_data::quest_log::USED_ITEM_EVENT,
+                            &payload,
+                        );
+                    }
+                    field.field_use_after_return = Some(item);
+                    self.core.exit_override = Some(Callback::Host(42));
+                    self.core.task = Task::StartBagExit;
+                } else {
+                    let text = super::super::vs_seeker::text("Oak", &game.player_name);
+                    field.callback_message = true;
+                    Adapter {
+                        game,
+                        res: &mut self.resources,
+                        input: &InputState::new(),
+                    }
+                    .field_callback_message(text, 4);
+                    self.core.task = Task::BagWaitMessage;
                 }
                 return;
             }
