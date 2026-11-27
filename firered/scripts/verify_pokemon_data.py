@@ -17,6 +17,7 @@ Usage:
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,7 +26,19 @@ WORKSPACE = Path(__file__).resolve().parent.parent
 GROWTH_JSON = WORKSPACE / "assets/growth.json"
 ENCOUNTERS_JSON = WORKSPACE / "assets/encounters.json"
 MAP_INDEX = WORKSPACE / "assets/maps/index.json"
-DEFAULT_DECOMP_REPO = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP_REPO = next(
+    (
+        str(p)
+        for p in (
+            Path(os.environ["POKEFIRERED"]) if "POKEFIRERED" in os.environ else None,
+            WORKSPACE.parent / "tmp" / "story-branches" / "reference",
+            Path.home() / "develop" / "pokefirered",
+            Path("/Users/liuyanghe02/develop/pokefirered"),
+        )
+        if p is not None and p.exists()
+    ),
+    "/Users/liuyanghe02/develop/pokefirered",
+)
 
 
 def expected_growth(repo: Path):

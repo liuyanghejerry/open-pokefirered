@@ -1818,6 +1818,29 @@
         assert_eq!(given.met_place, "PALLET TOWN");
         assert_eq!(given.status, Some(firered_data::battle::StatusCondition::Sleep(4)));
         assert_eq!(given.friendship, 91);
+
+        // Explicit OT/met/exp metadata must also apply when `ivs` is omitted.
+        let meta_no_ivs = firered_data::pokedex::MonMeta {
+            egg: false,
+            egg_cycles_left: None,
+            ot_name: Some("ELYSSA".into()),
+            met_place: Some("VERMILION CITY".into()),
+            met_level: Some(20),
+            ot_id: Some(12345),
+            exp: Some(9000),
+            hp: None,
+            status: None,
+            friendship: None,
+            held_item: None,
+        };
+        g.debug_give_pokemon("FARFETCHD", 20, None, None, meta_no_ivs)
+            .expect("handed out without explicit IVs");
+        let traded = g.party.last().expect("the new traded mon");
+        assert_eq!(traded.ot_name, "ELYSSA");
+        assert_eq!(traded.ot_id, 12345);
+        assert_eq!(traded.met_place, "VERMILION CITY");
+        assert_eq!(traded.met_level, 20);
+        assert_eq!(traded.exp, 9000);
     }
 
     #[test]

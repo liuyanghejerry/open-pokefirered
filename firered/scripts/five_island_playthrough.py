@@ -178,14 +178,18 @@ def togepi_promise(g, checkpoint):
     unready = next((i for i, mon in enumerate(initial["party"])
                     if not mon["is_egg"] and mon["friendship"] < 255), None)
     require(unready is not None, "the ordinary party needs a non-max-friendship refusal witness")
-    g.party_lead(unready)
+    if unready:
+        g.party_lead(unready)
     text = talk(g)
     require("I see" in text, "the gentleman must print his friendship refusal")
     require(not any(flag in g.st()["flags"] for flag in ("FLAG_GOT_TOGEPI_EGG", "FLAG_NO_ROOM_FOR_TOGEPI_EGG")),
             "insufficient friendship must not give or promise an egg")
-    lead = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == "CHARIZARD")
-    g.party_lead(lead)
-    require(saved(g)["party"][0]["friendship"] == 255, "use the naturally befriended starter")
+    befriended = next((i for i, mon in enumerate(saved(g)["party"])
+                       if not mon["is_egg"] and mon["friendship"] == 255), None)
+    require(befriended is not None, "the ordinary party needs a naturally max-friendship member")
+    if befriended:
+        g.party_lead(befriended)
+    require(saved(g)["party"][0]["friendship"] == 255, "use the naturally befriended party member")
     text = talk(g)
     require("space" in text, "the full-party refusal must be printed")
     require("FLAG_NO_ROOM_FOR_TOGEPI_EGG" in g.st()["flags"], "the return promise must be saved")
@@ -212,7 +216,8 @@ def togepi_collect(g, checkpoint):
     require(len(g.st()["party"]) == 5, "the actual PC deposit must make room")
     pc.box_member(saved(g), "MAGNETON")
     slot = next(i for i, mon in enumerate(g.st()["party"]) if mon["sp"] == unready_species)
-    g.party_lead(slot)
+    if slot:
+        g.party_lead(slot)
     checkpoint("togepi_party_room")
     togepi_receive(g, checkpoint)
 
