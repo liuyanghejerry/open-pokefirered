@@ -29,6 +29,7 @@ checks are live.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -37,7 +38,19 @@ WORKSPACE = Path(__file__).resolve().parent.parent
 DATA_RS = WORKSPACE / "crates/firered-data/src/party_menu.rs"
 FIELD_MOVES_RS = WORKSPACE / "crates/firered-app/src/game/field_moves.rs"
 SURF_RS = WORKSPACE / "crates/firered-app/src/game/surf.rs"
-DEFAULT_DECOMP_REPO = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP_REPO = next(
+    (
+        str(p)
+        for p in (
+            Path(os.environ["POKEFIRERED"]) if "POKEFIRERED" in os.environ else None,
+            WORKSPACE.parent / "tmp" / "story-branches" / "reference",
+            Path.home() / "develop" / "pokefirered",
+            Path("/Users/liuyanghe02/develop/pokefirered"),
+        )
+        if p is not None and p.exists()
+    ),
+    "/Users/liuyanghe02/develop/pokefirered",
+)
 
 # [PARTY_MSG_X] = gText_Y — the ROM's own line each refusal prints
 MSG_CONST = {

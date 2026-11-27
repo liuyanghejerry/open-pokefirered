@@ -245,7 +245,15 @@ def move_lands(move, foe, traits=None):
     kind, power = _move_type_book().get(move, ("TYPE_NORMAL", 0))
     if kind in ("TYPE_NORMAL", "TYPE_FIGHTING") and "TYPE_GHOST" in foe[0]:
         return False
+    if kind == "TYPE_GHOST" and "TYPE_NORMAL" in foe[0]:
+        return False
     if kind == "TYPE_GROUND" and ("TYPE_FLYING" in foe[0] or "LEVITATE" in foe[1]):
+        return False
+    if kind == "TYPE_ELECTRIC" and ("TYPE_GROUND" in foe[0] or "VOLT_ABSORB" in foe[1]):
+        return False
+    if kind == "TYPE_PSYCHIC" and "TYPE_DARK" in foe[0]:
+        return False
+    if kind == "TYPE_POISON" and "TYPE_STEEL" in foe[0]:
         return False
     return power > 0
 
@@ -1550,7 +1558,12 @@ class Game:
                 task = tutor.get("task")
                 if task == "Task_HandleChooseMonInput":
                     current = int(tutor.get("party_slot") or 0)
-                    self.tap("down" if current < slot else "up" if current > slot else "a")
+                    if current == 0 and slot > 0:
+                        self.tap("right")
+                    elif current == 7 and slot < 7:
+                        self.tap("up")
+                    else:
+                        self.tap("down" if current < slot else "up" if current > slot else "a")
                 elif task == "Task_HandleReplaceMoveYesNoInput":
                     self.tap("a")
                 elif task == "Task_HandleStopLearningMoveYesNoInput":

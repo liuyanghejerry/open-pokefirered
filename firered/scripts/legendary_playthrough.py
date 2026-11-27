@@ -132,7 +132,7 @@ def prepare_capture_party(g, checkpoint):
     for species in missing:
         pc.box_member(saved, species)  # reject missing or ambiguous individuals before changing the party
     to_deposit = max(0, len(g.st()["party"]) + len(missing) - 6)
-    reserves = [mon for mon in saved["party"] if mon["species"] in ("GLOOM", "PIDGEY")]
+    reserves = [mon for mon in saved["party"] if mon["species"] in ("ODDISH", "GLOOM", "PIDGEY")]
     require(len(reserves) >= to_deposit, "retain the mainline HM carriers and battle lead")
     if to_deposit:
         box_id = next((i for i, box in enumerate(saved["pc_boxes"])

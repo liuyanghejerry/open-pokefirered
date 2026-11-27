@@ -342,5 +342,29 @@
   {
     "from": "m49_trainer_tower_knockout",
     "until": "m50_trainer_tower_mixed"
+  },
+  {
+    "from": "m50_trainer_tower_mixed",
+    "until": "m51a_indigo"
+  },
+  {
+    "from": "m51a_indigo",
+    "until": "m51b_lorelei"
+  },
+  {
+    "from": "m51b_lorelei",
+    "until": "m51c_bruno"
+  },
+  {
+    "from": "m51c_bruno",
+    "until": "m51d_agatha"
+  },
+  {
+    "from": "m51d_agatha",
+    "until": "m51e_lance"
+  },
+  {
+    "from": "m51e_lance",
+    "until": "m51_league_rematch"
   }
 ]
