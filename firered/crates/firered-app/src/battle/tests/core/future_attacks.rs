@@ -671,3 +671,55 @@ fn the_future_sight_blast_is_the_use_time_damage() {
             "it lands with the first use's stored damage, got {landed}"
         );
     }
+
+    #[test]
+    fn residual_ko_replaces_before_future_sight_and_perish_song_follows_future_sight() {
+        let d = dex();
+        let c = chart();
+        let mut lead = Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "PERISH_SONG", "SUBSTITUTE", "GROWL"]);
+        lead.hp = 500;
+        lead.max_hp = 500;
+        let party = vec![lead, Mon::new(&d, "SNORLAX", 30, &["GROWL"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 25, 42);
+        let mut foe2 = Mon::new(&d, "RATTATA", 25, &["GROWL"]);
+        foe2.hp = 400;
+        foe2.max_hp = 400;
+        b.enemy_queue.push(foe2);
+        b.enemy_queue_slots.push(1);
+        b.player_stages.accuracy = 6;
+        b.is_trainer = true;
+        b.enemy.hp = 400;
+        b.enemy.max_hp = 400;
+        b.enemy_status = StatusCondition::Sleep(9);
+        b.plan_turn(&d, &c, "FUTURE_SIGHT");
+        b.plan_turn(&d, &c, "PERISH_SONG");
+        assert_eq!(b.enemy_perish, 3);
+        // On the landing turn, poison faints PIDGEY at cursor 48 (before Future Sight at 49).
+        b.enemy.hp = 1;
+        b.enemy_status = StatusCondition::Poison;
+        b.player_perish = 1;
+        let steps = b.plan_turn(&d, &c, "SUBSTITUTE");
+        let sendout_idx = steps
+            .iter()
+            .position(|s| match s {
+                Step::ShowText(t) => t.contains("RATTATA") && !t.contains("FUTURE SIGHT"),
+                Step::ShowTextPage(a, t) => (a.contains("sent") || t.contains("RATTATA")) && !t.contains("FUTURE SIGHT"),
+                Step::ReplaceSingleFainted { player: false, .. } | Step::SingleFaintReplacements { cursor: 48 } => true,
+                _ => false,
+            })
+            .expect("poison KO replaces PIDGEY before Future Sight fires");
+        let future_idx = steps
+            .iter()
+            .position(|s| matches!(s, Step::ShowTextPage(ref a, ref t) if a.contains("RATTATA") && t == "FUTURE SIGHT attack!"))
+            .expect("Future Sight strikes the newly sent-in RATTATA");
+        let perish_idx = steps
+            .iter()
+            .position(|s| {
+                matches!(s, Step::ShowText(ref t) if t.contains("PERISH count"))
+                    || matches!(s, Step::ArmSinglePerish { .. })
+            })
+            .expect("Perish Song runs at cursor 50 after Future Sight");
+        assert!(sendout_idx < future_idx, "replacement precedes Future Sight ({sendout_idx} vs {future_idx})");
+        assert!(future_idx < perish_idx, "Future Sight precedes Perish Song ({future_idx} vs {perish_idx})");
+        assert!(b.enemy.hp < 400, "replacement RATTATA took stored Future Sight damage");
+    }

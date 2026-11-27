@@ -172,7 +172,7 @@ impl Battle{
             let mut scene=Opening::new(NativeFlags(flags),[0,1,2,3],[0;4],u8::from(self.player_female));
             scene.state.terrain=self.terrain;scene.state.icons=self.studio_icons.clone();
             self.native_sendout=Some(NativeSendout{owner:scene,stage:Stage::Done,opening:None,task_tail_pending:false,
-                task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None});
+                task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false});
         }
         let invisible=[semi_target_move(self,false).is_some(),semi_target_move(self,true).is_some(),false,false];
         self.native_sendout.as_mut().unwrap().owner.state.battler_invisible=invisible;

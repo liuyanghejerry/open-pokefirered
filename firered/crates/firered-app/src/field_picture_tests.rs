@@ -334,3 +334,64 @@ fn picture_show_keeps_existing_resource_but_each_command_plays_its_own_cry() {
     assert_eq!(picture.sprite.as_ref().unwrap().center, (120, 64));
     assert_eq!(picture.window.as_ref().unwrap().origin, (80, 24));
 }
+
+#[test]
+fn picture_allocates_native_4bpp_bg0_tilemap_and_separate_obj_palette_banks() {
+    let mut g = game();
+    g.frame_type = 3;
+    assert!(g.show_field_mon_picture("EEVEE".into(), 2, 2));
+    g.vars.set("VAR_0x8004", 142); // AERODACTYL
+    g.vars.set("VAR_0x8005", 15);
+    g.vars.set("VAR_0x8006", 3);
+    assert!(g.open_museum_fossil_picture());
+
+    // Before VBlank, VRAM BG0 map is still clear while CPU BG0 map has both 10x10 frames.
+    assert!(g.field_pictures.vram_bg0_map.iter().all(|&e| e == 0));
+    let top_left_mon = g.field_pictures.cpu_bg0_map[2 * 32 + 2];
+    assert_eq!(top_left_mon, (u16::from(STD_WINDOW_PALETTE_NUM) << 12) | STD_WINDOW_BASE_TILE_NUM);
+    let interior_mon = g.field_pictures.cpu_bg0_map[3 * 32 + 3];
+    assert_eq!(interior_mon, (u16::from(PIC_WINDOW_PALETTE_NUM) << 12) | PIC_WINDOW_BASE_BLOCK);
+
+    let (mon_pal, tag, mon_fb, mon_len) = {
+        let mon_spr = g.field_pictures.pictures[0].sprite.as_ref().unwrap();
+        (mon_spr.palette_num, mon_spr.palette_tag, mon_spr.studio_rgba_fallback.is_none(), mon_spr.tiles_4bpp.len())
+    };
+    let (fos_pal, fos_len) = {
+        let fos_spr = g.field_pictures.pictures[1].sprite.as_ref().unwrap();
+        (fos_spr.palette_num, fos_spr.tiles_4bpp.len())
+    };
+    assert_ne!(mon_pal, FOSSIL_PIC_PAL_NUM, "dynamic mon tag avoids fixed fossil slot 13");
+    assert_eq!(fos_pal, FOSSIL_PIC_PAL_NUM, "museum fossil uses OBJ_PLTT_ID(13)");
+    assert!(mon_fb, "retail 4bpp mon needs no RGBA fallback");
+    assert_eq!(mon_len, 2048);
+    assert_eq!(fos_len, 2048);
+
+    // Publish to VBlank and verify PhotoFlash blends BG window with BG coeff and
+    // OBJ sprite with OBJ coeff independently.
+    g.field_pictures.build_oam();
+    g.field_pictures.vblank();
+    assert_eq!(g.field_pictures.vram_bg0_map[2 * 32 + 2], top_left_mon);
+    let unfaded = draw(&mut g);
+    g.start_photo_flash();
+    // Advance until BG and OBJ visual coefficients diverge during the flash.
+    for _ in 0..8 {
+        if let Some(flash) = &g.photo_flash {
+            let (bg, obj) = flash.visual_coeffs();
+            if bg != obj {
+                break;
+            }
+        }
+        g.tick_photo_flash_field();
+    }
+    let (bg_c, obj_c) = g.photo_flash.as_ref().unwrap().visual_coeffs();
+    assert_ne!(bg_c, obj_c, "photo flash exercises independent BG vs OBJ coefficients");
+    let flashed = draw(&mut g);
+    assert_ne!(flashed, unfaded);
+
+    // Freeing the mon sprite releases its dynamic OBJ palette tag while keeping fossil slot 13.
+    assert!(g.field_pictures.obj_palette_tags.contains(&tag));
+    g.cancel_field_mon_picture();
+    assert!(!g.field_pictures.obj_palette_tags.contains(&tag));
+    assert_eq!(g.field_pictures.cpu_bg0_map[2 * 32 + 2], 0, "mon BG0 rect cleared");
+    assert_ne!(g.field_pictures.cpu_bg0_map[3 * 32 + 15], 0, "fossil BG0 rect preserved");
+}

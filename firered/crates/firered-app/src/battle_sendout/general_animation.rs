@@ -7,6 +7,7 @@ pub enum Animation {
     GhostGetOut,
     SilphScoped,
     SmokeBallEscape,
+    StatsChange(u8),
 }
 
 impl Animation {
@@ -16,6 +17,14 @@ impl Animation {
             Self::GhostGetOut => "General_GhostGetOut",
             Self::SilphScoped => "General_SilphScoped",
             Self::SmokeBallEscape => "General_SmokeballEscape",
+            Self::StatsChange(_) => "General_StatsChange",
+        }
+    }
+
+    pub(super) fn arg(self) -> u8 {
+        match self {
+            Self::StatsChange(arg) => arg,
+            _ => 0,
         }
     }
 }
@@ -44,7 +53,18 @@ impl Host<'_> {
                     self.buffer_exec_completed(b);
                     return;
                 }
-                self.start_general(animation.label(), b, 0);
+                if matches!(animation, Animation::StatsChange(_)) {
+                    let sprite = self.state.mon_sprites[usize::from(b)];
+                    if sprite >= 64
+                        || self.mon(self.party_mon(b)).hp == 0
+                        || (self.state.battler_invisible[usize::from(b)]
+                            && self.sprites.slot(sprite).invisible)
+                    {
+                        self.buffer_exec_completed(b);
+                        return;
+                    }
+                }
+                self.start_general(animation.label(), b, animation.arg());
                 self.state.controllers[usize::from(b)] = Controller::GeneralAnimationWait;
             }
             Controller::GeneralAnimationWait => {

@@ -665,6 +665,7 @@ pub struct FireRedGame {
     pub(crate) trainer_card: Option<crate::trainer_card::TrainerCard>,
     pub(super) trainer_card_entry: Option<crate::fade::PaletteFade>,
     pub(super) trainer_card_return: Option<trainer_card_game::TrainerCardFieldReturn>,
+    pub(super) restored_field_coeffs: Option<(u8, u8)>,
     /// SoftReset(RESET_ALL) is consumed by the native/web title owner.
     pub(super) soft_reset_requested: bool,
     /// Unit tests observe the exact forced-save payload without touching the

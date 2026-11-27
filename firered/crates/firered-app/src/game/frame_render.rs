@@ -3,7 +3,9 @@ use super::*;
 impl FireRedGame {
     pub(super) fn draw_active_menu(&mut self,fb:&mut FrameBuffer)->bool {
         if let Some(menu) = &self.menu {
-            let card_bg_fade = self.pokedex_field_coeffs().or_else(|| self.trainer_card_field_coeffs()).map(|(bg, _)| bg);
+            let card_bg_fade = self.pokedex_field_coeffs()
+                .or_else(|| self.trainer_card_field_coeffs())
+                .map(|(bg, _)| bg);
             let mut card_overlay = card_bg_fade.map(|_| FrameBuffer::new(
                 dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::new(0,0,0,0)));
             let party = std::mem::take(&mut self.party);
@@ -136,6 +138,7 @@ impl FireRedGame {
         if let Some(menu)=&self.studio_interface{menu.draw(fb);return;}
         if self.fly_loading() {fb.clear(Rgba::BLACK);return;}
         if self.flash_move_loading() {fb.clear(Rgba::BLACK);return;}
+        if self.escalator_loading() {fb.clear(Rgba::BLACK);return;}
 
         if self.soft_reset_requested {
             fb.clear(Rgba::BLACK);
@@ -360,7 +363,7 @@ impl FireRedGame {
         let mut shop_return_banks=self.shop.as_ref().filter(|s|s.returning.is_some()||s.phase==shop_menu::ShopPhase::EntryFade)
             .map(|_|vec![false;(SCREEN_W*SCREEN_H) as usize]);
         let slice_x=self.slice_shift();
-        if slice_x.is_none() && (self.overlay_top || self.weather_gamma.fog.is_some() || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
+        if slice_x.is_none() && (self.overlay_top || self.weather_gamma.fog.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
             self.draw_native_field_banked(fb,cam_x,cam_y,(mx0,my0,mx1,my1),&door_tiles,
                 door_anim.as_ref().map(|(x,y,img,sheet)|(*x,*y,*img,*sheet)),shop_return_banks.as_deref_mut());
             self.draw_deoxys_fragments(fb,cam_x,cam_y);
@@ -597,7 +600,7 @@ impl FireRedGame {
         // Photo's live money/message windows belong to BG, independently of
         // the OBJ pixels underneath. Keep this layer transparent until it is
         // blended, rather than fading the already composited field again.
-        let palette_field = (self.photo_flash.is_some() || self.quest_log_playback.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some()).then(|| {
+        let palette_field = (self.photo_flash.is_some() || self.quest_log_playback.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some()).then(|| {
             let field = fb.data.clone();
             fb.clear(Rgba::new(0, 0, 0, 0));
             field
@@ -871,7 +874,10 @@ impl FireRedGame {
             draw_coins_box(fb, x, y, self.coins);
         }
 
-        self.field_pictures.draw(fb);
+        self.field_pictures.draw_bg(fb);
+        if palette_field.is_none() {
+            self.field_pictures.draw_obj(fb);
+        }
 
         // A `special`'s own screen (M576): the destination list sits over the
         // field like the multichoice windows, while the crossing and the
@@ -949,7 +955,15 @@ impl FireRedGame {
                 }}
             }
         }
+        let had_palette_field = palette_field.is_some();
         self.finish_field_palette_windows(fb, palette_field);
+        if had_palette_field {
+            let (target, _, obj) = self.field_palette_fade();
+            self.field_pictures.draw_obj_faded(fb, |source| {
+                self.quest_log_fade_color(source, true)
+                    .unwrap_or_else(|| crate::fade::blend_rgb(source, target, obj))
+            });
+        }
     }
 
     /// Palette fade (hardware `BlendPalettes`: warps fade to black, the battle

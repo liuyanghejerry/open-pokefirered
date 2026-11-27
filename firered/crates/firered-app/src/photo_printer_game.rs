@@ -22,9 +22,21 @@ impl FireRedGame {
         }
     }
 
+    pub(super) fn draw_restored_field(&mut self, fb: &mut FrameBuffer, visible: (u8, u8)) {
+        let prev = self.restored_field_coeffs.replace(visible);
+        self.draw(fb);
+        self.restored_field_coeffs = prev;
+    }
+
     /// The palette owner is constant throughout a draw. Resolve it once before
     /// composing the field, while keeping the independent BG/OBJ coefficients.
     pub(super) fn field_palette_fade(&self) -> (crate::fade::FadeColor, u8, u8) {
+        if let Some((bg, obj)) = self.restored_field_coeffs {
+            return (crate::fade::FadeColor::Black, bg, obj);
+        }
+        if let Some(fade) = self.escalator_field_fade() {
+            return fade;
+        }
         if let Some((bg, obj)) = self.move_relearner_field_coeffs() {
             return (crate::fade::FadeColor::Black, bg, obj);
         }

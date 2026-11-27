@@ -136,12 +136,23 @@ impl<'a> MoveAnim<'a> {
         let uploaded_x = std::mem::take(&mut self.queued_shake_oam_x);
         let uploaded_y = std::mem::take(&mut self.queued_shake_oam_y);
         let uploaded_task_oam = std::mem::take(&mut self.queued_task_oam);
+        let uploaded_rot = std::mem::take(&mut self.queued_rot_oam);
         self.uploaded_shake_bg3 = None;
         for task in &self.visual_tasks {
             if let TaskMachine::Shake(shake) = &task.machine {
                 if let Some(id) = shake.slot.filter(|&id| matches!(shake.kind, ShakeKind::Mon)
                     && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
                     self.queued_task_oam[id] = Some(self.shakes[id]);
+                }
+            }
+            if let TaskMachine::RotateMonToSide(rot) = &task.machine {
+                if let Some(id) = rot.slot {
+                    self.queued_rot_oam[id] = Some(self.sprite_rot[id]);
+                    if rot.compensate_y
+                        && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)
+                    {
+                        self.queued_task_oam[id] = Some(self.shakes[id]);
+                    }
                 }
             }
             if let TaskMachine::Sway(sway) = &task.machine {
@@ -189,11 +200,12 @@ impl<'a> MoveAnim<'a> {
             uploaded_y[i].unwrap_or(self.battlers[i].y2),
         ]);
         self.drawn_shakes = std::array::from_fn(|i| uploaded_task_oam[i].unwrap_or(self.shakes[i]));
-        // The rotation rides the very same channel: `SetSpriteRotScale` writes
-        // the matrix behind the sprite's OAM entry and the frame that samples
-        // through it is the next one, so what this frame draws is the value
-        // the tasks left on the previous frame.
-        self.drawn_rotation = self.sprite_rot;
+        // `RunTasks` executes after `BuildOamBuffer` (which calls
+        // `CopyMatricesToOamBuffer`), so `SetSpriteRotScale` writes land in the
+        // following frame's OAM buffer and appear on the display frame after
+        // that — queued through `queued_rot_oam` just like `queued_task_oam`.
+        self.drawn_rotation =
+            std::array::from_fn(|i| uploaded_rot[i].unwrap_or(self.sprite_rot[i]));
         self.drawn_substitute_picture=self.substitute_picture;self.drawn_picture_alpha=self.picture_alpha;self.drawn_picture_matrix=self.picture_matrix;
         for (id, uploaded) in std::mem::take(&mut self.scaling_oam).into_iter().enumerate() {
             if let Some(oam) = uploaded {
@@ -1041,7 +1053,8 @@ impl<'a> MoveAnim<'a> {
             }),
             "gLinearStingerSpriteTemplate" | "gWebThreadSpriteTemplate" |
             "gSwiftStarSpriteTemplate" | "gRazorLeafCutterSpriteTemplate" |
-            "gRazorLeafParticleSpriteTemplate" => Some(ANIM_ATTACKER),
+            "gRazorLeafParticleSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
+            "gBreathPuffSpriteTemplate" => Some(ANIM_ATTACKER),
             "gWaterGunDropletSpriteTemplate" | "gElectricitySpriteTemplate" | "gEllipticalGustSpriteTemplate" => Some(ANIM_TARGET),
             "gGustToTargetSpriteTemplate" => Some(ANIM_ATTACKER),
             // `AnimRedX` moves its sprite onto args[0]'s battler when that is
@@ -1140,10 +1153,17 @@ impl<'a> MoveAnim<'a> {
         let machine = self.sprite_machine(&template, &argv, anchor_override.unwrap_or(side));
         // The init callbacks that re-place their sprite leave the argv behind:
         // `sprite->x` is what both the flight and the renderer start from.
-        let (init_x, init_y) = machine.init_offsets().unwrap_or((
-            argv.first().copied().unwrap_or(0) as i16,
-            argv.get(1).copied().unwrap_or(0) as i16,
-        ));
+        let (init_x, init_y) = if template == "gSpinningSparkleSpriteTemplate" {
+            (
+                self.initial_x_offset(argv.first().copied().unwrap_or(0)) as i16,
+                argv.get(1).copied().unwrap_or(0) as i16,
+            )
+        } else {
+            machine.init_offsets().unwrap_or((
+                argv.first().copied().unwrap_or(0) as i16,
+                argv.get(1).copied().unwrap_or(0) as i16,
+            ))
+        };
         let default_lifetime = self.last_sprite_default;
         self.spawn_log.push(SpawnRecord {
             kind: "sprite",
@@ -1202,6 +1222,7 @@ impl<'a> MoveAnim<'a> {
                 let mut anim = AffineAnim::new_variant(ops, index);
                 if matches!(template.as_str(), "gGustToTargetSpriteTemplate" | "gWaterGunDropletSpriteTemplate" |
                             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" |
+                            "gHandleInvertHitSplatSpriteTemplate" |
                             "gSparkElectricityFlashingSpriteTemplate" | "gThunderboltOrbSpriteTemplate" |
                             "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" |
                             "gAngerMarkSpriteTemplate" | "gRecycleSpriteTemplate" | "gTrickBagSpriteTemplate" |
@@ -1262,6 +1283,52 @@ impl<'a> MoveAnim<'a> {
             right.x += 32;
             if let SpriteMachine::ThunderWave { right_half, .. } = &mut right.machine { *right_half = true; }
             self.sprites.push(right);
+        }
+        if let Some((left, jitter, parent_side, parent_anchor, parent_oam_prio)) =
+            self.sprites.last().and_then(|s| match s.machine {
+                SpriteMachine::FistFootRandomPos { left, jitter } => {
+                    Some((left, jitter, s.side, s.anchor_override, s.oam_priority))
+                }
+                _ => None,
+            })
+        {
+            // AnimFistOrFootRandomPos spawns an uncounted gBasicHitSplatSpriteTemplate
+            // via CreateSprite at (sprite->x, sprite->y) with subpriority + 1,
+            // StartSpriteAffineAnim(0), and SpriteCallbackDummy; it is destroyed
+            // in AnimFistOrFootRandomPos_Step alongside the parent.
+            let child_affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                .template("gBasicHitSplatSpriteTemplate")
+                .and_then(|t| t.affine.as_ref())
+                .and_then(|a| a.variants.first().cloned())
+                .map(|ops| {
+                    let mut anim = AffineAnim::new_variant(ops, 0);
+                    if !self.native_frame_open {
+                        anim.tick();
+                    }
+                    anim
+                });
+            let cx = init_x.wrapping_add(jitter.0);
+            let cy = init_y.wrapping_add(jitter.1);
+            self.sprites.push(AnimSprite {
+                template: "gBasicHitSplatSpriteTemplate".to_string(),
+                kind: SpriteKind::HitSplat,
+                side: parent_side,
+                x: cx,
+                y: cy,
+                anchor_override: parent_anchor,
+                tag: self.cur_tag,
+                variant: 0,
+                flip: (false, false),
+                subpriority: (subpriority + 1) & 0xFF,
+                oam_priority: parent_oam_prio,
+                oam_order: usize::MAX,
+                gust_palette_rotation: 0,
+                age: 0,
+                machine: SpriteMachine::FistFoot { left, init: (cx, cy) },
+                default_lifetime: false,
+                affine: child_affine,
+                counted: false,
+            });
         }
         // The decomp loads gBattleAnimArgs with the sprite's argv before
         // creating it; later jumpargeq reads see the same pollution.

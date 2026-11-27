@@ -478,6 +478,7 @@ money: 3000,
             trainer_card: None,
             trainer_card_entry: None,
             trainer_card_return: None,
+            restored_field_coeffs: None,
             soft_reset_requested: false,
             #[cfg(test)]
             hof_test_saves: Vec::new(),
