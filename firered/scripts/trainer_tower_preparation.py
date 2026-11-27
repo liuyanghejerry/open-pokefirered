@@ -89,8 +89,8 @@ def fund_medicine(g):
     from trainer_tower_playthrough import LOBBY
     require(g.pos()[0] == LOBBY, 'use the actual tower mart')
     # Keep at least fifteen balls for later events; never sell unique rewards.
-    count = min(12, max(0, g.bag_count('ULTRA_BALL') - 15))
-    if g.st()['money'] >= 7200 or not count:
+    count = min(20, max(0, g.bag_count('ULTRA_BALL') - 15))
+    if g.st()['money'] >= 20000 or not count:
         return
     p.walk(g, 14, 11)
     g.face('up')

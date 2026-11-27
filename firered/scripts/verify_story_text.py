@@ -25,13 +25,26 @@ Usage:
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parent.parent
 TABLE = WORKSPACE / "crates/firered-data/src/story_text.rs"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = next(
+    (
+        str(p)
+        for p in (
+            Path(os.environ["POKEFIRERED"]) if "POKEFIRERED" in os.environ else None,
+            WORKSPACE.parent / "tmp" / "story-branches" / "reference",
+            Path.home() / "develop" / "pokefirered",
+            Path("/Users/liuyanghe02/develop/pokefirered"),
+        )
+        if p is not None and p.exists()
+    ),
+    "/Users/liuyanghe02/develop/pokefirered",
+)
 
 # script label -> (decomp branch condition, the target label the table claims)
 BRANCH_OF = {

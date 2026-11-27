@@ -69,6 +69,7 @@ def cross_land(g, stand, direction, dest):
         g.d.press(direction)
         g.step(24)
         if g.st()["map"] == dest:
+            scene(g, [], [])
             g.wait("control_ready", 600)
             return
     raise AssertionError(f"the actual connection to {dest} did not cross: {g.pos()}")
@@ -176,6 +177,7 @@ def sapphire_theft(g, checkpoint, texts, braille):
         previous = g.st()["map"]
         g.nav_to(*pit, tries=160, item=road_item(g))
         g.step(180)
+        scene(g, texts, braille)
         g.wait("control_ready", 600)
         require(g.pos() == (dest, *landing),
                 f"pit {previous} {pit} must land at {dest} {landing}: {g.pos()}")
@@ -307,6 +309,7 @@ def cerulean_cave_entry(g, checkpoint, texts, braille):
         if g.st()["map"] == "CeruleanCity":
             break
     require(g.st()["map"] == "CeruleanCity", "the normal river connection crosses south")
+    scene(g, texts, braille)
     g.wait("control_ready", 600)
     walk(g, 1, 13, water=True, item=road_item(g), elev_aware=True)
     require(g.npc_at(1, 13) is None, "the guard's real tile is now passable")
@@ -326,6 +329,7 @@ def recover_sapphire(g, checkpoint, texts, braille):
         g.face("down")
         g.d.press("down")
         g.step(36)
+        scene(g, texts, braille)
         g.wait("control_ready", 600)
         require(g.pos() == ("SixIsland_DottedHole_1F", 13, 8), "the native south ledge landing")
         enter_warp(g, (6, 9), "down", expect_map="SixIsland_RuinValley")
