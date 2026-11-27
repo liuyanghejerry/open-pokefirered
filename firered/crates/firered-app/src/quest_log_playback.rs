@@ -415,6 +415,11 @@ impl QuestLogPlayback {
         true
     }
 
+    pub(crate) fn set_escalator_pause(&mut self, paused: bool) {
+        if self.quest_state != 2 { return; }
+        if let Some(actions) = self.actions.as_mut() { actions.set_transition_pause(paused); }
+    }
+
     /// A convenience only: a Game with priorities between80 and255 should
     /// call the two priority leaves at their respective native task positions.
     pub(crate) fn run_tasks(&mut self, keys: &InputState, palette_active: bool, field_locked: bool) {

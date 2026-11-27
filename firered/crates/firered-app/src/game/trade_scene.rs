@@ -613,8 +613,7 @@ impl FireRedGame {
             unreachable!()
         };
         if let Some(loader) = returning.local.as_ref().filter(|loader| loader.state >= 5) {
-            self.draw(fb);
-            super::field_tutor_game::blend_field(fb, loader.visible);
+            self.draw_restored_field(fb, loader.visible);
         } else {
             fb.clear(Rgba::BLACK);
         }

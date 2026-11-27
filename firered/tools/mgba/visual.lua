@@ -318,7 +318,8 @@ local function set_trade_offer(species, nickname)
   assert(party_species(0) == species)
 end
 
-local function capture_trade(offered, received, dir, opening_frames, confirm_wait)
+local function capture_trade(offered, received, dir, opening_frames, confirm_wait, post_return_frames)
+  post_return_frames = post_return_frames or 0
   assert(party_species(0) == offered)
   local field_cb2 = read32(0x030030F4)
   local personality = read32(PARTY_SLOT0)
@@ -379,7 +380,25 @@ local function capture_trade(offered, received, dir, opening_frames, confirm_wai
         -- The cleanup callback frees the heap object during field reload.
         file:write(string.format("%u\t-1\t0\t%u\t%s\t%08X\t-1\t0\t0\t%d\n",
           read32(0x03003114), party_species(0), key, cb, play_ticks()))
-        if cb == field_cb2 then sounds:close(); video:close(); file:close(); return end
+        if cb == field_cb2 then
+          if post_return_frames > 0 then
+            local post = assert(io.open(dir .. "/post_return.tsv", "w"))
+            post:write("post\tvblank\tplay_ticks\tnew_keys\n")
+            emu:screenshot(string.format("%s/post_%04d.png", dir, 0))
+            post:write(string.format("0\t%u\t%d\t%u\n", read32(0x03003114), play_ticks(), read16(0x0300311E)))
+            for k = 1, post_return_frames - 1 do
+              emu:clearKey(KEYS.A)
+              emu:clearKey(KEYS.B)
+              if k == 110 then emu:addKey(KEYS.A) end
+              emu:runFrame()
+              emu:screenshot(string.format("%s/post_%04d.png", dir, k))
+              post:write(string.format("%d\t%u\t%d\t%u\n", k, read32(0x03003114), play_ticks(), read16(0x0300311E)))
+            end
+            emu:clearKey(KEYS.A)
+            post:close()
+          end
+          sounds:close(); video:close(); file:close(); return
+        end
       else
         local state = read16(owner + 0x94)
         if state == 1 and not first then first, scene_cb2 = i, cb end
@@ -1342,7 +1361,7 @@ for line in f:lines() do
     elseif cmd == "set_trade_offer" then
       set_trade_offer(assert(tonumber(a)), b)
     elseif cmd == "capturetrade" then
-      capture_trade(assert(tonumber(a)), assert(tonumber(b)), assert(parts[4]), assert(tonumber(parts[5])), tonumber(parts[6]) or 0)
+      capture_trade(assert(tonumber(a)), assert(tonumber(b)), assert(parts[4]), assert(tonumber(parts[5])), tonumber(parts[6]) or 0, tonumber(parts[7]) or 0)
     elseif cmd == "check_party" then
       local base = PARTY_SLOT0 + assert(tonumber(a)) * 0x64
       local hp, status = read16(base + 0x56), read32(base + 0x50)

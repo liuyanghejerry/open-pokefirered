@@ -19,7 +19,7 @@
 | 战斗帧与 START 菜单交接 | `game/{battle_frame,double_battle_frame,start_menu_frame}` |
 | 角色移动、场地移动帧、碰撞/几何 | `game/{player_movement,field_movement_frame,collision,world_geometry}` |
 | 地名牌 | `game/map_banner` 在共享场地任务池以优先级 90 处理滑动、停留、折返重显和清窗。跨区步行在越过边界的第一步请求显示，结合 BGM 混音、BG DMA 与回调扫描线预算决定立即发布或排队至下一 VBlank |
-| 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters}` |
+| 切图、入口、落脚事件、遇敌 | `game/{warps,map_entry,coord_events,encounters,escalator}`；`game/escalator` 驱动宝可梦中心 1F／2F 扶梯（`MB_UP_ESCALATOR`／`MB_DOWN_ESCALATOR`）的三帧图块动画任务、`Sin` 斜向升降位移、12 次 VBlank `CB2_LoadMap` 切换及分槽 BG／OBJ 淡变 |
 | 中毒行走与遇敌交接 | `game/field_poison` 扣除 HP 并启动场地效果，`field_tasks` 按帧更新马赛克幅度，`game/field_render` 在人物合成前对地图背景采样。同一步的战斗入场等效果任务销毁后开始 |
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
@@ -118,12 +118,13 @@
 | 教学电视 | 背包入口由 `party_bag_field` 的真实列表／操作框交接，返回重建背包并保留选行及地图对象；SELECT 返回场地才重建对象与恢复脚本。演示使用私有队伍／背包／登记副本，不改玩家存档负载 |
 | 育成屋 | 五号道路单槽与四之岛双槽分别存档和计步；DayCareMail 随寄存槽保存，寄存释放队伍邮件槽，取回复用原生分配器。`party_choose_game` 以 Daycare 用途接入共享 Party 载入、STORE／SUMMARY／CANCEL、摘要重建及 `FieldReturn::step_party`。STORE 在确认时写所选槽，取消写原作槽7；场地重建及淡入后才恢复脚本，寄存、取回和扣费不能提前到选人时提交。四之岛领回列表由 `game/daycare_level_menu` 持有窗口和输入状态，接入共享优先级0／3任务；复用列表按键规则，以VBlank发布窗口，关闭任务才恢复原脚本。`BreedingState` 持久化待领蛋的低半性格值和孵化计步，领取时才生成完整个体；原脚本拥有待领旗标的清除，旧档已生成的蛋保留身份 |
 | 孵化 | 计步只登记待孵槽及游戏统计，由原 `EventScript_EggHatch` 显示 Huh? 并锁定场地。优先级10任务等待淡出，九步载入的状态4调用 data `hatching` 重建个体、保存继承字段、消耗原作两次随机IV并登记图鉴。演出依次等待真实调色板、叫声任务、曲终任务及打印器。命名复用 `naming_screen`：OK 后先写命名缓冲，淡出结束后的返回回调才改队伍昵称。`FieldReturn` 重建场地并恢复同一脚本，由 `releaseall` 交还控制 |
-| 商店 | `shop_field` 接 `pokemart` 的停机与优先级8入口／交接／返回文字任务，只有退出任务恢复调用者；文字结束后创建菜单再销毁旧任务，新任务沿真实任务链读取当帧 NEW 键。BUY、原生 Bag SELL 和场地重建拥有各自回调，不能额外运行底下的场地帧；`shop_buy_viewport` 自有地图快照/展示对象，`shop_video` 区分 CPU 与已发布调色板，黑屏后才交给返回场地 |
+| 商店 | `shop_field` 接 `pokemart` 的停机与优先级8入口／交接／返回文字任务，只有退出任务恢复调用者；文字结束后创建菜单再销毁旧任务，新任务沿真实任务链读取当帧 NEW 键。BUY、原生 Bag SELL 和场地重建拥有各自回调，不能额外运行底下的场地帧；`shop_buy_viewport` 自有地图快照/展示对象，`shop_buy_list` 与 `shop_sell_windows` 按原作 VBlank 边界推迟滚动箭头与数量／确认窗口发布，`shop_video` 区分 CPU 与已发布调色板，黑屏后才交给返回场地 |
+| 宝可梦中心扶梯 | `game/escalator` 持有上下楼出场与入场阶段、3 阶段 `Task_DrawEscalator` 背景元图块覆写及角色 `x2/y2` 正弦偏移。踏上 `0x6A`／`0x6B` 图块先锁定输入并完成斜向滑出与淡黑，经 12 帧 `OutLoadMap` 切图后再执行目标楼层斜向滑入与淡入；期间暂停野生遇敌与无关场地移动，绘制仅读取当前阶段图块覆写及独立 BG／OBJ 淡变快照 |
 | 场地电脑与大木评价 | `EventScript_PC` 拥有开关机、前置门禁、选择分支和 HELP 恢复；`pc_field` 的服务 special 内联返回，后续 waitstate 停机，仅服务退出回调恢复调用者。窗口缺失不代表完成。名人堂返回选择先写结果，再交原脚本恢复 HELP 和分支；图鉴评价 special 使用共享场地打印器，文字结束、奖励音乐和按键等待由原脚本分别推进 |
 | 问卷与训练家资料 | `easy_chat_field` 保留原作 special 内联返回和后续 fadescreen 的轮询，编辑期间暂停场地回调；退出先执行保存的返回回调，再重建场地，脚本先于 ContinueScript 任务及天气推进。提交和口令判断分别读取原作已保存缓冲与编辑缓冲，取消不能混淆两者。资料读回复用原生词 ID 转换与自动滚动场地打印器，读档清除临时编辑所有者 |
 | 场地绘制 | 图块/精灵/文字分别负责合成，保留胜出像素的 BG/OBJ 归属与对应淡入系数 |
 | 文字系统 | 共享原作文字旗标按原调用点更新，地图初始化重置，释放某个窗口不隐式清除；不得改成全局线程变量或存档字段 |
-| 脚本图片框 | `field_picture_game` 拥有宝可梦／博物馆图片资源，使用共享 FieldTasks 的两个优先级80任务和64槽精灵池。关闭先释放精灵，再释放窗口；`hidemonpic` 等待任务退出，成功轮询后的下一次脚本调用才继续，博物馆关闭不等待。CPU资源、待发布OAM／窗口和VBlank可见状态分开，绘制只读。`ScrCmd_showmonpic` 在显示服务返回后调用 `PlayCry_Script`，包括已有图片拒绝重开时；直接显示服务和博物馆图片不自行发声。场地绘制仍投影宿主缓冲，尚非统一的原生BG窗口／OBJ图块与调色板分配器 |
+| 脚本图片框 | `field_picture_game` 拥有宝可梦／博物馆图片资源，使用共享 FieldTasks 的两个优先级80任务、64槽精灵池、原生 4bpp BG0 窗口与图块表（`STD_WINDOW_BASE_TILE_NUM` 调色板14边框 + 调色板15内部图块）以及 16 槽 RGB555 OBJ 调色板库（博物馆化石固定槽13，宝可梦按物种标签动态分配并随精灵释放）。关闭先释放精灵与动态OBJ调色板标签，再清空BG0窗口图块表；`hidemonpic` 等待任务退出，成功轮询后的下一次脚本调用才继续，博物馆关闭不等待。CPU资源、待发布OAM／BG0图块表和VBlank可见状态分开，绘制只读且按 BG／OBJ 各自淡入系数合成。`ScrCmd_showmonpic` 在显示服务返回后调用 `PlayCry_Script`，包括已有图片拒绝重开时；直接显示服务和博物馆图片不自行发声 |
 | 名人记录器/HELP | 主任务、CPU 窗口、VBlank 发布和全局 DMA 分开；HELP 暂停主回调仍可能有待传输数据，退出必须交接剩余视频资源 |
 | 治疗 | 任务阶段与精灵回调按原顺序运行，任务完成不等于效果精灵立即销毁 |
 | 轮船离港 | `game/ss_anne_scene` 持有调用者，优先级8共享任务持有原作16位计数，依次执行等待、离港、收尾回调。special 内联返回，`waitstate` 停机，收尾任务明确恢复调用者，下一次 ScriptContext 才继续；尾流／烟雾由共享精灵池独立推进 |

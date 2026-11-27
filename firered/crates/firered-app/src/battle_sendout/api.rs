@@ -68,7 +68,7 @@ pub enum TaskFunction {
     SafariReactionScript,SafariReactionRotate,SafariReactionImmediate,
     SafariSway,SafariLoopSe,SafariWaitSe,SafariMonBgUpdate,SafariMonBgClear,
     GhostTransform,ShakeMon,StretchMon,AttackerFade,
-    FadeToBackground,StaticMonBgClear,GhostGetOut(u8),GhostWave,
+    FadeToBackground,StaticMonBgClear,GhostGetOut(u8),GhostWave,StatsChange(u8),
     PartySummaryHide,PartySummaryIntroFade,PartySummaryIntroFree,PartySummaryBattleFade,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]

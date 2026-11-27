@@ -132,6 +132,9 @@ impl Battle {
             capture_result_pending: false,
             safari_count_pending: false,
             general_request: None,
+            stat_change_request: None,
+            stat_change_active: false,
+            host_connected: true,
         });
     }
 

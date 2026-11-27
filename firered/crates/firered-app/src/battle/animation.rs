@@ -20,6 +20,11 @@ impl Battle {
                 )
             }
             PendingAnim::StatChange { target_is_player, arg, controller_behind_substitute } => {
+                if let Ok(arg8) = u8::try_from(arg) {
+                    if self.queue_native_stat_change(target_is_player, arg8, controller_behind_substitute) {
+                        return true;
+                    }
+                }
                 let started = self.start_label_anim_with_substitute_state(
                     "General_StatsChange", target_is_player, target_is_player, None, controller_behind_substitute,
                 );

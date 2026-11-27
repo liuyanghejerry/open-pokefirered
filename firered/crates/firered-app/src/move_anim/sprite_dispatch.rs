@@ -279,9 +279,10 @@ impl<'a> MoveAnim<'a> {
                 }
             }
             // AnimFlashingHitSplat_Step: destroy when data[0]++ > 12.
+            // InitSpritePosToAnimTarget(sprite, TRUE) mirrors args[0] by the
+            // attacker's side via SetAnimSpriteInitialXOffset (battle_anim_normal.c:981-996).
             "gFlashingHitSplatSpriteTemplate" => {
-                let target_side = if arg(2) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
-                let x0 = if self.battler_slot_of(target_side) & 1 != 0 { -arg(0) } else { arg(0) };
+                let x0 = self.initial_x_offset(arg(0));
                 let (age, hidden) = if self.main_move_controller && !self.native_frame_open { (1, true) } else { (0, false) };
                 SpriteMachine::FlashingHitSplat { age, hidden, init: (x0 as i16, arg(1) as i16) }
             }
@@ -533,11 +534,11 @@ impl<'a> MoveAnim<'a> {
                     (if is_player { y - 16 } else { y }) as i16,
                 );
                 SpriteMachine::FistFootRandomPos {
-                    // `CreateSpriteAndAnimate` runs the fist's own first
-                    // `AnimFistOrFootRandomPos_Step` right after the init
-                    // callback, on the frame it is made (src/sprite.c:598-601),
-                    // so data[0] is already one short.
-                    left: (arg(1) - 1).max(0),
+                    // `CreateSpriteAndAnimate` does NOT call `sprite->callback`
+                    // after init — the creation frame's `AnimateSprites` pass
+                    // runs the first `AnimFistOrFootRandomPos_Step`, folded in
+                    // when `!self.native_frame_open`.
+                    left: (arg(1) - i32::from(!self.native_frame_open)).max(0),
                     jitter,
                 }
             }
@@ -899,8 +900,35 @@ impl<'a> MoveAnim<'a> {
             // data[0] = args[5] drives TranslateSpriteLinearFixedPoint into
             // the stored DestroyAnimSprite.
             "gSparklingStarsSpriteTemplate" => SpriteMachine::Countdown { left: arg(5) },
-            // AnimBreathPuff (battle_anim_effects_2.c:2255-2279): data[0] = 52.
-            "gBreathPuffSpriteTemplate" => SpriteMachine::Countdown { left: 52 },
+            // AnimBreathPuff (battle_anim_effects_2.c:2257-2279): placed at the
+            // attacker's X_2 ± 32 and Y_PIC_OFFSET, anim 0 (hFlip = TRUE) on
+            // player side or anim 1 on opponent side, translating ±64/256 px
+            // per callback for data[0] = 52 calls into DestroyAnimSprite.
+            "gBreathPuffSpriteTemplate" => {
+                let variant = usize::from(!self.attacker_is_player);
+                self.last_sprite_variant = variant;
+                let x0 = if self.attacker_is_player { 32 } else { -32 };
+                let vx = if self.attacker_is_player { 64 } else { -64 };
+                let left = 52;
+                let folded = !self.native_frame_open;
+                let moved = folded && left > 0;
+                let mut image = SpriteImage::new_variant(template, variant);
+                if folded {
+                    image.advance();
+                }
+                SpriteMachine::LinearFixedPoint {
+                    image,
+                    left: if moved { left - 1 } else { left },
+                    vx,
+                    vy: 0,
+                    acc_x: if moved { vx } else { 0 },
+                    acc_y: 0,
+                    swapped: folded && !moved,
+                    x2: if moved { vx >> 8 } else { 0 },
+                    y2: 0,
+                    init: (x0, 0),
+                }
+            }
             // AnimWavyMusicNotes (battle_anim_effects_1.c:5336-5383): the
             // note starts on the attacker's anchor and flies at the velocity
             // CalcVelocity derives from the target's anchor (x-offset factor

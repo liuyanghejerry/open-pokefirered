@@ -1163,20 +1163,33 @@
     }
 
     /// Escalators (`MB_UP_ESCALATOR`/`MB_DOWN_ESCALATOR`, 0x6A/0x6B — one per
-    /// Pokémon Center 1F/2F) ride the usual warp path
-    /// (`MetatileBehavior_IsEscalator`, src/metatile_behavior.c; the
-    /// `DoEscalatorWarp` slide is visual-only here).
+    /// Pokémon Center 1F/2F) trigger via `TryStartWarpEventScript` when stepping
+    /// West from `(2, 6)` onto `(1, 6)` (elevation 4), animate the 3×3 escalator
+    /// metatiles, and walk the player 1 tile East back onto `(2, 6)` on arrival
+    /// (`EscalatorWarpInEffect_7`, `src/field_effect.c:1582`). Pressing North
+    /// from `(1, 7)` (elevation 3 behind the glass handrail) must not warp.
     #[test]
     fn pokemon_center_escalators_ride_between_floors() {
-        // The warp sits at (1,6) on 1F; riding it is the usual standing-warp
-        // step (the escalator slide itself is visual-only here).
-        let mut g = game_on("CeladonCity_PokemonCenter_1F", 1, 7);
-        step(&mut g, GbButton::Up, STEP);
+        let mut blocked = game_on("CeladonCity_PokemonCenter_1F", 1, 7);
+        step(&mut blocked, GbButton::Up, STEP);
+        assert_eq!(blocked.map.name(), "CeladonCity_PokemonCenter_1F", "rail blocks (1,7)->(1,6)");
+        assert_eq!(blocked.actor.tile(), (1, 7));
+
+        let mut g = game_on("CeladonCity_PokemonCenter_1F", 2, 6);
+        g.player_elevation = Some(firered_data::field_objects::FieldElevationSnapshot::from_template(4, (2, 6)));
+        step(&mut g, GbButton::Left, STEP);
+        idle_frames(&mut g, STEP);
         assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_2F", "1F → 2F");
-        // …and back down the same shaft.
-        let mut g2 = game_on("CeladonCity_PokemonCenter_2F", 1, 7);
-        step(&mut g2, GbButton::Up, STEP);
-        assert_eq!(g2.map.name(), "CeladonCity_PokemonCenter_1F", "2F → 1F");
+        assert_eq!(g.actor.tile(), (2, 6), "EscalatorWarpInEffect_7 walks 1 tile East off (1,6)");
+        assert_eq!(g.map.block_at(1, 6) & 0x3FF, 0x2E4, "2F escalator settled on Normal metatile");
+
+        // …and back down the same shaft from (2, 6) -> (1, 6).
+        step(&mut g, GbButton::Left, STEP);
+        idle_frames(&mut g, STEP);
+        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F", "2F → 1F");
+        assert_eq!(g.actor.tile(), (2, 6), "1F arrival also walks 1 tile East off (1,6)");
+        assert_eq!(g.map.block_at(1, 6) & 0x3FF, 0x2D9, "1F escalator settled on Normal metatile");
+
         // A directional staircase (the department store's 1F (4,2) is 0x6D
         // up-left) rides the usual standing-warp path when walked onto.
         let mut g3 = game_on("CeladonCity_DepartmentStore_1F", 5, 2);
@@ -1276,69 +1289,80 @@
     /// back down to 0 over 32 frames.
     #[test]
     fn escalator_slide_phases_follow_the_sine_offsets() {
-        // Outgoing: step 0 has no offset, step 4 is the far end, and it is
-        // reached at frame 8 (frames 0/1 → step 0, 2/3 → 1, …, 8/9 → 4).
-        assert_eq!(escalator_offset(0, false), (0, 0));
-        assert_eq!(escalator_offset(1, false), (0, 0));
-        assert_eq!(escalator_offset(2, false), escalator_offset(3, false));
-        assert_eq!(escalator_offset(8, false), escalator_offset(9, false));
-        let far = escalator_offset(8, false);
-        assert!(far.0 <= -3 && far.0 >= -4, "4 steps of ~-1px: {far:?}");
-        assert!(far.1 < 0, "the down ride also staggers up a touch: {far:?}");
-        // The up ride uses the other pair of angles (0x7c/0x76), so its
-        // vertical stagger goes the other way (the Q8.8 table truncates the
-        // small amplitudes, hence the >= comparison).
-        let up = escalator_offset(8, true);
-        assert_ne!(up, far, "up and down use different sine angles");
-        assert!(up.0 <= -2 && far.0 <= -2, "both rides slide left: {up:?} {far:?}");
-        assert!(up.1 >= far.1, "the up ride staggers back: {up:?} {far:?}");
-        // Arrival: starts at the far end (amplitude 16) and lands at 0.
-        let start = escalator_arrival_offset(0);
-        assert!(start.0 <= -15 && start.0 >= -16, "{start:?}");
+        // Outgoing: 1F `MB_UP_ESCALATOR` (`up = true`) uses `(0x84, 0x94)`
+        // (up-left, negative Y); 2F `MB_DOWN_ESCALATOR` (`up = false`) uses
+        // `(0x7c, 0x76)` (down-left, positive Y).
+        assert_eq!(escalator_offset(0, true), (0, 0));
+        assert_eq!(escalator_offset(1, true), (0, 0));
+        assert_eq!(escalator_offset(2, true), escalator_offset(3, true));
+        assert_eq!(escalator_offset(8, true), escalator_offset(9, true));
+        let up_1f = escalator_offset(8, true);
+        let down_2f = escalator_offset(8, false);
+        assert!(up_1f.0 <= -3 && up_1f.0 >= -4, "1F up-left X: {up_1f:?}");
+        assert!(up_1f.1 < 0, "1F escalator rides upward (negative Y): {up_1f:?}");
+        assert!(down_2f.0 <= -3 && down_2f.0 >= -4, "2F down-left X: {down_2f:?}");
+        assert!(down_2f.1 >= 0 && down_2f.1 > up_1f.1, "Q8.8 truncates n=4, never negative: {down_2f:?}");
+        assert!(escalator_step_offset(8, false).1 > 0, "2F slide during fade-out moves positive Y");
+
+        // Arrival: 1F (`down_escalator = false`) slides from up-left `(-15, -7)`
+        // down-right to `(0, 0)`; 2F (`down_escalator = true`) slides from
+        // down-left `(-15, +7)` up-right to `(0, 0)`.
+        let start_1f = escalator_arrival_offset_for(0, false);
+        let start_2f = escalator_arrival_offset_for(0, true);
+        assert!(start_1f.0 <= -15 && start_1f.1 < 0, "1F arrival starts up-left: {start_1f:?}");
+        assert!(start_2f.0 <= -15 && start_2f.1 > 0, "2F arrival starts down-left: {start_2f:?}");
         assert_eq!(escalator_arrival_offset(32), (0, 0));
         assert_eq!(escalator_arrival_offset(40), (0, 0), "clamped at the end");
-        // …and the ride itself takes the documented frame budget.
-        let mut g = game_on("CeladonCity_PokemonCenter_1F", 1, 7);
-        let mut frames = 0;
+
+        // Drive a live 1F -> 2F ride frame by frame and verify metatile cycling,
+        // continued slide during fade-out, camera lock, SE_ESCALATOR, and East walk-off.
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 2, 6);
+        g.player_elevation = Some(firered_data::field_objects::FieldElevationSnapshot::from_template(4, (2, 6)));
+        g.actor.set_facing(Direction::Left);
         let mut input = InputState::new();
-        input.press(GbButton::Up);
-        for _ in 0..8 {
+        input.press(GbButton::Left);
+        for _ in 0..STEP {
             input.begin_frame();
             g.update(&input);
         }
-        input.release(GbButton::Up);
+        input.release(GbButton::Left);
         assert!(
             matches!(g.warp_anim.as_ref().map(|w| &w.kind), Some(WarpKind::Escalator { .. })),
-            "the ride is its own cutscene"
+            "stepping onto (1,6) starts the escalator warp"
         );
-        assert_eq!(
-            g.sfx.last().as_ref().map(|e| e.name.as_ref()),
-            Some("SE_ESCALATOR"),
-            "the ride announces itself"
+        assert!(g.camera_locked, "CameraObjectReset2 locks the camera on entry");
+        let cam_before = g.camera.position;
+
+        let mut seen_stages = std::collections::BTreeSet::new();
+        let mut played_se = false;
+        let mut switched = false;
+        for _ in 0..120 {
+            let mut idle = InputState::new();
+            idle.begin_frame();
+            g.update(&idle);
+            if g.sfx.last().as_ref().map(|e| e.name.as_ref()) == Some("SE_ESCALATOR") {
+                played_se = true;
+            }
+            if g.map.name() == "ViridianCity_PokemonCenter_1F" {
+                seen_stages.insert(g.map.block_at(1, 6) & 0x3FF);
+                assert_eq!(g.camera.position, cam_before, "camera stays locked while sprite slides");
+            } else {
+                switched = true;
+            }
+            if g.warp_anim.is_none() {
+                break;
+            }
+        }
+        assert!(played_se, "EscalatorWarpEffect_2 plays SE_ESCALATOR");
+        assert!(switched && g.map.name() == "ViridianCity_PokemonCenter_2F");
+        assert!(
+            seen_stages.contains(&0x2D9) && seen_stages.contains(&0x313) && seen_stages.contains(&0x311),
+            "Task_DrawEscalator cycled all 3 bottom escalator metatile stages: {seen_stages:?}"
         );
-        // Drive it frame by frame: the slide-out runs 9 frames, then the fade
-        // and the switch, then the 32-frame landing.
-        for _ in 0..9 {
-            let mut idle = InputState::new();
-            idle.begin_frame();
-            g.update(&idle);
-            frames += 1;
-        }
-        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_1F", "still fading");
-        for _ in 0..(WARP_FADE_LEN + 1) {
-            let mut idle = InputState::new();
-            idle.begin_frame();
-            g.update(&idle);
-            frames += 1;
-        }
-        assert_eq!(g.map.name(), "CeladonCity_PokemonCenter_2F", "the switch");
-        for _ in 0..34 {
-            let mut idle = InputState::new();
-            idle.begin_frame();
-            g.update(&idle);
-            frames += 1;
-        }
-        assert!(g.warp_anim.is_none(), "the ride ends after {frames} frames");
+        assert_eq!(g.map.block_at(1, 6) & 0x3FF, 0x2E4, "StopEscalator settled 2F on Normal metatile");
+        assert!(!g.camera_locked, "CameraObjectReset1 unlocked camera at EscalatorWarpInEffect_7");
+        idle_frames(&mut g, STEP);
+        assert_eq!(g.actor.tile(), (2, 6), "finished 1-tile East walk-off onto (2,6)");
     }
 
     /// The fall-hole script's timeline (`data/scripts/hole.inc:23-32`): the
