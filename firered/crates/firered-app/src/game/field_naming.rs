@@ -136,8 +136,7 @@ impl FireRedGame {
             Phase::Commit => fb.clear(Rgba::BLACK),
             Phase::Return(returning) if returning.state < 5 => fb.clear(Rgba::BLACK),
             Phase::Return(returning) => {
-                self.draw(fb);
-                super::field_tutor_game::blend_field(fb, returning.visible);
+                self.draw_restored_field(fb, returning.visible);
             }
         }
         self.field_naming = Some(host);

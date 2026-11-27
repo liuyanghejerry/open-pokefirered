@@ -7,7 +7,7 @@ pub(super) struct Quantity { pub qty: u16, pub total: u32 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct SellUi {
     pub money: Option<u32>, pub quantity: Option<Quantity>, pub yes_no: Option<bool>, pub message: bool,
-    pub buy: bool, pub in_bag: Option<u16>,
+    pub buy: bool, pub in_bag: Option<u16>, pub cleared_yes_no: bool,
 }
 #[derive(Clone)]
 struct Window { x: i32, y: i32, standard: bool, pixels: TextWindow }
@@ -21,6 +21,8 @@ pub(super) struct SellWindows {
     visible_arrows: Option<u32>,
     visible_message: Option<TextWindow>,
     pending: bool,
+    delay_vblanks: u8,
+    hold_arrows_vblank: bool,
     generation: u64,
     published: u64,
 }
@@ -64,14 +66,35 @@ impl SellWindows {
         self.pending = true;
         self.generation += 1;
     }
+    pub(super) fn delay_publish(&mut self, vblanks: u8) {
+        self.delay_vblanks = vblanks;
+    }
+    pub(super) fn hold_arrows_one_vblank(&mut self) {
+        self.hold_arrows_vblank = true;
+    }
+    pub(super) fn covers_bg0(&self, px: i32, py: i32) -> bool {
+        (self.visible.cleared_yes_no && (160..224).contains(&px) && (64..112).contains(&py))
+            || self.visible_windows.iter().any(|w| {
+                let (width, height) = (w.pixels.width() as i32, w.pixels.height() as i32);
+                (w.x - 8..w.x + width + 8).contains(&px) && (w.y - 8..w.y + height + 8).contains(&py)
+            })
+    }
     pub(super) fn vblank(&mut self, message: Option<&TextWindow>) {
+        if self.delay_vblanks > 0 {
+            self.delay_vblanks -= 1;
+            return;
+        }
         if self.pending {
             self.visible = self.cpu.clone();
             self.visible_windows = self.cpu_windows.clone();
             self.published = self.generation;
             self.pending = false;
         }
-        self.visible_arrows = self.cpu_arrows;
+        if self.hold_arrows_vblank {
+            self.hold_arrows_vblank = false;
+        } else {
+            self.visible_arrows = self.cpu_arrows;
+        }
         self.visible_message = if self.visible.message { message.cloned() } else { None };
     }
     pub(super) fn message_visible(&self) -> bool { self.visible.message }

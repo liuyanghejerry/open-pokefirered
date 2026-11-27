@@ -3072,40 +3072,37 @@
             ],
             "3 + 3 calls: out to -2304 and back"
         );
-        // The renderer's channel is the same values one frame on — the OAM
-        // builds its matrix a frame after `SetSpriteRotScale` wrote it, which
-        // is the lag the x/y half of the same channel already carries (M1029).
+        // `RunTasks` executes after `BuildOamBuffer`, so `SetSpriteRotScale`
+        // misses the creation frame's OAM buffer build and lands two display
+        // frames after the command (matching BPRE v1.0 PECK f005 upright,
+        // f006 = -768).
         assert_eq!(
             drawn,
             vec![
                 None,
+                None,
                 Some(-768),
                 Some(-1536),
                 Some(-2304),
-                Some(-1536),
             ],
-            "the drawn tilt is the write of the frame before"
+            "the drawn tilt carries the BuildOamBuffer-before-RunTasks two-frame lag"
         );
         a.tick();
         assert_eq!(a.live_mon_shake().1, 0, "the reset puts the sprite back");
         assert_eq!(a.mon_rotation().0, Some(0), "the reset is an identity matrix");
         assert_eq!(
             a.drawn_mon_rotation().0,
-            Some(-768),
-            "the screen still carries the write of the frame before"
+            Some(-1536),
+            "the screen carries the uploaded OAM buffer from two ticks back"
         );
         assert!(
             !a.tick(),
             "the script's own end lands on the frame after the last call"
         );
-        // The poll sees the task's death only on this frame (M1035: it reads
-        // the counters the frame before it ran), so the channel draws the reset
-        // the sixth call wrote — and the battle drops the animation on this
-        // very frame (`!MoveAnim::tick()`), so nothing renders through it.
         assert_eq!(
             a.drawn_mon_rotation().0,
-            Some(0),
-            "the frame it ends on drew the reset"
+            Some(-768),
+            "the frame it ends on carries the penultimate tilt before the animation drops"
         );
         assert!(a.visual_tasks.is_empty(), "six calls: two legs of three");
         assert!(a.is_done(), "the script's own wait passes with it");
@@ -3186,6 +3183,7 @@
             drawn,
             vec![
                 None,
+                None,
                 Some(384),
                 Some(768),
                 Some(1152),
@@ -3196,9 +3194,8 @@
                 Some(1536),
                 Some(1152),
                 Some(768),
-                Some(384),
             ],
-            "the screen carries the write of the frame before"
+            "the screen carries the uploaded OAM buffer from two ticks back"
         );
         assert!(a.visual_tasks.is_empty(), "twelve calls: two legs of six");
         // The destroy lands in this frame's task pass; the poll behind it reads
@@ -3299,7 +3296,7 @@
         // on it (the script's `delay` here, DOUBLE_EDGE's own shake sprites)
         // keep drawing the walk's far end.
         assert!(a.visual_tasks.is_empty(), "mode 0 destroys without a reset");
-        for _ in 0..5 {
+        for i in 0..5 {
             a.tick();
             assert!(a.visual_tasks.is_empty(), "nothing writes the sprite yet");
             assert_eq!(
@@ -3307,7 +3304,11 @@
                 (Some(2048), 6),
                 "the sprite keeps the tilt a task walked away from"
             );
-            assert_eq!(a.drawn_mon_rotation().1, Some(2048), "…and the screen too");
+            assert_eq!(
+                a.drawn_mon_rotation().1,
+                Some(if i == 0 { 1792 } else { 2048 }),
+                "…and the screen catches up after the two-frame OAM lag and holds 2048"
+            );
         }
         // The second task: mode 1, so its init starts the walk at
         // `args[0] * args[1]` negated — the same 2048 — and its eight calls
@@ -5595,6 +5596,115 @@
             );
             let (frames, _) = run(&mut anim, 1200);
             assert!(frames > 0 && anim.is_done(), "{mv} {attacker}->{target} did not finish");
+            assert!(
+                anim.sprites.is_empty() && anim.visual_tasks.is_empty(),
+                "{mv} {attacker}->{target} leaked sprites or tasks"
+            );
+        }
+    }
+
+    #[test]
+    fn buffered_oam_and_breath_sparkle_splat_templates_mirror_across_opponent_and_double_slots() {
+        let db = MoveAnimsDb::shared();
+        let species = [
+            "CHARMANDER".to_string(),
+            "SQUIRTLE".to_string(),
+            "PIKACHU".to_string(),
+            "BULBASAUR".to_string(),
+        ];
+
+        // Opponent DETECT & SWAGGER mirror X offsets and breath puff anim variant.
+        let mut detect_player = MoveAnim::new(db, "DETECT", true, false, 0).unwrap();
+        let mut detect_foe = MoveAnim::new(db, "DETECT", false, true, 0).unwrap();
+        let mut p_sparkle_x = None;
+        let mut f_sparkle_x = None;
+        for _ in 0..120 {
+            if !detect_player.is_done() {
+                detect_player.tick();
+                if let Some(sp) = detect_player
+                    .sprites
+                    .iter()
+                    .find(|s| s.template == "gSpinningSparkleSpriteTemplate")
+                {
+                    p_sparkle_x.get_or_insert(sp.x);
+                }
+            }
+            if !detect_foe.is_done() {
+                detect_foe.tick();
+                if let Some(sp) = detect_foe
+                    .sprites
+                    .iter()
+                    .find(|s| s.template == "gSpinningSparkleSpriteTemplate")
+                {
+                    f_sparkle_x.get_or_insert(sp.x);
+                }
+            }
+        }
+        assert_eq!(p_sparkle_x, Some(20));
+        assert_eq!(f_sparkle_x, Some(-20));
+
+        let mut swagger_player = MoveAnim::new(db, "SWAGGER", true, false, 0).unwrap();
+        let mut swagger_foe = MoveAnim::new(db, "SWAGGER", false, true, 0).unwrap();
+        let mut p_puff = None;
+        let mut f_puff = None;
+        for _ in 0..180 {
+            if !swagger_player.is_done() {
+                swagger_player.tick();
+                if let Some(sp) = swagger_player
+                    .sprites
+                    .iter()
+                    .find(|s| s.template == "gBreathPuffSpriteTemplate")
+                {
+                    p_puff.get_or_insert((sp.x, sp.variant));
+                }
+            }
+            if !swagger_foe.is_done() {
+                swagger_foe.tick();
+                if let Some(sp) = swagger_foe
+                    .sprites
+                    .iter()
+                    .find(|s| s.template == "gBreathPuffSpriteTemplate")
+                {
+                    f_puff.get_or_insert((sp.x, sp.variant));
+                }
+            }
+        }
+        assert_eq!(p_puff, Some((32, 0)));
+        assert_eq!(f_puff, Some((-32, 1)));
+
+        // Four-slot double-battle coverage on newly buffered templates + child splat.
+        for (mv, attacker, target) in [
+            ("DETECT", 2usize, 2usize),
+            ("DETECT", 3, 3),
+            ("SWAGGER", 0, 3),
+            ("SWAGGER", 1, 2),
+            ("PECK", 2, 1),
+            ("PECK", 3, 0),
+            ("LOW_KICK", 0, 1),
+            ("LOW_KICK", 1, 2),
+            ("DOUBLE_KICK", 2, 3),
+            ("TWINEEDLE", 3, 2),
+        ] {
+            let mut anim = MoveAnim::new(db, mv, attacker & 1 == 0, target & 1 == 0, 0).unwrap();
+            anim.bind_double_participants(attacker, target, species.clone());
+            let mut saw_double_kick_splat = false;
+            for _ in 0..300 {
+                if !anim.tick() {
+                    break;
+                }
+                if mv == "DOUBLE_KICK"
+                    && anim
+                        .sprites
+                        .iter()
+                        .any(|s| s.template == "gBasicHitSplatSpriteTemplate" && !s.counted)
+                {
+                    saw_double_kick_splat = true;
+                }
+            }
+            if mv == "DOUBLE_KICK" {
+                assert!(saw_double_kick_splat, "DOUBLE_KICK must spawn uncounted child hit splat");
+            }
+            assert!(anim.is_done(), "{mv} {attacker}->{target} did not finish");
             assert!(
                 anim.sprites.is_empty() && anim.visual_tasks.is_empty(),
                 "{mv} {attacker}->{target} leaked sprites or tasks"

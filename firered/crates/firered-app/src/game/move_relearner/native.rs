@@ -545,11 +545,7 @@ impl FireRedGame {
         match h.scene {
             Scene::Summary | Scene::Resume => self.draw(fb),
             Scene::FieldReturn => {
-                self.draw(fb);
-                super::super::field_tutor_game::blend_field(
-                    fb,
-                    h.returning.as_ref().unwrap().visible,
-                );
+                self.draw_restored_field(fb, h.returning.as_ref().unwrap().visible);
             }
             _ => {
                 if let Some(base) = &h.base_visible {

@@ -858,11 +858,10 @@ impl FireRedGame {
                 }
                 super::field_tutor_game::blend_layer(fb, &layer, fade.bg_coeff());
             }
+        } else if let Some(returning) = &host.returning {
+            self.draw_restored_field(fb, returning.visible);
         } else {
             self.draw(fb);
-            if let Some(returning) = &host.returning {
-                super::field_tutor_game::blend_field(fb, returning.visible);
-            }
         }
         self.native_party_choose = Some(host);
         true

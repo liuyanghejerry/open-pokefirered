@@ -76,6 +76,9 @@ impl Backgrounds{
         self.published.as_ref().map_or(self.planes[plane].enabled, |p|p.enabled[plane])
     }
     pub fn window_mask(&self, x: usize, y: usize) -> u8 {
+        self.window_mask_with_objwin(x, y, false)
+    }
+    pub fn window_mask_with_objwin(&self, x: usize, y: usize, in_obj_win: bool) -> u8 {
         let (dispcnt,winin,winout,windows) = self.published.as_ref().map_or(
             (self.dispcnt,self.winin,self.winout,&self.window_registers),
             |p|(p.dispcnt,p.winin,p.winout,&p.windows));
@@ -92,6 +95,9 @@ impl Backgrounds{
                 && inside(y, windows[n * 2 + 1]) {
                 return (winin >> (8 * n)) as u8 & 0x3f;
             }
+        }
+        if dispcnt & 0x8000 != 0 && in_obj_win {
+            return (winout >> 8) as u8 & 0x3f;
         }
         winout as u8 & 0x3f
     }

@@ -413,7 +413,17 @@ impl<'a> MoveAnim<'a> {
                 RotateMonToSide::to_side(&argv, slot, side_is_player)
             };
             let lifetime = rot.lifetime();
-            let alive = rot.step(&mut self.shakes, &mut self.sprite_rot);
+            if !self.native_frame_open {
+                if let Some(id) = rot.slot {
+                    self.queued_rot_oam[id] = Some(self.sprite_rot[id]);
+                    if rot.compensate_y
+                        && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)
+                    {
+                        self.queued_task_oam[id] = Some(self.shakes[id]);
+                    }
+                }
+            }
+            let alive = self.native_frame_open || rot.step(&mut self.shakes, &mut self.sprite_rot);
             if !alive {
                 self.pc += 1;
                 return;

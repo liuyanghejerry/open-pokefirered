@@ -705,7 +705,8 @@ fn the_foe_sprite_rides_the_vertical_shake_one_frame_late() {
         // turns the *target's* sprite — the enemy half of the channel's
         // `(enemy, player)` pair.
         let mut prev_live: Option<i32> = None;
-        // The frame the write lands one ahead of the screen — the only place
+        let mut prev2_live: Option<i32> = None;
+        // The frame the write lands ahead of the screen — the only place
         // the lag is visible on its own — and the frame the screen carries it.
         let mut lagging: Option<(FrameBuffer, i32, i32)> = None;
         let mut tilted: Option<(FrameBuffer, i32, i32, i32)> = None;
@@ -723,8 +724,8 @@ fn the_foe_sprite_rides_the_vertical_shake_one_frame_late() {
             );
             let live = ma.mon_rotation().0;
             assert_eq!(
-                drawn, prev_live,
-                "the tilt rides the same one-frame lag the offsets do"
+                drawn, prev2_live,
+                "the tilt rides the BuildOamBuffer-before-RunTasks two-frame OAM lag"
             );
             seen.push(drawn);
             // The extreme of the walk is the frame the tilt is biggest on (and
@@ -736,6 +737,7 @@ fn the_foe_sprite_rides_the_vertical_shake_one_frame_late() {
             if drawn.is_none() && live.is_some() && lagging.is_none() {
                 lagging = Some((f, off.0, off.1));
             }
+            prev2_live = prev_live;
             prev_live = live;
             idle.begin_frame();
             b.update(&d, &c, &idle);

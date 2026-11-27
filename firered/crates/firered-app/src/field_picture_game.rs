@@ -1,11 +1,47 @@
-//! script_menu.c picture tasks, loaded resources and field publication.
-//! Task state belongs to the shared priority list; sprites use the field's
-//! shared 64 slots. Drawing only reads the last published buffers. The field
-//! renderer still projects windows/OBJ from host buffers, not raw ARM VRAM.
+//! `script_menu.c` picture tasks (`ScriptMenu_ShowPokemonPic`,
+//! `OpenMuseumFossilPic`), native 4bpp BG0 window/tilemap & 4bpp OBJ tile +
+//! RGB555 palette allocation, and VBlank-decoupled field publication.
+//!
+//! Task state belongs to the shared priority list (priority 80); sprites use
+//! the field's shared 64 slots plus a 16-slot OBJ palette bank (`FOSSIL_PIC_PAL_NUM`
+//! = 13 fixed for museum fossils, dynamic species tag for `CreateMonSprite_PicBox`).
+//! Windows allocate BG0 tilemap rectangles (`CreateWindowFromRect` +
+//! `SetStdWindowBorderStyle`, `STD_WINDOW_BASE_TILE_NUM = 0x214` on BG palette
+//! 14 and `PIXEL_FILL(1)` interior tiles on BG palette 15) and publish via
+//! `ScheduleBgCopyTilemapToVram(0)` at VBlank. Drawing is strictly read-only
+//! and separates BG windows from priority-0 OBJ sprites so independent BG/OBJ
+//! palette fades blend each layer with its own hardware bank.
 
 use super::*;
 use crate::field_tasks::Function;
 use std::sync::Arc;
+
+pub(super) const STD_WINDOW_BASE_TILE_NUM: u16 = 0x214;
+pub(super) const STD_WINDOW_PALETTE_NUM: u8 = 14;
+pub(super) const PIC_WINDOW_PALETTE_NUM: u8 = 15;
+pub(super) const PIC_WINDOW_BASE_BLOCK: u16 = 0x038;
+pub(super) const FOSSIL_PIC_PAL_NUM: u8 = 13;
+const RGB555_WHITE: u16 = 0x7FFF;
+
+#[inline]
+fn rgb_to_rgb555(rgb: [u8; 3]) -> u16 {
+    u16::from(rgb[0] >> 3) | (u16::from(rgb[1] >> 3) << 5) | (u16::from(rgb[2] >> 3) << 10)
+}
+
+#[inline]
+fn expand_gba5(v5: u16) -> u8 {
+    ((v5 * 255 + 15) / 31) as u8
+}
+
+#[inline]
+fn rgb555_to_rgba(word: u16) -> Rgba {
+    Rgba::new(
+        expand_gba5(word & 31),
+        expand_gba5((word >> 5) & 31),
+        expand_gba5((word >> 10) & 31),
+        255,
+    )
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -21,7 +57,7 @@ impl Kind {
         }
     }
 
-    fn index(self) -> usize {
+    pub(super) fn index(self) -> usize {
         match self {
             Self::Mon => 0,
             Self::Fossil => 1,
@@ -30,36 +66,222 @@ impl Kind {
 }
 
 #[derive(Clone)]
-struct Sprite {
-    id: u8,
-    center: (i32, i32),
-    pixels: Arc<[u8]>,
+pub(super) struct Sprite {
+    pub(super) id: u8,
+    pub(super) center: (i32, i32),
+    pub(super) palette_num: u8,
+    pub(super) palette_tag: Option<u16>,
+    /// 64 8×8 4bpp GBA OBJ tiles (`2048` bytes, low nibble left pixel).
+    pub(super) tiles_4bpp: Arc<[u8; 2048]>,
+    pub(super) palette_rgb555: [u16; 16],
+    /// Retained only when a custom Studio PNG uses more than 15 opaque colors.
+    studio_rgba_fallback: Option<Arc<[u8]>>,
 }
 
 #[derive(Clone)]
-struct Window {
-    description: (String, i32, i32),
-    origin: (i32, i32),
-    pixels: Arc<[Rgba]>,
+pub(super) struct Window {
+    pub(super) window_id: u8,
+    pub(super) description: (String, i32, i32),
+    pub(super) origin: (i32, i32),
+    pub(super) tilemap_left: u8,
+    pub(super) tilemap_top: u8,
+    pub(super) base_block: u16,
+    /// 9 8×8 4bpp GBA border tiles (`STD_WINDOW_BASE_TILE_NUM..+9`).
+    pub(super) border_tiles_4bpp: [u8; 288],
+    /// 64 8×8 4bpp GBA interior tiles (`PIXEL_FILL(1)` = `0x11`).
+    pub(super) interior_tiles_4bpp: Arc<[[u8; 32]; 64]>,
+    /// 10×10 BG0 screenblock entries (`(pal << 12) | tile_num`).
+    pub(super) tilemap_entries: [u16; 100],
+    pub(super) border_palette_rgb555: [u16; 16],
+    pub(super) interior_palette_rgb555: [u16; 16],
 }
 
 #[derive(Default)]
-struct Picture {
-    sprite: Option<Sprite>,
-    window: Option<Window>,
-    // BuildOamBuffer and ScheduleBgCopyTilemapToVram are separate sources.
+pub(super) struct Picture {
+    pub(super) sprite: Option<Sprite>,
+    pub(super) window: Option<Window>,
+    // BuildOamBuffer and ScheduleBgCopyTilemapToVram(0) are separate sources.
     // Some(None) queues removal while None means no new publication.
     oam_pending: Option<Option<Sprite>>,
     map_pending: Option<Option<Window>>,
-    visible_sprite: Option<Sprite>,
-    visible_window: Option<Window>,
+    pub(super) visible_sprite: Option<Sprite>,
+    pub(super) visible_window: Option<Window>,
 }
 
-#[derive(Default)]
 pub(super) struct FieldPictures {
-    pictures: [Picture; 2],
+    pub(super) pictures: [Picture; 2],
+    /// Shared 16-slot OBJ palette tag table (`None` = free or fixed-slot).
+    pub(super) obj_palette_tags: [Option<u16>; 16],
+    pub(super) cpu_obj_pltt: [[u16; 16]; 16],
+    pub(super) published_obj_pltt: [[u16; 16]; 16],
+    /// Shared BG0 screenblock (`32×32` entries) + VBlank-published mirror.
+    pub(super) cpu_bg0_map: [u16; 1024],
+    pub(super) vram_bg0_map: [u16; 1024],
+    pub(super) cpu_bg_pltt_14: [u16; 16],
+    pub(super) cpu_bg_pltt_15: [u16; 16],
+    pub(super) published_bg_pltt_14: [u16; 16],
+    pub(super) published_bg_pltt_15: [u16; 16],
+    bg0_copy_scheduled: bool,
     #[cfg(test)]
-    events: Vec<&'static str>,
+    pub(super) events: Vec<&'static str>,
+}
+
+impl Default for FieldPictures {
+    fn default() -> Self {
+        Self {
+            pictures: Default::default(),
+            obj_palette_tags: [None; 16],
+            cpu_obj_pltt: [[0; 16]; 16],
+            published_obj_pltt: [[0; 16]; 16],
+            cpu_bg0_map: [0; 1024],
+            vram_bg0_map: [0; 1024],
+            cpu_bg_pltt_14: [0; 16],
+            cpu_bg_pltt_15: [0; 16],
+            published_bg_pltt_14: [0; 16],
+            published_bg_pltt_15: [0; 16],
+            bg0_copy_scheduled: false,
+            #[cfg(test)]
+            events: Vec::new(),
+        }
+    }
+}
+
+/// Pack linear high-nibble-first 64×64 4bpp raster (`script_menu_gen::*_FOSSIL_TILES`)
+/// into 64 GBA 8×8 4bpp OBJ tiles (low nibble = left pixel).
+fn pack_fossil_4bpp_tiles(linear: &[u8]) -> [u8; 2048] {
+    let mut out = [0u8; 2048];
+    for ty in 0..8usize {
+        for tx in 0..8usize {
+            let tile_idx = ty * 8 + tx;
+            for row in 0..8usize {
+                let y = ty * 8 + row;
+                for pair in 0..4usize {
+                    let src = y * 32 + tx * 4 + pair;
+                    out[tile_idx * 32 + row * 4 + pair] = linear[src].rotate_left(4);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Pack a 64×64 RGBA front sprite into 64 GBA 8×8 4bpp OBJ tiles + 16-entry
+/// RGB555 palette (index 0 transparent). Returns `studio_rgba_fallback` only if
+/// custom Studio art contains >15 distinct opaque RGB555 colors.
+fn pack_rgba_64x64_to_4bpp(
+    rgba: &[u8],
+    preserve_exact_8bit: bool,
+) -> ([u8; 2048], [u16; 16], Option<Arc<[u8]>>) {
+    let mut palette = [0u16; 16];
+    let mut used = 1usize; // 0 reserved for transparent key
+    let mut indices = [0u8; 64 * 64];
+    let mut overflow = false;
+
+    for (px_idx, px) in rgba.chunks_exact(4).take(64 * 64).enumerate() {
+        if px[3] == 0 {
+            indices[px_idx] = 0;
+            continue;
+        }
+        let c5 = rgb_to_rgb555([px[0], px[1], px[2]]);
+        if preserve_exact_8bit {
+            let expanded = rgb555_to_rgba(c5);
+            if [expanded.r, expanded.g, expanded.b] != [px[0], px[1], px[2]] {
+                overflow = true;
+                break;
+            }
+        }
+        if let Some(pos) = palette[1..used].iter().position(|&w| w == c5) {
+            indices[px_idx] = (pos + 1) as u8;
+        } else if used < 16 {
+            palette[used] = c5;
+            indices[px_idx] = used as u8;
+            used += 1;
+        } else {
+            overflow = true;
+            break;
+        }
+    }
+
+    let mut tiles = [0u8; 2048];
+    if !overflow {
+        for ty in 0..8usize {
+            for tx in 0..8usize {
+                let tile_idx = ty * 8 + tx;
+                for row in 0..8usize {
+                    let y = ty * 8 + row;
+                    for pair in 0..4usize {
+                        let x0 = tx * 8 + pair * 2;
+                        let lo = indices[y * 64 + x0] & 0x0F;
+                        let hi = indices[y * 64 + x0 + 1] & 0x0F;
+                        tiles[tile_idx * 32 + row * 4 + pair] = lo | (hi << 4);
+                    }
+                }
+            }
+        }
+    }
+
+    let fallback = overflow.then(|| Arc::from(rgba));
+    (tiles, palette, fallback)
+}
+
+fn build_native_window(
+    window_id: u8,
+    species: String,
+    x: u16,
+    y: u16,
+    frame_type: u8,
+) -> Window {
+    let frame = (frame_type % 10) as usize;
+    let border_tiles_4bpp = *firered_data::text_window_native::user_frame(frame as u8);
+    let raw_pal = &firered_data::text_window_gen::USER_FRAME_PALETTES[frame];
+    let mut border_palette_rgb555 = [0u16; 16];
+    for (i, rgb) in raw_pal.iter().enumerate() {
+        border_palette_rgb555[i] = rgb_to_rgb555(*rgb);
+    }
+    let mut interior_palette_rgb555 = [0u16; 16];
+    interior_palette_rgb555[1] = RGB555_WHITE;
+
+    let interior_tiles_4bpp = Arc::new([[0x11u8; 32]; 64]);
+    let base_block = PIC_WINDOW_BASE_BLOCK + u16::from(window_id) * 64;
+    let border_pal_bits = u16::from(STD_WINDOW_PALETTE_NUM) << 12;
+    let interior_pal_bits = u16::from(PIC_WINDOW_PALETTE_NUM) << 12;
+
+    let mut tilemap_entries = [0u16; 100];
+    for row in 0..10usize {
+        for col in 0..10usize {
+            let entry = match (row, col) {
+                (0, 0) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 0),
+                (0, 9) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 2),
+                (9, 0) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 6),
+                (9, 9) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 8),
+                (0, _) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 1),
+                (9, _) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 7),
+                (_, 0) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 3),
+                (_, 9) => border_pal_bits | (STD_WINDOW_BASE_TILE_NUM + 5),
+                (r, c) => {
+                    let idx = ((r - 1) * 8 + (c - 1)) as u16;
+                    interior_pal_bits | (base_block + idx)
+                }
+            };
+            tilemap_entries[row * 10 + col] = entry;
+        }
+    }
+
+    let left = (x as u8).wrapping_add(1);
+    let top = (y as u8).wrapping_add(1);
+    Window {
+        window_id,
+        description: (species, i32::from(x), i32::from(y)),
+        origin: (i32::from(left) * 8 - 8, i32::from(top) * 8 - 8),
+        tilemap_left: left,
+        tilemap_top: top,
+        base_block,
+        border_tiles_4bpp,
+        interior_tiles_4bpp,
+        tilemap_entries,
+        border_palette_rgb555,
+        interior_palette_rgb555,
+    }
 }
 
 impl FieldPictures {
@@ -85,6 +307,65 @@ impl FieldPictures {
             .map(|w| (w.description.0.as_str(), w.description.1, w.description.2))
     }
 
+    fn allocate_obj_palette(&mut self, tag: Option<u16>, palette: &[u16; 16]) -> u8 {
+        let slot = match tag {
+            None => usize::from(FOSSIL_PIC_PAL_NUM),
+            Some(t) => {
+                if let Some(existing) = self.obj_palette_tags.iter().position(|&s| s == Some(t)) {
+                    existing
+                } else {
+                    let pos = (0..16usize)
+                        .find(|&i| i != usize::from(FOSSIL_PIC_PAL_NUM) && self.obj_palette_tags[i].is_none())
+                        .unwrap_or(0);
+                    self.obj_palette_tags[pos] = Some(t);
+                    pos
+                }
+            }
+        };
+        self.cpu_obj_pltt[slot] = *palette;
+        slot as u8
+    }
+
+    fn free_obj_palette(&mut self, tag: Option<u16>) {
+        let Some(t) = tag else {
+            return;
+        };
+        for slot in &mut self.obj_palette_tags {
+            if *slot == Some(t) {
+                *slot = None;
+            }
+        }
+    }
+
+    fn write_window_to_bg0(&mut self, w: &Window) {
+        self.cpu_bg_pltt_14 = w.border_palette_rgb555;
+        self.cpu_bg_pltt_15 = w.interior_palette_rgb555;
+        let x0 = w.tilemap_left.wrapping_sub(1);
+        let y0 = w.tilemap_top.wrapping_sub(1);
+        for r in 0..10u8 {
+            let ty = usize::from(y0.wrapping_add(r) & 31);
+            for c in 0..10u8 {
+                let tx = usize::from(x0.wrapping_add(c) & 31);
+                self.cpu_bg0_map[ty * 32 + tx] =
+                    w.tilemap_entries[usize::from(r) * 10 + usize::from(c)];
+            }
+        }
+        self.bg0_copy_scheduled = true;
+    }
+
+    fn clear_window_from_bg0(&mut self, w: &Window) {
+        let x0 = w.tilemap_left.wrapping_sub(1);
+        let y0 = w.tilemap_top.wrapping_sub(1);
+        for r in 0..10u8 {
+            let ty = usize::from(y0.wrapping_add(r) & 31);
+            for c in 0..10u8 {
+                let tx = usize::from(x0.wrapping_add(c) & 31);
+                self.cpu_bg0_map[ty * 32 + tx] = 0;
+            }
+        }
+        self.bg0_copy_scheduled = true;
+    }
+
     pub(super) fn build_oam(&mut self) {
         for pic in &mut self.pictures {
             pic.oam_pending = Some(pic.sprite.clone());
@@ -92,6 +373,13 @@ impl FieldPictures {
     }
 
     pub(super) fn vblank(&mut self) {
+        self.published_obj_pltt = self.cpu_obj_pltt;
+        if self.bg0_copy_scheduled {
+            self.vram_bg0_map = self.cpu_bg0_map;
+            self.published_bg_pltt_14 = self.cpu_bg_pltt_14;
+            self.published_bg_pltt_15 = self.cpu_bg_pltt_15;
+            self.bg0_copy_scheduled = false;
+        }
         for pic in &mut self.pictures {
             if let Some(oam) = pic.oam_pending.take() {
                 pic.visible_sprite = oam;
@@ -102,25 +390,128 @@ impl FieldPictures {
         }
     }
 
+    #[allow(dead_code)]
     pub(super) fn draw(&self, fb: &mut FrameBuffer) {
-        // BG windows first, then priority0 OBJ. Lower sprite IDs win ties.
+        self.draw_bg(fb);
+        self.draw_obj(fb);
+    }
+
+    /// Composite published 4bpp BG0 window tiles and RGB555 palettes 14/15.
+    pub(super) fn draw_bg(&self, fb: &mut FrameBuffer) {
         for pic in &self.pictures {
-            if let Some(window) = &pic.visible_window {
-                for (i, color) in window.pixels.iter().enumerate() {
-                    let x = window.origin.0 + (i % 80) as i32;
-                    let y = window.origin.1 + (i / 80) as i32;
-                    if color.a != 0 && (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
-                        fb.set_pixel(x as u32, y as u32, *color);
+            let Some(window) = &pic.visible_window else {
+                continue;
+            };
+            for r in 0..10usize {
+                for c in 0..10usize {
+                    let entry = window.tilemap_entries[r * 10 + c];
+                    let tile_num = entry & 0x03FF;
+                    let pal_num = (entry >> 12) as u8;
+                    let (tile_bytes, pal): (&[u8; 32], &[u16; 16]) =
+                        if (STD_WINDOW_BASE_TILE_NUM..STD_WINDOW_BASE_TILE_NUM + 9)
+                            .contains(&tile_num)
+                        {
+                            let idx = usize::from(tile_num - STD_WINDOW_BASE_TILE_NUM);
+                            let slice: &[u8; 32] = window.border_tiles_4bpp[idx * 32..idx * 32 + 32]
+                                .try_into()
+                                .unwrap();
+                            let p = if pal_num == STD_WINDOW_PALETTE_NUM {
+                                &window.border_palette_rgb555
+                            } else {
+                                &window.interior_palette_rgb555
+                            };
+                            (slice, p)
+                        } else if (window.base_block..window.base_block + 64).contains(&tile_num) {
+                            let idx = usize::from(tile_num - window.base_block);
+                            (&window.interior_tiles_4bpp[idx], &window.interior_palette_rgb555)
+                        } else {
+                            continue;
+                        };
+                    let base_x = window.origin.0 + (c as i32) * 8;
+                    let base_y = window.origin.1 + (r as i32) * 8;
+                    for dy in 0..8usize {
+                        let py = base_y + dy as i32;
+                        if !(0..SCREEN_H).contains(&py) {
+                            continue;
+                        }
+                        for dx in 0..8usize {
+                            let px = base_x + dx as i32;
+                            if !(0..SCREEN_W).contains(&px) {
+                                continue;
+                            }
+                            let byte = tile_bytes[dy * 4 + dx / 2];
+                            let ci = if dx & 1 == 0 { byte & 0x0F } else { byte >> 4 };
+                            if ci == 0 {
+                                continue;
+                            }
+                            fb.set_pixel(px as u32, py as u32, rgb555_to_rgba(pal[usize::from(ci)]));
+                        }
                     }
                 }
             }
         }
+    }
+
+    pub(super) fn draw_obj(&self, fb: &mut FrameBuffer) {
+        self.draw_obj_faded(fb, |c| c);
+    }
+
+    /// Composite published 4bpp 64×64 priority-0 OBJ sprites and RGB555 OBJ
+    /// palettes (`Lower sprite IDs win ties` -> paint higher ID first).
+    pub(super) fn draw_obj_faded(&self, fb: &mut FrameBuffer, mut map_color: impl FnMut(Rgba) -> Rgba) {
         let mut sprites = self.pictures.each_ref().map(|p| p.visible_sprite.as_ref());
         if sprites[0].zip(sprites[1]).is_some_and(|(a, b)| a.id < b.id) {
             sprites.swap(0, 1);
         }
         for sprite in sprites.into_iter().flatten() {
-            blit_hatch_mon(fb, &sprite.pixels, sprite.center.0, sprite.center.1, 256);
+            let x0 = sprite.center.0 - 32;
+            let y0 = sprite.center.1 - 32;
+            if let Some(rgba) = &sprite.studio_rgba_fallback {
+                for dy in 0..64i32 {
+                    let py = y0 + dy;
+                    if !(0..SCREEN_H).contains(&py) {
+                        continue;
+                    }
+                    for dx in 0..64i32 {
+                        let px = x0 + dx;
+                        if !(0..SCREEN_W).contains(&px) {
+                            continue;
+                        }
+                        let o = (dy as usize * 64 + dx as usize) * 4;
+                        if rgba[o + 3] == 0 {
+                            continue;
+                        }
+                        let color = map_color(Rgba::new(rgba[o], rgba[o + 1], rgba[o + 2], 255));
+                        fb.set_pixel(px as u32, py as u32, color);
+                    }
+                }
+                continue;
+            }
+            let pal = &sprite.palette_rgb555;
+            for ty in 0..8usize {
+                for tx in 0..8usize {
+                    let tile = &sprite.tiles_4bpp[(ty * 8 + tx) * 32..(ty * 8 + tx + 1) * 32];
+                    for row in 0..8usize {
+                        let py = y0 + (ty * 8 + row) as i32;
+                        if !(0..SCREEN_H).contains(&py) {
+                            continue;
+                        }
+                        for col in 0..8usize {
+                            let px = x0 + (tx * 8 + col) as i32;
+                            if !(0..SCREEN_W).contains(&px) {
+                                continue;
+                            }
+                            let byte = tile[row * 4 + col / 2];
+                            let ci = if col & 1 == 0 { byte & 0x0F } else { byte >> 4 };
+                            if ci == 0 {
+                                continue;
+                            }
+                            let color = map_color(rgb555_to_rgba(pal[usize::from(ci)]));
+                            fb.set_pixel(px as u32, py as u32, color);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -150,12 +541,28 @@ impl FireRedGame {
             .preview_icons_ref()
             .unwrap_or(&self.icons)
             .front_for(&species, 0x8000)
-            .map(|p| Arc::from(p.as_ref()))
         else {
             self.script_field_runtime_fault(format!("missing picture sprite for {species}"));
             return false;
         };
-        self.create_field_picture(Kind::Mon, species, u16::from(x), u16::from(y), pixels)
+        let is_studio = self.pokedex.preview_icons_ref().is_some()
+            || self
+                .pokedex
+                .species(&species)
+                .and_then(|s| s.front_sprite.as_deref())
+                .is_some();
+        let tag = self.pokedex.native_species_id(&species).unwrap_or(0xFFFE);
+        let (tiles, palette, fallback) = pack_rgba_64x64_to_4bpp(pixels.as_ref(), is_studio);
+        self.create_field_picture(
+            Kind::Mon,
+            species,
+            u16::from(x),
+            u16::from(y),
+            Some(tag),
+            Arc::new(tiles),
+            palette,
+            fallback,
+        )
     }
 
     pub(super) fn open_museum_fossil_picture(&mut self) -> bool {
@@ -166,39 +573,41 @@ impl FireRedGame {
             return false;
         }
         let species = self.species_token("VAR_0x8004");
-        let (tiles, palette) = match species.as_str() {
+        let (raw_tiles, pal_idx) = match species.as_str() {
             "AERODACTYL" => (firered_data::script_menu_gen::AERODACTYL_FOSSIL_TILES, 0),
             "KABUTOPS" => (firered_data::script_menu_gen::KABUTOPS_FOSSIL_TILES, 1),
             _ => return false,
         };
-        let palette = &firered_data::script_menu_gen::FOSSIL_PALETTES[palette];
-        // Imported fossils are linear nibble images (high nibble first).
-        let mut pixels = Vec::with_capacity(64 * 64 * 4);
-        for &byte in tiles {
-            for color in [byte >> 4, byte & 15] {
-                pixels.extend_from_slice(&palette[usize::from(color)]);
-                pixels.push(if color == 0 { 0 } else { 255 });
-            }
+        let raw_pal = &firered_data::script_menu_gen::FOSSIL_PALETTES[pal_idx];
+        let mut palette = [0u16; 16];
+        for (i, rgb) in raw_pal.iter().enumerate() {
+            palette[i] = rgb_to_rgb555(*rgb);
         }
+        let tiles = pack_fossil_4bpp_tiles(raw_tiles);
         self.create_field_picture(
             Kind::Fossil,
             species,
             self.vars.get("VAR_0x8005"),
             self.vars.get("VAR_0x8006"),
-            pixels.into(),
+            None,
+            Arc::new(tiles),
+            palette,
+            None,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn create_field_picture(
         &mut self,
         kind: Kind,
         species: String,
         x: u16,
         y: u16,
-        pixels: Arc<[u8]>,
+        palette_tag: Option<u16>,
+        tiles_4bpp: Arc<[u8; 2048]>,
+        palette_rgb555: [u16; 16],
+        studio_rgba_fallback: Option<Arc<[u8]>>,
     ) -> bool {
-        // Native callers assume allocation succeeds; do not corrupt another
-        // live task or sprite on an exhausted pool in the host implementation.
         if self.native_field_tasks.pool.slots.iter().all(|t| t.active) {
             self.script_field_runtime_fault("picture task pool exhausted".into());
             return false;
@@ -207,46 +616,35 @@ impl FireRedGame {
             self.script_field_runtime_fault("picture sprite pool exhausted".into());
             return false;
         };
+        let palette_num = self
+            .field_pictures
+            .allocate_obj_palette(palette_tag, &palette_rgb555);
         #[cfg(test)]
         self.field_pictures.events.push("S+");
         let task = self.native_field_tasks.pool.create(kind.function(), 80);
         #[cfg(test)]
         self.field_pictures.events.push("T+");
+        let window_id = kind.index() as u8;
         let data = &mut self.native_field_tasks.pool.slots[usize::from(task)].data;
         if kind == Kind::Mon {
             data[1] = self.pokedex.native_species_id(&species).unwrap_or(0) as i16;
         }
         data[2] = i16::from(id);
-        // Window identity is its owned buffer, not a second global native
-        // window registry. Other field menus still use the host projection.
-        let mut frame = FrameBuffer::new(
-            dotzuki_engine::render_config::RenderConfig::new(80, 80),
-            Rgba::new(0, 0, 0, 0),
-        );
-        let saved_frame = crate::battle::user_frame_type();
-        crate::battle::set_user_frame_type(self.frame_type);
-        crate::battle::draw_user_window(&mut frame, 8, 8, 64, 64);
-        crate::battle::set_user_frame_type(saved_frame);
-        let window = Window {
-            description: (species, i32::from(x), i32::from(y)),
-            origin: (
-                i32::from((x as u8).wrapping_add(1)) * 8 - 8,
-                i32::from((y as u8).wrapping_add(1)) * 8 - 8,
-            ),
-            pixels: (0..80)
-                .flat_map(|y| (0..80).map(move |x| (x, y)))
-                .map(|(x, y)| frame.get_pixel(x, y).unwrap())
-                .collect::<Vec<_>>()
-                .into(),
-        };
+        data[5] = i16::from(window_id);
+        let window = build_native_window(window_id, species, x, y, self.frame_type);
+        self.field_pictures.write_window_to_bg0(&window);
         let pic = &mut self.field_pictures.pictures[kind.index()];
         pic.sprite = Some(Sprite {
             id,
-            pixels,
             center: (
                 i32::from(x.wrapping_mul(8).wrapping_add(40) as i16),
                 i32::from(y.wrapping_mul(8).wrapping_add(40) as i16),
             ),
+            palette_num,
+            palette_tag,
+            tiles_4bpp,
+            palette_rgb555,
+            studio_rgba_fallback,
         });
         pic.window = Some(window.clone());
         pic.map_pending = Some(Some(window));
@@ -285,6 +683,7 @@ impl FireRedGame {
 
     fn free_field_picture_sprite(&mut self, kind: Kind) {
         if let Some(sprite) = self.field_pictures.pictures[kind.index()].sprite.take() {
+            self.field_pictures.free_obj_palette(sprite.palette_tag);
             let slot = &mut self.field_sprite_slots[usize::from(sprite.id)];
             if *slot == Some(FieldSpriteOwner::Picture(kind)) {
                 *slot = None;
@@ -295,9 +694,11 @@ impl FireRedGame {
     }
 
     fn remove_field_picture_window(&mut self, kind: Kind) {
-        let pic = &mut self.field_pictures.pictures[kind.index()];
-        pic.window = None;
-        pic.map_pending = Some(None);
+        let removed = self.field_pictures.pictures[kind.index()].window.take();
+        if let Some(w) = &removed {
+            self.field_pictures.clear_window_from_bg0(w);
+        }
+        self.field_pictures.pictures[kind.index()].map_pending = Some(None);
         #[cfg(test)]
         self.field_pictures.events.push("W-");
     }

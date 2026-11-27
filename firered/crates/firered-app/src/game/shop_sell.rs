@@ -141,7 +141,7 @@ impl ShopMenu {
         let arrows = self.prompt.as_ref().filter(|p| ready && !p.confirm && p.max > 1).map(|p| p.frame);
         let yes_no = self.prompt.as_ref().filter(|p| ready && p.confirm).map(|p| p.yes);
         self.sell_windows.queue(SellUi { money: self.sell_money_open.then_some(money), quantity,
-            yes_no, message: self.sell_printer.is_some(), buy:false, in_bag:None }, arrows);
+            yes_no, message: self.sell_printer.is_some(), buy:false, in_bag:None, cleared_yes_no:false }, arrows);
     }
     pub(super) fn draw_sell(&self, fb: &mut FrameBuffer) { self.sell_windows.draw(fb); }
 }

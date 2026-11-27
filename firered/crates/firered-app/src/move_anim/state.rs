@@ -75,6 +75,7 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) queued_shake_oam_x: [Option<i32>; 4],
     pub(in crate::move_anim) queued_shake_oam_y: [Option<i32>; 4],
     pub(in crate::move_anim) queued_task_oam: [Option<[i32; 2]>; 4],
+    pub(in crate::move_anim) queued_rot_oam: [Option<Option<i32>>; 4],
     pub(in crate::move_anim) scaling_oam: [Option<battler_affine::Oam>; 4],
     pub(in crate::move_anim) drawn_attract_alpha: u8,
     pub(in crate::move_anim) clear_mon_bg_runs: u32,
@@ -543,6 +544,7 @@ impl<'a> MoveAnim<'a> {
             queued_shake_oam_x: [None; 4],
             queued_shake_oam_y: [None; 4],
             queued_task_oam: [None; 4],
+            queued_rot_oam: [None; 4],
             scaling_oam: [None; 4],
             drawn_attract_alpha: 0,
             clear_mon_bg_runs: CLEAR_MON_BG_RUNS,
@@ -1313,7 +1315,8 @@ impl<'a> MoveAnim<'a> {
             return u32::from(slice.ticks);
         }
         sp.age + u32::from(matches!(sp.template.as_str(),
-            "gScratchSpriteTemplate" | "gRazorLeafParticleSpriteTemplate" |
+            "gScratchSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
+            "gRazorLeafParticleSpriteTemplate" |
             "gRazorLeafCutterSpriteTemplate" | "gThunderboltOrbSpriteTemplate"))
     }
 

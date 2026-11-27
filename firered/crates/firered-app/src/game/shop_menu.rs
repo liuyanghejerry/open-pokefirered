@@ -300,8 +300,13 @@ impl ShopMenu {
             let old_top = self.scroll_top;
             let keep = self.update_buy(input, game);
             if self.cursor != old_cursor {
-                self.video.selection_vblanks = self.buy_description_vblanks(self.scroll_top != old_top);
-                self.video.selection_bg_before_oam = self.video.selection_vblanks >= 5;
+                let scrolled = self.scroll_top != old_top;
+                self.video.selection_vblanks = self.buy_description_vblanks(scrolled);
+                self.video.selection_bg_before_oam = !scrolled && self.video.selection_vblanks >= 5;
+                return keep;
+            }
+            if self.video.selection_vblanks > 0 {
+                self.queue_buy_windows(game);
                 return keep;
             }
             keep
@@ -391,8 +396,8 @@ impl ShopMenu {
         let (bg,obj)=self.video.visible;
         if let Some(view)=&self.buy_viewport {view.draw_faded(fb,(bg,obj));}
         shop_video::draw_layer(fb,bg,|fb|self.buy_list.draw_bg(fb,self));
-        shop_video::draw_layer(fb,obj,|fb|self.buy_list.draw_obj(fb,self));
         shop_video::draw_layer(fb,bg,|fb|self.buy_windows.draw_bg(fb));
+        shop_video::draw_layer(fb,obj,|fb|self.buy_list.draw_obj(fb,self));
         shop_video::draw_layer(fb,obj,|fb|self.buy_windows.draw_obj(fb));
     }
 }

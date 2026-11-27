@@ -28,14 +28,15 @@ TRADERS = {
 }
 
 
-def retail(work, states, mgba, trader, opening_frames, confirm_wait=0):
+def retail(work, states, mgba, trader, opening_frames, confirm_wait=0, post_return_frames=0):
     _, group, num, x, y, face, name, offered, _, received = trader
     dest = work / "rom"
     dest.mkdir()
     lines = [f"load {states}/battle_oaks_lab_rival.ss1", "grab_party_mon 0",
              f"load {states}/pallet_outdoor.ss1", "put_party_mon 0", f"set_trade_offer {offered} {name}",
              f"stamp_warp UP 48 {group} {num} {x} {y}", "wait 240", f"hold {face.upper()} 2", "wait 24",
-             f"save {work}/trader.ss1", f"capturetrade {offered} {received} {dest} {opening_frames} {confirm_wait}"]
+             f"save {work}/trader.ss1",
+             f"capturetrade {offered} {received} {dest} {opening_frames} {confirm_wait} {post_return_frames}"]
     vo.run_rom_script(work, lines, "trade", mgba)
     with (dest / "trade.tsv").open() as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
@@ -57,11 +58,12 @@ def retail(work, states, mgba, trader, opening_frames, confirm_wait=0):
     return {"confirmation": confirm, "swap": accept+1, "return_to_field_entry": phase.index(-1),
             "to_field_callback": len(rows)-1, "se_starts": starts,
             "consecutive_pictures": min(opening_frames, phase.index(-1)),
+            "post_return_frames": post_return_frames,
             "wireless_sequence": rows[0]["cable"] == "0", "opening_y": int(rows[0]["mon_y"]),
             "phase_changes": [[i, s] for i, s in enumerate(phase) if i == 0 or s != phase[i-1]]}
 
 
-def port(work, trader, binary, opening_frames, confirm_wait=0):
+def port(work, trader, binary, opening_frames, confirm_wait=0, post_return_frames=0):
     mapname, _, _, x, y, face, name, _, received, _ = trader
     dest = work / "port"
     dest.mkdir()
@@ -121,8 +123,18 @@ def port(work, trader, binary, opening_frames, confirm_wait=0):
                     require(confirm is not None and swapped == confirm + 6 + confirm_wait, "wrong port A-to-party-write edge")
                 returning = state.get("trade_return")
                 if returning is None or returning["local_state"] == 5:
+                    control_ready_at = None
+                    if post_return_frames > 0:
+                        game.cmd(cmd="capture_frame", path=str(dest / "post_0000.png"))
+                        for k in range(1, post_return_frames):
+                            game.cmd(cmd="input_frame", buttons=["a"] if k == 110 else [])
+                            st = game.st()
+                            if control_ready_at is None and not st.get("script_running") and not st.get("dialogue"):
+                                control_ready_at = k
+                            game.cmd(cmd="capture_frame", path=str(dest / f"post_{k:04}.png"))
                     return {"confirmation": confirm, "swap": swapped, "return_to_field_entry": return_entry,
-                            "to_field_callback": i if returning else None, "phase_changes": phases, "se_starts": starts}
+                            "to_field_callback": i if returning else None, "phase_changes": phases,
+                            "se_starts": starts, "post_control_ready_at": control_ready_at}
             age = i + 1 - confirm if confirm is not None else None
             game.cmd(cmd="input_frame", buttons=["b"] if age == 2 else ["a"] if age == 5 + confirm_wait else [])
             state = game.st()
@@ -145,9 +157,12 @@ def main():
     parser.add_argument("--frames", "--opening-frames", dest="frames", type=int, default=DEFAULT_FRAMES,
                         help="maximum consecutive exchange pictures, including its final fade")
     parser.add_argument("--confirm-wait", type=int, default=0, help="extra idle VBlanks before confirming with A")
+    parser.add_argument("--post-return-frames", type=int, default=0,
+                        help="extra field frames after to_field_callback (dismissing trader dialogue at post=110)")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    require(args.frames > 0 and args.confirm_wait >= 0, "frame count must be positive and confirmation wait nonnegative")
+    require(args.frames > 0 and args.confirm_wait >= 0 and args.post_return_frames >= 0,
+            "frame count must be positive and waits nonnegative")
     work = (args.output or new_run_dir("npc-trade-")).resolve()
     require(not work.exists() or not any(work.iterdir()), "use an empty output directory")
     work.mkdir(parents=True, exist_ok=True)
@@ -180,12 +195,12 @@ def main():
             rom_pictures = reference / trainer / "rom"
         else:
             shutil.copyfile(vo.ROM_SRC, dest / "rom.gba")
-            original = retail(dest, states, mgba, data, args.frames, args.confirm_wait)
+            original = retail(dest, states, mgba, data, args.frames, args.confirm_wait, args.post_return_frames)
             rom_pictures = dest / "rom"
         if args.rom_only:
             report["traders"][trainer] = {"rom": original}
             continue
-        result = port(dest, data, binary, args.frames, args.confirm_wait)
+        result = port(dest, data, binary, args.frames, args.confirm_wait, args.post_return_frames)
         pixels = []
         original_end = next(i for i, phase in original["phase_changes"] if phase == -1)
         frames = min(args.frames, original_end, result["return_to_field_entry"])
@@ -195,16 +210,28 @@ def main():
             count, _ = diff_px(vo.load(rom_pictures / filename), vo.load(dest / "port" / filename))
             pixels.append(count)
         first_difference = next((i for i, count in enumerate(pixels) if count), None)
+        post_pixels = []
+        for k in range(args.post_return_frames):
+            filename = f"post_{k:04}.png"
+            count, _ = diff_px(vo.load(rom_pictures / filename), vo.load(dest / "port" / filename))
+            post_pixels.append(count)
+        first_post_difference = next((i for i, count in enumerate(post_pixels) if count), None)
+        post_ok = (args.post_return_frames == 0
+                   or (first_post_difference is None
+                       and (args.post_return_frames <= 110 or result.get("post_control_ready_at") is not None)))
         confirmation_matches = original["confirmation"] == result["confirmation"]
         return_matches = original_end == result["return_to_field_entry"]
         full_span = frames == original_end == result["return_to_field_entry"]
         phase_matches = original["phase_changes"] == result["phase_changes"]
         callback_matches = original["to_field_callback"] == result["to_field_callback"]
         se_matches = original.get("se_starts") == result["se_starts"] if "se_starts" in original else None
-        passed = full_span and phase_matches and callback_matches and se_matches is True and first_difference is None
+        passed = (full_span and phase_matches and callback_matches and se_matches is True
+                  and first_difference is None and post_ok)
         report["traders"][trainer] = {
             "rom": original, "port": result, "opening_different_pixels": pixels,
             "first_unequal_opening_picture": first_difference,
+            "post_return_different_pixels": post_pixels,
+            "first_unequal_post_return_picture": first_post_difference,
             "confirmation_matches": confirmation_matches, "return_to_field_entry_matches": return_matches,
             "full_exchange_compared": full_span, "phase_changes_match": phase_matches,
             "field_callback_matches": callback_matches, "equal_pictures": sum(count == 0 for count in pixels),
