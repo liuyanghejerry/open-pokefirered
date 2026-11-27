@@ -15,6 +15,7 @@ pub use general_animation::Animation as GeneralAnimation;
 mod fear;
 mod smoke_escape;
 mod ghost_get_out;
+mod stats_change;
 mod scanline;
 mod intro_background;
 mod initialization;
@@ -214,6 +215,7 @@ impl Host<'_> {
             TaskFunction::StaticMonBgClear=>self.safari_monbg_clear(id),
             TaskFunction::GhostGetOut(phase)=>self.ghost_get_out(id,phase),
             TaskFunction::GhostWave=>self.ghost_wave_task(id),
+            TaskFunction::StatsChange(step)=>self.stats_change_task(id,step),
             TaskFunction::SafariReactionImmediate=>unreachable!("immediate reaction task destroyed in command"),
             TaskFunction::CaptureLoad|TaskFunction::CaptureFree|TaskFunction::CaptureCheck=>{
                 let item=self.state.capture.as_ref().expect("capture immediate task owner").item;

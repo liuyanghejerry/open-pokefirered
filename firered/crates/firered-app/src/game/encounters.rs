@@ -391,6 +391,14 @@ impl FireRedGame {
                     self.start_fade_warp(&warp); // MAP_DYNAMIC still uses DoWarp and destination arrival
                     return true;
                 }
+                if matches!(beh, MB_UP_ESCALATOR | MB_DOWN_ESCALATOR) {
+                    // `TryStartWarpEventScript` -> `DoEscalatorWarp`
+                    // (src/field_control_avatar.c:864-868): fires on step
+                    // arrival onto the escalator tile, never from adjacent
+                    // tiles across the glass handrail.
+                    self.start_escalator_warp(&warp, beh == MB_UP_ESCALATOR);
+                    return self.warp_anim.is_some();
+                }
                 if let Some(dest) = self.resolve_warp_dest(&warp) {
                     let kind = if beh == MB_FALL_WARP {
                         // Holes drop the player (`TryStartWarpEventScript` →
@@ -611,29 +619,6 @@ impl FireRedGame {
                     // Arrow mats are DoWarp on hardware (TryArrowWarp): the
                     // plain fade-out/switch/fade-in ritual.
                     self.start_fade_warp(&warp);
-                }
-            }
-        }
-
-        let (dx, dy) = match dir {
-            Direction::Up => (0, -1),
-            Direction::Down => (0, 1),
-            Direction::Left => (-1, 0),
-            Direction::Right => (1, 0),
-        };
-        let (fx, fy) = (tx + dx, ty + dy);
-        // Escalator front-tile entry remains separate from the current-tile
-        // directional stair check in ProcessPlayerFieldInput.
-        {
-            let beh = self.map.behavior_at(fx, fy);
-            let fires = match beh {
-                MB_UP_ESCALATOR | MB_DOWN_ESCALATOR => true,
-                _ => false,
-            };
-            if fires {
-                if let Some(warp) = self.events.warp_at(fx, fy).cloned() {
-                    self.start_escalator_warp(&warp,beh==MB_UP_ESCALATOR);
-                    return;
                 }
             }
         }

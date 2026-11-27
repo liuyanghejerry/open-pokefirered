@@ -942,13 +942,12 @@ impl FireRedGame {
                 }
                 blend_layer(fb, &layer, fade.bg_coeff());
             }
+        } else if let Some(returning) = &host.returning {
+            self.draw_restored_field(fb, returning.visible);
         } else {
             // Drawing is pure. Temporarily removing this host lets the normal
-            // Game renderer draw its real Summary or reconstructed field once.
+            // Game renderer draw its real Summary once.
             self.draw(fb);
-            if let Some(returning) = &host.returning {
-                blend_field(fb, returning.visible);
-            }
         }
         self.native_field_tutor = Some(host);
         true

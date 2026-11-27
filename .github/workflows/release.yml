@@ -94,6 +94,8 @@ jobs:
       - name: Install HarmonyOS 5.1 SDK and Rust target
         if: matrix.platform == 'harmonyos'
         run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
           rustup target add aarch64-unknown-linux-ohos
           tools="$GITHUB_WORKSPACE/tmp/harmony-sdk"
           mkdir -p "$tools"

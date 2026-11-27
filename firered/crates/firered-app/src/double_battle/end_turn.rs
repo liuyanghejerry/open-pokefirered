@@ -36,20 +36,132 @@ impl DoubleBattle {
             self.native_passive_hp_packet(i32::from(shot.damage));
             let name=self.battler(side,slot).mon.display_name().to_string();
             self.messages.push(format!("{name} took the {} attack!",self.move_label(&shot.move_data.name)));
-            let accuracy=accuracy_eff(shot.move_data.accuracy,self.battler(shot.attacker.0,shot.attacker.1).stages.accuracy,self.battler(side,slot).stages.evasion);
-            if !move_hits(accuracy,self.rng.next(100)){self.messages.push("The attack missed!".into());continue;}
-            let damage=firered_data::damage_spread(u32::from(shot.damage),self.rng.next(16) as u8).min(u32::from(u16::MAX)) as u16;
+            let locked = self.battler(side, slot).always_hit > 0
+                && self.battler(side, slot).sure_hit_by == Some(shot.attacker);
+            let hit = if locked {
+                true
+            } else if self.battler(side, slot).semi_move().is_some() {
+                false
+            } else {
+                let a = self.battler(shot.attacker.0, shot.attacker.1);
+                let d = self.battler(side, slot);
+                let evasion = if d.foresight { 0 } else { d.stages.evasion };
+                let mut calc = accuracy_eff(shot.move_data.accuracy, a.stages.accuracy, evasion);
+                if a.mon.ability.as_deref() == Some("COMPOUND_EYES") {
+                    calc = calc * 130 / 100;
+                }
+                if d.mon.ability.as_deref() == Some("SAND_VEIL") && self.eff_weather() == 3 {
+                    calc = calc * 80 / 100;
+                }
+                if a.mon.ability.as_deref() == Some("HUSTLE") && is_physical_type(&shot.move_data) {
+                    calc = calc * 80 / 100;
+                }
+                let param = match d.mon.held_behavior() {
+                    Some("BRIGHT_POWDER") => 10,
+                    Some("LAX_INCENSE") => 5,
+                    _ => 0,
+                };
+                calc = calc * (100 - param) / 100;
+                self.rng.next(100) + 1 <= calc
+            };
+            if !hit {
+                self.messages.push("But it failed!".into());
+                continue;
+            }
+            let mut damage=firered_data::damage_spread(u32::from(shot.damage),self.rng.next(16) as u8).min(u32::from(u16::MAX)) as u16;
+            let band_chance = u32::from(self.battler(side, slot).mon.held_enigma_param().unwrap_or(10));
+            let band_saved = self.battler(side, slot).mon.held_behavior() == Some("FOCUS_BAND")
+                && self.rng.next(100) < band_chance;
+            let endured = self.battler(side, slot).endured;
+            let mut survival = 0u8;
+            if self.battler(side, slot).sub_hp == 0
+                && (endured || band_saved)
+                && self.battler(side, slot).mon.hp <= damage
+            {
+                damage = self.battler(side, slot).mon.hp.saturating_sub(1);
+                survival = if endured { 1 } else { 2 };
+            }
             let checkpoint=self.animation_checkpoint();
             let animation_source=self.studio_moves.get(&shot.move_data.name).map(|(_,source)|source.as_str()).unwrap_or(&shot.move_data.name);
             let label=crate::battle::future_attack_label(animation_source);
             if let Some(mut anim)=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,shot.attacker.0==Side::Player,side==Side::Player,0) {
                 let species=std::array::from_fn(|i|{let(s,t)=battler_at(i);self.battler(s,t).mon.species.clone()});
-                if anim.configure_doubles(battler_index(shot.attacker.0,shot.attacker.1),index,species).is_ok(){anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());self.animation_queue.push_back(DoubleMoveAnimation{page:checkpoint.page,anim,positions:[battler_index(shot.attacker.0,shot.attacker.1),index],actors:checkpoint.actors});}
+                if anim.configure_doubles(battler_index(shot.attacker.0,shot.attacker.1),index,species).is_ok(){anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());self.animation_queue.push_back(DoubleMoveAnimation{page:checkpoint.page,anim,positions:[battler_index(shot.attacker.0,shot.attacker.1),index],actors:checkpoint.actors.clone()});}
             }
-            let d=self.battler_mut(side,slot);
-            if d.sub_hp>0 {d.sub_hp=d.sub_hp.saturating_sub(damage);let broke=d.sub_hp==0;self.messages.push(format!("{name}'s SUBSTITUTE took the attack!"));if broke{self.messages.push(format!("{name}'s SUBSTITUTE faded!"));}continue;}
-            d.mon.hp=d.mon.hp.saturating_sub(damage);
-            if d.bide_phase>0{d.bide_stored=d.bide_stored.saturating_add(u32::from(damage));}
+            if self.battler(side, slot).sub_hp > 0 {
+                let broke = {
+                    let d = self.battler_mut(side, slot);
+                    d.sub_hp = d.sub_hp.saturating_sub(damage);
+                    d.sub_hp == 0
+                };
+                self.messages.push(format!("{name}'s SUBSTITUTE took the attack!"));
+                if broke {
+                    let fade_checkpoint = self.animation_checkpoint();
+                    if let Some(mut anim) = crate::move_anim::MoveAnim::from_label(
+                        firered_data::move_anims::MoveAnimsDb::shared(),
+                        "General_SubstituteFade",
+                        side == Side::Player,
+                        side == Side::Player,
+                        0,
+                    ) {
+                        let species = std::array::from_fn(|i| {
+                            let (s, t) = battler_at(i);
+                            self.battler(s, t).mon.species.clone()
+                        });
+                        if anim.configure_doubles(index, index, species).is_ok() {
+                            anim.preview_icons = self.studio_icons.clone();
+                            anim.bind_picture_forms(self.animation_forms());
+                            let mut pictures = std::array::from_fn(|i| {
+                                let (s, t) = battler_at(i);
+                                self.battler(s, t).sub_hp > 0
+                            });
+                            pictures[index] = true;
+                            anim.bind_substitute_pictures(pictures);
+                            self.animation_queue.push_back(DoubleMoveAnimation {
+                                page: fade_checkpoint.page,
+                                anim,
+                                positions: [index, index],
+                                actors: fade_checkpoint.actors,
+                            });
+                        }
+                    }
+                    self.messages.push(format!("{name}'s SUBSTITUTE faded!"));
+                }
+                continue;
+            }
+            self.battler_mut(side, slot).mon.hp = self.battler(side, slot).mon.hp.saturating_sub(damage);
+            let defender = if side == Side::Enemy { format!("Foe {name}") } else { name.clone() };
+            if survival == 1 {
+                self.messages.push(format!("{defender} ENDURED\nthe hit!"));
+            } else if survival == 2 {
+                let band_checkpoint = self.animation_checkpoint();
+                if let Some(mut anim) = crate::move_anim::MoveAnim::from_label(
+                    firered_data::move_anims::MoveAnimsDb::shared(),
+                    "General_FocusBand",
+                    side == Side::Player,
+                    side == Side::Player,
+                    0,
+                ) {
+                    let species = std::array::from_fn(|i| {
+                        let (s, t) = battler_at(i);
+                        self.battler(s, t).mon.species.clone()
+                    });
+                    if anim.configure_doubles(index, index, species).is_ok() {
+                        anim.preview_icons = self.studio_icons.clone();
+                        anim.bind_picture_forms(self.animation_forms());
+                        self.animation_queue.push_back(DoubleMoveAnimation {
+                            page: band_checkpoint.page,
+                            anim,
+                            positions: [index, index],
+                            actors: band_checkpoint.actors,
+                        });
+                    }
+                }
+                let item_label = self.battler(side, slot).mon.held_item.as_deref()
+                    .map(|it| firered_data::ItemDb::shared().display_name(it))
+                    .unwrap_or_else(|| "FOCUS BAND".into());
+                self.messages.push(format!("{defender} hung on\nusing its {item_label}!"));
+            }
             if damage>0 {
                 self.studio_held_hit(side,slot);
                 self.authored_hit_effects(side,slot,AbilityTrigger::DamageTaken,&shot.move_data,is_physical_type(&shot.move_data));

@@ -3,7 +3,7 @@
 use super::*;
 use super::shop_menu::{ShopMenu, ShopPrompt};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BuyText { HowMany, Confirm, Receipt, Refusal }
+pub(super) enum BuyText { HowMany, Confirm, TryMakePurchase, Receipt, Refusal }
 
 impl FireRedGame {
     pub(super) fn shop_message_font(&self) -> u8 {
@@ -32,8 +32,26 @@ impl ShopMenu {
     fn return_to_buy_list(&mut self) {
         self.prompt=None;self.buy_printer=None;self.buy_text=None;self.buy_charge=None;
         self.await_ack=false;self.message.clear();
+        self.buy_windows.delay_publish(1);
+        self.buy_list.delay_publish(1);
     }
     pub(super) fn update_buy(&mut self, input:&InputState, game:&mut FireRedGame)->bool {
+        if self.buy_text == Some(BuyText::TryMakePurchase) {
+            self.buy_text = None;
+            let p = self.prompt.take().expect("pending YES purchase confirmation");
+            if game.add_bag_item(&p.item, p.qty) {
+                self.record_transaction(firered_data::quest_log::shop::Kind::Buy, &p.item, p.qty);
+                self.buy_charge = Some(p.price * u32::from(p.qty));
+                self.message = "Here you are!\nThank you!".into();
+                self.prompt = Some(p);
+                self.buy_message(game, "gText_HereYouGoThankYou", BuyText::Receipt);
+                self.prompt = None;
+            } else {
+                self.message = "You have no more room for this\nitem.".into();
+                self.buy_message(game, "gText_NoMoreRoomForThis", BuyText::Refusal);
+            }
+            return true;
+        }
         if let Some(step)=self.buy_text {
             let printer=self.buy_printer.as_mut().expect("buy printer callback");
             let done=printer.run(input,game.sfx.se_playing_after(0)).expect("native buy text runtime");
@@ -49,8 +67,10 @@ impl ShopMenu {
                 BuyText::HowMany=>{
                     let p=self.prompt.as_mut().unwrap();
                     p.qty=1;p.frame=0;p.max=if p.price==0 {99}else{(game.money/p.price).min(99) as u16};
+                    self.buy_windows.delay_publish(1);
                 }
                 BuyText::Confirm=>{},
+                BuyText::TryMakePurchase => unreachable!("handled before printer run"),
                 BuyText::Refusal=>self.return_to_buy_list(),
                 BuyText::Receipt=>{
                     let price=self.buy_charge.take().expect("pending successful purchase");
@@ -73,17 +93,13 @@ impl ShopMenu {
                 if input.is_just_pressed(GbButton::A) {
                     game.sfx.play(firered_data::sfx::SE_SELECT);
                     if !p.yes {self.return_to_buy_list();return true;}
-                    if game.add_bag_item(&p.item,p.qty) {
-                        self.record_transaction(firered_data::quest_log::shop::Kind::Buy,&p.item,p.qty);
-                        self.buy_charge=Some(p.price*u32::from(p.qty));
-                        self.message="Here you are!\nThank you!".into();
-                        self.prompt=Some(p);
-                        self.buy_message(game,"gText_HereYouGoThankYou",BuyText::Receipt);
-                        self.prompt=None;
-                    } else {
-                        self.message="You have no more room for this\nitem.".into();
-                        self.buy_message(game,"gText_NoMoreRoomForThis",BuyText::Refusal);
+                    // Task_CallYesOrNoCallback clears YES/NO now and schedules
+                    // BuyMenuTryMakePurchase for the following callback.
+                    if !game.bag.clone().add_with_items(&game.items, &p.item, p.qty) {
+                        self.message = "You have no more room for this\nitem.".into();
                     }
+                    self.prompt=Some(p);
+                    self.buy_text=Some(BuyText::TryMakePurchase);
                 } else if input.is_just_pressed(GbButton::B) {
                     game.sfx.play(firered_data::sfx::SE_SELECT);self.return_to_buy_list();
                 } else {
@@ -106,6 +122,8 @@ impl ShopMenu {
                 if p.qty!=before {game.sfx.play(firered_data::sfx::SE_SELECT);self.prompt=Some(p);}
                 else if input.is_just_pressed(GbButton::A) {
                     game.sfx.play(firered_data::sfx::SE_SELECT);p.confirm=true;p.yes=true;self.prompt=Some(p);
+                    self.video.selection_vblanks=1;
+                    self.buy_windows.hold_arrows_one_vblank();
                     self.buy_message(game,"gText_Var1AndYouWantedVar2",BuyText::Confirm);
                 } else if input.is_just_pressed(GbButton::B) {
                     game.sfx.play(firered_data::sfx::SE_SELECT);self.return_to_buy_list();
@@ -137,7 +155,10 @@ impl ShopMenu {
         let amount=self.prompt.as_ref().filter(|p|ready&&!p.confirm);
         self.buy_windows.queue(SellUi {money:Some(game.money),quantity:amount.map(|p|Quantity {qty:p.qty,total:p.price*u32::from(p.qty)}),
             yes_no:self.prompt.as_ref().filter(|p|ready&&p.confirm).map(|p|p.yes),
-            in_bag:amount.map(|p|game.bag.count(&p.item)),message:self.buy_printer.is_some(),buy:true},
-            amount.filter(|p|p.max!=1).map(|p|p.frame));
+            in_bag:amount.map(|p|game.bag.count(&p.item)),
+            message:self.buy_printer.is_some(),
+            buy:true,
+            cleared_yes_no:self.buy_text==Some(BuyText::TryMakePurchase)},
+            amount.filter(|p|p.max!=1).and_then(|p|p.frame.checked_sub(2)));
     }
 }

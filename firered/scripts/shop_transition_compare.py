@@ -183,6 +183,80 @@ def compare_potion_input(work, state, mgba, binary):
     return results
 
 
+def compare_scroll_and_buy(work, state, mgba, binary):
+    """Scroll 6 items in SaffronCity_Mart, buy qty=2, verify SE_SHOP + wallet VBlank + exit."""
+    shop = "SaffronCity_Mart"
+    group, number = SHOPS[shop]
+    rom_dir = work / "rom_scroll_buy"
+    port_dir = work / "port_scroll_buy"
+    rom_dir.mkdir(parents=True)
+    port_dir.mkdir(parents=True)
+    keys = {0: "A", 90: "DOWN", 104: "DOWN", 118: "DOWN", 132: "DOWN", 146: "DOWN",
+            170: "A", 480: "UP", 500: "A", 740: "A", 980: "B", 1010: "B"}
+    total = 1090
+    lines = [f"load {state}", "wait 30", f"stamp_warp UP 48 {group} {number} 2 5",
+             "wait 300", "hold UP 2", "wait 20", "hold A 2", "wait 120"]
+    for i in range(total):
+        if i in keys:
+            lines.append(f"press {keys[i]}")
+        lines.append(f"menuframe {rom_dir / f'{i:04}.png'} {rom_dir / 'timing.tsv'}")
+        if i in keys:
+            lines.append(f"release {keys[i]}")
+    vo.run_rom_script(work, lines, "saffron-scroll-buy", mgba)
+    with (rom_dir / "timing.tsv").open() as trace:
+        rom_rows = list(csv.DictReader(trace, delimiter="\t"))
+    start_money = int(rom_rows[0]["money"])
+    save = port_dir / "save.json"
+    checkpoint = json.loads((ROOT / "scripts/playthrough-checkpoints/m03_to_viridian.json").read_text())
+    checkpoint["money"] = start_money
+    save.write_text(json.dumps(checkpoint))
+    port_money = []
+    se_shop_frames = []
+    with closing(Game(cwd=port_dir, save_path=save, binary=binary)) as game:
+        game.cmd(cmd="warp", map=shop, x=2, y=5)
+        game.step(300)
+        game.cmd(cmd="input_frame", buttons=["up"])
+        game.step(20)
+        game.cmd(cmd="input_frame", buttons=["a"])
+        game.step(120)
+        sfx_prev = game.st()["sfx_total"]
+        for i in range(total):
+            buttons = [keys[i].lower()] if i in keys else []
+            game.cmd(cmd="input_frame", buttons=buttons)
+            st = game.st()
+            port_money.append(st["money"])
+            added = st["sfx_total"] - sfx_prev
+            if added > 0:
+                for ev in st["sfx"][-added:]:
+                    if ev.get("name") == "SE_SHOP" and ev.get("started"):
+                        se_shop_frames.append(i)
+            sfx_prev = st["sfx_total"]
+            game.cmd(cmd="capture_frame", path=str(port_dir / f"{i:04}.png"))
+    rom_deduct = next((i for i, r in enumerate(rom_rows) if int(r["money"]) < start_money), None)
+    port_deduct = next((i for i, m in enumerate(port_money) if m < start_money), None)
+    rom_black, port_black = [], []
+    diff_frames = {k: [] for k in BUY_REGIONS}
+    for i, row in enumerate(rom_rows):
+        exp, act = rgb555(rom_dir / f"{i:04}.png"), rgb555(port_dir / f"{i:04}.png")
+        if exp.getbbox() is None:
+            rom_black.append(i)
+        if act.getbbox() is None:
+            port_black.append(i)
+        if row["cb2"] == MENU["buy"]:
+            for key, region in BUY_REGIONS.items():
+                if exp.crop(region).tobytes() != act.crop(region).tobytes():
+                    diff_frames[key].append(i)
+    black_diff = sorted(set(rom_black) ^ set(port_black))
+    passed = (not black_diff and not any(diff_frames.values())
+              and rom_deduct is not None and rom_deduct == port_deduct
+              and se_shop_frames == [port_deduct])
+    return {"shop": shop, "frames": total, "start_money": start_money,
+            "final_rom_money": int(rom_rows[-1]["money"]), "final_port_money": port_money[-1],
+            "rom_deduct_frame": rom_deduct, "port_deduct_frame": port_deduct,
+            "port_se_shop_frames": se_shop_frames, "different_black_frames": black_diff,
+            "different_interface_frames": diff_frames, "passed": passed}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, required=True)
@@ -195,6 +269,8 @@ def main():
     parser.add_argument("--raster", action="store_true", help="record retail WIN0V writes and their scanlines")
     parser.add_argument("--quantity-boundary", action="store_true",
                         help="compare when A opens the quantity prompt after selecting Potion in Viridian")
+    parser.add_argument("--scroll-and-buy", action="store_true",
+                        help="compare 6-item scroll, multi-item purchase, SE_SHOP and wallet deduction in Saffron")
     args = parser.parse_args()
     vo.ROM_SRC = args.rom.resolve()
     require(hashlib.sha1(vo.ROM_SRC.read_bytes()).hexdigest() == "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
@@ -209,6 +285,13 @@ def main():
     else:
         vo.build_rom_states(work, mgba, log=print)
         states = work / "states"
+    if args.scroll_and_buy:
+        res = compare_scroll_and_buy(work, states / "pallet_outdoor.ss1", mgba, args.port_binary)
+        (work / "report.json").write_text(json.dumps(res, indent=2) + "\n")
+        print(f"Saffron scroll+buy: deduct ROM/port {res['rom_deduct_frame']}/{res['port_deduct_frame']}, "
+              f"SE_SHOP {res['port_se_shop_frames']}, black diff {res['different_black_frames']}, "
+              f"ui diff { {k: len(v) for k, v in res['different_interface_frames'].items()} }")
+        return int(not res["passed"])
     if args.quantity_boundary:
         rows = compare_potion_input(work, states / "pallet_outdoor.ss1", mgba, args.port_binary)
         with (args.port_binary or BIN).open("rb") as executable:

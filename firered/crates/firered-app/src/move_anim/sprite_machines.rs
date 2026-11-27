@@ -390,9 +390,13 @@ pub(in crate::move_anim) struct SpriteImage {
 }
 impl SpriteImage {
     pub(in crate::move_anim) fn new(template: &str) -> Self {
+        Self::new_variant(template, 0)
+    }
+    pub(in crate::move_anim) fn new_variant(template: &str, variant: usize) -> Self {
         let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared()
             .template(template).expect("native sprite template");
-        let mut commands: Vec<_> = gfx.variants[0].iter().map(|f|
+        let frames = gfx.variants.get(variant).unwrap_or(&gfx.variants[0]);
+        let mut commands: Vec<_> = frames.iter().map(|f|
             [f.off as i16, (f.dur | (i32::from(f.hf) << 6) | (i32::from(f.vf) << 7)) as i16]
         ).collect();
         commands.push([if gfx.loops { -2 } else { -1 }, 0]);

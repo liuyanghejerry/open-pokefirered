@@ -44,7 +44,11 @@ from PIL import Image
 
 from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba
 
-ROM = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+_ROM_CANDIDATES = [
+    ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba",
+    ROOT.parent / "assets" / "Pokemon - Fire Red.GBA",
+]
+ROM = next((p for p in _ROM_CANDIDATES if p.exists()), _ROM_CANDIDATES[0])
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
 # tools/mgba/headless.c 现编，编不出来报错退出）。
 MGBA = MGBA_HEADLESS
@@ -67,7 +71,8 @@ def q(img):
 
 def rom_capture(mgba: Path, out: Path, state: Path, lo: int, hi: int,
                 tag: str) -> None:
-    d = out / tag
+    d = (out / tag).resolve()
+    state = state.resolve()
     d.mkdir(parents=True, exist_ok=True)
     if all((d / f"rom_{f}.png").exists() for f in range(lo, hi + 1)):
         return
