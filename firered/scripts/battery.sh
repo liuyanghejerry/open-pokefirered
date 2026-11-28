@@ -27,7 +27,7 @@
 #     battery log came back reading "oracle exit: 0" on a run that had died
 #     (docs/regression-m859/notes.md §4).
 #
-# Stage ids for --only: architecture app_tests data_tests web_check bdd scenarios
+# Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart scenarios
 #   content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -89,7 +89,7 @@ done
 
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
-STAGES="architecture app_tests data_tests web_check bdd scenarios content oracle playthrough \
+STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
@@ -112,8 +112,10 @@ desc_for() {
         app_tests)  echo "firered-app 单测（0 failed 是硬要求；M892 时 1364 passed / 10 ignored）" ;;
         data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
         web_check)  echo "firered-web 编译检查" ;;
-        bdd)        echo "BDD Gherkin 行为规范验收（scripts/bdd.py：含中英文 .feature 与二周目门禁）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s20；--quick 跑 s01–s11）" ;;
+        bdd)        echo "BDD Gherkin 行为规范验收（scripts/bdd.py：含中英文 .feature、中心回复、商店购买与二周目门禁）" ;;
+        pokecenter) echo "宝可梦中心多情形回复专项回归（scripts/pokecenter_regression.py：pc01–pc10）" ;;
+        pokemart)   echo "友好商店多情形购买专项回归（scripts/pokemart_regression.py：pm01–pm10）" ;;
+        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s22；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -144,8 +146,10 @@ est_for() {
         app_tests)  echo 60 ;;
         data_tests) echo 5 ;;
         web_check)  echo 20 ;;
-        bdd)        echo 25 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 240; fi ;;
+        bdd)        echo 30 ;;
+        pokecenter) echo 35 ;;
+        pokemart)   echo 35 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 280; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -202,6 +206,8 @@ run_stage() {
         data_tests)  cargo test -p firered-data --lib ;;
         web_check)   cargo check -p firered-web ;;
         bdd)         SDL_AUDIODRIVER=dummy python3 -B scripts/bdd.py ;;
+        pokecenter)  SDL_AUDIODRIVER=dummy python3 -B scripts/pokecenter_regression.py --artifacts "$OUT/pokecenter" ;;
+        pokemart)    SDL_AUDIODRIVER=dummy python3 -B scripts/pokemart_regression.py --artifacts "$OUT/pokemart" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \
