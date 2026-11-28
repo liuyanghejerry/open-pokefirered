@@ -517,6 +517,7 @@ impl FireRedGame {
                         ShowMonAfter::Teleport => self.start_teleport_task(),
                         ShowMonAfter::Dig => self.start_rope_task(),
                         ShowMonAfter::OpenDottedHole => self.open_dotted_hole(),
+                        ShowMonAfter::CutGrass => self.cut_grass_around_player(),
                         ShowMonAfter::SweetScent => {
                             self.sfx.play(firered_data::sfx::SE_M_SWEET_SCENT);
                             self.sweet_scent=Some(crate::sweet_scent::Effect::new());
@@ -622,6 +623,7 @@ pub(super) enum ShowMonAfter {
     Teleport,
     Dig,
     OpenDottedHole,
+    CutGrass,
     SweetScent,
 }
 

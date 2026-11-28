@@ -651,6 +651,10 @@ impl StartMenu {
                                 self.pending = Some(MenuAction::DottedHoleCutEffect);
                                 return false;
                             }
+                            Some(AfterFade::CutGrass) => {
+                                self.pending = Some(MenuAction::CutGrassEffect);
+                                return false;
+                            }
                             Some(AfterFade::Waterfall) => {
                                 self.pending = Some(MenuAction::WaterfallEffect);
                                 return false;
