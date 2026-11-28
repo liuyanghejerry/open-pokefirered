@@ -231,12 +231,13 @@ impl VendingMachine {
     }
 
     pub(super) fn choose_input(&mut self, input: &InputState, game: &mut FireRedGame) {
+        let last = self.menu.rows.len().saturating_sub(1);
         if input.is_just_pressed(GbButton::Up) {
-            self.menu.up();
+            self.menu.cursor = if self.menu.cursor == 0 { last } else { self.menu.cursor - 1 };
             game.sfx.play(firered_data::sfx::SE_SELECT);
         }
         if input.is_just_pressed(GbButton::Down) {
-            self.menu.down();
+            self.menu.cursor = if self.menu.cursor >= last { 0 } else { self.menu.cursor + 1 };
             game.sfx.play(firered_data::sfx::SE_SELECT);
         }
         let mut pick = None;
@@ -280,6 +281,7 @@ impl VendingMachine {
         game.money -= price;
         game.sfx.play(firered_data::sfx::SE_VEND);
         game.vars.set("VAR_TEMP_1", row as u16);
+        self.menu.cursor = 0;
         self.stage = CounterStage::Greeting;
         game.say_branch_line_buffers(
             Self::BUY_SCRIPTS[row],
@@ -558,5 +560,41 @@ pub(super) fn counter_stage_name(stage: CounterStage) -> &'static str {
         CounterStage::Choose => "choose",
         CounterStage::Confirm => "confirm",
         CounterStage::Result => "result",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vending_machine_wraps_four_rows_and_resets_cursor_after_purchase() {
+        let mut g = FireRedGame::new("CeladonCity_DepartmentStore_Roof").unwrap();
+        g.money = 1000;
+        let mut vm = VendingMachine::new();
+        vm.stage = CounterStage::Choose;
+        assert_eq!(vm.debug_cursor(), 0);
+
+        // Up on row 0 wraps to EXIT (row 3), and Down on row 3 wraps back to row 0.
+        let mut up = InputState::new();
+        up.press(GbButton::Up);
+        vm.choose_input(&up, &mut g);
+        assert_eq!(vm.debug_cursor(), 3);
+
+        let mut down = InputState::new();
+        down.press(GbButton::Down);
+        vm.choose_input(&down, &mut g);
+        assert_eq!(vm.debug_cursor(), 0);
+
+        // Move to LEMONADE (row 2) and purchase; cursor resets to 0 for ChooseNewDrink.
+        vm.choose_input(&down, &mut g);
+        vm.choose_input(&down, &mut g);
+        assert_eq!(vm.debug_cursor(), 2);
+        let mut confirm = InputState::new();
+        confirm.press(GbButton::A);
+        vm.choose_input(&confirm, &mut g);
+        assert_eq!(vm.debug_cursor(), 0);
+        assert_eq!(g.money, 650);
+        assert_eq!(g.bag.count("LEMONADE"), 1);
     }
 }
