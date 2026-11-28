@@ -452,6 +452,10 @@ class SaveBuilder:
         level: int,
         *,
         moves=None,
+        pp=None,
+        pp_ups=None,
+        hp: int | None = None,
+        status=None,
         ivs=None,
         evs=None,
         nature: int = 0,
@@ -476,8 +480,18 @@ class SaveBuilder:
         evs = list(evs) if evs is not None else [0, 0, 0, 0, 0, 0]
         stats = calc_gen3_stats(sp_entry, level, ivs, evs, nature)
 
+        ups_arr = [0, 0, 0, 0]
+        if pp_ups is not None:
+            for idx, val in enumerate(list(pp_ups)[:4]):
+                ups_arr[idx] = max(0, min(3, int(val)))
+
         move_names = [resolve_move(m) for m in (moves or ["TACKLE"])][:4]
-        move_pairs = [[m, int(moves_map[m]["pp"])] for m in move_names]
+        move_pairs = []
+        for idx, m in enumerate(move_names):
+            base_pp = int(moves_map[m]["pp"])
+            max_pp = base_pp + (base_pp * 20 * ups_arr[idx]) // 100
+            cur_pp = int(pp[idx]) if (pp is not None and idx < len(pp)) else max_pp
+            move_pairs.append([m, cur_pp])
         t_names = sp_entry.get("types") or ["TYPE_NORMAL"]
         t0 = types_map[t_names[0]]
         t1 = types_map[t_names[1]] if len(t_names) > 1 else t0
@@ -495,11 +509,13 @@ class SaveBuilder:
             self.flag("FLAG_SYS_POKEMON_GET", True)
             self.dex_caught([sp_name])
 
+        actual_hp = stats["max_hp"] if hp is None else max(0, min(stats["max_hp"], int(hp)))
+
         return {
             "species": sp_name,
             "level": level,
             "max_hp": stats["max_hp"],
-            "hp": stats["max_hp"],
+            "hp": actual_hp,
             "attack": stats["attack"],
             "defense": stats["defense"],
             "speed": stats["speed"],
@@ -507,7 +523,7 @@ class SaveBuilder:
             "sp_def": stats["sp_def"],
             "type_ids": [t0, t1],
             "moves": move_pairs,
-            "status": None,
+            "status": status,
             "exp": level ** 3,
             "known_moves": move_names[:],
             "shiny": False,
@@ -528,7 +544,7 @@ class SaveBuilder:
             "is_egg": bool(is_egg),
             "egg_steps": int(egg_steps),
             "evs": evs,
-            "pp_ups": [0, 0, 0, 0],
+            "pp_ups": ups_arr,
             "nature": int(nature % 25),
             "mail": None,
         }

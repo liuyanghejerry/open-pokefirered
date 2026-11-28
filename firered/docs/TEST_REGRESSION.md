@@ -10,6 +10,10 @@ work=$(mktemp -d "$TMPDIR/firered-regression.XXXXXXXX")
 cargo build --locked --release -p firered-app --features debug-server
 python3 -B tools/check_architecture.py
 python3 -B scripts/bdd.py
+python3 -B scripts/pokecenter_regression.py --list
+python3 -B scripts/pokecenter_regression.py --artifacts "$work/pokecenter"
+python3 -B scripts/pokemart_regression.py --list
+python3 -B scripts/pokemart_regression.py --artifacts "$work/pokemart"
 python3 -B scripts/scenarios.py --list
 python3 -B scripts/scenarios.py --artifacts "$work/scenarios"
 python3 -B scripts/content_regression.py --list
@@ -20,7 +24,7 @@ python3 -B scripts/playthrough_parallel.py --jobs 8 --plan scripts/playthrough-p
 | 验证内容 | 入口与判定 |
 | --- | --- |
 | 游戏与数据 | `RUST_MIN_STACK=33554432 cargo test --locked --release -p firered-app --lib --features debug-server,studio-preview` 及 `cargo test --locked --release -p firered-data --lib --features studio-preview`。忽略项和失败项单独计数。 |
-| 三层实玩回归（场景 / BDD / 里程碑） | 1. **场景套件**（`scripts/scenarios.py` + `scripts/sidequests.py` + `scripts/save_builder.py`）：`s01`–`s11` 覆盖背包、队伍、野生逃跑/击败/捕捉、全灭回点、START 存档冷重启、菜单与强制换人；`s12`–`s15` 覆盖关都与七岛可选支线（化石复活与格斗道场、自行车/三钓竿/5 位大木助手与急冻鸟望远镜、玉虹伊布/关都+全国奖状/代币盒/16 号路卡比兽剩饭与 HM02/模仿少女与超能力大叔、忘光老爹/姓名占卜师/二之岛回忆招式/岐波海角究极招式）；`s16`–`s20` 覆盖二周目（华蓝洞窟超梦与发电厂闪电鸟、三圣兽游走映射与跨战残血捕捉、阿斯卡纳之钥 7 巨石重置/解锁与未知图腾、神秘礼物问卷与诞生之岛代欧奇希斯/肚脐岩凤王洛奇亚、科拿不在场门禁与四天王+冠军二周目 Lv63–75 重战及二次殿堂 CONTINUE）。<br>2. **BDD 验收**（`scripts/bdd.py` + `scripts/features/*.feature`）：支持中英文 Gherkin 规范，秒级验证存档构造、菜单、战斗、全灭与二周目门禁。<br>3. **全主线+二周目里程碑**（`scripts/playthrough_frlg.py` / `scripts/playthrough_parallel.py`）：`m01_boot` 至 `m51_league_rematch`（含红蓝宝石、三鸟超梦、七岛支线、训练家之塔四模式与联盟二周目重战），支持 `--list`、`--from`/`--until` 与 `--write-set` 检查点续采。 |
+| 三层实玩回归（场景 / BDD / 里程碑） | 1. **场景套件**（`scripts/scenarios.py` + `scripts/sidequests.py` + `scripts/save_builder.py`）：`s01`–`s11` 覆盖背包、队伍、野生逃跑/击败/捕捉、全灭回点、START 存档冷重启、菜单与强制换人；`s12`–`s15` 覆盖关都与七岛可选支线（化石复活与格斗道场、自行车/三钓竿/5 位大木助手与急冻鸟望远镜、玉虹伊布/关都+全国奖状/代币盒/16 号路卡比兽剩饭与 HM02/模仿少女与超能力大叔、忘光老爹/姓名占卜师/二之岛回忆招式/岐波海角究极招式）；`s16`–`s20` 覆盖二周目（华蓝洞窟超梦与发电厂闪电鸟、三圣兽游走映射与跨战残血捕捉、阿斯卡纳之钥 7 巨石重置/解锁与未知图腾、神秘礼物问卷与诞生之岛代欧奇希斯/肚脐岩凤王洛奇亚、科拿不在场门禁与四天王+冠军二周目 Lv63–75 重战及二次殿堂 CONTINUE）；`s21`–`s22` 串接宝可梦中心与友好商店专项矩阵。<br>2. **中心与商店专项套件**（`scripts/pokecenter_regression.py` `pc01`–`pc10`、`scripts/pokemart_regression.py` `pm01`–`pm10`）：专门核查宝可梦中心多情形回复（NO/B 拒绝、濒死/1HP/脱壳忍者 1HP 上限与机器球数及时序、五类异常状态、PP 提升上限恢复、携蛋同行安全、全满幂等计数、进门更新重生点与白屏扣费、1F/2F 扶梯往返存读档、石英与训练家之塔特殊大厅、老妈与紫苑净化区非中心治疗）及友好商店多情形购买（入口菜单夹紧不环绕、余额不足与中途耗尽拦截、数量上下环绕/左右夹紧/99 上限与火红无纪念球、数量/确认取消不扣款、单格 999 堆叠边界、42 槽满格拦截与既有堆叠/跨口袋独立购买、TM 商店自动赠光盘盒、常青包裹门禁与二之岛四阶扩品、禁售关键道具拦截与卖物筹资再买、顶楼自动售货机环绕与自行车店百万门禁）。<br>3. **BDD 验收**（`scripts/bdd.py` + `scripts/features/*.feature`）：支持中英文 Gherkin 规范（含 `pokecenter.zh.feature`、`pokemart.zh.feature`），秒级验证存档构造、中心回复、商店购买、菜单、战斗、全灭与二周目门禁。<br>4. **全主线+二周目里程碑**（`scripts/playthrough_frlg.py` / `scripts/playthrough_parallel.py`）：`m01_boot` 至 `m51_league_rematch`（含红蓝宝石、三鸟超梦、七岛支线、训练家之塔四模式与联盟二周目重战），支持 `--list`、`--from`/`--until` 与 `--write-set` 检查点续采。 |
 | 内容与实玩 | 内容驱动经 TCP 提交手柄输入，核对画面和游戏状态。用 `--only` 可复跑一个场景，`--calibrate` 故意改变预期以检验断言。连续路线用 `playthrough_frlg.py`，分段重放从检查点清单选择起点。 |
 | 场地与战斗画面 | `python3 -B scripts/visual_oracle.py --rom "../assets/Pokemon - Fire Red.GBA" --scenes bedroom,map_banner --output "$work/visual"` 用 mGBA 和原版 ROM 对照 240×160 画面。需要已安装的无头驱动及游戏引用的零售 ROM。对滑动、淡变或音效等待另记录逐帧输入、任务和 VBlank，稳定帧只检验当帧。 |
 | 场地动效逐帧 | `scripts/map_name_popup_compare.py` 检查地名牌的位置、窗口和中断，`--raster` 记录原版任务请求时的扫描线、原版混音与读键的扫描线、寄存器实际写入及第 0 条可见扫描线的值。工具独立重放滚动请求，并比对每帧首条扫描线。`scripts/shop_transition_compare.py` 检查五家商店的买卖切页，`--quantity-boundary` 单独检查常青市伤药数量提示的按键时序。两个脚本都接受 `--rom`、`--states` 和 `--output`。 |
