@@ -204,7 +204,16 @@ impl DoubleBattle {
                 {
                     let a = self.battler(action.side, action.slot);
                     let d = self.battler(foe_side, target);
-                    let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
+                    let acc = firered_data::battle::status_accuracy(
+                        &a.mon,
+                        a.stages.accuracy,
+                        &d.mon,
+                        d.stages.evasion,
+                        d.foresight,
+                        self.eff_weather(),
+                        mv.accuracy,
+                        is_physical_type(mv),
+                    );
                     if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                         self.native_move_flag(0x21);
                         self.messages
@@ -212,17 +221,8 @@ impl DoubleBattle {
                         self.commit_native_move_pass();continue;
                     }
                 }
-                let (immune, type_immune, powder_block, statused, same_status) = {
+                let (immune, type_immune, statused, same_status) = {
                     let d = self.battler(foe_side, target);
-                    let powder = matches!(
-                        action.move_name.as_str(),
-                        "SLEEP_POWDER" | "STUN_SPORE" | "POISONPOWDER" | "SPORE"
-                    );
-                    let is_grass = d
-                        .mon
-                        .type_ids
-                        .iter()
-                        .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
                     let immune = firered_data::battle::status_immune(
                         dex,
                         d.mon.ability.as_deref(),
@@ -230,10 +230,10 @@ impl DoubleBattle {
                         st.clone(),
                     );
                     // THUNDER_WAVE is the one status move whose own type row
-                    // still gates it (ELECTRIC vs GROUND); CONFUSE_RAY is
-                    // GHOST-vs-NORMAL on the chart yet lands in the ROM.
+                    // still gates it (ELECTRIC vs GROUND; NOT VOLT_ABSORB!);
+                    // CONFUSE_RAY is GHOST-vs-NORMAL on the chart yet lands in the ROM.
                     let chart_zero = mv.move_type == "TYPE_ELECTRIC"
-                        && chart.effectiveness(dex, mv.type_id, &d.mon) == 0;
+                        && d.mon.type_ids.iter().any(|&t| dex.type_name(t) == Some("TYPE_GROUND"));
                     // Confusion is this engine's volatile counter
                     // (gBattleMons.status2 & STATUS2_CONFUSION); the other
                     // statuses live on `status`.
@@ -249,10 +249,10 @@ impl DoubleBattle {
                         StatusCondition::Confusion(_)=>d.confusion>0,
                         _=>d.status==st,
                     };
-                    (immune || chart_zero, type_immune, powder && is_grass, statused,same_status)
+                    (immune || chart_zero, type_immune, statused, same_status)
                 };
-                if immune || powder_block {
-                    if type_immune || powder_block {self.native_move_flag(8);}
+                if immune {
+                    if type_immune {self.native_move_flag(8);}
                     self.messages
                         .push(format!("It doesn't affect {def_name}..."));
                     self.commit_native_move_pass();continue;
@@ -269,9 +269,9 @@ impl DoubleBattle {
                     StatusCondition::Confusion(_) => {
                         StatusCondition::Confusion((2 + self.rng.next(4)) as u8)
                     }
-                    // A non-damaging sleep move rolls its length here too.
+                    // A non-damaging sleep move rolls 2..5 turns (`(Random() & 3) + 2`).
                     StatusCondition::Sleep(_) => {
-                        StatusCondition::Sleep(self.rng.next(3) as u8 + 1)
+                        StatusCondition::Sleep((self.rng.next(4) as u8) + 2)
                     }
                     other => other,
                 };
@@ -503,8 +503,8 @@ impl DoubleBattle {
                 return;
             }
         }
-        // EFFECT_RESTORE_HP (Recover / Softboiled in battle).
-        if mv.effect == "EFFECT_RESTORE_HP" {
+        // EFFECT_RESTORE_HP / EFFECT_SOFTBOILED (Recover / Softboiled in battle).
+        if matches!(mv.effect.as_str(), "EFFECT_RESTORE_HP" | "EFFECT_SOFTBOILED" | "EFFECT_RESTORE_HP_2") {
             let b = self.battler_mut(action.side, action.slot);
             if b.mon.hp == b.mon.max_hp {
                 self.messages.push("But it failed!".into());

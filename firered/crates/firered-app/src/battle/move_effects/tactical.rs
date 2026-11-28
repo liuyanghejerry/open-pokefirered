@@ -207,7 +207,22 @@ pub(super) fn try_dispatch_tactical(
         // — the trainer exit prints "But it failed!" with no animation
         // (the `attackanimation` sits after the escape checks, on the
         // fleeing path alone).
-        if b.is_trainer {
+        let (me, foe, locked, ingrained) = if attacker_is_player {
+            (&b.player, &b.enemy, b.player_locked, b.player_ingrain)
+        } else {
+            (&b.enemy, &b.player, b.enemy_locked, b.enemy_ingrain)
+        };
+        let flying = pokedex.type_id("TYPE_FLYING").is_some_and(|t| me.type_ids.contains(&t));
+        let steel = pokedex.type_id("TYPE_STEEL").is_some_and(|t| me.type_ids.contains(&t));
+        let trapped = locked
+            || ingrained
+            || abilities::prevents_switch(
+                foe.ability.as_deref(),
+                me.ability.as_deref(),
+                flying,
+                steel,
+            );
+        if b.is_trainer || trapped {
             steps.extend(context.attack_string(b));
             b.native_single_move_flag(0x20); steps.push(Step::ShowText("But it failed!".into()));
         } else {
@@ -682,18 +697,24 @@ pub(super) fn try_dispatch_tactical(
         }
         return true;
     }
-    // PAIN_SPLIT: both mons end at the average HP (fails on equal HP).
+    // PAIN_SPLIT (Cmd_painsplitdmgcalc, battle_script_commands.c:7676):
+    // fails on Substitute or semi-invuln/Protect (unless Lock-On); succeeds
+    // even at equal HP, clamping to each battler's max_hp (e.g. Shedinja 1/1).
     if matches!(move_effect(&mv), MoveEffect::PainSplit) {
-        if b.player.hp != b.enemy.hp {
-            let avg = ((b.player.hp as u32 + b.enemy.hp as u32) / 2) as u16;
-            // `BattleScript_EffectPainSplit` (:1245/:1248) is a pair of
-            // `datahpupdate`s: the side the split *drops* banks the
-            // difference, the side it heals does not (`gBattleMoveDamage
-            // < 0` never accumulates).
-            b.bide_feed(true, b.player.hp.saturating_sub(avg) as u32);
-            b.bide_feed(false, b.enemy.hp.saturating_sub(avg) as u32);
-            b.player.hp = avg;
-            b.enemy.hp = avg;
+        let subbed = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
+        let locked = if attacker_is_player { b.player_lock_enemy > 0 } else { b.enemy_lock_player > 0 };
+        let reachable = locked || (!context.protected && semi_target_move(b, attacker_is_player).is_none());
+        if !subbed && reachable {
+            let avg = ((b.player.hp as u32 + b.enemy.hp as u32) / 2).max(1) as u16;
+            let new_player_hp = avg.min(b.player.max_hp);
+            let new_enemy_hp = avg.min(b.enemy.max_hp);
+            b.bide_feed(true, b.player.hp.saturating_sub(new_player_hp) as u32);
+            b.bide_feed(false, b.enemy.hp.saturating_sub(new_enemy_hp) as u32);
+            b.player.hp = new_player_hp;
+            b.enemy.hp = new_enemy_hp;
+            if let Some(lead) = b.party.first_mut() {
+                lead.hp = b.player.hp;
+            }
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });

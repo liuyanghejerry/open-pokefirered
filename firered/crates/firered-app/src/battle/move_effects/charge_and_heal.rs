@@ -378,9 +378,14 @@ pub(super) fn try_dispatch_charge_or_heal(
         }
         return true;
     }
-    // SKILL_SWAP: swap the abilities (fails if either is NONE).
+    // SKILL_SWAP: swap the abilities (fails on WONDER_GUARD or when both are NONE).
     if matches!(move_effect(&mv), MoveEffect::SkillSwap) {
-        if b.player.ability.is_some() && b.enemy.ability.is_some() {
+        let p_ab = b.player.ability.as_deref().filter(|a| *a != "NONE");
+        let e_ab = b.enemy.ability.as_deref().filter(|a| *a != "NONE");
+        let blocked = p_ab == Some("WONDER_GUARD")
+            || e_ab == Some("WONDER_GUARD")
+            || (p_ab.is_none() && e_ab.is_none());
+        if !blocked {
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
@@ -394,14 +399,17 @@ pub(super) fn try_dispatch_charge_or_heal(
         }
         return true;
     }
-    // ROLE_PLAY: copy the target's ability (fails on NONE/same).
+    // ROLE_PLAY: copy the target's ability (fails on NONE / WONDER_GUARD).
     if matches!(move_effect(&mv), MoveEffect::RolePlay) {
-        let (self_ability, target_ability) = if attacker_is_player {
-            (b.player.ability.clone(), b.enemy.ability.clone())
+        let target_ability = if attacker_is_player {
+            b.enemy.ability.clone()
         } else {
-            (b.enemy.ability.clone(), b.player.ability.clone())
+            b.player.ability.clone()
         };
-        if target_ability.is_some() && target_ability != self_ability {
+        let target_ok = target_ability
+            .as_deref()
+            .is_some_and(|a| a != "NONE" && a != "WONDER_GUARD");
+        if target_ok {
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
@@ -494,20 +502,37 @@ pub(super) fn try_dispatch_charge_or_heal(
             return true;
         }
     }
-    // CONVERSION: the user becomes the foe's type(s).
+    // CONVERSION (Cmd_tryconversiontypechange, battle_script_commands.c:7265):
+    // randomly adopts one of the user's known move types that the user does not
+    // already possess; fails if none are eligible.
     if matches!(move_effect(&mv), MoveEffect::Conversion) {
-        let foe_types = if attacker_is_player {
-            b.enemy.type_ids.clone()
+        let (me_moves, me_types) = if attacker_is_player {
+            (b.player.moves.clone(), b.player.type_ids.clone())
         } else {
-            b.player.type_ids.clone()
+            (b.enemy.moves.clone(), b.enemy.type_ids.clone())
         };
-        let me = if attacker_is_player { &mut b.player } else { &mut b.enemy };
-        if !foe_types.is_empty() {
+        let has_eligible = me_moves
+            .iter()
+            .filter_map(|(mname, _)| pokedex.move_(mname).map(|m| m.type_id))
+            .any(|tid| !me_types.contains(&tid));
+        if has_eligible {
+            let chosen = loop {
+                let idx = b.rng.next(4) as usize;
+                if let Some((mname, _)) = me_moves.get(idx) {
+                    if let Some(tid) = pokedex.move_(mname).map(|m| m.type_id) {
+                        if !me_types.contains(&tid) {
+                            break tid;
+                        }
+                    }
+                }
+            };
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
-            me.type_ids = foe_types;
-            steps.push(Step::ShowText("It transformed into the foe's type!".into()));
+            let me = if attacker_is_player { &mut b.player } else { &mut b.enemy };
+            me.type_ids = vec![chosen];
+            let tname = pokedex.type_name(chosen).unwrap_or("NORMAL").trim_start_matches("TYPE_");
+            steps.push(Step::ShowText(format!("It transformed into the {tname} type!")));
         } else {
             // `BattleScript_EffectConversion` (:662
             // `tryconversiontypechange BattleScript_ButItFailed` < :663).
@@ -830,20 +855,8 @@ pub(super) fn try_dispatch_charge_or_heal(
         }
         // fall through: the shout lands its damage this turn too
     }
-    // RAGE: while raging, each hit taken raises Attack one stage.
-    if matches!(move_effect(&mv), MoveEffect::Rage) {
-        let r = if attacker_is_player { &mut b.player_rage } else { &mut b.enemy_rage };
-        emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-            dyn_power: None,
-        });
-        if !*r {
-            *r = true;
-            steps.push(Step::ShowText("It flew into a rage!".into()));
-        } else {
-            steps.push(Step::ShowText("But it failed!".into()));
-        }
-        return true;
-    }
+    // RAGE (`BattleScript_EffectRage`, battle_scripts_1.s:1118-1129): normal
+    // 20-power strike; sets STATUS2_RAGE on hit and clears it on miss.
     // REFRESH: cure own poison/burn/paralysis (fails when clean).
     if matches!(move_effect(&mv), MoveEffect::Refresh) {
         if !followup { context.pp(b, &mv, false); }

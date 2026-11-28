@@ -320,7 +320,8 @@ impl DoubleBattle {
         let actor = self.battler(action.side, action.slot);
         let mut mv_use = crate::battle::dynamic_move_view(dex, mv, &actor.mon.ivs, self.eff_weather())
             .unwrap_or_else(|| mv.clone());
-        // SPIT_UP's power is `stockpile × count` (Cmd_stockpiletobasedamage,
+        let mut spit_up_power: Option<u16> = None;
+        // SPIT_UP's power is `100 × stockpile` (Cmd_stockpiletobasedamage,
         // battle_script_commands.c:6586-6610): the counter drains on release.
         if let MoveEffect::SpitUp = effect {
             let count = self.battler(action.side, action.slot).stockpile;
@@ -328,6 +329,7 @@ impl DoubleBattle {
                 self.native_but_it_failed();
                 return None;
             }
+            spit_up_power = Some(u16::from(mv_use.power) * u16::from(count));
             mv_use.power = (mv_use.power.saturating_mul(count)).min(255);
             self.battler_mut(action.side, action.slot).stockpile = 0;
         }
@@ -335,7 +337,7 @@ impl DoubleBattle {
         if matches!(effect, MoveEffect::HiddenPower | MoveEffect::WeatherBall) {
             self.script_registers.dynamic_type = Some(mv_use.type_id);
         }
-        let mut dynamic_power = match effect {
+        let mut dynamic_power = spit_up_power.or_else(|| match effect {
             MoveEffect::Rollout => {
                 let actor = self.battler(action.side, action.slot);
                 Some((mv_use.power as u16) << (actor.rollout_count.min(4)
@@ -346,7 +348,7 @@ impl DoubleBattle {
                 firered_data::battle::variable_strike_power(dex, mv, &actor.mon,
                     &self.battler(foe_side, target_slot).mon, u32::from(actor.fury_count))
             }
-        };
+        });
         if let Some(power) = dynamic_power {
             mv_use.power = power.min(u16::from(u8::MAX)) as u8;
         }
@@ -376,6 +378,11 @@ impl DoubleBattle {
         // for each target. Status moves and ordinary type immunity take
         // their own script paths rather than Wonder Guard's notice.
         let mut defender = self.battler(foe_side, target_slot).mon.clone();
+        if self.battler(foe_side, target_slot).status == StatusCondition::Freeze
+            && defender.ability.as_deref() == Some("FLASH_FIRE")
+        {
+            defender.ability = None;
+        }
         if self.battler(foe_side, target_slot).foresight
             && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
         {
@@ -416,10 +423,11 @@ impl DoubleBattle {
                 return None;
             }
             // FLASH_FIRE (battle_util.c:1918-1943): the fire strike is
-            // swallowed and arms the bearer's own ×1.5 (pokemon.c:2644).
+            // swallowed (unless frozen!) and arms the bearer's own ×1.5 (pokemon.c:2644).
             if d.mon.ability.as_deref() == Some("FLASH_FIRE")
                 && mv_use.move_type == "TYPE_FIRE"
                 && mv_use.power != 0
+                && d.status != StatusCondition::Freeze
             {
                 let dname = d.mon.display_name().to_string();
                 let first = !d.flash_fire;
@@ -484,6 +492,15 @@ impl DoubleBattle {
                         self.eff_weather(),
                     )
                     / 100;
+                // HUSTLE (battle_script_commands.c:1081-1082): physical strikes
+                // multiply calc by 80/100.
+                let base = if a.mon.ability.as_deref() == Some("HUSTLE")
+                    && is_physical_type(&mv_use)
+                {
+                    (base * 80 / 100).max(1)
+                } else {
+                    base
+                };
                 // The *defender's* EVASION_UP hold item — BRIGHT_POWDER
                 // (param 10) / LAX_INCENSE (param 5) — the last step of
                 // `Cmd_accuracycheck` (battle_script_commands.c:1085-1090).
@@ -510,7 +527,15 @@ impl DoubleBattle {
                 d.mon.display_name().to_string(),
             )
         };
-        if eff == 0 && !typecalc_after_accuracy {
+        let absorbed_ability = {
+            let d = self.battler(foe_side, target_slot);
+            match (d.mon.ability.as_deref(), mv_use.move_type.as_str()) {
+                (Some("VOLT_ABSORB"), "TYPE_ELECTRIC") if mv_use.power != 0 => Some("VOLT ABSORB"),
+                (Some("WATER_ABSORB"), "TYPE_WATER") if mv_use.power != 0 => Some("WATER ABSORB"),
+                _ => None,
+            }
+        };
+        if absorbed_ability.is_none() && eff == 0 && !typecalc_after_accuracy {
             self.native_move_flag(8);
             if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
             if effect == MoveEffect::FuryCutter { self.battler_mut(action.side, action.slot).fury_count = 0; }
@@ -564,6 +589,19 @@ impl DoubleBattle {
                 let a = self.battler_mut(action.side, action.slot);
                 a.rollout_count = 0;
                 a.multiple_turns = false;
+            }
+            return None;
+        }
+        if let Some(ab_label) = absorbed_ability {
+            self.native_move_flag(8);
+            let d = self.battler_mut(foe_side, target_slot);
+            if d.mon.hp >= d.mon.max_hp {
+                let msg = format!("{def_name}'s {ab_label}\nmade {} useless!", mv.name);
+                self.messages.push(msg);
+            } else {
+                let heal = (d.mon.max_hp / 4).max(1);
+                d.mon.hp = (d.mon.hp + heal).min(d.mon.max_hp);
+                self.messages.push(format!("{def_name}'s {ab_label}\nrestored HP!"));
             }
             return None;
         }
@@ -698,6 +736,7 @@ impl DoubleBattle {
         // (battle_script_commands.c:1196).
         let rampage_no_effect = effect == MoveEffect::Rampage && (eff == 0 || wonder_guard_blocked);
         let crit = fixed_damage.is_none()
+            && effect != MoveEffect::SpitUp
             && !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
             && crit_rolls(stage, self.rng.next(65536));
         if crit {
@@ -734,7 +773,7 @@ impl DoubleBattle {
         // Hit scripts run critcalc before damagecalc/typecalc, then apply
         // the 100-(Random()%16) spread in adjustnormaldamage. In particular,
         // screens and Helping Hand must be rounded before this final roll.
-        if ohko_hp.is_none() && fixed_damage.is_none() {
+        if ohko_hp.is_none() && fixed_damage.is_none() && effect != MoveEffect::SpitUp {
             dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
         }
         // The OHKO's number replaces everything the ordinary pipeline built:

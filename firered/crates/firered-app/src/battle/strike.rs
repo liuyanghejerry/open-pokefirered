@@ -963,16 +963,7 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                     MoveEffect::RapidSpin if e > 0 => {
                         riders.extend(b.rapid_spin_free(attacker_is_player));
                     }
-                    MoveEffect::BrickBreak if e > 0 => {
-                        // Shatter the foe's screens on the hit.
-                        if attacker_is_player {
-                            b.enemy_reflect = 0;
-                            b.enemy_light_screen = 0;
-                        } else {
-                            b.player_reflect = 0;
-                            b.player_light_screen = 0;
-                        }
-                    }
+                    MoveEffect::BrickBreak => {}
                     MoveEffect::PayDay if e > 0 && !had_sub && passed => {
                         if attacker_is_player { b.battle_money.scatter(b.player.level); }
                         riders.push(Step::PrintAndWait {string_id:250,text:"Coins scattered everywhere!".into(),suffix:vec![]});

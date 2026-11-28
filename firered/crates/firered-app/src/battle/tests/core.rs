@@ -394,3 +394,7 @@ mod trainer_card;
 mod turn_order;
 #[path = "core/tutorial.rs"]
 mod tutorial;
+#[path = "core/all_354_moves_bpre.rs"]
+mod all_354_moves_bpre;
+#[path = "core/all_77_abilities_bpre.rs"]
+mod all_77_abilities_bpre;
