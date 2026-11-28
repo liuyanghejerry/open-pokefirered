@@ -432,6 +432,46 @@ def s23_item_use_effects_matrix():
     require(failed == 0, f"item_use_regression had {failed} failure(s)")
 
 
+@scenario("s24-move-effects-matrix",
+          "Dedicated 12-case Move Effects matrix across all 354 FireRed moves & 198 EFFECT_* families (priority/variable/OHKO, multi-hit/drain, recoil/False Swipe/Explosion, status/Yawn/Safeguard, stages/Curse/Haze, two-turn/SolarBeam, weather/Brick Break/Spikes, Protect/Sub/Stockpile/Pain Split, Baton Pass/Thief/Trick, Transform/Mimic/Sketch/Conversion/Pay Day, Double Battle)")
+def s24_move_effects_matrix():
+    from move_effects_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"move_effects_regression had {failed} failure(s)")
+
+
+@scenario("s25-ability-effects-matrix",
+          "Dedicated 12-case Ability Effects matrix across all 77 Gen 3 abilities & 386 species (Drizzle/Drought/Sand Stream/Intimidate/Cloud Nine, Trace/Forecast, Levitate/Volt-Water Absorb/Flash Fire/Wonder Guard, Huge Power/Guts/pinch/weather speed, Thick Fat/Rock Head/Sturdy/Damp/Soundproof, Compound Eyes/Serene Grace/Shield Dust/Clear Body, Rough Skin/Synchronize/Liquid Ooze/Sticky Hold/Suction Cups, immunities/Natural Cure, Speed Boost/Rain Dish/Truant, Shadow Tag/Arena Trap/Magnet Pull/Run Away/Pressure, Doubles Lightning Rod/Plus-Minus, Stench/Illuminate/Pickup)")
+def s25_ability_effects_matrix():
+    from ability_effects_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"ability_effects_regression had {failed} failure(s)")
+
+
+@scenario("s26-pc-storage-matrix",
+          "Dedicated 10-case PC Pokémon & Item Storage matrix (Someone's/Bill's PC, box heal on deposit/withdraw, Move Pokémon & box scroll, Move Items Take/Give/Switch/Bag, last-healthy/Egg/Mail guards, 30-slot box & 6-slot party caps, Sevii disabled gate, Bedroom/Player's PC Item Storage, Mailbox, Oak's PC & Hall of Fame PC)")
+def s26_pc_storage_matrix():
+    from pc_storage_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"pc_storage_regression had {failed} failure(s)")
+
+
+@scenario("s27-game-corner-matrix",
+          "Dedicated 10-case Celadon Game Corner matrix (Coin Case gift & missing refusals, Coin Clerk 50/500 & 9,999 cap, hidden floor coins & busy machines, Slot Machine 1/2/3 bets + reel stops + unspun refund, 0-coin bust auto-exit, Rocket Grunt + Poster + Hideout stairs, Items/TMs/Pokémon Prize Clerks, 6-mon party -> PC Box transfer & all-boxes-full refusal)")
+def s27_game_corner_matrix():
+    from game_corner_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"game_corner_regression had {failed} failure(s)")
+
+
+@scenario("s28-safari-zone-matrix",
+          "Dedicated 10-case Fuchsia Safari Zone matrix (¥500 entry + <¥500/NO/full-PC refusals, RETIRE & South Gate NO/YES, 600-step PA expiry warp-out, Safari 2x2 menu & guaranteed RUN, BAIT eating & ROCK angry mechanics, SAFARI_BALL catch -> party & PC Box, last-ball exhaustion warp-out, West GOLD_TEETH pickup, Secret House HM03 Surf, Warden HM04 Strength + boulder)")
+def s28_safari_zone_matrix():
+    from safari_zone_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"safari_zone_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

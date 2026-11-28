@@ -69,17 +69,31 @@ impl DoubleBattle {
             return true;
         }
 
-        // CONVERSION (Cmd_tryconversiontypechange): the user takes the type
-        // of its first move.
+        // CONVERSION (Cmd_tryconversiontypechange, battle_script_commands.c:7265):
+        // randomly adopts one of the user's known move types that the user does
+        // not already possess; fails if none are eligible.
         if let MoveEffect::Conversion = move_effect(mv) {
-            let first = self.battler(action.side, action.slot).mon.moves.first().cloned();
-            let Some((name, _)) = first else {
-                self.native_but_it_failed();
-                return true;
+            let (me_moves, me_types) = {
+                let b = self.battler(action.side, action.slot);
+                (b.mon.moves.clone(), b.mon.type_ids.clone())
             };
-            let Some(type_id) = dex.move_(&name).map(|m| m.type_id) else {
+            let has_eligible = me_moves
+                .iter()
+                .filter_map(|(mname, _)| dex.move_(mname).map(|m| m.type_id))
+                .any(|tid| !me_types.contains(&tid));
+            if !has_eligible {
                 self.native_but_it_failed();
                 return true;
+            }
+            let (type_id, name) = loop {
+                let idx = self.rng.next(4) as usize;
+                if let Some((mname, _)) = me_moves.get(idx) {
+                    if let Some(tid) = dex.move_(mname).map(|m| m.type_id) {
+                        if !me_types.contains(&tid) {
+                            break (tid, mname.clone());
+                        }
+                    }
+                }
             };
             let b = self.battler_mut(action.side, action.slot);
             b.mon.type_ids = vec![type_id];
@@ -189,8 +203,6 @@ impl DoubleBattle {
             } else {
                 b.stockpile += 1;
                 let n = b.stockpile;
-                b.stages.defense = (b.stages.defense + 1).min(6);
-                b.stages.sp_def = (b.stages.sp_def + 1).min(6);
                 self.messages
                     .push(format!("{actor_name} stockpiled {n}!"));
             }

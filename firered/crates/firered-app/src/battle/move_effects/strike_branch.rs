@@ -131,7 +131,8 @@ pub(super) fn resolve_strike_branch(
         MoveEffect::MultiBoost { a: sa, b: sb } => {
             // Two-stat self boost (BULK_UP family); fails when
             // both stats are already maxed (CantRaiseMultipleStats).
-            let hit = b.native_accuracy_hits(acc_pct);
+            // Self-targeting boosts skip accuracycheck in BPRE.
+            let hit = mv.target_user || b.native_accuracy_hits(acc_pct);
             if hit {
                 let (stages_self, is_player_self) = if attacker_is_player {
                     (&mut b.player_stages, true)
@@ -157,8 +158,8 @@ pub(super) fn resolve_strike_branch(
             (0, 10, false, false)
         }
         MoveEffect::FocusEnergy => {
-            // hit chance is always 100 for this move; set the flag once.
-            let hit = b.native_accuracy_hits(acc_pct);
+            // Self-targeting Focus Energy skips accuracycheck in BPRE.
+            let hit = mv.target_user || b.native_accuracy_hits(acc_pct);
             let (focus, is_player_target) = if attacker_is_player {
                 (&mut b.player_focus, true)
             } else {
@@ -618,12 +619,18 @@ pub(super) fn resolve_strike_branch(
                     _ => false,
                 };
                 // FLASH_FIRE (battle_util.c:1918-1943): the fire strike
-                // is swallowed and arms the bearer's own ×1.5 boost
+                // is swallowed (unless frozen!) and arms the bearer's own ×1.5 boost
                 // (pokemon.c:2644). A second hit is absorbed silently —
                 // the RESOURCE_FLAG is read, not written, twice.
+                let def_frozen = if attacker_is_player {
+                    b.enemy_status == StatusCondition::Freeze
+                } else {
+                    b.player_status == StatusCondition::Freeze
+                };
                 if def_mon.ability.as_deref() == Some("FLASH_FIRE")
                     && move_type == Some("TYPE_FIRE")
                     && mv.power != 0
+                    && !def_frozen
                 {
                     emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
                         dyn_power: None,
@@ -644,7 +651,20 @@ pub(super) fn resolve_strike_branch(
                     }));
                     return None;
                 }
-                if absorbed {
+                if absorbed && mv.power != 0 {
+                    let ab_label = def_mon.ability.as_deref().unwrap_or("ABILITY").replace('_', " ");
+                    // Check accuracy before absorbing (battle_util.c:1895).
+                    let absorb_hit = context.present_power.is_some()
+                        || (followup && mv.effect != "EFFECT_TRIPLE_KICK")
+                        || b.native_accuracy_hits(acc_pct);
+                    if !absorb_hit {
+                        b.native_single_move_flag(1);
+                        b.native_single_clear_incoming(context.target);
+                        emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
+                            dyn_power: None,
+                        });
+                        return None;
+                    }
                     // Both MoveHPDrain and MonMadeMoveUseless explicitly
                     // OR DOESNT_AFFECT after the ability's healing/result.
                     b.native_single_move_flag(8);
@@ -658,12 +678,23 @@ pub(super) fn resolve_strike_branch(
                         let name = b.player.display_name().to_string();
                         (&mut b.player.hp, b.player.max_hp, name)
                     };
-                    let heal = (d_max / 4).max(1);
-                    *d_hp = (*d_hp + heal).min(d_max);
-                    riders.push(Step::ShowText(format!(
-                        "The {} move was absorbed!\n{} restored {} HP!",
-                        move_type.unwrap_or("?"), d_name, heal
-                    )));
+                    if *d_hp >= d_max {
+                        steps.push(Step::ShowText(format!(
+                            "{d_name}'s {ab_label}\nmade {mv_name} useless!"
+                        )));
+                    } else {
+                        let heal = (d_max / 4).max(1);
+                        *d_hp = (*d_hp + heal).min(d_max);
+                        if !attacker_is_player {
+                            if let Some(lead) = b.party.first_mut() {
+                                lead.hp = *d_hp;
+                            }
+                        }
+                        steps.push(Step::ShowText(format!(
+                            "The {} move was absorbed!\n{} restored {} HP!",
+                            move_type.unwrap_or("?"), d_name, heal
+                        )));
+                    }
                     return None;
                 }
             }
@@ -692,6 +723,9 @@ pub(super) fn resolve_strike_branch(
                 if move_effect(&mv) == MoveEffect::FuryCutter {
                     b.fury_count[usize::from(!attacker_is_player)] = 0;
                 }
+                if move_effect(&mv) == MoveEffect::Rage {
+                    if attacker_is_player { b.player_rage = false; } else { b.enemy_rage = false; }
+                }
                 if move_effect(&mv) == MoveEffect::RecoilIfMiss {
                     steps.extend(context.attack_string(b));
                     let name = if attacker_is_player { b.player.display_name().to_string() } else { b.foe_name() };
@@ -701,6 +735,29 @@ pub(super) fn resolve_strike_branch(
                 }
                 (0, 10, true, false)
             } else {
+                if move_effect(&mv) == MoveEffect::Rage
+                    && (if attacker_is_player { b.enemy_sub } else { b.player_sub }) == 0
+                {
+                    if attacker_is_player { b.player_rage = true; } else { b.enemy_rage = true; }
+                }
+                // BattleScript_EffectBrickBreak (:2418): shatters Reflect/Light Screen
+                // after accuracy succeeds and BEFORE damage / Reflect halving / Ghost check.
+                if move_effect(&mv) == MoveEffect::BrickBreak {
+                    let shattered = if attacker_is_player {
+                        let had = b.enemy_reflect > 0 || b.enemy_light_screen > 0;
+                        b.enemy_reflect = 0;
+                        b.enemy_light_screen = 0;
+                        had
+                    } else {
+                        let had = b.player_reflect > 0 || b.player_light_screen > 0;
+                        b.player_reflect = 0;
+                        b.player_light_screen = 0;
+                        had
+                    };
+                    if shattered {
+                        riders.push(Step::ShowText("The wall shattered!".into()));
+                    }
+                }
                 if let Some(s) = series.as_deref_mut() {
                     if s.index == 0 {
                         s.entered = true;
@@ -738,6 +795,9 @@ pub(super) fn resolve_strike_branch(
                 // the only way either type reads 0 against it.
                 let marked = if attacker_is_player { b.enemy_foresight } else { b.player_foresight };
                 let mut defender = def_mon.clone();
+                if d_status == StatusCondition::Freeze && defender.ability.as_deref() == Some("FLASH_FIRE") {
+                    defender.ability = None;
+                }
                 if marked && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING") {
                     let ghost = pokedex.type_id("TYPE_GHOST");
                     defender.type_ids.retain(|t| Some(*t) != ghost);
@@ -836,7 +896,13 @@ pub(super) fn resolve_strike_branch(
                     MoveEffect::SpitUp => {
                         let count = if attacker_is_player { &mut b.player_stockpile } else { &mut b.enemy_stockpile };
                         let count = std::mem::take(count);
-                        if count == 0 { (0, 0) } else { formula(u16::from(mv.power), u32::from(count)) }
+                        if count == 0 {
+                            steps.extend(context.attack_string(b));
+                            b.native_single_move_flag(0x20);
+                            steps.push(Step::ShowText("But it failed to spit up a thing!".into()));
+                            return None;
+                        }
+                        formula(u16::from(mv.power), u32::from(count))
                     }
                     MoveEffect::Endeavor => {
                         if chart.effectiveness(pokedex, mv_use.type_id, def_mon) != 0

@@ -659,3 +659,400 @@ def _(ctx: Context, slot: int, total: int):
 def _(ctx: Context, slot: int, m1: str, m2: str):
     moves = ctx.g().st()["party"][slot]["moves"]
     require(m1 in moves and m2 in moves, f"expected {m1} & {m2} in {moves}")
+
+
+# ── 五大新增专题 BDD 步骤（招式 / 特性 / PC / 游戏城 / 狩猎地带） ─────────────
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 携带招式 (?P<moves>[A-Z_0-9,]+)")
+def _(ctx: Context, level: int, species: str, moves: str):
+    ctx.builder.party_add(species, level, moves=[m.strip() for m in moves.split(",") if m.strip()])
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 特性为 (?P<ability>[A-Z_0-9]+) 携带招式 (?P<moves>[A-Z_0-9,]+)")
+def _(ctx: Context, level: int, species: str, ability: str, moves: str):
+    ctx.builder.party_add(species, level, ability=ability, moves=[m.strip() for m in moves.split(",") if m.strip()])
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 特性槽为 (?P<slot>\d+)")
+def _(ctx: Context, level: int, species: str, slot: int):
+    ctx.builder.party_add(species, level, ability_slot=slot)
+
+
+@given(r"存档设置剧情标记 (?P<flag>FLAG_[A-Z_0-9]+)")
+def _(ctx: Context, flag: str):
+    ctx.builder.flag(flag, True)
+    if flag == "FLAG_SYS_PC_STORAGE_DISABLED":
+        ctx.builder.var("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 2)
+
+
+@given(r"存档持有 (?P<coins>\d+) 代币")
+def _(ctx: Context, coins: int):
+    ctx.builder.coins(coins)
+
+
+@given(r"存档填满 6 只队伍宝可梦")
+def _(ctx: Context):
+    for sp in ("CHARIZARD", "LAPRAS", "ZAPDOS", "SNORLAX", "NIDOKING", "PIDGEOT"):
+        if len(ctx.builder.data["party"]) < 6:
+            ctx.builder.party_add(sp, 40)
+
+
+@given(r"存档处于狩猎模式剩余 (?P<steps>\d+) 步且持有 (?P<balls>\d+) 颗狩猎球")
+def _(ctx: Context, steps: int, balls: int):
+    ctx.builder.data["safari_active"] = True
+    ctx.builder.data["safari_steps"] = steps
+    ctx.builder.var("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 2)
+    ctx.builder.give_item("SAFARI_BALL", balls)
+
+
+@when(r"玩家在草丛触发一场野生战斗")
+def _(ctx: Context):
+    _step_into_route1_wild_battle(ctx.g())
+
+
+@when(r"玩家朝上对话触发定点野生战斗")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("up")
+    for _ in range(320):
+        if g.battle_state() and g.battle_state().get("phase") == "menu":
+            return
+        g.tap("a", gap=4)
+    raise AssertionError(f"static wild battle did not reach menu: {g.st()['mode']}")
+
+
+def _use_battle_move_slot(g: Game, slot: int):
+    g.battle_action("FIGHT")
+    g.battle_move_to(slot)
+    g.tap("a", gap=4)
+    for _ in range(420):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("locked"):
+            return
+        b = st.get("battle") or {}
+        if b.get("phase") == "menu":
+            return
+        g.tap("a", gap=3)
+
+
+@when(r"玩家在战斗中使用第 (?P<slot>\d+) 格招式")
+def _(ctx: Context, slot: int):
+    _use_battle_move_slot(ctx.g(), slot)
+
+
+@when(r"玩家在战斗中使用第 (?P<slot>\d+) 格招式击败野生对手")
+def _(ctx: Context, slot: int):
+    g = ctx.g()
+    _use_battle_move_slot(g, slot)
+    for _ in range(360):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("locked"):
+            return
+        if g.steer_level_up_learning(st):
+            continue
+        g.tap("a", gap=3)
+    require(g.st()["mode"] == "overworld", f"expected return to overworld after KO: {g.st()['mode']}")
+
+
+@when(r"玩家将第 (?P<slot>\d+) 号队伍宝可梦存入 BOX 1 并重新取出")
+def _(ctx: Context, slot: int):
+    import pc_playthrough as pc
+    g = ctx.g()
+    sp = g.st()["party"][slot]["sp"]
+    pc.open_storage(g, 1)  # DEPOSIT
+    pc.deposit(g, slot, sp, 0)
+    pc.close_storage(g)
+    pc.open_storage(g, 0)  # WITHDRAW
+    pc.withdraw(g, 0, 0, sp)
+    pc.close_storage(g)
+
+
+@when(r"玩家在七之岛宝可梦中心尝试启动被封锁的PC终端")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("up")
+    g.tap("a", gap=4)
+    saw_dialog = False
+    for _ in range(200):
+        st = g.st()
+        require(st.get("pc_storage") is None and st["mode"] != "pc",
+                f"disabled Sevii PC must never enter pc mode: {st['mode']}")
+        if st["mode"] == "dialog" or st.get("locked"):
+            saw_dialog = True
+            g.tap("a", gap=4)
+        elif saw_dialog and st["mode"] == "overworld":
+            break
+        else:
+            g.tap("a", gap=4)
+    ctx.memory["pc_disabled_refused"] = saw_dialog and g.st()["mode"] == "overworld"
+
+
+@when(r"玩家在卧室PC空仓尝试取出道具并随后存入 1 个 POTION")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("up")
+    g.tap("a", gap=4)
+    for _ in range(180):
+        st = g.st()
+        mb = st.get("mailbox_native") or {}
+        ctrl = mb.get("controller") or mb.get("player_pc") or {}
+        if "Top" in str(ctrl.get("task", "")) or st.get("pc_page") == 2:
+            break
+        g.tap("a", gap=4)
+    # Enter ITEM STORAGE (row 0) -> pc_page == 2
+    for _ in range(120):
+        if g.st().get("pc_page") == 2:
+            break
+        g.tap("a", gap=4)
+    # Cursor 0 = WITHDRAW ITEM on empty PC -> stays on page 2 with "There are no items."
+    g.tap("a", gap=4)
+    st_empty = g.st()
+    require(st_empty.get("pc_page") == 2 and "There are no items" in (st_empty.get("pc_item_msg") or ""),
+            f"expected empty PC withdraw refusal on page 2: {st_empty.get('pc_page')} / {st_empty.get('pc_item_msg')!r}")
+    # Move down to DEPOSIT ITEM (cursor 1) -> page 4 -> find POTION -> deposit 1
+    g.tap("down", gap=4)
+    g.tap("a", gap=4)
+    for _ in range(30):
+        st = g.st()
+        if st.get("pc_page") == 4:
+            break
+        g.step(4)
+    bag_names = [row.split("x", 1)[0] for row in g.st()["bag"]]
+    idx = bag_names.index("POTION")
+    while (g.st().get("pc_cursor") or 0) < idx:
+        g.tap("down", gap=3)
+    g.tap("a", gap=4)  # opens quantity prompt (qty=1) for stack of 3
+    if g.st().get("pc_qty") is not None:
+        g.tap("a", gap=4)  # confirm qty=1
+    # Back out cleanly to overworld
+    for _ in range(120):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("locked") and not st.get("mailbox_native"):
+            break
+        g.tap("b", gap=4)
+
+
+@when(r"玩家与玉虹餐厅大叔对话领取硬币盒")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("up")
+    g.tap("a", gap=4)
+    for _ in range(200):
+        st = g.st()
+        if g.bag_count("COIN_CASE") == 1 and st["mode"] == "overworld" and not st.get("locked"):
+            return
+        g.tap("a", gap=4)
+    require(g.bag_count("COIN_CASE") == 1, "expected COIN_CASE from Restaurant man")
+
+
+@when(r"玩家前往游戏城柜台购买 50 枚代币")
+def _(ctx: Context):
+    g = ctx.g()
+    g.cmd(cmd="warp", map="CeladonCity_GameCorner", x=6, y=4)
+    g.step(16)
+    g.wait("control_ready", 300)
+    g.face("up")
+    g.tap("a", gap=4)
+    bought = False
+    for _ in range(240):
+        st = g.st()
+        mc = st.get("mchoice")
+        if mc is not None:
+            if not bought:
+                g.tap("a", gap=4)  # row 0 = 50 COINS ¥1,000
+                bought = True
+            else:
+                g.tap("b", gap=4)  # exit clerk loop
+        elif bought and st["mode"] == "overworld" and not st.get("locked"):
+            return
+        else:
+            g.tap("a", gap=4)
+
+
+@when(r"玩家打开左侧老虎机押注1枚后不拉杆直接退出")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("left")
+    g.tap("a", gap=4)
+    for _ in range(240):
+        st = g.st()
+        sm = st.get("slot_machine") or {}
+        if st["mode"] == "slots" and sm.get("betting_input_ready"):
+            break
+        if st["mode"] == "dialog":
+            g.tap("a", gap=4)
+        else:
+            g.step(6)
+    require(g.st()["mode"] == "slots", f"expected slots mode: {g.st()['mode']}")
+    g.tap("down", gap=6)  # bet 1 coin (coins: 20 -> 19)
+    for _ in range(60):
+        if (g.st().get("slot_machine") or {}).get("betting_input_ready"):
+            break
+        g.step(4)
+    g.tap("b", gap=6)  # open Quit prompt
+    for _ in range(90):
+        sm = g.st().get("slot_machine") or {}
+        if sm.get("main") == "Quit" and sm.get("main_state") == 2:
+            break
+        g.step(4)
+    g.tap("a", gap=6)  # YES -> quit & refund unspun bet
+    g.wait("control_ready", 300)
+
+
+@when(r"玩家在宝可梦景品柜台兑换第 0 项 ABRA")
+def _(ctx: Context):
+    g = ctx.g()
+    coins0 = g.st()["coins"]
+    g.face("up")
+    g.tap("a", gap=4)
+    for _ in range(320):
+        st = g.st()
+        paid = st["coins"] < coins0
+        if paid and st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+            return
+        if paid and (st.get("dchoice_live") or ((st.get("field_interaction") or {}).get("yes_no"))
+                     or ((st.get("native_field_message") or {}).get("yes_no"))):
+            g.tap("b", gap=4)  # NO to nickname
+        else:
+            g.tap("a", gap=4)
+
+
+@when(r"玩家向上走入狩猎地带检票口并确认入园")
+def _(ctx: Context):
+    g = ctx.g()
+    for _ in range(120):
+        st = g.st()
+        if st["safari"][0] and st["map"] == "SafariZone_Center" and st["mode"] == "overworld" and not st.get("locked"):
+            return
+        if st.get("mchoice") or st["mode"] == "dialog" or st.get("script") or st.get("locked"):
+            g.tap("a", gap=4)
+            continue
+        g.face("up")
+        g.d.press("up")
+        g.step(14)
+    p.page_scene(g)
+    require(g.st()["map"] == "SafariZone_Center", f"expected SafariZone_Center, got {g.st()['map']}")
+
+
+@when(r"玩家在狩猎地带走完600步触发广播退场")
+def _(ctx: Context):
+    g = ctx.g()
+    # Step up 1 tile to (26, 29) non-grass floor, then oscillate (25, 29) <-> (26, 29) until 600 steps expire!
+    g.face("up")
+    g.d.press("up")
+    g.step(18)
+    dirs = ("left", "right")
+    idx = 0
+    for _ in range(640):
+        st = g.st()
+        if st["map"] != "SafariZone_Center" or not st["safari"][0] or st["mode"] != "overworld" or st.get("locked") or st.get("script"):
+            break
+        d_name = dirs[idx & 1]
+        idx += 1
+        g.d.press(d_name)
+        g.step(9)  # turn in place (8 frames)
+        g.d.press(d_name)
+        g.step(17)  # walk 1 tile (16 frames)
+    for _ in range(360):
+        st = g.st()
+        if st["map"] == "FuchsiaCity_SafariZone_Entrance" and st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+            return
+        g.tap("a", gap=4)
+
+
+@when(r"玩家在园长家将金假牙交还给园长")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("right")  # from (2, 5) facing Warden at (3, 5)
+    g.tap("a", gap=6)
+    for _ in range(280):
+        st = g.st()
+        if g.bag_count("HM04") == 1 and g.bag_count("GOLD_TEETH") == 0 and st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+            return
+        g.tap("a", gap=4)
+
+
+@then(r"敌方当前HP恰好为 (?P<hp>\d+)")
+def _(ctx: Context, hp: int):
+    b = ctx.g().battle_state()
+    require(b.get("foe_hp") == hp, f"expected foe_hp == {hp}, got {b.get('foe_hp')}")
+
+
+@then(r"战斗立即结束并返回大地图")
+def _(ctx: Context):
+    st = ctx.g().st()
+    require(st["mode"] == "overworld" and not ctx.g().battle_state(), f"expected overworld, got {st['mode']}")
+
+
+@then(r"我方出战宝可梦当前属性为电属性")
+def _(ctx: Context):
+    b = ctx.g().battle_state()
+    # TYPE_ELECTRIC == 13 in FireRed pokedex.json
+    require(b.get("player_types") == [13], f"expected player_types == [13] (TYPE_ELECTRIC), got {b.get('player_types')}")
+
+
+@then(r"玩家当前金币大于 (?P<amount>\d+)")
+def _(ctx: Context, amount: int):
+    actual = ctx.g().st()["money"]
+    require(actual > amount, f"expected money > {amount}, got {actual}")
+
+
+@then(r"战场当前天气编号为 (?P<weather>\d+)")
+def _(ctx: Context, weather: int):
+    b = ctx.g().battle_state()
+    require(b.get("weather") == weather, f"expected weather == {weather}, got {b.get('weather')}")
+
+
+@then(r"我方出战宝可梦HP仍为 (?P<hp>\d+)")
+def _(ctx: Context, hp: int):
+    b = ctx.g().battle_state()
+    require(b.get("hp") == hp, f"expected player battle hp == {hp}, got {b.get('hp')}")
+
+
+@then(r"存档中第 (?P<slot>\d+) 号宝可梦进化为 (?P<species>[A-Z_0-9]+) 且特性为 (?P<ability>[A-Z_0-9]+)")
+def _(ctx: Context, slot: int, species: str, ability: str):
+    g = ctx.g()
+    g.save()
+    saved_mon = json.loads(g.save_path.read_text())["party"][slot]
+    require(saved_mon["species"] == species and saved_mon["ability"] == ability,
+            f"expected {species}/{ability}, got {saved_mon['species']}/{saved_mon['ability']}")
+
+
+@then(r"PC终端提示服务不可用并直接返回大地图")
+def _(ctx: Context):
+    require(ctx.memory.get("pc_disabled_refused") is True, "expected Sevii disabled PC refusal")
+
+
+@then(r"PC道具仓中 (?P<item>[A-Z_0-9_]+) 数量为 (?P<qty>\d+)")
+def _(ctx: Context, item: str, qty: int):
+    pc_items = ctx.g().st().get("pc_items") or []
+    counts = {row.split("x", 1)[0]: int(row.split("x", 1)[1]) for row in pc_items if "x" in row}
+    actual = counts.get(resolve_item(item), 0)
+    require(actual == qty, f"expected {qty}x {item} in pc_items, got {actual} ({pc_items})")
+
+
+@then(r"玩家当前代币数为 (?P<coins>\d+)")
+def _(ctx: Context, coins: int):
+    actual = ctx.g().st()["coins"]
+    require(actual == coins, f"expected coins == {coins}, got {actual}")
+
+
+@then(r"PC盒子总寄放宝可梦数量为 (?P<count>\d+)")
+def _(ctx: Context, count: int):
+    total = sum(ctx.g().st().get("boxed") or [])
+    require(total == count, f"expected total boxed mons == {count}, got {total}")
+
+
+@then(r"玩家位于 (?P<map_name>[A-Za-z0-9_]+) 且狩猎步数为 (?P<steps>\d+)")
+def _(ctx: Context, map_name: str, steps: int):
+    st = ctx.g().st()
+    require(st["map"] == map_name and st["safari"] == [1, steps],
+            f"expected {map_name} safari=[1, {steps}], got map={st['map']} safari={st['safari']}")
+
+
+@then(r"玩家退回 (?P<map_name>[A-Za-z0-9_]+) 且狩猎球清零")
+def _(ctx: Context, map_name: str):
+    g = ctx.g()
+    st = g.st()
+    require(st["map"] == map_name and st["safari"][0] == 0 and g.bag_count("SAFARI_BALL") == 0,
+            f"expected {map_name} safari=[0,0] balls=0, got map={st['map']} safari={st['safari']} balls={g.bag_count('SAFARI_BALL')}")
