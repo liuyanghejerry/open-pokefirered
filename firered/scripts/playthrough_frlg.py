@@ -340,6 +340,10 @@ MILESTONES = [
     ("m50_trainer_tower_mixed", "collect and teach the original Thunder TM, replenish "
                                "supplies through real shops, clear all eight MIXED "
                                "floors and receive the original KING'S ROCK"),
+    ("m51_league_rematch", "return from Seven Island to Indigo Plateau with HM02 Fly, "
+                          "defeat the post-Sapphire Round-2 Elite Four and Champion "
+                          "(Lv63-75 National-Dex rosters), record a 2nd Hall of Fame "
+                          "induction, and CONTINUE after credits in Pallet Town"),
 ]
 
 
@@ -682,6 +686,13 @@ SUB_BOUNDARIES = {
         ("m39c_ember", "Rainbow Pass ferry and Kindle Road reached Mt Ember"),
         ("m39d_moltres", "western Strength lane, cave stairs and summit puzzle reached Moltres"),
         ("m39e_caught", "original level-50 Moltres captured and delivered to PC"),
+    ],
+    "m51_league_rematch": [
+        ("m51a_indigo", "Seven Island ferry, Celadon/Indigo restock and HM02 Fly reached Indigo Plateau Center"),
+        ("m51b_lorelei", "Round-2 Lorelei (Lv64-66 National-Dex roster) defeated"),
+        ("m51c_bruno", "Round-2 Bruno (Lv65-68 Steelix/Hitmon/Machamp roster) defeated"),
+        ("m51d_agatha", "Round-2 Agatha (Lv65-70 Misdreavus/Crobat/Gengar roster) defeated"),
+        ("m51e_lance", "Round-2 Lance (Lv66-72 Kingdra/Dragonite roster) defeated"),
     ],
 }
 
@@ -12155,7 +12166,12 @@ def cinnabar_revive_fossil(g, fossil="DOME_FOSSIL", *, free_storage=None):
     confirm_ready()
     require("nickname" in text.lower(), f"the revived Pokemon nickname question is missing: {text}")
     g.tap("b", gap=1)
-    g.interact()
+    g.interact(stop_at_choice=True)
+    if g.st().get("mchoice"):
+        # When the bag still holds a second fossil, original ExperimentRoom
+        # script immediately jumps into `HaveYouAFossilForMe`; back out cleanly.
+        g.tap("b", gap=1)
+        g.interact()
     received = saved()
     delivered = owned(received)
     for previous in identities(before):
@@ -17067,7 +17083,8 @@ def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
 
 def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
                     boost=M29_CHAMPION_BOOST, *, style="physical",
-                    observe=None, recover=False):
+                    observe=None, recover=False, opening_foe=None,
+                    boost_floor=0.7):
     """The champion's room: its own OnFrame scene walks the party in and starts
     the fight by itself (`trainerbattle_no_intro`, no A press to give), so the
     scene is paged until the battle opens."""
@@ -17086,7 +17103,12 @@ def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
             continue
         g.step(4)
     require(started, f"the champion never challenged the party: {g.pos()}")
-    league_boost(g, mark, boost)
+    if opening_foe is not None:
+        road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
+                    style=style, revive=True, follow_lead=True,
+                    avoid_disable=True, cure_status=True, observe=observe,
+                    recover=recover, opening_foe=opening_foe)
+    league_boost(g, mark, boost, floor=boost_floor)
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
                 style=style, revive=True, follow_lead=True,
                 avoid_disable=True, cure_status=True, observe=observe, recover=recover)
@@ -20755,6 +20777,18 @@ def m50_trainer_tower_mixed(g, ev, resume=None):
     ev("m50_trainer_tower_mixed", g.st())
 
 
+def m51_league_rematch(g, ev, resume=None):
+    from league_rematch_playthrough import run_league_rematch_round2
+    st, _rosters = run_league_rematch_round2(
+        g,
+        resume=resume,
+        cut_fn=at_boundary,
+        style=None,
+        include_prep=True,
+    )
+    ev("m51_league_rematch", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -20974,12 +21008,49 @@ def write_checkpoint_manifest(ckpt_dir, progress, output, argv, segment):
     """`DIR/manifest.json`: what the set is, what produced it, and when it has
     to be recaptured.  Written after every capture (a run that dies at m09 still
     leaves a manifest for the checkpoints that did land) and once more at the
-    end with the run's own verdict."""
-    captured = [{"id": c["id"], "file": c["file"], "bytes": c["bytes"],
-                 "sha256": c["sha256"], "map": c["map"], "x": c["x"], "y": c["y"],
-                 "wall_seconds": c["wall_seconds"],
-                 "leg_seconds": c["leg_seconds"]}
-                for c in progress.get("checkpoints", [])]
+    end with the run's own verdict.  When `--write-set` updates a subset of an
+    existing directory, preserve existing entries and index all present `<bid>.json`
+    archives in `boundary_ids()` order so `manifest.json` stays complete."""
+    manifest_path = ckpt_dir / "manifest.json"
+    existing_by_id = {}
+    if manifest_path.exists():
+        try:
+            old_manifest = json.loads(manifest_path.read_text())
+            for row in old_manifest.get("checkpoints", []):
+                if isinstance(row, dict) and "id" in row:
+                    existing_by_id[row["id"]] = row
+        except Exception:
+            pass
+    for c in progress.get("checkpoints", []):
+        existing_by_id[c["id"]] = {
+            "id": c["id"], "file": c["file"], "bytes": c["bytes"],
+            "sha256": c["sha256"], "map": c["map"], "x": c["x"], "y": c["y"],
+            "wall_seconds": c["wall_seconds"],
+            "leg_seconds": c["leg_seconds"],
+        }
+    captured = []
+    for bid in boundary_ids():
+        p_file = ckpt_dir / f"{bid}.json"
+        if not p_file.exists():
+            continue
+        raw = p_file.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        prev = existing_by_id.get(bid)
+        if prev and prev.get("sha256") == sha:
+            captured.append(prev)
+        else:
+            d = json.loads(raw)
+            captured.append({
+                "id": bid,
+                "file": p_file.name,
+                "bytes": len(raw),
+                "sha256": sha,
+                "map": d.get("map", ""),
+                "x": d.get("x", 0),
+                "y": d.get("y", 0),
+                "wall_seconds": prev.get("wall_seconds", 0.0) if prev else 0.0,
+                "leg_seconds": prev.get("leg_seconds", 0.0) if prev else 0.0,
+            })
     manifest = {
         "kind": "playthrough-checkpoints",
         "engine_commit": progress.get("engine_commit"),
@@ -21002,7 +21073,7 @@ def write_checkpoint_manifest(ckpt_dir, progress, output, argv, segment):
                             "scripts/playthrough-checkpoints --jobs 4 --output <empty dir>"),
         "recapture_when": RECAPTURE_WHEN,
     }
-    (ckpt_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    manifest_path.write_text(json.dumps(manifest, indent=2))
     return manifest
 
 
@@ -21057,11 +21128,14 @@ MILESTONE_FNS = {
     "m48_trainer_tower_double": m48_trainer_tower_double,
     "m49_trainer_tower_knockout": m49_trainer_tower_knockout,
     "m50_trainer_tower_mixed": m50_trainer_tower_mixed,
+    "m51_league_rematch": m51_league_rematch,
 }
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--list", action="store_true",
+                    help="list all milestones and sub-boundaries in play order and exit")
     ap.add_argument("--output", type=Path,
                     help="new evidence directory (default under the checkout's tmp/)")
     ap.add_argument("--checkpoints", type=Path, metavar="DIR",
@@ -21094,6 +21168,12 @@ def main():
     ap.add_argument("--keep-protocol", action="store_true",
                     help="retain the input/state trace after a passing run for review")
     args = ap.parse_args()
+    if args.list:
+        for mid, desc in MILESTONES:
+            for sid, sdesc in sub_boundaries(mid):
+                print(f"  {sid}: {sdesc}")
+            print(f"{mid}: {desc}")
+        return 0
     global _BOUNDARY_HOOK, _STOP_AT
     ids = milestone_ids()
     bounds = boundary_ids()
