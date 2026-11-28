@@ -54,6 +54,8 @@ pub(crate) enum AfterFade {
     Waterfall,
     /// FieldCallback_CutGrass opens the braille door after showing the mon.
     DottedHoleCut,
+    /// `FieldCallback_CutGrass` → `FLDEFF_USE_CUT_ON_GRASS` → `FLDEFF_CUT_GRASS` (`src/fldeff_cut.c:138-252`).
+    CutGrass,
 }
 
 /// Start-menu: POKéMON / BAG / POKéDEX / TRAINER CARD / SAVE / LOAD /
@@ -130,6 +132,7 @@ pub enum MenuAction {
     /// …and onto the waterfall climb (`FieldCallback_Waterfall`, :4111-4115).
     WaterfallEffect,
     DottedHoleCutEffect,
+    CutGrassEffect,
     /// The field party page's own field-move row (`CursorCB_FieldMove`,
     /// src/party_menu.c:3905-3990): the move's name and the member whose page
     /// it came from. The field owns the badge gate and the move's setup; a

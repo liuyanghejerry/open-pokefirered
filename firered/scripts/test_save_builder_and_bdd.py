@@ -75,6 +75,7 @@ class SaveBuilderTests(unittest.TestCase):
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
         import ability_effects_regression
+        import field_moves_regression
         import game_corner_regression
         import item_use_regression
         import move_effects_regression
@@ -91,10 +92,11 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(pc_storage_regression.CASES), 10)
         self.assertEqual(len(game_corner_regression.CASES), 10)
         self.assertEqual(len(safari_zone_regression.CASES), 10)
+        self.assertEqual(len(field_moves_regression.CASES), 12)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 14)
+        self.assertGreaterEqual(len(files), 15)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -103,7 +105,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 41)
+        self.assertGreaterEqual(total_scenarios, 44)
 
     def test_save_builder_pokeball_and_evs(self):
         sb = SaveBuilder()
