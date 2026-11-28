@@ -451,6 +451,10 @@ impl FireRedGame {
                 self.open_mail_read(&name, false, Vec::new(), None, MailBack::Bag);
                 return String::new();
             }
+            if matches!(self.items.behavior_name(name), "COIN_CASE" | "POWDER_JAR") {
+                let name = name.clone();
+                return self.use_bag_item_on_mon(&name, 0);
+            }
         }
         if self.party.is_empty() {
             return "You have no POKéMON!".into();
