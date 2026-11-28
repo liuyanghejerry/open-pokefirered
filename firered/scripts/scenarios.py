@@ -472,6 +472,14 @@ def s28_safari_zone_matrix():
     require(failed == 0, f"safari_zone_regression had {failed} failure(s)")
 
 
+@scenario("s29-field-moves-matrix",
+          "Dedicated 12-case Overworld Field Moves matrix across all 12 BPRE FIELD_MOVE_* rows (7 HM badge gates, Flash cave light, Cut tree/3x3 grass/Braille, Fly map/Surf clear, Strength boulder, Surf 4 refusals, Rock Smash, Waterfall, Teleport, Dig, Softboiled/Milk Drink, Sweet Scent Repel bypass)")
+def s29_field_moves_matrix():
+    from field_moves_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"field_moves_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

@@ -1056,3 +1056,110 @@ def _(ctx: Context, map_name: str):
     st = g.st()
     require(st["map"] == map_name and st["safari"][0] == 0 and g.bag_count("SAFARI_BALL") == 0,
             f"expected {map_name} safari=[0,0] balls=0, got map={st['map']} safari={st['safari']} balls={g.bag_count('SAFARI_BALL')}")
+
+
+# ── Field Moves (`field_moves.zh.feature`) ─────────────────────────────────
+
+@when(r"玩家从队伍菜单尝试对第 (?P<slot>\d+) 号宝可梦发动场外招式 (?P<move>[A-Z_]+)")
+def _(ctx: Context, slot: int, move: str):
+    from playthrough_frlg import pick_field_move
+    from field_moves_regression import _close_menu_to_overworld, _menu_msg
+    g = ctx.g()
+    pick_field_move(g, move, slot=slot)
+    ctx.memory["fm_refusal"] = _menu_msg(g)
+    _close_menu_to_overworld(g)
+
+
+@then(r"队伍菜单因缺少徽章拒绝发动场外招式")
+def _(ctx: Context):
+    msg = ctx.memory.get("fm_refusal") or ""
+    require("until a new BADGE is obtained" in msg, f"expected badge refusal, got {msg!r}")
+
+
+@when(r"存档持有蓝色徽章重启并从队伍菜单发动场外招式 (?P<move>[A-Z_]+)")
+def _(ctx: Context, move: str):
+    from playthrough_frlg import pick_field_move
+    from field_moves_regression import _wait_field_effect_done
+    require(ctx.builder is not None, "Given a constructed save first")
+    ctx.builder.badges(0x02)
+    sav = ctx.builder.write(ctx.tmpdir / "save_badge2.json")
+    ctx.close_game()
+    ctx.game = Game(save_path=sav, cwd=ctx.tmpdir, automatic_repels=False)
+    ctx.game.wait("control_ready", 400)
+    pick_field_move(ctx.game, move, slot=0)
+    _wait_field_effect_done(ctx.game, min_frames=220)
+
+
+@then(r"角色周围3x3高草被全部割除且累计居合斩次数为 (?P<uses>\d+)")
+def _(ctx: Context, uses: int):
+    st = ctx.g().st()
+    require(st.get("grass_3x3") == 0 and st.get("cut_uses") == uses,
+            f"expected grass_3x3==0 and cut_uses=={uses}, got grass={st.get('grass_3x3')} cut_uses={st.get('cut_uses')}")
+
+
+@when(r"玩家使用第 (?P<user>\d+) 号宝可梦的 SOFT_BOILED 先对第 (?P<egg_slot>\d+) 号蛋尝试再为第 (?P<recipient>\d+) 号宝可梦回血并按B退出")
+def _(ctx: Context, user: int, egg_slot: int, recipient: int):
+    from playthrough_frlg import pick_field_move
+    from field_moves_regression import _close_menu_to_overworld, _menu_msg
+    g = ctx.g()
+    st0 = g.st()
+    ctx.memory["sb_user_max"] = st0["party"][user]["max"]
+    ctx.memory["sb_rec_before"] = st0["party"][recipient]["hp"]
+    pick_field_move(g, "SOFT_BOILED", slot=user)
+
+    def _pick(target: int):
+        for _ in range(25):
+            m = g.st().get("menu") or {}
+            if m.get("entry") or m.get("locked"):
+                g.step(4)
+                continue
+            cur = m.get("party_cursor", 0)
+            if cur == target:
+                g.tap("a", gap=4)
+                return
+            g.tap("down" if cur < target else "up", gap=3)
+        raise AssertionError(f"failed to select slot {target}")
+
+    _pick(egg_slot)
+    require("can't be used on" in _menu_msg(g), f"Egg must refuse SOFT_BOILED: {_menu_msg(g)!r}")
+    _pick(recipient)
+    require("HP was restored" in _menu_msg(g), f"expected HP restored message: {_menu_msg(g)!r}")
+    g.tap("b", gap=4)
+    _close_menu_to_overworld(g)
+
+
+@then(r"第 (?P<recipient>\d+) 号宝可梦HP增加施放者最大HP的五分之一且玩家成功退回大地图")
+def _(ctx: Context, recipient: int):
+    st = ctx.g().st()
+    give = ctx.memory["sb_user_max"] // 5
+    expected = ctx.memory["sb_rec_before"] + give
+    require(st["party"][recipient]["hp"] == expected and st["mode"] == "overworld",
+            f"expected hp=={expected} and mode==overworld, got hp={st['party'][recipient]['hp']} mode={st['mode']}")
+
+
+@when(r"玩家从背包使用 MAX_REPEL 后原地发动场外招式 SWEET_SCENT")
+def _(ctx: Context):
+    from playthrough_frlg import pick_field_move
+    from field_moves_regression import _flee_wild_battle, _wait_field_effect_done
+    from item_use_regression import use_field_bag_direct
+    g = ctx.g()
+    use_field_bag_direct(g, "MAX_REPEL")
+    st0 = g.st()
+    ctx.memory["ss_steps_before"] = st0["steps"]
+    ctx.memory["ss_pp_before"] = list(st0["party"][0]["pp"])
+    pick_field_move(g, "SWEET_SCENT", slot=0)
+    st_enc = _wait_field_effect_done(g, tries=500, min_frames=220)
+    ctx.memory["ss_entered_battle"] = st_enc["mode"] == "battle"
+    ctx.memory["ss_steps_battle"] = st_enc["steps"]
+    if st_enc["mode"] == "battle":
+        _flee_wild_battle(g)
+        _wait_field_effect_done(g)
+
+
+@then(r"玩家步数不变但成功进入野生战斗且逃跑后甜香PP不消耗")
+def _(ctx: Context):
+    st = ctx.g().st()
+    require(ctx.memory.get("ss_entered_battle") is True
+            and ctx.memory.get("ss_steps_battle") == ctx.memory.get("ss_steps_before")
+            and st["party"][0]["pp"] == ctx.memory.get("ss_pp_before"),
+            f"expected SWEET_SCENT battle at 0 steps & unchanged PP: {ctx.memory}")
