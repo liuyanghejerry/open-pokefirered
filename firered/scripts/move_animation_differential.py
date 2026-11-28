@@ -63,7 +63,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import move_anim_tasks as mat  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", ROOT.parent.parent / "pokefirered")).expanduser()
+DECOMP = next(
+    (
+        p.expanduser()
+        for p in (
+            Path(os.environ["POKEFIRERED_DECOMP"]) if "POKEFIRERED_DECOMP" in os.environ else None,
+            Path(os.environ["POKEFIRERED"]) if "POKEFIRERED" in os.environ else None,
+            ROOT.parent / "tmp" / "story-branches" / "reference",
+            ROOT.parent.parent / "pokefirered",
+        )
+        if p is not None and p.expanduser().exists()
+    ),
+    (ROOT.parent.parent / "pokefirered").expanduser(),
+)
 SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 SONGS = DECOMP / "include/constants/songs.h"
 
