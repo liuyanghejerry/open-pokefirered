@@ -27,7 +27,8 @@
 #     battery log came back reading "oracle exit: 0" on a run that had died
 #     (docs/regression-m859/notes.md §4).
 #
-# Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use scenarios
+# Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
+#   move_effects ability_effects pc_storage game_corner safari_zone scenarios \
 #   content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -89,7 +90,8 @@ done
 
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
-STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use scenarios content oracle playthrough \
+STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
+move_effects ability_effects pc_storage game_corner safari_zone scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
@@ -116,7 +118,12 @@ desc_for() {
         pokecenter) echo "宝可梦中心多情形回复专项回归（scripts/pokecenter_regression.py：pc01–pc10）" ;;
         pokemart)   echo "友好商店多情形购买专项回归（scripts/pokemart_regression.py：pm01–pm10）" ;;
         item_use)   echo "全类别道具使用效果专项回归（scripts/item_use_regression.py：iu01–iu12）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s23；--quick 跑 s01–s11）" ;;
+        move_effects) echo "全部354招式战斗结算效果专项回归（scripts/move_effects_regression.py：me01–me12）" ;;
+        ability_effects) echo "全部77特性触发机制专项回归（scripts/ability_effects_regression.py：ab01–ab12）" ;;
+        pc_storage) echo "PC宝可梦寄放与道具仓库专项回归（scripts/pc_storage_regression.py：ps01–ps10）" ;;
+        game_corner) echo "玉虹游戏城老虎机与景品兑换专项回归（scripts/game_corner_regression.py：gc01–gc10）" ;;
+        safari_zone) echo "野生狩猎地带投石投饵捕获专项回归（scripts/safari_zone_regression.py：sz01–sz10）" ;;
+        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s28；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -151,7 +158,12 @@ est_for() {
         pokecenter) echo 35 ;;
         pokemart)   echo 35 ;;
         item_use)   echo 75 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 280; fi ;;
+        move_effects) echo 65 ;;
+        ability_effects) echo 65 ;;
+        pc_storage) echo 50 ;;
+        game_corner) echo 55 ;;
+        safari_zone) echo 55 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 480; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -211,6 +223,11 @@ run_stage() {
         pokecenter)  SDL_AUDIODRIVER=dummy python3 -B scripts/pokecenter_regression.py --artifacts "$OUT/pokecenter" ;;
         pokemart)    SDL_AUDIODRIVER=dummy python3 -B scripts/pokemart_regression.py --artifacts "$OUT/pokemart" ;;
         item_use)    SDL_AUDIODRIVER=dummy python3 -B scripts/item_use_regression.py --artifacts "$OUT/item_use" ;;
+        move_effects) SDL_AUDIODRIVER=dummy python3 -B scripts/move_effects_regression.py --artifacts "$OUT/move_effects" ;;
+        ability_effects) SDL_AUDIODRIVER=dummy python3 -B scripts/ability_effects_regression.py --artifacts "$OUT/ability_effects" ;;
+        pc_storage)  SDL_AUDIODRIVER=dummy python3 -B scripts/pc_storage_regression.py --artifacts "$OUT/pc_storage" ;;
+        game_corner) SDL_AUDIODRIVER=dummy python3 -B scripts/game_corner_regression.py --artifacts "$OUT/game_corner" ;;
+        safari_zone) SDL_AUDIODRIVER=dummy python3 -B scripts/safari_zone_regression.py --artifacts "$OUT/safari_zone" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

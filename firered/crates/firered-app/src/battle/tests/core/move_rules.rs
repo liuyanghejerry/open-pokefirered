@@ -202,9 +202,10 @@ fn move_effect_specials_four() {
     let steps = b.plan_turn(&d, &c, "SPLASH");
     assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But nothing happened!")), "splash");
     assert_eq!(b.player.hp, b.player.max_hp, "no damage taken");
-    // PAIN_SPLIT: both sides meet in the middle.
+    // PAIN_SPLIT: both sides meet in the middle (clamped to max_hp).
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["PAIN_SPLIT"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+    b.player.max_hp = 400;
     b.player.hp = 100;
     b.enemy.hp = 300;
     b.enemy.max_hp = 400;
@@ -334,7 +335,7 @@ fn stockpile_family() {
     // Fail paths: no stock.
     let mut b = new_battle(5);
     let steps = b.plan_turn(&d, &c, "SPIT_UP");
-    assert!(steps.iter().any(|st| matches!(st, Step::Attack { damage, .. } if *damage == 0)), "no stock -> no damage");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t.contains("failed to spit up"))), "no stock -> spit up fails");
     assert_eq!(b.player_stockpile, 0, "stock untouched");
     let steps = b.plan_turn(&d, &c, "SWALLOW");
     assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "swallow fails with no stock");
@@ -501,16 +502,16 @@ fn conversion2_takes_resistant_type() {
     assert!(b.player.type_ids.len() > 1 || b.player.type_ids != vec![0], "types untouched on failure");
 }
 
-/// CONVERSION: the user's types become the foe's types.
+/// CONVERSION: the user adopts an eligible known move's type not already held.
 #[test]
 fn conversion_takes_foe_types() {
     let d = dex();
     let c = chart();
-    let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION"])];
+    let party = vec![Mon::new(&d, "SNORLAX", 30, &["EMBER", "CONVERSION"])];
     let mut b = Battle::new(&d, party, "CHARMELEON", 30, 5);
     b.enemy.hp = 500;
     b.enemy.max_hp = 500;
     b.enemy_status = StatusCondition::Sleep(3);
     b.plan_turn(&d, &c, "CONVERSION");
-    assert_eq!(b.player.type_ids, b.enemy.type_ids, "types copied");
+    assert_eq!(b.player.type_ids, vec![d.type_id("TYPE_FIRE").unwrap()], "converted to eligible move type");
 }

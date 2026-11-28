@@ -95,11 +95,11 @@ fn curse_ghost_and_mundane_paths() {
     pass(&mut g, &d, &c, "SPLASH");
     let after = g.enemy.iter().map(|e| e.mon.hp).sum::<u16>();
     assert!(before - after >= 100, "the curse chips a quarter ({})", before - after);
-    // A non-Ghost pays the same HP for the stat line, no curse placed.
+    // A non-Ghost pays 0 HP for the stat line, no curse placed.
     let mut m = session(2, &["CURSE"], &["SPLASH"]);
     m.choose_action(&d, &c, 0, "CURSE", 0);
     m.choose_action(&d, &c, 1, "SPLASH", 0);
-    assert_eq!(m.player[0].mon.hp, 200, "same half HP cost");
+    assert_eq!(m.player[0].mon.hp, 400, "non-Ghost CURSE costs 0 HP");
     assert_eq!(m.player[0].stages.attack, 1, "ATTACK up");
     assert_eq!(m.player[0].stages.defense, 1, "DEFENSE up");
     assert_eq!(m.player[0].stages.speed, -1, "SPEED down");
@@ -221,8 +221,9 @@ fn belly_drum_pain_split_stockpile_and_echoes() {
     ps.choose_action(&d, &c, 0, "PAIN_SPLIT", 0);
     ps.choose_action(&d, &c, 1, "SPLASH", 0);
     assert_eq!(ps.player[0].mon.hp, 200, "the average");
-    // CONVERSION takes the user's first move's type.
+    // CONVERSION takes an eligible known move's type that the user doesn't already have.
     let mut cv = session(11, &["EMBER", "CONVERSION"], &["SPLASH"]);
+    cv.player[0].mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()];
     cv.player[0].mon.moves = vec![
         ("EMBER".to_string(), 20),
         ("CONVERSION".to_string(), 20),
@@ -246,9 +247,73 @@ fn belly_drum_pain_split_stockpile_and_echoes() {
         pass(&mut st, &d, &c, "STOCKPILE");
     }
     assert_eq!(st.player[0].stockpile, 3, "three stockpiles banked");
-    assert_eq!(st.player[0].stages.defense, 3, "each one lifted DEFENSE");
+    assert_eq!(st.player[0].stages.defense, 0, "Gen 3 stockpile does not boost defense");
     st.player[0].mon.hp = 100;
     pass(&mut st, &d, &c, "SWALLOW");
     assert_eq!(st.player[0].mon.hp, 500.min(400), "a full heal at three");
     assert_eq!(st.player[0].stockpile, 0, "and the bank is empty");
+}
+
+#[test]
+fn doubles_bpre_fixes_curse_spit_up_absorb_swagger_and_speed_boost() {
+    let d = dex();
+    let c = chart();
+
+    // 1. Non-Ghost CURSE in Doubles costs 0 HP and works even below half HP!
+    let mut cu = session(21, &["CURSE"], &["SPLASH"]);
+    cu.player[0].mon.hp = 50; // <= 400 / 2
+    pass(&mut cu, &d, &c, "CURSE");
+    assert_eq!(cu.player[0].mon.hp, 50, "non-Ghost CURSE costs 0 HP in Doubles");
+    assert_eq!(cu.player[0].stages.speed, -1);
+    assert_eq!(cu.player[0].stages.attack, 1);
+    assert_eq!(cu.player[0].stages.defense, 1);
+
+    // 2. 3-stockpile SPIT_UP uses full 300 power (> 2-stockpile 200 and unclamped at 255).
+    let run_spit = |charges: usize| -> u16 {
+        let mut sb = session(22, &["STOCKPILE", "SPIT_UP"], &["SPLASH"]);
+        sb.player[0].mon.moves = vec![("STOCKPILE".into(), 10), ("SPIT_UP".into(), 10)];
+        sb.enemy[0].mon.max_hp = 1000;
+        sb.enemy[0].mon.hp = 1000;
+        for _ in 0..charges {
+            pass(&mut sb, &d, &c, "STOCKPILE");
+        }
+        pass(&mut sb, &d, &c, "SPIT_UP");
+        1000 - sb.enemy[0].mon.hp
+    };
+    let dmg2 = run_spit(2);
+    let dmg3 = run_spit(3);
+    assert!(
+        dmg3 > dmg2 && dmg3 >= dmg2 * 14 / 10,
+        "3-stockpile SPIT_UP (300 power) must exceed 2-stockpile (200 power): {dmg2} vs {dmg3}"
+    );
+
+    // 3. Single-target THUNDERBOLT heals VOLT_ABSORB by 1/4 max_hp, while THUNDER_WAVE paralyzes!
+    let mut va = session(23, &["THUNDERBOLT", "THUNDER_WAVE"], &["SPLASH"]);
+    va.enemy[0].mon.ability = Some("VOLT_ABSORB".into());
+    va.enemy[0].mon.max_hp = 200;
+    va.enemy[0].mon.hp = 100;
+    pass(&mut va, &d, &c, "THUNDERBOLT");
+    assert_eq!(va.enemy[0].mon.hp, 150, "single-target THUNDERBOLT healed VOLT_ABSORB +50 HP");
+
+    pass(&mut va, &d, &c, "THUNDER_WAVE");
+    assert_eq!(
+        va.enemy[0].status,
+        StatusCondition::Paralysis,
+        "THUNDER_WAVE paralyzes VOLT_ABSORB in Gen 3 Doubles"
+    );
+
+    // 4. SWAGGER raises Attack +2 but OWN_TEMPO blocks confusion!
+    let mut sw = session(24, &["SWAGGER"], &["SPLASH"]);
+    sw.enemy[0].mon.ability = Some("OWN_TEMPO".into());
+    sw.choose_action(&d, &c, 0, "SWAGGER", 0);
+    sw.choose_action(&d, &c, 1, "SPLASH", 0);
+    assert_eq!(sw.enemy[0].stages.attack, 2);
+    assert_eq!(sw.enemy[0].confusion, 0, "OWN_TEMPO prevents SWAGGER confusion");
+
+    // 5. Mid-turn SPEED_BOOST (first_turn == 2) skips ent_speed_boost.
+    let mut sb = session(25, &["SPLASH"], &["SPLASH"]);
+    sb.player[0].mon.ability = Some("SPEED_BOOST".into());
+    sb.player[0].first_turn = 2;
+    sb.ent_speed_boost(Side::Player, 0);
+    assert_eq!(sb.player[0].stages.speed, 0, "first_turn == 2 skips SPEED_BOOST");
 }

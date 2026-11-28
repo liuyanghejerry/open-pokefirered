@@ -1060,6 +1060,20 @@ impl FireRedGame {
             // M891: the `msgbox` page that is up (the boot line, the
             // "Accessed…" ones), if any — each is one A (or B).
             obj.insert("pc_msg".into(), json!(p.msgs.first()));
+            obj.insert("pc_item_msg".into(), json!(p.message));
+            obj.insert("pc_submenu".into(), json!(p.submenu));
+            obj.insert("pc_qty".into(), json!(p.quantity));
+        }
+        obj.insert(
+            "pc_items".into(),
+            json!(self.pc_items.slots.iter().map(|(n, c)| format!("{n}x{c}")).collect::<Vec<_>>()),
+        );
+        if let Some(b) = &self.battle {
+            if let Some(bobj) = obj.get_mut("battle").and_then(|v| v.as_object_mut()) {
+                if let Some(extra) = b.debug_server_extras().as_object() {
+                    bobj.extend(extra.clone());
+                }
+            }
         }
         if let Some(pouch) = &self.pouch {
             obj.insert(

@@ -900,16 +900,16 @@ fn ability_swaps() {
     b.plan_turn(&d, &c, "SKILL_SWAP");
     assert_eq!(b.player.ability.as_deref(), Some("KEEN_EYE"), "player got foe ability");
     assert_eq!(b.enemy.ability.as_deref(), Some("IMMUNITY"), "foe got player ability");
-    // Fails when a side has no ability.
+    // Fails when WONDER_GUARD is involved or both sides have no ability.
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["SKILL_SWAP"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
     b.enemy.hp = 500;
     b.enemy.max_hp = 500;
     b.enemy_status = StatusCondition::Sleep(3);
     b.player.ability = Some("IMMUNITY".into());
-    b.enemy.ability = None;
+    b.enemy.ability = Some("WONDER_GUARD".into());
     let steps = b.plan_turn(&d, &c, "SKILL_SWAP");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "none fails");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "wonder guard fails");
     // ROLE_PLAY: copy the foe's ability.
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["ROLE_PLAY"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
@@ -921,16 +921,16 @@ fn ability_swaps() {
     b.plan_turn(&d, &c, "ROLE_PLAY");
     assert_eq!(b.player.ability.as_deref(), Some("INTIMIDATE"), "copied");
     assert_eq!(b.enemy.ability.as_deref(), Some("INTIMIDATE"), "foe unchanged");
-    // Fails when the abilities match.
+    // Fails against WONDER_GUARD (same ability is allowed in BPRE Cmd_trycopyability).
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["ROLE_PLAY"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
     b.enemy.hp = 500;
     b.enemy.max_hp = 500;
     b.enemy_status = StatusCondition::Sleep(3);
     b.player.ability = Some("IMMUNITY".into());
-    b.enemy.ability = Some("IMMUNITY".into());
+    b.enemy.ability = Some("WONDER_GUARD".into());
     let steps = b.plan_turn(&d, &c, "ROLE_PLAY");
-    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "same fails");
+    assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "wonder guard fails");
 }
 
 #[test]
