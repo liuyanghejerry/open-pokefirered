@@ -513,7 +513,29 @@ impl FireRedGame {
         }
         // COIN CASE (FieldUseFunc_CoinCase): shows the coin balance.
         if effect_name == "COIN_CASE" {
-            return format!("Your coins:\n{}", self.coins);
+            if let Some(item_id) = self.items.index_of(&name) {
+                let payload = firered_data::quest_log::UsedItem {
+                    item: item_id as u16,
+                    species: 0xffff,
+                    param: 0xffff,
+                }
+                .payload();
+                self.record_quest_log_event(firered_data::quest_log::USED_ITEM_EVENT, &payload);
+            }
+            return format!("Your COINS:\n{}", self.coins);
+        }
+        // POWDER JAR (FieldUseFunc_PowderJar): shows the Berry Powder balance.
+        if effect_name == "POWDER_JAR" {
+            if let Some(item_id) = self.items.index_of(&name) {
+                let payload = firered_data::quest_log::UsedItem {
+                    item: item_id as u16,
+                    species: 0xffff,
+                    param: 0xffff,
+                }
+                .payload();
+                self.record_quest_log_event(firered_data::quest_log::USED_ITEM_EVENT, &payload);
+            }
+            return format!("POWDER QTY: {}", self.berry_powder);
         }
         // Repel (decomp FieldUseFunc_Repel): an active repel refuses a new
         // one ("The effects of a repel lingered!"); otherwise consume and
@@ -558,6 +580,13 @@ impl FireRedGame {
                     &self.pokedex,
                 );
                 self.party[mon] = target;
+                if matches!(
+                    outcome,
+                    crate::bag_use::ItemApplyOutcome::Used { .. }
+                        | crate::bag_use::ItemApplyOutcome::EvolutionPending { .. }
+                ) {
+                    self.apply_item_friendship(mon, &name);
+                }
                 self.handle_apply_outcome(&name, mon, outcome)
             }
             _ => crate::bag_use::NOT_THE_TIME_MESSAGE.to_string(),
