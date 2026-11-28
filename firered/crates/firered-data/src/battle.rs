@@ -619,7 +619,7 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
             status: StatusCondition::Poison,
             chance,
         },
-        "EFFECT_BURN_HIT" | "EFFECT_BLAZE_KICK" => MoveEffect::StatusHit {
+        "EFFECT_BURN_HIT" | "EFFECT_BLAZE_KICK" | "EFFECT_THAW_HIT" => MoveEffect::StatusHit {
             status: StatusCondition::Burn,
             chance,
         },
@@ -1127,8 +1127,9 @@ impl TypeChart {
         {
             return 0;
         }
-        // FLASH_FIRE (Gen3 simplified): immune to Fire moves.
+        // FLASH_FIRE (Gen3): immune to Fire moves unless frozen (`battle_util.c:1918`).
         if defender.ability.as_deref() == Some("FLASH_FIRE")
+            && defender.status != Some(StatusCondition::Freeze)
             && dex.type_name(move_type_id) == Some("TYPE_FIRE")
         {
             return 0;

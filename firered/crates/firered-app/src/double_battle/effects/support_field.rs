@@ -444,11 +444,19 @@ impl DoubleBattle {
                 return true;
             }
             self.apply_stage(foe_side, target, kind, stages);
-            let turns = (2 + self.rng.next(4)) as u8;
-            let d = self.battler_mut(foe_side, target);
-            d.confusion = turns;
-            self.messages
-                .push(format!("{dname} became confused!"));
+            if self.safeguard[side_index(foe_side)] > 0 {
+                self.messages
+                    .push(format!("{dname} is protected by SAFEGUARD!"));
+            } else if self.battler(foe_side, target).mon.ability.as_deref() == Some("OWN_TEMPO") {
+                self.messages
+                    .push(format!("{dname}'s OWN TEMPO prevents confusion!"));
+            } else if self.battler(foe_side, target).confusion == 0 {
+                let turns = (2 + self.rng.next(4)) as u8;
+                let d = self.battler_mut(foe_side, target);
+                d.confusion = turns;
+                self.messages
+                    .push(format!("{dname} became confused!"));
+            }
             return true;
         }
 
@@ -615,20 +623,17 @@ impl DoubleBattle {
                 self.messages.push(format!("{actor_name} cut its own HP and laid a curse on {dname}!"));
                 return true;
             }
-            let (hp, max) = {
+            let all_capped = {
                 let b = self.battler(action.side, action.slot);
-                (b.mon.hp, b.mon.max_hp)
+                b.stages.speed <= -6 && b.stages.attack >= 6 && b.stages.defense >= 6
             };
-            if hp <= max / 2 {
+            if all_capped {
                 self.native_but_it_failed();
                 return true;
             }
             self.lower_stage(action.side, action.slot, StatKind::Speed, -1);
             self.apply_stage(action.side, action.slot, StatKind::Attack, 1);
             self.apply_stage(action.side, action.slot, StatKind::Defense, 1);
-            let b = self.battler_mut(action.side, action.slot);
-            b.mon.hp = b.mon.hp.saturating_sub((max / 2).max(1));
-            self.messages.push(format!("{actor_name} cut its own HP!"));
             return true;
         }
 

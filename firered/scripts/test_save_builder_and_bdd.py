@@ -74,15 +74,27 @@ class SaveBuilderTests(unittest.TestCase):
 
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
+        import ability_effects_regression
+        import game_corner_regression
+        import item_use_regression
+        import move_effects_regression
+        import pc_storage_regression
         import pokecenter_regression
         import pokemart_regression
+        import safari_zone_regression
 
         self.assertEqual(len(pokecenter_regression.CASES), 10)
         self.assertEqual(len(pokemart_regression.CASES), 10)
+        self.assertEqual(len(item_use_regression.CASES), 12)
+        self.assertEqual(len(move_effects_regression.CASES), 12)
+        self.assertEqual(len(ability_effects_regression.CASES), 12)
+        self.assertEqual(len(pc_storage_regression.CASES), 10)
+        self.assertEqual(len(game_corner_regression.CASES), 10)
+        self.assertEqual(len(safari_zone_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 9)
+        self.assertGreaterEqual(len(files), 14)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -91,7 +103,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 26)
+        self.assertGreaterEqual(total_scenarios, 41)
 
     def test_save_builder_pokeball_and_evs(self):
         sb = SaveBuilder()
@@ -100,6 +112,26 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(mon["pokeball"], 11)
         self.assertEqual(mon["evs"], [95, 10, 0, 0, 0, 0])
         self.assertEqual(mon["met_place"], "PALLET TOWN")
+
+    def test_save_builder_ability_slot_gender_nature_and_pc_helpers(self):
+        sb = SaveBuilder()
+        # ARCANINE abilities: ["INTIMIDATE", "FLASH_FIRE"], gender_ratio=63
+        sb.party_add("ARCANINE", 45, ability_slot=0, female=False, nature=3)
+        sb.party_add("ARCANINE", 45, ability_slot=1, female=True, nature=15)
+        m0, m1 = sb.data["party"]
+        self.assertEqual(m0["ability"], "INTIMIDATE")
+        self.assertEqual(m0["personality"] & 1, 0)
+        self.assertGreaterEqual(m0["personality"] & 0xFF, 63)
+        self.assertEqual(m0["personality"] % 25, 3)
+        self.assertEqual(m1["ability"], "FLASH_FIRE")
+        self.assertEqual(m1["personality"] & 1, 1)
+        self.assertLess(m1["personality"] & 0xFF, 63)
+        self.assertEqual(m1["personality"] % 25, 15)
+
+        sb.pc_box_add(2, "DRATINI", 18)
+        sb.pc_item_add("POTION", 5)
+        self.assertEqual(sb.data["pc_boxes"][2]["mons"][0]["species"], "DRATINI")
+        self.assertEqual(sb.data["pc_items"]["slots"], [["POTION", 5]])
 
 
 if __name__ == "__main__":

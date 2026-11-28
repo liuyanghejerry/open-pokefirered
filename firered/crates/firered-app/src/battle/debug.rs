@@ -545,6 +545,58 @@ impl Battle {
         };
         (t, self.step_beat)
     }
+
+    /// Server-only read-only battle inspection fields (`debug_server_state`),
+    /// kept separate from `debug_state()` so deterministic trace snapshots stay
+    /// byte-identical.
+    pub(crate) fn debug_server_extras(&self) -> serde_json::Value {
+        serde_json::json!({
+            "weather": self.weather,
+            "weather_turns": self.weather_turns,
+            "abilities": [self.player.ability, self.enemy.ability],
+            "player_types": self.player.type_ids,
+            "enemy_types": self.enemy.type_ids,
+            "statuses": [format!("{:?}", self.player_status), format!("{:?}", self.enemy_status)],
+            "sub_hp": [self.player_sub, self.enemy_sub],
+            "stages": {
+                "player": [
+                    self.player_stages.attack,
+                    self.player_stages.defense,
+                    self.player_stages.speed,
+                    self.player_stages.sp_atk,
+                    self.player_stages.sp_def,
+                    self.player_stages.accuracy,
+                    self.player_stages.evasion,
+                ],
+                "enemy": [
+                    self.enemy_stages.attack,
+                    self.enemy_stages.defense,
+                    self.enemy_stages.speed,
+                    self.enemy_stages.sp_atk,
+                    self.enemy_stages.sp_def,
+                    self.enemy_stages.accuracy,
+                    self.enemy_stages.evasion,
+                ],
+            },
+            "screens": {
+                "player": [
+                    self.player_reflect,
+                    self.player_light_screen,
+                    self.player_safeguard,
+                    self.player_mist,
+                    self.player_spikes,
+                ],
+                "enemy": [
+                    self.enemy_reflect,
+                    self.enemy_light_screen,
+                    self.enemy_safeguard,
+                    self.enemy_mist,
+                    self.enemy_spikes,
+                ],
+            },
+            "held_items": [self.player.held_item, self.enemy.held_item],
+        })
+    }
 }
 
 #[cfg(test)]

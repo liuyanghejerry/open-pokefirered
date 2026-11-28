@@ -470,6 +470,11 @@ class SaveBuilder:
         is_egg: bool = False,
         egg_steps: int = 0,
         champion_ribbon: bool = False,
+        ability: str | None = None,
+        ability_slot: int | None = None,
+        female: bool | None = None,
+        personality: int | None = None,
+        mail: dict | None = None,
     ) -> dict:
         sp_name = resolve_species(species)
         by_exact, _ = _species_lookup()
@@ -480,7 +485,8 @@ class SaveBuilder:
         level = max(1, min(100, int(level)))
         ivs = list(ivs) if ivs is not None else [31, 31, 31, 31, 31, 31]
         evs = list(evs) if evs is not None else [0, 0, 0, 0, 0, 0]
-        stats = calc_gen3_stats(sp_entry, level, ivs, evs, nature)
+        nat = int(nature) % 25 if personality is None else int(personality) % 25
+        stats = calc_gen3_stats(sp_entry, level, ivs, evs, nat)
 
         ups_arr = [0, 0, 0, 0]
         if pp_ups is not None:
@@ -497,15 +503,60 @@ class SaveBuilder:
         t_names = sp_entry.get("types") or ["TYPE_NORMAL"]
         t0 = types_map[t_names[0]]
         t1 = types_map[t_names[1]] if len(t_names) > 1 else t0
-        abilities = [a for a in (sp_entry.get("abilities") or ["NONE"]) if a != "NONE"]
-        ability = abilities[0] if abilities else "NONE"
+        raw_abilities = list(sp_entry.get("abilities") or ["NONE", "NONE"])
+        while len(raw_abilities) < 2:
+            raw_abilities.append("NONE")
         gr = sp_entry.get("gender_ratio", 127)
-        female = None if gr == 255 else (gr == 254)
 
         actual_ot_id = self.data["trainer_id"] if ot_id is None else int(ot_id)
         actual_ot_name = self.data["player_name"] if ot_name is None else ot_name
-        personality = ((actual_ot_id ^ (level * 2654435761)) & 0xFFFFFFFF)
-        personality = personality - (personality % 25) + (nature % 25)
+
+        if personality is not None:
+            pid = int(personality) & 0xFFFFFFFF
+            slot_bit = pid & 1
+            low_byte = pid & 0xFF
+            actual_female = None if gr == 255 else (True if gr == 254 else (False if gr == 0 else (low_byte < gr)))
+            if female is not None and gr not in (0, 254, 255):
+                actual_female = bool(female)
+        else:
+            if ability_slot is not None:
+                slot_bit = int(ability_slot) & 1
+            elif ability is not None and raw_abilities[1] == ability and raw_abilities[0] != ability:
+                slot_bit = 1
+            else:
+                slot_bit = 0
+
+            if gr == 255:
+                actual_female = None
+                low_byte = 128 | slot_bit
+            elif gr == 254:
+                actual_female = True
+                low_byte = 2 | slot_bit
+            elif gr == 0:
+                actual_female = False
+                low_byte = 128 | slot_bit
+            else:
+                actual_female = bool(female) if female is not None else False
+                if actual_female:
+                    cand = (gr - 1) if ((gr - 1) & 1) == slot_bit else max(0, gr - 2)
+                    low_byte = cand if (cand & 1) == slot_bit else slot_bit
+                else:
+                    cand = gr if (gr & 1) == slot_bit else min(255, gr + 1)
+                    low_byte = cand
+
+            base_h = (((actual_ot_id ^ (level * 2654435761)) & 0xFFFFFFFF) >> 8) & 0xFFFFFF
+            rem_h = ((nat - low_byte) * 21) % 25
+            h = base_h - (base_h % 25) + rem_h
+            if h >= (1 << 24):
+                h -= 25
+            pid = ((h << 8) | low_byte) & 0xFFFFFFFF
+
+        if ability is not None:
+            actual_ability = ability
+        elif slot_bit == 1 and raw_abilities[1] != "NONE":
+            actual_ability = raw_abilities[1]
+        else:
+            actual_ability = raw_abilities[0] if raw_abilities[0] != "NONE" else "NONE"
 
         if not is_egg:
             self.flag("FLAG_SYS_POKEMON_GET", True)
@@ -529,14 +580,14 @@ class SaveBuilder:
             "exp": level ** 3,
             "known_moves": move_names[:],
             "shiny": False,
-            "ability": ability,
-            "female": female,
+            "ability": actual_ability,
+            "female": actual_female,
             "held_item": resolve_item(held_item) if held_item else None,
             "champion_ribbon": bool(champion_ribbon),
             "friendship": int(sp_entry.get("base_friendship", 70) if friendship is None else friendship),
             "ivs": ivs,
             "traded": bool(traded or actual_ot_id != self.data["trainer_id"] or actual_ot_name != self.data["player_name"]),
-            "personality": int(personality & 0xFFFFFFFF),
+            "personality": int(pid & 0xFFFFFFFF),
             "ot_id": actual_ot_id,
             "ot_name": actual_ot_name,
             "nickname": nickname,
@@ -548,8 +599,8 @@ class SaveBuilder:
             "egg_steps": int(egg_steps),
             "evs": evs,
             "pp_ups": ups_arr,
-            "nature": int(nature % 25),
-            "mail": None,
+            "nature": int(nat % 25),
+            "mail": mail,
         }
 
     def party_add(self, species: str, level: int, **kwargs):
@@ -563,6 +614,24 @@ class SaveBuilder:
         if len(mons) >= 30:
             raise ValueError(f"PC box {box + 1} is full")
         mons.append(self._build_mon(species, level, **kwargs))
+        return self
+
+    def pc_box_add(self, box_idx: int, species: str, level: int, **kwargs):
+        return self.box_add(species, level, box=box_idx, **kwargs)
+
+    def pc_item_add(self, item: str, qty: int = 1):
+        name = resolve_item(item)
+        qty = int(qty)
+        if qty <= 0:
+            return self
+        slots = self.data["pc_items"]["slots"]
+        for row in slots:
+            if row[0] == name:
+                row[1] = min(999, row[1] + qty)
+                return self
+        if len(slots) >= 30:
+            raise ValueError("PC item storage already has 30 stacks")
+        slots.append([name, min(999, qty)])
         return self
 
     def set_roamer(self, species: str = "SUICUNE", level: int = 50, map_name: str = "Route1", hp: int | None = None):

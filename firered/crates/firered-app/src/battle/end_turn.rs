@@ -649,14 +649,14 @@ if dmg > 0 && *hp > 0 {
         if mon.held_behavior()==Some("LEFTOVERS") {self.queue_endturn_heal(player,(mon.max_hp/16).max(1),2,steps);}
     }
 
-    /// ENDTURN_ABILITIES — SPEED_BOOST.
+    /// ENDTURN_ABILITIES — SPEED_BOOST (`battle_util.c:1858`: `isFirstTurn != 2`).
     pub(super) fn ent_speed_boost(&mut self, is_player: bool, steps: &mut Vec<Step>) {
-let boosted = if is_player {
-    self.player.ability.as_deref() == Some("SPEED_BOOST")
+let (boosted, first_turn) = if is_player {
+    (self.player.ability.as_deref() == Some("SPEED_BOOST"), self.player_first_turn)
 } else {
-    self.enemy.ability.as_deref() == Some("SPEED_BOOST")
+    (self.enemy.ability.as_deref() == Some("SPEED_BOOST"), self.enemy_first_turn)
 };
-if boosted {
+if boosted && first_turn != 2 {
     let (stages, name) = if is_player {
         (&mut self.player_stages, self.player.species.clone())
     } else {
