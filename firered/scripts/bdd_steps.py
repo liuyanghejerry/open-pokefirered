@@ -493,7 +493,14 @@ def _(ctx: Context, level: int, species: str, hp: int):
 
 @given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 当前HP为 (?P<hp>\d+) 状态为 (?P<status>[A-Za-z]+)")
 def _(ctx: Context, level: int, species: str, hp: int, status: str):
-    ctx.builder.party_add(species, level, hp=hp, status=status)
+    st_val = {"Sleep": 2} if status == "Sleep" else status
+    ctx.builder.party_add(species, level, hp=hp, status=st_val)
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 努力值为 (?P<evs>[0-9,]+)")
+def _(ctx: Context, level: int, species: str, evs: str):
+    ev_list = [int(x) for x in evs.split(",")]
+    ctx.builder.party_add(species, level, evs=ev_list)
 
 
 @given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 作为剩余 (?P<cycles>\d+) 周期的蛋")
@@ -610,3 +617,45 @@ def _(ctx: Context, item: str, qty: int):
 def _(ctx: Context, count: int):
     actual = ctx.g().st().get("shop_uses")
     require(actual == count, f"expected shop_uses == {count}, got {actual}")
+
+
+@when(r"玩家从背包对第 (?P<slot>\d+) 号宝可梦使用 (?P<item>[A-Z_0-9_]+)")
+def _(ctx: Context, slot: int, item: str):
+    from item_use_regression import use_party_item
+    use_party_item(ctx.g(), resolve_item(item), slot=slot)
+
+
+@when(r"玩家从背包尝试对第 (?P<slot>\d+) 号宝可梦使用 (?P<item>[A-Z_0-9_]+) 被拒")
+def _(ctx: Context, slot: int, item: str):
+    from item_use_regression import use_party_item
+    use_party_item(ctx.g(), resolve_item(item), slot=slot, expect_refusal=True)
+
+
+@when(r"玩家用招式机盒给第 (?P<slot>\d+) 号宝可梦教学 (?P<machine>(?:TM|HM)\d\d)")
+def _(ctx: Context, slot: int, machine: str):
+    ctx.g().teach_machine(machine, slot=slot)
+
+
+@then(r"第 (?P<slot>\d+) 号宝可梦当前HP为 (?P<hp>\d+) 且亲密度为 (?P<friendship>\d+)")
+def _(ctx: Context, slot: int, hp: int, friendship: int):
+    m = ctx.g().st()["party"][slot]
+    require(m["hp"] == hp and m["friendship"] == friendship,
+            f"expected hp={hp} friendship={friendship}, got {m}")
+
+
+@then(r"第 (?P<slot>\d+) 号宝可梦状态为 (?P<status>[A-Za-z]+)")
+def _(ctx: Context, slot: int, status: str):
+    m = ctx.g().st()["party"][slot]
+    require(m["status"] == status, f"expected status={status}, got {m}")
+
+
+@then(r"第 (?P<slot>\d+) 号宝可梦努力值总和为 (?P<total>\d+)")
+def _(ctx: Context, slot: int, total: int):
+    evs = ctx.g().st()["party"][slot]["evs"]
+    require(sum(evs) == total, f"expected sum(evs)=={total}, got {evs}")
+
+
+@then(r"第 (?P<slot>\d+) 号宝可梦已学会 (?P<m1>[A-Z_0-9]+) 与 (?P<m2>[A-Z_0-9]+)")
+def _(ctx: Context, slot: int, m1: str, m2: str):
+    moves = ctx.g().st()["party"][slot]["moves"]
+    require(m1 in moves and m2 in moves, f"expected {m1} & {m2} in {moves}")

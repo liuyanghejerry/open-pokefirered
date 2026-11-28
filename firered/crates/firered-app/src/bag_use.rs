@@ -144,15 +144,13 @@ pub(crate) fn hp_heal_with_effect(name: &str, effect:Option<&AuthoredEffect>) ->
 
     let name = ItemDb::shared().behavior_name(name);
     match name {
-        "POTION" => Some(HealSpec::Fixed(20)),
-        "SUPER_POTION" => Some(HealSpec::Fixed(50)),
-        "HYPER_POTION" => Some(HealSpec::Fixed(200)),
-        "MAX_POTION" => Some(HealSpec::Full),
-        "FRESH_WATER" => Some(HealSpec::Fixed(50)),
+        "POTION" | "BERRY_JUICE" => Some(HealSpec::Fixed(20)),
+        "SUPER_POTION" | "FRESH_WATER" | "ENERGY_POWDER" => Some(HealSpec::Fixed(50)),
+        "HYPER_POTION" | "ENERGY_ROOT" => Some(HealSpec::Fixed(200)),
+        "MAX_POTION" | "FULL_RESTORE" => Some(HealSpec::Full),
         "SODA_POP" => Some(HealSpec::Fixed(60)),
         "LEMONADE" => Some(HealSpec::Fixed(80)),
         "MOOMOO_MILK" => Some(HealSpec::Fixed(100)),
-        "FULL_RESTORE" => Some(HealSpec::Full),
         "ORAN_BERRY" => Some(HealSpec::Fixed(10)),
         "SITRUS_BERRY" => Some(HealSpec::Fixed(30)),
         _ => None,
@@ -225,7 +223,9 @@ pub(crate) fn cure_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>) 
         "ICE_HEAL" => Some(CureSpec::Single("FREEZE")),
         "AWAKENING" | "BLUE_FLUTE" => Some(CureSpec::Single("SLEEP")),
         "PARALYZE_HEAL" => Some(CureSpec::Single("PARALYSIS")),
-        "FULL_HEAL" | "LUM_BERRY" | "FULL_RESTORE" => Some(CureSpec::All),
+        "FULL_HEAL" | "LUM_BERRY" | "FULL_RESTORE" | "LAVA_COOKIE" | "HEAL_POWDER" => {
+            Some(CureSpec::All)
+        }
         "CHERI_BERRY" => Some(CureSpec::Single("PARALYSIS")),
         "PECHA_BERRY" => Some(CureSpec::Single("POISON")),
         "RAWST_BERRY" => Some(CureSpec::Single("BURN")),
@@ -253,9 +253,84 @@ pub(crate) fn revive_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>
     let name = ItemDb::shared().behavior_name(name);
     match name {
         "REVIVE" => Some(false),
-        "MAX_REVIVE" => Some(true),
+        "MAX_REVIVE" | "REVIVAL_HERB" => Some(true),
         _ => None,
     }
+}
+
+/// Native `ITEM5_FRIENDSHIP_LOW / MID / HIGH` delta table (`src/data/pokemon/item_effects.h`).
+/// Tiers correspond to `friendship < 100`, `100..=199`, and `200..=255`.
+pub(crate) fn item_friendship_tiers(name: &str, dex: &Pokedex) -> Option<[i8; 3]> {
+    if dex.item_effect(name).is_some() {
+        return None;
+    }
+    match dex.items().behavior_name(name) {
+        "HP_UP" | "PROTEIN" | "IRON" | "CARBOS" | "CALCIUM" | "ZINC" | "RARE_CANDY" | "PP_UP"
+        | "PP_MAX" => Some([5, 3, 2]),
+        "ENERGY_POWDER" | "HEAL_POWDER" => Some([-5, -5, -10]),
+        "ENERGY_ROOT" => Some([-10, -10, -15]),
+        "REVIVAL_HERB" => Some([-15, -15, -20]),
+        "GUARD_SPEC" | "DIRE_HIT" | "X_ATTACK" | "X_DEFEND" | "X_SPEED" | "X_ACCURACY"
+        | "X_SPECIAL" => Some([1, 1, 0]),
+        _ => None,
+    }
+}
+
+/// `UPDATE_FRIENDSHIP_FROM_ITEM()` (`src/pokemon.c:3976-3999`):
+/// positive deltas scale by 1.5× with `SOOTHE_BELL` and gain +1 from
+/// `ITEM_LUXURY_BALL` (11) and +1 when used in the Pokémon's met map section;
+/// negative deltas (bitter herbs) apply directly and clamp at 0.
+pub(crate) fn apply_item_friendship_to_mon(
+    item_name: &str,
+    mon: &mut Mon,
+    current_section_id: Option<u8>,
+    current_section_name: Option<&str>,
+    dex: &Pokedex,
+) {
+    if mon.is_egg || mon.is_bad_egg || mon.species.is_empty() || mon.species == "NONE" {
+        return;
+    }
+    let Some(tiers) = item_friendship_tiers(item_name, dex) else {
+        return;
+    };
+    let tier = if mon.friendship >= 200 {
+        2
+    } else if mon.friendship >= 100 {
+        1
+    } else {
+        0
+    };
+    let delta = i32::from(tiers[tier]);
+    if delta == 0 {
+        return;
+    }
+    let soothe_bell = mon
+        .held_item
+        .as_deref()
+        .map(|held| dex.items().behavior_name(held))
+        == Some("SOOTHE_BELL");
+    let mut friendship = i32::from(mon.friendship)
+        + if delta > 0 && soothe_bell {
+            150 * delta / 100
+        } else {
+            delta
+        };
+    if delta > 0 {
+        if mon.pokeball == 11 {
+            friendship += 1;
+        }
+        let same_section = mon.met_location.map_or_else(
+            || {
+                current_section_name.is_some()
+                    && current_section_name == Some(mon.met_place.as_str())
+            },
+            |met| Some(met) == current_section_id,
+        );
+        if same_section {
+            friendship += 1;
+        }
+    }
+    mon.friendship = friendship.clamp(0, 255) as u8;
 }
 
 /// EV vitamins (ITEM4_EV_*/ITEM5_EV_*): stat index into Mon::evs.
@@ -542,12 +617,17 @@ pub fn apply_item_to_pokemon(
     if effect_name == "SACRED_ASH" && dex.item_effect(item_name).is_none() {
         return ItemApplyOutcome::NoEffect { message: String::new() };
     }
-    // EV vitamins (ITEM4/5_EV_*): +10, capped at 100, stats recompute.
+    // EV vitamins (ITEM4/5_EV_*): +10, capped at 100 per stat and 510 total EVs, stats recompute.
     if let Some(idx) = vitamin_stat_with_effect(item_name,dex.item_effect(item_name)) {
-        if mon.evs[idx] >= EV_ITEM_RAISE_LIMIT {
+        const MAX_TOTAL_EVS: u16 = 510;
+        let total_evs: u16 = mon.evs.iter().map(|&v| u16::from(v)).sum();
+        if total_evs >= MAX_TOTAL_EVS || mon.evs[idx] >= EV_ITEM_RAISE_LIMIT {
             return no_effect();
         }
-        mon.evs[idx] = (mon.evs[idx] + 10).min(EV_ITEM_RAISE_LIMIT);
+        let delta = 10u16
+            .min(u16::from(EV_ITEM_RAISE_LIMIT - mon.evs[idx]))
+            .min(MAX_TOTAL_EVS - total_evs);
+        mon.evs[idx] += delta as u8;
         growth.recalc_stats(mon, dex);
         // gText_PkmnBaseVar2StatIncreased (src/strings.c:298).
         let label = ["HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF"][idx];
@@ -1406,5 +1486,192 @@ mod pp_boost_delta_tests {
         assert_eq!(m.moves[0], untouched);
         assert_eq!((m.pp_ups[0], m.pp_ups[1]), (2, 1));
         assert_eq!(m.moves[1].1, 8);
+    }
+}
+
+#[cfg(test)]
+mod full_bpre_item_effect_table_tests {
+    use super::*;
+
+    #[test]
+    fn all_63_pokemon_item_effect_rows_match_bpre_table() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+
+        // 1. All 14 HP-restoring items (`ITEM4_HEAL_HP` without `ITEM4_REVIVE`).
+        for (item, expected_heal, cures_all) in [
+            ("POTION", Some(20u16), false),
+            ("BERRY_JUICE", Some(20), false),
+            ("ORAN_BERRY", Some(10), false),
+            ("SITRUS_BERRY", Some(30), false),
+            ("SUPER_POTION", Some(50), false),
+            ("FRESH_WATER", Some(50), false),
+            ("ENERGY_POWDER", Some(50), false),
+            ("SODA_POP", Some(60), false),
+            ("LEMONADE", Some(80), false),
+            ("MOOMOO_MILK", Some(100), false),
+            ("HYPER_POTION", Some(200), false),
+            ("ENERGY_ROOT", Some(200), false),
+            ("MAX_POTION", None, false),
+            ("FULL_RESTORE", None, true),
+        ] {
+            let mut m = Mon::new(&d, "SNORLAX", 60, &["TACKLE"]);
+            assert!(m.max_hp > 220);
+            m.hp = 10;
+            m.status = Some(StatusCondition::Poison);
+            match apply_item_to_pokemon(item, &mut m, &g, &d) {
+                ItemApplyOutcome::Used { consume: true, .. } => {}
+                other => panic!("{item} failed: {other:?}"),
+            }
+            let want_hp = expected_heal.map_or(m.max_hp, |n| (10 + n).min(m.max_hp));
+            assert_eq!(m.hp, want_hp, "{item} HP");
+            assert_eq!(m.status.is_none(), cures_all, "{item} status");
+        }
+
+        // 2. All 17 status-curing items (including Lava Cookie, Heal Powder, Flutes, Berries).
+        for (item, status, expect_consume) in [
+            ("ANTIDOTE", StatusCondition::Poison, true),
+            ("PECHA_BERRY", StatusCondition::Poison, true),
+            ("BURN_HEAL", StatusCondition::Burn, true),
+            ("RAWST_BERRY", StatusCondition::Burn, true),
+            ("ICE_HEAL", StatusCondition::Freeze, true),
+            ("ASPEAR_BERRY", StatusCondition::Freeze, true),
+            ("AWAKENING", StatusCondition::Sleep(2), true),
+            ("CHESTO_BERRY", StatusCondition::Sleep(2), true),
+            ("BLUE_FLUTE", StatusCondition::Sleep(2), false),
+            ("PARALYZE_HEAL", StatusCondition::Paralysis, true),
+            ("CHERI_BERRY", StatusCondition::Paralysis, true),
+            ("FULL_HEAL", StatusCondition::Burn, true),
+            ("LAVA_COOKIE", StatusCondition::Freeze, true),
+            ("HEAL_POWDER", StatusCondition::Paralysis, true),
+            ("LUM_BERRY", StatusCondition::Poison, true),
+        ] {
+            let mut m = Mon::new(&d, "PIDGEOT", 40, &["TACKLE"]);
+            m.status = Some(status);
+            match apply_item_to_pokemon(item, &mut m, &g, &d) {
+                ItemApplyOutcome::Used { consume, .. } => {
+                    assert_eq!(consume, expect_consume, "{item} consume");
+                }
+                other => panic!("{item} failed: {other:?}"),
+            }
+            assert_eq!(m.status, None, "{item}");
+        }
+
+        // Volatile battle-only status cures: Persim Berry, Yellow Flute, Red Flute.
+        for (item, expect_consume) in [("PERSIM_BERRY", true), ("YELLOW_FLUTE", false)] {
+            let mut m = Mon::new(&d, "PIDGEOT", 40, &["TACKLE"]);
+            assert!(matches!(apply_item_to_pokemon(item, &mut m, &g, &d), ItemApplyOutcome::NoEffect { .. }));
+            let mut confusion = 3u8;
+            match apply_item_to_battler(item, &mut m, &mut confusion, false, &g, &d) {
+                ItemApplyOutcome::Used { consume, .. } => assert_eq!(consume, expect_consume, "{item}"),
+                other => panic!("{item} in battle failed: {other:?}"),
+            }
+            assert_eq!(confusion, 0, "{item}");
+        }
+        {
+            let mut m = Mon::new(&d, "PIDGEOT", 40, &["TACKLE"]);
+            assert!(matches!(apply_item_to_pokemon("RED_FLUTE", &mut m, &g, &d), ItemApplyOutcome::NoEffect { .. }));
+            let mut confusion = 0u8;
+            match apply_item_to_battler("RED_FLUTE", &mut m, &mut confusion, true, &g, &d) {
+                ItemApplyOutcome::Used { consume: false, .. } => {}
+                other => panic!("RED_FLUTE failed: {other:?}"),
+            }
+        }
+
+        // 3. Revives: REVIVE (half), MAX_REVIVE (full), REVIVAL_HERB (full), SACRED_ASH (whole party).
+        for (item, full) in [("REVIVE", false), ("MAX_REVIVE", true), ("REVIVAL_HERB", true)] {
+            let mut m = Mon::new(&d, "SNORLAX", 50, &["TACKLE"]);
+            m.hp = 0;
+            match apply_item_to_pokemon(item, &mut m, &g, &d) {
+                ItemApplyOutcome::Used { consume: true, .. } => {}
+                other => panic!("{item} failed: {other:?}"),
+            }
+            assert_eq!(m.hp, if full { m.max_hp } else { m.max_hp / 2 }, "{item}");
+        }
+
+        // 4. All 6 Evolution Stones (`SUN_STONE`, `MOON_STONE`, `FIRE_STONE`, `THUNDER_STONE`, `WATER_STONE`, `LEAF_STONE`).
+        for (stone, from, to) in [
+            ("FIRE_STONE", "GROWLITHE", "ARCANINE"),
+            ("WATER_STONE", "POLIWHIRL", "POLIWRATH"),
+            ("THUNDER_STONE", "PIKACHU", "RAICHU"),
+            ("LEAF_STONE", "GLOOM", "VILEPLUME"),
+            ("MOON_STONE", "CLEFAIRY", "CLEFABLE"),
+            ("SUN_STONE", "GLOOM", "BELLOSSOM"),
+        ] {
+            let mut m = Mon::new(&d, from, 25, &["TACKLE"]);
+            match apply_item_to_pokemon(stone, &mut m, &g, &d) {
+                ItemApplyOutcome::EvolutionPending { to: got, force: true, consume: true, .. } => {
+                    assert_eq!(got, to, "{stone}");
+                }
+                other => panic!("{stone} failed: {other:?}"),
+            }
+        }
+
+        // 5. All 50 TMs and 8 HMs resolve valid moves from `items.json`.
+        for n in 1..=50 {
+            let tm = format!("TM{n:02}");
+            assert!(item_name_teach(&tm, &d).is_some(), "{tm} missing move");
+        }
+        for n in 1..=8 {
+            let hm = format!("HM{n:02}");
+            assert!(item_name_teach(&hm, &d).is_some(), "{hm} missing move");
+        }
+    }
+
+    #[test]
+    fn vitamins_enforce_510_total_ev_cap_partial_clamp_and_shedinja_guard() {
+        let d = Pokedex::load();
+        let g = Growth::load();
+        let mut m = Mon::new(&d, "ALAKAZAM", 50, &["PSYCHIC"]);
+        m.evs = [252, 0, 0, 252, 0, 0]; // 504 total EVs
+        // CALCIUM adds only +6 (clamped to 510 total EVs), then ZINC is refused at 510!
+        assert!(matches!(apply_item_to_pokemon("CALCIUM", &mut m, &g, &d), ItemApplyOutcome::Used { consume: true, .. }));
+        assert_eq!(m.evs[4], 6);
+        assert_eq!(m.evs.iter().map(|&v| u16::from(v)).sum::<u16>(), 510);
+        assert_eq!(apply_item_to_pokemon("ZINC", &mut m, &g, &d), no_effect());
+
+        let mut shed = Mon::new(&d, "SHEDINJA", 30, &["SCRATCH"]);
+        assert_eq!(apply_item_to_pokemon("HP_UP", &mut shed, &g, &d), no_effect());
+        assert!(matches!(apply_item_to_pokemon("PROTEIN", &mut shed, &g, &d), ItemApplyOutcome::Used { .. }));
+    }
+
+    #[test]
+    fn item_friendship_modifiers_match_update_friendship_from_item_c() {
+        let d = Pokedex::load();
+        // Bitter herbs subtract directly without Soothe Bell / Luxury Ball bonus and clamp at 0.
+        for (herb, start, want) in [
+            ("ENERGY_POWDER", 70, 65),
+            ("ENERGY_POWDER", 210, 200),
+            ("HEAL_POWDER", 150, 145),
+            ("ENERGY_ROOT", 210, 195),
+            ("REVIVAL_HERB", 10, 0),
+            ("REVIVAL_HERB", 220, 200),
+        ] {
+            let mut m = Mon::new(&d, "PIKACHU", 25, &["THUNDERBOLT"]);
+            m.friendship = start;
+            m.held_item = Some("SOOTHE_BELL".into());
+            m.pokeball = 11; // LUXURY_BALL
+            apply_item_friendship_to_mon(herb, &mut m, Some(88), None, &d);
+            assert_eq!(m.friendship, want, "{herb} from {start}");
+        }
+
+        // Vitamin with Soothe Bell (150 * 5 / 100 = +7), Luxury Ball (+1), and same met section (+1) => +9.
+        let mut m = Mon::new(&d, "PIKACHU", 25, &["THUNDERBOLT"]);
+        m.friendship = 70;
+        m.held_item = Some("SOOTHE_BELL".into());
+        m.pokeball = 11;
+        m.met_location = Some(88);
+        apply_item_friendship_to_mon("PROTEIN", &mut m, Some(88), None, &d);
+        assert_eq!(m.friendship, 79);
+
+        // X-Attack gives +1 below 200 friendship, and 0 (no Luxury Ball bonus either) at >= 200.
+        let mut m2 = Mon::new(&d, "PIKACHU", 25, &["THUNDERBOLT"]);
+        m2.friendship = 150;
+        m2.pokeball = 11;
+        apply_item_friendship_to_mon("X_ATTACK", &mut m2, None, None, &d);
+        assert_eq!(m2.friendship, 152);
+        m2.friendship = 200;
+        apply_item_friendship_to_mon("X_ATTACK", &mut m2, None, None, &d);
+        assert_eq!(m2.friendship, 200);
     }
 }

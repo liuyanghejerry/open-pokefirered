@@ -124,7 +124,14 @@ impl DoubleBattle {
     /// `DisplayItemMessageInBag` prints the effect message alone,
     /// item_use.c:775) and the use is remembered so closing the bag commits
     /// the battler's turn.
-    pub(super) fn finish_item_use(&mut self, _slot: usize, name: &str, line: &str) {
+    pub(super) fn finish_item_use(&mut self, slot: usize, name: &str, line: &str) {
+        let dex = self.catalog.clone();
+        if let Some(&party_idx) = self.slot_party_index.get(slot) {
+            if let Some(m) = self.player_party.get_mut(party_idx) {
+                crate::bag_use::apply_item_friendship_to_mon(name, m, None, None, &dex);
+                self.player[slot].mon.friendship = m.friendship;
+            }
+        }
         self.set_bag_msg(line);
         self.used_item = Some(name.to_string());
     }
@@ -212,6 +219,12 @@ impl DoubleBattle {
             crate::bag_use::ItemApplyOutcome::Used { message, consume, sfx } => {
                 if consume && !self.bag.take(name) {
                     return;
+                }
+                if let Some(m) = self.player_party.get_mut(idx) {
+                    crate::bag_use::apply_item_friendship_to_mon(name, m, None, None, dex);
+                }
+                if let Some(active) = (0..2).find(|&s| self.slot_party_index[s] == idx) {
+                    self.player[active].mon.friendship = self.player_party[idx].friendship;
                 }
                 if sfx == Some(crate::bag_use::ItemUseSfx::GlassFlute) {
                     self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_GLASS_FLUTE));

@@ -424,6 +424,14 @@ def s22_pokemart_purchase_matrix():
     require(failed == 0, f"pokemart_regression had {failed} failure(s)")
 
 
+@scenario("s23-item-use-effects-matrix",
+          "Dedicated 12-case Item Usage Effects matrix across all 375 FireRed items (HP/herbs, status/flutes, revives/Sacred Ash, PP/PP-Max, Vitamins/510-EV, Candy/6 Stones, TM/HM, Repel/Escape Rope, Key Items/SELECT, Battle Bag, Balls, Held triggers)")
+def s23_item_use_effects_matrix():
+    from item_use_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"item_use_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)
