@@ -254,6 +254,16 @@ impl FireRedGame {
         let (label, owner) = match name {
             "CUT" => {
                 let Some(i) = ahead.filter(|i| self.npcs[*i].is_cut_tree) else {
+                    if self.can_cut_grass_around_player() {
+                        self.field_effect_args.insert(0, mon as u16);
+                        if let Some(menu) = self.menu.as_mut() {
+                            menu.state = crate::battle::MenuState::Party;
+                            menu.message.clear();
+                            menu.after_fade = Some(crate::battle::AfterFade::CutGrass);
+                            menu.begin_exit_fade();
+                        }
+                        return None;
+                    }
                     // `PARTY_MSG_NOTHING_TO_CUT` (src/data/party_menu.h:1171).
                     return Some(firered_data::party_menu::NOTHING_TO_CUT.into());
                 };
@@ -312,6 +322,76 @@ impl FireRedGame {
             self.registry.get(name).instance_map_type(),
             "MAP_TYPE_ROUTE" | "MAP_TYPE_TOWN" | "MAP_TYPE_OCEAN_ROUTE" | "MAP_TYPE_CITY"
         )
+    }
+
+    /// `sCutGrassMetatileMapping` (`src/fldeff_cut.c:36-68`): maps tall-grass
+    /// metatiles across General, Celadon Cycling Road, Safari Zone, and
+    /// Viridian Forest to their mowed counterparts.
+    pub(super) fn cut_grass_mowed_metatile(id: u16) -> Option<u16> {
+        match id {
+            0x00D => Some(0x001), // General Plain_Grass -> Plain_Mowed
+            0x00A => Some(0x013), // General ThinTreeTop_Grass -> ThinTreeTop_Mowed
+            0x00B => Some(0x00E), // General WideTreeTopLeft_Grass -> WideTreeTopLeft_Mowed
+            0x00C => Some(0x00F), // General WideTreeTopRight_Grass -> WideTreeTopRight_Mowed
+            0x352 => Some(0x33E), // CeladonCity CyclingRoad_Grass -> CyclingRoad_Mowed
+            0x300 => Some(0x310), // FuchsiaCity SafariZoneTreeTopLeft_Grass -> Mowed
+            0x301 => Some(0x311), // FuchsiaCity SafariZoneTreeTopMiddle_Grass -> Mowed
+            0x302 => Some(0x312), // FuchsiaCity SafariZoneTreeTopRight_Grass -> Mowed
+            0x284 => Some(0x281), // ViridianForest HugeTreeTopMiddle_Grass -> Mowed
+            _ => None,
+        }
+    }
+
+    /// `SetUpFieldMove_Cut` (`src/fldeff_cut.c:138-159`): counts how many tiles
+    /// in the 3x3 square around the player share the player's elevation and
+    /// carry `TILE_TERRAIN_GRASS` (`terrain_at == 1`).
+    pub(super) fn count_grass_around_player(&self) -> usize {
+        let (px, py) = self.actor.tile();
+        let elev = self.map.elevation_at(px, py);
+        let mut count = 0;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (tx, ty) = (px + dx, py + dy);
+                if self.map.elevation_at(tx, ty) == elev && self.map.terrain_at(tx, ty) == 1 {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    pub(super) fn can_cut_grass_around_player(&self) -> bool {
+        self.count_grass_around_player() > 0
+    }
+
+    /// `FldEff_UseCutOnGrass` (`src/fldeff_cut.c:169-175`): increments
+    /// `GAME_STAT_USED_CUT` and runs `CreateFieldEffectShowMon` before mowing.
+    pub(super) fn start_cut_grass(&mut self) {
+        self.game_stats.increment("GAME_STAT_USED_CUT");
+        self.start_show_mon(Some(ShowMonAfter::CutGrass));
+    }
+
+    /// `FldEff_CutGrass` (`src/fldeff_cut.c:200-252`): plays `SE_M_CUT` and
+    /// replaces every grass metatile in the 3x3 square at the player's
+    /// elevation using `sCutGrassMetatileMapping`.
+    pub(super) fn cut_grass_around_player(&mut self) {
+        if let Some(se) = firered_data::sfx::id_of("SE_M_CUT") {
+            self.sfx.play(se);
+        }
+        let (px, py) = self.actor.tile();
+        let elev = self.map.elevation_at(px, py);
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                let (tx, ty) = (px + dx, py + dy);
+                if self.map.elevation_at(tx, ty) == elev && self.map.terrain_at(tx, ty) == 1 {
+                    let old = self.map.block_at(tx, ty);
+                    let id = GameMap::block_metatile_id(old);
+                    if let Some(mowed) = Self::cut_grass_mowed_metatile(id) {
+                        self.map.set_block(tx, ty, (old & 0xFC00) | mowed);
+                    }
+                }
+            }
+        }
     }
 
     /// SweetScentWildEncounter: a valid encounter tile/header checks the
