@@ -139,6 +139,20 @@ impl Battle {
                 if consume && !self.bag.take(item) {
                     return;
                 }
+                if idx == 0 {
+                    crate::bag_use::apply_item_friendship_to_mon(
+                        item,
+                        &mut self.player,
+                        None,
+                        None,
+                        pokedex,
+                    );
+                    if let Some(m) = self.party.get_mut(0) {
+                        m.friendship = self.player.friendship;
+                    }
+                } else if let Some(m) = self.party.get_mut(idx) {
+                    crate::bag_use::apply_item_friendship_to_mon(item, m, None, None, pokedex);
+                }
                 if sfx == Some(crate::bag_use::ItemUseSfx::GlassFlute) {
                     self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_GLASS_FLUTE));
                 }
@@ -226,6 +240,20 @@ impl Battle {
             crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
                 if consume && !self.bag.take(item) {
                     return;
+                }
+                if idx == 0 {
+                    crate::bag_use::apply_item_friendship_to_mon(
+                        item,
+                        &mut self.player,
+                        None,
+                        None,
+                        pokedex,
+                    );
+                    if let Some(m) = self.party.get_mut(0) {
+                        m.friendship = self.player.friendship;
+                    }
+                } else if let Some(m) = self.party.get_mut(idx) {
+                    crate::bag_use::apply_item_friendship_to_mon(item, m, None, None, pokedex);
                 }
                 if idx == 0 {
                     // Keep the party row (the bench copy) in step for the
@@ -338,6 +366,8 @@ impl Battle {
             if !self.bag.take(name) {
                 return;
             }
+            crate::bag_use::apply_item_friendship_to_mon(name, &mut self.player, None, None, pokedex);
+            if let Some(m) = self.party.get_mut(0) { m.friendship = self.player.friendship; }
             self.player_mist = 5;
             self.message = vec![
                 format!("{} used\n{}!", self.player.display_name(), name),
@@ -375,6 +405,8 @@ impl Battle {
             if !self.bag.take(name) {
                 return;
             }
+            crate::bag_use::apply_item_friendship_to_mon(name, &mut self.player, None, None, pokedex);
+            if let Some(m) = self.party.get_mut(0) { m.friendship = self.player.friendship; }
             let stat_line = match stat {
                 StatKind::Attack => "ATTACK rose!",
                 StatKind::Defense => "DEFENSE rose!",
@@ -398,6 +430,8 @@ impl Battle {
             if !self.bag.take(name) {
                 return;
             }
+            crate::bag_use::apply_item_friendship_to_mon(name, &mut self.player, None, None, pokedex);
+            if let Some(m) = self.party.get_mut(0) { m.friendship = self.player.friendship; }
             self.player_focus = true;
             self.message = vec![
                 format!("{} used\n{}!", self.player.display_name(), name),

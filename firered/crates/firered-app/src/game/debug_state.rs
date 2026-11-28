@@ -248,6 +248,7 @@ impl FireRedGame {
                 // harness's item checks read it.
                 "item": m.held_item,
                 "markings": m.markings, "pokerus": m.pokerus, "evs": m.evs,
+                "pokeball": m.pokeball,
                 "pp_ups": m.pp_ups, "egg_steps": m.egg_steps,
                 "is_egg": m.is_egg, "is_bad_egg": m.is_bad_egg,
             })).collect::<Vec<_>>(),
@@ -286,6 +287,9 @@ impl FireRedGame {
             // Cycling Road's `ForcePlayerOntoBike` and the bag's USE both land
             // here, so a driver needs to see it.
             "riding": self.bike_riding,
+            "registered_item": self.registered_item,
+            "berry_powder": self.berry_powder,
+            "notice": self.notice,
             "tspeed": self.text_speed,
             "anim": self.battle_anim,
             "safari": [self.safari_active as u8, self.safari_steps],
