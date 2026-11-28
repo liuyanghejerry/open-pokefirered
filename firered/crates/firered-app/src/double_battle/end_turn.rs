@@ -441,19 +441,20 @@ impl DoubleBattle {
         }
         let b = self.battler_mut(side, slot);
         b.status = StatusCondition::None;
+        b.mon.status = None;
         b.toxic = 0;
+        b.nightmare = false;
         let name = b.mon.display_name().to_string();
         self.messages.push(format!("{name} shed its skin!"));
     }
 
     /// ENDTURN_ABILITIES — SPEED_BOOST (battle_util.c:1857-1867, script
     /// `BattleScript_SpeedBoostActivates`): one stage per turn while the
-    /// holder is below the cap. The doubles had no arm for it at all, so a
-    /// NINJASK stayed one stage behind the same mon in singles.
+    /// holder is below the cap (`isFirstTurn != 2`).
     pub(super) fn ent_speed_boost(&mut self, side: Side, slot: usize) {
         let name = {
             let b = self.battler(side, slot);
-            if b.mon.ability.as_deref() != Some("SPEED_BOOST") {
+            if b.mon.ability.as_deref() != Some("SPEED_BOOST") || b.first_turn == 2 {
                 return;
             }
             b.mon.display_name().to_string()
@@ -816,7 +817,13 @@ impl DoubleBattle {
             return;
         }
         b.yawn -= 1;
-        if b.yawn == 0 && matches!(b.status, StatusCondition::None) {
+        let safeguarded = self.safeguard[side_index(side)] > 0;
+        let b = self.battler(side, slot);
+        if b.yawn == 0
+            && matches!(b.status, StatusCondition::None)
+            && !safeguarded
+            && !matches!(b.mon.ability.as_deref(), Some("INSOMNIA" | "VITAL_SPIRIT"))
+        {
             let sleep = (self.rng.next(4) + 2) as u8;
             let b = self.battler_mut(side, slot);
             b.status = StatusCondition::Sleep(sleep);

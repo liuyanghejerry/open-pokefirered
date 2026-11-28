@@ -577,6 +577,7 @@ fn a_move_with_nothing_to_work_on_prints_and_ends_its_beat() {
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 7);
     b.enemy_status = StatusCondition::Sleep(3);
     b.player.ability = None;
+    b.enemy.ability = None;
     plan_player_move(&mut b, &d, &c, "SKILL_SWAP");
     assert_fails_without_a_strike(&mut b, &d, &c, "SKILL_SWAP", true, "But it failed!");
 
@@ -654,7 +655,7 @@ fn a_move_with_nothing_to_work_on_prints_and_ends_its_beat() {
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["PAIN_SPLIT"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 18);
     b.enemy_status = StatusCondition::Sleep(3);
-    b.enemy.hp = b.player.hp; // the two are already level
+    b.enemy_sub = 10; // target behind a SUBSTITUTE refuses PAIN_SPLIT
     plan_player_move(&mut b, &d, &c, "PAIN_SPLIT");
     assert_fails_without_a_strike(&mut b, &d, &c, "PAIN_SPLIT", true, "But it failed!");
 

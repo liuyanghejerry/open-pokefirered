@@ -493,9 +493,16 @@ impl PcMenu {
                     self.page = 0;
                     self.cursor = 0;
                 } else if input.is_just_pressed(GbButton::A) {
-                    self.page = if self.cursor == 0 { 3 } else { 4 };
-                    self.cursor = 0;
-                    self.message.clear();
+                    if self.cursor == 0 && game.pc_items.slots.is_empty() {
+                        // `Task_PlayerPcWithdrawItem` (`src/player_pc.c:352-368`):
+                        // `CountItemsInPC() == 0` stays on the submenu and prints
+                        // `gText_ThereAreNoItems` without opening `ItemPc_Init`.
+                        self.message = "There are no items.".into();
+                    } else {
+                        self.page = if self.cursor == 0 { 3 } else { 4 };
+                        self.cursor = 0;
+                        self.message.clear();
+                    }
                 }
             }
             3 | 4 => {

@@ -506,9 +506,10 @@ fn status_moves_honor_type_immunity() {
         .messages
         .iter()
         .any(|m| m.contains("It doesn't affect")));
-    // GRASS foe: powders fizzle too.
+    // INSOMNIA foe: sleep powders fail against sleep immunity, whereas Gen 3
+    // GRASS types without INSOMNIA can fall asleep to powders.
     let mut b2 = session();
-    b2.enemy[0].mon.type_ids = vec![d.type_id("TYPE_GRASS").unwrap()];
+    b2.enemy[0].mon.ability = Some("INSOMNIA".into());
     b2.enemy[0].mon.moves = vec![("TACKLE".to_string(), 35)];
     b2.player[0].mon.moves = vec![("SLEEP_POWDER".to_string(), 15)];
     b2.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
@@ -516,7 +517,7 @@ fn status_moves_honor_type_immunity() {
     b2.choose_action(&d, &c, 1, "TACKLE", 0);
     assert!(
         !matches!(b2.enemy[0].status, StatusCondition::Sleep(_)),
-        "grass shrugs off powder"
+        "INSOMNIA shrugs off sleep powder"
     );
 }
 
