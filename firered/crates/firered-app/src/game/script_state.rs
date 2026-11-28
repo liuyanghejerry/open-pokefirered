@@ -177,6 +177,22 @@ impl FireRedGame {
         member.friendship = friendship.clamp(0, 255) as u8;
     }
 
+    pub(in crate::game) fn apply_item_friendship(&mut self, mon: usize, item_name: &str) {
+        let section = firered_data::region_map::native_section_name(self.map.name())
+            .map(str::to_string);
+        let section_id = firered_data::quest_log::native_map_section(self.map.name())
+            .and_then(|id| u8::try_from(id).ok());
+        if let Some(member) = self.party.get_mut(mon) {
+            crate::bag_use::apply_item_friendship_to_mon(
+                item_name,
+                member,
+                section_id,
+                section.as_deref(),
+                &self.pokedex,
+            );
+        }
+    }
+
     /// Currency commands read a word-sized immediate, not a script halfword.
     /// Retain the port's variable-operand extension without narrowing literals.
     pub(super) fn script_money_amount(&self, token: &str) -> u32 {

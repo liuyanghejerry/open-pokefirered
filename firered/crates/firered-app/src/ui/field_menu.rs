@@ -794,11 +794,18 @@ impl StartMenu {
     /// once.
     pub(crate) fn item_needs_target(items: &firered_data::ItemDb, name: &str) -> bool {
         // The field-use callback decides the screen. Black/White Flute
-        // carries PARTY_MENU metadata but runs its task inside the bag.
+        // carries PARTY_MENU metadata but runs its task inside the bag, and
+        // Yellow/Red Flute carry PARTY_MENU for BattleUseFunc_Medicine while
+        // FieldUseFunc_OakStopsYou rejects them inside the bag.
         items
             .get(name)
-            .map(|d| d.item_type.as_deref() == Some("PARTY_MENU")
-                && d.field_use_func.as_deref() != Some("FieldUseFunc_BlackWhiteFlute"))
+            .map(|d| {
+                d.item_type.as_deref() == Some("PARTY_MENU")
+                    && !matches!(
+                        d.field_use_func.as_deref(),
+                        Some("FieldUseFunc_BlackWhiteFlute" | "FieldUseFunc_OakStopsYou")
+                    )
+            })
             .unwrap_or(false)
     }
 
