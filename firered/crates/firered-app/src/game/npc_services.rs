@@ -485,6 +485,20 @@ impl FireRedGame {
     /// asking who gets it; a success leaves the page on its plain "Choose a
     /// POKéMON." line (`Task_FinishSoftboiled`).
     pub(super) fn softboiled_picked(&mut self, user: usize, recipient: usize) -> Option<String> {
+        if recipient == usize::MAX {
+            // `Task_TryUseSoftboiledOnPartyMon` / `HandleChooseMonCancel`
+            // (`src/fldeff_softboiled.c:42-47`): B / CANCEL exits target
+            // selection back to the ordinary party menu without spending HP.
+            if let Some(m) = self.menu.as_mut() {
+                m.state = crate::battle::MenuState::Party;
+                m.party_pick = None;
+                m.party_msg_ack = false;
+                m.party_cursor = user.min(self.party.len().saturating_sub(1));
+                m.message =
+                    firered_data::party_menu::choose_mon_message(self.party.len(), false).into();
+            }
+            return None;
+        }
         let give = self.party.get(user).map(|m| m.max_hp / 5).unwrap_or(0);
         let refuse = |game: &mut FireRedGame| {
             game.open_party_pick(
@@ -493,15 +507,15 @@ impl FireRedGame {
             );
             Some(firered_data::party_menu::CANT_BE_USED_ON_POKEMON.to_string())
         };
-        let Some((target_hp, target_max)) = self
+        let Some((target_hp, target_max, target_egg)) = self
             .party
             .get(recipient)
-            .map(|m| (m.hp, m.max_hp))
+            .map(|m| (m.hp, m.max_hp, m.is_egg))
         else {
             return refuse(self);
         };
-        if recipient == usize::MAX
-            || user == recipient
+        if user == recipient
+            || target_egg
             || target_hp == 0
             || target_hp == target_max
         {
