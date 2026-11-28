@@ -895,6 +895,10 @@ impl FireRedGame {
         obj.insert("location_warp_id".into(),json!(self.location_warp_id));
         obj.insert("surfing".into(),json!(self.surfing));
         obj.insert("water_action".into(),json!(self.surf_effect.is_some() || self.stop_surf.is_some() || self.waterfall.is_some()));
+        obj.insert("darkness".into(),json!(self.darkness_active()));
+        obj.insert("cut_uses".into(),json!(self.game_stats.get("GAME_STAT_USED_CUT")));
+        obj.insert("rock_smash_uses".into(),json!(self.game_stats.get("GAME_STAT_USED_ROCK_SMASH")));
+        obj.insert("grass_3x3".into(),json!(self.count_grass_around_player()));
         if let Some(task) = self.vs_seeker_task.as_ref() {
             obj.insert("vs_seeker_task".into(), json!({"phase":task.phase,"effect":task.effect,
                 "delay":task.delay,"beep_delay":task.beep_delay,"beeps":task.beeps,"response":task.response}));

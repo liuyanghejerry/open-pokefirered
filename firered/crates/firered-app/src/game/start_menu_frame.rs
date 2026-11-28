@@ -109,6 +109,9 @@ impl FireRedGame {
                             crate::battle::MenuAction::DottedHoleCutEffect => {
                                 self.start_dotted_hole_cut();
                             }
+                            crate::battle::MenuAction::CutGrassEffect => {
+                                self.start_cut_grass();
+                            }
                             crate::battle::MenuAction::WaterfallEffect => {
                                 // `FieldCallback_Waterfall` (src/party_menu.c:
                                 // 4112-4115) starts `FLDEFF_USE_WATERFALL` —
