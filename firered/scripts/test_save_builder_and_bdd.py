@@ -51,12 +51,38 @@ class SaveBuilderTests(unittest.TestCase):
             self.assertEqual(d["roamer"]["hp"], 77)
             self.assertTrue(d["roamer"]["active"])
 
+    def test_party_hp_status_pp_ups_and_egg_builder_fields(self):
+        sb = SaveBuilder()
+        sb.party_add(
+            "MEWTWO", 70,
+            moves=["PSYCHIC", "THUNDER", "RECOVER", "SWIFT"],
+            pp=[0, 0, 1, 0],
+            pp_ups=[3, 2, 1, 0],
+            hp=1,
+            status="Poison",
+        )
+        sb.party_add("TOGEPI", 5, is_egg=True, egg_steps=11)
+        m0, m1 = sb.data["party"]
+        self.assertEqual(m0["hp"], 1)
+        self.assertEqual(m0["status"], "Poison")
+        self.assertEqual(m0["pp_ups"], [3, 2, 1, 0])
+        self.assertEqual(m0["moves"], [["PSYCHIC", 0], ["THUNDER", 0], ["RECOVER", 1], ["SWIFT", 0]])
+        self.assertTrue(m1["is_egg"])
+        self.assertEqual(m1["egg_steps"], 11)
+        self.assertNotIn("TOGEPI", sb.data["dex_caught"])
+
 
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
+        import pokecenter_regression
+        import pokemart_regression
+
+        self.assertEqual(len(pokecenter_regression.CASES), 10)
+        self.assertEqual(len(pokemart_regression.CASES), 10)
+
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 7)
+        self.assertGreaterEqual(len(files), 9)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -65,7 +91,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 18)
+        self.assertGreaterEqual(total_scenarios, 22)
 
 
 if __name__ == "__main__":

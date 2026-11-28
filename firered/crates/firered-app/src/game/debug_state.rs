@@ -248,6 +248,7 @@ impl FireRedGame {
                 // harness's item checks read it.
                 "item": m.held_item,
                 "markings": m.markings, "pokerus": m.pokerus, "evs": m.evs,
+                "pp_ups": m.pp_ups, "egg_steps": m.egg_steps,
                 "is_egg": m.is_egg, "is_bad_egg": m.is_bad_egg,
             })).collect::<Vec<_>>(),
             "bag": self.bag.slots.iter()
@@ -301,6 +302,8 @@ impl FireRedGame {
             }),
             "hof": self.hall_of_fame.len(),
             "hof_entries": self.game_stats.get("GAME_STAT_ENTERED_HOF"),
+            "pokecenter_uses": self.game_stats.get("GAME_STAT_USED_POKECENTER"),
+            "shop_uses": self.game_stats.get("GAME_STAT_SHOPPED"),
             "hof_screen": self.hall_of_fame_screen.as_ref().map(|screen| screen.debug_state()),
             "hof_pc": self.hall_of_fame_pc.as_ref().map(|screen| screen.debug_state()),
             "hof_pc_pending": self.hall_of_fame_pc_pending,
@@ -1264,6 +1267,7 @@ impl FireRedGame {
                     "cursor": s.cursor,
                     "message": s.message,
                     "sell": s.sell,
+                    "tm_mart": s.tm_mart,
                     // The live amount dialogue, if any: item, how many, the
                     // ceiling, and whether the "…Okay?" row is up.
                     "prompt": s.prompt.as_ref().map(|p| json!({
