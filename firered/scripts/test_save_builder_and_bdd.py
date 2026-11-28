@@ -91,7 +91,15 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 22)
+        self.assertGreaterEqual(total_scenarios, 26)
+
+    def test_save_builder_pokeball_and_evs(self):
+        sb = SaveBuilder()
+        sb.party_add("PIKACHU", 30, evs=[95, 10, 0, 0, 0, 0], pokeball=11, met_place="PALLET TOWN")
+        mon = sb.data["party"][0]
+        self.assertEqual(mon["pokeball"], 11)
+        self.assertEqual(mon["evs"], [95, 10, 0, 0, 0, 0])
+        self.assertEqual(mon["met_place"], "PALLET TOWN")
 
 
 if __name__ == "__main__":

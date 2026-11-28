@@ -214,6 +214,7 @@ impl Medicine {
                         sfx,
                     } => {
                         game.party[slot] = target;
+                        game.apply_item_friendship(slot, &self.name);
                         if consume {
                             game.bag.take(&self.name);
                         }
