@@ -1518,40 +1518,33 @@ impl FireRedGame {
         }
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
         let mut mon = match ivs {
-            Some(v) if v.len() == 6 => {
-                let mut mon = Mon::new_with_ivs(
-                    &self.pokedex,
-                    species,
-                    level,
-                    &refs,
-                    [v[0], v[1], v[2], v[3], v[4], v[5]],
-                );
-                if let Some(exp) = meta.exp {
-                    mon.exp = exp;
-                }
-                // The engine's own minting rules, like every other mon the
-                // game makes; the harness's explicit values win over them.
-                self.stamp_mon_origin(&mut mon);
-                if let Some(name) = meta.ot_name {
-                    mon.ot_name = name;
-                }
-                if let Some(place) = meta.met_place {
-                    mon.met_place = place;
-                }
-                if let Some(met) = meta.met_level {
-                    mon.met_level = met;
-                }
-                if let Some(id) = meta.ot_id {
-                    mon.ot_id = id;
-                }
-                mon
-            }
-            _ => {
-                let mut mon = Mon::new(&self.pokedex, species, level, &refs);
-                self.stamp_mon_origin(&mut mon);
-                mon
-            }
+            Some(v) if v.len() == 6 => Mon::new_with_ivs(
+                &self.pokedex,
+                species,
+                level,
+                &refs,
+                [v[0], v[1], v[2], v[3], v[4], v[5]],
+            ),
+            _ => Mon::new(&self.pokedex, species, level, &refs),
         };
+        if let Some(exp) = meta.exp {
+            mon.exp = exp;
+        }
+        // The engine's own minting rules, like every other mon the
+        // game makes; the harness's explicit values win over them.
+        self.stamp_mon_origin(&mut mon);
+        if let Some(name) = meta.ot_name {
+            mon.ot_name = name;
+        }
+        if let Some(place) = meta.met_place {
+            mon.met_place = place;
+        }
+        if let Some(met) = meta.met_level {
+            mon.met_level = met;
+        }
+        if let Some(id) = meta.ot_id {
+            mon.ot_id = id;
+        }
         if let Some(hp) = meta.hp {
             mon.hp = hp.min(mon.max_hp);
         }

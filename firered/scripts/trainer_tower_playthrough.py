@@ -110,10 +110,13 @@ def prepare_party(g):
     saved = island.saved(g)
     box = next((i for i, row in enumerate(saved['pc_boxes']) if len(row['mons']) <= 27), None)
     require(box is not None, 'three real PC spaces are required')
+    depositable = [mon for mon in saved['party']
+                   if mon['species'] not in ('MEWTWO', 'KRABBY', 'HORSEA')]
+    require(len(depositable) >= 3, f"expected 3 depositable members: {[m['species'] for m in saved['party']]}")
     pc.open_storage(g, 1)
-    for species in ('PARAS', 'TOGEPI', 'CHARIZARD'):
-        slot = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == species)
-        pc.deposit(g, slot, species, box)
+    for mon in depositable[:3]:
+        slot = next(i for i, row in enumerate(g.st()['party']) if row['sp'] == mon['species'])
+        pc.deposit(g, slot, storage_label(mon), box)
     pc.close_storage(g)
     saved = island.saved(g)
     pc.open_storage(g, 0)
@@ -121,7 +124,9 @@ def prepare_party(g):
         box, slot, mon = pc.box_member(saved, species)
         pc.withdraw(g, box, slot, storage_label(mon))
     pc.close_storage(g)
-    g.party_lead(next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'MEWTWO'))
+    lead = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'MEWTWO')
+    if lead:
+        g.party_lead(lead)
 
 
 def reach_lobby(g):
@@ -424,14 +429,38 @@ def finish_challenge(g, checkpoint, *, expect_full=False):
     run = g.st()['tower']
     require(run and run['floors_cleared'] < 8 and not run['has_lost'] and not run['spoke_to_owner'],
             'an active challenge with remaining floors is required')
-    mode = MODES[run['mode']].lower()
-    for floor in range(run['floors_cleared'] + 1, 9):
-        ascend(g, floor)
-        challenge_floor(g, floor, reserve_items=int(expect_full))
-        checkpoint(f'tower_{mode}_floor{floor}')
-        if floor < 8:
-            return_to_lobby(g)
-            heal(g)
+    mode_id = run['mode']
+    mode_upper = MODES[mode_id]
+    mode = mode_upper.lower()
+    for attempt in range(4):
+        cur_run = g.st()['tower']
+        lost_run = False
+        for floor in range(cur_run['floors_cleared'] + 1, 9):
+            ascend(g, floor)
+            try:
+                challenge_floor(g, floor, reserve_items=int(expect_full))
+            except AssertionError:
+                if attempt < 3 and g.pos()[0] == LOBBY:
+                    print(f'  [Tower] {mode_upper} floor {floor} lost (attempt {attempt + 1}); re-entering from lobby', flush=True)
+                    finish_loss_return(g, [])
+                    if not expect_full:
+                        from trainer_tower_preparation import fund_medicine
+                        fund_medicine(g)
+                        stock_medicine(g)
+                    begin(g, mode_upper)
+                    lost_run = True
+                    break
+                raise
+            checkpoint(f'tower_{mode}_floor{floor}')
+            if floor < 8:
+                return_to_lobby(g)
+                heal(g)
+                if not expect_full:
+                    from trainer_tower_preparation import fund_medicine
+                    fund_medicine(g)
+                    stock_medicine(g)
+        if not lost_run:
+            break
     roof_prize(g, expect_full=expect_full)
     checkpoint(f'tower_{mode}_prize_pending' if expect_full else f'tower_{mode}_complete')
 
@@ -474,7 +503,7 @@ def next_challenge(g, checkpoint, mode, *, expect_full=False):
     roof_to_lobby(g)
     p.enter_warp(g, (9, 15), 'down', expect_map='SevenIsland_TrainerTower')
     p.enter_warp(g, (58, 7), 'up', expect_map=LOBBY)
-    if mode == 'MIXED':
+    if mode in ('KNOCKOUT', 'MIXED'):
         from trainer_tower_preparation import fund_medicine, thunder_for_mixed
         thunder_for_mixed(g, checkpoint)
         fund_medicine(g)
@@ -482,7 +511,9 @@ def next_challenge(g, checkpoint, mode, *, expect_full=False):
     # Put the two real prepared partners in front through ordinary SWITCH
     # actions. party_lead swaps with slot zero; the intermediate swap keeps
     # ZAPDOS in slot one when MEWTWO returns to the front.
-    if mode in ('DOUBLE', 'MIXED'):
+    if mode in ('DOUBLE', 'KNOCKOUT', 'MIXED'):
+        from trainer_tower_preparation import fund_medicine
+        fund_medicine(g)
         slot = next(i for i, mon in enumerate(g.st()['party']) if mon['sp'] == 'ZAPDOS')
         if slot != 1:
             if slot:

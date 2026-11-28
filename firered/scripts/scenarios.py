@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Scenario-driven subsystem, side-quest, and post-game (二周目) regression suite for open-pokefirered.
+
+Modeled on open-pokered's scripts/scenarios.py:
+- s01–s11: Fast subsystem scenarios (seeding, wild run/win/catch, blackout,
+           save roundtrip, START/Party/Options menus, NPCs, forced faint switch).
+- s12–s15: Kanto & Sevii optional side-quest storylines (Fossils & Fighting Dojo,
+           Bike/Rods/5 Oak's Aides & Binoculars, Celadon Eevee/Kanto+National
+           Diplomas/Coin Case/Copycat Mimic/Mr. Psychic/Route 16 Snorlax &
+           Itemfinder Leftovers & HM02, Move Deleter/Name Rater/Move Maniac/
+           Cape Brink Ultimate Tutor).
+- s16–s20: Post-game (二周目) storylines (Cerulean Cave Mewtwo & Power Plant Zapdos,
+           Roaming Legendary Beasts starter mapping & persistent-HP capture,
+           Tanoby Key 7-boulder reset/unlock & Unown chamber, Mystery Gift
+           questionnaire & Birth Island Deoxys / Navel Rock Ho-Oh & Lugia,
+           and Elite Four & Champion Round-2 Rematch + 2nd Hall of Fame + CONTINUE).
+
+Usage:
+    python3 scripts/scenarios.py --list
+    python3 scripts/scenarios.py [--only s01,s12,s20] [--skip s19] [--artifacts DIR]
+"""
+
+import argparse
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from frlg import Game, boot_fresh, give_starter, new_run_dir, require, required_party_input  # noqa: E402
+import playthrough_frlg as p  # noqa: E402
+from save_builder import SaveBuilder  # noqa: E402
+
+SCENARIOS = []
+ARTIFACTS_DIR: Path | None = None
+
+
+def scenario(sid: str, desc: str):
+    def deco(fn):
+        SCENARIOS.append((sid, desc, fn))
+        return fn
+    return deco
+
+
+def _record_evidence(g: Game | None, sid: str):
+    if ARTIFACTS_DIR is not None and g is not None:
+        ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+        g.cmd(cmd="capture_frame", path=str(ARTIFACTS_DIR / f"{sid}.png"))
+
+
+def _artifact_path(sid: str) -> Path | None:
+    if ARTIFACTS_DIR is None:
+        return None
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    return ARTIFACTS_DIR / f"{sid}.png"
+
+
+def _find_walk_pair(g: Game, preferred="g.") -> tuple[tuple[int, int], tuple[int, int]]:
+    grid = g.grid()
+    rows = grid["grid"]
+    w, h = grid["w"], grid["h"]
+    blocked_npcs = {(n["x"], n["y"]) for n in g.d.npcs()}
+    for ch in preferred:
+        for y in range(1, h - 1):
+            for x in range(1, w - 2):
+                if rows[y][x] == ch and rows[y][x + 1] == ch:
+                    if (x, y) not in blocked_npcs and (x + 1, y) not in blocked_npcs:
+                        return (x, y), (x + 1, y)
+    raise AssertionError(f"no walkable pair ({preferred!r}) on {grid['map']}")
+
+
+def _step_into_route1_wild_battle(g: Game, map_name: str = "Route1", max_steps: int = 120):
+    """Trigger a real wild battle by stepping on actual grass/cave floor tiles."""
+    g.cmd(cmd="warp", map=map_name, x=12, y=20)
+    g.step(20)
+    g.wait("control_ready", 300)
+    a, b_tile = _find_walk_pair(g, "g.")
+    g.cmd(cmd="warp", map=map_name, x=a[0], y=a[1])
+    g.step(20)
+    g.wait("control_ready", 300)
+    for i in range(max_steps):
+        target = b_tile if (i % 2 == 0) else a
+        g.nav_to(target[0], target[1], fight=False, avoid_grass=False, tries=30)
+        if g.in_battle_chain():
+            g.wait("battle", 900)
+            return g.battle_state()
+    raise AssertionError(f"{map_name} did not trigger a wild battle")
+
+
+def _open_start_root(g: Game):
+    for _ in range(120):
+        st = g.st()
+        menu = st.get("menu") or {}
+        if not menu:
+            g.tap("start", gap=8)
+            continue
+        if menu.get("entry") or menu.get("locked"):
+            g.step(4)
+            continue
+        require(menu.get("state") == "root", f"expected start root, got: {menu}")
+        return menu
+    raise AssertionError("START menu never reached unlocked root")
+
+
+# ── s01–s11: core subsystem scenarios ────────────────────────────────────
+@scenario("s01-bag-seed", "give_item populates native bag pockets; get_bag reports exact counts")
+def s01_bag_seed(g: Game):
+    for item, qty in (("POKE_BALL", 10), ("POTION", 3), ("ULTRA_BALL", 5)):
+        g.cmd(cmd="give_item", item=item, qty=qty)
+    bag = {row["item"]: row["qty"] for row in g.cmd(cmd="get_bag")}
+    require(bag.get("POKE_BALL") == 10, f"expected 10 POKE_BALL: {bag}")
+    require(bag.get("POTION") == 3, f"expected 3 POTION: {bag}")
+    require(bag.get("ULTRA_BALL") == 5, f"expected 5 ULTRA_BALL: {bag}")
+    _record_evidence(g, "s01")
+
+
+@scenario("s02-party-seed", "give_pokemon appends members in order with leader at slot 0")
+def s02_party_seed(g: Game):
+    for sp, lv in (("BULBASAUR", 5), ("PIDGEY", 4), ("RATTATA", 3)):
+        g.cmd(cmd="give_pokemon", species=sp, level=lv)
+    party = g.st()["party"]
+    require([m["sp"] for m in party] == ["BULBASAUR", "PIDGEY", "RATTATA"], f"party order: {party}")
+    require([m["lv"] for m in party] == [5, 4, 3], f"party levels: {party}")
+    _record_evidence(g, "s02")
+
+
+@scenario("s03-wild-run", "wild battle: RUN escapes cleanly without moving the player")
+def s03_wild_run(g: Game):
+    g.automatic_repels = False
+    give_starter(g, "ZAPDOS", 50)
+    _step_into_route1_wild_battle(g)
+    here = g.pos()
+    g.battle_action("RUN")
+    for _ in range(240):
+        if not g.in_battle_chain():
+            break
+        g.tap("a", gap=4)
+    g.wait("control_ready", 400)
+    require(g.st()["mode"] == "overworld" and g.pos() == here, f"expected {here}, got {g.pos()}")
+    _record_evidence(g, "s03")
+
+
+@scenario("s04-wild-win", "wild battle: defeating wild foe grants experience and returns to field")
+def s04_wild_win(g: Game):
+    g.automatic_repels = False
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=12, moves=["EMBER", "SCRATCH"])
+    g.save()
+    exp0 = json.loads(g.save_path.read_text())["party"][0]["exp"]
+    _step_into_route1_wild_battle(g)
+    p.road_battle(g, item=None)
+    g.wait("control_ready", 400)
+    g.save()
+    exp1 = json.loads(g.save_path.read_text())["party"][0]["exp"]
+    require(exp1 > exp0, f"expected EXP gain: {exp0} -> {exp1}")
+    _record_evidence(g, "s04")
+
+
+@scenario("s05-wild-catch", "throwing Poké Balls from battle BAG catches wild mon into party")
+def s05_wild_catch(g: Game):
+    g.automatic_repels = False
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
+    give_starter(g, "BULBASAUR", 12)
+    g.cmd(cmd="give_item", item="ULTRA_BALL", qty=20)
+    b = _step_into_route1_wild_battle(g)
+    foe = b["foe"]
+    res = g.catch_mon(ball="ULTRA_BALL", balls=20)
+    require(res == "caught", f"expected catch, got {res}")
+    party = g.st()["party"]
+    require(len(party) == 2 and party[1]["sp"] == foe, f"caught mon missing from party: {party}")
+    require(g.bag_count("ULTRA_BALL") < 20, "catching must consume at least 1 ball")
+    _record_evidence(g, "s05")
+
+
+@scenario("s06-blackout", "total party KO whites out to heal point with party restored to full HP")
+def s06_blackout():
+    work = new_run_dir("frlg-s06-")
+    try:
+        sav = work / "save.json"
+        sb = SaveBuilder()
+        sb.party_add("MAGIKARP", 2, moves=["SPLASH"])
+        sb.last_heal("PalletTown_PlayersHouse_1F", 8, 6)
+        sb.position("CeruleanCave_1F", 24, 15)
+        sb.write(sav)
+        g = Game(save_path=sav, cwd=work, automatic_repels=False)
+        try:
+            g.wait("control_ready", 400)
+            _step_into_route1_wild_battle(g, map_name="CeruleanCave_1F")
+            for _ in range(1200):
+                st = g.st()
+                if st["mode"] == "overworld" and st["map"] == "PalletTown_PlayersHouse_1F" and not st.get("script") and not st.get("locked"):
+                    break
+                g.tap("a", gap=4)
+            st = g.st()
+            require(st["map"] == "PalletTown_PlayersHouse_1F", f"expected home respawn: {g.pos()}")
+            require(all(m["hp"] == m["max"] for m in st["party"]), f"party must be healed: {st['party']}")
+            _record_evidence(g, "s06")
+        finally:
+            g.close()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+@scenario("s07-save-roundtrip", "constructed save -> real START SAVE -> cold reboot restores world")
+def s07_save_roundtrip():
+    from trainer_tower_playthrough import save_with_menu
+    work = new_run_dir("frlg-s07-")
+    try:
+        sav = work / "save.json"
+        sb = SaveBuilder().postgame()
+        sb.money(123456)
+        sb.coins(777)
+        sb.position("SaffronCity", 24, 39)
+        sb.write(sav)
+
+        g1 = Game(save_path=sav, cwd=work)
+        try:
+            g1.wait("control_ready", 400)
+            save_with_menu(g1)
+            snap1 = (g1.pos(), g1.st()["money"], g1.st()["coins"],
+                     [(m["sp"], m["lv"], m["hp"]) for m in g1.st()["party"]],
+                     g1.st()["bag"])
+        finally:
+            g1.close()
+
+        g2 = Game(save_path=sav, cwd=work)
+        try:
+            g2.wait("control_ready", 400)
+            snap2 = (g2.pos(), g2.st()["money"], g2.st()["coins"],
+                     [(m["sp"], m["lv"], m["hp"]) for m in g2.st()["party"]],
+                     g2.st()["bag"])
+            require(snap2 == snap1, f"save roundtrip mismatch:\nbefore={snap1}\nafter={snap2}")
+            _record_evidence(g2, "s07")
+        finally:
+            g2.close()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+@scenario("s08-start-menu", "START menu opens POKéMON party screen and EXIT restores overworld")
+def s08_start_menu(g: Game):
+    g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
+    give_starter(g, "BULBASAUR", 5)
+    _open_start_root(g)
+    g.menu_action_to("POKéMON")
+    g.tap("a", gap=8)
+    for _ in range(80):
+        menu = g.st().get("menu") or {}
+        if menu.get("state") == "party" and not menu.get("locked") and not menu.get("entry"):
+            break
+        g.step(4)
+    require((g.st().get("menu") or {}).get("state") == "party", "Party submenu did not open")
+    for _ in range(80):
+        menu = g.st().get("menu") or {}
+        if menu.get("state") == "root" and not menu.get("locked") and not menu.get("entry"):
+            break
+        if menu.get("state") == "party" and not menu.get("locked") and not menu.get("entry"):
+            g.tap("b", gap=8)
+        else:
+            g.step(4)
+    g.menu_action_to("EXIT")
+    g.tap("a", gap=8)
+    g.wait("control_ready", 300)
+    require(g.st()["mode"] == "overworld", f"EXIT did not restore overworld: {g.st()['mode']}")
+    _record_evidence(g, "s08")
+
+
+@scenario("s09-options", "START -> OPTION toggles text speed and persists across reopen")
+def s09_options(g: Game):
+    give_starter(g, "BULBASAUR", 5)
+    ts0 = g.st()["tspeed"]
+
+    def open_option():
+        _open_start_root(g)
+        g.menu_action_to("OPTION")
+        g.tap("a", gap=8)
+        for _ in range(80):
+            st = g.st()
+            menu = st.get("menu") or {}
+            if st.get("option_menu") is not None and not menu.get("locked") and not menu.get("entry"):
+                return
+            g.step(4)
+        raise AssertionError(f"OPTION screen did not open: {g.st().get('menu')}")
+
+    open_option()
+    for _ in range(10):
+        g.tap("right", gap=8)
+        if g.st()["tspeed"] != ts0:
+            break
+    ts1 = g.st()["tspeed"]
+    require(ts1 != ts0, f"text speed did not change from {ts0}")
+    for _ in range(60):
+        if g.st()["mode"] == "overworld":
+            break
+        g.tap("b", gap=8)
+    require(g.st()["tspeed"] == ts1, f"text speed reverted on exit: {g.st()['tspeed']} != {ts1}")
+    open_option()
+    require(g.st()["tspeed"] == ts1, "text speed did not persist on reopen")
+    for _ in range(60):
+        if g.st()["mode"] == "overworld":
+            break
+        g.tap("b", gap=8)
+    _record_evidence(g, "s09")
+
+
+@scenario("s10-npcs", "get_npcs reports live NPCs with coordinates and scripts on PalletTown")
+def s10_npcs(g: Game):
+    g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
+    g.wait("control_ready", 300)
+    npcs = g.d.npcs()
+    require(len(npcs) >= 2, f"expected live NPCs on PalletTown: {npcs}")
+    for n in npcs:
+        require("x" in n and "y" in n and "script" in n, f"malformed NPC snapshot: {n}")
+    _record_evidence(g, "s10")
+
+
+@scenario("s11-forced-switch", "fainted party lead opens mandatory replacement chooser and wins")
+def s11_forced_switch(g: Game):
+    g.automatic_repels = False
+    g.cmd(cmd="give_pokemon", species="MAGIKARP", level=2, moves=["SPLASH"], hp=1)
+    g.cmd(cmd="give_pokemon", species="CHARIZARD", level=60, moves=["FLAMETHROWER", "SLASH"])
+    _step_into_route1_wild_battle(g)
+    memo = {}
+    switched = False
+    for _ in range(1200):
+        st = g.st()
+        if not g.in_battle_chain(st):
+            break
+        b = st.get("battle") or {}
+        handled, target = required_party_input(g, b, memo)
+        if handled:
+            if target is not None:
+                switched = True
+            continue
+        if b.get("phase") == "menu":
+            g.battle_menu_to(0)
+        g.tap("a", gap=4)
+    g.wait("control_ready", 400)
+    party = g.st()["party"]
+    require(switched, "mandatory faint switch chooser was never exercised")
+    require(party[0]["hp"] == 0 and party[1]["hp"] > 0, f"expected fainted lead + live backup: {party}")
+    _record_evidence(g, "s11")
+
+
+# ── s12–s20: Kanto side-quests & Sevii / 二周目 post-game scenarios ──────
+@scenario("s12-sidequest-fossils-dojo",
+          "Pewter Museum Old Amber -> Cinnabar fossil revivals (Aerodactyl + Omanyte) -> Fighting Dojo Hitmonlee & greedy guard")
+def s12_sidequest_fossils_dojo():
+    from sidequests import s12_fossils_and_dojo
+    s12_fossils_and_dojo(evidence=_artifact_path("s12"))
+
+
+@scenario("s13-sidequest-bike-rods-aides",
+          "Fan Club Bike Voucher -> Bicycle -> Old/Good/Super Rods -> Route 15 Articuno binoculars & all 5 Oak's Aides")
+def s13_sidequest_bike_rods_aides():
+    from sidequests import s13_bike_rods_aides as run
+    run(evidence=_artifact_path("s13"))
+
+
+@scenario("s14-sidequest-celadon-saffron-diploma",
+          "Celadon Eevee + Kanto & National Diplomas + Coin Case + Route 16 Snorlax/Leftovers/HM02 + Mr. Psychic + Copycat Mimic")
+def s14_sidequest_celadon_saffron_diploma():
+    from sidequests import s14_celadon_saffron_diploma as run
+    run(evidence=_artifact_path("s14"))
+
+
+@scenario("s15-sidequest-deleter-rater-relearner-brink",
+          "Fuchsia Move Deleter (HM Cut) + Name Rater (Egg/Trade/Own-OT) + Two Island Move Maniac + Cape Brink Blast Burn")
+def s15_sidequest_deleter_rater_relearner_brink():
+    from sidequests import s15_deleter_rater_relearner_brink as run
+    run(evidence=_artifact_path("s15"))
+
+
+@scenario("s16-postgame-legendaries",
+          "Post-Sapphire Cerulean Cave Lv70 Mewtwo + Power Plant Lv50 Zapdos + cold-load persistence")
+def s16_postgame_legendaries():
+    from sidequests import s16_postgame_legendaries as run
+    run(evidence=_artifact_path("s16"))
+
+
+@scenario("s17-postgame-roamer",
+          "Celio Sapphire handover -> Bulbasaur/Charmander/Squirtle roamer species + persisted-HP Suicune capture")
+def s17_postgame_roamer():
+    from sidequests import s17_postgame_roamer as run
+    run(evidence=_artifact_path("s17"))
+
+
+@scenario("s18-postgame-sevii-tanoby",
+          "Sevault Canyon Tanoby Key partial reset & 7-boulder unlock -> Monean Chamber Unown capture")
+def s18_postgame_sevii_tanoby():
+    from sidequests import s18_postgame_sevii_tanoby as run
+    run(evidence=_artifact_path("s18"))
+
+
+@scenario("s19-postgame-mystery-gift-events",
+          "Mart questionnaire -> Aurora/Mystic Tickets -> Birth Island Deoxys & Navel Rock Ho-Oh/Lugia")
+def s19_postgame_mystery_gift_events():
+    from sidequests import s19_mystery_gift_event_islands as run
+    run(evidence=_artifact_path("s19"))
+
+
+@scenario("s20-postgame-league-rematch",
+          "Pre-Sapphire Lorelei-absent guard block -> Round-2 Elite Four & Champion Lv63-75 + 2nd HoF + CONTINUE")
+def s20_postgame_league_rematch():
+    from sidequests import s20_postgame_league_rematch as run
+    run(evidence=_artifact_path("s20"))
+
+
+def main():
+    global ARTIFACTS_DIR
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--list", action="store_true", help="list all scenarios and exit")
+    ap.add_argument("--only", default=None, help="comma-separated scenario id prefixes to run")
+    ap.add_argument("--skip", default=None, help="comma-separated scenario id prefixes to skip")
+    ap.add_argument("--artifacts", type=Path, default=None, help="directory for captured evidence PNGs")
+    args = ap.parse_args()
+
+    if args.list:
+        for sid, desc, _ in SCENARIOS:
+            print(f"{sid}: {desc}")
+        return 0
+
+    ARTIFACTS_DIR = args.artifacts.resolve() if args.artifacts else None
+    only = [p.strip() for p in args.only.split(",") if p.strip()] if args.only else None
+    skip = [p.strip() for p in args.skip.split(",") if p.strip()] if args.skip else []
+
+    picked = [
+        (sid, desc, fn)
+        for sid, desc, fn in SCENARIOS
+        if (only is None or any(sid.startswith(pref) for pref in only))
+        and not any(sid.startswith(pref) for pref in skip)
+    ]
+    if not picked:
+        print("no scenarios selected", file=sys.stderr)
+        return 1
+
+    fails = []
+    t_all = time.monotonic()
+    for sid, desc, fn in picked:
+        print(f"== {sid}: {desc}", flush=True)
+        t0 = time.monotonic()
+        try:
+            if fn.__code__.co_argcount == 0:
+                fn()
+            else:
+                g = boot_fresh()
+                try:
+                    fn(g)
+                finally:
+                    run_dir = g.run_dir
+                    g.close()
+                    shutil.rmtree(run_dir, ignore_errors=True)
+            print(f"   PASS ({time.monotonic() - t0:.1f}s)", flush=True)
+        except Exception as exc:
+            import traceback
+            print(f"   FAIL ({time.monotonic() - t0:.1f}s): {type(exc).__name__}: {exc}", flush=True)
+            traceback.print_exc()
+            fails.append(sid)
+
+    n = len(picked)
+    print(
+        f"SCENARIOS {n - len(fails)}/{n} PASS in {time.monotonic() - t_all:.1f}s"
+        + (f" (failed: {', '.join(fails)})" if fails else ""),
+        flush=True,
+    )
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
