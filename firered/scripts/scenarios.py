@@ -408,6 +408,22 @@ def s20_postgame_league_rematch():
     run(evidence=_artifact_path("s20"))
 
 
+@scenario("s21-pokecenter-healing-matrix",
+          "Dedicated Pokémon Center 10-case healing matrix (NO/B decline, faint/1HP/Shedinja, all 5 ailments, PP-Ups, Eggs, respawn, escalator, Mom/Purified)")
+def s21_pokecenter_healing_matrix():
+    from pokecenter_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"pokecenter_regression had {failed} failure(s)")
+
+
+@scenario("s22-pokemart-purchase-matrix",
+          "Dedicated Poké Mart 10-case purchasing matrix (clamp, short wallet, wrap/99 cap/no Premier Ball, B/NO cancel, 999 stack, 42-slot full, TM Case, Two Island, Sell->Buy, Vending/Bike)")
+def s22_pokemart_purchase_matrix():
+    from pokemart_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"pokemart_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

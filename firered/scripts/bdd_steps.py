@@ -473,3 +473,140 @@ def _(ctx: Context):
 @then(r"the National Diploma was awarded")
 def _(ctx: Context):
     require(ctx.memory.get("diploma_national") is True, f"expected National Diploma: {ctx.memory}")
+
+
+# ── zh-CN Pokémon Center & Poké Mart steps ──────────────────────────────
+@given(r"构造一份自定义存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+)")
+def _(ctx: Context, level: int, species: str):
+    ctx.builder.party_add(species, level)
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 当前HP为 (?P<hp>\d+)")
+def _(ctx: Context, level: int, species: str, hp: int):
+    ctx.builder.party_add(species, level, hp=hp)
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 当前HP为 (?P<hp>\d+) 状态为 (?P<status>[A-Za-z]+)")
+def _(ctx: Context, level: int, species: str, hp: int, status: str):
+    ctx.builder.party_add(species, level, hp=hp, status=status)
+
+
+@given(r"存档队伍加入 (?P<level>\d+) 级 (?P<species>[A-Z_0-9]+) 作为剩余 (?P<cycles>\d+) 周期的蛋")
+def _(ctx: Context, level: int, species: str, cycles: int):
+    ctx.builder.party_add(species, level, is_egg=True, egg_steps=cycles)
+
+
+@given(r"存档持有 (?P<amount>\d+) 金币")
+def _(ctx: Context, amount: int):
+    ctx.builder.money(amount)
+
+
+@given(r"存档背包持有 (?P<qty>\d+) 个 (?P<item>[A-Z_0-9_ ]+)")
+def _(ctx: Context, qty: int, item: str):
+    ctx.builder.give_item(item, qty)
+
+
+@given(r"存档起始位置在 (?P<map_name>[A-Za-z0-9_]+) 的 \((?P<x>\d+),(?P<y>\d+)\)")
+def _(ctx: Context, map_name: str, x: int, y: int):
+    ctx.builder.position(map_name, x, y)
+
+
+@when(r"从该存档启动游戏")
+def _(ctx: Context):
+    require(ctx.builder is not None, "先使用 假设 构造存档")
+    sav = ctx.builder.write(ctx.tmpdir / "save.json")
+    ctx.close_game()
+    ctx.game = Game(save_path=sav, cwd=ctx.tmpdir, automatic_repels=False)
+    ctx.game.wait("control_ready", 400)
+
+
+@when(r"玩家与宝可梦中心乔伊对话并选择 (?P<answer>YES|NO|B)")
+def _(ctx: Context, answer: str):
+    from pokecenter_regression import talk_nurse
+    ctx.memory["nurse_res"] = talk_nurse(ctx.g(), answer=answer)
+
+
+@when(r"玩家在友好商店尝试购买 (?P<qty>\d+) 个 (?P<item>[A-Z_0-9_ ]+)")
+def _(ctx: Context, qty: int, item: str):
+    from pokemart_regression import attempt_buy_expect_refusal, open_mart
+    g = ctx.g()
+    if g.st().get("shop") is None:
+        open_mart(g)
+    ctx.memory["mart_refusal"] = attempt_buy_expect_refusal(g, resolve_item(item), qty=qty)
+
+
+@when(r"玩家在友好商店尝试购买 (?P<item>[A-Z_0-9_ ]+)")
+def _(ctx: Context, item: str):
+    from pokemart_regression import attempt_buy_expect_refusal, open_mart
+    g = ctx.g()
+    if g.st().get("shop") is None:
+        open_mart(g)
+    ctx.memory["mart_refusal"] = attempt_buy_expect_refusal(g, resolve_item(item), qty=None)
+    g.shop_close()
+
+
+@when(r"玩家继续在当前商店购买 (?P<qty>\d+) 个 (?P<item>[A-Z_0-9_ ]+) 并退出商店")
+def _(ctx: Context, qty: int, item: str):
+    g = ctx.g()
+    g.shop_buy(resolve_item(item), qty)
+    g.shop_close()
+
+
+@then(r"队伍首宠当前HP仍为 (?P<hp>\d+) 且状态为 (?P<status>[A-Za-z]+)")
+def _(ctx: Context, hp: int, status: str):
+    mon = ctx.g().st()["party"][0]
+    require(mon["hp"] == hp and mon["status"] == status, f"expected HP={hp} status={status}, got {mon}")
+
+
+@then(r"宝可梦中心累计使用次数为 (?P<count>\d+)")
+def _(ctx: Context, count: int):
+    actual = ctx.g().st().get("pokecenter_uses")
+    require(actual == count, f"expected pokecenter_uses == {count}, got {actual}")
+
+
+@then(r"所有非蛋宝可梦HP回满且无异常状态")
+def _(ctx: Context):
+    non_eggs = [m for m in ctx.g().st()["party"] if not m["is_egg"]]
+    require(non_eggs and all(m["hp"] == m["max"] and m["status"] == "None" for m in non_eggs),
+            f"non-egg party members not healed: {non_eggs}")
+
+
+@then(r"队伍中的蛋仍保持未孵化且剩余周期为 (?P<cycles>\d+)")
+def _(ctx: Context, cycles: int):
+    eggs = [m for m in ctx.g().st()["party"] if m["is_egg"]]
+    require(len(eggs) == 1 and eggs[0]["egg_steps"] == cycles, f"egg state mismatch: {eggs}")
+
+
+@then(r"店员因金币不足拒绝交易")
+def _(ctx: Context):
+    msg = (ctx.memory.get("mart_refusal") or "").lower()
+    require("money" in msg, f"expected insufficient-money refusal, got {msg!r}")
+
+
+@then(r"店员因背包空间不足拒绝交易")
+def _(ctx: Context):
+    msg = (ctx.memory.get("mart_refusal") or "").lower()
+    require("no more room" in msg, f"expected bag-full refusal, got {msg!r}")
+
+
+@then(r"玩家当前金币为 (?P<amount>\d+)")
+def _(ctx: Context, amount: int):
+    actual = ctx.g().st()["money"]
+    require(actual == amount, f"expected ¥{amount}, got ¥{actual}")
+
+
+@then(r"背包中 (?P<item>[A-Z_0-9_ ]+) 数量为 (?P<qty>\d+)")
+def _(ctx: Context, item: str, qty: int):
+    actual = ctx.g().bag_count(resolve_item(item))
+    require(actual == qty, f"expected {qty}x {item}, got {actual}")
+
+
+@then(r"友好商店累计成交次数为 (?P<count>\d+)")
+def _(ctx: Context, count: int):
+    actual = ctx.g().st().get("shop_uses")
+    require(actual == count, f"expected shop_uses == {count}, got {actual}")
