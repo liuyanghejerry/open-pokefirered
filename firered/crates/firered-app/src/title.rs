@@ -1186,7 +1186,24 @@ impl Startup {
         self.bgs.box_art.blend(0, RGB_BLACK);
         self.bgs.logo_shown = true;
         self.bgs.logo_y = Some(0);
+        self.bgs.field_lit = true;
+        self.bgs.copy_lit = true;
+        self.set_scene(Scene::Run);
         self.run = true;
+        self.visible = Visible {
+            scanlines: self.scanlines,
+            lighten_bg1: false,
+            box_art: self.bgs.box_art.faded,
+            box_transform: self.bgs.box_art.transform,
+            logo_shown: true,
+            logo_fade: Some(0),
+            field_lit: true,
+            copy_lit: true,
+            copy_pal: self.bgs.copy_pal,
+            win: Default::default(),
+            cry_y: self.visible.cry_y,
+            restart_y: self.visible.restart_y,
+        };
     }
 
     /// The startup's own frame: the backdrop with the four BG layers on it, in
@@ -1810,7 +1827,12 @@ impl TitleScreen {
     /// Input and callback ownership still use the ordinary platform loop.
     pub fn runtime_debug_snapshot_json(&self)->String {
         serde_json::json!({"scene":"title","frame":self.frame,"started":self.started,
-            "title_running":self.startup.run,"main_menu":self.menu.is_some(),"cry":self.cry.is_some(),
+            "title_running":self.startup.run,"title_init":self.startup.init,
+            "title_scene":format!("{:?}",self.startup.scene),"title_timer":self.timer,
+            "restart":self.restart.is_some(),
+            "visible_lit":self.startup.visible.logo_shown && self.startup.visible.field_lit && self.startup.visible.copy_lit,
+            "main_menu":self.menu.is_some(),"main_menu_state":self.menu.as_ref().map(|m|m.debug_snapshot()),
+            "cry":self.cry.is_some(),
             "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"native_snapshot":gift.native_snapshot()})),
             "game":self.game.debug_server_state()}).to_string()
     }
@@ -1879,11 +1901,14 @@ impl TitleScreen {
             // `CB2_InitTitleScreen` and the scenes it hands to. The ROM's
             // `Task_TitleScreenMain` lets A/B/START cut the intro short (its
             // `if`/`else` means the press cannot also start the CRY that
-            // frame).
-            skipped = input.is_just_pressed(GbButton::A)
+            // frame); on the natural `Scene::Run` handoff frame (`case 0`
+            // falling through to `case 1` in `SetTitleScreenScene_Run`),
+            // `A`/`START` is NOT swallowed by startup skip.
+            let want_skip = input.is_just_pressed(GbButton::A)
                 || input.is_just_pressed(GbButton::B)
                 || input.is_just_pressed(GbButton::Start);
-            self.startup.tick(&mut self.game, skipped);
+            skipped = want_skip && self.startup.init >= 3 && self.startup.scene != Scene::Run;
+            self.startup.tick(&mut self.game, want_skip);
             // `CreateTask(Task_TitleScreenTimer, 2)`（src/title_screen.c:386）：
             // case 2 办完的那一帧把计时任务造出来（和主任务同格）。`gMain.state`
             // 到 3 就是那一格。

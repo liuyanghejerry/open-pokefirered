@@ -28,8 +28,9 @@
 #     (docs/regression-m859/notes.md §4).
 #
 # Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
-#   move_effects ability_effects pc_storage game_corner safari_zone scenarios \
-#   content oracle playthrough playthrough_full boot title menu field_move level_up dex
+#   move_effects ability_effects pc_storage game_corner safari_zone field_moves daycare evolution_learn \
+#   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro \
+#   scenarios content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
 #
@@ -91,7 +92,9 @@ done
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
 STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
-move_effects ability_effects pc_storage game_corner safari_zone field_moves scenarios content oracle playthrough \
+move_effects ability_effects pc_storage game_corner safari_zone field_moves \
+daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro \
+scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
@@ -124,7 +127,16 @@ desc_for() {
         game_corner) echo "玉虹游戏城老虎机与景品兑换专项回归（scripts/game_corner_regression.py：gc01–gc10）" ;;
         safari_zone) echo "野生狩猎地带投石投饵捕获专项回归（scripts/safari_zone_regression.py：sz01–sz10）" ;;
         field_moves) echo "场外12种地图技能多情形与徽章门禁专项回归（scripts/field_moves_regression.py：fm01–fm12）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s29；--quick 跑 s01–s11）" ;;
+        daycare)     echo "培育屋寄放、生蛋遗传与孵化专项回归（scripts/daycare_regression.py：dc01–dc10）" ;;
+        evolution_learn) echo "进化分支、升级学招与定点教学回忆遗忘专项回归（scripts/evolution_learn_regression.py：el01–el10）" ;;
+        trades_obedience) echo "NPC通信交换、外来宝可梦服从度与姓名评定专项回归（scripts/trades_obedience_regression.py：to01–to10）" ;;
+        double_battle) echo "双打战斗专属规则与连携机制专项回归（scripts/double_battle_regression.py：db01–db10）" ;;
+        trainer_tower) echo "七之岛训练家之塔四赛制与屋顶奖品专项回归（scripts/trainer_tower_regression.py：tt01–tt10）" ;;
+        fishing_capture_whiteout) echo "三竿钓鱼、特殊球种捕捉溢出与全灭扣款专项回归（scripts/fishing_capture_whiteout_regression.py：fc01–fc10）" ;;
+        frlg_systems) echo "火红专属大地图工具系统专项回归（scripts/frlg_systems_regression.py：fs01–fs10）" ;;
+        ui_cards_options) echo "图鉴、宝可梦摘要、训练家卡、设置与友好商店问卷专项回归（scripts/ui_cards_options_regression.py：uc01–uc10）" ;;
+        boot_intro)  echo "冷开机开篇至主角卧室全分支专项回归（scripts/boot_intro_regression.py：bi01–bi10）" ;;
+        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s38；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -165,7 +177,16 @@ est_for() {
         game_corner) echo 55 ;;
         safari_zone) echo 55 ;;
         field_moves) echo 55 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 480; fi ;;
+        daycare)     echo 95 ;;
+        evolution_learn) echo 75 ;;
+        trades_obedience) echo 140 ;;
+        double_battle) echo 85 ;;
+        trainer_tower) echo 210 ;;
+        fishing_capture_whiteout) echo 65 ;;
+        frlg_systems) echo 65 ;;
+        ui_cards_options) echo 50 ;;
+        boot_intro)  echo 45 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 1200; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -231,6 +252,15 @@ run_stage() {
         game_corner) SDL_AUDIODRIVER=dummy python3 -B scripts/game_corner_regression.py --artifacts "$OUT/game_corner" ;;
         safari_zone) SDL_AUDIODRIVER=dummy python3 -B scripts/safari_zone_regression.py --artifacts "$OUT/safari_zone" ;;
         field_moves) SDL_AUDIODRIVER=dummy python3 -B scripts/field_moves_regression.py --artifacts "$OUT/field_moves" ;;
+        daycare)     SDL_AUDIODRIVER=dummy python3 -B scripts/daycare_regression.py --artifacts "$OUT/daycare" ;;
+        evolution_learn) SDL_AUDIODRIVER=dummy python3 -B scripts/evolution_learn_regression.py --artifacts "$OUT/evolution_learn" ;;
+        trades_obedience) SDL_AUDIODRIVER=dummy python3 -B scripts/trades_obedience_regression.py --artifacts "$OUT/trades_obedience" ;;
+        double_battle) SDL_AUDIODRIVER=dummy python3 -B scripts/double_battle_regression.py --artifacts "$OUT/double_battle" ;;
+        trainer_tower) SDL_AUDIODRIVER=dummy python3 -B scripts/trainer_tower_regression.py --artifacts "$OUT/trainer_tower" ;;
+        fishing_capture_whiteout) SDL_AUDIODRIVER=dummy python3 -B scripts/fishing_capture_whiteout_regression.py --artifacts "$OUT/fishing_capture_whiteout" ;;
+        frlg_systems) SDL_AUDIODRIVER=dummy python3 -B scripts/frlg_systems_regression.py --artifacts "$OUT/frlg_systems" ;;
+        ui_cards_options) SDL_AUDIODRIVER=dummy python3 -B scripts/ui_cards_options_regression.py --artifacts "$OUT/ui_cards_options" ;;
+        boot_intro)  SDL_AUDIODRIVER=dummy python3 -B scripts/boot_intro_regression.py --artifacts "$OUT/boot_intro" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

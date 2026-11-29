@@ -388,6 +388,27 @@ impl DoubleBattle {
                     if stepped || a {
                         self.pending_sfx
                             .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                    } else if b
+                        && slot == 1
+                        && !self.native_absent[0]
+                        && self.player[0].mon.hp > 0
+                        && self.player[0].forced_action().is_none()
+                    {
+                        // HandleInputChooseAction (battle_controller_player.c:286-305):
+                        // B on B_POSITION_PLAYER_RIGHT emits B_ACTION_CANCEL_PARTNER
+                        // unless PLAYER_LEFT already used a non-ball item in the Bag.
+                        if self.pending[0].as_ref().is_some_and(|act| act.is_item) {
+                            return true;
+                        }
+                        self.pending[0] = None;
+                        self.controller_move_slots[battler_index(Side::Player, 0)] = None;
+                        self.phase = DPhase::Choose { slot: 0 };
+                        self.action_list = true;
+                        self.cursor = 0;
+                        self.bounce_t = Some(0);
+                        self.pending_sfx
+                            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                        return true;
                     }
                     if a {
                         match self.cursor {

@@ -41,19 +41,31 @@ fn buttons(names: &[String]) -> Result<u16, String> {
 }
 
 fn snapshot(root: &Root) -> Value {
-    match root {
-        Root::Boot(_) => json!({"scene": "boot"}),
-        Root::Title(title) => serde_json::from_str(&title.runtime_debug_snapshot_json()).unwrap(),
-    }
+    serde_json::from_str(&root.runtime_debug_snapshot_json()).unwrap()
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let directory = PathBuf::from(std::env::args().nth(1).ok_or("private save directory required")?).canonicalize()?;
-    if !directory.join("save.json").is_file() {
+    let mut cold_boot = false;
+    let mut dir_arg = None;
+    for arg in std::env::args().skip(1) {
+        if arg == "--cold-boot" {
+            cold_boot = true;
+        } else if dir_arg.is_none() {
+            dir_arg = Some(arg);
+        } else {
+            return Err(format!("unexpected argument: {arg}").into());
+        }
+    }
+    let raw_dir = PathBuf::from(dir_arg.ok_or("private save directory required")?);
+    if cold_boot {
+        std::fs::create_dir_all(&raw_dir)?;
+    }
+    let directory = raw_dir.canonicalize()?;
+    if !cold_boot && !directory.join("save.json").is_file() {
         return Err("existing private save.json required".into());
     }
     firered_app::storage::set_save_directory(&directory)?;
-    let mut root = Root::for_map("PalletTown", true)?;
+    let mut root = Root::for_map("PalletTown", !cold_boot)?;
     let mut input = InputState::new();
     let mut fb = FrameBuffer::new(RenderConfig::new(GBA_SCREEN_WIDTH, GBA_SCREEN_HEIGHT), Rgba::BLACK);
     for line in io::stdin().lock().lines() {
