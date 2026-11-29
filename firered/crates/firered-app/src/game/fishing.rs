@@ -299,6 +299,75 @@ impl FireRedGame {
         d.tick(per_char);
     }
 
+    fn fishing_dir_anim(&self, base: u8) -> u8 {
+        base + match self.actor.facing() {
+            Direction::Down => 0,
+            Direction::Up => 1,
+            Direction::Left => 2,
+            Direction::Right => 3,
+        }
+    }
+
+    /// `StartPlayerAvatarFishAnim` / `StartSpriteAnim` on `OBJ_EVENT_GFX_{RED,GREEN}_FISH`
+    /// (`src/field_player_avatar.c:1140, 1706, 1775, 1852`).
+    fn start_player_fish_anim(&mut self, anim: u8) {
+        let id = if self.player_female { 11 } else { 4 };
+        self.clear_held_owner(ObjectSlotOwner::Player);
+        self.player_fishing_graphics = Some(id);
+        self.player_fishing_offset = (0, 0);
+        self.player_inanimate = false;
+        self.player_animation = Default::default();
+        self.player_animation_graphics = id;
+        self.player_animation.start(anim);
+        let tables = firered_data::object_animation::ObjectAnimations::shared();
+        if let Ok(program) = tables.program(tables.table_for_graphics(id, &self.vars), anim) {
+            let _ = self.player_animation.seek(program, 0, false);
+        }
+    }
+
+    /// `AlignFishingAnimationFrames` (`src/field_player_avatar.c:1954-1985`).
+    fn align_player_fish_anim(&mut self) -> bool {
+        let db = firered_data::object_animation::ObjectAnimations::shared();
+        let result = db.program(
+            db.table_for_graphics(self.player_graphics_id(), &self.vars),
+            self.player_animation.number,
+        );
+        let Ok(program) = result else {
+            self.player_animation_error = result.err();
+            return true;
+        };
+        if let Err(error) = self.player_animation.advance(program, false) {
+            self.player_animation_error = Some(error);
+            return true;
+        }
+        self.player_fishing_offset = (0, 0);
+        let mut index = usize::from(self.player_animation.command);
+        if program.get(index).is_some_and(|p| p[0] == -1) {
+            index = index.saturating_sub(1);
+        } else {
+            self.player_animation.delay = self.player_animation.delay.wrapping_add(1) & 63;
+        }
+        let image = program.get(index).map_or(0, |p| p[0]);
+        if matches!(image, 1..=3) {
+            self.player_fishing_offset.0 = if self.actor.facing() == Direction::Left { -8 } else { 8 };
+        }
+        if image == 5 {
+            self.player_fishing_offset.1 = -8;
+        }
+        if matches!(image, 10 | 11) {
+            self.player_fishing_offset.1 = 8;
+        }
+        self.player_animation.ended
+    }
+
+    fn restore_player_from_fish_anim(&mut self) {
+        if self.player_fishing_graphics.take().is_some() {
+            self.player_fishing_offset = (0, 0);
+            self.reset_player_animation();
+            self.face_player_animation();
+        }
+    }
+
     /// One of `sFishingStateFuncs` (src/field_player_avatar.c:1695-1960).
     /// Returns the ROM's own answer: TRUE runs the next state in the same
     /// frame.
@@ -310,18 +379,19 @@ impl FireRedGame {
                 f.step += 1;
                 false
             }
-            // Fishing2: the rod's round budget (`arr1 + Random() % arr2`, the
-            // port's `FISHING_ROD_ROUNDS`) and the cast
-            // (`StartPlayerAvatarFishAnim` — the port's player has no rod
-            // animations, docs/regression-m766).
+            // Fishing2: the rod's round budget (`arr1 + Random() % arr2`) and
+            // `StartPlayerAvatarFishAnim` (`sAnim_TakeOutRod*`, indices 0..=3).
             1 => {
                 f.rounds = 0;
                 f.min_rounds = 1 + self.rng.next(FISHING_ROD_ROUNDS[f.rod as usize]);
+                let cast_anim = self.fishing_dir_anim(0);
+                self.start_player_fish_anim(cast_anim);
                 f.step += 1;
                 false
             }
             // Fishing3: one second on the water before the rod does anything.
             2 => {
+                self.align_player_fish_anim();
                 f.frames += 1;
                 if f.frames >= 60 {
                     f.step += 1;
@@ -331,6 +401,7 @@ impl FireRedGame {
             // Fishing4: the window comes up and the round's target is drawn —
             // `Random() % 10 + 1`, three more on the first round, capped at 10.
             3 => {
+                self.align_player_fish_anim();
                 f.msgbox = true;
                 f.step += 1;
                 f.frames = 0;
@@ -349,6 +420,7 @@ impl FireRedGame {
             // Fishing5: one dot every 20 frames; a round that has printed its
             // target banks itself and steps on (twice past the first round).
             4 => {
+                self.align_player_fish_anim();
                 f.frames += 1;
                 if f.frames >= 20 {
                     f.frames = 0;
@@ -368,17 +440,20 @@ impl FireRedGame {
             // Random() & 1`. The short circuit matters: a map with no fishing
             // table spends no random number.
             5 => {
+                self.align_player_fish_anim();
                 f.step += 1;
                 if !self.encounters.has_fishing(self.map.name()) || self.rng.next(2) == 1 {
                     f.step = FISHING_NO_BITE;
+                } else {
+                    let bite_anim = self.fishing_dir_anim(8);
+                    self.start_player_fish_anim(bite_anim);
                 }
-                // else: `StartSpriteAnim(… GetFishingBiteDirectionAnimNum())`
-                // — the bite animation is the port's sprite gap.
                 true
             }
             // Fishing7 ("Oh! A bite!"): the animation said it, and three steps
             // on is the on-hook line (`tStep += 3` from `FISHING_GOT_BITE`).
             6 => {
+                self.align_player_fish_anim();
                 f.step = FISHING_ON_HOOK;
                 false
             }
@@ -386,6 +461,7 @@ impl FireRedGame {
             // FRLG's own flow never lands here — Fishing7 jumps straight past
             // it to the on-hook line — but the state is mirrored as it stands.
             7 => {
+                self.align_player_fish_anim();
                 f.frames += 1;
                 if f.frames >= FISHING_REEL_TIMEOUTS[f.rod as usize] {
                     f.step = FISHING_GOT_AWAY;
@@ -396,6 +472,7 @@ impl FireRedGame {
             }
             // Fishing9: whether the dot round is played again.
             8 => {
+                self.align_player_fish_anim();
                 f.step += 1;
                 if f.rounds < f.min_rounds {
                     f.step = FISHING_START_ROUND;
@@ -409,58 +486,70 @@ impl FireRedGame {
             }
             // Fishing10 (FISHING_ON_HOOK): "A POKéMON's on the hook!".
             9 => {
+                self.align_player_fish_anim();
                 f.text = Some(Dialogue::new(TEXT_POKEMON_ON_HOOK));
                 f.step += 1;
                 f.frames = 0;
                 false
             }
-            // Fishing11: the line waits for its press, then the window closes
-            // and the hook becomes the battle (`FishingWildEncounter`) the
-            // frame after.
+            // Fishing11: the line waits for its press, then restores the player's
+            // walking/surfing graphics and hands off to `FishingWildEncounter`
+            // on the next frame (`src/field_player_avatar.c:1828-1848`).
             10 => {
                 if f.frames == 0 {
+                    self.align_player_fish_anim();
                     if f.text.as_ref().is_some_and(|d| d.printer_done()) {
+                        self.restore_player_from_fish_anim();
                         f.text = None;
                         f.msgbox = false;
                         f.frames = 1;
                     }
                 } else {
+                    self.restore_player_from_fish_anim();
                     self.script_lock = false;
                     self.fishing_wild_encounter(f.rod);
                     f.done = true;
                 }
                 false
             }
-            // Fishing12: "Not even a nibble" — the round came up empty, and
-            // the `FISHING_SHOW_RESULT` jump lands on Fishing14's step.
+            // Fishing12: "Not even a nibble" — starts `sAnim_PutAwayRod*` (`4..=7`).
             11 => {
+                self.align_player_fish_anim();
+                let put_away = self.fishing_dir_anim(4);
+                self.start_player_fish_anim(put_away);
                 f.text = Some(Dialogue::new(TEXT_NOT_EVEN_A_NIBBLE));
                 f.step = FISHING_SHOW_RESULT;
                 true
             }
-            // Fishing13: "It got away" — only the reel window above can bring
-            // this state up.
+            // Fishing13: "It got away" — starts `sAnim_PutAwayRod*` (`4..=7`).
             12 => {
+                self.align_player_fish_anim();
+                let put_away = self.fishing_dir_anim(4);
+                self.start_player_fish_anim(put_away);
                 f.text = Some(Dialogue::new(TEXT_IT_GOT_AWAY));
                 f.step += 1;
                 true
             }
-            // Fishing14 (FISHING_SHOW_RESULT): the ROM's body only steps; the
-            // window keeps printing while it does.
+            // Fishing14 (FISHING_SHOW_RESULT): steps into `Fishing15`.
             13 => {
+                self.align_player_fish_anim();
                 f.step += 1;
                 false
             }
-            // Fishing15: the ROM waits for `animEnded` — with no rod animation
-            // the sprite is always settled.
+            // Fishing15: waits for `sAnim_PutAwayRod*` `animEnded`, then restores
+            // the player's walking/surfing avatar (`src/field_player_avatar.c:1872-1884`).
             14 => {
-                f.step += 1;
+                if self.align_player_fish_anim() {
+                    self.restore_player_from_fish_anim();
+                    f.step += 1;
+                }
                 false
             }
             // Fishing16: the line waits for its press and the window closes;
             // the field controls come back with it.
             15 => {
                 if f.text.as_ref().is_none_or(|d| d.printer_done()) {
+                    self.restore_player_from_fish_anim();
                     self.script_lock = false;
                     f.text = None;
                     f.msgbox = false;

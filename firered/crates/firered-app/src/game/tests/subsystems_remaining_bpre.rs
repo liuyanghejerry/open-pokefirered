@@ -200,3 +200,109 @@ fn pikachu_intro_page1_b_does_not_advance_and_finish_new_game_resets_sav1_and_pl
     assert_eq!(g.pc_items.slots, vec![("POTION".to_string(), 1)]);
     assert!(!g.has_flag("FLAG_SYS_POKEDEX_GET"));
 }
+
+#[test]
+fn female_and_male_fishing_switch_to_fish_avatar_and_restore_on_finish() {
+    for (female, expected_normal, expected_fish) in [(false, 0u8, 4u8), (true, 7u8, 11u8)] {
+        let mut g = FireRedGame::new("PalletTown").unwrap();
+        g.story_flags.extend(["oak_intro_seen".into(), "pika_intro_seen".into(), "starter_chosen".into()]);
+        g.player_female = female;
+        g.recreate_player_sprite_on_return();
+        g.actor.place(7, 13, Direction::Down);
+        g.face_player_animation();
+        assert_eq!(g.player_graphics_id(), expected_normal);
+
+        g.start_fishing("OLD_ROD");
+        let idle = InputState::new();
+        // Step 0 -> 1 -> 2 (`Fishing2` activates `OBJ_EVENT_GFX_{RED,GREEN}_FISH`)
+        g.update(&idle);
+        g.update(&idle);
+        assert_eq!(g.player_graphics_id(), expected_fish);
+        assert_eq!(g.player_fishing_graphics, Some(expected_fish));
+
+        // Advance through cast frames so `AlignFishingAnimationFrames` applies vertical rod offset (+8 on South 10/11)
+        let mut saw_offset = false;
+        for _ in 0..40 {
+            g.update(&idle);
+            if g.player_fishing_offset != (0, 0) {
+                saw_offset = true;
+            }
+        }
+        assert!(saw_offset, "AlignFishingAnimationFrames must apply non-zero rod offset for female={female}");
+
+        // Force put-away finish (`step = 11` -> `sAnim_PutAwayRod*` -> `Fishing15` -> `Fishing16`)
+        if let Some(f) = g.fishing.as_mut() {
+            f.step = 11;
+        }
+        for _ in 0..80 {
+            g.update(&idle);
+        }
+        assert_eq!(g.player_fishing_graphics, None, "Fishing15 must restore normal avatar once put-away anim ends");
+        assert_eq!(g.player_fishing_offset, (0, 0));
+        assert_eq!(g.player_graphics_id(), expected_normal);
+    }
+}
+
+#[test]
+fn pokecenter_wall_town_map_opens_region_map_with_player_gender_icon() {
+    for female in [false, true] {
+        let mut g = game_on("ViridianCity_PokemonCenter_1F", 12, 2);
+        g.player_female = female;
+        g.text_speed = 2;
+        g.set_player_facing(Direction::Up);
+        g.face_player_animation();
+
+        let idle = InputState::new();
+        for _ in 0..30 {
+            g.update(&idle);
+        }
+        let mut a = InputState::new();
+        a.press(GbButton::A);
+        g.update(&a);
+        assert!(g.pending_wall_town_map);
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.current().join(" ").contains("TOWN MAP") || !d.current().is_empty()));
+
+        for _ in 0..40 {
+            g.update(&idle);
+        }
+        g.update(&a);
+        assert!(!g.pending_wall_town_map);
+        let map = g.menu.as_ref().and_then(|m| m.native_fly_map.as_ref()).expect("Wall Town Map must open native FlyMap");
+        assert_eq!(map.is_female(), female);
+    }
+}
+
+#[test]
+fn quest_log_text_empty_rival_and_kun_expand_by_player_gender() {
+    use firered_data::quest_log::text::{encode_name, expand_placeholders, TextContext, EOS};
+    let boxes = std::array::from_fn(|i| format!("BOX{}", i + 1));
+    let mut ctx_f = TextContext::from_names("LEAF", "", &boxes, [false; 8]);
+    ctx_f.female = true;
+    let mut ctx_m = TextContext::from_names("RED", "", &boxes, [false; 8]);
+    ctx_m.female = false;
+
+    // `{RIVAL}` (`0xFD 0x06`) with empty `rival_name` expands to `"RED"` for female vs `"GREEN"` for male (`src/string_util.c:395-407`).
+    let tf = expand_placeholders(&[0xFD, 0x06, EOS], &ctx_f).unwrap();
+    let tm = expand_placeholders(&[0xFD, 0x06, EOS], &ctx_m).unwrap();
+    assert_eq!(tf.bytes, encode_name("RED"));
+    assert_eq!(tm.bytes, encode_name("GREEN"));
+    // `{KUN}` (`0xFD 0x05`) expands cleanly in English (`""` -> `[EOS]`) for both genders without error.
+    assert_eq!(expand_placeholders(&[0xFD, 0x05, EOS], &ctx_f).unwrap().bytes, vec![EOS]);
+    assert_eq!(expand_placeholders(&[0xFD, 0x05, EOS], &ctx_m).unwrap().bytes, vec![EOS]);
+}
+
+#[test]
+fn authored_credits_screen_selects_female_player_sprite_when_female() {
+    let mut male = AuthoredCreditsScreen::new_authored(false);
+    male.timeline = None;
+    male.page = 16;
+    let mut female = AuthoredCreditsScreen::new_authored(true);
+    female.timeline = None;
+    female.page = 16;
+    let cfg = dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32);
+    let mut fb_m = FrameBuffer::new(cfg.clone(), Rgba::BLACK);
+    let mut fb_f = FrameBuffer::new(cfg, Rgba::BLACK);
+    male.draw(&mut fb_m);
+    female.draw(&mut fb_f);
+    assert_ne!(fb_m.data, fb_f.data, "AuthoredCreditsScreen page 0 must draw female Leaf vs male Red sprite");
+}

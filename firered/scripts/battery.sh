@@ -29,7 +29,7 @@
 #
 # Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
 #   move_effects ability_effects pc_storage game_corner safari_zone field_moves daycare evolution_learn \
-#   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro \
+#   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 #   scenarios content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -93,7 +93,7 @@ done
 # the corpus verifications are all read-only and quick.
 STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
 move_effects ability_effects pc_storage game_corner safari_zone field_moves \
-daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro \
+daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
@@ -136,7 +136,8 @@ desc_for() {
         frlg_systems) echo "火红专属大地图工具系统专项回归（scripts/frlg_systems_regression.py：fs01–fs10）" ;;
         ui_cards_options) echo "图鉴、宝可梦摘要、训练家卡、设置与友好商店问卷专项回归（scripts/ui_cards_options_regression.py：uc01–uc10）" ;;
         boot_intro)  echo "冷开机开篇至主角卧室全分支专项回归（scripts/boot_intro_regression.py：bi01–bi10）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s38；--quick 跑 s01–s11）" ;;
+        female_player) echo "女性主角（GIRL / 叶子）全链路特异逻辑专项回归（scripts/female_player_regression.py：fp01–fp10）" ;;
+        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s39；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -186,6 +187,7 @@ est_for() {
         frlg_systems) echo 65 ;;
         ui_cards_options) echo 50 ;;
         boot_intro)  echo 45 ;;
+        female_player) echo 65 ;;
         scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 1200; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
@@ -261,6 +263,7 @@ run_stage() {
         frlg_systems) SDL_AUDIODRIVER=dummy python3 -B scripts/frlg_systems_regression.py --artifacts "$OUT/frlg_systems" ;;
         ui_cards_options) SDL_AUDIODRIVER=dummy python3 -B scripts/ui_cards_options_regression.py --artifacts "$OUT/ui_cards_options" ;;
         boot_intro)  SDL_AUDIODRIVER=dummy python3 -B scripts/boot_intro_regression.py --artifacts "$OUT/boot_intro" ;;
+        female_player) SDL_AUDIODRIVER=dummy python3 -B scripts/female_player_regression.py --artifacts "$OUT/female_player" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

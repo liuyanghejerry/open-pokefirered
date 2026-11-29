@@ -272,8 +272,17 @@ CHAMPION_DEFAULT_TEAM = [
 
 
 class SaveBuilder:
-    def __init__(self, *, player_name: str = "RED", rival_name: str = "BLUE", trainer_id: int = 3932295394):
+    def __init__(
+        self,
+        *,
+        player_name: str = "RED",
+        rival_name: str = "BLUE",
+        trainer_id: int = 3932295394,
+        player_female: bool = False,
+    ):
         d = copy.deepcopy(_base_template())
+        d.pop("auxiliary_objects", None)
+        d.pop("field_objects", None)
         d["map"] = "PalletTown"
         d["x"] = 6
         d["y"] = 8
@@ -281,7 +290,7 @@ class SaveBuilder:
         d["player_name"] = player_name
         d["rival_name"] = rival_name
         d["trainer_id"] = trainer_id
-        d["player_female"] = False
+        d["player_female"] = bool(player_female)
         d["party"] = []
         d["bag"] = {"slots": [["TOWN_MAP", 1], ["TM_CASE", 1], ["BERRY_POUCH", 1], ["FAME_CHECKER", 1], ["TEACHY_TV", 1]], "kind": "Field"}
         d["defeated_trainers"] = []
@@ -322,6 +331,27 @@ class SaveBuilder:
         self.data["x"] = int(x)
         self.data["y"] = int(y)
         self.data["facing"] = int(facing)
+        return self
+
+    def female(self, value: bool = True, *, player_name: str | None = None):
+        old_name = self.data["player_name"]
+        is_fem = bool(value)
+        self.data["player_female"] = is_fem
+        self.data.pop("auxiliary_objects", None)
+        self.data.pop("field_objects", None)
+        if player_name is not None:
+            self.data["player_name"] = player_name
+        new_name = self.data["player_name"]
+        tid = self.data["trainer_id"]
+        for mon in self.data.get("party", []):
+            if not mon.get("traded") and mon.get("ot_id") == tid and mon.get("ot_name") == old_name:
+                mon["ot_female"] = is_fem
+                mon["ot_name"] = new_name
+        for box in self.data.get("pc_boxes", []):
+            for mon in box.get("mons", []):
+                if not mon.get("traded") and mon.get("ot_id") == tid and mon.get("ot_name") == old_name:
+                    mon["ot_female"] = is_fem
+                    mon["ot_name"] = new_name
         return self
 
     def last_heal(self, map_name: str, x: int, y: int):
@@ -465,6 +495,7 @@ class SaveBuilder:
         met_place: str = "PALLET TOWN",
         ot_name: str | None = None,
         ot_id: int | None = None,
+        ot_female: bool | None = None,
         nickname: str = "",
         traded: bool = False,
         is_egg: bool = False,
@@ -590,6 +621,7 @@ class SaveBuilder:
             "personality": int(pid & 0xFFFFFFFF),
             "ot_id": actual_ot_id,
             "ot_name": actual_ot_name,
+            "ot_female": bool(self.data["player_female"]) if ot_female is None else bool(ot_female),
             "nickname": nickname,
             "pokeball": int(pokeball),
             "met_place": met_place,
@@ -739,13 +771,16 @@ def main():
     ap.add_argument("--map", dest="map_spec", default=None, help="MapName:X,Y")
     ap.add_argument("--dex-kanto", action="store_true")
     ap.add_argument("--dex-national", action="store_true")
+    ap.add_argument("--female", action="store_true", help="Set protagonist gender to FEMALE (Leaf)")
     args = ap.parse_args()
 
-    sb = SaveBuilder()
+    sb = SaveBuilder(player_female=args.female)
     if args.preset == "champion":
         sb.champion()
     elif args.preset == "postgame":
         sb.postgame()
+    if args.female:
+        sb.female(True)
     if args.party:
         sb.data["party"] = []
         for spec in args.party:

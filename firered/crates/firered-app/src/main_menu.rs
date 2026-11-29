@@ -777,6 +777,7 @@ impl MainMenu {
             "cursor": self.cursor,
             "fade_active": self.fade.active,
             "save_broken": self.save_broken,
+            "text_pal_1": self.live.text_pal[1],
             "ready": matches!(self.stage, Stage::HandleMenuInput | Stage::SaveErrorInput) && !self.fade.active,
         })
     }
