@@ -702,39 +702,128 @@ money: 3000,
 
     /// Apply authored defaults only at NEW GAME handoff, after player identity is known.
     pub(super) fn finish_new_game_world(&mut self) {
-                self.different_save_file = true; // NewGameInitData
-                // ClearSav1 with a zero encryption key starts the native coin
-                // balance at zero. Authored NEW GAME settings may override it
-                // below; Continue restores its own saved balance in load_save.
-                self.coins = 0;
-                // ClearSav1 resets this saved flag; the EWRAM session byte
-                // in HELP deliberately survives a new adventure.
-                self.clear_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
-                self.trainer_id=firered_data::startup::init_player_trainer_id(
-                    &mut self.rng,self.startup_timer.generated_lower());
-                // ResetMenuAndMonGlobals discards the previous game's history.
-                self.quest_log=Default::default();
-                self.quest_log_recording=None;self.quest_log_event_policy=Default::default();self.quest_log_arrival_pending=false;
-                self.last_heal_warp=Default::default();
-                self.vs_seeker_task=None; self.vs_seeker_reset_pending=false; self.player_vs_seeker_graphics=None; self.vs_seeker_emotes.clear();
-                self.vs_seeker_steps=0; self.reset_trainer_rematches(); self.rematch_wins.clear();
-                self.dynamic_warp_origin=None; self.dynamic_warp_origin_id=None;
-                self.dynamic_warp_dest=None; self.dynamic_warp_dest_id=None;
-                // NewGameInitData ClearSav1 clears the full template bank
-                // before the bedroom header is loaded.
-                for n in &mut self.npcs {
-                    if matches!(n.movement,NpcMovement::RaiseHand(_)) {
-                        n.movement=NpcMovement::Fixed; n.trainer_idle=None; n.trainer_face_pending=None;
-                        n.sprite_x2=0; n.jump_z=0;
-                    }
-                }
-                self.object_templates=Default::default();
-        self.story_flags.push("oak_intro_seen".into()); self.story_flags.push("pika_intro_seen".into());
-        let config=firered_data::new_game::settings();
+        self.different_save_file = true; // NewGameInitData
+        // `PlayTimeCounter_Reset` + `ClearSav1` (`src/new_game.c:117-152`):
+        // reset play time, inventory, party, PC boxes/items, Pokedex, flags,
+        // vars, and stats even when starting NEW GAME over a loaded/used state.
+        self.play_frames = 0;
+        self.total_steps = 0;
+        self.whiteouts = 0;
+        self.money = 3000;
+        self.coins = 0;
+        self.berry_powder = 0;
+        self.party.clear();
+        self.saved_player_party.clear();
+        self.selected_party_order = Default::default();
+        self.bag = firered_data::Bag::default();
+        self.bag_menu_memory = crate::storage_item_bag::BagMemory::default();
+        self.native_party_bag_memory = crate::party_bag_parent::Context::default();
+        self.pc_boxes = (0..firered_data::save::TOTAL_PC_BOXES)
+            .map(firered_data::save::PcBox::new_default)
+            .collect();
+        self.pc_box_cursor = 0;
+        self.pc_deposit_box = 0;
+        self.pc_items = {
+            let mut pc = firered_data::Bag::pc();
+            pc.add("POTION", 1);
+            pc
+        };
+        self.dex_seen.clear();
+        self.dex_caught.clear();
+        self.dex_personalities = firered_data::save::DexPersonalities::default();
+        self.national_dex_magic = 0;
+        self.defeated_trainers.clear();
+        self.picked_items.clear();
+        self.game_stats = firered_data::game_stats::GameStats::new();
+        self.registered_item = None;
+        self.running_shoes = false;
+        self.got_bike = false;
+        self.player_riding = false;
+        self.bike_state = BikeState::Normal;
+        self.repel_steps = 0;
+        self.start_menu_opened = false;
+        self.safari_active = false;
+        self.safari_steps = 0;
+        self.daycare = None;
+        self.daycare_four_island = None;
+        self.daycare2 = None;
+        self.daycare_egg = None;
+        self.daycare_breeding = Default::default();
+        self.native_mail = Some(firered_data::native_mail::NativeMailBank::cleared());
+        self.fame_checker_bank = Default::default();
+        self.fame_pick_state = [("OAK".to_owned(), 2)].into_iter().collect();
+        self.easy_chat_profile = Default::default();
+        self.easy_chat_profile_native_hints = Default::default();
+        self.hall_of_fame.clear();
+        self.hall_of_fame_records.clear();
+        self.boulder_moves.clear();
+        self.object_template_writes.clear();
+        self.flags = {
+            let mut flags = firered_data::flags::FlagSet::new();
+            firered_data::hidden_items::set_all(|flag, _| flags.set_num(flag));
+            for flag in firered_data::flags::Flags::shared().new_game_set() {
+                flags.set(flag);
+            }
+            for flag in Self::FAN_CLUB_HIDE_FLAGS {
+                flags.set(flag);
+            }
+            flags
+        };
+        self.vars = {
+            let mut vars = firered_data::vars::VarStore::new();
+            vars.set("VAR_TEXT_COLOR", 255);
+            vars
+        };
+        self.story_flags = firered_data::flags::Flags::shared()
+            .new_game_set()
+            .iter()
+            .map(|f| (*f).to_string())
+            .collect();
+        // ClearSav1 resets this saved flag; the EWRAM session byte
+        // in HELP deliberately survives a new adventure.
+        self.clear_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
+        self.trainer_id = firered_data::startup::init_player_trainer_id(
+            &mut self.rng,
+            self.startup_timer.generated_lower(),
+        );
+        // ResetMenuAndMonGlobals discards the previous game's history.
+        self.quest_log = Default::default();
+        self.quest_log_recording = None;
+        self.quest_log_event_policy = Default::default();
+        self.quest_log_arrival_pending = false;
+        self.last_heal_id = None;
+        self.last_heal = Some(("PalletTown_PlayersHouse_1F".into(), 4, 6));
+        self.last_heal_warp = Default::default();
+        self.vs_seeker_task = None;
+        self.vs_seeker_reset_pending = false;
+        self.player_vs_seeker_graphics = None;
+        self.vs_seeker_emotes.clear();
+        self.vs_seeker_steps = 0;
+        self.reset_trainer_rematches();
+        self.rematch_wins.clear();
+        self.dynamic_warp_origin = None;
+        self.dynamic_warp_origin_id = None;
+        self.dynamic_warp_dest = None;
+        self.dynamic_warp_dest_id = None;
+        // NewGameInitData ClearSav1 clears the full template bank
+        // before the bedroom header is loaded.
+        for n in &mut self.npcs {
+            if matches!(n.movement, NpcMovement::RaiseHand(_)) {
+                n.movement = NpcMovement::Fixed;
+                n.trainer_idle = None;
+                n.trainer_face_pending = None;
+                n.sprite_x2 = 0;
+                n.jump_z = 0;
+            }
+        }
+        self.object_templates = Default::default();
+        self.story_flags.push("oak_intro_seen".into());
+        self.story_flags.push("pika_intro_seen".into());
+        let config = firered_data::new_game::settings();
         if !config.enabled {
             if !self.apply_start_point("firered") {
-                self.enter_map("PalletTown_PlayersHouse_2F",6,6);
-                self.new_game_arrival=Some(NewGameArrival::new());
+                self.enter_map("PalletTown_PlayersHouse_2F", 6, 6);
+                self.new_game_arrival = Some(NewGameArrival::new());
             }
             return;
         }

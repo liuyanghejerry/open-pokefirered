@@ -28,6 +28,24 @@ python3 -B scripts/safari_zone_regression.py --list
 python3 -B scripts/safari_zone_regression.py --artifacts "$work/safari_zone"
 python3 -B scripts/field_moves_regression.py --list
 python3 -B scripts/field_moves_regression.py --artifacts "$work/field_moves"
+python3 -B scripts/daycare_regression.py --list
+python3 -B scripts/daycare_regression.py --artifacts "$work/daycare"
+python3 -B scripts/evolution_learn_regression.py --list
+python3 -B scripts/evolution_learn_regression.py --artifacts "$work/evolution_learn"
+python3 -B scripts/trades_obedience_regression.py --list
+python3 -B scripts/trades_obedience_regression.py --artifacts "$work/trades_obedience"
+python3 -B scripts/double_battle_regression.py --list
+python3 -B scripts/double_battle_regression.py --artifacts "$work/double_battle"
+python3 -B scripts/trainer_tower_regression.py --list
+python3 -B scripts/trainer_tower_regression.py --artifacts "$work/trainer_tower"
+python3 -B scripts/fishing_capture_whiteout_regression.py --list
+python3 -B scripts/fishing_capture_whiteout_regression.py --artifacts "$work/fishing_capture_whiteout"
+python3 -B scripts/frlg_systems_regression.py --list
+python3 -B scripts/frlg_systems_regression.py --artifacts "$work/frlg_systems"
+python3 -B scripts/ui_cards_options_regression.py --list
+python3 -B scripts/ui_cards_options_regression.py --artifacts "$work/ui_cards_options"
+python3 -B scripts/boot_intro_regression.py --list
+python3 -B scripts/boot_intro_regression.py --artifacts "$work/boot_intro"
 python3 -B scripts/scenarios.py --list
 python3 -B scripts/scenarios.py --artifacts "$work/scenarios"
 python3 -B scripts/content_regression.py --list
@@ -38,7 +56,7 @@ python3 -B scripts/playthrough_parallel.py --jobs 8 --plan scripts/playthrough-p
 | 验证内容 | 入口与判定 |
 | --- | --- |
 | 游戏与数据 | `RUST_MIN_STACK=33554432 cargo test --locked --release -p firered-app --lib --features debug-server,studio-preview` 及 `cargo test --locked --release -p firered-data --lib --features studio-preview`。忽略项和失败项单独计数。 |
-| 三层实玩回归（场景 / BDD / 里程碑） | 1. **场景套件**（`scripts/scenarios.py` + `scripts/sidequests.py` + `scripts/save_builder.py`）：`s01`–`s11` 覆盖背包、队伍、野生逃跑/击败/捕捉、全灭回点、START 存档冷重启、菜单与强制换人；`s12`–`s15` 覆盖关都与七岛可选支线；`s16`–`s20` 覆盖二周目（超梦与闪电鸟、三圣兽游走、阿斯卡纳之钥与未知图腾、诞生之岛与肚脐岩、四天王+冠军二周目重战及二次殿堂 CONTINUE）；`s21`–`s29` 串接九大独立专题矩阵（宝可梦中心回复、友好商店购买、全 375 种道具使用效果、全 354 招式战斗结算、全 77 特性触发、PC 寄放与道具仓库、玉虹游戏城老虎机与景品兑换、浅红市野生狩猎地带、全 12 种 OW 场外地图技能）。<br>2. **九大独立专题套件**：`scripts/pokecenter_regression.py`（`pc01`–`pc10`）、`scripts/pokemart_regression.py`（`pm01`–`pm10`）、`scripts/item_use_regression.py`（`iu01`–`iu12`）、`scripts/move_effects_regression.py`（`me01`–`me12`，配合单测覆盖全部 354 招式与 198 种 `EFFECT_*` 家族）、`scripts/ability_effects_regression.py`（`ab01`–`ab12`，配合单测覆盖全部 77 种第三世代特性与 386 物种槽位）、`scripts/pc_storage_regression.py`（`ps01`–`ps10`，覆盖某人/正辉 PC 存取与盒内回血回 PP 解状态、移动宝可梦与道具、最后健康宝可梦/蛋/信件保护、30 格满箱与七岛封锁、玩家/卧室 PC 道具仓、信箱、大木图鉴评级与殿堂 PC）、`scripts/game_corner_regression.py`（`gc01`–`gc10`，覆盖硬币盒获取与缺失拦截、代币柜台 50/500 与 9999 上限、地板隐藏币与占座机台、老虎机 1/2/3 注与退币/破产退场、火箭队海报机关与地下基地入口、道具/招式机/宝可梦三柜台兑换及满 6 队转 PC 盒与全满拒收）、`scripts/safari_zone_regression.py`（`sz01`–`sz10`，覆盖 ¥500 入园与拒收、RETIRE 与南门进出确认、600 步广播退场、狩猎战 2×2 菜单必逃/投饵进食/投石愤怒/狩猎球入队或转盒、最后一球耗尽广播退场、西区金假牙拾取、秘密之家 HM03 冲浪、园长金假牙换 HM04 怪力推石）、`scripts/field_moves_regression.py`（`fm01`–`fm12`，覆盖 7 枚徽章门禁、闪光洞窟照明、居合斩砍树/割 3×3 高草/点字门、飞翔地图与水上起飞清状态、怪力推石、冲浪四路拒绝与上下岸、碎岩、攀瀑、瞬间移动、挖洞、生蛋/喝牛奶分血与 B 取消、甜甜香气无视喷雾引怪）。<br>3. **BDD 验收**（`scripts/bdd.py` + `scripts/features/*.feature`）：支持中英文 Gherkin 规范（含 `pokecenter.zh`、`pokemart.zh`、`item_use.zh`、`move_effects.zh`、`ability_effects.zh`、`pc_storage.zh`、`game_corner.zh`、`safari_zone.zh`、`field_moves.zh`），秒级验证存档构造、九大专题核心不变量、菜单、战斗、全灭与二周目门禁。<br>4. **全主线+二周目里程碑**（`scripts/playthrough_frlg.py` / `scripts/playthrough_parallel.py`）：`m01_boot` 至 `m51_league_rematch`，支持 `--list`、`--from`/`--until` 与 `--write-set` 检查点续采。 |
+| 三层实玩回归（场景 / BDD / 里程碑） | 1. **场景套件**（`scripts/scenarios.py` + `scripts/sidequests.py` + `scripts/save_builder.py`）：`s01`–`s11` 覆盖背包、队伍、野生逃跑/击败/捕捉、全灭回点、START 存档冷重启、菜单与强制换人；`s12`–`s15` 覆盖关都与七岛可选支线；`s16`–`s20` 覆盖二周目（超梦与闪电鸟、三圣兽游走、阿斯卡纳之钥与未知图腾、诞生之岛与肚脐岩、四天王+冠军二周目重战及二次殿堂 CONTINUE）；`s21`–`s38` 串接十八大单机独立专题矩阵（宝可梦中心回复、友好商店购买、全 375 种道具使用效果、全 354 招式战斗结算、全 77 特性触发、PC 寄放与道具仓库、玉虹游戏城老虎机与景品兑换、浅红市野生狩猎地带、全 12 种 OW 场外地图技能、培育屋繁殖生蛋与孵化、进化升级学招与定点教学、NPC 交换服从度与姓名评定、双打战斗专属规则、七之岛训练家之塔四赛制与屋顶奖品、三竿钓鱼与特殊球种盒子溢出及全灭扣款、火红专属大地图工具系统、图鉴摘要训练家卡设置与问卷、冷开机开篇至主角卧室全链路）。<br>2. **十八大独立专题套件（共 188 条 E2E 用例）**：`scripts/pokecenter_regression.py`（`pc01`–`pc10`）、`scripts/pokemart_regression.py`（`pm01`–`pm10`）、`scripts/item_use_regression.py`（`iu01`–`iu12`）、`scripts/move_effects_regression.py`（`me01`–`me12`）、`scripts/ability_effects_regression.py`（`ab01`–`ab12`）、`scripts/pc_storage_regression.py`（`ps01`–`ps10`）、`scripts/game_corner_regression.py`（`gc01`–`gc10`）、`scripts/safari_zone_regression.py`（`sz01`–`sz10`）、`scripts/field_moves_regression.py`（`fm01`–`fm12`）、`scripts/daycare_regression.py`（`dc01`–`dc10`）、`scripts/evolution_learn_regression.py`（`el01`–`el10`）、`scripts/trades_obedience_regression.py`（`to01`–`to10`）、`scripts/double_battle_regression.py`（`db01`–`db10`）、`scripts/trainer_tower_regression.py`（`tt01`–`tt10`）、`scripts/fishing_capture_whiteout_regression.py`（`fc01`–`fc10`）、`scripts/frlg_systems_regression.py`（`fs01`–`fs10`）、`scripts/ui_cards_options_regression.py`（`uc01`–`uc10`）、`scripts/boot_intro_regression.py`（`bi01`–`bi10`，覆盖冷启动第 0 帧版权页禁跳与开场动画按键跳过、标题屏启动幕跳过亮层与 2700 帧超时重播、无存档/正常档/损坏档主菜单分流、操作说明与皮卡丘导览双向翻页及首屏 B 键防误进、大木博士尼多兰演出与女主 `GIRL`、起名键盘三页切换与空名预设回退、确认选 `NO` 重试、劲敌 5 行预设菜单与瞬显重问、覆盖旧档 `NEW GAME` 的 `Sav2` 继承/`Sav1` 清空/`PlayTime` 归零与覆写警告、二楼卧室 `(6,6)` 落地与电脑 `1× POTION` 取出）。<br>3. **BDD 验收**（`scripts/bdd.py` + `scripts/features/*.feature`，24 份规范共 70 个场景）：支持中英文 Gherkin 规范（含全部十八大专题 `.zh.feature`），验证冷开机全链路、存档构造、十八大专题核心契约、菜单、战斗、全灭与二周目门禁。<br>4. **全主线+二周目里程碑**（`scripts/playthrough_frlg.py` / `scripts/playthrough_parallel.py`）：`m01_boot` 至 `m51_league_rematch`，支持 `--list`、`--from`/`--until` 与 `--write-set` 检查点续采。 |
 | 内容与实玩 | 内容驱动经 TCP 提交手柄输入，核对画面和游戏状态。用 `--only` 可复跑一个场景，`--calibrate` 故意改变预期以检验断言。连续路线用 `playthrough_frlg.py`，分段重放从检查点清单选择起点。 |
 | 场地与战斗画面 | `python3 -B scripts/visual_oracle.py --rom "../assets/Pokemon - Fire Red.GBA" --scenes bedroom,map_banner --output "$work/visual"` 用 mGBA 和原版 ROM 对照 240×160 画面。需要已安装的无头驱动及游戏引用的零售 ROM。对滑动、淡变或音效等待另记录逐帧输入、任务和 VBlank，稳定帧只检验当帧。 |
 | 场地动效逐帧 | `scripts/map_name_popup_compare.py` 检查地名牌的位置、窗口和中断，`--raster` 记录原版任务请求时的扫描线、原版混音与读键的扫描线、寄存器实际写入及第 0 条可见扫描线的值。工具独立重放滚动请求，并比对每帧首条扫描线。`scripts/shop_transition_compare.py` 检查五家商店的买卖切页，`--quantity-boundary` 单独检查常青市伤药数量提示的按键时序。两个脚本都接受 `--rom`、`--states` 和 `--output`。 |

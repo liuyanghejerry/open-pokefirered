@@ -107,12 +107,16 @@ impl DoubleBattle {
     /// will take when the player loses (M703's shared formula, M713 wires it
     /// into the loss pages).
     pub fn loss_amount(&self) -> u32 {
-        let top = self
-            .player_party
-            .iter()
-            .map(|m| m.level)
-            .max()
-            .unwrap_or(0);
+        let top = if self.player_party.is_empty() {
+            0
+        } else {
+            self.player_party
+                .iter()
+                .filter(|m| !m.is_egg)
+                .map(|m| m.level)
+                .max()
+                .unwrap_or(1)
+        };
         firered_data::battle::whiteout_money_loss(top, self.badge_count, self.player_money)
     }
 

@@ -75,7 +75,13 @@ class SaveBuilderTests(unittest.TestCase):
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
         import ability_effects_regression
+        import boot_intro_regression
+        import daycare_regression
+        import double_battle_regression
+        import evolution_learn_regression
         import field_moves_regression
+        import fishing_capture_whiteout_regression
+        import frlg_systems_regression
         import game_corner_regression
         import item_use_regression
         import move_effects_regression
@@ -83,6 +89,9 @@ class BddParserTests(unittest.TestCase):
         import pokecenter_regression
         import pokemart_regression
         import safari_zone_regression
+        import trades_obedience_regression
+        import trainer_tower_regression
+        import ui_cards_options_regression
 
         self.assertEqual(len(pokecenter_regression.CASES), 10)
         self.assertEqual(len(pokemart_regression.CASES), 10)
@@ -93,10 +102,19 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(game_corner_regression.CASES), 10)
         self.assertEqual(len(safari_zone_regression.CASES), 10)
         self.assertEqual(len(field_moves_regression.CASES), 12)
+        self.assertEqual(len(daycare_regression.CASES), 10)
+        self.assertEqual(len(evolution_learn_regression.CASES), 10)
+        self.assertEqual(len(trades_obedience_regression.CASES), 10)
+        self.assertEqual(len(double_battle_regression.CASES), 10)
+        self.assertEqual(len(trainer_tower_regression.CASES), 10)
+        self.assertEqual(len(fishing_capture_whiteout_regression.CASES), 10)
+        self.assertEqual(len(frlg_systems_regression.CASES), 10)
+        self.assertEqual(len(ui_cards_options_regression.CASES), 10)
+        self.assertEqual(len(boot_intro_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 15)
+        self.assertGreaterEqual(len(files), 24)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -105,7 +123,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 44)
+        self.assertGreaterEqual(total_scenarios, 70)
 
     def test_save_builder_pokeball_and_evs(self):
         sb = SaveBuilder()

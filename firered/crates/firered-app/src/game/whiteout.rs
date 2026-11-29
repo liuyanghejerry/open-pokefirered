@@ -90,7 +90,16 @@ impl FireRedGame {
     /// The formula itself lives with the battle code: the loss pages quote
     /// the same number (`firered_data::battle::whiteout_money_loss`).
     pub(super) fn whiteout_money_loss(&self) -> u32 {
-        let top = self.party.iter().map(|m| m.level).max().unwrap_or(0);
+        let top = if self.party.is_empty() {
+            0
+        } else {
+            self.party
+                .iter()
+                .filter(|m| !m.is_egg)
+                .map(|m| m.level)
+                .max()
+                .unwrap_or(1)
+        };
         firered_data::battle::whiteout_money_loss(top, self.badge_count() as u8, self.money)
     }
 
@@ -142,32 +151,54 @@ impl FireRedGame {
         self.battle = None;
         self.rematch_battle_callback = false;
         self.flash_active = false; // Overworld_ResetStateAfterWhitingOut
-        let row = self.last_heal_id.as_ref()
-            .and_then(|id| firered_data::heal_locations::table().get(id))
-            .or_else(|| self.last_heal_warp.row());
-        let (map, x, y) = row.and_then(|r| Some((r.center.clone()?, r.respawn?.0, r.respawn?.1)))
-            .or_else(|| self.last_heal.clone())
-            .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
-        // `SetWhiteoutRespawnWarpAndHealerNpc` (src/heal_location.c:80-120):
-        // the wake-up tile is the centre's own fixed coordinate, and the
-        // healer there becomes `gSpecialVar_LastTalked` — the wake-up scene
-        // talks to them (their local id names the object).
-        // Native whiteout chooses the interior by raw map identity, ignoring
-        // lastHealLocation's x/y. The legacy fallback is only for invalid maps;
-        // the original ROM's unchecked index there is outside this valid-row path.
-        let row = row.or_else(|| firered_data::heal_locations::table()
-            .values().find(|l| l.center.as_deref() == Some(map.as_str())));
-        let (x, y) = row.and_then(|l| l.respawn).unwrap_or((x, y));
-        self.last_talked_object = row.and_then(|l| l.healer.clone());
-        let authored_recovery = row.is_some_and(|l|l.recovery_script.is_some());
-        let home = &firered_data::heal_locations::table()["PALLET_TOWN"];
-        // Original Task state0 compares ALL location fields, not the loaded
-        // interior's name. Preserve that selection across the map callbacks.
-        let home_recovery = self.last_heal_warp.map() == Some(home.map.as_str())
-            && self.last_heal_warp.warp_id() == -1
-            && self.last_heal_warp.coords() == (home.x as i16, home.y as i16);
-        let route = if authored_recovery { RecoveryRoute::Authored }
-            else if home_recovery { RecoveryRoute::Home } else { RecoveryRoute::Center };
+        let (map, x, y, authored_recovery, route) = if self.vars.get("VAR_MAP_SCENE_TRAINER_TOWER") == 1 {
+            // `SetWhiteoutRespawnWarpAndHealerNpc` (src/heal_location.c:66-76):
+            // an overworld whiteout while a Trainer Tower challenge is active
+            // always wakes in front of the Tower Lobby nurse at (4, 11) and
+            // clears `VAR_MAP_SCENE_TRAINER_TOWER` unless `spokeToOwner` is set.
+            if !self.tower.as_ref().is_some_and(|tw| tw.spoke_to_owner) {
+                self.vars.set("VAR_MAP_SCENE_TRAINER_TOWER", 0);
+            }
+            self.last_talked_object = Some("LOCALID_TOWER_NURSE".into());
+            ("TrainerTower_Lobby".to_string(), 4, 11, false, RecoveryRoute::Center)
+        } else {
+            let row = self.last_heal_id.as_ref()
+                .and_then(|id| firered_data::heal_locations::table().get(id))
+                .or_else(|| self.last_heal_warp.row());
+            let (map, x, y) = row.and_then(|r| Some((r.center.clone()?, r.respawn?.0, r.respawn?.1)))
+                .or_else(|| self.last_heal.clone())
+                .unwrap_or_else(|| ("PalletTown_PlayersHouse_1F".into(), 4, 6));
+            // `SetWhiteoutRespawnWarpAndHealerNpc` (src/heal_location.c:80-120):
+            // the wake-up tile is the centre's own fixed coordinate, and the
+            // healer there becomes `gSpecialVar_LastTalked` — the wake-up scene
+            // talks to them (their local id names the object).
+            // Native whiteout chooses the interior by raw map identity, ignoring
+            // lastHealLocation's x/y. The legacy fallback is only for invalid maps;
+            // the original ROM's unchecked index there is outside this valid-row path.
+            let row = row.or_else(|| firered_data::heal_locations::table()
+                .values().find(|l| l.center.as_deref() == Some(map.as_str())));
+            let (x, y) = if map == "TrainerTower_Lobby" {
+                self.vars.set("VAR_MAP_SCENE_TRAINER_TOWER", 0);
+                (4, 11)
+            } else {
+                row.and_then(|l| l.respawn).unwrap_or((x, y))
+            };
+            self.last_talked_object = if map == "TrainerTower_Lobby" {
+                Some("LOCALID_TOWER_NURSE".into())
+            } else {
+                row.and_then(|l| l.healer.clone())
+            };
+            let authored_recovery = row.is_some_and(|l| l.recovery_script.is_some());
+            let home = &firered_data::heal_locations::table()["PALLET_TOWN"];
+            // Original Task state0 compares ALL location fields, not the loaded
+            // interior's name. Preserve that selection across the map callbacks.
+            let home_recovery = self.last_heal_warp.map() == Some(home.map.as_str())
+                && self.last_heal_warp.warp_id() == -1
+                && self.last_heal_warp.coords() == (home.x as i16, home.y as i16);
+            let route = if authored_recovery { RecoveryRoute::Authored }
+                else if home_recovery { RecoveryRoute::Home } else { RecoveryRoute::Center };
+            (map, x, y, authored_recovery, route)
+        };
         self.whiteouts += 1;
         // CB2_WhiteOut sets an explicit north-facing initial avatar before
         // loading the heal map (SetInitialPlayerAvatarStateWithDirection).
