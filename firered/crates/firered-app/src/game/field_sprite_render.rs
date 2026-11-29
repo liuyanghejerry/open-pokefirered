@@ -280,10 +280,10 @@ impl FireRedGame {
         // (east is west flipped — the hop's own `ANIM_GET_ON_OFF_POKEMON_*`
         // pictures are the same three) and the blob drawn underneath first
         // (`FLDEFF_SURF_BLOB`, its sprite priority is the player's).
-        if self.player_riding && self.player_vs_seeker_graphics.is_some() {
+        if self.player_riding && (self.player_vs_seeker_graphics.is_some() || self.player_fishing_graphics.is_some()) {
             if let Some(blob) = self.surf_blob.as_ref() { self.draw_surf_blob(fb, cam_x, cam_y, blob); }
         }
-        if self.player_riding && self.player_vs_seeker_graphics.is_none() {
+        if self.player_riding && self.player_vs_seeker_graphics.is_none() && self.player_fishing_graphics.is_none() {
             let bob = self.surf_blob_bob();
             if let Some(blob) = self.surf_blob.as_ref() {
                 self.draw_surf_blob(fb, cam_x, cam_y, blob);
@@ -314,8 +314,9 @@ impl FireRedGame {
         let (picture,hflip)=self.player_frame();
         if let Some(sheet)=firered_data::object_pictures::ObjectPictures::shared().get(id,&self.vars,picture as u16) {
             let (width,_)=sheet.frame_size();
+            let bob = if self.player_riding && self.player_fishing_graphics.is_some() { self.surf_blob_bob() } else { 0 };
             self.draw_actor_flips(fb,sheet,0,hflip,self.player_animation.v_flip,
-                self.actor.px()+(MT as f32-width as f32)/2.0+f32::from(self.quest_log_field.sprite_offset.0),self.actor.py()+(self.player_jump_z+i32::from(self.player_sprite_y_offset)+i32::from(self.quest_log_field.sprite_offset.1)) as f32,cam_x,cam_y);
+                self.actor.px()+(MT as f32-width as f32)/2.0+f32::from(self.quest_log_field.sprite_offset.0+self.player_fishing_offset.0),self.actor.py()+(self.player_jump_z+bob+i32::from(self.player_sprite_y_offset)+i32::from(self.quest_log_field.sprite_offset.1+self.player_fishing_offset.1)) as f32,cam_x,cam_y);
         }
     }
 

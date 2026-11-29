@@ -346,6 +346,7 @@ pub struct FireRedGame {
     /// The maniac's "Which move should be forgotten?" line is up: its dismissal
     /// opens the summary's forget page (`MENU_STATE_PRINT_WHICH_MOVE_PROMPT`).
     pub(super) pending_maniac_summary: bool,
+    pub(super) pending_wall_town_map: bool,
     pub(super) maniac_learned: Option<(usize, String)>,
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
@@ -875,6 +876,8 @@ pub struct FireRedGame {
     pub(super) vs_seeker_task: Option<VsSeekerTask>,
     pub(super) vs_seeker_reset_pending: bool,
     pub(super) player_vs_seeker_graphics: Option<u8>,
+    pub(super) player_fishing_graphics: Option<u8>,
+    pub(super) player_fishing_offset: (i16, i16),
     /// `special AnimatePcTurnOn`'s task (`Task_AnimatePcTurnOn`,
     /// src/field_specials.c:212-240): the PC's screen flickers on/off every six
     /// frames for five states, ending lit (M763).

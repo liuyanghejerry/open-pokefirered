@@ -778,6 +778,9 @@ impl FireRedGame {
         self.vs_seeker_task = None;
         self.vs_seeker_reset_pending = false;
         self.player_vs_seeker_graphics = None;
+        self.player_fishing_graphics = None;
+        self.player_fishing_offset = (0, 0);
+        self.pending_wall_town_map = false;
         self.vs_seeker_emotes.clear();
         self.actor.set_facing_locked(false);
         self.quest_log=s.quest_log.as_ref().map(|s|s.bank()).unwrap_or_default();

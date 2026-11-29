@@ -2128,3 +2128,149 @@ def _(ctx: Context, map_name: str, money: int, qty: int, item: str):
         and g["pc_items"] == [],
         f"bedroom PC withdraw mismatch: {g}",
     )
+
+
+# ── 10. `female_player.zh.feature` ───────────────────────────────────────────
+
+def _boot_fp_ctx(ctx: Context):
+    ctx.builder.data["text_speed"] = 2
+    sav = ctx.builder.write(ctx.tmpdir / "save.json")
+    ctx.close_game()
+    ctx.game = Game(save_path=sav, cwd=ctx.tmpdir, automatic_repels=True)
+    ctx.game.wait("control_ready", 400)
+
+
+@given(r"准备一个女性主角位于 PalletTown_PlayersHouse_1F 的新旅程环境")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder(player_name="LEAF", rival_name="GREEN", player_female=True)
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDERBOLT"])
+    ctx.builder.position("PalletTown_PlayersHouse_1F", 6, 2, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"女主在一楼依次调查电视机并与妈妈对话")
+def _(ctx: Context):
+    from sidequests import talk_at, talk_npc
+    g = ctx.g()
+    ctx.memory["fp_tv"] = talk_at(g, (6, 2), "up")
+    ctx.memory["fp_mom"] = talk_npc(g, "Mom")
+
+
+@then(r"电视机播报扎辫子女孩走砖路彩蛋且妈妈说出女孩梦想旅行台词")
+def _(ctx: Context):
+    tv = (ctx.memory.get("fp_tv") or "").lower()
+    mom = (ctx.memory.get("fp_mom") or "").lower()
+    require(
+        "pigtails" in tv
+        and "brick road" in tv
+        and "all girls dream of traveling" in mom,
+        f"unexpected Pallet 1F female TV/Mom text: tv={tv!r}, mom={mom!r}",
+    )
+
+
+@given(r"准备一个女性主角位于 Route4_PokemonCenter_1F 的测试环境")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder(player_name="LEAF", rival_name="GREEN", player_female=True)
+    ctx.builder.money(3000)
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDERBOLT"])
+    ctx.builder.position("Route4_PokemonCenter_1F", 2, 3)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"女主向鲤鱼王大叔购买鲤鱼王并查看中心墙面上的区域地图")
+def _(ctx: Context):
+    from sidequests import talk_npc
+    g = ctx.g()
+    ctx.memory["fp_magi_txt"] = talk_npc(g, "MagikarpSalesman", yes_no_answers=[True, False])
+    ctx.memory["fp_magi_ot"] = next((m for m in g.st()["party_ot"] if m["sp"] == "MAGIKARP"), None)
+    p.walk(g, 12, 2, tries=240)
+    g.face("up")
+    g.tap("a", gap=4)
+    for _ in range(60):
+        if g.st()["gender_ui"]["fly_map_female"] is not None:
+            break
+        g.tap("a", gap=4)
+    ctx.memory["fp_wall_map_female"] = g.st()["gender_ui"]["fly_map_female"]
+    for _ in range(60):
+        if g.st()["mode"] == "overworld" and not g.st().get("menu"):
+            break
+        g.tap("b", gap=6)
+
+
+@then(r"鲤鱼王大叔称呼女主为 sweetie pie 且新购鲤鱼王初训家为女性且墙面地图显示女主头像")
+def _(ctx: Context):
+    txt = (ctx.memory.get("fp_magi_txt") or "").lower()
+    ot = ctx.memory.get("fp_magi_ot") or {}
+    require(
+        "sweetie pie" in txt
+        and ot.get("ot_female") is True
+        and ot.get("ot_name") == "LEAF"
+        and ctx.memory.get("fp_wall_map_female") is True,
+        f"unexpected female Magikarp/WallMap result: txt={txt!r}, ot={ot}, map={ctx.memory.get('fp_wall_map_female')}",
+    )
+
+
+@given(r"准备一个女性主角位于 VermilionCity 水边携带破钓竿的测试环境")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder(player_name="LEAF", rival_name="GREEN", player_female=True)
+    ctx.builder.give_item("OLD_ROD", 1)
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDERBOLT"])
+    ctx.builder.position("VermilionCity", 8, 7)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"女主向水面抛竿触发垂钓动画并随后通过菜单保存冷重启到主菜单")
+def _(ctx: Context):
+    from boot_intro_regression import ColdRoot, ensure_startup_binary
+    from frlg_systems_regression import _register_item
+    from trainer_tower_playthrough import save_with_menu
+    ensure_startup_binary()
+    g = ctx.g()
+    _register_item(g, "OLD_ROD", "REGISTER")
+    g.face("left")
+    g.tap("select", gap=1)
+    saw_fish_gfx = None
+    for _ in range(45):
+        g.step(2)
+        if g.st()["gender_ui"]["fishing_graphics"] == 11:
+            saw_fish_gfx = 11
+    for _ in range(600):
+        st = g.st()
+        if g.in_battle_chain(st):
+            if (st.get("battle") or {}).get("phase") == "menu":
+                g.battle_action("RUN")
+            else:
+                g.tap("a", gap=3)
+            continue
+        if st["mode"] == "overworld" and not st.get("fishing") and not st.get("locked"):
+            break
+        g.tap("a", gap=4)
+    ctx.memory["fp_fish_gfx"] = saw_fish_gfx
+    ctx.memory["fp_restored_gfx"] = g.st()["gender_ui"]["player_graphics"]
+    save_with_menu(g)
+    sav_dir = g.save_path.parent
+    g.close()
+    ctx.game = None
+
+    r = ColdRoot(sav_dir, cold_boot=False)
+    try:
+        r.step(6)
+        r.tap("a", gap=2)
+        r.tap("a", gap=2)
+        for _ in range(90):
+            mm = r.step(4).get("main_menu_state") or {}
+            if mm.get("ready"):
+                break
+        ctx.memory["fp_mm_pal"] = r.state()["main_menu_state"]["text_pal_1"]
+    finally:
+        r.close()
+
+
+@then(r"垂钓期间切换为女主垂钓精灵 (?P<fish_gfx>\d+) 恢复为步行精灵 (?P<walk_gfx>\d+) 且主菜单标题颜色为粉红色 (?P<pal>\d+)")
+def _(ctx: Context, fish_gfx: int, walk_gfx: int, pal: int):
+    require(
+        ctx.memory.get("fp_fish_gfx") == fish_gfx
+        and ctx.memory.get("fp_restored_gfx") == walk_gfx
+        and ctx.memory.get("fp_mm_pal") == pal,
+        f"unexpected female fish/menu state: {ctx.memory}",
+    )
