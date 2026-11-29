@@ -1535,6 +1535,7 @@
         let mut g=game_on("PalletTown",6,8);
         g.authored_credits = Some(AuthoredCreditsScreen {
             timeline: None,
+            female: false,
             page: 0,
             frame: 0,
             scroll: 0,
@@ -1560,6 +1561,7 @@
         let mut g2 = game_on("PalletTown", 6, 8);
         g2.authored_credits = Some(AuthoredCreditsScreen {
             timeline: None,
+            female: false,
             page: 4,
             frame: 0,
             scroll: 0,
@@ -1584,6 +1586,7 @@
         let mut g3 = game_on("PalletTown", 6, 8);
         g3.authored_credits = Some(AuthoredCreditsScreen {
             timeline: None,
+            female: false,
             page: 16,
             frame: 0,
             scroll: 0,
@@ -1607,6 +1610,7 @@
         let mut g4 = game_on("PalletTown", 6, 8);
         g4.authored_credits = Some(AuthoredCreditsScreen {
             timeline: None,
+            female: false,
             page: 28,
             frame: 0,
             scroll: 0,
@@ -1631,7 +1635,7 @@
     #[test]
     fn credits_ground_animation_stays_under_the_character() {
         use dotzuki_engine::render_config::RenderConfig;
-        let mut screen=AuthoredCreditsScreen {timeline:None,page:16,frame:0,scroll:0};
+        let mut screen=AuthoredCreditsScreen {timeline:None,female:false,page:16,frame:0,scroll:0};
         let mut a=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
         let mut b=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
         screen.draw(&mut a);screen.scroll=8;screen.draw(&mut b);

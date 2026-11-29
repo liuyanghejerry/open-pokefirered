@@ -379,6 +379,7 @@ impl FireRedGame {
             &std::array::from_fn(|i|self.pc_boxes.get(i).map(|b|b.name.clone()).unwrap_or_else(||format!("BOX{}",i+1))),
             std::array::from_fn(|i|self.has_flag(&format!("FLAG_BADGE0{}_GET",i+1))));
         context.celadon_department_store=self.map.name().starts_with("CeladonCity_DepartmentStore");
+        context.female=self.player_female;
         context
     }
 

@@ -147,6 +147,7 @@ impl FireRedGame {
         if self.flash_player_pose {return if self.player_female {10}else{3};}
         if let Some(id)=self.quest_log_field.player_graphics {return id;}
         if let Some(id) = self.player_vs_seeker_graphics { return id; }
+        if let Some(id) = self.player_fishing_graphics { return id; }
         let token=if self.player_riding {
             if self.player_female {"OBJ_EVENT_GFX_GREEN_SURF"} else {"OBJ_EVENT_GFX_RED_SURF"}
         } else {match (self.player_female,self.bike_riding) {
@@ -174,6 +175,8 @@ impl FireRedGame {
         self.surfing = db.num(if self.player_female { "OBJ_EVENT_GFX_GREEN_SURF" } else { "OBJ_EVENT_GFX_RED_SURF" }) == Some(graphics);
         self.player_riding = self.surfing;
         self.player_vs_seeker_graphics = None;
+        self.player_fishing_graphics = None;
+        self.player_fishing_offset = (0, 0);
         self.surf_blob = None;
     }
     /// ReturnToField's player-avatar transition owns the freshly created

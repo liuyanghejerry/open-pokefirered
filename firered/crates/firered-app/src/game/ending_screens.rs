@@ -5,6 +5,7 @@ use super::*;
 /// and THE END waits for A/B before restoring the field.
 pub(crate) struct AuthoredCreditsScreen {
     pub(super) timeline: Option<credits_timeline::Timeline>,
+    pub(super) female: bool,
     pub(super) page: usize,
     pub(super) frame: u32,
     /// Scene ground scroll offset (M340): the backdrop crawls downward.
@@ -15,6 +16,7 @@ impl AuthoredCreditsScreen {
     pub(super) fn new() -> Self {
         Self {
             timeline: None,
+            female: false,
             page: 0,
             frame: 0,
             scroll: 0,
@@ -23,6 +25,7 @@ impl AuthoredCreditsScreen {
 
     pub(super) fn new_authored(female:bool)->Self{
         let mut screen=Self::new();
+        screen.female=female;
         if credits_timeline::config()["enabled"].as_bool().unwrap_or(false){screen.timeline=Some(credits_timeline::Timeline::new(female));}
         screen
     }
@@ -84,9 +87,16 @@ impl AuthoredCreditsScreen {
                     let (w,h,pixels)=firered_data::credits::circle();
                     Self::draw_scene_art(fb,w,h,pixels,scene.x-80,scene.y-24);
                 }
-                let art=if scene.sprite=="white_circle" {Some(firered_data::credits::circle())} else {firered_data::credits::scene_sprite(&scene.sprite)};
+                let sprite_name = if self.female && matches!(scene.sprite.as_str(), "player" | "player_male") {
+                    "player_female"
+                } else if !self.female && scene.sprite == "player" {
+                    "player_male"
+                } else {
+                    scene.sprite.as_str()
+                };
+                let art=if sprite_name=="white_circle" {Some(firered_data::credits::circle())} else {firered_data::credits::scene_sprite(sprite_name)};
                 if let Some((w,h,pixels)) = art {
-                    let (h,pixels) = if matches!(scene.sprite.as_str(),"player_male"|"player_female"|"rival") {
+                    let (h,pixels) = if matches!(sprite_name,"player_male"|"player_female"|"rival") {
                         let pose = (self.scroll / scene.frame_ticks.max(1)) as usize % 6;
                         let stride = w as usize * 64 * 4;
                         (64,&pixels[pose*stride..(pose+1)*stride])

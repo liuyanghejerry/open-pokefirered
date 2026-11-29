@@ -1493,6 +1493,18 @@ impl FireRedGame {
                 // rating, HELP context and the power-off sequence.
                 return self.start_script("EventScript_PC", None);
             }
+            if self.map.behavior_at(fx, fy) == MB_REGION_MAP {
+                self.record_quest_log_field_trigger(0x01, Self::held_direction(input), false);
+                let line = firered_data::text_lines::line("Text_ATownMap")
+                    .map(|s| s.trim_end_matches('$'))
+                    .unwrap_or("A TOWN MAP.");
+                self.speaker_color = firered_data::SpeakerColor::Neutral;
+                self.dialogue = Some(Dialogue::new(line));
+                if self.quest_log_playback.is_none() {
+                    self.pending_wall_town_map = true;
+                }
+                return true;
+            }
             // Fishing is a bag action, not a field one: the rods are used from
             // the KEY ITEMS page (`FieldUseFunc_Rod`) — A on the water itself
             // does nothing in FRLG (M766).
