@@ -264,9 +264,13 @@ impl HallOfFameScreen {
             "mon_count":self.mon_count,"counter":self.counter,"awaiting_save":self.awaiting_save,
             "save_failed_state":self.failed.as_ref().map(|f|f.state),"save_failed_recovered":self.failed.as_ref().and_then(|f|f.outcome),
             "last_save_error":self.last_save_error,"trainer_x":self.trainer_x,"trainer_info":self.trainer_info,
+            "female":self.trainer.female,
             "palette_copied_for_exit":self.exit_copy,
             "fade_bg":self.fade.as_ref().map(|f|f.bg_coeff()),"fade_obj":self.fade.as_ref().map(|f|f.obj_coeff()),
             "mon_xy":self.sprites.iter().map(|s|s.map(|s|(s.x,s.y,s.arrived))).collect::<Vec<_>>(),"confetti":self.confetti.len()})
+    }
+    pub(crate) fn is_female(&self) -> bool {
+        self.trainer.female
     }
 
     fn fade_color(&self,c:Rgba,obj:bool)->Rgba {

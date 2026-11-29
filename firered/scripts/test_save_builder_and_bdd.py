@@ -79,6 +79,7 @@ class BddParserTests(unittest.TestCase):
         import daycare_regression
         import double_battle_regression
         import evolution_learn_regression
+        import female_player_regression
         import field_moves_regression
         import fishing_capture_whiteout_regression
         import frlg_systems_regression
@@ -111,10 +112,11 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(frlg_systems_regression.CASES), 10)
         self.assertEqual(len(ui_cards_options_regression.CASES), 10)
         self.assertEqual(len(boot_intro_regression.CASES), 10)
+        self.assertEqual(len(female_player_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 24)
+        self.assertGreaterEqual(len(files), 25)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -123,7 +125,22 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 70)
+        self.assertGreaterEqual(total_scenarios, 73)
+
+    def test_save_builder_female_player_and_ot_gender(self):
+        sb = SaveBuilder()
+        sb.party_add("CHARMANDER", 5)
+        self.assertFalse(sb.data["player_female"])
+        self.assertFalse(sb.data["party"][0]["ot_female"])
+        sb.female(True, player_name="LEAF")
+        sb.party_add("PIKACHU", 10)
+        sb.party_add("MR_MIME", 15, ot_name="REYLEY", ot_id=1985, ot_female=False, traded=True)
+        self.assertTrue(sb.data["player_female"])
+        self.assertEqual(sb.data["player_name"], "LEAF")
+        self.assertTrue(sb.data["party"][0]["ot_female"])
+        self.assertEqual(sb.data["party"][0]["ot_name"], "LEAF")
+        self.assertTrue(sb.data["party"][1]["ot_female"])
+        self.assertFalse(sb.data["party"][2]["ot_female"])
 
     def test_save_builder_pokeball_and_evs(self):
         sb = SaveBuilder()

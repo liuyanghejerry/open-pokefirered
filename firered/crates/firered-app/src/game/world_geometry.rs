@@ -38,6 +38,10 @@ pub(super) const MB_COUNTER: u16 = 0x80;
 /// metatiles that carry it are listed in the trigger below.
 pub(super) const MB_PC: u16 = 0x83;
 
+/// Wall Town Map (`MB_REGION_MAP`, constants/metatile_behaviors.h:96 ->
+/// `EventScript_WallTownMap`, data/event_scripts.s:1095-1103).
+pub(super) const MB_REGION_MAP: u16 = 0x85;
+
 pub(super) const MB_DEEP_WATER: u16 = 0x12;
 
 pub(super) const MB_CAVE_DOOR: u16 = 0x60;

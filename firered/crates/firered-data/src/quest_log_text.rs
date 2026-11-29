@@ -39,6 +39,8 @@ pub struct TextContext {
     pub celadon_department_store: bool,
     /// GetBerryInfo(ENIGMA)'s name, before the source's gText_Berry suffix.
     pub enigma_berry_name: Vec<u8>,
+    /// `gSaveBlock2Ptr->playerGender == FEMALE` for `{KUN}` / empty `{RIVAL}` fallbacks.
+    pub female: bool,
 }
 impl Default for TextContext {
     fn default() -> Self {
@@ -49,6 +51,7 @@ impl Default for TextContext {
             badges: [false; 8],
             celadon_department_store: false,
             enigma_berry_name: encode_name("ENIGMA"),
+            female: false,
         }
     }
 }
@@ -243,6 +246,16 @@ fn expand(
     dynamic_only: bool,
 ) -> Result<NativeText, FormatError> {
     let src = template(name)?;
+    expand_slice(&src, normal, dynamic, ctx, dynamic_only)
+}
+
+fn expand_slice(
+    src: &[u8],
+    normal: &[Vec<u8>; 3],
+    dynamic: &[Vec<u8>; 8],
+    ctx: &TextContext,
+    dynamic_only: bool,
+) -> Result<NativeText, FormatError> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < src.len() && src[i] != EOS {
@@ -259,10 +272,22 @@ fn expand(
         } else if ch == 0xfd && !dynamic_only {
             let idx = *src.get(i).ok_or(FormatError::MalformedEvent)?;
             i += 1;
-            let s = match idx {
+            let s: &[u8] = match idx {
                 1 => &ctx.player_name,
                 2..=4 => &normal[usize::from(idx - 2)],
-                6 => &ctx.rival_name,
+                5 => crate::field_text_native::source(if ctx.female {
+                    "gExpandedPlaceholder_Chan"
+                } else {
+                    "gExpandedPlaceholder_Kun"
+                })
+                .unwrap_or(&[EOS]),
+                6 if ctx.rival_name.first() != Some(&EOS) => &ctx.rival_name,
+                6 => crate::field_text_native::source(if ctx.female {
+                    "gExpandedPlaceholder_Red"
+                } else {
+                    "gExpandedPlaceholder_Green"
+                })
+                .unwrap_or(&[EOS]),
                 _ => return Err(FormatError::MalformedEvent),
             };
             // Native StringExpandPlaceholders recurses; names need no second
@@ -296,6 +321,32 @@ pub fn saved_game_at_location(
     ctx: &TextContext,
 ) -> Result<NativeText, FormatError> {
     format_saved_at_location(map_section, ctx)
+}
+
+pub fn expand_template(
+    name: &str,
+    ctx: &TextContext,
+) -> Result<NativeText, FormatError> {
+    expand(
+        name,
+        &std::array::from_fn(|_| vec![EOS]),
+        &std::array::from_fn(|_| vec![EOS]),
+        ctx,
+        false,
+    )
+}
+
+pub fn expand_placeholders(
+    src: &[u8],
+    ctx: &TextContext,
+) -> Result<NativeText, FormatError> {
+    expand_slice(
+        src,
+        &std::array::from_fn(|_| vec![EOS]),
+        &std::array::from_fn(|_| vec![EOS]),
+        ctx,
+        false,
+    )
 }
 
 /// DrawPreviouslyOnQuestHeader appends the source's one-digit conversion,

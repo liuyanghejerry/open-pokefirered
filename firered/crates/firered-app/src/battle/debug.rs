@@ -493,6 +493,15 @@ impl Battle {
         self.player_last_move = Some(name.to_string());
     }
 
+    pub(crate) fn gender_debug(&self) -> serde_json::Value {
+        serde_json::json!({
+            "player_female": self.player_female,
+            "old_man": self.old_man,
+            "pokedude": self.pokedude.is_some(),
+            "bag_female": self.player_female && !self.old_man && self.pokedude.is_none(),
+        })
+    }
+
     /// The per-slot scores `pick_enemy_move` draws from — the AI's whole
     /// opinion of the moveset. Exposed for the tests that pin individual
     /// script penalties (the pick itself is random among the best).
