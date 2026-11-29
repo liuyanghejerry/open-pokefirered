@@ -320,6 +320,7 @@ money: 3000,
             maniac_list: Vec::new(),
             pending_maniac: None,
             pending_maniac_summary: false,
+            pending_wall_town_map: false,
             maniac_learned: None,
             pending_snorlax_aftermath: false,
             tileset_anims: firered_data::tileset_anims::Anims::load(),
@@ -530,6 +531,8 @@ money: 3000,
             vs_seeker_task: None,
             vs_seeker_reset_pending: false,
             player_vs_seeker_graphics: None,
+            player_fishing_graphics: None,
+            player_fishing_offset: (0, 0),
             pc_anim: None,
             encounter_intro: None,
             trainer_intro: None,
@@ -797,6 +800,9 @@ money: 3000,
         self.vs_seeker_task = None;
         self.vs_seeker_reset_pending = false;
         self.player_vs_seeker_graphics = None;
+        self.player_fishing_graphics = None;
+        self.player_fishing_offset = (0, 0);
+        self.pending_wall_town_map = false;
         self.vs_seeker_emotes.clear();
         self.vs_seeker_steps = 0;
         self.reset_trainer_rematches();

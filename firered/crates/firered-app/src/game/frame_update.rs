@@ -1184,6 +1184,10 @@ impl FireRedGame {
                         self.pending_maniac_summary = false;
                         self.open_maniac_summary();
                     }
+                    else if self.pending_wall_town_map {
+                        self.pending_wall_town_map = false;
+                        self.open_item_town_map();
+                    }
                     // The MOVE DELETER's "Which move should be forgotten?"
                     // box closes onto the summary's forget page.
                     else if let Some(mon) = self.pending_deleter_move.take() {

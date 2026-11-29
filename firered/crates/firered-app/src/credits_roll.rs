@@ -319,6 +319,16 @@ pub(crate) struct CreditsRoll {
     cries: Vec<u16>,
 }
 impl CreditsRoll {
+    pub(crate) fn is_female(&self) -> bool {
+        self.female
+    }
+    pub(crate) fn character_kind(&self) -> Option<&'static str> {
+        self.character.as_ref().map(|c| match c.kind {
+            CharacterKind::Leaf => "Leaf",
+            CharacterKind::Red => "Red",
+            CharacterKind::Rival => "Rival",
+        })
+    }
     pub(crate) fn new(female: bool, map: CreditsMapScene) -> Self {
         Self {
             female,

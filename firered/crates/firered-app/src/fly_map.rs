@@ -361,6 +361,9 @@ impl FlyMap {
     pub fn ready(&self) -> bool {
         matches!(self.phase, Phase::Task(4))
     }
+    pub(crate) fn is_female(&self) -> bool {
+        self.female
+    }
     pub fn tick(&mut self, input: &InputState, sfx: &mut crate::sfx::SfxBus) -> Option<Exit> {
         let mut held = 0;
         let mut new = 0;

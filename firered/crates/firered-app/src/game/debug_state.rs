@@ -1368,6 +1368,33 @@ impl FireRedGame {
         obj.insert("player_female".into(), json!(self.player_female));
         obj.insert("trainer_id".into(), json!(self.trainer_id));
         obj.insert("different_save_file".into(), json!(self.different_save_file));
+        obj.insert("script_strings".into(), json!([
+            &self.script_strings[0], &self.script_strings[1], &self.script_strings[2],
+        ]));
+        obj.insert("party_ot".into(), json!(self.party.iter().map(|m| json!({
+            "sp": m.species,
+            "ot_name": m.ot_name,
+            "ot_id": m.ot_id,
+            "ot_female": m.ot_female,
+            "female": m.female,
+            "traded": m.traded,
+            "is_egg": m.is_egg,
+        })).collect::<Vec<_>>()));
+        obj.insert("gender_ui".into(), json!({
+            "player_graphics": self.player_graphics_id(),
+            "fishing_graphics": self.player_fishing_graphics,
+            "fishing_offset": [self.player_fishing_offset.0, self.player_fishing_offset.1],
+            "battle": self.battle.as_ref().map(|b| b.gender_debug()),
+            "double_battle": self.double_battle.as_ref().map(|d| json!({
+                "player_female": d.player_female,
+                "bag_female": d.player_female,
+            })),
+            "fly_map_female": self.menu.as_ref().and_then(|m| m.native_fly_map.as_ref()).map(|f| f.is_female()),
+            "trainer_card_female": self.trainer_card.is_some().then(|| self.generated_trainer_card().female),
+            "hall_of_fame_female": self.hall_of_fame_screen.as_ref().map(|h| h.is_female()),
+            "credits_female": self.credits.as_ref().map(|c| c.is_female()),
+            "credits_character": self.credits.as_ref().and_then(|c| c.character_kind()),
+        }));
         // The NAME RATER's keyboard is the game-level one (docs/regression-m479).
         if let Some(ne) = &self.name_entry {
             obj.insert(
