@@ -774,8 +774,14 @@ impl IntroScene {
                 self.name_confirm_open = true;
                 return None;
             }
-            if input.is_just_pressed(GbButton::Up) { self.name_confirm_cursor = 0; }
-            if input.is_just_pressed(GbButton::Down) { self.name_confirm_cursor = 1; }
+            if input.is_just_pressed(GbButton::Up) && self.name_confirm_cursor != 0 {
+                sfx.play(firered_data::sfx::SE_SELECT);
+                self.name_confirm_cursor = 0;
+            }
+            if input.is_just_pressed(GbButton::Down) && self.name_confirm_cursor != 1 {
+                sfx.play(firered_data::sfx::SE_SELECT);
+                self.name_confirm_cursor = 1;
+            }
             let cancel = input.is_just_pressed(GbButton::B);
             if cancel || input.is_just_pressed(GbButton::A) {
                 sfx.play(firered_data::sfx::SE_SELECT);
@@ -785,9 +791,17 @@ impl IntroScene {
                         self.naming_transition = Some(IntroNamingTransition::Pending { rival: false, left: 1 });
                         return None; // NO keeps the completed confirmation text during the fade.
                     } else {
+                        // `Task_OakSpeech_RepeatAskRivalName` (`src/oak_speech.c:1401-1409`):
+                        // `OakSpeechPrintMessage(gOakSpeech_Text_YourRivalsNameWhatWasIt, 0)`
+                        // prints at speed 0 (instantaneous) alongside the 5-option menu.
                         self.page = n + 1;
                         self.rival_repeat_question = true;
                         self.rival_choices = Some(0);
+                        self.sub = 0;
+                        self.revealed = usize::MAX;
+                        self.type_acc = 0;
+                        self.break_wait = 0;
+                        return None;
                     }
                 } else {
                     if self.page == n {
@@ -806,8 +820,14 @@ impl IntroScene {
             return None;
         }
         if let Some(mut row) = self.rival_choices {
-            if input.is_just_pressed(GbButton::Up) { row = (row + 4) % 5; }
-            if input.is_just_pressed(GbButton::Down) { row = (row + 1) % 5; }
+            if input.is_just_pressed(GbButton::Up) {
+                sfx.play(firered_data::sfx::SE_SELECT);
+                row = (row + 4) % 5;
+            }
+            if input.is_just_pressed(GbButton::Down) {
+                sfx.play(firered_data::sfx::SE_SELECT);
+                row = (row + 1) % 5;
+            }
             self.rival_choices = Some(row);
             if input.is_just_pressed(GbButton::A) {
                 sfx.play(firered_data::sfx::SE_SELECT);
@@ -880,13 +900,16 @@ impl IntroScene {
                 }
                 return None;
             }
-            if input.is_just_pressed(GbButton::Up) {
+            if input.is_just_pressed(GbButton::Up) && self.player_female {
+                sfx.play(firered_data::sfx::SE_SELECT);
                 self.player_female = false;
             }
-            if input.is_just_pressed(GbButton::Down) {
+            if input.is_just_pressed(GbButton::Down) && !self.player_female {
+                sfx.play(firered_data::sfx::SE_SELECT);
                 self.player_female = true;
             }
             if input.is_just_pressed(GbButton::A) {
+                sfx.play(firered_data::sfx::SE_SELECT);
                 // HandleGenderInput only selects the next task; menu clear,
                 // picture load, alpha fade and the name prompt follow later.
                 self.player_intro_transition = Some(0);
@@ -972,6 +995,10 @@ impl IntroScene {
                     self.flip = Some(Flip { frame: 0, to_page });
                     return None;
                 }
+                // `Task_PikachuIntro_HandleInput` (`src/oak_speech.c:1000-1006`):
+                // pressing B on `PIKACHU_INTRO_PAGE_1` hits `break;` with no
+                // sound and no page change.
+                return None;
             }
             self.revealed = Self::fresh_print_reveal();
             self.type_acc = 0;

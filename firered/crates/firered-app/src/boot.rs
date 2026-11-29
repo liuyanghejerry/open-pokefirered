@@ -3066,6 +3066,9 @@ enum BootPhase {
     /// Its third (`IntroCB_Scene3_Entrance` / `_Fight`): the fight scene, from
     /// the entrance to the fades that hand the screen to the title.
     Scene3(Scene3),
+    /// `IntroCB_ExitToTitleScreen` (`src/intro.c:1923-1942`): state 0 fills the
+    /// palette black on the button-skip frame; state 1 hands over on the next.
+    ExitToTitle,
 }
 
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
@@ -3113,16 +3116,36 @@ impl BootScreens {
     /// screen is set up on.
     pub fn update(&mut self, input: &InputState) -> Option<FireRedGame> {
         crate::game::set_input_button_mode(self.game.button_mode);
-        let _processed = crate::game::read_keys(input);
+        let processed = crate::game::read_keys(input);
         self.game.advance_vblank_rng();
-        if self.game.process_help_callback_with_play_time(&_processed, false) { return None; }
-        let mut result = self.update_boot_callback();
+        if self.game.process_help_callback_with_play_time(&processed, false) { return None; }
+        let mut result = self.update_boot_callback(&processed);
         if let Some(game) = &mut result { game.finish_outer_sound_frame_if_unconsumed(); }
         else { self.game.finish_outer_sound_frame_if_unconsumed(); }
         result
     }
 
-    fn update_boot_callback(&mut self) -> Option<FireRedGame> {
+    pub fn runtime_debug_snapshot_json(&self) -> String {
+        let (phase, t) = match &self.phase {
+            BootPhase::Bootup { t } => ("bootup", *t),
+            BootPhase::Copyright { t } => ("copyright", *t),
+            BootPhase::Setup { t } => ("setup", *t),
+            BootPhase::GameFreak(_) => ("game_freak", 0),
+            BootPhase::Scene1(_) => ("scene1", 0),
+            BootPhase::Scene2(_) => ("scene2", 0),
+            BootPhase::Scene3(_) => ("scene3", 0),
+            BootPhase::ExitToTitle => ("exit_to_title", 0),
+        };
+        serde_json::json!({
+            "scene": "boot",
+            "phase": phase,
+            "t": t,
+            "inherited_frame": self.inherited_frame,
+        })
+        .to_string()
+    }
+
+    fn update_boot_callback(&mut self, input: &InputState) -> Option<FireRedGame> {
         self.inherited_frame = false;
         if let BootPhase::Bootup { t } = &mut self.phase {
             *t += 1;
@@ -3145,6 +3168,21 @@ impl BootScreens {
             if *t >= SETUP_FRAMES {
                 self.phase = BootPhase::GameFreak(GameFreakScene::new());
             }
+            return None;
+        }
+        if matches!(self.phase, BootPhase::ExitToTitle) {
+            let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
+            return Some(game);
+        }
+        // `MainCB2_Intro` / `Task_CallIntroCallback` (`src/intro.c:1106-1115`):
+        // `JOY_NEW(A_BUTTON | START_BUTTON | SELECT_BUTTON)` jumps immediately
+        // to `IntroCB_ExitToTitleScreen` (state 0 fills black; state 1 hands
+        // over next frame). `B_BUTTON` does NOT skip the intro in BPRE v1.0.
+        if input.is_just_pressed(dotzuki_renderer::input::GbButton::A)
+            || input.is_just_pressed(dotzuki_renderer::input::GbButton::Start)
+            || input.is_just_pressed(dotzuki_renderer::input::GbButton::Select)
+        {
+            self.phase = BootPhase::ExitToTitle;
             return None;
         }
         if let BootPhase::GameFreak(gf) = &mut self.phase {
@@ -3233,6 +3271,7 @@ impl BootScreens {
             BootPhase::Scene1(s1) => s1.draw(fb),
             BootPhase::Scene2(s2) => s2.draw(fb),
             BootPhase::Scene3(s3) => s3.draw(fb),
+            BootPhase::ExitToTitle => fill(fb, Rgba::BLACK),
         }
     }
 }
@@ -3354,7 +3393,7 @@ impl Root {
     pub fn runtime_debug_snapshot_json(&self) -> String {
         match self {
             Self::Title(title) => title.runtime_debug_snapshot_json(),
-            Self::Boot(_) => "{\"scene\":\"boot\"}".into(),
+            Self::Boot(boot) => boot.runtime_debug_snapshot_json(),
         }
     }
 

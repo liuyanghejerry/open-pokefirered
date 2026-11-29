@@ -597,6 +597,15 @@ impl Battle {
             active.hp=self.player.hp;
             active.held_item=self.single_party_item(0);
         }
+        if self.pokedude.is_none() {
+            if let Some((tid, pname)) = &self.obedience.identity {
+                for m in &mut planned {
+                    if !m.ot_name.is_empty() {
+                        m.traded = m.ot_id != *tid || !pname.starts_with(&m.ot_name);
+                    }
+                }
+            }
+        }
         let sent: Vec<_> = (0..self.party.len()).filter(|s|self.sent_in[*s]).collect();
         let awards = firered_data::battle::exp_awards(&planned,
             growth.exp_gain(sp.exp_yield, level), &sent, self.is_trainer);

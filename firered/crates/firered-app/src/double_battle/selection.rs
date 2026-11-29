@@ -226,7 +226,7 @@ impl DoubleBattle {
     /// script at its turn-order slot — `BattleScript_PlayerUseItem` is
     /// `moveendcase 15; end`, i.e. nothing at all: the effect already landed
     /// while the bag was open (battle_scripts_2.s:130-132).
-    pub(super) fn commit_item_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize, item: &str) {
+    pub(crate) fn commit_item_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize, item: &str) {
         self.pending[slot] = Some(Action {
             side: Side::Player,
             slot,

@@ -123,7 +123,16 @@ impl Battle {
     /// `getmoneyreward` puts in the text buffer, src/battle_script_commands.c:
     /// 5403): highest party level × 4 × badge tier, capped at the wallet.
     pub fn loss_amount(&self) -> u32 {
-        let top = self.party.iter().map(|m| m.level).max().unwrap_or(0);
+        let top = if self.party.is_empty() {
+            0
+        } else {
+            self.party
+                .iter()
+                .filter(|m| !m.is_egg)
+                .map(|m| m.level)
+                .max()
+                .unwrap_or(1)
+        };
         firered_data::battle::whiteout_money_loss(top, self.badge_count, self.player_money)
     }
 

@@ -770,6 +770,17 @@ impl MainMenu {
         exit
     }
 
+    pub fn debug_snapshot(&self) -> serde_json::Value {
+        serde_json::json!({
+            "stage": format!("{:?}", self.stage),
+            "menu_type": self.menu_type,
+            "cursor": self.cursor,
+            "fade_active": self.fade.active,
+            "save_broken": self.save_broken,
+            "ready": matches!(self.stage, Stage::HandleMenuInput | Stage::SaveErrorInput) && !self.fade.active,
+        })
+    }
+
     /// 画出这一帧：唯一一条 BG0 + `WIN0` 的横带 + 带外的 `BLDY 7` 压暗。
     pub fn draw(&self, fb: &mut FrameBuffer) {
         let v = &self.shown;
