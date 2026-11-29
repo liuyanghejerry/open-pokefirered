@@ -86,7 +86,7 @@ impl Timeline{
             "closing"=>CreditsScreen::draw_image_scaled(fb,if s(c,"screen")=="copyright"{"credits_copyright"}else{"credits_the_end"},240,160,1,0),
             "legacy"=>{
                 if let Some(page)=firered_data::credits::pages().iter().position(|page|page.id==s(c,"page")){
-                    CreditsScreen{timeline:None,page,frame:t,scroll:self.clock}.draw(fb);
+                    CreditsScreen{timeline:None,female:self.female,page,frame:t,scroll:self.clock}.draw(fb);
                 }
             }
             _=>{}

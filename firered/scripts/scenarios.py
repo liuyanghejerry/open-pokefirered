@@ -553,6 +553,16 @@ def s38_boot_intro_matrix():
     require(failed == 0, f"boot_intro_regression had {failed} failure(s)")
 
 
+@scenario("s39-female-player-matrix",
+          "Dedicated 10-case Female Protagonist (GIRL / Leaf) matrix (Cold-boot GIRL SAVE + Main Menu pink CONTINUE 0x547F, Pallet 1F Mom & Wizard of Oz TV easter egg, Route 4 Magikarp Salesman & Bill 3 branches, S.S. Anne/Tower/Route 12/Copycat x2/Silph/Warden gender lines, Sevii Lostelle 3 Big girl branches, ot_female across catch/PC/gift/trade/Summary, Walk/Run/Bike/Surf/Flash/Fish/VS Seeker female avatars, Bag/Pouch/Trainer Card/Wall Town Map/Mail skins, Single/Double/Old-Man battle Leaf rules, Quest Log + Hall of Fame + Credits Leaf roll)")
+def s39_female_player_matrix():
+    from boot_intro_regression import ensure_startup_binary
+    from female_player_regression import run_selected
+    ensure_startup_binary()
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"female_player_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)
