@@ -24,7 +24,24 @@ impl FireRedGame {
         self.help_save_globals_loaded = true;
         self.help.save_status = match save { None => 0, Some(Ok(_)) => 1, Some(Err(_)) => 2 };
         self.help_startup_save = save.and_then(|result| result.as_ref().ok()).map(|save| Box::new(save.clone()));
-        self.button_mode = self.help_startup_save.as_ref().map_or(0, |save| save.button_mode);
+        if let Some(save) = self.help_startup_save.as_deref() {
+            self.text_speed = save.text_speed;
+            self.frame_type = save.frame_type;
+            self.button_mode = save.button_mode;
+            self.battle_anim = save.battle_anim;
+            self.battle_style_set = save.battle_style_set;
+            self.sfx.set_sound_stereo(save.sound_stereo);
+        } else {
+            // `Sav2_ClearSetDefault()` (`src/save.c` / `src/title_screen.c:731`):
+            // empty or corrupt save resets SaveBlock2 options to defaults.
+            self.text_speed = 1;
+            self.frame_type = 0;
+            self.button_mode = 0;
+            self.battle_anim = true;
+            self.battle_style_set = false;
+            self.sfx.set_sound_stereo(false);
+        }
+        crate::battle::set_user_frame_type(self.frame_type);
     }
 
     pub(crate) fn leave_help_startup_owner(&mut self) { self.help_startup_save = None; }

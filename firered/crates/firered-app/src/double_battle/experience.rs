@@ -165,7 +165,15 @@ impl DoubleBattle {
         let g=dex.growth();
         let participants:Vec<usize>=(0..self.player_party.len())
             .filter(|i|self.sent_in.get(*i).copied().unwrap_or(false)).collect();
-        let awards=firered_data::battle::exp_awards(&self.player_party,g.exp_gain(sp.exp_yield,level),&participants,true);
+        let mut exp_party = self.player_party.clone();
+        if let Some((tid, pname)) = &self.obedience.identity {
+            for m in &mut exp_party {
+                if !m.ot_name.is_empty() {
+                    m.traded = m.ot_id != *tid || !pname.starts_with(&m.ot_name);
+                }
+            }
+        }
+        let awards=firered_data::battle::exp_awards(&exp_party,g.exp_gain(sp.exp_yield,level),&participants,true);
         for award in awards {
             let idx=award.slot;let name=self.player_party[idx].display_name();
             let word=if award.boosted {"gained a boosted"} else {"gained"};
