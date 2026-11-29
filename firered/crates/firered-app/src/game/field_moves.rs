@@ -531,7 +531,13 @@ impl FireRedGame {
                 self.open_mail_read(&name, false, Vec::new(), None, MailBack::Bag);
                 return String::new();
             }
-            if matches!(self.items.behavior_name(name), "COIN_CASE" | "POWDER_JAR") {
+            if matches!(
+                self.items.behavior_name(name),
+                "COIN_CASE" | "POWDER_JAR" | "OLD_ROD" | "GOOD_ROD" | "SUPER_ROD"
+            ) || matches!(
+                self.items.get(name).and_then(|item| item.field_use_func.as_deref()),
+                Some("FieldUseFunc_Bike" | "ItemUseOutOfBattle_Itemfinder" | "FieldUseFunc_PokeFlute")
+            ) {
                 let name = name.clone();
                 return self.use_bag_item_on_mon(&name, 0);
             }

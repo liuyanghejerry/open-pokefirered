@@ -480,6 +480,79 @@ def s29_field_moves_matrix():
     require(failed == 0, f"field_moves_regression had {failed} failure(s)")
 
 
+@scenario("s30-daycare-breeding-matrix",
+          "Dedicated 10-case Daycare, Breeding & Egg Hatching matrix (1-mon/last-healthy/Egg guards, Route 5 HM boarding & base fee, step EXP/4-move HM rotation/short wallet, Mail detach/reattach, Four Island 2-slot & ShiftDaycareSlots, incompatible pairs, Egg full-party/NO->NO reject/baby Pichu, Sea/Lax Incense Azurill/Wynaut, Egg move + father TM inheritance, real-step Egg hatching)")
+def s30_daycare_breeding_matrix():
+    from daycare_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"daycare_regression had {failed} failure(s)")
+
+
+@scenario("s31-evolution-learn-matrix",
+          "Dedicated 10-case Evolution, Level-Up Move Learning & Move Tutors matrix (Rare Candy B-cancel vs retrigger, Stone force=true vs incompatible refusal, Everstone suppression, pre-National-Dex mid-scene stop vs Sun Stone block, National-Dex Crobat + Nincada->Ninjask+Shedinja split, battle 4-move HM guard & pp_ups reset, post-evo Kadabra Confusion, Two Island Move Maniac mushrooms, Fuchsia Move Deleter HM delete, one-shot Tutors & Cape Brink Blast Burn)")
+def s31_evolution_learn_matrix():
+    from evolution_learn_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"evolution_learn_regression had {failed} failure(s)")
+
+
+@scenario("s32-trades-obedience-matrix",
+          "Dedicated 10-case In-Game Trades, Traded Obedience & Name Rater matrix (B-cancel/Egg/wrong-species refusals, all 9 Kanto trades exact IVs/PID/ability/OT/item/FAB_MAIL, 1.5x boosted EXP, 0-badge Lv10 cap, Cascade/Rainbow/Marsh/Earth obedience ladder, Nap/SelfHit/asleep Snore/Sleep Talk disobedience, Mew & Deoxys modern_fateful_encounter, Name Rater Egg & outsider refusals, own-OT unchanged vs rename, Double Battle obedience)")
+def s32_trades_obedience_matrix():
+    from trades_obedience_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"trades_obedience_regression had {failed} failure(s)")
+
+
+@scenario("s33-double-battle-matrix",
+          "Dedicated 10-case Double Battles matrix (<2 usable mons talk & LOS gate, non-compressed lead slots skipping fainted/Egg, B on choose1 cancelling slot 0, SURF 0.5x vs 2 foes & 1.0x vs 1 survivor, EARTHQUAKE ally hit & Levitate immunity, Helping Hand + Plus/Minus synergy, Follow Me redirection & Protect spread shield, Gen 3 Lightning Rod ally exclusion, Skill Swap partner & Wonder Guard failure, simultaneous dual self-KO sequential bench replacement)")
+def s33_double_battle_matrix():
+    from double_battle_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"double_battle_regression had {failed} failure(s)")
+
+
+@scenario("s34-trainer-tower-matrix",
+          "Dedicated 10-case Seven Island Trainer Tower matrix (Lobby Info/No/Exit & party heal, dynamic level scaling skipping Eggs & counting fainted, Single Battle Bag allowed + 0 EXP/¥0, Double 2-usable floor gate, Knockout 3-trainer chain, Mixed mode Single/Double/Knockout dispatch, mid-run Lobby Nurse/Mart vs exterior forfeit, battle loss ¥0/0 whiteouts + active-Tower poison whiteout to Lobby (4,11), all 4 Rooftop prizes & 1x cap, 42-slot full Bag deferred prize + Elevator + Time Board)")
+def s34_trainer_tower_matrix():
+    from trainer_tower_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"trainer_tower_regression had {failed} failure(s)")
+
+
+@scenario("s35-fishing-capture-whiteout-matrix",
+          "Dedicated 10-case Fishing Rods, Special Ball Capture Overflow & Gen 3 Whiteout matrix (land/indoor refusals + SELECT Rod, Old Rod Repel bypass & no early A cancel, Good/Super Rod pools & Surf fishing, Master Ball Lv70 Mewtwo + Trainer block + Tower Ghost dodge, Net & Luxury Ball +1 vitamin friendship, Someone's vs Bill's PC transfer, full Box 1 -> Box 2 rollover, 420/420 full boxes Battle & Safari Ball block, BPRE whiteout badge formula skipping Eggs, Home Mom vs Center Nurse recovery)")
+def s35_fishing_capture_whiteout_matrix():
+    from fishing_capture_whiteout_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"fishing_capture_whiteout_regression had {failed} failure(s)")
+
+
+@scenario("s36-frlg-systems-matrix",
+          "Dedicated 10-case FRLG-Exclusive Overworld Systems matrix (VS Seeker indoor/forest refusals & 100/65-step check, unbeaten ! exclusion & postgame rematch tier upgrade, 100-step active rematch cooldown, Fame Checker NPC rumor unlocks & UI navigation, 6-rumor completion quote & Pick Mode, Teachy TV TM Case 4-vs-6 gate & zero real-state mutation, SELECT BICYCLE register/deselect & empty-party mount, Poke Flute party/Snorlax/battle wake, Itemfinder directional & underfoot dig, Quest Log scene recording & CONTINUE playback)")
+def s36_frlg_systems_matrix():
+    from frlg_systems_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"frlg_systems_regression had {failed} failure(s)")
+
+
+@scenario("s37-ui-cards-options-matrix",
+          "Dedicated 10-case Pokédex, Party Summary, Trainer Card, Options & Questionnaire matrix (Kanto Pokedex gate/Numerical/Cry/Area/Habitat, National Pokedex TOC & Close, Summary 3 pages + Egg & Bad-Egg page/member locks, Summary Known Moves slot swap carrying cur_pp & pp_ups, Trainer Card Front/Back flip & 0..4 stars, Option all 6 rows SAVE & cold reboot persistence, Battle Scene OFF vs ON anim skip, Battle Style SHIFT vs SET, Mart Questionnaire LINK TOGETHER WITH ALL, Trainer Profile Easy Chat commit & B-cancel)")
+def s37_ui_cards_options_matrix():
+    from ui_cards_options_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"ui_cards_options_regression had {failed} failure(s)")
+
+
+@scenario("s38-boot-intro-matrix",
+          "Dedicated 10-case Cold-Boot Opening -> Red's House 2F matrix (Copyright non-skip + Game Freak/Fight A/START/SELECT skip vs B no-op + 1458f natural handoff, Title startup skip lighting all BGs without CRY & 2700f restart, Empty/Ok/Corrupt save MainMenu dispatch & B return, Controls Guide & Pikachu Intro bidirectional paging + Page 1 B guard + L Help, Oak Nidoran cutscene & GIRL playthrough, Player Naming SELECT 3-page cycle & empty/spaces preset fallback, Player Name NO/B retry, Rival 5-row presets & instant NO re-ask + empty GREEN, NEW GAME over existing save Sav2 preservation/Sav1 reset/overwrite warning, bedroom (6,6) facing up + PC 1x POTION withdraw)")
+def s38_boot_intro_matrix():
+    from boot_intro_regression import ensure_startup_binary, run_selected
+    ensure_startup_binary()
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"boot_intro_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

@@ -899,6 +899,36 @@ impl FireRedGame {
         obj.insert("cut_uses".into(),json!(self.game_stats.get("GAME_STAT_USED_CUT")));
         obj.insert("rock_smash_uses".into(),json!(self.game_stats.get("GAME_STAT_USED_ROCK_SMASH")));
         obj.insert("grass_3x3".into(),json!(self.count_grass_around_player()));
+        obj.insert("daycare_four_island".into(),json!([
+            self.daycare_four_island.as_ref().map(|dc| json!({
+                "sp": dc.mon.species,
+                "lv": dc.mon.level,
+                "steps": dc.steps,
+                "mail": dc.mail.is_some(),
+            })),
+            self.daycare2.as_ref().map(|dc| json!({
+                "sp": dc.mon.species,
+                "lv": dc.mon.level,
+                "steps": dc.steps,
+                "mail": dc.mail.is_some(),
+            })),
+        ]));
+        obj.insert("daycare_breeding".into(),json!({
+            "offspring_personality": self.daycare_breeding.offspring_personality,
+            "step_counter": self.daycare_breeding.step_counter,
+        }));
+        obj.insert("daycare_uses".into(),json!(self.game_stats.get("GAME_STAT_USED_DAYCARE")));
+        obj.insert("hatched_eggs".into(),json!(self.game_stats.get("GAME_STAT_HATCHED_EGGS")));
+        obj.insert("pokemon_trades".into(),json!(self.game_stats.get("GAME_STAT_POKEMON_TRADES")));
+        obj.insert("trainer_card_stars".into(),json!(self.generated_trainer_card().stars));
+        obj.insert("options".into(),json!({
+            "text_speed": self.text_speed,
+            "battle_anim": self.battle_anim,
+            "battle_style_set": self.battle_style_set,
+            "sound_stereo": self.sfx.sound_stereo(),
+            "button_mode": self.button_mode,
+            "frame_type": self.frame_type,
+        }));
         if let Some(task) = self.vs_seeker_task.as_ref() {
             obj.insert("vs_seeker_task".into(), json!({"phase":task.phase,"effect":task.effect,
                 "delay":task.delay,"beep_delay":task.beep_delay,"beeps":task.beeps,"response":task.response}));
@@ -1305,9 +1335,39 @@ impl FireRedGame {
         }
         if let Some(i) = &self.intro {
             if let Some(ne) = &i.name_entry {
-                obj.insert("name".into(), json!({ "name": ne.name, "rival": ne.rival }));
+                obj.insert(
+                    "name".into(),
+                    json!({
+                        "name": ne.name,
+                        "rival": ne.rival,
+                        "x": ne.x,
+                        "y": ne.y,
+                        "page": ne.page,
+                        "max": ne.max,
+                        "ready": ne.keyboard_ready() && i.naming_transition.is_none(),
+                    }),
+                );
             }
+            obj.insert(
+                "intro_detail".into(),
+                json!({
+                    "gender_menu_open": i.gender_menu_open,
+                    "player_female": i.player_female,
+                    "name_confirm_open": i.name_confirm_open,
+                    "name_confirm_cursor": i.name_confirm_cursor,
+                    "rival_choices": i.rival_choices,
+                    "finale": i.finale.is_some(),
+                    "guide_exit": i.guide_exit.is_some(),
+                    "printer_idle": i.printer_idle(),
+                    "current_text": i.current_text(&IntroScene::page_texts(), &self.player_name, &self.rival_name),
+                }),
+            );
         }
+        obj.insert("new_game_scene".into(), json!(self.new_game.is_some()));
+        obj.insert("new_game_arrival".into(), json!(self.new_game_arrival.is_some()));
+        obj.insert("player_female".into(), json!(self.player_female));
+        obj.insert("trainer_id".into(), json!(self.trainer_id));
+        obj.insert("different_save_file".into(), json!(self.different_save_file));
         // The NAME RATER's keyboard is the game-level one (docs/regression-m479).
         if let Some(ne) = &self.name_entry {
             obj.insert(
@@ -1571,6 +1631,7 @@ impl FireRedGame {
         if let Some(id) = meta.ot_id {
             mon.ot_id = id;
         }
+        mon.traded = mon.ot_id != self.trainer_id || mon.ot_name != self.player_name;
         if let Some(hp) = meta.hp {
             mon.hp = hp.min(mon.max_hp);
         }

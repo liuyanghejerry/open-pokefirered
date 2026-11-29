@@ -45,7 +45,7 @@ impl FireRedGame {
 
     /// ShowPlayerTrainerCard snapshots the card at the field handoff, not
     /// when A initially starts the field fade. Local TIME is read separately.
-    fn generated_trainer_card(&self) -> CardData {
+    pub(super) fn generated_trainer_card(&self) -> CardData {
         let caught = firered_data::pokedex_screen::DexFlags::from_names(&self.dex_seen, &self.dex_caught).caught;
         CardData::generate(CardInput {
             player_name: self.player_name.clone(),
