@@ -256,8 +256,9 @@ impl Battle {
         } else {
             (&self.enemy, &self.enemy_stages, self.enemy_status)
         };
+        use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, LINK, TRAINER_TOWER};
         let badge = is_player && self.speed_badge
-            && self.native_sendout_flags & firered_data::battle_seen::LINK == 0;
+            && self.native_sendout_flags & (LINK | EREADER_TRAINER | BATTLE_TOWER | TRAINER_TOWER) == 0;
         firered_data::battle::strike_order_speed(mon, stages.speed, status, self.eff_weather(), badge)
     }
 }

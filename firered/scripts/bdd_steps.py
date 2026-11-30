@@ -2274,3 +2274,494 @@ def _(ctx: Context, fish_gfx: int, walk_gfx: int, pal: int):
         and ctx.memory.get("fp_mm_pal") == pal,
         f"unexpected female fish/menu state: {ctx.memory}",
     )
+
+
+# ── s40: Mystery Gift, E-Reader, Altering Cave & Special Berries (zh-CN) ─────
+
+@given(r"准备一个位于 VermilionCity_Mart 且尚未解锁神秘礼物的通关存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().champion()
+    ctx.builder.flag("FLAG_SYS_MYSTERY_GIFT_ENABLED", False)
+    ctx.builder.position("VermilionCity_Mart", 4, 5)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家调查柜台问卷输入 LINK TOGETHER WITH ALL 暗号并存档重启到主菜单")
+def _(ctx: Context):
+    from boot_intro_regression import ColdRoot, ensure_startup_binary
+    from mystery_gift_playthrough import ENABLED, questionnaire
+    from trainer_tower_playthrough import save_with_menu
+    ensure_startup_binary()
+    g = ctx.g()
+    questionnaire(g)
+    ctx.memory["mg_enabled"] = ENABLED in g.st()["flags"]
+    save_with_menu(g)
+    sav_dir = g.save_path.parent
+    g.close()
+    ctx.game = None
+
+    r = ColdRoot(sav_dir, cold_boot=False)
+    try:
+        r.step(6)
+        r.tap("a", gap=2)
+        r.tap("a", gap=2)
+        for _ in range(90):
+            mm = r.step(4).get("main_menu_state") or {}
+            if mm.get("ready"):
+                break
+        ctx.memory["mg_menu_type"] = r.state()["main_menu_state"]["menu_type"]
+    finally:
+        r.close()
+
+
+@then(r"存档激活 FLAG_SYS_MYSTERY_GIFT_ENABLED 且主菜单类型为包含神秘礼物的 (?P<mtype>\d+)")
+def _(ctx: Context, mtype: int):
+    require(
+        ctx.memory.get("mg_enabled") is True and ctx.memory.get("mg_menu_type") == mtype,
+        f"unexpected Mystery Gift unlock state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个携带自定义 NUTPEA 谜芝果且体力为 (?P<hp>\d+) 点的卡比兽位于一号路")
+def _(ctx: Context, hp: int):
+    ctx.builder = SaveBuilder()
+    ctx.builder.enigma_berry("NUTPEA", hold_effect=1, hold_effect_param=45, valid=True)
+    ctx.builder.party_add("SNORLAX", 50, hp=hp, held_item="ENIGMA_BERRY", moves=["SPLASH", "TACKLE"])
+    ctx.builder.position("Route1", 12, 28)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家打开能力摘要查看携带物名称并进入草丛野战渡过首回合")
+def _(ctx: Context):
+    from scenarios import _step_into_route1_wild_battle
+    from ui_cards_options_regression import _close_start_to_overworld, _open_party_summary
+    g = ctx.g()
+    _open_party_summary(g, slot=0)
+    ctx.memory["mg_summary_item"] = g.st()["summary_item"]
+    _close_start_to_overworld(g)
+    _step_into_route1_wild_battle(g)
+    g.battle_action("FIGHT")
+    for _ in range(90):
+        if (g.battle_state() or {}).get("phase") == "moves":
+            break
+        g.tap("a", gap=2)
+    g.tap("a", gap=4)  # SPLASH
+    for _ in range(240):
+        if (g.battle_state() or {}).get("phase") == "menu":
+            break
+        g.tap("a", gap=3)
+    ctx.memory["mg_hp_after"] = g.battle_state()["hp"]
+    g.battle_action("RUN")
+    for _ in range(240):
+        if not g.in_battle_chain():
+            break
+        g.tap("a", gap=3)
+    g.wait("control_ready", 400)
+    ctx.memory["mg_item_after"] = g.st()["party"][0]["item"]
+
+
+@then(r"能力摘要显示携带物为 NUTPEA BERRY 且首回合末触发树果回复至 (?P<min_hp>\d+) 点以上并消耗树果")
+def _(ctx: Context, min_hp: int):
+    require(
+        ctx.memory.get("mg_summary_item") == "NUTPEA BERRY"
+        and (ctx.memory.get("mg_hp_after") or 0) >= min_hp
+        and ctx.memory.get("mg_item_after") is None,
+        f"unexpected NUTPEA Enigma Berry result: {ctx.memory}",
+    )
+
+
+@given(r"准备一个持有树果袋与 (?P<powder>\d+) 树果粉并位于 CeruleanCity_House5 的存档")
+def _(ctx: Context, powder: int):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_GOT_BERRY_POUCH", True)
+    ctx.builder.give_item("ORAN_BERRY", 1)
+    ctx.builder.data["berry_powder"] = powder
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDERBOLT"])
+    ctx.builder.position("CeruleanCity_House5", 7, 5, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家与树果粉老爷爷对话领取树果粉瓶并兑换一瓶增强剂 PROTEIN")
+def _(ctx: Context):
+    from sidequests import drive_interaction, talk_at
+    g = ctx.g()
+    talk_at(g, (7, 5), "up", yes_no_answers=[True])
+    g.face("up")
+    g.tap("a", gap=2)
+    for _ in range(180):
+        inter = g.st().get("field_interaction") or {}
+        if inter.get("overlay") == "list_menu":
+            break
+        g.tap("a", gap=3)
+    for _ in range(4):
+        g.tap("down", gap=3)
+    g.tap("a", gap=4)  # PROTEIN (1000)
+    drive_interaction(g, yes_no_answers=[True, False])
+
+
+@then(r"背包获得 POWDER_JAR 与 PROTEIN 各一件且剩余树果粉精确扣减至 (?P<rem>\d+)")
+def _(ctx: Context, rem: int):
+    g = ctx.g()
+    require(
+        g.bag_count("POWDER_JAR") == 1
+        and g.bag_count("PROTEIN") == 1
+        and g.st()["berry_powder"] == rem,
+        f"unexpected Berry Powder exchange state: jar={g.bag_count('POWDER_JAR')}, protein={g.bag_count('PROTEIN')}, powder={g.st()['berry_powder']}",
+    )
+
+
+# ── s41: Dungeon Puzzles, Special Terrain & Field Poison (zh-CN) ─────────────
+
+@given(r"准备一个首只皮卡丘中毒仅剩 1 点体力且后备超梦健康的真新镇存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PalletTown", 8, 9)
+    ctx.builder.party_add("PIKACHU", 20, hp=1, status="Poison", friendship=120, moves=["THUNDER_SHOCK"])
+    ctx.builder.party_add("MEWTWO", 70, moves=["PSYCHIC"])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家在真新镇平坦地面先走 4 步再迈出第 5 步并确认场地提示")
+def _(ctx: Context):
+    from dungeon_puzzles_poison_regression import _drain_field_messages
+    from egg_hatch_playthrough import walk_floor_steps
+    from sapphire_playthrough import observe_field_text
+    g = ctx.g()
+    walk_floor_steps(g, 4, tiles=((8, 9), (9, 9)))
+    ctx.memory["dp_hp4"] = g.st()["party"][0]["hp"]
+    d5 = "right" if g.pos()[1:] == (8, 9) else "left"
+    g.face(d5)
+    g.d.press(d5)
+    g.step(24)
+    st5 = g.st()
+    msgs = _drain_field_messages(g)
+    observe_field_text(st5, msgs)
+    ctx.memory["dp_msgs"] = " ".join(msgs)
+    ctx.memory["dp_pika_after"] = g.st()["party"][0]
+    ctx.memory["dp_whiteouts"] = g.whiteouts
+
+
+@then(r"前 4 步皮卡丘保持 1 点体力且第 5 步归零清除中毒播报倒下提示且不触发白屏全灭")
+def _(ctx: Context):
+    pika = ctx.memory.get("dp_pika_after") or {}
+    require(
+        ctx.memory.get("dp_hp4") == 1
+        and pika.get("hp") == 0
+        and pika.get("status") == "None"
+        and "fainted" in (ctx.memory.get("dp_msgs") or "").lower()
+        and ctx.memory.get("dp_whiteouts") == 0,
+        f"unexpected FRLG 5-step poison faint state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个重生点设在华蓝中心且超梦中毒残血少 PP 并位于 PokemonTower_5F 结界外的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.last_heal("CeruleanCity_PokemonCenter_1F", 7, 4)
+    ctx.builder.position("PokemonTower_5F", 9, 9)
+    ctx.builder.party_add("MEWTWO", 70, hp=12, status="Poison", moves=["PSYCHIC", "SWIFT"], pp=[1, 2])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向右踏入五楼净土结界格并确认结界提示")
+def _(ctx: Context):
+    from dungeon_puzzles_poison_regression import _drain_field_messages, _saved, _step_one_tile
+    g = ctx.g()
+    _step_one_tile(g, "right")
+    _drain_field_messages(g)
+    ctx.memory["dp_zone_mon"] = g.st()["party"][0]
+    ctx.memory["dp_zone_heal"] = _saved(g)["last_heal"][0]
+
+
+@then(r"超梦体力与 PP 满额恢复且异常清除且存档重生点仍保持华蓝宝可梦中心")
+def _(ctx: Context):
+    m = ctx.memory.get("dp_zone_mon") or {}
+    require(
+        m.get("hp") == m.get("max")
+        and m.get("status") == "None"
+        and m.get("pp") == [10, 20]
+        and ctx.memory.get("dp_zone_heal") == "CeruleanCity_PokemonCenter_1F",
+        f"unexpected Tower 5F Purified Zone result: {ctx.memory}",
+    )
+
+
+@given(r"准备一个携带自行车并位于 Route16_NorthEntrance_1F 关卡通道内的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.give_item("BICYCLE", 1)
+    ctx.builder.data["registered_item"] = "BICYCLE"
+    ctx.builder.party_add("PIKACHU", 50, moves=["THUNDERBOLT"])
+    ctx.builder.position("Route16_NorthEntrance_1F", 3, 12)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向左走出关卡进入单车路并在十七号路坡道静置不按方向键")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("left")
+    for _ in range(8):
+        g.d.drive(["left"], frames=18)
+        g.step(8)
+        if g.st()["map"] == "Route16":
+            break
+    g.wait("control_ready", 600)
+    st16 = g.st()
+    ctx.memory["dp_riding_gate"] = st16["riding"]
+    ctx.memory["dp_songs"] = [e.get("name") for e in (st16.get("sfx") or [])]
+    g.cmd(cmd="warp", map="Route17", x=6, y=10)
+    g.step(20)
+    g.wait("control_ready", 300)
+    if not g.st()["riding"]:
+        g.tap("select", gap=8)
+    y0 = g.st()["y"]
+    saw_roll = False
+    for _ in range(45):
+        g.step(2)
+        if g.st().get("slope_roll"):
+            saw_roll = True
+    ctx.memory["dp_saw_roll"] = saw_roll
+    ctx.memory["dp_y_delta"] = g.st()["y"] - y0
+
+
+@then(r"出门自动进入骑车状态播放单车曲且在十七号路触发 slope_roll 自动向南位移")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("dp_riding_gate") is True
+        and "MUS_CYCLING" in (ctx.memory.get("dp_songs") or [])
+        and ctx.memory.get("dp_saw_roll") is True
+        and (ctx.memory.get("dp_y_delta") or 0) > 0,
+        f"unexpected Cycling Road / Route 17 slope state: {ctx.memory}",
+    )
+
+
+# ── s42: Sevii Islands Exclusive Subsystems & Loops (zh-CN) ──────────────────
+
+@given(r"准备一个背包持有 (?P<qty>\d+) 瓶柠檬水并位于 FiveIsland_MemorialPillar 墓碑前的存档")
+def _(ctx: Context, qty: int):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.give_item("LEMONADE", qty)
+    ctx.builder.party_add("LAPRAS", 60, moves=["SURF", "ICE_BEAM"])
+    ctx.builder.position("FiveIsland_MemorialPillar", 9, 44, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家调查大岩蛇墓碑先拒绝再确认献上柠檬水")
+def _(ctx: Context):
+    from sidequests import drive_interaction
+    g = ctx.g()
+    g.face("up")
+    g.tap("a", gap=3)
+    drive_interaction(g, yes_no_answers=[False])
+    g.face("up")
+    g.tap("a", gap=3)
+    drive_interaction(g, yes_no_answers=[True])
+
+
+@then(r"柠檬水精确剩余 (?P<rem>\d+) 瓶且背包获得 1 个 TM42 并激活纪念柱领奖标记")
+def _(ctx: Context, rem: int):
+    g = ctx.g()
+    require(
+        g.bag_count("LEMONADE") == rem
+        and g.bag_count("TM42") == 1
+        and "FLAG_GOT_TM42_AT_MEMORIAL_PILLAR" in g.st()["flags"],
+        f"unexpected Memorial Pillar state: lemonade={g.bag_count('LEMONADE')}, tm42={g.bag_count('TM42')}",
+    )
+
+
+@given(r"准备一个名人堂通关统计为 (?P<clears>\d+) 次且八只玩偶初始隐藏并位于 FourIsland 科拿家门口的存档")
+def _(ctx: Context, clears: int):
+    from sevii_islands_regression import LORELEI_DOLL_FLAGS
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.var("VAR_MAP_SCENE_FOUR_ISLAND", 1)
+    for f in LORELEI_DOLL_FLAGS:
+        ctx.builder.flag(f, True)
+    ctx.builder.data["game_stats"] = [["GAME_STAT_ENTERED_HOF", clears]]
+    ctx.builder.position("FourIsland", 33, 24)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家步入 FourIsland_LoreleisHouse 触发入场过渡脚本")
+def _(ctx: Context):
+    g = ctx.g()
+    p.enter_warp(g, (33, 23), "up", expect_map="FourIsland_LoreleisHouse")
+
+
+@then(r"科拿之家八只殿堂奖励宝可梦玩偶隐藏标记全部清除并陈列在屋内")
+def _(ctx: Context):
+    from sevii_islands_regression import LORELEI_DOLL_FLAGS
+    fl = set(ctx.g().st()["flags"])
+    require(
+        all(f not in fl for f in LORELEI_DOLL_FLAGS),
+        f"expected all 8 Lorelei dolls unlocked at 200 HoF clears, remaining hidden: {[f for f in LORELEI_DOLL_FLAGS if f in fl]}",
+    )
+
+
+@given(r"准备一个妙蛙花灼伤残血且位于 SevenIsland_SevaultCanyon 吉利蛋舞屋门前的二周目存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS", True)
+    ctx.builder.give_item("MASTER_BALL", 2)
+    ctx.builder.last_heal("OneIsland_PokemonCenter_1F", 5, 4)
+    ctx.builder.party_add("VENUSAUR", 70, hp=14, status="Burn", moves=["SWEET_SCENT", "RAZOR_LEAF"], pp=[2, 3])
+    ctx.builder.position("SevenIsland_SevaultCanyon", 14, 62)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家进屋跳完吉利蛋之舞并在解封阿斯卡纳遗迹后于 MoneanChamber 使用甜甜香气")
+def _(ctx: Context):
+    import json as _json
+    from field_moves_regression import _wait_field_effect_done
+    from sidequests import drive_interaction
+    from tanoby_playthrough import unown_letter
+    g = ctx.g()
+    p.enter_warp(g, (14, 61), "up", expect_map="SevenIsland_SevaultCanyon_House")
+    p.walk(g, 2, 5, tries=20)
+    g.face("up")
+    g.tap("a", gap=3)
+    drive_interaction(g, yes_no_answers=[True])
+    ctx.memory["sv_healed_mon"] = g.st()["party"][0]
+    g.save()
+    ctx.memory["sv_last_heal"] = _json.loads(g.save_path.read_text())["last_heal"][0]
+
+    g.cmd(cmd="warp", map="SevenIsland_TanobyRuins_MoneanChamber", x=10, y=10)
+    g.step(20)
+    g.wait("control_ready", 300)
+    p.pick_field_move(g, "SWEET_SCENT", slot=0)
+    _wait_field_effect_done(g, tries=500, min_frames=220)
+    g.wait("battle", 600)
+    g.battle_menu_to(0)
+    bu = g.battle_state()
+    ctx.memory["sv_foe"] = (bu["foe"], bu["foe_lv"])
+    res = g.catch_mon(ball="MASTER_BALL", balls=1, weaken=False)
+    ctx.memory["sv_caught"] = res
+    ctx.memory["sv_letter"] = unown_letter(g.st()["party"][-1]["identity"][1])
+
+
+@then(r"妙蛙花体力异常与 PP 全部恢复且重生点不变且石室出现 25 级 A 或问号形态未知图腾")
+def _(ctx: Context):
+    m = ctx.memory.get("sv_healed_mon") or {}
+    require(
+        m.get("hp") == m.get("max")
+        and m.get("status") == "None"
+        and m.get("pp") == [20, 25]
+        and ctx.memory.get("sv_last_heal") == "OneIsland_PokemonCenter_1F"
+        and ctx.memory.get("sv_foe") == ("UNOWN", 25)
+        and ctx.memory.get("sv_caught") == "caught"
+        and ctx.memory.get("sv_letter") in {"A", "?"},
+        f"unexpected Chansey Dance / Monean Unown state: {ctx.memory}",
+    )
+
+
+# ── s43: Battle Economy, Pokérus, Roamer, Sight & Struggle (zh-CN) ───────────
+
+@given(r"准备一个首发出战皮卡丘与健康携带学习装置喵喵及濒死携带学习装置雷伊布的三号路存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.data["battle_style_set"] = True
+    ctx.builder.party_add("PIKACHU", 30, moves=["THUNDERBOLT"])
+    ctx.builder.party_add("MEOWTH", 10, held_item="EXP_SHARE", moves=["SCRATCH"])
+    ctx.builder.party_add("JOLTEON", 10, hp=0, held_item="EXP_SHARE", moves=["TACKLE"])
+    ctx.builder.position("Route3", 11, 6, facing=4)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向捕虫少年发起单打对战并击败其全部三只宝可梦")
+def _(ctx: Context):
+    from battle_economy_sight_regression import _win_single_trainer_battle
+    g = ctx.g()
+    e0 = [m["exp"] for m in g.st()["party_ot"]]
+    _win_single_trainer_battle(g, "right")
+    e1 = [m["exp"] for m in g.st()["party_ot"]]
+    ctx.memory["be_exp_deltas"] = [b - a for a, b in zip(e0, e1)]
+
+
+@then(r"皮卡丘与喵喵各自精确获得 (?P<share>\d+) 点经验且濒死雷伊布获得 0 点经验")
+def _(ctx: Context, share: int):
+    require(
+        ctx.memory.get("be_exp_deltas") == [share, share, 0],
+        f"unexpected EXP_SHARE split with fainted holder: {ctx.memory.get('be_exp_deltas')}",
+    )
+
+
+@given(r"准备一个携带强制锻炼器感染病毒皮卡丘与已免疫病毒雷伊布及无病毒喵喵的十四号路存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.flag("TRAINER_FLAGS_TWINS_KIRI_JAN", False)
+    ctx.builder.party_add("PIKACHU", 50, held_item="MACHO_BRACE", pokerus=0x12, moves=["THUNDERBOLT"])
+    ctx.builder.party_add("JOLTEON", 50, pokerus=0x10, moves=["THUNDERBOLT"])
+    ctx.builder.party_add("MEOWTH", 20, held_item="EXP_SHARE", pokerus=0x00, moves=["SCRATCH"])
+    ctx.builder.position("Route14", 11, 51, facing=4)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家挑战双胞胎赢得双打对战结算努力值")
+def _(ctx: Context):
+    from double_battle_regression import RING_E0, RING_E1, _pick_slot_move, _resolve_double_round, _start_twins_battle
+    g = ctx.g()
+    _start_twins_battle(g)
+    _pick_slot_move(g, 0, 0, RING_E0)
+    _pick_slot_move(g, 1, 0, RING_E1)
+    _, done = _resolve_double_round(g)
+    require(done, "Twins 2v2 battle must finish in 1 round")
+
+
+@then(r"皮卡丘获得四倍努力值雷伊布获得双倍努力值喵喵获得单倍努力值且三者病毒字节保持不变")
+def _(ctx: Context):
+    party = ctx.g().st()["party"]
+    require(
+        party[0]["evs"] == [0, 0, 4, 4, 0, 0]
+        and party[1]["evs"] == [0, 0, 2, 2, 0, 0]
+        and party[2]["evs"] == [0, 0, 1, 1, 0, 0]
+        and [m["pokerus"] for m in party] == [0x12, 0x10, 0x00],
+        f"unexpected Macho Brace / Pokerus EV state: {party}",
+    )
+
+
+@given(r"准备一个空手劈剩余 0 点 PP 的火爆猴位于 PokemonTower_3F 祈祷师面前的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.give_item("SILPH_SCOPE", 1)
+    ctx.builder.party_add("PRIMEAPE", 38, moves=["KARATE_CHOP"], pp=[0])
+    ctx.builder.position("PokemonTower_3F", 10, 15, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家与祈祷师开战并选择战斗直接发动挣扎击败鬼斯")
+def _(ctx: Context):
+    g = ctx.g()
+    ctx.memory["be_max_hp"] = g.st()["party"][0]["max"]
+    g.face("up")
+    g.tap("a", gap=3)
+    for _ in range(400):
+        if (g.battle_state() or {}).get("phase") == "menu":
+            break
+        g.tap("a", gap=3)
+    ctx.memory["be_foe_hp0"] = g.battle_state()["foe_hp"]
+    g.battle_action("FIGHT")
+    saw_moves = False
+    for _ in range(800):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("locked") and not st.get("script"):
+            break
+        bs = st.get("battle") or {}
+        if bs.get("phase") == "moves":
+            saw_moves = True
+        if bs.get("phase") == "menu":
+            g.battle_action("FIGHT")
+        else:
+            g.tap("a", gap=3)
+    ctx.memory["be_saw_moves"] = saw_moves
+
+
+@then(r"火爆猴跳过选招菜单无视幽灵免疫击倒鬼斯并承受四分之一实际伤害反伤且挣扎统计加一")
+def _(ctx: Context):
+    g = ctx.g()
+    max_hp = ctx.memory["be_max_hp"]
+    expected_recoil = max(1, ctx.memory["be_foe_hp0"] // 4)
+    hp_after = g.st()["party"][0]["hp"]
+    require(
+        ctx.memory.get("be_saw_moves") is False
+        and hp_after == max_hp - expected_recoil
+        and g.st()["struggle_uses"] >= 1,
+        f"unexpected STRUGGLE result: saw_moves={ctx.memory.get('be_saw_moves')}, hp={hp_after}/{max_hp} (recoil={expected_recoil}), stat={g.st()['struggle_uses']}",
+    )

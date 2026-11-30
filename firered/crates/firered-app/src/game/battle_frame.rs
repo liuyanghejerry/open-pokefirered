@@ -273,6 +273,9 @@ impl FireRedGame {
                 // tower scripts do).
                 self.vars.set("VAR_RESULT", self.battle_outcome as u16);
                 if b.marowak_event {self.vars.set("VAR_RESULT",u16::from(self.battle_outcome!=1));}
+                for _ in 0..std::mem::take(&mut b.struggle_uses) {
+                    self.game_stats.increment("GAME_STAT_USED_STRUGGLE");
+                }
                 let before=self.party.len();
                 if !party_synced {b.finish(&mut self.party,&mut self.bag);}
                 // A caught mon joins the party with the same bookkeeping as

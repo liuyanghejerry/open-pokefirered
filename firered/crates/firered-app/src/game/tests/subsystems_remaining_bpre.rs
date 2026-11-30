@@ -306,3 +306,114 @@ fn authored_credits_screen_selects_female_player_sprite_when_female() {
     female.draw(&mut fb_f);
     assert_ne!(fb_m.data, fb_f.data, "AuthoredCreditsScreen page 0 must draw female Leaf vs male Red sprite");
 }
+
+#[test]
+fn struggle_increments_game_stat_used_struggle_and_uproar_respects_hit_and_pp() {
+    let mut g = game_on("Route1", 10, 10);
+    let chart = firered_data::TypeChart::load();
+
+    // 1. Single-battle STRUGGLE increments `struggle_uses` (`GAME_STAT_USED_STRUGGLE`)
+    let mut p_mon = Mon::new(&g.pokedex, "PRIMEAPE", 35, &["KARATE_CHOP"]);
+    p_mon.moves[0].1 = 0;
+    let mut b = crate::battle::Battle::new(&g.pokedex, vec![p_mon], "GASTLY", 20, 1);
+    b.plan_turn(&g.pokedex, &chart, "STRUGGLE");
+    assert_eq!(b.struggle_uses, 1, "player STRUGGLE must record GAME_STAT_USED_STRUGGLE");
+
+    // 2. UPROAR against Ghost (`GASTLY`) is type-immune -> does NOT lock user for 2..5 turns!
+    let u_mon = Mon::new(&g.pokedex, "DODRIO", 40, &["UPROAR", "PECK"]);
+    let mut b_ghost = crate::battle::Battle::new(&g.pokedex, vec![u_mon.clone()], "GASTLY", 20, 1);
+    b_ghost.enemy.hp = 500;
+    b_ghost.enemy.max_hp = 500;
+    let steps_ghost = b_ghost.plan_turn(&g.pokedex, &chart, "UPROAR");
+    assert!(!steps_ghost.iter().any(|s| matches!(s, crate::battle::Step::ShowText(t) if t.contains("caused an UPROAR"))));
+    let steps_next = b_ghost.plan_turn(&g.pokedex, &chart, "PECK");
+    assert!(steps_next.iter().any(|s| matches!(s, crate::battle::Step::Attack { attacker_is_player: true, move_name, .. } if move_name == "PECK")),
+            "Ghost-immune UPROAR must NOT lock user on next turn");
+
+    // 3. UPROAR that hits (`PIDGEY`) locks user AND continuation turns spend 0 extra PP!
+    let mut b_hit = crate::battle::Battle::new(&g.pokedex, vec![u_mon], "PIDGEY", 50, 1);
+    b_hit.enemy.hp = 500;
+    b_hit.enemy.max_hp = 500;
+    b_hit.player.speed = 250;
+    let pp0 = b_hit.player.moves[0].1;
+    b_hit.plan_turn(&g.pokedex, &chart, "UPROAR");
+    assert_eq!(b_hit.player.moves[0].1, pp0 - 1, "Turn 1 UPROAR spends 1 PP");
+    let steps_locked = b_hit.plan_turn(&g.pokedex, &chart, "PECK");
+    assert!(steps_locked.iter().any(|s| matches!(s, crate::battle::Step::Attack { attacker_is_player: true, move_name, .. } if move_name == "UPROAR")),
+            "Landed UPROAR must force UPROAR on continuation turn");
+    assert_eq!(b_hit.player.moves[0].1, pp0 - 1, "Continuation UPROAR turn must NOT spend a second PP");
+    let _ = &mut g;
+}
+
+#[test]
+fn enigma_berry_summary_display_and_ereader_speed_badge_suppression() {
+    let g = game_on("PalletTown", 6, 8);
+    let chart = firered_data::TypeChart::load();
+    let mut berry: firered_data::enigma_berry::EnigmaBerry = serde_json::from_value(serde_json::json!({
+        "name": "NUTPEA",
+        "firmness": 1,
+        "size": 155,
+        "max_yield": 2,
+        "min_yield": 1,
+        "stage_duration": 24,
+        "spicy": 10,
+        "dry": 10,
+        "sweet": 10,
+        "bitter": 10,
+        "sour": 10,
+        "smoothness": 40,
+        "item_effect": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        "hold_effect": 7,
+        "hold_effect_param": 99,
+        "checksum": 0
+    })).unwrap();
+    berry.checksum = berry.compute_checksum();
+    assert!(berry.is_valid());
+
+    let mut mon = Mon::new(&g.pokedex, "PIKACHU", 30, &["THUNDER", "SPLASH"]); // THUNDER base PP = 10
+    mon.held_item = Some("ENIGMA_BERRY".into());
+    mon.bind_enigma_berry(Some(std::sync::Arc::new(berry.clone())));
+
+    let menu = g.new_start_menu();
+    assert_eq!(menu.summary_text(Some(&mon), "RED", 1).item, "NUTPEA BERRY");
+
+    // Corrupt CRC falls back to `"ENIGMA BERRY"`
+    let mut bad = berry.clone();
+    bad.checksum ^= 0xFFFF;
+    mon.bind_enigma_berry(Some(std::sync::Arc::new(bad)));
+    assert_eq!(menu.summary_text(Some(&mon), "RED", 1).item, "ENIGMA BERRY");
+
+    // Clamped Leppa `hold_effect_param=99` caps restored PP at `THUNDER`'s max_pp (10)
+    mon.bind_enigma_berry(Some(std::sync::Arc::new(berry)));
+    mon.moves[0].1 = 0;
+    let mut b = crate::battle::Battle::new(&g.pokedex, vec![mon], "PIDGEY", 20, 1);
+    b.enemy.hp = 500;
+    b.enemy.max_hp = 500;
+    b.speed_badge = true;
+    let spd_normal = b.debug_eff_speed(true);
+    b.enable_native_single_sendout(firered_data::battle_seen::EREADER_TRAINER);
+    let spd_ereader = b.debug_eff_speed(true);
+    assert!(spd_ereader < spd_normal, "EREADER_TRAINER must suppress ThunderBadge 1.1x Speed boost");
+
+    b.plan_turn(&g.pokedex, &chart, "SPLASH");
+    assert_eq!(b.player.moves[0].1, 10, "Enigma Leppa PP restore must clamp to move max_pp (10), not 99");
+}
+
+#[test]
+fn sweet_scent_encounter_respects_tanoby_ruins_lock() {
+    let mut g = FireRedGame::new("SevenIsland_TanobyRuins_MoneanChamber").unwrap();
+    g.party = vec![Mon::new(&g.pokedex, "VENUSAUR", 50, &["SWEET_SCENT", "SOLAR_BEAM"])];
+    g.actor.place(10, 8, Direction::Down);
+    assert_eq!(g.map.encounter_type_at(10, 8), 1);
+
+    // Without FLAG_SYS_UNLOCKED_TANOBY_RUINS, SweetScentWildEncounter must fail
+    // (`UnlockedTanobyOrAreNotInTanoby`, src/wild_encounter.c:847).
+    assert!(!g.sweet_scent_encounter());
+    assert!(g.battle.is_none() && g.prepared_enemy_mon.is_none());
+
+    // Once Tanoby Key unlocks Tanoby Ruins, Sweet Scent spawns Unown immediately.
+    g.set_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS");
+    assert!(g.sweet_scent_encounter());
+    let mon = g.prepared_enemy_mon.as_ref().expect("prepared Unown");
+    assert_eq!(mon.species, "UNOWN");
+}
