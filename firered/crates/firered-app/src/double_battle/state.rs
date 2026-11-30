@@ -405,6 +405,7 @@ pub struct DoubleBattle {
     pub badge_count: u8,
     pub player_money: u32,
     pub(crate) battle_money: firered_data::battle::rewards::BattleMoney,
+    pub(crate) struggle_uses: u32,
     /// The `lose_text` the running `trainerbattle_double` carried — the line
     /// the trainer says when the player wins (`STRINGID_TRAINER1LOSETEXT`,
     /// printed between "Player defeated" and the prize, M713/M714).

@@ -65,6 +65,9 @@ impl FireRedGame {
         // A session paged outside the frame bridge can still have an
         // undrained script credit. Returning never calculates another prize.
         db.battle_money.apply_credit(&mut self.money);
+        for _ in 0..std::mem::take(&mut db.struggle_uses) {
+            self.game_stats.increment("GAME_STAT_USED_STRUGGLE");
+        }
         self.battle_actions = std::mem::take(&mut db.turn_actions);
         let rematch_base = self.active_rematch_base.take();
         if let Some(trainer) = db.trainer_id.as_deref() { self.clear_rematch_states_by_trainer(trainer); }

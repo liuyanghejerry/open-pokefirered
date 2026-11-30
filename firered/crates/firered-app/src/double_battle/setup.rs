@@ -156,6 +156,7 @@ impl DoubleBattle {
             badge_count: 0,
             player_money: 0,
             battle_money: Default::default(),
+            struggle_uses: 0,
             trainer_defeat_text: None,
             turn: 0,
             box_entry_t: 0,

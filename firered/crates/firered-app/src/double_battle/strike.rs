@@ -1016,6 +1016,15 @@ impl DoubleBattle {
         }
         // EffectHit applies the user-side certain effect before tryfaintmon
         // and move-end contact hooks, including a lethal hit on the target.
+        if effect == MoveEffect::Uproar && prepared.eff != 0 && self.battler(action.side, action.slot).uproar == 0 {
+            let turns = 2 + self.rng.next(4) as u8;
+            let actor_name = self.prefixed_battler_name(action.side, action.slot);
+            let actor = self.battler_mut(action.side, action.slot);
+            actor.uproar = turns;
+            actor.multiple_turns = true;
+            actor.locked_action = Some(action.clone());
+            self.messages.push(format!("{actor_name} caused an UPROAR!"));
+        }
         self.rampage_hit_effect(action, mv, true);
         self.secondary_status_hit(dex, action, foe_side, target_slot, &mv_use, had_sub);
         if effect==MoveEffect::RapidSpin {self.rapid_spin_free(action.side,action.slot);}

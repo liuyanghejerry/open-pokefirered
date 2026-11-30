@@ -429,7 +429,17 @@ impl PartyBagHost {
                 RemoveItem => { game.bag.take(&name); }
                 Recount => Adapter { game, res: &mut self.resources, input: &InputState::new() }.field_recount(),
                 Clamp => Adapter { game, res: &mut self.resources, input: &InputState::new() }.field_clamp_after_use(),
-                CopyItemName => display = game.items.display_name(&name),
+                CopyItemName => {
+                    display = if name == "ENIGMA_BERRY" {
+                        game.enigma_berry
+                            .as_ref()
+                            .filter(|e| e.is_valid())
+                            .map(|e| e.display_name())
+                            .unwrap_or_else(|| game.items.display_name(&name))
+                    } else {
+                        game.items.display_name(&name)
+                    };
+                }
                 ExpandUsedText => message = repel::used_text(&game.player_name, &display),
                 PrintUsed | PrintLinger => {
                     let text = if *effect == PrintLinger { repel::data().linger_text.clone() } else { std::mem::take(&mut message) };
