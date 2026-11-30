@@ -186,6 +186,12 @@ pub(super) fn recoil_before_target_faint(b: &mut Battle, player: bool, mv: &fire
     // SKIP_DMG_TRACK it still adds the full recoil to gTakenDmg/Bide.
     b.bide_feed(player,u32::from(chip));
     steps.push(Step::ShowText(format!("{name} is hit by recoil!")));
+    if player && mv.name == "STRUGGLE" && !b.old_man && b.pokedude.is_none() {
+        use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, LINK, TRAINER_TOWER};
+        if b.native_sendout_flags & (LINK | BATTLE_TOWER | EREADER_TRAINER | TRAINER_TOWER) == 0 {
+            b.struggle_uses = b.struggle_uses.saturating_add(1);
+        }
+    }
     if (if player {b.player.hp} else {b.enemy.hp})==0 {
         b.move_end_faints[side]=true;
         b.move_end_turn_stopped=true;

@@ -132,6 +132,8 @@ pub(super) fn dispatch_effect(
     // leaves gLastMoves untouched (M352 semantics).
     let rampage_continuing = move_effect(&mv) == MoveEffect::Rampage
         && (if attacker_is_player { b.player_rampage } else { b.enemy_rampage }) > 0;
+    let uproar_continuing = move_effect(&mv) == MoveEffect::Uproar
+        && (if attacker_is_player { b.player_uproar } else { b.enemy_uproar }) > 0;
     let bide_continuing = move_effect(&mv) == MoveEffect::Bide
         && (if attacker_is_player { b.bide_phase } else { b.enemy_bide_phase }) != 0;
     if !rebound && !followup && !semi_release && !charge_release && !bide_continuing {
@@ -145,7 +147,7 @@ pub(super) fn dispatch_effect(
             (false, MoveEffect::MirrorCoat) => b.enemy_took_special == 0 || b.player.hp == 0,
             _ => false,
         };
-        if !rampage_continuing && (mv.effect!="EFFECT_ROLLOUT"||if attacker_is_player{b.rollout_count==0}else{b.enemy_rollout_count==0}) {
+        if !rampage_continuing && !uproar_continuing && (mv.effect!="EFFECT_ROLLOUT"||if attacker_is_player{b.rollout_count==0}else{b.enemy_rollout_count==0}) {
             context.pp(b,&mv,counter_failed);
         }
         // Record the move each side truly attempted (TORMENT uses it).

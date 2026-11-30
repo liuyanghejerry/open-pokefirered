@@ -1379,7 +1379,31 @@ impl FireRedGame {
             "female": m.female,
             "traded": m.traded,
             "is_egg": m.is_egg,
+            "evs": m.evs,
+            "pokerus": m.pokerus,
+            "friendship": m.friendship,
+            "exp": m.exp,
+            "pp_ups": m.pp_ups,
         })).collect::<Vec<_>>()));
+        obj.insert("struggle_uses".into(), json!(self.game_stats.get("GAME_STAT_USED_STRUGGLE")));
+        obj.insert("vermilion_switches".into(), json!([self.vermilion_switches.0, self.vermilion_switches.1]));
+        obj.insert("slope_roll".into(), json!(self.slope_roll));
+        obj.insert("berry_powder".into(), json!(self.berry_powder));
+        obj.insert("roamer".into(), json!(self.roamer.as_ref().map(|r| json!({
+            "sp": self.pokedex.native_species_id(&r.species),
+            "map": firered_data::rom_maps::map_id_of(&r.location),
+            "on": r.active,
+            "active": r.active,
+            "species": r.species,
+            "level": r.level,
+            "hp": r.hp,
+            "status": r.status.as_ref().map(|s| format!("{:?}", s)),
+            "location": r.location,
+            "history": r.history,
+        }))));
+        obj.insert("summary_item".into(), json!(self.menu.as_ref().map(|m| {
+            m.summary_text(self.party.get(m.party_cursor), &self.player_name, self.trainer_id).item
+        })));
         obj.insert("gender_ui".into(), json!({
             "player_graphics": self.player_graphics_id(),
             "fishing_graphics": self.player_fishing_graphics,
