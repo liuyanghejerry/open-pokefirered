@@ -167,15 +167,18 @@ impl StorageRuntime {
 
     fn set_selected_item(&mut self, game: &mut FireRedGame, id: u16) {
         let name = item_name(id).map(str::to_owned);
+        let enigma = game.enigma_berry.clone().map(std::sync::Arc::new);
         match self.cursor.area() {
             Area::Box => {
                 if let Some(mon) = game.pc_boxes[game.pc_box_cursor].get_slot_mut(self.cursor.slot() as usize) {
                     mon.held_item = name;
+                    mon.bind_enigma_berry(enigma);
                 }
             }
             Area::Party => {
                 if let Some(index) = self.party_positions.iter().position(|&p| p == self.cursor.slot()) {
                     game.party[index].held_item = name;
+                    game.party[index].bind_enigma_berry(enigma);
                 }
             }
             _ => {}

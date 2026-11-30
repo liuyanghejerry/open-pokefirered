@@ -814,6 +814,12 @@ pub fn is_surfable(b: u16) -> bool {
     )
 }
 
+/// `MetatileBehavior_IsBridge` (`src/metatile_behavior.c:302-308`):
+/// `MB_POND_WATER_BRIDGE`..=`MB_OCEAN_WATER_BRIDGE` (`0x70..=0x73`) and `0x7A..=0x7C`.
+pub fn is_bridge(b: u16) -> bool {
+    (0x70..=0x73).contains(&b) || (0x7A..=0x7C).contains(&b)
+}
+
 /// Everything `BattleSetup_GetTerrainId` + `GetBattleTerrainOverride` read
 /// from the game state.
 pub struct TerrainContext<'a> {

@@ -229,6 +229,7 @@ impl PartyItemGive {
             // GiveItemToMon and RemoveBagItem, unlike the switch callback.
             self.named_message(game, GIVEN, false)?;
             game.party[self.mon].held_item = Some(self.item.clone());
+            game.party[self.mon].bind_enigma_berry(game.enigma_berry.clone().map(std::sync::Arc::new));
             game.bag.take(&self.item);
             self.held_deferred = true;
             self.task = Task::UpdateHeld;
@@ -278,6 +279,7 @@ impl PartyItemGive {
             }
         } else {
             game.party[self.mon].held_item = Some(self.item.clone());
+            game.party[self.mon].bind_enigma_berry(game.enigma_berry.clone().map(std::sync::Arc::new));
             self.held_deferred = true;
             self.named_message(
                 game,

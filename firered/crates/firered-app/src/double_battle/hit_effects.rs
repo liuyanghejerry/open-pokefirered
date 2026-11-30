@@ -214,6 +214,11 @@ impl DoubleBattle {
         }
         let name=self.prefixed_battler_name(action.side,action.slot);
         let target_name=self.prefixed_battler_name(target_side,target_slot);
+        if harmful && action.side == Side::Player && mv.name == "STRUGGLE"
+            && !self.trainer_id.as_deref().is_some_and(|id| id.starts_with("TOWER_"))
+        {
+            self.struggle_uses = self.struggle_uses.saturating_add(1);
+        }
         let actor=self.battler_mut(action.side,action.slot);let before=actor.mon.hp;
         actor.mon.hp=if harmful {before.saturating_sub(amount)} else {before.saturating_add(amount).min(actor.mon.max_hp)};
         if harmful && actor.bide_phase>0 {

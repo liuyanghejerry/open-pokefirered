@@ -75,9 +75,11 @@ class SaveBuilderTests(unittest.TestCase):
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
         import ability_effects_regression
+        import battle_economy_sight_regression
         import boot_intro_regression
         import daycare_regression
         import double_battle_regression
+        import dungeon_puzzles_poison_regression
         import evolution_learn_regression
         import female_player_regression
         import field_moves_regression
@@ -86,10 +88,12 @@ class BddParserTests(unittest.TestCase):
         import game_corner_regression
         import item_use_regression
         import move_effects_regression
+        import mystery_ereader_berry_regression
         import pc_storage_regression
         import pokecenter_regression
         import pokemart_regression
         import safari_zone_regression
+        import sevii_islands_regression
         import trades_obedience_regression
         import trainer_tower_regression
         import ui_cards_options_regression
@@ -113,10 +117,14 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(ui_cards_options_regression.CASES), 10)
         self.assertEqual(len(boot_intro_regression.CASES), 10)
         self.assertEqual(len(female_player_regression.CASES), 10)
+        self.assertEqual(len(mystery_ereader_berry_regression.CASES), 10)
+        self.assertEqual(len(dungeon_puzzles_poison_regression.CASES), 10)
+        self.assertEqual(len(sevii_islands_regression.CASES), 10)
+        self.assertEqual(len(battle_economy_sight_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 25)
+        self.assertGreaterEqual(len(files), 29)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -125,7 +133,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 73)
+        self.assertGreaterEqual(total_scenarios, 85)
 
     def test_save_builder_female_player_and_ot_gender(self):
         sb = SaveBuilder()
@@ -169,6 +177,17 @@ class BddParserTests(unittest.TestCase):
         sb.pc_item_add("POTION", 5)
         self.assertEqual(sb.data["pc_boxes"][2]["mons"][0]["species"], "DRATINI")
         self.assertEqual(sb.data["pc_items"]["slots"], [["POTION", 5]])
+
+    def test_save_builder_enigma_berry_ereader_trainer_and_pokerus(self):
+        sb = SaveBuilder()
+        sb.enigma_berry("NUTPEA", hold_effect=1, hold_effect_param=45, valid=True)
+        sb.ereader_trainer(valid=True)
+        sb.party_add("PIKACHU", 30, pokerus=0x12)
+        self.assertEqual(sb.data["enigma_berry"]["name"], "NUTPEA")
+        self.assertEqual(sb.data["enigma_berry"]["hold_effect_param"], 45)
+        self.assertGreater(sb.data["enigma_berry"]["checksum"], 0)
+        self.assertEqual(len(sb.data["ereader_trainer"]), 188)
+        self.assertEqual(sb.data["party"][0]["pokerus"], 0x12)
 
 
 if __name__ == "__main__":
