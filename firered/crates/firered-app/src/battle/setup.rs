@@ -119,6 +119,7 @@ impl Battle {
             player_money: 0,
             prize_doubled: false,
             battle_money: Default::default(),
+            struggle_uses: 0,
             badge_count: 0,
             loss_multistring: 0,
             first_battle_tutorial: false,

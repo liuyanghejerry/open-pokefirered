@@ -563,6 +563,40 @@ def s39_female_player_matrix():
     require(failed == 0, f"female_player_regression had {failed} failure(s)")
 
 
+@scenario("s40-mystery-ereader-berry-matrix",
+          "Dedicated 10-case Mystery Gift, E-Reader, Altering Cave & Special Berry matrix (Mart Questionnaire LINK TOGETHER WITH ALL + Main Menu MYSTERY GIFT, Wonder Card receive/ereader clear/view/Toss NO vs YES, Wonder News CRC/16px scroll/non-tossable/Berry Man, 2F Deliveryman 30-slot Key guard/Aurora/Mystic Ticket, Seven Island Trainer House Room1 door & corrupt CRC wipe, E-Reader Visiting Trainer Room2 3-mon 0-EXP/0-money/party-restore battle, Six Island Altering Cave 0..8+>=9 species rotation, custom ENIGMA_BERRY Summary name & live battle HP heal, Cerulean Berry Powder Jar & Protein/PP Up exchange, Berry Crush Rankings & Two Island Jump/Berry-Picking boards + 4th Card Star)")
+def s40_mystery_ereader_berry_matrix():
+    from boot_intro_regression import ensure_startup_binary
+    from mystery_ereader_berry_regression import run_selected
+    ensure_startup_binary()
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"mystery_ereader_berry_regression had {failed} failure(s)")
+
+
+@scenario("s41-dungeon-puzzles-poison-matrix",
+          "Dedicated 10-case Kanto Dungeon Puzzles, Special Terrain & Overworld Field Poison matrix (FRLG 5-step field poison tick/SE_FIELD_POISON/friendship drop/non-last faint, last-mon overworld whiteout & money loss, Pokemon Tower unidentified GHOST vs Silph Scope catch, 5F Purified Zone preserving last_heal & 6F Marowak boss, Rocket Hideout spin tiles & Lift Key elevator B1F->B4F, Silph Co. Card Key doors/warp pad roundtrip/9F Heal Woman, Seafoam Islands 2-boulder Strength drop damming B4F current to Articuno, Pokemon Mansion cross-floor statue switches & Cinnabar Quiz Door NO vs YES, Vermilion Gym dual trash can reset/re-roll/open, Cycling Road forced Bike/dismount block/Route 17 downhill slope_roll/east exit)")
+def s41_dungeon_puzzles_poison_matrix():
+    from dungeon_puzzles_poison_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"dungeon_puzzles_poison_regression had {failed} failure(s)")
+
+
+@scenario("s42-sevii-islands-matrix",
+          "Dedicated 10-case Sevii Islands Exclusive Ferry, Cipher, Collectibles & Loops matrix (Seagallop Tri-Pass vs Rainbow Pass MORE pagination & cancel, Mystic/Aurora dual item+flag gate & Navel Rock HI-SPEED 7 return, Lost Cave 4-room cipher/wrong-door reset/Lax Incense/Selphy rescue, Resort Gorgeous Selphy request loop/Egg refusal/42-slot full-Bag forfeiture/250-step expiry, Water Labyrinth Togepi Egg <255 refusal/full-party promise/claim, Memorial Pillar Tectonix Lemonade -> TM42, Dotted Hole Braille CUT/wrong-pit reset/Sapphire descent, Four Island Lorelei's House 8-Doll HoF thresholds 24/25/100/200, Three Island Dunsparce Tunnel Nugget & Berry Forest 1500-step respawn, Seven Island Chansey Dance heal & Tanoby Unown chambers)")
+def s42_sevii_islands_matrix():
+    from sevii_islands_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"sevii_islands_regression had {failed} failure(s)")
+
+
+@scenario("s43-battle-economy-sight-matrix",
+          "Dedicated 10-case Battle Economy, Pokérus, Roamer, Trainer Sight & Struggle matrix (EXP_SHARE integer split/fainted 0-EXP/participant+holder stack, LUCKY_EGG 1.5x in Single & Double, AMULET_COIN non-stacking latch across KO + PAY_DAY 2x + bench non-trigger, MACHO_BRACE & Active/Cured Pokérus 4x/2x/1x EVs + FRLG frozen no-spread, Repel first alive non-Egg lead scan, White/Black Flute + Illuminate/Stench + Cleanse Tag + Bike encounter rate modifiers, Roamer Pokedex AREA/seam adjacency/FLY jump, Roamer Mean Look trap/persisted HP & Paralysis/KO & Master Ball deactivation, Trainer Sight grass LOS & SS Anne sequential 1v1 queue vs Twins 2v2, 0-PP typeless STRUGGLE vs Ghost + 1/4 recoil + GAME_STAT_USED_STRUGGLE & UPROAR/OUTRAGE 1-PP lock)")
+def s43_battle_economy_sight_matrix():
+    from battle_economy_sight_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"battle_economy_sight_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

@@ -30,6 +30,7 @@
 # Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
 #   move_effects ability_effects pc_storage game_corner safari_zone field_moves daycare evolution_learn \
 #   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
+#   mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 #   scenarios content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -94,6 +95,7 @@ done
 STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
 move_effects ability_effects pc_storage game_corner safari_zone field_moves \
 daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
+mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
@@ -137,7 +139,11 @@ desc_for() {
         ui_cards_options) echo "图鉴、宝可梦摘要、训练家卡、设置与友好商店问卷专项回归（scripts/ui_cards_options_regression.py：uc01–uc10）" ;;
         boot_intro)  echo "冷开机开篇至主角卧室全分支专项回归（scripts/boot_intro_regression.py：bi01–bi10）" ;;
         female_player) echo "女性主角（GIRL / 叶子）全链路特异逻辑专项回归（scripts/female_player_regression.py：fp01–fp10）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s39；--quick 跑 s01–s11）" ;;
+        mystery_ereader_berry) echo "神秘礼物、读卡器访客、变化洞窟与谜芝果树果粉专项回归（scripts/mystery_ereader_berry_regression.py：mg01–mg10）" ;;
+        dungeon_puzzles_poison) echo "关都迷宫机关、特殊地形与大地图五步中毒专项回归（scripts/dungeon_puzzles_poison_regression.py：dp01–dp10）" ;;
+        sevii_islands) echo "七之岛专属航线、迷宫暗号、收集与循环玩法专项回归（scripts/sevii_islands_regression.py：sv01–sv10）" ;;
+        battle_economy_sight) echo "战斗经济、宝可梦病毒、游走三圣兽、训练家视线与挣扎专项回归（scripts/battle_economy_sight_regression.py：be01–be10）" ;;
+        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s43；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -188,7 +194,11 @@ est_for() {
         ui_cards_options) echo 50 ;;
         boot_intro)  echo 45 ;;
         female_player) echo 65 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 1200; fi ;;
+        mystery_ereader_berry) echo 60 ;;
+        dungeon_puzzles_poison) echo 85 ;;
+        sevii_islands) echo 65 ;;
+        battle_economy_sight) echo 130 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 1550; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -264,6 +274,10 @@ run_stage() {
         ui_cards_options) SDL_AUDIODRIVER=dummy python3 -B scripts/ui_cards_options_regression.py --artifacts "$OUT/ui_cards_options" ;;
         boot_intro)  SDL_AUDIODRIVER=dummy python3 -B scripts/boot_intro_regression.py --artifacts "$OUT/boot_intro" ;;
         female_player) SDL_AUDIODRIVER=dummy python3 -B scripts/female_player_regression.py --artifacts "$OUT/female_player" ;;
+        mystery_ereader_berry) SDL_AUDIODRIVER=dummy python3 -B scripts/mystery_ereader_berry_regression.py --artifacts "$OUT/mystery_ereader_berry" ;;
+        dungeon_puzzles_poison) SDL_AUDIODRIVER=dummy python3 -B scripts/dungeon_puzzles_poison_regression.py --artifacts "$OUT/dungeon_puzzles_poison" ;;
+        sevii_islands) SDL_AUDIODRIVER=dummy python3 -B scripts/sevii_islands_regression.py --artifacts "$OUT/sevii_islands" ;;
+        battle_economy_sight) SDL_AUDIODRIVER=dummy python3 -B scripts/battle_economy_sight_regression.py --artifacts "$OUT/battle_economy_sight" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

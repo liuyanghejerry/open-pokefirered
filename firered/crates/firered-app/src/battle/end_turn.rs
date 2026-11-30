@@ -379,8 +379,13 @@ if status_cure
         }
     }
     if pp_restored {
-        if let Some((_, pp)) = moves.iter_mut().find(|(_, p)| *p == 0) {
-            *pp = enigma_param.unwrap_or(10);
+        let pp_ups = if is_player { self.player.pp_ups } else { self.enemy.pp_ups };
+        if let Some((slot, (mv_name, pp))) = moves.iter_mut().enumerate().find(|(_, (_, p))| *p == 0) {
+            let max_pp = firered_data::Pokedex::shared()
+                .move_(mv_name)
+                .map(|mv| (u16::from(mv.pp) * (5 + u16::from(pp_ups[slot].min(3))) / 5) as u8)
+                .unwrap_or(u8::MAX);
+            *pp = enigma_param.unwrap_or(10).min(max_pp);
         }
     }
     if let Some(kind) = pinch {

@@ -147,23 +147,8 @@ impl DoubleBattle {
             return true;
         }
 
-        // UPROAR (MOVE_EFFECT_UPROAR, battle_script_commands.c:2440-2454):
-        // the shout sets its own 2..5-turn lock the first time and then keeps
-        // hitting (`jumpifstatus2 BS_ATTACKER, STATUS2_MULTIPLETURNS,
-        // BattleScript_UproarHit`, data/battle_scripts_1.s:2068-2077).
-        if let MoveEffect::Uproar = move_effect(mv) {
-            if self.battler(action.side, action.slot).uproar == 0 {
-                let turns = 2 + self.rng.next(4) as u8;
-                self.battler_mut(action.side, action.slot).uproar = turns;
-                self.battler_mut(action.side,action.slot).multiple_turns=true;
-                self.battler_mut(action.side,action.slot).locked_action=Some(action.clone());
-                // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
-                // (battle_message.c:166).
-                self.messages
-                    .push(format!("{actor_name} caused an UPROAR!"));
-            }
-            // fall through: the shout lands its damage this turn too
-        }
+        // UPROAR's 2..5-turn lock (`MOVE_EFFECT_UPROAR` via `Cmd_seteffectwithchance`)
+        // applies only after accuracy/Protect/type-immunity in `strike.rs`.
 
         // MUD_SPORT / WATER_SPORT (Cmd_settypebasedhalvers,
         // battle_script_commands.c:9316-9340): the user plants a field-wide

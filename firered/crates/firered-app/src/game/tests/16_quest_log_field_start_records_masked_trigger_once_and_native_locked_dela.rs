@@ -482,6 +482,7 @@
     #[test]
     fn native_sweet_scent_preserves_tanoby_rare_slot() {
         let mut g = game_on("SevenIsland_TanobyRuins_MoneanChamber",10,3);
+        g.set_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS");
         let tile = (0..g.map.map_height() as i32).flat_map(|y|
             (0..g.map.map_width() as i32).map(move |x| (x,y)))
             .find(|&(x,y)| g.map.encounter_type_at(x,y) == 1).unwrap();

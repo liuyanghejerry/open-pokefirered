@@ -584,6 +584,7 @@ pub struct Battle {
     /// participation is reset independently for each opposing Pokémon.
     pub(super) prize_doubled: bool,
     pub(crate) battle_money: firered_data::battle::rewards::BattleMoney,
+    pub(crate) struggle_uses: u32,
     /// Badge count at battle start, for the same formula.
     pub badge_count: u8,
     /// `gBattleCommunication[MULTISTRING_CHOOSER]` when the player is beaten

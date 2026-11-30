@@ -964,6 +964,27 @@ pub(super) fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_pla
                         riders.extend(b.rapid_spin_free(attacker_is_player));
                     }
                     MoveEffect::BrickBreak => {}
+                    MoveEffect::Uproar if e > 0 => {
+                        let fresh = if attacker_is_player {
+                            b.player_uproar == 0
+                        } else {
+                            b.enemy_uproar == 0
+                        };
+                        if fresh {
+                            let turns = 2 + b.rng.next(4) as u8;
+                            if attacker_is_player {
+                                b.player_uproar = turns;
+                            } else {
+                                b.enemy_uproar = turns;
+                            }
+                            let name = if attacker_is_player {
+                                b.player.display_name().to_string()
+                            } else {
+                                b.enemy.display_name().to_string()
+                            };
+                            riders.push(Step::ShowText(format!("{name} caused an UPROAR!")));
+                        }
+                    }
                     MoveEffect::PayDay if e > 0 && !had_sub && passed => {
                         if attacker_is_player { b.battle_money.scatter(b.player.level); }
                         riders.push(Step::PrintAndWait {string_id:250,text:"Coins scattered everywhere!".into(),suffix:vec![]});

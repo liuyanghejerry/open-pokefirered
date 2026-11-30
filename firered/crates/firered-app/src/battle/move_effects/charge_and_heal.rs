@@ -824,37 +824,8 @@ pub(super) fn try_dispatch_charge_or_heal(
         }
         return true;
     }
-    // UPROAR: the shout locks its user in for 2..5 turns. The ROM's
-    // script sets the lock (`MOVE_EFFECT_UPROAR`,
-    // battle_script_commands.c:2440-2454) and then **hits** either way
-    // (`jumpifstatus2 BS_ATTACKER, STATUS2_MULTIPLETURNS,
-    // BattleScript_UproarHit`, data/battle_scripts_1.s:2068-2077) — the
-    // port used to swallow the damage on the locked turns.
-    if matches!(move_effect(&mv), MoveEffect::Uproar) {
-        let fresh = if attacker_is_player {
-            b.player_uproar == 0
-        } else {
-            b.enemy_uproar == 0
-        };
-        if fresh {
-            // STATUS2_UPROAR_TURN((Random() & 3) + 2) — 2..5 turns.
-            let turns = 2 + b.rng.next(4) as u8;
-            if attacker_is_player {
-                b.player_uproar = turns;
-            } else {
-                b.enemy_uproar = turns;
-            }
-            // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
-            // (battle_message.c:166, BattleScript_MoveEffectUproar).
-            let name = if attacker_is_player {
-                b.player.display_name().to_string()
-            } else {
-                b.enemy.display_name().to_string()
-            };
-            steps.push(Step::ShowText(format!("{name} caused an UPROAR!")));
-        }
-        // fall through: the shout lands its damage this turn too
-    }
+    // UPROAR's 2..5-turn lock (`MOVE_EFFECT_UPROAR` via `Cmd_seteffectwithchance`)
+    // applies only after accuracy/Protect/type-immunity in `strike.rs`.
     // RAGE (`BattleScript_EffectRage`, battle_scripts_1.s:1118-1129): normal
     // 20-power strike; sets STATUS2_RAGE on hit and clears it on miss.
     // REFRESH: cure own poison/burn/paralysis (fails when clean).

@@ -401,10 +401,25 @@ impl FireRedGame {
         let (px, py) = self.actor.tile();
         let map_name = self.map.name().to_string();
         let enc_type = self.map.encounter_type_at(px, py);
-        if !matches!(enc_type, 1 | 2) {
+        let water = enc_type == 2
+            || (self.surfing && firered_data::battle_bg::is_bridge(self.map.behavior_at(px, py)));
+        let land = enc_type == 1 && !water;
+        if !land && !water {
+            return false;
+        }
+        if land
+            && map_name.starts_with("SevenIsland_TanobyRuins_")
+            && map_name.ends_with("Chamber")
+            && !self.has_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS")
+        {
             return false;
         }
         let Some(table) = self.encounters.land_for_set(&map_name, self.vars.get("VAR_ALTERING_CAVE_WILD_SET")) else { return false; };
+        if (land && table.mons.is_empty())
+            || (water && table.water.as_ref().map_or(true, |w| w.mons.is_empty()))
+        {
+            return false;
+        }
         self.pending_roamer = self.roamer.as_ref()
             .map(|r| r.try_encounter(&map_name, &mut self.rng)).unwrap_or(false);
         if self.pending_roamer {
@@ -414,7 +429,7 @@ impl FireRedGame {
             self.pending_encounter_slot = None;
             return true;
         }
-        let rolled = if enc_type == 1 {
+        let rolled = if land {
             self.encounters.generate_land_from(table, &mut self.rng)
         } else {
             self.encounters.generate_water_from(table, &mut self.rng)
@@ -422,7 +437,7 @@ impl FireRedGame {
         let Some((species, level, slot)) = rolled else { return false; };
         self.prepared_enemy_mon = Some(self.create_field_wild_mon(&species, level, slot));
         self.queue_field_wild_battle((species, level), !self.safari_active);
-        self.pending_encounter_slot = (enc_type == 1).then_some(slot);
+        self.pending_encounter_slot = land.then_some(slot);
         true
     }
 
