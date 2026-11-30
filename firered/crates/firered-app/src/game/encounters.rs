@@ -470,7 +470,10 @@ impl FireRedGame {
                     if !tanoby_locked {
                         self.roll_step_encounter(&map_name, false, entering);
                     }
-                } else if self.map.encounter_type_at(x, y) == 2 && self.has_surf() {
+                } else if (self.map.encounter_type_at(x, y) == 2
+                    || (self.surfing && firered_data::battle_bg::is_bridge(self.map.behavior_at(x, y))))
+                    && self.has_surf()
+                {
                     let behavior_now = self.map.behavior_at(x, y);
                     let entering = behavior_now != self.last_behavior;
                     self.last_behavior = behavior_now;

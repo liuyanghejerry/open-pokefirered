@@ -506,6 +506,7 @@ class SaveBuilder:
         female: bool | None = None,
         personality: int | None = None,
         mail: dict | None = None,
+        pokerus: int = 0,
     ) -> dict:
         sp_name = resolve_species(species)
         by_exact, _ = _species_lookup()
@@ -633,7 +634,86 @@ class SaveBuilder:
             "pp_ups": ups_arr,
             "nature": int(nat % 25),
             "mail": mail,
+            "pokerus": int(pokerus) & 0xFF,
         }
+
+    def enigma_berry(
+        self,
+        name: str = "NUTPEA",
+        *,
+        hold_effect: int = 1,
+        hold_effect_param: int = 45,
+        valid: bool = True,
+    ):
+        charmap = {" ": 0x00, "!": 0xAB, "?": 0xAC, ".": 0xAD, "-": 0xAE}
+        for i, ch in enumerate("0123456789"):
+            charmap[ch] = 0xA1 + i
+        for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+            charmap[ch] = 0xBB + i
+        for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz"):
+            charmap[ch] = 0xD5 + i
+        raw = bytearray(48)
+        raw[0:7] = b"\xff" * 7
+        for idx, ch in enumerate(name[:6]):
+            raw[idx] = charmap.get(ch, 0x00)
+        raw[7] = 1
+        raw[8:10] = (155).to_bytes(2, "little")
+        raw[10] = 2
+        raw[11] = 1
+        raw[20] = 24
+        raw[21:26] = bytes([10, 10, 10, 10, 10])
+        raw[26] = 40
+        raw[46] = int(hold_effect) & 0xFF
+        raw[47] = int(hold_effect_param) & 0xFF
+        chk = sum(raw) & 0xFFFFFFFF
+        if not valid:
+            chk ^= 0xDEAD
+        self.data["enigma_berry"] = {
+            "name": name[:6],
+            "firmness": 1,
+            "size": 155,
+            "max_yield": 2,
+            "min_yield": 1,
+            "stage_duration": 24,
+            "spicy": 10,
+            "dry": 10,
+            "sweet": 10,
+            "bitter": 10,
+            "sour": 10,
+            "smoothness": 40,
+            "item_effect": [0] * 18,
+            "hold_effect": int(hold_effect) & 0xFF,
+            "hold_effect_param": int(hold_effect_param) & 0xFF,
+            "checksum": chk,
+        }
+        return self
+
+    def ereader_trainer(
+        self,
+        rows=((129, 5, 150), (129, 5, 150), (129, 5, 150)),
+        *,
+        valid: bool = True,
+    ):
+        raw = bytearray(188)
+        raw[1] = 88  # FACILITY_CLASS_YOUNGSTER
+        raw[4:9] = bytes([0xBB, 0xBD, 0xBF, 0xFF, 0xFF])  # "ACE"
+        for off, word in ((0x10, 1), (0x1C, 4), (0x28, 7)):
+            for i in range(6):
+                raw[off + 2 * i : off + 2 * i + 2] = int(word).to_bytes(2, "little")
+        for slot, (sp, lv, mv) in enumerate(rows[:3]):
+            p = 0x34 + slot * 0x2C
+            raw[p : p + 2] = int(sp).to_bytes(2, "little")
+            raw[p + 4 : p + 6] = int(mv).to_bytes(2, "little")
+            raw[p + 12] = int(lv) & 0xFF
+            raw[p + 32 : p + 43] = b"\xff" * 11
+            raw[p + 32] = 0xBB + slot
+            raw[p + 43] = 70
+        chk = sum(int.from_bytes(raw[i : i + 4], "little") for i in range(0, 184, 4)) & 0xFFFFFFFF
+        if not valid:
+            chk ^= 0x12345678
+        raw[184:188] = chk.to_bytes(4, "little")
+        self.data["ereader_trainer"] = list(raw)
+        return self
 
     def party_add(self, species: str, level: int, **kwargs):
         if len(self.data["party"]) >= 6:

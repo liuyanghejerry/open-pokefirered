@@ -755,8 +755,15 @@ impl StartMenu {
                         .unwrap_or_default(),
                     ot_id: mon.map(|m| u32::from(m.ot_id as u16)).unwrap_or(0),
                     item: mon
-                        .and_then(|m| m.held_item.as_deref())
-                        .map(|id| id.replace('_', " "))
+                        .and_then(|m| {
+                            let id = m.held_item.as_deref()?;
+                            if id == "ENIGMA_BERRY" {
+                                if let Some(e) = m.enigma_berry.as_deref().filter(|e| e.is_valid()) {
+                                    return Some(e.display_name());
+                                }
+                            }
+                            Some(id.replace('_', " "))
+                        })
                         .unwrap_or_else(|| "NONE".to_string()),
                     // The SKILLS page's numbers (`BufferMonSkills`): the HP
                     // pair, the five stats, the EXP total, the points left to

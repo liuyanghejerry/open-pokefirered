@@ -367,6 +367,9 @@ pub(crate) fn is_enabled_in_save(save:&SaveState)->bool {
     native.is_some_and(|native|save.flags.iter().chain(&save.story_flags).any(|key|flag_id(key)==Some(native)))
 }
 fn clear_related_save_owners(save:&mut SaveState) {
+    if let Some(trainer) = &mut save.ereader_trainer {
+        *trainer = Default::default();
+    }
     save.flags.retain(|key|flag_id(key).is_none_or(|id|!MYSTERY_GIFT_TEMP_FLAGS.contains(&id)));
     save.story_flags.retain(|key|flag_id(key).is_none_or(|id|!MYSTERY_GIFT_TEMP_FLAGS.contains(&id)));
     save.vars.retain(|(key,_)|{let key=key.to_ascii_uppercase();firered_data::vars::Vars::shared().num(&key)

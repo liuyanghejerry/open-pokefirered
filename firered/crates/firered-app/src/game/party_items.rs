@@ -347,6 +347,7 @@ impl FireRedGame {
             None => String::new(),
         };
         self.party[mon].held_item = Some(name.clone());
+        self.party[mon].bind_enigma_berry(self.enigma_berry.clone().map(std::sync::Arc::new));
         format!("The {who} is now holding {name}!{swap_note}")
     }
 
