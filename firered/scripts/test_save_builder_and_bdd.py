@@ -76,6 +76,7 @@ class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
         import ability_effects_regression
         import battle_economy_sight_regression
+        import battle_tutorials_ai_flows_regression
         import boot_intro_regression
         import daycare_regression
         import double_battle_regression
@@ -86,12 +87,17 @@ class BddParserTests(unittest.TestCase):
         import fishing_capture_whiteout_regression
         import frlg_systems_regression
         import game_corner_regression
+        import gifts_statics_shiny_regression
+        import help_system_regression
         import item_use_regression
+        import mail_easychat_markings_regression
         import move_effects_regression
         import mystery_ereader_berry_regression
+        import npc_records_stickers_regression
         import pc_storage_regression
         import pokecenter_regression
         import pokemart_regression
+        import quest_log_previews_regression
         import safari_zone_regression
         import sevii_islands_regression
         import trades_obedience_regression
@@ -121,10 +127,16 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(dungeon_puzzles_poison_regression.CASES), 10)
         self.assertEqual(len(sevii_islands_regression.CASES), 10)
         self.assertEqual(len(battle_economy_sight_regression.CASES), 10)
+        self.assertEqual(len(help_system_regression.CASES), 10)
+        self.assertEqual(len(npc_records_stickers_regression.CASES), 10)
+        self.assertEqual(len(quest_log_previews_regression.CASES), 10)
+        self.assertEqual(len(mail_easychat_markings_regression.CASES), 10)
+        self.assertEqual(len(gifts_statics_shiny_regression.CASES), 10)
+        self.assertEqual(len(battle_tutorials_ai_flows_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 29)
+        self.assertGreaterEqual(len(files), 35)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -133,7 +145,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 85)
+        self.assertGreaterEqual(total_scenarios, 103)
 
     def test_save_builder_female_player_and_ot_gender(self):
         sb = SaveBuilder()
@@ -188,6 +200,22 @@ class BddParserTests(unittest.TestCase):
         self.assertGreater(sb.data["enigma_berry"]["checksum"], 0)
         self.assertEqual(len(sb.data["ereader_trainer"]), 188)
         self.assertEqual(sb.data["party"][0]["pokerus"], 0x12)
+
+    def test_save_builder_shiny_markings_and_game_stat(self):
+        sb = SaveBuilder()
+        sb.data["trainer_id"] = 0x12345678
+        sb.party_add("CHARIZARD", 50, shiny=True, markings=0b1010)
+        sb.party_add("CHARIZARD", 50, shiny=False, markings=0b1111)
+        sb.game_stat("GAME_STAT_ENTERED_HOF", 200)
+        m_shiny, m_norm = sb.data["party"]
+        tid_xor = (0x12345678 & 0xFFFF) ^ (0x12345678 >> 16)
+        pid_s = m_shiny["personality"]
+        pid_n = m_norm["personality"]
+        self.assertLess(tid_xor ^ (pid_s & 0xFFFF) ^ (pid_s >> 16), 8)
+        self.assertGreaterEqual(tid_xor ^ (pid_n & 0xFFFF) ^ (pid_n >> 16), 8)
+        self.assertEqual(m_shiny["markings"], 10)
+        self.assertEqual(m_norm["markings"], 15)
+        self.assertIn(["GAME_STAT_ENTERED_HOF", 200], sb.data["game_stats"])
 
 
 if __name__ == "__main__":

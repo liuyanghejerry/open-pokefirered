@@ -328,7 +328,7 @@ impl FireRedGame {
     /// the instant fallback (dynamic origin / refused entry).
     /// Original WarpFadeOutScreen, including its cave-preview override.
     pub(super) fn warp_fade_out_color(&self, destination:&str) -> crate::fade::FadeColor {
-        if firered_data::map_preview::overrides_warp_fade_to_black(self.map.name(),destination) {
+        if self.quest_log_state() != 2 && firered_data::map_preview::overrides_warp_fade_to_black(self.map.name(),destination) {
             return crate::fade::FadeColor::Black;
         }
         let from_type=GameMap::map_type(self.map.name());
@@ -402,15 +402,21 @@ impl FireRedGame {
     }
 
     pub(super) fn cave_preview_for_destination(&self,to:&str,from_type:&str)->Option<crate::map_preview::CavePreviewTask> {
-        if !firered_data::map_preview::overrides_warp_fade_to_black(self.map.name(),to) {return None;}
+        if self.quest_log_state() == 2 || !firered_data::map_preview::overrides_warp_fade_to_black(self.map.name(),to) {return None;}
         let screen=firered_data::map_preview::screen_for_map(to)?;
         Some(crate::map_preview::CavePreviewTask::new(screen,self.has_flag(&screen.flag),from_type=="MAP_TYPE_UNDERGROUND"))
     }
 
     pub(super) fn forest_preview_for_destination(&self,to:&str)->Option<crate::map_preview::ForestPreviewTask> {
+        if self.quest_log_state() == 2 {return None;}
         let screen=firered_data::map_preview::screen_for_map(to)?;
         if screen.kind!=1 || firered_data::dex_area::map_section(self.map.name())?==screen.map_section {return None;}
-        Some(crate::map_preview::ForestPreviewTask::new(screen,self.has_flag(&screen.flag)))
+        let flag = if to == "FiveIsland_RocketWarehouse" {
+            "FLAG_WORLD_MAP_FIVE_ISLAND_ROCKET_WAREHOUSE"
+        } else {
+            screen.flag.as_str()
+        };
+        Some(crate::map_preview::ForestPreviewTask::new(screen,self.has_flag(flag)))
     }
 
     pub(super) fn start_destination_transition(&mut self,w:&mut WarpAnim,from_type:&str,preview:Option<crate::map_preview::CavePreviewTask>,forest:Option<crate::map_preview::ForestPreviewTask>) {

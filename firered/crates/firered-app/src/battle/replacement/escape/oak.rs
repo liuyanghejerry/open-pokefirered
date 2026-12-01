@@ -200,7 +200,6 @@ impl Battle {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn oak_run_warning_debug(&self) -> Option<serde_json::Value> {
         self.single_replacement.escape.voice.as_ref().map(|v| {
             serde_json::json!({

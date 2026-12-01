@@ -59,7 +59,8 @@ pub(super) fn dispatch_effect(
     if mv.effect == "EFFECT_TRIPLE_KICK" {
         if let Some(s) = series.as_ref() { mv.power = 10 * (s.index + 1) as u8; }
     }
-    if mv.effect == "EFFECT_PURSUIT" && b.pending_switch.is_some() && !attacker_is_player {
+    let target_switching = if attacker_is_player { b.enemy_pending_switch.is_some() } else { b.pending_switch.is_some() };
+    if mv.effect == "EFFECT_PURSUIT" && target_switching {
         mv.power = mv.power.saturating_mul(2);
     }
     // The line a move's own `attackstring` prints. A branch the ROM
@@ -472,7 +473,7 @@ pub(super) fn dispatch_effect(
     // damage and the animation share.  Declared out here so the
     // damage block below can fill it in and the step can carry it.
     let mut dyn_power: Option<DynPower> = if let Some(power)=context.present_power {Some(DynPower {power,magnitude:None})}
-    else if mv.effect == "EFFECT_PURSUIT" && b.pending_switch.is_some() && !attacker_is_player {
+    else if mv.effect == "EFFECT_PURSUIT" && target_switching {
         Some(DynPower { power: mv.power as u16, magnitude: None })
     } else if mv.effect == "EFFECT_TRIPLE_KICK" && series.is_some() {
         Some(DynPower { power: mv.power as u16, magnitude: None })
@@ -543,7 +544,7 @@ pub(super) fn dispatch_effect(
     }
 
     let mut prepared=SinglePreparedDamage {attacker_is_player,mv_name,mv,mv_use,mv_dmg_class,
-        damage,eff_x10,missed,pending_confusion,pending_flinch,flinch_focus_band,ohko_results,preview_hp:0,exploding,target_faint_announced,pursuit_switch:b.pending_switch.is_some(),pre_faint_committed:false,data_committed:false,before_hp:0,before_sub:0,live_secondary:b.live_strike_execution && series.is_none() && !exploding};
+        damage,eff_x10,missed,pending_confusion,pending_flinch,flinch_focus_band,ohko_results,preview_hp:0,exploding,target_faint_announced,pursuit_switch:target_switching,pre_faint_committed:false,data_committed:false,before_hp:0,before_sub:0,live_secondary:b.live_strike_execution && series.is_none() && !exploding};
     if b.live_strike_execution && !missed && eff_x10>0 && damage>0
         && move_effect(&prepared.mv)!=MoveEffect::Explosion {
         let (target,sub,endure)=if attacker_is_player {(&b.enemy,b.enemy_sub,b.enemy_endure)} else {(&b.player,b.player_sub,b.player_endure)};

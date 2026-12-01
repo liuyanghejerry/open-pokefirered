@@ -217,6 +217,7 @@ CHAMPION_FLAGS = [
     "FLAG_UNLOCKED_CINNABAR_GYM",
     "FLAG_HIDE_VICTORY_ROAD_2F_BOULDER",
     "FLAG_HIDE_VICTORY_ROAD_3F_BOULDER",
+    "FLAG_HIDE_TOWN_MAP",
     *[f"FLAG_BADGE0{i}_GET" for i in range(1, 9)],
     "FLAG_WORLD_MAP_PALLET_TOWN",
     "FLAG_WORLD_MAP_VIRIDIAN_CITY",
@@ -236,6 +237,7 @@ CHAMPION_FLAGS = [
 CHAMPION_VARS = {
     "VAR_MAP_SCENE_PALLET_TOWN_OAK": 1,
     "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB": 6,
+    "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE": 2,
     "VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY": 1,
     "VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN": 2,
     "VAR_MAP_SCENE_VIRIDIAN_CITY_MART": 2,
@@ -249,7 +251,8 @@ CHAMPION_VARS = {
     "VAR_MAP_SCENE_POKEMON_TOWER_2F": 1,
     "VAR_MAP_SCENE_POKEMON_TOWER_6F": 1,
     "VAR_MAP_SCENE_SILPH_CO_11F": 1,
-    "VAR_MAP_SCENE_SAFFRON_CITY_MON_TRAINER_FAN_CLUB": 1,
+    "VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB": 1,
+    "VAR_FANCLUB_FAN_COUNTER": 0x0780,
     "VAR_MAP_SCENE_ROUTE5_ROUTE6_ROUTE7_ROUTE8_GATES": 1,
     "VAR_MAP_SCENE_CINNABAR_ISLAND": 2,
     "VAR_MAP_SCENE_ROUTE22": 3,
@@ -392,6 +395,14 @@ class SaveBuilder:
         self.data["vars"] = rows
         return self
 
+    def game_stat(self, name: str, value: int):
+        stats = [row for row in self.data.get("game_stats", []) if row[0] != name]
+        stats.append([name, int(value)])
+        self.data["game_stats"] = stats
+        if name == "GAME_STAT_HATCHED_EGGS":
+            self.data["hatched_eggs"] = int(value)
+        return self
+
     def defeat_trainer(self, trainer_id: str):
         if trainer_id not in self.data["defeated_trainers"]:
             self.data["defeated_trainers"].append(trainer_id)
@@ -505,6 +516,8 @@ class SaveBuilder:
         ability_slot: int | None = None,
         female: bool | None = None,
         personality: int | None = None,
+        shiny: bool | None = None,
+        markings: int = 0,
         mail: dict | None = None,
         pokerus: int = 0,
     ) -> dict:
@@ -582,6 +595,24 @@ class SaveBuilder:
             if h >= (1 << 24):
                 h -= 25
             pid = ((h << 8) | low_byte) & 0xFFFFFFFF
+            ot_xor = ((actual_ot_id >> 16) ^ (actual_ot_id & 0xFFFF)) & 0xFFFF
+            if shiny is True:
+                # Solve pid_high so (ot_xor ^ pid_high ^ pid_low) < 8 while preserving pid % 25 == nat.
+                found = None
+                for sv in range(8):
+                    for high_lo8 in range(256):
+                        pid_low16 = ((high_lo8 << 8) | low_byte) & 0xFFFF
+                        pid_high16 = ot_xor ^ pid_low16 ^ sv
+                        cand_pid = ((pid_high16 << 16) | pid_low16) & 0xFFFFFFFF
+                        if cand_pid % 25 == nat:
+                            found = cand_pid
+                            break
+                    if found is not None:
+                        break
+                pid = found if found is not None else (((ot_xor ^ low_byte) << 16) | low_byte) & 0xFFFFFFFF
+            elif (((actual_ot_id ^ pid) >> 16) ^ ((actual_ot_id ^ pid) & 0xFFFF)) < 8:
+                h = (h + 25) if (h + 25) < (1 << 24) else (h - 25)
+                pid = ((h << 8) | low_byte) & 0xFFFFFFFF
 
         if ability is not None:
             actual_ability = ability
@@ -595,6 +626,10 @@ class SaveBuilder:
             self.dex_caught([sp_name])
 
         actual_hp = stats["max_hp"] if hp is None else max(0, min(stats["max_hp"], int(hp)))
+
+        actual_shiny = ((((actual_ot_id ^ pid) >> 16) ^ ((actual_ot_id ^ pid) & 0xFFFF)) & 0xFFFF) < 8
+        if shiny is not None:
+            actual_shiny = bool(shiny)
 
         return {
             "species": sp_name,
@@ -611,7 +646,7 @@ class SaveBuilder:
             "status": status,
             "exp": level ** 3,
             "known_moves": move_names[:],
-            "shiny": False,
+            "shiny": actual_shiny,
             "ability": actual_ability,
             "female": actual_female,
             "held_item": resolve_item(held_item) if held_item else None,
@@ -633,6 +668,7 @@ class SaveBuilder:
             "evs": evs,
             "pp_ups": ups_arr,
             "nature": int(nat % 25),
+            "markings": int(markings) & 0x0F,
             "mail": mail,
             "pokerus": int(pokerus) & 0xFF,
         }

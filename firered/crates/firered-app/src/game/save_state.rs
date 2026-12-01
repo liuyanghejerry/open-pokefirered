@@ -328,18 +328,36 @@ impl FireRedGame {
         self.party.swap(from, to);
     }
 
-    pub(super) fn record_quest_log_event(&mut self, id: u16, payload: &[u8]) {
+    pub(crate) fn native_species_id(&self, species: &str) -> u16 {
+        self.pokedex.native_species_id(species).unwrap_or(0)
+    }
+
+    pub(crate) fn record_quest_log_event(&mut self, id: u16, payload: &[u8]) {
         use crate::quest_log::{EventAdmission, EventContext, EventRequest, RecordingScene, RecordingState};
+        let is_escape_rope = id == firered_data::quest_log::USED_ITEM_EVENT
+            && payload.len() >= 2
+            && u16::from_le_bytes([payload[0], payload[1]]) == 85;
+        let disables_until_depart = is_escape_rope
+            || (id == 36 && matches!(payload.get(2), Some(&7 | &8)));
+        let req = EventRequest {
+            id,
+            departure_location: if id == firered_data::quest_log::DEPARTED_EVENT {
+                let Some(&location) = payload.get(1) else { return; };
+                location
+            } else {
+                0
+            },
+            ..Default::default()
+        };
         let stopped = self.quest_log_recording.as_mut().is_none_or(|r|
             r.actions_mut().is_none_or(|a| a.state() == RecordingState::Stopped));
+        let wild_present = self.quest_log_recording.as_ref().is_some_and(|r| r.has_wild_record());
         let game_clear = self.has_flag("FLAG_SYS_GAME_CLEAR");
         let can_link_with_rs = self.has_flag("FLAG_SYS_CAN_LINK_WITH_RS");
         let admission = self.quest_log_event_policy.admit(EventContext {
             map:self.map.name(),playback:self.quest_log_state() >= 2,actions_stopped:stopped,game_clear,can_link_with_rs,
-            link_active:false,union_room:self.map.name()=="UnionRoom",wild_record_present:false,
-        },EventRequest {id,departure_location:if id==firered_data::quest_log::DEPARTED_EVENT {
-            let Some(&location)=payload.get(1) else {return;};location
-        } else {0},..Default::default()});
+            link_active:false,union_room:self.map.name()=="UnionRoom",wild_record_present:wild_present,
+        }, req);
         match admission {
             EventAdmission::Start {start_type} => {
                 let Some(scene) = self.capture_live_quest_log_scene_state(start_type) else {
@@ -349,11 +367,156 @@ impl FireRedGame {
                     Self::saved_direction(self.actor.facing()), admission);
             }
             EventAdmission::Record => {},
-            _ => return, // Trainer/link deferred producers need their own payload owner.
+            _ => {
+                if disables_until_depart {
+                    self.quest_log_event_policy.disable_until_depart();
+                }
+                return;
+            }
+        }
+        let mut overflow = false;
+        if let Some(recording) = self.quest_log_recording.as_mut() {
+            if !recording.record_event(&mut self.quest_log,id,payload) {
+                recording.finish(&mut self.quest_log);
+                overflow = true;
+            }
+        }
+        if overflow {
+            self.quest_log_recording = None;
+            let retry = self.quest_log_event_policy.admit(EventContext {
+                map: self.map.name(), playback: self.quest_log_state() >= 2, actions_stopped: true,
+                game_clear, can_link_with_rs, link_active: false, union_room: self.map.name() == "UnionRoom",
+                wild_record_present: false,
+            }, req);
+            if let EventAdmission::Start { start_type } = retry {
+                if let Some(scene) = self.capture_live_quest_log_scene_state(start_type) {
+                    self.quest_log_recording = RecordingScene::begin_admitted(&mut self.quest_log, scene,
+                        Self::saved_direction(self.actor.facing()), retry);
+                    if let Some(recording) = self.quest_log_recording.as_mut() {
+                        recording.record_event(&mut self.quest_log, id, payload);
+                    }
+                }
+            }
+        }
+        if disables_until_depart {
+            self.quest_log_event_policy.disable_until_depart();
+        }
+    }
+
+    pub(crate) fn record_obtained_story_item_quest_log(&mut self, item: &str) {
+        let is_story = match item {
+            "TOWN_MAP" => self.map.name() == "PalletTown_RivalsHouse",
+            "OAKS_PARCEL" | "POKE_FLUTE" | "SECRET_KEY" | "BIKE_VOUCHER" | "GOLD_TEETH"
+            | "OLD_AMBER" | "CARD_KEY" | "LIFT_KEY" | "HELIX_FOSSIL" | "DOME_FOSSIL"
+            | "SILPH_SCOPE" | "BICYCLE" | "VS_SEEKER" | "TEACHY_TV" | "RAINBOW_PASS"
+            | "TEA" | "POWDER_JAR" | "RUBY" | "SAPPHIRE" => true,
+            _ => false,
+        };
+        if !is_story { return; }
+        let id = item_id_of(&self.items, item);
+        if id == 0 { return; }
+        let Some(sec) = firered_data::quest_log::native_map_section(self.map.name()) else { return; };
+        let [lo, hi] = id.to_le_bytes();
+        self.record_quest_log_event(40, &[lo, hi, sec as u8, 0]);
+    }
+
+    pub(crate) fn record_quest_log_field_move(&mut self, mon: usize, move_name: &str, section_map: Option<&str>) {
+        let Some(selected) = self.party.get(mon) else { return; };
+        let Some(species) = self.pokedex.native_species_id(selected.species_or_egg()) else { return; };
+        let Some(idx) = firered_data::party_menu::field_move_index(move_name) else { return; };
+        let sec = section_map
+            .and_then(firered_data::quest_log::native_map_section)
+            .map_or(255u8, |s| s as u8);
+        let [lo, hi] = species.to_le_bytes();
+        self.record_quest_log_event(36, &[lo, hi, idx as u8, sec]);
+    }
+
+    pub(crate) fn record_quest_log_wild_battle(&mut self, defeated: Option<&str>, caught: Option<&str>) {
+        use crate::quest_log::{EventAdmission, EventContext, EventRequest, RecordingScene, RecordingState};
+        let def_sp = defeated.and_then(|s| self.pokedex.native_species_id(s)).unwrap_or(0);
+        let caught_sp = caught.and_then(|s| self.pokedex.native_species_id(s)).unwrap_or(0);
+        if def_sp == 0 && caught_sp == 0 { return; }
+        let Some(sec) = firered_data::quest_log::native_map_section(self.map.name()) else { return; };
+        let stopped = self.quest_log_recording.as_mut().is_none_or(|r|
+            r.actions_mut().is_none_or(|a| a.state() == RecordingState::Stopped));
+        let wild_present = self.quest_log_recording.as_ref().is_some_and(|r| r.has_wild_record());
+        let admission = self.quest_log_event_policy.admit(EventContext {
+            map: self.map.name(),
+            playback: self.quest_log_state() >= 2,
+            actions_stopped: stopped,
+            game_clear: self.has_flag("FLAG_SYS_GAME_CLEAR"),
+            can_link_with_rs: self.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"),
+            link_active: false,
+            union_room: self.map.name() == "UnionRoom",
+            wild_record_present: wild_present,
+        }, EventRequest { id: 31, wild_species: [def_sp, caught_sp], ..Default::default() });
+        match admission {
+            EventAdmission::Start { start_type } => {
+                let Some(scene) = self.capture_live_quest_log_scene_state(start_type) else {
+                    self.note_script_gap("quest_log_scene_unknown_objects"); return;
+                };
+                self.quest_log_recording = RecordingScene::begin_admitted(&mut self.quest_log, scene,
+                    Self::saved_direction(self.actor.facing()), admission);
+            }
+            EventAdmission::Record => {}
+            _ => return,
         }
         if let Some(recording) = self.quest_log_recording.as_mut() {
-            if !recording.record_event(&mut self.quest_log,id,payload) { recording.finish(&mut self.quest_log); }
+            if !recording.record_wild_battle(&mut self.quest_log, def_sp, caught_sp, sec as u8) {
+                recording.finish(&mut self.quest_log);
+            }
         }
+    }
+
+    pub(crate) fn record_quest_log_trainer_victory(&mut self, trainer_id: &str, enemy_species: &str, player_species: &str) {
+        use crate::quest_log::{EventContext, RecordingState, TrainerEventKind};
+        let Some(native_tid) = firered_data::TrainerDb::load().native_id_of(trainer_id) else { return; };
+        let Some(class_id) = firered_data::quest_log::text::trainer_class_of(native_tid) else { return; };
+        let Some(sp_opp) = self.pokedex.native_species_id(enemy_species) else { return; };
+        let Some(sp_plr) = self.pokedex.native_species_id(player_species) else { return; };
+        let sec = firered_data::quest_log::native_map_section(self.map.name()).unwrap_or(88) as u8;
+        let (cur_hp, max_hp) = self.party.iter().filter(|m| !m.summary_is_egg())
+            .fold((0u32, 0u32), |(c, m), mon| (c + u32::from(mon.hp), m + u32::from(mon.max_hp)));
+        let hp_fraction = if max_hp == 0 || cur_hp * 3 >= max_hp * 2 { 0 }
+            else if cur_hp * 3 >= max_hp { 1 }
+            else { 2 };
+        let kind = match class_id {
+            84 => TrainerEventKind::GymLeader,
+            87 => TrainerEventKind::EliteFour,
+            90 => TrainerEventKind::Champion,
+            _ => TrainerEventKind::Trainer,
+        };
+        let stopped = self.quest_log_recording.as_mut().is_none_or(|r|
+            r.actions_mut().is_none_or(|a| a.state() == RecordingState::Stopped));
+        let context = EventContext {
+            map: self.map.name(),
+            playback: self.quest_log_state() >= 2,
+            actions_stopped: stopped,
+            game_clear: self.has_flag("FLAG_SYS_GAME_CLEAR"),
+            can_link_with_rs: self.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"),
+            link_active: false,
+            union_room: self.map.name() == "UnionRoom",
+            wild_record_present: self.quest_log_recording.as_ref().is_some_and(|r| r.has_wild_record()),
+        };
+        let battle = firered_data::quest_log::TrainerBattle {
+            trainer_id: native_tid,
+            species_opponent: sp_opp,
+            species_player: sp_plr,
+            hp_fraction,
+            map_section: sec,
+        };
+        let mut deferred = std::mem::take(&mut self.quest_log_event_policy.deferred_trainer);
+        deferred.defer(&mut self.quest_log_event_policy, context, kind, class_id as u8, battle);
+        let fresh = self.capture_live_quest_log_scene_state(1)
+            .map(|s| (s, Self::saved_direction(self.actor.facing())));
+        let mut bank = std::mem::take(&mut self.quest_log);
+        let mut active = self.quest_log_recording.take();
+        let mut policy = std::mem::take(&mut self.quest_log_event_policy);
+        deferred.end_battle(&mut bank, &mut active, &mut policy, || fresh);
+        policy.deferred_trainer = deferred;
+        self.quest_log = bank;
+        self.quest_log_recording = active;
+        self.quest_log_event_policy = policy;
     }
 
     /// SetPokeStorageQuestLogEvent(3): event27 records the two box bytes,
@@ -1038,6 +1201,7 @@ impl FireRedGame {
             slots: s.pc_items.slots.clone(),
             ..firered_data::Bag::pc()
         };
+        self.field_pc.box_to_send_mon = 0;
         self.roamer = s.roamer.clone();
         self.vs_seeker_steps = s.vs_seeker_steps;
         self.rematch_wins = s.rematch_wins.clone();

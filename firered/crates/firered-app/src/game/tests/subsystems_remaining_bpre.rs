@@ -417,3 +417,172 @@ fn sweet_scent_encounter_respects_tanoby_ruins_lock() {
     let mon = g.prepared_enemy_mon.as_ref().expect("prepared Unown");
     assert_eq!(mon.species, "UNOWN");
 }
+
+#[test]
+fn help_system_welcome_end_resets_level_after_lr_close_from_detail() {
+    let mut g = game_on("PalletTown", 6, 8);
+    g.help.save_status = 1;
+    g.set_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
+    let tap = |g: &mut FireRedGame, btn: Option<GbButton>| {
+        let mut inp = InputState::new();
+        inp.begin_frame();
+        if let Some(b) = btn {
+            inp.press(b);
+        }
+        g.update(&inp);
+    };
+    tap(&mut g, Some(GbButton::L));
+    for _ in 0..5 {
+        tap(&mut g, None);
+    }
+    assert_eq!(g.help.debug_state()["in_help"], 1);
+    assert_eq!(g.help.debug_state()["level"], 0);
+    // Enter submenu (level 1), then Q&A detail (level 2).
+    tap(&mut g, Some(GbButton::A));
+    for _ in 0..4 {
+        tap(&mut g, None);
+    }
+    assert_eq!(g.help.debug_state()["level"], 1);
+    tap(&mut g, Some(GbButton::A));
+    for _ in 0..4 {
+        tap(&mut g, None);
+    }
+    assert_eq!(g.help.debug_state()["level"], 2);
+    // Close directly with R without backing out via B, then reopen with L.
+    tap(&mut g, Some(GbButton::R));
+    for _ in 0..6 {
+        tap(&mut g, None);
+    }
+    assert_eq!(g.help.debug_state()["in_help"], 0);
+    tap(&mut g, Some(GbButton::L));
+    for _ in 0..5 {
+        tap(&mut g, None);
+    }
+    assert_eq!(g.help.debug_state()["in_help"], 1);
+    assert_eq!(g.help.debug_state()["menu_state"], 0);
+    assert_eq!(g.help.debug_state()["level"], 0, "WelcomeEndGotoMenu must reset gHelpSystemState.level to 0");
+}
+
+#[test]
+fn lead_mon_friendship_skips_bad_egg_and_enigma_soothe_bell_boosts_massage() {
+    let mut g = game_on("Route1", 12, 18);
+    let mut bad_egg = Mon::new(&g.pokedex, "PIKACHU", 10, &["TACKLE"]);
+    bad_egg.is_bad_egg = true;
+    bad_egg.friendship = 255;
+    let mut lead = Mon::new(&g.pokedex, "EEVEE", 25, &["TACKLE"]);
+    lead.friendship = 120;
+    lead.met_place = "ROUTE 2".into();
+    lead.held_item = Some("ENIGMA_BERRY".into());
+    g.party = vec![bad_egg, lead];
+
+    assert_eq!(g.value_special("GetLeadMonFriendship"), Some(3), "Bad Egg in slot 0 must be skipped for EEVEE (120 -> tier 3)");
+
+    let mut berry: firered_data::enigma_berry::EnigmaBerry = serde_json::from_value(serde_json::json!({
+        "name": "SOOTHE",
+        "firmness": 1,
+        "size": 100,
+        "max_yield": 2,
+        "min_yield": 1,
+        "stage_duration": 24,
+        "spicy": 10, "dry": 10, "sweet": 10, "bitter": 10, "sour": 10,
+        "smoothness": 40,
+        "item_effect": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        "hold_effect": 46, // HOLD_EFFECT_FRIENDSHIP_UP
+        "hold_effect_param": 0,
+        "checksum": 0
+    })).unwrap();
+    berry.checksum = berry.compute_checksum();
+    g.enigma_berry = Some(berry);
+    g.adjust_friendship(1, FriendshipEvent::Massage);
+    // Base massage delta = 3 -> Soothe/Enigma (150 * 3 / 100) = +4 -> 124.
+    assert_eq!(g.party[1].friendship, 124);
+}
+
+#[test]
+fn open_mail_write_unlocks_game_clear_groups_and_get_pc_box_to_send_mon_keeps_full_box() {
+    let mut g = game_on("SilphCo_7F", 1, 7);
+    g.party = (0..6).map(|_| Mon::new(&g.pokedex, "PIDGEY", 10, &["TACKLE"])).collect();
+    g.dex_seen = vec!["PIKACHU".into()];
+    g.set_flag("FLAG_SYS_GAME_CLEAR");
+    g.open_mail_write(0, "ORANGE_MAIL", true);
+    let snap = g.easy_chat.as_ref().unwrap().screen.debug_snapshot();
+    let groups: Vec<u64> = snap["groups"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+    assert!(groups.contains(&17) && groups.contains(&18) && groups.contains(&19),
+        "FLAG_SYS_GAME_CLEAR must unlock EVENTS (17), MOVE 1 (18), and MOVE 2 (19) in Mail Easy Chat: {groups:?}");
+    g.easy_chat = None;
+
+    // Fill BOX1 (0) completely (30/30), leave BOX2 (1) empty; pc_box_cursor = 0, VAR_PC_BOX_TO_SEND_MON = 0.
+    for slot in 0..30 {
+        let m = Mon::new(&g.pokedex, "RATTATA", 5, &["TACKLE"]);
+        g.pc_boxes[0].insert_slot(slot, m).unwrap();
+    }
+    g.pc_box_cursor = 0;
+    g.vars.set("VAR_PC_BOX_TO_SEND_MON", 0);
+    g.run_givemon(&["SPECIES_LAPRAS", "25", "ITEM_NONE"]);
+    assert_eq!(g.vars.get("VAR_RESULT"), 1);
+    assert_eq!(g.vars.get("VAR_PC_BOX_TO_SEND_MON"), 1, "destination box updated to BOX2 (1)");
+    assert_eq!(g.value_special("GetPCBoxToSendMon"), Some(0), "sPCBoxToSendMon must retain full BOX1 (0)");
+    assert_eq!(g.value_special("ShouldShowBoxWasFullMessage"), Some(1));
+}
+
+#[test]
+fn single_battle_player_pursuit_intercepts_enemy_voluntary_switch_at_double_power() {
+    let g = game_on("PewterCity_Gym", 4, 5);
+    let chart = firered_data::TypeChart::load();
+    let mut attacker = Mon::new(&g.pokedex, "TYRANITAR", 50, &["PURSUIT", "SPLASH"]);
+    attacker.attack = 120;
+    let mut foe_lead = Mon::new(&g.pokedex, "ABRA", 30, &["TELEPORT"]);
+    foe_lead.hp = 90;
+    foe_lead.max_hp = 90;
+    foe_lead.defense = 60;
+    let mut foe_bench = Mon::new(&g.pokedex, "SNORLAX", 50, &["TACKLE"]);
+    foe_bench.hp = 250;
+    foe_bench.max_hp = 250;
+
+    // Control: normal 1x PURSUIT (enemy does NOT switch)
+    let mut b1 = crate::battle::Battle::new_trainer(
+        &g.pokedex, vec![attacker.clone()], vec![foe_lead.clone(), foe_bench.clone()], "TESTER".into(), 5,
+    );
+    b1.ai_flags = 7;
+    b1.plan_turn(&g.pokedex, &chart, "PURSUIT");
+    let dmg_1x = 90 - b1.enemy.hp;
+    assert!(dmg_1x > 0 && b1.enemy.hp > 0, "1x Pursuit leaves Abra alive: dmg={dmg_1x}");
+
+    // Enemy Perish Song == 1 forces 100% deterministic voluntary switch; player's PURSUIT hits outgoing ABRA at 2x!
+    let mut b2 = crate::battle::Battle::new_trainer(
+        &g.pokedex, vec![attacker], vec![foe_lead, foe_bench], "TESTER".into(), 5,
+    );
+    b2.ai_flags = 7;
+    b2.enemy_perish = 1;
+    b2.plan_turn(&g.pokedex, &chart, "PURSUIT");
+    // Outgoing ABRA took 2x Pursuit (KOing & retiring ABRA, sending out SNORLAX unhurt at 250 HP without recalling ABRA!)
+    assert_eq!(b2.enemy.species, "SNORLAX");
+    assert_eq!(b2.enemy.hp, 250, "incoming SNORLAX must not absorb outgoing Pursuit");
+    assert!(b2.enemy_queue.is_empty(), "KO'd outgoing ABRA must be retired, not recalled onto queue");
+}
+
+#[test]
+fn quest_log_records_story_item_wild_aggregate_and_suppresses_playback_previews() {
+    let mut g = game_on("PalletTown_RivalsHouse", 4, 4);
+    g.party = vec![Mon::new(&g.pokedex, "CHARIZARD", 50, &["FLAMETHROWER", "FLY"])];
+    // Event 40: obtaining story item TOWN_MAP inside Rival's House starts a scene.
+    g.record_obtained_story_item_quest_log("TOWN_MAP");
+    assert!(g.quest_log_recording.as_ref().is_some_and(|r| r.state() == 1));
+
+    // Event 31: wild defeat + wild catch aggregate in-place inside that active scene.
+    g.enter_map("Route2", 8, 45);
+    g.record_quest_log_wild_battle(Some("PIDGEY"), None);
+    g.record_quest_log_wild_battle(None, Some("CATERPIE"));
+    let st = g.debug_server_state();
+    let events = st["quest_log"]["scenes"][0]["events"].as_array().unwrap();
+    assert_eq!(events.len(), 2, "story item (40) + single aggregated wild record (31): {events:?}");
+    assert_eq!(events[0]["id"], 40);
+    assert_eq!(events[1]["id"], 31);
+    let wild_text = events[1]["text"].as_str().unwrap().to_uppercase();
+    assert!(wild_text.contains("PIDGEY") && wild_text.contains("CATERPIE"), "wild text: {wild_text}");
+
+    // Event 36: using Field Move finishes the scene immediately.
+    g.record_quest_log_field_move(0, "FLY", Some("PalletTown"));
+    assert!(!g.debug_server_state()["quest_log"]["recording"].as_bool().unwrap());
+    assert_eq!(g.quest_log.next_scene(), 1);
+}

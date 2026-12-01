@@ -621,6 +621,9 @@ impl FireRedGame {
                     return ScriptFlow::Done;
                 }
                 let added = self.add_bag_item(&item, amount);
+                if added {
+                    self.record_obtained_story_item_quest_log(&item);
+                }
                 self.vars.set("VAR_RESULT", u16::from(added));
             }
             "checkitemtype" => {
@@ -685,6 +688,9 @@ impl FireRedGame {
                 // it (asm/macros/event.inc:522-534).
                 let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)).max(1) };
                 let added = self.add_bag_item(&item, qty);
+                if added {
+                    self.record_obtained_story_item_quest_log(&item);
+                }
                 self.vars.set("VAR_RESULT", u16::from(added));
             }
             "removeitem" => {

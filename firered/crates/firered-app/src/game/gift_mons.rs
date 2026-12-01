@@ -81,11 +81,12 @@ impl FireRedGame {
     pub(super) fn pc_store_mon(&mut self, mon: firered_data::Mon) -> Option<(usize, usize)> {
         let current = self.pc_box_cursor.min(self.pc_boxes.len().saturating_sub(1));
         let previous_target = self.vars.get("VAR_PC_BOX_TO_SEND_MON");
+        self.field_pc.box_to_send_mon = previous_target as u8;
         for step in 0..self.pc_boxes.len() {
             let box_id = (current + step) % self.pc_boxes.len();
             if let Some(pos) = self.pc_boxes[box_id].first_free_slot() {
                 if self.pc_boxes[box_id].insert_slot(pos, mon).is_err() { return None; }
-                if usize::from(previous_target) != box_id {
+                if usize::from(self.field_pc.box_to_send_mon) != box_id {
                     self.clear_flag("FLAG_SHOWN_BOX_WAS_FULL_MESSAGE");
                 }
                 return Some((box_id, pos));

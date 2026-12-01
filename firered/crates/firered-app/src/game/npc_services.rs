@@ -523,6 +523,14 @@ impl FireRedGame {
         }
         // The user pays first (`PartyMenuModifyHP(…, userPartyId, -1, maxHp/5)`,
         // whose loop stops at 0 HP — the gate above keeps it at 1 or more) …
+        let move_used = if self.party[user].moves.iter().any(|(m, _)| m == "MILK_DRINK")
+            && !self.party[user].moves.iter().any(|(m, _)| m == "SOFT_BOILED")
+        {
+            "MILK_DRINK"
+        } else {
+            "SOFT_BOILED"
+        };
+        self.record_quest_log_field_move(user, move_used, None);
         self.party[user].hp = self.party[user].hp.saturating_sub(give).max(1);
         // …then the member takes what fits under its own max HP, and the page
         // reports the amount it actually got (`tHP - tStartHP`).

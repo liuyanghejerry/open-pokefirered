@@ -173,6 +173,13 @@ impl FireRedGame {
                     self.defeated_trainers.push(tid.clone());
                     self.blocked_gates.clear();
                 }
+                let p_sp = if db.player[0].alive() { db.player[0].mon.species.clone() } else { db.player[1].mon.species.clone() };
+                let e_sp = if !db.enemy[1].mon.species.is_empty() && db.enemy[1].mon.species != "NONE" {
+                    db.enemy[1].mon.species.clone()
+                } else {
+                    db.enemy[0].mon.species.clone()
+                };
+                self.record_quest_log_trainer_victory(tid, &e_sp, &p_sp);
             }
             // The exp landed at each faint (`Cmd_getexp`, M825): what is
             // left is the learn asks and evolution scenes.

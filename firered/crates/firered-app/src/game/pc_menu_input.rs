@@ -547,6 +547,10 @@ impl PcMenu {
                                 game.bag.take(&name);
                             }
                         }
+                        let item_id = item_id_of(&game.items, &name);
+                        if item_id != 0 {
+                            game.record_quest_log_event(if from_pc { 29 } else { 28 }, &item_id.to_le_bytes());
+                        }
                         let shown = firered_data::ItemDb::shared().display_name(&name);
                         self.message = if from_pc {
                             format!("Withdrawn {shown}!")
@@ -592,6 +596,10 @@ impl PcMenu {
                                             return true;
                                         }
                                         game.pc_items.take(&name);
+                                        let item_id = item_id_of(&game.items, &name);
+                                        if item_id != 0 {
+                                            game.record_quest_log_event(29, &item_id.to_le_bytes());
+                                        }
                                         let shown = firered_data::ItemDb::shared()
                                             .display_name(&name);
                                         self.message = format!("Withdrawn {shown}!");
@@ -692,6 +700,10 @@ impl PcMenu {
                                 self.message = "There's no room to\nstore items.".into();
                             } else {
                                 game.bag.take(&name);
+                                let item_id = item_id_of(&game.items, &name);
+                                if item_id != 0 {
+                                    game.record_quest_log_event(28, &item_id.to_le_bytes());
+                                }
                                 let shown = firered_data::ItemDb::shared().display_name(&name);
                                 self.message = format!("Stored {shown} in the PC.");
                             }
@@ -719,8 +731,21 @@ impl PcMenu {
                 if input.is_just_pressed(GbButton::A) {
                     if let Some(name) = self.give_item.clone() {
                         let slot = self.cursor.min(party_len - 1);
-                        if let Some(old) = game.party[slot].held_item.take() {
-                            game.add_bag_item(&old, 1);
+                        let old_item = game.party[slot].held_item.take();
+                        if let Some(old) = &old_item {
+                            game.add_bag_item(old, 1);
+                        }
+                        let new_id = item_id_of(&game.items, &name);
+                        let sp_id = game.pokedex.native_species_id(game.party[slot].species_or_egg()).unwrap_or(0);
+                        if new_id != 0 && sp_id != 0 {
+                            let [n0, n1] = new_id.to_le_bytes();
+                            let [s0, s1] = sp_id.to_le_bytes();
+                            if let Some(old) = &old_item {
+                                let [o0, o1] = item_id_of(&game.items, old).to_le_bytes();
+                                game.record_quest_log_event(10, &[n0, n1, o0, o1, s0, s1]);
+                            } else {
+                                game.record_quest_log_event(7, &[n0, n1, s0, s1]);
+                            }
                         }
                         game.party[slot].held_item = Some(name.clone());
                         game.pc_items.take(&name);

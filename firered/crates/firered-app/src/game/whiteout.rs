@@ -151,6 +151,9 @@ impl FireRedGame {
         self.battle = None;
         self.rematch_battle_callback = false;
         self.flash_active = false; // Overworld_ResetStateAfterWhitingOut
+        self.clear_flag("FLAG_SYS_QL_DEPARTED");
+        self.vars.set("VAR_QL_ENTRANCE", 0);
+        self.cut_quest_log_recording();
         let (map, x, y, authored_recovery, route) = if self.vars.get("VAR_MAP_SCENE_TRAINER_TOWER") == 1 {
             // `SetWhiteoutRespawnWarpAndHealerNpc` (src/heal_location.c:66-76):
             // an overworld whiteout while a Trainer Tower challenge is active

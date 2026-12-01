@@ -311,15 +311,24 @@ impl Battle {
             Step::FinishSingleAction => {
                 if !self.poll_single_action_finished() { return true; }
             },
-            Step::ExecutePursuitSingle {slot,move_name} => {
-                self.turn_actions.replace(2, 1, turn_actions::Action::TryFinish);
-                if !self.single_action_active() {self.begin_single_action(0, action_finished::Kind::Switch);}
-                self.native_single_action_actor(1);
+            Step::ExecutePursuitSingle {player_attacker,slot,move_name} => {
+                self.turn_actions.replace(2, usize::from(!player_attacker), turn_actions::Action::TryFinish);
+                if !self.single_action_active() {
+                    self.begin_single_action(usize::from(player_attacker), action_finished::Kind::Switch);
+                }
+                self.native_single_action_actor(usize::from(!player_attacker));
                 self.single_pursuit_subscript = true;
-                self.pending_switch=Some(slot);
-                strike_inner(self,pokedex,chart,&mut steps,false,move_name,false);
-                self.pending_switch=None;
-                self.live_switch_cancelled=self.player.hp==0 || steps.iter().any(|s|matches!(s,Step::Faint {enemy_fainted:false}));
+                if player_attacker {
+                    self.enemy_pending_switch = Some(slot);
+                    strike_inner(self,pokedex,chart,&mut steps,true,move_name,false);
+                    self.enemy_pending_switch = None;
+                    self.live_switch_cancelled = self.enemy.hp==0 || steps.iter().any(|s|matches!(s,Step::Faint {enemy_fainted:true}));
+                } else {
+                    self.pending_switch = Some(slot);
+                    strike_inner(self,pokedex,chart,&mut steps,false,move_name,false);
+                    self.pending_switch = None;
+                    self.live_switch_cancelled = self.player.hp==0 || steps.iter().any(|s|matches!(s,Step::Faint {enemy_fainted:false}));
+                }
             },
             Step::ExecutePlayerSwitch {slot,baton} => {
                 if !self.single_action_active() { self.begin_single_action(0, action_finished::Kind::Switch); }
@@ -332,13 +341,18 @@ impl Battle {
             Step::ExecuteEnemySwitch {slot} => {
                 if !self.single_action_active() {self.begin_single_action(1, action_finished::Kind::Switch);}
                 self.native_single_action_actor(1);
-                if self.start_single_replacement(false,slot,replacement::Reason::Switch) {return true;}
-                self.install_enemy_from_queue(slot, true);
-                self.switch_in_clear(false, false);
-                steps.push(Step::EnemyDisplay {mon:self.enemy.clone(),status:self.enemy_status,reset_hp:true});
-                steps.push(Step::ShowText(format!("{}, switch out! Come back!\nGo, {}!", self.trainer_name, self.enemy.display_name())));
-                steps.push(Step::SingleReplacementEntry {player:false});
-                steps.push(Step::SingleSwitchTail);
+                if std::mem::take(&mut self.live_switch_cancelled) || slot >= self.enemy_queue.len() {
+                    steps.push(Step::SingleSwitchTail);
+                } else if self.start_single_replacement(false,slot,replacement::Reason::Switch) {
+                    return true;
+                } else {
+                    self.install_enemy_from_queue(slot, true);
+                    self.switch_in_clear(false, false);
+                    steps.push(Step::EnemyDisplay {mon:self.enemy.clone(),status:self.enemy_status,reset_hp:true});
+                    steps.push(Step::ShowText(format!("{}, switch out! Come back!\nGo, {}!", self.trainer_name, self.enemy.display_name())));
+                    steps.push(Step::SingleReplacementEntry {player:false});
+                    steps.push(Step::SingleSwitchTail);
+                }
             },
             Step::ExecuteTrainerItem {name,kind,flags} => {
                 self.begin_single_action(1, action_finished::Kind::Item);
@@ -439,9 +453,9 @@ impl Battle {
         // Item use consumes the enemy's whole turn (B_ACTION_USE_ITEM): the
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
-        let switch_step = self.try_enemy_switch(pokedex, chart);
-        let item_steps = if switch_step.is_none() { self.try_enemy_item_for(pokedex) } else { Vec::new() };
-        if !item_steps.is_empty() || switch_step.is_some() {
+        let switch_slot = self.try_enemy_switch_slot(pokedex, chart);
+        let item_steps = if switch_slot.is_none() { self.try_enemy_item_for(pokedex) } else { Vec::new() };
+        if !item_steps.is_empty() || switch_slot.is_some() {
             // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe has no move action
             // this turn (the strike call below is skipped, without the flinch
             // line the flag would print).
@@ -454,7 +468,7 @@ impl Battle {
             EnemyChoice::Move(name)=>(name,false),
             EnemyChoice::Run=>(String::new(),true),
         };
-        let enemy_action = if switch_step.is_some() {turn_actions::Action::Switch}
+        let enemy_action = if switch_slot.is_some() {turn_actions::Action::Switch}
             else if !item_steps.is_empty() {turn_actions::Action::Item}
             else if enemy_runs {turn_actions::Action::Run}
             else {turn_actions::Action::Move};
@@ -488,9 +502,15 @@ impl Battle {
             let mut out=Vec::new();
             self.focus_punch_setup(pokedex,false,&enemy_move,!self.enemy_action_spent && !enemy_runs,&mut out);
             out.extend(item_steps);
-            if let Some(step) = switch_step {
-                if self.defer_action_execution {out.push(Step::PrintSingleSwitchOut {player:false});}
-                out.push(step);
+            if let Some(slot) = switch_slot {
+                if self.defer_action_execution {
+                    out.push(Step::PrintSingleSwitchOut {player:false});
+                    out.push(Step::ExecuteEnemySwitch { slot });
+                } else {
+                    self.install_enemy_from_queue(slot, true);
+                    self.switch_in_clear(false, false);
+                    out.push(Step::ShowText(format!("{}, switch out! Come back!\nGo, {}!", self.trainer_name, self.enemy.display_name())));
+                }
             }
             self.turn_player_move = None;
             self.turn_enemy_move = if self.enemy_action_spent || enemy_runs { None } else { Some(enemy_move.clone()) };
@@ -500,7 +520,7 @@ impl Battle {
             if self.defer_action_execution {
                 self.live_switch_cancelled=false;
                 out.push(Step::PrintSingleSwitchOut {player:true});
-                if pursuing {out.push(Step::ExecutePursuitSingle {slot:idx,move_name:enemy_move.clone()});}
+                if pursuing {out.push(Step::ExecutePursuitSingle {player_attacker:false,slot:idx,move_name:enemy_move.clone()});}
                 out.push(Step::ExecutePlayerSwitch {slot:idx,baton:false});
                 if pursuing {out.push(Step::ExecuteSingleTryFinishSlot {player:false});}
                 if !pursuing && !self.enemy_action_spent {
@@ -626,9 +646,44 @@ impl Battle {
         self.focus_punch_setup(pokedex,true,&player_move_effective,player_acts && !enemy_runs,&mut steps);
         self.focus_punch_setup(pokedex,false,&enemy_move,!self.enemy_action_spent && !enemy_runs && !player_runs && !capture_resumed,&mut steps);
         steps.extend(item_steps);
-        if let Some(switch_step) = switch_step {
-            if self.defer_action_execution {steps.push(Step::PrintSingleSwitchOut {player:false});}
-            steps.push(switch_step);
+        if let Some(slot) = switch_slot {
+            let player_pursuing = player_acts && !player_runs && player_move_effective == "PURSUIT"
+                && self.player.moves.iter().any(|(n, pp)| n == "PURSUIT" && *pp > 0);
+            if self.defer_action_execution {
+                self.live_switch_cancelled = false;
+                steps.push(Step::PrintSingleSwitchOut {player:false});
+                if player_pursuing {
+                    steps.push(Step::ExecutePursuitSingle {player_attacker:true,slot,move_name:player_move_effective.clone()});
+                }
+                steps.push(Step::ExecuteEnemySwitch { slot });
+                if player_pursuing {
+                    steps.push(Step::ExecuteSingleTryFinishSlot {player:true});
+                    steps.push(Step::FinishSingleTurn);
+                    return steps;
+                }
+            } else {
+                if player_pursuing {
+                    let outgoing_slot = self.enemy_slot;
+                    let retired_before = self.enemy_retired.len();
+                    self.enemy_pending_switch = Some(slot);
+                    strike_inner(self, pokedex, chart, &mut steps, true, player_move_effective.clone(), false);
+                    self.enemy_pending_switch = None;
+                    if self.enemy.hp == 0 || self.enemy_slot != outgoing_slot || self.enemy_retired.len() > retired_before {
+                        self.finish_turn(pokedex, &mut steps);
+                        return steps;
+                    }
+                }
+                self.install_enemy_from_queue(slot, true);
+                self.switch_in_clear(false, false);
+                steps.push(Step::ShowText(format!(
+                    "{}, switch out! Come back!\nGo, {}!",
+                    self.trainer_name, self.enemy.display_name()
+                )));
+                if player_pursuing {
+                    self.finish_turn(pokedex, &mut steps);
+                    return steps;
+                }
+            }
         }
 
 

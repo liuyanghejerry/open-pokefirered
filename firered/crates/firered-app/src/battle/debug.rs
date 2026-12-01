@@ -604,6 +604,24 @@ impl Battle {
                 ],
             },
             "held_items": [self.player.held_item, self.enemy.held_item],
+            "first_battle_tutorial": self.has_first_battle_tutorial(),
+            "oak_run_warning": self.oak_run_warning_debug(),
+            "trainer_items": {
+                "slots": self.trainer_items.slots,
+                "remaining": self.trainer_items.len(),
+                "initial": self.trainer_items.no(),
+            },
+            "dex_info": self.dex_info.as_ref().map(|d| serde_json::json!({
+                "species": d.screen.species,
+                "category": d.screen.category,
+                "page": d.screen.page,
+                "slot": d.screen.slot,
+                "t": d.screen.t,
+                "mon_page_shown": d.screen.mon_page_shown(),
+                "ready": d.screen.ready(),
+                "closing": d.close.is_some(),
+                "gate": d.uses_registration_gate(),
+            })),
         })
     }
 }

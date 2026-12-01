@@ -320,6 +320,7 @@ pub struct ScriptWriter {
     // Native repeat tracker plus the beginning of its current event command.
     repeat: Option<(usize,u16,u16,usize)>,
     last_event: Option<(u16,u16)>,
+    wild_record: Option<usize>,
 }
 impl Default for ScriptWriter {
     fn default() -> Self {
@@ -329,6 +330,7 @@ impl Default for ScriptWriter {
             failed: false,
             repeat: None,
             last_event: None,
+            wild_record: None,
         }
     }
 }
@@ -342,9 +344,54 @@ impl ScriptWriter {
     pub fn failed(&self) -> bool {
         self.failed
     }
+    pub fn has_wild_record(&self) -> bool {
+        self.wild_record.is_some()
+    }
+    pub fn clear_wild_record(&mut self) {
+        self.wild_record = None;
+    }
     /// Direct assignment of a failed native RecordEvent result sets the
     /// recording pointer to NULL (deferred events), unlike SetQuestLogEvent.
     pub fn clear_recording_pointer(&mut self) { self.failed = true; }
+
+    pub fn record_wild_battle(&mut self, action_index: u16, defeated_species: u16, caught_species: u16, map_section: u8) -> bool {
+        if self.failed || (defeated_species == 0 && caught_species == 0) {
+            return false;
+        }
+        if let Some(start) = self.wild_record {
+            if defeated_species != 0 {
+                self.bytes[start + 4..start + 6].copy_from_slice(&defeated_species.to_le_bytes());
+                self.bytes[start + 8] = self.bytes[start + 8].saturating_add(1).min(99);
+            }
+            if caught_species != 0 {
+                self.bytes[start + 6..start + 8].copy_from_slice(&caught_species.to_le_bytes());
+                self.bytes[start + 9] = self.bytes[start + 9].saturating_add(1).min(99);
+            }
+            self.bytes[start + 10] = map_section;
+            self.last_event = Some((31, action_index));
+            return true;
+        }
+        if self.cursor + COMMAND_SIZES[31] > SCRIPT_BYTES {
+            return false;
+        }
+        let start = self.cursor;
+        let mut payload = [0u8; 8];
+        if defeated_species != 0 {
+            payload[0..2].copy_from_slice(&defeated_species.to_le_bytes());
+            payload[4] = 1;
+        }
+        if caught_species != 0 {
+            payload[2..4].copy_from_slice(&caught_species.to_le_bytes());
+            payload[5] = 1;
+        }
+        payload[6] = map_section;
+        if !self.append(&Command::Event { header: 31, action_index, payloads: vec![payload.to_vec()] }) {
+            return false;
+        }
+        self.wild_record = Some(start);
+        self.last_event = Some((31, action_index));
+        true
+    }
 
     pub fn record_trainer_battle(&mut self, id: u16, action_index: u16, battle: TrainerBattle) -> bool {
         if matches!(id, 30 | 32 | 34) {

@@ -2132,11 +2132,11 @@ def _(ctx: Context, map_name: str, money: int, qty: int, item: str):
 
 # ── 10. `female_player.zh.feature` ───────────────────────────────────────────
 
-def _boot_fp_ctx(ctx: Context):
+def _boot_fp_ctx(ctx: Context, *, automatic_repels: bool = True):
     ctx.builder.data["text_speed"] = 2
     sav = ctx.builder.write(ctx.tmpdir / "save.json")
     ctx.close_game()
-    ctx.game = Game(save_path=sav, cwd=ctx.tmpdir, automatic_repels=True)
+    ctx.game = Game(save_path=sav, cwd=ctx.tmpdir, automatic_repels=automatic_repels)
     ctx.game.wait("control_ready", 400)
 
 
@@ -2764,4 +2764,1023 @@ def _(ctx: Context):
         and hp_after == max_hp - expected_recoil
         and g.st()["struggle_uses"] >= 1,
         f"unexpected STRUGGLE result: saw_moves={ctx.memory.get('be_saw_moves')}, hp={hp_after}/{max_hp} (recoil={expected_recoil}), stat={g.st()['struggle_uses']}",
+    )
+
+
+# ── s44–s49: 最后六大 BPRE v1.0 专项回归中文 BDD 步骤定义 ────────────────────
+
+# 1. help_system.zh.feature
+@given(r"准备一个尚未看过帮助引导且位于真新镇的初始存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO", False)
+    ctx.builder.party_add("PIKACHU", 15, moves=["THUNDER_SHOCK"])
+    ctx.builder.position("PalletTown", 6, 8)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家首次按下 L 键阅读欢迎引导进入帮助顶层再将按键模式设为 L=A 后尝试按 L 键")
+def _(ctx: Context):
+    from help_system_regression import _close_help, _open_help, _set_option_button_mode
+    g = ctx.g()
+    hp_wel = _open_help(g, "l")
+    ctx.memory["hs_welcome_state"] = hp_wel["menu_state"]
+    ctx.memory["hs_seen_flag"] = g.st().get("help_seen_intro_flag")
+    g.tap("a", gap=4)
+    ctx.memory["hs_main_state"] = g.st()["help"]["menu_state"]
+    _close_help(g, "b")
+    _set_option_button_mode(g, 2)  # L=A
+    g.tap("l", gap=6)
+    ctx.memory["hs_la_in_help"] = g.st()["help"]["in_help"]
+
+
+@then(r"帮助首次引导旗标被置位且 L=A 模式下按 L 键不再打开帮助覆盖层")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("hs_welcome_state") == 9
+        and ctx.memory.get("hs_seen_flag") is True
+        and ctx.memory.get("hs_main_state") == 0
+        and ctx.memory.get("hs_la_in_help") == 0,
+        f"unexpected Help intro / L=A state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个已看过帮助引导且携带皮卡丘位于一号路草丛旁的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO", True)
+    ctx.builder.party_add("PIKACHU", 30, moves=["THUNDERBOLT"])
+    ctx.builder.position("Route1", 10, 6)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家依次在大地图、宝可梦能力摘要页与野生宝可梦战斗菜单按下 L 键查看帮助")
+def _(ctx: Context):
+    from help_system_regression import _close_help, _open_help
+    from scenarios import _step_into_route1_wild_battle
+    from ui_cards_options_regression import _close_start_to_overworld, _open_party_summary
+    g = ctx.g()
+    ctx.memory["hs_ow_ctx"] = _open_help(g, "l")["context"]
+    _close_help(g, "b")
+
+    _open_party_summary(g, slot=0)
+    ctx.memory["hs_sum_ctx"] = _open_help(g, "l")["context"]
+    _close_help(g, "b")
+    _close_start_to_overworld(g)
+
+    _step_into_route1_wild_battle(g, map_name="Route1")
+    from battle_tutorials_ai_flows_regression import _wait_battle_menu
+    _wait_battle_menu(g)
+    ctx.memory["hs_bat_ctx"] = _open_help(g, "l")["context"]
+    _close_help(g, "b")
+    ctx.memory["hs_bat_phase"] = (g.battle_state() or {}).get("phase")
+
+
+@then(r"三个界面分别进入大地图帮助、能力摘要帮助与单打战斗帮助上下文且按 B 键原位返回")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("hs_ow_ctx") != ctx.memory.get("hs_sum_ctx")
+        and ctx.memory.get("hs_sum_ctx") != ctx.memory.get("hs_bat_ctx")
+        and ctx.memory.get("hs_ow_ctx") != ctx.memory.get("hs_bat_ctx")
+        and ctx.memory.get("hs_bat_phase") == "menu",
+        f"unexpected dynamic Help contexts: {ctx.memory}",
+    )
+
+
+@given(r"准备一个已记录真新镇大木家城镇地图剧情并保存的冒险回顾存档")
+def _(ctx: Context):
+    from npc_records_stickers_regression import _talk_to_npc
+    from quest_log_previews_regression import _walk_through_warp
+    from trainer_tower_playthrough import save_with_menu
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO", True)
+    ctx.builder.flag("FLAG_SYS_POKEDEX_GET", True)
+    ctx.builder.flag("FLAG_SYS_GAME_CLEAR", False)
+    ctx.builder.flag("FLAG_HIDE_TOWN_MAP", False)
+    ctx.builder.var("VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE", 1)
+    ctx.builder.party_add("CHARIZARD", 50, moves=["FLAMETHROWER"])
+    ctx.builder.position("PalletTown", 15, 8, facing=1)
+    _boot_fp_ctx(ctx)
+    g = ctx.g()
+    _walk_through_warp(g, "up", "PalletTown_RivalsHouse")
+    _talk_to_npc(g, "Daisy")
+    save_with_menu(g)
+
+
+@when(r"玩家从主菜单选择继续游戏进入冒险回顾期间按 L 键并在按 B 键结束回顾后再按 L 键")
+def _(ctx: Context):
+    from boot_intro_regression import ensure_startup_binary
+    from quest_log_previews_regression import _boot_continue_playback
+    ensure_startup_binary()
+    g = ctx.g()
+    sav_dir = g.save_path.parent
+    g.close()
+    ctx.game = None
+
+    r = _boot_continue_playback(sav_dir)
+    try:
+        ctx.memory["hs_ql_enabled"] = r.state()["game"]["help"]["enabled"]
+        r.tap("l", gap=4)
+        ctx.memory["hs_ql_in_help"] = r.state()["game"]["help"]["in_help"]
+        r.step(20)
+        r.tap("b", gap=4)
+        for _ in range(180):
+            gm = r.step(2)["game"]
+            if gm["quest_log"]["state"] == 0 and gm["mode"] == "overworld" and gm["help"]["enabled"] == 1:
+                break
+        ctx.memory["hs_live_enabled"] = r.state()["game"]["help"]["enabled"]
+        r.tap("l", gap=6)
+        ctx.memory["hs_live_in_help"] = r.state()["game"]["help"]["in_help"]
+    finally:
+        r.close()
+
+
+@then(r"冒险回顾期间帮助系统处于禁用状态且回到实时大地图后重新允许唤起帮助")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("hs_ql_enabled") == 0
+        and ctx.memory.get("hs_ql_in_help") == 0
+        and ctx.memory.get("hs_live_enabled") == 1
+        and ctx.memory.get("hs_live_in_help") == 1,
+        f"unexpected Quest Log Help suppression/restore: {ctx.memory}",
+    )
+
+
+# 2. npc_records_stickers.zh.feature
+@given(r"准备一个殿堂后携带安抚之铃且装在豪华球中的真新镇伊布位于劲敌家的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.data["party"] = []
+    ctx.builder.party_add("EEVEE", 25, friendship=200, held_item="SOOTHE_BELL", pokeball=11,
+                          met_place="PALLET TOWN", moves=["TACKLE"])
+    ctx.builder.var("VAR_MASSAGE_COOLDOWN_STEP_COUNTER", 500)
+    ctx.builder.position("PalletTown_RivalsHouse", 8, 6)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家接受劲敌姐姐理毛后在未满五百步时再次对话并走满五百步后第二次理毛")
+def _(ctx: Context):
+    from npc_records_stickers_regression import _talk_to_npc
+    g = ctx.g()
+    _talk_to_npc(g, "Daisy", yesno_answer=True, party_slot=0)
+    ctx.memory["nr_fr_after_1"] = g.st()["party"][0]["friendship"]
+    ctx.memory["nr_cd_after_1"] = g.st()["massage_cooldown_steps"]
+
+    # Talk immediately while cooldown < 500 -> rates friendship without grooming
+    _talk_to_npc(g, "Daisy", yesno_answer=None)
+    ctx.memory["nr_fr_mid"] = g.st()["party"][0]["friendship"]
+
+    # Advance step counter to 500 via walking after seeding 494 in save reload
+    g.save()
+    raw = json.loads(g.save_path.read_text())
+    vars_dict = dict(raw.get("vars", []))
+    vars_dict["VAR_MASSAGE_COOLDOWN_STEP_COUNTER"] = 494
+    raw["vars"] = list(vars_dict.items())
+    g.save_path.write_text(json.dumps(raw))
+    sav_path = g.save_path
+    sav_dir = sav_path.parent
+    g.close()
+    ctx.game = Game(save_path=sav_path, cwd=sav_dir)
+    ctx.game.wait("control_ready", 400)
+    g2 = ctx.g()
+    for _ in range(15):
+        if g2.st()["massage_cooldown_steps"] >= 500:
+            break
+        tx = 4 if g2.pos()[1] > 4 else 7
+        g2.nav_to(tx, 6)
+    _talk_to_npc(g2, "Daisy", yesno_answer=True, party_slot=0)
+    ctx.memory["nr_fr_after_2"] = g2.st()["party"][0]["friendship"]
+
+
+@then(r"第一次理毛增加 6 点亲密度并将步数归零未满五百步仅评定亲密度且满五百步后再次理毛生效")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("nr_fr_after_1") == 206
+        and ctx.memory.get("nr_cd_after_1") == 0
+        and ctx.memory.get("nr_fr_mid") == 206
+        and ctx.memory.get("nr_fr_after_2") == 212,
+        f"unexpected Daisy grooming friendship / cooldown state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个殿堂 200 次、孵蛋 300 枚且通信对战连胜 100 场的四之岛民宅存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.game_stat("GAME_STAT_ENTERED_HOF", 200)
+    ctx.builder.game_stat("GAME_STAT_HATCHED_EGGS", 300)
+    ctx.builder.game_stat("GAME_STAT_LINK_BATTLE_WINS", 100)
+    ctx.builder.position("FourIsland_House2", 4, 4)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家依次向贴纸大叔炫耀殿堂纪录、孵蛋纪录与通信对战战绩后翻看训练家卡背面")
+def _(ctx: Context):
+    from npc_records_stickers_regression import _read_trainer_card_back, _talk_to_npc
+    g = ctx.g()
+    for row in (0, 1, 2):
+        _talk_to_npc(g, "StickerMan", mchoice_row=row)
+    ctx.memory["nr_brag"] = dict(g.st()["brag_stickers"])
+    ctx.memory["nr_card_back"] = _read_trainer_card_back(g)
+
+
+@then(r"三类炫耀状态全部升至第 4 档且训练家卡背面三个贴纸槽位均为最高级贴纸")
+def _(ctx: Context):
+    brag = ctx.memory.get("nr_brag") or {}
+    back = ctx.memory.get("nr_card_back") or {}
+    require(
+        brag.get("hof") == 4
+        and brag.get("egg") == 4
+        and brag.get("link_win") == 4
+        and back.get("stickers") == [4, 4, 4],
+        f"unexpected Sticker Man tier-4 state: brag={brag} back={back}",
+    )
+
+
+@given(r"准备一个殿堂后持有 6 名粉丝且累计时长超过十二小时衰减阈值的金黄市存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.var("VAR_MAP_SCENE_SAFFRON_CITY_POKEMON_TRAINER_FAN_CLUB", 2)
+    # Packed fan counter: high byte `0x3F00` (6 fan bits) | `0x0080` (`got_initial_fans`) -> 6 fans!
+    ctx.builder.var("VAR_FANCLUB_FAN_COUNTER", 0x3F80)
+    ctx.builder.var("VAR_FANCLUB_LOSE_FAN_TIMER", 0)
+    ctx.builder.data["play_frames"] = 60 * 60 * 3600  # 60 play hours -> 5 decay ticks, floors at 4!
+    ctx.builder.position("SaffronCity", 47, 22, facing=2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家推门进入金黄市训练家粉丝俱乐部触发时长衰减检查并与馆内粉丝对话")
+def _(ctx: Context):
+    g = ctx.g()
+    g.face("up")
+    g.cmd(cmd="press_sequence", buttons=["up"] * 4)
+    g.step(30)
+    g.wait("control_ready", 200)
+    ctx.memory["nr_fans_after_decay"] = g.st()["fan_club"]["num_fans"]
+
+
+@then(r"粉丝数量按时长衰减但严格保留至少 4 名粉丝的下限")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("nr_fans_after_decay") == 4,
+        f"expected Fan Club decay floor == 4, got {ctx.memory}",
+    )
+
+
+# 3. quest_log_previews.zh.feature
+@given(r"准备一个二周目携带发光特性宝石海星与大师球及白色玻璃哨的一号路存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.data["party"] = []
+    ctx.builder.party_add("STARMIE", 70, ability="ILLUMINATE", moves=["SURF", "PSYCHIC"])
+    ctx.builder.data["bag"]["slots"] = [["WHITE_FLUTE", 1], ["MASTER_BALL", 2]]
+    ctx.builder.position("Route1", 10, 6)
+    _boot_fp_ctx(ctx, automatic_repels=False)
+
+
+@when(r"玩家在一号路草丛连续击败两只野生宝可梦并在第三场用大师球收服野生宝可梦")
+def _(ctx: Context):
+    from item_use_regression import use_field_bag_direct
+    g = ctx.g()
+    g.cmd(cmd="warp", map="Route1", x=10, y=6)
+    g.step(2)
+    g.wait("control_ready", 200)
+    use_field_bag_direct(g, "WHITE_FLUTE")
+    for _ in range(40):
+        if g.st()["mode"] == "overworld" and not g.st().get("script") and not g.st().get("locked"):
+            break
+        g.tap("a", gap=2)
+
+    for idx in range(3):
+        for _ in range(40):
+            if g.in_battle_chain():
+                break
+            d = "right" if g.pos()[1] <= 10 else "left"
+            g.d.drive([d], frames=6)
+            g.step(14)
+        g.wait("battle", 600)
+        if idx == 2:
+            res = g.catch_mon(ball="MASTER_BALL", balls=1, weaken=False)
+            require(res == "caught", f"expected MASTER_BALL catch, got {res!r}")
+            for _ in range(160):
+                st = g.st()
+                if st["mode"] == "overworld" and not st.get("locked") and not st.get("caught_naming"):
+                    break
+                g.tap("b", gap=4)
+        else:
+            fought = False
+            for _ in range(400):
+                st = g.st()
+                if g.in_battle_chain(st):
+                    fought = True
+                    if (st.get("battle") or {}).get("phase") == "menu":
+                        g.battle_action("FIGHT")
+                        g.battle_move_to(0)
+                        g.tap("a", gap=2)
+                    else:
+                        g.tap("a", gap=2)
+                elif fought and st["mode"] == "overworld" and not st.get("locked"):
+                    break
+                else:
+                    g.step(3)
+    ctx.memory["ql_ev31"] = [e for e in g.st()["quest_log"]["scenes"][0]["events"] if e["id"] == 31]
+
+
+@then(r"当前冒险回顾第 0 幕仅保留单条聚合后的野生战斗事件并同时记录击败多只与收服记录")
+def _(ctx: Context):
+    evs = ctx.memory.get("ql_ev31") or []
+    txt = " ".join((evs[0]["text"] if evs else "").split()).lower()
+    require(
+        len(evs) == 1 and ("2" in txt or "several" in txt or "lots" in txt) and "caught" in txt,
+        f"expected single aggregated Event 31: {evs}",
+    )
+
+
+@given(r"准备一个已录制两幕不同地图事件并保存的关都冒险存档")
+def _(ctx: Context):
+    from field_moves_regression import _wait_field_effect_done, pick_field_move
+    from npc_records_stickers_regression import _talk_to_npc
+    from quest_log_previews_regression import _walk_through_warp
+    from trainer_tower_playthrough import save_with_menu
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_POKEDEX_GET", True)
+    ctx.builder.flag("FLAG_HIDE_OAK_IN_PALLET_TOWN", True)
+    ctx.builder.flag("FLAG_SYS_GAME_CLEAR", False)
+    ctx.builder.flag("FLAG_HIDE_TOWN_MAP", False)
+    ctx.builder.flag("FLAG_BADGE03_GET", True)
+    ctx.builder.flag("FLAG_WORLD_MAP_PALLET_TOWN", True)
+    ctx.builder.var("VAR_MAP_SCENE_PALLET_TOWN_OAK", 1)
+    ctx.builder.var("VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE", 1)
+    ctx.builder.party_add("CHARIZARD", 50, moves=["FLAMETHROWER", "FLY"])
+    ctx.builder.position("PalletTown", 15, 8, facing=2)
+    _boot_fp_ctx(ctx)
+    g = ctx.g()
+    _walk_through_warp(g, "up", "PalletTown_RivalsHouse")
+    _talk_to_npc(g, "Daisy")
+    g.nav_to(4, 8)
+    _walk_through_warp(g, "down", "PalletTown")
+    pick_field_move(g, "FLY", slot=0)
+    for _ in range(120):
+        rm = ((g.st().get("menu") or {}).get("region_map")) or {}
+        if (rm.get("native") or {}).get("ready"):
+            break
+        g.step(4)
+    g.tap("a", gap=6)
+    _wait_field_effect_done(g)
+
+    g.cmd(cmd="warp", map="PewterCity", x=15, y=17)
+    g.step(2)
+    g.wait("control_ready", 200)
+    _walk_through_warp(g, "up", "PewterCity_Gym")
+    _walk_through_warp(g, "down", "PewterCity")
+    g.nav_to(15, 19)
+    save_with_menu(g)
+
+
+@when(r"玩家进入继续游戏回顾先验证 START 不跳过与 A 键切至下一幕再重进按 B 键取消全部回顾")
+def _(ctx: Context):
+    from boot_intro_regression import ensure_startup_binary
+    from quest_log_previews_regression import _boot_continue_playback
+    ensure_startup_binary()
+    g = ctx.g()
+    sav_dir = g.save_path.parent
+    g.close()
+    ctx.game = None
+
+    r1 = _boot_continue_playback(sav_dir)
+    try:
+        r1.step(24)
+        m0 = r1.state()["game"]["map"]
+        r1.tap("start", gap=6)
+        r1.step(20)
+        ctx.memory["ql_start_stayed"] = (r1.state()["game"]["quest_log"]["state"] == 2 and r1.state()["game"]["map"] == m0)
+        r1.tap("a", gap=6)
+        saw_next = False
+        for _ in range(60):
+            gm = r1.step(4)["game"]
+            if gm["quest_log"]["state"] == 2 and gm["map"] != m0:
+                saw_next = True
+                break
+        ctx.memory["ql_a_skipped_one"] = saw_next
+    finally:
+        r1.close()
+
+    r2 = _boot_continue_playback(sav_dir)
+    try:
+        r2.step(24)
+        r2.tap("b", gap=4)
+        saw_banner = False
+        settled = False
+        for _ in range(120):
+            gm = r2.step(2)["game"]
+            if gm.get("banner") is not None:
+                saw_banner = True
+            if gm["quest_log"]["state"] == 0 and gm["mode"] == "overworld":
+                settled = True
+                if saw_banner:
+                    break
+        ctx.memory["ql_b_cancelled"] = settled and saw_banner
+    finally:
+        r2.close()
+
+
+@then(r"按 A 键仅跳到第二幕继续回放而按 B 键立即结束全部回顾回到实时大地图并显示地名弹窗")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("ql_start_stayed") is True
+        and ctx.memory.get("ql_a_skipped_one") is True
+        and ctx.memory.get("ql_b_cancelled") is True,
+        f"unexpected Quest Log playback controls: {ctx.memory}",
+    )
+
+
+@given(r"准备一个尚未到访月见山与常青森林的四号路入口存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_WORLD_MAP_MT_MOON_1F", False)
+    ctx.builder.flag("FLAG_WORLD_MAP_VIRIDIAN_FOREST", False)
+    ctx.builder.party_add("PIKACHU", 50, moves=["THUNDERBOLT"])
+    ctx.builder.position("Route4", 19, 6, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家首次进入月见山再重访按住 B 键跳过随后首次进入常青森林按住 B 键观察计时并重访")
+def _(ctx: Context):
+    from quest_log_previews_regression import _walk_through_warp
+    g = ctx.g()
+    # 1. MtMoon_1F first visit -> step out -> revisit holding B
+    _walk_through_warp(g, "up", "MtMoon_1F")
+    _walk_through_warp(g, "down", "Route4")
+    g.face("up")
+    cave_max_t = 0
+    for _ in range(80):
+        g.cmd(cmd="input_frame", buttons=["up", "b"] if g.st()["map"] == "Route4" else ["b"])
+        mp = g.st().get("map_preview")
+        if mp is not None:
+            cave_max_t = max(cave_max_t, int(mp.get("timer", 0)))
+        elif cave_max_t > 0 and g.st()["map"] == "MtMoon_1F":
+            break
+    g.cmd(cmd="input_frame", buttons=[])
+    g.wait("control_ready", 300)
+    ctx.memory["ql_cave_b_timer"] = cave_max_t
+
+    # 2. ViridianForest south gate `(7, 2)` -> `'up'` onto `(7, 1)` -> holding B does NOT skip 120f; revisit has `duration == 40`!
+    g.cmd(cmd="warp", map="Route2_ViridianForest_SouthEntrance", x=7, y=2)
+    g.step(2)
+    g.wait("control_ready", 200)
+    g.face("up")
+    for _ in range(90):
+        g.cmd(cmd="input_frame", buttons=["up"] if g.st()["map"] != "ViridianForest" else [])
+        mp = g.st().get("map_preview")
+        if mp is not None and mp.get("phase", 0) >= 3:
+            break
+    forest_max_t = 0
+    for _ in range(160):
+        g.cmd(cmd="input_frame", buttons=["b"])
+        mp = g.st().get("map_preview")
+        if mp is None:
+            break
+        forest_max_t = max(forest_max_t, int(mp.get("timer", 0)))
+    g.cmd(cmd="input_frame", buttons=[])
+    g.wait("control_ready", 300)
+    ctx.memory["ql_forest_b_timer"] = forest_max_t
+
+    _walk_through_warp(g, "down", "Route2_ViridianForest_SouthEntrance")
+    g.face("up")
+    revisit_dur = None
+    for _ in range(90):
+        g.cmd(cmd="input_frame", buttons=["up"] if g.st()["map"] != "ViridianForest" else [])
+        mp = g.st().get("map_preview")
+        if mp is not None:
+            revisit_dur = mp.get("duration")
+            break
+    g.cmd(cmd="input_frame", buttons=[])
+    ctx.memory["ql_forest_revisit_dur"] = revisit_dur
+
+
+@then(r"月见山重访按住 B 键提前结束预览而常青森林首次按住 B 键仍跑满一百二十帧且重访缩短为四十帧")
+def _(ctx: Context):
+    require(
+        (ctx.memory.get("ql_cave_b_timer") or 999) < 35
+        and (ctx.memory.get("ql_forest_b_timer") or 0) >= 119
+        and ctx.memory.get("ql_forest_revisit_dur") == 40,
+        f"unexpected Cave vs Forest Map Preview behavior: {ctx.memory}",
+    )
+
+
+# 4. mail_easychat_markings.zh.feature
+@given(r"准备一个携带皮卡丘并持有珠子信纸、梦幻信纸与热带信纸的宝可梦中心存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDER_SHOCK"])
+    ctx.builder.give_item("BEAD_MAIL", 1)
+    ctx.builder.give_item("DREAM_MAIL", 1)
+    ctx.builder.give_item("TROPIC_MAIL", 1)
+    ctx.builder.position("ViridianCity_PokemonCenter_1F", 7, 4)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家依次为皮卡丘写好并阅读珠子信纸、梦幻信纸与热带信纸后收回背包")
+def _(ctx: Context):
+    from mail_easychat_markings_regression import _party_mail_take, _read_party_mail
+    from pc_storage_regression import attach_and_write_mail_from_bag
+    g = ctx.g()
+    icons = {}
+    for m_name in ("BEAD_MAIL", "DREAM_MAIL", "TROPIC_MAIL"):
+        attach_and_write_mail_from_bag(g, m_name, party_slot=0)
+        mn = _read_party_mail(g, party_slot=0)
+        icons[m_name] = (mn.get("icon"), mn.get("icon_view") is not None)
+        _party_mail_take(g, 0, send_to_pc=False, confirm_erase=True)
+    ctx.memory["mm_icons"] = icons
+
+
+@then(r"珠子信纸与梦幻信纸分别显示对应持信宝可梦图标而热带信纸不显示宝可梦图标")
+def _(ctx: Context):
+    icons = ctx.memory.get("mm_icons") or {}
+    require(
+        icons.get("BEAD_MAIL") == (1, True)
+        and icons.get("DREAM_MAIL") == (2, True)
+        and icons.get("TROPIC_MAIL") == (0, False),
+        f"unexpected Mail portrait icon rules: {icons}",
+    )
+
+
+@given(r"准备一个殿堂后开启全国图鉴并持有橙橙信纸位于宝可梦中心的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_NOT_SOMEONES_PC", True)
+    ctx.builder.flag("FLAG_SYS_GAME_CLEAR", True)
+    ctx.builder.enable_national_dex()
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDER_SHOCK"])
+    ctx.builder.party_add("EEVEE", 20, moves=["TACKLE"])
+    ctx.builder.box_add("MEOWTH", 18, box=0, moves=["SCRATCH"])
+    ctx.builder.give_item("ORANGE_MAIL", 1)
+    ctx.builder.position("ViridianCity_PokemonCenter_1F", 11, 2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家为皮卡丘打开信件简易会话核对词组并写好信件后在整理盒子模式尝试放置或交换至盒子")
+def _(ctx: Context):
+    from mail_easychat_markings_regression import _open_mail_easy_chat_from_bag, _wait_ec
+    from pc_storage_regression import (
+        _close_menus_to_overworld,
+        _wait_for,
+        ack_storage_error,
+        close_storage_all,
+        enter_storage_option,
+        idle_storage,
+        select_box_slot,
+        select_party_slot,
+        storage_popup_action,
+    )
+    g = ctx.g()
+    ec = _open_mail_easy_chat_from_bag(g, "ORANGE_MAIL", party_slot=0)
+    ctx.memory["mm_groups"] = list(ec["groups"])
+    g.tap("a", gap=4)
+    _wait_ec(g, "Group")
+    g.tap("a", gap=4)
+    _wait_ec(g, "Word")
+    g.tap("a", gap=4)
+    _wait_ec(g, "Field")
+    g.tap("start", gap=4)
+    _wait_for(g, lambda s: (s.get("easy_chat_native") or {}).get("yes_no") is not None
+              and (s.get("easy_chat_native") or {}).get("ready_for_input") is True, "Confirm Mail")
+    g.tap("a", gap=4)
+    _wait_for(g, lambda s: s.get("easy_chat_native") is None, "Easy Chat closed")
+    for _ in range(180):
+        st = g.st()
+        p_item = st.get("party_item_native") or {}
+        if p_item:
+            msg = p_item.get("message") or {}
+            if not p_item.get("helper_live") or msg.get("waiting_new_ab"):
+                g.tap("a", gap=2)
+            else:
+                g.step(3)
+            continue
+        break
+    _close_menus_to_overworld(g)
+
+    enter_storage_option(g, 2)
+    while idle_storage(g)["area"] != 3:
+        g.tap("up", gap=2)
+    if idle_storage(g)["slot"] != 0:
+        g.tap("left", gap=2)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("area") == 1 and (s.get("pc_storage") or {}).get("task") == "Main", "Party panel")
+    select_party_slot(g, 0)
+    storage_popup_action(g, 3, "PIKACHU")
+    idle_storage(g)
+    g.tap("b", gap=3)
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("area") != 1 and (s.get("pc_storage") or {}).get("task") == "Main", "Party closed")
+
+    select_box_slot(g, 0, 1)
+    storage_popup_action(g, 5)  # Place
+    ctx.memory["mm_place_err"] = ack_storage_error(g, "Please remove the MAIL.")
+
+    select_box_slot(g, 0, 0)
+    storage_popup_action(g, 4)  # Shift
+    ctx.memory["mm_shift_err"] = ack_storage_error(g, "Please remove the MAIL.")
+
+    while idle_storage(g)["area"] != 3:
+        g.tap("up", gap=2)
+    if idle_storage(g)["slot"] != 0:
+        g.tap("left", gap=2)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("area") == 1 and (s.get("pc_storage") or {}).get("task") == "Main", "Party panel 2")
+    select_party_slot(g, 1)
+    storage_popup_action(g, 5)
+    idle_storage(g)
+    g.tap("b", gap=3)
+    idle_storage(g)
+    close_storage_all(g)
+
+
+@then(r"简易会话包含事件、招式一二与宝可梦二词组且整理盒子放置与交换带信宝可梦均提示先取下信件")
+def _(ctx: Context):
+    groups = ctx.memory.get("mm_groups") or []
+    require(
+        all(gid in groups for gid in (17, 18, 19, 0))
+        and "remove the MAIL" in (ctx.memory.get("mm_place_err") or "")
+        and "remove the MAIL" in (ctx.memory.get("mm_shift_err") or ""),
+        f"unexpected Easy Chat groups / Storage Mail guards: {ctx.memory}",
+    )
+
+
+@given(r"准备一个同行皮卡丘与一号箱伊布初始均为零标记的宝可梦中心存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_NOT_SOMEONES_PC", True)
+    ctx.builder.party_add("PIKACHU", 25, markings=0, moves=["THUNDER_SHOCK"])
+    ctx.builder.box_add("EEVEE", 20, box=0, markings=0, moves=["TACKLE"])
+    ctx.builder.position("ViridianCity_PokemonCenter_1F", 11, 2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家在盒子标记界面先按 B 键取消草稿再将伊布设为全四枚标记、皮卡丘设为两枚标记并保存冷重启")
+def _(ctx: Context):
+    from pc_storage_regression import (
+        _wait_for,
+        close_storage_all,
+        enter_storage_option,
+        idle_storage,
+        select_box_slot,
+        select_party_slot,
+        storage_popup_action,
+    )
+    from trainer_tower_playthrough import save_with_menu
+    g = ctx.g()
+    enter_storage_option(g, 2)
+
+    def _move_mark(want: int):
+        for _ in range(10):
+            cur = int(((g.st().get("pc_storage") or {}).get("mark") or {}).get("cursor", 0))
+            if cur == want:
+                return
+            g.tap("down" if cur < want else "up", gap=2)
+
+    select_box_slot(g, 0, 0)
+    storage_popup_action(g, 8, "EEVEE")
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("task") == "Mark(1)", "Mark EEVEE")
+    g.tap("a", gap=2)
+    g.tap("b", gap=3)
+    idle_storage(g)
+    ctx.memory["mm_cancel_raw"] = g.st()["pc_box_current_mons"][0]["markings"]
+
+    storage_popup_action(g, 8, "EEVEE")
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("task") == "Mark(1)", "Mark EEVEE 2")
+    for s_idx in range(4):
+        _move_mark(s_idx)
+        g.tap("a", gap=2)
+    _move_mark(4)
+    g.tap("a", gap=3)
+    idle_storage(g)
+
+    while idle_storage(g)["area"] != 3:
+        g.tap("up", gap=2)
+    if idle_storage(g)["slot"] != 0:
+        g.tap("left", gap=2)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("area") == 1 and (s.get("pc_storage") or {}).get("task") == "Main", "Party panel")
+    select_party_slot(g, 0)
+    storage_popup_action(g, 8, "PIKACHU")
+    _wait_for(g, lambda s: (s.get("pc_storage") or {}).get("task") == "Mark(1)", "Mark PIKACHU")
+    for s_idx in (1, 3):
+        _move_mark(s_idx)
+        g.tap("a", gap=2)
+    _move_mark(4)
+    g.tap("a", gap=3)
+    idle_storage(g)
+    g.tap("b", gap=3)
+    idle_storage(g)
+    close_storage_all(g)
+
+    save_with_menu(g)
+    sav_path = g.save_path
+    sav_dir = sav_path.parent
+    g.close()
+    ctx.game = Game(save_path=sav_path, cwd=sav_dir)
+    ctx.game.wait("control_ready", 400)
+
+
+@then(r"按 B 键不改动原标记而确认保存重启后皮卡丘与一号箱伊布各自保留精确标记位掩码")
+def _(ctx: Context):
+    st = ctx.g().st()
+    require(
+        ctx.memory.get("mm_cancel_raw") == 0
+        and st["party"][0]["markings"] == 10
+        and st["pc_box_current_mons"][0]["markings"] == 15,
+        f"unexpected Markings cancel / reboot state: cancel={ctx.memory.get('mm_cancel_raw')} st_party={st['party'][0]} box={st['pc_box_current_mons']}",
+    )
+
+
+# 5. gifts_statics_shiny.zh.feature
+@given(r"准备一个六只满队且一号箱装满三十只波波而二号箱为空的玉虹大厦顶楼存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.flag("FLAG_SYS_POKEDEX_GET", True)
+    ctx.builder.flag("FLAG_SYS_NOT_SOMEONES_PC", True)
+    for _ in range(6):
+        ctx.builder.party_add("PIKACHU", 25, moves=["THUNDERBOLT"])
+    for _ in range(30):
+        ctx.builder.box_add("PIDGEY", 5, box=0, moves=["TACKLE"])
+    ctx.builder.position("CeladonCity_Condominiums_RoofRoom", 7, 4, facing=2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家调查桌上的精灵球领取 25 级伊布")
+def _(ctx: Context):
+    from sidequests import talk_npc
+    ctx.memory["gs_rollover_txt"] = " ".join(talk_npc(ctx.g(), "EeveeBall", yes_no_answers=[False]).split())
+
+
+@then(r"伊布自动存入二号箱保持当前箱光标仍在零号且对话明确提示一号箱已满转入二号箱")
+def _(ctx: Context):
+    st = ctx.g().st()
+    txt = (ctx.memory.get("gs_rollover_txt") or "").lower()
+    require(
+        st["boxed"][0] == 30
+        and st["boxed"][1] == 1
+        and st["pc"][1] == 0
+        and "was full" in txt
+        and "box2" in txt.replace(" ", ""),
+        f"unexpected gift rollover result: boxed={st['boxed']} pc={st['pc']} txt={txt!r}",
+    )
+
+
+@given(r"准备一个二周目携带大师球位于诞生之岛港口的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.data["party"] = []
+    ctx.builder.party_add("RAYQUAZA", 95, moves=["EXTREME_SPEED", "THUNDERBOLT"])
+    ctx.builder.give_item("MASTER_BALL", 1)
+    ctx.builder.position("BirthIsland_Harbor", 8, 5, facing=1)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家登岛解开十一触三角谜题遭遇代欧奇希斯先逃跑重进验证复位再重新解谜用大师球收服")
+def _(ctx: Context):
+    import playthrough_frlg as p
+    from event_island_playthrough import (
+        revisit_completed_event,
+        start_event_battle,
+        triangle_touch,
+        verify_event_outcome,
+        walk_exit,
+    )
+    from gifts_statics_shiny_regression import _catch_master_to_overworld, _flee_to_overworld
+    g = ctx.g()
+    walk_exit(g, "BirthIsland_Exterior")
+    for stg in range(10):
+        triangle_touch(g, stg)
+    start_event_battle(g, "DEOXYS")
+    _flee_to_overworld(g)
+    verify_event_outcome(g, "DEOXYS", "ran")
+    walk_exit(g, "BirthIsland_Harbor")
+    walk_exit(g, "BirthIsland_Exterior")
+    p.walk(g, 15, 14)
+    ctx.memory["gs_deoxys_respawned"] = g.npc_at(15, 12) is not None
+
+    for stg in range(10):
+        triangle_touch(g, stg)
+    start_event_battle(g, "DEOXYS")
+    _catch_master_to_overworld(g)
+    verify_event_outcome(g, "DEOXYS", "caught")
+    revisit_completed_event(g, "DEOXYS")
+    ctx.memory["gs_deoxys_caught_absent"] = not any(
+        n["script"] == "BirthIsland_Exterior_EventScript_Triangle" for n in g.d.npcs()
+    )
+
+
+@then(r"逃跑不会置位已战或飞走旗标且重进后三角巨石复位而收服后置位已战旗标且重进不再出现")
+def _(ctx: Context):
+    st = ctx.g().st()
+    require(
+        ctx.memory.get("gs_deoxys_respawned") is True
+        and ctx.memory.get("gs_deoxys_caught_absent") is True
+        and "FLAG_FOUGHT_DEOXYS" in st["flags"]
+        and "FLAG_DEOXYS_FLEW_AWAY" not in st["flags"],
+        f"unexpected Deoxys outcome state: {ctx.memory} flags={st['flags']}",
+    )
+
+
+@given(r"准备一个训练家编号固定且携带异或值为 7 与异或值为 8 两只喷火龙的一号路存档")
+def _(ctx: Context):
+    tid = 0x12345678
+    tid_xor = (tid & 0xFFFF) ^ (tid >> 16)
+    pid_7 = (0x0001 << 16) | (0x0001 ^ tid_xor ^ 7)
+    pid_8 = (0x0001 << 16) | (0x0001 ^ tid_xor ^ 8)
+    ctx.builder = SaveBuilder()
+    ctx.builder.data["trainer_id"] = tid
+    ctx.builder.party_add("CHARIZARD", 50, ability="ILLUMINATE", personality=pid_7, ot_id=tid, moves=["FLAMETHROWER"])
+    ctx.builder.party_add("CHARIZARD", 50, personality=pid_8, ot_id=tid, moves=["FLAMETHROWER"])
+    ctx.builder.position("Route1", 10, 6)
+    _boot_fp_ctx(ctx, automatic_repels=False)
+
+
+@when(r"玩家进入野生战斗先后派出两只喷火龙比对立绘像素并保存游戏冷重启核对")
+def _(ctx: Context):
+    from gifts_statics_shiny_regression import _flee_to_overworld
+    from trainer_tower_playthrough import save_with_menu
+    g = ctx.g()
+    ctx.memory["gs_shiny_init"] = list(g.st()["party_shiny"])
+    for _ in range(40):
+        if g.in_battle_chain():
+            break
+        d = "right" if g.pos()[1] == 10 else "left"
+        g.cmd(cmd="press_sequence", buttons=[d, d])
+        g.step(18)
+    g.wait("battle", 600)
+    for _ in range(80):
+        if (g.battle_state() or {}).get("phase") == "menu":
+            break
+        g.tap("a", gap=2)
+    p1 = g.save_path.parent / "shiny7.png"
+    p2 = g.save_path.parent / "normal8.png"
+    g.cmd(cmd="capture_frame", path=str(p1))
+    g.battle_action("POKEMON")
+    for _ in range(60):
+        if ((g.battle_state() or {}).get("party_menu") or {}).get("phase") == "Picking":
+            break
+        g.step(2)
+    g.tap("right", gap=3)
+    g.tap("a", gap=3)
+    g.tap("a", gap=3)
+    for _ in range(240):
+        if (g.battle_state() or {}).get("phase") == "menu":
+            break
+        g.tap("a", gap=3)
+    g.cmd(cmd="capture_frame", path=str(p2))
+    ctx.memory["gs_frames_differ"] = p1.read_bytes() != p2.read_bytes()
+    _flee_to_overworld(g)
+
+    save_with_menu(g)
+    sav_path = g.save_path
+    sav_dir = sav_path.parent
+    g.close()
+    ctx.game = Game(save_path=sav_path, cwd=sav_dir)
+    ctx.game.wait("control_ready", 400)
+
+
+@then(r"异或值为 7 的喷火龙判定为异色而异或值为 8 判定为非异色且两者战斗画面不同并在重启后保持一致")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("gs_shiny_init") == [True, False]
+        and ctx.memory.get("gs_frames_differ") is True
+        and ctx.g().st()["party_shiny"] == [True, False],
+        f"unexpected Gen 3 shiny boundary / render / reboot state: {ctx.memory} reboot={ctx.g().st()['party_shiny']}",
+    )
+
+
+# 6. battle_tutorials_ai_flows.zh.feature
+@given(r"准备一个尚未触发抓宠教学的女主叶子常青市北出口存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder(player_name="LEAF", player_female=True)
+    ctx.builder.flag("FLAG_SYS_POKEMON_GET", True)
+    ctx.builder.flag("FLAG_SYS_POKEDEX_GET", True)
+    ctx.builder.var("VAR_MAP_SCENE_VIRIDIAN_CITY_OLD_MAN", 1)
+    ctx.builder.party_add("PIKACHU", 15, moves=["THUNDER_SHOCK"])
+    ctx.builder.data["bag"]["slots"] = [r for r in ctx.builder.data["bag"]["slots"] if r[0] != "TEACHY_TV"]
+    ctx.builder.position("ViridianCity", 20, 9, facing=2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向北踏入教学触发格观看老人捕获独角虫并结束教学剧情")
+def _(ctx: Context):
+    import playthrough_frlg as p
+    g = ctx.g()
+    ctx.memory["bt_dex_before"] = list(g.st()["dex"])
+    p.walk(g, 20, 8, tries=20)
+    saw_ui = None
+    for _ in range(1800):
+        st = g.st()
+        b_ui = (st.get("gender_ui") or {}).get("battle")
+        if b_ui is not None and saw_ui is None:
+            saw_ui = dict(b_ui)
+        if saw_ui is not None and st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        g.tap("a", gap=3)
+    ctx.memory["bt_old_man_ui"] = saw_ui
+
+
+@then(r"教学中强制使用老人立绘与男款背包且独角虫既不计入见过也不计入捕获并获得教学电视")
+def _(ctx: Context):
+    g = ctx.g()
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    ui = ctx.memory.get("bt_old_man_ui") or {}
+    require(
+        ui.get("old_man") is True
+        and ui.get("bag_female") is False
+        and "WEEDLE" not in saved.get("dex_seen", [])
+        and "WEEDLE" not in saved.get("dex_caught", [])
+        and g.st()["dex"] == ctx.memory.get("bt_dex_before")
+        and g.bag_count("TEACHY_TV") == 1,
+        f"unexpected Old Man tutorial outcome: ui={ui} saved_seen={saved.get('dex_seen')} bag={g.st()['bag']}",
+    )
+
+
+@given(r"准备一个二周目携带两只满级飞天螳螂位于七之岛塞瓦峡谷精英情侣面前的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame()
+    ctx.builder.data["battle_style_set"] = True
+    ctx.builder.data["party"] = []
+    ctx.builder.party_add("METAGROSS", 100, ability="CLEAR_BODY", held_item="SILK_SCARF",
+                          evs=[0, 252, 0, 252, 0, 0], moves=["FALSE_SWIPE", "METEOR_MASH"])
+    ctx.builder.party_add("METAGROSS", 100, ability="CLEAR_BODY", held_item="SILK_SCARF",
+                          evs=[0, 252, 0, 252, 0, 0], moves=["FALSE_SWIPE", "LIGHT_SCREEN"])
+    ctx.builder.position("SevenIsland_SevaultCanyon", 13, 13, facing=3)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家首回合用点到为止将对手双宠压至 1 点体力并在次回合待机观察对手行动")
+def _(ctx: Context):
+    from double_battle_regression import RING_E1, _pick_slot_move, _resolve_double_round
+    g = ctx.g()
+    g.face("right")
+    g.tap("a", gap=2)
+    for _ in range(1200):
+        db = g.st().get("dbattle")
+        if db and db.get("phase") == "choose0" and db.get("action_list"):
+            break
+        g.tap("a", gap=3)
+    _pick_slot_move(g, 0, 0, target_ring=RING_E1)
+    _pick_slot_move(g, 1, 0, target_ring=RING_E1)
+    _resolve_double_round(g)
+    msgs_all: list[str] = []
+    for _ in range(4):
+        _pick_slot_move(g, 0, 0, target_ring=RING_E1)
+        _pick_slot_move(g, 1, 1)
+        msgs_r, _ = _resolve_double_round(g)
+        msgs_all.extend(msgs_r)
+        if (g.st().get("double_trainer_items") or {}).get("remaining", 2) <= 1:
+            break
+    ctx.memory["bt_dti_after"] = g.st().get("double_trainer_items")
+    ctx.memory["bt_dti_msgs"] = msgs_all
+
+
+@then(r"双打对手训练家 AI 消耗全复药使剩余药量减少并展示使用全复药提示")
+def _(ctx: Context):
+    dti = ctx.memory.get("bt_dti_after") or {}
+    msgs = ctx.memory.get("bt_dti_msgs") or []
+    require(
+        dti.get("remaining", 2) <= 1 and any("full restore" in m.lower() for m in msgs),
+        f"unexpected Double Battle FULL_RESTORE state: dti={dti} msgs={msgs}",
+    )
+
+
+@given(r"准备一个携带月亮伊布位于二十二号路早期劲敌触发点旁的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.data["battle_style_set"] = True
+    ctx.builder.flag("FLAG_SYS_POKEMON_GET", True)
+    ctx.builder.var("VAR_MAP_SCENE_ROUTE22", 1)
+    ctx.builder.var("VAR_STARTER_MON", 2)  # PIDGEY Lv9 + SQUIRTLE Lv9
+    ctx.builder.party_add("UMBREON", 45, moves=["PERISH_SONG", "SPLASH", "PURSUIT"])
+    ctx.builder.party_add("BLISSEY", 65, moves=["SPLASH"])
+    ctx.builder.position("Route22", 34, 5, facing=2)
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家对劲敌波波施放灭亡之歌倒数至 1 并在劲敌主动换出杰尼龟的回合选择追打")
+def _(ctx: Context):
+    import playthrough_frlg as p
+    from battle_tutorials_ai_flows_regression import _use_single_move, _wait_battle_menu
+    g = ctx.g()
+    p.walk(g, 33, 5, tries=10)
+    _wait_battle_menu(g)
+    _use_single_move(g, 0)  # PERISH_SONG -> 3
+    _use_single_move(g, 1)  # SPLASH -> 2
+    _use_single_move(g, 1)  # SPLASH -> 1
+    ctx.memory["bt_pursuit_msgs"] = _use_single_move(g, 2)  # PURSUIT intercepts switch!
+    ctx.memory["bt_after_bs"] = dict(g.battle_state() or {})
+
+
+@then(r"追打在波波收回前先行触发将其击倒且替补登场的杰尼龟保持满体力无伤")
+def _(ctx: Context):
+    bs = ctx.memory.get("bt_after_bs") or {}
+    msgs = ctx.memory.get("bt_pursuit_msgs") or []
+    require(
+        bs.get("foe") == "SQUIRTLE"
+        and bs.get("foe_hp") == bs.get("foe_max")
+        and any("pursuit" in m.lower() for m in msgs),
+        f"unexpected single-battle PURSUIT intercept state: bs={bs} msgs={msgs}",
     )

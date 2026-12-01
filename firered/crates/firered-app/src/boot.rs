@@ -3141,6 +3141,7 @@ impl BootScreens {
             "phase": phase,
             "t": t,
             "inherited_frame": self.inherited_frame,
+            "help": self.game.help.debug_state(),
         })
         .to_string()
     }
