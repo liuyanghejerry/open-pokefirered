@@ -35,7 +35,10 @@ impl Battle {
         let Some(mut prepared)=self.pending_single_damage.take() else {return false;};
         let mut steps=Vec::new();commit_single_data_only(self,&mut steps,&mut prepared);
         self.multi_hit_data_committed(&prepared, &mut steps);
-        if prepared.pursuit_switch {self.live_switch_cancelled|=self.player.hp==0;}
+        if prepared.pursuit_switch {
+            let target_hp = if prepared.attacker_is_player { self.enemy.hp } else { self.player.hp };
+            self.live_switch_cancelled |= target_hp == 0;
+        }
         // Substitute fade is a datahp branch. Survival result follows critical text.
         let mut at=self.script_pos+1;
         if prepared.before_sub==0 && matches!(self.script.get(at),Some(Step::ShowText(s)) if s=="A critical hit!") {at+=1;}

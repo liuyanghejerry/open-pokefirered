@@ -13,6 +13,7 @@ pub(super) enum Service {
 pub(super) struct FieldPc {
     owner: Option<(ScriptEngine, Service)>,
     wait: Option<ScriptEngine>,
+    pub(super) box_to_send_mon: u8,
 }
 
 impl FieldPc {

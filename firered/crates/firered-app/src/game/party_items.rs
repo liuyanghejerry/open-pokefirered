@@ -208,7 +208,7 @@ impl FireRedGame {
         // and MOVE groups (src/easy_chat.c:483). `FLAG_SYS_GAME_CLEAR` is the
         // port's `game_clear` story flag.
         let seen: Vec<String> = self.dex_seen.clone();
-        let clear = self.story_flags.iter().any(|f| f == "game_clear");
+        let clear = self.has_flag("FLAG_SYS_GAME_CLEAR") || self.story_flags.iter().any(|f| f == "game_clear");
         // `IsNationalPokedexEnabled` (src/event_data.c:106-113) reads the flag
         // (`EnableNationalPokedex`, :99-104) — the port's own marker since the
         // dex chain runs the ROM's scripts (M718).

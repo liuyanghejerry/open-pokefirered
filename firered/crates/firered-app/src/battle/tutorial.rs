@@ -300,6 +300,10 @@ impl Battle {
         self.pokedude=Some(owner);false
     }
 
+    pub fn is_old_man_tutorial(&self) -> bool {
+        self.old_man
+    }
+
     pub fn enable_old_man_tutorial(&mut self) {
         self.old_man = true;
         self.old_man_clock = 0;
