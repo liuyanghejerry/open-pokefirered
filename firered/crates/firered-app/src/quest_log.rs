@@ -285,6 +285,7 @@ pub struct EventPolicy {
     last_departed: u8,
     played_slots: bool,
     disabled_until_depart: bool,
+    pub(crate) deferred_trainer: DeferredTrainerEvent,
 }
 impl EventPolicy {
     pub fn played_slots(&mut self) { self.played_slots = true; }
@@ -434,7 +435,16 @@ impl RecordingScene {
         Some(Self {actions,writer,closed:false})
     }
     pub fn state(&self)->u8 {if self.closed {0}else{1}}
+    pub fn has_wild_record(&self)->bool {!self.closed && self.writer.has_wild_record()}
+    pub fn clear_wild_record(&mut self) {self.writer.clear_wild_record();}
     pub fn actions_mut(&mut self)->Option<&mut ActionRecorder> {(!self.closed).then_some(&mut self.actions)}
+    pub fn record_wild_battle(&mut self,bank:&mut SceneBank,defeated_species:u16,caught_species:u16,map_section:u8)->bool {
+        if self.closed {return false;}
+        if !self.writer.has_wild_record() && self.actions.state()==RecordingState::Stopped {return false;}
+        let ok=self.writer.record_wild_battle(self.actions.actions().len() as u16,defeated_species,caught_species,map_section);
+        bank.update_script(self.writer.bytes());
+        ok
+    }
     pub fn record_event(&mut self,bank:&mut SceneBank,id:u16,payload:&[u8])->bool {
         // SetQuestLogEvent must reconsider scene-start eligibility once action
         // playback stops; the field owner needs a fresh snapshot for that.
@@ -443,9 +453,16 @@ impl RecordingScene {
         // flushes pending actions. Do not reorder them into an action-only log.
         let ok=self.writer.record_event(id,self.actions.actions().len() as u16,payload);
         bank.update_script(self.writer.bytes());
-        // RecordEvent_DepartedLocation disables step recording on leaving
-        // Safari; SetQuestLogEvent immediately finishes this scene.
-        if ok && id==firered_data::quest_log::DEPARTED_EVENT && payload.get(1)==Some(&36) {
+        // Leaving Safari (35 loc=36), using a field move (36), or using an
+        // Escape Rope (4 item=85) disables step recording and immediately
+        // finishes this scene (SetQuestLogEvent, quest_log_events.c:546,2048,2067).
+        let is_escape_rope = id == firered_data::quest_log::USED_ITEM_EVENT
+            && payload.len() >= 2
+            && u16::from_le_bytes([payload[0], payload[1]]) == 85;
+        if ok && ((id==firered_data::quest_log::DEPARTED_EVENT && payload.get(1)==Some(&36))
+            || id == 36
+            || is_escape_rope)
+        {
             self.finish(bank);
         }
         ok
