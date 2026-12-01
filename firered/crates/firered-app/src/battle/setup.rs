@@ -372,6 +372,7 @@ impl Battle {
             player_chargeup: None,
             enemy_chargeup: None,
             pending_switch: None,
+            enemy_pending_switch: None,
             player_imprison: false,
             enemy_imprison: false,
             player_transformed: false,

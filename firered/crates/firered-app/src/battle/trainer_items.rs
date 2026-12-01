@@ -135,7 +135,7 @@ pub const MAX_TRAINER_ITEMS: usize = 4;
 /// slot positions and the original count both matter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrainerItems {
-    pub(super) slots: [Option<String>; MAX_TRAINER_ITEMS],
+    pub(crate) slots: [Option<String>; MAX_TRAINER_ITEMS],
     /// `itemsNo`: how many items the battle started with (never recomputed).
     pub(super) no: u8,
 }

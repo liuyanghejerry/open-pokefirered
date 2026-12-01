@@ -597,6 +597,58 @@ def s43_battle_economy_sight_matrix():
     require(failed == 0, f"battle_economy_sight_regression had {failed} failure(s)")
 
 
+@scenario("s44-help-system-matrix",
+          "Dedicated 10-case FRLG L/R Help System matrix (Cold-boot BootScreens disabled + Title first-time A-only Welcome & welcome_end level=0 + Naming R-guard, BUTTON MODE HELP vs LR vs L=A persistence, Overworld progression gating & PokeCenter indoor 5/6 items, Single/Double/Safari/Old-Man battle contexts, Party/Summary/FieldBag/TMCase/BerryPouch dynamic contexts, Pokedex/RegionMap/PC Storage/Mailbox/Shop contexts, Type Matchup List 103 entries & L/R page jump, 3-level deep topic navigation, BGM ducking/restoration, Quest Log CONTINUE playback suppression & re-enable)")
+def s44_help_system_matrix():
+    from boot_intro_regression import ensure_startup_binary
+    from help_system_regression import run_selected
+    ensure_startup_binary()
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"help_system_regression had {failed} failure(s)")
+
+
+@scenario("s45-npc-records-stickers-matrix",
+          "Dedicated 10-case Daisy Grooming/Friendship, Size Record Keepers, Bragging Stickers, Photo Printer & Saffron Trainer Fan Club matrix (Daisy pre-HoF 30-slot KEY_ITEMS guard & TOWN_MAP gift, Daisy post-HoF +3/+4/+6 friendship math with Soothe Bell/Enigma 46/Luxury Ball/Pallet & 500-step cooldown, Daisy 7-tier friendship rater & Egg skip, Route 12 Magikarp SUPER_ROD + NET_BALL record & wall chart, Water Path Heracross NEST_BALL record & 999-ball stack commit, Four Island Sticker Man HoF 1/40/100/200, Egg 1/100/200/300 & Link-Win 1/20/50/100 + SAVE/reboot, Celadon Photo Printer 4 tints + Egg/Unown-F + immutability, Saffron Fan Club pre-HoF vs post-HoF 3 initial fans, 12h decay floor at 4 fans & Lance victory gain)")
+def s45_npc_records_stickers_matrix():
+    from npc_records_stickers_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"npc_records_stickers_regression had {failed} failure(s)")
+
+
+@scenario("s46-quest-log-previews-matrix",
+          "Dedicated 10-case Quest Log ('Previously on your quest...'), Map Previews & Map Name Popup matrix (Story Item Event 40 + DEPARTED close + 4-scene ring rollover, Wild Battle Event 31 in-place 2-KO + 1-Catch aggregation, Trainer 34 / Gym Leader 30 / Elite Four 32 deferred victories & Trainer Tower exclusion, PC Storage/Item events & ESCAPE_ROPE/DIG scene finish, SAVE + Main Menu CONTINUE playback header/footer & Help suppression, Playback START no-op vs A single-scene skip vs B cancel-all + MapNamePopup, Whiteout cuts active Quest Log, Cave Map Preview 120f->40f + B-skip + internal ladder suppression, Forest Map Preview B-non-skip & playback suppression, MapNamePopup SlideIn/Hold/SlideOut + rapid seam reshow + indoor suppression)")
+def s46_quest_log_previews_matrix():
+    from boot_intro_regression import ensure_startup_binary
+    from quest_log_previews_regression import run_selected
+    ensure_startup_binary()
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"quest_log_previews_regression had {failed} failure(s)")
+
+
+@scenario("s47-mail-easychat-markings-matrix",
+          "Dedicated 10-case Mail Stationeries, Easy Chat Composer, Mailbox & PC Markings matrix (All 12 Mail stationeries & BEAD/DREAM portrait exclusivity vs TROPIC_MAIL, Easy Chat 9-slot grid + SELECT Group/Alpha toggle + DEL clear-all + empty Cancel + B abort, Kanto/HoF EVENTS-MOVE1-MOVE2/National POKEMON_2 conditional groups, Party MAIL TAKE 10-slot PC cap & 42-slot full-Bag guards, Bedroom PC Mailbox portrait retention + GIVE Egg/held guards + MOVE TO BAG, PC Storage DEPOSIT & MOVE POKEMON Place/Shift Mail guards, Route 5 & Four Island Daycare Mail 9-word roundtrip, Battle TRICK/THIEF/COVET/KNOCK_OFF Mail protections, PC Storage 4-shape Markings B/CANCEL vs OK commit, Markings + Mail SAVE & cold-reboot persistence)")
+def s47_mail_easychat_markings_matrix():
+    from mail_easychat_markings_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"mail_easychat_markings_regression had {failed} failure(s)")
+
+
+@scenario("s48-gifts-statics-shiny-matrix",
+          "Dedicated 10-case Gift Pokémon, Static/Legendary Encounters, Wild Held Items & Gen 3 Shiny matrix (Route 4 ¥500 Magikarp Salesman guards & one-time flag, Celadon Roof Lv25 Eevee & Silph 7F Lv25 Lapras, Saffron Dojo Master Koichi & Hitmonlee vs Hitmonchan exclusivity, Cinnabar Lab Helix/Dome/Old Amber Lv5 revivals, 6-party + full BOX1 -> BOX2 sPCBoxToSendMon rollover & 426/426 full Fossil/Prize guards, Poke Flute Snorlax RUN removal vs Chesto Berry catch & Power Plant Electrode, Kanto Birds & Mewtwo RUN respawn vs KO/CAUGHT clear, Birth Island Deoxys step-cap reset + 11-step solve & Ho-Oh/Lugia RUN vs FLEW_AWAY vs FOUGHT, Mt. Moon B1F Paras mushrooms THIEF & capture, Gen 3 xor<8 Shiny xor=7 vs xor=8 + battle sprite diff + SAVE/reboot)")
+def s48_gifts_statics_shiny_matrix():
+    from gifts_statics_shiny_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"gifts_statics_shiny_regression had {failed} failure(s)")
+
+
+@scenario("s49-battle-tutorials-ai-flows-matrix",
+          "Dedicated 10-case Battle Tutorials, Early Rival Loss Divergence, Trainer AI Items/Switching & Catch/Learn Flows matrix (Oak's Lab FIRST_BATTLE RUN warning & oak_page tutorial, Oak's Lab in-place heal whiteouts=0 vs Route 22 whiteouts=1, Viridian Old Man Tutorial male Bag for Leaf + WEEDLE Dex exclusion + TEACHY_TV, Wild Lead Faint 'Use next POKEMON?' YES vs fast NO escape vs slow 'Can't escape!', Single Trainer AI Misty SUPER_POTION & Surge FULL_HEAL <=2-mon budget rule, Double Battle COOL_COUPLE_LEX_NYA FULL_RESTORE spending, Smart AI voluntary switch on Perish 1 into SPIKES, Single Player PURSUIT 2x intercept before voluntary recall, First-Time Catch dex_info -> caught_naming -> BOX2 rollover vs repeat skip, Mid-battle level-up move-learn usable on 2nd foe & post-battle evolution deferral)")
+def s49_battle_tutorials_ai_flows_matrix():
+    from battle_tutorials_ai_flows_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"battle_tutorials_ai_flows_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

@@ -41,6 +41,8 @@ pub(crate) struct QuestLogGraphics {
     queued: Windows,
     visible: Windows,
     pending: bool,
+    header_bytes: Vec<u8>,
+    description_bytes: Vec<u8>,
 }
 impl QuestLogGraphics {
     pub(crate) fn new() -> Self {
@@ -49,7 +51,17 @@ impl QuestLogGraphics {
             queued: Windows::new(),
             visible: Windows::new(),
             pending: false,
+            header_bytes: Vec::new(),
+            description_bytes: Vec::new(),
         }
+    }
+    pub(crate) fn debug_windows(&self) -> serde_json::Value {
+        serde_json::json!({
+            "header_shown": self.visible.shown[0],
+            "header_text": firered_data::quest_log::text::decode_bytes(&self.header_bytes),
+            "description_shown": self.visible.shown[2],
+            "description_text": firered_data::quest_log::text::decode_bytes(&self.description_bytes),
+        })
     }
     pub(crate) fn apply(&mut self, event: &GraphicsEvent) {
         match event {
@@ -66,6 +78,8 @@ impl QuestLogGraphics {
                 }
                 text.push(0xff);
                 print_native(&mut self.cpu.pixels[0], &text, 2, 2, 2);
+                self.header_bytes = text;
+                self.description_bytes.clear();
                 self.queued = self.cpu.clone();
             }
             GraphicsEvent::Description { native_bytes } => {
@@ -93,6 +107,7 @@ impl QuestLogGraphics {
                     .filter(|&&b| b == 0xfe)
                     .count();
                 print_native(w, native_bytes, 2, [17, 10, 3][count.min(2)], 0);
+                self.description_bytes = native_bytes.to_vec();
                 self.cpu.shown[2] = true;
                 self.queued.pixels[2] = self.cpu.pixels[2].clone();
                 self.queued.shown = self.cpu.shown;
@@ -100,6 +115,7 @@ impl QuestLogGraphics {
             GraphicsEvent::CloseDescription => {
                 self.cpu.shown[2] = false;
                 self.cpu.pixels[2].fill(15);
+                self.description_bytes.clear();
                 self.cpu.shown[1] = true;
                 self.queued.pixels[2] = self.cpu.pixels[2].clone();
                 self.queued.shown = self.cpu.shown;

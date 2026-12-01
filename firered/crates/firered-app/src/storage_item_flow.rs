@@ -307,22 +307,44 @@ impl ItemTaskHost for ItemHost<'_> {
     }
     fn item_give_moving_to_mon(&mut self) {
         let id = self.runtime.items.as_ref().unwrap().moving_item();
+        let sp = self.runtime.selected(&self.game.party, &self.game.pc_boxes, self.game.pc_box_cursor)
+            .map_or(0, |m| self.game.native_species_id(m.species_or_egg()));
         let (area, slot) = (self.runtime.cursor.area() as u8, self.runtime.cursor.slot());
         self.runtime.items.as_mut().unwrap().give_moving_to_mon(area, slot);
         self.runtime.set_selected_item(self.game, id);
+        if id != 0 && sp != 0 {
+            let [i0, i1] = id.to_le_bytes();
+            let [s0, s1] = sp.to_le_bytes();
+            self.game.record_quest_log_event(7, &[i0, i1, s0, s1]);
+        }
     }
     fn item_take_mons(&mut self) {
+        let id = self.runtime.display_item_id();
+        let sp = self.runtime.selected(&self.game.party, &self.game.pc_boxes, self.game.pc_box_cursor)
+            .map_or(0, |m| self.game.native_species_id(m.species_or_egg()));
         let (area, slot) = (self.runtime.cursor.area() as u8, self.runtime.cursor.slot());
         self.runtime.items.as_mut().unwrap().take_mons(area, slot);
         self.runtime.set_selected_item(self.game, 0);
+        if id != 0 && sp != 0 {
+            let [i0, i1] = id.to_le_bytes();
+            let [s0, s1] = sp.to_le_bytes();
+            self.game.record_quest_log_event(8, &[i0, i1, s0, s1]);
+        }
     }
     fn item_switch_mons_with_moving(&mut self) {
         let moving = self.runtime.items.as_ref().unwrap().moving_item();
-        let target = item_id(self.runtime.selected(&self.game.party, &self.game.pc_boxes, self.game.pc_box_cursor)
-            .and_then(|m| m.held_item.as_deref()));
+        let selected = self.runtime.selected(&self.game.party, &self.game.pc_boxes, self.game.pc_box_cursor);
+        let target = item_id(selected.and_then(|m| m.held_item.as_deref()));
+        let sp = selected.map_or(0, |m| self.game.native_species_id(m.species_or_egg()));
         let (area, slot) = (self.runtime.cursor.area() as u8, self.runtime.cursor.slot());
         self.runtime.items.as_mut().unwrap().switch_mons_with_moving(area, slot, target);
         self.runtime.set_selected_item(self.game, moving);
+        if moving != 0 && target != 0 && sp != 0 {
+            let [m0, m1] = moving.to_le_bytes();
+            let [t0, t1] = target.to_le_bytes();
+            let [s0, s1] = sp.to_le_bytes();
+            self.game.record_quest_log_event(10, &[m0, m1, t0, t1, s0, s1]);
+        }
     }
     fn move_item_from_cursor_to_bag(&mut self) { self.runtime.items.as_mut().unwrap().move_from_cursor_to_bag(); }
     fn item_icon_anim_active(&self) -> bool { self.runtime.items.as_ref().unwrap().animation_active() }

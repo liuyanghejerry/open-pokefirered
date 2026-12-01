@@ -135,6 +135,7 @@ impl FireRedGame {
             // refuses: the effect plays SE_M_SWEET_SCENT and rolls the tile's
             // own encounter table.
             "SWEET_SCENT" => {
+                self.record_quest_log_field_move(mon, "SWEET_SCENT", None);
                 self.menu = None;
                 self.field_effect_args.insert(0,mon as u16);
                 self.run_field_effect("FLDEFF_SWEET_SCENT");
@@ -207,6 +208,7 @@ impl FireRedGame {
                 // `FieldCallback_Surf` arms `gPostMenuFieldCallback`; the
                 // field runs it once the page's exit fade has landed
                 // (`Task_FieldMoveWaitForFade` → `FldEff_UseSurf`).
+                self.record_quest_log_field_move(mon, "SURF", None);
                 self.field_effect_args.insert(0, mon as u16);
                 if let Some(m) = self.menu.as_mut() {
                     m.state = crate::battle::MenuState::Party;
@@ -228,6 +230,7 @@ impl FireRedGame {
                 // src/party_menu.c:4111-4115): the climb runs once the page's
                 // exit fade has landed, and `gFieldEffectArguments[0]` carries
                 // the slot the row named (the beat's own mon).
+                self.record_quest_log_field_move(mon, "WATERFALL", None);
                 self.field_effect_args.insert(0, mon as u16);
                 if let Some(m) = self.menu.as_mut() {
                     m.state = crate::battle::MenuState::Party;
@@ -241,6 +244,7 @@ impl FireRedGame {
         }
         // SetUpFieldMove_Cut tests the braille door before trees/grass.
         if name == "CUT" && self.can_cut_dotted_hole() {
+            self.record_quest_log_field_move(mon, "CUT", None);
             self.field_effect_args.insert(0, mon as u16);
             if let Some(menu) = self.menu.as_mut() {
                 menu.state = crate::battle::MenuState::Party;
@@ -255,6 +259,7 @@ impl FireRedGame {
             "CUT" => {
                 let Some(i) = ahead.filter(|i| self.npcs[*i].is_cut_tree) else {
                     if self.can_cut_grass_around_player() {
+                        self.record_quest_log_field_move(mon, "CUT", None);
                         self.field_effect_args.insert(0, mon as u16);
                         if let Some(menu) = self.menu.as_mut() {
                             menu.state = crate::battle::MenuState::Party;
@@ -289,6 +294,7 @@ impl FireRedGame {
         // scene (`gPartyMenu.exitCallback = CB2_ReturnToField`).
         // Each obstacle callback copies GetCursorSelectionMonId before
         // starting its script. ShowMon and Strength's nickname read this slot.
+        self.record_quest_log_field_move(mon, name, None);
         self.field_effect_args.insert(0, mon as u16);
         self.menu = None;
         self.start_object_script(label, owner);

@@ -882,6 +882,9 @@ impl FireRedGame {
             else if GameMap::map_type(self.map.name()) == "MAP_TYPE_UNDERWATER" { 0x10 }
             else { 0x01 };
         if let Some(recording) = self.quest_log_recording.as_mut() {
+            if !self.roamer_via_connection {
+                recording.clear_wild_record();
+            }
             recording.cut_on_map_change(&mut self.quest_log, map_name);
         }
         self.vs_seeker_reset_pending=false;
