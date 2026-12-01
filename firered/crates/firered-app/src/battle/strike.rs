@@ -48,7 +48,7 @@ pub(super) fn strike_selected_inner(b:&mut Battle,pokedex:&Pokedex,chart:&TypeCh
     // The synchronous compatibility planner has no ActionFinished callback
     // between selected moves. Its next selection observes the same cleanup;
     // replayed moves and an interrupted switch keep their parent's markers.
-    if !b.live_strike_execution && !rebound && b.pending_switch.is_none() {
+    if !b.live_strike_execution && !rebound && b.pending_switch.is_none() && b.enemy_pending_switch.is_none() {
         b.native_move_marker &= !(move_end::STATUS_ABILITY_EFFECT | move_end::SYNCHRONIZE_PENDING);
     }
     b.native_single_move_begin(current_type);

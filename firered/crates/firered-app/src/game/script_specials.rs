@@ -740,9 +740,25 @@ impl FireRedGame {
                 u16::from(show)
             }
             // `GetPCBoxToSendMon` (field_specials.c:1980-1983): the box
-            // `SendMonToPC` last put a mon in (`sPCBoxToSendMon`, kept in
-            // `VAR_PC_BOX_TO_SEND_MON` here).
-            "GetPCBoxToSendMon" => self.vars.get("VAR_PC_BOX_TO_SEND_MON"),
+            // `SendMonToPC` snapshotted into `sPCBoxToSendMon` before updating
+            // `VAR_PC_BOX_TO_SEND_MON` to the new destination box.
+            "GetPCBoxToSendMon" => u16::from(self.field_pc.box_to_send_mon),
+            "GetLeadMonFriendship" => {
+                let friendship = self
+                    .party
+                    .get(self.native_lead_mon_index())
+                    .map(|m| m.friendship)
+                    .unwrap_or(0);
+                match friendship {
+                    255 => 6,
+                    200..=254 => 5,
+                    150..=199 => 4,
+                    100..=149 => 3,
+                    50..=99 => 2,
+                    1..=49 => 1,
+                    _ => 0,
+                }
+            }
             // `src/seagallop.c:496-504`: the Vermilion pier's own test.
             "IsPlayerLeftOfVermilionSailor" => {
                 let (x, _) = self.actor.tile();
@@ -880,6 +896,7 @@ impl FireRedGame {
             .filter(|b| *b < self.pc_boxes.len())
             .or_else(|| self.pc_catch_destination().map(|(b, _)| b))?;
         let previous = self.vars.get("VAR_PC_BOX_TO_SEND_MON") as usize;
+        self.field_pc.box_to_send_mon = previous as u8;
         let old_box = self.pc_boxes.get(previous).map(|b| b.name.clone()).unwrap_or_default();
         if previous != destination { self.clear_flag("FLAG_SHOWN_BOX_WAS_FULL_MESSAGE"); }
         self.vars.set("VAR_PC_BOX_TO_SEND_MON", destination as u16);

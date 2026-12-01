@@ -60,11 +60,15 @@ impl Battle {
     /// (:302-356) decides, `GetMostSuitableMonToSwitchInto` (:428-544) picks
     /// who comes in. The returning index is a slot of the bench
     /// (`enemy_queue`), i.e. the port's gEnemyParty minus the active mon.
-    pub(super) fn try_enemy_switch(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<Step> {
+    pub(super) fn try_enemy_switch_slot(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<usize> {
         if !self.is_trainer || self.enemy.hp == 0 || self.locked_action_move(false).is_some() {
             return None;
         }
-        let slot = self.ai_should_switch(pokedex, chart)?;
+        self.ai_should_switch(pokedex, chart)
+    }
+
+    pub(super) fn try_enemy_switch(&mut self, pokedex: &Pokedex, chart: &TypeChart) -> Option<Step> {
+        let slot = self.try_enemy_switch_slot(pokedex, chart)?;
         if self.defer_action_execution { return Some(Step::ExecuteEnemySwitch {slot}); }
         // The controller reloads the original party row on reentry. Transform
         // copies live battle fields only, and MOVE_IS_PERMANENT prevents its

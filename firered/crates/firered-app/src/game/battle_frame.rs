@@ -368,6 +368,9 @@ impl FireRedGame {
                     self.seed_return_ground_effects();
                     self.camera_locked = false;
                     self.center_camera();
+                    if !lost {
+                        self.record_quest_log_trainer_victory(&tid, &b.enemy.species, &b.player.species);
+                    }
                     return true;
                 }
                 // Back to the field: `RunOnResumeMapScript` +
@@ -463,12 +466,18 @@ impl FireRedGame {
                 }
                 if let Some(sp) = &caught_species {
                     if !b.caught_was_delivered() { self.dex_catch(sp); }
+                    if !is_trainer && !visiting && !b.is_old_man_tutorial() && !b.is_pokedude() && !b.marowak_event {
+                        self.record_quest_log_wild_battle(None, Some(sp));
+                    }
                     // The battle already ran the registration/naming chain;
                     // no naming callback remains for the field to open.
                 } else {
                     // The exp landed at each faint (`Cmd_getexp`, M824): the
                     // field takes up the learn asks and evolution scenes.
                     self.take_battle_exp(&mut b, self.battle_outcome == 1);
+                    if !is_trainer && !visiting && !b.is_old_man_tutorial() && !b.is_pokedude() && !b.marowak_event && self.battle_outcome == 1 {
+                        self.record_quest_log_wild_battle(Some(&b.enemy.species), None);
+                    }
                 }
                 // Victory/catch music played inside the battle. Keep the
                 // map music restored by ReturnFromBattle instead of replaying it.
@@ -504,6 +513,7 @@ impl FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
+                    self.record_quest_log_trainer_victory(&tid, &b.enemy.species, &b.player.species);
                     // Cinnabar Gym: beating a room's trainer opens its quiz
                     // door (decomp Defeated… → call_if_unset QUIZ_N → Complete).
                     let original_common=self.script_run.as_ref().is_some_and(|run|self.trainer_common_active(run));

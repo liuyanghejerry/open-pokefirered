@@ -242,7 +242,7 @@ pub enum Step {
     FinishSingleAction,
     /// Actual Safari capture script writes Outcome before its pending finishturn.
     CallerAnimation {player:bool,target:usize,move_name:String},
-    ExecutePursuitSingle {slot:usize,move_name:String},
+    ExecutePursuitSingle {player_attacker:bool,slot:usize,move_name:String},
     ExecutePlayerSwitch {slot:usize,baton:bool},
     ExecuteEnemySwitch {slot:usize},
     ExecuteTrainerItem {name:String,kind:AiItemType,flags:u8},
@@ -1033,7 +1033,7 @@ pub struct Battle {
     pub(super) enemy_ingrain: bool,
     /// PERISH_SONG encoded status/timer:0 inactive;4..1 encode native3..0.
     pub(super) player_perish: u8,
-    pub(super) enemy_perish: u8,
+    pub(crate) enemy_perish: u8,
     /// UPROAR lock turns per side + RAGE flag per side.
     pub(super) player_uproar: u8,
     pub(super) enemy_uproar: u8,
@@ -1057,6 +1057,7 @@ pub struct Battle {
     /// A pending battle-turn switch (resolved inside plan_turn so the foe's
     /// PURSUIT can strike first).
     pub(super) pending_switch: Option<usize>,
+    pub(super) enemy_pending_switch: Option<usize>,
     /// IMPRISON used flags: the user's known moves are barred to the foe
     /// until the user switches out.
     pub(super) player_imprison: bool,

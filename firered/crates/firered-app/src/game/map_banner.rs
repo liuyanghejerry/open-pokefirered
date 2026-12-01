@@ -93,6 +93,10 @@ impl MapNamePopup {
             "published_scroll": self.published_scroll, "visible": self.visible
         })
     }
+
+    pub(super) fn server_debug_fields(&self) -> (&str, i32, i32, Option<&str>) {
+        (&self.text, self.width, self.screen_y(), self.reshow.as_ref().map(|(t, _)| t.as_str()))
+    }
 }
 
 impl FireRedGame {
@@ -208,6 +212,7 @@ impl FireRedGame {
                     // COPYWIN_GFX keeps the first window's dimensions and map.
                     popup.text = text;
                     popup.text_area = text_area;
+                    popup.mapped = true;
                     // The replacement graphics still occupy the DMA queue on the next callback.
                     popup.copy_vblanks = 2;
                     popup.phase = Phase::SlideIn;

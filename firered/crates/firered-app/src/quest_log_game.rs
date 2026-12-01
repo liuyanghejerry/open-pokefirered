@@ -10,7 +10,7 @@ enum Load { Scene(u8, u8), Saved }
 
 pub(super) struct PlaybackField {
     pending: Option<Load>,
-    graphics: QuestLogGraphics,
+    pub(crate) graphics: QuestLogGraphics,
     fade: Option<PaletteFade>,
     visible_fade: u8,
     visible_obj_fade: u8,

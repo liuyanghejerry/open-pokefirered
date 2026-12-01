@@ -159,6 +159,47 @@ pub fn encode_name(s: &str) -> Vec<u8> {
     out.push(EOS);
     out
 }
+
+pub fn trainer_class_of(id: u16) -> Option<u16> {
+    tables().trainers.get(usize::from(id)).and_then(Option::as_ref).map(|t| t.class)
+}
+
+pub fn decode_bytes(bytes: &[u8]) -> String {
+    static REV: OnceLock<BTreeMap<u8, String>> = OnceLock::new();
+    let rev = REV.get_or_init(|| {
+        let mut m = BTreeMap::new();
+        for (ch, seq) in &tables().charmap {
+            if seq.len() == 1 {
+                m.insert(seq[0], ch.clone());
+            }
+        }
+        m
+    });
+    let mut out = String::new();
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        i += 1;
+        match b {
+            EOS => break,
+            NEWLINE | 0xfa | 0xfb => out.push('\n'),
+            0xfc => {
+                let Some(&kind) = bytes.get(i) else { break };
+                i += 1 + crate::text_codes::arg_count(kind);
+            }
+            0xf9 => {
+                i += 1;
+            }
+            0x1b => out.push_str("PK"),
+            0x1c => out.push_str("MN"),
+            _ => {
+                if let Some(s) = rev.get(&b) {
+                    out.push_str(s);
+                }
+            }
+        }
+    }
+    out
+}
 fn species(id: u16) -> Result<Vec<u8>, FormatError> {
     if id == c("SPECIES_EGG") {
         return template("gText_EggNickname");
