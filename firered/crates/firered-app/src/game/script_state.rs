@@ -158,7 +158,13 @@ impl FireRedGame {
             0
         };
         let mut delta = event.delta(level);
-        if delta > 0 && member.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("SOOTHE_BELL") {
+        let held_friendship_up = member.held_item.as_deref().is_some_and(|name| {
+            firered_data::ItemDb::shared().behavior_name(name) == "SOOTHE_BELL"
+                || (name == "ENIGMA_BERRY"
+                    && self.enigma_berry.as_ref().is_some_and(|e| e.is_valid() && e.hold_effect == 46))
+        });
+        let member = &mut self.party[mon];
+        if delta > 0 && held_friendship_up {
             delta = 150 * delta / 100;
         }
         let mut friendship = member.friendship as i32 + delta;
@@ -276,10 +282,6 @@ impl FireRedGame {
             "POCKET_POKE_BALLS" => 3,
             "POCKET_TM_CASE" => 4,
             "POCKET_BERRY_POUCH" => 5,
-            "MON_ICON_TINT_NORMAL" => 0,
-            "MON_ICON_TINT_BLACK" => 1,
-            "MON_ICON_TINT_PINK" => 2,
-            "MON_ICON_TINT_SEPIA" => 3,
             "SCR_MENU_UNSET" => firered_data::multichoice::SCR_MENU_UNSET,
             // `checkpartymove` writes either a party slot or `PARTY_SIZE`, and
             // the scripts compare against both (`data/scripts/field_moves.inc:8`).

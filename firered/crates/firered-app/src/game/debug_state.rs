@@ -1190,7 +1190,15 @@ impl FireRedGame {
         }
         // Shared read-only observation for native and browser HELP playback.
         obj.insert("help".into(),self.help.debug_state());
-        obj.insert("help_seen_intro_flag".into(),json!(self.has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO")));
+        let help_owner = self.debug_help_owner();
+        obj.insert("help_seen_intro_flag".into(), help_owner["seen_intro_flag"].clone());
+        obj.insert("help_owner_key".into(), help_owner["key"].clone());
+        obj.insert("help_save_owner".into(), help_owner);
+        obj.insert("help_audio".into(), json!({
+            "bgm_volume": self.sfx.bgm_volume(),
+            "tasks_suspended": self.sfx.tasks_suspended(),
+            "volume_reduction_disabled": self.sfx.help_volume_reduction_disabled(),
+        }));
         if let Some(host) = &self.native_field_tutor {
             obj.insert("field_tutor_native".into(), host.debug());
         }
@@ -1433,6 +1441,151 @@ impl FireRedGame {
         }
         if let Some(n) = &self.notice {
             obj.insert("notice".into(), json!(n));
+        }
+        if let Some(popup) = &self.native_field_tasks.map_name_popup {
+            let (text, width, screen_y, reshow_text) = popup.server_debug_fields();
+            if let Some(b) = obj.get_mut("banner").and_then(|b| b.as_object_mut()) {
+                b.insert("text".into(), json!(text));
+                b.insert("width".into(), json!(width));
+                b.insert("screen_y".into(), json!(screen_y));
+                b.insert("reshow_text".into(), json!(reshow_text));
+            }
+        }
+        if let Some(w) = &self.warp_anim {
+            if let WarpKind::CavePreview { task } = &w.kind {
+                if let Some(mp) = obj.get_mut("map_preview").and_then(|m| m.as_object_mut()) {
+                    mp.insert("kind".into(), json!("cave"));
+                    mp.insert("from_underground".into(), json!(task.from_underground));
+                }
+            }
+        }
+        if self.quest_log_playback.is_some() {
+            obj.insert("quest_log_windows".into(), self.quest_log_field.graphics.debug_windows());
+        }
+        {
+            let box_names: [String; 14] = std::array::from_fn(|i| {
+                self.pc_boxes.get(i).map(|b| b.name.clone()).unwrap_or_else(|| format!("BOX{}", i + 1))
+            });
+            let badges: [bool; 8] = std::array::from_fn(|i| self.has_flag(&format!("FLAG_BADGE0{}_GET", i + 1)));
+            let mut ql_ctx = firered_data::quest_log::text::TextContext::from_names(
+                &self.player_name, &self.rival_name, &box_names, badges,
+            );
+            ql_ctx.female = self.player_female;
+            if let Some(eb) = self.enigma_berry.as_ref().filter(|e| e.is_valid()) {
+                ql_ctx.enigma_berry_name = firered_data::quest_log::text::encode_name(&eb.name);
+            }
+            let scenes = self.quest_log.scenes().iter().enumerate().map(|(slot, scene)| {
+                let decoded = firered_data::quest_log::decode_script(scene.script());
+                let mut events = Vec::new();
+                for cmd in &decoded.commands {
+                    if let firered_data::quest_log::Command::Event { header, payloads, .. } = cmd {
+                        let id = header & firered_data::quest_log::EVENT_MASK;
+                        let count = if id == 33 { 3 } else { payloads.len() };
+                        for rep in 0..count {
+                            let text = firered_data::quest_log::text::format_event(cmd, rep as u8, &ql_ctx)
+                                .map(|nt| firered_data::quest_log::text::decode_bytes(&nt.bytes))
+                                .unwrap_or_default();
+                            events.push(json!({"id": id, "repeat": rep, "text": text}));
+                        }
+                    }
+                }
+                let (mg, mn) = scene.map();
+                let (sx, sy) = scene.position();
+                json!({
+                    "slot": slot,
+                    "start_type": scene.start_type(),
+                    "map_group": mg,
+                    "map_num": mn,
+                    "x": sx,
+                    "y": sy,
+                    "events": events,
+                })
+            }).collect::<Vec<_>>();
+            obj.insert("quest_log".into(), json!({
+                "state": self.quest_log_state(),
+                "next_slot": self.quest_log.next_scene(),
+                "recording": self.quest_log_recording.as_ref().is_some_and(|r| r.state() != 0),
+                "scenes": scenes,
+            }));
+        }
+        obj.insert("massage_cooldown_steps".into(), json!(self.vars.get("VAR_MASSAGE_COOLDOWN_STEP_COUNTER")));
+        {
+            let mk = self.vars.get(firered_data::size_record::MAGIKARP_RECORD_VAR);
+            let hc = self.vars.get(firered_data::size_record::HERACROSS_RECORD_VAR);
+            obj.insert("size_records".into(), json!({
+                "magikarp_raw": mk,
+                "magikarp_inches": firered_data::size_record::record_size_text(firered_data::size_record::MAGIKARP_KEEPER, mk),
+                "heracross_raw": hc,
+                "heracross_inches": firered_data::size_record::record_size_text(firered_data::size_record::HERACROSS_KEEPER, hc),
+            }));
+        }
+        obj.insert("brag_stickers".into(), json!({
+            "hof": self.vars.get("VAR_HOF_BRAG_STATE"),
+            "egg": self.vars.get("VAR_EGG_BRAG_STATE"),
+            "link_win": self.vars.get("VAR_LINK_WIN_BRAG_STATE"),
+            "link_battle_wins": self.game_stats.get("GAME_STAT_LINK_BATTLE_WINS"),
+        }));
+        if self.trainer_card.is_some() {
+            let gc = self.generated_trainer_card();
+            obj.insert("trainer_card_back".into(), json!({
+                "stickers": gc.stickers,
+                "mon_species": gc.mon_species,
+                "mon_icon_tint": gc.mon_icon_tint,
+            }));
+        }
+        {
+            let fc = self.fan_counter();
+            obj.insert("fan_club".into(), json!({
+                "scene": self.fan_club_scene(),
+                "counter": fc,
+                "timer": firered_data::fan_club::timer(fc),
+                "got_initial_fans": firered_data::fan_club::got_initial_fans(fc),
+                "num_fans": firered_data::fan_club::num_fans(fc),
+                "fans": (0..8).map(|m| firered_data::fan_club::is_fan(fc, m)).collect::<Vec<_>>(),
+                "lose_fan_timer": self.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR),
+                "play_hours": self.play_hours(),
+            }));
+        }
+        obj.insert("party_mail_ids".into(), json!(self.party.iter().map(|m| m.mail_id).collect::<Vec<_>>()));
+        obj.insert("party_shiny".into(), json!(self.party.iter().map(|m| m.shiny).collect::<Vec<_>>()));
+        obj.insert("native_mail".into(), json!(self.native_mail.as_ref().map(|bank| {
+            bank.0.iter().map(|m| json!({
+                "item": m.item(),
+                "species": m.species(),
+                "words": m.words(),
+                "trainer_id": m.trainer_id(),
+            })).collect::<Vec<_>>()
+        })));
+        obj.insert("daycare_mail".into(), json!([
+            &self.daycare, &self.daycare_four_island, &self.daycare2
+        ].into_iter().map(|slot| {
+            slot.as_ref().and_then(|s| s.mail.as_ref()).map(|dm| json!({
+                "item": dm.message.item(),
+                "species": dm.message.species(),
+                "words": dm.message.words(),
+                "trainer_id": dm.message.trainer_id(),
+            }))
+        }).collect::<Vec<_>>()));
+        obj.insert("pc_box_current_mons".into(), json!(
+            self.pc_boxes.get(self.pc_box_cursor).map(|bx| {
+                (0..firered_data::save::PC_BOX_CAPACITY).filter_map(|slot| {
+                    bx.get_slot(slot).map(|m| json!({
+                        "slot": slot,
+                        "sp": m.species,
+                        "nick": m.nickname,
+                        "item": m.held_item,
+                        "markings": m.markings,
+                        "shiny": m.shiny,
+                    }))
+                }).collect::<Vec<_>>()
+            })
+        ));
+        if let Some(db) = &self.double_battle {
+            obj.insert("double_trainer_items".into(), json!({
+                "slots": db.trainer_items.slots,
+                "remaining": db.trainer_items.len(),
+                "initial": db.trainer_items.no(),
+            }));
         }
         obj.insert("pname".into(), json!(self.player_name));
         obj.insert("rname".into(), json!(self.rival_name));

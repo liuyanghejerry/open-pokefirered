@@ -134,6 +134,13 @@ impl TrainerDb {
         self.trainers.iter().find(|t| t.id == id && !t.studio_retired)
     }
 
+    pub fn native_id_of(&self, id: &str) -> Option<u16> {
+        self.trainers
+            .iter()
+            .position(|t| !t.studio_retired && (t.id == id || t.name == id))
+            .map(|i| (i + 1) as u16)
+    }
+
     /// Lead mons for a trainer (the battle runs the party one at a time),
     /// seeded exactly like `CreateNPCTrainerParty` (battle_main.c:1539-1610):
     /// every IV is `partyData.iv * MAX_PER_STAT_IVS / 255` and the personality

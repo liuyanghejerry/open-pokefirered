@@ -449,6 +449,7 @@ pub(crate) struct StorageRuntime {
     // an active IN_HAND sprite; an old movingItemId is not an owner.
     item_saved_hand: u16,
     item_chosen_bag: u16,
+    grab_source: Option<(Area, u8)>,
 }
 
 impl StorageRuntime {
@@ -547,6 +548,7 @@ impl StorageRuntime {
             item_bag: None,
             item_saved_hand: 0,
             item_chosen_bag: 0,
+            grab_source: None,
         }
     }
     pub fn cursor(&self) -> &Cursor {
@@ -994,7 +996,8 @@ impl StorageRuntime {
             self.task = Task::Error(1);
             return;
         }
-        if matches!(action, Action::Store | Action::Release)
+        if (matches!(action, Action::Store | Action::Release)
+            || (matches!(action, Action::Place | Action::Shift) && self.cursor.area() == Area::Box))
             && display.is_some_and(|m| {
                 m.held_item
                     .as_deref()
@@ -1353,14 +1356,45 @@ impl StorageRuntime {
                     }
                     if n == 18 {
                         if let Some(mon) = self.held.take() {
+                            let dst_area = self.cursor.area();
+                            let dst_box = game.pc_box_cursor as u8;
+                            let mon_sp = game.native_species_id(mon.species_or_egg());
                             match self.put_selected(game, mon) {
                                 Ok(Some(mut old)) => {
-                                    if self.cursor.area() == Area::Box {
+                                    let old_sp = game.native_species_id(old.species_or_egg());
+                                    if let Some((src_area, src_box)) = self.grab_source {
+                                        match (src_area, dst_area) {
+                                            (Area::Box, Area::Box) => {
+                                                let [a0, a1] = mon_sp.to_le_bytes();
+                                                let [b0, b1] = old_sp.to_le_bytes();
+                                                if src_box != dst_box {
+                                                    game.record_quest_log_event(20, &[a0, a1, b0, b1, src_box, dst_box]);
+                                                } else {
+                                                    game.record_quest_log_event(21, &[a0, a1, b0, b1, dst_box, 0]);
+                                                }
+                                            }
+                                            (Area::Party, Area::Box) => {
+                                                let [p0, p1] = mon_sp.to_le_bytes();
+                                                let [b0, b1] = old_sp.to_le_bytes();
+                                                game.record_quest_log_event(22, &[p0, p1, b0, b1, dst_box, 0]);
+                                            }
+                                            (Area::Box, Area::Party) => {
+                                                let [p0, p1] = old_sp.to_le_bytes();
+                                                let [b0, b1] = mon_sp.to_le_bytes();
+                                                game.record_quest_log_event(22, &[p0, p1, b0, b1, src_box, 0]);
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                    self.grab_source = Some((dst_area, dst_box));
+                                    if dst_area == Area::Box {
                                         Self::box_to_mon(&mut old);
                                     }
                                     self.held = Some(old);
                                 }
-                                Ok(None) => {}
+                                Ok(None) => {
+                                    self.grab_source = None;
+                                }
                                 Err(mon) => self.held = Some(mon),
                             }
                         }
@@ -1398,6 +1432,9 @@ impl StorageRuntime {
                             let boxed = self.cursor.area() == Area::Box;
                             self.held_priority = if boxed { 2 } else { 1 };
                             self.held = self.remove_selected(game);
+                            if self.held.is_some() {
+                                self.grab_source = Some((self.cursor.area(), game.pc_box_cursor as u8));
+                            }
                             if boxed {
                                 if let Some(mon) = &mut self.held {
                                     Self::box_to_mon(mon);
@@ -1405,8 +1442,33 @@ impl StorageRuntime {
                             }
                             self.cursor.set_animation(3);
                         } else if let Some(mon) = self.held.take() {
+                            let dst_area = self.cursor.area();
+                            let dst_box = game.pc_box_cursor as u8;
+                            let sp = game.native_species_id(mon.species_or_egg());
                             match self.put_selected(game, mon) {
-                                Ok(displaced) => self.held = displaced,
+                                Ok(displaced) => {
+                                    if displaced.is_none() {
+                                        if let Some((src_area, src_box)) = self.grab_source.take() {
+                                            let [s0, s1] = sp.to_le_bytes();
+                                            match (src_area, dst_area) {
+                                                (Area::Box, Area::Box) if src_box != dst_box => {
+                                                    game.record_quest_log_event(23, &[s0, s1, src_box, dst_box]);
+                                                }
+                                                (Area::Box, Area::Box) => {
+                                                    game.record_quest_log_event(24, &[s0, s1, dst_box, 0]);
+                                                }
+                                                (Area::Box, Area::Party) => {
+                                                    game.record_quest_log_event(25, &[s0, s1, src_box, 0]);
+                                                }
+                                                (Area::Party, Area::Box) => {
+                                                    game.record_quest_log_event(26, &[s0, s1, dst_box, 0]);
+                                                }
+                                                _ => {}
+                                            }
+                                        }
+                                    }
+                                    self.held = displaced;
+                                }
                                 Err(mon) => self.held = Some(mon),
                             }
                             self.cursor.set_animation(2);
@@ -1503,6 +1565,9 @@ impl StorageRuntime {
                         self.task = Task::Withdraw(2, 0);
                     } else if n == 9 {
                         self.held = self.remove_selected(game);
+                        if self.held.is_some() {
+                            self.grab_source = Some((Area::Box, game.pc_box_cursor as u8));
+                        }
                         if let Some(m) = &mut self.held {
                             Self::box_to_mon(m);
                         }
@@ -1548,8 +1613,14 @@ impl StorageRuntime {
                 4 => {
                     if n == 8 {
                         if let Some(mon) = self.held.take() {
+                            let sp = game.native_species_id(mon.species_or_egg());
                             match self.put_selected(game, mon) {
-                                Ok(old) => self.held = old,
+                                Ok(old) => {
+                                    let src_box = self.grab_source.take().map_or(game.pc_box_cursor as u8, |(_, b)| b);
+                                    let [s0, s1] = sp.to_le_bytes();
+                                    game.record_quest_log_event(25, &[s0, s1, src_box, 0]);
+                                    self.held = old;
+                                }
                                 Err(mon) => self.held = Some(mon),
                             }
                         }
@@ -1604,14 +1675,33 @@ impl StorageRuntime {
                                     .get(usize::from(box_id))
                                     .and_then(PcBox::first_free_slot)
                                 {
+                                    let from_held = self.held.is_some();
                                     let mon =
                                         self.held.take().or_else(|| self.remove_selected(game));
                                     if let Some(mut mon) = mon {
+                                        let sp = game.native_species_id(mon.species_or_egg());
+                                        let src = if from_held {
+                                            self.grab_source.take().unwrap_or((Area::Party, 0))
+                                        } else {
+                                            (self.cursor.area(), game.pc_box_cursor as u8)
+                                        };
                                         Self::restore_pp(&mut mon);
-                                        if let Err(mon) = game.pc_boxes[usize::from(box_id)]
-                                            .insert_slot(slot, mon)
-                                        {
-                                            self.held = Some(mon);
+                                        match game.pc_boxes[usize::from(box_id)].insert_slot(slot, mon) {
+                                            Ok(_) => {
+                                                let [s0, s1] = sp.to_le_bytes();
+                                                match src {
+                                                    (Area::Box, src_box) if src_box != box_id => {
+                                                        game.record_quest_log_event(23, &[s0, s1, src_box, box_id]);
+                                                    }
+                                                    (Area::Box, _) => {
+                                                        game.record_quest_log_event(24, &[s0, s1, box_id, 0]);
+                                                    }
+                                                    _ => {
+                                                        game.record_quest_log_event(26, &[s0, s1, box_id, 0]);
+                                                    }
+                                                }
+                                            }
+                                            Err(mon) => self.held = Some(mon),
                                         }
                                     }
                                     game.pc_deposit_box = box_id;

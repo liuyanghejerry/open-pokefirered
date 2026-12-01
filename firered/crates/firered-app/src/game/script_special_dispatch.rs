@@ -11,7 +11,7 @@ impl FireRedGame {
             "UpdateTrainerCardPhotoIcons" => {
                 self.update_trainer_card_photo_icons();
                 self.trainer_card_photo = Some(self.party.iter().take(6)
-                    .map(|m|(m.species.clone(),m.personality,m.is_egg)).collect());
+                    .map(|m|(m.species.clone(),m.personality,m.summary_is_egg())).collect());
             },
             "SetIcefallCaveCrackedIceMetatiles" => {
                 for (i, &(x, y)) in ICEFALL_ICE_COORDS.iter().enumerate() {
@@ -880,8 +880,7 @@ impl FireRedGame {
             "GetLeadMonFriendship" => {
                 let friendship = self
                     .party
-                    .iter()
-                    .find(|m| !m.is_egg)
+                    .get(self.native_lead_mon_index())
                     .map(|m| m.friendship)
                     .unwrap_or(0);
                 match friendship {

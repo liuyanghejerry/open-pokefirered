@@ -251,10 +251,13 @@ impl FireRedGame {
             // The field party page's TELEPORT (`FieldCallback_Teleport`,
             // src/fldeff_teleport.c:23-28): the state reset, then the heal
             // spot — B answers NO, which leaves the run standing.
-            Some(ChoiceAction::FieldMoveTeleport(_, _, _)) => {
+            Some(ChoiceAction::FieldMoveTeleport(ref dest_map, _, _)) => {
                 if yes {
                     // `FieldCallback_Teleport`: the state reset and the effect —
                     // the warp itself is the effect's own last act.
+                    let mon = usize::from(self.field_effect_args.get(&0).copied().unwrap_or(0));
+                    let dest = dest_map.clone();
+                    self.record_quest_log_field_move(mon, "TELEPORT", Some(&dest));
                     self.reset_state_after_teleport();
                     self.start_show_mon(Some(ShowMonAfter::Teleport));
                 }
@@ -262,6 +265,9 @@ impl FireRedGame {
             // …and DIG (`FieldCallback_Dig`, src/fldeff_dig.c:23-28).
             Some(ChoiceAction::FieldMoveDig(_, _, _)) => {
                 if yes {
+                    let mon = usize::from(self.field_effect_args.get(&0).copied().unwrap_or(0));
+                    let cur = self.map.name().to_string();
+                    self.record_quest_log_field_move(mon, "DIG", Some(&cur));
                     self.reset_state_after_teleport();
                     self.start_show_mon(Some(ShowMonAfter::Dig));
                 }

@@ -201,6 +201,7 @@ impl HelpSystem {
     }
 
     fn welcome_end(&mut self) {
+        self.level = 0;
         self.scroll_main = 0;
         self.items_above = 0;
         self.cursor_pos = 0;
