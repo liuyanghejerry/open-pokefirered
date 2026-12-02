@@ -823,6 +823,8 @@ impl FireRedGame {
             fame_checker: Some(self.fame_checker_bank.clone()),
             mystery_gift: self.mystery_gift.clone(),
             ereader_trainer: self.ereader_trainer.clone(),
+            ereader_trainer_tower: self.ereader_trainer_tower.clone(),
+            tower_unk9: self.tower_unk9,
             enigma_berry: self.enigma_berry.clone(),
             ram_script: self.ram_script.clone(),
             defeated_trainers: self.defeated_trainers.clone(),
@@ -966,6 +968,8 @@ impl FireRedGame {
         self.daycare_breeding = s.daycare_breeding;
         self.tower_records = s.tower_records.clone();
         self.tower_prize_modes = s.tower_prize_modes.clone();
+        self.ereader_trainer_tower = s.ereader_trainer_tower.clone();
+        self.tower_unk9 = s.tower_unk9;
         self.tower = s.tower_challenge.clone();
         // Continue clears the volatile VBlank binding. The saved map's
         // OnResume re-arms it only for an unfinished, non-expired run.

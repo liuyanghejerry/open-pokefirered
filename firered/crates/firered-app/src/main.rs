@@ -170,6 +170,10 @@ struct Cli {
     #[arg(long, value_name = "OUT.sav")]
     export_sav: Option<PathBuf>,
 
+    /// Shared directory for multi-instance link / wireless Mystery Gift coordination.
+    #[arg(long, value_name = "DIR")]
+    link_dir: Option<PathBuf>,
+
     /// Headless TCP debug server (requires the `debug-server` feature):
     /// command-driven closed-loop mode for the Python regression harness —
     /// no frame advances without a driver command. Implies headless.
@@ -546,6 +550,11 @@ fn main() {
     env_logger::init();
 
     let cli = Cli::parse();
+    if let Some(ref ldir) = cli.link_dir {
+        let _ = std::fs::create_dir_all(ldir);
+        let abs = ldir.canonicalize().unwrap_or_else(|_| ldir.clone());
+        std::env::set_var("FIRERED_LINK_DIR", abs);
+    }
 
     if let Some(out) = &cli.move_anim_audit {
         run_move_anim_audit(out);

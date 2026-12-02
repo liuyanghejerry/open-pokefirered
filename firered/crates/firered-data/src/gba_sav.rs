@@ -1201,6 +1201,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
         }
         write_u32(&mut sb1, base + 4, best ^ encryption_key);
         sb1[base + 8] = flags_byte;
+        sb1[base + 9] = s.tower_unk9[mode];
     }
 
     // ── 3. PokemonStorage (`0x83D0`) ────────────────────────────────────────
@@ -1302,6 +1303,24 @@ pub fn write_slot_into_image(
             write_u16(sec, 0xFF6, 0);
             write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
             write_u32(sec, 0xFFC, 0);
+        }
+    }
+
+    // E-Reader Trainer Tower special sectors `30..32` (`src/cereader_tool.c`, `src/save.c:833-880`):
+    if sav.len() >= 32 * SECTOR_SIZE {
+        use crate::trainer_tower::ereader::{SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL};
+        if let Some(ref tt_set) = s.ereader_trainer_tower {
+            let raw = tt_set.as_bytes();
+            let sec30 = &mut sav[30 * SECTOR_SIZE..31 * SECTOR_SIZE];
+            sec30.fill(0);
+            write_u32(sec30, 0, SPECIAL_SECTOR_SENTINEL);
+            sec30[4..4 + SEC30_SIZE].copy_from_slice(&raw[..SEC30_SIZE]);
+            let sec31 = &mut sav[31 * SECTOR_SIZE..32 * SECTOR_SIZE];
+            sec31.fill(0);
+            write_u32(sec31, 0, SPECIAL_SECTOR_SENTINEL);
+            sec31[4..4 + SEC31_SIZE].copy_from_slice(&raw[SEC30_SIZE..SEC30_SIZE + SEC31_SIZE]);
+        } else {
+            sav[30 * SECTOR_SIZE..32 * SECTOR_SIZE].fill(0xFF);
         }
     }
 }
@@ -1732,6 +1751,7 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
 
     let mut tower_records = Vec::new();
     let mut tower_prize_modes = Vec::new();
+    let mut tower_unk9 = [0u8; 4];
     for mode in 0..CHALLENGE_MODES {
         let base = 0x3D38 + mode * 12;
         let best = read_u32(&sb1, base + 4) ^ encryption_key;
@@ -1742,6 +1762,7 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         if (fbyte & 0x02) != 0 {
             tower_prize_modes.push(mode);
         }
+        tower_unk9[mode] = sb1[base + 9];
     }
 
     // ── PokemonStorage decode ───────────────────────────────────────────────
@@ -1817,8 +1838,31 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         }
     }
 
+    let ereader_trainer_tower = if sav.len() >= 32 * SECTOR_SIZE {
+        use crate::trainer_tower::{
+            EReaderTrainerTowerSet,
+            ereader::{EREADER_TOWER_SET_BYTES, SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL},
+        };
+        let sec30 = &sav[30 * SECTOR_SIZE..31 * SECTOR_SIZE];
+        let sec31 = &sav[31 * SECTOR_SIZE..32 * SECTOR_SIZE];
+        if read_u32(sec30, 0) == SPECIAL_SECTOR_SENTINEL
+            && read_u32(sec31, 0) == SPECIAL_SECTOR_SENTINEL
+        {
+            let mut raw = Vec::with_capacity(EREADER_TOWER_SET_BYTES);
+            raw.extend_from_slice(&sec30[4..4 + SEC30_SIZE]);
+            raw.extend_from_slice(&sec31[4..4 + SEC31_SIZE]);
+            EReaderTrainerTowerSet::from_slice(&raw).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     Ok(SaveState {
         ereader_trainer,
+        ereader_trainer_tower,
+        tower_unk9,
         enigma_berry,
         map,
         location_warp_id,

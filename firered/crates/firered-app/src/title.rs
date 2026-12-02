@@ -1841,7 +1841,7 @@ impl TitleScreen {
             "visible_lit":self.startup.visible.logo_shown && self.startup.visible.field_lit && self.startup.visible.copy_lit,
             "main_menu":self.menu.is_some(),"main_menu_state":self.menu.as_ref().map(|m|m.debug_snapshot()),
             "cry":self.cry.is_some(),
-            "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"native_snapshot":gift.native_snapshot()})),
+            "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"options":gift.menu_options(),"notice":gift.notice_symbol(),"stamps":gift.saved_stamps().into_iter().map(|(sp,tid)|serde_json::json!({"species":sp,"trainer_id":tid})).collect::<Vec<_>>(),"max_stamps":gift.saved_max_stamps(),"native_snapshot":gift.native_snapshot()})),
             "clear_save":self.clear_save.as_ref().map(|cs|cs.debug_snapshot()),
             "game":self.game.debug_server_state()}).to_string()
     }
@@ -2025,7 +2025,13 @@ impl TitleScreen {
                 Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
                     self.game.help.disable();
                     self.game.sfx.bgm(329); // MUS_MYSTERY_GIFT, original songs.h
-                    self.mystery_gift = Some(Box::new(crate::mystery_gift_menu::MysteryGiftMenu::new(state)));
+                    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+                    let mut mg = crate::mystery_gift_menu::MysteryGiftMenu::new(state);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(ref hub) = self.game.link.hub_dir {
+                        mg.set_link_dir(Some(hub.clone()));
+                    }
+                    self.mystery_gift = Some(Box::new(mg));
                     self.menu = None;
                 }
                 Some(crate::main_menu::MenuExit::NewGame) => {

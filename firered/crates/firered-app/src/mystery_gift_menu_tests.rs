@@ -286,3 +286,121 @@ fn loaded_unsupported_card_text_enters_error_without_touching_raw_save_or_queued
     press(&mut menu,GbButton::B,&mut writes);assert_eq!(menu.phase(),Phase::Top);
     assert_eq!(menu.committed_save(),&original);assert!(writes.is_empty());
 }
+
+fn make_shareable_packet(send_type: u8, card_type: u8, max_stamps: u8) -> Vec<u8> {
+    let mut packet = AURORA.to_vec();
+    packet[4 + 8] = (card_type & 3) | (2 << 2) | ((send_type & 3) << 6);
+    packet[4 + 9] = max_stamps;
+    let crc = u32::from(firered_data::mystery_gift_native::calc_crc16(&packet[4..0x150]));
+    packet[..4].copy_from_slice(&crc.to_le_bytes());
+    packet
+}
+
+#[test]
+fn two_instance_wireless_wonder_card_stamp_and_wonder_news_sharing_over_link_dir() {
+    let dir = std::env::temp_dir().join(format!(
+        "firered-mg-unit-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // 1. Stamp Wonder Card (maxStamps = 2, sendType = 2) shared from RED to LEAF:
+    let mut red = save();
+    red.player_name = "RED".into();
+    red.trainer_id = 0x0001_1234;
+    let stamp_pkt = make_shareable_packet(2, 1, 2);
+    Wc3Receipt::parse(&stamp_pkt)
+        .unwrap()
+        .receive(red.mystery_gift.as_mut().unwrap(), red.ram_script.as_mut().unwrap());
+
+    let mut leaf = save();
+    leaf.player_name = "LEAF".into();
+    leaf.trainer_id = 0x0002_5678;
+    leaf.party = vec![firered_data::Mon::new(
+        firered_data::Pokedex::shared(),
+        "PIKACHU",
+        15,
+        &["THUNDERBOLT"],
+    )];
+
+    let mut menu_a = MysteryGiftMenu::new_with_link_dir(Box::new(red.clone()), Some(dir.clone()));
+    let mut menu_b = MysteryGiftMenu::new_with_link_dir(Box::new(leaf.clone()), Some(dir.clone()));
+    let (mut writes_a, mut writes_b) = (vec![], vec![]);
+
+    // RED: WONDER CARDS -> Card -> CardOptions -> SEND (index 1: RECEIVE, SEND, TOSS, CANCEL)
+    press(&mut menu_a, GbButton::A, &mut writes_a);
+    assert_eq!(menu_a.phase(), Phase::Card);
+    press(&mut menu_a, GbButton::A, &mut writes_a);
+    assert_eq!(menu_a.phase(), Phase::CardOptions);
+    assert_eq!(menu_a.menu_options(), vec!["RECEIVE", "SEND", "TOSS", "CANCEL"]);
+    press(&mut menu_a, GbButton::Down, &mut writes_a);
+    press(&mut menu_a, GbButton::A, &mut writes_a);
+    assert_eq!(menu_a.phase(), Phase::Sending);
+
+    // LEAF: WONDER CARDS -> NoGift -> Source -> FRIEND (index 1)
+    press(&mut menu_b, GbButton::A, &mut writes_b);
+    press(&mut menu_b, GbButton::A, &mut writes_b);
+    press(&mut menu_b, GbButton::Down, &mut writes_b);
+    press(&mut menu_b, GbButton::A, &mut writes_b);
+
+    settle_save(&mut menu_b, &mut writes_b);
+    settle_save(&mut menu_a, &mut writes_a);
+    assert_eq!(menu_b.committed_save().mystery_gift.as_ref().unwrap().card().flag_id(), 1000);
+    assert_eq!(menu_a.saved_stamps(), vec![(25, 0x5678)]);
+    assert_eq!(menu_a.saved_max_stamps(), 2);
+
+    // Surface stamps on TrainerCard:
+    let mut game_a = crate::game::FireRedGame::new("PalletTown").unwrap();
+    game_a.load_save(menu_a.committed_save());
+    let tc = game_a.generated_trainer_card();
+    assert_eq!(tc.stamps, vec![(25, 0x5678)]);
+    assert_eq!(tc.max_stamps, 2);
+
+    // 2. Wonder News wireless SEND -> RECEIVE:
+    let mut news_sender = save();
+    news_sender.player_name = "OAK".into();
+    let mut raw_news = [0u8; 444];
+    raw_news[0..2].copy_from_slice(&77u16.to_le_bytes());
+    raw_news[2] = 1; // sendType = 1 (shareable)
+    raw_news[3] = 1; // bg = 1
+    raw_news[4..44].fill(0xFF);
+    raw_news[4..8].copy_from_slice(&[0xCA, 0xBF, 0xD1, 0xCD]); // NEWS
+    for line in 0..10 {
+        raw_news[44 + line * 40..84 + line * 40].fill(0xFF);
+    }
+    news_sender.mystery_gift.as_mut().unwrap().save_wonder_news(&raw_news);
+    let news_receiver = save();
+
+    let mut news_a = MysteryGiftMenu::new_with_link_dir(Box::new(news_sender), Some(dir.clone()));
+    let mut news_b = MysteryGiftMenu::new_with_link_dir(Box::new(news_receiver), Some(dir.clone()));
+    let (mut nw_a, mut nw_b) = (vec![], vec![]);
+
+    // OAK: WONDER NEWS -> Card -> CardOptions -> SEND
+    press(&mut news_a, GbButton::Down, &mut nw_a);
+    press(&mut news_a, GbButton::A, &mut nw_a);
+    press(&mut news_a, GbButton::A, &mut nw_a);
+    press(&mut news_a, GbButton::Down, &mut nw_a);
+    press(&mut news_a, GbButton::A, &mut nw_a);
+    assert_eq!(news_a.phase(), Phase::Sending);
+
+    // Receiver: WONDER NEWS -> NoGift -> Source -> WIRELESS COMMUNICATION (or FRIEND)
+    press(&mut news_b, GbButton::Down, &mut nw_b);
+    press(&mut news_b, GbButton::A, &mut nw_b);
+    press(&mut news_b, GbButton::A, &mut nw_b);
+    press(&mut news_b, GbButton::A, &mut nw_b);
+
+    settle_save(&mut news_b, &mut nw_b);
+    settle_save(&mut news_a, &mut nw_a);
+    assert!(news_b.committed_save().mystery_gift.as_ref().unwrap().validate_saved_wonder_news());
+    assert_eq!(
+        &news_b.committed_save().mystery_gift.as_ref().unwrap().0[4..0x1C0],
+        &raw_news[..]
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
