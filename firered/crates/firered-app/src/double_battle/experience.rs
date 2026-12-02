@@ -217,7 +217,7 @@ impl DoubleBattle {
         let leveled=row.exp>=threshold;
         if leveled {
             row.level+=1;growth.recalc_stats(row,&dex);
-            row.friendship=row.friendship.saturating_add(if row.friendship<100 {5} else if row.friendship<200 {3} else {2});
+            firered_data::growth::apply_grow_level_friendship(row, None);
             if let Some(to)=growth.evolve_normal_target(row) {
                 if row.species!=to && !self.exp_evolutions.iter().any(|(idx,_,_)|*idx==index) {
                     self.exp_evolutions.push((index,row.species.clone(),to));

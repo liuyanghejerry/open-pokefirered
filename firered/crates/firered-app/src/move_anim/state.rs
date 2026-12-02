@@ -1315,7 +1315,7 @@ impl<'a> MoveAnim<'a> {
             return u32::from(slice.ticks);
         }
         sp.age + u32::from(matches!(sp.template.as_str(),
-            "gScratchSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
+            "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
             "gRazorLeafParticleSpriteTemplate" |
             "gRazorLeafCutterSpriteTemplate" | "gThunderboltOrbSpriteTemplate"))
     }

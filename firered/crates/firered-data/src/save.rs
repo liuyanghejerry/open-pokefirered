@@ -1049,6 +1049,22 @@ impl SaveState {
         serde_json::to_string_pretty(self).expect("save serializes")
     }
 
+    /// Native 128 KiB GBA Flash SRAM (`.sav`) serialization.
+    pub fn to_gba_sav_bytes(&self) -> [u8; crate::gba_sav::GBA_SAV_SIZE] {
+        crate::gba_sav::to_gba_sav_bytes(self)
+    }
+
+    /// Update an existing 128 KiB GBA `.sav` image in the alternating slot (`counter + 1`),
+    /// preserving the prior slot as backup just like retail `HandleSavingData`.
+    pub fn write_gba_sav_slot(&self, existing: Option<&[u8]>) -> [u8; crate::gba_sav::GBA_SAV_SIZE] {
+        crate::gba_sav::write_gba_sav_slot(self, existing)
+    }
+
+    /// Native 128 KiB GBA Flash SRAM (`.sav`) deserialization.
+    pub fn from_gba_sav_bytes(bytes: &[u8]) -> Result<Self, String> {
+        crate::gba_sav::from_gba_sav_bytes(bytes)
+    }
+
     pub fn from_json(s: &str) -> Result<Self, String> {
         let raw: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
         let shared_daycare = raw.get("daycare_four_island").is_none();

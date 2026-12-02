@@ -153,14 +153,22 @@ struct Cli {
     #[arg(long, value_name = "DIR")]
     ball_flow: Option<PathBuf>,
 
-    /// With --screenshot --load PATH: start from the given save file.
+    /// With --screenshot --load PATH: start from the given save file (.json or .sav).
     #[arg(long)]
     load: Option<String>,
 
-    /// With --screenshot --save PATH: write the save file before capturing.
+    /// With --screenshot --save PATH: write the save file (.json or .sav) before capturing.
     /// With --debug-port --save PATH: where the debug `save` command writes.
     #[arg(long)]
     save: Option<String>,
+
+    /// Import a native 128 KiB GBA .sav/.srm file (write JSON to --save if provided, or validate and exit).
+    #[arg(long, value_name = "IN.sav")]
+    import_sav: Option<PathBuf>,
+
+    /// Export a save (--load IN.json/.sav, --import-sav IN.sav, or fresh map) to a native 128 KiB GBA .sav file and exit.
+    #[arg(long, value_name = "OUT.sav")]
+    export_sav: Option<PathBuf>,
 
     /// Headless TCP debug server (requires the `debug-server` feature):
     /// command-driven closed-loop mode for the Python regression harness —
@@ -555,6 +563,11 @@ fn main() {
         return;
     }
 
+    if cli.import_sav.is_some() || cli.export_sav.is_some() {
+        run_sav_convert(&cli);
+        return;
+    }
+
     if let Some(paths) = &cli.diff {
         run_trace_diff(&cli, paths);
         return;
@@ -594,6 +607,65 @@ fn main() {
 // Keep mode-local game/screen values out of the dispatcher frame. Without
 // these call boundaries, native debug builds reserve every mode's large
 // temporaries before even parsing --help, exceeding Linux's default stack.
+#[inline(never)]
+fn run_sav_convert(cli: &Cli) {
+    let state = if let Some(in_sav) = &cli.import_sav {
+        let bytes = std::fs::read(in_sav).unwrap_or_else(|e| {
+            eprintln!("cannot read {}: {e}", in_sav.display());
+            std::process::exit(1);
+        });
+        firered_data::SaveState::from_gba_sav_bytes(&bytes).unwrap_or_else(|e| {
+            eprintln!("invalid GBA .sav {}: {e}", in_sav.display());
+            std::process::exit(1);
+        })
+    } else if let Some(load_path) = &cli.load {
+        let g = FireRedGame::load_from_file(std::path::Path::new(load_path)).unwrap_or_else(|e| {
+            eprintln!("failed to load {load_path}: {e}");
+            std::process::exit(1);
+        });
+        g.to_save()
+    } else {
+        let g = FireRedGame::new(&cli.map).unwrap_or_else(|e| {
+            eprintln!("Unknown map '{e}'");
+            std::process::exit(1);
+        });
+        g.to_save()
+    };
+
+    if let Some(save_path) = &cli.save {
+        let p = std::path::Path::new(save_path);
+        if firered_app::storage::is_binary_gba_sav_path(p) {
+            let existing = std::fs::read(p).ok();
+            let out = state.write_gba_sav_slot(existing.as_deref());
+            std::fs::write(p, out).unwrap_or_else(|e| {
+                eprintln!("cannot write {save_path}: {e}");
+                std::process::exit(1);
+            });
+        } else {
+            std::fs::write(p, state.to_json()).unwrap_or_else(|e| {
+                eprintln!("cannot write {save_path}: {e}");
+                std::process::exit(1);
+            });
+        }
+    }
+    if let Some(out_sav) = &cli.export_sav {
+        let existing = std::fs::read(out_sav).ok();
+        let out = state.write_gba_sav_slot(existing.as_deref());
+        std::fs::write(out_sav, out).unwrap_or_else(|e| {
+            eprintln!("cannot write {}: {e}", out_sav.display());
+            std::process::exit(1);
+        });
+    }
+    println!(
+        "OK map={} pos=({},{}) player={} party={}",
+        state.map,
+        state.x,
+        state.y,
+        state.player_name,
+        state.party.len()
+    );
+}
+
 #[inline(never)]
 fn run_trace_diff(cli: &Cli, paths: &[PathBuf]) {
     // Trace differ: pure file comparison, no game boot needed.

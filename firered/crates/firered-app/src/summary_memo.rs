@@ -23,6 +23,22 @@ impl Memo {
         Self {kind,level:if met_level==0 {5}else{met_level},place}
     }
 
+    pub fn plain_text(&self, nature: &str) -> String {
+        let template=match self.kind {
+            Kind::Met=>"{DYNAMIC 0x00} nature.\nMet in {DYNAMIC 0x02} at Lv. {DYNAMIC 0x01}.",
+            Kind::Hatched=>"{DYNAMIC 0x00} nature.\nHatched: {DYNAMIC 0x02}\nat Lv. {DYNAMIC 0x01}.",
+            Kind::FatefulMet=>"{DYNAMIC 0x00} nature.\nMet in a fateful encounter when\nat Lv. {DYNAMIC 0x01}.",
+            Kind::FatefulHatched=>"{DYNAMIC 0x00} nature. Met in a fateful\nencounter (hatched: {DYNAMIC 0x02}\nat Lv. {DYNAMIC 0x01}).",
+            Kind::ApparentlyMet=>"{DYNAMIC 0x00} nature.\nApparently met in {DYNAMIC 0x02}\nat Lv. {DYNAMIC 0x01}.",
+            Kind::ApparentlyFatefulHatched=>"{DYNAMIC 0x00} nature. Apparently met in\na fateful encounter (hatched:\n{DYNAMIC 0x02} at Lv. {DYNAMIC 0x01}).",
+            Kind::Trade=>"{DYNAMIC 0x00} nature.\nMet in a trade.",
+        };
+        template
+            .replace("{DYNAMIC 0x00}", nature)
+            .replace("{DYNAMIC 0x01}", &self.level.to_string())
+            .replace("{DYNAMIC 0x02}", &self.place)
+    }
+
     pub fn lines(&self, nature: &str) -> Vec<Vec<u16>> {
         let template=match self.kind {
             Kind::Met=>"{DYNAMIC 0x00} nature.\nMet in {DYNAMIC 0x02} at {LV_2} {DYNAMIC 0x01}.",

@@ -696,6 +696,20 @@ impl<'a> MoveAnim<'a> {
                 let flight = LinearFlight::new(arg(4), start, dest);
                 SpriteMachine::LinearFlight(flight.spawned((x0 as i16, arg(1) as i16)))
             }
+            "gSpinningBoneSpriteTemplate" => {
+                let x0 = self.initial_x_offset(arg(0));
+                let a2 = if self.attacker_is_player { arg(2) } else { -arg(2) };
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + x0,
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x() + a2,
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(3),
+                );
+                let flight = LinearFlight::new(arg(4), start, dest);
+                SpriteMachine::LinearFlight(flight.spawned((x0 as i16, arg(1) as i16)))
+            }
             // AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
             // projectile leaves the attacker (args[0]/args[1], with args[2] of
             // the target offsets mirrored for an enemy attacker) for the
@@ -1046,6 +1060,10 @@ impl<'a> MoveAnim<'a> {
             // AnimSpriteOnMonPos users: destroyed when their anim table
             // ends (durations summed from the decomp ANIMCMD_FRAME delays).
             "gScratchSpriteTemplate" => SpriteMachine::Fixed { total: 20, age: 0 },
+            "gClawSlashSpriteTemplate" => {
+                self.last_sprite_variant = arg(2).max(0) as usize;
+                SpriteMachine::Fixed { total: 21, age: 0 }
+            }
             "gToxicBubbleSpriteTemplate" => {
                 SpriteMachine::Fixed { total: 21, age: 0 }
             }
