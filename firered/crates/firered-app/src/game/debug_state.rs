@@ -518,6 +518,16 @@ impl FireRedGame {
             if matches!(m.state, crate::battle::MenuState::Summary) {
                 v["menu"].as_object_mut().unwrap().extend(summary_debug(m).as_object().unwrap().clone());
             }
+            if matches!(m.state, crate::battle::MenuState::Party) && (m.party_grab.is_some() || m.party_slide.is_some()) {
+                let menu_obj = v["menu"].as_object_mut().unwrap();
+                menu_obj.insert("party_grab".into(), json!(m.party_grab));
+                menu_obj.insert("party_slide".into(), json!(m.party_slide.as_ref().map(|s| json!({
+                    "from": s.from,
+                    "to": s.to,
+                    "onscreen": s.onscreen,
+                    "offsets": s.slot_x_offsets(),
+                }))));
+            }
         }
         if let Some(popup) = &self.native_field_tasks.map_name_popup {
             v["banner"] = popup.debug_snapshot();
@@ -1736,6 +1746,8 @@ impl FireRedGame {
             "paused": self.sfx.music_paused(),
             "active": self.sfx.native_bgm_playing(),
             "fanfare_active": self.sfx.fanfare_task_active(),
+            "polled_fanfare_counter": self.sfx.polled_fanfare_counter(),
+            "cry_primary_active": self.sfx.native_cry_primary_active(),
         }));
         obj.insert("pname".into(), json!(self.player_name));
         obj.insert("rname".into(), json!(self.rival_name));

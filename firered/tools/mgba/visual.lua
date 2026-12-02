@@ -383,16 +383,16 @@ local function capture_trade(offered, received, dir, opening_frames, confirm_wai
         if cb == field_cb2 then
           if post_return_frames > 0 then
             local post = assert(io.open(dir .. "/post_return.tsv", "w"))
-            post:write("post\tvblank\tplay_ticks\tnew_keys\n")
+            post:write("post\tvblank\tplay_ticks\tnew_keys\trng\n")
             emu:screenshot(string.format("%s/post_%04d.png", dir, 0))
-            post:write(string.format("0\t%u\t%d\t%u\n", read32(0x03003114), play_ticks(), read16(0x0300311E)))
+            post:write(string.format("0\t%u\t%d\t%u\t%u\n", read32(0x03003114), play_ticks(), read16(0x0300311E), read32(0x03005000)))
             for k = 1, post_return_frames - 1 do
               emu:clearKey(KEYS.A)
               emu:clearKey(KEYS.B)
               if k == 110 then emu:addKey(KEYS.A) end
               emu:runFrame()
               emu:screenshot(string.format("%s/post_%04d.png", dir, k))
-              post:write(string.format("%d\t%u\t%d\t%u\n", k, read32(0x03003114), play_ticks(), read16(0x0300311E)))
+              post:write(string.format("%d\t%u\t%d\t%u\t%u\n", k, read32(0x03003114), play_ticks(), read16(0x0300311E), read32(0x03005000)))
             end
             emu:clearKey(KEYS.A)
             post:close()
@@ -755,6 +755,8 @@ local function put_party_mon(slot_spec)
                      read16(dst + 0x58), dst))
 end
 
+local last_warp_field_cb2 = nil
+
 local function stamp_warp(lineno, kname, frames, group, num, x, y)
   local k = key_of(lineno, kname)
   local n = tonumber(frames) or error("stamp_warp: frame count required")
@@ -762,6 +764,7 @@ local function stamp_warp(lineno, kname, frames, group, num, x, y)
   local m = tonumber(num) or error("stamp_warp: num required")
   local wx = tonumber(x) or error("stamp_warp: x required")
   local wy = tonumber(y) or error("stamp_warp: y required")
+  last_warp_field_cb2 = read32(0x030030F4)
   local before = string.format("%d/%d", read8(WARP_DESTINATION + 2), read8(WARP_DESTINATION))
   emu:addKey(k)
   for _ = 1, n do
@@ -776,6 +779,27 @@ local function stamp_warp(lineno, kname, frames, group, num, x, y)
   emu:clearKey(k)
   emit(string.format("stamp_warp %s x%d %d/%d->%d/%d at (%d,%d) prior warpId %s",
                      kname, n, g, m, wx, wy, wx, wy, before))
+end
+
+local function wait_warp_settle(group_spec, num_spec)
+  local g = assert(tonumber(group_spec), "wait_warp_settle: group required")
+  local m = assert(tonumber(num_spec), "wait_warp_settle: num required")
+  local field_cb2 = assert(last_warp_field_cb2, "wait_warp_settle: run stamp_warp first")
+  for step = 1, 300 do
+    emu:runFrame()
+    local sb1 = read32(0x03005008)
+    if sb1 >= 0x02000000 and sb1 < 0x02040000
+        and read8(sb1 + 4) == g and read8(sb1 + 5) == m
+        and read32(0x030030F4) == field_cb2
+        and (read8(0x02037AB8 + 7) & 0x80) == 0 then
+      -- Advance 2 frames so Task_ExitNonDoor state 3 unlocks field controls.
+      emu:runFrame()
+      emu:runFrame()
+      emit(string.format("wait_warp_settle: settled %d/%d in %d frames", g, m, step + 2))
+      return
+    end
+  end
+  error(string.format("wait_warp_settle: warp to %d/%d did not settle within 300 frames", g, m))
 end
 
 -- `waitanim <maxFrames>` / `animshots <count> <pathStem>`: where a move
@@ -1439,6 +1463,8 @@ for line in f:lines() do
       set_dex({ table.unpack(parts, 2) })
     elseif cmd == "stamp_warp" then
       stamp_warp(lineno, a, b, parts[4], parts[5], parts[6], parts[7])
+    elseif cmd == "wait_warp_settle" then
+      wait_warp_settle(a, b)
     elseif cmd == "set_var" then
       local id, value = tonumber(a), tonumber(b)
       assert(id and id >= 0x4000 and id < 0x4100 and value and value >= 0 and value <= 0xffff, "invalid saved map variable")
@@ -1467,6 +1493,50 @@ for line in f:lines() do
       endgates(a, b, { table.unpack(parts, 4) }, cmd == "animcounts")
     elseif cmd == "bgscroll" then
       bgscroll(a, b)
+    elseif cmd == "soundprobe" then
+      local rest = { table.unpack(parts, 4) }
+      local frames = assert(tonumber(b))
+      local song_by_header = {}
+      for id = 1, 346 do
+        local entry = 0x084A32CC + 8 * id
+        local hdr = read32(entry)
+        if hdr ~= 0 and not song_by_header[hdr] then
+          song_by_header[hdr] = id
+        end
+      end
+      local schedule = {}
+      local idx = 1
+      while idx + 2 <= #rest do
+        local k = assert(KEYS[rest[idx]], "unknown key " .. tostring(rest[idx]))
+        local at = assert(tonumber(rest[idx + 1]))
+        local hold = assert(tonumber(rest[idx + 2]))
+        schedule[#schedule + 1] = { key = k, start_f = at, end_f = at + hold }
+        idx = idx + 3
+      end
+      local fh = assert(io.open(a, "w"))
+      fh:write("frame\tbgm_song\tbgm_paused\tbgm_volx\tse1_song\tse1_clock\tse2_song\tse2_clock\tse3_song\tse3_clock\tcry_duck_counter\n")
+      for f_idx = 0, frames - 1 do
+        for _, item in ipairs(schedule) do emu:clearKey(item.key) end
+        for _, item in ipairs(schedule) do
+          if f_idx >= item.start_f and f_idx < item.end_f then emu:addKey(item.key) end
+        end
+        emu:runFrame()
+        local bgm_hdr, bgm_st = read32(0x03007300), read32(0x03007304)
+        local bgm_tracks = read32(0x03007300 + 0x2C)
+        local bgm_volx = (bgm_tracks >= 0x02000000 and bgm_tracks < 0x03008000) and read8(bgm_tracks + 0x13) or 64
+        local bgm_paused = ((bgm_st & 0x80000000) ~= 0) and 1 or 0
+        local se1_hdr, se1_clk = read32(0x03007340), read32(0x03007340 + 0x0C)
+        local se2_hdr, se2_clk = read32(0x03007380), read32(0x03007380 + 0x0C)
+        local se3_hdr, se3_clk = read32(0x030073D0), read32(0x030073D0 + 0x0C)
+        local cry_cnt = read8(0x02037ED0)
+        fh:write(string.format("%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+          f_idx, song_by_header[bgm_hdr] or 0, bgm_paused, bgm_volx,
+          song_by_header[se1_hdr] or 0, se1_clk,
+          song_by_header[se2_hdr] or 0, se2_clk,
+          song_by_header[se3_hdr] or 0, se3_clk, cry_cnt))
+      end
+      for _, item in ipairs(schedule) do emu:clearKey(item.key) end
+      fh:close()
     else
       error(string.format("visual.lua script line %d: unknown command %s", lineno, tostring(cmd)))
     end

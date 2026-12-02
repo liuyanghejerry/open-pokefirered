@@ -71,20 +71,52 @@ pub fn preview_sound(sound:&firered_data::studio_audio::PreviewSound,volume:u8,p
 
 pub fn cry(id: u16, mode: CryMode, pan: i8) {
     let Some(cry) = firered_data::cries::cry_of_id(id) else { return };
-    cry_view(cry.view(),mode,pan,false);
+    cry_view(cry.view(), mode, pan, false);
 }
 
-pub fn cry_view(cry:firered_data::cries::CryView<'_>,mode:CryMode,pan:i8,retain:bool){
-    let id=cry.cry_id;
-    let key=cry.cache_key.map(str::to_string).unwrap_or_else(||format!("cry:{id}"));
+pub fn cry_view(cry: firered_data::cries::CryView<'_>, mode: CryMode, pan: i8, retain: bool) {
+    cry_view_with_params(cry, mode.params(), pan, mode != CryMode::Doubles, retain);
+}
+
+pub fn cry_view_with_params(
+    cry: firered_data::cries::CryView<'_>,
+    p: firered_data::cries::CryParams,
+    pan: i8,
+    duck: bool,
+    retain: bool,
+) {
+    let id = cry.cry_id;
+    let key = cry.cache_key.map(str::to_string).unwrap_or_else(|| format!("cry:{id}"));
     if !prepare(&key, cry.wav) { return; }
-    if retain&&cry.cache_key.is_some(){retain_buffer(&key);}
-    let p = mode.params();
+    if retain && cry.cache_key.is_some() { retain_buffer(&key); }
+    let rate = cry.rate.max(1);
+    let hz = p.native_frequency(rate);
+    let pitch = hz as f64 / rate as f64;
+    let chorus = if p.chorus > 0 && hz > 0 {
+        p.native_chorus_frequency(rate) as f64 / hz as f64
+    } else {
+        0.0
+    };
+    let mut release_ticks = 0u32;
+    if p.release > 0 {
+        let mut vol = 255u16;
+        while vol > 0 {
+            vol = (vol * u16::from(p.release)) >> 8;
+            release_ticks += 1;
+        }
+    }
     request(&key, &serde_json::json!({
-        "id": id, "group": "cry", "volume": p.volume, "pan": pan,
-        "pitch": 2.0f32.powf(p.pitch_semitones()/12.0), "reverse": p.reverse,
-        "chorus": if p.chorus > 0 {2.0f32.powf(p.chorus_semitones()/12.0)} else {0.0},
+        "id": id,
+        "group": "cry",
+        "volume": p.volume,
+        "pan": pan,
+        "duck": duck,
+        "duckFrames": p.primary_link_view_frames(cry),
+        "pitch": pitch,
+        "reverse": p.reverse,
+        "chorus": chorus,
         "hold": p.length as f64 / 60.0,
-        "release": if p.release > 0 {(256.0 / p.release as f64).round().max(1.0)/60.0} else {0.0}
+        "releaseByte": p.release,
+        "release": release_ticks as f64 / 60.0
     }).to_string());
 }

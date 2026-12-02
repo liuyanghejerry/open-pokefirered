@@ -846,11 +846,148 @@ impl<'a> MoveAnim<'a> {
             // AnimLargeFlame_Step (battle_anim_fire.c:...): data[0] counts to
             // args[2] and the sprite dies on that call.
             "gLargeFlameScatterSpriteTemplate" => SpriteMachine::Fixed { total: arg(2).max(0) as u32, age: 0 },
-            // AnimHornHit_Step (battle_anim_effects_1.c:...): data[1] counts
-            // args[2] (clamped to [2, 0x7F]) down and dies at 0.
-            "gHornHitSpriteTemplate" => SpriteMachine::Fixed {
-                total: arg(2).clamp(2, 0x7F) as u32,
-                age: 0,
+            // AnimHornHit_Step (battle_anim_effects_1.c:5146-5207): Q7 linear
+            // approach to target + args[0..1], enemy attacker mirrored with H|V flip.
+            "gHornHitSpriteTemplate" => {
+                let n = arg(2).clamp(2, 0x7F);
+                let (start_dx, start_dy, dx_q7, dy_q7) = if self.attacker_is_player {
+                    (-40, 20, 0x1400 / n, -0xA00 / n)
+                } else {
+                    self.last_sprite_flip = (true, true);
+                    (40, -20, -0x1400 / n, 0xA00 / n)
+                };
+                let mut x_q7 = start_dx << 7;
+                let mut y_q7 = start_dy << 7;
+                let mut left = n;
+                let mut x2 = start_dx;
+                let mut y2 = start_dy;
+                if self.main_move_controller && !self.native_frame_open {
+                    let _ = horn_hit_step(&mut x_q7, &mut y_q7, dx_q7, dy_q7, &mut left, &mut x2, &mut y2);
+                }
+                SpriteMachine::HornHit {
+                    x_q7,
+                    y_q7,
+                    dx_q7,
+                    dy_q7,
+                    left,
+                    x2,
+                    y2,
+                    init: (arg(0) as i16, arg(1) as i16),
+                }
+            }
+            "gSharpTeethSpriteTemplate" | "gClampJawSpriteTemplate" => {
+                self.last_sprite_variant = arg(2).max(0) as usize;
+                let dx = arg(3) as i16;
+                let dy = arg(4) as i16;
+                let steps = arg(5).max(1) as i16;
+                let mut count = 0i16;
+                let mut outward = false;
+                let mut acc_x = 0i16;
+                let mut acc_y = 0i16;
+                let mut x2 = 0i32;
+                let mut y2 = 0i32;
+                if self.main_move_controller && !self.native_frame_open {
+                    let _ = bite_step(dx, dy, steps, &mut count, &mut outward, &mut acc_x, &mut acc_y, &mut x2, &mut y2);
+                }
+                SpriteMachine::Bite {
+                    dx,
+                    dy,
+                    steps,
+                    count,
+                    outward,
+                    acc_x,
+                    acc_y,
+                    x2,
+                    y2,
+                    init: (arg(0) as i16, arg(1) as i16),
+                }
+            }
+            "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate" => {
+                if self.attacker_is_player {
+                    self.last_sprite_variant = 1;
+                }
+                SpriteMachine::PlacedFixed {
+                    total: 15 + u32::from(self.native_frame_open),
+                    age: 0,
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                }
+            }
+            "gFurySwipesSpriteTemplate" => {
+                self.last_sprite_variant = arg(2).max(0) as usize;
+                SpriteMachine::PlacedFixed {
+                    total: 16 + u32::from(self.native_frame_open),
+                    age: 0,
+                    init: (arg(0) as i16, arg(1) as i16),
+                }
+            }
+            "gLickSpriteTemplate" => SpriteMachine::Lick {
+                anim_left: 9 + u8::from(self.native_frame_open),
+                stage: 0,
+                timer: 0,
+                flashes: 0,
+                hidden: false,
+                init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+            },
+            "gViceGripSpriteTemplate" => {
+                let invert = arg(0) != 0;
+                let (start_off, end_off) = if invert {
+                    self.last_sprite_variant = 1;
+                    ((-32i16, 32i16), (-16i32, 16i32))
+                } else {
+                    ((32i16, -32i16), (16i32, -16i32))
+                };
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + i32::from(start_off.0),
+                    self.pic_offset_y_side(ANIM_TARGET) + i32::from(start_off.1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x() + end_off.0,
+                    self.pic_offset_y_side(ANIM_TARGET) + end_off.1,
+                );
+                let flight = if self.main_move_controller && !self.native_frame_open {
+                    LinearFlight::new(6, start, dest).spawned(start_off)
+                } else {
+                    let mut f = LinearFlight::new(6, start, dest);
+                    f.init = start_off;
+                    f
+                };
+                SpriteMachine::ViceGrip {
+                    flight,
+                    age: 0,
+                    total: 26 + u32::from(self.native_frame_open),
+                }
+            }
+            "gSlashSliceSpriteTemplate" => SpriteMachine::SlashSlice {
+                anim_left: 16 + u8::from(self.native_frame_open),
+                d0: 0,
+                d1: 0,
+                hidden: false,
+                init: (arg(1) as i16, arg(2) as i16),
+            },
+            "gStompFootSpriteTemplate" => {
+                self.last_sprite_variant = 1;
+                let init = (self.initial_x_offset(arg(0)) as i16, arg(1) as i16);
+                let start = (
+                    self.anchor(ANIM_TARGET).coord_x() + i32::from(init.0),
+                    self.pic_offset_y_side(ANIM_TARGET) + i32::from(init.1),
+                );
+                let dest = (
+                    self.anchor(ANIM_TARGET).coord_x(),
+                    self.pic_offset_y_side(ANIM_TARGET),
+                );
+                let mut flight = LinearFlight::new(6, start, dest);
+                flight.init = init;
+                let mut phase = 0u8;
+                let mut wait = arg(2);
+                if self.main_move_controller && !self.native_frame_open {
+                    let _ = stomp_foot_step(&mut phase, &mut wait, &mut flight);
+                }
+                SpriteMachine::StompFoot { phase, wait, flight }
+            }
+            "gRainDropSpriteTemplate" => SpriteMachine::Raindrop {
+                steps: 0,
+                x2: 0,
+                y2: 0,
             },
             // AnimFlyingSandCrescent: x = -64 (or 304 flying left for an
             // enemy attacker with args[3]) and args[1]/256 px a frame.
@@ -1091,15 +1228,37 @@ impl<'a> MoveAnim<'a> {
             // frames straight into Step4; 2 = Step3 counting data[0] past 8
             // then Step3_Callback's three rotation frames; anything else is
             // Step4 on the first step.
-            "gBowMonSpriteTemplate" => SpriteMachine::Fixed {
-                total: match arg(0) {
-                    0 => 13,
-                    1 => 7,
-                    2 => 13,
-                    _ => 1,
-                },
-                age: 0,
-            },
+            "gBowMonSpriteTemplate" => {
+                let slot = self.attacker_slot();
+                let player = self.attacker_is_player;
+                let mut phase = match arg(0) {
+                    0 => 0,
+                    1 => 3,
+                    2 => 5,
+                    _ => 7,
+                };
+                let mut d0 = 0;
+                let mut rot = 0;
+                if phase != 7 && self.main_move_controller && !self.native_frame_open {
+                    let _ = bow_mon_step(
+                        slot,
+                        player,
+                        &mut phase,
+                        &mut d0,
+                        &mut rot,
+                        &mut self.battlers,
+                        &mut self.sprite_rot,
+                        &mut self.shakes,
+                    );
+                }
+                SpriteMachine::BowMon {
+                    slot,
+                    player,
+                    phase,
+                    d0,
+                    rot,
+                }
+            }
             // AnimAbsorptionOrb (battle_anim_effects_1.c:2357-2372): starts on
             // the target (InitSpritePosToAnimTarget(TRUE)) and arcs to the attacker.
             "gAbsorptionOrbSpriteTemplate" => {

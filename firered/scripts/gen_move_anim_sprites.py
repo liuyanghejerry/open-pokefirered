@@ -299,7 +299,9 @@ def main(check=False):
     task_children = {"AnimTask_SkillSwap": "sSkillSwapOrbSpriteTemplate",
                      "AnimTask_ElectricBolt": "sElectricBoltSegmentSpriteTemplate",
                      "AnimTask_EruptionLaunchRocks": "gEruptionLaunchRockSpriteTemplate",
-                     "AnimTask_VoltTackleBolt": "gVoltTackleBoltSpriteTemplate"}
+                     "AnimTask_VoltTackleBolt": "gVoltTackleBoltSpriteTemplate",
+                     "AnimTask_CreateRaindrops": "gRainDropSpriteTemplate",
+                     "AnimTask_Hail": "sHailParticleSpriteTemplate"}
     for stream in labels.values():
         for cmd in stream:
             if cmd[0] == "createvisualtask" and cmd[1] in task_children:

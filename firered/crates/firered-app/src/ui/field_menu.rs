@@ -304,6 +304,88 @@ pub(crate) enum MenuEntry {
     ReturnToRoot(usize),
 }
 
+/// `SwitchSelectedMons` -> `Task_SlideSelectedSlotsOffscreen` / `Onscreen`
+/// (`src/party_menu.c:3141-3312`): slides the two chosen party boxes off their
+/// respective screen edges at 8 px/frame, swaps their displayed mons, and
+/// slides both boxes back into place before unlocking `Task_HandleChooseMonInput`.
+#[derive(Clone, Debug)]
+pub(crate) struct PartySlide {
+    pub(crate) from: usize,
+    pub(crate) to: usize,
+    pub(crate) pre_from: Mon,
+    pub(crate) pre_to: Mon,
+    pub(crate) offset_1: i16,
+    pub(crate) offset_2: i16,
+    pub(crate) dir_1: i16,
+    pub(crate) dir_2: i16,
+    pub(crate) onscreen: bool,
+}
+
+impl PartySlide {
+    fn left_of(slot: usize) -> i16 {
+        if slot == 0 { 1 } else { 12 }
+    }
+
+    fn init_dir(slot: usize) -> i16 {
+        if slot == 0 { -1 } else { 1 }
+    }
+
+    pub(crate) fn new(from: usize, to: usize, pre_from: Mon, pre_to: Mon) -> Self {
+        let dir_1 = Self::init_dir(from);
+        let dir_2 = Self::init_dir(to);
+        Self {
+            from,
+            to,
+            pre_from,
+            pre_to,
+            offset_1: dir_1,
+            offset_2: dir_2,
+            dir_1,
+            dir_2,
+            onscreen: false,
+        }
+    }
+
+    /// Advances one `RunTasks` tick; returns `false` when `FinishTwoMonAction` completes.
+    pub(crate) fn tick(&mut self) -> bool {
+        if !self.onscreen {
+            self.offset_1 += self.dir_1;
+            self.offset_2 += self.dir_2;
+            let p1 = (Self::left_of(self.from) + self.offset_1) as u16;
+            let p2 = (Self::left_of(self.to) + self.offset_2) as u16;
+            if p1 > 33 && p2 > 33 {
+                self.dir_1 = -self.dir_1;
+                self.dir_2 = -self.dir_2;
+                self.onscreen = true;
+            }
+            true
+        } else if self.dir_1 == 0 && self.dir_2 == 0 {
+            false
+        } else {
+            self.offset_1 += self.dir_1;
+            self.offset_2 += self.dir_2;
+            if self.offset_1 == 0 {
+                self.dir_1 = 0;
+            }
+            if self.offset_2 == 0 {
+                self.dir_2 = 0;
+            }
+            true
+        }
+    }
+
+    pub(crate) fn slot_x_offsets(&self) -> [i32; 6] {
+        let mut out = [0; 6];
+        if self.from < 6 {
+            out[self.from] = i32::from(self.offset_1) * 8;
+        }
+        if self.to < 6 {
+            out[self.to] = i32::from(self.offset_2) * 8;
+        }
+        out
+    }
+}
+
 pub struct StartMenu {
     pub(crate) trainer_card_back: bool,
     pub(crate) authored_root_cursor: usize,
@@ -312,6 +394,7 @@ pub struct StartMenu {
     /// Party list cursor + grab mode (Some = a member is held for a move).
     pub(crate) party_cursor: usize,
     pub(crate) party_grab: Option<usize>,
+    pub(crate) party_slide: Option<PartySlide>,
     /// Sub-list cursor (MonMenu action list / PartyItem chooser).
     pub(crate) sub_cursor: usize,
     /// The summary screen's current page (`curPageIndex`): INFO, SKILLS,
@@ -830,6 +913,7 @@ impl StartMenu {
             cursor: 0,
             party_cursor: 0,
             party_grab: None,
+            party_slide: None,
             sub_cursor: 0,
             summary_page: crate::summary::Page::Info,
             summary_in_battle: false,

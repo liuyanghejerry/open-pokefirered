@@ -69,7 +69,8 @@ pub(in crate::move_anim) enum ExtraTask {
     ConversionAlpha { tick: u8, alpha: u8, phase: u8 },
     StartSinTimer { left: i16 },
     AdjustPan { cur: i16, target: i16, inc: i16, wait: i16, timer: i16 },
-    Raindrops { tick: i16, interval: i16, total: i16 },
+    Raindrops { tick: i16, interval: i16, total: i16, origin: (i16, i16) },
+    Withdraw { slot: usize, player: bool, d0: i32, phase: u8, hold: u8 },
     CurseBlackBg { step: u8 },
     FlashAnimTag {
         timer: i16,
@@ -589,13 +590,60 @@ impl ExtraTask {
                 *ctx.custom_pan = i32::from(*cur);
                 *cur != *target
             }
-            ExtraTask::Raindrops { tick, interval, total } => {
+            ExtraTask::Raindrops { tick, interval, total, origin } => {
                 *tick += 1;
                 if *interval > 0 && (*tick % *interval) == 1 {
-                    let _ = ctx.random();
-                    let _ = ctx.random();
+                    let rx = ((ctx.random() as u16 as i32) % DISPLAY_WIDTH) as i16;
+                    let ry = ((ctx.random() as u16 as i32) % (DISPLAY_HEIGHT / 2)) as i16;
+                    ctx.spawned.push(AnimSprite {
+                        template: "gRainDropSpriteTemplate".into(),
+                        kind: SpriteKind::Particle,
+                        side: ANIM_ATTACKER,
+                        x: rx - origin.0,
+                        y: ry - origin.1,
+                        anchor_override: Some(ANIM_ATTACKER),
+                        tag: 0,
+                        variant: 0,
+                        flip: (false, false),
+                        subpriority: 4,
+                        oam_priority: ANIM_OAM_PRIORITY,
+                        oam_order: usize::MAX,
+                        gust_palette_rotation: 0,
+                        age: 0,
+                        machine: SpriteMachine::Raindrop { steps: 0, x2: 0, y2: 0 },
+                        default_lifetime: false,
+                        affine: None,
+                        counted: false,
+                    });
                 }
                 *tick != *total
+            }
+            ExtraTask::Withdraw { slot, player, d0, phase, hold } => {
+                let rot = if *player { -*d0 } else { *d0 };
+                ctx.sprite_rot[*slot] = Some(rot);
+                if *phase == 0 {
+                    *d0 += 0xB0;
+                } else if *phase == 1 {
+                    *hold += 1;
+                    if *hold == 30 {
+                        *phase = 2;
+                    }
+                    return true;
+                } else {
+                    *d0 -= 0xB0;
+                }
+                ctx.shakes[*slot][1] =
+                    firered_data::trig::sin_scaled(((rot >> 8) & 0xFF) as u8, 0x100).abs() >> 3;
+                if *d0 == 0xF20 || *d0 == 0 {
+                    if *phase == 2 {
+                        ctx.sprite_rot[*slot] = Some(0);
+                        ctx.shakes[*slot][1] = 0;
+                        return false;
+                    } else {
+                        *phase += 1;
+                    }
+                }
+                true
             }
             ExtraTask::CurseBlackBg { step } => {
                 if *step < 16 {
@@ -1914,12 +1962,17 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_CreateRaindrops" => {
+                let origin = (
+                    self.anchor(ANIM_ATTACKER).coord_x() as i16,
+                    self.pic_offset_y_side(ANIM_ATTACKER) as i16,
+                );
                 self.push_extra_task(
                     name,
                     ExtraTask::Raindrops {
                         tick: 0,
                         interval: arg(1).max(1) as i16,
                         total: arg(2).max(1) as i16,
+                        origin,
                     },
                     true,
                 );
@@ -2632,7 +2685,25 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_Withdraw" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 74 }, false);
+                let slot = self.attacker_slot();
+                let player = self.attacker_is_player;
+                if !self.native_frame_open {
+                    self.queued_rot_oam[slot] = Some(self.sprite_rot[slot]);
+                    if !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == slot) {
+                        self.queued_task_oam[slot] = Some(self.shakes[slot]);
+                    }
+                }
+                self.push_extra_task(
+                    name,
+                    ExtraTask::Withdraw {
+                        slot,
+                        player,
+                        d0: 0,
+                        phase: 0,
+                        hold: 0,
+                    },
+                    false,
+                );
                 return true;
             }
             _ => false,
