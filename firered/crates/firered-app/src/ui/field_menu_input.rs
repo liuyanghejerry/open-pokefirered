@@ -764,6 +764,12 @@ impl StartMenu {
                 // while B closes from a mon: HandleChooseMonCancel does not call
                 // AnimatePartySlot before the close fade.
                 use crate::mailbox_party_input::{Action, lr_from_repeat};
+                if let Some(slide) = self.party_slide.as_mut() {
+                    if !slide.tick() {
+                        self.party_slide = None;
+                    }
+                    return true;
+                }
                 if party_len == 0 {
                     if input.is_just_pressed(GbButton::B) { self.close_party(); }
                     return true;
@@ -779,8 +785,9 @@ impl StartMenu {
                     match outcome.action {
                         Action::Move { to, .. } => self.party_cursor = usize::from(to),
                         Action::Cancel => {
-                            if self.party_grab.take().is_some() {
-                                self.party_layout_cursor.slot = old_slot as u8;
+                            if let Some(from) = self.party_grab.take() {
+                                self.party_cursor = from;
+                                self.party_layout_cursor.slot = from as u8;
                             } else { self.close_party(); }
                         }
                         Action::Choose(slot) => {
@@ -791,8 +798,12 @@ impl StartMenu {
                                     let to = self.party_cursor;
                                     self.party_grab = None;
                                     if from != to {
+                                        if let (Some(&pf), Some(&pt)) = (party.get(from), party.get(to)) {
+                                            self.party_slide = Some(super::field_menu::PartySlide::new(from, to, pf.clone(), pt.clone()));
+                                        }
                                         self.request = Some(MenuAction::PartyMove(from, to));
                                         self.party_cursor = from;
+                                        self.party_layout_cursor.slot = from as u8;
                                         self.message.clear();
                                         return true;
                                     }

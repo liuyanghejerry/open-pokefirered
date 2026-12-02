@@ -121,7 +121,7 @@ pub mod summary;
 pub mod ui;
 pub mod title;
 pub mod trainer_tower_records;
-#[cfg(feature = "audio-mixer")]
+#[cfg(any(feature = "audio-mixer", test))]
 pub mod audio;
 
 #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]

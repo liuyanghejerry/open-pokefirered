@@ -2608,10 +2608,14 @@
         tap_frame(&mut g, GbButton::Down);
 
         let v = g.debug_server_state();
-        assert_eq!(v["sfx_total"].as_u64().unwrap(), 1);
+        assert_eq!(v["sfx_total"].as_u64().unwrap(), 2);
         let recent = v["sfx"].as_array().expect("sfx is the event list");
-        assert_eq!(recent.len(), 1);
-        let last = &recent[0];
+        assert_eq!(recent.len(), 2);
+        let open = &recent[0];
+        assert_eq!(open["id"], firered_data::sfx::SE_WIN_OPEN, "SE_WIN_OPEN (field_control_avatar.c:288)");
+        assert_eq!(open["name"], "SE_WIN_OPEN");
+        assert_eq!(open["frame"].as_u64().unwrap(), f as u64);
+        let last = &recent[1];
         assert_eq!(last["id"], 5, "SE_SELECT");
         assert_eq!(last["name"], "SE_SELECT");
         assert!(

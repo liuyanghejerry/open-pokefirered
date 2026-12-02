@@ -233,6 +233,7 @@ impl SfxRequest {
 #[derive(Debug, Clone)]
 pub enum AudioCommand {
     Request(SfxRequest), Fade { speed: u8, up: bool }, Pause, Resume, StopAll,
+    PolledFanfare,
     ClearCrySongs,
     StopCryAndClearSongs,
     StopPlayer(u8),
@@ -465,7 +466,7 @@ impl SfxBus {
     /// requests issued by the current script/evolution callback this frame.
     pub fn finish_frame(&mut self) {
         if let Some(counter)=self.fanfare_task_counter.as_mut() {
-            if *counter>0 {*counter-=1;}else{self.fanfare_task_counter=None;}
+            if *counter>0 {*counter-=1;}else{self.fanfare_task_counter=None;self.music_paused=false;}
         }
         self.finish_sound_frame();
     }
@@ -667,7 +668,12 @@ impl SfxBus {
         fresh.external_audio = self.external_audio;
         fresh.audio_commands = std::mem::take(&mut self.audio_commands);
         #[cfg(feature = "audio")]
-        { fresh.audio = self.audio.take(); }
+        {
+            fresh.audio = self.audio.take();
+            if let Some(audio) = &fresh.audio {
+                audio.set_stereo(fresh.sound_stereo);
+            }
+        }
         fresh
     }
 
@@ -765,8 +771,12 @@ impl SfxBus {
             self.pause_bgm();
             self.fanfare(f.song_id);
             self.fanfare_task_counter = None;
+            self.output(AudioCommand::PolledFanfare);
             self.polled_fanfare_counter = Some(f.frames);
         }
+    }
+    pub fn polled_fanfare_counter(&self) -> Option<u16> {
+        self.polled_fanfare_counter
     }
     /// PlayFanfareByFanfareNum's Quest Log playback branch sets only its
     /// polled counter. It does not stop BGM or start the fanfare song.
@@ -779,7 +789,11 @@ impl SfxBus {
     pub(crate) fn wait_polled_fanfare(&mut self) -> bool {
         if let Some(n) = self.polled_fanfare_counter.as_mut().filter(|n| **n != 0) {
             *n -= 1; false
-        } else { self.resume_bgm(); true }
+        } else {
+            self.polled_fanfare_counter = None;
+            self.resume_bgm();
+            true
+        }
     }
 
     /// `m4aMPlayStop(&gMPlayInfo_BGM)` — what `EXT_CTRL_CODE_PAUSE_MUSIC`
@@ -983,13 +997,18 @@ impl SfxBus {
         let hold = if req.source == SfxSource::PlayFanfare {
             sfx::bound_audio_frames(req.id)
                 .or_else(|| sfx::fanfares().iter().find(|f| f.song_id == req.id).map(|f| f.frames as u32))
+                .or_else(|| if music.is_none() && preview.is_none() { sfx::fanfare(0).map(|f| f.frames as u32) } else { None })
                 .unwrap_or_else(|| music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32)
                     .or_else(||preview.map(|sound|sound.ticks)).or_else(||song.map(|song|song.frames)).unwrap_or(0))
         } else {
             music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0)
         };
         if req.source==SfxSource::PlayFanfare {
-            // Ordinary field creation occurs before this frame's RunTasks.
+            // PlayFanfare stops BGM where it stands and creates Task_Fanfare
+            // before this frame's RunTasks.
+            if self.players[0].current.is_some() {
+                self.music_paused = true;
+            }
             self.fanfare_task_counter=Some(hold as u16);
         }
         let pan = req.pan.unwrap_or(0);
@@ -1050,7 +1069,7 @@ impl SfxBus {
         if !self.external_audio {
             if let Some(clip) = clip {
                 let retain = clip.cache_key.is_some_and(|key| self.preview_buffers.insert(key.to_string()));
-                crate::web_audio::cry_view(clip, mode, pan, retain);
+                crate::web_audio::cry_view_with_params(clip, params, pan, req.cry_ducks_bgm(), retain);
             }
         }
         if let Some(clip) = clip.filter(|clip| clip.cache_key.is_some()) {

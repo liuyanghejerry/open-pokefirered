@@ -341,6 +341,20 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
 /// button, then the per-box content (the icons last, on the sprite layer).
 pub fn draw_with_icons(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen){draw_layers_with_descriptions(icons,fb,layout,screen,None,true,None,None);}
 
+/// Same as [`draw_with_icons`], shifting individual slot boxes and their sprites
+/// horizontally during `Task_SlideSelectedSlotsOffscreen` / `Onscreen`.
+pub fn draw_with_icons_and_offsets(
+    icons: &IconDb,
+    fb: &mut FrameBuffer,
+    layout: pm::Layout,
+    screen: &PartyScreen,
+    slot_x_offsets: &[i32; 6],
+) {
+    draw_layers_with_sprites_and_offsets(
+        icons, fb, layout, screen, None, true, None, None, None, slot_x_offsets,
+    );
+}
+
 pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {draw_layers(fb,layout,screen,None);}
 
 /// PARTY_MENU_TYPE_CHOOSE_MULTIPLE_MONS for Cable Club / the visiting trainer.
@@ -467,7 +481,11 @@ fn draw_layers_with_descriptions(icons:&IconDb,fb: &mut FrameBuffer, layout: pm:
     draw_layers_with_sprites(icons,fb,layout,screen,objects,std_message_visible,descriptions,multiple,None);
 }
 
-fn draw_layers_with_sprites(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,mut objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>,multiple:Option<u8>,native:Option<&sprites::PartySprites>) {
+fn draw_layers_with_sprites(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>,multiple:Option<u8>,native:Option<&sprites::PartySprites>) {
+    draw_layers_with_sprites_and_offsets(icons, fb, layout, screen, objects, std_message_visible, descriptions, multiple, native, &[0; 6]);
+}
+
+fn draw_layers_with_sprites_and_offsets(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,mut objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>,multiple:Option<u8>,native:Option<&sprites::PartySprites>,slot_x_offsets:&[i32;6]) {
     // These are edits to BG1's tilemap/palette, not a layer hidden behind
     // its opaque base image (party_menu.c DrawCancelConfirmButtons).
     draw_background(fb, screen.slot_id.is_none(), multiple);
@@ -480,7 +498,8 @@ fn draw_layers_with_sprites(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layo
     let mut background_after_objects=objects.as_ref().map(|_|FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0)));
     for slot in 0..6 {
         let (old_x,old_y)=layout.window_origin(slot);
-        let (ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or((old_x,old_y));
+        let (base_ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or((old_x,old_y));
+        let ox = base_ox + slot_x_offsets[slot];
         let state = screen.state_of(slot);
         let description = descriptions.and_then(|rows|rows.get(slot)).copied().flatten();
         let Some(&mon) = screen.party.get(slot) else {
@@ -572,9 +591,9 @@ fn draw_layers_with_sprites(icons:&IconDb,fb: &mut FrameBuffer, layout: pm::Layo
             );
         }
         }
-        draw_party_box_values_with_description(fb,layout,slot,mon,description);
+        draw_party_box_values_with_description_offset(fb,layout,slot,mon,description,slot_x_offsets[slot]);
         if let Some(bg)=background_after_objects.as_mut() {
-            bg.clear(Rgba::new(0,0,0,0));draw_party_box_values_with_description(bg,layout,slot,mon,description);
+            bg.clear(Rgba::new(0,0,0,0));draw_party_box_values_with_description_offset(bg,layout,slot,mon,description,slot_x_offsets[slot]);
             if let Some(objects)=objects.as_deref_mut() {clear_covered_objects(objects,bg);}
         }
     }
@@ -623,7 +642,14 @@ fn draw_party_box_values(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,mon:&M
     draw_party_box_values_with_description(fb,layout,slot,mon,None);
 }
 fn draw_party_box_values_with_description(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,mon:&Mon,description:Option<&[u8]>) {
-    let (ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or_else(||layout.window_origin(slot));let (_,_,w,h)=layout.windows()[slot];let clip=Clip(ox,oy,ox+w*TILE,oy+h*TILE);let rects=layout.info_rects(slot);
+    draw_party_box_values_with_description_offset(fb, layout, slot, mon, description, 0);
+}
+fn draw_party_box_values_with_description_offset(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,mon:&Mon,description:Option<&[u8]>,dx_px:i32) {
+    let (base_ox,oy)=crate::studio_ui::party_menu().map(|s|s.origin(layout,slot)).unwrap_or_else(||layout.window_origin(slot));
+    let ox = base_ox + dx_px;
+    let (_,_,w,h)=layout.windows()[slot];
+    let clip=Clip(ox.max(0),oy.max(0),(ox+w*TILE).min(SCREEN_W),(oy+h*TILE).min(SCREEN_H));
+    let rects=layout.info_rects(slot);
     let (ink,shadow)=pm::box_ink();let (ink,shadow)=(crate::studio_ui::party_colour(ink),crate::studio_ui::party_colour(shadow));let ink=Rgba::new(ink[0],ink[1],ink[2],255);let shadow=Rgba::new(shadow[0],shadow[1],shadow[2],255);
         // Original ordinary egg row prints only the nickname; icon, ball,
         // held item and status remain independent sprite paths.

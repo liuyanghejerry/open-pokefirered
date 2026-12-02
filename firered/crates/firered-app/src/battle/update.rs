@@ -126,6 +126,7 @@ impl Battle {
         if self.tick_single_future_attack(pokedex,input) {return;}
         if self.tick_single_shed_skin(input) {return;}
         if self.tick_single_endturn_heal(input) {return;}
+        if self.tick_single_endturn_weather(input) {return;}
         if self.tick_single_faint(pokedex) {return;}
         // The exp strip crawls on its own clock (`Task_GiveExpWithExpBar`
         // runs off `gTasks`, src/battle_controller_player.c:1092).
