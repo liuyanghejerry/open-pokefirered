@@ -5,10 +5,11 @@
   "Common_EventScript_UnionRoomAttendant"
  ],
  "engine": {
-  "compiled": 35,
+  "compiled": 36,
   "labels": [
    "CableClub_EventScript_DoLinkRoomExit",
    "CableClub_EventScript_MysteryGiftMan",
+   "CableClub_EventScript_ShowBattleRecords",
    "CableClub_OnTransition",
    "EventScript_AfterWhiteOutHeal",
    "EventScript_AfterWhiteOutMomHeal",
@@ -38,7 +39,7 @@
    "Std_ReceivedItem",
    "TradeCenter_ConfirmLeaveRoom"
   ],
-  "runnable": 35,
+  "runnable": 36,
   "scripts": {
    "CableClub_EventScript_DoLinkRoomExit": {
     "gap": null,
@@ -95,6 +96,65 @@
         "Text_ThankYouForAccessingMysteryGift",
         "MSGBOX_NPC"
        ]
+      ],
+      [
+       "end",
+       []
+      ]
+     ],
+     "EventScript_ReleaseEnd": [
+      [
+       "release",
+       []
+      ],
+      [
+       "end",
+       []
+      ]
+     ]
+    }
+   },
+   "CableClub_EventScript_ShowBattleRecords": {
+    "gap": null,
+    "runnable": true,
+    "stmts": {
+     "CableClub_EventScript_ShowBattleRecords": [
+      [
+       "goto_if_questlog",
+       [
+        "EventScript_ReleaseEnd"
+       ]
+      ],
+      [
+       "lockall",
+       []
+      ],
+      [
+       "fadescreen",
+       [
+        "FADE_TO_BLACK"
+       ]
+      ],
+      [
+       "setvar",
+       [
+        "VAR_0x8004",
+        "0"
+       ]
+      ],
+      [
+       "special",
+       [
+        "ShowBattleRecords"
+       ]
+      ],
+      [
+       "waitstate",
+       []
+      ],
+      [
+       "releaseall",
+       []
       ],
       [
        "end",

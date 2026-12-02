@@ -165,7 +165,11 @@ impl FireRedGame {
         let fans = firered_data::fan_club::num_fans(counter);
         self.vars.set("VAR_TEMP_1", if is_fan { 1 } else { 0 });
         self.vars.set("VAR_TEMP_2", fans as u16);
-        let name = firered_data::fan_club::member_name(member, &self.rival_name);
+        let name = firered_data::fan_club::buffered_member_name(
+            member as u16,
+            &self.rival_name,
+            &self.link_battle_records,
+        );
         let base = firered_data::fan_club::MEMBERS[member].script;
         let key = if scene == 0 {
             // `goto_if_eq VAR_MAP_SCENE_…, 0, …PlayerNotChampion`.
