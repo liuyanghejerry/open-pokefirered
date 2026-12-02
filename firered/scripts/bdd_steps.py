@@ -4743,3 +4743,59 @@ def _(ctx: Context):
     passed, failed = ctx.memory.get("gsav_result", (0, 1))
     require(passed > 0 and failed == 0, f"gba_sav_interop failed: passed={passed}, failed={failed}")
 
+
+# 12. link_battle_records_fanclub.zh.feature
+@when(r'执行联机战绩榜与粉丝俱乐部回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from link_battle_records_fanclub_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["br_result"] = (passed, failed)
+
+
+@then(r"所选联机战绩榜与粉丝俱乐部回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("br_result", (0, 1))
+    require(passed > 0 and failed == 0, f"link_battle_records_fanclub failed: passed={passed}, failed={failed}")
+
+
+# 13. union_chat_wireless_status.zh.feature
+@when(r'执行联合房间聊天与无线状态屏回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from union_chat_wireless_status_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["uw_result"] = (passed, failed)
+
+
+@then(r"所选联合房间聊天与无线状态屏回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("uw_result", (0, 1))
+    require(passed > 0 and failed == 0, f"union_chat_wireless_status failed: passed={passed}, failed={failed}")
+
+
+# 14. wireless_mystery_gift_ereader_tower.zh.feature
+@when(r'执行神秘礼物无线分享与读卡器塔层回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from wireless_mystery_gift_ereader_tower_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["mt_result"] = (passed, failed)
+
+
+@then(r"所选神秘礼物无线分享与读卡器塔层回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("mt_result", (0, 1))
+    require(passed > 0 and failed == 0, f"wireless_mystery_gift_ereader_tower failed: passed={passed}, failed={failed}")
+
+
+# 15. oak_dex_lighting_multi4p.zh.feature
+@when(r'执行大木图鉴四天王灯光与四人双打回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from oak_dex_lighting_multi4p_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["om_result"] = (passed, failed)
+
+
+@then(r"所选大木图鉴四天王灯光与四人双打回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("om_result", (0, 1))
+    require(passed > 0 and failed == 0, f"oak_dex_lighting_multi4p failed: passed={passed}, failed={failed}")
+
