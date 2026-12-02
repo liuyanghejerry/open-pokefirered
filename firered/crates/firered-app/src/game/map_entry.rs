@@ -937,7 +937,11 @@ impl FireRedGame {
         // loader resets the palette fade, and the scenes that fade and then
         // warp (the credits, the Hall of Fame) fade the new map in themselves
         // (M761).
-        if !from_connection { self.screen_fade = None; }
+        if !from_connection {
+            self.screen_fade = None;
+            self.league_lighting = None;
+            self.league_lighting_bank7 = None;
+        }
         let mut map = self.registry.get(map_name).clone();
         apply_map_onload(&mut map, self.national_dex_magic, &self.story_flags, &self.flags, &self.vars);
         // Route20 OnTransition (ResetSeafoamBouldersForB3F/B4F): crossing
