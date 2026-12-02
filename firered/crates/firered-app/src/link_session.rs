@@ -51,6 +51,14 @@ fn default_game_version() -> u8 {
     4 // VERSION_FIRE_RED
 }
 
+fn default_wireless_group() -> u16 {
+    u16::MAX
+}
+
+fn default_language() -> u8 {
+    2 // LANGUAGE_ENGLISH
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UnionBoardOffer {
     pub party_slot: usize,
@@ -64,7 +72,7 @@ pub struct UnionBoardOffer {
     pub counter_trainer: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PeerRecord {
     pub slot: u8,
     pub name: String,
@@ -73,6 +81,8 @@ pub struct PeerRecord {
     pub stars: u8,
     #[serde(default = "default_game_version")]
     pub game_version: u8,
+    #[serde(default = "default_language")]
+    pub language: u8,
     #[serde(default)]
     pub has_national_dex: bool,
     #[serde(default)]
@@ -87,6 +97,7 @@ pub struct PeerRecord {
     /// Cable service (`USING_*`: 1=Single, 2=Double, 3=Trade, 5=Multi) or 0.
     pub cable_service: u16,
     /// Wireless group (`LINK_GROUP_*`: 0=Single, 1=Double, 2=Multi, 3=Trade, 4=Jump, 5=Crush, 6=Pick) or u16::MAX.
+    #[serde(default = "default_wireless_group")]
     pub wireless_group: u16,
     pub is_leader: bool,
     pub awaiting_linkup: bool,
@@ -97,6 +108,10 @@ pub struct PeerRecord {
     pub union_room: bool,
     #[serde(default)]
     pub union_battle_ready: bool,
+    #[serde(default)]
+    pub union_chat_room: Option<u32>,
+    #[serde(default)]
+    pub union_chat_invited_slot: Option<u8>,
     #[serde(default)]
     pub union_board_offer: Option<UnionBoardOffer>,
     pub map: String,
@@ -124,6 +139,61 @@ pub struct PeerRecord {
     pub crush_berry: Option<String>,
     pub crush_presses: u16,
     pub seq: u64,
+}
+
+impl Default for PeerRecord {
+    fn default() -> Self {
+        Self {
+            slot: 0,
+            name: String::new(),
+            trainer_id: 0,
+            female: false,
+            stars: 0,
+            game_version: default_game_version(),
+            language: default_language(),
+            has_national_dex: false,
+            can_link_with_rs: false,
+            play_time_hours: 0,
+            play_time_minutes: 0,
+            pokedex_caught: 0,
+            wireless: false,
+            cable_service: 0,
+            wireless_group: default_wireless_group(),
+            is_leader: false,
+            awaiting_linkup: false,
+            canceled: false,
+            in_seat: false,
+            seat_id: 0,
+            exit_room: false,
+            union_room: false,
+            union_battle_ready: false,
+            union_chat_room: None,
+            union_chat_invited_slot: None,
+            union_board_offer: None,
+            map: String::new(),
+            x: 0,
+            y: 0,
+            greeting: String::new(),
+            party: Vec::new(),
+            trade_epoch: 0,
+            trade_offer: None,
+            trade_confirm: None,
+            trade_exit: false,
+            battle_turn: 0,
+            battle_actions: Vec::new(),
+            minigame_mon_species: String::new(),
+            minigame_ready: false,
+            minigame_aborted: false,
+            minigame_done: false,
+            minigame_jumps: 0,
+            minigame_excellents: 0,
+            minigame_berries: 0,
+            minigame_score: 0,
+            crush_berry: None,
+            crush_presses: 0,
+            seq: 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -232,6 +302,8 @@ pub struct LinkColosseumBattle {
     pub local_spot: u8,
     /// Indexed by spot (`0..2` for 2P, `0..4` for 4P Multi).
     pub trainer_names: Vec<String>,
+    pub trainer_ids: Vec<u16>,
+    pub trainer_languages: Vec<u8>,
     pub parties: Vec<Vec<Mon>>,
     /// Active party index per battler position:
     /// - Single2P: 2 battler positions (`[spot0_lead, spot1_lead]`)
@@ -240,6 +312,7 @@ pub struct LinkColosseumBattle {
     pub active_mon_idx: Vec<Option<usize>>,
     pub destiny_bond: Vec<bool>,
     pub perish_timers: Vec<u8>,
+    pub helping_hand: Vec<bool>,
     pub turn_number: u32,
     pub rng: EncounterRng,
     pub queued_local: Vec<BattleTurnAction>,
@@ -334,6 +407,8 @@ pub enum LinkScreen {
     BerryPicking(DodrioBerryPickingGame),
     BerryCrush(BerryCrushGame),
     UnionRoomBoard(UnionRoomBoardScreen),
+    WirelessStatus(crate::union_room_chat::WirelessStatusScreen),
+    UnionRoomChat(Box<crate::union_room_chat::UnionRoomChatScreen>),
 }
 
 pub struct LinkSubsystem {
@@ -351,6 +426,7 @@ pub struct LinkSubsystem {
     pub union_room_active: bool,
     pub union_battle_active: bool,
     pub union_board_offer: Option<UnionBoardOffer>,
+    pub last_left_union_chat_room: Option<u32>,
     pub union_peers: Vec<PeerRecord>,
     pub union_dialog_peer: Option<PeerRecord>,
     pub handshake: Option<HandshakeState>,
@@ -391,6 +467,7 @@ impl Default for LinkSubsystem {
             union_room_active: false,
             union_battle_active: false,
             union_board_offer: None,
+            last_left_union_chat_room: None,
             union_peers: Vec::new(),
             union_dialog_peer: None,
             handshake: None,
@@ -441,6 +518,8 @@ impl LinkSubsystem {
             Some(LinkScreen::BerryPicking(_)) => Some("dodrio_berry_picking"),
             Some(LinkScreen::BerryCrush(_)) => Some("berry_crush"),
             Some(LinkScreen::UnionRoomBoard(_)) => Some("union_room_board"),
+            Some(LinkScreen::WirelessStatus(_)) => Some("wireless_status"),
+            Some(LinkScreen::UnionRoomChat(_)) => Some("union_room_chat"),
             None => None,
         }
     }
@@ -473,7 +552,7 @@ impl LinkSubsystem {
     pub fn read_peers(&self) -> Vec<PeerRecord> {
         let Some(dir) = &self.hub_dir else { return Vec::new() };
         let mut out = Vec::new();
-        for slot in 0..5u8 {
+        for slot in 0..16u8 {
             let p = dir.join(format!("peer_{slot}.json"));
             if let Ok(raw) = std::fs::read_to_string(&p) {
                 if let Ok(rec) = serde_json::from_str::<PeerRecord>(&raw) {
@@ -488,6 +567,35 @@ impl LinkSubsystem {
     #[cfg(target_arch = "wasm32")]
     pub fn read_peers(&self) -> Vec<PeerRecord> {
         Vec::new()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn write_chat_hub(&mut self, hub: &crate::union_room_chat::ChatHubState) {
+        let Some(dir) = &self.hub_dir else { return };
+        let _ = std::fs::create_dir_all(dir);
+        self.peer_seq = self.peer_seq.wrapping_add(1);
+        let final_path = dir.join("chat.json");
+        let tmp_path = dir.join(format!(".chat.{}.{}.tmp", std::process::id(), self.peer_seq));
+        if let Ok(bytes) = serde_json::to_vec(hub) {
+            if std::fs::write(&tmp_path, bytes).is_ok() {
+                let _ = std::fs::rename(&tmp_path, &final_path);
+            }
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn write_chat_hub(&mut self, _hub: &crate::union_room_chat::ChatHubState) {}
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_chat_hub(&self) -> Option<crate::union_room_chat::ChatHubState> {
+        let dir = self.hub_dir.as_ref()?;
+        let raw = std::fs::read_to_string(dir.join("chat.json")).ok()?;
+        serde_json::from_str::<crate::union_room_chat::ChatHubState>(&raw).ok()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn read_chat_hub(&self) -> Option<crate::union_room_chat::ChatHubState> {
+        None
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -556,6 +664,7 @@ impl LinkSubsystem {
                     "seat_id": p.seat_id,
                     "union_room": p.union_room,
                     "union_battle_ready": p.union_battle_ready,
+                    "union_chat_room": p.union_chat_room,
                     "has_board_offer": p.union_board_offer.is_some(),
                 })
             })
@@ -627,6 +736,8 @@ impl LinkSubsystem {
                 "stage": format!("{:?}", u.stage),
                 "notice": u.notice,
             }),
+            Some(LinkScreen::WirelessStatus(w)) => w.debug_state(),
+            Some(LinkScreen::UnionRoomChat(c)) => c.debug_state(),
             None => Value::Null,
         };
         let handshake = self.handshake.as_ref().map(|h| {
@@ -708,14 +819,18 @@ impl LinkColosseumBattle {
             ),
         };
         let n_battlers = active_mon_idx.len();
+        let n_spots = trainer_names.len();
         Self {
             mode,
             local_spot,
             trainer_names,
+            trainer_ids: vec![0; n_spots],
+            trainer_languages: vec![2; n_spots],
             parties,
             active_mon_idx,
             destiny_bond: vec![false; n_battlers],
             perish_timers: vec![0; n_battlers],
+            helping_hand: vec![false; n_battlers],
             turn_number: 1,
             rng: EncounterRng::new(seed.max(1)),
             queued_local: Vec::new(),
@@ -723,6 +838,16 @@ impl LinkColosseumBattle {
             log_lines: Vec::new(),
             banner,
         }
+    }
+
+    pub fn with_trainer_meta(
+        mut self,
+        trainer_ids: Vec<u16>,
+        trainer_languages: Vec<u8>,
+    ) -> Self {
+        self.trainer_ids = trainer_ids;
+        self.trainer_languages = trainer_languages;
+        self
     }
 
     pub fn owner_spot_of_battler(&self, battler: usize) -> usize {
@@ -740,8 +865,18 @@ impl LinkColosseumBattle {
     pub fn local_battler_positions(&self) -> Vec<usize> {
         let spot = usize::from(self.local_spot);
         (0..self.active_mon_idx.len())
-            .filter(|&b| self.owner_spot_of_battler(b) == spot && self.active_mon_idx[b].is_some())
+            .filter(|&b| {
+                self.owner_spot_of_battler(b) == spot
+                    && self.battler_mon(b).is_some_and(|m| m.hp > 0)
+            })
             .collect()
+    }
+
+    pub fn spot_has_alive_battler(&self, spot: usize) -> bool {
+        (0..self.active_mon_idx.len()).any(|b| {
+            self.owner_spot_of_battler(b) == spot
+                && self.battler_mon(b).is_some_and(|m| m.hp > 0)
+        })
     }
 
     pub fn battler_mon(&self, battler: usize) -> Option<&Mon> {
@@ -822,6 +957,7 @@ impl LinkColosseumBattle {
     /// Resolve one deterministic lockstep turn across all spots.
     pub fn resolve_turn(&mut self, pokedex: &Pokedex, spot_actions: &[Vec<BattleTurnAction>]) {
         self.log_lines.clear();
+        self.helping_hand.fill(false);
         let type_chart = firered_data::battle::TypeChart::load();
         let local_team = usize::from(self.local_spot) % 2;
 
@@ -913,7 +1049,13 @@ impl LinkColosseumBattle {
                     .filter(|(_, pp)| *pp > 0)
                     .map(|(n, _)| n.as_str())
                     .unwrap_or("STRUGGLE");
-                let prio = pokedex.move_(mv_name).map_or(0, |d| d.priority);
+                let prio = pokedex.move_(mv_name).map_or(0, |d| {
+                    if d.effect == "EFFECT_HELPING_HAND" && d.priority == 0 {
+                        5
+                    } else {
+                        d.priority
+                    }
+                });
                 let mut spd = mon.speed;
                 if mon.status == Some(firered_data::battle::StatusCondition::Paralysis) {
                     spd = (spd / 4).max(1);
@@ -1002,6 +1144,32 @@ impl LinkColosseumBattle {
                 if let Some(a) = self.battler_mon_mut(attacker) {
                     a.hp = 0;
                 }
+            } else if effect_str == "EFFECT_HELPING_HAND" {
+                let partner = attacker ^ 2;
+                let partner_mon =
+                    if self.mode == LinkBattleMode::Single2P || partner >= self.active_mon_idx.len()
+                    {
+                        None
+                    } else {
+                        self.battler_mon(partner).filter(|m| m.hp > 0).cloned()
+                    };
+                if let Some(pm) = partner_mon {
+                    if self.helping_hand.get(partner).copied().unwrap_or(false) {
+                        self.log_lines.push("But it failed!".into());
+                    } else {
+                        if partner < self.helping_hand.len() {
+                            self.helping_hand[partner] = true;
+                        }
+                        self.log_lines.push(format!(
+                            "{} is ready to help {}!",
+                            atk_mon.display_name(),
+                            pm.display_name()
+                        ));
+                    }
+                } else {
+                    self.log_lines.push("But it failed!".into());
+                }
+                continue;
             } else if effect_str == "EFFECT_DESTINY_BOND" {
                 if attacker < self.destiny_bond.len() {
                     self.destiny_bond[attacker] = true;
@@ -1042,11 +1210,29 @@ impl LinkColosseumBattle {
                 }
                 continue;
             }
-            let spread_divisor = if targets.len() > 1 { 2u32 } else { 1u32 };
+            // Gen III (`src/pokemon.c:CalculateBaseDamage`): ONLY `MOVE_TARGET_BOTH` halves power
+            // when >1 foe is targeted; `MOVE_TARGET_FOES_AND_ALLY` (Earthquake) deals 1.0x full power!
+            let spread_divisor =
+                if raw_target_mask == firered_data::pokedex::TARGET_BOTH && targets.len() > 1 {
+                    2u32
+                } else {
+                    1u32
+                };
 
             for tgt in targets {
                 let Some(def_mon) = self.battler_mon(tgt).cloned() else { continue };
                 if def_mon.hp == 0 {
+                    continue;
+                }
+                if used_move != "STRUGGLE"
+                    && power > 0
+                    && move_type_id == 4
+                    && def_mon.ability.as_deref() == Some("LEVITATE")
+                {
+                    self.log_lines.push(format!(
+                        "{} makes GROUND moves miss with LEVITATE!",
+                        def_mon.display_name()
+                    ));
                     continue;
                 }
                 let roll = (self.rng.next(100)) as u8;
@@ -1123,9 +1309,12 @@ impl LinkColosseumBattle {
                     (a, d)
                 };
                 let lv_term = (2 * u32::from(atk_mon.level)) / 5 + 2;
-                let base = ((lv_term * u32::from(power) * atk_stat) / def_stat) / 50
+                let mut base = ((lv_term * u32::from(power) * atk_stat) / def_stat) / 50
                     / spread_divisor
                     + 2;
+                if self.helping_hand.get(attacker).copied().unwrap_or(false) {
+                    base = base * 3 / 2;
+                }
                 let stab = if atk_mon.type_ids.contains(&move_type_id) {
                     3u32
                 } else {
@@ -1634,6 +1823,12 @@ pub fn draw_link_screen(
                 .as_deref()
                 .unwrap_or("A: Select   B: Cancel");
             crate::battle::draw_text(fb, 10, 136, bottom, ink);
+        }
+        LinkScreen::WirelessStatus(w) => {
+            crate::union_room_chat::draw_wireless_status_screen(w, fb);
+        }
+        LinkScreen::UnionRoomChat(c) => {
+            crate::union_room_chat::draw_union_room_chat_screen(c, fb);
         }
     }
 }

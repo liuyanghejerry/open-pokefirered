@@ -127,25 +127,35 @@ impl Battle {
     /// *timed* weather counts down; DRIZZLE / SAND_STREAM / DROUGHT carry the
     /// PERMANENT bit and skip the timer entirely.
     pub(super) fn ent_weather_timer(&mut self, steps: &mut Vec<Step>) {
-if self.weather_permanent {
-    // Permanent weather never ticks down, but the field pass still
-    // announces it (battle_util.c:640-652 is the branch outside the
-    // duration check).
-    if let Some(line) = weather_continues_line(self.weather) {
-        steps.push(Step::ShowText(line.into()));
-    }
-    return;
-}
-if self.weather_turns > 0 {
-    self.weather_turns -= 1;
-    if self.weather_turns == 0 {
-        let line = weather_ended_line(self.weather);
-        self.weather = 0;
-        steps.push(Step::ShowText(line.into()));
-    } else if let Some(line) = weather_continues_line(self.weather) {
-        steps.push(Step::ShowText(line.into()));
-    }
-}
+        let push_continues = |this: &Self, line: &'static str, steps: &mut Vec<Step>| {
+            if this.live_endturn_execution {
+                steps.push(Step::ArmSingleEndTurnWeather {
+                    weather: this.weather,
+                    caption: line,
+                });
+            } else {
+                steps.push(Step::ShowText(line.into()));
+            }
+        };
+        if self.weather_permanent {
+            // Permanent weather never ticks down, but the field pass still
+            // announces it (battle_util.c:640-652 is the branch outside the
+            // duration check).
+            if let Some(line) = weather_continues_line(self.weather) {
+                push_continues(self, line, steps);
+            }
+            return;
+        }
+        if self.weather_turns > 0 {
+            self.weather_turns -= 1;
+            if self.weather_turns == 0 {
+                let line = weather_ended_line(self.weather);
+                self.weather = 0;
+                steps.push(Step::ShowText(line.into()));
+            } else if let Some(line) = weather_continues_line(self.weather) {
+                push_continues(self, line, steps);
+            }
+        }
     }
 
     /// The damaging weathers under WEATHER_HAS_EFFECT — the ROM's

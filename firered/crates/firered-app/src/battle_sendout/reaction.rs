@@ -7,8 +7,9 @@ const ANGER:u16=10087;
 pub struct Reaction {
     pub active:bool,pub visual:u8,pub chooser:u8,
     pub sound:u8,pub monbg_task:Option<u8>,pub projectile:Option<u8>,pub(super) loaded_tags:Vec<u16>,
-    label:String,pc:usize,wait:Option<i16>,sound_wait:u8,pub(super) loaded:bool,pub(super) background_fade:u8,
+    pub(crate) label:String,pc:usize,wait:Option<i16>,sound_wait:u8,pub(super) loaded:bool,pub(super) background_fade:u8,
     pub(super) transform:Option<crate::move_anim::MonMosaicChange>,
+    stack:Vec<(String,usize)>,
 }
 impl Reaction {
     pub fn projection(&self)->serde_json::Value {serde_json::json!({"active":self.active,"visual":self.visual,
@@ -21,7 +22,7 @@ impl Host<'_> {
     }
     pub(super) fn start_general(&mut self,label:&str,actor:u8,chooser:u8) {
         assert!(!self.state.reaction.as_ref().is_some_and(|r|r.active));
-        self.state.reaction=Some(Reaction{active:true,visual:0,chooser,label:label.into(),sound:0,monbg_task:None,projectile:None,loaded_tags:Vec::new(),pc:0,wait:None,sound_wait:0,loaded:false,background_fade:0,transform:None});
+        self.state.reaction=Some(Reaction{active:true,visual:0,chooser,label:label.into(),sound:0,monbg_task:None,projectile:None,loaded_tags:Vec::new(),pc:0,wait:None,sound_wait:0,loaded:false,background_fade:0,transform:None,stack:Vec::new()});
         // OpponentHandleBattleAnimation sets both animation battlers to actor1.
         self.state.animation_battlers[0]=actor;self.state.animation_battlers[1]=actor;
         self.begin_nonmove_animation_resources();
@@ -57,10 +58,25 @@ impl Host<'_> {
                             assert_eq!(cmd.arg(4),0,"registered reaction rotates attacker");
                             self.init_reaction_rotation(id,cmd.arg(2)as i16,cmd.arg(3)as i16,cmd.arg(5)as i16);
                             r.visual=r.visual.wrapping_add(1);
-                        },name=>self.safari_general_visual(&mut r,name,cmd),
+                        },
+                        name @ ("AnimTask_BlendBattleAnimPal"
+                        | "AnimTask_CreateRaindrops"
+                        | "AnimTask_LoadSandstormBackground"
+                        | "AnimTask_Hail") => self.held_weather_visual(&mut r, name, cmd),
+                        name=>self.safari_general_visual(&mut r,name,cmd),
                     }r.pc+=1;
                 },
                 "jumpreteq"=>{if i32::from(r.chooser)==cmd.arg(0){r.label=cmd.args()[1].sym().unwrap().into();r.pc=0;}else{r.pc+=1;}},
+                "goto"=>{r.label=cmd.args()[0].sym().unwrap().into();r.pc=0;},
+                "call"=>{
+                    let dst=cmd.args()[0].sym().unwrap().to_owned();
+                    r.stack.push((r.label.clone(),r.pc+1));
+                    r.label=dst;r.pc=0;
+                },
+                "return"=>{
+                    let (lbl,pc)=r.stack.pop().expect("reaction call stack");
+                    r.label=lbl;r.pc=pc;
+                },
                 "loadspritegfx"=>{
                     let tag=cmd.arg(0)as u16;self.safari_general_load(tag);r.loaded_tags.push(tag);r.loaded=true;
                     r.pc+=1;r.wait=Some(1);break;
@@ -71,6 +87,19 @@ impl Host<'_> {
                     }
                     if matches!(cmd.args()[0].sym(),Some("gSimplePaletteBlendSpriteTemplate"|"gSprayWaterDropletSpriteTemplate")) {
                         self.fear_sprite(&mut r,cmd,random);r.pc+=1;continue;
+                    }
+                    if matches!(
+                        cmd.args()[0].sym(),
+                        Some(
+                            "gGrantingStarsSpriteTemplate"
+                                | "gThinRingExpandingSpriteTemplate"
+                                | "gSunlightRaySpriteTemplate"
+                                | "gFlyingSandCrescentSpriteTemplate"
+                        )
+                    ) {
+                        self.held_weather_sprite(&mut r, cmd);
+                        r.pc += 1;
+                        continue;
                     }
                     if cmd.args()[0].sym()!=Some("gAngerMarkSpriteTemplate") {
                         self.safari_general_sprite(&mut r,cmd);r.pc+=1;continue;
@@ -93,6 +122,9 @@ impl Host<'_> {
                     // Attacker==target==opponent: native BattleAnimAdjustPanning
                     // preserves SOUND_PAN_TARGET (63), not player-side pan.
                     self.sfx.play_panned(cmd.arg(0)as u16,self.general_panning(cmd.arg(1)as i8));r.pc+=1;
+                },
+                "panse_adjustnone"=>{
+                    self.held_weather_panse(&mut r,cmd);r.pc+=1;
                 },
                 "waitplaysewithpan"|"loopsewithpan"=>{self.safari_general_sound(&mut r,cmd);r.pc+=1;},
                 "monbg"=>{let b=self.single_monbg_actor(cmd.arg(0));self.safari_monbg(&mut r,b);r.pc+=1;},
@@ -204,7 +236,7 @@ mod tests {
             let actor=first["actor"].as_u64().unwrap()as u8;h.load_mon_picture(actor);
             let sprite=h.create_mon_sprite(actor,0,176,40);assert_eq!(sprite,3);h.state.mon_sprites[actor as usize]=sprite;h.state.animation_battlers[0]=actor;
             h.sprites.animate_one(sprite);
-            h.state.reaction=Some(Reaction{active:true,visual:1,chooser:0,label:String::new(),sound:0,monbg_task:None,projectile:None,loaded_tags:Vec::new(),pc:0,wait:None,sound_wait:0,loaded:false,background_fade:0,transform:None});
+            h.state.reaction=Some(Reaction{active:true,visual:1,chooser:0,label:String::new(),sound:0,monbg_task:None,projectile:None,loaded_tags:Vec::new(),pc:0,wait:None,sound_wait:0,loaded:false,background_fade:0,transform:None,stack:Vec::new()});
             let task=h.create_task(TaskFunction::SafariReactionRotate,2);
             h.init_reaction_rotation(task,first["frames"].as_i64().unwrap()as i16,first["delta"].as_i64().unwrap()as i16,first["mode"].as_i64().unwrap()as i16);
             for row in case {

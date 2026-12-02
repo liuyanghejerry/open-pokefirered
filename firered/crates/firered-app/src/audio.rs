@@ -152,6 +152,31 @@ impl Voice {
         (l * self.gain_l, r * self.gain_r)
     }
 
+    /// Output frame scaled for STEREO vs MONO (`SetPokemonCryStereo`, m4a.c:1758):
+    /// in MONO mode, GBA `SOUNDCNT_H` mixes `0.5 * (volML + volMR) = 0.5 * vol`
+    /// identically for all pan values (`-64..=63`), preserving full mono SE/cry
+    /// amplitude instead of attenuating hard-panned voices by -6 dB, while still
+    /// downmixing 2-channel stereo music via `(L + R) * 0.5`.
+    fn frame_for_output(&self, stereo: bool) -> (f32, f32) {
+        if stereo {
+            return self.frame();
+        }
+        let ch = self.channels.max(1) as usize;
+        let base = self.pos as usize * ch;
+        let read = |i: usize| -> f32 {
+            if i + ch < self.samples.len() {
+                let t = self.pos - self.pos.floor();
+                self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t
+            } else {
+                self.samples.get(i).copied().unwrap_or(0) as f32
+            }
+        };
+        let l = read(base) / 32768.0;
+        let r = if ch > 1 { read(base + 1) / 32768.0 } else { l };
+        let gain = self.gain_l.max(self.gain_r);
+        (l * gain, r * gain)
+    }
+
     /// The voice's own volume multiplier: 1, or the fade's 0..64 scale.
     fn fade_gain(&self) -> f32 {
         self.fade.map(|f| f.vol as f32 / 64.0).unwrap_or(1.0)
@@ -514,7 +539,43 @@ impl Mixer {
                 return true;
             }
             AudioCommand::PreviewCry { samples, rate, params, pan, duck } => {
+                let cry_frames = samples.len() as u32;
+                let was_duck_active = self.duck_task_active;
                 self.play_cry_samples(VoiceSamples::Owned(samples), 1, params, pan, params.pitch_semitones(), device_rate, rate, duck);
+                let player = self.latest_cry_player.unwrap();
+                let view = firered_data::cries::CryView {
+                    species: "",
+                    cry_id: 0,
+                    rate,
+                    frames: cry_frames,
+                    wav: &[],
+                    cache_key: None,
+                };
+                for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
+                    let hz = if voice.cry_track == 0 { params.native_frequency(rate) }
+                        else { params.native_chorus_frequency(rate) };
+                    voice.step = hz as f32 / device_rate.max(1) as f32;
+                }
+                let dev_rate = u64::from(device_rate.max(1));
+                let tick = self.frames * 60 / dev_rate;
+                let end = ((tick + u64::from(params.primary_link_view_frames(view))) * dev_rate).div_ceil(60);
+                self.cry_players[(player - CRY_PLAYER) as usize].primary_until = Some(end);
+                for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
+                    if let Some(envelope) = &mut voice.cry_envelope {
+                        envelope.clock = self.frames * 60 % dev_rate;
+                    }
+                    voice.cry_link_until = Some(if voice.cry_track == 0 { end } else {
+                        ((tick + u64::from(params.length + 1)) * dev_rate).div_ceil(60)
+                    });
+                }
+                if duck && !was_duck_active {
+                    self.duck_clock = self.frames * 60 % dev_rate;
+                }
+                return true;
+            }
+            AudioCommand::PolledFanfare => {
+                self.music_paused = true;
+                self.fanfare_left = None;
                 return true;
             }
             AudioCommand::StopPlayer(player) => {
@@ -560,6 +621,7 @@ impl Mixer {
         if matches!(req.source, SfxSource::Cry | SfxSource::ScriptCry | SfxSource::CryNoDuckingRs | SfxSource::CryReleaseDouble) {
             let Some(cry) = firered_data::cries::cry_of_id(req.id) else { return false; };
             let params = req.cry_params();
+            let was_duck_active = self.duck_task_active;
             self.play_cry_with_ducking(cry.wav, params, req.pan.unwrap_or(0), params.pitch_semitones(), device_rate, cry.rate, req.cry_ducks_bgm());
             // The retail note handler uses MidiKeyToFreq's integer table
             // interpolation on each track, not an equal-tempered exponent.
@@ -569,25 +631,28 @@ impl Mixer {
                     else { params.native_chorus_frequency(cry.rate) };
                 voice.step = hz as f32 / device_rate.max(1) as f32;
             }
-            if req.source == SfxSource::ScriptCry {
-                let rate = u64::from(device_rate.max(1));
-                let tick = self.frames * 60 / rate;
-                let start = self.next_sound_tick(device_rate);
-                let end = ((tick + u64::from(params.primary_link_frames(cry))) * rate).div_ceil(60);
-                self.cry_players[(player - CRY_PLAYER) as usize].primary_until = Some(end);
-                for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
-                    voice.start_at = start;
-                    if let Some(envelope) = &mut voice.cry_envelope {
-                        envelope.clock = start * 60 % rate;
-                    }
-                    // Both tracks share the held-note endpoint; primary's
-                    // natural sample end is the endpoint used by the task.
-                    voice.cry_link_until = Some(if voice.cry_track == 0 { end } else {
-                        ((tick + u64::from(params.length + 1)) * rate).div_ceil(60)
-                    });
+            let rate = u64::from(device_rate.max(1));
+            let tick = self.frames * 60 / rate;
+            let is_script = req.source == SfxSource::ScriptCry;
+            let start = if is_script { self.next_sound_tick(device_rate) } else { self.frames };
+            let end = ((tick + u64::from(params.primary_link_frames(cry))) * rate).div_ceil(60);
+            self.cry_players[(player - CRY_PLAYER) as usize].primary_until = Some(end);
+            for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
+                voice.start_at = start;
+                if let Some(envelope) = &mut voice.cry_envelope {
+                    envelope.clock = start * 60 % rate;
                 }
-                self.duck_hold = if self.tasks_suspended { 2 } else { 1 }; // same-frame RunTasks only when callbacks run
-                self.duck_clock = self.frames * 60 % rate;
+                // Both tracks share the held-note endpoint; primary's
+                // natural sample end is the endpoint used by the task.
+                voice.cry_link_until = Some(if voice.cry_track == 0 { end } else {
+                    ((tick + u64::from(params.length + 1)) * rate).div_ceil(60)
+                });
+            }
+            if req.cry_ducks_bgm() {
+                self.duck_hold = if is_script && !self.tasks_suspended { 1 } else { 2 }; // same-frame RunTasks only when callbacks run
+                if is_script || !was_duck_active {
+                    self.duck_clock = self.frames * 60 % rate;
+                }
             }
             return true;
         }
@@ -604,8 +669,13 @@ impl Mixer {
             } else {
                 // PlayFanfare stops BGM where it stands, plays the tune once
                 // on its own gSongTable player, then Task_Fanfare resumes BGM.
+                self.music_paused = true;
                 self.park_music();
-                let frames = sfx::fanfares().iter().find(|f| f.song_id == req.id).map_or(0, |f| f.frames);
+                let frames = sfx::fanfares()
+                    .iter()
+                    .find(|f| f.song_id == req.id)
+                    .or_else(|| sfx::fanfare(0))
+                    .map_or(0, |f| f.frames);
                 self.fanfare_left = Some((u64::from(device_rate) * u64::from(frames) + 59) / 60);
                 self.play(pcm, music.volume, req.pan.unwrap_or(0), song.player, device_rate, music.rate, music.channels);
             }
@@ -643,6 +713,7 @@ impl Mixer {
         let mut l = 0.0;
         let mut r = 0.0;
         let duck = self.bgm_duck;
+        let stereo = self.stereo;
         self.voices.retain_mut(|v| {
             if self.frames < v.start_at { return true; }
             v.tick_fade();
@@ -652,7 +723,7 @@ impl Mixer {
                 let Some(gain) = envelope.next_gain() else { return false; };
                 g *= gain;
             }
-            let (a, b) = v.frame();
+            let (a, b) = v.frame_for_output(stereo);
             l += a * g;
             r += b * g;
             let end = v.samples.len() as f32 / v.channels.max(1) as f32;
@@ -2114,3 +2185,7 @@ mod tests_owned_portable_output {
   m.bgm_duck=BGM_DUCK;m.duck_hold=2;m.play_cry_with_ducking(cry.wav,params,0,0.0,cry.rate,cry.rate,false);assert_eq!(m.bgm_duck,BGM_DUCK);assert_eq!(m.duck_hold,2);
  }
 }
+
+#[cfg(test)]
+#[path = "tests/audio_bus_m4a_parity_tests.rs"]
+mod audio_bus_m4a_parity_tests;

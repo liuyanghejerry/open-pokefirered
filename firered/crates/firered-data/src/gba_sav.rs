@@ -40,8 +40,9 @@ use crate::rematches::TrainerRematches;
 use crate::roamer::RoamerState;
 use crate::rom_maps::{map_numeric_of, ROM_MAPS};
 use crate::save::{
-    DaycareSlot, DexPersonalities, GameCornerScores, PcBox, SaveState, FACING_DOWN, FACING_LEFT,
-    FACING_RIGHT, FACING_UP, PC_BOX_CAPACITY, TOTAL_PC_BOXES,
+    default_union_room_registered_texts, DaycareSlot, DexPersonalities, GameCornerScores,
+    LinkBattleRecord, PcBox, SaveState, FACING_DOWN, FACING_LEFT, FACING_RIGHT, FACING_UP,
+    LINK_B_RECORDS_COUNT, PC_BOX_CAPACITY, TOTAL_PC_BOXES, UNION_EMOJI_CHAR_MAP,
 };
 use crate::trainer_tower::CHALLENGE_MODES;
 use crate::vars::{Vars, VARS_COUNT, VARS_START};
@@ -145,11 +146,20 @@ pub fn encode_gen3_text(s: &str, max_chars: usize, buf_len: usize, pad_byte: u8)
         if idx >= buf_len {
             break;
         }
-        let code = crate::font::LatinFont::code_char(ch)
-            .and_then(|c| u8::try_from(c).ok())
-            .unwrap_or(0xAC);
-        out[idx] = code;
-        idx += 1;
+        if let Some(code) = crate::font::LatinFont::code_char(ch).and_then(|c| u8::try_from(c).ok()) {
+            out[idx] = code;
+            idx += 1;
+        } else if let Some(&(_, sub)) = UNION_EMOJI_CHAR_MAP.iter().find(|(c, _)| *c == ch) {
+            if idx + 1 >= buf_len {
+                break;
+            }
+            out[idx] = 0xF9;
+            out[idx + 1] = sub;
+            idx += 2;
+        } else {
+            out[idx] = 0xAC;
+            idx += 1;
+        }
     }
     if idx < buf_len {
         out[idx] = EOS;
@@ -165,6 +175,15 @@ pub fn decode_gen3_text(bytes: &[u8]) -> String {
         let b = bytes[i];
         if b == EOS {
             break;
+        }
+        if b == 0xF9 && i + 1 < bytes.len() {
+            if let Some(&(ch, _)) = UNION_EMOJI_CHAR_MAP.iter().find(|(_, sub)| *sub == bytes[i + 1]) {
+                out.push(ch);
+            } else {
+                out.push('?');
+            }
+            i += 2;
+            continue;
         }
         if b == 0xFC && i + 1 < bytes.len() {
             match bytes[i + 1] {
@@ -860,6 +879,28 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     if let Some(ref mv) = s.map_view {
         sb2[0x898..0xA98].copy_from_slice(&mv.bytes());
     }
+    // `SaveBlock2.linkBattleRecords` (`0xA98..0xAF0`: 5 × 16 B records + 5 B languages):
+    // Empty slots MUST write `name[0] = 0xFF` (`EOS`, rest `0x00`), NOT `0x00` (`CHAR_SPACE`)!
+    for i in 0..LINK_B_RECORDS_COUNT {
+        let off = 0xA98 + i * 16;
+        if let Some(rec) = s
+            .link_battle_records
+            .get(i)
+            .filter(|r| !r.is_empty() && !r.name.is_empty())
+        {
+            let nbytes = encode_gen3_text(&rec.name, 7, 8, 0);
+            sb2[off..off + 8].copy_from_slice(&nbytes);
+            write_u16(&mut sb2, off + 8, rec.trainer_id);
+            write_u16(&mut sb2, off + 10, rec.wins.min(9999));
+            write_u16(&mut sb2, off + 12, rec.losses.min(9999));
+            write_u16(&mut sb2, off + 14, rec.draws.min(9999));
+            sb2[0xAE8 + i] = if rec.language == 0 { 2 } else { rec.language };
+        } else {
+            sb2[off..off + 16].fill(0);
+            sb2[off] = EOS;
+            sb2[0xAE8 + i] = 0;
+        }
+    }
     for (i, &spd) in s.berry_pressing_speeds.iter().enumerate() {
         write_u16(&mut sb2, 0xAF0 + i * 2, spd);
     }
@@ -1164,6 +1205,17 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
         write_u16(&mut sb1, 0x3A54 + i * 4, word);
     }
 
+    // `SaveBlock1.registeredTexts[10][21]` (`0x3AD4..0x3BA6`):
+    let reg_texts = s
+        .union_room_registered_texts
+        .clone()
+        .unwrap_or_else(default_union_room_registered_texts);
+    for (i, row) in reg_texts.iter().enumerate() {
+        let off = 0x3AD4 + i * 21;
+        let encoded = encode_gen3_text(row, 10, 21, 0);
+        sb1[off..off + 21].copy_from_slice(&encoded);
+    }
+
     // Trainer Tower (`0x3D34` challengeId + `0x3D38..0x3D68` 4 × 12 B records):
     if let Some(ref tc) = s.tower_challenge {
         sb1[0x3D34] = tc.mode.min(3) as u8;
@@ -1201,6 +1253,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
         }
         write_u32(&mut sb1, base + 4, best ^ encryption_key);
         sb1[base + 8] = flags_byte;
+        sb1[base + 9] = s.tower_unk9[mode];
     }
 
     // ── 3. PokemonStorage (`0x83D0`) ────────────────────────────────────────
@@ -1302,6 +1355,24 @@ pub fn write_slot_into_image(
             write_u16(sec, 0xFF6, 0);
             write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
             write_u32(sec, 0xFFC, 0);
+        }
+    }
+
+    // E-Reader Trainer Tower special sectors `30..32` (`src/cereader_tool.c`, `src/save.c:833-880`):
+    if sav.len() >= 32 * SECTOR_SIZE {
+        use crate::trainer_tower::ereader::{SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL};
+        if let Some(ref tt_set) = s.ereader_trainer_tower {
+            let raw = tt_set.as_bytes();
+            let sec30 = &mut sav[30 * SECTOR_SIZE..31 * SECTOR_SIZE];
+            sec30.fill(0);
+            write_u32(sec30, 0, SPECIAL_SECTOR_SENTINEL);
+            sec30[4..4 + SEC30_SIZE].copy_from_slice(&raw[..SEC30_SIZE]);
+            let sec31 = &mut sav[31 * SECTOR_SIZE..32 * SECTOR_SIZE];
+            sec31.fill(0);
+            write_u32(sec31, 0, SPECIAL_SECTOR_SENTINEL);
+            sec31[4..4 + SEC31_SIZE].copy_from_slice(&raw[SEC30_SIZE..SEC30_SIZE + SEC31_SIZE]);
+        } else {
+            sav[30 * SECTOR_SIZE..32 * SECTOR_SIZE].fill(0xFF);
         }
     }
 }
@@ -1409,6 +1480,28 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
     } else {
         None
     };
+    let mut link_battle_records = Vec::new();
+    for i in 0..LINK_B_RECORDS_COUNT {
+        let off = 0xA98 + i * 16;
+        if sb2[off] != EOS {
+            let wins = read_u16(&sb2, off + 10);
+            let losses = read_u16(&sb2, off + 12);
+            let draws = read_u16(&sb2, off + 14);
+            if u32::from(wins) + u32::from(losses) + u32::from(draws) > 0 {
+                let name = decode_gen3_text(&sb2[off..off + 8]);
+                if !name.is_empty() {
+                    link_battle_records.push(LinkBattleRecord {
+                        name,
+                        trainer_id: read_u16(&sb2, off + 8),
+                        wins,
+                        losses,
+                        draws,
+                        language: sb2[0xAE8 + i],
+                    });
+                }
+            }
+        }
+    }
     let berry_pressing_speeds = [
         read_u16(&sb2, 0xAF0),
         read_u16(&sb2, 0xAF2),
@@ -1730,8 +1823,26 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         .any(|&w| w != 0)
         .then_some(FameCheckerBank(fc_words));
 
+    let union_room_registered_texts = if sb1[0x3AD4..0x3BA6]
+        .iter()
+        .any(|&b| b != 0 && b != EOS)
+    {
+        let decoded: [String; 10] = std::array::from_fn(|i| {
+            let off = 0x3AD4 + i * 21;
+            decode_gen3_text(&sb1[off..off + 21])
+        });
+        if decoded == default_union_room_registered_texts() {
+            None
+        } else {
+            Some(decoded)
+        }
+    } else {
+        None
+    };
+
     let mut tower_records = Vec::new();
     let mut tower_prize_modes = Vec::new();
+    let mut tower_unk9 = [0u8; 4];
     for mode in 0..CHALLENGE_MODES {
         let base = 0x3D38 + mode * 12;
         let best = read_u32(&sb1, base + 4) ^ encryption_key;
@@ -1742,6 +1853,7 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         if (fbyte & 0x02) != 0 {
             tower_prize_modes.push(mode);
         }
+        tower_unk9[mode] = sb1[base + 9];
     }
 
     // ── PokemonStorage decode ───────────────────────────────────────────────
@@ -1817,8 +1929,31 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         }
     }
 
+    let ereader_trainer_tower = if sav.len() >= 32 * SECTOR_SIZE {
+        use crate::trainer_tower::{
+            EReaderTrainerTowerSet,
+            ereader::{EREADER_TOWER_SET_BYTES, SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL},
+        };
+        let sec30 = &sav[30 * SECTOR_SIZE..31 * SECTOR_SIZE];
+        let sec31 = &sav[31 * SECTOR_SIZE..32 * SECTOR_SIZE];
+        if read_u32(sec30, 0) == SPECIAL_SECTOR_SENTINEL
+            && read_u32(sec31, 0) == SPECIAL_SECTOR_SENTINEL
+        {
+            let mut raw = Vec::with_capacity(EREADER_TOWER_SET_BYTES);
+            raw.extend_from_slice(&sec30[4..4 + SEC30_SIZE]);
+            raw.extend_from_slice(&sec31[4..4 + SEC31_SIZE]);
+            EReaderTrainerTowerSet::from_slice(&raw).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     Ok(SaveState {
         ereader_trainer,
+        ereader_trainer_tower,
+        tower_unk9,
         enigma_berry,
         map,
         location_warp_id,
@@ -1927,6 +2062,8 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         tower_records,
         tower_prize_modes,
         tower_challenge: None,
+        link_battle_records,
+        union_room_registered_texts,
     })
 }
 
@@ -2144,5 +2281,48 @@ mod tests {
         assert_eq!(back.roamer.as_ref().unwrap().hp, 142);
         assert_eq!(back.tower_records, vec![(0, 12_345), (1, 23_456)]);
         assert_eq!(back.tower_prize_modes, vec![0, 2]);
+    }
+
+    #[test]
+    fn gba_sav_link_battle_records_eos_and_registered_texts_roundtrip_match_bpre() {
+        use crate::save::{default_union_room_registered_texts, LinkBattleRecord};
+        let retail = include_bytes!("../../../assets/1636 - Pokemon Fire Red (U)(Squirrels).sav");
+        let mut s = from_gba_sav_bytes(retail).unwrap();
+        s.link_battle_records.clear();
+        s.union_room_registered_texts = None;
+
+        // 1. Empty `link_battle_records` MUST write `0xFF` (`EOS`) at `sb2[0xA98 + i * 16]`,
+        //    NOT `0x00` (`CHAR_SPACE`)!
+        let raw_empty = to_gba_sav_bytes(&s);
+        let (_, _, sb2_empty, _, _) = extract_active_blocks(&raw_empty).unwrap();
+        for i in 0..5 {
+            let off = 0xA98 + i * 16;
+            assert_eq!(sb2_empty[off], 0xFF, "slot {i} byte 0 must be EOS (0xFF)");
+            assert_eq!(&sb2_empty[off + 1..off + 16], &[0u8; 15]);
+        }
+        let back_empty = from_gba_sav_bytes(&raw_empty).unwrap();
+        assert!(back_empty.link_battle_records.is_empty());
+
+        // 2. Populated 5-slot `link_battle_records` + custom `registeredTexts` with emojis round-trip!
+        s.link_battle_records = vec![
+            LinkBattleRecord { name: "BLUE".into(), trainer_id: 0x1234, wins: 120, losses: 5, draws: 2, language: 2 },
+            LinkBattleRecord { name: "MISTY".into(), trainer_id: 0x5678, wins: 40, losses: 10, draws: 0, language: 2 },
+            LinkBattleRecord { name: "BROCK".into(), trainer_id: 0x9ABC, wins: 15, losses: 3, draws: 1, language: 1 },
+        ];
+        let mut reg = default_union_room_registered_texts();
+        reg[0] = "GG! 😊⚡".into();
+        reg[9] = "BYE! ♥♪".into();
+        s.union_room_registered_texts = Some(reg.clone());
+
+        let raw_pop = to_gba_sav_bytes(&s);
+        let (_, _, sb2_pop, _, _) = extract_active_blocks(&raw_pop).unwrap();
+        assert_ne!(sb2_pop[0xA98], 0xFF);
+        assert_eq!(sb2_pop[0xA98 + 3 * 16], 0xFF, "slot 3 remains EOS");
+        assert_eq!(sb2_pop[0xA98 + 4 * 16], 0xFF, "slot 4 remains EOS");
+        assert_eq!(sb2_pop[0xAE8 + 2], 1, "language preserved in sb2[0xAE8 + i]");
+
+        let back_pop = from_gba_sav_bytes(&raw_pop).unwrap();
+        assert_eq!(back_pop.link_battle_records, s.link_battle_records);
+        assert_eq!(back_pop.union_room_registered_texts, Some(reg));
     }
 }

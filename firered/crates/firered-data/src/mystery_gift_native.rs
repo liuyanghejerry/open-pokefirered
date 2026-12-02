@@ -5,8 +5,33 @@
 use crate::ram_script_native::RamScript1004;
 
 pub const MYSTERY_GIFT_BYTES: usize = 876;
+pub const WONDER_NEWS_BYTES: usize = 444;
 pub const WONDER_CARD_BYTES: usize = 332;
 pub const WC3_RECEIPT_BYTES: usize = 1420;
+pub const MAX_STAMP_CARD_STAMPS: usize = 7;
+
+pub const CARD_TYPE_GIFT: u8 = 0;
+pub const CARD_TYPE_STAMP: u8 = 1;
+pub const CARD_TYPE_LINK_STAT: u8 = 2;
+
+pub const SEND_TYPE_DISALLOWED: u8 = 0;
+pub const SEND_TYPE_ALLOWED: u8 = 1;
+pub const SEND_TYPE_ALLOWED_ALWAYS: u8 = 2;
+
+pub const WONDER_NEWS_NONE: u8 = 0;
+pub const WONDER_NEWS_RECV_FRIEND: u8 = 1;
+pub const WONDER_NEWS_RECV_WIRELESS: u8 = 2;
+pub const WONDER_NEWS_SENT: u8 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StampResult {
+    Added,
+    AddedComplete,
+    AlreadyHad,
+    Full,
+    NotStampCard,
+    Invalid,
+}
 pub const MYSTERY_GIFT_TEMP_FLAGS: [u16; 16] = [
     0x3d8, 0x3d9, 0x3da, 0x3db, 0x3dc, 0x3dd, 0x3de, 0x3df,
     0x3e0, 0x3e1, 0x3e2, 0x3e3, 0x3e4, 0x3e5, 0x3e6, 0x3e7,
@@ -65,10 +90,45 @@ impl MysteryGiftSave876 {
             self.0[0x338 + 2*i..0x33a + 2*i].copy_from_slice(&word.to_le_bytes());
         }
     }
+    pub fn news(&self) -> &[u8; WONDER_NEWS_BYTES] {
+        self.0[4..0x1c0].try_into().unwrap()
+    }
+    pub fn news_crc(&self) -> u32 {
+        u32::from_le_bytes(self.0[..4].try_into().unwrap())
+    }
     pub fn validate_saved_wonder_news(&self) -> bool {
         let news = &self.0[4..0x1c0];
         u16::from_le_bytes([news[0], news[1]]) != 0
             && u32::from_le_bytes(self.0[..4].try_into().unwrap()) == u32::from(calc_crc16(news))
+    }
+    pub fn is_sending_wonder_news_allowed(&self) -> bool {
+        self.validate_saved_wonder_news() && self.0[6] != SEND_TYPE_DISALLOWED
+    }
+    pub fn is_wonder_news_same_as_saved(&self, news: &[u8; WONDER_NEWS_BYTES]) -> bool {
+        self.validate_saved_wonder_news() && self.news() == news
+    }
+    pub fn save_wonder_news(&mut self, news: &[u8; WONDER_NEWS_BYTES]) -> bool {
+        if u16::from_le_bytes([news[0], news[1]]) == 0 {
+            return false;
+        }
+        self.0[..0x1c0].fill(0);
+        self.0[4..0x1c0].copy_from_slice(news);
+        self.0[..4].copy_from_slice(&u32::from(calc_crc16(news)).to_le_bytes());
+        true
+    }
+    /// `WonderNews_SetReward` (`src/wonder_news.c:21-40`).
+    pub fn set_wonder_news_reward(&mut self, news_type: u8, rng_val: u16) {
+        let news_type = news_type & 3;
+        self.0[0x340] = (self.0[0x340] & !3) | news_type;
+        match news_type {
+            WONDER_NEWS_RECV_FRIEND | WONDER_NEWS_RECV_WIRELESS => {
+                self.0[0x341] = (rng_val % 15) as u8 + 16; // ITEM_RAZZ_BERRY..ITEM_NOMEL_BERRY
+            }
+            WONDER_NEWS_SENT => {
+                self.0[0x341] = (rng_val % 15) as u8 + 1; // ITEM_CHERI_BERRY..ITEM_IAPAPA_BERRY
+            }
+            _ => {}
+        }
     }
     /// WonderNews_GetRewardInfo returns the script branch and writes VAR_RESULT
     /// only for a gift. Native consumes its metadata before giveitem checks room.
@@ -139,6 +199,92 @@ impl MysteryGiftSave876 {
         // GetSavedRamScriptIfValid's repeated CRC-clear branch cannot be
         // reached after ValidateSavedWonderCard has already checked that CRC.
         self.validate_saved_wonder_card(ram).then(|| ram.script().as_slice())
+    }
+    pub fn is_sending_wonder_card_allowed(&self, ram: &RamScript1004) -> bool {
+        self.validate_saved_wonder_card(ram) && self.card().send_type() != SEND_TYPE_DISALLOWED
+    }
+    /// `DisableWonderCardSending` (`src/mystery_gift.c:235-239`): one-hop
+    /// `SEND_TYPE_ALLOWED` becomes `SEND_TYPE_DISALLOWED` on the outgoing copy;
+    /// `SEND_TYPE_ALLOWED_ALWAYS` stays shareable.
+    pub fn disable_wonder_card_sending(card: &mut [u8; WONDER_CARD_BYTES]) {
+        if (card[8] >> 6) == SEND_TYPE_ALLOWED {
+            card[8] &= 0x3f;
+        }
+    }
+    /// Read raw `(species_id, trainer_id)` at `stampData[0..2][index]` (`0x31C..0x338`).
+    pub fn stamp_slot(&self, index: usize) -> Option<(u16, u16)> {
+        if index >= MAX_STAMP_CARD_STAMPS {
+            return None;
+        }
+        let sp = u16::from_le_bytes(self.0[0x31c + 2 * index..0x31e + 2 * index].try_into().unwrap());
+        let tid = u16::from_le_bytes(self.0[0x32a + 2 * index..0x32c + 2 * index].try_into().unwrap());
+        (sp != 0 && tid != 0).then_some((sp, tid))
+    }
+    pub fn stamps(&self) -> Vec<(u16, u16)> {
+        if self.card().card_type() != CARD_TYPE_STAMP {
+            return Vec::new();
+        }
+        let max = usize::from(self.card().max_stamps()).min(MAX_STAMP_CARD_STAMPS);
+        (0..max).filter_map(|i| self.stamp_slot(i)).collect()
+    }
+    pub fn num_stamps(&self) -> u8 {
+        self.stamps().len() as u8
+    }
+    pub fn is_stamp_card_complete(&self) -> bool {
+        let max = self.card().max_stamps().min(MAX_STAMP_CARD_STAMPS as u8);
+        self.card().card_type() == CARD_TYPE_STAMP && max > 0 && self.num_stamps() >= max
+    }
+    /// `MysteryGift_TrySaveStamp` (`src/mystery_gift.c:307-327`): record unique
+    /// `(species_id, trainer_id)` pairs into `stampData`, capped at `maxStamps <= 7`.
+    pub fn try_save_stamp(&mut self, species: u16, trainer_id: u16) -> StampResult {
+        if trainer_id == 0 || species == 0 || species >= 412 {
+            return StampResult::Invalid;
+        }
+        if self.card().card_type() != CARD_TYPE_STAMP || self.card().max_stamps() == 0 {
+            return StampResult::NotStampCard;
+        }
+        let max = usize::from(self.card().max_stamps()).min(MAX_STAMP_CARD_STAMPS);
+        for i in 0..max {
+            if let Some((sp, tid)) = self.stamp_slot(i) {
+                if sp == species && tid == trainer_id {
+                    return StampResult::AlreadyHad;
+                }
+            }
+        }
+        for i in 0..max {
+            let sp = u16::from_le_bytes(self.0[0x31c + 2 * i..0x31e + 2 * i].try_into().unwrap());
+            let tid = u16::from_le_bytes(self.0[0x32a + 2 * i..0x32c + 2 * i].try_into().unwrap());
+            if sp == 0 && tid == 0 {
+                self.0[0x31c + 2 * i..0x31e + 2 * i].copy_from_slice(&species.to_le_bytes());
+                self.0[0x32a + 2 * i..0x32c + 2 * i].copy_from_slice(&trainer_id.to_le_bytes());
+                return if usize::from(self.num_stamps()) >= max {
+                    StampResult::AddedComplete
+                } else {
+                    StampResult::Added
+                };
+            }
+        }
+        StampResult::Full
+    }
+    /// `GetMysteryGiftCardStat` (`src/field_specials.c:1955-1970`).
+    pub fn card_stat(&self, ram: &RamScript1004, which: u16) -> u16 {
+        if !self.validate_saved_wonder_card(ram) {
+            return 0;
+        }
+        match which {
+            0 if self.card().card_type() == CARD_TYPE_STAMP => u16::from(self.num_stamps()),
+            1 if self.card().card_type() == CARD_TYPE_STAMP => u16::from(self.card().max_stamps()),
+            2 if self.card().card_type() == CARD_TYPE_LINK_STAT => {
+                u16::from_le_bytes(self.0[0x314..0x316].try_into().unwrap())
+            }
+            3 if self.card().card_type() == CARD_TYPE_LINK_STAT => {
+                u16::from_le_bytes(self.0[0x316..0x318].try_into().unwrap())
+            }
+            4 if self.card().card_type() == CARD_TYPE_LINK_STAT => {
+                u16::from_le_bytes(self.0[0x318..0x31a].try_into().unwrap())
+            }
+            _ => 0,
+        }
     }
 }
 

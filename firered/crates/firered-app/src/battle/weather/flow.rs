@@ -43,7 +43,7 @@ impl Battle {
         }
     }
 
-    fn single_weather_animation(&mut self, label: &'static str, id: usize, argument: u16) {
+    pub(in super::super) fn single_weather_animation(&mut self, label: &'static str, id: usize, argument: u16) {
         let player = id == 0;
         let mut anim = MoveAnim::from_label(
             firered_data::move_anims::MoveAnimsDb::shared(),
@@ -108,15 +108,17 @@ impl Battle {
             }
             Phase::WeatherStart => {
                 if self.anim_on {
-                    let label = match effect.weather {
-                        1 => "General_Rain",
-                        2 => "General_Sun",
-                        3 => "General_Sandstorm",
-                        _ => "General_Hail",
+                    let (native_anim, label) = match effect.weather {
+                        1 => (crate::battle_sendout::GeneralAnimation::Rain, "General_Rain"),
+                        2 => (crate::battle_sendout::GeneralAnimation::Sun, "General_Sun"),
+                        3 => (crate::battle_sendout::GeneralAnimation::Sandstorm, "General_Sandstorm"),
+                        _ => (crate::battle_sendout::GeneralAnimation::Hail, "General_Hail"),
                     };
                     // The entry/map scripts issue playanimation BS_ATTACKER
                     // with gBattleScripting.battler and the anim attacker at 0.
-                    self.single_weather_animation(label, 0, 0);
+                    if !self.queue_native_general_animation(native_anim, true, false) {
+                        self.single_weather_animation(label, 0, 0);
+                    }
                     effect.phase = Phase::WeatherAnimation;
                 } else {
                     effect.phase = Phase::NoAnimation(32);
@@ -130,7 +132,7 @@ impl Battle {
                 }
             }
             Phase::WeatherAnimation => {
-                if self.move_anim.is_none() {
+                if self.move_anim.is_none() && !self.native_general_animation_active() {
                     effect.phase = Phase::WeatherController;
                 }
             }

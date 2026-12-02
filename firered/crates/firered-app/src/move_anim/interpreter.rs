@@ -101,7 +101,7 @@ impl<'a> MoveAnim<'a> {
             // RunTasks creates these after BuildOamBuffer. Their first uploaded
             // OAM comes from the following frame's AnimateSprites pass.
             .filter(|sp| !matches!(sp.machine, SpriteMachine::ElectricBoltSegment { ticks: 1, .. }))
-            .filter(|sp| sp.age != 0 || !matches!(sp.machine, SpriteMachine::EruptionRock(_) | SpriteMachine::VoltBolt { .. } | SpriteMachine::SkillSwapOrb(_))).cloned());
+            .filter(|sp| sp.age != 0 || !matches!(sp.machine, SpriteMachine::EruptionRock(_) | SpriteMachine::VoltBolt { .. } | SpriteMachine::SkillSwapOrb(_) | SpriteMachine::Raindrop { .. })).cloned());
         true
     }
 
@@ -140,8 +140,8 @@ impl<'a> MoveAnim<'a> {
         self.uploaded_shake_bg3 = None;
         for task in &self.visual_tasks {
             if let TaskMachine::Shake(shake) = &task.machine {
-                if let Some(id) = shake.slot.filter(|&id| matches!(shake.kind, ShakeKind::Mon)
-                    && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
+                if let Some(id) = shake.slot.filter(|&id|
+                    !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
                     self.queued_task_oam[id] = Some(self.shakes[id]);
                 }
             }
@@ -161,6 +161,12 @@ impl<'a> MoveAnim<'a> {
             }
             if let TaskMachine::Extra(extra) = &task.machine {
                 if let extra_tasks::ExtraTask::ShakeTargetPowerDmg { slot, .. } = **extra {
+                    if !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == slot) {
+                        self.queued_task_oam[slot] = Some(self.shakes[slot]);
+                    }
+                }
+                if let extra_tasks::ExtraTask::Withdraw { slot, .. } = **extra {
+                    self.queued_rot_oam[slot] = Some(self.sprite_rot[slot]);
                     if !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == slot) {
                         self.queued_task_oam[slot] = Some(self.shakes[slot]);
                     }
@@ -395,8 +401,15 @@ impl<'a> MoveAnim<'a> {
                 rng_calls: &mut rng_calls,
                 scanline_dx: &mut self.scanline_dx,
             };
+            let clear_bg_stalled = self.main_move_controller
+                && self
+                    .clear_mon_bg
+                    .is_some_and(|start| (2..=self.clear_mon_bg_runs).contains(&(self.frame - start)));
             let mut dead_sprites = 0usize;
             self.sprites.retain_mut(|s| {
+                if clear_bg_stalled && matches!(s.machine, SpriteMachine::SlideMon { .. }) {
+                    return true;
+                }
                 // The callback runs first and sees the affine runner's flag as
                 // of the previous frame (`AnimateSprites` calls them in that
                 // order, src/sprite.c:304-318).
@@ -745,6 +758,23 @@ impl<'a> MoveAnim<'a> {
                 let id = cmd.arg(0) as usize;
                 if id < self.args.len() {
                     self.args[id] = cmd.arg(1);
+                }
+                if self.main_move_controller
+                    && !self.native_frame_open
+                    && id == 7
+                    && (cmd.arg(1) as u16) == 0xFFFF
+                {
+                    for s in &mut self.sprites {
+                        if let SpriteMachine::ConstrictBinding { released, .. } = &mut s.machine {
+                            if !*released {
+                                *released = true;
+                                if let Some(aff) = s.affine.as_mut() {
+                                    aff.paused = false;
+                                    aff.tick();
+                                }
+                            }
+                        }
+                    }
                 }
                 self.pc += 1;
             }
@@ -1101,7 +1131,7 @@ impl<'a> MoveAnim<'a> {
             // createsprite names the attacker while args[0] = 1 parks the
             // fist on the target (battle_anim_fight.c:461-464).
             "gRandomPosHitSplatSpriteTemplate" | "gMonEdgeHitSplatSpriteTemplate"
-            | "gFistFootRandomPosSpriteTemplate" => {
+            | "gFistFootRandomPosSpriteTemplate" | "gSlashSliceSpriteTemplate" => {
                 Some(if argv.first() == Some(&0) {
                     ANIM_ATTACKER
                 } else {
@@ -1112,6 +1142,9 @@ impl<'a> MoveAnim<'a> {
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
             "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate"
+            | "gSharpTeethSpriteTemplate" | "gClampJawSpriteTemplate"
+            | "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate"
+            | "gViceGripSpriteTemplate" | "gStompFootSpriteTemplate"
             | "gPresentHealParticleSpriteTemplate" | "gConversion2SpriteTemplate"
             | "gAbsorptionOrbSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate"
             | "gRedHeartBurstSpriteTemplate" => Some(ANIM_TARGET),
@@ -1203,6 +1236,8 @@ impl<'a> MoveAnim<'a> {
             "gYawnCloudSpriteTemplate"
                 | "gVoltTackleOrbSlideSpriteTemplate"
                 | "gSleepLetterZSpriteTemplate"
+                | "gSharpTeethSpriteTemplate"
+                | "gClampJawSpriteTemplate"
         );
         let splat_index = if template == "gRandomPosHitSplatSpriteTemplate" || init_variant {
             self.last_sprite_variant
@@ -1229,7 +1264,8 @@ impl<'a> MoveAnim<'a> {
                             "gAngerMarkSpriteTemplate" | "gRecycleSpriteTemplate" | "gTrickBagSpriteTemplate" |
                             "gPresentSpriteTemplate" | "gVoltTackleOrbSlideSpriteTemplate" |
                             "gAbsorptionOrbSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate" |
-                            "gSpitUpOrbSpriteTemplate" | "gFlashingHitSplatSpriteTemplate") {
+                            "gSpitUpOrbSpriteTemplate" | "gFlashingHitSplatSpriteTemplate" |
+                            "gSharpTeethSpriteTemplate" | "gClampJawSpriteTemplate") {
                     // CreateSpriteAndAnimate and the creation frame's AnimateSprites.
                     anim.tick();
                     if !self.native_frame_open { anim.tick(); }

@@ -194,3 +194,48 @@ fn raw_banks_serialize_every_byte_without_repair_and_enforce_exact_width() {
     let mut bytes = serde_json::to_value(&gift).unwrap(); bytes[3] = serde_json::json!(256);
     assert!(serde_json::from_value::<MysteryGiftSave876>(bytes).is_err());
 }
+
+#[test]
+fn stamp_card_records_unique_species_tid_pairs_up_to_max_stamps_and_send_type_1_disables_resend() {
+    let receipt = Wc3Receipt::parse(AURORA).unwrap();
+    let mut card = *receipt.card;
+    // card_type = 1 (STAMP), bg = 2, sendType = 2 (shareable unlimited), maxStamps = 3
+    card[8] = CARD_TYPE_STAMP | (2 << 2) | (SEND_TYPE_ALLOWED_ALWAYS << 6);
+    card[9] = 3;
+    let mut gift = MysteryGiftSave876::cleared();
+    let mut ram = RamScript1004::cleared();
+    assert!(gift.save_wonder_card(&card, &mut ram));
+    ram.init_no_object_event(receipt.script);
+    assert!(gift.validate_saved_wonder_card(&ram));
+    assert_eq!(gift.card().send_type(), SEND_TYPE_ALLOWED_ALWAYS);
+    assert_eq!(gift.card().max_stamps(), 3);
+    assert_eq!(gift.num_stamps(), 0);
+    assert!(!gift.is_stamp_card_complete());
+
+    assert_eq!(gift.try_save_stamp(25, 0x1111), StampResult::Added);
+    assert_eq!(gift.try_save_stamp(25, 0x1111), StampResult::AlreadyHad);
+    // Same species with distinct trainer ID is accepted; same trainer ID with distinct species completes 3/3.
+    assert_eq!(gift.try_save_stamp(25, 0x2222), StampResult::Added);
+    assert_eq!(gift.try_save_stamp(133, 0x1111), StampResult::AddedComplete);
+    assert_eq!(gift.num_stamps(), 3);
+    assert!(gift.is_stamp_card_complete());
+    assert_eq!(
+        gift.stamps(),
+        vec![(25, 0x1111), (25, 0x2222), (133, 0x1111)]
+    );
+    assert_eq!(gift.try_save_stamp(150, 0x3333), StampResult::Full);
+    assert_eq!(gift.card_stat(&ram, 0), 3); // CARD_STAT_NUM_STAMPS
+    assert_eq!(gift.card_stat(&ram, 1), 3); // CARD_STAT_MAX_STAMPS
+
+    // `DisableWonderCardSending` clears sendType bits on the transmitted copy before saving.
+    let mut once_card = card;
+    once_card[8] = CARD_TYPE_GIFT | (2 << 2) | (SEND_TYPE_ALLOWED << 6);
+    once_card[9] = 0;
+    assert_eq!(WonderCardRef(&once_card).send_type(), SEND_TYPE_ALLOWED);
+    MysteryGiftSave876::disable_wonder_card_sending(&mut once_card);
+    assert!(gift.save_wonder_card(&once_card, &mut ram));
+    ram.init_no_object_event(receipt.script);
+    assert!(gift.validate_saved_wonder_card(&ram));
+    assert_eq!(gift.card().send_type(), SEND_TYPE_DISALLOWED);
+}
+

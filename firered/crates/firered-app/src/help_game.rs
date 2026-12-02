@@ -78,11 +78,19 @@ impl FireRedGame {
         self.help.renderer.set_vars(&player, known_bill,
             content::common_text("gString_Bill").expect("HELP BILL label").encoded,
             content::common_text("gString_Someone").expect("HELP SOMEONE label").encoded);
-        let facts = Facts { button_mode: self.button_mode, remote_link_players: 0,
+        let remote_link_players = u8::from(self.link.owns_callback() || self.link.union_room_active);
+        let facts = Facts { button_mode: self.button_mode, remote_link_players,
             suppress_volume_reduction: u8::from(self.sfx.help_volume_reduction_disabled()),
             save_status: self.help.save_status,
             saved_seen_intro, progress: &progress };
-        let effects = self.help.callback(input.pressed_mask(), repeated_keys(), &facts);
+        let mut help_pressed = input.pressed_mask();
+        if self.link.handshake.as_ref().is_some_and(|h| {
+            h.kind == crate::link_session::HandshakeKind::UnionRoomDialog && h.frames >= 8
+        }) {
+            // In `UnionRoomDialog`, R/L initiates Union Room Chat instead of opening HELP.
+            help_pressed &= !0x0300;
+        }
+        let effects = self.help.callback(help_pressed, repeated_keys(), &facts);
         self.pending_help_effects.extend(effects);
         let suspended = self.help.video_state != 0;
         self.sfx.suspend_tasks(suspended);
@@ -156,6 +164,7 @@ impl FireRedGame {
         if self.native_fame_checker.is_some() || self.native_mail_view.is_some() || self.native_party_bag_parent.is_some() || self.native_mailbox_field_owned() || self.teachy_tv.is_some() || self.hall_of_fame_pc.is_some() || self.pc_menu.as_ref().is_some_and(|pc| pc.hof_return_wait)
             || self.pokedex_screen.is_some() || self.pokedex_return.is_some()
             || self.trainer_card.is_some() || self.trainer_card_return.is_some()
+            || matches!(self.link.screen, Some(crate::link_session::LinkScreen::UnionRoomChat(_) | crate::link_session::LinkScreen::WirelessStatus(_)))
             || self.slot_machine_script_suspended() { return; }
         let map_context = self.field_help_context();
         let mut requested = map_context;

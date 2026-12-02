@@ -474,8 +474,8 @@ impl<'a> MoveAnim<'a> {
             // already back to 0.
             // The visible OBJ uses what BuildOamBuffer saw between the init
             // and RunTasks. A battler copied onto BG follows the later write.
-            if let Some(id) = slot.filter(|&id| matches!(kind, ShakeKind::Mon)
-                && !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
+            if let Some(id) = slot.filter(|&id|
+                !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
                 if self.native_frame_open {
                     self.queued_task_oam[id].get_or_insert(before_shake.unwrap());
                 } else {

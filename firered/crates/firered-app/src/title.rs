@@ -1591,6 +1591,10 @@ impl TitleScreen {
         self.game.take_soft_reset()
     }
 
+    pub(crate) fn request_soft_reset(&mut self) {
+        self.game.request_soft_reset();
+    }
+
     pub fn new(mut game: FireRedGame) -> Self {
         game.load_cold_help_save_globals_once();
         game.help.disable();
@@ -1837,7 +1841,7 @@ impl TitleScreen {
             "visible_lit":self.startup.visible.logo_shown && self.startup.visible.field_lit && self.startup.visible.copy_lit,
             "main_menu":self.menu.is_some(),"main_menu_state":self.menu.as_ref().map(|m|m.debug_snapshot()),
             "cry":self.cry.is_some(),
-            "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"native_snapshot":gift.native_snapshot()})),
+            "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"options":gift.menu_options(),"notice":gift.notice_symbol(),"stamps":gift.saved_stamps().into_iter().map(|(sp,tid)|serde_json::json!({"species":sp,"trainer_id":tid})).collect::<Vec<_>>(),"max_stamps":gift.saved_max_stamps(),"native_snapshot":gift.native_snapshot()})),
             "clear_save":self.clear_save.as_ref().map(|cs|cs.debug_snapshot()),
             "game":self.game.debug_server_state()}).to_string()
     }
@@ -2021,7 +2025,13 @@ impl TitleScreen {
                 Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
                     self.game.help.disable();
                     self.game.sfx.bgm(329); // MUS_MYSTERY_GIFT, original songs.h
-                    self.mystery_gift = Some(Box::new(crate::mystery_gift_menu::MysteryGiftMenu::new(state)));
+                    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+                    let mut mg = crate::mystery_gift_menu::MysteryGiftMenu::new(state);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(ref hub) = self.game.link.hub_dir {
+                        mg.set_link_dir(Some(hub.clone()));
+                    }
+                    self.mystery_gift = Some(Box::new(mg));
                     self.menu = None;
                 }
                 Some(crate::main_menu::MenuExit::NewGame) => {
@@ -3238,5 +3248,48 @@ mod root_soft_reset_handoff_tests {
         assert_eq!(t.game.sfx.frame(),1458);
         assert_ne!(t.game.money,123_456,"SoftReset does not retain the old live RAM");
         assert_eq!(t.game.save_slot.read().unwrap().unwrap(), saved);
+    }
+
+    #[test]
+    fn root_reset_to_title_reloads_cold_save_globals_and_stops_audio() {
+        let mut game = FireRedGame::new_with_slot(
+            "PalletTown",
+            true,
+            crate::storage::SaveSlot::Memory(None),
+        )
+        .unwrap();
+        game.button_mode = 2; // L=A persisted in SaveBlock2
+        let saved = game.to_save().to_json();
+        game.save_slot.write(&saved).unwrap();
+        game.button_mode = 0;
+        game.money = 999_999;
+        game.sfx.enable_external_audio();
+        game.sfx.bgm(firered_data::sfx::MUS_PALLET);
+        let _ = game.sfx.take_audio_commands();
+
+        let mut title = TitleScreen::new(game);
+        title.started = true;
+        title.frame = 42;
+        let mut root = Root::Title(Box::new(title));
+
+        root.reset_to_title();
+
+        let Root::Title(fresh) = &mut root else {
+            panic!("reset_to_title must install Root::Title directly");
+        };
+        assert!(!fresh.started);
+        assert_eq!(fresh.frame, 0);
+        assert_ne!(fresh.game.money, 999_999);
+        assert_eq!(
+            fresh.game.button_mode, 2,
+            "cold save globals reloaded from SaveSlot on reset_to_title"
+        );
+        assert_eq!(fresh.game.save_slot.read().unwrap().unwrap(), saved);
+        let cmds = fresh.sound_bus_mut().take_audio_commands();
+        assert!(
+            cmds.iter()
+                .any(|c| matches!(c, crate::sfx::AudioCommand::StopAll)),
+            "reset_to_title stops active audio while keeping external_audio attached"
+        );
     }
 }

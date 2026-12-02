@@ -1,0 +1,775 @@
+{
+  "audio_mixer": {
+    "desktop_web_48000hz": {
+      "device_rate_hz": 48000,
+      "mix_frame": {
+        "allocs_per_iter": 0.0,
+        "bytes_allocated_per_iter": 0,
+        "est_arm7_cycles_mean": 44882,
+        "est_arm7_cycles_p95": 83234,
+        "est_gba_frame_budget_pct": 16.0,
+        "max_us": 57.61,
+        "mean_us": 18.22,
+        "p50_us": 13.7,
+        "p95_us": 35.65,
+        "p99_us": 40.39,
+        "samples": 300
+      },
+      "samples_per_60hz_frame": 800
+    },
+    "gba_native_13379hz": {
+      "device_rate_hz": 13379,
+      "mix_frame": {
+        "allocs_per_iter": 0.0,
+        "bytes_allocated_per_iter": 0,
+        "est_arm7_cycles_mean": 12407,
+        "est_arm7_cycles_p95": 22610,
+        "est_gba_frame_budget_pct": 4.4,
+        "max_us": 27.94,
+        "mean_us": 5.03,
+        "p50_us": 3.59,
+        "p95_us": 9.67,
+        "p99_us": 24.5,
+        "samples": 300
+      },
+      "samples_per_60hz_frame": 223
+    }
+  },
+  "cold_boot": {
+    "phases": {
+      "encounters_load": {
+        "alloc": {
+          "alloc_count": 2557,
+          "base_live_bytes": 938775,
+          "bytes_allocated_total": 149276,
+          "dealloc_count": 0,
+          "end_live_bytes": 1088051,
+          "ewram_160k_violations": 0,
+          "largest_alloc_bytes": 1784,
+          "net_retained_bytes": 149276,
+          "peak_delta_bytes": 149276,
+          "peak_live_bytes": 1088051,
+          "realloc_count": 393
+        },
+        "wall_us": 432.42
+      },
+      "firered_game_new": {
+        "alloc": {
+          "alloc_count": 68834,
+          "base_live_bytes": 1088102,
+          "bytes_allocated_total": 41142192,
+          "dealloc_count": 23679,
+          "end_live_bytes": 40231380,
+          "ewram_160k_violations": 72780,
+          "largest_alloc_bytes": 354304,
+          "net_retained_bytes": 39143278,
+          "peak_delta_bytes": 39857962,
+          "peak_live_bytes": 40946064,
+          "realloc_count": 3954
+        },
+        "wall_us": 14237.8
+      },
+      "icondb_load": {
+        "alloc": {
+          "alloc_count": 2625,
+          "base_live_bytes": 938775,
+          "bytes_allocated_total": 153918,
+          "dealloc_count": 1286,
+          "end_live_bytes": 1026205,
+          "ewram_160k_violations": 0,
+          "largest_alloc_bytes": 9288,
+          "net_retained_bytes": 87430,
+          "peak_delta_bytes": 141832,
+          "peak_live_bytes": 1080607,
+          "realloc_count": 624
+        },
+        "wall_us": 450.3
+      },
+      "map_registry_load_all": {
+        "alloc": {
+          "alloc_count": 4701,
+          "base_live_bytes": 953288,
+          "bytes_allocated_total": 36333436,
+          "dealloc_count": 1,
+          "end_live_bytes": 37279364,
+          "ewram_160k_violations": 2771,
+          "largest_alloc_bytes": 354304,
+          "net_retained_bytes": 36326076,
+          "peak_delta_bytes": 36326076,
+          "peak_live_bytes": 37279364,
+          "realloc_count": 16
+        },
+        "wall_us": 11037.05
+      },
+      "pokedex_load": {
+        "alloc": {
+          "alloc_count": 14576,
+          "base_live_bytes": 13485,
+          "bytes_allocated_total": 925530,
+          "dealloc_count": 1,
+          "end_live_bytes": 938775,
+          "ewram_160k_violations": 13625,
+          "largest_alloc_bytes": 90112,
+          "net_retained_bytes": 925290,
+          "peak_delta_bytes": 925290,
+          "peak_live_bytes": 938775,
+          "realloc_count": 1471
+        },
+        "wall_us": 2292.22
+      },
+      "title_root_first_frame": {
+        "alloc": {
+          "alloc_count": 422,
+          "base_live_bytes": 40231380,
+          "bytes_allocated_total": 1104029,
+          "dealloc_count": 418,
+          "end_live_bytes": 41130320,
+          "ewram_160k_violations": 421,
+          "largest_alloc_bytes": 591720,
+          "net_retained_bytes": 898940,
+          "peak_delta_bytes": 937987,
+          "peak_live_bytes": 41169367,
+          "realloc_count": 0
+        },
+        "wall_us": 653.08
+      },
+      "typechart_load": {
+        "alloc": {
+          "alloc_count": 441,
+          "base_live_bytes": 938775,
+          "bytes_allocated_total": 16786,
+          "dealloc_count": 220,
+          "end_live_bytes": 953288,
+          "ewram_160k_violations": 0,
+          "largest_alloc_bytes": 6144,
+          "net_retained_bytes": 14513,
+          "peak_delta_bytes": 14563,
+          "peak_live_bytes": 953338,
+          "realloc_count": 6
+        },
+        "wall_us": 35.46
+      }
+    },
+    "rss_after_kib": 70044,
+    "rss_before_kib": 7996,
+    "vm_hwm_kib": 70044
+  },
+  "gba_hardware_reference": {
+    "cpu": "ARM7TDMI @ 16.78 MHz (no FPU, no data cache)",
+    "cpu_hz": 16777216,
+    "cycles_per_frame_59_73hz": 280896,
+    "ewram_bytes": 262144,
+    "ewram_heap_budget_bytes": 163840,
+    "flash_sav_bytes": 131072,
+    "iwram_bytes": 32768,
+    "rgba_framebuffer_bytes": 153600,
+    "rom_max_bytes": 33554432,
+    "vram_bytes": 98304
+  },
+  "process_memory": {
+    "final_live_heap_bytes": 54241592,
+    "global_peak_heap_bytes": 57505021,
+    "vm_hwm_kib": 108756,
+    "vm_rss_kib": 108756
+  },
+  "save_serialization": {
+    "early_game_1mon": {
+      "gba_sav_128k": {
+        "deserialize": {
+          "allocs_per_iter": 209.0,
+          "bytes_allocated_per_iter": 71039,
+          "est_arm7_cycles_mean": 567375,
+          "est_arm7_cycles_p95": 697875,
+          "est_gba_frame_budget_pct": 202.0,
+          "max_us": 318.95,
+          "mean_us": 196.16,
+          "p50_us": 188.97,
+          "p95_us": 255.48,
+          "p99_us": 318.95,
+          "samples": 30
+        },
+        "payload_bytes": 131072,
+        "peak_heap_delta_bytes": 64643,
+        "serialize": {
+          "allocs_per_iter": 85.9,
+          "bytes_allocated_per_iter": 107522,
+          "est_arm7_cycles_mean": 250500,
+          "est_arm7_cycles_p95": 288129,
+          "est_gba_frame_budget_pct": 89.2,
+          "max_us": 57.38,
+          "mean_us": 35.09,
+          "p50_us": 33.02,
+          "p95_us": 52.19,
+          "p99_us": 57.38,
+          "samples": 30
+        }
+      },
+      "json": {
+        "deserialize": {
+          "allocs_per_iter": 1120.0,
+          "bytes_allocated_per_iter": 305253,
+          "est_arm7_cycles_mean": 1266896,
+          "est_arm7_cycles_p95": 1338528,
+          "est_gba_frame_budget_pct": 451.0,
+          "max_us": 445.64,
+          "mean_us": 296.46,
+          "p50_us": 286.15,
+          "p95_us": 329.02,
+          "p99_us": 445.64,
+          "samples": 30
+        },
+        "payload_bytes": 62052,
+        "peak_heap_delta_bytes": 298223,
+        "serialize": {
+          "allocs_per_iter": 1.0,
+          "bytes_allocated_per_iter": 65536,
+          "est_arm7_cycles_mean": 253286,
+          "est_arm7_cycles_p95": 277306,
+          "est_gba_frame_budget_pct": 90.2,
+          "max_us": 107.25,
+          "mean_us": 70.38,
+          "p50_us": 68.51,
+          "p95_us": 81.3,
+          "p99_us": 107.25,
+          "samples": 30
+        }
+      }
+    },
+    "late_game_300_boxed_mons": {
+      "gba_sav_128k": {
+        "deserialize": {
+          "allocs_per_iter": 7093.0,
+          "bytes_allocated_per_iter": 383982,
+          "est_arm7_cycles_mean": 6954179,
+          "est_arm7_cycles_p95": 7798361,
+          "est_gba_frame_budget_pct": 2475.7,
+          "max_us": 2831.53,
+          "mean_us": 2447.81,
+          "p50_us": 2462.47,
+          "p95_us": 2831.53,
+          "p99_us": 2831.53,
+          "samples": 20
+        },
+        "payload_bytes": 131072,
+        "peak_heap_delta_bytes": 313690,
+        "serialize": {
+          "allocs_per_iter": 695.85,
+          "bytes_allocated_per_iter": 112123,
+          "est_arm7_cycles_mean": 851785,
+          "est_arm7_cycles_p95": 1070016,
+          "est_gba_frame_budget_pct": 303.2,
+          "max_us": 365.64,
+          "mean_us": 266.45,
+          "p50_us": 255.93,
+          "p95_us": 365.64,
+          "p99_us": 365.64,
+          "samples": 20
+        }
+      },
+      "json": {
+        "deserialize": {
+          "allocs_per_iter": 25442.0,
+          "bytes_allocated_per_iter": 2739660,
+          "est_arm7_cycles_mean": 16070491,
+          "est_arm7_cycles_p95": 17734124,
+          "est_gba_frame_budget_pct": 5721.2,
+          "max_us": 4573.98,
+          "mean_us": 3817.78,
+          "p50_us": 3772.37,
+          "p95_us": 4573.98,
+          "p99_us": 4573.98,
+          "samples": 20
+        },
+        "payload_bytes": 636820,
+        "peak_heap_delta_bytes": 2221172,
+        "serialize": {
+          "allocs_per_iter": 1.0,
+          "bytes_allocated_per_iter": 1048576,
+          "est_arm7_cycles_mean": 2913773,
+          "est_arm7_cycles_p95": 3166644,
+          "est_gba_frame_budget_pct": 1037.3,
+          "max_us": 724.38,
+          "mean_us": 609.44,
+          "p50_us": 604.54,
+          "p95_us": 724.38,
+          "p99_us": 724.38,
+          "samples": 20
+        }
+      }
+    }
+  },
+  "schema_version": 1,
+  "struct_layout": [
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": false,
+      "pct_of_gba_ewram_256k": 216.3,
+      "size_bytes": 567144,
+      "type": "FireRedGame"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": false,
+      "pct_of_gba_ewram_256k": 225.7,
+      "size_bytes": 591720,
+      "type": "TitleScreen"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 16,
+      "type": "boot::Root"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": false,
+      "pct_of_gba_ewram_256k": 28.4,
+      "size_bytes": 74440,
+      "type": "Battle (Single)"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": false,
+      "pct_of_gba_ewram_256k": 125.1,
+      "size_bytes": 327816,
+      "type": "DoubleBattle (2v2)"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.1,
+      "size_bytes": 240,
+      "type": "SfxBus"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": false,
+      "pct_of_gba_ewram_256k": 3.6,
+      "size_bytes": 9464,
+      "type": "SaveState"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.2,
+      "size_bytes": 480,
+      "type": "Mon"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 80,
+      "type": "PcBox"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 56,
+      "type": "Bag"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.1,
+      "size_bytes": 208,
+      "type": "Pokedex"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 56,
+      "type": "IconDb"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.1,
+      "size_bytes": 168,
+      "type": "EncounterTables"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 72,
+      "type": "MapRegistry"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.5,
+      "size_bytes": 1384,
+      "type": "GameMap"
+    },
+    {
+      "align_bytes": 8,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 56,
+      "type": "FrameBuffer (header)"
+    },
+    {
+      "align_bytes": 2,
+      "fits_gba_iwram_32k_stack": true,
+      "pct_of_gba_ewram_256k": 0.0,
+      "size_bytes": 8,
+      "type": "InputState"
+    }
+  ],
+  "workloads": {
+    "double_battle_turn_anim": {
+      "combined_frame": {
+        "allocs_per_iter": 49.67,
+        "bytes_allocated_per_iter": 1207,
+        "est_arm7_cycles_mean": 1101578,
+        "est_arm7_cycles_p95": 1265432,
+        "est_gba_frame_budget_pct": 392.2,
+        "max_us": 690.81,
+        "mean_us": 392.01,
+        "p50_us": 380.46,
+        "p95_us": 466.48,
+        "p99_us": 538.02,
+        "samples": 360
+      },
+      "draw": {
+        "allocs_per_iter": 32.58,
+        "bytes_allocated_per_iter": 561,
+        "est_arm7_cycles_mean": 1094123,
+        "est_arm7_cycles_p95": 1236758,
+        "est_gba_frame_budget_pct": 389.5,
+        "max_us": 687.73,
+        "mean_us": 390.15,
+        "p50_us": 378.69,
+        "p95_us": 454.98,
+        "p99_us": 530.62,
+        "samples": 360
+      },
+      "frames": 360,
+      "peak_window_delta_bytes": 76296,
+      "update": {
+        "allocs_per_iter": 17.09,
+        "bytes_allocated_per_iter": 646,
+        "est_arm7_cycles_mean": 7455,
+        "est_arm7_cycles_p95": 9579,
+        "est_gba_frame_budget_pct": 2.7,
+        "max_us": 179.93,
+        "mean_us": 1.86,
+        "p50_us": 1.27,
+        "p95_us": 2.83,
+        "p99_us": 6.36,
+        "samples": 360
+      }
+    },
+    "overworld_idle_pallet": {
+      "combined_frame": {
+        "allocs_per_iter": 488.65,
+        "bytes_allocated_per_iter": 824299,
+        "est_arm7_cycles_mean": 2447188,
+        "est_arm7_cycles_p95": 2477281,
+        "est_gba_frame_budget_pct": 871.2,
+        "max_us": 620.01,
+        "mean_us": 414.51,
+        "p50_us": 411.73,
+        "p95_us": 428.19,
+        "p99_us": 451.04,
+        "samples": 300
+      },
+      "draw": {
+        "allocs_per_iter": 16.29,
+        "bytes_allocated_per_iter": 807762,
+        "est_arm7_cycles_mean": 2223237,
+        "est_arm7_cycles_p95": 2246858,
+        "est_gba_frame_budget_pct": 791.5,
+        "max_us": 507.94,
+        "mean_us": 354.05,
+        "p50_us": 352.08,
+        "p95_us": 364.79,
+        "p99_us": 383.5,
+        "samples": 300
+      },
+      "ewram_160k_violations": 5170,
+      "frames": 300,
+      "peak_window_delta_bytes": 807627,
+      "update": {
+        "allocs_per_iter": 472.36,
+        "bytes_allocated_per_iter": 16536,
+        "est_arm7_cycles_mean": 223950,
+        "est_arm7_cycles_p95": 244814,
+        "est_gba_frame_budget_pct": 79.7,
+        "max_us": 112.07,
+        "mean_us": 60.46,
+        "p50_us": 58.82,
+        "p95_us": 69.94,
+        "p99_us": 74.09,
+        "samples": 300
+      }
+    },
+    "overworld_walk_connection": {
+      "combined_frame": {
+        "allocs_per_iter": 581.91,
+        "bytes_allocated_per_iter": 830419,
+        "est_arm7_cycles_mean": 2510810,
+        "est_arm7_cycles_p95": 2609340,
+        "est_gba_frame_budget_pct": 893.9,
+        "max_us": 649.26,
+        "mean_us": 433.32,
+        "p50_us": 418.84,
+        "p95_us": 478.11,
+        "p99_us": 538.26,
+        "samples": 240
+      },
+      "draw": {
+        "allocs_per_iter": 64.13,
+        "bytes_allocated_per_iter": 809040,
+        "est_arm7_cycles_mean": 2243093,
+        "est_arm7_cycles_p95": 2336944,
+        "est_gba_frame_budget_pct": 798.5,
+        "max_us": 580.5,
+        "mean_us": 359.16,
+        "p50_us": 349.35,
+        "p95_us": 401.82,
+        "p99_us": 445.34,
+        "samples": 240
+      },
+      "ewram_160k_violations": 14880,
+      "frames": 240,
+      "peak_window_delta_bytes": 808782,
+      "update": {
+        "allocs_per_iter": 517.78,
+        "bytes_allocated_per_iter": 21380,
+        "est_arm7_cycles_mean": 267717,
+        "est_arm7_cycles_p95": 336684,
+        "est_gba_frame_budget_pct": 95.3,
+        "max_us": 137.55,
+        "mean_us": 74.16,
+        "p50_us": 68.87,
+        "p95_us": 105.51,
+        "p99_us": 129.3,
+        "samples": 240
+      }
+    },
+    "single_battle_turn_anim": {
+      "combined_frame": {
+        "allocs_per_iter": 211.06,
+        "bytes_allocated_per_iter": 26139,
+        "est_arm7_cycles_mean": 1247841,
+        "est_arm7_cycles_p95": 1452947,
+        "est_gba_frame_budget_pct": 444.2,
+        "max_us": 7261.76,
+        "mean_us": 431.22,
+        "p50_us": 396.05,
+        "p95_us": 524.45,
+        "p99_us": 772.83,
+        "samples": 360
+      },
+      "draw": {
+        "allocs_per_iter": 60.52,
+        "bytes_allocated_per_iter": 15979,
+        "est_arm7_cycles_mean": 1165166,
+        "est_arm7_cycles_p95": 1403746,
+        "est_gba_frame_budget_pct": 414.8,
+        "max_us": 1128.48,
+        "mean_us": 410.15,
+        "p50_us": 394.02,
+        "p95_us": 518.59,
+        "p99_us": 586.34,
+        "samples": 360
+      },
+      "frames": 360,
+      "peak_window_delta_bytes": 2393264,
+      "update": {
+        "allocs_per_iter": 150.54,
+        "bytes_allocated_per_iter": 10160,
+        "est_arm7_cycles_mean": 82675,
+        "est_arm7_cycles_p95": 46233,
+        "est_gba_frame_budget_pct": 29.4,
+        "max_us": 6865.17,
+        "mean_us": 21.07,
+        "p50_us": 0.64,
+        "p95_us": 4.51,
+        "p99_us": 9.13,
+        "samples": 360
+      }
+    },
+    "ui_bag_pocket_switch": {
+      "combined_frame": {
+        "allocs_per_iter": 770.49,
+        "bytes_allocated_per_iter": 835844,
+        "est_arm7_cycles_mean": 2703593,
+        "est_arm7_cycles_p95": 2870177,
+        "est_gba_frame_budget_pct": 962.5,
+        "max_us": 652.75,
+        "mean_us": 505.25,
+        "p50_us": 498.63,
+        "p95_us": 580.97,
+        "p99_us": 615.3,
+        "samples": 180
+      },
+      "draw": {
+        "allocs_per_iter": 255.98,
+        "bytes_allocated_per_iter": 818165,
+        "est_arm7_cycles_mean": 2455765,
+        "est_arm7_cycles_p95": 2603582,
+        "est_gba_frame_budget_pct": 874.3,
+        "max_us": 588.49,
+        "mean_us": 437.4,
+        "p50_us": 432.47,
+        "p95_us": 504.59,
+        "p99_us": 547.9,
+        "samples": 180
+      },
+      "ewram_160k_violations": 3060,
+      "frames": 180,
+      "peak_window_delta_bytes": 807831,
+      "update": {
+        "allocs_per_iter": 514.51,
+        "bytes_allocated_per_iter": 17679,
+        "est_arm7_cycles_mean": 247829,
+        "est_arm7_cycles_p95": 275829,
+        "est_gba_frame_budget_pct": 88.2,
+        "max_us": 108.44,
+        "mean_us": 67.85,
+        "p50_us": 65.78,
+        "p95_us": 80.58,
+        "p99_us": 99.43,
+        "samples": 180
+      }
+    },
+    "ui_party_summary_flip": {
+      "combined_frame": {
+        "allocs_per_iter": 589.85,
+        "bytes_allocated_per_iter": 377912,
+        "est_arm7_cycles_mean": 2428587,
+        "est_arm7_cycles_p95": 2730549,
+        "est_gba_frame_budget_pct": 864.6,
+        "max_us": 906.11,
+        "mean_us": 703.97,
+        "p50_us": 771.51,
+        "p95_us": 841.23,
+        "p99_us": 885.08,
+        "samples": 180
+      },
+      "draw": {
+        "allocs_per_iter": 124.12,
+        "bytes_allocated_per_iter": 360556,
+        "est_arm7_cycles_mean": 2218727,
+        "est_arm7_cycles_p95": 2547180,
+        "est_gba_frame_budget_pct": 789.9,
+        "max_us": 864.1,
+        "mean_us": 650.05,
+        "p50_us": 729.45,
+        "p95_us": 799.35,
+        "p99_us": 828.29,
+        "samples": 180
+      },
+      "ewram_160k_violations": 1190,
+      "frames": 180,
+      "peak_window_delta_bytes": 808097,
+      "update": {
+        "allocs_per_iter": 465.73,
+        "bytes_allocated_per_iter": 17356,
+        "est_arm7_cycles_mean": 209860,
+        "est_arm7_cycles_p95": 265616,
+        "est_gba_frame_budget_pct": 74.7,
+        "max_us": 114.87,
+        "mean_us": 53.92,
+        "p50_us": 43.84,
+        "p95_us": 79.26,
+        "p99_us": 114.13,
+        "samples": 180
+      }
+    },
+    "ui_pc_storage_browse": {
+      "combined_frame": {
+        "allocs_per_iter": 450.89,
+        "bytes_allocated_per_iter": 457741,
+        "est_arm7_cycles_mean": 1725740,
+        "est_arm7_cycles_p95": 2020936,
+        "est_gba_frame_budget_pct": 614.4,
+        "max_us": 536.06,
+        "mean_us": 338.91,
+        "p50_us": 421.27,
+        "p95_us": 473.09,
+        "p99_us": 513.55,
+        "samples": 200
+      },
+      "draw": {
+        "allocs_per_iter": 13.2,
+        "bytes_allocated_per_iter": 444401,
+        "est_arm7_cycles_mean": 1531755,
+        "est_arm7_cycles_p95": 1807106,
+        "est_gba_frame_budget_pct": 545.3,
+        "max_us": 456.6,
+        "mean_us": 287.68,
+        "p50_us": 365.67,
+        "p95_us": 412.84,
+        "p99_us": 448.03,
+        "samples": 200
+      },
+      "ewram_160k_violations": 3300,
+      "frames": 200,
+      "peak_window_delta_bytes": 807797,
+      "update": {
+        "allocs_per_iter": 437.69,
+        "bytes_allocated_per_iter": 13339,
+        "est_arm7_cycles_mean": 193985,
+        "est_arm7_cycles_p95": 242282,
+        "est_gba_frame_budget_pct": 69.1,
+        "max_us": 102.47,
+        "mean_us": 51.23,
+        "p50_us": 55.34,
+        "p95_us": 73.18,
+        "p99_us": 98.68,
+        "samples": 200
+      }
+    },
+    "ui_pokedex_browse": {
+      "combined_frame": {
+        "allocs_per_iter": 542.13,
+        "bytes_allocated_per_iter": 231650,
+        "est_arm7_cycles_mean": 2338121,
+        "est_arm7_cycles_p95": 2589017,
+        "est_gba_frame_budget_pct": 832.4,
+        "max_us": 1007.03,
+        "mean_us": 765.61,
+        "p50_us": 797.23,
+        "p95_us": 879.66,
+        "p99_us": 913.4,
+        "samples": 180
+      },
+      "draw": {
+        "allocs_per_iter": 59.2,
+        "bytes_allocated_per_iter": 213439,
+        "est_arm7_cycles_mean": 2114091,
+        "est_arm7_cycles_p95": 2381354,
+        "est_gba_frame_budget_pct": 752.6,
+        "max_us": 939.11,
+        "mean_us": 706.93,
+        "p50_us": 747.37,
+        "p95_us": 828.41,
+        "p99_us": 864.7,
+        "samples": 180
+      },
+      "ewram_160k_violations": 612,
+      "frames": 180,
+      "peak_window_delta_bytes": 808436,
+      "update": {
+        "allocs_per_iter": 482.93,
+        "bytes_allocated_per_iter": 18212,
+        "est_arm7_cycles_mean": 224031,
+        "est_arm7_cycles_p95": 293397,
+        "est_gba_frame_budget_pct": 79.8,
+        "max_us": 280.23,
+        "mean_us": 58.68,
+        "p50_us": 48.76,
+        "p95_us": 90.21,
+        "p99_us": 163.58,
+        "samples": 180
+      }
+    }
+  }
+}

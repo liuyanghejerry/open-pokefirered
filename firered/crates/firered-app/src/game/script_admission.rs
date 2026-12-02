@@ -259,6 +259,7 @@ impl FireRedGame {
             return;
         }
         let timer = league_timers(champion_room)[0];
+        self.league_lighting_bank7 = Some((champion_room, 0));
         self.league_lighting = Some(LeagueLighting::Running {
             champion_room,
             timer,
@@ -270,11 +271,10 @@ impl FireRedGame {
     /// only spends its timer while the field is calm —
     /// `!gPaletteFade.active && FlagGet(FLAG_TEMP_2) != FALSE &&
     /// FlagGet(FLAG_TEMP_5) != TRUE && gGlobalFieldTintMode !=
-    /// QL_TINT_BACKUP_GRAYSCALE` (:2161-2165); the port's two flags are the
-    /// room's own door/entry pair, and it has no palette fade or global tint
-    /// to read (`FLAG_TEMP_2` is the "room entered" flag, `FLAG_TEMP_5` the
-    /// door-transition one). The cancel branch waits for `FLAG_TEMP_4`
-    /// (:2189-2191), then the task ends.
+    /// QL_TINT_BACKUP_GRAYSCALE` (:2161-2165). The cancel branch waits for
+    /// `FLAG_TEMP_4` (:2189-2201), loads the unlocked-door cyan palette
+    /// (`sChampionRoomLightingPalettes[8]` / `sEliteFourLightingPalettes[11]`),
+    /// and destroys the task.
     pub(super) fn tick_league_lighting(&mut self) {
         let Some(state) = self.league_lighting.take() else {
             return;
@@ -285,7 +285,10 @@ impl FireRedGame {
                 timer,
                 step,
             } => {
-                let calm = self.flags.get("FLAG_TEMP_2") == Some(true)
+                let calm = self.screen_fade.is_none()
+                    && self.field_fade_in.is_none()
+                    && self.quest_log_playback.is_none()
+                    && self.flags.get("FLAG_TEMP_2") == Some(true)
                     && self.flags.get("FLAG_TEMP_5") != Some(true);
                 if !calm {
                     self.league_lighting = Some(LeagueLighting::Running {
@@ -306,6 +309,7 @@ impl FireRedGame {
                 }
                 let timers = league_timers(champion_room);
                 let step = (step as usize + 1) % timers.len();
+                self.league_lighting_bank7 = Some((champion_room, step as u8));
                 self.league_lighting = Some(LeagueLighting::Running {
                     champion_room,
                     timer: timers[step],
@@ -315,6 +319,9 @@ impl FireRedGame {
             LeagueLighting::Cancelling { champion_room } => {
                 if self.flags.get("FLAG_TEMP_4") != Some(true) {
                     self.league_lighting = Some(LeagueLighting::Cancelling { champion_room });
+                } else {
+                    self.league_lighting_bank7 =
+                        Some((champion_room, if champion_room { 8 } else { 11 }));
                 }
             }
         }

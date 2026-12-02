@@ -67,9 +67,13 @@ impl Host<'_> {
         sprite.priority = 2;
         sprite.start_image(vec![ImageCmd::frame(0, 1), ImageCmd::End]);
         if name == "gSimplePaletteBlendSpriteTemplate" {
-            assert_eq!(cmd.arg(3), 4, "F_PAL_TARGET");
+            let fade_battler = match cmd.arg(3) {
+                2 => self.state.animation_battlers[0],
+                4 => self.state.animation_battlers[1],
+                other => panic!("unadmitted F_PAL selector {other}"),
+            };
             self.palettes.begin_normal(
-                1 << (16 + self.state.animation_battlers[1]),
+                1 << (16 + fade_battler),
                 cmd.arg(4) as i8,
                 cmd.arg(5) as u8,
                 cmd.arg(6) as u8,
