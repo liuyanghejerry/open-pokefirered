@@ -568,7 +568,7 @@ impl DoubleBattle {
     /// GetWhoStrikesFirst for one battler: SWIFT_SWIM doubles the speed in
     /// rain, CHLOROPHYLL in sunlight (battle_main.c:3409-3421), on top of
     /// [`DoubleBattler::speed`]'s stage and paralysis handling.
-    pub(super) fn eff_speed(&self, side: Side, slot: usize) -> u32 {
+    pub(crate) fn eff_speed(&self, side: Side, slot: usize) -> u32 {
         let b=self.battler(side,slot);
         firered_data::battle::strike_order_speed(&b.mon, b.stages.speed, b.status,
             self.eff_weather(), side == Side::Player && self.speed_badge)

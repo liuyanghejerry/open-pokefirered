@@ -359,14 +359,9 @@ impl Growth {
             learned.extend(l);
             asks.extend(a);
             // `AdjustFriendship(&gPlayerParty[...], FRIENDSHIP_EVENT_GROW_LEVEL)`
-            // once per level gained: +5 below 100, +3 below 200, +2 above.
-            mon.friendship = mon.friendship.saturating_add(if mon.friendship < 100 {
-                    5
-                } else if mon.friendship < 200 {
-                    3
-                } else {
-                    2
-                });
+            // once per level gained: +5 below 100, +3 below 200, +2 above, plus
+            // Soothe Bell ×1.5 (floor) and Luxury Ball +1.
+            apply_grow_level_friendship(mon, None);
             if let Some(evolved) = self.evolve_normal_target(mon) {
                 evolves_to = Some(evolved);
             }
@@ -729,6 +724,57 @@ pub fn stat_hp_full(base: u16, level: u8, iv: u8, ev: u8) -> u16 {
     ((2 * base as u32 + iv as u32 + ev as u32 / 4) * level as u32 / 100
         + level as u32
         + 10) as u16
+}
+
+/// `AdjustFriendship(..., FRIENDSHIP_EVENT_GROW_LEVEL)` (`src/pokemon.c:5440-5505`):
+/// +5 (<100), +3 (<200), +2 (200+), scaled ×1.5 (floor) for SOOTHE_BELL /
+/// hold-effect-46 Enigma Berry, then +1 for LUXURY_BALL (11) and +1 when
+/// `current_section` matches `mon.met_location`.
+pub fn apply_grow_level_friendship(mon: &mut Mon, current_section: Option<u8>) {
+    if mon.is_egg || mon.is_bad_egg {
+        return;
+    }
+    let mut delta: i32 = if mon.friendship < 100 {
+        5
+    } else if mon.friendship < 200 {
+        3
+    } else {
+        2
+    };
+    let soothe = mon.held_behavior() == Some("SOOTHE_BELL")
+        || (mon.held_item.as_deref() == Some("ENIGMA_BERRY")
+            && mon
+                .enigma_berry
+                .as_ref()
+                .is_some_and(|e| e.is_valid() && e.hold_effect == 46));
+    if soothe {
+        delta = 150 * delta / 100;
+    }
+    let mut next_f = i32::from(mon.friendship) + delta;
+    if mon.pokeball == 11 {
+        next_f += 1;
+    }
+    if let (Some(cur), Some(met)) = (current_section, mon.met_location) {
+        if cur == met {
+            next_f += 1;
+        }
+    }
+    mon.friendship = next_f.clamp(0, 255) as u8;
+}
+
+/// `AdjustFriendshipOnBattleFaint` (`src/battle_script_commands.c:3092`):
+/// when `opposing_level - mon_level >= 30`, applies `FRIENDSHIP_EVENT_FAINT_LARGE`
+/// (-5 below 200, -10 at 200+); otherwise `FRIENDSHIP_EVENT_FAINT_SMALL` (-1).
+pub fn battle_faint_friendship_loss(friendship: u8, mon_level: u8, opposing_level: u8) -> u8 {
+    if opposing_level.saturating_sub(mon_level) >= 30 {
+        if friendship >= 200 {
+            10
+        } else {
+            5
+        }
+    } else {
+        1
+    }
 }
 
 /// Compatibility entry for a receiver that has never had PKRS.

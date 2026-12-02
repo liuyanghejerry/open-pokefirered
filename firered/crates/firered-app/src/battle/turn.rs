@@ -788,11 +788,9 @@ impl Battle {
             }
         }
         // Weather timer + sandstorm/hail residual (1/16; non-immune types).
-        // GRUDGE/DESTINY_BOND flags disarm at the end of the turn.
-        self.player_grudge = false;
-        self.enemy_grudge = false;
-        self.player_destiny = false;
-        self.enemy_destiny = false;
+        // Canonical BPRE (`battle_main.c:TurnValuesCleanUp` & `Cmd_attackcanceler`):
+        // `STATUS2_DESTINY_BOND` and `STATUS3_GRUDGE` persist across turn end until
+        // the bearer's next action (`Cmd_attackcanceler` / `ClearFuryCutterDestinyBondGrudge`).
         // ── bookkeeping that is not part of the ROM's two tables ──
 // BIDE phase advance (charge turns).
 if self.bide_phase == 1 || self.bide_phase == 2 {

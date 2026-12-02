@@ -608,6 +608,8 @@ impl FireRedGame {
 pub(super) enum FriendshipEvent {
     /// `FRIENDSHIP_EVENT_MASSAGE` (Daisy's grooming).
     Massage,
+    /// `FRIENDSHIP_EVENT_LEAGUE_BATTLE` (+3 / +2 / +1 on Gym Leader / Elite Four / Champion entry).
+    LeagueBattle,
     FaintOutsideBattle,
     Walking,
     LearnTmHm,
@@ -620,6 +622,7 @@ impl FriendshipEvent {
     pub(super) fn delta(self, level: usize) -> i32 {
         match self {
             FriendshipEvent::Massage => [3, 3, 3][level.min(2)],
+            FriendshipEvent::LeagueBattle => [3, 2, 1][level.min(2)],
             FriendshipEvent::Walking => [1, 1, 1][level.min(2)],
             FriendshipEvent::LearnTmHm => [1, 1, 0][level.min(2)],
             FriendshipEvent::Vitamin => [5, 3, 2][level.min(2)],

@@ -280,9 +280,12 @@ impl FireRedGame {
             received.mail_id = Some(id);
         }
         self.native_mail = bank;
+        let is_egg = received.is_egg;
         self.party[slot] = received;
         self.trade_mon = None;
-        self.dex_catch_with_personality(&species, self.party[slot].personality);
+        if !is_egg {
+            self.dex_catch_with_personality(&species, self.party[slot].personality);
+        }
         true
     }
 

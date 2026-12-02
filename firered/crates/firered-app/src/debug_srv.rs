@@ -97,11 +97,29 @@ pub enum GameDebugCommand {
         #[serde(default)]
         ot_name: Option<String>,
         #[serde(default)]
+        ot_female: Option<bool>,
+        #[serde(default)]
         met_place: Option<String>,
+        #[serde(default)]
+        met_location: Option<u8>,
         #[serde(default)]
         met_level: Option<u8>,
         #[serde(default)]
+        met_game: Option<u8>,
+        #[serde(default)]
         ot_id: Option<u32>,
+        #[serde(default)]
+        personality: Option<u32>,
+        #[serde(default)]
+        pokeball: Option<u8>,
+        #[serde(default)]
+        markings: Option<u8>,
+        #[serde(default)]
+        champion_ribbon: Option<bool>,
+        #[serde(default)]
+        ribbons: Option<firered_data::pokedex::MonRibbons>,
+        #[serde(default)]
+        modern_fateful_encounter: Option<bool>,
         /// The mon's experience (BufferMonSkills' "EXP. POINTS"): defaults to
         /// the level's own band start.
         #[serde(default)]
@@ -216,6 +234,8 @@ pub enum GameDebugCommand {
         wireless_adapter: bool,
         #[serde(default)]
         player_slot: Option<u8>,
+        #[serde(default)]
+        game_version: Option<u8>,
     },
     /// Pin the overworld/encounter LCG state without advancing any frame clock.
     SetRng { seed: u32 },
@@ -262,6 +282,70 @@ impl FireRedGame {
                 "close_state": menu.option_close_state(),
             })));
         state["link"] = self.link.debug_state();
+        state["game_version"] = json!(self.link.game_version);
+        state["can_link_with_rs"] = json!(self.flags.get("FLAG_SYS_CAN_LINK_WITH_RS") == Some(true));
+        state["happiness_step_counter"] = json!(self.vars.get("VAR_HAPPINESS_STEP_COUNTER"));
+        state["renewable_item_steps"] = json!(self.vars.get("VAR_RENEWABLE_ITEM_STEP_COUNTER"));
+        state["party_detail"] = json!(self.party.iter().map(|m| {
+            let nature_name = firered_data::growth::NATURE_NAMES[(m.nature as usize) % 25];
+            json!({
+                "sp": m.species,
+                "lv": m.level,
+                "hp": m.hp,
+                "max_hp": m.max_hp,
+                "atk": m.attack,
+                "def": m.defense,
+                "spe": m.speed,
+                "spa": m.sp_atk,
+                "spd": m.sp_def,
+                "personality": m.personality,
+                "nature": m.nature,
+                "nature_name": nature_name,
+                "ability": m.ability,
+                "female": m.female,
+                "ivs": m.ivs,
+                "evs": m.evs,
+                "friendship": m.friendship,
+                "pokeball": m.pokeball,
+                "markings": m.markings,
+                "champion_ribbon": m.champion_ribbon,
+                "ribbons": m.ribbons,
+                "modern_fateful_encounter": m.modern_fateful_encounter,
+                "met_game": m.met_game,
+                "met_location": m.met_location,
+                "met_place": m.met_place,
+                "met_level": m.met_level,
+                "ot_name": m.ot_name,
+                "ot_id": m.ot_id,
+                "ot_female": m.ot_female,
+                "traded": m.traded,
+                "is_egg": m.is_egg,
+            })
+        }).collect::<Vec<_>>());
+        state["summary_memo"] = json!(self.menu.as_ref().and_then(|menu| {
+            if menu.state != crate::battle::MenuState::Summary {
+                return None;
+            }
+            let mon = self.party.get(menu.party_cursor)?;
+            let page_text = menu.summary_text(Some(mon), &self.player_name, self.trainer_id);
+            let memo = page_text.trainer_memo?;
+            let text = memo.plain_text(&page_text.nature);
+            Some(json!({
+                "kind": format!("{:?}", memo.kind),
+                "level": memo.level,
+                "place": memo.place,
+                "nature": page_text.nature,
+                "text": text,
+            }))
+        }));
+        if let Some(d) = &self.double_battle {
+            state["dbattle_speeds"] = json!([
+                d.eff_speed(crate::double_battle::Side::Player, 0),
+                d.eff_speed(crate::double_battle::Side::Player, 1),
+                d.eff_speed(crate::double_battle::Side::Enemy, 0),
+                d.eff_speed(crate::double_battle::Side::Enemy, 1),
+            ]);
+        }
         state
     }
 
@@ -584,9 +668,18 @@ impl FireRedGame {
                 moves,
                 ivs,
                 ot_name,
+                ot_female,
                 met_place,
+                met_location,
                 met_level,
+                met_game,
                 ot_id,
+                personality,
+                pokeball,
+                markings,
+                champion_ribbon,
+                ribbons,
+                modern_fateful_encounter,
                 exp,
                 egg,
                 egg_cycles_left,
@@ -597,9 +690,18 @@ impl FireRedGame {
             }) => {
                 let meta = firered_data::pokedex::MonMeta {
                     ot_name,
+                    ot_female,
                     met_place,
+                    met_location,
                     met_level,
+                    met_game,
                     ot_id,
+                    personality,
+                    pokeball,
+                    markings,
+                    champion_ribbon,
+                    ribbons,
+                    modern_fateful_encounter,
                     exp,
                     egg: egg.unwrap_or(false),
                     egg_cycles_left,
@@ -700,8 +802,14 @@ impl FireRedGame {
                 hub_dir,
                 wireless_adapter,
                 player_slot,
+                game_version,
             }) => {
                 self.configure_link(hub_dir, wireless_adapter, player_slot);
+                if let Some(ver) = game_version {
+                    if (1..=5).contains(&ver) {
+                        self.link.game_version = ver;
+                    }
+                }
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {

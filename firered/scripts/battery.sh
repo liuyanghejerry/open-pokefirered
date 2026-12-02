@@ -27,12 +27,13 @@
 #     battery log came back reading "oracle exit: 0" on a run that had died
 #     (docs/regression-m859/notes.md §4).
 #
-# Stage ids for --only: architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
+# Stage ids for --only: architecture app_tests data_tests mobile_tests web_check web_runtime bdd pokecenter pokemart item_use \
 #   move_effects ability_effects pc_storage game_corner safari_zone field_moves daycare evolution_learn \
 #   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 #   mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 #   help_system npc_records_stickers quest_log_previews mail_easychat_markings gifts_statics_shiny battle_tutorials_ai_flows \
 #   pokedex_deep bag_containers hof_credits_diploma_save field_cutscenes_weather_bgm cable_club_link_gates link_wireless_multiplayer \
+#   genetics_natures_friendship_memo hidden_items_badges_rivals cross_version_link_union battle_extreme_timing_ko gba_sav_interop \
 #   scenarios content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -96,21 +97,22 @@ done
 
 # The full order.  The emulator stages are the slow ones and are kept apart;
 # the corpus verifications are all read-only and quick.
-STAGES="architecture app_tests data_tests web_check bdd pokecenter pokemart item_use \
+STAGES="architecture app_tests data_tests mobile_tests web_check web_runtime bdd pokecenter pokemart item_use \
 move_effects ability_effects pc_storage game_corner safari_zone field_moves \
 daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 help_system npc_records_stickers quest_log_previews mail_easychat_markings gifts_statics_shiny battle_tutorials_ai_flows \
 pokedex_deep bag_containers hof_credits_diploma_save field_cutscenes_weather_bgm cable_club_link_gates link_wireless_multiplayer \
+genetics_natures_friendship_memo hidden_items_badges_rivals cross_version_link_union battle_extreme_timing_ko gba_sav_interop \
 scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
 pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
 
 # --quick drops the long ones (oracle ~7 min, playthrough ~5 min,
-# field_move ~2 min, evolution) — the loop for working on something, not the
+# field_move ~2 min, evolution, web_runtime) — the loop for working on something, not the
 # gate.
-QUICK_SKIP="oracle playthrough playthrough_full field_move evolution"
+QUICK_SKIP="oracle playthrough playthrough_full field_move evolution web_runtime"
 
 # Kept out of the routine sweep but still a valid `--only` id: the authoritative
 # linear playthrough, which the segmented `playthrough` stage already covers in
@@ -122,9 +124,11 @@ DEFAULT_SKIP="playthrough_full"
 desc_for() {
     case "$1" in
         architecture) echo "模块依赖、默认输入与兼容入口大小" ;;
-        app_tests)  echo "firered-app 单测（0 failed 是硬要求；M892 时 1364 passed / 10 ignored）" ;;
-        data_tests) echo "firered-data 单测（0 failed 是硬要求；M862 时 313 passed）" ;;
+        app_tests)  echo "firered-app 单测（0 failed 是硬要求）" ;;
+        data_tests) echo "firered-data 单测（含本地原版 ROM 图块调色板逐字校验门禁）" ;;
+        mobile_tests) echo "firered-mobile C ABI 端到端集成测试（默认关闭与开启 click-navigation 双配置）" ;;
         web_check)  echo "firered-web 编译检查" ;;
+        web_runtime) echo "firered-web 浏览器 WASM 端到端回归（scripts/web_runtime_regression.py：w01–w06）" ;;
         bdd)        echo "BDD Gherkin 行为规范验收（scripts/bdd.py：含中英文 .feature、中心回复、商店购买与二周目门禁）" ;;
         pokecenter) echo "宝可梦中心多情形回复专项回归（scripts/pokecenter_regression.py：pc01–pc10）" ;;
         pokemart)   echo "友好商店多情形购买专项回归（scripts/pokemart_regression.py：pm01–pm10）" ;;
@@ -161,7 +165,12 @@ desc_for() {
         field_cutscenes_weather_bgm) echo "圣安奴号起航、四座动态电梯扶梯、场地天气入战与背景音乐过渡专项回归（scripts/field_cutscenes_weather_bgm_regression.py：cw01–cw10）" ;;
         cable_club_link_gates) echo "宝可梦中心二楼通信柜台与二之岛游戏角单机门禁专项回归（scripts/cable_club_link_gates_regression.py：cc01–cc10）" ;;
         link_wireless_multiplayer) echo "多实例有线交换进化、圆形竞技场对战、无线跳绳接果与树果碾碎联合房间专项回归（scripts/link_wireless_multiplayer_regression.py：lw01–lw10）" ;;
-        scenarios)  echo "子系统、支线剧情、二周目与联机场景套件（scripts/scenarios.py：s01–s55；--quick 跑 s01–s11）" ;;
+        genetics_natures_friendship_memo) echo "三代遗传学、二十五性格、觉醒力量、亲密度曲线与训练家备忘录专项回归（scripts/genetics_natures_friendship_memo_regression.py：gn01–gn10）" ;;
+        hidden_items_badges_rivals) echo "可再生隐藏道具、寻宝机器、割草、徽章加成与劲敌馆主四天王全阵容专项回归（scripts/hidden_items_badges_rivals_regression.py：hb01–hb10）" ;;
+        cross_version_link_union) echo "跨版本通信门禁、命运邂逅校验、叶绿独占补齐图鉴与联合房间专项回归（scripts/cross_version_link_union_regression.py：cv01–cv10）" ;;
+        battle_extreme_timing_ko) echo "单双打极端结算时序、同归于尽胜负矩阵、锁招挣扎与接棒挥发态专项回归（scripts/battle_extreme_timing_ko_regression.py：xt01–xt10）" ;;
+        gba_sav_interop) echo "原生 128 KiB GBA Flash SRAM (.sav) 双向互通与 mGBA 实机互读专项回归（scripts/gba_sav_interop_regression.py：gsav01–gsav10）" ;;
+        scenarios)  echo "子系统、支线剧情、二周目与联机场景套件（scripts/scenarios.py：s01–s60；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -191,7 +200,9 @@ est_for() {
         architecture) echo 1 ;;
         app_tests)  echo 60 ;;
         data_tests) echo 5 ;;
+        mobile_tests) echo 80 ;;
         web_check)  echo 20 ;;
+        web_runtime) echo 90 ;;
         bdd)        echo 30 ;;
         pokecenter) echo 35 ;;
         pokemart)   echo 35 ;;
@@ -228,7 +239,12 @@ est_for() {
         field_cutscenes_weather_bgm) echo 55 ;;
         cable_club_link_gates) echo 75 ;;
         link_wireless_multiplayer) echo 160 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 2600; fi ;;
+        genetics_natures_friendship_memo) echo 105 ;;
+        hidden_items_badges_rivals) echo 50 ;;
+        cross_version_link_union) echo 80 ;;
+        battle_extreme_timing_ko) echo 140 ;;
+        gba_sav_interop) echo 10 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 2980; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -282,8 +298,17 @@ run_stage() {
     case "$id" in
         architecture) python3 tools/check_architecture.py ;;
         app_tests)   RUST_MIN_STACK=${RUST_MIN_STACK:-16777216} cargo test -p firered-app --lib ;;
-        data_tests)  RUST_MIN_STACK=${RUST_MIN_STACK:-16777216} cargo test -p firered-data --lib ;;
-        web_check)   cargo check -p firered-web ;;
+        data_tests)
+            RUST_MIN_STACK=${RUST_MIN_STACK:-16777216} cargo test -p firered-data --lib || return $?
+            local rom_path="${FIRERED_TEST_ROM:-../assets/Pokemon - Fire Red.GBA}"
+            if [ -f "$rom_path" ]; then
+                FIRERED_TEST_ROM="$rom_path" cargo test -p firered-data --lib -- --ignored --exact field_tileset_palettes::tests::all_native_tileset_palette_words_match_original_c_bound_rom_tables
+            fi ;;
+        mobile_tests)
+            SDL_AUDIODRIVER=dummy cargo test --release -p firered-mobile -- --test-threads=1 &&
+            SDL_AUDIODRIVER=dummy cargo test --release -p firered-mobile --features click-navigation -- --test-threads=1 ;;
+        web_check)   cargo check -p firered-web --target wasm32-unknown-unknown && cargo check -p firered-web --target wasm32-unknown-unknown --features click-navigation ;;
+        web_runtime) SDL_AUDIODRIVER=dummy python3 -B scripts/web_runtime_regression.py ;;
         bdd)         SDL_AUDIODRIVER=dummy python3 -B scripts/bdd.py ;;
         pokecenter)  SDL_AUDIODRIVER=dummy python3 -B scripts/pokecenter_regression.py --artifacts "$OUT/pokecenter" ;;
         pokemart)    SDL_AUDIODRIVER=dummy python3 -B scripts/pokemart_regression.py --artifacts "$OUT/pokemart" ;;
@@ -320,6 +345,11 @@ run_stage() {
         field_cutscenes_weather_bgm) SDL_AUDIODRIVER=dummy python3 -B scripts/field_cutscenes_weather_bgm_regression.py --artifacts "$OUT/field_cutscenes_weather_bgm" ;;
         cable_club_link_gates) SDL_AUDIODRIVER=dummy python3 -B scripts/cable_club_link_gates_regression.py --artifacts "$OUT/cable_club_link_gates" ;;
         link_wireless_multiplayer) SDL_AUDIODRIVER=dummy python3 -B scripts/link_wireless_multiplayer_regression.py --artifacts "$OUT/link_wireless_multiplayer" ;;
+        genetics_natures_friendship_memo) SDL_AUDIODRIVER=dummy python3 -B scripts/genetics_natures_friendship_memo_regression.py --artifacts "$OUT/genetics_natures_friendship_memo" ;;
+        hidden_items_badges_rivals) SDL_AUDIODRIVER=dummy python3 -B scripts/hidden_items_badges_rivals_regression.py --artifacts "$OUT/hidden_items_badges_rivals" ;;
+        cross_version_link_union) SDL_AUDIODRIVER=dummy python3 -B scripts/cross_version_link_union_regression.py --artifacts "$OUT/cross_version_link_union" ;;
+        battle_extreme_timing_ko) SDL_AUDIODRIVER=dummy python3 -B scripts/battle_extreme_timing_ko_regression.py --artifacts "$OUT/battle_extreme_timing_ko" ;;
+        gba_sav_interop) SDL_AUDIODRIVER=dummy python3 -B scripts/gba_sav_interop_regression.py --artifacts "$OUT/gba_sav_interop" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

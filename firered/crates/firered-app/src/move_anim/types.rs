@@ -469,7 +469,7 @@ pub struct AnimSprite {
 
 impl AnimSprite {
     pub(in crate::move_anim) fn uses_buffered_oam(&self) -> bool {
-        matches!(self.template.as_str(), "gScratchSpriteTemplate" | "gSpinningSparkleSpriteTemplate"
+        matches!(self.template.as_str(), "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningBoneSpriteTemplate" | "gSpinningSparkleSpriteTemplate"
             | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
             | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
             | "gHandleInvertHitSplatSpriteTemplate" | "gFlashingHitSplatSpriteTemplate"

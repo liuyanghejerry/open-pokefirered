@@ -7,7 +7,8 @@ use crate::link_session::{
     draw_link_screen, is_poke_jump_species, poke_jump_type, BattleTurnAction, BattleUiStage,
     BerryCrushGame, BerryCrushStage, DodrioBerryPickingGame, HandshakeKind, HandshakeState,
     LinkBattleMode, LinkColosseumBattle, LinkScreen, LinkSubsystem, LinkTradeRoom, PeerRecord,
-    PokemonJumpGame, RoomRecord, TradeUiStage, WirelessPartyPicker, WirelessPickKind,
+    PokemonJumpGame, RoomRecord, TradeUiStage, UnionBoardOffer, UnionBoardStage,
+    UnionRoomBoardScreen, WirelessPartyPicker, WirelessPickKind,
 };
 use firered_data::sfx as songs;
 
@@ -23,6 +24,7 @@ impl FireRedGame {
 
     pub(super) fn base_peer_record(&self) -> PeerRecord {
         let (x, y) = self.actor.tile();
+        let pt = crate::trainer_card_data::PlayTime::from_frames(self.play_frames);
         PeerRecord {
             slot: self.link.player_slot,
             name: if self.player_name.is_empty() {
@@ -33,7 +35,14 @@ impl FireRedGame {
             trainer_id: self.trainer_id,
             female: self.player_female,
             stars: self.generated_trainer_card().stars,
+            game_version: self.link.game_version,
+            has_national_dex: self.national_dex_enabled(),
+            can_link_with_rs: self.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"),
+            play_time_hours: pt.hours,
+            play_time_minutes: pt.minutes as u8,
+            pokedex_caught: self.dex_caught.len() as u16,
             wireless: self.link.wireless_adapter,
+            union_board_offer: self.link.union_board_offer.clone(),
             map: self.map.name().to_string(),
             x,
             y,
@@ -46,6 +55,55 @@ impl FireRedGame {
             party: self.party.clone(),
             ..PeerRecord::default()
         }
+    }
+
+    /// `CanTradeSelectedMon` (`src/trade.c:2743-2806`): validates whether `slot`
+    /// in `self.party` can be traded to `partner`.
+    pub(super) fn can_trade_selected_mon(
+        &self,
+        slot: usize,
+        partner: Option<&PeerRecord>,
+    ) -> Result<(), &'static str> {
+        let Some(mon) = self.party.get(slot) else {
+            return Err("That POKéMON can't be traded now.");
+        };
+        if mon.is_bad_egg {
+            return Err("That POKéMON can't be traded now.");
+        }
+        if matches!(mon.species.as_str(), "MEW" | "DEOXYS") && !mon.modern_fateful_encounter {
+            return Err("That POKéMON can't be traded now.");
+        }
+        let nat_no = self.pokedex.national_no(&mon.species).unwrap_or(0);
+        if !self.national_dex_enabled() {
+            if mon.is_egg {
+                return Err("An EGG can't be traded now.");
+            }
+            if nat_no > 151 {
+                return Err("That POKéMON can't be traded now.");
+            }
+        }
+        if let Some(p) = partner {
+            let partner_is_rs = matches!(p.game_version, 1 | 2);
+            if !partner_is_rs && !p.has_national_dex {
+                if mon.is_egg {
+                    return Err("An EGG can't be traded now.");
+                }
+                if nat_no > 151 {
+                    return Err("That POKéMON can't be traded now.");
+                }
+            }
+        }
+        if !mon.is_egg && mon.hp > 0 {
+            let other_alive = self
+                .party
+                .iter()
+                .enumerate()
+                .any(|(i, m)| i != slot && !m.is_egg && !m.is_bad_egg && m.hp > 0);
+            if !other_alive {
+                return Err("That's your only POKéMON for battle.");
+            }
+        }
+        Ok(())
     }
 
     /// `SetCableClubWarp` (`src/field_specials.c` / `src/overworld.c`):
@@ -466,10 +524,57 @@ impl FireRedGame {
         let a_pressed = keys.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::A);
 
         if h.kind == HandshakeKind::UnionRoomDialog {
-            if h.frames >= 8 && (a_pressed || b_pressed) {
+            let start_pressed =
+                keys.is_just_pressed(GbButton::Start) || input.is_just_pressed(GbButton::Start);
+            let select_pressed =
+                keys.is_just_pressed(GbButton::Select) || input.is_just_pressed(GbButton::Select);
+            if h.frames >= 8 && start_pressed {
+                if let Some(peer) = self.link.union_dialog_peer.clone() {
+                    self.sfx.play(songs::SE_SELECT);
+                    self.resume_script_from_link(h.caller_native);
+                    self.script_lock = false;
+                    self.script_lock_all = false;
+                    self.open_peer_trainer_card(&peer);
+                    return;
+                }
+            } else if h.frames >= 8 && select_pressed {
+                if let Some(peer) = self.link.union_dialog_peer.clone() {
+                    let caller = if h.caller_native {
+                        ScriptEngine::Native
+                    } else {
+                        ScriptEngine::Legacy
+                    };
+                    if self.try_start_union_room_battle(&peer, h.caller_native, caller) {
+                        return;
+                    }
+                    self.link.handshake = Some(h);
+                    return;
+                }
+            } else if h.frames >= 8 && (a_pressed || b_pressed) {
                 self.sfx.play(songs::SE_SELECT);
                 self.resume_script_from_link(h.caller_native);
             } else {
+                // Also auto-accept incoming Union Room battle if partner is ready!
+                if let Some(peer) = self.link.union_dialog_peer.clone() {
+                    let live_partner = self
+                        .link
+                        .read_peers()
+                        .into_iter()
+                        .find(|p| p.slot == peer.slot && p.union_battle_ready);
+                    if let Some(p_ready) = live_partner {
+                        let eligible: Vec<Mon> = self
+                            .party
+                            .iter()
+                            .filter(|m| !m.is_egg && !m.is_bad_egg && m.level <= 30)
+                            .take(2)
+                            .cloned()
+                            .collect();
+                        if eligible.len() >= 2 {
+                            self.launch_union_room_battle_with(&p_ready, eligible, h.caller_native);
+                            return;
+                        }
+                    }
+                }
                 self.link.handshake = Some(h);
             }
             return;
@@ -544,6 +649,10 @@ impl FireRedGame {
                             3 // LINKUP_DIFF_SELECTIONS
                         } else if peers.len() < h.min_players || peers.len() > h.max_players {
                             4 // LINKUP_WRONG_NUM_PLAYERS
+                        } else if h.kind == HandshakeKind::CableTrade && peers.len() == 2 {
+                            // `GetGameProgressForLinkTrade` (`src/trade.c:2808-2860`):
+                            // FRLG (4/5) <-> RS (1/2) or Emerald (3) requires `FLAG_SYS_CAN_LINK_WITH_RS`!
+                            Self::cable_trade_progress_result(&peers[0], &peers[1])
                         } else {
                             1 // LINKUP_SUCCESS
                         };
@@ -883,14 +992,27 @@ impl FireRedGame {
                                     slot: t.cursor,
                                 };
                             } else {
-                                t.local_offer = Some(t.cursor);
-                                t.stage = TradeUiStage::WaitingPartnerPick;
-                                let mut rec = self.base_peer_record();
-                                rec.in_seat = true;
-                                rec.trade_epoch = t.trade_epoch;
-                                rec.trade_offer = Some(t.cursor);
-                                rec.trade_confirm = None;
-                                self.link.write_peer(rec);
+                                let partner_rec = self
+                                    .link
+                                    .read_peers()
+                                    .into_iter()
+                                    .find(|p| p.slot == t.partner_slot);
+                                if let Err(msg) =
+                                    self.can_trade_selected_mon(t.cursor, partner_rec.as_ref())
+                                {
+                                    t.stage = TradeUiStage::Browse;
+                                    t.notice = Some(msg.to_string());
+                                } else {
+                                    t.notice = None;
+                                    t.local_offer = Some(t.cursor);
+                                    t.stage = TradeUiStage::WaitingPartnerPick;
+                                    let mut rec = self.base_peer_record();
+                                    rec.in_seat = true;
+                                    rec.trade_epoch = t.trade_epoch;
+                                    rec.trade_offer = Some(t.cursor);
+                                    rec.trade_confirm = None;
+                                    self.link.write_peer(rec);
+                                }
                             }
                         }
                     }
@@ -975,20 +1097,44 @@ impl FireRedGame {
                                     if let Some(incoming_mon) =
                                         partner.party.get(their_slot).cloned()
                                     {
-                                        let partner_name = partner.name.clone();
-                                        let mut resumed = t.clone();
-                                        resumed.local_offer = None;
-                                        resumed.stage = TradeUiStage::Browse;
-                                        resumed.trade_epoch = t.trade_epoch.wrapping_add(1);
-                                        resumed.notice = Some("Trade completed!".into());
-                                        self.link.pending_trade_return_slot = Some(my_slot);
-                                        self.link.pending_trade_resume = Some(resumed);
-                                        self.begin_link_trade_scene(
-                                            my_slot,
-                                            incoming_mon,
-                                            partner_name,
-                                        );
-                                        return;
+                                        let partner_mon_illegal = (matches!(
+                                            incoming_mon.species.as_str(),
+                                            "MEW" | "DEOXYS"
+                                        ) && !incoming_mon.modern_fateful_encounter)
+                                            || (!self.national_dex_enabled()
+                                                && (incoming_mon.is_egg
+                                                    || self
+                                                        .pokedex
+                                                        .national_no(&incoming_mon.species)
+                                                        .unwrap_or(0)
+                                                        > 151));
+                                        if partner_mon_illegal {
+                                            t.local_offer = None;
+                                            t.stage = TradeUiStage::Browse;
+                                            t.trade_epoch = t.trade_epoch.wrapping_add(1);
+                                            t.notice = Some(
+                                                "Your friend's POKéMON can't be traded now.".into(),
+                                            );
+                                            let mut rec = self.base_peer_record();
+                                            rec.in_seat = true;
+                                            rec.trade_epoch = t.trade_epoch;
+                                            self.link.write_peer(rec);
+                                        } else {
+                                            let partner_name = partner.name.clone();
+                                            let mut resumed = t.clone();
+                                            resumed.local_offer = None;
+                                            resumed.stage = TradeUiStage::Browse;
+                                            resumed.trade_epoch = t.trade_epoch.wrapping_add(1);
+                                            resumed.notice = Some("Trade completed!".into());
+                                            self.link.pending_trade_return_slot = Some(my_slot);
+                                            self.link.pending_trade_resume = Some(resumed);
+                                            self.begin_link_trade_scene(
+                                                my_slot,
+                                                incoming_mon,
+                                                partner_name,
+                                            );
+                                            return;
+                                        }
                                     }
                                 } else {
                                     t.local_offer = None;
@@ -1607,6 +1753,12 @@ impl FireRedGame {
                 }
                 self.link.screen = Some(screen);
             }
+            LinkScreen::UnionRoomBoard(u) => {
+                if self.tick_union_room_board(u, input) {
+                    return;
+                }
+                self.link.screen = Some(screen);
+            }
         }
     }
 
@@ -1636,7 +1788,7 @@ impl FireRedGame {
             .map(|m| m.display_name().to_string())
             .unwrap_or_default();
         let incoming_nick = incoming.display_name().to_string();
-        incoming.traded = incoming.ot_id != self.trainer_id;
+        incoming.traded = incoming.ot_id != self.trainer_id || incoming.ot_name != self.player_name;
         self.script_strings[0] = partner_name;
         self.script_strings[1] = outgoing_nick;
         self.script_strings[2] = incoming_nick;
@@ -1679,6 +1831,17 @@ impl FireRedGame {
         let Some(_slot) = self.link.pending_trade_return_slot.take() else {
             return;
         };
+        if std::mem::take(&mut self.link.pending_union_board_trade) {
+            self.link.union_board_offer = None;
+            let mut rec = self.base_peer_record();
+            rec.wireless = true;
+            rec.union_room = true;
+            self.link.write_peer(rec);
+            self.auto_save_link();
+            self.script_lock = false;
+            self.script_lock_all = false;
+            return;
+        }
         self.auto_save_link();
         if let Some(resumed) = self.link.pending_trade_resume.take() {
             let mut rec = self.base_peer_record();
@@ -1697,6 +1860,16 @@ impl FireRedGame {
         }
         self.battle_outcome = outcome as u8;
         self.vars.set("VAR_RESULT", outcome);
+        if std::mem::take(&mut self.link.union_battle_active) {
+            let mut rec = self.base_peer_record();
+            rec.wireless = true;
+            rec.union_room = true;
+            rec.union_battle_ready = false;
+            self.link.write_peer(rec);
+            self.auto_save_link();
+            self.play_special_map_music();
+            return;
+        }
         // `CB2_ReturnFromCableClubBattle` (`src/cable_club.c:784-787`):
         // 2P Single & Double update `GAME_STAT_LINK_BATTLE_WINS/LOSSES/DRAWS`.
         if mode != LinkBattleMode::Multi4P {
@@ -1900,5 +2073,422 @@ impl FireRedGame {
             wait_taken: true,
         });
         true
+    }
+
+    fn cable_trade_progress_result(master: &PeerRecord, partner: &PeerRecord) -> u16 {
+        let m_frlg = matches!(master.game_version, 4 | 5);
+        let p_frlg = matches!(partner.game_version, 4 | 5);
+        if m_frlg && p_frlg {
+            return 1; // TRADE_BOTH_PLAYERS_READY
+        }
+        let m_rs = matches!(master.game_version, 1 | 2);
+        let p_rs = matches!(partner.game_version, 1 | 2);
+        if !m_rs && !master.can_link_with_rs {
+            return 6; // LINKUP_PLAYER_NOT_READY
+        }
+        if !p_rs && !partner.can_link_with_rs {
+            return 7; // LINKUP_PARTNER_NOT_READY
+        }
+        1
+    }
+
+    fn open_peer_trainer_card(&mut self, peer: &PeerRecord) {
+        let card = crate::trainer_card_data::CardData::generate(
+            crate::trainer_card_data::CardInput {
+                player_name: peer.name.clone(),
+                female: peer.female,
+                trainer_id: peer.trainer_id,
+                money: 0,
+                play_time: crate::trainer_card_data::PlayTime {
+                    hours: peer.play_time_hours,
+                    minutes: u16::from(peer.play_time_minutes),
+                },
+                has_pokedex: true,
+                national_dex_enabled: peer.has_national_dex,
+                caught_national: std::array::from_fn(|i| (i as u16) < peer.pokedex_caught),
+                badges: [peer.stars >= 1; 8],
+                stats: crate::trainer_card_data::CardStats {
+                    entered_hof: u32::from(peer.stars >= 1),
+                    first_hof_play_time: 0,
+                    link_battle_wins: 0,
+                    link_battle_losses: 0,
+                    pokemon_trades: 0,
+                    berry_crush_points: 0,
+                    union_room_battles: 0,
+                },
+                easy_chat_profile: [peer.greeting.clone(), String::new(), String::new(), String::new()],
+                stickers: [0, 0, 0],
+                mon_icon_tint: 0,
+                mon_species: [0; 6],
+                berries_picked: if peer.stars >= 4 { 200 } else { 0 },
+                jumps_in_row: if peer.stars >= 4 { 200 } else { 0 },
+            },
+        );
+        self.trainer_card = Some(crate::trainer_card::TrainerCard::new(card));
+    }
+
+    fn try_start_union_room_battle(
+        &mut self,
+        peer: &PeerRecord,
+        caller_native: bool,
+        caller: ScriptEngine,
+    ) -> bool {
+        let eligible: Vec<Mon> = self
+            .party
+            .iter()
+            .filter(|m| !m.is_egg && !m.is_bad_egg && m.level <= 30)
+            .take(2)
+            .cloned()
+            .collect();
+        if eligible.len() < 2 {
+            self.sfx.play(songs::SE_BOO);
+            let msg = "For a battle in the UNION ROOM, at least two\nPOKéMON under Lv. 30 are required.";
+            if let Ok(raw) = firered_data::field_text_native::authored_source(msg) {
+                let _ = self.show_script_field_message(raw, false, caller, None);
+            }
+            return false;
+        }
+        let mut rec = self.base_peer_record();
+        rec.wireless = true;
+        rec.union_room = true;
+        rec.union_battle_ready = true;
+        rec.party = eligible.clone();
+        self.link.write_peer(rec);
+
+        let partner_live = self
+            .link
+            .read_peers()
+            .into_iter()
+            .find(|p| p.slot == peer.slot && p.union_room)
+            .unwrap_or_else(|| peer.clone());
+        let partner_eligible: Vec<Mon> = partner_live
+            .party
+            .iter()
+            .filter(|m| !m.is_egg && !m.is_bad_egg && m.level <= 30)
+            .take(2)
+            .cloned()
+            .collect();
+        if partner_eligible.len() < 2 {
+            self.sfx.play(songs::SE_BOO);
+            let msg = "That TRAINER doesn't have two POKéMON\nunder Lv. 30 for a battle.";
+            if let Ok(raw) = firered_data::field_text_native::authored_source(msg) {
+                let _ = self.show_script_field_message(raw, false, caller, None);
+            }
+            return false;
+        }
+        let mut ready_partner = partner_live;
+        ready_partner.party = partner_eligible;
+        self.launch_union_room_battle_with(&ready_partner, eligible, caller_native);
+        true
+    }
+
+    fn launch_union_room_battle_with(
+        &mut self,
+        partner: &PeerRecord,
+        mut my_two: Vec<Mon>,
+        caller_native: bool,
+    ) {
+        let mut their_two: Vec<Mon> = partner
+            .party
+            .iter()
+            .filter(|m| !m.is_egg && !m.is_bad_egg && m.level <= 30)
+            .take(2)
+            .cloned()
+            .collect();
+        for m in &mut my_two {
+            m.hp = m.max_hp;
+            m.status = None;
+        }
+        for m in &mut their_two {
+            m.hp = m.max_hp;
+            m.status = None;
+        }
+        self.save_player_party_to_bank();
+        self.party = my_two.clone();
+        let mut rec = self.base_peer_record();
+        rec.wireless = true;
+        rec.union_room = true;
+        rec.union_battle_ready = true;
+        rec.party = my_two.clone();
+        self.link.write_peer(rec);
+
+        self.game_stats.increment("GAME_STAT_NUM_UNION_ROOM_BATTLES");
+        self.link.union_battle_active = true;
+        self.resume_script_from_link(caller_native);
+        self.script_lock = false;
+        self.script_lock_all = false;
+        self.dialogue = None;
+
+        let local_spot = u8::from(self.link.player_slot > partner.slot);
+        let (names, parties) = if local_spot == 0 {
+            (
+                vec![self.player_name.clone(), partner.name.clone()],
+                vec![my_two, their_two],
+            )
+        } else {
+            (
+                vec![partner.name.clone(), self.player_name.clone()],
+                vec![their_two, my_two],
+            )
+        };
+        let seed = 0x55AA_3030 ^ self.trainer_id.min(partner.trainer_id);
+        self.link.screen = Some(LinkScreen::ColosseumBattle(LinkColosseumBattle::new(
+            LinkBattleMode::Single2P,
+            local_spot,
+            names,
+            parties,
+            seed,
+        )));
+    }
+
+    pub(super) fn open_union_room_trading_board(&mut self) {
+        self.sfx.play(songs::SE_PC_ON);
+        self.link.screen = Some(LinkScreen::UnionRoomBoard(UnionRoomBoardScreen {
+            stage: UnionBoardStage::RootMenu { cursor: 0 },
+            notice: None,
+        }));
+    }
+
+    /// Returns `true` if `UnionRoomBoard` closed itself or handed off to `TradeScene`.
+    fn tick_union_room_board(&mut self, u: &mut UnionRoomBoardScreen, input: &InputState) -> bool {
+        const TYPE_CHOICES: &[Option<u8>] = &[
+            None,       // ANY
+            Some(0),    // NORMAL
+            Some(1),    // FIGHTING
+            Some(2),    // FLYING
+            Some(10),   // FIRE
+            Some(11),   // WATER
+            Some(12),   // GRASS
+            Some(13),   // ELECTRIC
+            Some(14),   // PSYCHIC
+        ];
+        // Check if our posted offer was accepted by a peer!
+        if let UnionBoardStage::WaitingPosterSwap { party_slot } = u.stage {
+            let peers = self.link.read_peers();
+            if let Some(accepter) = peers.into_iter().find(|p| {
+                p.slot != self.link.player_slot
+                    && p.union_board_offer
+                        .as_ref()
+                        .is_some_and(|o| o.accepted_by == Some(self.link.player_slot) && o.counter_mon.is_some())
+            }) {
+                let off = accepter.union_board_offer.unwrap();
+                let incoming = off.counter_mon.unwrap();
+                let partner_name = accepter.name;
+                self.link.pending_trade_return_slot = Some(party_slot);
+                self.link.pending_union_board_trade = true;
+                self.link.union_board_offer = None;
+                self.begin_link_trade_scene(party_slot, incoming, partner_name);
+                return true;
+            }
+            if input.is_just_pressed(GbButton::B) {
+                self.link.union_board_offer = None;
+                let mut rec = self.base_peer_record();
+                rec.wireless = true;
+                rec.union_room = true;
+                self.link.write_peer(rec);
+                u.stage = UnionBoardStage::RootMenu { cursor: 0 };
+                u.notice = Some("Registration canceled.".into());
+            }
+            return false;
+        }
+
+        match &mut u.stage {
+            UnionBoardStage::RootMenu { cursor } => {
+                // 0 = REGISTER, 1 = VIEW BOARD, 2 = CLEAR OFFER / EXIT
+                if input.is_just_pressed(GbButton::Up) && *cursor > 0 {
+                    *cursor -= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down) && *cursor < 2 {
+                    *cursor += 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_PC_OFF);
+                    return true;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.sfx.play(songs::SE_SELECT);
+                    match *cursor {
+                        0 => {
+                            u.stage = UnionBoardStage::PickRegisterMon { cursor: 0 };
+                            u.notice = Some("Choose a POKéMON to register.".into());
+                        }
+                        1 => {
+                            u.stage = UnionBoardStage::ViewOffers { cursor: 0 };
+                            u.notice = None;
+                        }
+                        _ => {
+                            self.link.union_board_offer = None;
+                            let mut rec = self.base_peer_record();
+                            rec.wireless = true;
+                            rec.union_room = true;
+                            self.link.write_peer(rec);
+                            return true;
+                        }
+                    }
+                }
+            }
+            UnionBoardStage::PickRegisterMon { cursor } => {
+                if input.is_just_pressed(GbButton::Up) && *cursor > 0 {
+                    *cursor -= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down)
+                    && *cursor + 1 < self.party.len()
+                {
+                    *cursor += 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    u.stage = UnionBoardStage::RootMenu { cursor: 0 };
+                    u.notice = None;
+                } else if input.is_just_pressed(GbButton::A) {
+                    let chosen = *cursor;
+                    if let Err(msg) = self.can_trade_selected_mon(chosen, None) {
+                        self.sfx.play(songs::SE_BOO);
+                        u.notice = Some(msg.to_string());
+                    } else {
+                        self.sfx.play(songs::SE_SELECT);
+                        u.stage = UnionBoardStage::PickWantedType {
+                            party_slot: chosen,
+                            type_cursor: 0,
+                        };
+                        u.notice = Some("Request which TYPE? (0=ANY)".into());
+                    }
+                }
+            }
+            UnionBoardStage::PickWantedType {
+                party_slot,
+                type_cursor,
+            } => {
+                if input.is_just_pressed(GbButton::Up) && *type_cursor > 0 {
+                    *type_cursor -= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down)
+                    && *type_cursor + 1 < TYPE_CHOICES.len()
+                {
+                    *type_cursor += 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    u.stage = UnionBoardStage::PickRegisterMon {
+                        cursor: *party_slot,
+                    };
+                } else if input.is_just_pressed(GbButton::A) {
+                    let pslot = *party_slot;
+                    let wanted = TYPE_CHOICES[*type_cursor];
+                    if let Some(mon) = self.party.get(pslot).cloned() {
+                        self.link.union_board_offer = Some(UnionBoardOffer {
+                            party_slot: pslot,
+                            mon,
+                            wanted_type: wanted,
+                            accepted_by: None,
+                            counter_mon: None,
+                            counter_trainer: None,
+                        });
+                        let mut rec = self.base_peer_record();
+                        rec.wireless = true;
+                        rec.union_room = true;
+                        self.link.write_peer(rec);
+                        self.sfx.play(songs::SE_SELECT);
+                        u.stage = UnionBoardStage::WaitingPosterSwap { party_slot: pslot };
+                        u.notice = Some("Offer posted! Waiting for partner (B: Cancel)…".into());
+                    }
+                }
+            }
+            UnionBoardStage::ViewOffers { cursor } => {
+                let offers: Vec<PeerRecord> = self
+                    .link
+                    .read_peers()
+                    .into_iter()
+                    .filter(|p| {
+                        p.slot != self.link.player_slot
+                            && p.union_room
+                            && p.union_board_offer
+                                .as_ref()
+                                .is_some_and(|o| o.accepted_by.is_none())
+                    })
+                    .collect();
+                if input.is_just_pressed(GbButton::B) {
+                    u.stage = UnionBoardStage::RootMenu { cursor: 1 };
+                    u.notice = None;
+                } else if offers.is_empty() {
+                    u.notice = Some("No trainers have registered an offer.".into());
+                } else if input.is_just_pressed(GbButton::Up) && *cursor > 0 {
+                    *cursor -= 1;
+                } else if input.is_just_pressed(GbButton::Down) && *cursor + 1 < offers.len() {
+                    *cursor += 1;
+                } else if input.is_just_pressed(GbButton::A) {
+                    let peer = &offers[(*cursor).min(offers.len() - 1)];
+                    // Cross-version RS/Emerald gate in Union Room (`UR_TRADE_MSG_CANT_TRADE_WITH_PARTNER_1`)!
+                    if Self::cable_trade_progress_result(&self.base_peer_record(), peer) != 1 {
+                        self.sfx.play(songs::SE_BOO);
+                        u.notice = Some("You can't trade with that TRAINER now.".into());
+                    } else {
+                        self.sfx.play(songs::SE_SELECT);
+                        u.stage = UnionBoardStage::PickCounterMon {
+                            peer_slot: peer.slot,
+                            cursor: 0,
+                        };
+                        u.notice = Some("Choose a POKéMON to offer.".into());
+                    }
+                }
+            }
+            UnionBoardStage::PickCounterMon { peer_slot, cursor } => {
+                let target_peer = *peer_slot;
+                if input.is_just_pressed(GbButton::Up) && *cursor > 0 {
+                    *cursor -= 1;
+                } else if input.is_just_pressed(GbButton::Down) && *cursor + 1 < self.party.len() {
+                    *cursor += 1;
+                } else if input.is_just_pressed(GbButton::B) {
+                    u.stage = UnionBoardStage::ViewOffers { cursor: 0 };
+                } else if input.is_just_pressed(GbButton::A) {
+                    let chosen = *cursor;
+                    let partner_opt = self
+                        .link
+                        .read_peers()
+                        .into_iter()
+                        .find(|p| p.slot == target_peer && p.union_room);
+                    let Some(partner) = partner_opt else {
+                        u.notice = Some("Partner left the board.".into());
+                        u.stage = UnionBoardStage::ViewOffers { cursor: 0 };
+                        return false;
+                    };
+                    let Some(their_offer) = partner.union_board_offer.clone() else {
+                        u.notice = Some("Offer was withdrawn.".into());
+                        u.stage = UnionBoardStage::ViewOffers { cursor: 0 };
+                        return false;
+                    };
+                    if let Err(msg) = self.can_trade_selected_mon(chosen, Some(&partner)) {
+                        self.sfx.play(songs::SE_BOO);
+                        u.notice = Some(msg.to_string());
+                        return false;
+                    }
+                    let my_mon = self.party[chosen].clone();
+                    if let Some(req_type) = their_offer.wanted_type {
+                        if my_mon.is_egg || !my_mon.type_ids.contains(&req_type) {
+                            self.sfx.play(songs::SE_BOO);
+                            u.notice = Some("That's not the TYPE the TRAINER wants!".into());
+                            return false;
+                        }
+                    }
+                    // Notify poster via `accepted_by = Some(partner.slot)` + `counter_mon`!
+                    self.link.union_board_offer = Some(UnionBoardOffer {
+                        party_slot: chosen,
+                        mon: my_mon.clone(),
+                        wanted_type: None,
+                        accepted_by: Some(partner.slot),
+                        counter_mon: Some(my_mon),
+                        counter_trainer: Some(self.player_name.clone()),
+                    });
+                    let mut rec = self.base_peer_record();
+                    rec.wireless = true;
+                    rec.union_room = true;
+                    self.link.write_peer(rec);
+
+                    self.link.pending_trade_return_slot = Some(chosen);
+                    self.link.pending_union_board_trade = true;
+                    self.begin_link_trade_scene(chosen, their_offer.mon, partner.name);
+                    return true;
+                }
+            }
+            UnionBoardStage::WaitingPosterSwap { .. } => {}
+        }
+        false
     }
 }
