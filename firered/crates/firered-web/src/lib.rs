@@ -147,6 +147,106 @@ thread_local! {
     static TOUCH_UI_MODEL: RefCell<String> = RefCell::new("null".into());
     static TOUCH_UI_ACTION: RefCell<Option<(u32, String)>> = const { RefCell::new(None) };
     static POINTER_REQUEST: RefCell<Option<Option<(f32, f32)>>> = const { RefCell::new(None) };
+    static RESET_TO_TITLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LAST_GBA_SAV_IMAGE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn gba_sav_query_allowed(search: &str) -> bool {
+    let query = search.trim_start_matches('?');
+    if query.is_empty() {
+        return true;
+    }
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (key, val) = match pair.split_once('=') {
+            Some((k, v)) => (k, Some(v)),
+            None => (pair, None),
+        };
+        match (key, val) {
+            ("mode", Some("johto")) => return false,
+            ("studio", Some("1")) => return false,
+            ("embedded", _) => return false,
+            ("studioDebug", _) => return false,
+            ("studio_animation_preview", Some("1")) => return false,
+            ("studio_scene_preview", Some("1")) => return false,
+            _ => {}
+        }
+    }
+    true
+}
+
+#[cfg(target_arch = "wasm32")]
+fn gba_sav_mode_allowed() -> bool {
+    web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .is_some_and(|s| gba_sav_query_allowed(&s))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn export_gba_sav() -> Result<js_sys::Uint8Array, JsValue> {
+    if !gba_sav_mode_allowed() {
+        return Err(JsValue::from_str(
+            "GBA .sav export is only available in FireRed Kanto mode",
+        ));
+    }
+    let raw_json = match firered_app::storage::read_save() {
+        Some(Ok(json)) => json,
+        Some(Err(e)) => return Err(JsValue::from_str(&e)),
+        None => return Err(JsValue::from_str("No saved game found to export")),
+    };
+    let state =
+        firered_data::SaveState::from_json(&raw_json).map_err(|e| JsValue::from_str(&e))?;
+    let out = LAST_GBA_SAV_IMAGE.with(|cache| {
+        let prev_ok = cache.borrow().as_ref().and_then(|img| {
+            let prev = firered_data::SaveState::from_gba_sav_bytes(img).ok()?;
+            (prev.trainer_id == state.trainer_id && prev.player_name == state.player_name)
+                .then(|| img.clone())
+        });
+        let bytes = state.write_gba_sav_slot(prev_ok.as_deref());
+        let vec = bytes.to_vec();
+        let arr = js_sys::Uint8Array::from(vec.as_slice());
+        *cache.borrow_mut() = Some(vec);
+        arr
+    });
+    Ok(out)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn import_gba_sav(bytes: &[u8]) -> Result<JsValue, JsValue> {
+    if !gba_sav_mode_allowed() {
+        return Err(JsValue::from_str(
+            "GBA .sav import is only available in FireRed Kanto mode",
+        ));
+    }
+    if bytes.len() > firered_data::gba_sav::GBA_SAV_SIZE + 128 {
+        return Err(JsValue::from_str(&format!(
+            "GBA .sav must be at most {} bytes (got {})",
+            firered_data::gba_sav::GBA_SAV_SIZE,
+            bytes.len()
+        )));
+    }
+    let state =
+        firered_data::SaveState::from_gba_sav_bytes(bytes).map_err(|e| JsValue::from_str(&e))?;
+    firered_app::storage::write_save(&state.to_json()).map_err(|e| JsValue::from_str(&e))?;
+    let mut normalized = vec![0xFFu8; firered_data::gba_sav::GBA_SAV_SIZE];
+    let copy_len = bytes.len().min(firered_data::gba_sav::GBA_SAV_SIZE);
+    normalized[..copy_len].copy_from_slice(&bytes[..copy_len]);
+    LAST_GBA_SAV_IMAGE.with(|cache| *cache.borrow_mut() = Some(normalized));
+    RESET_TO_TITLE.with(|r| r.set(true));
+    let summary = serde_json::json!({
+        "player_name": state.player_name,
+        "map": state.map,
+        "x": state.x,
+        "y": state.y,
+        "party_len": state.party.len(),
+        "money": state.money,
+    });
+    js_sys::JSON::parse(&summary.to_string())
 }
 
 /// Queue a framebuffer-space click for the next game tick.
@@ -190,6 +290,15 @@ impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
+        #[cfg(target_arch = "wasm32")]
+        if RESET_TO_TITLE.with(|r| r.replace(false)) {
+            if let WebScene::Kanto(root) = &mut self.scene {
+                root.reset_to_title();
+            }
+            POINTER_EVENTS.with(|q| q.borrow_mut().clear());
+            TOUCH_UI_ACTION.with(|s| *s.borrow_mut() = None);
+            POINTER_REQUEST.with(|p| *p.borrow_mut() = None);
+        }
         #[cfg(target_arch = "wasm32")]
         self.service_studio_debug();
         #[cfg(all(target_arch="wasm32",feature="click-navigation"))]
@@ -441,3 +550,24 @@ pub fn studio_scene_frame_with_audio(config:&str,frame:u32,audible:bool)->Result
 #[cfg(target_arch="wasm32")]
 #[wasm_bindgen]
 pub fn click_navigation_enabled() -> bool { cfg!(feature="click-navigation") }
+
+#[cfg(test)]
+mod tests {
+    use super::gba_sav_query_allowed;
+
+    #[test]
+    fn gba_sav_query_guard_allows_kanto_and_rejects_non_kanto_modes() {
+        assert!(gba_sav_query_allowed(""));
+        assert!(gba_sav_query_allowed("?"));
+        assert!(gba_sav_query_allowed("?debug=1"));
+        assert!(!gba_sav_query_allowed("?mode=johto"));
+        assert!(!gba_sav_query_allowed("?mode=johto&debug=1"));
+        assert!(!gba_sav_query_allowed("?studio=1"));
+        assert!(!gba_sav_query_allowed("?studio=1&debug=1"));
+        assert!(!gba_sav_query_allowed("?embedded"));
+        assert!(!gba_sav_query_allowed("?embedded=1"));
+        assert!(!gba_sav_query_allowed("?studioDebug=s1"));
+        assert!(!gba_sav_query_allowed("?studio_animation_preview=1"));
+        assert!(!gba_sav_query_allowed("?studio_scene_preview=1"));
+    }
+}

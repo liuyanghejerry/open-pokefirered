@@ -1591,6 +1591,10 @@ impl TitleScreen {
         self.game.take_soft_reset()
     }
 
+    pub(crate) fn request_soft_reset(&mut self) {
+        self.game.request_soft_reset();
+    }
+
     pub fn new(mut game: FireRedGame) -> Self {
         game.load_cold_help_save_globals_once();
         game.help.disable();
@@ -3238,5 +3242,48 @@ mod root_soft_reset_handoff_tests {
         assert_eq!(t.game.sfx.frame(),1458);
         assert_ne!(t.game.money,123_456,"SoftReset does not retain the old live RAM");
         assert_eq!(t.game.save_slot.read().unwrap().unwrap(), saved);
+    }
+
+    #[test]
+    fn root_reset_to_title_reloads_cold_save_globals_and_stops_audio() {
+        let mut game = FireRedGame::new_with_slot(
+            "PalletTown",
+            true,
+            crate::storage::SaveSlot::Memory(None),
+        )
+        .unwrap();
+        game.button_mode = 2; // L=A persisted in SaveBlock2
+        let saved = game.to_save().to_json();
+        game.save_slot.write(&saved).unwrap();
+        game.button_mode = 0;
+        game.money = 999_999;
+        game.sfx.enable_external_audio();
+        game.sfx.bgm(firered_data::sfx::MUS_PALLET);
+        let _ = game.sfx.take_audio_commands();
+
+        let mut title = TitleScreen::new(game);
+        title.started = true;
+        title.frame = 42;
+        let mut root = Root::Title(Box::new(title));
+
+        root.reset_to_title();
+
+        let Root::Title(fresh) = &mut root else {
+            panic!("reset_to_title must install Root::Title directly");
+        };
+        assert!(!fresh.started);
+        assert_eq!(fresh.frame, 0);
+        assert_ne!(fresh.game.money, 999_999);
+        assert_eq!(
+            fresh.game.button_mode, 2,
+            "cold save globals reloaded from SaveSlot on reset_to_title"
+        );
+        assert_eq!(fresh.game.save_slot.read().unwrap().unwrap(), saved);
+        let cmds = fresh.sound_bus_mut().take_audio_commands();
+        assert!(
+            cmds.iter()
+                .any(|c| matches!(c, crate::sfx::AudioCommand::StopAll)),
+            "reset_to_title stops active audio while keeping external_audio attached"
+        );
     }
 }

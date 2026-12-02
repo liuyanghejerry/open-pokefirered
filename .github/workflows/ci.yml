@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUSTUP_TOOLCHAIN: 1.99.0
+  RUST_MIN_STACK: '33554432'
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  guards:
+    name: Architecture, Coverage & Bundle Guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run architecture and bundle guards
+        run: |
+          python3 -B firered/tools/check_architecture.py
+          python3 -B firered/tools/test_check_architecture.py
+          python3 -B firered/scripts/verify_script_coverage.py
+          python3 -B firered/scripts/verify_script_coverage.py --calibrate
+          python3 -B firered/scripts/bgm_audit.py
+          python3 -B firered/crates/firered-web/test_deploy_pages.py
+          python3 -B firered/tools/test_web_build_atomic.py
+
+  rust-tests:
+    name: Rust Crate & Mobile Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firered
+      - name: Check desktop, debug-server, studio-preview, and audio features
+        working-directory: firered
+        run: cargo check --locked -p firered-app --bins --features debug-server,studio-preview,audio
+      - name: Run firered-data unit tests
+        working-directory: firered
+        run: cargo test --locked -p firered-data --lib
+      - name: Run firered-app unit tests
+        working-directory: firered
+        run: cargo test --locked -p firered-app --lib
+      - name: Run firered-mobile release tests (default & click-navigation)
+        working-directory: firered
+        run: |
+          cargo test --locked --release -p firered-mobile -- --test-threads=1
+          cargo test --locked --release -p firered-mobile --features click-navigation -- --test-threads=1
+
+  bdd-and-sav:
+    name: BDD & GBA .sav Interoperability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install desktop dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firered
+      - name: Run SaveBuilder and BDD parser unit tests
+        run: python3 -B firered/scripts/test_save_builder_and_bdd.py
+      - name: Run GBA .sav interoperability regression suite
+        run: python3 -B firered/scripts/gba_sav_interop_regression.py
+      - name: Run Gherkin BDD acceptance suite
+        run: python3 -B firered/scripts/bdd.py
+
+  web-e2e:
+    name: Web WASM Build & Playwright E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Rust and WebAssembly tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          rustup target add wasm32-unknown-unknown
+          tools="$RUNNER_TEMP/wasm-bindgen"
+          mkdir -p "$tools"
+          cd "$tools"
+          archive=wasm-bindgen-0.2.114-x86_64-unknown-linux-musl
+          curl -fL --retry 3 -o bindings.tar.gz "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.114/$archive.tar.gz"
+          echo "ce21be002bdbc22ede2a5cf250cb801d2106956fc3c529c75d9452729db3490c  bindings.tar.gz" | sha256sum -c -
+          tar -xzf bindings.tar.gz --strip-components=1 "$archive/wasm-bindgen"
+          echo "$tools" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firered
+      - name: Run navigation-pointer JS unit tests
+        run: node --test firered/crates/firered-web/web/navigation-pointer.test.mjs
+      - name: Install Playwright Chromium
+        run: |
+          pw_dir="$RUNNER_TEMP/pw"
+          mkdir -p "$pw_dir"
+          cd "$pw_dir"
+          npm init -y
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$pw_dir/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build and validate Pages bundle (deploy-check)
+        run: make -C firered/crates/firered-web deploy-check
+      - name: Check firered-web with click-navigation feature
+        run: cargo check --locked -p firered-web --target wasm32-unknown-unknown --features click-navigation --manifest-path firered/Cargo.toml
+      - name: Run Playwright Web Runtime E2E suite (w01-w08)
+        run: python3 -B firered/scripts/web_runtime_regression.py --skip-build
