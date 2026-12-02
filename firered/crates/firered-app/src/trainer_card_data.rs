@@ -132,6 +132,8 @@ pub(crate) struct CardData {
     pub facility_class: u8,
     pub mon_species: [u16; 6],
     pub easy_chat_profile: [String; 4],
+    pub stamps: Vec<(u16, u16)>,
+    pub max_stamps: u8,
 }
 
 impl CardData {
@@ -196,7 +198,20 @@ impl CardData {
             ][input.female as usize][(input.trainer_id as u16 % 8) as usize],
             mon_species: input.mon_species.map(mail_species_to_icon_species),
             easy_chat_profile: input.easy_chat_profile,
+            stamps: Vec::new(),
+            max_stamps: 0,
         }
+    }
+
+    pub fn with_stamps(mut self, stamps: Vec<(u16, u16)>, max_stamps: u8) -> Self {
+        self.stamps = stamps
+            .into_iter()
+            .take(firered_data::mystery_gift_native::MAX_STAMP_CARD_STAMPS)
+            .map(|(sp, tid)| (mail_species_to_icon_species(sp), tid))
+            .collect();
+        self.max_stamps =
+            max_stamps.min(firered_data::mystery_gift_native::MAX_STAMP_CARD_STAMPS as u8);
+        self
     }
 
     pub fn has_hof_result(&self) -> bool {

@@ -223,12 +223,23 @@ pub enum ObjectTemplateWrite {
     Movement(String),
 }
 
+fn is_zero_tower_unk9(v: &[u8; 4]) -> bool {
+    *v == [0; 4]
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
     /// SaveBlock2.battleTower.ereaderTrainer. None preserves absent legacy
     /// data; loading does not validate, clear, or fabricate a visiting trainer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ereader_trainer: Option<crate::ereader_trainer::EReaderTrainer>,
+    /// Special save sectors 30 & 31 (`0x1E` & `0x1F`): E-Reader custom Trainer
+    /// Tower floor set (`src/cereader_tool.c`). Preserves raw bytes on load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ereader_trainer_tower: Option<crate::trainer_tower::EReaderTrainerTowerSet>,
+    /// `SaveBlock1.trainerTower[0..4].unk9` (`src/trainer_tower.c:1044-1052`).
+    #[serde(default, skip_serializing_if = "is_zero_tower_unk9")]
+    pub tower_unk9: [u8; 4],
     /// SaveBlock1.enigmaBerry (`src/berry.c:926-994`). Absent in saves without
     /// a custom card; loading preserves raw fields without repairing bad CRCs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1467,6 +1478,8 @@ mod tests {
         bag.add("GREAT_BALL", 2);
         SaveState {
             ereader_trainer: None,
+            ereader_trainer_tower: None,
+            tower_unk9: [0; 4],
             enigma_berry: None,
             native_mail: None,
             fame_checker: None,
