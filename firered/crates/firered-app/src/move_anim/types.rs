@@ -464,12 +464,16 @@ pub struct AnimSprite {
     /// to `gAnimVisualTaskCount`.  A sprite a *callback* or task made with
     /// `CreateSpriteAndAnimate` never does — `AnimWishStar_Step`'s mini
     /// twinkling stars — so `waitforvisualfinish`/`end` cannot see them.
-    pub(in crate::move_anim) counted: bool,
+    pub(crate) counted: bool,
 }
 
 impl AnimSprite {
     pub(in crate::move_anim) fn uses_buffered_oam(&self) -> bool {
         matches!(self.template.as_str(), "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningBoneSpriteTemplate" | "gSpinningSparkleSpriteTemplate"
+            | "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate" | "gFurySwipesSpriteTemplate"
+            | "gSharpTeethSpriteTemplate" | "gClampJawSpriteTemplate" | "gLickSpriteTemplate"
+            | "gHornHitSpriteTemplate" | "gConstrictBindingSpriteTemplate" | "gViceGripSpriteTemplate"
+            | "gSlashSliceSpriteTemplate" | "gStompFootSpriteTemplate" | "gRainDropSpriteTemplate"
             | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
             | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
             | "gHandleInvertHitSplatSpriteTemplate" | "gFlashingHitSplatSpriteTemplate"
@@ -488,7 +492,7 @@ impl AnimSprite {
             | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_) | SpriteMachine::PresentBag(_) | SpriteMachine::PresentOnMon { .. }
             | SpriteMachine::ThunderWave { .. } | SpriteMachine::ElectricBoltSegment { .. } | SpriteMachine::VoltBolt { .. }
             | SpriteMachine::Gust(_) | SpriteMachine::FlashingSpark(_) | SpriteMachine::StaticSpark { .. } | SpriteMachine::ElectricOrb { .. }
-            | SpriteMachine::Electricity { .. } | SpriteMachine::EruptionRock(_) | SpriteMachine::FallingRock(_))
+            | SpriteMachine::Electricity { .. } | SpriteMachine::EruptionRock(_) | SpriteMachine::FallingRock(_) | SpriteMachine::Raindrop { .. })
     }
 
     /// This sprite's `SortSprites` key (`src/sprite.c:363-372`) — smaller is

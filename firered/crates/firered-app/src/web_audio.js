@@ -106,30 +106,55 @@ function dispose(voice, preserveDucking = false) {
   if(!preserveDucking && ![...voices].some(v=>v.options===voice.options))for(const entry of ducking)if(entry.options===voice.options)ducking.delete(entry);
   duck();
 }
+const BGM_DUCK = 85 / 256;
 function duck() {
   if (!musicGain) return;
   for(const entry of ducking)if(previewFrame===null || previewFrame>=entry.end)ducking.delete(entry);
+  const now = context?.currentTime ?? 0;
   const active=[...voices,...ducking];
   const fanfare = active.some(v => v.options.group === 'fanfare');
-  const cry = active.some(v => v.options.group === 'cry');
-  musicGain.gain.value = fanfare ? 0 : cry ? 0.25 : 1;
+  const cry = active.some(v => v.options.group === 'cry' && v.options.duck !== false && (v.duckUntil === undefined || now < v.duckUntil));
+  musicGain.gain.value = fanfare ? 0 : cry ? BGM_DUCK : 1;
 }
 function start(key, options, offset = 0, pitch = options.pitch || 1) {
   const data = buffer(key, options.reverse); if (!data) return null;
   const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner();
   source.buffer = data; source.loop = !!options.loop; source.loopStart = options.loopStart || 0;
   source.playbackRate.value = pitch;
-  gain.gain.value = (options.volume ?? 127)/127;
+  const baseGain = (options.volume ?? 127)/127;
+  gain.gain.value = baseGain;
   pan.pan.value = Math.max(-1, Math.min(1,(options.pan || 0)/64));
   source.connect(gain); gain.connect(pan); pan.connect(options.group === 'music' ? musicGain : master);
-  const voice = {key, options, source, gain, pan, offset, started:context.currentTime};
+  const duckUntil = options.group === 'cry' && typeof options.duckFrames === 'number'
+    ? context.currentTime + options.duckFrames / 60
+    : undefined;
+  const voice = {key, options, source, gain, pan, offset, started:context.currentTime, duckUntil};
   voices.add(voice); source.onended = () => dispose(voice);
   source.start(0, offset);
-  if (options.release > 0) {
+  if (typeof options.releaseByte === 'number') {
+    const end = context.currentTime + (options.hold || 0);
+    if (options.releaseByte === 0) {
+      gain.gain.setValueAtTime(0, end);
+      source.stop(end);
+    } else {
+      let vol = 255, step = 0;
+      gain.gain.setValueAtTime(baseGain, end);
+      while (vol > 0) {
+        vol = (vol * options.releaseByte) >> 8;
+        step += 1;
+        gain.gain.setValueAtTime(baseGain * (vol / 255), end + step / 60);
+      }
+      source.stop(end + step / 60);
+    }
+  } else if (options.release > 0) {
     const end = context.currentTime + options.hold;
     gain.gain.setValueAtTime(gain.gain.value, end);
     gain.gain.linearRampToValueAtTime(0, end + options.release);
     source.stop(end + options.release);
+  }
+  if (duckUntil !== undefined && options.duck !== false && typeof setTimeout === 'function') {
+    const timer = setTimeout(() => duck(), Math.max(0, Math.ceil(options.duckFrames * 1000 / 60)));
+    if (timer && typeof timer.unref === 'function') timer.unref();
   }
   duck(); return voice;
 }
@@ -157,6 +182,7 @@ function applyMusicFade(entry) {
 function startMusic(entry) { music = start(entry.key, entry.options, musicOffset(entry)); applyMusicFade(entry); }
 function rememberDucking(key, options) {
   if(previewFrame===null || !['cry','fanfare'].includes(options.group))return;
+  if(options.group==='cry' && options.duck===false)return;
   // Only retain ducking state, never the historical sound itself.
   for(const entry of ducking)if(entry.end<=previewFrame)ducking.delete(entry);
   if(options.group==='fanfare'){
@@ -166,6 +192,10 @@ function rememberDucking(key, options) {
     if(cries.length>=2)ducking.delete(cries[0]);
   }
   const data=buffers.get(key);if(!data)return;
+  if(options.group==='cry' && typeof options.duckFrames==='number'){
+    ducking.add({key,options,end:previewFrame+options.duckFrames});duck();
+    return;
+  }
   const pitch=options.pitch||1,chorus=options.chorus ? pitch*options.chorus : pitch;
   let duration=options.loop ? Infinity : data.samples.length/data.channels/data.rate/Math.min(pitch,chorus);
   if(options.release>0)duration=Math.min(duration,(options.hold||0)+options.release);

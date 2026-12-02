@@ -478,6 +478,7 @@ impl Battle {
             wrap_residual_caption:None,
             single_shed_skin:None,
             single_endturn_heal:None,
+            single_endturn_weather:None,
             single_move_heal:None,
             single_present:None,
             single_multi_hit:None,

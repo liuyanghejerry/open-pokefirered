@@ -474,13 +474,31 @@ impl Battle {
                 if let Some(label)=label {
                     let sub=if *player {self.player_sub>0}else {self.enemy_sub>0};
                     if !crate::move_anim::general_animation_skipped_behind_substitute(label,sub) {
-                        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,*player,*player,0).expect("original heal animation");
-                        anim.species=[self.player.species.clone(),self.enemy.species.clone()];
-                        anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
-                        self.move_anim=Some(anim);p.phase=0;
+                        if label == "General_HeldItemEffect"
+                            && self.queue_native_general_animation(
+                                crate::battle_sendout::GeneralAnimation::HeldItemEffect,
+                                *player,
+                                sub,
+                            )
+                        {
+                            p.phase=0;
+                        } else {
+                            let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,*player,*player,0).expect("original heal animation");
+                            anim.species=[self.player.species.clone(),self.enemy.species.clone()];
+                            anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
+                            self.move_anim=Some(anim);p.phase=0;
+                        }
                     }
                 } else {self.message=self.endturn_heal_caption(*player,*kind);p.phase=2;}
                 self.single_endturn_heal=Some(p);
+            }
+            Step::ArmSingleEndTurnWeather { weather, caption } => {
+                self.single_endturn_weather = Some(SingleEndTurnWeather {
+                    weather: *weather,
+                    phase: 0,
+                    wait: 0,
+                });
+                self.message = vec![(*caption).to_string()];
             }
             Step::ArmSingleShedSkin {player,old_status} => {
                 self.single_shed_skin=Some(SingleShedSkin {player:*player,old_status:*old_status,phase:0,wait:0});

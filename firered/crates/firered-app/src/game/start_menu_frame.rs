@@ -502,6 +502,7 @@ impl FireRedGame {
             }
             if !field_actions_were_locked && !field_movement_owned_input && input.is_just_pressed(GbButton::Start) && self.dialogue.is_none() {
                 self.record_quest_log_field_trigger(0x04,Self::held_direction(input),true);
+                self.sfx.play(firered_data::sfx::SE_WIN_OPEN);
                 self.menu = Some(self.new_start_menu());
                 // FLAG_OPENED_START_MENU: PalletTown's OnTransition arms the
                 // sign lady's scene off this flag (PalletTown/scripts.inc:15-19),

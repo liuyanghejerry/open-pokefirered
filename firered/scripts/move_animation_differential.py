@@ -1691,7 +1691,21 @@ def sprite_machine(env, template, argv):
     if template == "gLargeFlameScatterSpriteTemplate":
         return ["fixed", max(arg(2), 0), 0]
     if template == "gHornHitSpriteTemplate":
-        return ["fixed", min(max(arg(2), 2), 0x7F), 0]
+        return ["fixed", min(max(arg(2), 2), 0x7F) - 1, 0]
+    if template in ("gSharpTeethSpriteTemplate", "gClampJawSpriteTemplate"):
+        return ["fixed", 2 * max(arg(5), 1) - 1, 0]
+    if template in ("gVineWhipSpriteTemplate", "gSlamHitSpriteTemplate"):
+        return ["fixed", 15, 0]
+    if template == "gFurySwipesSpriteTemplate":
+        return ["fixed", 16, 0]
+    if template == "gLickSpriteTemplate":
+        return ["fixed", 50, 0]
+    if template == "gViceGripSpriteTemplate":
+        return ["fixed", 26, 0]
+    if template == "gSlashSliceSpriteTemplate":
+        return ["fixed", 34, 0]
+    if template == "gStompFootSpriteTemplate":
+        return ["fixed", arg(2) + 25, 0]
     if template == "gFlyingSandCrescentSpriteTemplate":
         leftward = arg(3) != 0 and not env["attacker_is_player"]
         return ["sand", 304 if leftward else -64, 0, 0, 0,
@@ -1897,8 +1911,9 @@ def sprite_machine(env, template, argv):
         return ["fixed", 31, 0]
     if template == "gBowMonSpriteTemplate":
         # AnimBowMon: args[0] picks the phase chain (Step1 6 linear + 4
-        # rotation, Step2 4 linear, Step3 9 + 3 rotation, else Step4 now).
-        return ["fixed", {0: 13, 1: 7, 2: 13}.get(arg(0), 1), 0]
+        # rotation, Step2 4 linear, Step3 9 + 3 rotation, else Step4 now);
+        # creation frame's AnimateSprites folds the first callback for 0..2.
+        return ["fixed", {0: 12, 1: 6, 2: 12}.get(arg(0), 1), 0]
     if template == "gAbsorptionOrbSpriteTemplate":
         m = ["count", arg(3)]
         if m[1] > 0:
@@ -2644,8 +2659,13 @@ class PyInterpreter:
             if env["hw_fade"][0] is not None:
                 env["hw_fade"][0].tick()
             keep = []
+            stalled_clear = clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= clear_runs[0]
             for s in sprites:
-                if sprite_step(s[0], env):
+                if stalled_clear and s[3] in ("gSlideMonToOriginalPosSpriteTemplate",
+                                              "gSlideMonToOffsetSpriteTemplate",
+                                              "gSlideMonToOffsetAndBackSpriteTemplate"):
+                    keep.append(s)
+                elif sprite_step(s[0], env):
                     keep.append(s)
                 elif s[4]:
                     # DestroyAnimSprite's gAnimVisualTaskCount-- (M1035): the
@@ -2898,6 +2918,11 @@ class PyInterpreter:
                 aid = args[0]
                 if 0 <= aid < 16:
                     bargs[aid] = args[1]
+                if aid == 7 and (args[1] & 0xFFFF) == 0xFFFF:
+                    for s in sprites:
+                        if s[0][0] == "constrict" and not s[0][1]:
+                            s[0][1] = True
+                            s[0][3] = 1
                 pc += 1
             elif op == "jumpargeq":
                 aid = args[0]

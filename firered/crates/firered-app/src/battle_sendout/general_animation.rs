@@ -8,17 +8,31 @@ pub enum Animation {
     SilphScoped,
     SmokeBallEscape,
     StatsChange(u8),
+    HeldItemEffect,
+    Rain,
+    Sun,
+    Sandstorm,
+    Hail,
 }
 
 impl Animation {
-    pub(super) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::MonScared => "General_MonScared",
             Self::GhostGetOut => "General_GhostGetOut",
             Self::SilphScoped => "General_SilphScoped",
             Self::SmokeBallEscape => "General_SmokeballEscape",
             Self::StatsChange(_) => "General_StatsChange",
+            Self::HeldItemEffect => "General_HeldItemEffect",
+            Self::Rain => "General_Rain",
+            Self::Sun => "General_Sun",
+            Self::Sandstorm => "General_Sandstorm",
+            Self::Hail => "General_Hail",
         }
+    }
+
+    pub(crate) fn ignores_substitute(self) -> bool {
+        matches!(self, Self::Rain | Self::Sun | Self::Sandstorm | Self::Hail)
     }
 
     pub(super) fn arg(self) -> u8 {
@@ -49,7 +63,7 @@ impl Host<'_> {
                     }
                     self.sfx.request(crate::sfx::SfxRequest::stop_se_players());
                 }
-                if self.state.behind_substitute[usize::from(b)] {
+                if self.state.behind_substitute[usize::from(b)] && !animation.ignores_substitute() {
                     self.buffer_exec_completed(b);
                     return;
                 }
