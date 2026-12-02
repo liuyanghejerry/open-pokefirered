@@ -737,6 +737,46 @@ def s60_gba_sav_interop_matrix():
     require(failed == 0, f"gba_sav_interop_regression had {failed} failure(s)")
 
 
+@scenario("s61-link-battle-records-fanclub-matrix",
+          "Dedicated 10-case Center 2F Link Battle Records Board, .sav EOS & Saffron Fan Club Buffering matrix (Fresh .sav 0xFF EOS & empty Center 2F ShowBattleRecords(0), 2P Single Colosseum win recording, 2P Double loss & Explosion draw, 6-opponent descending sort + tie-order + slot-4 eviction, Union Room & 4P Multi exclusion + Union Board trade stat, 5-slot .sav & JSON cold CONTINUE roundtrip, 9999 stat & per-opponent caps, Saffron Fan Club empty NPC fallbacks, Fan Club entries[0] vs entries[1] link opponent buffering, Special_UpdateTrainerFansAfterLinkBattle gain/lose & min-1 floor)")
+def s61_link_battle_records_fanclub_matrix():
+    from link_battle_records_fanclub_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"link_battle_records_fanclub_regression had {failed} failure(s)")
+
+
+@scenario("s62-union-chat-wireless-status-matrix",
+          "Dedicated 10-case Union Room Real-Time Chat Keyboard & Wireless Communication Status Screen matrix (Center 2F 0x8D monitor Pokedex/Adapter gates, Live 16-slot wireless group tally across Trade/Battle/Union/Minigames, 6-frame wave animation & step-up exit dialogue, Union Room R-key chat entry without Help hijack, 2P live chat 15-char clamp + START broadcast, 4P chat join ordering & member leave, SELECT 5-row page swap menu + emoji broadcast, R last-char case toggle & REGISTER 10-char tail overwrite, Leader 2-step disband & solo auto-exit, Changed registered texts save prompt NO discard vs YES .sav persistence)")
+def s62_union_chat_wireless_status_matrix():
+    from union_chat_wireless_status_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"union_chat_wireless_status_regression had {failed} failure(s)")
+
+
+@scenario("s63-wireless-mystery-gift-ereader-tower-matrix",
+          "Dedicated 10-case 2-Instance Wireless Mystery Gift Friend Sharing, Stamp Cards & E-Reader Custom Trainer Tower Floors matrix (Non-shareable Wonder Card SEND refusal & 1-hop disable, Wireless shareable Wonder Card + RAM Script SEND/RECEIVE & NPC delivery, Duplicate Wonder Card & overwrite decline/accept, Stamp Wonder Card multi-peer accumulation + Trainer Card stamps + persistence, Wireless Wonder News SEND/RECEIVE + CRC & Berry Man reward, Wonder Card TOSS NO/YES confirmations, E-Reader Trainer Tower binary checksum validation & corrupt fallback, Custom Single-floor speech/level-scaling/roof-swap/prize, Custom Double & Knockout floors end-to-end, Custom E-Reader Tower .sav Sectors 30-31 roundtrip & Time Board)")
+def s63_wireless_mystery_gift_ereader_tower_matrix():
+    from wireless_mystery_gift_ereader_tower_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"wireless_mystery_gift_ereader_tower_regression had {failed} failure(s)")
+
+
+@scenario("s64-oak-dex-lighting-multi4p-matrix",
+          "Dedicated 10-case Prof. Oak 16-Tier Pokedex Rating, League BG Bank-7 Lighting & 4P Link Multi Battle matrix (All 16 Kanto caught rating brackets 0..150, Mew #151 exclusion 149+Mew vs 150 vs 151 & fanfare split, Elite Four rooms 12-step BG bank-7 spotlight cycling, Champion room 9-step BG bank-7 cycling & pause gates, Post-battle FLAG_TEMP_4 cyan unlocked-door latch & warp reset, 4P Link Multi team pairing & full-party restore, 4P ChooseHalfPartyForBattle reordered <=3-mon slice, 4P 1v2 non-deadlock when partner wipes out, 4P HELPING_HAND +5 priority & 1.5x partner boost, 4P Gen 3 SURF 0.5x vs EARTHQUAKE 1.0x + LEVITATE immunity)")
+def s64_oak_dex_lighting_multi4p_matrix():
+    from oak_dex_lighting_multi4p_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"oak_dex_lighting_multi4p_regression had {failed} failure(s)")
+
+
+@scenario("s65-audio-bus-m4a-parity-matrix",
+          "Dedicated 10-case Live m4a Sound Bus, Cry Envelope, Fanfare Ducking & MONO/STEREO Parity matrix (Poke Center MUS_HEAL Task_Fanfare pause & auto-resume, Rare Candy polled MUS_LEVEL_UP holding BGM until WaitFanfare, Wild battle sendout cry + panned move SE + faint cry, Summary rapid species-switch cry preemption & exact-frame duck restore, Pokedex BGM volume 128 + no-duck 125 cry + 256 exit restore, Options MONO vs STEREO commit & cold reboot, Script PlayMonCry + WaitMonCry Fan Club Pikachu/Seel, Help L/R overlay suspending fanfare countdown & resuming, Fan Club key-item fanfare & map music transition, Live mGBA BPRE sound-bus probe parity)")
+def s65_audio_bus_m4a_parity_matrix():
+    from audio_bus_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"audio_bus_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

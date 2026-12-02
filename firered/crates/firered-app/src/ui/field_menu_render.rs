@@ -569,37 +569,53 @@ impl StartMenu {
                 // The field POKéMON page is the ROM's own party screen
                 // (PARTY_LAYOUT_SINGLE; src/party_menu.c), the same one the
                 // battles' switch pickers draw.
-                let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
+                let mut refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
+                if let Some(slide) = self.party_slide.as_ref().filter(|s| !s.onscreen) {
+                    if slide.from < refs.len() && slide.to < refs.len() {
+                        refs[slide.from] = &slide.pre_from;
+                        refs[slide.to] = &slide.pre_to;
+                    }
+                }
+                let mut switch_slots = [0usize; 2];
+                let on_field: &[usize] = if let Some(slide) = self.party_slide.as_ref() {
+                    switch_slots = [slide.from, slide.to];
+                    &switch_slots
+                } else if let Some(from) = self.party_grab {
+                    switch_slots[0] = from;
+                    &switch_slots[..1]
+                } else {
+                    &[]
+                };
                 // The window's own line is the ROM's "Choose a POKéMON."
-                // unless the page has something else to say (an item's
-                // "use on which"; the engine's own notes).
+                // unless switching ("Move to where?", PARTY_MSG_MOVE_TO_WHERE)
+                // or an item/refusal message is active.
                 let prompt = if self.target_bag_slot.is_some() {
                     "Use on which POKéMON?"
+                } else if self.party_grab.is_some() || self.party_slide.is_some() {
+                    "Move to where?"
                 } else if !self.message.is_empty() {
                     self.message.as_str()
                 } else {
                     let usable = refs.iter().filter(|m| m.hp > 0 || m.is_egg).count();
                     firered_data::party_menu::choose_mon_message(usable, false)
                 };
-                crate::party_menu::draw_with_icons(icons,
+                let slot_offsets = self.party_slide.as_ref().map(|s| s.slot_x_offsets()).unwrap_or([0; 6]);
+                crate::party_menu::draw_with_icons_and_offsets(
+                    icons,
                     fb,
                     firered_data::party_menu::Layout::Single,
                     &crate::party_menu::PartyScreen {
                         party: &refs,
                         slot_id: (self.party_cursor < refs.len()).then_some(self.party_cursor),
-                        on_field: &[],
+                        on_field,
                         age: self.party_age,
                         message: prompt,
                         action_menu: None,
-                    move_window: None,
-
-                    field_move_desc: None,
-                },
+                        move_window: None,
+                        field_move_desc: None,
+                    },
+                    &slot_offsets,
                 );
-                // The grab interaction's hint rides the window's second line.
-                if self.party_grab.is_some() {
-                    draw_text(fb, 16, 144, "A:place B:drop", Rgba::rgb(0x80, 0x80, 0x80));
-                }
                 // `ExitPartyMenu`'s own palette fade, over the page.
                 crate::game::apply_black_fade(fb, self.fade.y());
             }

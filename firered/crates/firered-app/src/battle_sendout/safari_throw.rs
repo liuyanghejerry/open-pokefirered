@@ -2,7 +2,22 @@
 use super::{Host,TaskFunction,SpriteFunction,sprites::Slot,reaction::Reaction,ball::Coord};
 use firered_data::{move_anims::AnimCmd,move_anim_gfx::MoveAnimGfx,sprite_anims::AnimCmd as ImageCmd};
 pub const BAIT:u16=10269;
-fn tag_name(tag:u16)->&'static str {match tag{10087=>"ANIM_TAG_ANGER",10058=>"ANIM_TAG_ROCKS",10135=>"ANIM_TAG_IMPACT",BAIT=>"ANIM_TAG_SAFARI_BAIT",super::fear::SWEAT=>"ANIM_TAG_SWEAT_BEAD",super::smoke_escape::PINK_CLOUD=>"ANIM_TAG_PINK_CLOUD",_=>panic!("unadmitted Safari graphics tag {tag}")}}
+fn tag_name(tag:u16)->&'static str {match tag{
+    10049=>"ANIM_TAG_SPARKLE_2",
+    10058=>"ANIM_TAG_ROCKS",
+    10087=>"ANIM_TAG_ANGER",
+    10115=>"ANIM_TAG_RAIN_DROPS",
+    10135=>"ANIM_TAG_IMPACT",
+    10141=>"ANIM_TAG_ICE_CRYSTALS",
+    10157=>"ANIM_TAG_SUNLIGHT",
+    10203=>"ANIM_TAG_THIN_RING",
+    10261=>"ANIM_TAG_FLYING_DIRT",
+    10263=>"ANIM_TAG_HAIL",
+    BAIT=>"ANIM_TAG_SAFARI_BAIT",
+    super::fear::SWEAT=>"ANIM_TAG_SWEAT_BEAD",
+    super::smoke_escape::PINK_CLOUD=>"ANIM_TAG_PINK_CLOUD",
+    _=>panic!("unadmitted Safari graphics tag {tag}")
+}}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Projectile {Wait,Arc,Finish}
 impl Host<'_> {

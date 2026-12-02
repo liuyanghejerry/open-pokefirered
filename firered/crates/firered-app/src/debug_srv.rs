@@ -239,6 +239,19 @@ pub enum GameDebugCommand {
     },
     /// Pin the overworld/encounter LCG state without advancing any frame clock.
     SetRng { seed: u32 },
+    /// Scan/validate an E-Reader Trainer Tower floor set (`CEReaderTool_SaveTrainerTower`
+    /// + `ValidateTrainerTowerData`), load raw bytes directly (`raw_unvalidated`), or clear.
+    #[serde(rename = "load_ereader_tower")]
+    LoadEReaderTower {
+        #[serde(default)]
+        hex: Option<String>,
+        #[serde(default)]
+        bytes: Option<Vec<u8>>,
+        #[serde(default)]
+        raw_unvalidated: bool,
+        #[serde(default)]
+        clear: bool,
+    },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -282,6 +295,32 @@ impl FireRedGame {
                 "close_state": menu.option_close_state(),
             })));
         state["link"] = self.link.debug_state();
+        state["ereader_tower"] = json!(self
+            .ereader_trainer_tower
+            .as_ref()
+            .map(|ert| {
+                let valid = ert.validate();
+                json!({
+                    "present": true,
+                    "valid": valid,
+                    "active_num_floors": if valid { usize::from(ert.num_floors()) } else { 8 },
+                    "raw_num_floors": ert.num_floors(),
+                    "id": ert.id(),
+                    "prize": ert.prize_item(),
+                    "tower_unk9": self.tower_unk9,
+                })
+            })
+            .unwrap_or_else(|| {
+                json!({
+                    "present": false,
+                    "valid": false,
+                    "active_num_floors": 8,
+                    "raw_num_floors": 0,
+                    "id": 0,
+                    "prize": serde_json::Value::Null,
+                    "tower_unk9": self.tower_unk9,
+                })
+            }));
         state["game_version"] = json!(self.link.game_version);
         state["can_link_with_rs"] = json!(self.flags.get("FLAG_SYS_CAN_LINK_WITH_RS") == Some(true));
         state["happiness_step_counter"] = json!(self.vars.get("VAR_HAPPINESS_STEP_COUNTER"));
@@ -834,6 +873,77 @@ impl FireRedGame {
                     self.daycare_step_tick();
                 }
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
+            }
+            DebugCommand::Game(GameDebugCommand::LoadEReaderTower {
+                hex,
+                bytes,
+                raw_unvalidated,
+                clear,
+            }) => {
+                use firered_data::trainer_tower::{
+                    EReaderTrainerTowerSet,
+                    ereader::decode_hex,
+                };
+                if clear {
+                    self.ereader_trainer_tower = None;
+                    for m in 0..firered_data::trainer_tower::CHALLENGE_MODES {
+                        self.sync_tower_record_tag(m);
+                    }
+                    let mut out = self.debug_input_platform_state();
+                    out["ereader_scan"] = json!({ "accepted": true, "cleared": true });
+                    return DebugResponse::ok_with_data(out);
+                }
+                let payload = if let Some(raw) = bytes {
+                    Ok(raw)
+                } else if let Some(h) = hex {
+                    decode_hex(&h)
+                } else {
+                    Err("load_ereader_tower requires hex, bytes, or clear=true".into())
+                };
+                match payload {
+                    Err(err) => {
+                        let mut out = self.debug_input_platform_state();
+                        out["ereader_scan"] = json!({ "accepted": false, "error": err });
+                        DebugResponse::ok_with_data(out)
+                    }
+                    Ok(raw) if raw_unvalidated => match EReaderTrainerTowerSet::from_slice(&raw) {
+                        Ok(set) => {
+                            let valid = set.validate();
+                            self.ereader_trainer_tower = Some(set);
+                            let mut out = self.debug_input_platform_state();
+                            out["ereader_scan"] =
+                                json!({ "accepted": valid, "raw_loaded": true });
+                            DebugResponse::ok_with_data(out)
+                        }
+                        Err(err) => {
+                            let mut out = self.debug_input_platform_state();
+                            out["ereader_scan"] = json!({ "accepted": false, "error": err });
+                            DebugResponse::ok_with_data(out)
+                        }
+                    },
+                    Ok(raw) => {
+                        match EReaderTrainerTowerSet::save_from_card_payload(
+                            &raw,
+                            self.tower_unk9[0],
+                        ) {
+                            Ok(set) => {
+                                self.ereader_trainer_tower = Some(set);
+                                for m in 0..firered_data::trainer_tower::CHALLENGE_MODES {
+                                    self.sync_tower_record_tag(m);
+                                }
+                                let mut out = self.debug_input_platform_state();
+                                out["ereader_scan"] = json!({ "accepted": true });
+                                DebugResponse::ok_with_data(out)
+                            }
+                            Err(err) => {
+                                let mut out = self.debug_input_platform_state();
+                                out["ereader_scan"] =
+                                    json!({ "accepted": false, "error": err });
+                                DebugResponse::ok_with_data(out)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

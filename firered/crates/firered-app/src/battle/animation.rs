@@ -15,6 +15,16 @@ impl Battle {
                 self.start_move_anim(&name, attacker_is_player, power)
             }
             PendingAnim::Label { label, attacker_is_player, target_is_player, controller_behind_substitute } => {
+                if label == "General_HeldItemEffect"
+                    && attacker_is_player == target_is_player
+                    && self.queue_native_general_animation(
+                        crate::battle_sendout::GeneralAnimation::HeldItemEffect,
+                        attacker_is_player,
+                        controller_behind_substitute,
+                    )
+                {
+                    return true;
+                }
                 self.start_label_anim_with_substitute_state(
                     label, attacker_is_player, target_is_player, None, controller_behind_substitute,
                 )

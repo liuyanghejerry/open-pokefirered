@@ -491,6 +491,10 @@ money: 3000,
             tower_timer_running: false,
             tower_records: Vec::new(),
             tower_prize_modes: Vec::new(),
+            link_battle_records: Default::default(),
+            union_room_registered_texts: Box::new(
+                firered_data::save::default_union_room_registered_texts(),
+            ),
             diploma: None,
             elevator_menu: None,
             save_dialog: None,
@@ -587,6 +591,7 @@ money: 3000,
             battle_end_script: None,
             sight_battle_end: None,
             league_lighting: None,
+            league_lighting_bank7: None,
             battle: None,
             battle_actions: Default::default(),
             menu: None,
@@ -605,6 +610,8 @@ money: 3000,
             native_mail: Some(firered_data::native_mail::NativeMailBank::cleared()),
             mystery_gift: Some(firered_data::mystery_gift_native::MysteryGiftSave876::cleared()),
             ereader_trainer: Some(firered_data::ereader_trainer::EReaderTrainer::default()),
+            ereader_trainer_tower: None,
+            tower_unk9: [0; 4],
             enigma_berry: None,
             ram_script: Some(firered_data::ram_script_native::RamScript1004::cleared()),
             overlay_top: true,
@@ -719,6 +726,9 @@ money: 3000,
         self.party.clear();
         self.saved_player_party.clear();
         self.selected_party_order = Default::default();
+        self.link_battle_records = Default::default();
+        *self.union_room_registered_texts =
+            firered_data::save::default_union_room_registered_texts();
         self.bag = firered_data::Bag::default();
         self.bag_menu_memory = crate::storage_item_bag::BagMemory::default();
         self.native_party_bag_memory = crate::party_bag_parent::Context::default();

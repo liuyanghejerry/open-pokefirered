@@ -92,6 +92,14 @@ impl FireRedGame {
                 u16::from(!self.ereader_trainer.as_mut().is_some_and(|record| record.validate()))
             }
             "ValidateSavedWonderCard" => u16::from(self.saved_wonder_card_valid()),
+            "GetMysteryGiftCardStat" => {
+                let which = self.vars.get("VAR_RESULT");
+                self.mystery_gift
+                    .as_ref()
+                    .zip(self.ram_script.as_ref())
+                    .map(|(gift, ram)| gift.card_stat(ram, which))
+                    .unwrap_or(0)
+            }
             // field_specials.c:sMartMaps: only Pewter's clerk is local id3.
             "GetMartClerkObjectId" => if self.map.name() == "PewterCity_Mart" { 3 } else { 1 },
             // Both invocation forms execute these queries. Only specialvar
@@ -109,6 +117,7 @@ impl FireRedGame {
             // field_specials.c:2470: the C return must also reach specialvar.
             // Plain special does not assign gSpecialVar_Result here.
             "IsPlayerNotInTrainerTowerLobby" => u16::from(self.map.name() != "TrainerTower_Lobby"),
+            "ReadTrainerTowerAndValidate" => u16::from(self.active_ereader_tower().is_some()),
             // union_room.c:3606: single-player has no queued Union Room
             // name, so the EOS branch returns FALSE without changing STR1.
             "BufferUnionRoomPlayerName" => 0,

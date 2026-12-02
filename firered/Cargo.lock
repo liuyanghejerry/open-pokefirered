@@ -999,6 +999,7 @@ dependencies = [
  "firered-app",
  "firered-data",
  "getrandom 0.2.17",
+ "js-sys",
  "log",
  "pollster",
  "serde_json",

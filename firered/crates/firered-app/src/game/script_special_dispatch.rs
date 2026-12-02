@@ -37,6 +37,11 @@ impl FireRedGame {
             "LoadPlayerBag" | "Script_ResetUnionRoomTrade" => {}
             "InitUnionRoom" => self.init_union_room(),
             "RunUnionRoom" => self.run_union_room(),
+            "ShowWirelessCommunicationScreen" => self.open_wireless_communication_status_screen(),
+            "EnterUnionRoomChat" => self.enter_union_room_chat_special(),
+            "Special_UpdateTrainerFansAfterLinkBattle" => {
+                self.update_trainer_fans_after_link_battle(u16::from(self.battle_outcome));
+            }
             "CleanupLinkRoomState" => self.cleanup_link_room_state(),
             "ExitLinkRoom" => self.exit_link_room_special(),
             "ReturnFromLinkRoom" => self.return_from_link_room(),
@@ -162,7 +167,11 @@ impl FireRedGame {
                 // `VAR_RESULT` says whether the dex counts as complete
                 // (the script picks its fanfare from it).
                 let count = self.vars.get("VAR_0x8004");
-                let mew_caught = self.dex_caught.iter().any(|s| s == "MEW");
+                let mew_caught = firered_data::pokedex_screen::DexFlags::from_names(
+                    &self.dex_seen,
+                    &self.dex_caught,
+                )
+                .caught[150];
                 let (label, complete) =
                     firered_data::pokedex::oaks_rating(count, mew_caught);
                 self.vars.set("VAR_RESULT", u16::from(complete));
@@ -552,35 +561,41 @@ impl FireRedGame {
             // frame, so the effect is already there and this is a no-op
             // (the same reason a `setmetatile` needs no redraw here).
             "DrawWholeMapView" => {}
-            "ShowBattleRecords" if self.vars.get("VAR_0x8004") != 0 => {
-                let mut records = [firered_data::trainer_tower::MAX_TIME; 4];
-                for (mode, frames) in &self.tower_records {
-                    if *mode < records.len() { records[*mode] = *frames; }
-                }
+            "ShowBattleRecords" => {
                 self.screen_fade = None;
                 self.field_fade_in = None;
-                self.fade_color = (0.0,0.0,0.0);
+                self.fade_color = (0.0, 0.0, 0.0);
                 self.fade_level = 0.0;
-                self.script_overlay = Some(ScriptOverlay::TowerRecords(
-                    crate::trainer_tower_records::Screen::new(records)));
+                let screen = if self.vars.get("VAR_0x8004") != 0 {
+                    let mut records = [firered_data::trainer_tower::MAX_TIME; 4];
+                    for (mode, frames) in &self.tower_records {
+                        if *mode < records.len() {
+                            records[*mode] = *frames;
+                        }
+                    }
+                    crate::trainer_tower_records::Screen::new(records)
+                } else {
+                    crate::trainer_tower_records::Screen::new_link(
+                        self.player_name.clone(),
+                        self.game_stats.get("GAME_STAT_LINK_BATTLE_WINS"),
+                        self.game_stats.get("GAME_STAT_LINK_BATTLE_LOSSES"),
+                        self.game_stats.get("GAME_STAT_LINK_BATTLE_DRAWS"),
+                        self.link_battle_records.clone(),
+                    )
+                };
+                self.script_overlay = Some(ScriptOverlay::TowerRecords(screen));
             }
             // `Script_IsFanClubMemberFanOfPlayer` (trainer_fan_club.c:
             // 213-221): the member's bit in the fan-club flags.
-                            // `Script_BufferFanClubTrainerName` (trainer_fan_club.c:
-            // 240-270): the fan's own name into `STR_VAR_1`. The ROM
-            // reads the link-battle records first; the port has no link
-            // play, so that buffer is always empty and the NPC names win
-            // — the rival for most members, LT. SURGE and KOGA for the two
-            // the records name (`BufferFanClubTrainerName`, :272-310).
+            // `Script_BufferFanClubTrainerName` (trainer_fan_club.c:240-310):
+            // reads `linkBattleRecords.entries[whichLinkTrainer]` first and
+            // falls back to Rival / LT. SURGE / KOGA when empty.
             "Script_BufferFanClubTrainerName" => {
-                const FANCLUB_MEMBER5: u16 = 4;
-                const FANCLUB_MEMBER7: u16 = 6;
-                let name = match self.vars.get("VAR_0x8004") {
-                    FANCLUB_MEMBER5 => "LT. SURGE".to_string(),
-                    FANCLUB_MEMBER7 => "KOGA".to_string(),
-                    _ => self.rival_name.clone(),
-                };
-                self.script_strings[0] = name;
+                self.script_strings[0] = firered_data::fan_club::buffered_member_name(
+                    self.vars.get("VAR_0x8004"),
+                    &self.rival_name,
+                    &self.link_battle_records,
+                );
             }
             // `ShouldShowBoxWasFullMessage` (field_specials.c:1985-1995):
             // TRUE only once — and only when the mon did not land in the
@@ -698,6 +713,11 @@ impl FireRedGame {
             // left — and that is a named approximation.
             "DoPokemonLeagueLightingEffect" => {
                 self.start_league_lighting();
+            }
+            "StopPokemonLeagueLightingEffectTask" => {
+                if matches!(self.league_lighting, Some(LeagueLighting::Running { .. })) {
+                    self.league_lighting = None;
+                }
             }
             // `RockSmashWildEncounter` (src/wild_encounter.c:446-462,
             // M773): the boulder's own roll. No smash table on the map, a

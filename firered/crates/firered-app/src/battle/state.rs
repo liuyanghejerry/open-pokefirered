@@ -260,6 +260,7 @@ pub enum Step {
     ArmSingleWrapResidual {player:bool,start:u16,damage:u16,move_name:String,freed:bool},
     ArmSingleShedSkin {player:bool,old_status:StatusCondition},
     ArmSingleEndTurnHeal {player:bool,start:u16,target:u16,kind:u8},
+    ArmSingleEndTurnWeather {weather:u8,caption:&'static str},
     TrySingleResidualFaint {player:bool},
     ExecuteSingleRun,
     BeginBallThrow {policy:Box<capture_prefix::Policy>},
@@ -448,6 +449,9 @@ pub(super) struct SingleShedSkin {pub(super) player:bool,pub(super) old_status:S
 
 #[derive(Clone,Copy)]
 pub(super) struct SingleEndTurnHeal {pub(super) player:bool,pub(super) start:u16,pub(super) target:u16,pub(super) kind:u8,pub(super) phase:u8,pub(super) wait:u32}
+
+#[derive(Clone,Copy)]
+pub(super) struct SingleEndTurnWeather {pub(super) weather:u8,pub(super) phase:u8,pub(super) wait:u32}
 
 #[derive(Clone)]
 pub(super) struct SingleFutureAttack {pub(super) shot:FutureShot,pub(super) phase:u8,pub(super) wait:u32,pub(super) start:u16,pub(super) sub_start:u16,pub(super) damage:u16,pub(super) survival:u8,pub(super) blink_count:u8,pub(super) blink_hidden:bool}
@@ -1243,6 +1247,7 @@ pub struct Battle {
     pub(super) wrap_residual_caption:Option<Vec<String>>,
     pub(super) single_shed_skin:Option<SingleShedSkin>,
     pub(super) single_endturn_heal:Option<SingleEndTurnHeal>,
+    pub(super) single_endturn_weather:Option<SingleEndTurnWeather>,
     pub(super) single_move_heal:Option<move_heal::MoveHeal>,
     pub(super) single_present:Option<Box<present::Present>>,
     pub(super) single_multi_hit:Option<multi_hit::Sequence>,

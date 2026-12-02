@@ -53,6 +53,7 @@ pub enum SpriteFunction {
     SafariProjectile(super::safari_throw::Projectile),
     FaintPlayerSlide,FaintOpponentStart,FaintOpponentErase,
     PartySummaryBar,PartySummaryBarExit,PartySummaryBallEnter,PartySummaryBallExit,PartySummaryBallFollow,
+    GrantingStar,SunlightRay,FlyingSand,Raindrop,HailParticle,HailCrystal,
 }
 /// Wrap in field_tasks::Function::Battle(TaskFunction), living in the same
 /// Game-owned TaskPool as Wing/ScriptMovement/Boulder/etc. No local Task Vec.
@@ -70,6 +71,7 @@ pub enum TaskFunction {
     GhostTransform,ShakeMon,StretchMon,AttackerFade,
     FadeToBackground,StaticMonBgClear,GhostGetOut(u8),GhostWave,StatsChange(u8),
     PartySummaryHide,PartySummaryIntroFade,PartySummaryIntroFree,PartySummaryBattleFade,
+    BlendBattleAnimPal,Raindrops,PanSe,SandstormBg,Hail,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Kind {Player,Opponent,Safari}

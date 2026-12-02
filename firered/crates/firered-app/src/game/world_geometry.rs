@@ -42,6 +42,14 @@ pub(super) const MB_PC: u16 = 0x83;
 /// `EventScript_WallTownMap`, data/event_scripts.s:1095-1103).
 pub(super) const MB_REGION_MAP: u16 = 0x85;
 
+/// Cable Club 2F Wireless Monitor (`MB_CABLE_CLUB_WIRELESS_MONITOR`,
+/// constants/metatile_behaviors.h:104, Center 2F `(8, 3)`).
+pub(super) const MB_CABLE_CLUB_WIRELESS_MONITOR: u16 = 0x8D;
+
+/// Cable Club 2F Link Battle Records monitor (`MB_BATTLE_RECORDS`,
+/// constants/metatile_behaviors.h:105, Center 2F `(12, 3)`).
+pub(super) const MB_BATTLE_RECORDS: u16 = 0x8E;
+
 pub(super) const MB_DEEP_WATER: u16 = 0x12;
 
 pub(super) const MB_CAVE_DOOR: u16 = 0x60;

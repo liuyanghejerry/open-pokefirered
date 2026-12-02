@@ -74,6 +74,61 @@ pub(super) fn raw(symbol:&str)->&'static [u8] {match symbol {
     _=>asset!("gText_CommunicationError.bin"),
 }}
 
+pub(super) fn encode_msg(s: &str) -> Vec<u8> {
+    literal(s)
+        .or_else(|_| literal(&s.replace('…', "...").replace('’', "'")))
+        .unwrap_or_else(|_| asset!("gText_CommunicationError.bin").to_vec())
+}
+
+pub(super) fn notice_bytes(symbol: &str, peer: &str) -> Vec<u8> {
+    let peer = if peer.is_empty() { "TRAINER" } else { peer };
+    match symbol {
+        "gText_Communicating" => encode_msg("Communicating…"),
+        "gText_SendingWonderCard" => encode_msg("Sending your WONDER CARD…"),
+        "gText_SendingWonderNews" => encode_msg("Sending your WONDER NEWS item…"),
+        "gText_WonderCardReceivedFrom" => {
+            encode_msg(&format!("A WONDER CARD has been received\nfrom {peer}."))
+        }
+        "gText_WonderNewsReceivedFrom" => {
+            encode_msg(&format!("A WONDER NEWS item has been\nreceived from {peer}."))
+        }
+        "gText_WonderNewsReceived" => encode_msg("A new WONDER NEWS item has been\nreceived."),
+        "gText_WonderCardSentTo" => {
+            encode_msg(&format!("Your WONDER CARD has been sent\nto {peer}."))
+        }
+        "gText_WonderNewsSentTo" => {
+            encode_msg(&format!("Your WONDER NEWS item has been\nsent to {peer}."))
+        }
+        "gText_NewStampReceived" => encode_msg("A new STAMP has been received."),
+        "gText_StampSentTo" => encode_msg(&format!("A STAMP has been sent to {peer}.")),
+        "gText_AlreadyHadNews" => encode_msg("You already had that\nWONDER NEWS item."),
+        "gText_AlreadyHadStamp" => encode_msg("You already had that\nSTAMP."),
+        "gText_NoMoreRoomForStamps" => encode_msg("There's no more room for adding\nSTAMPS."),
+        "gText_OtherTrainerHasCard" => {
+            encode_msg("The other TRAINER has the same\nWONDER CARD already.")
+        }
+        "gText_OtherTrainerHasNews" => {
+            encode_msg("The other TRAINER has the same\nWONDER NEWS already.")
+        }
+        "gText_OtherTrainerHasStamp" => {
+            encode_msg("The other TRAINER has the same\nSTAMP already.")
+        }
+        "gText_OtherTrainerCanceled" => {
+            encode_msg("The other TRAINER canceled\ncommunication.")
+        }
+        "gText_CantSendGiftToTrainer" => {
+            encode_msg("You can't send a MYSTERY GIFT to\nthis TRAINER.")
+        }
+        "gText_CantAcceptCardFromTrainer" => {
+            encode_msg("You can't accept a WONDER CARD\nfrom this TRAINER.")
+        }
+        "gText_CantAcceptNewsFromTrainer" => {
+            encode_msg("You can't accept WONDER NEWS\nfrom this TRAINER.")
+        }
+        other => raw(other).to_vec(),
+    }
+}
+
 use crate::native_menu_text::walk_text;
 
 fn text(fb:&mut FrameBuffer,raw:&[u8],x:i32,y:i32,font:u8,colors:[u8;3],pal:&Palette,clip:Clip)->Result<i32,String> {
@@ -165,6 +220,11 @@ fn card(fb:&mut FrameBuffer,gift:&MysteryGiftSave876)->Result<(),String> {
     else if card.card_type()==2 {stat_footer(fb,gift,&p,footer)?;}
     let icon=u16::from_le_bytes(gift.0[0x31a..0x31c].try_into().unwrap());
     if icon!=0 {mon_icon(fb,icon,204,4);}
+    if card.card_type()==1&&card.max_stamps()>0 {
+        for i in 0..usize::from(card.max_stamps()).min(7) {
+            if let Some((sp,_))=gift.stamp_slot(i) {mon_icon(fb,sp,200-32*i as i32,120);}
+        }
+    }
     Ok(())
 }
 fn stat_footer(fb:&mut FrameBuffer,gift:&MysteryGiftSave876,p:&Palette,clip:Clip)->Result<(),String> {
@@ -216,7 +276,10 @@ fn draw_inner(menu:&MysteryGiftMenu,fb:&mut FrameBuffer)->Result<(),String> {
             centered_list(fb,&["WIRELESS COMMUNICATION","FRIEND","CANCEL"],menu.cursor,style)?;
         }
         Phase::Carrier=>{message(fb,&literal("Select a WONDER CARD.")?,224)?;centered_list(fb,&["AURORATICKET","MYSTICTICKET","CANCEL"],menu.cursor,style)?;}
-        Phase::NoGift=>{message(fb,raw(menu.notice),224)?;down_arrow(fb,menu.frame);}
+        Phase::NoGift=>{message(fb,&notice_bytes(menu.notice,&menu.peer_name),224)?;down_arrow(fb,menu.frame);}
+        Phase::WirelessReceiveWait=>message(fb,&notice_bytes("gText_Communicating",""),224)?,
+        Phase::Sending=>message(fb,&notice_bytes(if menu.is_news{"gText_SendingWonderNews"}else{"gText_SendingWonderCard"},""),224)?,
+        Phase::SendSuccess=>message(fb,&notice_bytes(if menu.is_news{"gText_WonderNewsSentTo"}else{"gText_WonderCardSentTo"},&menu.peer_name),224)?,
         Phase::CardOptions=>{
             message(fb,raw(if menu.is_news{"gText_WhatToDoWithNews"}else{"gText_WhatToDoWithCards"}),152)?;
             let options=menu.options();let labels=options.iter().map(|s|literal(s)).collect::<Result<Vec<_>,_>>()?;
@@ -229,7 +292,13 @@ fn draw_inner(menu:&MysteryGiftMenu,fb:&mut FrameBuffer)->Result<(),String> {
             message(fb,raw(symbol),if discard{160}else{224})?;
             list(fb,&[literal("YES")?,literal("NO")?],184,if discard{120}else{72},48,32,menu.cursor,style,16)?;
         }
-        Phase::ReceiveSuccess=>{let source=if menu.elapsed<=120{literal("Communication completed.")?}else{raw("gText_WonderCardReceived").to_vec()};message(fb,&source,224)?;}
+        Phase::ReceiveSuccess=>{
+            let source=if menu.elapsed<=120{literal("Communication completed.")?}
+            else if menu.is_news {notice_bytes(if menu.source_is_friend{"gText_WonderNewsReceivedFrom"}else{"gText_WonderNewsReceived"},&menu.peer_name)}
+            else if menu.source_is_friend {notice_bytes("gText_WonderCardReceivedFrom",&menu.peer_name)}
+            else {raw("gText_WonderCardReceived").to_vec()};
+            message(fb,&source,224)?;
+        }
         Phase::Saving=>message(fb,raw("gText_DataWillBeSaved"),224)?,
         Phase::SaveResult=>message(fb,raw("gText_SaveCompletedPressA"),224)?,
         Phase::Error=>message(fb,&literal("Save or communication failed.\nPlease try again.")?,224)?,

@@ -16,6 +16,7 @@ mod fear;
 mod smoke_escape;
 mod ghost_get_out;
 mod stats_change;
+mod held_weather;
 mod scanline;
 mod intro_background;
 mod initialization;
@@ -168,6 +169,7 @@ impl Host<'_> {
             SafariProjectile(callback)=>self.safari_projectile(id,callback),
             FaintPlayerSlide|FaintOpponentStart|FaintOpponentErase=>self.faint_sprite(id),
             PartySummaryBar|PartySummaryBarExit|PartySummaryBallEnter|PartySummaryBallExit|PartySummaryBallFollow=>self.party_summary_sprite(id),
+            GrantingStar|SunlightRay|FlyingSand|Raindrop|HailParticle|HailCrystal=>self.held_weather_sprite_step(id,self.sprites.slot(id).callback),
             _=>ball::sprite_callback(self,id),
         }
     }
@@ -216,6 +218,8 @@ impl Host<'_> {
             TaskFunction::GhostGetOut(phase)=>self.ghost_get_out(id,phase),
             TaskFunction::GhostWave=>self.ghost_wave_task(id),
             TaskFunction::StatsChange(step)=>self.stats_change_task(id,step),
+            TaskFunction::Raindrops=>self.raindrops_task(id,&mut ||panic!("Raindrops task needs the live battle RNG")),
+            TaskFunction::BlendBattleAnimPal|TaskFunction::PanSe|TaskFunction::SandstormBg|TaskFunction::Hail=>self.held_weather_task(id,function),
             TaskFunction::SafariReactionImmediate=>unreachable!("immediate reaction task destroyed in command"),
             TaskFunction::CaptureLoad|TaskFunction::CaptureFree|TaskFunction::CaptureCheck=>{
                 let item=self.state.capture.as_ref().expect("capture immediate task owner").item;

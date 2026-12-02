@@ -42,7 +42,11 @@ pub(super) struct Video {
     ui_ids:Vec<usize>,ui_message:bool,news_arrows:bool,
 }
 impl Video {
-    pub fn new()->Self {Self {maps:Box::new([[0;1024];4]),vram:Box::new([0;65536]),windows:(0..32).map(|_|None).collect(),dma:VecDeque::new(),pal:palette::Palette::new(),bg:[false;4],display_bg:[false;4],bg_y:[0;4],display_y:[0;4],vblank_enabled:false,hold_dma:false,gift_state:0,gift_loaded:false,exiting:false,news:false,sprites:Vec::new(),oam:Vec::new(),win0:false,display_win0:false,scroll_offset:0,scroll_pixels:0,scrolling:false,scroll_down:false,scroll_end:0,ui_ids:Vec::new(),ui_message:false,news_arrows:false}}
+    pub fn new()->Self {
+        let maps: Box<[[u16; 1024]; 4]> = vec![[0u16; 1024]; 4].into_boxed_slice().try_into().unwrap();
+        let vram: Box<[u8; 65536]> = vec![0u8; 65536].into_boxed_slice().try_into().unwrap();
+        Self {maps,vram,windows:(0..32).map(|_|None).collect(),dma:VecDeque::new(),pal:palette::Palette::new(),bg:[false;4],display_bg:[false;4],bg_y:[0;4],display_y:[0;4],vblank_enabled:false,hold_dma:false,gift_state:0,gift_loaded:false,exiting:false,news:false,sprites:Vec::new(),oam:Vec::new(),win0:false,display_win0:false,scroll_offset:0,scroll_pixels:0,scrolling:false,scroll_down:false,scroll_end:0,ui_ids:Vec::new(),ui_message:false,news_arrows:false}
+    }
     fn add(&mut self,id:usize,t:Template){assert!(self.windows[id].is_none());self.windows[id]=Some(Window::new(t));}
     fn win(&mut self,id:usize)->&mut Window {self.windows[id].as_mut().expect("native window exists")}
     fn queue(&mut self,source:Source,dest:usize,size:usize) {assert!(self.dma.len()<128,"native DMA queue exhausted");assert!(dest+size<=65536);self.dma.push_back(Dma{source,dest,size});}
@@ -128,18 +132,26 @@ impl Video {
         self.border(id,false,true);self.put_window(id);self.copy_window(id,true);
     }
     pub fn hide_list(&mut self) {if self.windows[6].is_some(){self.border(6,true,true);self.clear_window_map(6);self.map_copy(0);}}
-    pub fn refresh(&mut self,phase:Phase,cursor:usize,news:bool,labels:&[&str],notice:&str,elapsed:u16) {
+    pub fn refresh(&mut self,phase:Phase,cursor:usize,news:bool,labels:&[&str],notice:&str,peer:&str,source_is_friend:bool,elapsed:u16) {
         match phase {
             Phase::Top=>self.list(&["WONDER CARDS","WONDER NEWS","EXIT"],cursor,false,None),
             Phase::Source=>{self.message(render::raw(if news{"gText_WhereShouldNewsBeAccessed"}else{"gText_WhereShouldCardBeAccessed"}),224,false);self.list(&["WIRELESS COMMUNICATION","FRIEND","CANCEL"],cursor,false,None);}
             Phase::Carrier=>{self.message(&literal("Select a WONDER CARD.").unwrap(),224,false);self.list(&["AURORATICKET","MYSTICTICKET","CANCEL"],cursor,false,None);}
-            Phase::NoGift=>self.message(render::raw(notice),224,false),
+            Phase::NoGift=>self.message(&render::notice_bytes(notice,peer),224,false),
+            Phase::WirelessReceiveWait=>self.message(&render::notice_bytes("gText_Communicating",""),224,false),
+            Phase::Sending=>self.message(&render::notice_bytes(if news{"gText_SendingWonderNews"}else{"gText_SendingWonderCard"},""),224,false),
+            Phase::SendSuccess=>self.message(&render::notice_bytes(if news{"gText_WonderNewsSentTo"}else{"gText_WonderCardSentTo"},peer),224,false),
             Phase::CardOptions=>{self.message(render::raw(if news{"gText_WhatToDoWithNews"}else{"gText_WhatToDoWithCards"}),152,true);self.list(labels,cursor,true,None);}
             Phase::ReplaceConfirm|Phase::UnreceivedReplaceConfirm|Phase::DiscardConfirm|Phase::UnreceivedDiscardConfirm=>{
                 let symbol=match phase{Phase::ReplaceConfirm=>"gText_ThrowAwayWonderCard",Phase::UnreceivedReplaceConfirm=>"gText_HaventReceivedCardsGift",Phase::DiscardConfirm=>"gText_IfThrowAwayCardEventWontHappen",_=>"gText_HaventReceivedGiftOkayToDiscard"};
                 let discard=matches!(phase,Phase::DiscardConfirm|Phase::UnreceivedDiscardConfirm);self.message(render::raw(symbol),if discard{160}else{224},true);self.list(&["YES","NO"],cursor,false,Some(discard));
             }
-            Phase::ReceiveSuccess=>{if elapsed<=120 {let text=literal("Communication completed.").unwrap();self.message(&text,224,false);}else{self.message(render::raw("gText_WonderCardReceived"),224,false);}},
+            Phase::ReceiveSuccess=>{
+                if elapsed<=120 {let text=literal("Communication completed.").unwrap();self.message(&text,224,false);}
+                else if news {self.message(&render::notice_bytes(if source_is_friend{"gText_WonderNewsReceivedFrom"}else{"gText_WonderNewsReceived"},peer),224,false);}
+                else if source_is_friend {self.message(&render::notice_bytes("gText_WonderCardReceivedFrom",peer),224,false);}
+                else {self.message(render::raw("gText_WonderCardReceived"),224,false);}
+            },
             Phase::Saving=>self.message(render::raw("gText_DataWillBeSaved"),224,false),
             Phase::SaveResult=>self.message(render::raw("gText_SaveCompletedPressA"),224,false),
             Phase::Error=>self.message(render::raw("gText_CommunicationError"),224,false),
@@ -194,7 +206,16 @@ impl Video {
         } else {let raw=asset!("question-mark.4bpp");for y in 0..32 {for x in 0..32 {let p=((y/8)*4+x/8)*32+(y%8)*4+x%8/2;indices[y*32+x]=(raw[p]>>((x&1)*4))&15;}}colors=asset!("icon-palette-0.gbapal").chunks_exact(2).map(|c|u16::from_le_bytes([c[0],c[1]])).collect();}
         let slot=16+self.sprites.len();assert!(slot<32&&colors.len()<=16);let raw:Vec<_>=colors.iter().flat_map(|c|c.to_le_bytes()).collect();self.pal.load(slot*16,&raw);self.sprites.push(Sprite{x,y,w:32,h:32,pixels:indices,pal:slot,priority:2});
     }
-    fn create_card_sprites(&mut self,gift:&MysteryGiftSave876) {let species=u16::from_le_bytes(gift.0[0x31a..0x31c].try_into().unwrap());self.icon(species,204,4);}
+    fn create_card_sprites(&mut self,gift:&MysteryGiftSave876) {
+        let species=u16::from_le_bytes(gift.0[0x31a..0x31c].try_into().unwrap());
+        self.icon(species,204,4);
+        let card=gift.card();
+        if card.card_type()==1&&card.max_stamps()>0 {
+            for i in 0..usize::from(card.max_stamps()).min(7) {
+                if let Some((sp,_))=gift.stamp_slot(i) {self.icon(sp,200-32*i as i32,120);}
+            }
+        }
+    }
     fn enter_news(&mut self,gift:&MysteryGiftSave876)->bool {
         let source=&gift.0[4..0x1c0];let bg=if source[3]<8{source[3] as usize}else{0};
         match self.gift_state {

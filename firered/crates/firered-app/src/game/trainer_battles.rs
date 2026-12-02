@@ -209,6 +209,46 @@ impl FireRedGame {
             .map(|f| f - 1)
     }
 
+    pub(crate) fn active_ereader_tower(
+        &self,
+    ) -> Option<&firered_data::trainer_tower::EReaderTrainerTowerSet> {
+        self.ereader_trainer_tower
+            .as_ref()
+            .filter(|set| set.validate())
+    }
+
+    fn active_tower_floor_set(
+        &self,
+        mode: usize,
+        floor: usize,
+    ) -> Option<firered_data::trainer_tower::FloorSet> {
+        if let Some(ert) = self.active_ereader_tower() {
+            ert.floor_set(floor)
+        } else {
+            firered_data::trainer_tower::floor_set(mode, floor).cloned()
+        }
+    }
+
+    fn active_tower_num_floors(&self) -> usize {
+        self.active_ereader_tower()
+            .map(|ert| usize::from(ert.num_floors()))
+            .unwrap_or(firered_data::trainer_tower::FLOORS)
+    }
+
+    /// `ValidateOrResetCurTrainerTowerRecord` (`src/trainer_tower.c:1044-1052`).
+    pub(crate) fn sync_tower_record_tag(&mut self, mode: usize) {
+        let mode = mode.min(firered_data::trainer_tower::CHALLENGE_MODES - 1);
+        let current_id = self.active_ereader_tower().map_or(0, |ert| ert.id());
+        if self.tower_unk9[mode] != current_id {
+            self.tower_unk9[mode] = current_id;
+            self.tower_records.retain(|(m, _)| *m != mode);
+            self.tower_prize_modes.retain(|&m| m != mode);
+            if let Some(tw) = self.tower.as_mut().filter(|t| t.mode == mode) {
+                tw.received_prize = false;
+            }
+        }
+    }
+
     /// Attach diagnostic opponent identities after the native OnTransition
     /// has initialized templates, flags and graphics. Battle entry itself is
     /// owned by the floor's coordinate scripts, not by these markers.
@@ -217,10 +257,13 @@ impl FireRedGame {
             n.tower_opponent = None;
         }
         let Some(floor_idx) = self.tower_floor_index() else { return; };
+        if floor_idx + 1 > self.active_tower_num_floors() {
+            return;
+        }
         let Some(tw) = &self.tower else { return; };
-        let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, floor_idx + 1) else { return; };
+        let Some(set) = self.active_tower_floor_set(tw.mode, floor_idx + 1) else { return; };
         if floor_idx != tw.floors_cleared as usize
-            || floor_idx > set.floor_idx as usize
+            || (floor_idx + 1) > set.floor_idx as usize
             || floor_idx + 1 != tw.floor.max(1) as usize {
             return;
         }
@@ -260,24 +303,42 @@ impl FireRedGame {
             // into VAR_RESULT, or 3 for "past the usable challenge types".
             tt::FUNC_INIT_FLOOR => {
                 let mode = self.tower.as_ref().map(|t| t.mode);
+                let num_floors = self.active_tower_num_floors();
                 match (floor, mode) {
                     (Some(idx), Some(mode)) => {
                         let floor = idx + 1;
-                        let challenge = tt::floor_set(mode, floor)
-                            .map(|s| {
-                                // SetCurrentMapLayout precedes graphics/template spawning.
-                                assert!(self.map.apply_trainer_tower_layout(floor, &s.challenge),
-                                    "built-in tower floor layout is available");
-                                firered_data::trainer_tower_graphics::prepare_floor_graphics(s, &mut self.vars);
-                                s.challenge.clone()
-                            })
-                            .unwrap_or_else(|| "SINGLE".into());
-                        let code = match challenge.as_str() {
-                            "DOUBLE" => 1,
-                            "KNOCKOUT" => 2,
-                            _ => 0,
-                        };
-                        self.vars.set("VAR_RESULT", code);
+                        if floor > num_floors {
+                            // `InitTrainerTowerFloor` (`src/trainer_tower.c:546-550`):
+                            // past `numFloors` swaps to `LAYOUT_TRAINER_TOWER_ROOF` and sets 3.
+                            if let Some(roof_id) =
+                                firered_data::map_layouts::id_of("LAYOUT_TRAINER_TOWER_ROOF")
+                            {
+                                self.map.apply_layout(roof_id);
+                            }
+                            self.vars.set("VAR_RESULT", 3);
+                        } else {
+                            let challenge = self
+                                .active_tower_floor_set(mode, floor)
+                                .map(|s| {
+                                    // SetCurrentMapLayout precedes graphics/template spawning.
+                                    assert!(
+                                        self.map.apply_trainer_tower_layout(floor, &s.challenge),
+                                        "built-in tower floor layout is available"
+                                    );
+                                    firered_data::trainer_tower_graphics::prepare_floor_graphics(
+                                        &s,
+                                        &mut self.vars,
+                                    );
+                                    s.challenge
+                                })
+                                .unwrap_or_else(|| "SINGLE".into());
+                            let code = match challenge.as_str() {
+                                "DOUBLE" => 1,
+                                "KNOCKOUT" => 2,
+                                _ => 0,
+                            };
+                            self.vars.set("VAR_RESULT", code);
+                        }
                     }
                     _ => self.vars.set("VAR_RESULT", 3),
                 }
@@ -290,24 +351,50 @@ impl FireRedGame {
                 let trainer = self.vars.get("VAR_0x8006") as usize;
                 // CURR_FLOOR follows the map even after winning or revisiting a cleared floor.
                 if let (Some(index), Some(tower)) = (floor, &self.tower) {
-                    let speeches = tt::floor_speeches(tower.mode, index + 1);
-                    let set = tt::floor_set(tower.mode, index + 1);
-                    if let (Some(speech), Some(set)) = (speeches.and_then(|s| s.get(trainer)), set) {
-                        let text = match kind {
-                            tt::TEXT_INTRO => &speech.before,
-                            tt::TEXT_PLAYER_LOST => &speech.win,
-                            tt::TEXT_PLAYER_WON => &speech.lose,
-                            tt::TEXT_AFTER => &speech.after,
-                            _ => return ScriptFlow::Continue,
-                        };
-                        if kind != tt::TEXT_AFTER {
-                            let second = self.vars.get("VAR_TEMP_3") != 0;
-                            let color = firered_data::trainer_tower_graphics::speech_color(set, trainer, second);
-                            self.vars.set("VAR_PREV_TEXT_COLOR", self.vars.get("VAR_TEXT_COLOR"));
-                            self.set_var("VAR_TEXT_COLOR", color);
+                    let mode = tower.mode;
+                    if let Some(ert) = self.active_ereader_tower().cloned() {
+                        if let (Some((raw, display)), Some(set)) = (
+                            ert.trainer_speech_native(index + 1, trainer, kind),
+                            ert.floor_set(index + 1),
+                        ) {
+                            if kind != tt::TEXT_AFTER {
+                                let second = self.vars.get("VAR_TEMP_3") != 0;
+                                let color = firered_data::trainer_tower_graphics::speech_color(
+                                    &set, trainer, second,
+                                );
+                                self.vars
+                                    .set("VAR_PREV_TEXT_COLOR", self.vars.get("VAR_TEXT_COLOR"));
+                                self.set_var("VAR_TEXT_COLOR", color);
+                            }
+                            if let Err(error) = self.legacy_set_buffer4_native(raw, display) {
+                                self.record_legacy_text_fault(error);
+                            }
                         }
-                        if let Err(error) = self.legacy_set_buffer4_authored(text.clone()) {
-                            self.record_legacy_text_fault(error);
+                    } else {
+                        let speeches = tt::floor_speeches(mode, index + 1);
+                        let set = tt::floor_set(mode, index + 1);
+                        if let (Some(speech), Some(set)) =
+                            (speeches.and_then(|s| s.get(trainer)), set)
+                        {
+                            let text = match kind {
+                                tt::TEXT_INTRO => &speech.before,
+                                tt::TEXT_PLAYER_LOST => &speech.win,
+                                tt::TEXT_PLAYER_WON => &speech.lose,
+                                tt::TEXT_AFTER => &speech.after,
+                                _ => return ScriptFlow::Continue,
+                            };
+                            if kind != tt::TEXT_AFTER {
+                                let second = self.vars.get("VAR_TEMP_3") != 0;
+                                let color = firered_data::trainer_tower_graphics::speech_color(
+                                    set, trainer, second,
+                                );
+                                self.vars
+                                    .set("VAR_PREV_TEXT_COLOR", self.vars.get("VAR_TEXT_COLOR"));
+                                self.set_var("VAR_TEXT_COLOR", color);
+                            }
+                            if let Err(error) = self.legacy_set_buffer4_authored(text.clone()) {
+                                self.record_legacy_text_fault(error);
+                            }
                         }
                     }
                 }
@@ -321,7 +408,7 @@ impl FireRedGame {
                     .tower
                     .as_ref()
                     .and_then(|tw| {
-                        let set = tt::floor_set(tw.mode, tw.floor.max(1) as usize)?;
+                        let set = self.active_tower_floor_set(tw.mode, tw.floor.max(1) as usize)?;
                         Some(if set.challenge == "KNOCKOUT" {
                             self.vars.get("VAR_TEMP_1") as usize
                         } else {
@@ -339,7 +426,11 @@ impl FireRedGame {
                 if self.vars.get("VAR_0x8005") == 0 {
                     let code = match (floor, self.tower.as_ref().map(|t| t.mode)) {
                         (Some(idx), Some(mode)) => {
-                            match tt::floor_set(mode, idx + 1).map(|s| s.challenge.as_str()) {
+                            match self
+                                .active_tower_floor_set(mode, idx + 1)
+                                .as_ref()
+                                .map(|s| s.challenge.as_str())
+                            {
                                 Some("DOUBLE") => 1,
                                 Some("KNOCKOUT") => 2,
                                 _ => 0,
@@ -357,14 +448,16 @@ impl FireRedGame {
                 }
             }
             // `GetFloorAlreadyCleared` (:752-761): TRUE on a floor the player
-            // is only walking back through.
+            // is only walking back through (or past custom E-Reader `numFloors`).
             tt::FUNC_GET_FLOOR_CLEARED => {
+                let num_floors = self.active_tower_num_floors();
                 let cleared = match (floor, self.tower.as_ref()) {
-                    (Some(idx), Some(tw)) => {
-                        let set_idx = tt::floor_set(tw.mode, idx + 1)
+                    (Some(idx), Some(tw)) if idx + 1 <= num_floors => {
+                        let set_idx = self
+                            .active_tower_floor_set(tw.mode, idx + 1)
                             .map(|s| s.floor_idx)
                             .unwrap_or(0);
-                        idx as u8 != tw.floors_cleared || (idx as u8) > set_idx
+                        idx as u8 != tw.floors_cleared || ((idx + 1) as u8) > set_idx
                     }
                     _ => true,
                 };
@@ -375,7 +468,8 @@ impl FireRedGame {
             tt::FUNC_START_CHALLENGE => {
                 let mode = self.vars.get("VAR_0x8005") as usize;
                 let mut tw = tt::TowerChallenge::start(mode);
-                tw.validated = true;
+                self.sync_tower_record_tag(tw.mode);
+                tw.validated = self.active_ereader_tower().is_none();
                 tw.received_prize = self.tower_prize_modes.contains(&tw.mode);
                 self.tower = Some(tw);
                 self.tower_timer_running = true;
@@ -400,7 +494,11 @@ impl FireRedGame {
             // `GiveChallengePrize` (:802-820): the set's own prize, once.
             tt::FUNC_GIVE_PRIZE => {
                 let mode = self.tower.as_ref().map(|t| t.mode);
-                let prize = mode.and_then(|m| tt::prize_item(m, 1));
+                let prize = if let Some(ert) = self.active_ereader_tower() {
+                    ert.prize_item()
+                } else {
+                    mode.and_then(|m| tt::prize_item(m, 1))
+                };
                 let mut result = 1;
                 let mut name = String::new();
                 if let Some((mode, received)) = self.tower.as_ref().map(|t|(t.mode,t.received_prize)) {
@@ -524,8 +622,22 @@ impl FireRedGame {
                 self.vars.set("VAR_RESULT", doubles_state(&self.party) as u16);
             }
             // `TrainerTowerGetNumFloors` (:937-947): FALSE for the built-in
-            // set — every floor is used (only an e-Reader set shortens it).
-            tt::FUNC_GET_NUM_FLOORS => self.vars.set("VAR_RESULT", 0),
+            // set — every floor is used; TRUE when an e-Reader set's
+            // `numFloors != floors[0].floorIdx`, writing `STR_VAR_1`.
+            tt::FUNC_GET_NUM_FLOORS => {
+                if let Some(ert) = self.active_ereader_tower() {
+                    let num = ert.num_floors();
+                    let first_floor_idx = ert.floor_bytes(0)[1];
+                    if num != first_floor_idx {
+                        self.script_strings[0] = num.to_string();
+                        self.vars.set("VAR_RESULT", 1);
+                    } else {
+                        self.vars.set("VAR_RESULT", 0);
+                    }
+                } else {
+                    self.vars.set("VAR_RESULT", 0);
+                }
+            }
             // `ShouldWarpToCounter` (:952-958): dummied, always FALSE.
             tt::FUNC_SHOULD_WARP_TO_COUNTER => self.vars.set("VAR_RESULT", 0),
             // `PlayTrainerTowerEncounterMusic` (:958-980): the floor trainer's
@@ -536,9 +648,8 @@ impl FireRedGame {
                 let music = self
                     .tower
                     .as_ref()
-                    .and_then(|tw| tt::floor_set(tw.mode, tw.floor.max(1) as usize))
-                    .and_then(|set| set.trainers.get(idx))
-                    .map(|t| tt::encounter_music(&t.class))
+                    .and_then(|tw| self.active_tower_floor_set(tw.mode, tw.floor.max(1) as usize))
+                    .and_then(|set| set.trainers.get(idx).map(|t| tt::encounter_music(&t.class)))
                     .unwrap_or("MUS_ENCOUNTER_BOY");
                 if let Some(id) = firered_data::sfx::id_of(music) {
                     self.sfx.bgm(id);
@@ -563,8 +674,7 @@ impl FireRedGame {
         self.trainer_party_ot_pending=false;
         self.rematch_battle_callback = false;
         let Some(tw) = self.tower.clone() else { return };
-        let Some(set) = firered_data::trainer_tower::floor_set(tw.mode, tw.floor as usize)
-        else {
+        let Some(set) = self.active_tower_floor_set(tw.mode, tw.floor as usize) else {
             return;
         };
         let Some(trainer) = set.trainers.get(trainer_idx).or_else(|| set.trainers.first()) else {
@@ -581,22 +691,50 @@ impl FireRedGame {
         // The battle uses `TRAINER_TOWER.floorsCleared` for the mon pick
         // (`BuildEnemyParty`'s own `floorIdx`), not the map's floor index.
         let pick_floor = (tw.floors_cleared as usize + 1).min(firered_data::trainer_tower::FLOORS);
-        let mons = firered_data::trainer_tower::enemy_party(
-            tw.mode,
-            pick_floor,
-            trainer_idx,
-            level,
-            &self.pokedex,
-        );
+        let custom_ert = self.active_ereader_tower().cloned();
+        let mons = if let Some(ref ert) = custom_ert {
+            let map_name = self.map.name();
+            let context = firered_data::battle_tower_mon::Context {
+                player_name: &self.player_name,
+                player_female: self.player_female,
+                language: 2,
+                game_version: firered_data::summary_egg::VERSION_FIRE_RED,
+                map_section: firered_data::quest_log::native_map_section(map_name)
+                    .unwrap_or(0) as u8,
+                map_name: firered_data::region_map::native_section_name(map_name)
+                    .unwrap_or(map_name),
+            };
+            ert.build_enemy_party(
+                tw.floor as usize,
+                pick_floor,
+                trainer_idx,
+                level,
+                &self.pokedex,
+                &self.items,
+                &context,
+            )
+        } else {
+            firered_data::trainer_tower::enemy_party(
+                tw.mode,
+                pick_floor,
+                trainer_idx,
+                level,
+                &self.pokedex,
+            )
+        };
         if mons.is_empty() {
             return;
         }
+        let custom_speeches = custom_ert
+            .as_ref()
+            .and_then(|ert| ert.floor_speeches(tw.floor as usize));
         let seed = self.rng.state();
         let marker = format!("TOWER_{}_{}_{}", tw.mode, tw.floor, trainer.name);
         // DOUBLE floors fight in the doubles engine (M319): the two picked
         // mons are the opponents' actives, the settle path is shared.
         if is_double {
             let appearance = firered_data::trainer_tower::trainer_appearance(&trainer.class)
+                .or_else(|| firered_data::trainer_tower::trainer_appearance("YOUNGSTER"))
                 .expect("Trainer Tower facility identity");
             let display = format!("{} {}", appearance.class_display, trainer.name);
             let mut db = DoubleBattle::new_trainer_shared_with_weather(
@@ -612,6 +750,12 @@ impl FireRedGame {
             db.grants_exp = false;
             db.trick_allowed = false;
             db.trainer_pic = Some(appearance.picture.clone());
+            if let Some(ref sp) = custom_speeches {
+                let text = format!("{}\\p{}", sp[0].lose, sp[1].lose);
+                if !text.trim().is_empty() {
+                    db.trainer_defeat_text = Some(text);
+                }
+            }
             // Trainer Tower suppresses all Gym Badge stat & speed boosts, matching Single mode.
             db.badges = Default::default();
             db.speed_badge = false;
@@ -631,6 +775,7 @@ impl FireRedGame {
             return;
         }
         let appearance = firered_data::trainer_tower::trainer_appearance(&trainer.class)
+            .or_else(|| firered_data::trainer_tower::trainer_appearance("YOUNGSTER"))
             .expect("Trainer Tower facility identity");
         let mut b = crate::battle::Battle::new_trainer(
             &self.pokedex,
@@ -643,6 +788,15 @@ impl FireRedGame {
         b.trainer_id = Some(marker);
         b.trainer_pic = Some(appearance.picture.clone());
         b.trainer_name_only = trainer.name.clone();
+        if let Some(ref sp) = custom_speeches {
+            let idx = trainer_idx.min(2);
+            if !sp[idx].lose.is_empty() {
+                b.trainer_defeat_text = Some(sp[idx].lose.clone());
+            }
+            if !sp[idx].win.is_empty() {
+                b.trainer_win_text = Some(sp[idx].win.clone());
+            }
+        }
         // Tower battles use the player's ordinary bag. Battle return copies
         // this inventory back, including items spent during the challenge.
         b.bag = self.bag.clone();
