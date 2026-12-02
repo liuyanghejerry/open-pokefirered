@@ -8,7 +8,7 @@
     "item_text": "MACHO BRACE",
     "is_egg": false,
     "is_bad_egg": false,
-    "sha256": "9d9dc6da268a484f3868935d2ea560fdc721d8ddfb5f61576cbb45648ff6b30c"
+    "sha256": "711699899114bb1eb8643d5d20962a6eed6fdff0bfc35142535b6f0761e1604d"
   },
   {
     "species": "PIKACHU",
@@ -19,7 +19,7 @@
     "item_text": "",
     "is_egg": false,
     "is_bad_egg": false,
-    "sha256": "be9c4e843023cac4819316a082cdc8470b66f9fce58e012f92b391f3f7cdf8d9"
+    "sha256": "464e4740d4d8cf63f5346f48fe636145938ef31abb405527c675b6b1d3c8306c"
   },
   {
     "species": "NIDORAN_M",
@@ -30,7 +30,7 @@
     "item_text": "ORAN BERRY",
     "is_egg": false,
     "is_bad_egg": false,
-    "sha256": "a408e689614056ad2ce2097042d96d88d36bc26562bd6e8cc80520d54481a2fe"
+    "sha256": "d5d31f907342fc9fb8da7336df172d5f605ec1065379e217b21cd9525b8a1874"
   },
   {
     "species": "MAGNEMITE",
@@ -41,7 +41,7 @@
     "item_text": "",
     "is_egg": false,
     "is_bad_egg": false,
-    "sha256": "8596a277f1e2fe68e20cb57feeb1977f458d02b0a5893fb84b80b4081b1e6ec6"
+    "sha256": "760f52da8f447a3f9b0ed6c0e063a480c61d194b1294f903efd0cea0b006b22e"
   },
   {
     "species": "CHARMANDER",
@@ -52,7 +52,7 @@
     "item_text": "MACHO BRACE",
     "is_egg": true,
     "is_bad_egg": false,
-    "sha256": "271d273d264ab0bea244107ab212e5582108ee0a14cabcb740abb03f98ae1ec3"
+    "sha256": "1d19813004f4fff20c94092d6bca44eee104a61306d58d93cec90dc69046d28b"
   },
   {
     "species": "CHARMANDER",
@@ -63,7 +63,7 @@
     "item_text": "MACHO BRACE",
     "is_egg": false,
     "is_bad_egg": true,
-    "sha256": "22d7c5ad49807aa4db77444cdb96d8d9201796a76dd9486c8414f368fbe33cc1"
+    "sha256": "81c0fac1fe0419a3b59ae6922d898fdf56cd2f1453b5ef989e583564d1f138c7"
   },
   {
     "species": "PIKACHU",
@@ -74,6 +74,6 @@
     "item_text": "ORAN BERRY",
     "is_egg": false,
     "is_bad_egg": false,
-    "sha256": "34fd03cd683d3c38c97cbdb28bee1b847c4566792a0c751498e30e1b89610840"
+    "sha256": "0ef21ee5ad4aa55b2ac74251a49e9c8060f85ec26bfbe6067649c2da0969e9fd"
   }
 ]

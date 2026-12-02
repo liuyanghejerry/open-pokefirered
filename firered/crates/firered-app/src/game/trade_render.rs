@@ -527,7 +527,6 @@ impl FireRedGame {
         let a = moment.age;
         let icons = self.pokedex.preview_icons_ref().unwrap_or(&self.icons);
         let offer = self.party.get(scene.slot);
-        let trade = firered_data::ingame_trades::TradeDb::load().get(scene.id);
         let draw_mon = |fb: &mut FrameBuffer,
                         sent: bool,
                         x: i32,
@@ -538,7 +537,7 @@ impl FireRedGame {
             let mon = if sent {
                 offer.map(|m| (m.species.as_str(), m.personality))
             } else {
-                trade.map(|m| (m.species.as_str(), m.personality))
+                Some((scene.incoming_species.as_str(), scene.incoming_personality))
             };
             let Some((species, pid)) = mon else {
                 return;
@@ -573,7 +572,7 @@ impl FireRedGame {
         let front_y =
             |species: &str| 60 + i32::from(firered_data::battle_bg::mon_coords(species).0.front_y);
         let oy = offer.map_or(60, |m| front_y(&m.species));
-        let iy = trade.map_or(60, |m| front_y(&m.species));
+        let iy = front_y(&scene.incoming_species);
         let before = matches!(
             phase,
             Slide | SendMessage | Farewell | Recall | Depart | BeginSendFade | WaitSendFade

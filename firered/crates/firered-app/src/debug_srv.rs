@@ -208,6 +208,17 @@ pub enum GameDebugCommand {
         #[serde(default)]
         wild_route1: bool,
     },
+    /// Configure local Cable Link / GBA Wireless Adapter hub directory and slot.
+    ConfigureLink {
+        #[serde(default)]
+        hub_dir: Option<String>,
+        #[serde(default)]
+        wireless_adapter: bool,
+        #[serde(default)]
+        player_slot: Option<u8>,
+    },
+    /// Pin the overworld/encounter LCG state without advancing any frame clock.
+    SetRng { seed: u32 },
 }
 
 /// Commands accepted on the wire: the engine core set first, then the
@@ -250,6 +261,7 @@ impl FireRedGame {
                 "row": menu.option_row(), "button_mode": menu.button_mode,
                 "close_state": menu.option_close_state(),
             })));
+        state["link"] = self.link.debug_state();
         state
     }
 
@@ -660,6 +672,10 @@ impl FireRedGame {
                 self.play_frames = play_frames;
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
+            DebugCommand::Game(GameDebugCommand::SetRng { seed }) => {
+                self.debug_set_rng(seed);
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
+            }
             DebugCommand::Game(GameDebugCommand::ForceMovePower { power }) => {
                 if let Some(b) = self.battle.as_mut() {
                     b.forced_move_power = if power == 0 { None } else { Some(power) };
@@ -678,6 +694,14 @@ impl FireRedGame {
                         wild_route1,
                     );
                 }
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
+            }
+            DebugCommand::Game(GameDebugCommand::ConfigureLink {
+                hub_dir,
+                wireless_adapter,
+                player_slot,
+            }) => {
+                self.configure_link(hub_dir, wireless_adapter, player_slot);
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {

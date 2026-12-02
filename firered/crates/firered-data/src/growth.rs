@@ -583,6 +583,44 @@ impl Growth {
         target
     }
 
+    /// Exact `GetEvolutionTargetSpecies(..., EVO_MODE_TRADE, 0)` behavior from
+    /// `src/pokemon.c:5114-5138` for `TradeEvolutionScene`: returns the target
+    /// species even when a cross-generation `EVO_TRADE_ITEM` evolution is
+    /// blocked by the missing National Pokédex (so `EvolutionScene` plays and
+    /// stops at `EVO_WAIT_CYCLE_MON` without consuming the held item), while
+    /// consuming the catalyst held item when National Pokédex is enabled.
+    pub fn evolve_trade_scene(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
+        if mon.held_behavior() == Some("EVERSTONE") {
+            return None;
+        }
+        let entries = self.evolutions.get(&mon.species)?;
+        let mut target = None;
+        let mut consume_item = false;
+        for e in entries {
+            match e.kind.as_str() {
+                "EVO_TRADE" => target = Some(e.to.clone()),
+                "EVO_TRADE_ITEM" => {
+                    let held = mon.held_item.as_deref().unwrap_or("");
+                    let held = held.strip_prefix("ITEM_").unwrap_or(held);
+                    let required = e.param.strip_prefix("ITEM_").unwrap_or(&e.param);
+                    let behavior = mon.held_behavior().unwrap_or(held);
+                    let behavior = behavior.strip_prefix("ITEM_").unwrap_or(behavior);
+                    if required == held || required == behavior {
+                        target = Some(e.to.clone());
+                        if national_dex {
+                            consume_item = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let (Some(_), true) = (&target, consume_item) {
+            mon.held_item = None;
+        }
+        target
+    }
+
     /// Change species on the existing mon, adding the HP-capacity difference
     /// and carrying the old moveset over (shared with the item path). The
     /// individual's identity travels with it (decomp keeps every mon-data

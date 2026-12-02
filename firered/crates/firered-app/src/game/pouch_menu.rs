@@ -178,12 +178,10 @@ impl PouchMenu {
                 Some(true)
             }
             PouchStage::TossConfirm { row, qty, yes } => {
-                let yes = if input.is_just_pressed(GbButton::Up)
-                    || input.is_just_pressed(GbButton::Down)
-                    || input.is_just_pressed(GbButton::Left)
-                    || input.is_just_pressed(GbButton::Right)
-                {
-                    !yes
+                let yes = if input.is_just_pressed(GbButton::Up) {
+                    true
+                } else if input.is_just_pressed(GbButton::Down) {
+                    false
                 } else {
                     yes
                 };

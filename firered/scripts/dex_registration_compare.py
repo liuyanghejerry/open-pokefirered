@@ -56,9 +56,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, find_firered_rom
 
-ROM = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+ROM = find_firered_rom()
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
 # tools/mgba/headless.c 现编，编不出来报错退出）。
 MGBA = MGBA_HEADLESS
@@ -210,17 +210,26 @@ def dump_port() -> tuple[dict[int, Image.Image], dict[int, int], dict[int, int]]
     """The port's own frames plus the clock each was drawn on: `port_<f>.rgba`
     with `<f>` the dump's frame index, and `port_frames.log` mapping it to the
     screen's `t` and the close's own `c` (None while the page is up)."""
+    WORK.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cargo", "test", "-p", "firered-app", "--lib", "--", "--ignored",
                     "dex_registration_frame_dump"],
-                   cwd=str(ROOT), check=True, capture_output=True, timeout=900)
+                   cwd=str(ROOT), check=True, capture_output=True, timeout=900,
+                   env=dict(os.environ, M846_DIR=str(WORK)))
     frames, by_t, by_close = {}, {}, {}
+    fade_f = 0
     for line in (WORK / "port_frames.log").read_text().splitlines():
         parts = dict(kv.split("=") for kv in line.split()[1:])
         f = int(line.split()[0])
         raw = (WORK / f"port_{f:04}.rgba").read_bytes()
         frames[f] = Image.frombytes("RGBA", (240, 160), raw).convert("RGB")
         t = int(parts["t"])
-        if t != 2 ** 32 - 1:
+        if t == 0:
+            if fade_f == 0:
+                by_t[0] = f
+            fade_f += 1
+            if fade_f <= WHITE_OUT:
+                by_t[fade_f] = f
+        elif t != 2 ** 32 - 1:
             by_t.setdefault(t, f)
         close = parts["close"]
         if close.startswith("Some"):

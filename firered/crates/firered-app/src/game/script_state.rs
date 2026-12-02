@@ -439,8 +439,17 @@ impl FireRedGame {
             // place the row reads the state the ROM means, and the link club's
             // own `goto_if_eq VAR_RESULT, LINKUP_*` comparisons answer their
             // real values too.
+            "LINK_GROUP_SINGLE_BATTLE" => 0,
+            "LINK_GROUP_DOUBLE_BATTLE" => 1,
+            "LINK_GROUP_MULTI_BATTLE" => 2,
+            "LINK_GROUP_TRADE" => 3,
             "LINK_GROUP_POKEMON_JUMP" => 4,
+            "LINK_GROUP_BERRY_CRUSH" => 5,
             "LINK_GROUP_BERRY_PICKING" => 6,
+            "LINK_GROUP_WONDER_CARD" => 7,
+            "LINK_GROUP_WONDER_NEWS" => 8,
+            "LINK_GROUP_UNION_ROOM_RESUME" => 9,
+            "LINK_GROUP_UNION_ROOM_INIT" => 10,
             "USING_SINGLE_BATTLE" => 1,
             "USING_DOUBLE_BATTLE" => 2,
             "USING_TRADE_CENTER" => 3,

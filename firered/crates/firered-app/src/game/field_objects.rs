@@ -1311,6 +1311,7 @@ impl FireRedGame {
     /// field.
     pub(super) fn hide_object_at(&mut self, id_token: &str, _map_token: &str) {
         if id_token == "LOCALID_PLAYER" {
+            self.player_script_hidden = true;
             return;
         }
         let handle = self.script_handle(id_token, None);

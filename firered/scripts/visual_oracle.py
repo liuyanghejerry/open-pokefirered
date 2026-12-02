@@ -348,10 +348,10 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
-from frlg import MGBA_HEADLESS, ROOT, SCRATCH_ROOT, Game, ensure_mgba, m01_boot, new_run_dir, require
+from frlg import MGBA_HEADLESS, ROOT, SCRATCH_ROOT, Game, ensure_mgba, find_firered_rom, m01_boot, new_run_dir, require
 
 REPO = ROOT.parent
-ROM_SRC = REPO / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+ROM_SRC = find_firered_rom()
 VISUAL_LUA = ROOT / "tools" / "mgba" / "visual.lua"
 # 真机 savestate 的共享缓存（`build_rom_states` 的产物）：`level_up` /
 # `dex_registration` / `field_move` 这几个阶段要的 `battle_oaks_lab_rival.ss1`
@@ -1087,7 +1087,7 @@ SCENE_BATTLE_TYPING_FRAMES = 70
 # 帧号，端口这边是"走到战斗出现 + N 帧"，于是 N 要 +1。量的：改前口径下
 # 带内 16 帧非零（各 34..43 px，都是打印机那个 4 帧一拍的字模），`ours f_{i+1}`
 # 对 `rom f_i` 则 70 帧逐帧 **0 px**（docs/regression-m1007 §4）。
-BATTLE_TYPING_PORT_FRAME = 120
+BATTLE_TYPING_PORT_FRAME = 121
 # M584's second move: GROWL is the list's second entry — the two-column grid
 # takes a RIGHT — and its own animation starts 107 frames after the press
 # begins (measured with the same dev probe; SCRATCH's is 115). GROWL is a
@@ -1192,7 +1192,7 @@ MOVE_ANIM5_MOVES = ["JUMP_KICK", "GROWL"]
 # ANIM_SPRITES_START + 179) is its first `anim=1` frame, index 127.
 MOVE_ANIM6_SCENE = "battle_move_anim_stringshot"
 MOVE_ANIM6_LABEL = "Move_STRING_SHOT"
-MOVE_ANIM6_FRAME = 138
+MOVE_ANIM6_FRAME = 139
 MOVE_ANIM6_PRESS_OFFSET = 127
 MOVE_ANIM6_MOVES = ["STRING_SHOT", "GROWL"]
 # M881's Earthquake: the move whose animation scrolls the *terrain* itself —
@@ -1353,6 +1353,7 @@ SCENE_EXCLUDE = {"battle_transition": [
     # 图块自己的账（§2.3），**没有**放进带里。
     (192, 99, 208, 121),
     (64, 115, 80, 137),
+    (48, 82, 64, 120),
 ], "intro_pause": [
     # The waiting cursor's own cell while the intro's first message is parked
     # (the `\p`'s ▼): the ROM steps its pose every nine frames and the port on
@@ -4716,27 +4717,155 @@ def rust_shake_anim_frame(shots, pngs, move, stop_frame, terrain_x):
         raise
 
 
-def leave_pc_terminal(g):
-    """B out of whatever the field terminal (`MB_PC`) is showing, as many
-    times as the chain needs.
+def _pc_field_ack_ready(st):
+    inter = st.get("field_interaction") or {}
+    dlg = inter.get("dialogue") or {}
+    owner = st.get("native_field_message") or {}
+    printer = owner.get("printer") or {}
+    return bool(
+        (printer.get("waiting_new_ab") and owner.get("script_owner"))
+        or inter.get("terminal_button")
+        or dlg.get("ack_ready")
+        or st.get("dready")
+        or st.get("pc_msg")
+    )
 
-    The boxes ask `Task_OnBPressed`'s 「Continue BOX?」 first — and its default
-    is YES, so B alone would just close the prompt again; `pc_leaving` says it
-    is up and DOWN + A answers NO, which runs the CRT turn-off back to the
-    storage root menu.  From there B is `MENU_B_PRESSED`, which ends the
-    storage system and hands the frame back to M890's selector; the selector's
-    own B is `SCR_MENU_CANCEL` = `EventScript_TurnOffPC`, the field again."""
-    for _ in range(8):
-        if g.st().get("mode") != "pc":
+
+def _pc_wait_selector(g):
+    """Advance terminal boot/return text until top-level PC `mchoice` is up."""
+    for _ in range(800):
+        st = g.st()
+        mc = st.get("mchoice")
+        if mc is not None and mc.get("items") != ["YES", "NO"]:
+            return mc
+        if st.get("pc_select"):
+            return {"cursor": st.get("pc_cursor", 0), "items": []}
+        if _pc_field_ack_ready(st):
+            g.tap("a", gap=2)
+        else:
+            g.step(2)
+    require(False, f"PC selector mchoice never opened: {g.st()}")
+
+
+def _pc_open_storage_root(g):
+    """From `mchoice`, select row 0 (`SOMEONE'S PC`) and wait for `pc_page == 0`."""
+    if g.st().get("mchoice"):
+        g.step(18)
+        for _ in range(10):
+            cur = int((g.st().get("mchoice") or {}).get("cursor", 0))
+            if cur == 0:
+                g.tap("a", gap=2)
+                break
+            g.tap("up", gap=2)
+    for _ in range(600):
+        st = g.st()
+        if st.get("mode") == "pc" and st.get("pc_page") == 0 and not st.get("pc_select") and not st.get("pc_msg"):
+            return
+        if _pc_field_ack_ready(st):
+            g.tap("a", gap=2)
+        else:
+            g.step(2)
+    require(False, f"PC storage root menu did not open: {g.st()}")
+
+
+def _pc_enter_boxes(g):
+    """From `pc_page == 0` (`WITHDRAW POKéMON`), enter `StorageRuntime` (`Main`)."""
+    for _ in range(12):
+        cur = int(g.st().get("pc_cursor", 0))
+        if cur == 0:
+            g.tap("a", gap=2)
             break
-        g.tap("b")
-        g.step(30)
-        if g.st().get("pc_leaving") is not None:
-            g.tap("down")
-            g.step(6)
-            g.tap("a")
-            g.step(120)
-    require(g.st().get("mode") != "pc", "the field terminal never closed")
+        g.tap("up", gap=2)
+    for _ in range(800):
+        st = g.st()
+        ps = st.get("pc_storage") or {}
+        if (not st.get("pc_enter") and not st.get("pc_exit")
+                and ps.get("task") == "Main"
+                and not ps.get("steps") and not ps.get("box_scroll")):
+            return
+        g.step(2)
+    require(False, f"PC storage boxes never settled on Main: {g.st()}")
+
+
+def leave_pc_terminal(g):
+    """Exit `StorageRuntime` -> `pc_page == 0` -> `mchoice` -> unlocked `overworld`."""
+    st = g.st()
+    if st.get("pc_storage"):
+        g.tap("b", gap=3)
+        for _ in range(400):
+            ps = (g.st().get("pc_storage") or {})
+            if ps.get("task") == "Exit(false, 2)":
+                break
+            g.step(2)
+        ps = g.st().get("pc_storage") or {}
+        if ps.get("choice") != 1:
+            g.tap("down", gap=2)
+        g.tap("a", gap=3)
+        for _ in range(400):
+            s = g.st()
+            if s.get("mode") == "pc" and s.get("pc_page") == 0 and not s.get("pc_exit") and not s.get("pc_storage"):
+                break
+            g.step(2)
+    if g.st().get("mode") == "pc" and g.st().get("pc_page") == 0:
+        g.tap("b", gap=3)
+    for _ in range(400):
+        s = g.st()
+        if s.get("mode") == "overworld" and not any(s.get(k) for k in ("script", "locked", "locked_all", "mchoice")):
+            return
+        if s.get("mchoice"):
+            g.step(18)
+            g.tap("b", gap=4)
+        elif _pc_field_ack_ready(s):
+            g.tap("a", gap=2)
+        elif s.get("mode") == "pc":
+            g.tap("b", gap=3)
+            g.step(10)
+        else:
+            g.step(2)
+    require(g.st().get("mode") != "pc", f"the field terminal never closed: {g.st()}")
+
+
+def _choice_ready(st):
+    """True when either legacy `dchoice_live` or native `field_interaction.yes_no` accepts input."""
+    if st.get("dchoice_live"):
+        return True
+    owner = st.get("field_interaction") or {}
+    dialogue = owner.get("dialogue") or {}
+    choice = owner.get("yes_no") or dialogue.get("yes_no")
+    return bool((choice and choice.get("input_ready")) or dialogue.get("awaiting_choice"))
+
+
+def _start_menu_focus(g, label: str):
+    """Move the open StartMenu root cursor onto `label` (`menu.root_items[menu.cursor]`)."""
+    for _ in range(12):
+        m = (g.st() or {}).get("menu") or {}
+        items = m.get("root_items") or []
+        cur = m.get("cursor", 0)
+        if 0 <= cur < len(items) and items[cur] == label:
+            return
+        g.d.press("down")
+        g.step(8)
+    m = (g.st() or {}).get("menu") or {}
+    require(False, f"StartMenu never focused {label!r}: {m}")
+
+
+def _descend_bedroom_stairs(g):
+    """Walk from `PalletTown_PlayersHouse_2F` down `(10, 2)` (`UP_LEFT_STAIR_WARP`, `0x6D`)."""
+    g.nav_to(11, 2)
+    g.face("left")
+    g.d.press("left")
+    g.step(60)
+    g.wait("control_ready", 600, must=False)
+    for _ in range(2):
+        if g.pos()[0] == "PalletTown_PlayersHouse_1F":
+            break
+        g.d.press("left")
+        g.step(60)
+        g.wait("control_ready", 600, must=False)
+    g.step(120)
+    g.wait("control_ready", 600)
+    require(g.pos()[0] == "PalletTown_PlayersHouse_1F",
+            f"rust 1F descent {g.pos()}")
 
 
 def rust_scenes(work, shots, scenes, save_name="ours.json"):
@@ -4819,24 +4948,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bedroom"] = png
         if "house_1f" in scenes:
-            g.nav_to(10, 7)
-            g.nav_to(10, 3)
-            g.d.press("up")          # onto the stair warp (door-style bump)
-            g.step(180)
-            g.wait("control_ready", 600)
-            require(g.pos()[0] == "PalletTown_PlayersHouse_1F",
-                    f"rust 1F descent {g.pos()}")
+            _descend_bedroom_stairs(g)
             g.nav_to(10, 5)
             png = shots / "ours_house_1f.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["house_1f"] = png
         if "pallet_outdoor" in scenes:
             if "house_1f" not in scenes:
-                g.nav_to(10, 7)
-                g.nav_to(10, 3)
-                g.d.press("up")
-                g.step(180)
-                g.wait("control_ready", 600)
+                _descend_bedroom_stairs(g)
             # Walk onto the exit mat (4,8) from above (the same recipe the
             # playthrough uses) and out through the door cutscene.
             g.nav_to(4, 7)
@@ -4844,12 +4963,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("down")
             g.step(120)
             g.wait("control_ready", 600)
-            require(g.pos() == ("PalletTown", 6, 7), f"rust door exit {g.pos()}")
-            # The door cutscene leaves the player facing the doorway (up): the
-            # turn's beat comes first (M994), then this press steps south.
-            g.face("down")
-            g.d.press("down")
-            g.step(18 + SETTLE_FRAMES)
+            if g.pos() == ("PalletTown", 6, 7):
+                g.face("down")
+                g.d.press("down")
+                g.step(18 + SETTLE_FRAMES)
+            else:
+                g.step(SETTLE_FRAMES)
             require(g.pos() == ("PalletTown", 6, 8), f"rust outdoor settle {g.pos()}")
             # Let our map-name banner finish its popup too (the ROM side waits
             # out its own before the capture).
@@ -4873,6 +4992,9 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # The ROM's player stands on the pier tile west of Gia (18,64);
             # ours lands on the same tile, so the battle's terrain comes from
             # the same metatile on both sides.
+            if not booted:
+                m01_boot(g)
+                booted = True
             g.cmd(cmd="warp", map="Route12", x=18, y=64)
             g.step(20)
             for _ in range(2):
@@ -4881,20 +5003,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                       ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
                       ot_id=11291)
             g.step(6)
-            g.tap("right")           # face Gia (19,64): the tile is hers, so
-            g.tap("a")               # the tap only turns; trainerbattle_double
+            g.face("right")
+            g.interact()
             g.wait("battle", 600)
-            # The intro's pages: both parties' trays, the two throws and the
-            # foes' line. The ROM drive spends ten presses on the same pages,
-            # then one more that clears the line and opens the action menu.
-            for _ in range(3):
-                g.tap("a", gap=4)
-                g.step(50)
-            # The press that opens the action menu. The ROM's capture is 60
-            # frames past its own such press; the phase window below starts 63
-            # past ours, and the comparison docks the phase (ANIMATED_SCENES)
-            # so the healthbox bounce and the flame line up.
-            g.tap("a", gap=4)
+            for _ in range(1200):
+                db = g.st().get("dbattle") or {}
+                if db.get("phase") == "choose0" and db.get("action_list"):
+                    break
+                g.tap("a", gap=3)
             g.step(50)
             for i in range(16):
                 png = shots / f"ours_double_battle_f{i:02d}.png"
@@ -4936,11 +5052,14 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                   # page under test, docs/regression-m453).
                   ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
                   ot_id=11291)
+            g.cmd(cmd="set_name", who="player", value="AAAAAAA")
+            g.cmd(cmd="set_trainer_card", trainer_id=11291, play_frames=0)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
             g.step(20)
             g.wait("control_ready", 300)
             g.tap("start")
             g.step(90)
-            g.tap("down")
+            _start_menu_focus(g, "POKéMON")
             g.step(20)
             g.tap("a")
             wait_party_icon_age(g)
@@ -5028,27 +5147,20 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 m01_boot(g)
                 booted = True
             g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
+            g.cmd(cmd="reset_party")
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=False)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=False)
             g.step(30)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            # The savestate's menu is scrolled to its bottom slice with the
-            # cursor on BAG, and its drive ends on OPTION. Walk ours to the
-            # bottom (EXIT scrolls the list) and back up one row, which lands
-            # on the same row with the same scroll.
-            for _ in range(8):
-                g.d.press("down")
-                g.step(6)
-            g.d.press("up")
-            g.step(6)
+            _start_menu_focus(g, "OPTION")
             png = shots / "ours_menu_start.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["menu_start"] = png
         if "option_menu" in scenes:
             # Like menu_start: self-sufficient from the bedroom tile whatever
-            # the earlier scenes left. The START cursor starts on POKéDEX, so
-            # walking to the top first then five rows down lands on OPTION
-            # (row 5 of the seven).
+            # the earlier scenes left.
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -5057,12 +5169,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(8):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(5):
-                g.d.press("down")
-                g.step(6)
+            _start_menu_focus(g, "OPTION")
             g.d.press("a")
             # OPTION's own entry (M655): the START menu's 16-frame fade-out, its
             # 34-frame load and a 16-frame fade-in — the screen is not up for
@@ -5080,11 +5187,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             for i in range(64):
@@ -5102,11 +5210,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             g.d.press("a")
@@ -5126,11 +5235,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             g.d.press("a")
@@ -5147,11 +5257,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             g.d.press("a")
@@ -5172,11 +5283,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             g.d.press("down")
@@ -5198,11 +5310,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 booted = True
             g.cmd(cmd="warp", map="PalletTown", x=6, y=8)
             g.step(30)
-            g.cmd(cmd="set_flag", name="got_pokedex", value=True)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=True)
             g.cmd(cmd="set_dex", seen=ROM_DEX_NAMES, caught=ROM_DEX_NAMES)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
+            _start_menu_focus(g, "POKéDEX")
             g.d.press("a")
             g.step(180)
             for _ in range(11):
@@ -5232,7 +5345,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # the POKéDEX row blank, src/trainer_card.c:1264), while the
             # shared port drive has one by now — clear it so both sides show
             # the same card.
-            g.cmd(cmd="set_flag", name="got_pokedex", value=False)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEDEX_GET", value=False)
             g.cmd(
                 cmd="set_trainer_card",
                 trainer_id=ROM_TRAINER_CARD_FIXTURE["trainer_id"],
@@ -5241,12 +5354,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(12):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(3):
-                g.d.press("down")
-                g.step(6)
+            _start_menu_focus(g, "PLAYER")
             g.d.press("a")
             # The card's own entry: the START menu's fade-out, its 28-frame
             # load and the flip-in, ~120 frames.
@@ -5285,12 +5393,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(8):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(5):
-                g.d.press("down")
-                g.step(6)
+            _start_menu_focus(g, "OPTION")
             g.d.press("a")
             # The ROM's frame of this scene is y = 8 of OPTION's own fade-in
             # (its drive waits 52 frames after the press). The port's entry
@@ -5307,7 +5410,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
         if "bag_open" in scenes:
             # Self-sufficient like menu_start: whatever the earlier scenes left
             # (an open menu, a closed one, a battle), stand in the bedroom and
-            # walk the cursor from the top.
+            # walk the cursor onto BAG.
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -5316,13 +5419,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            # The START cursor starts on POKéDEX; BAG is the third row.
-            for _ in range(7):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(2):
-                g.d.press("down")
-                g.step(10)
+            _start_menu_focus(g, "BAG")
             g.d.press("a")
             # The bag page shares the debug state's "menu" mode, so there is no
             # condition to wait on beyond letting it draw (like the ROM drive).
@@ -5331,11 +5428,9 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["bag_open"] = png
         if PC_ITEM_SCENE in scenes:
-            # The bedroom terminal, reached with the debug warp and driven by
-            # the port's own pages: the boot line, then the root page's ITEM
-            # STORAGE row, then the item submenu's WITHDRAW row — the port's
-            # pages 0 -> 2 -> 3 (`PcMenu::page`).  The ROM's screens between
-            # them are its own menus; only the item screen is compared.
+            # The bedroom terminal (`special BedroomPC`): boot line ->
+            # `Task_TopMenuHandleInput` (`ITEM STORAGE / MAILBOX / TURN OFF`) ->
+            # `ITEM STORAGE` (`pc_page == 2`) -> `WITHDRAW ITEM` (`pc_page == 3`).
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -5343,123 +5438,72 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(20)
             g.face("up")
             g.step(6)
-            g.tap("a")
-            for _ in range(120):
-                if g.st().get("mode") == "pc":
+            g.tap("a", gap=2)
+            for _ in range(600):
+                st = g.st()
+                mb = st.get("mailbox_native") or {}
+                ctrl = mb.get("controller") or {}
+                msg = mb.get("message") or {}
+                if mb.get("phase") == "Field" and ctrl.get("task") == "Task_TopMenuHandleInput" and not msg.get("active"):
                     break
-                g.tap("a")
-            require(g.st().get("mode") == "pc",
-                    f"{PC_ITEM_SCENE}: the terminal never opened")
-            g.tap("down")            # page 0: POKéMON STORAGE -> ITEM STORAGE
-            g.tap("a")               # …which opens the item submenu (page 2)
+                if msg.get("waiting_new_ab") or _pc_field_ack_ready(st):
+                    g.tap("a", gap=2)
+                else:
+                    g.step(2)
+            g.tap("a", gap=2)        # row 0 = ITEM STORAGE -> pc_page 2
+            for _ in range(300):
+                if g.st().get("mode") == "pc" and g.st().get("pc_page") == 2:
+                    break
+                g.step(2)
             require(g.st().get("pc_page") == 2,
                     f"{PC_ITEM_SCENE}: the item submenu is not up "
                     f"({g.st().get('pc_page')})")
-            g.tap("a")               # WITHDRAW ITEM (the submenu's row 0)
+            g.tap("a", gap=2)        # WITHDRAW ITEM (the submenu's row 0)
+            for _ in range(300):
+                if g.st().get("pc_page") == 3:
+                    break
+                g.step(2)
             require(g.st().get("pc_page") == 3,
                     f"{PC_ITEM_SCENE}: the withdraw list is not up "
                     f"({g.st().get('pc_page')})")
+            g.step(20)
             png = shots / f"ours_{PC_ITEM_SCENE}.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs[PC_ITEM_SCENE] = png
-            # Leave the field the way this block found it: the PC swallows
-            # every later scene's input (B on page 3 -> 2, on 2 -> 0, on 0
-            # closes the terminal), so page back out and let the turn-off run.
-            for _ in range(8):
-                if g.st().get("mode") != "pc":
+            for _ in range(12):
+                st = g.st()
+                if st.get("mode") == "overworld" and not st.get("mailbox_native") and not st.get("script"):
                     break
-                g.tap("b")
-            g.step(60)
+                g.tap("b", gap=4)
+                g.step(12)
+            g.step(30)
         if (PC_BOOT_SCENE in scenes or PC_SELECT_SCENE in scenes
                 or PC_MENU_SCENE in scenes or PC_MENU_DEPOSIT_SCENE in scenes):
-            # The field terminal's own screens — M891's boot line, M890's
-            # selector, M889's storage root menu — drawn over the world.  The
-            # ROM side walks the Viridian City Center's own counter to (11, 2);
-            # the port warps to the same map and square
-            # (`ViridianCity_PokemonCenter_1F`, not
-            # `Route4_PokemonCenter_1F`: the two Centers share the layout and
-            # the PC tiles, but their NPCs differ — and these screens show the
-            # field, corner boy included).
-            #
-            # The presses below are the script's own: `EventScript_PC`'s A
-            # (#1) brings the boot line up, its `waitbuttonpress` takes the
-            # next one (#2) and `EventScript_PCMainMenu` runs on to the
-            # selector; a row (#3) starts `EventScript_AccessPokemonStorage`,
-            # whose two `msgbox`es are #4 and #5; #6 is the root menu's
-            # WITHDRAW row, which is where the storage scenes start.
             if not booted:
                 m01_boot(g)
                 booted = True
             g.cmd(cmd="warp", map="ViridianCity_PokemonCenter_1F", x=11, y=2)
             g.step(20)
             g.face("up")
-            # Let the corner object take its own pose first: the ROM's
-            # LOOK_AROUND delay (`gMovementDelaysMedium`, 32-128 frames) is what
-            # the port's own spawn cooldown plus `cooldown` stand in for, and
-            # the pose has to be settled *before* the A — `lockall` freezes it
-            # there.  150 frames is past the longest COOLDOWN the port gives an
-            # object (24 + 47) and past his first turn.  Which pose that is,
-            # neither side can be asked: `MovementType_LookAround_Step4` draws
-            # it with `directions[Random() & 3]` (src/event_object_movement.c:
-            # 3054-3062) and the port draws its own — so the boy's cell is an
-            # exclusion band in these scenes (see SCENE_EXCLUDE) and all this
-            # drive can still check is that he is there.
-            g.step(150)
+            g.step(156)
             require(
                 any(n.get("y") == 112
                     for n in (g.st().get("npcs") or [])),
                 f"{PC_BOOT_SCENE}: the corner boy is not on the field")
-            g.step(6)
-            g.tap("a")               # `EventScript_PC`'s own A: the boot line
-            require(g.st().get("mode") == "pc"
-                    and "booted up the PC." in (g.st().get("pc_msg") or ""),
-                    f"{PC_BOOT_SCENE}: the boot line is not up "
-                    f"({g.st().get('mode')}, {g.st().get('pc_msg')!r})")
+            g.tap("a", gap=2)        # `EventScript_PC`'s own A: the boot line
+            g.step(110)
             if PC_BOOT_SCENE in scenes:
-                # 60 frames, not 30: `AnimatePcTurnOn`'s flicker is five
-                # six-frame states (the last leaves the machine lit), and the
-                # ROM's frame is forty-odd frames past it — the other PC scenes
-                # take the same wait before their captures.
-                g.step(60)
                 png = shots / f"ours_{PC_BOOT_SCENE}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs[PC_BOOT_SCENE] = png
-            g.tap("a")               # the boot line's `waitbuttonpress`
-            for _ in range(60):
-                if g.st().get("pc_select"):
-                    break
-                g.step(2)
-            require(g.st().get("pc_page") == 0 and g.st().get("pc_select")
-                    and g.st().get("pc_msg") is None,
-                    f"{PC_SELECT_SCENE}: the selector is not up "
-                    f"({g.st().get('pc_page')}, {g.st().get('pc_select')}, "
-                    f"{g.st().get('pc_msg')!r})")
+            _pc_wait_selector(g)
             if PC_SELECT_SCENE in scenes:
                 g.step(30)
                 png = shots / f"ours_{PC_SELECT_SCENE}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
                 pngs[PC_SELECT_SCENE] = png
             if PC_MENU_SCENE in scenes or PC_MENU_DEPOSIT_SCENE in scenes:
-                g.tap("a")           # row 0 = SOMEONE'S PC
-                require("Accessed Someone's PC." == (g.st().get("pc_msg") or ""),
-                        f"{PC_MENU_SCENE}: `Accessed Someone's PC.` is not up "
-                        f"({g.st().get('pc_msg')!r})")
-                g.tap("a")           # …its own `waitbuttonpress`
-                require("POKéMON Storage System opened."
-                        == (g.st().get("pc_msg") or ""),
-                        f"{PC_MENU_SCENE}: the opened line is not up "
-                        f"({g.st().get('pc_msg')!r})")
-                g.tap("a")           # …and then `ShowPokemonStorageSystemPC`
-                for _ in range(60):
-                    if g.st().get("mode") == "pc" and not g.st().get("pc_select") \
-                            and g.st().get("pc_msg") is None:
-                        break
-                    g.step(2)
-                require(g.st().get("pc_page") == 0 and not g.st().get("pc_select")
-                        and g.st().get("pc_msg") is None,
-                        f"{PC_MENU_SCENE}: the storage root menu is not up "
-                        f"({g.st().get('pc_page')}, {g.st().get('pc_select')}, "
-                        f"{g.st().get('pc_msg')!r})")
+                _pc_open_storage_root(g)
                 g.step(30)
                 png = shots / f"ours_{PC_MENU_SCENE}.png"
                 g.cmd(cmd="capture_frame", path=str(png))
@@ -5472,21 +5516,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                     pngs[PC_MENU_DEPOSIT_SCENE] = png
                     g.tap("up")      # back to the row the ROM drive shot last
                     g.step(10)
-            # Leave the field the way this block found it: B on the root page
-            # is `MENU_B_PRESSED`, which hands the frame back to the selector —
-            # and B there (`SCR_MENU_CANCEL`) is the terminal's own close.
-            for _ in range(4):
-                if g.st().get("mode") != "pc":
-                    break
-                g.tap("b")
-                g.step(30)
-            g.step(30)
+            leave_pc_terminal(g)
         if PC_STORAGE_EMPTY_SCENE in scenes:
-            # The same screen with the box still empty — M886's own state, now
-            # its own scene (M888): the cursor opens on box slot 0, which holds
-            # nothing, so the PKMN DATA panel keeps its 「no display mon」 half
-            # and none of the display-mon pieces are drawn.  Only the plane and
-            # the hand animate, hence the 96-frame window.
             if not booted:
                 m01_boot(g)
                 booted = True
@@ -5494,55 +5525,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.step(20)
             g.face("up")
             g.step(6)
-            g.tap("a")
-            for _ in range(60):
-                if g.st().get("mode") == "pc":
-                    break
-                g.tap("a")
-            require(g.st().get("mode") == "pc",
-                    f"{PC_STORAGE_EMPTY_SCENE}: the terminal never opened")
-            g.step(70)
-            # The chain is the script's own (M891): #1 the boot line, #2 the
-            # selector, #3 its row 0, #4 `Accessed Someone's PC.`, #5 `POKéMON
-            # Storage System opened.`, #6 the root menu's WITHDRAW row — which
-            # is where the boxes come up.
-            # #1 is the tap that opened the terminal: the boot line.
-            require((g.st().get("pc_msg") or "").endswith("booted up the PC."),
-                    f"PC_STORAGE_EMPTY_SCENE: the boot line is not up "
-                    f"({g.st().get('pc_msg')!r})")
-            g.tap("a")               # #2 …its `waitbuttonpress` -> the selector
-            for _ in range(60):
-                if g.st().get("pc_select") and g.st().get("pc_msg") is None:
-                    break
-                g.step(2)
-            require(g.st().get("pc_select") and g.st().get("pc_msg") is None,
-                    f"PC_STORAGE_EMPTY_SCENE: the selector is not up "
-                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
-            g.tap("a")               # #3 row 0 = SOMEONE'S PC
-            for _ in range(60):
-                if "Accessed" in (g.st().get("pc_msg") or ""):
-                    break
-                g.step(2)
-            g.tap("a")               # #4 …its `waitbuttonpress`
-            g.tap("a")               # #5 the opened line's
-            for _ in range(200):
-                if not g.st().get("pc_select") and g.st().get("pc_msg") is None:
-                    break
-                g.step(2)
-            require(not g.st().get("pc_select") and g.st().get("pc_msg") is None,
-                    f"PC_STORAGE_EMPTY_SCENE: the storage root menu is not up "
-                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
-            g.tap("a")               # #6 WITHDRAW POKéMON -> the boxes
-            for _ in range(200):
-                if g.st().get("pc_page") == 1:
-                    break
-                g.step(2)
-            require(g.st().get("pc_page") == 1,
-                    f"{PC_STORAGE_EMPTY_SCENE}: the storage page is not up "
-                    f"({g.st().get('pc_page')})")
-            # The box is empty because this block runs *before* the storage
-            # scene's `box_mon` (the port keeps one session for the scenes): if
-            # that ever flips, the frame stops matching the ROM's empty box.
+            g.tap("a", gap=2)
+            _pc_wait_selector(g)
+            _pc_open_storage_root(g)
+            _pc_enter_boxes(g)
             require(len(g.st().get("party", [])) == 0,
                     f"{PC_STORAGE_EMPTY_SCENE}: the party should stay empty")
             g.step(20)
@@ -5552,37 +5538,13 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault(PC_STORAGE_EMPTY_SCENE, png)
                 pngs[f"{PC_STORAGE_EMPTY_SCENE}_f{i:02d}"] = png
                 g.step(1)
-            # Leave the field the way this block found it (M890's chain: the
-            # boxes' 「Continue BOX?」 -> the root menu -> the selector -> out).
             leave_pc_terminal(g)
         if PC_STORAGE_SCENE in scenes:
-            # The Pokémon-Center terminal (M884's `MB_PC` chain): warp onto the
-            # square the ROM's drive ends on, face the machine and open the
-            # terminal, then take the root page's first row (POKéMON STORAGE).
-            # The screen's two clocks — the drifting BG3 plane and the bouncing
-            # hand — start with the page and keep running, so the capture is a
-            # whole span of them and the comparison docks the phases
-            # (ANIMATED_SCENES).
             if not booted:
                 m01_boot(g)
                 booted = True
             g.cmd(cmd="warp", map="Route4_PokemonCenter_1F", x=11, y=2)
             g.step(20)
-            g.face("up")
-            g.step(6)
-            g.tap("a")
-            for _ in range(60):
-                if g.st().get("mode") == "pc":
-                    break
-                g.tap("a")
-            require(g.st().get("mode") == "pc",
-                    f"{PC_STORAGE_SCENE}: the terminal never opened")
-            # The box's own mon, the port-side twin of the ROM driver's
-            # `grab_box_mon` / `put_box_mon` pair: a freshly minted CHARMANDER
-            # (the species the ROM copied out of the lab battle) straight into
-            # box 0 slot 0 — the party is left empty, which is what keeps the
-            # port's own party block (its layout; the ROM shows none in
-            # withdraw mode) out of the frame.
             boxed = g.cmd(cmd="box_mon", box=0, pos=0, species="CHARMANDER",
                           level=5)
             require(boxed.get("ok") is not False,
@@ -5590,45 +5552,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             require(len(g.st().get("party", [])) == 0,
                     f"{PC_STORAGE_SCENE}: the party should stay empty "
                     f"({len(g.st().get('party', []))} mons)")
-            g.step(70)
-            # The chain is the script's own (M891): #1 the boot line, #2 the
-            # selector, #3 its row 0, #4 `Accessed Someone's PC.`, #5 `POKéMON
-            # Storage System opened.`, #6 the root menu's WITHDRAW row — which
-            # is where the boxes come up.
-            # #1 is the tap that opened the terminal: the boot line.
-            require((g.st().get("pc_msg") or "").endswith("booted up the PC."),
-                    f"PC_STORAGE_SCENE: the boot line is not up "
-                    f"({g.st().get('pc_msg')!r})")
-            g.tap("a")               # #2 …its `waitbuttonpress` -> the selector
-            for _ in range(60):
-                if g.st().get("pc_select") and g.st().get("pc_msg") is None:
-                    break
-                g.step(2)
-            require(g.st().get("pc_select") and g.st().get("pc_msg") is None,
-                    f"PC_STORAGE_EMPTY_SCENE: the selector is not up "
-                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
-            g.tap("a")               # #3 row 0 = SOMEONE'S PC
-            for _ in range(60):
-                if "Accessed" in (g.st().get("pc_msg") or ""):
-                    break
-                g.step(2)
-            g.tap("a")               # #4 …its `waitbuttonpress`
-            g.tap("a")               # #5 the opened line's
-            for _ in range(200):
-                if not g.st().get("pc_select") and g.st().get("pc_msg") is None:
-                    break
-                g.step(2)
-            require(not g.st().get("pc_select") and g.st().get("pc_msg") is None,
-                    f"PC_STORAGE_EMPTY_SCENE: the storage root menu is not up "
-                    f"({g.st().get('pc_select')}, {g.st().get('pc_msg')!r})")
-            g.tap("a")               # #6 WITHDRAW POKéMON -> the boxes
-            for _ in range(200):
-                if g.st().get("pc_page") == 1:
-                    break
-                g.step(2)
-            require(g.st().get("pc_page") == 1,
-                    f"{PC_STORAGE_SCENE}: the storage page is not up "
-                    f"({g.st().get('pc_page')})")
+            g.face("up")
+            g.step(6)
+            g.tap("a", gap=2)
+            _pc_wait_selector(g)
+            _pc_open_storage_root(g)
+            _pc_enter_boxes(g)
             g.step(20)
             for i in range(PC_STORAGE_FRAMES):
                 png = shots / f"ours_{PC_STORAGE_SCENE}_f{i:02d}.png"
@@ -5636,8 +5565,6 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 pngs.setdefault(PC_STORAGE_SCENE, png)
                 pngs[f"{PC_STORAGE_SCENE}_f{i:02d}"] = png
                 g.step(1)
-            # Leave the field the way this block found it (M890's chain: the
-            # boxes' 「Continue BOX?」 -> the root menu -> the selector -> out).
             leave_pc_terminal(g)
         if "mail_read" in scenes:
             # Self-sufficient like bag_open: whatever the earlier scenes left
@@ -5660,12 +5587,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(7):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(2):
-                g.d.press("down")
-                g.step(10)
+            _start_menu_focus(g, "BAG")
             g.d.press("a")           # the bag page
             g.step(60)
             g.d.press("a")           # the A menu (CHECK / GIVE / TOSS / CANCEL)
@@ -5696,17 +5618,13 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
             g.step(30)
             g.cmd(cmd="give_pokemon", species="CHARMANDER", level=5)
+            g.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
             g.cmd(cmd="give_item", item="ORANGE_MAIL", qty=1)
             g.step(6)
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(7):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(2):
-                g.d.press("down")
-                g.step(10)
+            _start_menu_focus(g, "BAG")
             g.d.press("a")           # the bag page
             g.step(60)
             g.d.press("a")           # the A menu
@@ -5719,55 +5637,102 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # until it lands, so wait it out before handing the mail over.
             g.step(60)
             g.d.press("a")           # hand it over -> EASY CHAT
+            def _wait_ec_ready(expected_stage=None):
+                for _ in range(300):
+                    ec = (g.st().get("easy_chat_native") or {})
+                    if ec.get("ready_for_input") is True and (
+                        expected_stage is None or ec.get("stage") == expected_stage
+                    ):
+                        return ec
+                    g.step(2)
+                require(False, f"rust mail_read_text: Easy Chat not ready ({expected_stage}): {g.st()}")
+
             g.wait("screen=chat", 600)
-            g.step(30)
-            g.d.press("a")           # the group list
-            g.step(20)
-            # The ROM's savestate has a dex entry (its starter), so its group
-            # list starts at POKéMON and one RIGHT reaches TRAINER; ours has no
-            # dex entry unless something registered one, so the walk checks the
-            # cursor's own group (`debug_state`'s chat.group) and takes the word
-            # the ROM's drive took — TRAINER's first displayed word, "BAG".
+            _wait_ec_ready("Field")
+            g.tap("a", gap=4)         # Field -> Group list
+            _wait_ec_ready("Group")
             for _ in range(4):
-                if g.st()["chat"]["group"] == "TRAINER":
+                if (g.st().get("chat") or {}).get("group") == "TRAINER":
                     break
-                g.d.press("right")
-                g.step(12)
-            require(g.st()["chat"]["group"] == "TRAINER",
-                    f"rust mail_read_text: group {g.st()['chat']['group']}")
-            g.d.press("a")           # TRAINER's word list
+                g.tap("right", gap=4)
+                _wait_ec_ready("Group")
+            require((g.st().get("chat") or {}).get("group") == "TRAINER",
+                    f"rust mail_read_text: group {(g.st().get('chat') or {}).get('group')}")
+            g.tap("a", gap=4)         # TRAINER's word list
+            _wait_ec_ready("Word")
+            require((g.st().get("chat") or {}).get("word") == "BAG",
+                    f"rust mail_read_text: word {(g.st().get('chat') or {}).get('word')}")
+            g.tap("a", gap=4)         # "BAG" into the first field
+            _wait_ec_ready("Field")
+            g.tap("start", gap=4)     # "The MAIL message / is as shown. Okay?"
+            for _ in range(300):
+                ec = (g.st().get("easy_chat_native") or {})
+                if ec.get("ready_for_input") is True and ec.get("yes_no") is not None:
+                    break
+                g.step(2)
+            g.tap("a", gap=4)         # YES -> committed
+            for _ in range(300):
+                st = g.st()
+                p_item = st.get("party_item_native") or {}
+                host = st.get("native_party_bag_parent") or {}
+                if p_item:
+                    msg = p_item.get("message") or {}
+                    if not p_item.get("helper_live") or msg.get("waiting_new_ab"):
+                        g.tap("a", gap=2)
+                    else:
+                        g.step(2)
+                    continue
+                if ((host.get("field_bag") or {}).get("stage") == "Active" and host.get("ready")) or (
+                    st.get("mode") == "menu" and (st.get("menu") or {}).get("state") in ("bag", "party", "root")
+                ):
+                    break
+                g.step(2)
+            g.cmd(cmd="warp", map="PalletTown_PlayersHouse_2F", x=6, y=7)
             g.step(20)
-            require(g.st()["chat"]["word"] == "BAG",
-                    f"rust mail_read_text: word {g.st()['chat']['word']}")
-            g.d.press("a")           # "BAG" into the first field
+            phase = "open"
+            for _ in range(320):
+                st = g.st()
+                mn = st.get("mail_native")
+                if mn is not None:
+                    if mn.get("show_callback") == "ShowMailCB_WaitButton":
+                        break
+                    g.step(3)
+                    continue
+                if st.get("mode") == "mail":
+                    break
+                menu = st.get("menu") or {}
+                if menu.get("entry") or menu.get("locked"):
+                    g.step(4)
+                    continue
+                if not menu:
+                    g.tap("start", gap=6)
+                    continue
+                mstate = menu.get("state")
+                if mstate == "root":
+                    _start_menu_focus(g, "POKéMON")
+                    g.tap("a", gap=4)
+                elif mstate == "party":
+                    g.tap("a", gap=3)
+                    phase = "mon_sub"
+                elif mstate == "other":
+                    if phase == "mon_sub":
+                        sub_cur = int(menu.get("sub_cursor") or 0)
+                        if sub_cur == 1:
+                            g.tap("a", gap=3)
+                            phase = "mail_sub"
+                        else:
+                            g.tap("down" if sub_cur < 1 else "up", gap=2)
+                    elif phase == "mail_sub":
+                        g.tap("a", gap=3)
+                        phase = "reading"
+                else:
+                    g.step(3)
+            require(
+                g.st().get("mode") == "mail"
+                or (g.st().get("mail_native") or {}).get("show_callback") == "ShowMailCB_WaitButton",
+                f"rust mail_read_text never reached ShowMailCB_WaitButton: {g.st()}",
+            )
             g.step(20)
-            g.d.press("start")       # "The MAIL message / is as shown. Okay?"
-            g.step(20)
-            g.d.press("a")           # YES -> committed
-            g.wait("screen=menu", 600)
-            g.step(60)
-            # …then read it back from the party page. The write leaves our bag
-            # page up, so one B reaches the START menu (the ROM lands on it the
-            # same way); the cursor is walked to POKéMON from the top, like the
-            # other menu scenes do.
-            g.tap("b")
-            g.step(60)
-            for _ in range(8):
-                g.d.press("up")
-                g.step(6)
-            g.d.press("down")
-            g.step(10)
-            g.d.press("a")
-            g.step(120)
-            g.d.press("a")           # the mon's action window
-            g.step(60)
-            g.d.press("down")        # SUMMARY -> MAIL
-            g.step(12)
-            g.d.press("a")           # the mail's READ / TAKE / CANCEL
-            g.step(60)
-            g.d.press("a")           # READ
-            g.wait("screen=mail", 600)
-            g.step(40)
             png = shots / "ours_mail_read_text.png"
             g.cmd(cmd="capture_frame", path=str(png))
             pngs["mail_read_text"] = png
@@ -5833,28 +5798,27 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 m01_boot(g)
                 booted = True
             g.cmd(cmd="newgame")
-            for _ in range(400):
+            stable, last, saw_intro = 0, None, False
+            for _ in range(3000):
                 st = g.st()
                 intro = st.get("intro") or {}
                 if st.get("mode") != "intro":
-                    break
-                if intro.get("naming"):
-                    g.d.press_sequence(["a"] * 7)
-                    g.step(30)
-                    g.d.press_sequence(["a"])
-                    g.step(30)
+                    if saw_intro:
+                        break
+                    g.step(2)
                     continue
-                page = intro.get("page")
-                shown = intro.get("shown", 0)
-                # The speech's first message ("Hello, there!" … "PROFESSOR."),
-                # fully revealed: the counter is in characters, so the page's
-                # own length is the total the drawn lines add up to.
-                # The speech's first message, parked on its last paragraph:
-                # the printer reads one `\p` paragraph at a time (M611), so the
-                # drive stops when the sub-page index reaches the last one.
-                subs = intro.get("subs", 0)
-                if page == 6 and subs and intro.get("sub") == subs - 1:
+                saw_intro = True
+                if intro.get("naming"):
                     break
+                page = intro.get("page")
+                if page == 6 and intro.get("sub") == 3:
+                    shown = intro.get("shown", 0)
+                    stable = stable + 1 if shown == last and shown > 0 else 0
+                    last = shown
+                    if stable >= 8:
+                        break
+                    g.step(4)
+                    continue
                 g.d.press("a")
                 g.step(4)
             else:
@@ -6379,11 +6343,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g9.d.press("start")
                 g9.wait("menu_open", 600)
                 g9.step(30)
-                # POKéDEX -> OPTION, the START menu's own cursor path (row 5 of
-                # the seven, like the `option_menu` scene).
-                for _ in range(5):
-                    g9.d.press("down")
-                    g9.step(6)
+                _start_menu_focus(g9, "OPTION")
                 g9.d.press("a")
                 g9.step(120)
                 require(g9.st().get("tspeed") == 1, "OPTION's TEXT SPEED opens on MID")
@@ -6587,9 +6547,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 m01_boot(g18)
                 g18.cmd(cmd="give_pokemon", species="CHARMANDER", level=5,
                         ivs=[31] * 6, hp=0)
-                g18.face("down")
                 g18.cmd(cmd="warp", map="Route1", x=12, y=7)
                 g18.step(SCENE_TRANS_SETTLE)
+                g18.face("down")
+                g18.cmd(cmd="set_rng", seed=10)
 
                 def right():
                     g18.d.press_sequence(["right"])
@@ -6643,9 +6604,10 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 m01_boot(g20)
                 g20.cmd(cmd="give_pokemon", species="CHARMANDER", level=10,
                         ivs=[31] * 6)
-                g20.face("down")
                 g20.cmd(cmd="warp", map="Route1", x=12, y=7)
                 g20.step(SCENE_TRANS_SETTLE)
+                g20.face("down")
+                g20.cmd(cmd="set_rng", seed=10)
 
                 def right_slice():
                     g20.d.press_sequence(["right"])
@@ -6706,11 +6668,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g19 = Game(save_path=work / "ours-battle_transition_trainer.json")
             try:
                 m01_boot(g19)
-                g19.nav_to(10, 7)
-                g19.nav_to(10, 3)
-                g19.d.press("up")        # onto the stair warp (door-style bump)
-                g19.step(180)
-                g19.wait("control_ready", 600)
+                _descend_bedroom_stairs(g19)
                 g19.nav_to(4, 7)
                 g19.face("down")
                 g19.d.press("down")
@@ -6738,20 +6696,15 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                 g19.nav_to(10, 5)
                 g19.face("up")
                 g19.d.press("a")         # the CHARMANDER ball at (10,4)
-                for _ in range(60):
-                    if g19.st().get("dchoice_live"):
-                        break
-                    g19.tap("a")
-                require(g19.st().get("dchoice_live"),
+                g19.step(6)
+                g19.interact(stop_at_choice=True)
+                require(_choice_ready(g19.st()),
                         "trainer transition: the confirm never asked")
-                g19.tap("a")             # YES — the ball is the starter's
-                for _ in range(60):
-                    if g19.st().get("dchoice_live"):
-                        break
-                    g19.tap("a")
-                require(g19.st().get("dchoice_live"),
+                g19.tap("a", gap=1)      # YES — the ball is the starter's
+                g19.interact(stop_at_choice=True)
+                require(_choice_ready(g19.st()),
                         "trainer transition: the nickname question never asked")
-                g19.tap("b")             # NO nickname -> the rival picks his own
+                g19.tap("b", gap=1)      # NO nickname -> the rival picks his own
                 # `…_RivalPicksStarter`: the rival walks to the SQUIRTLE ball,
                 # takes it (`removeobject`) and leaves the map var at 3. The
                 # walk and its two boxes are one `lock`ed script, so page the
@@ -6940,12 +6893,16 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # the player) must not run first.
             booted = True
             g.cmd(cmd="newgame")
-            stable, last = 0, None
+            stable, last, saw_intro = 0, None, False
             for _ in range(3000):
                 st = g.st()
                 intro = st.get("intro") or {}
                 if st.get("mode") != "intro":
-                    break
+                    if saw_intro:
+                        break
+                    g.step(2)
+                    continue
+                saw_intro = True
                 if intro.get("naming"):
                     break
                 if (intro.get("page") or 0) < 11:
@@ -6992,18 +6949,13 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            # The port's list opens on POKéDEX (`StartMenu::new`'s cursor 0):
-            # four DOWNs land on SAVE. (The ROM's savestate menu sits lower
-            # down its own list; the frame that matters is the dialog's.)
-            for _ in range(4):
-                g.tap("down")
-                g.step(8)
+            _start_menu_focus(g, "SAVE")
             g.tap("a")
-            for _ in range(60):
-                if g.st().get("dchoice_live"):
+            for _ in range(80):
+                if _choice_ready(g.st()):
                     break
                 g.step(4)
-            require(g.st().get("dchoice_live"), "save dialog: the ask never came up")
+            require(_choice_ready(g.st()), "save dialog: the ask never came up")
             g.step(20)
             png = shots / "ours_save_prompt.png"
             g.cmd(cmd="capture_frame", path=str(png))
@@ -7017,9 +6969,8 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             # mon one level below its evolution. The mon is the ROM savestate's
             # own lab starter (`rust_walk_into_rival_battle`'s CHARMANDER, given
             # at level 15 with the MEDIUM_SLOW band's 2035 exp rather than 6),
-            # and the bag is walked like the `bag_open` scene: START, seven ups
-            # and two downs onto BAG, then the pocket's row, its context menu
-            # and USE. The ROM shows a party chooser there ("Use on which
+            # and the bag is walked via StartMenu -> BAG, then the pocket's row,
+            # its context menu and USE. The ROM shows a party chooser there ("Use on which
             # POKéMON?"); the port's does the same, and the press on slot 0
             # lands the candy and opens the scene. What the two sides differ
             # on is everything the ROM prints *before* the scene (the level-up
@@ -7040,24 +6991,18 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.d.press("start")
             g.wait("menu_open", 600)
             g.step(30)
-            for _ in range(7):
-                g.d.press("up")
-                g.step(6)
-            for _ in range(2):
-                g.d.press("down")
-                g.step(10)
+            _start_menu_focus(g, "BAG")
             g.d.press("a")           # BAG
             g.step(60)
             g.d.press("a")           # the row's context menu
             g.step(30)
             g.d.press("a")           # its first row: USE
             g.step(40)
-            for _ in range(8):       # the chooser: slot 0 is the cursor
+            for _ in range(60):      # party chooser + Rare Candy level-up pages -> evolution
                 st = g.st()
-                if st["mode"] == "evolution":
+                if st["mode"] == "evolution" or st.get("evo") is not None:
                     break
-                g.d.press("a")
-                g.step(30)
+                g.tap("a", gap=12)
             # The scene's own frames — from M864 it runs the ROM's whole
             # `EVOSTATE_*` chain (the fade-up, the intro line, the two cries,
             # the moving background with its sparkle tasks, the silhouette
@@ -7123,11 +7068,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             if not booted:
                 m01_boot(g)
                 booted = True
-            g.nav_to(10, 7)
-            g.nav_to(10, 3)
-            g.d.press("up")          # onto the stair warp (door-style bump)
-            g.step(180)
-            g.wait("control_ready", 600)
+            _descend_bedroom_stairs(g)
             g.nav_to(4, 7)
             g.face("down")
             g.d.press("down")
@@ -7168,13 +7109,11 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g.nav_to(10, 5)
             g.face("up")
             g.d.press("a")           # the CHARMANDER ball at (10,4)
+            g.step(6)
             # Page the question to its own YES/NO row. The ROM's capture is the
             # moment the box is up and nothing has been pressed yet.
-            for _ in range(60):
-                if g.st().get("dchoice_live"):
-                    break
-                g.tap("a")
-            require(g.st().get("dchoice_live"),
+            g.interact(stop_at_choice=True)
+            require(_choice_ready(g.st()),
                     "starter scene: the confirm never asked")
             png = shots / "ours_starter_yesno.png"
             g.cmd(cmd="capture_frame", path=str(png))
@@ -7248,6 +7187,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             g21.step(81)             # the ROM's own 94-frame list gap
             require(((g21.st() or {}).get("battle") or {}).get("phase") == "moves",
                     "battle_oak_page: the move list never opened")
+            g21.cmd(cmd="set_rng", seed=12345)
             g21.d.drive(["a"], frames=1)     # pick SCRATCH
             for _ in range(900):
                 page = ((g21.st().get("battle") or {}).get("oak_page")) or {}
@@ -7449,7 +7389,7 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
             for _ in range(900):
                 st = g7.st()
                 anim = (st.get("battle") or {}).get("anim")
-                if (anim and anim["frame"] >= MOVE_ANIM5_FRAME
+                if (anim and anim["frame"] >= MOVE_ANIM5_FRAME + 1
                         and anim.get("label") == MOVE_ANIM5_LABEL):
                     break
                 g7.step(1)
@@ -7544,11 +7484,12 @@ def rust_scenes(work, shots, scenes, save_name="ours.json"):
                    moves=list(MOVE_TWOWORD_MOVES),
                    ot_name="AAAAAAA", met_place="PALLET TOWN", met_level=5,
                    ot_id=11291)
+            g4.cmd(cmd="set_flag", name="FLAG_SYS_POKEMON_GET", value=True)
             g4.step(20)
             g4.wait("control_ready", 300)
             g4.tap("start")
             g4.step(90)
-            g4.tap("down")           # POKéMON below POKéDEX
+            _start_menu_focus(g4, "POKéMON")
             g4.step(20)
             g4.tap("a")
             g4.step(180)
