@@ -137,24 +137,64 @@ def national_380_species() -> list[str]:
     return out
 
 
+@lru_cache(maxsize=1)
+def _growth_db() -> dict:
+    return json.loads((ROOT / "assets" / "growth.json").read_text())
+
+
+def gen3_exp_for_level(species: str, level: int) -> int:
+    """Exact Gen-3 `gExperienceTables` (`src/data/pokemon/experience_tables.h`)."""
+    n = max(1, min(100, int(level)))
+    if n <= 1:
+        return 0
+    rate = _growth_db().get("growth_rate", {}).get(species, "GROWTH_MEDIUM_FAST")
+    if rate == "GROWTH_FAST":
+        return (4 * n * n * n) // 5
+    if rate == "GROWTH_SLOW":
+        return (5 * n * n * n) // 4
+    if rate == "GROWTH_MEDIUM_SLOW":
+        return (6 * n * n * n) // 5 - 15 * n * n + 100 * n - 140
+    if rate == "GROWTH_ERRATIC":
+        if n <= 50:
+            return (n * n * n * (100 - n)) // 50
+        if n <= 68:
+            return (n * n * n * (150 - n)) // 100
+        if n <= 98:
+            return (n * n * n * ((1911 - 10 * n) // 3)) // 500
+        return (n * n * n * (160 - n)) // 100
+    if rate == "GROWTH_FLUCTUATING":
+        if n <= 15:
+            return (n * n * n * (((n + 1) // 3) + 24)) // 50
+        if n <= 36:
+            return (n * n * n * (n + 14)) // 50
+        return (n * n * n * ((n // 2) + 32)) // 50
+    return n * n * n
+
+
 def calc_gen3_stats(sp_entry: dict, level: int, ivs: list[int], evs: list[int], nature: int = 0) -> dict:
     """Gen-3 stat formula (`src/pokemon.c:CalculateMonStats`).
     Stat order in ivs/evs: [HP, Attack, Defense, Speed, SpAtk, SpDef].
     Nature boost/drop order: 0=Atk, 1=Def, 2=Speed, 3=SpAtk, 4=SpDef.
     """
+    is_deoxys = sp_entry["name"] == "DEOXYS"
+    base_hp = 50 if is_deoxys else sp_entry["base_hp"]
     if sp_entry["name"] == "SHEDINJA":
         max_hp = 1
     else:
-        max_hp = ((2 * sp_entry["base_hp"] + ivs[0] + evs[0] // 4) * level) // 100 + level + 10
+        max_hp = ((2 * base_hp + ivs[0] + evs[0] // 4) * level) // 100 + level + 10
 
     inc, dec = divmod(nature % 25, 5)
-    bases = [
-        sp_entry["base_atk"],
-        sp_entry["base_def"],
-        sp_entry["base_speed"],
-        sp_entry["base_spatk"],
-        sp_entry["base_spdef"],
-    ]
+    bases = (
+        [180, 20, 150, 180, 20]
+        if is_deoxys
+        else [
+            sp_entry["base_atk"],
+            sp_entry["base_def"],
+            sp_entry["base_speed"],
+            sp_entry["base_spatk"],
+            sp_entry["base_spdef"],
+        ]
+    )
     computed = []
     for i, base in enumerate(bases):
         val = ((2 * base + ivs[i + 1] + evs[i + 1] // 4) * level) // 100 + 5
@@ -504,6 +544,10 @@ class SaveBuilder:
         held_item: str | None = None,
         pokeball: int = 4,
         met_place: str = "PALLET TOWN",
+        met_location: int | None = None,
+        met_level: int | None = None,
+        met_game: int = 4,
+        exp: int | None = None,
         ot_name: str | None = None,
         ot_id: int | None = None,
         ot_female: bool | None = None,
@@ -512,6 +556,8 @@ class SaveBuilder:
         is_egg: bool = False,
         egg_steps: int = 0,
         champion_ribbon: bool = False,
+        ribbons: dict | None = None,
+        modern_fateful_encounter: bool = False,
         ability: str | None = None,
         ability_slot: int | None = None,
         female: bool | None = None,
@@ -631,7 +677,7 @@ class SaveBuilder:
         if shiny is not None:
             actual_shiny = bool(shiny)
 
-        return {
+        out = {
             "species": sp_name,
             "level": level,
             "max_hp": stats["max_hp"],
@@ -644,13 +690,14 @@ class SaveBuilder:
             "type_ids": [t0, t1],
             "moves": move_pairs,
             "status": status,
-            "exp": level ** 3,
+            "exp": gen3_exp_for_level(sp_name, level) if exp is None else int(exp),
             "known_moves": move_names[:],
             "shiny": actual_shiny,
             "ability": actual_ability,
             "female": actual_female,
             "held_item": resolve_item(held_item) if held_item else None,
             "champion_ribbon": bool(champion_ribbon),
+            "modern_fateful_encounter": bool(modern_fateful_encounter),
             "friendship": int(sp_entry.get("base_friendship", 70) if friendship is None else friendship),
             "ivs": ivs,
             "traded": bool(traded or actual_ot_id != self.data["trainer_id"] or actual_ot_name != self.data["player_name"]),
@@ -660,8 +707,9 @@ class SaveBuilder:
             "ot_female": bool(self.data["player_female"]) if ot_female is None else bool(ot_female),
             "nickname": nickname,
             "pokeball": int(pokeball),
+            "met_game": int(met_game),
             "met_place": met_place,
-            "met_level": level,
+            "met_level": level if met_level is None else int(met_level),
             "beauty": 0,
             "is_egg": bool(is_egg),
             "egg_steps": int(egg_steps),
@@ -672,6 +720,11 @@ class SaveBuilder:
             "mail": mail,
             "pokerus": int(pokerus) & 0xFF,
         }
+        if met_location is not None:
+            out["met_location"] = int(met_location) & 0xFF
+        if ribbons:
+            out["ribbons"] = dict(ribbons)
+        return out
 
     def enigma_berry(
         self,

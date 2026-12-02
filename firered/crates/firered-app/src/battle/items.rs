@@ -157,6 +157,13 @@ impl Battle {
                     self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_GLASS_FLUTE));
                 }
                 let after = if idx == 0 { self.player.hp } else { self.party[idx].hp };
+                if before == 0 && after > 0 {
+                    if let Some(&orig) = self.origin.get(idx) {
+                        if orig < 6 {
+                            self.faint_friendship_settled[orig] = false;
+                        }
+                    }
+                }
                 // The crawl starts from the *old* HP the box was showing, not
                 // from the value the effect already wrote (`PartyMenuModifyHP`
                 // is handed the healed mon and walks the box to it).

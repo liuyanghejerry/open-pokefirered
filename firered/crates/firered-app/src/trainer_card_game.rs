@@ -151,7 +151,7 @@ impl FireRedGame {
                 return;
             }
             3 => {
-                let ready = self.menu.as_mut().is_some_and(|menu| menu.trainer_card_return_draw_step());
+                let ready = self.menu.as_mut().map_or(true, |menu| menu.trainer_card_return_draw_step());
                 if !ready {
                     self.trainer_card_return = Some(returning);
                     return;

@@ -1591,7 +1591,7 @@ def sprite_machine(env, template, argv):
         # The affine END installs the translation callback. Its final call,
         # after all data[0] movement steps, destroys the sprite.
         return ["fixed", affine_total_frames(template, 0) + 1 + arg(4), 0]
-    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate", "gAssistPawprintSpriteTemplate"):
+    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate", "gAssistPawprintSpriteTemplate", "gSpinningBoneSpriteTemplate"):
         # AnimTranslateStinger / AnimWaterGunDroplet hand their flight to
         # StartAnimLinearTranslation with data[0] = args[4]: the spawn frame's
         # chained call runs the first step, and the call that finds data[0]
@@ -1869,6 +1869,8 @@ def sprite_machine(env, template, argv):
         return ["fixed", duration + 1, 1]
     if template == "gScratchSpriteTemplate":
         return ["fixed", 20, 0]
+    if template == "gClawSlashSpriteTemplate":
+        return ["fixed", 21, 0]
     if template == "gCuttingSliceSpriteTemplate":
         # 20 motion callbacks, three countdowns, a callback swap, then destruction.
         return ["fixed", 25, 1]

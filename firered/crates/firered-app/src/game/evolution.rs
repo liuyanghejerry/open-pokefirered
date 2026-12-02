@@ -367,7 +367,7 @@ impl FireRedGame {
         let mut shed=body.clone();
         firered_data::Growth::load().evolve_to(&mut shed,&self.pokedex,"SHEDINJA");
         shed.nickname=if shed.language==1 {"ヌケニン".into()} else {String::new()};
-        shed.held_item=None;shed.champion_ribbon=false;shed.status=None;shed.mail=None;
+        shed.held_item=None;shed.champion_ribbon=false;shed.ribbons=Default::default();shed.status=None;shed.mail=None;
         // CreateShedinja clears markings after copying the evolved mon.
         // Pokerus remains part of that copy (evolution_scene.c:550-585).
         shed.markings=0;

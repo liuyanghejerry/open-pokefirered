@@ -509,12 +509,28 @@ fn an_already_armed_move_prints_and_ends_its_beat() {
     plan_player_move(&mut b, &d, &c, "INGRAIN");
     assert_fails_without_a_strike(&mut b, &d, &c, "INGRAIN", true, "But it failed!");
 
+    // Normal `attackcanceler` (`CANCELLER_FLAGS`, battle_util.c:1261-1263) clears
+    // `STATUS3_GRUDGE` on a fresh turn; a post-canceller replay (`rebound = true`)
+    // hits `Cmd_trysetgrudge`'s pre-animation failure jump (:2531 < :2532).
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["GRUDGE"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 7);
     b.enemy_status = StatusCondition::Sleep(3);
     b.player_grudge = true;
-    plan_player_move(&mut b, &d, &c, "GRUDGE");
-    assert_fails_without_a_strike(&mut b, &d, &c, "GRUDGE", true, "But it failed!");
+    settle_intro(&mut b, &d, &c);
+    b.script = vec![
+        Step::ExecuteSingleAction {
+            player: true,
+            move_name: "GRUDGE".into(),
+            rebound: true,
+            selection: None,
+        },
+        Step::FinishSingleTurn,
+    ];
+    b.script_pos = 0;
+    b.phase = BattlePhase::Resolving { t: 0 };
+    assert!(b.execute_deferred_single_step(&d, &c));
+    b.apply_step_text();
+    assert_fails_without_a_strike(&mut b, &d, &c, "GRUDGE", false, "But it failed!");
 
     let party = vec![Mon::new(&d, "SNORLAX", 30, &["TORMENT"])];
     let mut b = Battle::new(&d, party, "PIDGEY", 24, 8);

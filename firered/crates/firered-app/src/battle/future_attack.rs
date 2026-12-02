@@ -34,7 +34,7 @@ pub(crate) fn future_attack_damage(
     let mut dmg = base * studio_damage_percent(atk, def, mv, weather) / 100;
     dmg = firered_data::battle::apply_authored_damage_rules(dmg, atk, def, mv);
     if screen_half {
-        dmg = (dmg / 2).max(1);
+        dmg = (dmg.saturating_sub(2) / 2) + 2;
     }
     if helping_hand {
         dmg = dmg * 15 / 10;

@@ -595,8 +595,8 @@ fn the_future_sight_blast_is_the_use_time_damage() {
         );
         assert_eq!(
             call(false, true),
-            (call(false, false) / 2).max(1),
-            "Reflect / Light Screen sit inside CalculateBaseDamage "
+            (call(false, false).saturating_sub(2) / 2) + 2,
+            "Reflect / Light Screen sit inside CalculateBaseDamage before +2 (pokemon.c:2595-2679)"
         );
     }
 
