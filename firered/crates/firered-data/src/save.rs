@@ -23,6 +23,167 @@ impl GameCornerScores {
     fn empty(&self) -> bool { *self == Self::default() }
 }
 
+/// `LINK_B_RECORDS_COUNT` (`include/global.h:238`).
+pub const LINK_B_RECORDS_COUNT: usize = 5;
+
+/// `struct LinkBattleRecord` (`include/global.h:240-247`, `src/battle_records.c`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LinkBattleRecord {
+    pub name: String,
+    pub trainer_id: u16,
+    pub wins: u16,
+    pub losses: u16,
+    pub draws: u16,
+    #[serde(default)]
+    pub language: u8,
+}
+
+impl LinkBattleRecord {
+    pub fn total_battles(&self) -> u32 {
+        u32::from(self.wins) + u32::from(self.losses) + u32::from(self.draws)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.total_battles() == 0
+    }
+}
+
+/// `SortLinkBattleRecords` (`src/battle_records.c:313-331`): descending by
+/// `wins + losses + draws`, using strict `>` so ties preserve existing order.
+pub fn sort_link_battle_records(entries: &mut [LinkBattleRecord; LINK_B_RECORDS_COUNT]) {
+    for i in (1..LINK_B_RECORDS_COUNT).rev() {
+        for j in (0..i).rev() {
+            if entries[i].total_battles() > entries[j].total_battles() {
+                entries.swap(i, j);
+            }
+        }
+    }
+}
+
+/// `AddOpponentLinkBattleRecord` (`src/battle_records.c:355-405`):
+/// updates `GAME_STAT_LINK_BATTLE_WINS` (`1`), `LOSSES` (`2`), or `DRAWS` (`3`)
+/// capped at `9999`, sorts, matches `(name, trainer_id)` or overwrites `entries[4]`,
+/// increments `wins`/`losses`/`draws` (capped at `9999`), and sorts again.
+pub fn add_opponent_link_battle_record(
+    entries: &mut [LinkBattleRecord; LINK_B_RECORDS_COUNT],
+    stats: &mut crate::game_stats::GameStats,
+    name: &str,
+    trainer_id: u16,
+    outcome: u16,
+    language: u8,
+) {
+    let stat_name = match outcome {
+        1 => Some("GAME_STAT_LINK_BATTLE_WINS"),
+        2 => Some("GAME_STAT_LINK_BATTLE_LOSSES"),
+        3 => Some("GAME_STAT_LINK_BATTLE_DRAWS"),
+        _ => None,
+    };
+    if let Some(stat) = stat_name {
+        if stats.get(stat) < 9999 {
+            stats.increment(stat);
+        }
+    }
+    let trunc_name: String = name.chars().take(7).collect();
+    let lang = if language == 0 { 2 } else { language };
+    sort_link_battle_records(entries);
+    let idx = if let Some(pos) = entries
+        .iter()
+        .position(|r| !r.is_empty() && r.name == trunc_name && r.trainer_id == trainer_id)
+    {
+        pos
+    } else {
+        entries[LINK_B_RECORDS_COUNT - 1] = LinkBattleRecord {
+            name: trunc_name,
+            trainer_id,
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            language: lang,
+        };
+        LINK_B_RECORDS_COUNT - 1
+    };
+    match outcome {
+        1 => entries[idx].wins = entries[idx].wins.saturating_add(1).min(9999),
+        2 => entries[idx].losses = entries[idx].losses.saturating_add(1).min(9999),
+        3 => entries[idx].draws = entries[idx].draws.saturating_add(1).min(9999),
+        _ => {}
+    }
+    if entries[idx].language == 0 {
+        entries[idx].language = lang;
+    }
+    sort_link_battle_records(entries);
+}
+
+/// Bijective `char <-> F9 sub-code` mapping for Union Room Chat `EMOJI_*` glyphs (`0xD0..=0xFE`).
+pub const UNION_EMOJI_CHAR_MAP: &[(char, u8)] = &[
+    ('_', 0xD0),
+    ('|', 0xD1),
+    ('‾', 0xD2),
+    ('~', 0xD3),
+    ('｟', 0xD4),
+    ('｠', 0xD5),
+    ('⊂', 0xD6),
+    ('≫', 0xD7),
+    ('◐', 0xD8),
+    ('◑', 0xD9),
+    ('@', 0xDA),
+    ('；', 0xDB),
+    ('＋', 0xDC),
+    ('－', 0xDD),
+    ('＝', 0xDE),
+    ('🌀', 0xDF),
+    ('😛', 0xE0),
+    ('△', 0xE1),
+    ('´', 0xE2),
+    ('`', 0xE3),
+    ('●', 0xE4),
+    ('▲', 0xE5),
+    ('■', 0xE6),
+    ('♥', 0xE7),
+    ('☽', 0xE8),
+    ('♪', 0xE9),
+    ('◓', 0xEA),
+    ('⚡', 0xEB),
+    ('♣', 0xEC),
+    ('♦', 0xED),
+    ('💧', 0xEE),
+    ('🤛', 0xEF),
+    ('🤜', 0xF0),
+    ('☸', 0xF1),
+    ('⚙', 0xF2),
+    ('◉', 0xF3),
+    ('💢', 0xF4),
+    ('😏', 0xF5),
+    ('😊', 0xF6),
+    ('😠', 0xF7),
+    ('😮', 0xF8),
+    ('☺', 0xF9),
+    ('😈', 0xFA),
+    ('😫', 0xFB),
+    ('😐', 0xFC),
+    ('😱', 0xFD),
+    ('😡', 0xFE),
+];
+
+/// `UnionRoomChat_InitializeRegisteredTexts` (`src/union_room_chat.c:1430-1442`).
+pub const DEFAULT_UNION_ROOM_REGISTERED_TEXTS: [&str; 10] = [
+    "HELLO",
+    "POKéMON",
+    "TRADE",
+    "BATTLE",
+    "LET'S",
+    "OK!",
+    "SORRY",
+    "YAY☺",
+    "THANK YOU",
+    "BYE-BYE!",
+];
+
+pub fn default_union_room_registered_texts() -> [String; 10] {
+    std::array::from_fn(|i| DEFAULT_UNION_ROOM_REGISTERED_TEXTS[i].to_string())
+}
+
 /// HandleSetPokedexFlag stores the first seen / first caught personalities.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DexPersonalities {
@@ -223,12 +384,23 @@ pub enum ObjectTemplateWrite {
     Movement(String),
 }
 
+fn is_zero_tower_unk9(v: &[u8; 4]) -> bool {
+    *v == [0; 4]
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SaveState {
     /// SaveBlock2.battleTower.ereaderTrainer. None preserves absent legacy
     /// data; loading does not validate, clear, or fabricate a visiting trainer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ereader_trainer: Option<crate::ereader_trainer::EReaderTrainer>,
+    /// Special save sectors 30 & 31 (`0x1E` & `0x1F`): E-Reader custom Trainer
+    /// Tower floor set (`src/cereader_tool.c`). Preserves raw bytes on load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ereader_trainer_tower: Option<crate::trainer_tower::EReaderTrainerTowerSet>,
+    /// `SaveBlock1.trainerTower[0..4].unk9` (`src/trainer_tower.c:1044-1052`).
+    #[serde(default, skip_serializing_if = "is_zero_tower_unk9")]
+    pub tower_unk9: [u8; 4],
     /// SaveBlock1.enigmaBerry (`src/berry.c:926-994`). Absent in saves without
     /// a custom card; loading preserves raw fields without repairing bad CRCs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -611,6 +783,12 @@ pub struct SaveState {
     /// and floor/owner flags. The VBlank timer binding itself is volatile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tower_challenge: Option<crate::trainer_tower::TowerChallenge>,
+    /// `SaveBlock2.linkBattleRecords` (`0xA98..0xAF0`, up to 5 opponents).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub link_battle_records: Vec<LinkBattleRecord>,
+    /// `SaveBlock1.registeredTexts[10][21]` (`0x3AD4..0x3BA6`, Union Room Chat presets).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub union_room_registered_texts: Option<[String; 10]>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -1467,6 +1645,8 @@ mod tests {
         bag.add("GREAT_BALL", 2);
         SaveState {
             ereader_trainer: None,
+            ereader_trainer_tower: None,
+            tower_unk9: [0; 4],
             enigma_berry: None,
             native_mail: None,
             fame_checker: None,
@@ -1596,6 +1776,8 @@ mod tests {
             tower_records: vec![(0, 4512)],
             tower_prize_modes: vec![0],
             tower_challenge: None,
+            link_battle_records: Vec::new(),
+            union_room_registered_texts: None,
         }
     }
 
@@ -2120,6 +2302,61 @@ mod tests {
     fn corrupt_json_is_rejected() {
         assert!(SaveState::from_json("{ nope").is_err());
         assert!(SaveState::from_json("{}").is_err());
+    }
+
+    #[test]
+    fn link_battle_records_sort_tie_order_eviction_and_9999_caps_match_bpre() {
+        let mut records: [LinkBattleRecord; 5] = Default::default();
+        let mut stats = crate::game_stats::GameStats::new();
+
+        // Add 5 distinct opponents; ties must preserve existing order (`strict >`).
+        add_opponent_link_battle_record(&mut records, &mut stats, "BLUE", 0x1111, 1, 2);
+        add_opponent_link_battle_record(&mut records, &mut stats, "MISTY", 0x2222, 2, 2);
+        add_opponent_link_battle_record(&mut records, &mut stats, "BROCK", 0x3333, 3, 2);
+        add_opponent_link_battle_record(&mut records, &mut stats, "ERIKA", 0x4444, 1, 2);
+        add_opponent_link_battle_record(&mut records, &mut stats, "KOGA", 0x5555, 1, 1);
+
+        assert_eq!(
+            records.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+            vec!["BLUE", "MISTY", "BROCK", "ERIKA", "KOGA"],
+            "1-battle ties preserve insertion order"
+        );
+        assert_eq!(stats.get("GAME_STAT_LINK_BATTLE_WINS"), 3);
+        assert_eq!(stats.get("GAME_STAT_LINK_BATTLE_LOSSES"), 1);
+        assert_eq!(stats.get("GAME_STAT_LINK_BATTLE_DRAWS"), 1);
+
+        // ERIKA gets a 2nd battle (loss) -> moves to slot 0!
+        add_opponent_link_battle_record(&mut records, &mut stats, "ERIKA", 0x4444, 2, 2);
+        assert_eq!(records[0].name, "ERIKA");
+        assert_eq!((records[0].wins, records[0].losses, records[0].draws), (1, 1, 0));
+
+        // 6th opponent SABRINA replaces `entries[4]` (KOGA) and stays at slot 4 (tied at 1 battle).
+        add_opponent_link_battle_record(&mut records, &mut stats, "SABRINA", 0x6666, 1, 2);
+        assert_eq!(records[4].name, "SABRINA");
+        assert!(!records.iter().any(|r| r.name == "KOGA"));
+
+        // Same name with DIFFERENT trainer_id is treated as a distinct opponent!
+        add_opponent_link_battle_record(&mut records, &mut stats, "ERIKA", 0x9999, 3, 2);
+        assert_eq!(records[4].name, "ERIKA");
+        assert_eq!(records[4].trainer_id, 0x9999);
+
+        // 9999 cap on both per-opponent record and GAME_STAT_LINK_BATTLE_WINS!
+        records[0].wins = 9999;
+        stats.set("GAME_STAT_LINK_BATTLE_WINS", 9999);
+        add_opponent_link_battle_record(&mut records, &mut stats, "ERIKA", 0x4444, 1, 2);
+        assert_eq!(records[0].wins, 9999);
+        assert_eq!(stats.get("GAME_STAT_LINK_BATTLE_WINS"), 9999);
+    }
+
+    #[test]
+    fn union_emoji_char_map_and_registered_texts_are_bijective() {
+        assert_eq!(DEFAULT_UNION_ROOM_REGISTERED_TEXTS.len(), 10);
+        let mut chars = std::collections::HashSet::new();
+        let mut codes = std::collections::HashSet::new();
+        for &(ch, code) in UNION_EMOJI_CHAR_MAP {
+            assert!(chars.insert(ch), "duplicate emoji char {ch:?}");
+            assert!(codes.insert(code), "duplicate emoji code {code:#x}");
+        }
     }
 
     include!("tests/save_compat_tests.rs");

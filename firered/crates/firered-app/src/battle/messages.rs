@@ -219,7 +219,7 @@ impl Battle {
     pub(super) fn message_waits_for_a(&self) -> bool {
         if self.pokedude.is_some() {return false;}
         if self.single_future_attack.as_ref().is_some_and(|p|matches!(p.phase,7|12)) {return self.message_typed();}
-        if self.single_multi_hit.is_some() || self.single_present.is_some() || self.single_move_heal.is_some() || self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
+        if self.single_multi_hit.is_some() || self.single_present.is_some() || self.single_move_heal.is_some() || self.single_future_attack.is_some() || self.single_endturn_heal.is_some() || self.single_endturn_weather.is_some() || self.single_shed_skin.is_some() || self.single_residual.is_some() || self.single_faint.is_some() || self.single_destiny_bond.is_some() || self.single_move_controller.is_some() || self.single_substitute_cost.is_some() {return false;}
         if let Some(page) = &self.move_selection_page { return page.printer.waiting(); }
         if let Some(page) = &self.learn_page { return page.waiting(); }
         if matches!(self.script.get(self.script_pos),Some(Step::NativePcText(_))) {

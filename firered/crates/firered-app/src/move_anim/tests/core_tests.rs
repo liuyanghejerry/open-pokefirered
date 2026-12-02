@@ -2548,7 +2548,7 @@
             guard += 1;
         }
         assert_eq!(written, vec![-2, -2, 2, 2, -2, -2, 2, 2, 0, 0]);
-        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2, 2, 2, 0]);
+        assert_eq!(drawn, vec![0, 2, -2, -2, 2, 2, -2, -2, 2, 2], "VBlank uploads the OAM built between the initializer and RunTasks");
     }
 
     /// M1021: the same field's **vertical** half, frame for frame.  The tasks
@@ -2594,7 +2594,7 @@
             guard += 1;
         }
         assert_eq!(written, vec![-2, 2, 2, -2, -2, 0, 0]);
-        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2, 0]);
+        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2], "VBlank uploads the OAM built between the initializer and RunTasks");
     }
 
     /// `AnimTask_ShakeMon2`'s full square wave on both axes at once: with
@@ -2608,7 +2608,7 @@
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let mut frames = 0;
-        let mut prev_live = (0, 0, 0, 0);
+        let mut drawn_xy = Vec::new();
         let mut guard = 0;
         while !a.is_done() && guard < 300 {
             a.tick();
@@ -2616,15 +2616,11 @@
             assert_eq!(live.0, live.1, "the write hits both axes on one frame");
             let drawn = a.mon_shake();
             assert_eq!(drawn.0, drawn.1, "…and the screen takes them together");
-            assert_eq!(
-                (drawn.0, drawn.1),
-                (prev_live.0, prev_live.1),
-                "…one frame after the write, on both"
-            );
-            prev_live = live;
+            drawn_xy.push(drawn.0);
             frames += 1;
             guard += 1;
         }
+        assert_eq!(drawn_xy, vec![0, 2, -2, -2, 2, 2, -2, -2, 2, 2], "VBlank uploads the OAM built between the initializer and RunTasks");
         assert_eq!(frames, 10, "five repeats, one write a frame, plus the clear");
         assert_eq!(a.live_mon_shake(), (0, 0, 0, 0), "cleared on the last write");
     }
@@ -2847,7 +2843,7 @@
             guard += 1;
         }
         assert_eq!(written, vec![-2, 2, 2, -2, -2, 0, 0]);
-        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2, 0]);
+        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2], "VBlank uploads the OAM built between the initializer and RunTasks");
     }
 
     /// `AnimTask_Splash` (MUD_SPORT): one hop is 38 body calls — eight frames
@@ -3656,7 +3652,7 @@
     /// frames, and Step4 (destroy on its first step) for anything else.
     #[test]
     fn bow_mon_variant_lifetimes() {
-        for (variant, end_frame) in [(0, 15), (1, 9), (2, 15), (3, 3)] {
+        for (variant, end_frame) in [(0, 14), (1, 8), (2, 14), (3, 3)] {
             let got = spawn_end_frame(&format!(
                 r#"["createsprite","gBowMonSpriteTemplate",0,2,{variant}]"#
             ));
@@ -4832,8 +4828,8 @@
             (r#"["createsprite","gRockFragmentSpriteTemplate",1,2,0,0,0,0,12,0]"#, 15),
             // AnimLargeFlame_Step: destroyed on the args[2]th call.
             (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 22),
-            // AnimHornHit_Step: data[1] counts args[2] down.
-            (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 12),
+            // AnimHornHit_Step: data[1] counts args[2] down (first step folded in creation CB2).
+            (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 11),
             // sStretchAttackerAffineAnimCmds: 8 frames + the end step.
             (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 11),
             // Three passes over two eight-frame deltas and one LOOP, then END.

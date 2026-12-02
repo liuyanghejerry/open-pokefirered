@@ -47,14 +47,28 @@ fn snapshot(root: &Root) -> Value {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut cold_boot = false;
     let mut dir_arg = None;
-    for arg in std::env::args().skip(1) {
+    let mut link_dir: Option<PathBuf> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
         if arg == "--cold-boot" {
             cold_boot = true;
+        } else if arg == "--link-dir" {
+            let p = PathBuf::from(args.next().ok_or("--link-dir requires a directory")?);
+            std::fs::create_dir_all(&p)?;
+            link_dir = Some(p.canonicalize()?);
+        } else if let Some(rest) = arg.strip_prefix("--link-dir=") {
+            let p = PathBuf::from(rest);
+            std::fs::create_dir_all(&p)?;
+            link_dir = Some(p.canonicalize()?);
         } else if dir_arg.is_none() {
             dir_arg = Some(arg);
         } else {
             return Err(format!("unexpected argument: {arg}").into());
         }
+    }
+    if let Some(ref ldir) = link_dir {
+        // Safe before spawning any worker threads in startup_playtest.
+        std::env::set_var("FIRERED_LINK_DIR", ldir);
     }
     let raw_dir = PathBuf::from(dir_arg.ok_or("private save directory required")?);
     if cold_boot {

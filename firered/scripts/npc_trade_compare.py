@@ -34,7 +34,8 @@ def retail(work, states, mgba, trader, opening_frames, confirm_wait=0, post_retu
     dest.mkdir()
     lines = [f"load {states}/battle_oaks_lab_rival.ss1", "grab_party_mon 0",
              f"load {states}/pallet_outdoor.ss1", "put_party_mon 0", f"set_trade_offer {offered} {name}",
-             f"stamp_warp UP 48 {group} {num} {x} {y}", "wait 240", f"hold {face.upper()} 2", "wait 24",
+             f"stamp_warp UP 48 {group} {num} {x} {y}", f"wait_warp_settle {group} {num}",
+             f"hold {face.upper()} 2", "wait 10",
              f"save {work}/trader.ss1",
              f"capturetrade {offered} {received} {dest} {opening_frames} {confirm_wait} {post_return_frames}"]
     vo.run_rom_script(work, lines, "trade", mgba)
@@ -55,15 +56,22 @@ def retail(work, states, mgba, trader, opening_frames, confirm_wait=0, post_retu
             "opening did not start at the first departing-mon slide callback")
     with (dest / "sound.tsv").open() as source:
         starts = [[int(row["frame"]), int(row["song"])] for row in csv.DictReader(source, delimiter="\t")]
+    post_return_rng = None
+    if post_return_frames > 0 and (dest / "post_return.tsv").is_file():
+        with (dest / "post_return.tsv").open() as post_src:
+            post_rows = list(csv.DictReader(post_src, delimiter="\t"))
+            if post_rows and "rng" in post_rows[0] and post_rows[0]["rng"]:
+                post_return_rng = int(post_rows[0]["rng"])
     return {"confirmation": confirm, "swap": accept+1, "return_to_field_entry": phase.index(-1),
             "to_field_callback": len(rows)-1, "se_starts": starts,
             "consecutive_pictures": min(opening_frames, phase.index(-1)),
             "post_return_frames": post_return_frames,
+            "post_return_rng": post_return_rng,
             "wireless_sequence": rows[0]["cable"] == "0", "opening_y": int(rows[0]["mon_y"]),
             "phase_changes": [[i, s] for i, s in enumerate(phase) if i == 0 or s != phase[i-1]]}
 
 
-def port(work, trader, binary, opening_frames, confirm_wait=0, post_return_frames=0):
+def port(work, trader, binary, opening_frames, confirm_wait=0, post_return_frames=0, post_return_rng=None):
     mapname, _, _, x, y, face, name, _, received, _ = trader
     dest = work / "port"
     dest.mkdir()
@@ -125,6 +133,8 @@ def port(work, trader, binary, opening_frames, confirm_wait=0, post_return_frame
                 if returning is None or returning["local_state"] == 5:
                     control_ready_at = None
                     if post_return_frames > 0:
+                        if post_return_rng is not None:
+                            game.cmd(cmd="set_rng", seed=post_return_rng)
                         game.cmd(cmd="capture_frame", path=str(dest / "post_0000.png"))
                         for k in range(1, post_return_frames):
                             game.cmd(cmd="input_frame", buttons=["a"] if k == 110 else [])
@@ -200,7 +210,8 @@ def main():
         if args.rom_only:
             report["traders"][trainer] = {"rom": original}
             continue
-        result = port(dest, data, binary, args.frames, args.confirm_wait, args.post_return_frames)
+        result = port(dest, data, binary, args.frames, args.confirm_wait,
+                      args.post_return_frames, original.get("post_return_rng"))
         pixels = []
         original_end = next(i for i, phase in original["phase_changes"] if phase == -1)
         frames = min(args.frames, original_end, result["return_to_field_entry"])
@@ -238,9 +249,11 @@ def main():
             "se_starts_match": se_matches,
             "passed": passed,
         }
+        post_summary = (f", post-return {sum(v != 0 for v in post_pixels)}/{len(post_pixels)} diff "
+                        f"(first {first_post_difference})" if args.post_return_frames > 0 else "")
         print(f"{trainer}: confirmation ROM/port {original['confirmation']}/{result['confirmation']}, "
               f"{sum(v != 0 for v in pixels)}/{len(pixels)} different pictures, first difference {first_difference}, "
-              f"field callback ROM/port {original['to_field_callback']}/{result['to_field_callback']}", flush=True)
+              f"field callback ROM/port {original['to_field_callback']}/{result['to_field_callback']}{post_summary}", flush=True)
     (work / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     return int(not args.rom_only and any(not r["passed"] for r in report["traders"].values()))
 

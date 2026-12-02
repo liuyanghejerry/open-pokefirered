@@ -70,6 +70,16 @@
         }
         .hidden { display: none; }
         #game-audio{font:inherit;color:#ddd;background:#26343c;border:1px solid #51636e;border-radius:6px;padding:6px 12px;margin-bottom:8px;cursor:pointer}
+        .sav-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+        .sav-toolbar.hidden { display: none; }
+        .sav-btn {
+            font: inherit; font-size: 13px; color: #ddd;
+            background: #26343c; border: 1px solid #51636e;
+            border-radius: 6px; padding: 6px 12px; cursor: pointer;
+        }
+        .sav-btn:hover { background: #31444e; }
+        #sav-status { font-size: 12px; color: #b9d8ce; min-height: 1.2em; }
+        #sav-status[data-error="true"] { color: #ff6b6b; }
     </style>
 </head>
 <body>
@@ -81,6 +91,12 @@
         </nav>
         <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市 ⇄ 30号道路 ⇄ 31号道路 ⇄ 桔梗市<br>Enter 打开地图菜单，可前往桧皮镇、喇叭芽之塔等地点。<br>刷新后回到上次所在位置，并保留朝向与昼夜设置。</p>
         <button id="game-audio" type="button" aria-label="游戏声音" aria-pressed="true">声音：开</button>
+        <div class="sav-toolbar hidden" id="sav-toolbar">
+            <button class="sav-btn" id="sav-import-btn" type="button">导入 .sav</button>
+            <input id="sav-import-input" type="file" accept=".sav,.srm,application/octet-stream" hidden>
+            <button class="sav-btn" id="sav-export-btn" type="button">导出 .sav</button>
+            <span id="sav-status" role="status" aria-live="polite"></span>
+        </div>
         <div class="game-wrapper">
             <div class="loading" id="loading">
                 <div class="loading-spinner"></div>
@@ -136,17 +152,24 @@
     </div>
 
     <script type="module">
-        import init, { click_to_move, cancel_navigation, pointer_event, click_navigation_enabled } from './firered_web.js';
+        import init, { click_to_move, cancel_navigation, pointer_event, click_navigation_enabled, export_gba_sav, import_gba_sav } from './firered_web.js';
         import { installNavigationPointer } from './navigation-pointer.js';
 
         const loading = document.getElementById('loading');
         const loadingStatus = document.getElementById('loading-status');
         const errorDiv = document.getElementById('error');
-        const johto = new URLSearchParams(location.search).get('mode') === 'johto';
+        const params = new URLSearchParams(location.search);
+        const johto = params.get('mode') === 'johto';
+        const savModeAllowed = !johto
+            && params.get('studio') !== '1'
+            && !params.has('embedded')
+            && !params.has('studioDebug')
+            && params.get('studio_animation_preview') !== '1'
+            && params.get('studio_scene_preview') !== '1';
         if (['localhost', '127.0.0.1'].includes(location.hostname)) {
             fetch('/api/editor/projects').then(r => { if (r.ok) document.getElementById('map-editor-link').hidden = false; }).catch(() => {});
         }
-        if (new URLSearchParams(location.search).has('embedded')) document.querySelector('.mode-switch').style.display = 'none';
+        if (params.has('embedded')) document.querySelector('.mode-switch').style.display = 'none';
         document.getElementById(johto ? 'johto-mode' : 'firered-mode').setAttribute('aria-current', 'page');
         if (johto) {
             document.title = '城都地图体验 · MVP — Pokémon FireRed';
@@ -154,6 +177,85 @@
             document.getElementById('controls-title').textContent = '方向键移动 · Z / A 交互 · X / B 返回或奔跑';
             document.getElementById('start-label').textContent = '地图菜单';
             document.getElementById('select-label').textContent = '昼夜预览';
+        }
+
+        function refocusCanvas(el) {
+            if (el && typeof el.blur === 'function') el.blur();
+            if (document.activeElement && document.activeElement instanceof HTMLElement && document.activeElement.id !== 'game-canvas') {
+                document.activeElement.blur();
+            }
+            const canvas = document.getElementById('game-canvas');
+            if (canvas) {
+                canvas.tabIndex = 0;
+                canvas.focus();
+            }
+        }
+
+        function installSavToolbar() {
+            const savToolbar = document.getElementById('sav-toolbar');
+            const savImportBtn = document.getElementById('sav-import-btn');
+            const savImportInput = document.getElementById('sav-import-input');
+            const savExportBtn = document.getElementById('sav-export-btn');
+            const savStatus = document.getElementById('sav-status');
+            if (!savToolbar || !savImportBtn || !savImportInput || !savExportBtn || !savStatus) return;
+
+            const setSavStatus = (msg, isError = false) => {
+                savStatus.textContent = msg;
+                if (isError) savStatus.dataset.error = 'true';
+                else delete savStatus.dataset.error;
+            };
+
+            savImportBtn.addEventListener('click', () => {
+                savImportInput.value = '';
+                savImportInput.click();
+                refocusCanvas(savImportBtn);
+            });
+
+            savImportInput.addEventListener('change', async () => {
+                const file = savImportInput.files && savImportInput.files[0];
+                savImportInput.value = '';
+                if (!file) {
+                    refocusCanvas(savImportInput);
+                    return;
+                }
+                try {
+                    const bytes = new Uint8Array(await file.arrayBuffer());
+                    const raw = import_gba_sav(bytes);
+                    const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                    setSavStatus(`已导入存档：${info.player_name} (${info.map})`, false);
+                } catch (err) {
+                    const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
+                    setSavStatus(`导入失败：${msg}`, true);
+                } finally {
+                    refocusCanvas(savImportInput);
+                }
+            });
+
+            savExportBtn.addEventListener('click', () => {
+                try {
+                    const savBytes = export_gba_sav();
+                    const copy = new Uint8Array(savBytes.length);
+                    copy.set(savBytes);
+                    const blob = new Blob([copy], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'firered.sav';
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    setSavStatus(`已导出 firered.sav (${copy.byteLength} 字节)`, false);
+                } catch (err) {
+                    const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
+                    setSavStatus(`导出失败：${msg}`, true);
+                } finally {
+                    refocusCanvas(savExportBtn);
+                }
+            });
+
+            savToolbar.classList.remove('hidden');
         }
 
         async function run() {
@@ -165,6 +267,9 @@
                 const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
                 const bytes = await new Response(decompressed).arrayBuffer();
                 await init({module_or_path: bytes});
+                if (savModeAllowed) {
+                    installSavToolbar();
+                }
                 if (click_navigation_enabled()) {
                     document.getElementById('click-controls').classList.remove('hidden');
                     installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });

@@ -36,7 +36,11 @@ if str(SCRIPT_DIR) not in sys.path:
 from frlg import BIN, ROOT, Game, ensure_binary, ensure_mgba, new_run_dir, require
 from save_builder import SaveBuilder
 
-ROM = ROOT.parent / "assets" / "Pokemon - Fire Red.GBA"
+ROM = (
+    Path(os.environ["FIRERED_ROM"])
+    if "FIRERED_ROM" in os.environ
+    else (ROOT.parent / "assets" / "Pokemon - Fire Red.GBA")
+)
 RETAIL_SAV = ROOT / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).sav"
 GBA_SAV_SIZE = 131_072
 SECTOR_SIZE = 4096
@@ -512,8 +516,14 @@ def gsav08_cli_flags():
       "Export .sav from firered-app -> boot retail BPRE v1.0 ROM in headless mGBA -> CONTINUE into overworld, walk & SAVE")
 def gsav09_live_mgba_from_app():
     global SHARED_MGBA_SAV, SHARED_MGBA_POS
-    mgba_bin = ensure_mgba()
+    if not ROM.is_file() and os.environ.get("FIRERED_REQUIRE_ROM") != "1":
+        print(
+            "  [SKIP] gsav09-live-mgba-retail-rom-continues-firered-app-sav-and-saves (local retail ROM absent)",
+            flush=True,
+        )
+        return "SKIP"
     require(ROM.is_file(), f"Missing retail FireRed ROM at {ROM}")
+    mgba_bin = ensure_mgba()
     work = new_run_dir("frlg-gsav09-")
     try:
         sb = SaveBuilder(player_name="RED", rival_name="BLUE", trainer_id=0x13572468)
@@ -638,6 +648,12 @@ print("mgba sav interop finished")
       "Boot firered-app directly on the .sav written by retail BPRE inside mGBA & verify walked tile, party, bag, & stats")
 def gsav10_app_loads_mgba_sav():
     global SHARED_MGBA_SAV, SHARED_MGBA_POS
+    if not ROM.is_file() and os.environ.get("FIRERED_REQUIRE_ROM") != "1":
+        print(
+            "  [SKIP] gsav10-firered-app-loads-mgba-retail-written-sav-seamlessly (local retail ROM absent)",
+            flush=True,
+        )
+        return "SKIP"
     if SHARED_MGBA_SAV is None or not SHARED_MGBA_SAV.is_file():
         gsav09_live_mgba_from_app()
     require(SHARED_MGBA_SAV is not None and SHARED_MGBA_SAV.is_file() and SHARED_MGBA_POS is not None,
@@ -692,9 +708,10 @@ def run_selected(only: str | None = None, artifacts: Path | None = None) -> tupl
     for cid, desc, fn in selected:
         ct0 = time.time()
         try:
-            fn()
+            res = fn()
             passed += 1
-            print(f"  [PASS] {cid} ({time.time() - ct0:.2f}s) — {desc}", flush=True)
+            if res != "SKIP":
+                print(f"  [PASS] {cid} ({time.time() - ct0:.2f}s) — {desc}", flush=True)
         except Exception as exc:
             failed += 1
             print(f"  [FAIL] {cid}: {exc}", file=sys.stderr, flush=True)

@@ -720,7 +720,10 @@ fn single_game_baton_pass_restores_the_receivers_status_before_returning_to_acti
         for frame in 0..16000 {
             let b = g.battle.as_ref().unwrap();
             assert_eq!(g.party, field_party, "battle keeps physical party/save ownership");
-            if b.player.species == "SQUIRTLE" && b.move_anim.as_ref().is_some_and(|a| a.script_label() == "General_HeldItemEffect") {
+            if b.player.species == "SQUIRTLE"
+                && (b.native_general_animation_label() == Some("General_HeldItemEffect")
+                    || b.move_anim.as_ref().is_some_and(|a| a.script_label() == "General_HeldItemEffect"))
+            {
                 animation_frames += 1;
                 assert_eq!(b.enemy.moves[0].1, 40);
                 assert_eq!(b.player.held_item.as_deref(), Some("CHERI_BERRY"));
@@ -912,4 +915,74 @@ fn wild_faint_game_uses_real_readkeys_for_question_party_return_and_escape() {
             capture_single_switch(&mut g, "wild-replacement-return");
         }
     }
+}
+
+#[test]
+fn single_battle_held_item_and_weather_vfx_drive_live_native_sendout() {
+    let mut g = fixture_with_party(false, &["SANDSTORM", "SPLASH"], |party| {
+        party[0].held_item = Some("LEFTOVERS".into());
+        party[0].hp = party[0].max_hp - 10;
+    });
+    g.battle_anim = true;
+    {
+        let b = g.battle.as_mut().unwrap();
+        b.anim_on = true;
+        b.enemy.moves = vec![("SPLASH".into(), 40)];
+        b.player.held_item = Some("LEFTOVERS".into());
+        b.player.hp = b.player.max_hp - 10;
+    }
+    let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+    opening(&mut g);
+    g.draw(&mut fb);
+    step(&mut g, None);
+    g.draw(&mut fb);
+    tap(&mut g, GbButton::A);
+    assert_eq!(g.battle.as_ref().unwrap().debug_phase(), "moves");
+    tap(&mut g, GbButton::A);
+    assert_ne!(g.battle.as_ref().unwrap().debug_phase(), "menu");
+
+    let mut saw_native_weather = false;
+    let mut saw_native_held_item = false;
+
+    for frame in 0..4000 {
+        let (label, phase) = {
+            let b = g.battle.as_ref().unwrap();
+            (
+                b.native_general_animation_label().map(str::to_string),
+                b.debug_phase().to_string(),
+            )
+        };
+        if let Some(label) = label.as_deref() {
+            if matches!(label, "General_Sandstorm" | "Move_SANDSTORM") {
+                if !saw_native_weather {
+                    g.draw(&mut fb);
+                }
+                saw_native_weather = true;
+            } else if matches!(label, "General_HeldItemEffect" | "GrantingStarsEffect") {
+                if !saw_native_held_item {
+                    g.draw(&mut fb);
+                }
+                saw_native_held_item = true;
+            }
+        }
+        if frame > 40 && phase == "menu" {
+            break;
+        }
+        step(&mut g, (frame % 2 == 0).then_some(GbButton::A));
+    }
+
+    let b = g.battle.as_ref().unwrap();
+    assert_eq!(
+        b.debug_phase(),
+        "menu",
+        "returned cleanly to turn-2 menu after Sandstorm + Leftovers end-turn VFX"
+    );
+    assert!(
+        saw_native_weather,
+        "end-turn Sandstorm weather VFX ran on NativeSendout"
+    );
+    assert!(
+        saw_native_held_item,
+        "end-turn Leftovers HeldItemEffect VFX ran on NativeSendout"
+    );
 }

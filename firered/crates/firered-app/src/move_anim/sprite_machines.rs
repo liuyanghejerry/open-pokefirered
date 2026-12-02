@@ -513,6 +513,66 @@ pub(in crate::move_anim) enum SpriteMachine {
     /// Affine/anim-table terminated templates (RunStoredCallbackWhenAffine
     /// AnimEnds / AnimSpriteOnMonPos) — fixed table durations.
     Fixed { total: u32, age: u32 },
+    PlacedFixed { total: u32, age: u32, init: (i16, i16) },
+    Bite {
+        dx: i16,
+        dy: i16,
+        steps: i16,
+        count: i16,
+        outward: bool,
+        acc_x: i16,
+        acc_y: i16,
+        x2: i32,
+        y2: i32,
+        init: (i16, i16),
+    },
+    Lick {
+        anim_left: u8,
+        stage: u8,
+        timer: u8,
+        flashes: u8,
+        hidden: bool,
+        init: (i16, i16),
+    },
+    HornHit {
+        x_q7: i32,
+        y_q7: i32,
+        dx_q7: i32,
+        dy_q7: i32,
+        left: i32,
+        x2: i32,
+        y2: i32,
+        init: (i16, i16),
+    },
+    BowMon {
+        slot: usize,
+        player: bool,
+        phase: u8,
+        d0: i32,
+        rot: i32,
+    },
+    ViceGrip {
+        flight: LinearFlight,
+        age: u32,
+        total: u32,
+    },
+    SlashSlice {
+        anim_left: u8,
+        d0: u8,
+        d1: u8,
+        hidden: bool,
+        init: (i16, i16),
+    },
+    StompFoot {
+        phase: u8,
+        wait: i32,
+        flight: LinearFlight,
+    },
+    Raindrop {
+        steps: u8,
+        x2: i32,
+        y2: i32,
+    },
     /// AnimFlatterConfetti: data[3] hits 31.
     Confetti { count: u32 },
     /// AnimSimplePaletteBlend: invisible sprite destroyed by its step the
@@ -1556,9 +1616,136 @@ impl SpriteMachine {
                 true
             }
             SpriteMachine::CuttingSlice(slice) => slice.step(),
-            SpriteMachine::Fixed { total, age } => {
+            SpriteMachine::Fixed { total, age }
+            | SpriteMachine::PlacedFixed { total, age, .. } => {
                 *age += 1;
                 *age < *total
+            }
+            SpriteMachine::Bite {
+                dx,
+                dy,
+                steps,
+                count,
+                outward,
+                acc_x,
+                acc_y,
+                x2,
+                y2,
+                ..
+            } => bite_step(*dx, *dy, *steps, count, outward, acc_x, acc_y, x2, y2),
+            SpriteMachine::Lick {
+                anim_left,
+                stage,
+                timer,
+                flashes,
+                hidden,
+                ..
+            } => {
+                if *anim_left > 0 {
+                    *anim_left -= 1;
+                    true
+                } else {
+                    if !*hidden {
+                        *hidden = true;
+                    }
+                    let mut r5 = false;
+                    let mut r6 = false;
+                    match *stage {
+                        0 => {
+                            if *timer == 2 {
+                                r5 = true;
+                            }
+                        }
+                        1 => {
+                            if *timer == 4 {
+                                r5 = true;
+                            }
+                        }
+                        _ => {
+                            r6 = true;
+                        }
+                    }
+                    if r5 {
+                        *hidden = !*hidden;
+                        *flashes += 1;
+                        *timer = 0;
+                        if *flashes == 5 {
+                            *flashes = 0;
+                            *stage += 1;
+                        }
+                        true
+                    } else if r6 {
+                        false
+                    } else {
+                        *timer += 1;
+                        true
+                    }
+                }
+            }
+            SpriteMachine::HornHit {
+                x_q7,
+                y_q7,
+                dx_q7,
+                dy_q7,
+                left,
+                x2,
+                y2,
+                ..
+            } => horn_hit_step(x_q7, y_q7, *dx_q7, *dy_q7, left, x2, y2),
+            SpriteMachine::BowMon {
+                slot,
+                player,
+                phase,
+                d0,
+                rot,
+            } => bow_mon_step(*slot, *player, phase, d0, rot, ctx.battlers, ctx.sprite_rot, ctx.shakes),
+            SpriteMachine::ViceGrip { flight, age, total } => {
+                if flight.left > 0 {
+                    flight.step_direct();
+                }
+                *age += 1;
+                *age < *total
+            }
+            SpriteMachine::SlashSlice {
+                anim_left,
+                d0,
+                d1,
+                hidden,
+                ..
+            } => {
+                if *anim_left > 0 {
+                    *anim_left -= 1;
+                    true
+                } else {
+                    *d0 += 1;
+                    if *d0 > 1 {
+                        *d0 = 0;
+                        *hidden = !*hidden;
+                        *d1 += 1;
+                        if *d1 > 8 {
+                            return false;
+                        }
+                    }
+                    true
+                }
+            }
+            SpriteMachine::StompFoot {
+                phase,
+                wait,
+                flight,
+            } => stomp_foot_step(phase, wait, flight),
+            SpriteMachine::Raindrop { steps, x2, y2 } => {
+                if *steps == 0 {
+                    *steps = 1;
+                    true
+                } else {
+                    if *steps < 14 {
+                        *x2 += 1;
+                        *y2 += 4;
+                    }
+                    *steps += 1;
+                    *steps <= 19
+                }
             }
             SpriteMachine::Confetti { count } => {
                 *count += 1;
@@ -1821,11 +2008,196 @@ impl SpriteMachine {
             | SpriteMachine::FlashingHitSplat { init, .. }
             | SpriteMachine::LetterZ { init, .. }
             | SpriteMachine::RedHeartRising { init, .. }
-            | SpriteMachine::ElectricPuff { init, .. } => Some(*init),
-            SpriteMachine::RedHeartProjectile { flight, .. } => Some(flight.init),
+            | SpriteMachine::ElectricPuff { init, .. }
+            | SpriteMachine::PlacedFixed { init, .. }
+            | SpriteMachine::Bite { init, .. }
+            | SpriteMachine::Lick { init, .. }
+            | SpriteMachine::HornHit { init, .. }
+            | SpriteMachine::SlashSlice { init, .. } => Some(*init),
+            SpriteMachine::ViceGrip { flight, .. }
+            | SpriteMachine::StompFoot { flight, .. }
+            | SpriteMachine::RedHeartProjectile { flight, .. } => Some(flight.init),
             SpriteMachine::ParticleBurst { .. } => Some((0, 0)),
             _ => None,
         }
+    }
+}
+
+pub(in crate::move_anim) fn bite_step(
+    dx: i16,
+    dy: i16,
+    steps: i16,
+    count: &mut i16,
+    outward: &mut bool,
+    acc_x: &mut i16,
+    acc_y: &mut i16,
+    x2: &mut i32,
+    y2: &mut i32,
+) -> bool {
+    if !*outward {
+        *acc_x = acc_x.wrapping_add(dx);
+        *acc_y = acc_y.wrapping_add(dy);
+        *x2 = i32::from(*acc_x >> 8);
+        *y2 = i32::from(*acc_y >> 8);
+        *count += 1;
+        if *count == steps {
+            *outward = true;
+        }
+        true
+    } else {
+        *acc_x = acc_x.wrapping_sub(dx);
+        *acc_y = acc_y.wrapping_sub(dy);
+        *x2 = i32::from(*acc_x >> 8);
+        *y2 = i32::from(*acc_y >> 8);
+        *count -= 1;
+        *count != 0
+    }
+}
+
+pub(in crate::move_anim) fn horn_hit_step(
+    x_q7: &mut i32,
+    y_q7: &mut i32,
+    dx_q7: i32,
+    dy_q7: i32,
+    left: &mut i32,
+    x2: &mut i32,
+    y2: &mut i32,
+) -> bool {
+    *x_q7 += dx_q7;
+    *y_q7 += dy_q7;
+    *x2 = *x_q7 >> 7;
+    *y2 = *y_q7 >> 7;
+    *left -= 1;
+    if *left == 1 {
+        *x2 = 0;
+        *y2 = 0;
+    }
+    *left > 0
+}
+
+pub(in crate::move_anim) fn bow_mon_step(
+    slot: usize,
+    player: bool,
+    phase: &mut u8,
+    d0: &mut i32,
+    rot: &mut i32,
+    battlers: &mut [BattlerAnchor; 4],
+    sprite_rot: &mut [Option<i32>; 4],
+    shakes: &mut [[i32; 2]; 4],
+) -> bool {
+    match *phase {
+        0 => {
+            *d0 = 6;
+            *phase = 1;
+            true
+        }
+        1 => {
+            if *d0 > 0 {
+                *d0 -= 1;
+                battlers[slot].x2 += if player { -2 } else { 2 };
+            } else {
+                *d0 = 0;
+                *phase = 2;
+            }
+            true
+        }
+        2 => {
+            if *d0 == 0 {
+                *rot = 0;
+            }
+            *rot += if player { -0x300 } else { 0x300 };
+            sprite_rot[slot] = Some(*rot);
+            shakes[slot][1] =
+                firered_data::trig::sin_scaled((*rot >> 8) as u8, 0x100).abs() >> 3;
+            *d0 += 1;
+            if *d0 > 3 {
+                *d0 = 0;
+                *phase = 7;
+            }
+            true
+        }
+        3 => {
+            *d0 = 4;
+            *phase = 4;
+            true
+        }
+        4 => {
+            if *d0 > 0 {
+                *d0 -= 1;
+                battlers[slot].x2 += if player { 3 } else { -3 };
+            } else {
+                *phase = 7;
+            }
+            true
+        }
+        5 => {
+            *d0 += 1;
+            if *d0 > 8 {
+                *d0 = 0;
+                *phase = 6;
+            }
+            true
+        }
+        6 => {
+            if *d0 == 0 {
+                *rot = if player { -0xC00 } else { 0xC00 };
+            }
+            *rot += if player { 0x400 } else { -0x400 };
+            sprite_rot[slot] = Some(*rot);
+            shakes[slot][1] =
+                firered_data::trig::sin_scaled((*rot >> 8) as u8, 0x100).abs() >> 3;
+            *d0 += 1;
+            if *d0 > 2 {
+                sprite_rot[slot] = Some(0);
+                shakes[slot][1] = 0;
+                *phase = 7;
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+pub(in crate::move_anim) fn stomp_foot_step(
+    phase: &mut u8,
+    wait: &mut i32,
+    flight: &mut LinearFlight,
+) -> bool {
+    match *phase {
+        0 => {
+            *wait -= 1;
+            if *wait == -1 {
+                *phase = 1;
+            }
+            true
+        }
+        1 => {
+            flight.step_direct();
+            *phase = 2;
+            true
+        }
+        2 => {
+            if flight.left > 0 {
+                flight.step_direct();
+            } else {
+                *phase = 3;
+            }
+            true
+        }
+        3 => {
+            *wait = 15;
+            *phase = 4;
+            true
+        }
+        4 => {
+            if *wait > 0 {
+                *wait -= 1;
+            } else {
+                *phase = 5;
+            }
+            true
+        }
+        _ => false,
     }
 }
 

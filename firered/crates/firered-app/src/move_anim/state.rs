@@ -980,6 +980,8 @@ impl<'a> MoveAnim<'a> {
                 | SpriteMachine::ParticleBurst { hidden: true, .. }
                 | SpriteMachine::RedHeartRising { hidden: true, .. }
                 | SpriteMachine::FlashingHitSplat { hidden: true, .. }
+                | SpriteMachine::Lick { hidden: true, .. }
+                | SpriteMachine::SlashSlice { hidden: true, .. }
         )
     }
 
@@ -1283,7 +1285,12 @@ impl<'a> MoveAnim<'a> {
             }
             SpriteMachine::LetterZ { x2, y2, .. }
             | SpriteMachine::ParticleBurst { x2, y2, .. }
-            | SpriteMachine::RedHeartRising { x2, y2, .. } => (*x2, *y2),
+            | SpriteMachine::RedHeartRising { x2, y2, .. }
+            | SpriteMachine::Bite { x2, y2, .. }
+            | SpriteMachine::HornHit { x2, y2, .. }
+            | SpriteMachine::Raindrop { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::ViceGrip { flight, .. }
+            | SpriteMachine::StompFoot { flight, .. } => (flight.x2, flight.y2),
             // The walk's own `y2` (0 here — its y delta is empty) plus the
             // sine the same call added on top of it (`sprite->y2 += …`).
             SpriteMachine::SlidingKick(kick) => (kick.flight.x2, kick.flight.y2 + kick.sine),
@@ -1314,8 +1321,14 @@ impl<'a> MoveAnim<'a> {
         if let SpriteMachine::CuttingSlice(slice) = &sp.machine {
             return u32::from(slice.ticks);
         }
+        if let SpriteMachine::Raindrop { steps, .. } = &sp.machine {
+            return u32::from(steps.saturating_sub(1));
+        }
         sp.age + u32::from(matches!(sp.template.as_str(),
             "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
+            "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate" | "gFurySwipesSpriteTemplate" |
+            "gLickSpriteTemplate" | "gViceGripSpriteTemplate" | "gSlashSliceSpriteTemplate" |
+            "gConstrictBindingSpriteTemplate" |
             "gRazorLeafParticleSpriteTemplate" |
             "gRazorLeafCutterSpriteTemplate" | "gThunderboltOrbSpriteTemplate"))
     }

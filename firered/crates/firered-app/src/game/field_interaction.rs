@@ -1491,6 +1491,30 @@ impl FireRedGame {
             // tile the ROM answers nothing on (the Center's real terminal is
             // (11,1), reached from (11,2) facing up).
             if self.try_questionnaire_paper(fx, fy) { return true; }
+            if facing == Direction::Up
+                && self.map.behavior_at(fx, fy) == MB_CABLE_CLUB_WIRELESS_MONITOR
+            {
+                if self.quest_log_playback.is_some() {
+                    return false;
+                }
+                self.record_quest_log_field_trigger(0x01, Self::held_direction(input), false);
+                if !self.has_flag("FLAG_SYS_POKEDEX_GET") {
+                    self.dialogue = Some(Dialogue::new(
+                        "It appears to be undergoing\nadjustments…",
+                    ));
+                } else if !self.link.wireless_adapter {
+                    self.dialogue = Some(Dialogue::new(
+                        "The Wireless Adapter is not\nconnected properly.",
+                    ));
+                } else {
+                    self.open_wireless_communication_status_screen();
+                }
+                return true;
+            }
+            if facing == Direction::Up && self.map.behavior_at(fx, fy) == MB_BATTLE_RECORDS {
+                self.record_quest_log_field_trigger(0x01, Self::held_direction(input), false);
+                return self.start_script("CableClub_EventScript_ShowBattleRecords", None);
+            }
             if self.map.behavior_at(fx, fy) == MB_PC {
                 self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
                 // Original pc.inc owns disabled service, boot, all choices,

@@ -14,6 +14,10 @@ use crate::pokedex::{Mon, Pokedex};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+#[path = "ereader_trainer_tower.rs"]
+pub mod ereader;
+pub use ereader::EReaderTrainerTowerSet;
+
 const TT_JSON: &str = include_str!("../../../assets/trainer_tower.json");
 
 /// Challenge modes (constants/trainer_tower.h).
@@ -75,6 +79,13 @@ pub fn trainer_appearance(facility: &str) -> Option<&'static TrainerAppearance> 
 /// The Trainer House card stores the numeric facility class from trainers.h.
 pub fn trainer_appearance_by_id(id: u8) -> Option<&'static TrainerAppearance> {
     trainer_appearances().values().find(|row| row.id == id)
+}
+
+pub fn facility_class_key_by_id(id: u8) -> Option<&'static str> {
+    trainer_appearances()
+        .iter()
+        .find(|(_, row)| row.id == id)
+        .map(|(k, _)| k.as_str())
 }
 
 /// GetPartyMaxLevel counts fainted mons but excludes Eggs and empty records.
@@ -368,7 +379,7 @@ fn mode_key(mode: usize, floor: usize) -> Option<String> {
 /// `sSingleBattleChallengeMonIdxs` / the double and knockout twins
 /// (`src/trainer_tower.c:411-437`). `BuildEnemyParty` (`:1000-1040`) picks by
 /// `floorIdx = TRAINER_TOWER.floorsCleared` and the challenge type.
-const SINGLE_MON_IDX: [[u8; 2]; FLOORS] = [
+pub(crate) const SINGLE_MON_IDX: [[u8; 2]; FLOORS] = [
     [0, 2],
     [1, 3],
     [2, 4],
@@ -379,7 +390,7 @@ const SINGLE_MON_IDX: [[u8; 2]; FLOORS] = [
     [1, 4],
 ];
 
-const DOUBLE_MON_IDX: [[u8; 2]; FLOORS] = [
+pub(crate) const DOUBLE_MON_IDX: [[u8; 2]; FLOORS] = [
     [0, 1],
     [1, 3],
     [2, 0],
@@ -390,7 +401,7 @@ const DOUBLE_MON_IDX: [[u8; 2]; FLOORS] = [
     [1, 5],
 ];
 
-const KNOCKOUT_MON_IDX: [[u8; 3]; FLOORS] = [
+pub(crate) const KNOCKOUT_MON_IDX: [[u8; 3]; FLOORS] = [
     [0, 2, 4],
     [1, 3, 5],
     [2, 3, 1],

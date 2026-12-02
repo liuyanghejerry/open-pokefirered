@@ -97,10 +97,15 @@ impl Battle {
         let Some(mut p)=self.single_endturn_heal.take() else {return false;};
         match p.phase {
             0=>{
-                let anim=self.move_anim.as_mut().expect("healing animation");let before=anim.sfx_log.len();
-                anim.tick_shared(&mut self.rng);
-                for cue in &anim.sfx_log[before..] {self.pending_sfx.push(crate::sfx::SfxRequest::panned(cue.song as u16,cue.pan as i8,crate::sfx::SfxSource::MoveAnim));}
-                if anim.is_done() {self.move_anim=None;p.phase=1;}
+                if self.native_general_animation_active() {
+                } else if let Some(anim)=self.move_anim.as_mut() {
+                    let before=anim.sfx_log.len();
+                    anim.tick_shared(&mut self.rng);
+                    for cue in &anim.sfx_log[before..] {self.pending_sfx.push(crate::sfx::SfxRequest::panned(cue.song as u16,cue.pan as i8,crate::sfx::SfxSource::MoveAnim));}
+                    if anim.is_done() {self.move_anim=None;p.phase=1;}
+                } else {
+                    p.phase=1;
+                }
             }
             1=>{self.show_box(self.endturn_heal_caption(p.player,p.kind));p.phase=2;}
             2=>{
@@ -130,6 +135,58 @@ impl Battle {
             _=>{self.script_pos+=1;self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;}
         }
         self.single_endturn_heal=Some(p);true
+    }
+
+    pub(super) fn tick_single_endturn_weather(&mut self,input:&InputState)->bool {
+        let Some(mut p)=self.single_endturn_weather.take() else {return false;};
+        match p.phase {
+            0=>{
+                if self.message_typed() {p.phase=1;p.wait=1;}
+                else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {self.typed_frames=self.typed_cost();}
+                else {self.typed_frames=self.typed_frames.saturating_add(1);}
+            }
+            1=>{
+                p.wait+=1;
+                if p.wait>=B_WAIT_TIME_LONG {
+                    p.wait=0;
+                    if self.anim_on {
+                        let (native_anim,label)=match p.weather {
+                            1=>(crate::battle_sendout::GeneralAnimation::Rain,"General_Rain"),
+                            2=>(crate::battle_sendout::GeneralAnimation::Sun,"General_Sun"),
+                            3=>(crate::battle_sendout::GeneralAnimation::Sandstorm,"General_Sandstorm"),
+                            _=>(crate::battle_sendout::GeneralAnimation::Hail,"General_Hail"),
+                        };
+                        if !self.queue_native_general_animation(native_anim,true,false) {
+                            self.single_weather_animation(label,0,0);
+                        }
+                        p.phase=2;
+                    } else {
+                        p.phase=3;
+                    }
+                }
+            }
+            2=>{
+                if self.native_general_animation_active() {
+                } else if let Some(anim)=self.move_anim.as_mut() {
+                    let before=anim.sfx_log.len();
+                    anim.tick_shared(&mut self.rng);
+                    for cue in &anim.sfx_log[before..] {self.pending_sfx.push(crate::sfx::SfxRequest::panned(cue.song as u16,cue.pan as i8,crate::sfx::SfxSource::MoveAnim));}
+                    if anim.is_done() {
+                        self.move_anim=None;
+                        self.script_pos+=1;self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;
+                    }
+                } else {
+                    self.script_pos+=1;self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;
+                }
+            }
+            _=>{
+                p.wait+=1;
+                if p.wait>=32 {
+                    self.script_pos+=1;self.phase=BattlePhase::Resolving {t:0};self.apply_step_text();return true;
+                }
+            }
+        }
+        self.single_endturn_weather=Some(p);true
     }
 
     pub(super) fn tick_single_residual(&mut self,input:&InputState)->bool {

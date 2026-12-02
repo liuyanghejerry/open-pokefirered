@@ -3350,6 +3350,27 @@ impl Root {
         Self::Title(Box::new(crate::title::TitleScreen::new(game)))
     }
 
+    /// Soft-resets the active Kanto session directly to the Title Screen with
+    /// fresh cold save globals (`load_cold_help_save_globals_once`) and stops
+    /// active audio while retaining the attached output backend and save slot.
+    #[inline(never)]
+    pub fn reset_to_title(&mut self) {
+        let game = match self {
+            Self::Title(t) => {
+                t.request_soft_reset();
+                t.take_soft_reset()
+            }
+            Self::Boot(b) => {
+                b.game.request_soft_reset();
+                b.game.take_soft_reset()
+            }
+        };
+        if let Some(game) = game {
+            crate::game::init_keys();
+            *self = Self::from_title(game);
+        }
+    }
+
     pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus {
         match self {
             Self::Boot(b) => b.sound_bus_mut(),

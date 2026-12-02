@@ -264,6 +264,32 @@ pub fn member_name(member: usize, rival: &str) -> String {
     }
 }
 
+/// `Script_BufferFanClubTrainerName` (`src/trainer_fan_club.c:240-310`):
+/// maps `VAR_0x8004` (`0..=7`) to `(which_link_trainer, npc_fallback)` and
+/// prefers `link_records[which_link_trainer].name` when non-empty (`wins+losses+draws > 0`).
+pub fn buffered_member_name(
+    member_var: u16,
+    rival: &str,
+    link_records: &[crate::save::LinkBattleRecord; crate::save::LINK_B_RECORDS_COUNT],
+) -> String {
+    let (which_link, fallback) = match member_var {
+        4 => (0usize, BufferedName::LtSurge),
+        5 => (1usize, BufferedName::Rival),
+        6 => (1usize, BufferedName::Koga),
+        _ => (0usize, BufferedName::Rival),
+    };
+    let rec = &link_records[which_link];
+    if !rec.is_empty() && !rec.name.is_empty() {
+        rec.name.chars().take(7).collect()
+    } else {
+        match fallback {
+            BufferedName::Rival => rival.to_string(),
+            BufferedName::LtSurge => LT_SURGE.to_string(),
+            BufferedName::Koga => KOGA.to_string(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,5 +401,50 @@ mod tests {
         );
         assert_eq!(member_of("SaffronCity_PokemonTrainerFanClub_EventScript_Beauty"), Some(6));
         assert_eq!(member_of("SaffronCity_PokemonTrainerFanClub_EventScript_Nope"), None);
+    }
+
+    #[test]
+    fn buffered_member_name_reads_link_battle_records_before_npc_fallbacks() {
+        use crate::save::LinkBattleRecord;
+        let empty: [LinkBattleRecord; 5] = Default::default();
+        for (m, expected) in [
+            (0, "GARY"),
+            (1, "GARY"),
+            (2, "GARY"),
+            (3, "GARY"),
+            (4, "LT. SURGE"),
+            (5, "GARY"),
+            (6, "KOGA"),
+            (7, "GARY"),
+        ] {
+            assert_eq!(buffered_member_name(m, "GARY", &empty), expected);
+        }
+
+        let mut recs: [LinkBattleRecord; 5] = Default::default();
+        recs[0] = LinkBattleRecord {
+            name: "MISTY".into(),
+            trainer_id: 1001,
+            wins: 3,
+            losses: 0,
+            draws: 0,
+            language: 2,
+        };
+        // Only slot 0 populated -> members 0,1,2,3,4,7 read "MISTY", while 5,6 still fall back!
+        for m in [0, 1, 2, 3, 4, 7] {
+            assert_eq!(buffered_member_name(m, "GARY", &recs), "MISTY");
+        }
+        assert_eq!(buffered_member_name(5, "GARY", &recs), "GARY");
+        assert_eq!(buffered_member_name(6, "GARY", &recs), "KOGA");
+
+        recs[1] = LinkBattleRecord {
+            name: "BROCK".into(),
+            trainer_id: 2002,
+            wins: 0,
+            losses: 2,
+            draws: 0,
+            language: 2,
+        };
+        assert_eq!(buffered_member_name(5, "GARY", &recs), "BROCK");
+        assert_eq!(buffered_member_name(6, "GARY", &recs), "BROCK");
     }
 }

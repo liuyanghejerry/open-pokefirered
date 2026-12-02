@@ -230,6 +230,7 @@ SPECIALS = frozenset(
     HelpSystem_Disable
     CallTrainerTowerFunc
     ReadTrainerTowerAndValidate
+    ShowBattleRecords
     CheckAddCoins
     SetHiddenItemFlag
     SetSeenMon
@@ -1070,6 +1071,7 @@ def main():
             "CableClub_EventScript_MysteryGiftMan",
             "TradeCenter_ConfirmLeaveRoom",
             "CableClub_EventScript_DoLinkRoomExit",
+            "CableClub_EventScript_ShowBattleRecords",
             "Std_ObtainItem",
             "Std_ReceivedItem",
         ]
@@ -1128,6 +1130,7 @@ def main():
                 "CableClub_EventScript_MysteryGiftMan",
                 "TradeCenter_ConfirmLeaveRoom",
                 "CableClub_EventScript_DoLinkRoomExit",
+                "CableClub_EventScript_ShowBattleRecords",
                 "Std_ObtainItem",
                 "Std_ReceivedItem",
             ]),

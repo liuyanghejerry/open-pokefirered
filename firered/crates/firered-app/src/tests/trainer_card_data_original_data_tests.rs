@@ -94,6 +94,8 @@ fn trainer_card_data_original1452_snapshots_all_fr_star_paths_caps_dex_exclusion
             easy_chat_profile: std::array::from_fn(|i| {
                 format!("WORD_{}", n(&format!("profile{i}")))
             }),
+            stamps: Vec::new(),
+            max_stamps: 0,
         };
         assert_eq!(card, expected, "original C row {}", n("id"));
         assert_eq!(
