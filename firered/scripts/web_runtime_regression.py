@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end Browser/WASM Runtime Regression Suite for `firered-web` (`w01`–`w06`).
+"""End-to-end Browser/WASM Runtime Regression Suite for `firered-web` (`w01`–`w08`).
 
 Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromium
 (`--mute-audio`) via Playwright against a local ephemeral HTTP server to verify:
@@ -9,6 +9,8 @@ Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromi
   w04  Kanto `CONTINUE`, keyboard `ArrowDown` walk, Start Menu `SAVE` -> `localStorage["firered.save"]`, & cold `page.reload()` resume
   w05  Johto `?mode=johto&debug=1` WASM entry & zero `console.error` / `pageerror`
   w06  Isolated `--features click-navigation` WASM build in `tmp/` -> `#click-controls` visible & canvas tap-to-walk advances `(x, y)`
+  w07  Retail 128 KiB GBA `.sav` import -> soft-reset to Title -> `CONTINUE` (`PalletTown (6,8)`, `money=3000`) -> walk & `SAVE` -> export `firered.sav` dual-slot checksums
+  w08  Corrupt 128-byte `.sav` rejection, rich `CHARIZARD` Lv.50 `.sav` export/clear/re-import roundtrip, & `?mode=johto` / `?studio=1` toolbar isolation
 """
 
 from __future__ import annotations
@@ -141,7 +143,54 @@ def build_click_nav_temp_pkg(out_dir: Path) -> None:
 
 
 PLAYWRIGHT_DRIVER_JS = r"""
+const fs = require("fs");
+const path = require("path");
 const { chromium } = require(process.env.PW_MOD);
+
+const SECTOR_SIZE = 4096;
+const SECTOR_SIGNATURE = 0x08012025;
+const SECTOR_PAYLOAD_SIZES = [
+  0x0F24,
+  0x0F80, 0x0F80, 0x0F80, 0x0EE8,
+  0x0F80, 0x0F80, 0x0F80, 0x0F80, 0x0F80, 0x0F80, 0x0F80, 0x0F80, 0x07D0
+];
+
+function sectorChecksum(buf, offset, payloadLen) {
+  let sum = 0;
+  for (let i = 0; i < payloadLen; i += 4) {
+    sum = (sum + buf.readUInt32LE(offset + i)) >>> 0;
+  }
+  return (((sum >>> 16) + (sum & 0xFFFF)) & 0xFFFF) >>> 0;
+}
+
+function verifySlotSectors(buf, slotIdx, expectedCounter) {
+  const byLogical = new Map();
+  for (let phys = slotIdx * 14; phys < (slotIdx + 1) * 14; phys++) {
+    const base = phys * SECTOR_SIZE;
+    const sid = buf.readUInt16LE(base + 0xFF4);
+    const csum = buf.readUInt16LE(base + 0xFF6);
+    const sig = buf.readUInt32LE(base + 0xFF8);
+    const ctr = buf.readUInt32LE(base + 0xFFC);
+    if (sig !== SECTOR_SIGNATURE) {
+      throw new Error(`Slot ${slotIdx} phys ${phys} bad signature 0x${sig.toString(16)}`);
+    }
+    if (sid >= 14 || byLogical.has(sid)) {
+      throw new Error(`Slot ${slotIdx} phys ${phys} invalid/duplicate sector id ${sid}`);
+    }
+    const wantCsum = sectorChecksum(buf, base, SECTOR_PAYLOAD_SIZES[sid]);
+    if (csum !== wantCsum) {
+      throw new Error(`Slot ${slotIdx} sector ${sid} checksum 0x${csum.toString(16)} != 0x${wantCsum.toString(16)}`);
+    }
+    if (ctr !== expectedCounter) {
+      throw new Error(`Slot ${slotIdx} sector ${sid} counter ${ctr} != ${expectedCounter}`);
+    }
+    byLogical.set(sid, base);
+  }
+  if (byLogical.size !== 14) {
+    throw new Error(`Slot ${slotIdx} incomplete logical sectors: ${byLogical.size}`);
+  }
+  return byLogical;
+}
 
 const SEED_SAVE = {
   map: "PalletTown",
@@ -196,7 +245,7 @@ async function waitForTitleReady(page, timeoutMs = 25000) {
   });
 }
 
-async function enterContinueOverworld(page) {
+async function enterContinueOverworld(page, { dismissQuestLog = false } = {}) {
   await waitForTitleReady(page);
   for (let i = 0; i < 8; i++) {
     const st = await page.evaluate(() => window.__fireredState);
@@ -219,17 +268,78 @@ async function enterContinueOverworld(page) {
     null,
     { timeout: 15000 }
   );
+  if (dismissQuestLog) {
+    for (let i = 0; i < 30; i++) {
+      const qlState = await page.evaluate(() => {
+        const g = window.__fireredState && window.__fireredState.game;
+        if (!g) return { ready: false, recap: false };
+        const recap = Boolean(g.quest_log_playback && g.quest_log_playback.controller);
+        return { ready: !g.locked && !recap, recap };
+      });
+      if (qlState.ready) break;
+      if (qlState.recap) {
+        await tapKey(page, "KeyX", 90, 260);
+      } else {
+        await page.waitForTimeout(200);
+      }
+    }
+  }
   // Wait for overworld fade-in / unlock before sending movement keys:
   await page.waitForFunction(
-    () => window.__fireredState && window.__fireredState.game && !window.__fireredState.game.locked,
+    () => window.__fireredState && window.__fireredState.game && !window.__fireredState.game.locked
+      && (!window.__fireredState.game.quest_log_playback || !window.__fireredState.game.quest_log_playback.controller),
     null,
-    { timeout: 10000 }
+    { timeout: 12000 }
   );
+}
+
+async function saveViaStartMenuDynamic(page, expectedY) {
+  for (let i = 0; i < 6; i++) {
+    const open = await page.evaluate(() => {
+      const m = window.__fireredState?.game?.menu;
+      return Boolean(m && m.state === "root" && !m.locked && Array.isArray(m.root_items));
+    });
+    if (open) break;
+    await tapKey(page, "Enter", 90, 260);
+  }
+  const menuInfo = await page.evaluate(() => {
+    const m = window.__fireredState?.game?.menu;
+    return m ? { items: m.root_items, cursor: m.cursor } : null;
+  });
+  if (!menuInfo || !Array.isArray(menuInfo.items)) {
+    throw new Error("Start Menu failed to open");
+  }
+  const saveIdx = menuInfo.items.indexOf("SAVE");
+  if (saveIdx < 0) {
+    throw new Error("SAVE not found in menu.root_items: " + JSON.stringify(menuInfo.items));
+  }
+  for (let step = 0; step < menuInfo.items.length + 2; step++) {
+    const cur = await page.evaluate(() => window.__fireredState?.game?.menu?.cursor);
+    if (cur === saveIdx) break;
+    await tapKey(page, "ArrowDown", 70, 160);
+  }
+  for (let i = 0; i < 8; i++) {
+    await tapKey(page, "KeyZ", 90, 650);
+    const savedY = await page.evaluate(() => {
+      try { return JSON.parse(localStorage.getItem("firered.save") || "{}").y || 0; } catch { return 0; }
+    });
+    if (savedY === expectedY) break;
+  }
+  for (let i = 0; i < 6; i++) {
+    const unlocked = await page.evaluate(() => {
+      const g = window.__fireredState?.game;
+      return Boolean(g && !g.menu && !g.locked);
+    });
+    if (unlocked) break;
+    await page.waitForTimeout(250);
+  }
 }
 
 (async () => {
   const defaultUrl = process.env.DEFAULT_BASE_URL;
   const clickUrl = process.env.CLICK_BASE_URL;
+  const retailSavPath = process.env.RETAIL_SAV_PATH;
+  const tmpWorkDir = process.env.TMP_WORK_DIR;
   const execPath = process.env.CHROMIUM_EXEC_PATH || undefined;
   const results = [];
   const browser = await chromium.launch({
@@ -244,7 +354,7 @@ async function enterContinueOverworld(page) {
   });
 
   try {
-    const context = await browser.newContext({ viewport: { width: 960, height: 720 } });
+    const context = await browser.newContext({ viewport: { width: 960, height: 720 }, acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", err => errors.push("pageerror: " + String(err)));
@@ -378,6 +488,196 @@ async function enterContinueOverworld(page) {
       throw new Error("w05 console/page errors: " + errors.join(" | "));
     }
     results.push({ id: "w05-johto-mode-boot-and-zero-console-errors", ms: Date.now() - t0 });
+
+    // w07: Retail GBA .sav import -> soft-reset to title (no reload) -> CONTINUE -> walk & SAVE -> export 128 KiB .sav
+    t0 = Date.now();
+    await page.goto(`${defaultUrl}/?debug=1`, { waitUntil: "domcontentloaded" });
+    await waitForTitleReady(page);
+    // Advance into Main Menu first and attach an in-memory sentinel on `window` to prove soft-reset does NOT reload!
+    for (let i = 0; i < 8; i++) {
+      const st = await page.evaluate(() => window.__fireredState);
+      if (st && st.main_menu) break;
+      await tapKey(page, "Enter", 90, 220);
+    }
+    await page.waitForFunction(() => window.__fireredState && window.__fireredState.main_menu === true, null, { timeout: 12000 });
+    const toolbarVisibleKanto = await page.evaluate(() => {
+      window.__noReloadSentinel = "kanto-live-session";
+      return !document.getElementById("sav-toolbar")?.classList.contains("hidden");
+    });
+    if (!toolbarVisibleKanto) {
+      throw new Error("w07 failed: #sav-toolbar must be visible in normal FireRed Kanto mode");
+    }
+
+    await page.setInputFiles("#sav-import-input", retailSavPath);
+    await page.waitForFunction(
+      () => window.__noReloadSentinel === "kanto-live-session"
+        && document.getElementById("sav-status")?.dataset.error !== "true"
+        && (document.getElementById("sav-status")?.textContent || "").includes("已导入存档")
+        && window.__fireredState
+        && window.__fireredState.scene === "title"
+        && window.__fireredState.main_menu === false
+        && window.__fireredState.started === false,
+      null,
+      { timeout: 10000 }
+    );
+    const activeAfterImport = await page.evaluate(() => document.activeElement?.id || "");
+    if (activeAfterImport !== "game-canvas") {
+      throw new Error("w07 failed: #game-canvas not refocused after .sav import, active=" + activeAfterImport);
+    }
+
+    await enterContinueOverworld(page, { dismissQuestLog: true });
+    const w07Loaded = await page.evaluate(() => ({
+      noReload: window.__noReloadSentinel,
+      map: window.__fireredState.game.map,
+      x: window.__fireredState.game.x,
+      y: window.__fireredState.game.y,
+      money: window.__fireredState.game.money
+    }));
+    if (w07Loaded.noReload !== "kanto-live-session" || w07Loaded.map !== "PalletTown" || w07Loaded.x !== 6 || w07Loaded.y !== 8 || w07Loaded.money !== 3000) {
+      throw new Error("w07 retail CONTINUE state mismatch: " + JSON.stringify(w07Loaded));
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const yNow = await page.evaluate(() => window.__fireredState.game.y);
+      if (yNow > 8) break;
+      await tapKey(page, "ArrowDown", 240, 260);
+    }
+    const w07WalkedY = await page.evaluate(() => window.__fireredState.game.y);
+    if (!(w07WalkedY > 8)) {
+      throw new Error("w07 walk south failed, y=" + w07WalkedY);
+    }
+
+    await saveViaStartMenuDynamic(page, w07WalkedY);
+    const w07SavedJson = await page.evaluate(() => JSON.parse(localStorage.getItem("firered.save") || "{}"));
+    if (w07SavedJson.y !== w07WalkedY) {
+      throw new Error("w07 Start Menu SAVE did not persist walkedY: " + JSON.stringify({ savedY: w07SavedJson.y, w07WalkedY }));
+    }
+
+    const [w07Download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#sav-export-btn")
+    ]);
+    if (w07Download.suggestedFilename() !== "firered.sav") {
+      throw new Error("w07 unexpected download filename: " + w07Download.suggestedFilename());
+    }
+    const w07ExportPath = path.join(tmpWorkDir, "w07_exported.sav");
+    await w07Download.saveAs(w07ExportPath);
+    const activeAfterExport = await page.evaluate(() => document.activeElement?.id || "");
+    if (activeAfterExport !== "game-canvas") {
+      throw new Error("w07 failed: #game-canvas not refocused after .sav export, active=" + activeAfterExport);
+    }
+    const w07SavBuf = fs.readFileSync(w07ExportPath);
+    if (w07SavBuf.length !== 131072) {
+      throw new Error("w07 exported .sav length != 131072: " + w07SavBuf.length);
+    }
+    // Backup Slot 1 must retain counter == 1, active Slot 0 must advance to counter == 2 with walked SaveBlock1 y!
+    verifySlotSectors(w07SavBuf, 1, 1);
+    const w07Slot0 = verifySlotSectors(w07SavBuf, 0, 2);
+    const sb1SecBase = w07Slot0.get(1);
+    const sb1X = w07SavBuf.readInt16LE(sb1SecBase + 0);
+    const sb1Y = w07SavBuf.readInt16LE(sb1SecBase + 2);
+    if (sb1X !== 6 || sb1Y !== w07WalkedY) {
+      throw new Error(`w07 exported SaveBlock1 coords (${sb1X}, ${sb1Y}) != (6, ${w07WalkedY})`);
+    }
+    results.push({ id: "w07-retail-gba-sav-import-continue-save-and-export-checksum", ms: Date.now() - t0 });
+
+    // w08: Corrupt 128-byte .sav rejection, rich CHARIZARD Lv.50 roundtrip, & mode isolation (?mode=johto, ?studio=1)
+    t0 = Date.now();
+    const seededBeforeCorrupt = await page.evaluate(s => {
+      const raw = JSON.stringify(s);
+      localStorage.setItem("firered.save", raw);
+      return localStorage.getItem("firered.save");
+    }, SEED_SAVE);
+    const corruptSavPath = path.join(tmpWorkDir, "corrupt_128b.sav");
+    fs.writeFileSync(corruptSavPath, Buffer.alloc(128, 0x42));
+    await page.setInputFiles("#sav-import-input", corruptSavPath);
+    await page.waitForFunction(
+      () => document.getElementById("sav-status")?.dataset.error === "true",
+      null,
+      { timeout: 5000 }
+    );
+    const corruptCheck = await page.evaluate(() => ({
+      statusText: document.getElementById("sav-status")?.textContent || "",
+      lsAfter: localStorage.getItem("firered.save"),
+      activeId: document.activeElement?.id || ""
+    }));
+    if (!corruptCheck.statusText.includes("导入失败") || corruptCheck.lsAfter !== seededBeforeCorrupt || corruptCheck.activeId !== "game-canvas") {
+      throw new Error("w08 corrupt .sav check failed: " + JSON.stringify({ statusText: corruptCheck.statusText, intact: corruptCheck.lsAfter === seededBeforeCorrupt, activeId: corruptCheck.activeId }));
+    }
+    if (errors.length > 0) {
+      throw new Error("w08 pageerror/console.error after corrupt .sav: " + errors.join(" | "));
+    }
+
+    // Export rich save (CHARIZARD Lv.50, POTION x 5, money = 54321), clear localStorage, re-import .sav & CONTINUE!
+    const [w08Download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#sav-export-btn")
+    ]);
+    const w08RichSavPath = path.join(tmpWorkDir, "w08_rich.sav");
+    await w08Download.saveAs(w08RichSavPath);
+    const w08RichBuf = fs.readFileSync(w08RichSavPath);
+    if (w08RichBuf.length !== 131072) {
+      throw new Error("w08 rich .sav length != 131072: " + w08RichBuf.length);
+    }
+    verifySlotSectors(w08RichBuf, 1, 1);
+
+    await page.evaluate(() => {
+      localStorage.removeItem("firered.save");
+      window.__w08Sentinel = "rich-roundtrip";
+    });
+    const clearedCheck = await page.evaluate(() => localStorage.getItem("firered.save"));
+    if (clearedCheck !== null) {
+      throw new Error("w08 failed to clear localStorage['firered.save']");
+    }
+
+    await page.setInputFiles("#sav-import-input", w08RichSavPath);
+    await page.waitForFunction(
+      () => window.__w08Sentinel === "rich-roundtrip"
+        && document.getElementById("sav-status")?.dataset.error !== "true"
+        && (document.getElementById("sav-status")?.textContent || "").includes("已导入存档")
+        && window.__fireredState
+        && window.__fireredState.scene === "title"
+        && window.__fireredState.started === false,
+      null,
+      { timeout: 10000 }
+    );
+    await enterContinueOverworld(page, { dismissQuestLog: true });
+    const w08Resumed = await page.evaluate(() => ({
+      money: window.__fireredState.game.money,
+      party: window.__fireredState.game.party,
+      bag: window.__fireredState.game.bag
+    }));
+    if (
+      w08Resumed.money !== 54321
+      || !Array.isArray(w08Resumed.party)
+      || w08Resumed.party.length !== 1
+      || w08Resumed.party[0].sp !== "CHARIZARD"
+      || w08Resumed.party[0].lv !== 50
+      || !Array.isArray(w08Resumed.bag)
+      || !w08Resumed.bag.includes("POTIONx5")
+    ) {
+      throw new Error("w08 rich roundtrip state mismatch: " + JSON.stringify(w08Resumed));
+    }
+
+    // Verify #sav-toolbar stays .hidden on ?mode=johto&debug=1 and /?studio=1&debug=1!
+    await page.goto(`${defaultUrl}/?mode=johto&debug=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__fireredState && window.__fireredState.scene === "johto", null, { timeout: 20000 });
+    const hiddenInJohto = await page.evaluate(() => document.getElementById("sav-toolbar")?.classList.contains("hidden") === true);
+    if (!hiddenInJohto) {
+      throw new Error("w08 failed: #sav-toolbar must remain .hidden in ?mode=johto&debug=1");
+    }
+
+    await page.goto(`${defaultUrl}/?studio=1&debug=1`, { waitUntil: "domcontentloaded" });
+    await waitForTitleReady(page);
+    const hiddenInStudio = await page.evaluate(() => document.getElementById("sav-toolbar")?.classList.contains("hidden") === true);
+    if (!hiddenInStudio) {
+      throw new Error("w08 failed: #sav-toolbar must remain .hidden in /?studio=1&debug=1");
+    }
+    if (errors.length > 0) {
+      throw new Error("w08 console/page errors: " + errors.join(" | "));
+    }
+    results.push({ id: "w08-corrupt-sav-rejection-rich-roundtrip-and-mode-isolation", ms: Date.now() - t0 });
+
     await context.close();
 
     // w06: Isolated --features click-navigation bundle tap-to-walk
@@ -448,10 +748,12 @@ def main(argv: list[str] | None = None) -> int:
         build_default_web_pkg()
 
     click_pkg_dir: Path | None = None
+    sav_work_dir: Path | None = None
     default_srv = None
     click_srv = None
     js_file: Path | None = None
     try:
+        sav_work_dir = Path(tempfile.mkdtemp(prefix="web-sav-e2e-", dir=TMP_ROOT))
         default_srv, default_port = serve_directory(DEFAULT_PKG_DIR)
         click_url = ""
         if not args.skip_click_nav:
@@ -470,8 +772,10 @@ def main(argv: list[str] | None = None) -> int:
         env["CHROMIUM_EXEC_PATH"] = resolve_chromium_executable()
         env["DEFAULT_BASE_URL"] = f"http://127.0.0.1:{default_port}"
         env["CLICK_BASE_URL"] = click_url
+        env["RETAIL_SAV_PATH"] = str(FIRERED_ROOT / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).sav")
+        env["TMP_WORK_DIR"] = str(sav_work_dir)
 
-        proc = subprocess.run(["node", str(js_file)], env=env, capture_output=True, text=True, timeout=180)
+        proc = subprocess.run(["node", str(js_file)], env=env, capture_output=True, text=True, timeout=300)
         if proc.returncode != 0:
             print(proc.stdout, file=sys.stderr)
             print(proc.stderr, file=sys.stderr)
@@ -494,6 +798,8 @@ def main(argv: list[str] | None = None) -> int:
             js_file.unlink(missing_ok=True)
         if click_pkg_dir is not None:
             shutil.rmtree(click_pkg_dir, ignore_errors=True)
+        if sav_work_dir is not None:
+            shutil.rmtree(sav_work_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":
