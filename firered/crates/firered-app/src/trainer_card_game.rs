@@ -45,7 +45,7 @@ impl FireRedGame {
 
     /// ShowPlayerTrainerCard snapshots the card at the field handoff, not
     /// when A initially starts the field fade. Local TIME is read separately.
-    pub(super) fn generated_trainer_card(&self) -> CardData {
+    pub(crate) fn generated_trainer_card(&self) -> CardData {
         let caught = firered_data::pokedex_screen::DexFlags::from_names(&self.dex_seen, &self.dex_caught).caught;
         CardData::generate(CardInput {
             player_name: self.player_name.clone(),
@@ -82,6 +82,28 @@ impl FireRedGame {
             berries_picked: self.berry_picking_best,
             jumps_in_row: self.pokemon_jump_best,
         })
+        .with_stamps(
+            if self.saved_wonder_card_valid() {
+                self.mystery_gift
+                    .as_ref()
+                    .map(|g| g.stamps())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            },
+            if self.saved_wonder_card_valid() {
+                self.mystery_gift
+                    .as_ref()
+                    .filter(|g| {
+                        g.card().card_type()
+                            == firered_data::mystery_gift_native::CARD_TYPE_STAMP
+                    })
+                    .map(|g| g.card().max_stamps())
+                    .unwrap_or(0)
+            } else {
+                0
+            },
+        )
     }
 
     pub(super) fn begin_trainer_card(&mut self) {
