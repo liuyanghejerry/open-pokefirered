@@ -41,6 +41,7 @@ jobs:
           python3 -B firered/scripts/bgm_audit.py
           python3 -B firered/crates/firered-web/test_deploy_pages.py
           python3 -B firered/tools/test_web_build_atomic.py
+          python3 -B firered/tools/test_perf_benchmark.py
 
   rust-tests:
     name: Rust Crate & Mobile Tests
@@ -62,9 +63,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: firered
-      - name: Check desktop, debug-server, studio-preview, and audio features
+      - name: Check desktop, debug-server, studio-preview, audio, and perf_bench targets
         working-directory: firered
-        run: cargo check --locked -p firered-app --bins --features debug-server,studio-preview,audio
+        run: |
+          cargo check --locked -p firered-app --bins --features debug-server,studio-preview,audio
+          cargo check --locked -p firered-app --example perf_bench --features audio-mixer
       - name: Run firered-data unit tests
         working-directory: firered
         run: cargo test --locked -p firered-data --lib

@@ -769,6 +769,14 @@ def s64_oak_dex_lighting_multi4p_matrix():
     require(failed == 0, f"oak_dex_lighting_multi4p_regression had {failed} failure(s)")
 
 
+@scenario("s65-audio-bus-m4a-parity-matrix",
+          "Dedicated 10-case Live m4a Sound Bus, Cry Envelope, Fanfare Ducking & MONO/STEREO Parity matrix (Poke Center MUS_HEAL Task_Fanfare pause & auto-resume, Rare Candy polled MUS_LEVEL_UP holding BGM until WaitFanfare, Wild battle sendout cry + panned move SE + faint cry, Summary rapid species-switch cry preemption & exact-frame duck restore, Pokedex BGM volume 128 + no-duck 125 cry + 256 exit restore, Options MONO vs STEREO commit & cold reboot, Script PlayMonCry + WaitMonCry Fan Club Pikachu/Seel, Help L/R overlay suspending fanfare countdown & resuming, Fan Club key-item fanfare & map music transition, Live mGBA BPRE sound-bus probe parity)")
+def s65_audio_bus_m4a_parity_matrix():
+    from audio_bus_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"audio_bus_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)
