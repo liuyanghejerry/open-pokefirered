@@ -260,6 +260,12 @@ impl DoubleBattle {
                 continue;
             }
             if action.is_item {
+                {
+                    let actor = self.battler_mut(action.side, action.slot);
+                    actor.fury_count = 0;
+                    actor.destiny_bond = false;
+                    actor.grudge = false;
+                }
                 if action.side == Side::Player && action.move_name == "POKE_FLUTE" {
                     // Let preceding controllers/messages return before this
                     // script's sweep, rather than hiding them under its page.

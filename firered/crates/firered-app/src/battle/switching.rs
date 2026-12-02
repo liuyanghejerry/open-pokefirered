@@ -368,6 +368,7 @@ impl Battle {
             }
             // Its own volatile set (the baton-pass keepers last).
             self.player_love = 0;
+            self.player_flinched = false;
             self.player_nightmare = false;
             self.player_stockpile = 0;
             self.player_taunted = 0;
@@ -426,6 +427,10 @@ impl Battle {
                 self.player_mud_sport = 0;
                 self.player_water_sport = 0;
                 self.player_lock_enemy = 0;
+            } else if self.player_lock_enemy > 0 {
+                // `SwitchInClearSetData` (`src/battle_main.c:2354-2363`): refresh Lock-On /
+                // Mind Reader to `STATUS3_ALWAYS_HITS_TURN(2)` so it survives this turn's end-of-turn tick.
+                self.player_lock_enemy = 2;
             }
             self.player_status = primary_status(self.player.status);
         } else {
@@ -437,6 +442,7 @@ impl Battle {
                 self.player_lock_enemy = 0;
             }
             self.enemy_love = 0;
+            self.enemy_flinched = false;
             self.enemy_nightmare = false;
             self.enemy_stockpile = 0;
             self.enemy_taunted = 0;
@@ -492,6 +498,8 @@ impl Battle {
                 self.enemy_mud_sport = 0;
                 self.enemy_water_sport = 0;
                 self.enemy_lock_player = 0;
+            } else if self.enemy_lock_player > 0 {
+                self.enemy_lock_player = 2;
             }
             self.enemy_status = primary_status(self.enemy.status);
         }
@@ -559,6 +567,16 @@ impl Battle {
         let mut mon = self.enemy_transform_original.clone()
             .unwrap_or_else(|| self.enemy.clone());
         self.restore_enemy_form_types(&mut mon);
+        if self.enemy_transform_original.is_none() {
+            if let Some(sp) = firered_data::Pokedex::shared().species(&mon.species) {
+                let usable: Vec<&String> = sp.abilities.iter().filter(|a| a.as_str() != "NONE").collect();
+                mon.ability = match usable.len() {
+                    0 => None,
+                    1 => Some(usable[0].clone()),
+                    _ => Some(usable[(mon.personality & 1) as usize].clone()),
+                };
+            }
+        }
         mon.hp = self.enemy.hp;
         mon.status = status_option(self.enemy_status);
         mon.held_item = self.single_party_item(1);
@@ -691,6 +709,7 @@ impl Battle {
             self.enemy_trapped = 0;
             self.enemy_wrap_move = None;
             self.player_love = 0;
+            self.player_flinched = false;
             self.player_nightmare = false;
             self.player_stockpile = 0;
             self.player_taunted = 0;
@@ -762,6 +781,7 @@ impl Battle {
             self.player_trapped = 0;
             self.player_wrap_move = None;
             self.enemy_love = 0;
+            self.enemy_flinched = false;
             self.enemy_nightmare = false;
             self.enemy_stockpile = 0;
             self.enemy_taunted = 0;

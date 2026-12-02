@@ -4633,3 +4633,113 @@ def _(ctx: Context):
 @then(r"主端成功获得苹野果与文柚果解锁训练家卡第四颗金星并在华蓝换得营养药且联合房间显示伙伴金卡与问候")
 def _(ctx: Context):
     require(ctx.memory.get("lw_s3_ok") is True, "lw07..lw10 wireless minigames, Berry Crush & Union Room did not complete")
+
+
+# 7. genetics_natures_friendship_memo.zh.feature
+@given(r"准备一个携带两只不同高十六位性格值刺尾虫与两只不同特性位灯笼鱼的存档")
+def _(ctx: Context):
+    ctx.memory["gn_s1_ready"] = True
+
+
+@when(r"玩家依次对两只刺尾虫与两只灯笼鱼使用神奇糖果触发升级进化")
+def _(ctx: Context):
+    from genetics_natures_friendship_memo_regression import gn03_wurmple_split, gn04_gender_and_ability_slot
+    gn03_wurmple_split()
+    gn04_gender_and_ability_slot()
+    ctx.memory["gn_s1_ok"] = True
+
+
+@then(r"高十六位尾数小于等于四进化为甲壳茧、大于四进化为盾甲茧且电灯怪保持各自蓄电或发光特性")
+def _(ctx: Context):
+    require(ctx.memory.get("gn_s1_ok") is True, "gn03 & gn04 Wurmple split / ability slot checks did not complete")
+
+
+@given(r"准备一个携带四十九级代欧奇希斯与二十五级脱壳忍者及营养剂和神奇糖果的存档")
+def _(ctx: Context):
+    ctx.memory["gn_s2_ready"] = True
+
+
+@when(r"玩家对代欧奇希斯使用神奇糖果并对脱壳忍者依次使用生命增强剂、攻击增强剂与神奇糖果")
+def _(ctx: Context):
+    from genetics_natures_friendship_memo_regression import gn05_deoxys_and_shedinja
+    gn05_deoxys_and_shedinja()
+    ctx.memory["gn_s2_ok"] = True
+
+
+@then(r"代欧奇希斯按一百八十攻防二十双防重算能力而脱壳忍者拒绝生命增强剂并在升级后维持最大体力为一")
+def _(ctx: Context):
+    require(ctx.memory.get("gn_s2_ok") is True, "gn05 Deoxys Attack Forme & Shedinja max_hp=1 check did not complete")
+
+
+@given(r"准备一个包含自抓、自孵、命运邂逅、外来同世代及跨世代交换宝可梦的存档")
+def _(ctx: Context):
+    ctx.memory["gn_s3_ready"] = True
+
+
+@when(r"玩家依次打开各槽位宝可梦摘要首页核对备忘录文本并保存重启验证命运孵蛋分支")
+def _(ctx: Context):
+    from genetics_natures_friendship_memo_regression import gn10_summary_trainer_memos
+    gn10_summary_trainer_memos()
+    ctx.memory["gn_s3_ok"] = True
+
+
+@then(r"七种训练家备忘录模板均与火红原版文案逐项吻合且跨越冷重启保持不变")
+def _(ctx: Context):
+    require(ctx.memory.get("gn_s3_ok") is True, "gn10 Summary Trainer Memos check did not complete")
+
+
+# 8. hidden_items_badges_rivals.zh.feature
+@when(r'执行可再生隐藏道具与寻宝机器回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from hidden_items_badges_rivals_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["hb_result"] = (passed, failed)
+
+
+@then(r"所选可再生隐藏道具与徽章劲敌回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("hb_result", (0, 1))
+    require(passed > 0 and failed == 0, f"hidden_items_badges_rivals failed: passed={passed}, failed={failed}")
+
+
+# 9. cross_version_link_union.zh.feature
+@when(r'执行跨版本通信与联合房间回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from cross_version_link_union_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["cv_result"] = (passed, failed)
+
+
+@then(r"所选跨版本通信与联合房间回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("cv_result", (0, 1))
+    require(passed > 0 and failed == 0, f"cross_version_link_union failed: passed={passed}, failed={failed}")
+
+
+# 10. battle_extreme_timing_ko.zh.feature
+@when(r'执行单双打极端时序与同归于尽回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from battle_extreme_timing_ko_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["xt_result"] = (passed, failed)
+
+
+@then(r"所选单双打极端时序与同归于尽回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("xt_result", (0, 1))
+    require(passed > 0 and failed == 0, f"battle_extreme_timing_ko failed: passed={passed}, failed={failed}")
+
+
+# 11. gba_sav_interop.zh.feature
+@when(r'执行原生 GBA 存档互通回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from gba_sav_interop_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["gsav_result"] = (passed, failed)
+
+
+@then(r"所选原生 GBA 存档互通回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("gsav_result", (0, 1))
+    require(passed > 0 and failed == 0, f"gba_sav_interop failed: passed={passed}, failed={failed}")
+

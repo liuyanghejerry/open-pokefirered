@@ -289,11 +289,17 @@ impl Battle {
                 }
             }
         }
-        // A faint costs 1 friendship (FRLG AdjustFriendship on faint);
-        // caught mons and survivors keep theirs.
-        for m in party.iter_mut() {
-            if m.hp == 0 {
-                m.friendship = m.friendship.saturating_sub(1);
+        // Fallback for standalone unit-test callers that set `hp = 0` directly
+        // without ticking faint controllers; live battle faints already ran
+        // `apply_player_faint_friendship` (including the >=30 level-gap tier).
+        for (idx, m) in party.iter_mut().enumerate() {
+            if m.hp == 0 && !self.faint_friendship_settled.get(idx).copied().unwrap_or(false) {
+                let loss = firered_data::growth::battle_faint_friendship_loss(
+                    m.friendship,
+                    m.level,
+                    self.enemy.level,
+                );
+                m.friendship = m.friendship.saturating_sub(loss);
             }
         }
         // Standalone battle clients may still settle a catch here. The game

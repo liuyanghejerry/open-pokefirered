@@ -518,12 +518,108 @@ pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
 /// A battle-ready Pokémon: species + level + computed stats + moves.
 /// The met/OT data a debug or capture path can hand a new mon (the fields
 /// the summary's INFO page prints but the engine's own flows never set).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct MonRibbons {
+    #[serde(default)]
+    pub cool_ribbon: u8,
+    #[serde(default)]
+    pub beauty_ribbon: u8,
+    #[serde(default)]
+    pub cute_ribbon: u8,
+    #[serde(default)]
+    pub smart_ribbon: u8,
+    #[serde(default)]
+    pub tough_ribbon: u8,
+    #[serde(default)]
+    pub winning_ribbon: bool,
+    #[serde(default)]
+    pub victory_ribbon: bool,
+    #[serde(default)]
+    pub artist_ribbon: bool,
+    #[serde(default)]
+    pub effort_ribbon: bool,
+    #[serde(default)]
+    pub marine_ribbon: bool,
+    #[serde(default)]
+    pub land_ribbon: bool,
+    #[serde(default)]
+    pub sky_ribbon: bool,
+    #[serde(default)]
+    pub country_ribbon: bool,
+    #[serde(default)]
+    pub national_ribbon: bool,
+    #[serde(default)]
+    pub earth_ribbon: bool,
+    #[serde(default)]
+    pub world_ribbon: bool,
+}
+
+impl MonRibbons {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn to_substruct3_bits(&self, champion_ribbon: bool, modern_fateful_encounter: bool) -> u32 {
+        (u32::from(self.cool_ribbon & 7))
+            | (u32::from(self.beauty_ribbon & 7) << 3)
+            | (u32::from(self.cute_ribbon & 7) << 6)
+            | (u32::from(self.smart_ribbon & 7) << 9)
+            | (u32::from(self.tough_ribbon & 7) << 12)
+            | (u32::from(champion_ribbon) << 15)
+            | (u32::from(self.winning_ribbon) << 16)
+            | (u32::from(self.victory_ribbon) << 17)
+            | (u32::from(self.artist_ribbon) << 18)
+            | (u32::from(self.effort_ribbon) << 19)
+            | (u32::from(self.marine_ribbon) << 20)
+            | (u32::from(self.land_ribbon) << 21)
+            | (u32::from(self.sky_ribbon) << 22)
+            | (u32::from(self.country_ribbon) << 23)
+            | (u32::from(self.national_ribbon) << 24)
+            | (u32::from(self.earth_ribbon) << 25)
+            | (u32::from(self.world_ribbon) << 26)
+            | (u32::from(modern_fateful_encounter) << 31)
+    }
+
+    pub fn from_substruct3_bits(bits: u32) -> (Self, bool, bool) {
+        let ribbons = Self {
+            cool_ribbon: (bits & 7) as u8,
+            beauty_ribbon: ((bits >> 3) & 7) as u8,
+            cute_ribbon: ((bits >> 6) & 7) as u8,
+            smart_ribbon: ((bits >> 9) & 7) as u8,
+            tough_ribbon: ((bits >> 12) & 7) as u8,
+            winning_ribbon: (bits & (1 << 16)) != 0,
+            victory_ribbon: (bits & (1 << 17)) != 0,
+            artist_ribbon: (bits & (1 << 18)) != 0,
+            effort_ribbon: (bits & (1 << 19)) != 0,
+            marine_ribbon: (bits & (1 << 20)) != 0,
+            land_ribbon: (bits & (1 << 21)) != 0,
+            sky_ribbon: (bits & (1 << 22)) != 0,
+            country_ribbon: (bits & (1 << 23)) != 0,
+            national_ribbon: (bits & (1 << 24)) != 0,
+            earth_ribbon: (bits & (1 << 25)) != 0,
+            world_ribbon: (bits & (1 << 26)) != 0,
+        };
+        let champion = (bits & (1 << 15)) != 0;
+        let fateful = (bits & (1 << 31)) != 0;
+        (ribbons, champion, fateful)
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct MonMeta {
     pub ot_name: Option<String>,
+    pub ot_female: Option<bool>,
     pub met_place: Option<String>,
+    pub met_location: Option<u8>,
     pub met_level: Option<u8>,
+    pub met_game: Option<u8>,
     pub ot_id: Option<u32>,
+    pub personality: Option<u32>,
+    pub pokeball: Option<u8>,
+    pub markings: Option<u8>,
+    pub champion_ribbon: Option<bool>,
+    pub ribbons: Option<MonRibbons>,
+    pub modern_fateful_encounter: Option<bool>,
     /// The mon's experience (BufferMonSkills' "EXP. POINTS"); None leaves the
     /// level's own band start (what CreateMon hands a fresh mon).
     pub exp: Option<u32>,
@@ -615,6 +711,9 @@ pub struct Mon {
     /// without the field load as false.
     #[serde(default)]
     pub champion_ribbon: bool,
+    /// Additional Gen III ribbons (`PokemonSubstruct3`, `include/pokemon.h:59-76`).
+    #[serde(default, skip_serializing_if = "MonRibbons::is_empty")]
+    pub ribbons: MonRibbons,
     /// Friendship 0..255 (BattleMon 0x2B). Starts at the species base;
     /// +5/+3/+2 per level-up, -1 per faint. Old saves without the field
     /// load as 70 — the FRLG modal base.
@@ -956,6 +1055,7 @@ impl Mon {
             met_level: 0,
             capture_ball: default_capture_ball(),
             champion_ribbon: false,
+            ribbons: MonRibbons::default(),
             species: s.name.clone(),
             level,
             max_hp,

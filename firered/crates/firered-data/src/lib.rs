@@ -117,6 +117,7 @@ pub mod rematches;
 pub mod roamer;
 pub mod rom_maps;
 pub mod save;
+pub mod gba_sav;
 pub mod sfx;
 pub mod size_record;
 pub mod silph_doors;

@@ -119,17 +119,7 @@ impl Battle {
                     // AdjustFriendshipOnBattleFaint, including its level-gap
                     // tier. Do not apply this again in the later replacement.
                     if r.player {
-                        let loss = if opposing_level.saturating_sub(mon.level) > 29 {
-                            if mon.friendship >= 200 {
-                                10
-                            } else {
-                                5
-                            }
-                        } else {
-                            1
-                        };
-                        mon.friendship = mon.friendship.saturating_sub(loss);
-                        self.party[0].friendship = mon.friendship;
+                        self.apply_player_faint_friendship(opposing_level);
                     }
                     self.native_single_move_fainted(id);
                     self.single_pending_faints[id] = true;

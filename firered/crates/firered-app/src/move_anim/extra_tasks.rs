@@ -319,8 +319,8 @@ impl ExtraTask {
             ExtraTask::ScaleMonAndRestore { slot, dx, dy, left, orig, sx, sy, obj_mode } => {
                 *sx = sx.wrapping_add(*dx);
                 *sy = sy.wrapping_add(*dy);
-                let mx = if *sx != 0 { 0x10000 / i32::from(*sx) } else { 0 };
-                let my = if *sy != 0 { 0x10000 / i32::from(*sy) } else { 0 };
+                let mx = i32::from(*sx);
+                let my = i32::from(*sy);
                 ctx.picture_matrix[*slot] = Some((mx, 0, 0, my));
                 ctx.picture_alpha[*slot] = if *obj_mode == 1 { ctx.blend_eva.unwrap_or(16) } else { 16 };
                 *left -= 1;
