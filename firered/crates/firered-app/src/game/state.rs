@@ -688,6 +688,10 @@ pub struct FireRedGame {
     pub tower_records: Vec<(usize, u32)>,
     /// receivedPrize persists independently in each native challenge record.
     pub tower_prize_modes: Vec<usize>,
+    /// `SaveBlock2.linkBattleRecords.entries[5]` (`src/battle_records.c`).
+    pub(crate) link_battle_records: [firered_data::save::LinkBattleRecord; 5],
+    /// `SaveBlock1.registeredTexts[10][21]` (`src/union_room_chat.c`).
+    pub(crate) union_room_registered_texts: Box<[String; 10]>,
     /// `ttower_showresults`'s TIME BOARD window (M579): the ROM's two
     /// functions `ShowResultsBoard` / `CloseResultsBoard` bracket it, and the
     /// script's `waitstate` holds while it is up.
@@ -1012,6 +1016,10 @@ pub struct FireRedGame {
     /// The Pokémon League rooms' lighting task (M587) — see
     /// [`LeagueLighting`].
     pub league_lighting: Option<LeagueLighting>,
+    /// Latched BG palette slot 7 override `(champion_room, step)` written by
+    /// `DoPokemonLeagueLightingEffect` / `Task_RunPokemonLeagueLightingEffect`
+    /// / `Task_CancelPokemonLeagueLightingEffect` (`src/field_specials.c:2147-2196`).
+    pub(super) league_lighting_bank7: Option<(bool, u8)>,
     /// Active battle (started from pending_encounter), if any.
     pub battle: Option<Battle>,
     /// Retained EWRAM, moved into the active battle and back on field return.

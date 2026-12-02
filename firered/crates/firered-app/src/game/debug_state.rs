@@ -1566,6 +1566,124 @@ impl FireRedGame {
                 "play_hours": self.play_hours(),
             }));
         }
+        {
+            let total_wins = self.game_stats.get("GAME_STAT_LINK_BATTLE_WINS");
+            let total_losses = self.game_stats.get("GAME_STAT_LINK_BATTLE_LOSSES");
+            let total_draws = self.game_stats.get("GAME_STAT_LINK_BATTLE_DRAWS");
+            let saved_entries: Vec<serde_json::Value> = self
+                .link_battle_records
+                .iter()
+                .map(|r| {
+                    json!({
+                        "empty": r.is_empty(),
+                        "name": r.name,
+                        "trainer_id": r.trainer_id,
+                        "wins": r.wins,
+                        "losses": r.losses,
+                        "draws": r.draws,
+                        "language": r.language,
+                    })
+                })
+                .collect();
+            let screen_json = match &self.script_overlay {
+                Some(ScriptOverlay::TowerRecords(scr)) => match &scr.content {
+                    crate::trainer_tower_records::Content::Link {
+                        player_name,
+                        total_wins,
+                        total_losses,
+                        total_draws,
+                        entries,
+                    } => json!({
+                        "open": true,
+                        "kind": "link",
+                        "phase": scr.phase_name(),
+                        "ready": scr.input_ready(),
+                        "title": format!("{}'s BATTLE RESULTS", if player_name.is_empty() { "RED" } else { player_name }),
+                        "total_line": crate::trainer_tower_records::format_total_record_line(
+                            *total_wins,
+                            *total_losses,
+                            *total_draws,
+                        ),
+                        "rows": entries.iter().map(|e| {
+                            if e.is_empty() {
+                                json!({
+                                    "empty": true,
+                                    "name": "-------",
+                                    "wins": "----",
+                                    "losses": "----",
+                                    "draws": "----",
+                                })
+                            } else {
+                                json!({
+                                    "empty": false,
+                                    "name": e.name,
+                                    "wins": format!("{:>4}", e.wins.min(9999)),
+                                    "losses": format!("{:>4}", e.losses.min(9999)),
+                                    "draws": format!("{:>4}", e.draws.min(9999)),
+                                })
+                            }
+                        }).collect::<Vec<_>>(),
+                    }),
+                    crate::trainer_tower_records::Content::Tower => json!({
+                        "open": true,
+                        "kind": "tower",
+                        "phase": scr.phase_name(),
+                        "ready": scr.input_ready(),
+                    }),
+                },
+                _ => json!({ "open": false }),
+            };
+            obj.insert(
+                "battle_records".into(),
+                json!({
+                    "total_wins": total_wins,
+                    "total_losses": total_losses,
+                    "total_draws": total_draws,
+                    "entries": saved_entries,
+                    "screen": screen_json,
+                }),
+            );
+        }
+        {
+            let task = match &self.league_lighting {
+                Some(LeagueLighting::Running {
+                    champion_room,
+                    timer,
+                    step,
+                }) => json!({
+                    "state": "Running",
+                    "champion_room": champion_room,
+                    "timer": timer,
+                    "step": step,
+                }),
+                Some(LeagueLighting::Cancelling { champion_room }) => json!({
+                    "state": "Cancelling",
+                    "champion_room": champion_room,
+                }),
+                None => json!({ "state": "None" }),
+            };
+            let bank7 = self.league_lighting_bank7.map(|(champ, step)| {
+                let row = league_lighting_rgb555_row(champ, step);
+                json!({
+                    "champion_room": champ,
+                    "step": step,
+                    "col3_rgb555": row[3],
+                    "col14_rgb555": row[14],
+                    "col15_rgb555": row[15],
+                })
+            });
+            obj.insert(
+                "league_lighting".into(),
+                json!({
+                    "task": task,
+                    "bank7": bank7,
+                }),
+            );
+        }
+        obj.insert(
+            "union_room_registered_texts".into(),
+            json!(self.union_room_registered_texts),
+        );
         obj.insert("party_mail_ids".into(), json!(self.party.iter().map(|m| m.mail_id).collect::<Vec<_>>()));
         obj.insert("party_shiny".into(), json!(self.party.iter().map(|m| m.shiny).collect::<Vec<_>>()));
         obj.insert("native_mail".into(), json!(self.native_mail.as_ref().map(|bank| {

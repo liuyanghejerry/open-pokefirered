@@ -27,8 +27,21 @@ enum Phase {
     Done,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Content {
+    Tower,
+    Link {
+        player_name: String,
+        total_wins: u32,
+        total_losses: u32,
+        total_draws: u32,
+        entries: [firered_data::save::LinkBattleRecord; 5],
+    },
+}
+
 pub(crate) struct Screen {
     pub(crate) records: [u32; 4],
+    pub(crate) content: Content,
     phase: Phase,
     fade: Option<PaletteFade>,
 }
@@ -37,9 +50,39 @@ impl Screen {
     pub(crate) fn new(records: [u32; 4]) -> Self {
         Self {
             records,
+            content: Content::Tower,
             phase: Phase::Setup(0),
             fade: None,
         }
+    }
+
+    pub(crate) fn new_link(
+        player_name: String,
+        total_wins: u32,
+        total_losses: u32,
+        total_draws: u32,
+        entries: [firered_data::save::LinkBattleRecord; 5],
+    ) -> Self {
+        Self {
+            records: [0; 4],
+            content: Content::Link {
+                player_name,
+                total_wins,
+                total_losses,
+                total_draws,
+                entries,
+            },
+            phase: Phase::Setup(0),
+            fade: None,
+        }
+    }
+
+    pub(crate) fn input_ready(&self) -> bool {
+        self.phase == Phase::Input
+    }
+
+    pub(crate) fn phase_name(&self) -> String {
+        format!("{:?}", self.phase)
     }
 
     /// One callback: task function changes do not run their successor until
@@ -124,7 +167,23 @@ impl Screen {
             fb.clear(Rgba::BLACK);
             return;
         }
-        draw(fb, &self.records);
+        match &self.content {
+            Content::Tower => draw(fb, &self.records),
+            Content::Link {
+                player_name,
+                total_wins,
+                total_losses,
+                total_draws,
+                entries,
+            } => draw_link(
+                fb,
+                player_name,
+                *total_wins,
+                *total_losses,
+                *total_draws,
+                entries,
+            ),
+        }
         let coeff = self.field_coefficient();
         for px in fb.data.chunks_exact_mut(4) {
             for c in &mut px[..3] {
@@ -161,10 +220,7 @@ pub fn format_time(frames: u32) -> String {
     )
 }
 
-/// Draw BG3 with its exact 32x32 tilemap, then the transparent BG0 window.
-/// `records` are the four saved unencrypted counters, in challenge-type order.
-/// ResetTrainerTowerResults initializes absent records to MAX_TIME, not dashes.
-pub fn draw(fb: &mut FrameBuffer, records: &[u32; 4]) {
+fn draw_bg3(fb: &mut FrameBuffer) {
     for y in 0..160usize {
         for x in 0..240usize {
             let offset = ((y / 8) * 32 + x / 8) * 2;
@@ -176,6 +232,13 @@ pub fn draw(fb: &mut FrameBuffer, records: &[u32; 4]) {
             fb.set_pixel(x as u32, y as u32, rgb555(PALETTE, index as usize));
         }
     }
+}
+
+/// Draw BG3 with its exact 32x32 tilemap, then the transparent BG0 window.
+/// `records` are the four saved unencrypted counters, in challenge-type order.
+/// ResetTrainerTowerResults initializes absent records to MAX_TIME, not dashes.
+pub fn draw(fb: &mut FrameBuffer, records: &[u32; 4]) {
+    draw_bg3(fb);
     // Window 0 starts at tile (2,1). Its palette is GetTextWindowPalette(0),
     // regardless of the player's selected frame. Background index 0 is
     // transparent; no generic panel or FillWindowPixelBuffer(1) goes here.
@@ -188,6 +251,64 @@ pub fn draw(fb: &mut FrameBuffer, records: &[u32; 4]) {
     for (i, name) in ["SINGLE", "DOUBLE", "KNOCKOUT", "MIXED"].iter().enumerate() {
         text(24, 36 + 20 * i as i32, name);
         text(96, 36 + 20 * i as i32, &format_time(records[i]));
+    }
+}
+
+pub fn format_total_record_line(wins: u32, losses: u32, draws: u32) -> String {
+    format!(
+        "TOTAL RECORD W:{:<4} L:{:<4} D:{:<4}",
+        wins.min(9999),
+        losses.min(9999),
+        draws.min(9999)
+    )
+}
+
+/// `PrintBattleRecords` (`src/battle_records.c:452-555`): renders `{PLAYER}'s BATTLE RESULTS`,
+/// `TOTAL RECORD W:{w:<4} L:{l:<4} D:{d:<4}`, `WIN` / `LOSE` / `DRAW` headers, and 5 opponent rows.
+pub fn draw_link(
+    fb: &mut FrameBuffer,
+    player_name: &str,
+    total_wins: u32,
+    total_losses: u32,
+    total_draws: u32,
+    entries: &[firered_data::save::LinkBattleRecord; 5],
+) {
+    draw_bg3(fb);
+    let ink = rgb555(TEXT_PALETTE, 2);
+    let shadow = rgb555(TEXT_PALETTE, 3);
+    let mut text = |x, y, s: &str| {
+        crate::battle::draw_text_shadow_ls(fb, 16 + x, 8 + y, s, ink, shadow, 0);
+    };
+    let pname = if player_name.is_empty() { "RED" } else { player_name };
+    let title = format!("{pname}'s BATTLE RESULTS");
+    let title_w: i32 = firered_data::font::LatinFont::expand_codes(&title)
+        .iter()
+        .map(|&c| firered_data::font::LatinFont::width(c) as i32)
+        .sum();
+    let left = (0xD0 - title_w).max(0) / 2;
+    text(left, 4, &title);
+    text(
+        12,
+        24,
+        &format_total_record_line(total_wins, total_losses, total_draws),
+    );
+    text(0x54, 0x30, "WIN");
+    text(0x84, 0x30, "LOSE");
+    text(0xB4, 0x30, "DRAW");
+    for (i, rec) in entries.iter().enumerate() {
+        let y = 0x3D + 14 * (i as i32);
+        if rec.wins == 0 && rec.losses == 0 && rec.draws == 0 {
+            text(0, y, "-------");
+            text(0x54, y, "----");
+            text(0x84, y, "----");
+            text(0xB4, y, "----");
+        } else {
+            let shown_name: String = rec.name.chars().take(7).collect();
+            text(0, y, &shown_name);
+            text(0x54, y, &format!("{:>4}", rec.wins.min(9999)));
+            text(0x84, y, &format!("{:>4}", rec.losses.min(9999)));
+            text(0xB4, y, &format!("{:>4}", rec.draws.min(9999)));
+        }
     }
 }
 
@@ -230,5 +351,36 @@ mod tests {
         if let Ok(path) = std::env::var("FIRERED_TOWER_RECORDS_RGBA") {
             std::fs::write(path, &fb.data).unwrap();
         }
+    }
+
+    #[test]
+    fn link_battle_records_screen_formats_totals_and_renders_empty_and_populated_rows() {
+        assert_eq!(
+            format_total_record_line(12, 3, 1),
+            "TOTAL RECORD W:12   L:3    D:1   "
+        );
+        assert_eq!(
+            format_total_record_line(12345, 9999, 0),
+            "TOTAL RECORD W:9999 L:9999 D:0   "
+        );
+        let mut fb_empty = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let empty: [firered_data::save::LinkBattleRecord; 5] = Default::default();
+        draw_link(&mut fb_empty, "RED", 0, 0, 0, &empty);
+
+        let mut fb_pop = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let mut recs: [firered_data::save::LinkBattleRecord; 5] = Default::default();
+        recs[0] = firered_data::save::LinkBattleRecord {
+            name: "BLUE".into(),
+            trainer_id: 1001,
+            wins: 14,
+            losses: 2,
+            draws: 1,
+            language: 2,
+        };
+        draw_link(&mut fb_pop, "RED", 14, 2, 1, &recs);
+        assert_ne!(
+            fb_empty.data, fb_pop.data,
+            "populated link battle records must change rendered pixels"
+        );
     }
 }

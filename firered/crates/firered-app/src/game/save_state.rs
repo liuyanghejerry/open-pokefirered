@@ -853,6 +853,19 @@ impl FireRedGame {
             tower_records: self.tower_records.clone(),
             tower_prize_modes: self.tower_prize_modes.clone(),
             tower_challenge: self.tower.clone(),
+            link_battle_records: self
+                .link_battle_records
+                .iter()
+                .filter(|r| !r.is_empty() && !r.name.is_empty())
+                .cloned()
+                .collect(),
+            union_room_registered_texts: if *self.union_room_registered_texts
+                == firered_data::save::default_union_room_registered_texts()
+            {
+                None
+            } else {
+                Some((*self.union_room_registered_texts).clone())
+            },
             last_heal: self.last_heal.clone(),
             last_heal_id: self.last_heal_id.clone(),
             last_heal_warp: Some(self.last_heal_warp),
@@ -971,6 +984,15 @@ impl FireRedGame {
         self.ereader_trainer_tower = s.ereader_trainer_tower.clone();
         self.tower_unk9 = s.tower_unk9;
         self.tower = s.tower_challenge.clone();
+        self.link_battle_records = std::array::from_fn(|i| {
+            s.link_battle_records.get(i).cloned().unwrap_or_default()
+        });
+        *self.union_room_registered_texts = s
+            .union_room_registered_texts
+            .clone()
+            .unwrap_or_else(firered_data::save::default_union_room_registered_texts);
+        self.league_lighting = None;
+        self.league_lighting_bank7 = None;
         // Continue clears the volatile VBlank binding. The saved map's
         // OnResume re-arms it only for an unfinished, non-expired run.
         self.tower_timer_running = false;

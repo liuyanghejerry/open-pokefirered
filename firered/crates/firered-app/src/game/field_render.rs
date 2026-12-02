@@ -57,7 +57,20 @@ impl FireRedGame {
         let white=self.deoxys_rock_burst.as_ref().filter(|b| b.frame >= 122)
             .map_or(0, |b| 16 - ((b.frame - 122) / 2).min(16) as u16);
         let scent=self.sweet_scent.as_ref().map_or(0, |s| s.fade.bg_coeff());
-        let source=map.palette(bank);
+        let league_override;
+        let source = if bank == 7
+            && std::ptr::eq(map, &self.map)
+            && is_league_lighting_map(map.name())
+        {
+            if let Some((champ, step)) = self.league_lighting_bank7 {
+                league_override = league_lighting_palette(champ, step);
+                &league_override
+            } else {
+                map.palette(bank)
+            }
+        } else {
+            map.palette(bank)
+        };
         std::array::from_fn(|index| {
             let mut c=if self.quest_log_playback.is_some() {
                 self.quest_log_gamma_color(self.quest_log_palette_color(source[index],

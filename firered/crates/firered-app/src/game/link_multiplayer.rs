@@ -10,6 +10,10 @@ use crate::link_session::{
     PokemonJumpGame, RoomRecord, TradeUiStage, UnionBoardOffer, UnionBoardStage,
     UnionRoomBoardScreen, WirelessPartyPicker, WirelessPickKind,
 };
+use crate::union_room_chat::{
+    ChatEvent, ChatHubState, ChatUiStage, UnionRoomChatScreen, WirelessStatusScreen,
+    KB_SWAP_OPTIONS,
+};
 use firered_data::sfx as songs;
 
 impl FireRedGame {
@@ -207,8 +211,15 @@ impl FireRedGame {
         };
 
         if let HandshakeKind::ColosseumSpot(_) = kind {
-            if min_players == 4 && self.party.len() > 3 {
-                let _ = self.reduce_player_party_to_three();
+            if min_players == 4 {
+                if self.saved_player_party.is_empty() {
+                    self.save_player_party_to_bank();
+                }
+                if self.selected_party_order.can_confirm() {
+                    let _ = self.reduce_player_party_to_three();
+                } else if self.party.len() > 3 {
+                    self.party.truncate(3);
+                }
             }
         }
 
@@ -304,6 +315,12 @@ impl FireRedGame {
                 h.wait_taken = true;
                 return true;
             }
+        }
+        if matches!(
+            self.link.screen,
+            Some(LinkScreen::WirelessStatus(_) | LinkScreen::UnionRoomChat(_))
+        ) {
+            return true;
         }
         // Check wireless post-door entry (`CableClub_EventScript_EnterWirelessLinkRoom`
         // / `CableClub_EventScript_EnterMinigame` end with `release -> waitstate -> end`!).
@@ -528,6 +545,10 @@ impl FireRedGame {
                 keys.is_just_pressed(GbButton::Start) || input.is_just_pressed(GbButton::Start);
             let select_pressed =
                 keys.is_just_pressed(GbButton::Select) || input.is_just_pressed(GbButton::Select);
+            let chat_pressed = keys.is_just_pressed(GbButton::R)
+                || input.is_just_pressed(GbButton::R)
+                || keys.is_just_pressed(GbButton::L)
+                || input.is_just_pressed(GbButton::L);
             if h.frames >= 8 && start_pressed {
                 if let Some(peer) = self.link.union_dialog_peer.clone() {
                     self.sfx.play(songs::SE_SELECT);
@@ -550,15 +571,34 @@ impl FireRedGame {
                     self.link.handshake = Some(h);
                     return;
                 }
+            } else if h.frames >= 8 && chat_pressed {
+                let peer = self.link.union_dialog_peer.clone();
+                self.sfx.play(songs::SE_SELECT);
+                self.resume_script_from_link(h.caller_native);
+                self.script_lock = false;
+                self.script_lock_all = false;
+                self.start_or_join_union_room_chat(peer.as_ref());
+                return;
             } else if h.frames >= 8 && (a_pressed || b_pressed) {
                 self.sfx.play(songs::SE_SELECT);
                 self.resume_script_from_link(h.caller_native);
             } else {
-                // Also auto-accept incoming Union Room battle if partner is ready!
+                // Auto-accept incoming Union Room battle or chat invite if partner initiated!
                 if let Some(peer) = self.link.union_dialog_peer.clone() {
-                    let live_partner = self
-                        .link
-                        .read_peers()
+                    let peers_now = self.link.read_peers();
+                    if let Some(p_chat) = peers_now.iter().find(|p| {
+                        p.slot == peer.slot
+                            && p.union_chat_room.is_some()
+                            && p.union_chat_room != self.link.last_left_union_chat_room
+                            && p.union_chat_invited_slot == Some(self.link.player_slot)
+                    }) {
+                        self.resume_script_from_link(h.caller_native);
+                        self.script_lock = false;
+                        self.script_lock_all = false;
+                        self.start_or_join_union_room_chat(Some(p_chat));
+                        return;
+                    }
+                    let live_partner = peers_now
                         .into_iter()
                         .find(|p| p.slot == peer.slot && p.union_battle_ready);
                     if let Some(p_ready) = live_partner {
@@ -581,6 +621,12 @@ impl FireRedGame {
         }
 
         if b_pressed {
+            if matches!(h.kind, HandshakeKind::ColosseumSpot(_))
+                && h.min_players == 4
+                && !self.saved_player_party.is_empty()
+            {
+                self.load_player_party_from_bank();
+            }
             let mut rec = self.base_peer_record();
             rec.canceled = true;
             self.link.write_peer(rec);
@@ -834,6 +880,16 @@ impl FireRedGame {
                         .take(h.min_players)
                         .map(|p| p.name.clone())
                         .collect();
+                    let tids: Vec<u16> = seated
+                        .iter()
+                        .take(h.min_players)
+                        .map(|p| (p.trainer_id & 0xFFFF) as u16)
+                        .collect();
+                    let langs: Vec<u8> = seated
+                        .iter()
+                        .take(h.min_players)
+                        .map(|p| if p.language == 0 { 2 } else { p.language })
+                        .collect();
                     let parties: Vec<Vec<Mon>> = seated
                         .iter()
                         .take(h.min_players)
@@ -844,7 +900,8 @@ impl FireRedGame {
                     self.script_lock = false;
                     self.script_lock_all = false;
                     self.link.screen = Some(LinkScreen::ColosseumBattle(
-                        LinkColosseumBattle::new(mode, spot, names, parties, seed),
+                        LinkColosseumBattle::new(mode, spot, names, parties, seed)
+                            .with_trainer_meta(tids, langs),
                     ));
                     return;
                 }
@@ -1182,6 +1239,19 @@ impl FireRedGame {
                 let positions = b.local_battler_positions();
                 match b.stage {
                     BattleUiStage::RootMenu { mut cursor } => {
+                        if positions.is_empty() {
+                            // 4P Multi 1v2 lockstep: local partner has 0 alive mons left while
+                            // teammate fights on! Publish empty actions and wait in lockstep.
+                            let mut rec = self.base_peer_record();
+                            rec.in_seat = true;
+                            rec.seat_id = b.local_spot;
+                            rec.battle_turn = b.turn_number;
+                            rec.battle_actions = Vec::new();
+                            self.link.write_peer(rec);
+                            b.stage = BattleUiStage::WaitingPeers;
+                            self.link.screen = Some(screen);
+                            return;
+                        }
                         if input.is_just_pressed(GbButton::Right) && cursor % 2 == 0 {
                             cursor += 1;
                             self.sfx.play(songs::SE_SELECT);
@@ -1401,14 +1471,22 @@ impl FireRedGame {
                     BattleUiStage::WaitingPeers => {
                         let expected_spots = b.parties.len();
                         let peers = self.link.read_peers();
-                        let mut spot_actions: Vec<Option<Vec<BattleTurnAction>>> =
-                            vec![None; expected_spots];
+                        let mut spot_actions: Vec<Option<Vec<BattleTurnAction>>> = (0
+                            ..expected_spots)
+                            .map(|s| {
+                                if b.spot_has_alive_battler(s) {
+                                    None
+                                } else {
+                                    Some(Vec::new())
+                                }
+                            })
+                            .collect();
                         for p in peers {
                             let s = usize::from(p.seat_id);
                             if p.in_seat
                                 && s < expected_spots
                                 && p.battle_turn == b.turn_number
-                                && !p.battle_actions.is_empty()
+                                && (!p.battle_actions.is_empty() || !b.spot_has_alive_battler(s))
                             {
                                 spot_actions[s] = Some(p.battle_actions);
                             }
@@ -1430,6 +1508,15 @@ impl FireRedGame {
                                 idx: next,
                                 timer: 12,
                             };
+                        } else if b.local_battler_positions().is_empty() {
+                            let mut rec = self.base_peer_record();
+                            rec.in_seat = true;
+                            rec.seat_id = b.local_spot;
+                            rec.battle_turn = b.turn_number;
+                            rec.battle_actions = Vec::new();
+                            self.link.write_peer(rec);
+                            b.banner = "Communication standby…".into();
+                            b.stage = BattleUiStage::WaitingPeers;
                         } else {
                             b.banner = format!("Turn {} — What will you do?", b.turn_number);
                             b.stage = BattleUiStage::RootMenu { cursor: 0 };
@@ -1441,7 +1528,18 @@ impl FireRedGame {
                             b.stage = BattleUiStage::Finished { outcome, timer };
                         } else {
                             let mode = b.mode;
-                            self.finish_colosseum_battle(mode, outcome);
+                            let opp_spot = usize::from(b.local_spot) ^ 1;
+                            let opp_info = if mode != LinkBattleMode::Multi4P {
+                                b.trainer_names.get(opp_spot).cloned().map(|name| {
+                                    let tid = b.trainer_ids.get(opp_spot).copied().unwrap_or(0);
+                                    let lang =
+                                        b.trainer_languages.get(opp_spot).copied().unwrap_or(2);
+                                    (name, tid, lang)
+                                })
+                            } else {
+                                None
+                            };
+                            self.finish_colosseum_battle(mode, outcome, opp_info);
                             return;
                         }
                     }
@@ -1759,6 +1857,33 @@ impl FireRedGame {
                 }
                 self.link.screen = Some(screen);
             }
+            LinkScreen::WirelessStatus(ws) => {
+                ws.tally_peers(&self.link.read_peers());
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    self.help.enable(self.quest_log_playback.is_some());
+                    if self.script_run.is_some() {
+                        let native = self
+                            .script_run
+                            .as_ref()
+                            .is_some_and(|r| r.engine == ScriptEngine::Native);
+                        self.resume_script_from_link(native);
+                    } else {
+                        self.dialogue = Some(Dialogue::new(
+                            "Participants are asked to step up\nto the reception counter.",
+                        ));
+                    }
+                    return;
+                }
+                ws.tick_palette();
+                self.link.screen = Some(screen);
+            }
+            LinkScreen::UnionRoomChat(chat) => {
+                if self.tick_union_room_chat(chat, input) {
+                    return;
+                }
+                self.link.screen = Some(screen);
+            }
         }
     }
 
@@ -1832,6 +1957,8 @@ impl FireRedGame {
             return;
         };
         if std::mem::take(&mut self.link.pending_union_board_trade) {
+            self.game_stats
+                .increment("GAME_STAT_NUM_UNION_ROOM_BATTLES");
             self.link.union_board_offer = None;
             let mut rec = self.base_peer_record();
             rec.wireless = true;
@@ -1853,13 +1980,45 @@ impl FireRedGame {
         self.script_lock = false;
     }
 
-    fn finish_colosseum_battle(&mut self, mode: LinkBattleMode, outcome: u16) {
+    /// `Special_UpdateTrainerFansAfterLinkBattle` (`src/trainer_fan_club.c:45-52, 312-327`).
+    pub(super) fn update_trainer_fans_after_link_battle(&mut self, outcome: u16) {
+        if self.fan_club_scene() != 2 {
+            return;
+        }
+        let mut counter = self.fan_counter();
+        if firered_data::fan_club::got_initial_fans(counter) {
+            let play_hours = self.play_hours();
+            let lose_timer = self.vars.get(firered_data::fan_club::LOSE_FAN_TIMER_VAR);
+            let _ = firered_data::fan_club::try_lose_from_play_time(
+                &mut counter,
+                play_hours,
+                lose_timer,
+                &mut self.rng,
+            );
+            self.vars
+                .set(firered_data::fan_club::LOSE_FAN_TIMER_VAR, play_hours);
+        }
+        if outcome == 1 {
+            firered_data::fan_club::gain_random_fan(&mut counter, &mut self.rng);
+        } else {
+            firered_data::fan_club::lose_random_fan(&mut counter, &mut self.rng);
+        }
+        self.set_fan_counter(counter);
+    }
+
+    fn finish_colosseum_battle(
+        &mut self,
+        mode: LinkBattleMode,
+        outcome: u16,
+        opp_info: Option<(String, u16, u8)>,
+    ) {
         // Restore pre-battle party (0 EXP, 0 item loss, full HP/PP/order restored!).
         if !self.saved_player_party.is_empty() {
             self.load_player_party_from_bank();
         }
         self.battle_outcome = outcome as u8;
         self.vars.set("VAR_RESULT", outcome);
+        self.update_trainer_fans_after_link_battle(outcome);
         if std::mem::take(&mut self.link.union_battle_active) {
             let mut rec = self.base_peer_record();
             rec.wireless = true;
@@ -1870,18 +2029,29 @@ impl FireRedGame {
             self.play_special_map_music();
             return;
         }
-        // `CB2_ReturnFromCableClubBattle` (`src/cable_club.c:784-787`):
-        // 2P Single & Double update `GAME_STAT_LINK_BATTLE_WINS/LOSSES/DRAWS`.
+        // `CB2_ReturnFromCableClubBattle` (`src/cable_club.c:784-787`, `src/battle_records.c:366-405`):
+        // 2P Single & Double update `GAME_STAT_LINK_BATTLE_WINS/LOSSES/DRAWS` AND `LinkBattleRecords`!
         if mode != LinkBattleMode::Multi4P {
-            let stat = match outcome {
-                1 => Some("GAME_STAT_LINK_BATTLE_WINS"),
-                2 => Some("GAME_STAT_LINK_BATTLE_LOSSES"),
-                3 => Some("GAME_STAT_LINK_BATTLE_DRAWS"),
-                _ => None,
-            };
-            if let Some(stat) = stat {
-                if self.game_stats.get(stat) < 9999 {
-                    self.game_stats.increment(stat);
+            if let Some((opp_name, opp_tid, opp_lang)) = opp_info {
+                firered_data::save::add_opponent_link_battle_record(
+                    &mut self.link_battle_records,
+                    &mut self.game_stats,
+                    &opp_name,
+                    opp_tid,
+                    outcome,
+                    opp_lang,
+                );
+            } else {
+                let stat = match outcome {
+                    1 => Some("GAME_STAT_LINK_BATTLE_WINS"),
+                    2 => Some("GAME_STAT_LINK_BATTLE_LOSSES"),
+                    3 => Some("GAME_STAT_LINK_BATTLE_DRAWS"),
+                    _ => None,
+                };
+                if let Some(stat) = stat {
+                    if self.game_stats.get(stat) < 9999 {
+                        self.game_stats.increment(stat);
+                    }
                 }
             }
         }
@@ -2001,6 +2171,12 @@ impl FireRedGame {
         if !self.link.union_room_active || self.map.name() != "UnionRoom" {
             return;
         }
+        if matches!(
+            self.link.screen,
+            Some(LinkScreen::UnionRoomChat(_) | LinkScreen::ColosseumBattle(_))
+        ) {
+            return;
+        }
         let mut rec = self.base_peer_record();
         rec.wireless = true;
         rec.union_room = true;
@@ -2026,6 +2202,25 @@ impl FireRedGame {
                 self.add_object(&local_id);
             } else {
                 self.set_flag(&flag);
+            }
+        }
+
+        // If standing free in UnionRoom and a peer just invited our slot into chat, join!
+        if self.link.screen.is_none() && self.link.handshake.is_none() && self.script_run.is_none()
+        {
+            if let Some(inviter) = remotes.iter().find(|p| {
+                p.union_chat_room.is_some()
+                    && p.union_chat_room != self.link.last_left_union_chat_room
+                    && p.union_chat_invited_slot == Some(self.link.player_slot)
+            }) {
+                if let Some(hub) = self.link.read_chat_hub() {
+                    if !hub.disbanded
+                        && Some(hub.active_room_id) == inviter.union_chat_room
+                        && hub.members.len() < 5
+                    {
+                        self.start_or_join_union_room_chat(Some(inviter));
+                    }
+                }
             }
         }
     }
@@ -2488,6 +2683,475 @@ impl FireRedGame {
                 }
             }
             UnionBoardStage::WaitingPosterSwap { .. } => {}
+        }
+        false
+    }
+
+    // ── Wireless Communication Status Screen (`src/wireless_communication_status_screen.c`) ──
+    pub(super) fn open_wireless_communication_status_screen(&mut self) {
+        self.sfx.play(songs::SE_PC_ON);
+        self.help.disable();
+        let mut ws = WirelessStatusScreen::default();
+        ws.tally_peers(&self.link.read_peers());
+        self.link.screen = Some(LinkScreen::WirelessStatus(ws));
+    }
+
+    // ── Union Room Real-Time Chat (`src/union_room_chat.c`) ─────────────────
+    pub(super) fn enter_union_room_chat_special(&mut self) {
+        let peer = self.link.union_dialog_peer.clone();
+        self.start_or_join_union_room_chat(peer.as_ref());
+    }
+
+    pub(super) fn start_or_join_union_room_chat(&mut self, dialog_peer: Option<&PeerRecord>) {
+        let my_slot = self.link.player_slot;
+        let my_name = if self.player_name.is_empty() {
+            "RED".to_string()
+        } else {
+            self.player_name.clone()
+        };
+
+        // Check if an active non-disbanded chat room exists that we should join (`< 5` members).
+        let existing_hub = self.link.read_chat_hub();
+        let join_existing = existing_hub.as_ref().and_then(|hub| {
+            if hub.active_room_id != 0
+                && !hub.disbanded
+                && hub.leader_slot != my_slot
+                && (hub.members.contains(&my_slot) || hub.members.len() < 5)
+            {
+                let partner_in_room = dialog_peer.is_none_or(|p| {
+                    p.slot == hub.leader_slot
+                        || hub.members.contains(&p.slot)
+                        || p.union_chat_room == Some(hub.active_room_id)
+                });
+                partner_in_room.then_some(hub.clone())
+            } else {
+                None
+            }
+        });
+
+        self.link.last_left_union_chat_room = None;
+        self.help.r_toggle_disabled = 1;
+        self.dialogue = None;
+
+        if let Some(mut hub) = join_existing {
+            let room_id = hub.active_room_id;
+            if !hub.members.contains(&my_slot) {
+                hub.members.push(my_slot);
+                let seq = hub.next_seq.max(1);
+                hub.next_seq = seq + 1;
+                hub.events.push(ChatEvent {
+                    seq,
+                    room_id,
+                    slot: my_slot,
+                    name: my_name.clone(),
+                    kind: "join".to_string(),
+                    text: format!("{my_name} joined the chat."),
+                });
+                if hub.events.len() > 64 {
+                    let drop_n = hub.events.len() - 64;
+                    hub.events.drain(0..drop_n);
+                }
+                self.link.write_chat_hub(&hub);
+            }
+            let mut rec = self.base_peer_record();
+            rec.wireless = true;
+            rec.union_room = true;
+            rec.union_chat_room = Some(room_id);
+            rec.union_chat_invited_slot = None;
+            self.link.write_peer(rec);
+
+            let mut screen = UnionRoomChatScreen::new(
+                room_id,
+                false,
+                hub.leader_slot,
+                hub.leader_name.clone(),
+                (*self.union_room_registered_texts).clone(),
+            );
+            screen.active_members = hub.members.clone();
+            screen.had_remote_member = true;
+            self.sync_union_chat_hub(&mut screen);
+            self.link.screen = Some(LinkScreen::UnionRoomChat(Box::new(screen)));
+        } else {
+            let prev_room = existing_hub.map_or(0, |h| h.active_room_id);
+            let room_id = prev_room.wrapping_add(1).max(1);
+            let invited = dialog_peer.map(|p| p.slot);
+            let hub = ChatHubState {
+                next_seq: 1,
+                active_room_id: room_id,
+                leader_slot: my_slot,
+                leader_name: my_name.clone(),
+                disbanded: false,
+                members: vec![my_slot],
+                events: Vec::new(),
+            };
+            self.link.write_chat_hub(&hub);
+
+            let mut rec = self.base_peer_record();
+            rec.wireless = true;
+            rec.union_room = true;
+            rec.union_chat_room = Some(room_id);
+            rec.union_chat_invited_slot = invited;
+            self.link.write_peer(rec);
+
+            let mut screen = UnionRoomChatScreen::new(
+                room_id,
+                true,
+                my_slot,
+                my_name,
+                (*self.union_room_registered_texts).clone(),
+            );
+            screen.active_members = vec![my_slot];
+            screen.had_remote_member = false;
+            self.link.screen = Some(LinkScreen::UnionRoomChat(Box::new(screen)));
+        }
+    }
+
+    fn sync_union_chat_hub(&mut self, chat: &mut UnionRoomChatScreen) {
+        let Some(mut hub) = self.link.read_chat_hub() else {
+            return;
+        };
+        if hub.active_room_id != chat.room_id {
+            return;
+        }
+        for ev in &hub.events {
+            if ev.room_id != chat.room_id || ev.seq <= chat.last_seen_seq {
+                continue;
+            }
+            chat.last_seen_seq = ev.seq;
+            if ev.slot != self.link.player_slot {
+                chat.had_remote_member = true;
+            }
+            match ev.kind.as_str() {
+                "join" | "chat" | "leave" => {
+                    chat.messages.push(ev.text.clone());
+                }
+                "disband" => {
+                    if !chat.is_leader
+                        && !matches!(
+                            chat.stage,
+                            ChatUiStage::ExitingNotice { .. } | ChatUiStage::SavePrompt { .. }
+                        )
+                    {
+                        chat.stage = ChatUiStage::ExitingNotice {
+                            text: format!("The LEADER, {}, has\nleft, ending the chat.", ev.name),
+                            timer: 24,
+                        };
+                    }
+                }
+                _ => {}
+            }
+        }
+        chat.active_members = hub.members.clone();
+        if chat.active_members.iter().any(|&s| s != self.link.player_slot) {
+            chat.had_remote_member = true;
+        }
+        if hub.disbanded
+            && !chat.is_leader
+            && !matches!(
+                chat.stage,
+                ChatUiStage::ExitingNotice { .. } | ChatUiStage::SavePrompt { .. }
+            )
+        {
+            chat.stage = ChatUiStage::ExitingNotice {
+                text: format!(
+                    "The LEADER, {}, has\nleft, ending the chat.",
+                    chat.leader_name
+                ),
+                timer: 24,
+            };
+        } else if chat.is_leader
+            && chat.had_remote_member
+            && chat.active_members.len() < 2
+            && !matches!(
+                chat.stage,
+                ChatUiStage::ExitingNotice { .. } | ChatUiStage::SavePrompt { .. }
+            )
+        {
+            hub.disbanded = true;
+            self.link.write_chat_hub(&hub);
+            chat.stage = ChatUiStage::ExitingNotice {
+                text: "Exiting the chat‥".to_string(),
+                timer: 24,
+            };
+        }
+    }
+
+    fn append_union_chat_event(&mut self, room_id: u32, kind: &str, text: String, disband: bool) {
+        let my_slot = self.link.player_slot;
+        let my_name = if self.player_name.is_empty() {
+            "RED".to_string()
+        } else {
+            self.player_name.clone()
+        };
+        let mut hub = self.link.read_chat_hub().unwrap_or_else(|| ChatHubState {
+            next_seq: 1,
+            active_room_id: room_id,
+            leader_slot: my_slot,
+            leader_name: my_name.clone(),
+            disbanded: false,
+            members: vec![my_slot],
+            events: Vec::new(),
+        });
+        if hub.active_room_id != room_id {
+            return;
+        }
+        let seq = hub.next_seq.max(1);
+        hub.next_seq = seq + 1;
+        if kind == "leave" {
+            hub.members.retain(|&s| s != my_slot);
+        }
+        if disband {
+            hub.disbanded = true;
+            hub.members.clear();
+        }
+        hub.events.push(ChatEvent {
+            seq,
+            room_id,
+            slot: my_slot,
+            name: my_name,
+            kind: kind.to_string(),
+            text,
+        });
+        if hub.events.len() > 64 {
+            let drop_n = hub.events.len() - 64;
+            hub.events.drain(0..drop_n);
+        }
+        self.link.write_chat_hub(&hub);
+    }
+
+    fn begin_exit_union_room_chat(&mut self, chat: &mut UnionRoomChatScreen) -> bool {
+        self.link.last_left_union_chat_room = Some(chat.room_id);
+        let mut rec = self.base_peer_record();
+        rec.wireless = self.link.wireless_adapter || self.link.union_room_active;
+        rec.union_room = self.link.union_room_active;
+        rec.union_chat_room = None;
+        rec.union_chat_invited_slot = None;
+        self.link.write_peer(rec);
+
+        if chat.changed_registered {
+            chat.stage = ChatUiStage::SavePrompt { cursor: 1 };
+            false
+        } else {
+            self.finish_close_union_room_chat();
+            true
+        }
+    }
+
+    fn finish_close_union_room_chat(&mut self) {
+        self.help.r_toggle_disabled = 0;
+        if self.script_run.is_some() {
+            let native = self
+                .script_run
+                .as_ref()
+                .is_some_and(|r| r.engine == ScriptEngine::Native);
+            self.resume_script_from_link(native);
+        }
+    }
+
+    /// Returns `true` when `UnionRoomChat` exits completely.
+    fn tick_union_room_chat(&mut self, chat: &mut UnionRoomChatScreen, input: &InputState) -> bool {
+        self.help.r_toggle_disabled = 1;
+        self.sync_union_chat_hub(chat);
+
+        match &mut chat.stage {
+            ChatUiStage::Typing => {
+                if input.is_just_pressed(GbButton::Select) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::SwapMenu {
+                        cursor: usize::from(chat.page.min(3)),
+                    };
+                } else if input.is_just_pressed(GbButton::Start) {
+                    if !chat.buffer.is_empty() {
+                        let sender = if self.player_name.is_empty() {
+                            "RED"
+                        } else {
+                            &self.player_name
+                        };
+                        let msg = format!("{sender}: {}", chat.buffer);
+                        let room_id = chat.room_id;
+                        chat.buffer.clear();
+                        self.sfx.play(songs::SE_SELECT);
+                        self.append_union_chat_event(room_id, "chat", msg, false);
+                        self.sync_union_chat_hub(chat);
+                    }
+                } else if input.is_just_pressed(GbButton::R) {
+                    if chat.page < 3 {
+                        if chat.toggle_last_char_case() {
+                            self.sfx.play(songs::SE_SELECT);
+                        }
+                    } else if chat.buffer.is_empty() {
+                        self.sfx.play(songs::SE_BOO);
+                        chat.stage = ChatUiStage::InputTextNotice;
+                    } else {
+                        self.sfx.play(songs::SE_SELECT);
+                        chat.stage = ChatUiStage::RegisterWhere { row: chat.row };
+                    }
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    if !chat.backspace() {
+                        chat.stage = ChatUiStage::AskQuit { cursor: 1 };
+                    }
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.append_selected();
+                } else if input.is_just_pressed(GbButton::Up) {
+                    chat.row = (chat.row + 9) % 10;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down) {
+                    chat.row = (chat.row + 1) % 10;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if chat.page < 3 && input.is_just_pressed(GbButton::Left) {
+                    chat.col = (chat.col + 4) % 5;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if chat.page < 3 && input.is_just_pressed(GbButton::Right) {
+                    chat.col = (chat.col + 1) % 5;
+                    self.sfx.play(songs::SE_SELECT);
+                }
+            }
+            ChatUiStage::SwapMenu { cursor } => {
+                if input.is_just_pressed(GbButton::Up) {
+                    *cursor = (*cursor + KB_SWAP_OPTIONS.len() - 1) % KB_SWAP_OPTIONS.len();
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Select)
+                {
+                    *cursor = (*cursor + 1) % KB_SWAP_OPTIONS.len();
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::Typing;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.sfx.play(songs::SE_SELECT);
+                    let chosen = *cursor;
+                    if chosen < 4 {
+                        chat.page = chosen as u8;
+                        if chat.page == 3 {
+                            chat.col = 0;
+                        }
+                        chat.stage = ChatUiStage::Typing;
+                    } else {
+                        chat.stage = ChatUiStage::AskQuit { cursor: 1 };
+                    }
+                }
+            }
+            ChatUiStage::InputTextNotice => {
+                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::Typing;
+                }
+            }
+            ChatUiStage::RegisterWhere { row } => {
+                if input.is_just_pressed(GbButton::Up) {
+                    *row = (*row + 9) % 10;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::Down) {
+                    *row = (*row + 1) % 10;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::Typing;
+                } else if input.is_just_pressed(GbButton::A) {
+                    let target_row = *row;
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.register_buffer_at_row(target_row);
+                    chat.row = target_row;
+                    chat.stage = ChatUiStage::Typing;
+                }
+            }
+            ChatUiStage::AskQuit { cursor } => {
+                if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    *cursor ^= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::Typing;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.sfx.play(songs::SE_SELECT);
+                    if *cursor == 0 {
+                        if chat.is_leader {
+                            chat.stage = ChatUiStage::ConfirmLeaderLeave { cursor: 1 };
+                        } else {
+                            let my_name = if self.player_name.is_empty() {
+                                "RED"
+                            } else {
+                                &self.player_name
+                            };
+                            let msg = format!("{my_name} left the chat.");
+                            let room_id = chat.room_id;
+                            self.append_union_chat_event(room_id, "leave", msg, false);
+                            return self.begin_exit_union_room_chat(chat);
+                        }
+                    } else {
+                        chat.stage = ChatUiStage::Typing;
+                    }
+                }
+            }
+            ChatUiStage::ConfirmLeaderLeave { cursor } => {
+                if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    *cursor ^= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    chat.stage = ChatUiStage::Typing;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.sfx.play(songs::SE_SELECT);
+                    if *cursor == 0 {
+                        let my_name = if self.player_name.is_empty() {
+                            "RED"
+                        } else {
+                            &self.player_name
+                        };
+                        let msg = format!("The LEADER, {my_name}, has\nleft, ending the chat.");
+                        let room_id = chat.room_id;
+                        self.append_union_chat_event(room_id, "disband", msg, true);
+                        return self.begin_exit_union_room_chat(chat);
+                    } else {
+                        chat.stage = ChatUiStage::Typing;
+                    }
+                }
+            }
+            ChatUiStage::ExitingNotice { timer, .. } => {
+                if *timer > 1
+                    && !input.is_just_pressed(GbButton::A)
+                    && !input.is_just_pressed(GbButton::B)
+                {
+                    *timer -= 1;
+                } else {
+                    return self.begin_exit_union_room_chat(chat);
+                }
+            }
+            ChatUiStage::SavePrompt { cursor } => {
+                if input.is_just_pressed(GbButton::Up)
+                    || input.is_just_pressed(GbButton::Down)
+                    || input.is_just_pressed(GbButton::Left)
+                    || input.is_just_pressed(GbButton::Right)
+                {
+                    *cursor ^= 1;
+                    self.sfx.play(songs::SE_SELECT);
+                } else if input.is_just_pressed(GbButton::B) {
+                    self.sfx.play(songs::SE_SELECT);
+                    self.finish_close_union_room_chat();
+                    return true;
+                } else if input.is_just_pressed(GbButton::A) {
+                    if *cursor == 0 {
+                        *self.union_room_registered_texts = chat.registered_texts.clone();
+                        self.sfx.play(songs::SE_SAVE);
+                        self.auto_save_link();
+                    } else {
+                        self.sfx.play(songs::SE_SELECT);
+                    }
+                    self.finish_close_union_room_chat();
+                    return true;
+                }
+            }
         }
         false
     }

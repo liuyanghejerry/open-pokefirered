@@ -41,6 +41,7 @@ impl FireRedGame {
             && self.whiteout_blackout.is_none()
             && self.current_push.is_none()
             && self.stop_surf.is_none()
+            && !self.link.owns_callback()
     }
 
     /// Framebuffer coordinates, resolved immediately against the drawn camera.
@@ -147,6 +148,7 @@ impl FireRedGame {
                 Intent::Enter
             } else if self.events.bg_at(target.0, target.1).is_some()
                 || firered_data::metatile_texts::for_behavior(behavior, true).is_some()
+                || matches!(behavior, MB_CABLE_CLUB_WIRELESS_MONITOR | MB_BATTLE_RECORDS)
             {
                 Intent::Interact
             } else {
@@ -204,8 +206,14 @@ impl FireRedGame {
                 MB_UP_LEFT_STAIR_WARP | MB_DOWN_LEFT_STAIR_WARP => dir == Direction::Left,
                 _ => true,
             },
-            Intent::Interact => firered_data::metatile_texts::for_behavior(behavior, true)
-                .is_none_or(|row| !row.north_only || dir == Direction::Up),
+            Intent::Interact => {
+                if matches!(behavior, MB_CABLE_CLUB_WIRELESS_MONITOR | MB_BATTLE_RECORDS) {
+                    dir == Direction::Up
+                } else {
+                    firered_data::metatile_texts::for_behavior(behavior, true)
+                        .is_none_or(|row| !row.north_only || dir == Direction::Up)
+                }
+            }
             _ => true,
         };
         allowed.then_some(dir)
