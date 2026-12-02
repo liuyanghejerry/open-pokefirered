@@ -451,6 +451,8 @@ impl PokedexScreen {
             "ordered_scroll":self.order_cursor().0,"ordered_row":self.order_cursor().1,
             "category":s.category,"page":s.page_num,"page_species":s.page_species,"page_count":s.num_mons_on_page,
             "category_slot":s.category_cursor_pos_in_page,"parent":s.parent_of_category_menu,
+            "unlocked_categories":s.unlocked_categories,"unlocked_sevii":s.unlocked_sevii_areas,
+            "area_markers":self.graphics.debug_area_markers(),
             "species":s.dex_species,"data":s.data,"windows":s.window_ids,"tasks":self.tasks})
     }
     fn remove_top(&mut self) {

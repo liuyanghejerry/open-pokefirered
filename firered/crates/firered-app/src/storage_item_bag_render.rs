@@ -391,7 +391,7 @@ fn number(out: &mut Vec<u8>, value: u16, digits: usize, zeros: bool) {
             .map(|b| if b == b' ' { 0 } else { 0xa1 + b - b'0' }),
     );
 }
-fn tm_info(item: u16) -> Option<&'static (usize, usize, u8, u8, u8, u8)> {
+pub(crate) fn tm_info(item: u16) -> Option<&'static (usize, usize, u8, u8, u8, u8)> {
     data::TM_INFO.get(item.checked_sub(289)? as usize)
 }
 fn font_info(font: u8) -> (&'static [u8], &'static [u8], usize, usize) {

@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 207,
+ "runnable": 209,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -1736,8 +1736,8 @@
    }
   },
   "CableClub_OnResume": {
-   "gap": "special InitUnionRoom",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CableClub_OnResume": [
      [
@@ -24684,8 +24684,8 @@
    }
   },
   "UnionRoom_OnResume": {
-   "gap": "special RunUnionRoom",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "UnionRoom_OnResume": [
      [

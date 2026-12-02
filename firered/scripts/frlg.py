@@ -66,6 +66,17 @@ MGBA_SOURCE = ROOT / "tools" / "mgba" / "headless.c"
 MGBA_LUA = sorted((ROOT / "tools" / "mgba").glob("*.lua"))
 
 
+def find_firered_rom() -> Path:
+    """定位本机火红美版 v1.0 原作 ROM（优先环境变量 `FIRERED_ROM`，再查仓库 `assets/`）。"""
+    env_rom = os.environ.get("FIRERED_ROM")
+    candidates = ([Path(env_rom)] if env_rom else []) + [
+        ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba",
+        ROOT.parent / "assets" / "Pokemon - Fire Red.GBA",
+        ROOT / "assets" / "Pokemon - Fire Red.GBA",
+    ]
+    return next((p for p in candidates if p.exists()), candidates[1 if not env_rom else 0])
+
+
 def _mgba_is_stale(mgba: Path) -> bool:
     """二进制是不是比驱动那一半（`headless.c` + `tools/mgba/*.lua`）旧。"""
     if not mgba.exists():
@@ -93,6 +104,30 @@ def ensure_mgba(path=None) -> Path:
         prefix = Path("/opt/homebrew") if Path("/opt/homebrew/include/mgba").exists() else Path("/usr/local")
         cflags = [f"-I{prefix}/include"]
         ldflags = [f"-L{prefix}/lib"]
+    elif sys.platform.startswith("linux") and not cflags and not ldflags:
+        for prefix in (
+            Path.home() / ".local" / "share" / "open-pokered" / "mgba-0.10.5",
+            Path("/usr/local"),
+        ):
+            if not (prefix / "include" / "mgba").exists():
+                continue
+            lib_dir = next(
+                (
+                    d
+                    for d in (
+                        prefix / "lib" / "x86_64-linux-gnu",
+                        prefix / "lib" / "aarch64-linux-gnu",
+                        prefix / "lib64",
+                        prefix / "lib",
+                    )
+                    if (d / "libmgba.so").exists()
+                ),
+                None,
+            )
+            if lib_dir is not None:
+                cflags = [f"-I{prefix}/include"]
+                ldflags = [f"-L{lib_dir}", f"-Wl,--disable-new-dtags,-rpath,{lib_dir}"]
+                break
     if not MGBA_SOURCE.exists():
         raise RuntimeError(f"缺少 mGBA 驱动源码 {MGBA_SOURCE}")
     mgba.parent.mkdir(parents=True, exist_ok=True)

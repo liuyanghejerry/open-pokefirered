@@ -649,6 +649,54 @@ def s49_battle_tutorials_ai_flows_matrix():
     require(failed == 0, f"battle_tutorials_ai_flows_regression had {failed} failure(s)")
 
 
+@scenario("s50-pokedex-deep-matrix",
+          "Dedicated 10-case Deep Pokédex matrix (All 9 Habitat Categories seen-only unlock bitmask 0x1FF & locked guard, Habitat 1..4-slot layouts & Mon drilldown, Habitat Left/Right pagination & boundary exit, NUMERICAL KANTO vs NATIONAL last-seen length & 9-row jump, A TO Z MODE seen-only inclusion & parent=1 Category return, TYPE/LIGHTEST/SMALLEST caught-only restriction, Mon START Cry & AREA UNKNOWN vs Kanto route markers, Active Roamer live route marker tracking, 7 Sevii World-Map Submaps 0x00->0x7F, UNOWN & SPINDA first-seen -> first-caught PID lock)")
+def s50_pokedex_deep_matrix():
+    from pokedex_deep_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"pokedex_deep_regression had {failed} failure(s)")
+
+
+@scenario("s51-bag-containers-matrix",
+          "Dedicated 10-case Bag, Berry Pouch, TM Case & Player's PC Item Storage matrix (Field Bag 3-pocket non-wrapping & SELECT slot swap + pocket memory, TOSS wrap/±10 clamp/Receipt deferred commit & Key Item REGISTER/DESELECT, Berry Pouch OPEN/USE heal+cure & CLOSE cursor memory, Berry Pouch GIVE swap & non-wrapping TossConfirm, Berry Pouch Party/Mart/PC Box contexts, TM Case HM-first sort & live move_info, TM Case USE TM consume vs HM reuse & 4-move HM forget warning, TM Case GIVE & Mart SELL TM allowed vs HM rejected, Player's PC Item Storage deposit/withdraw/GIVE & SAVE->CONTINUE, Player's PC deposit Mail/Key Item/HM/sub-container BPRE guards)")
+def s51_bag_containers_matrix():
+    from bag_containers_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"bag_containers_regression had {failed} failure(s)")
+
+
+@scenario("s52-hof-credits-diploma-save-matrix",
+          "Dedicated 10-case Hall of Fame, Credits, Diploma & Clear Save Data matrix (HoF Egg inclusion vs Champion Ribbon Egg exclusion, HoF Shiny/Unown/OT/nickname/level fidelity, Full HoF induction -> forced save -> Credits -> THE END -> cold CONTINUE, HoF PC pre/post-clear visibility & oldest-team A exit, HoF 50-team ring buffer rollover dropping Team #1 on 51st clear, HoF PC corrupted data screen B-ignored & A-exit, Celadon Designer 149/150 Kanto encouragement, Kanto Diploma at 150/150 excluding Mew, Gold National Diploma at 380/386 excluding 6 mythicals, Title Screen Up+Select+B Clear All Save Data NO soft-reset vs YES wipe)")
+def s52_hof_credits_diploma_save_matrix():
+    from hof_credits_diploma_save_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"hof_credits_diploma_save_regression had {failed} failure(s)")
+
+
+@scenario("s53-field-cutscenes-weather-bgm-matrix",
+          "Dedicated 10-case Field Cutscenes, Elevators, Escalators, Weather & BGM matrix (Celadon Dept. Store Elevator floor window & same-floor no-shake vs cross-floor shake, Rocket Hideout LIFT_KEY Elevator B1F->B4F, Silph Co. 11-floor scrolling Elevator, Trainer Tower Roof->Lobby Elevator, Pokémon Center 1F<->2F Escalator warp + SE_ESCALATOR, S.S. Anne hull-slide departure cutscene & harbor lock, Overworld field_weather Rain/Downpour/Drought/Sandstorm/Snow-noop -> Battle weather, Bicycle MUS_CYCLING & Surf MUS_SURF seam transitions + indoor reset, Trainer sight encounter music -> battle -> map restore, Nurse healing cutscene MUS_HEAL -> MUS_POKE_CENTER)")
+def s53_field_cutscenes_weather_bgm_matrix():
+    from field_cutscenes_weather_bgm_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"field_cutscenes_weather_bgm_regression had {failed} failure(s)")
+
+
+@scenario("s54-cable-club-link-gates-matrix",
+          "Dedicated 10-case Cable Club, Union Room & Joyful Game Corner Gates matrix (Pre-Pokédex blocks all 3 Center 2F attendants, First-time Center 2F Teala guided tutorial cutscene, Bad Egg rejected by Union Room & Direct Corner, <2 non-egg Pokémon rejected for Trade & Union Room, Custom ENIGMA_BERRY {STR_VAR_1} name interpolated in Trade & Union Room refusals, Colosseum DOUBLE BATTLE 2-usable-mons gate & INFO loop, Wireless Adapter unplugged vs plugged routing, Joyful Game Corner Adapter + 100-species Pokémon Jump + Dodrio gates, Direct Corner BERRY CRUSH Powder Jar & Berry gates, Cable Club SAVE->NO abort vs SAVE->YES AwaitConnection B-cancel)")
+def s54_cable_club_link_gates_matrix():
+    from cable_club_link_gates_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"cable_club_link_gates_regression had {failed} failure(s)")
+
+
+@scenario("s55-link-wireless-multiplayer-matrix",
+          "Dedicated 10-case Multi-Instance Cable Link & Wireless Multiplayer matrix closing E01-06..E02-01 (Wired 2P TradeCenter cancel + PIKACHU<->EEVEE swap + cold CONTINUE, Trade Evolutions KADABRA->ALAKAZAM & SCYTHER+METAL_COAT->SCIZOR, EVERSTONE block & pre-National-Dex ONIX+METAL_COAT stop keeping item, Handshake LINKUP_DIFF_SELECTIONS & 2P MULTI LINKUP_WRONG_NUM_PLAYERS, Wired 2P SINGLE Colosseum Bag block + 0 EXP/¥0 + party restore + win/loss stats, Wired 2P DOUBLE & 4-Instance MULTI Colosseum ChooseHalfPartyForBattle, Wireless 2P Pokémon Jump quorum + >=200 LEPPA_BERRY + records, Wireless 3P Dodrio Berry-Picking quorum + >=200 SITRUS_BERRY + 4th Gold Star, Wireless 2P Berry Crush pre-start abort + powder/speed + Cerulean PROTEIN exchange, Wireless 2P Union Room live avatar + greeting & Gold Card)")
+def s55_link_wireless_multiplayer_matrix():
+    from link_wireless_multiplayer_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"link_wireless_multiplayer_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)

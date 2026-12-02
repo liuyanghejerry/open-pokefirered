@@ -322,6 +322,9 @@ pub struct StartMenu {
     pub(crate) summary_cursor_row: usize,
     /// A page flip in flight (`PokeSum_FlipPages`).
     pub(crate) summary_flip: Option<SummaryFlip>,
+    /// True when Summary opened via live `FieldSummaryFlow::Show`, where GBA
+    /// `VBlankIntr` throttles `CopyWindowToVram` DMA3 transfers at `VCOUNT>224`.
+    pub(crate) summary_vblank_dma_budget: bool,
     /// A script is waiting for a party member (its own "which POKéMON?"
     /// step, `ChoosePartyMon`): A picks the cursor's mon, B backs out.
     pub(crate) party_pick: Option<PartyPick>,
@@ -832,6 +835,7 @@ impl StartMenu {
             summary_in_battle: false,
             summary_cursor_row: 0,
             summary_flip: None,
+            summary_vblank_dma_budget: false,
             party_pick: None,
             party_layout_cursor: crate::mailbox_party_input::Cursor::new(),
             summary_swap: None,

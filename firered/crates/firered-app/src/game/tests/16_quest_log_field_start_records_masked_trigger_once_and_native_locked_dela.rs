@@ -993,10 +993,10 @@
         // The gender symbol prints in `TEXT_COLOR_RED` — bank 3's entry 4, the
         // blue FRLG's male symbols use — with entry 5 as its shadow.
         assert_eq!(px(&fb, 12, 117), [123, 189, 255], "the male symbol");
-        // FONT_NORMAL_COPY_1: the source Lv glyph starts at x24/y120,
-        // while level 5's first ink is x35/y118 (display-case0.rgba).
-        assert_eq!(px(&fb, 24, 120), [255, 255, 255], "the source Lv glyph");
-        assert_eq!(px(&fb, 35, 118), [255, 255, 255], "the level's first ink");
+        // FONT_NORMAL (RenderText ignores Japanese letterSpacing in English):
+        // the source Lv glyph starts at x22/y120, while level 5's first ink is x32/y118.
+        assert_eq!(px(&fb, 22, 120), [255, 255, 255], "the source Lv glyph");
+        assert_eq!(px(&fb, 32, 118), [255, 255, 255], "the level's first ink");
         // The 64x64 front picture at (8, 16): a pixel of the mon's own art
         // (5-bit compare — the asset keeps the PNG's 8-bit value).
         assert_eq!(q5(px(&fb, 30, 30)), q5([255, 148, 66]), "the front picture");

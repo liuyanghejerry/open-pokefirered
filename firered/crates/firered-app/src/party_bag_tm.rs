@@ -872,6 +872,8 @@ impl TmCaseLeaf {
             "vblank_enabled":self.vblank_enabled,"failure":self.error.as_ref().map(|e|format!("{e:?}")),
             "field_context":self.field_context.map(|c|serde_json::json!({"cursor":c.cursor,"restricted":c.restricted})),
             "visible_context":self.visible_field_context.map(|c|serde_json::json!({"cursor":c.cursor,"restricted":c.restricted})),
+            "rows":self.rows.iter().map(|r|serde_json::json!([r.item_id,r.quantity])).collect::<Vec<_>>(),
+            "move_info":render::tm_info(self.selected_item).map(|&(_,_,type_id,power,accuracy,pp)|serde_json::json!({"type_id":type_id,"power":power,"accuracy":accuracy,"pp":pp})),
             "field_use":self.field_use,"printer":self.printer.as_ref().map(MailMessage::debug_snapshot)})
     }
 }

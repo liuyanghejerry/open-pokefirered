@@ -638,7 +638,7 @@ mod tests {
         assert!(objects > 1200, "object scripts with labels: {objects}");
         assert!(compiled > 1200, "compiled: {compiled}");
         assert!(runnable > 700, "runnable: {runnable}");
-        assert!(runnable < compiled, "not everything is runnable");
+        assert_eq!(runnable, compiled, "every compiled object script is runnable");
         assert!(supported().contains(&"msgbox"));
         assert!(supported().contains(&"goto_if_questlog"));
         assert!(supported().contains(&"trainerbattle_single"));
@@ -790,7 +790,7 @@ mod tests {
         let (triggers, compiled, runnable) = trigger_stats();
         assert!(triggers > 400, "trigger scripts: {triggers}");
         assert_eq!(compiled, triggers, "every trigger script compiles");
-        assert!(runnable > 0 && runnable < compiled, "runnable: {runnable}");
+        assert_eq!(runnable, compiled, "every compiled trigger script is runnable");
         // The families M577 added *are* supported.
         for cmd in [
             "givemon",
