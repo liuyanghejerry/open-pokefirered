@@ -4799,3 +4799,17 @@ def _(ctx: Context):
     passed, failed = ctx.memory.get("om_result", (0, 1))
     require(passed > 0 and failed == 0, f"oak_dex_lighting_multi4p failed: passed={passed}, failed={failed}")
 
+
+# 16. audio_bus_m4a_parity.zh.feature
+@when(r'执行实时音频合成与混音总线回归用例 "(?P<ids>[^"]+)"')
+def _(ctx: Context, ids: str):
+    from audio_bus_regression import run_selected
+    passed, failed = run_selected(only=ids)
+    ctx.memory["aud_result"] = (passed, failed)
+
+
+@then(r"所选实时音频合成与混音总线回归用例应全部通过")
+def _(ctx: Context):
+    passed, failed = ctx.memory.get("aud_result", (0, 1))
+    require(passed > 0 and failed == 0, f"audio_bus_m4a_parity failed: passed={passed}, failed={failed}")
+

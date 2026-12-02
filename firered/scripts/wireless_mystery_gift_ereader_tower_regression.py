@@ -1425,16 +1425,18 @@ def mt10_custom_ereader_persistence_and_time_board():
         _close_game(g, w, None)
 
 
-def run_selected(only_csv: str | None = None, artifacts: Path | None = None) -> tuple[int, int]:
+def run_selected(only: str | None = None, artifacts: Path | None = None) -> tuple[int, int]:
     global ARTIFACTS_DIR
     ARTIFACTS_DIR = artifacts.resolve() if artifacts is not None else None
-    only = {s.strip() for s in only_csv.split(",") if s.strip()} if only_csv else None
+    ensure_binary()
+    ensure_fresh_startup_binary()
+    wanted = {s.strip() for s in only.split(",") if s.strip()} if only else None
     passed = 0
     failed = 0
     t0 = time.monotonic()
     for cid, desc, fn in CASES:
         short = cid.split("-", 1)[0]
-        if only and cid not in only and short not in only:
+        if wanted and cid not in wanted and short not in wanted:
             continue
         print(f"== {cid}: {desc}", flush=True)
         c0 = time.monotonic()

@@ -724,12 +724,13 @@ def ab10_mgba_sound_bus_probe():
         _close(g, work, "ab10")
 
 
-def run_selected(only_csv: str | None, artifacts: Path | None) -> tuple[int, int]:
+def run_selected(only: str | None = None, artifacts: Path | None = None) -> tuple[int, int]:
     global ARTIFACTS_DIR
     ARTIFACTS_DIR = artifacts
+    ensure_binary()
     wanted = None
-    if only_csv:
-        wanted = {tok.strip() for tok in only_csv.split(",") if tok.strip()}
+    if only:
+        wanted = {tok.strip() for tok in only.split(",") if tok.strip()}
 
     passed = 0
     failed = 0
