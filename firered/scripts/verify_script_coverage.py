@@ -63,9 +63,7 @@ EARLY_KNOWN_GAPS: dict = {}
 # mechanism stays for the next one.
 HAND_MOVEMENTS: dict = {}
 
-EARLY_OUT_OF_SCOPE = {
-    "CableClub_OnResume": "the Union Room's wireless init (no link play in the port)",
-}
+EARLY_OUT_OF_SCOPE: dict = {}
 
 EARLY_HAND_WRITTEN = {
     "PalletTown_PlayersHouse_2F_EventScript_PC":

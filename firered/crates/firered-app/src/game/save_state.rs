@@ -1393,4 +1393,20 @@ impl FireRedGame {
         Some(fresh)
     }
 
+    pub(crate) fn request_soft_reset(&mut self) {
+        self.soft_reset_requested = true;
+    }
+
+    /// `ClearSaveData()` (`src/save.c`): wipes both regular save sectors and
+    /// Hall of Fame sectors on the configured save slot (and debug save path).
+    pub(crate) fn clear_all_save_data(&mut self) {
+        let _ = self.save_slot.clear();
+        #[cfg(feature = "debug-server")]
+        if let Some(ref p) = self.debug_save_path {
+            let _ = crate::storage::clear_save_at(p);
+        }
+        self.hall_of_fame.clear();
+        self.hall_of_fame_records.clear();
+    }
+
 }

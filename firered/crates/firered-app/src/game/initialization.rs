@@ -113,6 +113,7 @@ impl FireRedGame {
 
         let initial_weather = map.instance_weather();
         let mut game = Self {
+            link: Default::default(),
             pending_learns: Vec::new(),
             battle_learn_hm_retry: false,
             battle_move_learning: false,

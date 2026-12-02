@@ -786,8 +786,15 @@ impl FireRedGame {
         // — and both maps' rows were answered by hand before (see
         // STORY_TRAINERS' note and the biker-defeat block below), which is why
         // they are wired here.
-        if matches!(self.map.name(), "ThreeIsland" | "OneIsland_PokemonCenter_1F")
-            && firered_data::object_scripts::is_trigger_runnable(script)
+        if matches!(
+            self.map.name(),
+            "ThreeIsland"
+                | "OneIsland_PokemonCenter_1F"
+                | "TradeCenter"
+                | "BattleColosseum_2P"
+                | "BattleColosseum_4P"
+                | "RecordCorner"
+        ) && firered_data::object_scripts::is_trigger_runnable(script)
         {
             return self.start_script(script, None);
         }

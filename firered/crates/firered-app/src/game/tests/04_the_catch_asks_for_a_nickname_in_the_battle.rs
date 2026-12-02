@@ -887,8 +887,8 @@
     #[ignore]
     fn dex_registration_frame_dump() {
         use dotzuki_engine::render_config::RenderConfig;
-        let dir = "/tmp/m846";
-        std::fs::create_dir_all(dir).unwrap();
+        let dir = std::env::var("M846_DIR").unwrap_or_else(|_| "/tmp/m846".to_string());
+        std::fs::create_dir_all(&dir).unwrap();
         let mut g = game_on("Route1", 10, 6);
         // The page is the battle's own since M861 (`Cmd_displaydexinfo`), so
         // the dump drives a real catch of the ROM capture's own shape (a
@@ -920,23 +920,46 @@
             b.enemy.female = Some(true);
             b.enemy.hp = b.enemy.max_hp;
         }
+        march_to_menu(&mut g);
+        if let Some(b) = g.battle.as_mut() {
+            b.debug_set_enemy_status(firered_data::StatusCondition::Sleep(5));
+            b.enemy.hp = 1;
+        }
         battle_bag_use(&mut g, "POKE_BALL");
-        for _ in 0..900 {
+        let mut restored_enemy_hud = false;
+        for _ in 0..3600 {
+            if !restored_enemy_hud
+                && g.sfx.recent().iter().any(|e| e.name == "SE_BALL")
+            {
+                if let Some(b) = g.battle.as_mut() {
+                    b.debug_set_enemy_status(firered_data::StatusCondition::None);
+                    b.enemy.hp = b.enemy.max_hp;
+                    restored_enemy_hud = true;
+                }
+            }
             if g.battle.as_ref().and_then(|b| b.dex_info.as_ref()).is_some() {
                 break;
+            }
+            if capture060_ack_paragraph(&mut g) {
+                continue;
             }
             let mut idle = InputState::new();
             idle.begin_frame();
             g.update(&idle);
         }
+        assert!(
+            g.battle.as_ref().and_then(|b| b.dex_info.as_ref()).is_some(),
+            "dex_info never opened: {}",
+            g.debug_server_state()
+        );
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
         );
         let mut log = String::new();
-        // The page's own 91 frames, then the close's 43 (`DexInfo`), then a
-        // few of the battle the script runs on in.
-        for f in 0..=200u32 {
+        // The white-out + the page's own 91 frames, then the close's 43 (`DexInfo`),
+        // then a few of the battle the script runs on in.
+        for f in 0..=240u32 {
             let clock = {
                 let info = g.battle.as_ref().and_then(|b| b.dex_info.as_ref());
                 match info {

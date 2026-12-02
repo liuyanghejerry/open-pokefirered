@@ -170,6 +170,7 @@ impl StartMenu {
                 self.party_page_open = false;
                 self.summary_page = crate::summary::Page::Info;
                 self.summary_flip = None;
+                self.summary_vblank_dma_budget = true;
                 self.summary_swap = None;
                 self.summary_cursor_row = 0;
                 self.summary_blink = 0;
@@ -446,19 +447,40 @@ impl StartMenu {
             }
             flip.frame += 1;
             let frame = flip.frame;
-            let step = match frame {
-                1..=6 => Some(frame - 1), 10 => Some(6),
-                11..=14 => Some(frame - 4), _ => None,
+            let dma_budget = self.summary_vblank_dma_budget;
+            let step = if dma_budget {
+                match frame {
+                    3 => Some(0),
+                    4..=5 => Some(frame - 3),
+                    6 => Some(3),
+                    9 => Some(4),
+                    10 => Some(5),
+                    14 => Some(6),
+                    15 => Some(7),
+                    16 => Some(8),
+                    21 => Some(9),
+                    _ => None,
+                }
+            } else {
+                match frame {
+                    1..=6 => Some(frame - 1), 10 => Some(6),
+                    11..=14 => Some(frame - 4), _ => None,
+                }
             };
             let text = self.summary_text_with_catalog(dex, party.get(self.party_cursor).copied(), "", 0);
             if let Some(view) = self.summary_generic_view.as_mut() {
+                if dma_budget && flip.back && frame == 5 {
+                    view.set_vblank_header_only();
+                }
                 if let Some(step) = step { view.apply_generic_step(step, &text); }
-                let moved = if frame < 6 {0} else {(u16::from(frame - 5) * 60).min(240)};
+                let slide_start = if dma_budget { 10 } else { 6 };
+                let moved = if frame < slide_start { 0 } else { (u16::from(frame - (slide_start - 1)) * 60).min(240) };
                 view.set_generic_slide(if flip.back {240 - moved} else {moved}, 0);
                 view.commit_vblank();
             }
             self.summary_animate_cursors();
-            if frame + 1 >= crate::summary::FLIP_FRAMES {
+            let end_frames = if dma_budget { 22 } else { crate::summary::FLIP_FRAMES };
+            if frame + 1 >= end_frames {
                 self.summary_flip = None;
                 self.summary_generic_view = None;
             } else { self.summary_flip = Some(flip); }

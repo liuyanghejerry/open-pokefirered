@@ -295,6 +295,14 @@ impl FireRedGame {
             self.tick_trade_return();
             return;
         }
+        if self.link.owns_callback() && self.script_overlay.is_none() && self.evolution_scene.is_none() {
+            if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
+            self.help_outer_sound_frame_started = false;
+            self.tick_link_screen(input);
+            self.tick_play_time();
+            self.sfx.finish_frame();
+            return;
+        }
         if self.egg_hatch_owns_callback() {
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = false;

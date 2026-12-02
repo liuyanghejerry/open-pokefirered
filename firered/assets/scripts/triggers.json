@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 485,
+ "runnable": 491,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -73,8 +73,8 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot0": {
-   "gap": "special ChooseHalfPartyForBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
      [
@@ -138,8 +138,8 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot1": {
-   "gap": "special ChooseHalfPartyForBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
      [
@@ -203,8 +203,8 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot2": {
-   "gap": "special ChooseHalfPartyForBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
      [
@@ -268,8 +268,8 @@
    }
   },
   "BattleColosseum_4P_EventScript_PlayerSpot3": {
-   "gap": "special ChooseHalfPartyForBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BattleColosseum_4P_EventScript_CancelSpotTrigger": [
      [
@@ -86376,8 +86376,8 @@
    }
   },
   "TradeCenter_EventScript_Chair0": {
-   "gap": "special EnterTradeSeat",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "TradeCenter_EventScript_Chair0": [
      [
@@ -86411,8 +86411,8 @@
    }
   },
   "TradeCenter_EventScript_Chair1": {
-   "gap": "special EnterTradeSeat",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "TradeCenter_EventScript_Chair1": [
      [
