@@ -1357,15 +1357,29 @@ impl FireRedGame {
         self.refresh_help_context();
     }
 
-    /// Save to a JSON file (path is relative to the repo root for the CLI).
+    /// Save to a JSON or native 128 KiB GBA `.sav`/`.srm` file.
     pub fn save_to_file(&mut self, path: &std::path::Path) -> Result<(), String> {
         self.save_player_party_to_bank();
-        std::fs::write(path, self.to_save().to_json()).map_err(|e| e.to_string())
+        let state = self.to_save();
+        if crate::storage::is_binary_gba_sav_path(path) {
+            let existing = std::fs::read(path).ok();
+            let bytes = state.write_gba_sav_slot(existing.as_deref());
+            std::fs::write(path, bytes).map_err(|e| e.to_string())
+        } else {
+            std::fs::write(path, state.to_json()).map_err(|e| e.to_string())
+        }
     }
 
     pub fn load_from_file(path: &std::path::Path) -> Result<Self, String> {
-        let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let state = SaveState::from_json(&raw)?;
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let state = if crate::storage::is_binary_gba_sav_path(path)
+            || (bytes.len() == firered_data::gba_sav::GBA_SAV_SIZE && !bytes.starts_with(b"{"))
+        {
+            SaveState::from_gba_sav_bytes(&bytes)?
+        } else {
+            let raw = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+            SaveState::from_json(&raw)?
+        };
         // Bootstrap without running entry scripts against fresh-game state.
         // load_save restores persistent state before performing the map entry.
         let mut game = Self::new_internal(&state.map, false).map_err(|e| e.to_string())?;

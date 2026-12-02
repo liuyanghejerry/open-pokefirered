@@ -49,9 +49,22 @@ impl DoubleBattle {
         }
         // Synchronize every fallen player before awarding enemy experience;
         // simultaneous KOs must not award a stale living party row experience.
+        let opp_max_level = self
+            .enemy
+            .iter()
+            .filter(|e| e.alive())
+            .map(|e| e.mon.level)
+            .max()
+            .unwrap_or(0);
         for slot in 0..2 {
             if self.player[slot].alive() || self.player[slot].fainted { continue; }
             self.player[slot].fainted = true;
+            let loss = firered_data::growth::battle_faint_friendship_loss(
+                self.player[slot].mon.friendship,
+                self.player[slot].mon.level,
+                opp_max_level,
+            );
+            self.player[slot].mon.friendship = self.player[slot].mon.friendship.saturating_sub(loss);
             if !self.player[slot].faint_announced {
                 self.messages.push(format!("{} fainted!", self.player[slot].mon.display_name()));
                 self.player[slot].faint_announced = true;

@@ -1129,6 +1129,7 @@ impl<'a> MoveAnim<'a> {
             } else {
                 ANIM_TARGET
             }),
+            "gSpinningBoneSpriteTemplate" => Some(ANIM_TARGET),
             // The two callbacks below always place their sprite on the
             // *attacker* whatever side the script named: `AnimVoltTackleOrbSlide`
             // (`GetBattlerSpriteCoord(gBattleAnimAttacker, …)`) and
@@ -1220,7 +1221,7 @@ impl<'a> MoveAnim<'a> {
                 };
                 let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
                 let mut anim = AffineAnim::new_variant(ops, index);
-                if matches!(template.as_str(), "gGustToTargetSpriteTemplate" | "gWaterGunDropletSpriteTemplate" |
+                if matches!(template.as_str(), "gGustToTargetSpriteTemplate" | "gWaterGunDropletSpriteTemplate" | "gSpinningBoneSpriteTemplate" |
                             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" |
                             "gHandleInvertHitSplatSpriteTemplate" |
                             "gSparkElectricityFlashingSpriteTemplate" | "gThunderboltOrbSpriteTemplate" |

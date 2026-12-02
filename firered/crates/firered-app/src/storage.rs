@@ -211,12 +211,26 @@ fn regular_save_payload(json: &str, previous: Option<Result<String, String>>, er
     serde_json::to_string(&incoming).map_err(|e| e.to_string())
 }
 
+pub fn is_binary_gba_sav_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("sav") || e.eq_ignore_ascii_case("srm"))
+}
+
 /// The same read at an explicit path (M879) — the default slot is
 /// `save.json` under the working directory, but the tests use their own
 /// throwaway path rather than changing the process cwd.
 pub fn read_save_at(path: &std::path::Path) -> Option<Result<String, String>> {
-    match std::fs::read_to_string(path) {
-        Ok(raw) => Some(Ok(raw)),
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            if is_binary_gba_sav_path(path)
+                || (bytes.len() == firered_data::gba_sav::GBA_SAV_SIZE && !bytes.starts_with(b"{"))
+            {
+                Some(firered_data::SaveState::from_gba_sav_bytes(&bytes).map(|s| s.to_json()))
+            } else {
+                Some(String::from_utf8(bytes).map_err(|e| e.to_string()))
+            }
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => Some(Err(e.to_string())),
     }
@@ -257,7 +271,14 @@ pub fn write_save_at(path: &std::path::Path, json: &str) -> Result<(), String> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = std::path::PathBuf::from(tmp);
-    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    if is_binary_gba_sav_path(path) {
+        let state = firered_data::SaveState::from_json(json)?;
+        let existing = std::fs::read(path).ok();
+        let bytes = state.write_gba_sav_slot(existing.as_deref());
+        std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    } else {
+        std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    }
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 

@@ -427,6 +427,7 @@ impl Battle {
             player_sub: 0,
             enemy_sub: 0,
             origin: Vec::new(),
+            faint_friendship_settled: [false; 6],
             sent_in: Vec::new(),
             fainted_enemies: Vec::new(),
             exp_learns: Vec::new(),
@@ -504,10 +505,34 @@ impl Battle {
         // battle copy), sent_in marks the mons that entered battle
         // (Cmd_getexp splits exp over them). The lead is out first.
         b.origin = (0..b.party.len()).collect();
+        for (i, m) in b.party.iter().enumerate().take(6) {
+            if m.hp == 0 {
+                b.faint_friendship_settled[i] = true;
+            }
+        }
         b.sent_in = vec![false; b.party.len()];
         if !b.sent_in.is_empty() {
             b.sent_in[0] = true;
         }
         b
+    }
+
+    pub(super) fn apply_player_faint_friendship(&mut self, opposing_level: u8) {
+        let orig = self.origin.first().copied().unwrap_or(0);
+        if orig < 6 && self.faint_friendship_settled[orig] {
+            return;
+        }
+        let loss = firered_data::growth::battle_faint_friendship_loss(
+            self.player.friendship,
+            self.player.level,
+            opposing_level,
+        );
+        self.player.friendship = self.player.friendship.saturating_sub(loss);
+        if let Some(m) = self.party.first_mut() {
+            m.friendship = self.player.friendship;
+        }
+        if orig < 6 {
+            self.faint_friendship_settled[orig] = true;
+        }
     }
 }

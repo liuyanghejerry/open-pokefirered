@@ -20,6 +20,13 @@ pub(super) fn try_dispatch_prologue(
     // The gate prologue runs only on a normal strike — a rebound
     // (snatched/bounced) execution replays the move effect directly.
     if context.canceller==native_action::Canceller::Fresh && !followup {
+        if attacker_is_player {
+            b.player_destiny = false;
+            b.player_grudge = false;
+        } else {
+            b.enemy_destiny = false;
+            b.enemy_grudge = false;
+        }
         b.current_move_obeyed = true;
         if b.check_mobility(attacker_is_player, &mv, steps) { return true; }
         // Recharging: this turn is spent regaining energy.

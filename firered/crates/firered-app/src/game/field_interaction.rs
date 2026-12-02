@@ -77,6 +77,10 @@ impl FireRedGame {
                     self.object_coordinates[slot].current))
                 .unwrap_or_else(|| self.actor.tile());
             let (fx, fy) = (tx + dx, ty + dy);
+            if self.map.name() == "UnionRoom" && (fx, fy) == (2, 1) {
+                self.open_union_room_trading_board();
+                return true;
+            }
             // GetInFrontOfPlayerPosition uses PlayerGetElevation (the player's
             // previousElevation), except on a ground tile with elevation zero.
             let elevation = if virtual_grid_elevation(&self.map, &self.events,

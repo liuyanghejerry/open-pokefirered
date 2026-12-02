@@ -47,6 +47,23 @@ pub fn poke_jump_type(species: &str) -> u8 {
         .map_or(0, |(_, kind)| *kind)
 }
 
+fn default_game_version() -> u8 {
+    4 // VERSION_FIRE_RED
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnionBoardOffer {
+    pub party_slot: usize,
+    pub mon: Mon,
+    pub wanted_type: Option<u8>,
+    #[serde(default)]
+    pub accepted_by: Option<u8>,
+    #[serde(default)]
+    pub counter_mon: Option<Mon>,
+    #[serde(default)]
+    pub counter_trainer: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct PeerRecord {
     pub slot: u8,
@@ -54,6 +71,18 @@ pub struct PeerRecord {
     pub trainer_id: u32,
     pub female: bool,
     pub stars: u8,
+    #[serde(default = "default_game_version")]
+    pub game_version: u8,
+    #[serde(default)]
+    pub has_national_dex: bool,
+    #[serde(default)]
+    pub can_link_with_rs: bool,
+    #[serde(default)]
+    pub play_time_hours: u16,
+    #[serde(default)]
+    pub play_time_minutes: u8,
+    #[serde(default)]
+    pub pokedex_caught: u16,
     pub wireless: bool,
     /// Cable service (`USING_*`: 1=Single, 2=Double, 3=Trade, 5=Multi) or 0.
     pub cable_service: u16,
@@ -66,6 +95,10 @@ pub struct PeerRecord {
     pub seat_id: u8,
     pub exit_room: bool,
     pub union_room: bool,
+    #[serde(default)]
+    pub union_battle_ready: bool,
+    #[serde(default)]
+    pub union_board_offer: Option<UnionBoardOffer>,
     pub map: String,
     pub x: i32,
     pub y: i32,
@@ -205,6 +238,8 @@ pub struct LinkColosseumBattle {
     /// - Double2P: 4 battler positions (`[spot0_a, spot1_a, spot0_b, spot1_b]`)
     /// - Multi4P:  4 battler positions (`[spot0, spot1, spot2, spot3]`, Team A = 0&2, Team B = 1&3)
     pub active_mon_idx: Vec<Option<usize>>,
+    pub destiny_bond: Vec<bool>,
+    pub perish_timers: Vec<u8>,
     pub turn_number: u32,
     pub rng: EncounterRng,
     pub queued_local: Vec<BattleTurnAction>,
@@ -274,6 +309,22 @@ pub struct BerryCrushGame {
     pub message: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UnionBoardStage {
+    RootMenu { cursor: usize },
+    PickRegisterMon { cursor: usize },
+    PickWantedType { party_slot: usize, type_cursor: usize },
+    ViewOffers { cursor: usize },
+    PickCounterMon { peer_slot: u8, cursor: usize },
+    WaitingPosterSwap { party_slot: usize },
+}
+
+#[derive(Debug, Clone)]
+pub struct UnionRoomBoardScreen {
+    pub stage: UnionBoardStage,
+    pub notice: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub enum LinkScreen {
     WirelessPartyPick(WirelessPartyPicker),
@@ -282,6 +333,7 @@ pub enum LinkScreen {
     PokemonJump(PokemonJumpGame),
     BerryPicking(DodrioBerryPickingGame),
     BerryCrush(BerryCrushGame),
+    UnionRoomBoard(UnionRoomBoardScreen),
 }
 
 pub struct LinkSubsystem {
@@ -289,12 +341,16 @@ pub struct LinkSubsystem {
     pub hub_dir: Option<std::path::PathBuf>,
     pub wireless_adapter: bool,
     pub player_slot: u8,
+    pub game_version: u8,
     pub peer_seq: u64,
     pub active_wireless_group: Option<u16>,
     pub chosen_minigame_slot: Option<usize>,
     pub pending_trade_return_slot: Option<usize>,
     pub pending_trade_resume: Option<LinkTradeRoom>,
+    pub pending_union_board_trade: bool,
     pub union_room_active: bool,
+    pub union_battle_active: bool,
+    pub union_board_offer: Option<UnionBoardOffer>,
     pub union_peers: Vec<PeerRecord>,
     pub union_dialog_peer: Option<PeerRecord>,
     pub handshake: Option<HandshakeState>,
@@ -315,17 +371,26 @@ impl Default for LinkSubsystem {
             .ok()
             .and_then(|v| v.parse::<u8>().ok())
             .unwrap_or(0);
+        let env_version = std::env::var("FIRERED_GAME_VERSION")
+            .ok()
+            .and_then(|v| v.parse::<u8>().ok())
+            .filter(|&v| (1..=5).contains(&v))
+            .unwrap_or(4);
         Self {
             #[cfg(not(target_arch = "wasm32"))]
             hub_dir: env_hub,
             wireless_adapter: env_wireless,
             player_slot: env_slot,
+            game_version: env_version,
             peer_seq: 0,
             active_wireless_group: None,
             chosen_minigame_slot: None,
             pending_trade_return_slot: None,
             pending_trade_resume: None,
+            pending_union_board_trade: false,
             union_room_active: false,
+            union_battle_active: false,
+            union_board_offer: None,
             union_peers: Vec::new(),
             union_dialog_peer: None,
             handshake: None,
@@ -375,6 +440,7 @@ impl LinkSubsystem {
             Some(LinkScreen::PokemonJump(_)) => Some("pokemon_jump"),
             Some(LinkScreen::BerryPicking(_)) => Some("dodrio_berry_picking"),
             Some(LinkScreen::BerryCrush(_)) => Some("berry_crush"),
+            Some(LinkScreen::UnionRoomBoard(_)) => Some("union_room_board"),
             None => None,
         }
     }
@@ -481,11 +547,16 @@ impl LinkSubsystem {
                 json!({
                     "slot": p.slot,
                     "name": p.name,
+                    "game_version": p.game_version,
+                    "has_national_dex": p.has_national_dex,
+                    "can_link_with_rs": p.can_link_with_rs,
                     "cable_service": p.cable_service,
                     "wireless_group": p.wireless_group,
                     "in_seat": p.in_seat,
                     "seat_id": p.seat_id,
                     "union_room": p.union_room,
+                    "union_battle_ready": p.union_battle_ready,
+                    "has_board_offer": p.union_board_offer.is_some(),
                 })
             })
             .collect();
@@ -550,6 +621,11 @@ impl LinkSubsystem {
                 "powder_gained": c.powder_gained,
                 "speed_hundredths": c.speed_hundredths,
                 "message": c.message,
+            }),
+            Some(LinkScreen::UnionRoomBoard(u)) => json!({
+                "kind": "union_room_board",
+                "stage": format!("{:?}", u.stage),
+                "notice": u.notice,
             }),
             None => Value::Null,
         };
@@ -631,12 +707,15 @@ impl LinkColosseumBattle {
                 trainer_names.get(3).map(String::as_str).unwrap_or("P4"),
             ),
         };
+        let n_battlers = active_mon_idx.len();
         Self {
             mode,
             local_spot,
             trainer_names,
             parties,
             active_mon_idx,
+            destiny_bond: vec![false; n_battlers],
+            perish_timers: vec![0; n_battlers],
             turn_number: 1,
             rng: EncounterRng::new(seed.max(1)),
             queued_local: Vec::new(),
@@ -707,6 +786,12 @@ impl LinkColosseumBattle {
                 })
             });
             self.active_mon_idx[b] = next_slot;
+            if b < self.destiny_bond.len() {
+                self.destiny_bond[b] = false;
+            }
+            if b < self.perish_timers.len() {
+                self.perish_timers[b] = 0;
+            }
             if let Some(slot) = next_slot {
                 let mon_name = self.parties[owner][slot].display_name().to_string();
                 let trainer = self
@@ -799,6 +884,12 @@ impl LinkColosseumBattle {
                     .is_some_and(|m| !m.is_egg && m.hp > 0)
                 {
                     self.active_mon_idx[*b] = Some(*party_slot);
+                    if *b < self.destiny_bond.len() {
+                        self.destiny_bond[*b] = false;
+                    }
+                    if *b < self.perish_timers.len() {
+                        self.perish_timers[*b] = 0;
+                    }
                     let trainer = self
                         .trainer_names
                         .get(owner)
@@ -893,8 +984,62 @@ impl LinkColosseumBattle {
             self.log_lines
                 .push(format!("{} used {shown_move}!", atk_mon.display_name()));
 
+            if attacker < self.destiny_bond.len() {
+                self.destiny_bond[attacker] = false;
+            }
+            let effect_str = mv_data.map(|m| m.effect.as_str()).unwrap_or("");
+
+            if effect_str == "EFFECT_EXPLOSION" {
+                let damp_present = (0..self.active_mon_idx.len()).any(|b| {
+                    self.battler_mon(b)
+                        .is_some_and(|m| m.hp > 0 && m.ability.as_deref() == Some("DAMP"))
+                });
+                if damp_present {
+                    self.log_lines
+                        .push(format!("{} cannot use {shown_move}!", atk_mon.display_name()));
+                    continue;
+                }
+                if let Some(a) = self.battler_mon_mut(attacker) {
+                    a.hp = 0;
+                }
+            } else if effect_str == "EFFECT_DESTINY_BOND" {
+                if attacker < self.destiny_bond.len() {
+                    self.destiny_bond[attacker] = true;
+                }
+                self.log_lines.push(format!(
+                    "{} is trying to take its foe with it!",
+                    atk_mon.display_name()
+                ));
+                continue;
+            } else if effect_str == "EFFECT_PERISH_SONG" {
+                let mut any_hit = false;
+                for b in 0..self.active_mon_idx.len() {
+                    if let Some(m) = self.battler_mon(b) {
+                        if m.hp > 0
+                            && m.ability.as_deref() != Some("SOUNDPROOF")
+                            && self.perish_timers.get(b).copied().unwrap_or(0) == 0
+                        {
+                            self.perish_timers[b] = 4;
+                            any_hit = true;
+                        }
+                    }
+                }
+                if any_hit {
+                    self.log_lines
+                        .push("All POKéMON hearing the song will faint in three turns!".into());
+                } else {
+                    self.log_lines.push("But it failed!".into());
+                }
+                continue;
+            }
+
             if targets.is_empty() {
-                self.log_lines.push("But there was no target!".into());
+                if effect_str == "EFFECT_EXPLOSION" {
+                    self.log_lines
+                        .push(format!("{} fainted!", atk_mon.display_name()));
+                } else {
+                    self.log_lines.push("But there was no target!".into());
+                }
                 continue;
             }
             let spread_divisor = if targets.len() > 1 { 2u32 } else { 1u32 };
@@ -911,7 +1056,7 @@ impl LinkColosseumBattle {
                     continue;
                 }
                 if power == 0 {
-                    let effect = mv_data.map(|m| m.effect.as_str()).unwrap_or("");
+                    let effect = effect_str;
                     if effect.contains("PARALYZE") {
                         if let Some(d) = self.battler_mon_mut(tgt) {
                             if d.status.is_none() {
@@ -971,7 +1116,11 @@ impl LinkColosseumBattle {
                     if atk_mon.status == Some(firered_data::battle::StatusCondition::Burn) {
                         a = (a / 2).max(1);
                     }
-                    (a, u32::from(def_mon.defense.max(1)))
+                    let mut d = u32::from(def_mon.defense.max(1));
+                    if effect_str == "EFFECT_EXPLOSION" {
+                        d = (d / 2).max(1);
+                    }
+                    (a, d)
                 };
                 let lv_term = (2 * u32::from(atk_mon.level)) / 5 + 2;
                 let base = ((lv_term * u32::from(power) * atk_stat) / def_stat) / 50
@@ -984,6 +1133,7 @@ impl LinkColosseumBattle {
                 };
                 let rand_pct = 85 + self.rng.next(16);
                 let dmg = (((base * stab / 2) * u32::from(eff) / 10) * rand_pct / 100).max(1) as u16;
+                let actual_dmg = def_mon.hp.min(dmg);
                 if let Some(d) = self.battler_mon_mut(tgt) {
                     d.hp = d.hp.saturating_sub(dmg);
                 }
@@ -992,18 +1142,75 @@ impl LinkColosseumBattle {
                 } else if eff < 10 {
                     self.log_lines.push("It's not very effective…".into());
                 }
-                if used_move == "STRUGGLE" {
-                    if let Some(a) = self.battler_mon_mut(attacker) {
-                        a.hp = a.hp.saturating_sub((dmg / 4).max(1));
+                if used_move == "STRUGGLE"
+                    || effect_str == "EFFECT_RECOIL"
+                    || effect_str == "EFFECT_DOUBLE_EDGE"
+                {
+                    let recoil = if effect_str == "EFFECT_DOUBLE_EDGE" {
+                        (actual_dmg / 3).max(1)
+                    } else if used_move == "STRUGGLE" {
+                        (dmg / 4).max(1)
+                    } else {
+                        (actual_dmg / 4).max(1)
+                    };
+                    if atk_mon.ability.as_deref() != Some("ROCK_HEAD") || used_move == "STRUGGLE" {
+                        if let Some(a) = self.battler_mon_mut(attacker) {
+                            a.hp = a.hp.saturating_sub(recoil);
+                        }
                     }
                 }
                 if self.battler_mon(tgt).is_some_and(|m| m.hp == 0) {
                     self.log_lines
                         .push(format!("{} fainted!", def_mon.display_name()));
+                    if tgt != attacker
+                        && self.destiny_bond.get(tgt).copied().unwrap_or(false)
+                        && self.battler_mon(attacker).is_some_and(|m| m.hp > 0)
+                    {
+                        if let Some(a) = self.battler_mon_mut(attacker) {
+                            a.hp = 0;
+                        }
+                        self.log_lines.push(format!(
+                            "{} took {} down with it!",
+                            def_mon.display_name(),
+                            atk_mon.display_name()
+                        ));
+                    }
                 }
+            }
+            if effect_str == "EFFECT_EXPLOSION" {
+                self.log_lines
+                    .push(format!("{} fainted!", atk_mon.display_name()));
             }
             if !self.team_alive(0) || !self.team_alive(1) {
                 break;
+            }
+        }
+
+        // 3b. End-of-turn Perish Song countdown (sorted by speed DESC, all simultaneous 0s faint before team check!).
+        if self.team_alive(0) && self.team_alive(1) {
+            let mut perish_order: Vec<(usize, u16)> = (0..self.active_mon_idx.len())
+                .filter_map(|b| {
+                    let m = self.battler_mon(b)?;
+                    (m.hp > 0 && self.perish_timers.get(b).copied().unwrap_or(0) > 0)
+                        .then_some((b, m.speed))
+                })
+                .collect();
+            perish_order.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            for (b, _) in perish_order {
+                let next_cnt = self.perish_timers[b].saturating_sub(1);
+                self.perish_timers[b] = next_cnt;
+                let m_name = self
+                    .battler_mon(b)
+                    .map(|m| m.display_name().to_string())
+                    .unwrap_or_default();
+                self.log_lines
+                    .push(format!("{m_name}'s perish count fell to {next_cnt}!"));
+                if next_cnt == 0 {
+                    if let Some(m) = self.battler_mon_mut(b) {
+                        m.hp = 0;
+                    }
+                    self.log_lines.push(format!("{m_name} fainted!"));
+                }
             }
         }
 
@@ -1413,6 +1620,20 @@ pub fn draw_link_screen(
                     );
                 }
             }
+        }
+        LinkScreen::UnionRoomBoard(u) => {
+            fb.clear(Rgba::rgb(216, 232, 248));
+            crate::battle::draw_panel(fb, 4, 4, 232, 22, panel, border);
+            crate::battle::draw_text(fb, 10, 8, "UNION ROOM TRADING BOARD", ink);
+            crate::battle::draw_panel(fb, 12, 32, 216, 94, panel, border);
+            let status_line = format!("{:?}", u.stage);
+            crate::battle::draw_text(fb, 20, 44, &status_line, ink);
+            crate::battle::draw_panel(fb, 4, 132, 232, 24, panel, border);
+            let bottom = u
+                .notice
+                .as_deref()
+                .unwrap_or("A: Select   B: Cancel");
+            crate::battle::draw_text(fb, 10, 136, bottom, ink);
         }
     }
 }

@@ -695,7 +695,7 @@ pub fn apply_item_to_pokemon(
         // → TryEvolvingMon with wForceEvolution = 0, B-cancellable).
         growth.apply_level_up(mon, dex, new_level);
         let pre_text = Some(format!("{} grew to\nLV. {}!", mon.display_name(), new_level));
-        return match growth.evolve_at_level(&mon.species, new_level) {
+        return match growth.evolve_normal_target(mon) {
             Some(to) => ItemApplyOutcome::EvolutionPending {
                 pre_text,
                 from: mon.display_name().to_string(),

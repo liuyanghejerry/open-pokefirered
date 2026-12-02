@@ -299,7 +299,7 @@ impl Battle {
                 } else {f.phase=1;self.queue_faint_se(!f.enemy);}
             }}
             1=>{if f.visual.tick() {f.phase=2;}}
-            2=>{self.faint_hidden[usize::from(f.enemy)]=true;self.clear_effects_on_faint(!f.enemy,pokedex);f.phase=3;self.show_box(f.caption.clone());}
+            2=>{self.faint_hidden[usize::from(f.enemy)]=true;if !f.enemy {self.apply_player_faint_friendship(self.enemy.level);}self.clear_effects_on_faint(!f.enemy,pokedex);f.phase=3;self.show_box(f.caption.clone());}
             4=>{let anim=f.swap.as_mut().unwrap();anim.tick_shared(&mut self.rng);if anim.is_done() {f.phase=5;}}
             5=>{f.swap=None;f.visual.converted=true;self.substitute_picture[usize::from(f.enemy)]=Some(false);f.phase=1;self.queue_faint_se(!f.enemy);}
             _=>{

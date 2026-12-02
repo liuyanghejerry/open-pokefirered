@@ -311,7 +311,10 @@ impl DoubleBattle {
             let mut damage=u32::from(crate::battle::future_attack_damage(self.damage_modifiers(action.side, action.slot, side),
                 &a.mon,&a.stages,a.status,&d.mon,&d.stages,d.status,mv,false,false,self.eff_weather()));
             let screen=if is_physical_type(mv){self.reflect[side_index(side)]>0}else{self.light_screen[side_index(side)]>0};
-            if screen {damage=if self.alive_on(side)==2{2*(damage/3)}else{damage/2};damage=damage.max(1);}
+            if screen {
+                let core = damage.saturating_sub(2);
+                damage = if self.alive_on(side) == 2 { 2 * (core / 3) } else { core / 2 } + 2;
+            }
             if a.helping_hand {damage=damage*3/2;}
             self.future_shots[index]=Some(DoubleFutureShot{turns:3,attacker:(action.side,action.slot),move_data:mv.clone(),damage:damage.min(u32::from(u16::MAX)) as u16});
             self.queue_move_animation(action,side,slot,mv);
