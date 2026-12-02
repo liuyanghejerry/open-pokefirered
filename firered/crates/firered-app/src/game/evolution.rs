@@ -533,6 +533,7 @@ impl FireRedGame {
             // MVSTATE_RETRY_AFTER_HM returns straight to SHOW_MOVE_SELECT;
             // keep the move queued and wait one callback before reopening.
             HmWarning if printed && press && self.sfx.se_busy_until().is_none()=> {
+                self.sfx.play(firered_data::sfx::SE_SELECT);
                 ev.learn_stage=RetrySummary;
             }
             RetrySummary=>self.begin_evolution_summary_load(ev),

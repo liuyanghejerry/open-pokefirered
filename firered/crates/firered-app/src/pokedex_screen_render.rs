@@ -156,6 +156,10 @@ pub(crate) struct DexGraphics {
 }
 
 impl DexGraphics {
+    pub(crate) fn debug_area_markers(&self) -> Vec<usize> {
+        self.area_markers.iter().map(|m| m.area).collect()
+    }
+
     pub(crate) fn new(snapshot: &Snapshot) -> Self {
         Self {
             national: snapshot.national,

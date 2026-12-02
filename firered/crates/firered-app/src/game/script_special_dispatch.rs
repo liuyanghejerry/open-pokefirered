@@ -5,7 +5,48 @@ impl FireRedGame {
     pub(super) fn execute_special_command(&mut self, run: &mut ScriptRun, arguments: &[&str]) -> ScriptFlow {
         let arg = |i: usize| arguments.get(i).copied().unwrap_or("");
         match arg(0) {
-            "TryTradeLinkup" | "TryBattleLinkup" => self.start_cable_linkup(run.engine),
+            "TryTradeLinkup" => {
+                self.start_linkup_special(crate::link_session::HandshakeKind::CableTrade, run.engine);
+            }
+            "TryBattleLinkup" => {
+                let svc = self.vars.get("VAR_0x8004");
+                self.start_linkup_special(
+                    crate::link_session::HandshakeKind::CableBattle(svc),
+                    run.engine,
+                );
+            }
+            "TryBecomeLinkLeader" => {
+                let group = self.vars.get("VAR_0x8004");
+                self.start_linkup_special(
+                    crate::link_session::HandshakeKind::WirelessLead(group),
+                    run.engine,
+                );
+            }
+            "TryJoinLinkGroup" => {
+                let group = self.vars.get("VAR_0x8004");
+                self.start_linkup_special(
+                    crate::link_session::HandshakeKind::WirelessJoin(group),
+                    run.engine,
+                );
+            }
+            "ChooseMonForWirelessMinigame" => {
+                self.begin_choose_mon_for_wireless_minigame(run.engine);
+            }
+            "SetCableClubWarp" => self.set_cable_club_warp(),
+            "DoCableClubWarp" => self.do_cable_club_warp(),
+            "LoadPlayerBag" | "Script_ResetUnionRoomTrade" => {}
+            "InitUnionRoom" => self.init_union_room(),
+            "RunUnionRoom" => self.run_union_room(),
+            "CleanupLinkRoomState" => self.cleanup_link_room_state(),
+            "ExitLinkRoom" => self.exit_link_room_special(),
+            "ReturnFromLinkRoom" => self.return_from_link_room(),
+            "EnterTradeSeat" => {
+                let seat = self.vars.get("VAR_0x8005") as u8;
+                self.start_linkup_special(
+                    crate::link_session::HandshakeKind::TradeSeat(seat),
+                    run.engine,
+                );
+            }
             "EggHatch" => self.start_egg_hatch(usize::from(self.vars.get("VAR_0x8004"))),
             "ScriptHatchMon" => self.commit_hatched_mon(usize::from(self.vars.get("VAR_0x8004"))),
             "UpdateTrainerCardPhotoIcons" => {
@@ -601,7 +642,7 @@ impl FireRedGame {
             // transport), so the connection state it closes does not
             // exist here — the scripts' own follow-up (warping the link
             // room's attendant away) runs on.
-            "CloseLink" => {}
+            "CloseLink" => self.close_link_special(),
             "HelpSystem_Enable" => self.enable_help_for_current_playback(),
             "HelpSystem_Disable" => self.help.disable(),
             // `src/fame_checker.c:1232-1246`: the page's pick state
@@ -683,7 +724,15 @@ impl FireRedGame {
             // wireless transport to seat a partner from — so, like
             // `CloseLink` (M578), there is nothing for it to open: the
             // scripts that call it run on and the world is untouched.
-            "EnterColosseumPlayerSpot" => {}
+            "EnterColosseumPlayerSpot" => {
+                if self.link.has_hub() {
+                    let spot = self.vars.get("VAR_0x8005") as u8;
+                    self.start_linkup_special(
+                        crate::link_session::HandshakeKind::ColosseumSpot(spot),
+                        run.engine,
+                    );
+                }
+            }
             // The PC's screen (`special AnimatePcTurnOn` /
             // `AnimatePcTurnOff`, src/field_specials.c:212-330): the tile
             // the player faces takes the PC's own metatile — the player's

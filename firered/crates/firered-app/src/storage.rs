@@ -73,6 +73,18 @@ impl SaveSlot {
             }
         }
     }
+
+    /// `ClearSaveData()` (`src/save.c`): wipes both the regular save sectors and
+    /// the Hall of Fame sectors on the active save slot.
+    pub(crate) fn clear(&mut self) -> Result<(), String> {
+        match self {
+            Self::Platform => clear_save(),
+            Self::Memory(saved) => {
+                *saved = None;
+                Ok(())
+            }
+        }
+    }
 }
 
 /// Native save file name (working-directory relative, repo root for the CLI).
@@ -212,6 +224,28 @@ pub fn read_save_at(path: &std::path::Path) -> Option<Result<String, String>> {
 
 pub fn has_save_at(path: &std::path::Path) -> bool {
     path.is_file()
+}
+
+pub fn clear_save() -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        SAVE_PATH.with(|path| clear_save_at(&path.borrow()))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
+        storage
+            .remove_item(WEB_SAVE_KEY)
+            .map_err(|e| format!("localStorage remove_item failed: {e:?}"))
+    }
+}
+
+pub fn clear_save_at(path: &std::path::Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// The write at an explicit path (M879), and **atomically**: the bytes land

@@ -1235,6 +1235,7 @@ pub struct GenericPageView {
     to: Page,
     back: bool,
     header_page: Page,
+    controls_page: Page,
     progress_page: Page,
     buffered: FrozenPageText,
     graphics: FrozenPageText,
@@ -1254,7 +1255,7 @@ impl GenericPageView {
 
     pub fn new_generic(from: Page, to: Page, back: bool, text: &PageText) -> Self {
         Self {
-            from, to, back, header_page: from, progress_page: from,
+            from, to, back, header_page: from, controls_page: from, progress_page: from,
             buffered: FrozenPageText::new(text), graphics: FrozenPageText::new(text),
             pending_header: false, pending_maps: false,
             pending_body_graphics: false, pending_body_map: false,
@@ -1280,8 +1281,13 @@ impl GenericPageView {
 
     pub fn set_generic_slide(&mut self, hofs: u16, _layer: u8) { self.hofs = hofs.min(240); }
 
+    pub(crate) fn set_vblank_header_only(&mut self) { self.header_page = self.to; }
+
     pub fn commit_vblank(&mut self) {
-        if std::mem::take(&mut self.pending_header) { self.header_page = self.to; }
+        if std::mem::take(&mut self.pending_header) {
+            self.header_page = self.to;
+            self.controls_page = self.to;
+        }
         if std::mem::take(&mut self.pending_maps) { self.progress_page = self.to; }
         if std::mem::take(&mut self.pending_body_graphics) { self.graphics = self.buffered.clone(); }
         if std::mem::take(&mut self.pending_body_map) { self.body_visible = true; }
@@ -1337,7 +1343,7 @@ impl GenericPageView {
         }
         draw_page_name(fb,self.header_page);
         draw_page_tabs(fb,self.progress_page,text.is_egg);
-        draw_controls(fb,self.header_page,text.is_egg,text.in_battle);
+        draw_controls(fb,self.controls_page,text.is_egg,text.in_battle);
         draw_lvl_nick(fb,&text,true);
         if self.body_visible {
             match self.to {

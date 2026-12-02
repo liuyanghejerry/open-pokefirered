@@ -383,6 +383,7 @@ mod field_interaction;
 mod signpost;
 mod script_multichoice;
 mod cable_club;
+mod link_multiplayer;
 mod frame_update;
 mod start_menu_frame;
 mod battle_frame;

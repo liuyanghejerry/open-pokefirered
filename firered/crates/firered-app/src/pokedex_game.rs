@@ -170,6 +170,10 @@ impl FireRedGame {
                 "visible_obj": self.pokedex_entry_visible.1})),
             "national_magic": self.national_dex_magic,
             "national_enabled": self.national_dex_enabled(),
+            "dex_personalities": {
+                "unown": self.dex_personalities.unown,
+                "spinda": self.dex_personalities.spinda,
+            },
             "screen": self.pokedex_screen.as_ref().map(|s| s.debug_state()),
             "return": self.pokedex_return.as_ref().map(|r| serde_json::json!({
                 "state": r.state, "drawing_menu": r.drawing_menu,

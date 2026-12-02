@@ -82,6 +82,8 @@ pub(crate) struct TradeScene {
     pub(super) outgoing: String,
     pub(super) trainer: String,
     pub(super) incoming: String,
+    pub(super) incoming_species: String,
+    pub(super) incoming_personality: u32,
     cached_music: Option<u16>,
 }
 
@@ -91,6 +93,16 @@ impl TradeScene {
             phase: Phase::Slide,
             age: 0,
         };
+        let (incoming_species, incoming_personality) = game
+            .trade_mon
+            .as_ref()
+            .map(|p| (p.mon.species.clone(), p.mon.personality))
+            .or_else(|| {
+                firered_data::ingame_trades::TradeDb::load()
+                    .get(id)
+                    .map(|t| (t.species.clone(), t.personality))
+            })
+            .unwrap_or_else(|| ("PIKACHU".into(), 0));
         Self {
             id,
             slot,
@@ -104,6 +116,8 @@ impl TradeScene {
                 .unwrap_or_default(),
             trainer: game.script_strings[0].clone(),
             incoming: game.script_strings[2].clone(),
+            incoming_species,
+            incoming_personality,
             cached_music: game.sfx.current_bgm(),
         }
     }
@@ -325,7 +339,7 @@ impl TradeScene {
             AfterMessage => self.advance_after(61, CheckRibbons),
             CheckRibbons => self.advance_after(1, Confirmation),
             Confirmation => {
-                if input.is_just_pressed(GbButton::A) {
+                if self.id == u16::MAX || input.is_just_pressed(GbButton::A) {
                     self.advance_after(1, Commit);
                 }
             }
@@ -344,7 +358,12 @@ impl TradeScene {
                 game.script_strings[1] =
                     firered_data::pokedex::species_display_name(&received.species).to_owned();
                 game.enable_help_for_current_playback();
-                game.script_overlay = Some(ScriptOverlay::TradeReturn(Return::default()));
+                if self.id == u16::MAX {
+                    game.script_overlay = None;
+                    game.finish_link_trade_scene(self.slot);
+                } else {
+                    game.script_overlay = Some(ScriptOverlay::TradeReturn(Return::default()));
+                }
                 return true;
             }
             WaitEndFade => {}

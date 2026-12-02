@@ -353,7 +353,7 @@ impl FireRedGame {
                             return true;
                         }
                     } else if let Some(sp) = &caught_species {
-                        self.dex_catch(sp);
+                        self.dex_catch_with_personality(sp, b.enemy.personality);
                         // Registration and nickname callbacks both completed
                         // over this battle before the field return.
                     } else {
@@ -465,7 +465,9 @@ impl FireRedGame {
                     return true;
                 }
                 if let Some(sp) = &caught_species {
-                    if !b.caught_was_delivered() { self.dex_catch(sp); }
+                    if !b.caught_was_delivered() {
+                        self.dex_catch_with_personality(sp, b.enemy.personality);
+                    }
                     if !is_trainer && !visiting && !b.is_old_man_tutorial() && !b.is_pokedude() && !b.marowak_event {
                         self.record_quest_log_wild_battle(None, Some(sp));
                     }

@@ -530,19 +530,21 @@ fn single_battle_player_pursuit_intercepts_enemy_voluntary_switch_at_double_powe
     let g = game_on("PewterCity_Gym", 4, 5);
     let chart = firered_data::TypeChart::load();
     let mut attacker = Mon::new(&g.pokedex, "TYRANITAR", 50, &["PURSUIT", "SPLASH"]);
-    attacker.attack = 120;
+    attacker.sp_atk = 120;
     let mut foe_lead = Mon::new(&g.pokedex, "ABRA", 30, &["TELEPORT"]);
     foe_lead.hp = 90;
     foe_lead.max_hp = 90;
     foe_lead.defense = 60;
+    foe_lead.sp_def = 110;
     let mut foe_bench = Mon::new(&g.pokedex, "SNORLAX", 50, &["TACKLE"]);
     foe_bench.hp = 250;
     foe_bench.max_hp = 250;
 
-    // Control: normal 1x PURSUIT (enemy does NOT switch)
+    // Control: normal 1x PURSUIT (single-mon enemy party cannot switch)
     let mut b1 = crate::battle::Battle::new_trainer(
-        &g.pokedex, vec![attacker.clone()], vec![foe_lead.clone(), foe_bench.clone()], "TESTER".into(), 5,
+        &g.pokedex, vec![attacker.clone()], vec![foe_lead.clone()], "TESTER".into(), 5,
     );
+    b1.rng = firered_data::EncounterRng::new(7);
     b1.ai_flags = 7;
     b1.plan_turn(&g.pokedex, &chart, "PURSUIT");
     let dmg_1x = 90 - b1.enemy.hp;
@@ -552,6 +554,7 @@ fn single_battle_player_pursuit_intercepts_enemy_voluntary_switch_at_double_powe
     let mut b2 = crate::battle::Battle::new_trainer(
         &g.pokedex, vec![attacker], vec![foe_lead, foe_bench], "TESTER".into(), 5,
     );
+    b2.rng = firered_data::EncounterRng::new(7);
     b2.ai_flags = 7;
     b2.enemy_perish = 1;
     b2.plan_turn(&g.pokedex, &chart, "PURSUIT");

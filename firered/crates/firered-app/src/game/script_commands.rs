@@ -60,7 +60,10 @@ impl FireRedGame {
                 _ => false,
             }
         };
-        if command == "waitstate" && self.take_cable_linkup_wait(run.engine) {
+        if command == "waitstate"
+            && (self.take_cable_linkup_wait(run.engine)
+                || self.take_link_handshake_wait(run.engine))
+        {
             run.wait = ScriptWait::CableLinkup;
             if run.engine == ScriptEngine::Native { self.native_script_stop(); }
             return ScriptFlow::Wait;
@@ -936,7 +939,7 @@ impl FireRedGame {
                 self.warp_destination = Self::native_warp_data(map, x, y, id);
                 self.warp_destination.0[3] = padding;
             }
-            "warp" | "warpsilent" => {
+            "warp" | "warpsilent" | "warpspinenter" => {
                 if run.label == studio_scene_preview::DRAFT_LABEL {
                     return self.studio_script_warp(run, &stmt.args, false);
                 }

@@ -285,8 +285,8 @@ pub(crate) fn draw_choose_box(fb: &mut FrameBuffer, name: &str, count: usize, fr
 }
 
 /// PrintDisplayMonInfo's normal mon mode, using window0 at(0,88),72x56.
-/// Egg/Bad Egg blank species/gender/item lines. The source FONT_NORMAL has
-/// spacing1; the item row uses FONT_SMALL at its actual screen y132.
+/// Egg/Bad Egg blank species/gender/item lines. RenderText's English branch
+/// ignores Japanese letterSpacing; the item row uses FONT_SMALL at screen y132.
 pub(crate) fn draw_storage_display_text(fb: &mut FrameBuffer, mon: &firered_data::Mon) {
     draw_storage_display_text_mode(fb, mon, false);
 }
@@ -340,7 +340,7 @@ fn draw_display_codes(fb:&mut FrameBuffer,codes:&[u16],x:i32,y:i32,
                 fb.set_pixel(px as u32,py as u32,Rgba::rgb(c[0],c[1],c[2]));
             }
         }
-        pen+=width as i32+if small {0}else {1};
+        pen+=width as i32;
     }
     pen-x
 }
