@@ -571,8 +571,9 @@
     fn an_unsupported_command_falls_back_whole() {
         let mut g = game_on("BirthIsland_Exterior", 10, 10);
         let counter = "Common_EventScript_DirectCornerAttendant";
-        assert!(!firered_data::object_scripts::get(counter).unwrap().runnable);
-        assert!(!g.start_authored_event_script(counter));
+        assert!(firered_data::object_scripts::get(counter).unwrap().runnable,
+            "all compiled Cable Club / Direct Corner scripts are now runnable");
+        assert!(!g.start_authored_event_script("Nonexistent_EventScript_Unsupported"));
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(firered_data::object_scripts::get("BirthIsland_Exterior_EventScript_Triangle").unwrap().runnable,
             "seteventmon expands to CreateEnemyEventMon");

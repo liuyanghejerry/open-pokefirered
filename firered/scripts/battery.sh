@@ -32,6 +32,7 @@
 #   trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 #   mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 #   help_system npc_records_stickers quest_log_previews mail_easychat_markings gifts_statics_shiny battle_tutorials_ai_flows \
+#   pokedex_deep bag_containers hof_credits_diploma_save field_cutscenes_weather_bgm cable_club_link_gates link_wireless_multiplayer \
 #   scenarios content oracle playthrough playthrough_full boot title menu field_move level_up dex
 #   evolution coverage coverage_calibrate story_text pokemon_data
 #   trainers_data field_moves_table move_anim blocking
@@ -65,6 +66,8 @@
 
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+export SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
+export RUST_MIN_STACK=${RUST_MIN_STACK:-33554432}
 
 OUT=${OUT:-/tmp/battery}
 QUICK=0
@@ -98,6 +101,7 @@ move_effects ability_effects pc_storage game_corner safari_zone field_moves \
 daycare evolution_learn trades_obedience double_battle trainer_tower fishing_capture_whiteout frlg_systems ui_cards_options boot_intro female_player \
 mystery_ereader_berry dungeon_puzzles_poison sevii_islands battle_economy_sight \
 help_system npc_records_stickers quest_log_previews mail_easychat_markings gifts_statics_shiny battle_tutorials_ai_flows \
+pokedex_deep bag_containers hof_credits_diploma_save field_cutscenes_weather_bgm cable_club_link_gates link_wireless_multiplayer \
 scenarios content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
@@ -151,7 +155,13 @@ desc_for() {
         mail_easychat_markings) echo "十二种信纸、简易会话条件词库、信箱与宝可梦盒子标记专项回归（scripts/mail_easychat_markings_regression.py：mm01–mm10）" ;;
         gifts_statics_shiny) echo "赠礼宝可梦、化石复活、定点与传说遭遇、野生携带物及三代异色专项回归（scripts/gifts_statics_shiny_regression.py：gs01–gs10）" ;;
         battle_tutorials_ai_flows) echo "战斗教学隔离、早期战败分流、单双打训练家AI与捕获升级演进专项回归（scripts/battle_tutorials_ai_flows_regression.py：bt01–bt10）" ;;
-        scenarios)  echo "子系统、支线剧情与二周目场景套件（scripts/scenarios.py：s01–s49；--quick 跑 s01–s11）" ;;
+        pokedex_deep) echo "图鉴九大栖息地分类、排序模式、分布标记与未知图腾晃晃斑性格锁定专项回归（scripts/pokedex_deep_regression.py：pd01–pd10）" ;;
+        bag_containers) echo "背包三口袋、树果袋、招式盒与玩家电脑存物门禁专项回归（scripts/bag_containers_regression.py：bc01–bc10）" ;;
+        hof_credits_diploma_save) echo "名人堂五十届滚动、职员表、关都全国双奖状与标题清档专项回归（scripts/hof_credits_diploma_save_regression.py：hd01–hd10）" ;;
+        field_cutscenes_weather_bgm) echo "圣安奴号起航、四座动态电梯扶梯、场地天气入战与背景音乐过渡专项回归（scripts/field_cutscenes_weather_bgm_regression.py：cw01–cw10）" ;;
+        cable_club_link_gates) echo "宝可梦中心二楼通信柜台与二之岛游戏角单机门禁专项回归（scripts/cable_club_link_gates_regression.py：cc01–cc10）" ;;
+        link_wireless_multiplayer) echo "多实例有线交换进化、圆形竞技场对战、无线跳绳接果与树果碾碎联合房间专项回归（scripts/link_wireless_multiplayer_regression.py：lw01–lw10）" ;;
+        scenarios)  echo "子系统、支线剧情、二周目与联机场景套件（scripts/scenarios.py：s01–s55；--quick 跑 s01–s11）" ;;
         content)    echo "内容回归（51/51）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
         playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
@@ -212,7 +222,13 @@ est_for() {
         mail_easychat_markings) echo 75 ;;
         gifts_statics_shiny) echo 115 ;;
         battle_tutorials_ai_flows) echo 90 ;;
-        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 2100; fi ;;
+        pokedex_deep) echo 25 ;;
+        bag_containers) echo 45 ;;
+        hof_credits_diploma_save) echo 140 ;;
+        field_cutscenes_weather_bgm) echo 55 ;;
+        cable_club_link_gates) echo 75 ;;
+        link_wireless_multiplayer) echo 160 ;;
+        scenarios)  if [ "$QUICK" = 1 ]; then echo 20; else echo 2600; fi ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
@@ -265,8 +281,8 @@ run_stage() {
     local id=$1
     case "$id" in
         architecture) python3 tools/check_architecture.py ;;
-        app_tests)   cargo test -p firered-app --lib ;;
-        data_tests)  cargo test -p firered-data --lib ;;
+        app_tests)   RUST_MIN_STACK=${RUST_MIN_STACK:-16777216} cargo test -p firered-app --lib ;;
+        data_tests)  RUST_MIN_STACK=${RUST_MIN_STACK:-16777216} cargo test -p firered-data --lib ;;
         web_check)   cargo check -p firered-web ;;
         bdd)         SDL_AUDIODRIVER=dummy python3 -B scripts/bdd.py ;;
         pokecenter)  SDL_AUDIODRIVER=dummy python3 -B scripts/pokecenter_regression.py --artifacts "$OUT/pokecenter" ;;
@@ -298,6 +314,12 @@ run_stage() {
         mail_easychat_markings) SDL_AUDIODRIVER=dummy python3 -B scripts/mail_easychat_markings_regression.py --artifacts "$OUT/mail_easychat_markings" ;;
         gifts_statics_shiny) SDL_AUDIODRIVER=dummy python3 -B scripts/gifts_statics_shiny_regression.py --artifacts "$OUT/gifts_statics_shiny" ;;
         battle_tutorials_ai_flows) SDL_AUDIODRIVER=dummy python3 -B scripts/battle_tutorials_ai_flows_regression.py --artifacts "$OUT/battle_tutorials_ai_flows" ;;
+        pokedex_deep) SDL_AUDIODRIVER=dummy python3 -B scripts/pokedex_deep_regression.py --artifacts "$OUT/pokedex_deep" ;;
+        bag_containers) SDL_AUDIODRIVER=dummy python3 -B scripts/bag_containers_regression.py --artifacts "$OUT/bag_containers" ;;
+        hof_credits_diploma_save) SDL_AUDIODRIVER=dummy python3 -B scripts/hof_credits_diploma_save_regression.py --artifacts "$OUT/hof_credits_diploma_save" ;;
+        field_cutscenes_weather_bgm) SDL_AUDIODRIVER=dummy python3 -B scripts/field_cutscenes_weather_bgm_regression.py --artifacts "$OUT/field_cutscenes_weather_bgm" ;;
+        cable_club_link_gates) SDL_AUDIODRIVER=dummy python3 -B scripts/cable_club_link_gates_regression.py --artifacts "$OUT/cable_club_link_gates" ;;
+        link_wireless_multiplayer) SDL_AUDIODRIVER=dummy python3 -B scripts/link_wireless_multiplayer_regression.py --artifacts "$OUT/link_wireless_multiplayer" ;;
         scenarios)
             if [ "$QUICK" = 1 ]; then
                 SDL_AUDIODRIVER=dummy python3 -B scripts/scenarios.py \

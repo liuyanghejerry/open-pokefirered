@@ -690,6 +690,16 @@ impl PcMenu {
                             self.submenu = Some(0);
                         }
                     } else if let Some((name, count)) = rows.get(self.cursor).cloned() {
+                        let item_id = item_id_of(&game.items, &name);
+                        let shown = firered_data::ItemDb::shared().display_name(&name);
+                        if (121..=132).contains(&item_id) {
+                            self.message = "MAIL can't be stored!".into();
+                            return true;
+                        }
+                        if game.items.get(&name).is_some_and(|it| it.importance != 0) {
+                            self.message = format!("The {shown}\ncan't be stored!");
+                            return true;
+                        }
                         // "Deposit how many {ITEM}(s)?" — single items move
                         // straight away.
                         if count <= 1 {

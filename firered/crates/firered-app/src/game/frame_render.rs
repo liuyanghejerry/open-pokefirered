@@ -191,6 +191,7 @@ impl FireRedGame {
         }
         if self.draw_egg_hatch_owner(fb) { return; }
         if self.draw_trade_return(fb) { return; }
+        if self.script_overlay.is_none() && self.evolution_scene.is_none() && self.draw_link_owner(fb) { return; }
         if self.draw_field_naming(fb) { return; }
         if self.draw_field_easy_chat(fb) { return; }
         if self.draw_diploma(fb) { return; }

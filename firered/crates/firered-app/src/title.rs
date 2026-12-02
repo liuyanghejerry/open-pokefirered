@@ -73,6 +73,8 @@ pub struct TitleScreen {
     /// CB2_MysteryGift owns the loaded save and its native menu independently
     /// of the fresh overworld retained by TitleScreen.
     mystery_gift: Option<Box<crate::mystery_gift_menu::MysteryGiftMenu>>,
+    /// `CB2_SaveClearScreen_Init` (`src/clear_save_data_screen.c`): `Up + Select + B`.
+    clear_save: Option<Box<crate::clear_save_screen::ClearSaveScreen>>,
     /// 菜单交棒之后还画菜单的那一帧（帧号 ≤ 它的都画菜单）：`StartNewGameScene`
     /// 只是换了回调，画面上的 VRAM/调色板是下一帧才变的。
     menu_draw_until: u32,
@@ -1586,7 +1588,7 @@ impl TitleScreen {
     /// Credits use a full reset, unlike the title screen's idle restart.
     /// The caller runs BootScreens::new so the save globals are reloaded.
     pub fn take_soft_reset(&mut self) -> Option<FireRedGame> {
-        if self.started { self.game.take_soft_reset() } else { None }
+        self.game.take_soft_reset()
     }
 
     pub fn new(mut game: FireRedGame) -> Self {
@@ -1619,6 +1621,7 @@ impl TitleScreen {
             menu: None,
             continue_load: None,
             mystery_gift: None,
+            clear_save: None,
             menu_draw_until: 0,
         }
     }
@@ -1646,6 +1649,7 @@ impl TitleScreen {
         self.menu = None;
         self.continue_load = None;
         self.mystery_gift = None;
+        self.clear_save = None;
         self.menu_draw_until = 0;
     }
 
@@ -1834,6 +1838,7 @@ impl TitleScreen {
             "main_menu":self.menu.is_some(),"main_menu_state":self.menu.as_ref().map(|m|m.debug_snapshot()),
             "cry":self.cry.is_some(),
             "mystery_gift":self.mystery_gift.as_ref().map(|gift|serde_json::json!({"phase":format!("{:?}",gift.phase()),"ready":gift.ready(),"native_snapshot":gift.native_snapshot()})),
+            "clear_save":self.clear_save.as_ref().map(|cs|cs.debug_snapshot()),
             "game":self.game.debug_server_state()}).to_string()
     }
 
@@ -1859,6 +1864,24 @@ impl TitleScreen {
                 let (save, _) = self.continue_load.take().unwrap();
                 self.game.finish_local_continue(&save);
                 self.started = true;
+            }
+            return;
+        }
+        if let Some(cs) = &mut self.clear_save {
+            let mut do_clear = false;
+            let done = cs.tick(input, || {
+                do_clear = true;
+            });
+            for sound in cs.take_sounds() {
+                self.game.sfx.play(sound);
+            }
+            if do_clear {
+                self.game.clear_all_save_data();
+            }
+            if done {
+                self.clear_save = None;
+                self.game.request_soft_reset();
+                self.restart_title();
             }
             return;
         }
@@ -2070,7 +2093,15 @@ impl TitleScreen {
         // 顺序照抄：先 `JOY_NEW(A | START)` 进 CRY，**否则**才看计时任务在不在
         // （`!FuncIsActiveTask(Task_TitleScreenTimer)`；它到点就把 id 清成
         // `TASK_NONE`，见 `update` 的开头，主任务同一帧就看得见）。
-        if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
+        if input.is_held(GbButton::Up)
+            && input.is_held(GbButton::Select)
+            && input.is_held(GbButton::B)
+        {
+            self.slash.deactivate = true;
+            self.game.help.disable();
+            self.game.sfx.stop_all();
+            self.clear_save = Some(Box::new(crate::clear_save_screen::ClearSaveScreen::new()));
+        } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
             self.cry = Some(CryScene::new());
         } else if !self.timer_alive && self.timer >= TITLE_TIMER_FRAMES {
             self.restart = Some(RestartScene::new());
@@ -2087,6 +2118,10 @@ impl TitleScreen {
     }
 
     fn draw_title_frame(&mut self, fb: &mut FrameBuffer) {
+        if let Some(cs) = &self.clear_save {
+            cs.draw(fb);
+            return;
+        }
         if let Some(gift) = &self.mystery_gift {
             gift.draw(fb);
             return;

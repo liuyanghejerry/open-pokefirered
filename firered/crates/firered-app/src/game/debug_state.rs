@@ -21,6 +21,8 @@ impl FireRedGame {
             // M822 — by a level-up on the way back from a battle. A confirms
             // it; B stops a level-up one inside its window.
             "evolution"
+        } else if let Some(link_mode) = self.link.mode_name().filter(|_| self.script_overlay.is_none()) {
+            link_mode
         } else if self.sight_anim.is_some() {
             "sight"
         } else if self.encounter_intro.is_some() {
@@ -1110,10 +1112,28 @@ impl FireRedGame {
             }
         }
         if let Some(pouch) = &self.pouch {
+            let pouch_rows = PouchMenu::rows(&self.bag, &self.items);
+            let (stage_name, menu_row, qty, yes) = match &pouch.stage {
+                PouchStage::List => ("List", None, None, None),
+                PouchStage::Menu { row } => ("Menu", Some(*row), None, None),
+                PouchStage::TossHowMany { qty, .. } => ("TossHowMany", None, Some(*qty), None),
+                PouchStage::TossConfirm { qty, yes, .. } => ("TossConfirm", None, Some(*qty), Some(*yes)),
+                PouchStage::TossDone { qty, .. } => ("TossDone", None, Some(*qty), None),
+            };
             obj.insert(
                 "pouch".into(),
-                json!({ "cursor": pouch.cursor, "row":pouch.row, "scroll":pouch.scroll,
-                    "rows": PouchMenu::rows(&self.bag, &self.items).len() }),
+                json!({
+                    "cursor": pouch.cursor,
+                    "row": pouch.row,
+                    "scroll": pouch.scroll,
+                    "rows": pouch_rows.len(),
+                    "items": pouch_rows,
+                    "stage": stage_name,
+                    "menu_row": menu_row,
+                    "qty": qty,
+                    "yes": yes,
+                    "notice": pouch.notice,
+                }),
             );
         }
         if let Some(write) = &self.easy_chat {
@@ -1587,6 +1607,18 @@ impl FireRedGame {
                 "initial": db.trainer_items.no(),
             }));
         }
+        obj.insert("field_weather".into(), json!(self.field_weather));
+        obj.insert("elevator_floor_window".into(), json!(self.elevator_floor_window));
+        obj.insert("field_shake".into(), json!(self.field_shake.active(&self.native_field_tasks)));
+        obj.insert("music".into(), json!({
+            "current_id": self.sfx.current_bgm(),
+            "current_name": self.sfx.current_bgm().map(firered_data::sfx::name_of),
+            "saved_id": self.saved_bgm,
+            "saved_name": self.saved_bgm.map(firered_data::sfx::name_of),
+            "paused": self.sfx.music_paused(),
+            "active": self.sfx.native_bgm_playing(),
+            "fanfare_active": self.sfx.fanfare_task_active(),
+        }));
         obj.insert("pname".into(), json!(self.player_name));
         obj.insert("rname".into(), json!(self.rival_name));
         v
@@ -1740,6 +1772,26 @@ impl FireRedGame {
         // leaves them pointing at stale state.
         self.dialogue = None;
         self.menu = None;
+        self.pokedex_screen = None;
+        self.pokedex_entry = None;
+        self.pokedex_return = None;
+        self.trainer_card = None;
+        self.trainer_card_entry = None;
+        self.trainer_card_return = None;
+        self.native_party_bag_parent = None;
+        self.native_party_choose = None;
+        self.native_party_item_give = None;
+        self.native_party_mail_take = None;
+        self.native_mailbox = None;
+        self.native_fame_checker = None;
+        self.teachy_tv = None;
+        self.mail_view = None;
+        self.native_mail_view = None;
+        self.easy_chat = None;
+        self.profile_chat = None;
+        self.diploma = None;
+        self.elevator_menu = None;
+        self.save_dialog = None;
         self.shop = None;
         self.prize_menu = None;
         self.coin_counter = None;
@@ -1769,6 +1821,15 @@ impl FireRedGame {
         self.center_camera();
         self.camera.update(0.0);
         Ok(())
+    }
+
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_set_rng(&mut self, seed: u32) {
+        self.rng = firered_data::EncounterRng::from_native_state(seed);
+        self.wild_encounter = Default::default();
+        if let Some(b) = self.battle.as_mut() {
+            b.rng = firered_data::EncounterRng::from_native_state(seed);
+        }
     }
 
     /// Debug give-mon: builds with the species' initial moveset at `level`

@@ -50,12 +50,12 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, require
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, find_firered_rom, require
 
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
 # tools/mgba/headless.c 现编，编不出来报错退出）。
 MGBA = MGBA_HEADLESS
-ROM_BIN = Path("/Users/liuyanghe02/develop/open-pokefirered/assets/1636 - Pokemon Fire Red (U)(Squirrels).gba")
+ROM_BIN = find_firered_rom()
 # Boot frames of the startup the port must match frame for frame: the flash's
 # first and last visible rows, the black stretch, one frame either side of each
 # of the fade's eleven-frame steps, and the window's whole sweep — the border's

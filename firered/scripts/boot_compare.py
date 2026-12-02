@@ -19,9 +19,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, require
+from frlg import MGBA_HEADLESS, SCRATCH_ROOT, ROOT, ensure_mgba, find_firered_rom, require
 
-ROM_BIN = ROOT.parent / "assets" / "1636 - Pokemon Fire Red (U)(Squirrels).gba"
+ROM_BIN = find_firered_rom()
 # 默认值；`main()` 里会过一遍 `frlg.ensure_mgba()`（缺了就照
 # tools/mgba/headless.c 现编，编不出来报错退出）。
 MGBA = MGBA_HEADLESS

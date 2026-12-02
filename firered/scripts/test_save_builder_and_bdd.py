@@ -75,27 +75,33 @@ class SaveBuilderTests(unittest.TestCase):
 class BddParserTests(unittest.TestCase):
     def test_all_shipped_features_parse_and_match_registered_steps(self):
         import ability_effects_regression
+        import bag_containers_regression
         import battle_economy_sight_regression
         import battle_tutorials_ai_flows_regression
         import boot_intro_regression
+        import cable_club_link_gates_regression
         import daycare_regression
         import double_battle_regression
         import dungeon_puzzles_poison_regression
         import evolution_learn_regression
         import female_player_regression
+        import field_cutscenes_weather_bgm_regression
         import field_moves_regression
         import fishing_capture_whiteout_regression
         import frlg_systems_regression
         import game_corner_regression
         import gifts_statics_shiny_regression
         import help_system_regression
+        import hof_credits_diploma_save_regression
         import item_use_regression
+        import link_wireless_multiplayer_regression
         import mail_easychat_markings_regression
         import move_effects_regression
         import mystery_ereader_berry_regression
         import npc_records_stickers_regression
         import pc_storage_regression
         import pokecenter_regression
+        import pokedex_deep_regression
         import pokemart_regression
         import quest_log_previews_regression
         import safari_zone_regression
@@ -133,10 +139,16 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(mail_easychat_markings_regression.CASES), 10)
         self.assertEqual(len(gifts_statics_shiny_regression.CASES), 10)
         self.assertEqual(len(battle_tutorials_ai_flows_regression.CASES), 10)
+        self.assertEqual(len(pokedex_deep_regression.CASES), 10)
+        self.assertEqual(len(bag_containers_regression.CASES), 10)
+        self.assertEqual(len(hof_credits_diploma_save_regression.CASES), 10)
+        self.assertEqual(len(field_cutscenes_weather_bgm_regression.CASES), 10)
+        self.assertEqual(len(cable_club_link_gates_regression.CASES), 10)
+        self.assertEqual(len(link_wireless_multiplayer_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 35)
+        self.assertGreaterEqual(len(files), 41)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -145,7 +157,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 103)
+        self.assertGreaterEqual(total_scenarios, 121)
 
     def test_save_builder_female_player_and_ot_gender(self):
         sb = SaveBuilder()

@@ -566,7 +566,7 @@ impl GameMap {
     pub fn instance_battle_weather(&self,field:u8)->u8 {
         match self.preview_settings.as_ref().map(|s|s.battle_weather.as_str()){
             None=>Self::battle_weather(self.name(),field),Some("rain")=>1,Some("sun")=>2,Some("sandstorm")=>3,Some("hail")=>4,
-            Some("field")=>match field {3|5=>1,12=>2,8=>3,4=>4,_=>0},_=>0,
+            Some("field")=>match field {3|5|13=>1,12=>2,8=>3,4=>4,_=>0},_=>0,
         }
     }
     fn resolved_settings(&self)->PreviewMapSettings {
@@ -677,7 +677,13 @@ impl GameMap {
             Some("rain") => 1, Some("sun") => 2,
             Some("sandstorm") => 3, Some("hail") => 4,
             Some("field") => match field_weather {
-                3 | 5 => 1, 12 => 2, 8 => 3, 4 => 4, _ => 0,
+                3 | 5 | 13 => 1, 12 => 2, 8 => 3, 4 => 4, _ => 0,
+            },
+            Some("none") => 0,
+            _ if Self::map_header(name).1 != "" => match field_weather {
+                // Retail BPRE v1.0 (`src/battle_util.c` `AbilityBattleEffects` `0xFF`):
+                // Rain (3/5/13) -> 1, Harsh Sunlight (12) -> 2, Sandstorm (8) -> 3; Snow (4) is no-op!
+                3 | 5 | 13 => 1, 12 => 2, 8 => 3, _ => 0,
             },
             _ => 0,
         }
