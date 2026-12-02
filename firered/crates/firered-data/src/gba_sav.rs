@@ -1,0 +1,2148 @@
+//! Native GBA 128 KiB Flash SRAM (`.sav` / `.srm`) bidirectional serializer and
+//! deserializer for Pokémon FireRed (BPRE v1.0, `pret/pokefirered`).
+//!
+//! Layout (`include/save.h`, `src/save.c`, `include/global.h`, `include/pokemon.h`,
+//! `include/pokemon_storage_system.h`):
+//! - 32 sectors × 4096 B = 131,072 B (`GBA_SAV_SIZE`)
+//!   - Sectors `0..14`: Save Slot 0 (`14` logical sectors `id = 0..=13`, possibly rotated)
+//!   - Sectors `14..28`: Save Slot 1 (`14` logical sectors `id = 0..=13`, possibly rotated)
+//!   - Sectors `28..30`: Hall of Fame (`50 × 120 = 6000 B`, special footer at `0xFF4`)
+//!   - Sectors `30..32`: Trainer Tower / e-Reader expansion (`0xFF` unprogrammed)
+//! - Sector footer (`0xFF4..0x1000` for regular sectors `0..=13`):
+//!   - `0xFF4`: `u16 id`
+//!   - `0xFF6`: `u16 checksum` (`CalculateChecksum` over `SECTOR_PAYLOAD_SIZES[id]`)
+//!   - `0xFF8`: `u32 signature = 0x08012025`
+//!   - `0xFFC`: `u32 counter`
+
+use crate::battle::StatusCondition;
+use crate::daycare::{BreedingState, DaycareMail};
+use crate::enigma_berry::{EnigmaBerry, ENIGMA_BERRY_BYTES};
+use crate::ereader_trainer::EReaderTrainer;
+use crate::escape_warp::EscapeWarp;
+use crate::fame_checker_bank::Bank as FameCheckerBank;
+use crate::flags::FlagSet;
+use crate::game_stats::{self, GameStats};
+use crate::growth::Growth;
+use crate::hall_of_fame::{self, HallOfFameTeam};
+use crate::heal_locations::LastHealWarp;
+use crate::items::{
+    Bag, BagHole, BagKind, ItemDb, BAG_BERRIES_COUNT, BAG_ITEMS_COUNT, BAG_KEYITEMS_COUNT,
+    BAG_POKEBALLS_COUNT, BAG_TMHM_COUNT, PC_ITEMS_COUNT,
+};
+use crate::map_view::SavedMapView;
+use crate::mystery_gift_native::{MysteryGiftSave876, MYSTERY_GIFT_BYTES};
+use crate::native_mail::{NativeMail, NativeMailBank, MAIL_BYTES, MAIL_SLOTS, NO_MAIL};
+use crate::object_templates::{ObjectTemplates, BLOCK_SIZE as OBJ_TEMPLATES_BYTES};
+use crate::pokedex::{Gender, Mon, MonRibbons, Pokedex};
+use crate::quest_log::{SavedScenes, SCENE_BYTES, SCENE_COUNT};
+use crate::ram_script_native::{RamScript1004, RAM_SCRIPT_BYTES};
+use crate::rematches::TrainerRematches;
+use crate::roamer::RoamerState;
+use crate::rom_maps::{map_numeric_of, ROM_MAPS};
+use crate::save::{
+    DaycareSlot, DexPersonalities, GameCornerScores, PcBox, SaveState, FACING_DOWN, FACING_LEFT,
+    FACING_RIGHT, FACING_UP, PC_BOX_CAPACITY, TOTAL_PC_BOXES,
+};
+use crate::trainer_tower::CHALLENGE_MODES;
+use crate::vars::{Vars, VARS_COUNT, VARS_START};
+
+pub const GBA_SAV_SIZE: usize = 131_072;
+pub const SECTOR_SIZE: usize = 4096;
+pub const SECTORS_PER_SLOT: usize = 14;
+pub const SECTOR_SIGNATURE: u32 = 0x0801_2025;
+pub const DEFAULT_ENCRYPTION_KEY: u32 = 0x598E_0EB1;
+
+pub const SB2_SIZE: usize = 0x0F24;
+pub const SB1_SIZE: usize = 0x3D68;
+pub const PC_STORAGE_SIZE: usize = 0x83D0;
+pub const SECTOR_CHUNK: usize = 0x0F80;
+
+pub const SECTOR_PAYLOAD_SIZES: [usize; SECTORS_PER_SLOT] = [
+    0x0F24, // 0: SaveBlock2
+    0x0F80, // 1: SaveBlock1 + 0x0000
+    0x0F80, // 2: SaveBlock1 + 0x0F80
+    0x0F80, // 3: SaveBlock1 + 0x1F00
+    0x0EE8, // 4: SaveBlock1 + 0x2E80
+    0x0F80, // 5: PokemonStorage + 0x0000
+    0x0F80, // 6: PokemonStorage + 0x0F80
+    0x0F80, // 7: PokemonStorage + 0x1F00
+    0x0F80, // 8: PokemonStorage + 0x2E80
+    0x0F80, // 9: PokemonStorage + 0x3E00
+    0x0F80, // 10: PokemonStorage + 0x4D80
+    0x0F80, // 11: PokemonStorage + 0x5D00
+    0x0F80, // 12: PokemonStorage + 0x6C80
+    0x07D0, // 13: PokemonStorage + 0x7C00
+];
+
+/// `GetSubstruct` (`src/pokemon.c:2869-2893`): for `personality % 24`, gives the
+/// 12-byte slot index `(0..4)` holding `(Growth, Attacks, EVs/Condition, Misc)`.
+const SUBSTRUCT_ORDER: [[usize; 4]; 24] = [
+    [0, 1, 2, 3],
+    [0, 1, 3, 2],
+    [0, 2, 1, 3],
+    [0, 3, 1, 2],
+    [0, 2, 3, 1],
+    [0, 3, 2, 1],
+    [1, 0, 2, 3],
+    [1, 0, 3, 2],
+    [2, 0, 1, 3],
+    [3, 0, 1, 2],
+    [2, 0, 3, 1],
+    [3, 0, 2, 1],
+    [1, 2, 0, 3],
+    [1, 3, 0, 2],
+    [2, 1, 0, 3],
+    [3, 1, 0, 2],
+    [2, 3, 0, 1],
+    [3, 2, 0, 1],
+    [1, 2, 3, 0],
+    [1, 3, 2, 0],
+    [2, 1, 3, 0],
+    [3, 1, 2, 0],
+    [2, 3, 1, 0],
+    [3, 2, 1, 0],
+];
+
+const EOS: u8 = 0xFF;
+
+/// `CalculateChecksum` (`src/save.c`): wrapping 32-bit word sum folded to 16 bits.
+pub fn sector_checksum(data: &[u8]) -> u16 {
+    let mut sum = 0u32;
+    for chunk in data.chunks_exact(4) {
+        sum = sum.wrapping_add(u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    }
+    ((sum >> 16).wrapping_add(sum & 0xFFFF)) as u16
+}
+
+fn read_u16(buf: &[u8], off: usize) -> u16 {
+    u16::from_le_bytes([buf[off], buf[off + 1]])
+}
+
+fn read_i16(buf: &[u8], off: usize) -> i16 {
+    i16::from_le_bytes([buf[off], buf[off + 1]])
+}
+
+fn read_u32(buf: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
+}
+
+fn write_u16(buf: &mut [u8], off: usize, v: u16) {
+    buf[off..off + 2].copy_from_slice(&v.to_le_bytes());
+}
+
+fn write_i16(buf: &mut [u8], off: usize, v: i16) {
+    buf[off..off + 2].copy_from_slice(&v.to_le_bytes());
+}
+
+fn write_u32(buf: &mut [u8], off: usize, v: u32) {
+    buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+pub fn encode_gen3_text(s: &str, max_chars: usize, buf_len: usize, pad_byte: u8) -> Vec<u8> {
+    let mut out = vec![pad_byte; buf_len];
+    let mut idx = 0usize;
+    for ch in s.chars().take(max_chars) {
+        if idx >= buf_len {
+            break;
+        }
+        let code = crate::font::LatinFont::code_char(ch)
+            .and_then(|c| u8::try_from(c).ok())
+            .unwrap_or(0xAC);
+        out[idx] = code;
+        idx += 1;
+    }
+    if idx < buf_len {
+        out[idx] = EOS;
+    }
+    out
+}
+
+pub fn decode_gen3_text(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    let mut japanese = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == EOS {
+            break;
+        }
+        if b == 0xFC && i + 1 < bytes.len() {
+            match bytes[i + 1] {
+                0x15 => japanese = true,
+                0x16 => japanese = false,
+                _ => {}
+            }
+            i += 2;
+            continue;
+        }
+        let matching = |ch: char| crate::font::LatinFont::code_char(ch) == Some(u16::from(b));
+        let glyph = if japanese {
+            crate::font_gen::CHAR_TO_CODE
+                .iter()
+                .find(|(ch, code)| *code == u16::from(b) && ('\u{3040}'..='\u{30ff}').contains(ch))
+                .map(|(ch, _)| *ch)
+        } else {
+            (' '..='~').find(|&ch| matching(ch)).or_else(|| {
+                crate::font_gen::CHAR_TO_CODE
+                    .iter()
+                    .find(|(ch, code)| {
+                        *code == u16::from(b) && !('\u{3040}'..='\u{30ff}').contains(ch)
+                    })
+                    .map(|(ch, _)| *ch)
+            })
+        };
+        out.push(glyph.unwrap_or('?'));
+        i += 1;
+    }
+    out
+}
+
+fn is_newer_counter(c_a: u32, c_b: u32) -> bool {
+    if c_a == u32::MAX && c_b == 0 {
+        false
+    } else if c_a == 0 && c_b == u32::MAX {
+        true
+    } else {
+        c_a >= c_b
+    }
+}
+
+#[derive(Clone)]
+struct ParsedSlot<'a> {
+    counter: u32,
+    sectors: [&'a [u8]; SECTORS_PER_SLOT],
+}
+
+fn parse_save_slot(sav: &[u8], first_sector: usize) -> Option<ParsedSlot<'_>> {
+    let mut found: [Option<&[u8]>; SECTORS_PER_SLOT] = [None; SECTORS_PER_SLOT];
+    let mut slot_counter: Option<u32> = None;
+    for phys in first_sector..first_sector + SECTORS_PER_SLOT {
+        let sec = sav.get(phys * SECTOR_SIZE..(phys + 1) * SECTOR_SIZE)?;
+        let id = usize::from(read_u16(sec, 0xFF4));
+        let csum = read_u16(sec, 0xFF6);
+        let sig = read_u32(sec, 0xFF8);
+        let ctr = read_u32(sec, 0xFFC);
+        if sig != SECTOR_SIGNATURE || id >= SECTORS_PER_SLOT || found[id].is_some() {
+            return None;
+        }
+        let expected = sector_checksum(&sec[..SECTOR_PAYLOAD_SIZES[id]]);
+        if csum != expected {
+            return None;
+        }
+        if let Some(prev_ctr) = slot_counter {
+            if prev_ctr != ctr {
+                return None;
+            }
+        } else {
+            slot_counter = Some(ctr);
+        }
+        found[id] = Some(sec);
+    }
+    let mut sectors = [&sav[..0]; SECTORS_PER_SLOT];
+    for (i, entry) in found.into_iter().enumerate() {
+        sectors[i] = entry?;
+    }
+    Some(ParsedSlot {
+        counter: slot_counter?,
+        sectors,
+    })
+}
+
+/// Extract active `(counter, slot_index, sb2, sb1, pc_storage)` from a 128 KiB `.sav`.
+pub fn extract_active_blocks(sav: &[u8]) -> Result<(u32, usize, Vec<u8>, Vec<u8>, Vec<u8>), String> {
+    if sav.len() < 28 * SECTOR_SIZE {
+        return Err(format!(
+            "GBA .sav must be at least {} bytes (got {})",
+            28 * SECTOR_SIZE,
+            sav.len()
+        ));
+    }
+    let s0 = parse_save_slot(sav, 0);
+    let s1 = parse_save_slot(sav, SECTORS_PER_SLOT);
+    let (slot_idx, chosen) = match (s0, s1) {
+        (Some(a), Some(b)) => {
+            if is_newer_counter(b.counter, a.counter) {
+                (1, b)
+            } else {
+                (0, a)
+            }
+        }
+        (Some(a), None) => (0, a),
+        (None, Some(b)) => (1, b),
+        (None, None) => {
+            return Err("No valid BPRE save slot (signature 0x08012025 + sector checksums) found".into())
+        }
+    };
+    let sb2 = chosen.sectors[0][..SB2_SIZE].to_vec();
+    let mut sb1 = Vec::with_capacity(SB1_SIZE);
+    for id in 1..=4 {
+        sb1.extend_from_slice(&chosen.sectors[id][..SECTOR_PAYLOAD_SIZES[id]]);
+    }
+    let mut pc = Vec::with_capacity(PC_STORAGE_SIZE);
+    for id in 5..=13 {
+        pc.extend_from_slice(&chosen.sectors[id][..SECTOR_PAYLOAD_SIZES[id]]);
+    }
+    Ok((chosen.counter, slot_idx, sb2, sb1, pc))
+}
+
+fn encode_status_u32(status: Option<StatusCondition>) -> u32 {
+    match status {
+        None | Some(StatusCondition::None | StatusCondition::Confusion(_)) => 0,
+        Some(StatusCondition::Sleep(t)) => u32::from(t.clamp(1, 7)),
+        Some(StatusCondition::Poison) => 0x08,
+        Some(StatusCondition::Burn) => 0x10,
+        Some(StatusCondition::Freeze) => 0x20,
+        Some(StatusCondition::Paralysis) => 0x40,
+    }
+}
+
+fn decode_status_u32(bits: u32) -> Option<StatusCondition> {
+    if (bits & 0x07) != 0 {
+        Some(StatusCondition::Sleep((bits & 0x07) as u8))
+    } else if (bits & 0x88) != 0 {
+        Some(StatusCondition::Poison)
+    } else if (bits & 0x10) != 0 {
+        Some(StatusCondition::Burn)
+    } else if (bits & 0x20) != 0 {
+        Some(StatusCondition::Freeze)
+    } else if (bits & 0x40) != 0 {
+        Some(StatusCondition::Paralysis)
+    } else {
+        None
+    }
+}
+
+fn level_from_exp(growth: &Growth, species: &str, exp: u32) -> u8 {
+    (1..=100u8)
+        .rev()
+        .find(|&lv| growth.exp_for_level(species, lv) <= exp)
+        .unwrap_or(1)
+}
+
+fn encode_box_mon(
+    mon: &Mon,
+    dex: &Pokedex,
+    items: &ItemDb,
+    default_ot_name: &str,
+    default_ot_id: u32,
+    default_ot_female: bool,
+) -> [u8; 80] {
+    let mut raw = [0u8; 80];
+    if mon.species.is_empty() || mon.species == "NONE" {
+        return raw;
+    }
+    let pid = mon.personality;
+    let ot_id = if mon.ot_id == 0 && !mon.traded && mon.ot_name.is_empty() {
+        default_ot_id
+    } else {
+        mon.ot_id
+    };
+    write_u32(&mut raw, 0x00, pid);
+    write_u32(&mut raw, 0x04, ot_id);
+
+    let nick_bytes = hall_of_fame::encode_nickname(mon);
+    raw[0x08..0x12].copy_from_slice(&nick_bytes);
+    raw[0x12] = if mon.language == 0 { 2 } else { mon.language };
+    let mut flags = 0x02u8; // hasSpecies
+    if mon.is_bad_egg {
+        flags |= 0x01;
+    }
+    if mon.is_egg {
+        flags |= 0x04;
+    }
+    raw[0x13] = flags;
+
+    let ot_str = if mon.ot_name.is_empty() {
+        if default_ot_name.is_empty() {
+            "RED"
+        } else {
+            default_ot_name
+        }
+    } else {
+        mon.ot_name.as_str()
+    };
+    let ot_encoded = encode_gen3_text(ot_str, 7, 7, 0);
+    raw[0x14..0x1B].copy_from_slice(&ot_encoded);
+    raw[0x1B] = mon.markings;
+
+    // Build the 4 unencrypted 12-byte substructs: Growth(0), Attacks(1), EVs(2), Misc(3).
+    let mut g = [0u8; 12];
+    let species_id = dex.native_species_id(mon.species_data()).unwrap_or(1);
+    let held_id = mon
+        .held_item
+        .as_deref()
+        .and_then(|n| items.index_of(n))
+        .unwrap_or(0) as u16;
+    let pp_bonuses = (mon.pp_ups[0] & 3)
+        | ((mon.pp_ups[1] & 3) << 2)
+        | ((mon.pp_ups[2] & 3) << 4)
+        | ((mon.pp_ups[3] & 3) << 6);
+    let friendship_byte = if mon.is_egg {
+        mon.egg_steps.min(255) as u8
+    } else {
+        mon.friendship
+    };
+    write_u16(&mut g, 0, species_id);
+    write_u16(&mut g, 2, held_id);
+    write_u32(&mut g, 4, mon.exp);
+    g[8] = pp_bonuses;
+    g[9] = friendship_byte;
+
+    let mut a = [0u8; 12];
+    for slot in 0..4 {
+        if let Some((mv_name, pp)) = mon.moves.get(slot) {
+            let mv_id = dex.all_moves().position(|m| &m.name == mv_name).map(|i| (i + 1) as u16).unwrap_or(0);
+            write_u16(&mut a, slot * 2, mv_id);
+            a[8 + slot] = *pp;
+        }
+    }
+
+    let mut e = [0u8; 12];
+    // Gen 3 EV storage order: HP, Atk, Def, Speed, SpAtk, SpDef (matches Mon.evs!).
+    e[0..6].copy_from_slice(&mon.evs);
+    e[6] = mon.cool;
+    e[7] = mon.beauty;
+    e[8] = mon.cute;
+    e[9] = mon.smart;
+    e[10] = mon.tough;
+    e[11] = mon.sheen;
+
+    let mut m = [0u8; 12];
+    m[0] = mon.pokerus;
+    m[1] = mon.met_location.unwrap_or(0);
+    let ball_id = if mon.pokeball != 0 {
+        mon.pokeball & 0x0F
+    } else {
+        items
+            .index_of(&mon.capture_ball)
+            .filter(|&id| (1..=12).contains(&id))
+            .unwrap_or(4) as u8
+    };
+    let ot_fem = mon.ot_female.unwrap_or(default_ot_female);
+    let origins: u16 = u16::from(mon.met_level & 0x7F)
+        | (u16::from(mon.met_game & 0x0F) << 7)
+        | (u16::from(ball_id & 0x0F) << 11)
+        | (u16::from(ot_fem) << 15);
+    write_u16(&mut m, 2, origins);
+
+    // Determine altAbility bit (bit 31 of ivEggAbility).
+    let alt_ability = if let (Some(sp_data), Some(abil)) = (dex.species(mon.species_data()), mon.ability.as_deref()) {
+        if sp_data.abilities.get(1).map(String::as_str) == Some(abil)
+            && sp_data.abilities.first().map(String::as_str) != Some(abil)
+        {
+            true
+        } else if sp_data.abilities.first().map(String::as_str) == Some(abil)
+            && sp_data.abilities.get(1).map(String::as_str) != Some(abil)
+        {
+            false
+        } else {
+            (pid & 1) != 0
+        }
+    } else {
+        (pid & 1) != 0
+    };
+    let iv_word: u32 = u32::from(mon.ivs[0] & 0x1F)
+        | (u32::from(mon.ivs[1] & 0x1F) << 5)
+        | (u32::from(mon.ivs[2] & 0x1F) << 10)
+        | (u32::from(mon.ivs[3] & 0x1F) << 15)
+        | (u32::from(mon.ivs[4] & 0x1F) << 20)
+        | (u32::from(mon.ivs[5] & 0x1F) << 25)
+        | (u32::from(mon.is_egg) << 30)
+        | (u32::from(alt_ability) << 31);
+    write_u32(&mut m, 4, iv_word);
+    let ribbons_word = mon
+        .ribbons
+        .to_substruct3_bits(mon.champion_ribbon, mon.modern_fateful_encounter);
+    write_u32(&mut m, 8, ribbons_word);
+
+    let unencrypted = [g, a, e, m];
+    let mut shuffled = [0u8; 48];
+    let order = SUBSTRUCT_ORDER[(pid % 24) as usize];
+    for (sub_type, &slot_pos) in order.iter().enumerate() {
+        shuffled[slot_pos * 12..(slot_pos + 1) * 12].copy_from_slice(&unencrypted[sub_type]);
+    }
+    let mut csum = 0u16;
+    for half in shuffled.chunks_exact(2) {
+        csum = csum.wrapping_add(u16::from_le_bytes([half[0], half[1]]));
+    }
+    write_u16(&mut raw, 0x1C, csum);
+
+    let key = pid ^ ot_id;
+    for (idx, chunk) in shuffled.chunks_exact(4).enumerate() {
+        let enc = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) ^ key;
+        write_u32(&mut raw, 0x20 + idx * 4, enc);
+    }
+    raw
+}
+
+fn encode_party_mon(
+    mon: &Mon,
+    dex: &Pokedex,
+    items: &ItemDb,
+    default_ot_name: &str,
+    default_ot_id: u32,
+    default_ot_female: bool,
+) -> [u8; 100] {
+    let mut raw = [0u8; 100];
+    let box_bytes = encode_box_mon(
+        mon,
+        dex,
+        items,
+        default_ot_name,
+        default_ot_id,
+        default_ot_female,
+    );
+    raw[..80].copy_from_slice(&box_bytes);
+    if box_bytes[0x13] == 0 {
+        raw[0x55] = NO_MAIL;
+        return raw;
+    }
+    write_u32(&mut raw, 0x50, encode_status_u32(mon.status));
+    raw[0x54] = mon.level;
+    raw[0x55] = mon.mail_id.unwrap_or(NO_MAIL);
+    write_u16(&mut raw, 0x56, mon.hp);
+    write_u16(&mut raw, 0x58, mon.max_hp);
+    write_u16(&mut raw, 0x5A, mon.attack);
+    write_u16(&mut raw, 0x5C, mon.defense);
+    write_u16(&mut raw, 0x5E, mon.speed);
+    write_u16(&mut raw, 0x60, mon.sp_atk);
+    write_u16(&mut raw, 0x62, mon.sp_def);
+    raw
+}
+
+fn decode_box_or_party_mon(
+    raw: &[u8],
+    dex: &Pokedex,
+    items: &ItemDb,
+    growth: &Growth,
+    player_name: &str,
+    player_tid: u32,
+) -> Option<Mon> {
+    if raw.len() < 80 {
+        return None;
+    }
+    let flags = raw[0x13];
+    if (flags & 0x02) == 0 && raw[..0x20].iter().all(|&b| b == 0) {
+        return None;
+    }
+    let pid = read_u32(raw, 0x00);
+    let ot_id = read_u32(raw, 0x04);
+    let stored_csum = read_u16(raw, 0x1C);
+    let key = pid ^ ot_id;
+
+    let mut decrypted = [0u8; 48];
+    for idx in 0..12 {
+        let word = read_u32(raw, 0x20 + idx * 4) ^ key;
+        write_u32(&mut decrypted, idx * 4, word);
+    }
+    let mut calc_csum = 0u16;
+    for half in decrypted.chunks_exact(2) {
+        calc_csum = calc_csum.wrapping_add(u16::from_le_bytes([half[0], half[1]]));
+    }
+
+    let order = SUBSTRUCT_ORDER[(pid % 24) as usize];
+    let g = &decrypted[order[0] * 12..(order[0] + 1) * 12];
+    let a = &decrypted[order[1] * 12..(order[1] + 1) * 12];
+    let e = &decrypted[order[2] * 12..(order[2] + 1) * 12];
+    let m = &decrypted[order[3] * 12..(order[3] + 1) * 12];
+
+    let species_id = read_u16(g, 0);
+    if species_id == 0 {
+        return None;
+    }
+    let species_name = dex.native_species_name(species_id)?;
+    let held_id = usize::from(read_u16(g, 2));
+    let held_item = if held_id == 0 {
+        None
+    } else {
+        items.iter().nth(held_id).map(|d| d.name.clone())
+    };
+    let exp = read_u32(g, 4);
+    let pp_bonuses = g[8];
+    let friendship_or_cycles = g[9];
+
+    let mut moves = Vec::new();
+    for slot in 0..4 {
+        let mv_id = usize::from(read_u16(a, slot * 2));
+        if mv_id != 0 {
+            if let Some(mv_data) = dex.move_by_id(mv_id as u32) {
+                moves.push((mv_data.name.clone(), a[8 + slot]));
+            }
+        }
+    }
+    if moves.is_empty() {
+        moves.push(("TACKLE".into(), 35));
+    }
+
+    let mut evs = [0u8; 6];
+    evs.copy_from_slice(&e[0..6]);
+
+    let pokerus = m[0];
+    let met_location = m[1];
+    let origins = read_u16(m, 2);
+    let met_level = (origins & 0x7F) as u8;
+    let met_game = ((origins >> 7) & 0x0F) as u8;
+    let pokeball = (((origins >> 11) & 0x0F) as u8).max(1);
+    let ot_female = (origins & 0x8000) != 0;
+
+    let iv_word = read_u32(m, 4);
+    let ivs = [
+        (iv_word & 0x1F) as u8,
+        ((iv_word >> 5) & 0x1F) as u8,
+        ((iv_word >> 10) & 0x1F) as u8,
+        ((iv_word >> 15) & 0x1F) as u8,
+        ((iv_word >> 20) & 0x1F) as u8,
+        ((iv_word >> 25) & 0x1F) as u8,
+    ];
+    let is_egg = (flags & 0x04) != 0 || ((iv_word >> 30) & 1) != 0;
+    let is_bad_egg = (flags & 0x01) != 0 || stored_csum != calc_csum;
+    let alt_ability = ((iv_word >> 31) & 1) != 0;
+    let (ribbons, champion_ribbon, modern_fateful_encounter) =
+        MonRibbons::from_substruct3_bits(read_u32(m, 8));
+
+    let computed_level = level_from_exp(growth, species_name, exp);
+    let level = if raw.len() >= 100 && raw[0x54] != 0 {
+        raw[0x54]
+    } else {
+        computed_level
+    };
+
+    let move_refs: Vec<&str> = moves.iter().map(|(n, _)| n.as_str()).collect();
+    let mut mon = Mon::new_with_ivs(dex, species_name, level, &move_refs, ivs);
+    mon.moves = moves;
+    mon.known_moves = mon.moves.iter().map(|(n, _)| n.clone()).collect();
+    mon.exp = exp;
+    mon.evs = evs;
+    mon.cool = e[6];
+    mon.beauty = e[7];
+    mon.cute = e[8];
+    mon.smart = e[9];
+    mon.tough = e[10];
+    mon.sheen = e[11];
+    mon.pp_ups = [
+        pp_bonuses & 3,
+        (pp_bonuses >> 2) & 3,
+        (pp_bonuses >> 4) & 3,
+        (pp_bonuses >> 6) & 3,
+    ];
+    mon.personality = pid;
+    mon.nature = (pid % 25) as u8;
+    mon.ot_id = ot_id;
+    mon.ot_name = decode_gen3_text(&raw[0x14..0x1B]);
+    mon.ot_female = Some(ot_female);
+    mon.traded = !player_name.is_empty() && (mon.ot_id != player_tid || mon.ot_name != player_name);
+    let shiny_val = ((ot_id >> 16) ^ (ot_id & 0xFFFF) ^ (pid >> 16) ^ (pid & 0xFFFF)) as u16;
+    mon.shiny = shiny_val < 8;
+    mon.female = match mon.gender_with(dex) {
+        Gender::Female => Some(true),
+        Gender::Male => Some(false),
+        Gender::Genderless => None,
+    };
+    if let Some(sp_data) = dex.species(species_name) {
+        let abil_name = if alt_ability {
+            sp_data
+                .abilities
+                .get(1)
+                .filter(|a| a.as_str() != "NONE" && !a.is_empty())
+                .or_else(|| sp_data.abilities.first())
+        } else {
+            sp_data.abilities.first()
+        };
+        if let Some(ab) = abil_name.filter(|a| a.as_str() != "NONE" && !a.is_empty()) {
+            mon.ability = Some(ab.clone());
+        }
+    }
+    mon.held_item = held_item;
+    mon.pokeball = pokeball;
+    if let Some(ball_item) = items.iter().nth(usize::from(pokeball)) {
+        mon.capture_ball = ball_item.name.clone();
+    }
+    mon.markings = raw[0x1B];
+    mon.language = raw[0x12];
+    mon.pokerus = pokerus;
+    mon.met_location = Some(met_location);
+    mon.met_level = met_level;
+    mon.met_game = met_game;
+    mon.ribbons = ribbons;
+    mon.champion_ribbon = champion_ribbon;
+    mon.modern_fateful_encounter = modern_fateful_encounter;
+    mon.is_egg = is_egg;
+    mon.is_bad_egg = is_bad_egg;
+    if is_egg {
+        mon.egg_steps = u16::from(friendship_or_cycles);
+    } else {
+        mon.friendship = friendship_or_cycles;
+    }
+
+    let nick_arr: [u8; 10] = raw[0x08..0x12].try_into().unwrap();
+    let decoded_nick = hall_of_fame::decode_nickname(&nick_arr);
+    let default_label = dex.species_label(species_name);
+    if !is_egg && !is_bad_egg && decoded_nick != default_label && decoded_nick != species_name {
+        mon.nickname = decoded_nick;
+    } else {
+        mon.nickname.clear();
+    }
+
+    growth.recalc_stats(&mut mon, dex);
+    if raw.len() >= 100 {
+        mon.status = decode_status_u32(read_u32(raw, 0x50));
+        mon.level = raw[0x54];
+        mon.mail_id = Some(raw[0x55]);
+        mon.hp = read_u16(raw, 0x56);
+        mon.max_hp = read_u16(raw, 0x58);
+        mon.attack = read_u16(raw, 0x5A);
+        mon.defense = read_u16(raw, 0x5C);
+        mon.speed = read_u16(raw, 0x5E);
+        mon.sp_atk = read_u16(raw, 0x60);
+        mon.sp_def = read_u16(raw, 0x62);
+    } else {
+        mon.hp = mon.max_hp;
+    }
+    Some(mon)
+}
+
+fn encode_daycare_mon_record(
+    slot: Option<&DaycareSlot>,
+    dex: &Pokedex,
+    items: &ItemDb,
+    player_name: &str,
+    player_tid: u32,
+    player_female: bool,
+) -> [u8; 140] {
+    let mut out = [0u8; 140];
+    // Empty MailStruct matches NativeMail::cleared() in retail ClearDaycareMonMail.
+    let cleared_mail = NativeMail::cleared();
+    out[80..80 + MAIL_BYTES].copy_from_slice(&cleared_mail.0);
+    let Some(dc) = slot else {
+        return out;
+    };
+    let box_mon = encode_box_mon(&dc.mon, dex, items, player_name, player_tid, player_female);
+    out[..80].copy_from_slice(&box_mon);
+    if let Some(ref mail) = dc.mail {
+        out[80..80 + MAIL_BYTES].copy_from_slice(&mail.message.0);
+        out[116..124].copy_from_slice(&mail.ot_name);
+        out[124..135].copy_from_slice(&mail.mon_name);
+        out[135] = mail.languages;
+    }
+    write_u32(&mut out, 136, dc.steps);
+    out
+}
+
+fn decode_daycare_mon_record(
+    raw: &[u8],
+    dex: &Pokedex,
+    items: &ItemDb,
+    growth: &Growth,
+    player_name: &str,
+    player_tid: u32,
+) -> Option<DaycareSlot> {
+    if raw.len() < 140 {
+        return None;
+    }
+    let mon = decode_box_or_party_mon(&raw[..80], dex, items, growth, player_name, player_tid)?;
+    let steps = read_u32(raw, 136);
+    let msg_bytes: [u8; MAIL_BYTES] = raw[80..80 + MAIL_BYTES].try_into().unwrap();
+    let msg = NativeMail(msg_bytes);
+    let mail = if msg.item() != 0 {
+        Some(DaycareMail {
+            message: msg,
+            ot_name: raw[116..124].try_into().unwrap(),
+            mon_name: raw[124..135].try_into().unwrap(),
+            languages: raw[135],
+        })
+    } else {
+        None
+    };
+    Some(DaycareSlot { mon, steps, mail })
+}
+
+fn write_player_object_event(sb1: &mut [u8], s: &SaveState, map_num_u16: u16) {
+    // Initialize all 16 ObjectEvent slots (`0x06A0..0x08E0`) to retail `ClearObjectEvent`
+    // state so `ContinueGame -> LoadMapFromSave -> TrySpawnObjectEvents(0, 0)` spawns
+    // map NPCs cleanly from `objectEventTemplates` without phantom zero-slot collisions.
+    for slot in 0..16 {
+        let base = 0x06A0 + slot * 36;
+        sb1[base..base + 36].fill(0);
+        sb1[base + 0x08] = 0xFF; // localId = OBJ_EVENT_ID_PLAYER / cleared
+        sb1[base + 0x09] = 0xFF; // mapNum
+        sb1[base + 0x0A] = 0xFF; // mapGroup
+        sb1[base + 0x1C] = 0xFF; // warpArrowSpriteId = SPRITE_NONE
+    }
+    let base = 0x06A0;
+    // Active player avatar record (`gObjectEvents[0]`):
+    // active(1) | heldMovementActive(0x40) | heldMovementFinished(0x80) | isPlayer(0x8000)
+    write_u32(&mut sb1[base..base + 36], 0x00, 0x0000_80C1);
+    sb1[base + 0x05] = if s.player_female { 7 } else { 0 }; // OBJ_EVENT_GFX_GREEN_NORMAL=7 / RED_NORMAL=0
+    sb1[base + 0x06] = 0x0B; // MOVEMENT_TYPE_PLAYER
+    sb1[base + 0x08] = 0xFF; // OBJ_EVENT_ID_PLAYER
+    sb1[base + 0x09] = (map_num_u16 & 0xFF) as u8;
+    sb1[base + 0x0A] = (map_num_u16 >> 8) as u8;
+    sb1[base + 0x0B] = 0x33; // elevation 3 / prev 3
+    let vx = (s.x + 7) as i16;
+    let vy = (s.y + 7) as i16;
+    write_i16(&mut sb1[base..base + 36], 0x0C, vx);
+    write_i16(&mut sb1[base..base + 36], 0x0E, vy);
+    write_i16(&mut sb1[base..base + 36], 0x10, vx);
+    write_i16(&mut sb1[base..base + 36], 0x12, vy);
+    write_i16(&mut sb1[base..base + 36], 0x14, vx);
+    write_i16(&mut sb1[base..base + 36], 0x16, vy);
+    let dir = match s.facing {
+        FACING_UP => 2u8,
+        FACING_LEFT => 3u8,
+        FACING_RIGHT => 4u8,
+        _ => 1u8,
+    };
+    sb1[base + 0x18] = (dir & 0x0F) | (dir << 4);
+    sb1[base + 0x1B] = 0x3D;
+    sb1[base + 0x20] = 1;
+    sb1[base + 0x22] = 1;
+}
+
+/// Serialize `SaveState` into raw `(sb2, sb1, pc)` buffers with the given `encryption_key`.
+pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let dex = Pokedex::shared();
+    let items = ItemDb::shared();
+    let key16 = (encryption_key & 0xFFFF) as u16;
+
+    // ── 1. SaveBlock2 (`0x0F24`) ────────────────────────────────────────────
+    let mut sb2 = vec![0u8; SB2_SIZE];
+    let pname = encode_gen3_text(&s.player_name, 7, 8, 0);
+    sb2[0x000..0x008].copy_from_slice(&pname);
+    sb2[0x008] = u8::from(s.player_female);
+    sb2[0x009] = if s.continue_game_warp_status { 0x80 } else { 0 };
+    write_u32(&mut sb2, 0x00A, s.trainer_id);
+
+    let vblanks = (s.play_frames % 60) as u8;
+    let total_secs = s.play_frames / 60;
+    let secs = (total_secs % 60) as u8;
+    let total_mins = total_secs / 60;
+    let mins = (total_mins % 60) as u8;
+    let hours = (total_mins / 60).min(999) as u16;
+    write_u16(&mut sb2, 0x00E, hours);
+    sb2[0x010] = mins;
+    sb2[0x011] = secs;
+    sb2[0x012] = vblanks;
+    sb2[0x013] = s.button_mode;
+    let opts: u16 = u16::from(s.text_speed & 0x07)
+        | (u16::from(s.frame_type & 0x1F) << 3)
+        | (u16::from(s.sound_stereo) << 8)
+        | (u16::from(s.battle_style_set) << 9)
+        | (u16::from(!s.battle_anim) << 10);
+    write_u16(&mut sb2, 0x014, opts);
+
+    // Pokedex (`0x018..0x090`):
+    sb2[0x018 + 0x02] = 0xDA;
+    sb2[0x018 + 0x03] = s.national_dex_magic.unwrap_or(0);
+    write_u32(&mut sb2, 0x018 + 0x04, s.dex_personalities.unown);
+    write_u32(&mut sb2, 0x018 + 0x08, s.dex_personalities.spinda);
+    let mut owned_bits = [0u8; 52];
+    let mut seen_bits = [0u8; 52];
+    for sp in &s.dex_caught {
+        if let Some(no) = dex.national_no(sp).filter(|&n| (1..=386).contains(&n)) {
+            let idx = (no - 1) as usize;
+            owned_bits[idx / 8] |= 1 << (idx % 8);
+            seen_bits[idx / 8] |= 1 << (idx % 8);
+        }
+    }
+    for sp in &s.dex_seen {
+        if let Some(no) = dex.national_no(sp).filter(|&n| (1..=386).contains(&n)) {
+            let idx = (no - 1) as usize;
+            seen_bits[idx / 8] |= 1 << (idx % 8);
+        }
+    }
+    sb2[0x028..0x05C].copy_from_slice(&owned_bits);
+    sb2[0x05C..0x090].copy_from_slice(&seen_bits);
+    sb2[0x0AC] = 1; // unkFlag1
+
+    if let Some(ref ert) = s.ereader_trainer {
+        sb2[0x4A0..0x55C].copy_from_slice(ert.as_bytes());
+    }
+    if let Some(ref mv) = s.map_view {
+        sb2[0x898..0xA98].copy_from_slice(&mv.bytes());
+    }
+    for (i, &spd) in s.berry_pressing_speeds.iter().enumerate() {
+        write_u16(&mut sb2, 0xAF0 + i * 2, spd);
+    }
+    write_u32(&mut sb2, 0xAF8, s.berry_powder ^ encryption_key);
+    write_u16(&mut sb2, 0xB00, s.pokemon_jump_best);
+    write_u16(&mut sb2, 0xB04, s.game_corner_scores.excellents_in_row);
+    write_u32(&mut sb2, 0xB0C, s.game_corner_scores.jump_score);
+    write_u32(&mut sb2, 0xB10, s.game_corner_scores.picking_score);
+    write_u16(&mut sb2, 0xB14, s.berry_picking_best);
+    write_u16(&mut sb2, 0xB16, s.game_corner_scores.berries_in_row);
+    write_u32(&mut sb2, 0xF20, encryption_key);
+
+    // ── 2. SaveBlock1 (`0x3D68`) ────────────────────────────────────────────
+    let mut sb1 = vec![0u8; SB1_SIZE];
+    write_i16(&mut sb1, 0x0000, s.x as i16);
+    write_i16(&mut sb1, 0x0002, s.y as i16);
+    let map_num_u16 = map_numeric_of(&s.map).unwrap_or(0x0300);
+    sb1[0x0004] = (map_num_u16 >> 8) as u8;
+    sb1[0x0005] = (map_num_u16 & 0xFF) as u8;
+    sb1[0x0006] = s.location_warp_id.unwrap_or(-1) as u8;
+    sb1[0x0007] = 0;
+    write_i16(&mut sb1, 0x0008, s.x as i16);
+    write_i16(&mut sb1, 0x000A, s.y as i16);
+
+    if let Some(cw) = s.continue_game_warp {
+        sb1[0x000C..0x0014].copy_from_slice(&cw.0);
+    }
+    if let Some((ref dmap, dx, dy)) = s.dynamic_warp_origin {
+        let dm = map_numeric_of(dmap).unwrap_or(0xFFFF);
+        sb1[0x0014] = (dm >> 8) as u8;
+        sb1[0x0015] = (dm & 0xFF) as u8;
+        sb1[0x0016] = s.dynamic_warp_origin_id.unwrap_or(-1) as u8;
+        write_i16(&mut sb1, 0x0018, dx as i16);
+        write_i16(&mut sb1, 0x001A, dy as i16);
+    } else {
+        sb1[0x0014..0x001C].copy_from_slice(&LastHealWarp::DUMMY.0);
+    }
+    let last_heal_warp = s
+        .last_heal_warp
+        .unwrap_or_else(|| LastHealWarp::from_legacy(s.last_heal.as_ref()));
+    sb1[0x001C..0x0024].copy_from_slice(&last_heal_warp.0);
+    let escape_warp = s
+        .escape_warp_data
+        .unwrap_or_else(|| EscapeWarp::from_legacy(s.escape_warp.as_ref()));
+    sb1[0x0024..0x002C].copy_from_slice(&escape_warp.0);
+    write_u16(&mut sb1, 0x002C, s.saved_bgm.unwrap_or(0));
+    sb1[0x002E] = s.saved_weather.unwrap_or(0);
+    sb1[0x0030] = s.flash_level.unwrap_or(0);
+    let layout_id = s
+        .map_layout_id
+        .or_else(|| crate::map_layouts::default_id(&s.map))
+        .unwrap_or(1);
+    write_u16(&mut sb1, 0x0032, layout_id);
+
+    let party_count = s.party.len().min(6);
+    write_u32(&mut sb1, 0x0034, party_count as u32);
+    for (i, mon) in s.party.iter().take(6).enumerate() {
+        let bytes = encode_party_mon(
+            mon,
+            dex,
+            items,
+            &s.player_name,
+            s.trainer_id,
+            s.player_female,
+        );
+        sb1[0x0038 + i * 100..0x0038 + (i + 1) * 100].copy_from_slice(&bytes);
+    }
+
+    write_u32(&mut sb1, 0x0290, s.money ^ encryption_key);
+    write_u16(&mut sb1, 0x0294, (s.coins.min(9999) as u16) ^ key16);
+    let reg_id = s
+        .registered_item
+        .as_deref()
+        .and_then(|n| items.index_of(n))
+        .unwrap_or(0) as u16;
+    write_u16(&mut sb1, 0x0296, reg_id);
+
+    // PC Items (`0x0298..0x0310`, 30 slots, unencrypted!).
+    for (i, (item_name, qty)) in s.pc_items.slots.iter().take(PC_ITEMS_COUNT).enumerate() {
+        let id = items.index_of(item_name).unwrap_or(0) as u16;
+        write_u16(&mut sb1, 0x0298 + i * 4, id);
+        write_u16(&mut sb1, 0x0298 + i * 4 + 2, *qty);
+    }
+
+    // 5 Field Bag pockets (`0x0310..0x05F8`, all quantities XORed with `key16`!).
+    let pockets: [(&str, usize, usize); 5] = [
+        ("ITEMS", 0x0310, BAG_ITEMS_COUNT),
+        ("KEY_ITEMS", 0x03B8, BAG_KEYITEMS_COUNT),
+        ("POKE_BALLS", 0x0430, BAG_POKEBALLS_COUNT),
+        ("TM_CASE", 0x0464, BAG_TMHM_COUNT),
+        ("BERRY_POUCH", 0x054C, BAG_BERRIES_COUNT),
+    ];
+    for (pocket_name, base_off, capacity) in pockets {
+        let mut cells: Vec<(u16, u16)> = vec![(0, 0); capacity];
+        let mut hole_set = vec![false; capacity];
+        for h in &s.bag.physical_holes {
+            if h.pocket == pocket_name && h.index < capacity {
+                hole_set[h.index] = true;
+            }
+        }
+        let mut cursor = 0usize;
+        for (iname, qty) in &s.bag.slots {
+            if *qty == 0 {
+                continue;
+            }
+            let p_of = items
+                .get(iname)
+                .and_then(|d| d.pocket.as_deref())
+                .unwrap_or("ITEMS");
+            if p_of != pocket_name {
+                continue;
+            }
+            while cursor < capacity && hole_set[cursor] {
+                cursor += 1;
+            }
+            if cursor >= capacity {
+                break;
+            }
+            let item_id = items.index_of(iname).unwrap_or(0) as u16;
+            cells[cursor] = (item_id, *qty);
+            cursor += 1;
+        }
+        for (slot_i, (item_id, qty)) in cells.into_iter().enumerate() {
+            write_u16(&mut sb1, base_off + slot_i * 4, item_id);
+            write_u16(&mut sb1, base_off + slot_i * 4 + 2, qty ^ key16);
+        }
+    }
+
+    sb1[0x05F8..0x062C].copy_from_slice(&seen_bits);
+    let vs_word = (s.vs_seeker_steps.min(255) as u16) | (u16::from(s.vs_seeker_ready_steps) << 8);
+    write_u16(&mut sb1, 0x0638, vs_word);
+    sb1[0x063A..0x069E].copy_from_slice(s.trainer_rematches.bytes());
+
+    write_player_object_event(&mut sb1, s, map_num_u16);
+    if let Some(ref ot) = s.object_templates {
+        sb1[0x08E0..0x08E0 + OBJ_TEMPLATES_BYTES].copy_from_slice(&ot.bytes());
+    } else {
+        let mut ot = ObjectTemplates::default();
+        ot.load_header(&s.map);
+        ot.refresh_header_scripts(&s.map);
+        sb1[0x08E0..0x08E0 + OBJ_TEMPLATES_BYTES].copy_from_slice(&ot.bytes());
+    }
+
+    // Flags (`0x0EE0..0x1000`, 288 B):
+    let mut flag_set = FlagSet::from_names(&s.flags);
+    for tr in &s.defeated_trainers {
+        let f = if tr.starts_with("TRAINER_") || tr.starts_with("FLAG_DEFEATED_") {
+            tr.replacen("TRAINER_", "FLAG_DEFEATED_", 1)
+        } else {
+            format!("FLAG_DEFEATED_{tr}")
+        };
+        flag_set.set(&f);
+    }
+    if s.got_bike {
+        flag_set.set("FLAG_GOT_BICYCLE");
+    }
+    if s.running_shoes {
+        flag_set.set("FLAG_SYS_B_DASH");
+    }
+    if s.start_menu_opened {
+        flag_set.set("FLAG_OPENED_START_MENU");
+    }
+    if s.flash_active {
+        flag_set.set("FLAG_SYS_FLASH_ACTIVE");
+    }
+    if s.safari_active {
+        flag_set.set("FLAG_SYS_SAFARI_MODE");
+    }
+    if !s.party.is_empty() {
+        flag_set.set("FLAG_SYS_POKEMON_GET");
+    }
+    sb1[0x0EE0..0x1000].copy_from_slice(&flag_set.native_snapshot());
+
+    // Vars (`0x1000..0x1200`, 256 × u16):
+    let vars_tbl = Vars::shared();
+    for (vname, val) in &s.vars {
+        if let Some(id) = vars_tbl.num(vname) {
+            if (VARS_START..VARS_START + VARS_COUNT as u16).contains(&id) {
+                let idx = (id - VARS_START) as usize;
+                write_u16(&mut sb1, 0x1000 + idx * 2, *val);
+            }
+        }
+    }
+    if s.repel_steps > 0 {
+        if let Some(id) = vars_tbl.num("VAR_REPEL_STEP_COUNT") {
+            let idx = (id - VARS_START) as usize;
+            write_u16(&mut sb1, 0x1000 + idx * 2, s.repel_steps.min(u16::MAX as u32) as u16);
+        }
+    }
+
+    // GameStats (`0x1200..0x1300`, 64 × u32 encrypted with `encryption_key`):
+    let mut stats = GameStats::from_saved_pairs(&s.game_stats);
+    if s.total_steps > stats.get("GAME_STAT_STEPS") {
+        stats.set("GAME_STAT_STEPS", s.total_steps);
+    }
+    if s.ledges_hopped > stats.get("GAME_STAT_JUMPED_DOWN_LEDGES") {
+        stats.set("GAME_STAT_JUMPED_DOWN_LEDGES", s.ledges_hopped);
+    }
+    for idx in 0..64 {
+        let val = game_stats::names()
+            .get(idx)
+            .map(|n| stats.get(n))
+            .unwrap_or(0);
+        write_u32(&mut sb1, 0x1200 + idx * 4, val ^ encryption_key);
+    }
+
+    if let Some(ref ql) = s.quest_log {
+        let bytes = ql.bytes();
+        if bytes.len() == SCENE_BYTES * SCENE_COUNT {
+            sb1[0x1300..0x2CA0].copy_from_slice(bytes);
+        }
+    }
+    if let Some(hints) = s.easy_chat_profile_native_hints {
+        for (i, h) in hints.into_iter().enumerate() {
+            write_u16(&mut sb1, 0x2CA0 + i * 2, h.unwrap_or(0xFFFF));
+        }
+    } else {
+        for i in 0..4 {
+            write_u16(&mut sb1, 0x2CA0 + i * 2, 0xFFFF);
+        }
+    }
+
+    // Mail (`0x2CD0..0x2F10`, 16 × 36 B: 34 B NativeMail + 2 B alignment pad):
+    let mail_bank = s
+        .native_mail
+        .clone()
+        .unwrap_or_else(NativeMailBank::cleared);
+    for (i, rec) in mail_bank.0.iter().enumerate() {
+        let off = 0x2CD0 + i * 36;
+        sb1[off..off + MAIL_BYTES].copy_from_slice(&rec.0);
+    }
+
+    // Four Island Daycare (`0x2F80..0x309C`) + Route 5 Daycare (`0x3C98..0x3D24`):
+    let fi0 = encode_daycare_mon_record(
+        s.daycare_four_island.as_ref(),
+        dex,
+        items,
+        &s.player_name,
+        s.trainer_id,
+        s.player_female,
+    );
+    let fi1 = encode_daycare_mon_record(
+        s.daycare2.as_ref(),
+        dex,
+        items,
+        &s.player_name,
+        s.trainer_id,
+        s.player_female,
+    );
+    sb1[0x2F80..0x2F80 + 140].copy_from_slice(&fi0);
+    sb1[0x2F80 + 140..0x2F80 + 280].copy_from_slice(&fi1);
+    write_u16(&mut sb1, 0x3098, s.daycare_breeding.offspring_personality);
+    sb1[0x309A] = s.daycare_breeding.step_counter;
+
+    let r5 = encode_daycare_mon_record(
+        s.daycare.as_ref(),
+        dex,
+        items,
+        &s.player_name,
+        s.trainer_id,
+        s.player_female,
+    );
+    sb1[0x3C98..0x3C98 + 140].copy_from_slice(&r5);
+
+    // Roamer (`0x30D0..0x30EC`, 28 B):
+    if let Some(ref rm) = s.roamer {
+        let iv_word: u32 = u32::from(rm.ivs[0] & 0x1F)
+            | (u32::from(rm.ivs[1] & 0x1F) << 5)
+            | (u32::from(rm.ivs[2] & 0x1F) << 10)
+            | (u32::from(rm.ivs[3] & 0x1F) << 15)
+            | (u32::from(rm.ivs[4] & 0x1F) << 20)
+            | (u32::from(rm.ivs[5] & 0x1F) << 25);
+        write_u32(&mut sb1, 0x30D0, iv_word);
+        write_u32(&mut sb1, 0x30D4, rm.personality.unwrap_or(0));
+        write_u16(
+            &mut sb1,
+            0x30D8,
+            dex.native_species_id(&rm.species).unwrap_or(0),
+        );
+        write_u16(&mut sb1, 0x30DA, rm.hp);
+        sb1[0x30DC] = rm.level;
+        sb1[0x30DD] = encode_status_u32(rm.status) as u8;
+        sb1[0x30E3] = u8::from(rm.active);
+    }
+
+    if let Some(ref eb) = s.enigma_berry {
+        sb1[0x30EC..0x30EC + ENIGMA_BERRY_BYTES].copy_from_slice(&eb.to_bytes());
+    }
+    if let Some(ref mg) = s.mystery_gift {
+        sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES].copy_from_slice(&mg.0);
+    }
+    if let Some(ref rs) = s.ram_script {
+        sb1[0x361C..0x361C + RAM_SCRIPT_BYTES].copy_from_slice(&rs.0);
+    }
+
+    sb1[0x3A18..0x3A4C].copy_from_slice(&seen_bits);
+    let rname = encode_gen3_text(&s.rival_name, 7, 8, 0);
+    sb1[0x3A4C..0x3A54].copy_from_slice(&rname);
+
+    let fc_bank = s.fame_checker.clone().unwrap_or_default();
+    for (i, &word) in fc_bank.0.iter().enumerate() {
+        write_u16(&mut sb1, 0x3A54 + i * 4, word);
+    }
+
+    // Trainer Tower (`0x3D34` challengeId + `0x3D38..0x3D68` 4 × 12 B records):
+    if let Some(ref tc) = s.tower_challenge {
+        sb1[0x3D34] = tc.mode.min(3) as u8;
+    }
+    for mode in 0..CHALLENGE_MODES {
+        let base = 0x3D38 + mode * 12;
+        let best = s
+            .tower_records
+            .iter()
+            .find(|(m, _)| *m == mode)
+            .map(|(_, t)| *t)
+            .unwrap_or(crate::trainer_tower::MAX_TIME);
+        let mut flags_byte = 0u8;
+        if s.tower_prize_modes.contains(&mode) {
+            flags_byte |= 0x02; // receivedPrize
+        }
+        if let Some(ref tc) = s.tower_challenge.as_ref().filter(|c| c.mode == mode) {
+            sb1[base] = tc.floors_cleared;
+            sb1[base + 1] = tc.floor;
+            if tc.spoke_to_owner {
+                flags_byte |= 0x01;
+            }
+            if tc.received_prize {
+                flags_byte |= 0x02;
+            }
+            if tc.checked_final_time {
+                flags_byte |= 0x04;
+            }
+            if tc.has_lost {
+                flags_byte |= 0x10;
+            }
+            if tc.validated {
+                flags_byte |= 0x20;
+            }
+        }
+        write_u32(&mut sb1, base + 4, best ^ encryption_key);
+        sb1[base + 8] = flags_byte;
+    }
+
+    // ── 3. PokemonStorage (`0x83D0`) ────────────────────────────────────────
+    let mut pc = vec![0u8; PC_STORAGE_SIZE];
+    pc[0] = s.pc_current_box.min((TOTAL_PC_BOXES - 1) as u8);
+    for box_i in 0..TOTAL_PC_BOXES {
+        let default_box = PcBox::new_default(box_i);
+        let b_ref = s.pc_boxes.get(box_i).unwrap_or(&default_box);
+        for (slot_i, mon) in b_ref.occupied_slots() {
+            if slot_i < PC_BOX_CAPACITY {
+                let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
+                let bytes = encode_box_mon(
+                    mon,
+                    dex,
+                    items,
+                    &s.player_name,
+                    s.trainer_id,
+                    s.player_female,
+                );
+                pc[cell_off..cell_off + 80].copy_from_slice(&bytes);
+            }
+        }
+        let bname = encode_gen3_text(&b_ref.name, 8, 9, 0);
+        pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9].copy_from_slice(&bname);
+        pc[0x83C2 + box_i] = b_ref.wallpaper;
+    }
+
+    (sb2, sb1, pc)
+}
+
+/// Write `(sb2, sb1, pc)` and optional Hall of Fame records into a 128 KiB Flash image.
+pub fn write_slot_into_image(
+    sav: &mut [u8; GBA_SAV_SIZE],
+    slot_idx: usize,
+    counter: u32,
+    rotation_shift: usize,
+    sb2: &[u8],
+    sb1: &[u8],
+    pc: &[u8],
+    s: &SaveState,
+) {
+    let base_sector = (slot_idx % 2) * SECTORS_PER_SLOT;
+    for logical_id in 0..SECTORS_PER_SLOT {
+        let phys = base_sector + ((logical_id + rotation_shift) % SECTORS_PER_SLOT);
+        let sec = &mut sav[phys * SECTOR_SIZE..(phys + 1) * SECTOR_SIZE];
+        sec.fill(0);
+        let payload_len = SECTOR_PAYLOAD_SIZES[logical_id];
+        match logical_id {
+            0 => sec[..payload_len].copy_from_slice(&sb2[..payload_len]),
+            1..=4 => {
+                let off = (logical_id - 1) * SECTOR_CHUNK;
+                sec[..payload_len].copy_from_slice(&sb1[off..off + payload_len]);
+            }
+            5..=13 => {
+                let off = (logical_id - 5) * SECTOR_CHUNK;
+                sec[..payload_len].copy_from_slice(&pc[off..off + payload_len]);
+            }
+            _ => unreachable!(),
+        }
+        let csum = sector_checksum(&sec[..payload_len]);
+        write_u16(sec, 0xFF4, logical_id as u16);
+        write_u16(sec, 0xFF6, csum);
+        write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
+        write_u32(sec, 0xFFC, counter);
+    }
+
+    // Hall of Fame sectors `28..30` (`50 × 120 = 6000 B`):
+    if !s.hall_of_fame.is_empty() || !s.hall_of_fame_records.is_empty() {
+        let dex = Pokedex::shared();
+        let mut hof_raw = vec![0u8; hall_of_fame::MAX_TEAMS * hall_of_fame::TEAM_BYTES];
+        let total_teams = s
+            .hall_of_fame
+            .len()
+            .max(s.hall_of_fame_records.len())
+            .min(hall_of_fame::MAX_TEAMS);
+        for t_i in 0..total_teams {
+            let team = if let Some(Some(native_team)) = s.hall_of_fame_records.get(t_i) {
+                *native_team
+            } else if let Some(legacy_team) = s.hall_of_fame.get(t_i) {
+                let mons: Vec<Mon> = legacy_team
+                    .iter()
+                    .take(6)
+                    .map(|(sp, lv)| Mon::new(dex, sp, *lv, &["TACKLE"]))
+                    .collect();
+                HallOfFameTeam::from_party(&mons, dex)
+            } else {
+                HallOfFameTeam::default()
+            };
+            hof_raw[t_i * hall_of_fame::TEAM_BYTES..(t_i + 1) * hall_of_fame::TEAM_BYTES]
+                .copy_from_slice(&team.to_native_bytes());
+        }
+        for (sec_offset, chunk_range) in [(28usize, 0..0x0F80), (29usize, 0x0F80..6000)] {
+            let sec = &mut sav[sec_offset * SECTOR_SIZE..(sec_offset + 1) * SECTOR_SIZE];
+            sec.fill(0);
+            let slice = &hof_raw[chunk_range];
+            sec[..slice.len()].copy_from_slice(slice);
+            let hof_csum = sector_checksum(&sec[..0x0F80]);
+            write_u16(sec, 0xFF4, hof_csum);
+            write_u16(sec, 0xFF6, 0);
+            write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
+            write_u32(sec, 0xFFC, 0);
+        }
+    }
+}
+
+/// Serialize `SaveState` to a fresh 128 KiB `.sav` (`counter = 1` in Slot 1 `14..28`).
+pub fn to_gba_sav_bytes(s: &SaveState) -> [u8; GBA_SAV_SIZE] {
+    to_gba_sav_bytes_with_options(s, 1, DEFAULT_ENCRYPTION_KEY, 0)
+}
+
+pub fn to_gba_sav_bytes_with_options(
+    s: &SaveState,
+    counter: u32,
+    encryption_key: u32,
+    rotation_shift: usize,
+) -> [u8; GBA_SAV_SIZE] {
+    let mut sav = [0xFFu8; GBA_SAV_SIZE];
+    let (sb2, sb1, pc) = serialize_blocks(s, encryption_key);
+    let slot_idx = (counter as usize) % 2;
+    write_slot_into_image(&mut sav, slot_idx, counter, rotation_shift, &sb2, &sb1, &pc, s);
+    sav
+}
+
+/// Update an existing 128 KiB `.sav` image by advancing `counter + 1` into the alternating
+/// slot while keeping the prior slot intact as backup (exact retail dual-slot wear-leveling).
+pub fn write_gba_sav_slot(s: &SaveState, existing: Option<&[u8]>) -> [u8; GBA_SAV_SIZE] {
+    let mut sav = [0xFFu8; GBA_SAV_SIZE];
+    let mut next_counter = 1u32;
+    let mut enc_key = DEFAULT_ENCRYPTION_KEY;
+    if let Some(prev) = existing {
+        let copy_len = prev.len().min(GBA_SAV_SIZE);
+        sav[..copy_len].copy_from_slice(&prev[..copy_len]);
+        if let Ok((ctr, _slot, prev_sb2, _, _)) = extract_active_blocks(prev) {
+            next_counter = ctr.wrapping_add(1);
+            let k = read_u32(&prev_sb2, 0xF20);
+            if k != 0 {
+                enc_key = k;
+            }
+        }
+    }
+    let slot_idx = (next_counter as usize) % 2;
+    let (sb2, sb1, pc) = serialize_blocks(s, enc_key);
+    write_slot_into_image(&mut sav, slot_idx, next_counter, 0, &sb2, &sb1, &pc, s);
+    sav
+}
+
+/// Deserialize a 128 KiB GBA `.sav` image into `SaveState`.
+pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
+    let (_counter, _slot_idx, sb2, sb1, pc) = extract_active_blocks(sav)?;
+    let dex = Pokedex::shared();
+    let items = ItemDb::shared();
+    let growth_arc = Growth::shared();
+    let growth = growth_arc.as_ref();
+
+    let encryption_key = read_u32(&sb2, 0xF20);
+    let key16 = (encryption_key & 0xFFFF) as u16;
+
+    let player_name = decode_gen3_text(&sb2[0x000..0x008]);
+    let player_female = sb2[0x008] != 0;
+    let continue_game_warp_status = (sb2[0x009] & 0x80) != 0;
+    let trainer_id = read_u32(&sb2, 0x00A);
+
+    let hours = u64::from(read_u16(&sb2, 0x00E));
+    let mins = u64::from(sb2[0x010]);
+    let secs = u64::from(sb2[0x011]);
+    let vblanks = u64::from(sb2[0x012]);
+    let play_frames = ((hours * 60 + mins) * 60 + secs) * 60 + vblanks;
+
+    let button_mode = sb2[0x013];
+    let opts = read_u16(&sb2, 0x014);
+    let text_speed = (opts & 0x07) as u8;
+    let frame_type = ((opts >> 3) & 0x1F) as u8;
+    let sound_stereo = (opts & (1 << 8)) != 0;
+    let battle_style_set = (opts & (1 << 9)) != 0;
+    let battle_anim = (opts & (1 << 10)) == 0;
+
+    let national_dex_magic = Some(sb2[0x018 + 0x03]);
+    let dex_personalities = DexPersonalities {
+        unown: read_u32(&sb2, 0x018 + 0x04),
+        spinda: read_u32(&sb2, 0x018 + 0x08),
+    };
+    let mut dex_caught = Vec::new();
+    let mut dex_seen = Vec::new();
+    for no in 1..=386u16 {
+        let idx = (no - 1) as usize;
+        let owned = (sb2[0x028 + idx / 8] & (1 << (idx % 8))) != 0;
+        let seen = (sb2[0x05C + idx / 8] & (1 << (idx % 8))) != 0;
+        if let Some(sp_name) = dex.national_species_name(no) {
+            if owned {
+                dex_caught.push(sp_name.to_string());
+            }
+            if seen || owned {
+                dex_seen.push(sp_name.to_string());
+            }
+        }
+    }
+
+    let ereader_slice: [u8; 188] = sb2[0x4A0..0x55C].try_into().unwrap();
+    let ereader_trainer = if ereader_slice.iter().any(|&b| b != 0) {
+        Some(EReaderTrainer::from_bytes(ereader_slice))
+    } else {
+        None
+    };
+    let map_view = if sb2[0x898..0xA98].iter().any(|&b| b != 0) {
+        SavedMapView::from_bytes(&sb2[0x898..0xA98])
+    } else {
+        None
+    };
+    let berry_pressing_speeds = [
+        read_u16(&sb2, 0xAF0),
+        read_u16(&sb2, 0xAF2),
+        read_u16(&sb2, 0xAF4),
+        read_u16(&sb2, 0xAF6),
+    ];
+    let berry_powder = read_u32(&sb2, 0xAF8) ^ encryption_key;
+    let pokemon_jump_best = read_u16(&sb2, 0xB00);
+    let berry_picking_best = read_u16(&sb2, 0xB14);
+    let game_corner_scores = GameCornerScores {
+        excellents_in_row: read_u16(&sb2, 0xB04),
+        jump_score: read_u32(&sb2, 0xB0C),
+        picking_score: read_u32(&sb2, 0xB10),
+        berries_in_row: read_u16(&sb2, 0xB16),
+    };
+
+    // ── SaveBlock1 decode ───────────────────────────────────────────────────
+    let x = i32::from(read_i16(&sb1, 0x0000));
+    let y = i32::from(read_i16(&sb1, 0x0002));
+    let map_numeric = (u16::from(sb1[0x0004]) << 8) | u16::from(sb1[0x0005]);
+    let map = ROM_MAPS
+        .iter()
+        .find(|(_, _, id)| *id == map_numeric)
+        .map(|(name, _, _)| (*name).to_string())
+        .unwrap_or_else(|| "PalletTown".to_string());
+    let location_warp_id = Some(sb1[0x0006] as i8);
+
+    // Facing from saved player ObjectEvent[0] (`0x06A0 + 0x18` low nibble: 1=Down,2=Up,3=Left,4=Right).
+    let facing = match sb1[0x06A0 + 0x18] & 0x0F {
+        2 => FACING_UP,
+        3 => FACING_LEFT,
+        4 => FACING_RIGHT,
+        _ => FACING_DOWN,
+    };
+
+    let cw_bytes: [u8; 8] = sb1[0x000C..0x0014].try_into().unwrap();
+    let continue_game_warp = if cw_bytes.iter().any(|&b| b != 0) {
+        Some(LastHealWarp(cw_bytes))
+    } else {
+        None
+    };
+
+    let dw_bytes: [u8; 8] = sb1[0x0014..0x001C].try_into().unwrap();
+    let dw_warp = LastHealWarp(dw_bytes);
+    let (dynamic_warp_origin, dynamic_warp_origin_id) = if let Some(dmap) = dw_warp.map() {
+        let (dx, dy) = dw_warp.coords();
+        (Some((dmap.to_string(), i32::from(dx), i32::from(dy))), Some(dw_warp.warp_id()))
+    } else {
+        (None, None)
+    };
+
+    let lhw = LastHealWarp(sb1[0x001C..0x0024].try_into().unwrap());
+    let last_heal = lhw.map().map(|m| {
+        let (hx, hy) = lhw.coords();
+        (m.to_string(), i32::from(hx), i32::from(hy))
+    });
+    let last_heal_warp = Some(lhw);
+
+    let ew = EscapeWarp(sb1[0x0024..0x002C].try_into().unwrap());
+    let escape_warp = ew.map().map(|m| {
+        let (ex, ey) = ew.coords();
+        (m.to_string(), i32::from(ex), i32::from(ey))
+    });
+    let escape_warp_data = Some(ew);
+
+    let saved_bgm_raw = read_u16(&sb1, 0x002C);
+    let saved_bgm = (saved_bgm_raw != 0).then_some(saved_bgm_raw);
+    let saved_weather = Some(sb1[0x002E]);
+    let flash_level = Some(sb1[0x0030]);
+    let layout_raw = read_u16(&sb1, 0x0032);
+    let map_layout_id = (layout_raw != 0).then_some(layout_raw);
+
+    let party_count = (read_u32(&sb1, 0x0034) as usize).min(6);
+    let mut party = Vec::with_capacity(party_count);
+    for i in 0..party_count {
+        let slice = &sb1[0x0038 + i * 100..0x0038 + (i + 1) * 100];
+        if let Some(mon) =
+            decode_box_or_party_mon(slice, dex, items, growth, &player_name, trainer_id)
+        {
+            party.push(mon);
+        }
+    }
+
+    let money = read_u32(&sb1, 0x0290) ^ encryption_key;
+    let coins = u32::from(read_u16(&sb1, 0x0294) ^ key16);
+    let reg_id = usize::from(read_u16(&sb1, 0x0296));
+    let registered_item = if reg_id == 0 {
+        None
+    } else {
+        items.iter().nth(reg_id).map(|d| d.name.clone())
+    };
+
+    let mut pc_items = Bag::pc();
+    for i in 0..PC_ITEMS_COUNT {
+        let id = usize::from(read_u16(&sb1, 0x0298 + i * 4));
+        let qty = read_u16(&sb1, 0x0298 + i * 4 + 2);
+        if id != 0 && qty != 0 {
+            if let Some(d) = items.iter().nth(id) {
+                pc_items.slots.push((d.name.clone(), qty));
+            }
+        }
+    }
+
+    let mut bag = Bag {
+        slots: Vec::new(),
+        kind: BagKind::Field,
+        physical_holes: Vec::new(),
+    };
+    let pockets: [(&str, usize, usize); 5] = [
+        ("ITEMS", 0x0310, BAG_ITEMS_COUNT),
+        ("KEY_ITEMS", 0x03B8, BAG_KEYITEMS_COUNT),
+        ("POKE_BALLS", 0x0430, BAG_POKEBALLS_COUNT),
+        ("TM_CASE", 0x0464, BAG_TMHM_COUNT),
+        ("BERRY_POUCH", 0x054C, BAG_BERRIES_COUNT),
+    ];
+    for (pocket_name, base_off, capacity) in pockets {
+        let mut decoded_cells: Vec<Option<(String, u16)>> = Vec::with_capacity(capacity);
+        for slot_i in 0..capacity {
+            let id = usize::from(read_u16(&sb1, base_off + slot_i * 4));
+            let qty = read_u16(&sb1, base_off + slot_i * 4 + 2) ^ key16;
+            if id != 0 && qty != 0 {
+                if let Some(d) = items.iter().nth(id) {
+                    decoded_cells.push(Some((d.name.clone(), qty)));
+                    continue;
+                }
+            }
+            decoded_cells.push(None);
+        }
+        let last_occupied = decoded_cells.iter().rposition(Option::is_some);
+        if let Some(last_idx) = last_occupied {
+            for (idx, cell) in decoded_cells[..=last_idx].iter().enumerate() {
+                if let Some((iname, qty)) = cell {
+                    bag.slots.push((iname.clone(), *qty));
+                } else {
+                    bag.physical_holes.push(BagHole {
+                        pocket: pocket_name.to_string(),
+                        index: idx,
+                    });
+                }
+            }
+        }
+    }
+
+    let vs_word = read_u16(&sb1, 0x0638);
+    let vs_seeker_steps = u32::from(vs_word & 0xFF);
+    let vs_seeker_ready_steps = (vs_word >> 8) as u8;
+    let rem_bytes: [u8; 100] = sb1[0x063A..0x069E].try_into().unwrap();
+    let trainer_rematches = TrainerRematches::from_bytes(rem_bytes);
+
+    let ot_slice = &sb1[0x08E0..0x08E0 + OBJ_TEMPLATES_BYTES];
+    let object_templates = if ot_slice.iter().any(|&b| b != 0) {
+        ObjectTemplates::from_bytes(ot_slice).ok()
+    } else {
+        None
+    };
+
+    let flag_snap: [u8; 288] = sb1[0x0EE0..0x1000].try_into().unwrap();
+    let mut flag_set = FlagSet::new();
+    flag_set.restore_native_snapshot(&flag_snap);
+    let flags = flag_set.saved_names();
+    let got_bike = flag_set.get("FLAG_GOT_BICYCLE") == Some(true);
+    let running_shoes = flag_set.get("FLAG_SYS_B_DASH") == Some(true);
+    let start_menu_opened = flag_set.get("FLAG_OPENED_START_MENU") == Some(true);
+    let flash_active = flag_set.get("FLAG_SYS_FLASH_ACTIVE") == Some(true);
+    let safari_active = flag_set.get("FLAG_SYS_SAFARI_MODE") == Some(true);
+    let defeated_trainers: Vec<String> = flags
+        .iter()
+        .filter_map(|f| f.strip_prefix("FLAG_DEFEATED_").map(|rest| format!("TRAINER_{rest}")))
+        .collect();
+
+    let vars_tbl = Vars::shared();
+    let mut vars = Vec::new();
+    let mut repel_steps = 0u32;
+    for idx in 0..VARS_COUNT {
+        let val = read_u16(&sb1, 0x1000 + idx * 2);
+        if val != 0 {
+            let id = VARS_START + idx as u16;
+            let name = vars_tbl
+                .name(id)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("VAR_0x{id:04X}"));
+            if name == "VAR_REPEL_STEP_COUNT" {
+                repel_steps = u32::from(val);
+            }
+            vars.push((name, val));
+        }
+    }
+
+    let mut stats = GameStats::new();
+    for (idx, &sname) in game_stats::names().iter().enumerate() {
+        let val = read_u32(&sb1, 0x1200 + idx * 4) ^ encryption_key;
+        if val != 0 {
+            stats.set(sname, val);
+        }
+    }
+    let total_steps = stats.get("GAME_STAT_STEPS");
+    let ledges_hopped = stats.get("GAME_STAT_JUMPED_DOWN_LEDGES");
+    let game_stats_pairs = stats.saved_pairs();
+
+    let ql_slice = &sb1[0x1300..0x2CA0];
+    let quest_log = if ql_slice.iter().any(|&b| b != 0) {
+        serde_json::to_value(ql_slice.to_vec())
+            .ok()
+            .and_then(|v| serde_json::from_value::<SavedScenes>(v).ok())
+    } else {
+        None
+    };
+
+    let ec_words = [
+        read_u16(&sb1, 0x2CA0),
+        read_u16(&sb1, 0x2CA2),
+        read_u16(&sb1, 0x2CA4),
+        read_u16(&sb1, 0x2CA6),
+    ];
+    let easy_chat_profile_native_hints = if ec_words.iter().any(|&w| w != 0 && w != 0xFFFF) {
+        Some(ec_words.map(|w| (w != 0 && w != 0xFFFF).then_some(w)))
+    } else {
+        None
+    };
+
+    let mut mail_records = [NativeMail::cleared(); MAIL_SLOTS];
+    let mut any_mail_data = false;
+    for (i, slot) in mail_records.iter_mut().enumerate() {
+        let off = 0x2CD0 + i * 36;
+        slot.0.copy_from_slice(&sb1[off..off + MAIL_BYTES]);
+        if *slot != NativeMail::cleared() && slot.0.iter().any(|&b| b != 0) {
+            any_mail_data = true;
+        }
+    }
+    let native_mail = any_mail_data.then_some(NativeMailBank(mail_records));
+
+    let daycare_four_island = decode_daycare_mon_record(
+        &sb1[0x2F80..0x2F80 + 140],
+        dex,
+        items,
+        growth,
+        &player_name,
+        trainer_id,
+    );
+    let daycare2 = decode_daycare_mon_record(
+        &sb1[0x2F80 + 140..0x2F80 + 280],
+        dex,
+        items,
+        growth,
+        &player_name,
+        trainer_id,
+    );
+    let daycare_breeding = BreedingState {
+        offspring_personality: read_u16(&sb1, 0x3098),
+        step_counter: sb1[0x309A],
+    };
+    let daycare = decode_daycare_mon_record(
+        &sb1[0x3C98..0x3C98 + 140],
+        dex,
+        items,
+        growth,
+        &player_name,
+        trainer_id,
+    );
+
+    let roamer_sp_id = read_u16(&sb1, 0x30D8);
+    let roamer = if roamer_sp_id != 0 {
+        dex.native_species_name(roamer_sp_id).map(|sp| {
+            let iv_w = read_u32(&sb1, 0x30D0);
+            RoamerState {
+                species: sp.to_string(),
+                level: sb1[0x30DC],
+                ivs: [
+                    (iv_w & 0x1F) as u8,
+                    ((iv_w >> 5) & 0x1F) as u8,
+                    ((iv_w >> 10) & 0x1F) as u8,
+                    ((iv_w >> 15) & 0x1F) as u8,
+                    ((iv_w >> 20) & 0x1F) as u8,
+                    ((iv_w >> 25) & 0x1F) as u8,
+                ],
+                hp: read_u16(&sb1, 0x30DA),
+                personality: Some(read_u32(&sb1, 0x30D4)),
+                status: decode_status_u32(u32::from(sb1[0x30DD])),
+                active: sb1[0x30E3] != 0,
+                location: "Route1".into(),
+                history: Default::default(),
+            }
+        })
+    } else {
+        None
+    };
+
+    let eb_bytes: [u8; ENIGMA_BERRY_BYTES] = sb1[0x30EC..0x30EC + ENIGMA_BERRY_BYTES]
+        .try_into()
+        .unwrap();
+    let enigma_berry = eb_bytes
+        .iter()
+        .any(|&b| b != 0)
+        .then(|| EnigmaBerry::from_bytes(&eb_bytes));
+
+    let mg_bytes: [u8; MYSTERY_GIFT_BYTES] = sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES]
+        .try_into()
+        .unwrap();
+    let mystery_gift = mg_bytes
+        .iter()
+        .any(|&b| b != 0)
+        .then_some(MysteryGiftSave876(mg_bytes));
+
+    let rs_bytes: [u8; RAM_SCRIPT_BYTES] = sb1[0x361C..0x361C + RAM_SCRIPT_BYTES]
+        .try_into()
+        .unwrap();
+    let ram_script = rs_bytes
+        .iter()
+        .any(|&b| b != 0)
+        .then_some(RamScript1004(rs_bytes));
+
+    let rival_name = decode_gen3_text(&sb1[0x3A4C..0x3A54]);
+    let mut fc_words = [0u16; 16];
+    for (i, w) in fc_words.iter_mut().enumerate() {
+        *w = read_u16(&sb1, 0x3A54 + i * 4);
+    }
+    let fame_checker = fc_words
+        .iter()
+        .any(|&w| w != 0)
+        .then_some(FameCheckerBank(fc_words));
+
+    let mut tower_records = Vec::new();
+    let mut tower_prize_modes = Vec::new();
+    for mode in 0..CHALLENGE_MODES {
+        let base = 0x3D38 + mode * 12;
+        let best = read_u32(&sb1, base + 4) ^ encryption_key;
+        if best != 0 && best < crate::trainer_tower::MAX_TIME {
+            tower_records.push((mode, best));
+        }
+        let fbyte = sb1[base + 8];
+        if (fbyte & 0x02) != 0 {
+            tower_prize_modes.push(mode);
+        }
+    }
+
+    // ── PokemonStorage decode ───────────────────────────────────────────────
+    let pc_current_box = pc[0].min((TOTAL_PC_BOXES - 1) as u8);
+    let mut pc_boxes = Vec::with_capacity(TOTAL_PC_BOXES);
+    for box_i in 0..TOTAL_PC_BOXES {
+        let raw_name = decode_gen3_text(&pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9]);
+        let name = if raw_name.is_empty() {
+            format!("BOX{}", box_i + 1)
+        } else {
+            raw_name
+        };
+        let wallpaper = pc[0x83C2 + box_i];
+        let mut mons = Vec::new();
+        let mut slot_positions = Vec::new();
+        for slot_i in 0..PC_BOX_CAPACITY {
+            let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
+            if let Some(mon) = decode_box_or_party_mon(
+                &pc[cell_off..cell_off + 80],
+                dex,
+                items,
+                growth,
+                &player_name,
+                trainer_id,
+            ) {
+                mons.push(mon);
+                slot_positions.push(slot_i as u8);
+            }
+        }
+        pc_boxes.push(PcBox {
+            name,
+            wallpaper,
+            mons,
+            slot_positions,
+        });
+    }
+
+    // ── Hall of Fame sectors `28..30` decode ────────────────────────────────
+    let mut hall_of_fame = Vec::new();
+    let mut hall_of_fame_records = Vec::new();
+    if sav.len() >= 30 * SECTOR_SIZE {
+        let sec28 = &sav[28 * SECTOR_SIZE..29 * SECTOR_SIZE];
+        let sec29 = &sav[29 * SECTOR_SIZE..30 * SECTOR_SIZE];
+        let sig28 = read_u32(sec28, 0xFF8);
+        let sig29 = read_u32(sec29, 0xFF8);
+        if sig28 == SECTOR_SIGNATURE
+            && sig29 == SECTOR_SIGNATURE
+            && read_u16(sec28, 0xFF4) == sector_checksum(&sec28[..0x0F80])
+            && read_u16(sec29, 0xFF4) == sector_checksum(&sec29[..0x0F80])
+        {
+            let mut hof_raw = Vec::with_capacity(6000);
+            hof_raw.extend_from_slice(&sec28[..0x0F80]);
+            hof_raw.extend_from_slice(&sec29[..2032]);
+            for chunk in hof_raw.chunks_exact(hall_of_fame::TEAM_BYTES) {
+                let arr: [u8; hall_of_fame::TEAM_BYTES] = chunk.try_into().unwrap();
+                let team = HallOfFameTeam::from_native_bytes(arr);
+                if team.mons.iter().any(|m| !m.is_empty()) {
+                    let legacy_row: Vec<(String, u8)> = team
+                        .mons
+                        .iter()
+                        .filter(|m| !m.is_empty())
+                        .map(|m| {
+                            (
+                                m.species_name(dex).unwrap_or_else(|| "NONE".into()),
+                                m.level,
+                            )
+                        })
+                        .collect();
+                    hall_of_fame.push(legacy_row);
+                    hall_of_fame_records.push(Some(team));
+                }
+            }
+        }
+    }
+
+    Ok(SaveState {
+        ereader_trainer,
+        enigma_berry,
+        map,
+        location_warp_id,
+        x,
+        y,
+        facing,
+        party,
+        native_mail,
+        fame_checker,
+        mystery_gift,
+        ram_script,
+        bag,
+        registered_item,
+        defeated_trainers,
+        badge_flags_independent: true,
+        two_island_customers_scripted: true,
+        picked_items: Vec::new(),
+        ledges_hopped,
+        money,
+        berry_powder,
+        berry_pressing_speeds,
+        berry_picking_best,
+        pokemon_jump_best,
+        game_corner_scores,
+        player_name,
+        easy_chat_profile: Vec::new(),
+        easy_chat_profile_native_hints,
+        player_female,
+        rival_name,
+        trainer_id,
+        got_bike,
+        safari_active,
+        safari_steps: 0,
+        coins,
+        daycare,
+        daycare_four_island,
+        daycare2,
+        daycare_egg: None,
+        daycare_breeding,
+        hall_of_fame,
+        trainer_card_photo: None,
+        hall_of_fame_records,
+        dex_seen,
+        dex_caught,
+        dex_personalities,
+        national_dex_magic,
+        story_flags: Vec::new(),
+        game_stats: game_stats_pairs,
+        flags,
+        vars,
+        selphy_request_is_native: true,
+        repel_steps,
+        running_shoes,
+        start_menu_opened,
+        flash_active,
+        flash_level,
+        text_speed,
+        battle_anim,
+        battle_style_set,
+        sound_stereo,
+        button_mode,
+        frame_type,
+        dynamic_warp_origin,
+        dynamic_warp_origin_id,
+        dynamic_warp_dest: None,
+        dynamic_warp_dest_id: None,
+        boulder_moves: Vec::new(),
+        object_template_writes: Vec::new(),
+        object_templates,
+        saved_bgm,
+        saved_weather,
+        map_view,
+        map_layout_id,
+        field_objects: None,
+        auxiliary_objects: None,
+        object_copyable_movements: None,
+        quest_log_object_components: None,
+        object_animation_pause_backups: None,
+        object_jump_landing_disabled: None,
+        object_offscreen: None,
+        object_invisible: None,
+        object_ground: None,
+        object_animation_control: None,
+        object_coordinates: None,
+        quest_log,
+        smashed_rocks: Vec::new(),
+        cut_trees: Vec::new(),
+        pc_mons: Vec::new(),
+        pc_boxes,
+        pc_current_box,
+        pc_items,
+        last_heal,
+        last_heal_id: None,
+        last_heal_warp,
+        continue_game_warp,
+        continue_game_warp_status,
+        total_steps,
+        play_frames,
+        roamer,
+        vs_seeker_steps,
+        trainer_rematches,
+        vs_seeker_ready_steps,
+        rematch_wins: Vec::new(),
+        escape_warp,
+        escape_warp_data,
+        tower_records,
+        tower_prize_modes,
+        tower_challenge: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_real_retail_squirrels_sav_and_roundtrips_cleanly() {
+        let retail = include_bytes!("../../../assets/1636 - Pokemon Fire Red (U)(Squirrels).sav");
+        assert_eq!(retail.len(), GBA_SAV_SIZE);
+        let parsed = from_gba_sav_bytes(retail).expect("retail .sav must parse");
+        assert_eq!(parsed.map, "PalletTown");
+        assert_eq!((parsed.x, parsed.y), (6, 8));
+        assert!(!parsed.player_name.is_empty());
+
+        let exported = to_gba_sav_bytes(&parsed);
+        let reparsed = from_gba_sav_bytes(&exported).expect("re-exported .sav must parse");
+        assert_eq!(reparsed.map, parsed.map);
+        assert_eq!((reparsed.x, reparsed.y), (parsed.x, parsed.y));
+        assert_eq!(reparsed.player_name, parsed.player_name);
+        assert_eq!(reparsed.rival_name, parsed.rival_name);
+        assert_eq!(reparsed.trainer_id, parsed.trainer_id);
+        assert_eq!(reparsed.money, parsed.money);
+    }
+
+    #[test]
+    fn dual_slot_counter_rotation_and_corrupted_active_slot_fallback() {
+        let retail = include_bytes!("../../../assets/1636 - Pokemon Fire Red (U)(Squirrels).sav");
+        let mut s1 = from_gba_sav_bytes(retail).unwrap();
+        s1.money = 11_111;
+        s1.x = 7;
+
+        // Slot 1 with counter=5 and rotated sector ring shift=9
+        let mut img = to_gba_sav_bytes_with_options(&s1, 5, 0x1234_5678, 9);
+        assert_eq!(from_gba_sav_bytes(&img).unwrap().money, 11_111);
+
+        // Advance save into alternating Slot 0 (`counter=6`) via `write_gba_sav_slot`
+        let mut s2 = s1.clone();
+        s2.money = 99_999;
+        s2.x = 12;
+        img = write_gba_sav_slot(&s2, Some(&img));
+        let loaded_latest = from_gba_sav_bytes(&img).unwrap();
+        assert_eq!(loaded_latest.money, 99_999);
+        assert_eq!(loaded_latest.x, 12);
+
+        // Corrupt one byte in Slot 0's sector 2 -> reader automatically falls back to Slot 1 (`counter=5`)!
+        img[2 * SECTOR_SIZE + 16] ^= 0x5A;
+        let fallback = from_gba_sav_bytes(&img).unwrap();
+        assert_eq!(fallback.money, 11_111);
+        assert_eq!(fallback.x, 7);
+    }
+
+    #[test]
+    fn rich_party_hoenn_pc_boxes_bag_dex_hof_daycare_roamer_roundtrip() {
+        let dex = Pokedex::shared();
+        let retail = include_bytes!("../../../assets/1636 - Pokemon Fire Red (U)(Squirrels).sav");
+        let mut s = from_gba_sav_bytes(retail).unwrap();
+        s.player_name = "LEAF".into();
+        s.player_female = true;
+        s.rival_name = "GARY".into();
+        s.trainer_id = 0xCAFE_1234;
+        s.money = 765_432;
+        s.coins = 4321;
+        s.berry_powder = 54_321;
+        s.national_dex_magic = Some(0xB9);
+        s.dex_personalities = DexPersonalities {
+            unown: 0x1122_3344,
+            spinda: 0x99AA_BBCC,
+        };
+        s.dex_caught = vec!["CHARIZARD".into(), "METAGROSS".into(), "SPINDA".into()];
+        s.dex_seen = vec![
+            "CHARIZARD".into(),
+            "METAGROSS".into(),
+            "SPINDA".into(),
+            "MEWTWO".into(),
+        ];
+
+        // Party with Hoenn species (METAGROSS, native ID != national!), nicknames, ribbons, Egg, Fateful Deoxys:
+        let mut meta = Mon::new_with_ivs(
+            dex,
+            "METAGROSS",
+            70,
+            &["METEOR_MASH", "EARTHQUAKE", "PSYCHIC", "AGILITY"],
+            [31, 31, 30, 29, 28, 27],
+        );
+        meta.nickname = "TITAN".into();
+        meta.ot_id = s.trainer_id;
+        meta.ot_name = "LEAF".into();
+        meta.ot_female = Some(true);
+        meta.personality = 0x8765_4321;
+        meta.nature = (meta.personality % 25) as u8;
+        meta.evs = [252, 252, 6, 0, 0, 0];
+        meta.pp_ups = [3, 2, 1, 0];
+        meta.held_item = Some("LEFTOVERS".into());
+        meta.pokeball = 1; // MASTER_BALL
+        meta.pokerus = 0x24;
+        meta.champion_ribbon = true;
+        meta.ribbons.effort_ribbon = true;
+        meta.ribbons.cool_ribbon = 4;
+        meta.status = Some(StatusCondition::Paralysis);
+        Growth::shared().recalc_stats(&mut meta, dex);
+        meta.hp = meta.max_hp - 17;
+
+        let mut egg = Mon::new_with_ivs(dex, "TOGEPI", 5, &["GROWL", "CHARM"], [20; 6]);
+        egg.is_egg = true;
+        egg.egg_steps = 12;
+
+        let mut deoxys = Mon::new_with_ivs(dex, "DEOXYS", 30, &["PSYCHO_BOOST"], [31; 6]);
+        deoxys.modern_fateful_encounter = true;
+        deoxys.met_location = Some(200);
+        deoxys.met_level = 30;
+
+        s.party = vec![meta, egg, deoxys];
+
+        // Sparse PC box slots across Box 1 and Box 14:
+        s.pc_current_box = 13;
+        s.pc_boxes = (0..TOTAL_PC_BOXES).map(PcBox::new_default).collect();
+        s.pc_boxes[13].name = "LEGENDS".into();
+        s.pc_boxes[13].wallpaper = 3;
+        let ray = Mon::new_with_ivs(dex, "RAYQUAZA", 70, &["OUTRAGE", "EXTREME_SPEED"], [31; 6]);
+        let _ = s.pc_boxes[13].insert_slot(5, ray);
+        let mew = Mon::new_with_ivs(dex, "MEW", 30, &["PSYCHIC", "TRANSFORM"], [30; 6]);
+        let _ = s.pc_boxes[13].insert_slot(28, mew);
+
+        // Bag across all 5 pockets + PC items + Registered item:
+        s.bag = Bag::default();
+        s.bag.add("MAX_POTION", 15);
+        s.bag.add("BICYCLE", 1);
+        s.bag.add("ULTRA_BALL", 42);
+        s.bag.add("TM26", 3);
+        s.bag.add("LUM_BERRY", 19);
+        s.registered_item = Some("BICYCLE".into());
+        s.pc_items = Bag::pc();
+        s.pc_items.slots.push(("RARE_CANDY".into(), 50));
+
+        // Hall of Fame + Daycare + Roamer + Tower:
+        let hof_team = HallOfFameTeam::from_party(&s.party, dex);
+        s.hall_of_fame = vec![vec![("METAGROSS".into(), 70)]];
+        s.hall_of_fame_records = vec![Some(hof_team)];
+        s.daycare = Some(DaycareSlot {
+            mon: Mon::new(dex, "PIKACHU", 25, &["THUNDERBOLT"]),
+            steps: 1234,
+            mail: None,
+        });
+        s.daycare_breeding = BreedingState {
+            offspring_personality: 0xBEEF,
+            step_counter: 177,
+        };
+        s.roamer = Some(RoamerState {
+            species: "SUICUNE".into(),
+            level: 50,
+            ivs: [1, 2, 3, 4, 5, 6],
+            hp: 142,
+            personality: Some(0xDEAD_BEEF),
+            status: Some(StatusCondition::Sleep(3)),
+            active: true,
+            location: "Route1".into(),
+            history: Default::default(),
+        });
+        s.tower_records = vec![(0, 12_345), (1, 23_456)];
+        s.tower_prize_modes = vec![0, 2];
+
+        let raw = to_gba_sav_bytes_with_options(&s, 3, 0xA5A5_5A5A, 4);
+        let back = from_gba_sav_bytes(&raw).expect("roundtrip parse");
+
+        assert_eq!(back.player_name, "LEAF");
+        assert!(back.player_female);
+        assert_eq!(back.rival_name, "GARY");
+        assert_eq!(back.trainer_id, 0xCAFE_1234);
+        assert_eq!(back.money, 765_432);
+        assert_eq!(back.coins, 4321);
+        assert_eq!(back.berry_powder, 54_321);
+        assert_eq!(back.national_dex_magic, Some(0xB9));
+        assert_eq!(back.dex_personalities, s.dex_personalities);
+        assert!(back.dex_caught.contains(&"METAGROSS".to_string()));
+        assert!(back.dex_seen.contains(&"MEWTWO".to_string()));
+
+        assert_eq!(back.party.len(), 3);
+        let m0 = &back.party[0];
+        assert_eq!(m0.species, "METAGROSS");
+        assert_eq!(m0.nickname, "TITAN");
+        assert_eq!(m0.evs, [252, 252, 6, 0, 0, 0]);
+        assert_eq!(m0.pp_ups, [3, 2, 1, 0]);
+        assert_eq!(m0.held_item.as_deref(), Some("LEFTOVERS"));
+        assert_eq!(m0.pokeball, 1);
+        assert_eq!(m0.pokerus, 0x24);
+        assert!(m0.champion_ribbon && m0.ribbons.effort_ribbon && m0.ribbons.cool_ribbon == 4);
+        assert_eq!(m0.status, Some(StatusCondition::Paralysis));
+        assert_eq!(m0.hp, s.party[0].hp);
+
+        assert!(back.party[1].is_egg && back.party[1].species == "TOGEPI" && back.party[1].egg_steps == 12);
+        assert!(back.party[2].modern_fateful_encounter && back.party[2].species == "DEOXYS");
+
+        assert_eq!(back.pc_current_box, 13);
+        assert_eq!(back.pc_boxes[13].name, "LEGENDS");
+        assert_eq!(back.pc_boxes[13].wallpaper, 3);
+        assert_eq!(back.pc_boxes[13].get_slot(5).unwrap().species, "RAYQUAZA");
+        assert!(back.pc_boxes[13].get_slot(6).is_none());
+        assert_eq!(back.pc_boxes[13].get_slot(28).unwrap().species, "MEW");
+
+        assert_eq!(back.bag.count("MAX_POTION"), 15);
+        assert_eq!(back.bag.count("BICYCLE"), 1);
+        assert_eq!(back.bag.count("ULTRA_BALL"), 42);
+        assert_eq!(back.bag.count("TM26"), 3);
+        assert_eq!(back.bag.count("LUM_BERRY"), 19);
+        assert_eq!(back.registered_item.as_deref(), Some("BICYCLE"));
+        assert_eq!(back.pc_items.count("RARE_CANDY"), 50);
+
+        assert_eq!(back.hall_of_fame_records.len(), 1);
+        assert_eq!(back.daycare.as_ref().unwrap().mon.species, "PIKACHU");
+        assert_eq!(back.daycare.as_ref().unwrap().steps, 1234);
+        assert_eq!(back.daycare_breeding.offspring_personality, 0xBEEF);
+        assert_eq!(back.roamer.as_ref().unwrap().species, "SUICUNE");
+        assert_eq!(back.roamer.as_ref().unwrap().hp, 142);
+        assert_eq!(back.tower_records, vec![(0, 12_345), (1, 23_456)]);
+        assert_eq!(back.tower_prize_modes, vec![0, 2]);
+    }
+}

@@ -1884,17 +1884,44 @@ impl FireRedGame {
         // The engine's own minting rules, like every other mon the
         // game makes; the harness's explicit values win over them.
         self.stamp_mon_origin(&mut mon);
+        if let Some(pid) = meta.personality {
+            mon.apply_personality(pid, &self.pokedex);
+        }
         if let Some(name) = meta.ot_name {
             mon.ot_name = name;
+        }
+        if let Some(ot_f) = meta.ot_female {
+            mon.ot_female = Some(ot_f);
         }
         if let Some(place) = meta.met_place {
             mon.met_place = place;
         }
+        if let Some(loc) = meta.met_location {
+            mon.met_location = Some(loc);
+        }
         if let Some(met) = meta.met_level {
             mon.met_level = met;
         }
+        if let Some(mg) = meta.met_game {
+            mon.met_game = mg;
+        }
         if let Some(id) = meta.ot_id {
             mon.ot_id = id;
+        }
+        if let Some(pb) = meta.pokeball {
+            mon.pokeball = pb;
+        }
+        if let Some(mk) = meta.markings {
+            mon.markings = mk;
+        }
+        if let Some(cr) = meta.champion_ribbon {
+            mon.champion_ribbon = cr;
+        }
+        if let Some(rb) = meta.ribbons {
+            mon.ribbons = rb;
+        }
+        if let Some(fe) = meta.modern_fateful_encounter {
+            mon.modern_fateful_encounter = fe;
         }
         mon.traded = mon.ot_id != self.trainer_id || mon.ot_name != self.player_name;
         if let Some(hp) = meta.hp {

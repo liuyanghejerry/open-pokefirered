@@ -109,6 +109,11 @@ class BddParserTests(unittest.TestCase):
         import trades_obedience_regression
         import trainer_tower_regression
         import ui_cards_options_regression
+        import genetics_natures_friendship_memo_regression
+        import hidden_items_badges_rivals_regression
+        import cross_version_link_union_regression
+        import battle_extreme_timing_ko_regression
+        import gba_sav_interop_regression
 
         self.assertEqual(len(pokecenter_regression.CASES), 10)
         self.assertEqual(len(pokemart_regression.CASES), 10)
@@ -145,10 +150,15 @@ class BddParserTests(unittest.TestCase):
         self.assertEqual(len(field_cutscenes_weather_bgm_regression.CASES), 10)
         self.assertEqual(len(cable_club_link_gates_regression.CASES), 10)
         self.assertEqual(len(link_wireless_multiplayer_regression.CASES), 10)
+        self.assertEqual(len(genetics_natures_friendship_memo_regression.CASES), 10)
+        self.assertEqual(len(hidden_items_badges_rivals_regression.CASES), 10)
+        self.assertEqual(len(cross_version_link_union_regression.CASES), 10)
+        self.assertEqual(len(battle_extreme_timing_ko_regression.CASES), 10)
+        self.assertEqual(len(gba_sav_interop_regression.CASES), 10)
 
         features_dir = Path(__file__).resolve().parent / "features"
         files = sorted(features_dir.glob("*.feature"))
-        self.assertGreaterEqual(len(files), 41)
+        self.assertGreaterEqual(len(files), 46)
         total_scenarios = 0
         for f in files:
             _feat_title, scenarios = parse_feature(f)
@@ -157,7 +167,7 @@ class BddParserTests(unittest.TestCase):
                 for step in sc.steps:
                     fn, _kwargs = bdd_steps.match(step)
                     self.assertTrue(callable(fn))
-        self.assertGreaterEqual(total_scenarios, 121)
+        self.assertGreaterEqual(total_scenarios, 139)
 
     def test_save_builder_female_player_and_ot_gender(self):
         sb = SaveBuilder()

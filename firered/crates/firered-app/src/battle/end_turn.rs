@@ -439,6 +439,9 @@ if status_cure
             self.player.status = status_option(self.player_status);
             self.party[0].status = self.player.status;
         }
+        if heal > 0 || flavor_heal > 0 {
+            self.party[0].hp = self.player.hp;
+        }
     } else {
         self.enemy_last_consumed = self.enemy.held_item.take();
         self.write_single_item_packet(1, None);

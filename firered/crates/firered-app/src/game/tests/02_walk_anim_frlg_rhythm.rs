@@ -1807,6 +1807,7 @@
             status: Some(firered_data::battle::StatusCondition::Sleep(4)),
             friendship: Some(91),
             held_item: Some("ORAN_BERRY".into()),
+            ..Default::default()
         };
         let ivs = Some(vec![22, 13, 14, 20, 6, 22]);
         g.debug_give_pokemon("CHARMANDER", 6, None, ivs, meta)
@@ -1832,6 +1833,7 @@
             status: None,
             friendship: None,
             held_item: None,
+            ..Default::default()
         };
         g.debug_give_pokemon("FARFETCHD", 20, None, None, meta_no_ivs)
             .expect("handed out without explicit IVs");

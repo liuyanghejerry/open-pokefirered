@@ -108,6 +108,11 @@ impl DoubleBattle {
         let before = (self.player.clone(), self.enemy.clone());
         self.current_move_slot = slot.map(|slot|(action.side,action.slot,slot));
         self.begin_native_move(dex,action);
+        {
+            let actor = self.battler_mut(action.side, action.slot);
+            actor.destiny_bond = false;
+            actor.grudge = false;
+        }
         self.execute_action_resolved(dex, chart, action, false, false, target);
         if self.live_strike.is_none() {self.finish_native_move();}
         else {self.defer_move_end_to_entry_effect();}

@@ -1363,6 +1363,9 @@ pub struct Battle {
     /// origin[battle slot] = game party slot the mon came from (switches
     /// permute the battle copy; identity-correct write-back at finish).
     pub origin: Vec<usize>,
+    /// Tracks which original party slots (`0..6`) already had their faint friendship
+    /// penalty settled (or entered battle already at `0 HP`).
+    pub(super) faint_friendship_settled: [bool; 6],
     /// sent_in[battle slot]: the mon entered battle (exp participants).
     pub sent_in: Vec<bool>,
     /// Every fainted enemy as (species, level, sent-in game slots snapshot)

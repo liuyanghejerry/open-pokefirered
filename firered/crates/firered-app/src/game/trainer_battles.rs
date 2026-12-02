@@ -612,8 +612,9 @@ impl FireRedGame {
             db.grants_exp = false;
             db.trick_allowed = false;
             db.trainer_pic = Some(appearance.picture.clone());
-            db.badges = self.badge_boosts();
-            db.speed_badge = self.has_flag("FLAG_BADGE03_GET");
+            // Trainer Tower suppresses all Gym Badge stat & speed boosts, matching Single mode.
+            db.badges = Default::default();
+            db.speed_badge = false;
             // Trainer Tower rides BATTLE_TERRAIN_LINK (battle_bg.c:26).
             db.terrain = firered_data::BattleTerrain::Link.id();
             db.configure_opening_terrain(self.battle_intro_terrain(None).0, 8);
@@ -758,6 +759,14 @@ impl FireRedGame {
             firered_data::sfx::MUS_VS_TRAINER
         });
         self.record_trainer_battle_start();
+        // `AdjustFriendshipOnBattleStart` (`src/battle_util.c:3025-3036`):
+        // Gym Leaders, Elite Four, and Champion grant `FRIENDSHIP_EVENT_LEAGUE_BATTLE`
+        // (+3 / +2 / +1 + Soothe Bell / Luxury Ball / met-section) to all party mons.
+        if class.contains("LEADER") || class.contains("ELITE_FOUR") || class.contains("CHAMPION") {
+            for idx in 0..self.party.len().min(6) {
+                self.adjust_friendship(idx, super::story_data::FriendshipEvent::LeagueBattle);
+            }
+        }
         // `CreateBattleStartTask(GetTrainerBattleTransition(), 0)`
         // (src/battle_setup.c:296): the field keeps the frame while the same
         // `Task_Intro` blinks every transition plays and the trainer row's own

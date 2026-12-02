@@ -697,6 +697,46 @@ def s55_link_wireless_multiplayer_matrix():
     require(failed == 0, f"link_wireless_multiplayer_regression had {failed} failure(s)")
 
 
+@scenario("s56-genetics-natures-friendship-memo-matrix",
+          "Dedicated 10-case Gen 3 Genetics, 25 Natures, Hidden Power, Friendship Curves & Trainer Memos matrix (All 25 Natures 1.1x/0.9x/1.0x stat multipliers, 5 Flavor Berries 1/8 HP pinch heal + disliked-flavor confusion, Wurmple upper-16 PID % 10 <= 4 Silcoon vs >= 5 Cascoon split, Gender thresholds & abilityBit persistence across evolution, FireRed Deoxys Attack Forme 50/180/20/180/20/150 & Shedinja max_hp=1 + HP_UP refusal, Hidden Power all 16 types & 30..70 power formulas, Positive friendship 256-step/level/Vitamin/Soothe Bell/Luxury Ball/Pallet curves, Negative friendship Energy Powder/Energy Root/Heal Powder/Revival Herb/faint drops, Return & Frustration 1..102 power formulas, All 7 Summary Trainer Memo templates)")
+def s56_genetics_natures_friendship_memo_matrix():
+    from genetics_natures_friendship_memo_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"genetics_natures_friendship_memo_regression had {failed} failure(s)")
+
+
+@scenario("s57-hidden-items-badges-rivals-matrix",
+          "Dedicated 10-case Renewable Hidden Items, Itemfinder/Cut Grass, Kanto Badge Boosts & All 27 Rival/Gym/E4 R2 Teams matrix (1500-step VAR_RENEWABLE_ITEM_STEP_COUNTER cap, Berry Forest 60%/30%/10% 3-bucket resampling, CONTINUE LoadMapFromSave non-resample invariant, Itemfinder directional arrows & underfoot dig, Field Cut 3x3 tall-grass clearing, Single & Double 1.1x Boulder/Thunder/Soul/Volcano Badge stat boosts, Trainer Tower & Link Colosseum badge-boost suppression, All 27 Rival party tables & Champion Round 2 Heracross/Tyranitar, All 8 Gym Leaders + Silph/Hideout Giovanni rosters, Elite Four Lorelei/Bruno/Agatha/Lance Round 1 vs Post-Sevii Round 2 teams)")
+def s57_hidden_items_badges_rivals_matrix():
+    from hidden_items_badges_rivals_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"hidden_items_badges_rivals_regression had {failed} failure(s)")
+
+
+@scenario("s58-cross-version-link-union-matrix",
+          "Dedicated 10-case Cross-Version R/S/E/LG Link Gates, Mythical Fateful Lock, LeafGreen Diploma & Deep Union Room matrix (Pre-Sapphire R/S/E LINKUP_FOREIGN_GAME block, Post-Celio Ruby Hoenn Treecko+Liechi trade, Pre-National-Dex TradeRoom non-Kanto & Egg blocks, Non-fateful Mew/Deoxys refusal vs modern_fateful_encounter pass & last-healthy guard, Egg trade Pokedex invariant until hatch, LeafGreen-exclusive Slowpoke/Staryu/Magmar trade -> 150/150 Kanto Diploma, Ribbons/Premier Ball/OT gender/Markings persistence across trade & reboot, Union Room partner Trainer Card flip, Union Room 2-mon Lv30 capped battle, Union Room Trading Board type filter & Hoenn gate)")
+def s58_cross_version_link_union_matrix():
+    from cross_version_link_union_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"cross_version_link_union_regression had {failed} failure(s)")
+
+
+@scenario("s59-battle-extreme-timing-ko-matrix",
+          "Dedicated 10-case Single/Double Extreme End-of-Turn Timing, Simultaneous KO Matrix, Lock-Struggle & Baton Pass Volatiles matrix (Future Sight & Doom Desire typeless delayed hit bypassing Wonder Guard & Ghost/Steel immunities, Delayed hit surviving caster faint + Light Screen 0.5x, TurnValuesCleanUp clearing Protect/Endure before Future Sight vs Substitute/Focus Band survival, In-game Explosion/Recoil simultaneous KO whiteout, Trainer Tower Explosion/Recoil/Destiny Bond/Perish Song simultaneous KO losses, Wired Link Colosseum Explosion/Double-Edge/Destiny Bond/Perish Song draws vs attacker-first recoil win, Taunt + Disable forced Struggle, Choice Band + Torment forced Struggle & switch reset, Baton Pass inheriting Substitute/Ingrain/Lock-On/stat stages, Baton Pass clearing Wrap/Mean Look/Confusion/Curse/Leech Seed/Ability override)")
+def s59_battle_extreme_timing_ko_matrix():
+    from battle_extreme_timing_ko_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"battle_extreme_timing_ko_regression had {failed} failure(s)")
+
+
+@scenario("s60-gba-sav-interop-matrix",
+          "Dedicated 10-case Native 128 KiB GBA Flash SRAM (.sav) Bidirectional Interoperability & Live mGBA Co-Verification matrix (Retail BPRE .sav import & byte-exact checksums, Dual-slot wear-leveling counter + rotated sector ring + corrupt-sector backup fallback, Party & 14 PC Boxes Hoenn species/Egg/Shiny/Ribbons/Pokerus/PP-ups roundtrip, XOR-encrypted money/coins/berry_powder & 5-pocket Bag roundtrip, 3-way Pokedex seen mirror & National magic 0xDA/0xB9/0x6258, Hall of Fame sectors 28..29 & Trainer Tower best time, Dual Daycare/Roamer/Fame Checker/Enigma Berry/Mystery Gift/RAM Script roundtrip, CLI --export-sav/--import-sav/.sav/.srm auto-detection, Live headless mGBA retail FireRed ROM CONTINUE + walk + SAVE on exported .sav, firered-app native load of mGBA-saved .sav)")
+def s60_gba_sav_interop_matrix():
+    from gba_sav_interop_regression import run_selected
+    _, failed = run_selected(artifacts=ARTIFACTS_DIR)
+    require(failed == 0, f"gba_sav_interop_regression had {failed} failure(s)")
+
+
 def main():
     global ARTIFACTS_DIR
     ap = argparse.ArgumentParser(description=__doc__)
