@@ -388,6 +388,17 @@ impl FireRedGame {
                 // directional stairs slide diagonally (Task_StairWarp);
                 // ladders/arrows/pads/walk-in doors fade (DoWarp).
                 if warp.dest_map_name.is_none() {
+                    if matches!(
+                        self.map.name(),
+                        "TradeCenter" | "BattleColosseum_2P" | "BattleColosseum_4P"
+                    ) && self.start_script_at(
+                        "TradeCenter_ConfirmLeaveRoom",
+                        "TradeCenter_ConfirmLeaveRoom",
+                        None,
+                    ) {
+                        self.script_lock = true;
+                        return true;
+                    }
                     self.start_fade_warp(&warp); // MAP_DYNAMIC still uses DoWarp and destination arrival
                     return true;
                 }
@@ -619,6 +630,17 @@ impl FireRedGame {
         if let Some(arrow_dir) = arrow_warp_direction(self.map.behavior_at(tx, ty)) {
             if arrow_dir == dir {
                 if let Some(warp) = self.events.warp_at(tx, ty).cloned() {
+                    if matches!(
+                        self.map.name(),
+                        "TradeCenter" | "BattleColosseum_2P" | "BattleColosseum_4P"
+                    ) && self.start_script_at(
+                        "TradeCenter_ConfirmLeaveRoom",
+                        "TradeCenter_ConfirmLeaveRoom",
+                        None,
+                    ) {
+                        self.script_lock = true;
+                        return;
+                    }
                     // Arrow mats are DoWarp on hardware (TryArrowWarp): the
                     // plain fade-out/switch/fade-in ritual.
                     self.start_fade_warp(&warp);

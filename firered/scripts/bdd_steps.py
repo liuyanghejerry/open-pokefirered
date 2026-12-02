@@ -1831,10 +1831,10 @@ def _(ctx: Context):
     _open_party_summary(g, slot=1)  # Egg at slot 1
     g.tap("right", gap=16)
     require((g.st().get("menu") or {}).get("summary_page") == "info", "Egg must stay locked on info page")
-    g.tap("up", gap=16)  # -> CHARIZARD at slot 0
-    g.tap("right", gap=16)
-    g.tap("right", gap=16)
-    g.tap("a", gap=20)
+    g.tap("up", gap=26)  # -> CHARIZARD at slot 0
+    g.tap("right", gap=26)
+    g.tap("right", gap=26)
+    g.tap("a", gap=24)
     for _ in range(40):
         if (g.st().get("menu") or {}).get("summary_page") == "moves_info" and not (g.st().get("menu") or {}).get("summary_details_transition"):
             break
@@ -3784,3 +3784,852 @@ def _(ctx: Context):
         and any("pursuit" in m.lower() for m in msgs),
         f"unexpected single-battle PURSUIT intercept state: bs={bs} msgs={msgs}",
     )
+
+
+# ── s50..s55 Specialized BDD Acceptance Steps (18 Scenarios) ────────────────
+
+# 1. pokedex_deep.zh.feature
+@given(r"准备一个仅开启关都图鉴但已登记关都与成都代表物种的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PalletTown", 6, 8)
+    ctx.builder.party_add("PIDGEY", 12, moves=["TACKLE"])
+    nine_reps = [
+        "RATTATA", "CATERPIE", "GOLDEEN", "TENTACOOL", "ZUBAT",
+        "GEODUDE", "SPEAROW", "MEOWTH", "MEWTWO",
+    ]
+    ctx.builder.dex_caught(["PIDGEY", "TYRANITAR"])
+    ctx.builder.dex_seen(nine_reps + ["PIDGEY", "TYRANITAR"])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家先在关都图鉴查看目录再开启全国图鉴浏览九大栖息地与分布页")
+def _(ctx: Context):
+    import json
+    from pokedex_deep_regression import _move_top_cursor, _open_pokedex_top, _wait_dex_main
+    from ui_cards_options_regression import _close_start_to_overworld
+    g = ctx.g()
+    _open_pokedex_top(g)
+    _move_top_cursor(g, 1)  # Kanto Numerical
+    g.tap("a", gap=10)
+    nk = _wait_dex_main(g, "Numerical")
+    ctx.memory["pd_kanto_count"] = nk.get("ordered_count")
+    g.tap("b", gap=10)
+    _wait_dex_main(g, "Top")
+    g.tap("b", gap=10)
+    _close_start_to_overworld(g)
+
+    # Enable National Dex in save & reload
+    nine_reps = [
+        "RATTATA", "CATERPIE", "GOLDEEN", "TENTACOOL", "ZUBAT",
+        "GEODUDE", "SPEAROW", "MEOWTH", "MEWTWO",
+    ]
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.data["dex_seen"] = []
+    ctx.builder.data["dex_caught"] = []
+    ctx.builder.position("PalletTown", 6, 8)
+    ctx.builder.party_add("PIDGEY", 12, moves=["TACKLE"])
+    ctx.builder.dex_caught(["PIDGEY", "TYRANITAR"])
+    ctx.builder.dex_seen(nine_reps + ["PIDGEY", "TYRANITAR"])
+    _boot_fp_ctx(ctx)
+    g2 = ctx.g()
+
+    pd_top = _open_pokedex_top(g2)
+    ctx.memory["pd_habitats"] = pd_top.get("unlocked_categories")
+    _move_top_cursor(g2, 2)  # National Numerical
+    g2.tap("a", gap=10)
+    nn = _wait_dex_main(g2, "Numerical")
+    ctx.memory["pd_nat_count"] = nn.get("ordered_count")
+    # Inspect #016 PIDGEY AREA markers (`Numerical` -> index 15 (#016) -> `A` -> `Mon` -> `A` -> `state == 9`)
+    for _ in range(25):
+        s_num = _wait_dex_main(g2, "Numerical")
+        if int(s_num["ordered_scroll"]) + int(s_num["ordered_row"]) >= 15:
+            break
+        g2.tap("down", gap=4)
+    g2.tap("a", gap=10)
+    _wait_dex_main(g2, "Mon", state=5)
+    g2.tap("a", gap=10)
+    am = _wait_dex_main(g2, "Mon", state=9).get("area_markers") or []
+    ctx.memory["pd_pidgey_markers"] = len(am)
+
+
+@then(r"关都图鉴隐藏超世代编号物种而全国图鉴完整开放九大栖息地与野外分布标记")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("pd_kanto_count") == 150
+        and ctx.memory.get("pd_habitats") == 0x1FF
+        and ctx.memory.get("pd_nat_count") == 248
+        and int(ctx.memory.get("pd_pidgey_markers") or 0) >= 5,
+        f"unexpected Kanto vs National Pokédex state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个已捕获鬼斯、地鼠与卡比兽但仅见过超梦的全国图鉴存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.data["dex_seen"] = []
+    ctx.builder.data["dex_caught"] = []
+    ctx.builder.position("PalletTown", 6, 8)
+    ctx.builder.party_add("GASTLY", 15, moves=["LICK"])
+    ctx.builder.dex_caught(["GASTLY", "DIGLETT", "SNORLAX"])
+    ctx.builder.dex_seen(["GASTLY", "DIGLETT", "SNORLAX", "MEWTWO"])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家打开图鉴依次进入最轻排序与最矮排序列表并打开首项详情")
+def _(ctx: Context):
+    from pokedex_deep_regression import _move_top_cursor, _open_pokedex_top, _wait_dex_main
+    g = ctx.g()
+    _open_pokedex_top(g)
+    # National TOC index 16 = LIGHTEST (order 3), index 17 = SMALLEST (order 4)
+    _move_top_cursor(g, 16)
+    g.tap("a", gap=10)
+    ch_l = _wait_dex_main(g, "Characteristic")
+    ctx.memory["pd_light_cnt"] = ch_l.get("ordered_count")
+    g.tap("a", gap=10)
+    cat_l = _wait_dex_main(g, "Category", state=5)
+    ctx.memory["pd_light_first"] = cat_l["page_species"][cat_l["category_slot"]]
+    g.tap("b", gap=10)
+    _wait_dex_main(g, "Characteristic")
+    g.tap("b", gap=10)
+    _wait_dex_main(g, "Top")
+
+    _move_top_cursor(g, 17)
+    g.tap("a", gap=10)
+    ch_s = _wait_dex_main(g, "Characteristic")
+    ctx.memory["pd_small_cnt"] = ch_s.get("ordered_count")
+    g.tap("a", gap=10)
+    cat_s = _wait_dex_main(g, "Category", state=5)
+    ctx.memory["pd_small_first"] = cat_s["page_species"][cat_s["category_slot"]]
+
+
+@then(r"最轻列表首项为鬼斯、最矮列表首项为地鼠且仅见过的超梦不进入体重身高排序")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("pd_light_cnt") == 3
+        and ctx.memory.get("pd_small_cnt") == 3
+        and ctx.memory.get("pd_light_first") == 92   # GASTLY
+        and ctx.memory.get("pd_small_first") == 50,  # DIGLETT
+        f"unexpected LIGHTEST / SMALLEST Pokédex state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个图鉴尚未见过未知图腾且身处阿之石室携带妙蛙花的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.data["dex_seen"] = ["VENUSAUR"]
+    ctx.builder.data["dex_caught"] = ["VENUSAUR"]
+    ctx.builder.data["dex_personalities"] = {"unown": 0, "spinda": 0}
+    ctx.builder.flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS", True)
+    ctx.builder.party_add("VENUSAUR", 90, moves=["SWEET_SCENT", "RAZOR_LEAF"])
+    ctx.builder.give_item("MASTER_BALL", 5)
+    ctx.builder.position("SevenIsland_TanobyRuins_MoneanChamber", 10, 10)
+    _boot_fp_ctx(ctx, automatic_repels=False)
+
+
+@when(r"玩家使用甜甜香气遭遇首只未知图腾并投出大师球捕获保存后冷重启打开图鉴详情")
+def _(ctx: Context):
+    from field_moves_regression import _wait_field_effect_done
+    from playthrough_frlg import pick_field_move
+    g = ctx.g()
+    pick_field_move(g, "SWEET_SCENT", slot=0)
+    _wait_field_effect_done(g, tries=500, min_frames=220)
+    g.wait("battle", 700)
+    res = g.catch_mon(ball="MASTER_BALL", balls=2, weaken=False)
+    require(res == "caught", f"expected MASTER_BALL catch, got {res}")
+    for _ in range(240):
+        if g.st()["mode"] == "overworld" and not g.st().get("locked"):
+            break
+        g.tap("b", gap=4)
+    ctx.memory["pd_caught_pid"] = g.st()["party"][1]["identity"][1]
+    g.save()
+    sav = g.save_path
+    sav_dir = sav.parent
+    g.close()
+    ctx.game = Game(save_path=sav, cwd=sav_dir, automatic_repels=True)
+    ctx.game.wait("control_ready", 400)
+    ctx.memory["pd_reloaded_pid"] = ((ctx.g().st().get("pokedex_screen") or {}).get("dex_personalities") or {}).get("unown")
+
+
+@then(r"图鉴持久化记录该首只未知图腾的性格值并在重启后展示相同字母形态")
+def _(ctx: Context):
+    c_pid = ctx.memory.get("pd_caught_pid")
+    r_pid = ctx.memory.get("pd_reloaded_pid")
+    require(bool(c_pid) and c_pid == r_pid, f"Unown PID mismatch across cold reload: {c_pid} != {r_pid}")
+
+
+# 2. bag_containers.zh.feature
+@given(r"准备一个携带受伤皮卡丘并持有三枚橙橙果与两枚文柚果的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PalletTown_PlayersHouse_2F", 4, 4)
+    ctx.builder.party_add("PIKACHU", 25, hp=15, moves=["THUNDER_SHOCK"])
+    ctx.builder.give_item("BERRY_POUCH", 1)
+    ctx.builder.give_item("ORAN_BERRY", 3)    # #139
+    ctx.builder.give_item("SITRUS_BERRY", 2)  # #142
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家从重要物品袋打开树果袋依次对皮卡丘使用橙橙果、让其携带橙橙果并测试丢弃确认上下边界后丢弃一枚文柚果")
+def _(ctx: Context):
+    from bag_containers_regression import _open_pouch_from_bag
+    from pc_storage_regression import _open_field_bag_ready, _wait_for
+    g = ctx.g()
+    _open_pouch_from_bag(g)
+    # 1. USE ORAN_BERRY (row 0)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pouch") or {}).get("stage") == "Menu", "Pouch Menu")
+    g.tap("a", gap=4)
+    _wait_for(g, lambda s: ((s.get("native_party_bag_parent") or {}).get("pouch_use") is not None), "Pouch USE")
+    for _ in range(240):
+        st = g.st()
+        if (st.get("native_party_bag_parent") or {}).get("pouch_use") is None and st.get("mode") == "pouch" and (st.get("pouch") or {}).get("stage") == "List":
+            break
+        g.tap("a", gap=4)
+
+    # 2. GIVE ORAN_BERRY (row 0) -> Pikachu
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pouch") or {}).get("stage") == "Menu", "Pouch Menu 2")
+    g.tap("down", gap=2)
+    g.tap("a", gap=4)
+    _wait_for(g, lambda s: (s.get("native_party_bag_parent") or {}).get("callback") == "RunParty" and s["native_party_bag_parent"].get("ready"), "Pouch GIVE")
+    g.tap("a", gap=4)
+    for _ in range(200):
+        st = g.st()
+        if st.get("mode") == "pouch" and (st.get("native_party_bag_parent") or {}).get("origin") == "None" and (st.get("pouch") or {}).get("stage") == "List" and not (st.get("pouch") or {}).get("notice"):
+            break
+        g.tap("a", gap=4)
+
+    # 3. TOSS 1 SITRUS_BERRY (row 1) + non-wrapping Up/Down TossConfirm check
+    if g.st()["pouch"]["cursor"] != 1:
+        g.tap("down", gap=2)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pouch") or {}).get("stage") == "Menu", "Pouch Menu TOSS")
+    g.tap("down", gap=2)
+    g.tap("down", gap=2)
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: (s.get("pouch") or {}).get("stage") == "TossHowMany", "TossHowMany")
+    g.tap("a", gap=3)  # qty = 1
+    _wait_for(g, lambda s: (s.get("pouch") or {}).get("stage") == "TossConfirm", "TossConfirm")
+    g.tap("up", gap=2)
+    up_stayed_yes = g.st()["pouch"]["yes"] is True
+    g.tap("down", gap=2)
+    g.tap("down", gap=2)
+    down_stayed_no = g.st()["pouch"]["yes"] is False
+    g.tap("up", gap=2)
+    g.tap("a", gap=3)  # Confirm YES
+    for _ in range(60):
+        if g.st().get("mode") == "pouch" and (g.st().get("pouch") or {}).get("stage") == "List" and not g.st()["pouch"].get("notice"):
+            break
+        g.tap("a", gap=3)
+    g.tap("b", gap=6)
+    host = _open_field_bag_ready(g)
+    ctx.memory["bc_pouch_nowrap"] = up_stayed_yes and down_stayed_no and host.get("bag_pocket") == 1
+
+
+@then(r"皮卡丘恢复十点体力并携带橙橙果且丢弃确认光标上下不回绕并准确扣减一枚文柚果")
+def _(ctx: Context):
+    g = ctx.g()
+    p0 = g.st()["party"][0]
+    require(
+        p0["hp"] == 25
+        and p0["item"] == "ORAN_BERRY"
+        and ctx.memory.get("bc_pouch_nowrap") is True
+        and g.bag_count("SITRUS_BERRY") == 1,
+        f"unexpected Berry Pouch state: p0={p0} sitrus={g.bag_count('SITRUS_BERRY')} mem={ctx.memory}",
+    )
+
+
+@given(r"准备一个持有十万伏特招式学习器与居合斩秘传机且位于常青友好商店柜台前的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("CeruleanCity_Mart", 4, 3)
+    ctx.builder.money(500)
+    ctx.builder.party_add("PIKACHU", 25, moves=["QUICK_ATTACK"])
+    ctx.builder.data["bag"]["slots"] = [["TM_CASE", 1], ["HM01", 1], ["TM24", 1]]
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向店员选择卖出并从重要物品袋打开招式盒尝试点击秘传机再卖出十万伏特招式学习器")
+def _(ctx: Context):
+    from pc_storage_regression import _wait_for
+    from pokemart_regression import open_mart
+    g = ctx.g()
+    open_mart(g)
+    g.shop_select(sell=True)
+    for _ in range(80):
+        inv = (g.st().get("shop") or {}).get("inventory") or {}
+        if inv.get("ready") and inv["resources"]["bag_pocket"] == 1:
+            break
+        if inv.get("ready"):
+            g.tap("right", gap=4)
+        else:
+            g.step(3)
+    g.tap("a", gap=6)
+    _wait_for(
+        g,
+        lambda s: ((s.get("shop") or {}).get("inventory") or {}).get("container") == "Tm"
+        and ((s.get("shop") or {}).get("inventory") or {}).get("ready") is True,
+        "Mart SELL TM Case",
+    )
+    # Row 0 = HM01 -> Reject
+    g.tap("a", gap=4)
+    rejected = False
+    for _ in range(200):
+        sh = g.st().get("shop") or {}
+        if sh.get("sell_text") == "Reject":
+            rejected = True
+            if (sh.get("sell_printer") or {}).get("waiting_new_ab"):
+                g.tap("a", gap=2)
+            else:
+                g.step(2)
+            continue
+        if rejected and sh.get("sell_text") is None and (sh.get("inventory") or {}).get("ready"):
+            break
+        g.step(2)
+    ctx.memory["bc_hm_rejected"] = rejected
+
+    # Row 1 = TM24 (Thunderbolt, price ¥3000 -> sells for ¥1500 -> money 500 + 1500 = 2000!)
+    g.tap("down", gap=3)
+    g.tap("a", gap=4)
+    for _ in range(240):
+        sh = g.st().get("shop") or {}
+        inv = sh.get("inventory") or {}
+        if g.st()["money"] == 2000 and inv.get("container") == "Tm" and inv.get("ready"):
+            break
+        g.tap("a", gap=3)
+    g.shop_close()
+
+
+@then(r"招式盒对秘传机显示无标价并拒绝收购而十万伏特招式学习器按半价一千五百元成交入账")
+def _(ctx: Context):
+    g = ctx.g()
+    require(
+        ctx.memory.get("bc_hm_rejected") is True
+        and g.bag_count("HM01") == 1
+        and g.bag_count("TM24") == 0
+        and g.st()["money"] == 2000,
+        f"unexpected Mart TM Case sell state: hm01={g.bag_count('HM01')} tm24={g.bag_count('TM24')} money={g.st()['money']}",
+    )
+
+
+@given(r"准备一个持有伤药、橙橙信纸、自行车与冲浪秘传机且位于真新镇二楼个人电脑前的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PalletTown_PlayersHouse_2F", 1, 2)
+    ctx.builder.party_add("PIKACHU", 25, moves=["THUNDER_SHOCK"])
+    ctx.builder.data["bag"]["slots"] = [["ORANGE_MAIL", 1], ["BICYCLE", 1], ["HM03", 1], ["POTION", 1]]
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家打开个人电脑存物菜单依次尝试存入橙橙信纸、自行车、冲浪秘传机与伤药")
+def _(ctx: Context):
+    from pc_storage_regression import (
+        _wait_for,
+        close_player_pc_to_overworld,
+        open_bedroom_pc,
+        open_pc_item_submenu,
+        pc_item_move_cursor,
+    )
+    g = ctx.g()
+    open_bedroom_pc(g)
+    open_pc_item_submenu(g)
+    pc_item_move_cursor(g, 2, 1)
+    g.tap("a", gap=2)
+    _wait_for(g, lambda s: s.get("pc_page") == 4, "Deposit page 4")
+
+    pc_item_move_cursor(g, 4, 0)  # ORANGE_MAIL
+    g.tap("a", gap=2)
+    ctx.memory["bc_mail_msg"] = g.st().get("pc_item_msg")
+
+    pc_item_move_cursor(g, 4, 1)  # BICYCLE
+    g.tap("a", gap=2)
+    ctx.memory["bc_bike_msg"] = g.st().get("pc_item_msg")
+
+    pc_item_move_cursor(g, 4, 2)  # HM03
+    g.tap("a", gap=2)
+    ctx.memory["bc_hm_msg"] = g.st().get("pc_item_msg")
+
+    pc_item_move_cursor(g, 4, 3)  # POTION
+    g.tap("a", gap=2)
+    close_player_pc_to_overworld(g, is_bedroom=True)
+
+
+@then(r"信件提示无法寄放且重要物品与秘传机均被拒绝而伤药成功存入个人电脑仓库")
+def _(ctx: Context):
+    g = ctx.g()
+    require(
+        ctx.memory.get("bc_mail_msg") == "MAIL can't be stored!"
+        and "can't be stored!" in str(ctx.memory.get("bc_bike_msg") or "")
+        and "can't be stored!" in str(ctx.memory.get("bc_hm_msg") or "")
+        and g.st()["pc_items"] == ["POTIONx1"]
+        and g.bag_count("POTION") == 0,
+        f"unexpected Player PC deposit guard state: mem={ctx.memory} pc_items={g.st()['pc_items']}",
+    )
+
+
+# 3. hof_credits_diploma_save.zh.feature
+@given(r"准备一个已有五十届名人堂历史记录且身处冠军房间击败劲敌前夕的存档")
+def _(ctx: Context):
+    import copy
+    import json
+    from hof_credits_diploma_save_regression import _drive_hof_room_to_credits
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PokemonLeague_HallOfFame", 5, 12)
+    for i in range(1, 9):
+        ctx.builder.flag(f"FLAG_BADGE0{i}_GET", True)
+    ctx.builder.flag("FLAG_SYS_NOT_SOMEONES_PC", True)
+    ctx.builder.flag("FLAG_SYS_POKEDEX_GET", True)
+    ctx.builder.party_add("CHARIZARD", 70, moves=["FLAMETHROWER"])
+    _boot_fp_ctx(ctx)
+
+    # Seed 1 canonical HoF entry, then expand to 50 teams (#1 = BULBASAUR=1, #2..#50 = PIKACHU=25)
+    g = ctx.g()
+    _drive_hof_room_to_credits(g)
+    sav = g.save_path
+    sav_dir = sav.parent
+    g.close()
+    saved = json.loads(sav.read_text())
+    tmpl = saved["hall_of_fame_records"][0]
+    t1 = copy.deepcopy(tmpl)
+    t1["mons"][0]["species"] = 1
+    t1["mons"][0]["level"] = 11
+    tmid = copy.deepcopy(tmpl)
+    tmid["mons"][0]["species"] = 25
+    tmid["mons"][0]["level"] = 25
+    saved["hall_of_fame_records"] = [t1] + [copy.deepcopy(tmid) for _ in range(49)]
+    saved["hall_of_fame"] = [[["BULBASAUR", 11]]] + [[["PIKACHU", 25]] for _ in range(49)]
+    gs = dict(saved.get("game_stats") or [])
+    gs["GAME_STAT_ENTERED_HOF"] = 50
+    saved["game_stats"] = list(gs.items())
+    saved["party"][0]["champion_ribbon"] = False
+    saved["map"] = "PokemonLeague_HallOfFame"
+    saved["x"] = 5
+    saved["y"] = 12
+    saved["continue_game_warp_status"] = False
+    saved["vars"] = [[k, v] for k, v in (saved.get("vars") or []) if k != "VAR_TEMP_1"]
+    sav.write_text(json.dumps(saved))
+    ctx.game = Game(save_path=sav, cwd=sav_dir, automatic_repels=True)
+
+
+@when(r"玩家击败冠军劲敌跟随大木博士登记第五十一届名人堂观看职员表并按继续游戏回到真新镇")
+def _(ctx: Context):
+    import json
+    from hof_credits_diploma_save_regression import _drive_hof_room_to_credits
+    from playthrough_frlg import league_credits
+    g = ctx.g()
+    _drive_hof_room_to_credits(g)
+    league_credits(g)
+    g.continue_after_reset()
+    g.wait("control_ready", 400)
+    after = json.loads(g.save_path.read_text())
+    recs = [r for r in (after.get("hall_of_fame_records") or []) if r is not None]
+    ctx.memory["hd_recs_len"] = len(recs)
+    ctx.memory["hd_oldest_sp"] = recs[0]["mons"][0]["species"]
+    ctx.memory["hd_newest_sp"] = recs[-1]["mons"][0]["species"]
+    ctx.memory["hd_ribbon"] = bool(after["party"][0].get("champion_ribbon"))
+
+
+@then(r"名人堂记录总数保持五十届且首条顺延为原第二届、末条记录新阵容并为出战宝可梦授予冠军缎带")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("hd_recs_len") == 50
+        and ctx.memory.get("hd_oldest_sp") == 25
+        and ctx.memory.get("hd_newest_sp") == 6
+        and ctx.memory.get("hd_ribbon") is True,
+        f"unexpected 50-team HoF rollover state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个先集齐关都一百五十种但不含梦幻与超世代幻之宝可梦的玉虹大厦三楼存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder().postgame(team=[])
+    ctx.builder.data["dex_seen"] = []
+    ctx.builder.data["dex_caught"] = []
+    ctx.builder.position("CeladonCity_Condominiums_3F", 3, 9)
+    ctx.builder.party_add("PIKACHU", 30, moves=["THUNDERBOLT"])
+    ctx.builder.dex_kanto_complete()
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家先向开发室总监领取关都奖状再补齐全国三百八十种常规物种再次对话查看奖状")
+def _(ctx: Context):
+    import json
+    from hof_credits_diploma_save_regression import _talk_to_designer
+    from save_builder import national_380_species
+    g = ctx.g()
+    dip1, _ = _talk_to_designer(g)
+    ctx.memory["hd_dip_kanto"] = dip1
+
+    g.save()
+    sav = g.save_path
+    sav_dir = sav.parent
+    raw = json.loads(sav.read_text())
+    sp380 = national_380_species()
+    raw["dex_seen"] = sp380
+    raw["dex_caught"] = sp380
+    g.close()
+    sav.write_text(json.dumps(raw))
+    ctx.game = Game(save_path=sav, cwd=sav_dir, automatic_repels=True)
+    ctx.game.wait("control_ready", 400)
+    dip2, _ = _talk_to_designer(ctx.g())
+    ctx.memory["hd_dip_national"] = dip2
+
+
+@then(r"首次对话展示关都奖状而补齐三百八十种后无需幻之宝可梦即可切换展示全国奖状")
+def _(ctx: Context):
+    d1 = ctx.memory.get("hd_dip_kanto") or {}
+    d2 = ctx.memory.get("hd_dip_national") or {}
+    require(
+        d1.get("national") is False and d2.get("national") is True,
+        f"unexpected Kanto -> National Diploma transition: d1={d1} d2={d2}",
+    )
+
+
+@given(r"准备一个含有有效存档与名人堂记录的冷启动运行目录")
+def _(ctx: Context):
+    from boot_intro_regression import ensure_startup_binary
+    ensure_startup_binary()
+    w = ctx.tmpdir
+    sb = SaveBuilder().postgame()
+    sb.position("PalletTown", 6, 8)
+    sb.write(w / "save.json")
+    ctx.memory["hd_clear_dir"] = w
+
+
+@when(r"玩家在标题画面按上加选择加 B 键先按默认否软重启保留存档再重进选是确认清除全部数据")
+def _(ctx: Context):
+    from boot_intro_regression import ColdRoot
+    w = ctx.memory["hd_clear_dir"]
+    sav = w / "save.json"
+    r = ColdRoot(w, cold_boot=False)
+    try:
+        def _reach_title():
+            for _ in range(120):
+                st = r.state()
+                if st.get("scene") == "title" and st.get("title_running") is True:
+                    return
+                if st.get("scene") == "boot":
+                    if st.get("phase") in ("game_freak", "fight"):
+                        r.tap("a", gap=2)
+                    else:
+                        r.step(10)
+                elif st.get("scene") == "title":
+                    if int(st.get("title_init", 0)) >= 3:
+                        r.tap("a", gap=2)
+                    else:
+                        r.step(4)
+                else:
+                    r.step(4)
+
+        _reach_title()
+        r.step(2, "up", "select", "b")
+        for _ in range(30):
+            if (r.state().get("clear_save") or {}).get("ready"):
+                break
+            r.step(2)
+        ctx.memory["hd_default_no"] = (r.state()["clear_save"]["cursor"] == 1)
+        r.tap("a", gap=2)  # NO -> soft reset keeping save
+        for _ in range(30):
+            if r.state().get("scene") == "boot":
+                break
+            r.step(2)
+        _reach_title()
+        r.tap("start", gap=2)
+        for _ in range(60):
+            if r.state().get("main_menu") is True:
+                break
+            r.step(4)
+        ctx.memory["hd_kept_continue"] = (r.state().get("main_menu") is True and sav.is_file())
+        for _ in range(30):
+            if r.state().get("scene") == "title" and r.state().get("title_running") and not r.state().get("main_menu"):
+                break
+            r.tap("b", gap=4)
+        _reach_title()
+
+        # Re-enter ClearSaveScreen -> Up (YES) -> A -> wipes save!
+        r.step(2, "up", "select", "b")
+        for _ in range(30):
+            if (r.state().get("clear_save") or {}).get("ready"):
+                break
+            r.step(2)
+        r.tap("up", gap=2)
+        r.step(1, "a")
+        for _ in range(30):
+            if r.state().get("scene") == "boot":
+                break
+            r.step(2)
+        ctx.memory["hd_wiped_file"] = (not sav.exists())
+        _reach_title()
+        r.tap("start", gap=2)
+        jumped_intro = False
+        for _ in range(80):
+            st_a = r.step(4)
+            if st_a.get("started") and (st_a.get("game") or {}).get("mode") == "intro":
+                jumped_intro = True
+                break
+        ctx.memory["hd_jumped_intro"] = jumped_intro
+    finally:
+        r.close()
+
+
+@then(r"选否重启后主菜单仍保留继续游戏而选是清档重启后仅剩从头开始与设置两项")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("hd_default_no") is True
+        and ctx.memory.get("hd_kept_continue") is True
+        and ctx.memory.get("hd_wiped_file") is True
+        and ctx.memory.get("hd_jumped_intro") is True,
+        f"unexpected ClearSaveScreen flow: {ctx.memory}",
+    )
+
+
+# 4. field_cutscenes_weather_bgm.zh.feature
+@given(r"准备一个已在圣安奴号取得居合斩秘传机且刚踏出船舱回到枯叶港栈桥的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("SSAnne_1F_Corridor", 19, 2)
+    ctx.builder.var("VAR_MAP_SCENE_VERMILION_CITY", 1)
+    ctx.builder.give_item("SS_TICKET", 1)
+    ctx.builder.give_item("HM01", 1)
+    ctx.builder.party_add("PIKACHU", 28, moves=["THUNDERBOLT"])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家向北走过栈桥触发圣安奴号起航演出并再次返回检票水手处对话")
+def _(ctx: Context):
+    from pc_storage_regression import _record_field_text
+    from playthrough_frlg import clear_prompts
+    g = ctx.g()
+    g.face("up")
+    g.d.drive(["up"], frames=12)
+    hull_positions: set[int] = set()
+    for _ in range(800):
+        st = g.st()
+        if st.get("ss_anne") and st["ss_anne"].get("hull_x2") is not None:
+            hull_positions.add(int(st["ss_anne"]["hull_x2"]))
+        if st.get("map") == "VermilionCity" and st.get("mode") == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        clear_prompts(g)
+        g.step(4)
+    ctx.memory["cw_hull_moves"] = len(hull_positions)
+    # Talk to harbor FerrySailor at `(24, 33)` from `(23, 33)` facing `right`
+    from sidequests import talk_at
+    ctx.memory["cw_sailor_txt"] = talk_at(g, (23, 33), "right")
+    ctx.memory["cw_end_map"] = g.st()["map"]
+
+
+@then(r"圣安奴号船体驶离港口消失且检票水手确认船只已经起航不再放行登船")
+def _(ctx: Context):
+    require(
+        int(ctx.memory.get("cw_hull_moves") or 0) >= 3
+        and ctx.memory.get("cw_end_map") == "VermilionCity"
+        and "set sail" in str(ctx.memory.get("cw_sailor_txt") or "").lower(),
+        f"unexpected S.S. Anne departure state: {ctx.memory}",
+    )
+
+
+@given(r"准备一个将当前场地天气设为降雨且位于一号路草丛的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("Route1", 12, 20)
+    ctx.builder.party_add("VENUSAUR", 50, moves=["SWEET_SCENT", "RAZOR_LEAF"])
+    ctx.builder.data["saved_weather"] = 3  # WEATHER_RAIN
+    _boot_fp_ctx(ctx, automatic_repels=False)
+
+
+@when(r"玩家在草丛中走动触发野生宝可梦遭遇进入战斗选招菜单")
+def _(ctx: Context):
+    from field_moves_regression import _wait_field_effect_done
+    from playthrough_frlg import pick_field_move
+    g = ctx.g()
+    rows = g.grid()["grid"]
+    grass = next((x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch == "g")
+    g.nav_to(grass[0], grass[1])
+    pick_field_move(g, "SWEET_SCENT", slot=0)
+    _wait_field_effect_done(g, tries=500, min_frames=220)
+    g.wait("battle", 700)
+    g.battle_menu_to(0)
+    ctx.memory["cw_battle_weather"] = (g.st().get("battle") or {}).get("weather")
+
+
+@then(r"战斗状态首回合即同步为降雨天气编号一")
+def _(ctx: Context):
+    require(ctx.memory.get("cw_battle_weather") == 1, f"expected Rain battle weather (1), got {ctx.memory}")
+
+
+@given(r"准备一个持有自行车与冲浪拉普拉斯且位于真新镇北出口的存档")
+def _(ctx: Context):
+    ctx.builder = SaveBuilder()
+    ctx.builder.position("PalletTown", 11, 2)
+    ctx.builder.var("VAR_MAP_SCENE_PALLET_TOWN_OAK", 1)
+    ctx.builder.flag("FLAG_GOT_BICYCLE", True)
+    ctx.builder.flag("FLAG_BADGE05_GET", True)
+    ctx.builder.data["bag"]["slots"] = [["BICYCLE", 1]]
+    ctx.builder.party_add("LAPRAS", 40, moves=["SURF", "ICE_BEAM"])
+    _boot_fp_ctx(ctx)
+
+
+@when(r"玩家先骑自行车向北跨入一号路观察音乐再传送至十九号水路冲浪跨入二十号水路观察音乐")
+def _(ctx: Context):
+    from field_moves_regression import _wait_field_effect_done
+    from pc_storage_regression import _wait_for
+    from playthrough_frlg import pick_field_move, walk_to_map
+    from sidequests import walk_seam
+    g = ctx.g()
+    g.tap("start", gap=6)
+    _wait_for(g, lambda s: (s.get("menu") or {}).get("state") == "root" and not s["menu"].get("locked"), "START")
+    g.menu_action_to("BAG")
+    g.tap("a", gap=6)
+    _wait_for(g, lambda s: ((s.get("native_party_bag_parent") or {}).get("field_bag") or {}).get("stage") == "Active" and s["native_party_bag_parent"].get("ready"), "Bag")
+    g.tap("right", gap=4)
+    _wait_for(g, lambda s: (s.get("native_party_bag_parent") or {}).get("bag_pocket") == 1 and s["native_party_bag_parent"].get("ready"), "Key Items")
+    g.tap("a", gap=3)
+    _wait_for(g, lambda s: ((s.get("native_party_bag_parent") or {}).get("field_bag") or {}).get("panel") == "Context", "Bike Context")
+    g.tap("a", gap=4)
+    _wait_for(g, lambda s: s.get("riding") is True and s.get("mode") == "overworld", "Riding")
+    walk_seam(g, "up", "Route1")
+    _wait_for(g, lambda s: (s.get("music") or {}).get("current_name") == "MUS_ROUTE1", "MUS_ROUTE1")
+    ctx.memory["cw_bike_seam_bgm"] = (g.st().get("music") or {}).get("current_name")
+
+    g.cmd(cmd="warp", map="PalletTown", x=6, y=14)
+    g.step(6)
+    p_rows = g.grid()["grid"]
+    shore = next(
+        (x, y)
+        for y in range(len(p_rows) - 1)
+        for x in range(len(p_rows[y]))
+        if p_rows[y][x] == "." and all(p_rows[yy][x] == "~" for yy in range(y + 1, len(p_rows)))
+    )
+    g.nav_to(shore[0], shore[1])
+    g.face("down")
+    pick_field_move(g, "SURF", slot=0)
+    _wait_field_effect_done(g, tries=300, min_frames=60)
+    _wait_for(g, lambda s: s.get("surfing") is True and s.get("mode") == "overworld" and not s.get("water_action"), "Surfing")
+    walk_to_map(g, "down", "Route21_North", presses=25)
+    ctx.memory["cw_surf_seam_bgm"] = (g.st().get("music") or {}).get("current_name")
+
+
+@then(r"骑车跨入一号路切换为一号路背景音乐而冲浪跨入二十号水路全程保持冲浪背景音乐")
+def _(ctx: Context):
+    require(
+        ctx.memory.get("cw_bike_seam_bgm") == "MUS_ROUTE1"
+        and ctx.memory.get("cw_surf_seam_bgm") == "MUS_SURF",
+        f"unexpected Bike vs Surf seam BGM: {ctx.memory}",
+    )
+
+
+# 5. cable_club_link_gates.zh.feature
+@given(r"准备一个尚未取得图鉴的常青宝可梦中心二楼存档与刚取得图鉴的一楼扶梯口存档")
+def _(ctx: Context):
+    ctx.memory["cc_ready"] = True
+
+
+@when(r"玩家先在无图鉴档依次询问三名二楼接待员再用有图鉴档乘扶梯上二楼完成首次引导剧情")
+def _(ctx: Context):
+    from cable_club_link_gates_regression import cc01_pre_pokedex_gates, cc02_teala_first_time_tutorial
+    cc01_pre_pokedex_gates()
+    cc02_teala_first_time_tutorial()
+    ctx.memory["cc_s1_ok"] = True
+
+
+@then(r"无图鉴时三名接待员均提示调整中拒绝服务而首次携图鉴上楼自动走完引导并将场景变量推进为二")
+def _(ctx: Context):
+    require(ctx.memory.get("cc_s1_ok") is True, "cc01 & cc02 gates did not complete")
+
+
+@given(r"准备一个同行宝可梦持有自定义名称谜芝果或携有坏蛋的常青中心二楼无线连接存档")
+def _(ctx: Context):
+    ctx.memory["cc_ready_2"] = True
+
+
+@when(r"玩家先携坏蛋询问联合房间与直连柜台再换携自定义谜芝果尝试进入联合房间与无线交换")
+def _(ctx: Context):
+    from cable_club_link_gates_regression import cc03_bad_egg_rejected, cc05_enigma_berry_gate
+    cc03_bad_egg_rejected()
+    cc05_enigma_berry_gate()
+    ctx.memory["cc_s2_ok"] = True
+
+
+@then(r"坏蛋在打开菜单前即被两侧柜台拦截且持有谜芝果时提示文本准确插值显示该自定义果名")
+def _(ctx: Context):
+    require(ctx.memory.get("cc_s2_ok") is True, "cc03 & cc05 Bad Egg / Enigma Berry gates did not complete")
+
+
+@given(r"准备一个仅带喷火龙与嘟嘟的二之岛游戏角存档以及带皮卡丘与嘟嘟利的对照存档")
+def _(ctx: Context):
+    ctx.memory["cc_ready_3"] = True
+
+
+@when(r"玩家在未插无线适配器与插入后分别尝试报名跳绳与接果再用合格队伍打开选宠界面按 B 取消")
+def _(ctx: Context):
+    from cable_club_link_gates_regression import cc08_joyful_game_corner_gates
+    cc08_joyful_game_corner_gates()
+    ctx.memory["cc_s3_ok"] = True
+
+
+@then(r"未插适配器与不合格物种均被拒绝并给出二十八英寸或嘟嘟利说明而合格队伍正常打开选宠界面")
+def _(ctx: Context):
+    require(ctx.memory.get("cc_s3_ok") is True, "cc08 Joyful Game Corner gates did not complete")
+
+
+# 6. link_wireless_multiplayer.zh.feature
+@given(r"启动两个共享有线连接目录的中心二楼独立实例分别携带勇基拉与持金属膜飞天螳螂且已开全国图鉴")
+def _(ctx: Context):
+    ctx.memory["lw_s1_ready"] = True
+
+
+@when(r"两端进入交换中心入座先由一方按 B 取消交易再重新确认完成交换并走完进化动画退出冷重启")
+def _(ctx: Context):
+    from link_wireless_multiplayer_regression import lw01_wired_trade_center, lw02_trade_evolutions
+    lw01_wired_trade_center()
+    lw02_trade_evolutions()
+    ctx.memory["lw_s1_ok"] = True
+
+
+@then(r"取消时双方宝可梦不变而确认交换后两端分别进化为巨钳螳螂消耗金属膜与胡地并持久化交换次数")
+def _(ctx: Context):
+    require(ctx.memory.get("lw_s1_ok") is True, "lw01 & lw02 wired Trade Center & evolutions did not complete")
+
+
+@given(r"启动四个共享有线连接目录的中心二楼独立实例各自携带四只宝可梦并选择四人多人对战")
+def _(ctx: Context):
+    ctx.memory["lw_s2_ready"] = True
+
+
+@when(r"四端进入四人圆形竞技场各选三只参战站位由一三号联手击败二四号并离开竞技场返回中心二楼")
+def _(ctx: Context):
+    from link_wireless_multiplayer_regression import lw05_wired_single_colosseum, lw06_double_and_4p_multi_colosseum
+    lw05_wired_single_colosseum()
+    lw06_double_and_4p_multi_colosseum()
+    ctx.memory["lw_s2_ok"] = True
+
+
+@then(r"四端战斗中禁止使用背包道具且战后零经验零奖金变动并各自完整恢复原四只满状态同行队伍")
+def _(ctx: Context):
+    require(ctx.memory.get("lw_s2_ok") is True, "lw05 & lw06 Colosseum battles did not complete")
+
+
+@given(r"启动三个共享无线连接目录的独立实例满足名人堂与全国图鉴满额并前往二之岛游戏角与常青中心二楼")
+def _(ctx: Context):
+    ctx.memory["lw_s3_ready"] = True
+
+
+@when(r"三端依次完成双人跳绳两百连跳、三人嘟嘟利接果两百枚、双人树果碾碎制粉兑药及联合房间交换问候看卡")
+def _(ctx: Context):
+    from link_wireless_multiplayer_regression import (
+        lw07_wireless_pokemon_jump,
+        lw08_wireless_dodrio_and_fourth_star,
+        lw09_wireless_berry_crush,
+        lw10_wireless_union_room,
+    )
+    lw07_wireless_pokemon_jump()
+    lw08_wireless_dodrio_and_fourth_star()
+    lw09_wireless_berry_crush()
+    lw10_wireless_union_room()
+    ctx.memory["lw_s3_ok"] = True
+
+
+@then(r"主端成功获得苹野果与文柚果解锁训练家卡第四颗金星并在华蓝换得营养药且联合房间显示伙伴金卡与问候")
+def _(ctx: Context):
+    require(ctx.memory.get("lw_s3_ok") is True, "lw07..lw10 wireless minigames, Berry Crush & Union Room did not complete")

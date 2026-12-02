@@ -1342,7 +1342,7 @@
         let (maps, compiled, runnable) = os::map_script_stats();
         assert!(maps > 150, "maps with a script table: {maps}");
         assert!(compiled >= maps, "compiled labels: {compiled}");
-        assert!(runnable < compiled, "not every map script runs: {runnable}");
+        assert_eq!(runnable, compiled, "every compiled map script runs");
 
         // ON_LOAD (SeafoamIslands_B4F): `setvar NUM_BOULDERS_PRESENT, 0` +
         // one call per boulder still there (its two `call_if_unset` rows) —

@@ -35,6 +35,8 @@ mod field_actor;
 mod single_effect_meta;
 pub mod berry_pouch;
 pub mod boot;
+pub mod clear_save_screen;
+pub mod link_session;
 pub mod debug_proto;
 #[cfg(feature = "debug-server")]
 pub mod debug_srv;

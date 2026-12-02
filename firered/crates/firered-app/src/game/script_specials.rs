@@ -774,34 +774,16 @@ impl FireRedGame {
             // own first question, whose FALSE arm is
             // `CableClub_EventScript_AdapterNotConnectedMinigame`
             // ("You need a Wireless Adapter…").
-            "IsWirelessAdapterConnected" => 0,
-            // `IsDodrioInParty` (src/dodrio_berry_picking.c:2911-2926): a plain
-            // party test — DODRIO or not.
+            "IsWirelessAdapterConnected" => u16::from(self.link.wireless_adapter),
             "IsDodrioInParty" => {
                 u16::from(self.party.iter().any(|m| m.species == "DODRIO" && !m.is_egg))
             }
-            // `IsPokemonJumpSpeciesInParty` (src/pokemon_jump.c:2687-2705) walks
-            // `sPokeJumpMons` (:766-830) — sixty-odd species the port does not
-            // carry. It sits behind the adapter gate above, so the answer is
-            // the script's own no-eligible-POKéMON arm; the roster is recorded
-            // as a leftover in the notes.
-            "IsPokemonJumpSpeciesInParty" => 0,
-            // `ChooseMonForWirelessMinigame` (src/party_menu.c:5818-5821) opens
-            // the party page for the minigame and leaves the slot in
-            // `gSpecialVar_0x8004` — `PARTY_SIZE` (6) on a cancel, which is what
-            // the script reads back (`goto_if_ge VAR_0x8004, PARTY_SIZE,
-            // …AbortMinigame`). With no page to open, the answer is that cancel.
+            "IsPokemonJumpSpeciesInParty" => self.is_pokemon_jump_species_in_party(),
+            "HasAtLeastOneBerry" => self.has_at_least_one_berry(),
             "ChooseMonForWirelessMinigame" => {
                 self.vars.set("VAR_0x8004", 6);
                 0
             }
-            // `TryBecomeLinkLeader` (src/union_room.c:382-394) and
-            // `TryJoinLinkGroup` (:1126-1136) start the RFU link-up task and
-            // hand `LINKUP_ONGOING` (0) back to the script's `waitstate`. The
-            // task is what answers later; with no wireless link it can only
-            // fail, and the port answers that failure (`LINKUP_FAILED` = 5,
-            // include/constants/cable_club.h:22) — the branch that ends the
-            // attempt.
             "TryBecomeLinkLeader" | "TryJoinLinkGroup" => 5,
             _ => return None,
         })

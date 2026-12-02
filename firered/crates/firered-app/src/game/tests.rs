@@ -115,3 +115,4 @@ include!("tests/whiteout_recovery.rs");
 include!("tests/cable_club.rs");
 include!("tests/field_moves_bpre.rs");
 include!("tests/subsystems_remaining_bpre.rs");
+include!("tests/clear_save_and_link_bpre.rs");

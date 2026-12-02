@@ -381,6 +381,8 @@
             "StartOldManTutorialBattle",
             "DoPokemonLeagueLightingEffect",
             "EnterColosseumPlayerSpot",
+            "TryBattleLinkup",
+            "TryTradeLinkup",
             // M710: the field-poison chain (a faint's bookkeeping, the money
             // the whiteout will cost, the hand-off to CB2_WhiteOut, and the
             // map music fading out before the fade to black).
@@ -456,6 +458,18 @@
             "ChooseMonForWirelessMinigame",
             "TryBecomeLinkLeader",
             "TryJoinLinkGroup",
+            "SetCableClubWarp",
+            "DoCableClubWarp",
+            "LoadPlayerBag",
+            "HasAtLeastOneBerry",
+            "ChooseHalfPartyForBattle",
+            "EnterTradeSeat",
+            "Script_ResetUnionRoomTrade",
+            "InitUnionRoom",
+            "RunUnionRoom",
+            "CleanupLinkRoomState",
+            "ExitLinkRoom",
+            "ReturnFromLinkRoom",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         let mut unrecognized = std::collections::BTreeMap::new();

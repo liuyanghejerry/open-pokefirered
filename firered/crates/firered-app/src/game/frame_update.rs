@@ -254,6 +254,7 @@ impl FireRedGame {
             self.tick_poke_flute();
             self.tick_whiteout_recovery(script_input);
             self.tick_native_field_tasks();
+            self.tick_link_handshake(script_input);
             if self.field_easy_chat_opening() { return; }
             self.tick_healing_task();
             self.native_trace_script_phase("RunTasks");
@@ -477,7 +478,13 @@ impl FireRedGame {
 
         // Evolution owns the frame; its ending callback still belongs to
         // CB2_EvolutionSceneUpdate, not to field scripts or map music.
-        if self.evolution_scene.is_some() && self.tick_evolution(input) {return;}
+        if self.evolution_scene.is_some() {
+            if self.tick_evolution(input) { return; }
+            if self.link.pending_trade_return_slot.is_some() {
+                self.complete_link_trade_after_evolution();
+                return;
+            }
+        }
         if let Some(saved)=self.battle_evolution_return.as_ref() {
             if saved.resume!=BattleEvolutionResume::Learn || (self.menu.is_none() && self.dialogue.is_none()) {return;}
         }

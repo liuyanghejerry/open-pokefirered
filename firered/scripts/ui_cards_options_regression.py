@@ -293,9 +293,9 @@ def uc03_summary_pages_and_egg_locks():
         require((g.st().get("menu") or {}).get("summary_page") == "info", "Summary must open on info")
 
         # Flip `info -> skills -> moves`
-        g.tap("right", gap=16)
+        g.tap("right", gap=26)
         require((g.st().get("menu") or {}).get("summary_page") == "skills", "expected skills page")
-        g.tap("right", gap=16)
+        g.tap("right", gap=26)
         require((g.st().get("menu") or {}).get("summary_page") == "moves", "expected moves page")
 
         # Press `Down` on `moves` page -> skips Egg (1) & Egg+BadEgg (2), landing on BLASTOISE (slot 3)!
@@ -329,8 +329,8 @@ def uc03_summary_pages_and_egg_locks():
             if not (g.st().get("menu") or {}).get("summary_flow"):
                 break
             g.step(4)
-        g.tap("left", gap=16)
-        g.tap("left", gap=16)
+        g.tap("left", gap=26)
+        g.tap("left", gap=26)
         require((g.st().get("menu") or {}).get("summary_page") == "info", "back on info page")
         g.tap("down", gap=16)  # -> slot 4 (`bad_only`)
         g.tap("right", gap=16)
@@ -362,8 +362,8 @@ def uc04_summary_move_swap():
     g, w = _boot_builder(sb)
     try:
         _open_party_summary(g, slot=0)
-        g.tap("right", gap=16)
-        g.tap("right", gap=16)
+        g.tap("right", gap=26)
+        g.tap("right", gap=26)
         require((g.st().get("menu") or {}).get("summary_page") == "moves", "on moves page")
 
         # Enter `moves_info` (`A`), select slot 0 (`A`), move down to slot 1 (`Down`), swap (`A`)!

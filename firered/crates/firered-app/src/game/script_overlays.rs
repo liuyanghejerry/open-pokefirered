@@ -239,11 +239,16 @@ impl FireRedGame {
     /// partner's joins, met at `METLOC_IN_GAME_TRADE`).
     pub(super) fn finish_in_game_trade(&mut self, id: u16, slot: usize) -> bool {
         use firered_data::native_mail::{NativeMailBank, NO_MAIL};
-        let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id).cloned() else {
-            return false;
-        };
         let Some(pending) = self.trade_mon.as_ref() else {
             return false;
+        };
+        let species = if id == u16::MAX {
+            pending.mon.species.clone()
+        } else {
+            let Some(trade) = firered_data::ingame_trades::TradeDb::load().get(id) else {
+                return false;
+            };
+            trade.species.clone()
         };
         let Some(outgoing) = self.party.get(slot) else {
             return false;
@@ -277,8 +282,7 @@ impl FireRedGame {
         self.native_mail = bank;
         self.party[slot] = received;
         self.trade_mon = None;
-        let species = trade.species.clone();
-        self.dex_catch_with_personality(&species,self.party[slot].personality);
+        self.dex_catch_with_personality(&species, self.party[slot].personality);
         true
     }
 

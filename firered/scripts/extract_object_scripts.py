@@ -81,7 +81,7 @@ SUPPORTED = frozenset(
     checkitem msgreceiveditem putitemaway
     showmoneybox hidemoneybox updatemoneybox addmoney removemoney checkmoney
     showcoinsbox hidecoinsbox updatecoinsbox
-    warp setwarp warphole setstepcallback
+    warp setwarp warpspinenter warphole setstepcallback
     opendoor closedoor waitdooranim
     goto_if_defeated goto_if_not_defeated
     call_if_defeated call_if_not_defeated
@@ -306,6 +306,18 @@ SPECIALS = frozenset(
     ChooseMonForWirelessMinigame
     TryBecomeLinkLeader
     TryJoinLinkGroup
+    SetCableClubWarp
+    DoCableClubWarp
+    LoadPlayerBag
+    HasAtLeastOneBerry
+    ChooseHalfPartyForBattle
+    EnterTradeSeat
+    Script_ResetUnionRoomTrade
+    InitUnionRoom
+    RunUnionRoom
+    CleanupLinkRoomState
+    ExitLinkRoom
+    ReturnFromLinkRoom
     """.split()
 )
 
@@ -1056,6 +1068,8 @@ def main():
             "EventScript_Questionnaire",
             "CableClub_OnTransition",
             "CableClub_EventScript_MysteryGiftMan",
+            "TradeCenter_ConfirmLeaveRoom",
+            "CableClub_EventScript_DoLinkRoomExit",
             "Std_ObtainItem",
             "Std_ReceivedItem",
         ]
@@ -1112,6 +1126,8 @@ def main():
                 "EventScript_Questionnaire",
                 "CableClub_OnTransition",
                 "CableClub_EventScript_MysteryGiftMan",
+                "TradeCenter_ConfirmLeaveRoom",
+                "CableClub_EventScript_DoLinkRoomExit",
                 "Std_ObtainItem",
                 "Std_ReceivedItem",
             ]),
