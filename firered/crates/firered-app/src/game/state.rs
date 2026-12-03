@@ -1092,7 +1092,14 @@ mod size_budget_tests {
         let game_sz = std::mem::size_of::<FireRedGame>();
         let title_sz = std::mem::size_of::<crate::title::TitleScreen>();
         let root_sz = std::mem::size_of::<crate::boot::Root>();
-        println!("FireRedGame={game_sz} B, TitleScreen={title_sz} B, Root={root_sz} B");
+        let battle_sz = std::mem::size_of::<crate::battle::Battle>();
+        let double_sz = std::mem::size_of::<crate::double_battle::DoubleBattle>();
+        let save_sz = std::mem::size_of::<firered_data::save::SaveState>();
+        let map_sz = std::mem::size_of::<firered_data::GameMap>();
+        let mon_sz = std::mem::size_of::<firered_data::Mon>();
+        println!(
+            "FireRedGame={game_sz} B, TitleScreen={title_sz} B, Root={root_sz} B, Battle={battle_sz} B, DoubleBattle={double_sz} B, SaveState={save_sz} B, GameMap={map_sz} B, Mon={mon_sz} B"
+        );
         assert!(
             game_sz <= 32 * 1024,
             "FireRedGame ({game_sz} B) must stay <= 32 KiB (box large sub-owners)"
@@ -1102,5 +1109,25 @@ mod size_budget_tests {
             "TitleScreen ({title_sz} B) must stay <= 8 KiB"
         );
         assert!(root_sz <= 256, "Root ({root_sz} B) must stay tiny");
+        assert!(
+            battle_sz <= 24 * 1024,
+            "Battle ({battle_sz} B) must stay <= 24 KiB"
+        );
+        assert!(
+            double_sz <= 24 * 1024,
+            "DoubleBattle ({double_sz} B) must stay <= 24 KiB"
+        );
+        assert!(
+            save_sz <= 8 * 1024,
+            "SaveState ({save_sz} B) must stay <= 8 KiB"
+        );
+        assert!(
+            map_sz <= 1024,
+            "GameMap ({map_sz} B) must stay <= 1 KiB"
+        );
+        assert!(
+            mon_sz <= 432,
+            "Mon ({mon_sz} B) must stay <= 432 B"
+        );
     }
 }

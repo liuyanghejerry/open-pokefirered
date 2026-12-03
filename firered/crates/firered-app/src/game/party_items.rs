@@ -303,9 +303,10 @@ impl FireRedGame {
         if firered_data::mail::index_of(&item).is_none() {
             return;
         }
-        let mail = member.mail.clone().unwrap_or_default();
-        let author = mail.author;
-        let words = mail.words;
+        let (author, words) = match &member.mail {
+            Some(mail) => (mail.author.clone(), mail.words.clone()),
+            None => (None, Vec::new()),
+        };
         let holder = member.species.clone();
         self.open_mail_read(&item, true, words, Some(&holder), MailBack::Party);
         if let (Some(author), Some(view)) = (author, self.mail_view.as_mut()) { view.author = author; }

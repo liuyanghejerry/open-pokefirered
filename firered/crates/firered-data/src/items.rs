@@ -117,8 +117,10 @@ impl ItemData {
 
 #[derive(Clone)]
 pub struct ItemDb {
-    preview_graphics:Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
-    items: Vec<ItemData>,
+    preview_graphics: Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
+    items: std::sync::Arc<Vec<ItemData>>,
+    by_name: std::sync::Arc<std::collections::HashMap<String, usize>>,
+    by_norm: std::sync::Arc<std::collections::HashMap<String, usize>>,
 }
 
 /// Item names for comparison: upper-case, without underscores or spaces
@@ -170,26 +172,68 @@ struct IconIndex {
 }
 
 impl ItemDb {
+    fn build_indexes(
+        items: &[ItemData],
+    ) -> (
+        std::sync::Arc<std::collections::HashMap<String, usize>>,
+        std::sync::Arc<std::collections::HashMap<String, usize>>,
+    ) {
+        let mut by_name = std::collections::HashMap::with_capacity(items.len());
+        let mut by_norm = std::collections::HashMap::with_capacity(items.len() * 2);
+        for (idx, item) in items.iter().enumerate() {
+            by_name.entry(item.name.clone()).or_insert(idx);
+            if !item.studio_retired {
+                by_norm
+                    .entry(normalize_item_name(&item.name))
+                    .or_insert(idx);
+                if !item.display.is_empty() {
+                    by_norm
+                        .entry(normalize_item_name(&item.display))
+                        .or_insert(idx);
+                }
+            }
+        }
+        (std::sync::Arc::new(by_name), std::sync::Arc::new(by_norm))
+    }
+
+    fn from_items(items: Vec<ItemData>) -> Self {
+        let (by_name, by_norm) = Self::build_indexes(&items);
+        Self {
+            items: std::sync::Arc::new(items),
+            by_name,
+            by_norm,
+            preview_graphics: None,
+        }
+    }
+
+    fn load_fresh() -> Self {
+        let items: Vec<ItemData> = serde_json::from_str(ITEMS_JSON).expect("items parse");
+        Self::from_items(items)
+    }
+
     pub fn behavior_name<'a>(&'a self, name: &'a str) -> &'a str {
         self.get(name).and_then(|item| item.behavior.as_deref()).unwrap_or(name)
     }
 
     pub fn load() -> Self {
-        let items: Vec<ItemData> = serde_json::from_str(ITEMS_JSON).expect("items parse");
-        Self { items,preview_graphics:None }
+        Self::shared().clone()
     }
 
     /// Build an isolated catalog from validated project records. Existing slots
     /// retain their identity; new records append without changing the shared DB.
     pub fn with_overrides(records: impl IntoIterator<Item = ItemData>) -> Self {
         let mut db = Self::load();
+        let items = std::sync::Arc::make_mut(&mut db.items);
         for record in records {
-            if let Some(slot) = db.items.iter_mut().find(|item| item.name == record.name) {
+            if let Some(slot) = items.iter_mut().find(|item| item.name == record.name) {
                 *slot = record;
             } else {
-                db.items.push(record);
+                items.push(record);
             }
         }
+        let (by_name, by_norm) = Self::build_indexes(items);
+        db.by_name = by_name;
+        db.by_norm = by_norm;
         db
     }
 
@@ -208,7 +252,7 @@ impl ItemDb {
     /// descriptions or icons share it instead of re-parsing per frame.
     pub fn shared() -> &'static ItemDb {
         static DB: std::sync::OnceLock<ItemDb> = std::sync::OnceLock::new();
-        DB.get_or_init(ItemDb::load)
+        DB.get_or_init(ItemDb::load_fresh)
     }
 
     /// An item by name. The engine's own tables spell a handful of items
@@ -222,13 +266,20 @@ impl ItemDb {
     }
 
     pub fn get(&self, name: &str) -> Option<&ItemData> {
-        if let Some(hit) = self.items.iter().find(|i| i.name == name) {
+        if let Some(&idx) = self.by_name.get(name) {
+            let hit = &self.items[idx];
             return (!hit.studio_retired).then_some(hit);
         }
         let key = normalize_item_name(name);
-        self.items
-            .iter()
-            .find(|i| !i.studio_retired && (normalize_item_name(&i.name) == key || normalize_item_name(&i.display) == key))
+        let &idx = self.by_norm.get(&key)?;
+        let hit = &self.items[idx];
+        (!hit.studio_retired).then_some(hit)
+    }
+
+    /// Direct O(1) lookup by numeric `ITEM_*` slot index.
+    #[inline]
+    pub fn by_index(&self, id: usize) -> Option<&ItemData> {
+        self.items.get(id)
     }
 
     /// Every item row (classification audits iterate the full table).
@@ -241,7 +292,7 @@ impl ItemDb {
     /// "No.{itemId - FIRST_BERRY_INDEX + 1}" row labels.
     pub fn index_of(&self, name: &str) -> Option<usize> {
         let want = &self.get(name)?.name;
-        self.items.iter().position(|d| &d.name == want)
+        self.by_name.get(want).copied()
     }
 
     /// True when the item lands in the POKE_BALLS pocket — the pocket, not
@@ -625,11 +676,11 @@ mod tests {
     use super::*;
     #[test]
     fn retired_item_slots_are_not_usable_or_reindexed() {
-        let db=ItemDb { preview_graphics:None,items:serde_json::from_str(r#"[
+        let db = ItemDb::from_items(serde_json::from_str(r#"[
             {"name":"POTION","display":"POTION"},
             {"name":"STUDIO_REMOVED","display":"???","studio_retired":true},
             {"name":"STUDIO_LATER","display":"LATER"}
-        ]"#).unwrap() };
+        ]"#).unwrap());
         assert_eq!(db.iter().nth(2).unwrap().name,"STUDIO_LATER");
         assert!(db.get("STUDIO_REMOVED").is_none());assert!(db.get("studio removed").is_none());
         assert!(db.get("???").is_none());assert!(db.get("later").is_some());

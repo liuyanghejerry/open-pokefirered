@@ -6,9 +6,10 @@ use super::api::{PictureKind,PictureRequest};
 
 const EXTRA:&[u8]=include_bytes!("../../../../assets/battle_sendout_native/graphics.4bpp");
 const EXTRA_PALS:&[u8]=include_bytes!("../../../../assets/battle_sendout_native/palettes.u16le");
-const FRONTS:&[u8]=include_bytes!("../../../../assets/pokedex_native/fronts.4bpp");
-const NORMAL_PALS:&[u8]=include_bytes!("../../../../assets/pokedex_native/mon_palettes.u16le");
-const SHINY_PALS:&[u8]=include_bytes!("../../../../assets/pokedex_native/shiny_palettes.u16le");
+use crate::pokedex_screen_render::{
+    Chunk as DexChunk, FRONTS, MON_PALS as NORMAL_PALS, SHINY_PALS,
+    mon_palette_catalog as palettes, picture_catalog as fronts,
+};
 
 #[derive(Deserialize)]
 struct Chunk {offset:usize,bytes:usize,#[serde(default)]width:usize,#[serde(default)]height:usize}
@@ -16,16 +17,7 @@ fn extra()->&'static BTreeMap<String,Chunk> {
     static DATA:OnceLock<BTreeMap<String,Chunk>>=OnceLock::new();
     DATA.get_or_init(||serde_json::from_str(include_str!("../../../../assets/battle_sendout_native/catalog.json")).expect("native sendout catalog"))
 }
-fn fronts()->&'static BTreeMap<String,Chunk> {
-    static DATA:OnceLock<BTreeMap<String,Chunk>>=OnceLock::new();
-    DATA.get_or_init(||serde_json::from_str(include_str!("../../../../assets/pokedex_native/front_catalog.json")).expect("native front catalog"))
-}
-fn palettes(shiny:bool)->&'static BTreeMap<String,Chunk> {
-    static NORMAL:OnceLock<BTreeMap<String,Chunk>>=OnceLock::new();
-    static SHINY:OnceLock<BTreeMap<String,Chunk>>=OnceLock::new();
-    if shiny {SHINY.get_or_init(||serde_json::from_str(include_str!("../../../../assets/pokedex_native/shiny_palette_catalog.json")).unwrap())}
-    else {NORMAL.get_or_init(||serde_json::from_str(include_str!("../../../../assets/pokedex_native/mon_palette_catalog.json")).unwrap())}
-}
+const _: Option<&DexChunk> = None;
 pub fn art(key:&str)->&'static [u8] {let c=&extra()[key];&EXTRA[c.offset..c.offset+c.bytes]}
 pub fn dimensions(key:&str)->(usize,usize) {let c=&extra()[key];(c.width,c.height)}
 pub fn palette(key:&str)->Vec<u16> {let c=&extra()[&format!("palette/{key}")];words(&EXTRA_PALS[c.offset..c.offset+c.bytes])}

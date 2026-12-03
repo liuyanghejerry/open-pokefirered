@@ -66,7 +66,6 @@ pub(crate) struct HelpSystem {
     pub items: Vec<MenuItem>,
     pub renderer: HelpRender,
     saved_text_colors: [u8; 3],
-    last_underlay: Option<FrameBuffer>,
 }
 
 impl Default for HelpSystem {
@@ -77,7 +76,7 @@ impl Default for HelpSystem {
             level: 0, topic: 0, scroll_main: 0, scroll_sub: 0, menu_state: 0,
             items_above: 0, cursor_pos: 0, max_showed: 0, left: 0, top: 0,
             input_delay: 0, items: Vec::new(), renderer: HelpRender::new(),
-            saved_text_colors: [0; 3], last_underlay: None,
+            saved_text_colors: [0; 3],
         }
     }
 }
@@ -429,23 +428,11 @@ impl HelpSystem {
         true
     }
 
-    pub(crate) fn record_underlay(&mut self, frame: &FrameBuffer) {
-        if self.video_state != 0 { return; }
-        if let Some(old) = &mut self.last_underlay {
-            if old.width() == frame.width() && old.height() == frame.height() {
-                copy_frame(frame, old);
-                return;
-            }
-        }
-        self.last_underlay = Some(frame.clone());
-    }
-
     /// Source display gate, using the resulting state after this callback.
     /// Closed states 2..4,7..8 use PLTT[0]=HELP palette15 (blue), not black.
     pub(crate) fn draw_if_owned(&self, frame: &mut FrameBuffer) -> bool {
         match self.video_state {
-            0 => return false,
-            1 => { if let Some(old) = &self.last_underlay { copy_frame(old, frame); } },
+            0 | 1 => return false,
             5 | 6 => self.renderer.draw_exact(frame),
             _ => frame.clear(HelpRender::blank_color()),
         }

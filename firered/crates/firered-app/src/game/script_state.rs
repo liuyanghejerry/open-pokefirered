@@ -533,7 +533,11 @@ impl FireRedGame {
         if self.story_flags.iter().any(|f| f == flag) {
             return true;
         }
-        if self.story_flags.iter().any(|f| *f == format!("hidden:{flag}")) {
+        if self
+            .story_flags
+            .iter()
+            .any(|f| f.strip_prefix("hidden:") == Some(flag))
+        {
             // The old marker spelling: it *means* "this flag is set".
             return true;
         }
@@ -550,8 +554,11 @@ impl FireRedGame {
             }
         }
         if let Some(rest) = flag.strip_prefix("FLAG_") {
-            let lower = rest.to_lowercase();
-            if self.story_flags.iter().any(|f| *f == lower) {
+            if self
+                .story_flags
+                .iter()
+                .any(|f| f.len() == rest.len() && f.eq_ignore_ascii_case(rest))
+            {
                 return true;
             }
         }
@@ -571,7 +578,8 @@ impl FireRedGame {
             }
         }
         self.flags.set(flag);
-        self.story_flags.retain(|f| f != &format!("hidden:{flag}"));
+        self.story_flags
+            .retain(|f| f.strip_prefix("hidden:") != Some(flag));
         if !self.story_flags.iter().any(|f| f == flag) {
             self.story_flags.push(flag.to_string());
         }

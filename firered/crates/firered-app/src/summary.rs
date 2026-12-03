@@ -48,31 +48,71 @@ fn blit_map(fb: &mut FrameBuffer, map: &[u8]) {
 fn blit_map_palette(fb: &mut FrameBuffer, map: &[u8], shiny: bool) {
     let tiles = sm::bg_tiles();
     let pal = sm::bg_pal();
+    let style = crate::studio_ui::summary();
+    let pal_lut: [[u8; 4]; 256] = std::array::from_fn(|i| {
+        let c = i * 4;
+        if c + 3 < pal.len() {
+            let rgb = [pal[c], pal[c + 1], pal[c + 2]];
+            let mapped = style.map(|s| s.colour(rgb)).unwrap_or(rgb);
+            [mapped[0], mapped[1], mapped[2], 255]
+        } else {
+            [0, 0, 0, 0]
+        }
+    });
+    let fast = fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32;
+    let stride = fb.width as usize * 4;
     for ty in 0..sm::SCREEN_TILES_H {
         for tx in 0..sm::SCREEN_TILES_W {
             let (index, hflip, vflip, bank) = sm::entry(map, tx, ty);
             // Original palette uploads change only BG banks0/1; OBJ and the
             // other BG palettes keep their independent source colours.
-            let bank = if shiny {match bank {0=>6,1=>5,_=>bank}}else{bank};
+            let bank = if shiny {
+                match bank {
+                    0 => 6,
+                    1 => 5,
+                    _ => bank,
+                }
+            } else {
+                bank
+            };
+            let tile_base = index * 64;
+            if tile_base + 64 > tiles.len() {
+                continue;
+            }
+            let tile_slice = &tiles[tile_base..tile_base + 64];
+            if tile_slice == [0u8; 64] {
+                continue;
+            }
+            let bank_base = bank * 16;
             for y in 0..TILE {
-                for x in 0..TILE {
-                    let (sx, sy) = (
-                        if hflip { TILE - 1 - x } else { x },
-                        if vflip { TILE - 1 - y } else { y },
-                    );
-                    let off = index * 64 + (sy * TILE + sx) as usize;
-                    let Some(&nib) = tiles.get(off) else { continue };
-                    // Colour 0 of a BG tile is transparent (the layers below
-                    // — here the screen's own backdrop — show through).
-                    if nib == 0 {
-                        continue;
+                let sy = if vflip { TILE - 1 - y } else { y } as usize;
+                let py = ty as i32 * TILE + y;
+                if fast {
+                    let row_base = py as usize * stride + (tx * TILE as usize) * 4;
+                    let dst_span = &mut fb.data[row_base..row_base + 8 * 4];
+                    for (x, dst) in dst_span.chunks_exact_mut(4).enumerate() {
+                        let sx = if hflip { 7 - x } else { x };
+                        let nib = tile_slice[sy * 8 + sx] as usize;
+                        if nib == 0 {
+                            continue;
+                        }
+                        let rgba = pal_lut[bank_base + nib];
+                        if rgba[3] != 0 {
+                            dst.copy_from_slice(&rgba);
+                        }
                     }
-                    let c = (bank * 16 + nib as usize) * 4;
-                    if c + 3 >= pal.len() {
-                        continue;
+                } else {
+                    for x in 0..TILE {
+                        let sx = if hflip { TILE - 1 - x } else { x } as usize;
+                        let nib = tile_slice[sy * 8 + sx] as usize;
+                        if nib == 0 {
+                            continue;
+                        }
+                        let rgba = pal_lut[bank_base + nib];
+                        if rgba[3] != 0 {
+                            put(fb, tx as i32 * TILE + x, py, [rgba[0], rgba[1], rgba[2]]);
+                        }
                     }
-                    let (r, g, b) = (pal[c], pal[c + 1], pal[c + 2]);
-                    put_ui(fb, tx as i32 * TILE + x, ty as i32 * TILE + y, [r, g, b]);
                 }
             }
         }
@@ -456,6 +496,10 @@ fn draw_progress_art(fb: &mut FrameBuffer, art: &[u8]) {
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
 fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
+    draw_lvl_nick_named(fb, text, text.name, show_level);
+}
+
+fn draw_lvl_nick_named(fb: &mut FrameBuffer, text: &PageText, name: &str, show_level: bool) {
     // PrintMonLevelNickOnWindow2 clears the window for an egg. Its `str`
     // argument (gText_PokeSum_NoData) is unused; no text is rendered.
     if text.is_egg {
@@ -466,15 +510,27 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
     // PrintMonLevelNickOnWindow2) — except on the picked-move page, which
     // leaves the level off and keeps the nickname.
     if show_level {
-        let mut codes = vec![firered_data::font::LV_GLYPH];
-        codes.extend(firered_data::font::LatinFont::expand_codes(
-            &text.level.to_string(),
-        ));
+        let mut codes = [0u16; 6];
+        codes[0] = firered_data::font::LV_GLYPH;
+        let mut len = 1usize;
+        let mut lv_buf = [0u8; 4];
+        let lv_len = {
+            let mut cursor = std::io::Cursor::new(&mut lv_buf[..]);
+            let _ = std::io::Write::write_fmt(&mut cursor, format_args!("{}", text.level));
+            cursor.position() as usize
+        };
+        let lv_str = std::str::from_utf8(&lv_buf[..lv_len]).unwrap_or("");
+        firered_data::font::LatinFont::for_each_code(lv_str, |c| {
+            if len < codes.len() {
+                codes[len] = c;
+                len += 1;
+            }
+        });
         crate::battle::draw_glyph_run(
             fb,
             4,
             18,
-            &codes,
+            &codes[..len],
             Rgba::new(255, 255, 255, 255),
             Rgba::new(99, 99, 99, 255),
             0,
@@ -485,7 +541,7 @@ fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
         fb,
         40,
         18,
-        text.name,
+        name,
         Rgba::new(255, 255, 255, 255),
         Rgba::new(99, 99, 99, 255),
         0,
@@ -525,7 +581,11 @@ const SHADOW: Rgba = Rgba::new(222, 222, 198, 255);
 /// tiles): the nature at the window's (0, 3) — the ink rows 118..126 measured
 /// off the ROM's frame, thirteen pixels between the two lines.
 fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
-    if let Some(memo) = &text.trainer_memo {
+    draw_memo_with_override(fb, text, None);
+}
+
+fn draw_memo_with_override(fb: &mut FrameBuffer, text: &PageText, memo_override: Option<&memo::Memo>) {
+    if let Some(memo) = memo_override.or(text.trainer_memo.as_ref()) {
         for (row,codes) in memo.lines(&text.nature).iter().enumerate() {
             crate::battle::draw_glyph_run(fb,8,115+row as i32*14,codes,INK,SHADOW,0,None);
         }
@@ -557,32 +617,53 @@ fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
 /// `GetNumberRightAlign63`/`27` put them (63 or 27 minus six pixels a
 /// character).
 fn draw_skills_values(fb: &mut FrameBuffer, text: &PageText) {
-    let right63 = |s: &str| 63 - s.chars().count() as i32 * 6;
-    let right27 = |s: &str| 27 - s.chars().count() as i32 * 6;
-    let hp = format!("{}/{}", text.hp, text.max_hp);
-    crate::battle::draw_text_filled(fb, 160 + 14 + right63(&hp), 20, &hp, INK, SHADOW, 0, None);
+    let right63 = |s: &str| 63 - s.len() as i32 * 6;
+    let right27 = |s: &str| 27 - s.len() as i32 * 6;
+    let mut buf = [0u8; 24];
+    let hp_len = {
+        let mut c = std::io::Cursor::new(&mut buf[..]);
+        let _ = std::io::Write::write_fmt(&mut c, format_args!("{}/{}", text.hp, text.max_hp));
+        c.position() as usize
+    };
+    let hp = std::str::from_utf8(&buf[..hp_len]).unwrap_or("");
+    crate::battle::draw_text_filled(fb, 160 + 14 + right63(hp), 20, hp, INK, SHADOW, 0, None);
     let rows = [22, 35, 48, 61, 74];
     for (i, y) in rows.iter().enumerate() {
-        let s = text.stats[i].to_string();
+        let len = {
+            let mut c = std::io::Cursor::new(&mut buf[..]);
+            let _ = std::io::Write::write_fmt(&mut c, format_args!("{}", text.stats[i]));
+            c.position() as usize
+        };
+        let s = std::str::from_utf8(&buf[..len]).unwrap_or("");
         crate::battle::draw_text_filled(
             fb,
-            160 + 50 + right27(&s),
+            160 + 50 + right27(s),
             16 + y,
-            &s,
+            s,
             INK,
             SHADOW,
             0,
             None,
         );
     }
-    let exp = text.exp.to_string();
-    crate::battle::draw_text_filled(fb, 160 + 15 + right63(&exp), 103, &exp, INK, SHADOW, 0, None);
-    let next = text.exp_to_next.to_string();
+    let exp_len = {
+        let mut c = std::io::Cursor::new(&mut buf[..]);
+        let _ = std::io::Write::write_fmt(&mut c, format_args!("{}", text.exp));
+        c.position() as usize
+    };
+    let exp = std::str::from_utf8(&buf[..exp_len]).unwrap_or("");
+    crate::battle::draw_text_filled(fb, 160 + 15 + right63(exp), 103, exp, INK, SHADOW, 0, None);
+    let next_len = {
+        let mut c = std::io::Cursor::new(&mut buf[..]);
+        let _ = std::io::Write::write_fmt(&mut c, format_args!("{}", text.exp_to_next));
+        c.position() as usize
+    };
+    let next = std::str::from_utf8(&buf[..next_len]).unwrap_or("");
     crate::battle::draw_text_filled(
         fb,
-        160 + 15 + right63(&next),
+        160 + 15 + right63(next),
         116,
-        &next,
+        next,
         INK,
         SHADOW,
         0,
@@ -1192,6 +1273,48 @@ pub struct DetailsView {
     blue_visible: bool,
 }
 
+struct SummaryScratch {
+    strip: FrameBuffer,
+    shifted: FrameBuffer,
+    objects: FrameBuffer,
+    map: FrameBuffer,
+    portrait: FrameBuffer,
+    indicator_pixels: FrameBuffer,
+}
+
+impl SummaryScratch {
+    fn new_boxed() -> Box<Self> {
+        let new_fb = || FrameBuffer {
+            data: vec![0u8; 240 * 160 * 4],
+            width: 240,
+            height: 160,
+            dirty_region: dotzuki_engine::render::DirtyRegion::full(240, 160),
+        };
+        Box::new(Self {
+            strip: new_fb(),
+            shifted: new_fb(),
+            objects: new_fb(),
+            map: new_fb(),
+            portrait: new_fb(),
+            indicator_pixels: new_fb(),
+        })
+    }
+}
+
+thread_local! {
+    static SUMMARY_SCRATCH: std::cell::RefCell<Option<Box<SummaryScratch>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn with_summary_scratch<R>(f: impl FnOnce(&mut SummaryScratch) -> R) -> R {
+    let mut s = SUMMARY_SCRATCH
+        .with(|c| c.borrow_mut().take())
+        .unwrap_or_else(SummaryScratch::new_boxed);
+    let out = f(&mut s);
+    SUMMARY_SCRATCH.with(|c| *c.borrow_mut() = Some(s));
+    out
+}
+
 #[derive(Clone, Debug)]
 struct FrozenPageText {
     name: String,
@@ -1267,12 +1390,19 @@ impl GenericPageView {
     }
 
     pub fn apply_generic_step(&mut self, step: u8, text: &PageText) {
+        if step == 7 {
+            self.buffered = FrozenPageText::new(text);
+        } else {
+            self.apply_generic_step_non_text(step);
+        }
+    }
+
+    pub(crate) fn apply_generic_step_non_text(&mut self, step: u8) {
         match step {
             0 => { self.bars_before_child = false; }
             3 => { self.pending_header = true; }
             4 => { self.pending_maps = true; }
             5 => { self.sliding = true; }
-            7 => { self.buffered = FrozenPageText::new(text); }
             8 => { self.pending_body_graphics = true; }
             9 => { self.pending_body_map = true; }
             _ => {}
@@ -1293,112 +1423,227 @@ impl GenericPageView {
         if std::mem::take(&mut self.pending_body_map) { self.body_visible = true; }
     }
 
-    fn bars(&self, text: &PageText, dx: i32) -> FrameBuffer {
-        let cfg = dotzuki_engine::render_config::RenderConfig::new(240,160);
-        let mut strip = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
-        draw_skills_hp_bar(&mut strip, text); draw_skills_exp_bar(&mut strip, text);
-        let mut shifted = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
-        blit_rect(&mut shifted,&strip,0,0,240,135,dx,None);
-        shifted
+    pub(crate) fn needs_live_memo(&self) -> bool {
+        self.body_visible && self.to == Page::Info && !self.graphics.data.is_egg
     }
 
-    fn render(&self, icons:&firered_data::IconDb,fb: &mut FrameBuffer, species: &str, personality: u32, live: &PageText) -> FrameBuffer {
-        let mut text = self.graphics.text();
-        text.portrait_pose = live.portrait_pose;
-        // Update tasks build their caches without the owner identity. The
-        // displayed mon is fixed throughout a flip; retain its committed BG
-        // fields while using that same mon's real owner-dependent memo.
-        text.trainer_memo = live.trainer_memo.clone();
-        let cfg = dotzuki_engine::render_config::RenderConfig::new(240,160);
-        let mut objects = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
-        fb.clear(Rgba::new(255,0,255,255));
-        let shiny=text.shiny && !text.is_egg;
-        blit_map_palette(fb, sm::moves_backdrop_map(false),shiny);
-        if self.sliding {
-            let (base, moving) = if self.back {(self.from,self.to)} else {(self.to,self.from)};
-            draw_background_palette(fb,base,shiny);
-            if self.to == Page::Skills && !self.back {
-                let bars = self.bars(&text,0);
-                blit_rect(fb,&bars,0,0,240,160,0,None);
-                blit_rect(&mut objects,&bars,0,0,240,160,0,None);
+    fn bars_into(strip: &mut FrameBuffer, shifted: &mut FrameBuffer, text: &PageText, dx: i32) {
+        strip.data.fill(0);
+        draw_skills_hp_bar(strip, text);
+        draw_skills_exp_bar(strip, text);
+        shifted.data.fill(0);
+        blit_rect(shifted, strip, 0, 0, 240, 135, dx, None);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_live(
+        &self,
+        icons: &firered_data::IconDb,
+        fb: &mut FrameBuffer,
+        species: &str,
+        personality: u32,
+        portrait_pose: sprites::PortraitPose,
+        memo_override: Option<&memo::Memo>,
+        fade: Option<&crate::fade::PaletteFade>,
+        force_objects: bool,
+    ) {
+        let text = &self.graphics.data;
+        let name = self.graphics.name.as_str();
+        let need_objects = fade.is_some() || force_objects;
+        with_summary_scratch(|scratch| {
+            if need_objects {
+                scratch.objects.data.fill(0);
             }
-            let mut map = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
-            draw_background_palette(&mut map,moving,shiny);
-            let skip = if self.back { None } else {Some((0,16,120,32))};
-            blit_rect(fb,&map,0,16,240,144,self.hofs as i32,skip);
-            // Higher-priority moving BG pixels occlude incoming bar OBJs.
-            if !self.back {
-                for y in 16..160i32 {for x in 0..240i32 {
-                    if skip.is_some_and(|(x0,y0,x1,y1)| (x0..x1).contains(&x)&&(y0..y1).contains(&y)) {continue;}
-                    let dst_x=x+self.hofs as i32;
-                    if dst_x>=240 {continue;}
-                    let src=((y*240+x)*4)as usize;
-                    if map.data[src+3]!=0 {
-                        let dst=((y*240+dst_x)*4)as usize;objects.data[dst..dst+4].fill(0);
+            fb.clear(Rgba::new(255, 0, 255, 255));
+            let shiny = text.shiny && !text.is_egg;
+            blit_map_palette(fb, sm::moves_backdrop_map(false), shiny);
+            if self.sliding {
+                let (base, moving) = if self.back {
+                    (self.from, self.to)
+                } else {
+                    (self.to, self.from)
+                };
+                draw_background_palette(fb, base, shiny);
+                if self.to == Page::Skills && !self.back {
+                    Self::bars_into(&mut scratch.strip, &mut scratch.shifted, text, 0);
+                    blit_rect(fb, &scratch.shifted, 0, 0, 240, 160, 0, None);
+                    if need_objects {
+                        blit_rect(&mut scratch.objects, &scratch.shifted, 0, 0, 240, 160, 0, None);
                     }
-                }}
+                }
+                scratch.map.data.fill(0);
+                draw_background_palette(&mut scratch.map, moving, shiny);
+                let skip = if self.back { None } else { Some((0, 16, 120, 32)) };
+                blit_rect(fb, &scratch.map, 0, 16, 240, 144, self.hofs as i32, skip);
+                if need_objects && !self.back {
+                    for y in 16..160i32 {
+                        for x in 0..240i32 {
+                            if skip.is_some_and(|(x0, y0, x1, y1)| {
+                                (x0..x1).contains(&x) && (y0..y1).contains(&y)
+                            }) {
+                                continue;
+                            }
+                            let dst_x = x + self.hofs as i32;
+                            if dst_x >= 240 {
+                                continue;
+                            }
+                            let src = ((y * 240 + x) * 4) as usize;
+                            if scratch.map.data[src + 3] != 0 {
+                                let dst = ((y * 240 + dst_x) * 4) as usize;
+                                scratch.objects.data[dst..dst + 4].fill(0);
+                            }
+                        }
+                    }
+                }
+            } else {
+                draw_background_palette(fb, self.from, shiny);
             }
-        } else {
-            draw_background_palette(fb,self.from,shiny);
-        }
-        draw_page_name(fb,self.header_page);
-        draw_page_tabs(fb,self.progress_page,text.is_egg);
-        draw_controls(fb,self.controls_page,text.is_egg,text.in_battle);
-        draw_lvl_nick(fb,&text,true);
-        if self.body_visible {
-            match self.to {
-                Page::Skills => {draw_skills_values(fb,&text);draw_skills_exp_labels(fb);draw_ability_line(fb,&text);}
-                _ => draw_values(fb,&text,self.to),
+            draw_page_name(fb, self.header_page);
+            draw_page_tabs(fb, self.progress_page, text.is_egg);
+            draw_controls(fb, self.controls_page, text.is_egg, text.in_battle);
+            draw_lvl_nick_named(fb, text, name, true);
+            if self.body_visible {
+                match self.to {
+                    Page::Skills => {
+                        draw_skills_values(fb, text);
+                        draw_skills_exp_labels(fb);
+                        draw_ability_line(fb, text);
+                    }
+                    _ => draw_values_with_override(fb, text, name, self.to, memo_override),
+                }
             }
-        }
-        if self.body_visible && self.to == Page::Skills && !self.back {
-            // At IsPageFlipFinished the native bars' priority becomes0;
-            // equal-priority OBJ pixels sit above BG0's printed windows.
-            let bars = self.bars(&text,0);
-            blit_rect(fb,&bars,0,0,240,160,0,None);
-            blit_rect(&mut objects,&bars,0,0,240,160,0,None);
-        }
-        if self.bars_before_child || (self.sliding && self.to == Page::Skills && self.back) {
-            let bars = self.bars(&text,if self.back&&self.sliding {self.hofs as i32}else{0});
-            blit_rect(fb,&bars,0,0,240,160,0,None);
-            blit_rect(&mut objects,&bars,0,0,240,160,0,None);
-        }
-        let mut portrait = FrameBuffer::new(cfg,Rgba::new(0,0,0,0));
-        draw_mon_pic_with_icons(icons,&mut portrait,species,personality,text.shiny,text.portrait_pose);
-        draw_ball_mark(&mut portrait,&text);draw_shiny_star(&mut portrait,&text,Page::Info);
-        for y in 32..135usize {for x in 2..240usize {
-            let i=(y*240+x)*4;
-            if portrait.data[i+3]!=0 {
-                objects.data[i..i+4].copy_from_slice(&portrait.data[i..i+4]);
-                fb.data[i..i+4].copy_from_slice(&portrait.data[i..i+4]);
+            if self.body_visible && self.to == Page::Skills && !self.back {
+                Self::bars_into(&mut scratch.strip, &mut scratch.shifted, text, 0);
+                blit_rect(fb, &scratch.shifted, 0, 0, 240, 160, 0, None);
+                if need_objects {
+                    blit_rect(&mut scratch.objects, &scratch.shifted, 0, 0, 240, 160, 0, None);
+                }
             }
-        }}
-        // All three indicator OBJs stay at their original coordinates during
-        // a generic flip, above equal-priority BG0 and the mon picture.
-        let mut indicator_pixels=FrameBuffer::new(cfg,Rgba::new(0,0,0,0));
-        self.indicators.draw(&mut indicator_pixels,true);
-        blit_rect(fb,&indicator_pixels,0,0,240,160,0,None);
-        blit_rect(&mut objects,&indicator_pixels,0,0,240,160,0,None);
-        objects
+            if self.bars_before_child || (self.sliding && self.to == Page::Skills && self.back) {
+                Self::bars_into(
+                    &mut scratch.strip,
+                    &mut scratch.shifted,
+                    text,
+                    if self.back && self.sliding {
+                        self.hofs as i32
+                    } else {
+                        0
+                    },
+                );
+                blit_rect(fb, &scratch.shifted, 0, 0, 240, 160, 0, None);
+                if need_objects {
+                    blit_rect(&mut scratch.objects, &scratch.shifted, 0, 0, 240, 160, 0, None);
+                }
+            }
+            scratch.portrait.data.fill(0);
+            draw_mon_pic_with_icons(
+                icons,
+                &mut scratch.portrait,
+                species,
+                personality,
+                text.shiny,
+                portrait_pose,
+            );
+            draw_ball_mark(&mut scratch.portrait, text);
+            draw_shiny_star(&mut scratch.portrait, text, Page::Info);
+            for y in 32..135usize {
+                for x in 2..240usize {
+                    let i = (y * 240 + x) * 4;
+                    if scratch.portrait.data[i + 3] != 0 {
+                        if need_objects {
+                            scratch.objects.data[i..i + 4]
+                                .copy_from_slice(&scratch.portrait.data[i..i + 4]);
+                        }
+                        fb.data[i..i + 4].copy_from_slice(&scratch.portrait.data[i..i + 4]);
+                    }
+                }
+            }
+            scratch.indicator_pixels.data.fill(0);
+            self.indicators.draw(&mut scratch.indicator_pixels, true);
+            blit_rect(fb, &scratch.indicator_pixels, 0, 0, 240, 160, 0, None);
+            if need_objects {
+                blit_rect(
+                    &mut scratch.objects,
+                    &scratch.indicator_pixels,
+                    0,
+                    0,
+                    240,
+                    160,
+                    0,
+                    None,
+                );
+            }
+            if let Some(fade) = fade {
+                for (pixel, obj) in fb
+                    .data
+                    .chunks_exact_mut(4)
+                    .zip(scratch.objects.data.chunks_exact(4))
+                {
+                    let coeff = if obj[3] != 0 {
+                        fade.obj_coeff()
+                    } else {
+                        fade.bg_coeff()
+                    };
+                    let color = crate::fade::blend_rgb(
+                        Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]),
+                        fade.color(),
+                        coeff,
+                    );
+                    pixel[0] = color.r;
+                    pixel[1] = color.g;
+                    pixel[2] = color.b;
+                }
+            }
+        });
+    }
+
+    pub(crate) fn draw_live_with_icons(
+        &self,
+        icons: &firered_data::IconDb,
+        fb: &mut FrameBuffer,
+        species: &str,
+        personality: u32,
+        portrait_pose: sprites::PortraitPose,
+        memo_override: Option<&memo::Memo>,
+        fade: Option<&crate::fade::PaletteFade>,
+    ) {
+        self.render_live(icons, fb, species, personality, portrait_pose, memo_override, fade, false);
+    }
+
+    #[cfg(test)]
+    fn render(
+        &self,
+        icons: &firered_data::IconDb,
+        fb: &mut FrameBuffer,
+        species: &str,
+        personality: u32,
+        text: &PageText,
+    ) -> FrameBuffer {
+        self.render_live(
+            icons,
+            fb,
+            species,
+            personality,
+            text.portrait_pose,
+            text.trainer_memo.as_ref(),
+            None,
+            true,
+        );
+        with_summary_scratch(|scratch| scratch.objects.clone())
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText) {
-        self.render(firered_data::IconDb::shared(),fb,species,personality,text);
+        self.draw_with_icons(firered_data::IconDb::shared(), fb, species, personality, text);
     }
     pub fn draw_with_icons(&self,icons:&firered_data::IconDb,fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText) {
-        self.render(icons,fb,species,personality,text);
+        self.render_live(icons, fb, species, personality, text.portrait_pose, text.trainer_memo.as_ref(), None, false);
     }
 
     pub fn draw_faded(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText, fade: &crate::fade::PaletteFade) {
         self.draw_faded_with_icons(firered_data::IconDb::shared(),fb,species,personality,text,fade);
     }
     pub fn draw_faded_with_icons(&self,icons:&firered_data::IconDb,fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText,fade:&crate::fade::PaletteFade) {
-        let objects = self.render(icons,fb,species,personality,text);
-        for (pixel,obj) in fb.data.chunks_exact_mut(4).zip(objects.data.chunks_exact(4)) {
-            let coeff=if obj[3]!=0 {fade.obj_coeff()} else {fade.bg_coeff()};
-            let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),coeff);
-            pixel[0]=color.r;pixel[1]=color.g;pixel[2]=color.b;
-        }
+        self.render_live(icons, fb, species, personality, text.portrait_pose, text.trainer_memo.as_ref(), Some(fade), false);
     }
 }
 
@@ -1727,6 +1972,16 @@ fn draw_head(fb: &mut FrameBuffer, page: Page, is_egg: bool, in_battle:bool) {
 /// text): the ROM clears these windows as the flip starts and prints them
 /// again once it ends, so a flip's frames show the pages' art only.
 fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
+    draw_values_with_override(fb, text, text.name, page, None);
+}
+
+fn draw_values_with_override(
+    fb: &mut FrameBuffer,
+    text: &PageText,
+    name: &str,
+    page: Page,
+    memo_override: Option<&memo::Memo>,
+) {
     match page {
         Page::Info if text.is_egg => {
             // `PrintInfoPage`'s egg branch: the hatch-time line in the right
@@ -1742,7 +1997,7 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             } else {
                 "It looks like this\nEGG will take a\nlong time to hatch."
             };
-            crate::battle::draw_text_shadow_ls(fb, 167, 35, text.name, INK, SHADOW, 0);
+            crate::battle::draw_text_shadow_ls(fb, 167, 35, name, INK, SHADOW, 0);
             // RenderText only adds template letterSpacing for Japanese;
             // Latin uses each glyph's own advance width.
             for (row, line) in hatch.split('\n').enumerate() {
@@ -1768,9 +2023,15 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             } else {
                 draw_value(fb, 3, &text.ot_name);
             }
-            draw_value(fb, 4, &format!("{:05}", text.ot_id));
+            let mut id_buf = [0u8; 8];
+            let id_len = {
+                let mut c = std::io::Cursor::new(&mut id_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{:05}", text.ot_id));
+                c.position() as usize
+            };
+            draw_value(fb, 4, std::str::from_utf8(&id_buf[..id_len]).unwrap_or("00000"));
             draw_value(fb, 5, &text.item);
-            draw_memo(fb, text);
+            draw_memo_with_override(fb, text, memo_override);
         }
         Page::Skills => {
             draw_skills_values(fb, text);

@@ -38,15 +38,25 @@ impl PrizeEntry {
     }
 }
 
+#[derive(Clone)]
 pub struct PrizeTables {
-    maps: BTreeMap<String, PrizeEntry>,
+    maps: std::sync::Arc<BTreeMap<String, PrizeEntry>>,
 }
 
 impl PrizeTables {
+    pub fn shared() -> &'static Self {
+        static SHARED: std::sync::OnceLock<PrizeTables> = std::sync::OnceLock::new();
+        SHARED.get_or_init(|| {
+            let maps: BTreeMap<String, PrizeEntry> =
+                serde_json::from_str(PRIZES_JSON).expect("prizes parse");
+            Self {
+                maps: std::sync::Arc::new(maps),
+            }
+        })
+    }
+
     pub fn load() -> Self {
-        let maps: BTreeMap<String, PrizeEntry> =
-            serde_json::from_str(PRIZES_JSON).expect("prizes parse");
-        Self { maps }
+        Self::shared().clone()
     }
 
     pub fn get(&self, map_name: &str) -> Option<&PrizeEntry> {

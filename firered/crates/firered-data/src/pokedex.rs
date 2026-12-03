@@ -202,13 +202,35 @@ pub struct Pokedex {
     presentations:std::collections::BTreeMap<String,std::sync::Arc<SpeciesPresentation>>,
     growth: std::sync::Arc<crate::growth::Growth>,
     species: std::sync::Arc<Vec<SpeciesData>>,
+    species_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
     moves: std::sync::Arc<Vec<MoveData>>,
+    move_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
     types: std::sync::Arc<std::collections::BTreeMap<String, u8>>,
     /// Bit-index → move name for the TM/HM compatibility bits.
     tmhm_moves: std::sync::Arc<Vec<String>>,
 }
 
 impl Pokedex {
+    fn build_species_index(
+        species: &[SpeciesData],
+    ) -> std::sync::Arc<std::collections::HashMap<String, usize>> {
+        let mut map = std::collections::HashMap::with_capacity(species.len());
+        for (i, s) in species.iter().enumerate() {
+            map.entry(s.name.clone()).or_insert(i);
+        }
+        std::sync::Arc::new(map)
+    }
+
+    fn build_move_index(
+        moves: &[MoveData],
+    ) -> std::sync::Arc<std::collections::HashMap<String, usize>> {
+        let mut map = std::collections::HashMap::with_capacity(moves.len());
+        for (i, m) in moves.iter().enumerate() {
+            map.entry(m.name.clone()).or_insert(i);
+        }
+        std::sync::Arc::new(map)
+    }
+
     /// The embedded dex, parsed once (the `IconDb::shared` pattern).
     pub fn shared() -> &'static Pokedex {
         static SHARED: std::sync::OnceLock<Pokedex> = std::sync::OnceLock::new();
@@ -219,21 +241,25 @@ impl Pokedex {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
         #[cfg(feature="studio-preview")]
         let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
+        let species_index = Self::build_species_index(&raw.species);
+        let move_index = Self::build_move_index(&raw.moves);
         Self {
             habitats:crate::dex_habitats::DexHabitats::shared(),
             entries: crate::DexEntries::shared().clone(),
             preview_cries:Default::default(),
             preview_abilities:None,
             preview_authored_abilities:None,
-            preview_item_effects:Default::default(),
-            preview_held_items:Default::default(),
+            preview_item_effects:empty_item_effects(),
+            preview_held_items:empty_held_items(),
             preview_items:None,
             preview_icons:None,
             cry_sources:Default::default(),
             presentations:Default::default(),
             growth: crate::growth::Growth::shared(),
             species: std::sync::Arc::new(raw.species),
+            species_index,
             moves: std::sync::Arc::new(raw.moves),
+            move_index,
             types: std::sync::Arc::new(raw.types),
             tmhm_moves: std::sync::Arc::new(raw.tmhm_moves),
         }
@@ -256,7 +282,9 @@ impl Pokedex {
     }
 
     pub fn species(&self, name: &str) -> Option<&SpeciesData> {
-        self.species.iter().find(|s| !s.studio_retired && s.name == name)
+        let &idx = self.species_index.get(name)?;
+        let hit = self.species.get(idx)?;
+        (!hit.studio_retired).then_some(hit)
     }
 
     /// National index (position in the species table; the NONE dummy sits
@@ -273,7 +301,25 @@ impl Pokedex {
     pub fn set_preview_items(&mut self, items:crate::ItemDb){self.preview_items=Some(std::sync::Arc::new(items));}
     pub fn items(&self)->&crate::ItemDb{self.preview_items.as_deref().unwrap_or_else(||crate::ItemDb::shared())}
     fn held_behavior_overrides(&self)->std::sync::Arc<std::collections::BTreeMap<String,String>> {
-        std::sync::Arc::new(self.preview_items.as_ref().map(|items|items.iter().filter_map(|item|item.behavior.as_ref().filter(|name|*name!=&item.name).map(|name|(item.name.clone(),name.clone()))).collect()).unwrap_or_default())
+        match &self.preview_items {
+            None => empty_held_behaviors(),
+            Some(items) => {
+                let map: std::collections::BTreeMap<String, String> = items
+                    .iter()
+                    .filter_map(|item| {
+                        item.behavior
+                            .as_ref()
+                            .filter(|name| *name != &item.name)
+                            .map(|name| (item.name.clone(), name.clone()))
+                    })
+                    .collect();
+                if map.is_empty() {
+                    empty_held_behaviors()
+                } else {
+                    std::sync::Arc::new(map)
+                }
+            }
+        }
     }
     pub fn set_preview_held_items(&mut self,raw:&str)->Result<(),String>{
         self.preview_held_items=std::sync::Arc::new(crate::studio_items::parse_preview_held(raw,self)?);Ok(())
@@ -312,10 +358,10 @@ impl Pokedex {
     /// statistics record, so this method does not promote them to normal mons.
     pub fn national_no(&self, name: &str) -> Option<u16> {
         // Retired authored records keep their reserved numeric identity.
-        self.species.iter().find(|species| species.name == name)?;
+        let &idx = self.species_index.get(name)?;
         match species_numbers::native_species_id(name) {
             Some(id) => species_numbers::native_to_national(id),
-            None => self.species.iter().position(|s| s.name == name).and_then(|i| u16::try_from(i).ok()),
+            None => u16::try_from(idx).ok(),
         }
     }
 
@@ -373,6 +419,7 @@ impl Pokedex {
             if let Some(slot)=moves.iter_mut().find(|m|m.name==record.name){*slot=record;}
             else{moves.push(record);}
         }
+        self.move_index = Self::build_move_index(moves);
     }
 
     pub fn set_preview_graphics(&mut self,sources:std::collections::BTreeMap<String,String>,images:std::sync::Arc<crate::studio_graphics::PreviewSprites>){
@@ -432,10 +479,13 @@ impl Pokedex {
             if let Some(slot)=species_vec.iter_mut().find(|s|s.name==species.name){*slot=species;}
             else{species_vec.push(species);}
         }
+        self.species_index = Self::build_species_index(&self.species);
     }
 
     pub fn move_(&self, name: &str) -> Option<&MoveData> {
-        self.moves.iter().find(|m| !m.studio_retired && m.name == name)
+        let &idx = self.move_index.get(name)?;
+        let hit = self.moves.get(idx)?;
+        (!hit.studio_retired).then_some(hit)
     }
 
     /// All known moves (METRONOME picker).
@@ -447,6 +497,12 @@ impl Pokedex {
     /// `Cmd_metronome` re-rolls against (`battle_script_commands.c:7526`).
     pub fn moves_count(&self) -> u32 {
         self.moves.len() as u32
+    }
+
+    /// O(1) lookup of a move's index in the `moves` table (including retired rows).
+    #[inline]
+    pub(crate) fn move_table_position(&self, name: &str) -> Option<usize> {
+        self.move_index.get(name).copied()
     }
 
     /// A move by its numeric id, which is the table index (`MOVE_POUND` = 1).
@@ -665,13 +721,29 @@ pub struct SpeciesPresentation {
     pub gender_ratio:u8,
 }
 
+fn empty_held_items() -> std::sync::Arc<crate::studio_items::PreviewHeldItems> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<crate::studio_items::PreviewHeldItems>> =
+        std::sync::OnceLock::new();
+    EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())).clone()
+}
+fn empty_held_behaviors() -> std::sync::Arc<std::collections::BTreeMap<String, String>> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<std::collections::BTreeMap<String, String>>> =
+        std::sync::OnceLock::new();
+    EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())).clone()
+}
+fn empty_item_effects() -> std::sync::Arc<crate::studio_items::PreviewEffects> {
+    static EMPTY: std::sync::OnceLock<std::sync::Arc<crate::studio_items::PreviewEffects>> =
+        std::sync::OnceLock::new();
+    EMPTY.get_or_init(|| std::sync::Arc::new(Default::default())).clone()
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mon {
-    #[serde(skip)]
+    #[serde(skip, default = "empty_held_items")]
     pub preview_held_items:std::sync::Arc<crate::studio_items::PreviewHeldItems>,
-    #[serde(skip)]
+    #[serde(skip, default = "empty_held_behaviors")]
     pub preview_held_behaviors:std::sync::Arc<std::collections::BTreeMap<String,String>>,
-    #[serde(skip)]
+    #[serde(skip, default = "empty_item_effects")]
     pub preview_item_effects:std::sync::Arc<crate::studio_items::PreviewEffects>,
     #[serde(skip)]
     pub preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
@@ -863,7 +935,11 @@ pub struct Mon {
 /// including empty/unknown strings and excess legacy entries, until an
 /// explicit migration can account for them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-pub struct MonMail {
+#[serde(transparent)]
+pub struct MonMail(Box<MonMailData>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct MonMailData {
     pub words: Vec<String>,
     /// Identity retained by explicit editor selections. None at a position
     /// means its legacy spelling has not been resolved; never infer an ID
@@ -874,6 +950,19 @@ pub struct MonMail {
     pub author: Option<String>,
 }
 
+impl std::ops::Deref for MonMail {
+    type Target = MonMailData;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for MonMail {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 impl MonMail {
     /// `MAIL_WORDS_COUNT` (include/mail.h:4): nine words, two to a line and
     /// one on the last (`sLayout_5x2`).
@@ -882,7 +971,19 @@ impl MonMail {
     /// Retain unresolved legacy content verbatim. The native writer validates
     /// its own nine-ID shape; this constructor must not discard legacy extras.
     pub fn new(words: Vec<String>) -> Self {
-        Self { words, native_word_hints: None, author: None }
+        Self(Box::new(MonMailData { words, native_word_hints: None, author: None }))
+    }
+
+    pub fn from_parts(
+        words: Vec<String>,
+        native_word_hints: Option<[Option<u16>; 9]>,
+        author: Option<String>,
+    ) -> Self {
+        Self(Box::new(MonMailData {
+            words,
+            native_word_hints,
+            author,
+        }))
     }
 }
 
@@ -1118,6 +1219,111 @@ impl Mon {
             beauty: 0,
             cool: 0, cute: 0, smart: 0, tough: 0, sheen: 0,
             evs: [0; 6],
+            nature,
+            mail: None,
+            mail_id: Some(crate::native_mail::NO_MAIL),
+        }
+    }
+
+    /// Construct a `Mon` directly from decoded GBA `.sav` fields without
+    /// allocating/discarding dummy moves, abilities, or double stat passes.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new_blank_for_sav_decode(
+        dex: &Pokedex,
+        species: &str,
+        level: u8,
+        moves: Vec<(String, u8)>,
+        ivs: [u8; 6],
+        evs: [u8; 6],
+        pid: u32,
+        alt_ability: bool,
+        capture_ball: String,
+    ) -> Self {
+        let s = dex
+            .species(species)
+            .unwrap_or_else(|| panic!("species {species} not in pokedex"));
+        let known_moves = moves.iter().map(|(n, _)| n.clone()).collect();
+        let nature = (pid % 25) as u8;
+        let abil_name = if alt_ability {
+            s.abilities
+                .get(1)
+                .filter(|a| a.as_str() != "NONE" && !a.is_empty())
+                .or_else(|| s.abilities.first())
+        } else {
+            s.abilities.first()
+        };
+        let ability = abil_name
+            .filter(|a| a.as_str() != "NONE" && !a.is_empty())
+            .cloned();
+        let female = match s.gender_ratio {
+            0 => Some(false),
+            254 => Some(true),
+            255 => None,
+            r => Some(r > (pid & 0xFF) as u8),
+        };
+        let mut type_ids = Vec::with_capacity(s.types.len());
+        for t in &s.types {
+            if let Some(tid) = dex.type_id(t) {
+                type_ids.push(tid);
+            }
+        }
+        Self {
+            presentation: dex.presentations.get(species).cloned(),
+            enigma_berry: None,
+            preview_abilities: dex.preview_abilities.clone(),
+            preview_authored_abilities: dex.preview_authored_abilities.clone(),
+            preview_item_effects: dex.preview_item_effects.clone(),
+            preview_held_items: dex.preview_held_items.clone(),
+            preview_held_behaviors: dex.held_behavior_overrides(),
+            ot_name: String::new(),
+            ot_female: None,
+            nickname: String::new(),
+            language: 2,
+            modern_fateful_encounter: false,
+            met_game: default_mon_met_game(),
+            pokeball: default_mon_pokeball(),
+            met_location: None,
+            is_bad_egg: false,
+            met_place: String::new(),
+            met_level: 0,
+            capture_ball,
+            champion_ribbon: false,
+            ribbons: MonRibbons::default(),
+            species: s.name.clone(),
+            level,
+            max_hp: 1,
+            hp: 1,
+            attack: 1,
+            defense: 1,
+            speed: 1,
+            sp_atk: 1,
+            sp_def: 1,
+            type_ids,
+            moves,
+            status: None,
+            pp_ups: [0; 4],
+            exp: 0,
+            known_moves,
+            shiny: false,
+            markings: 0,
+            pokerus: 0,
+            ability,
+            female,
+            held_item: None,
+            friendship: s.base_friendship,
+            ivs,
+            traded: false,
+            personality: pid,
+            ot_id: 0,
+            is_egg: false,
+            egg_steps: 0,
+            beauty: 0,
+            cool: 0,
+            cute: 0,
+            smart: 0,
+            tough: 0,
+            sheen: 0,
+            evs,
             nature,
             mail: None,
             mail_id: Some(crate::native_mail::NO_MAIL),

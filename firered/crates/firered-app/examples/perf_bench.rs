@@ -960,7 +960,7 @@ fn run_all_benchmarks() -> Result<serde_json::Value, String> {
     game.enter_map("PalletTown", 6, 8);
     let ui_bag = run_game_window(&mut game, &mut fb, 20, 180, |f| match f {
         22 => &[GbButton::Start],
-        30 | 38 => &[GbButton::Down],
+        32 | 40 => &[GbButton::Down],
         48 => &[GbButton::A],
         80 => &[GbButton::Right],
         105 => &[GbButton::Right],

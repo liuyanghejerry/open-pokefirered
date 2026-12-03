@@ -566,6 +566,8 @@ fn default_bits() -> u8 {
     16
 }
 
+static BGM_INDEX_JSON: &str = include_str!("../../../assets/bgm/index.json");
+
 /// The per-song byte cap the converter encoded `label` under — `song_bytes_cap`
 /// with its `song_cap_overrides` applied, exactly as `convert.py` planned it.
 /// The loop-size test checks against this instead of a hardcoded number, so a
@@ -584,7 +586,7 @@ pub fn music_song_cap(label: &str) -> u64 {
     }
     static CAPS: OnceLock<Caps> = OnceLock::new();
     let caps = CAPS.get_or_init(|| {
-        serde_json::from_str::<Caps>(include_str!("../../../assets/bgm/index.json"))
+        serde_json::from_str::<Caps>(BGM_INDEX_JSON)
             .expect("assets/bgm/index.json is generated")
     });
     caps.song_cap_overrides
@@ -601,7 +603,7 @@ fn music_index() -> &'static Vec<MusicLoop> {
     }
     static INDEX: OnceLock<Vec<MusicLoop>> = OnceLock::new();
     INDEX.get_or_init(|| {
-        serde_json::from_str::<File>(include_str!("../../../assets/bgm/index.json"))
+        serde_json::from_str::<File>(BGM_INDEX_JSON)
             .expect("assets/bgm/index.json is generated")
             .songs
     })
@@ -646,7 +648,7 @@ pub fn skipped_songs() -> Vec<(&'static str, &'static str)> {
     static INDEX: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
     INDEX
         .get_or_init(|| {
-            serde_json::from_str::<File>(include_str!("../../../assets/bgm/index.json"))
+            serde_json::from_str::<File>(BGM_INDEX_JSON)
                 .expect("assets/bgm/index.json is generated")
                 .skipped
                 .into_iter()

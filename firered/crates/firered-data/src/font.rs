@@ -97,26 +97,41 @@ impl LatinFont {
             .map(|(_, code)| *code)
     }
 
+    /// Stream glyph codes without allocating intermediate `Vec`s.
+    #[inline]
+    pub fn for_each_code(text: &str, mut f: impl FnMut(u16)) {
+        let mut i = 0;
+        let bytes = text.as_bytes();
+        while i < bytes.len() {
+            if bytes[i..].starts_with(b"PKMN") {
+                f(0x53);
+                f(0x54);
+                i += 4;
+                continue;
+            }
+            let b = bytes[i];
+            if b < 0x80 {
+                if let Some(code) = ascii_to_code(b) {
+                    f(code);
+                }
+                i += 1;
+            } else {
+                let ch = text[i..].chars().next().unwrap();
+                if let Some(code) = Self::code_char(ch) {
+                    f(code);
+                }
+                i += ch.len_utf8();
+            }
+        }
+    }
+
     /// The glyph codes a text draws, expanding the charmap's one multi-char
     /// token: `charmap.txt` gives {PKMN} its own two ligature glyphs
     /// (`PK = 53`, `MN = 54`, the pair `PKMN = 53 54`), and every {PKMN} the
     /// converter spelled out for this port draws them (docs/regression-m452).
     pub fn expand_codes(text: &str) -> Vec<u16> {
         let mut out = Vec::with_capacity(text.len());
-        let bytes: Vec<char> = text.chars().collect();
-        let mut i = 0;
-        while i < bytes.len() {
-            if bytes[i..].starts_with(&['P', 'K', 'M', 'N']) {
-                out.push(0x53);
-                out.push(0x54);
-                i += 4;
-                continue;
-            }
-            if let Some(code) = Self::code_char(bytes[i]) {
-                out.push(code);
-            }
-            i += 1;
-        }
+        Self::for_each_code(text, |code| out.push(code));
         out
     }
 

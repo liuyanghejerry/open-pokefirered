@@ -351,50 +351,110 @@ impl FireRedGame {
         rank & 255
     }
 
-    pub(super) fn field_sprite_order(&self, cam_y: i32) -> Vec<FieldSprite> {
-        let mut items: Vec<(u8, i32, i32, usize, FieldSprite)> = Vec::new();
-        let sprite_index = |owner| self.object_sprite_id(owner).map_or(64,usize::from);
-        let py = self.actor.py().round() as i32+i32::from(self.player_sprite_y_offset);
-        items.push((self.object_priority(ObjectSlotOwner::Player),
-            self.object_subpriority(ObjectSlotOwner::Player,py,cam_y),py+self.player_jump_z-MT-cam_y,
-            sprite_index(ObjectSlotOwner::Player),FieldSprite::Player));
-        for (i,npc) in self.npcs.iter().enumerate() {
-            if !npc.active || npc.hidden { continue; }
+    pub(super) fn fill_field_sprite_order(
+        &self,
+        cam_y: i32,
+        items: &mut Vec<(u8, i32, i32, usize, FieldSprite)>,
+    ) {
+        items.clear();
+        let sprite_index = |owner| self.object_sprite_id(owner).map_or(64, usize::from);
+        let py = self.actor.py().round() as i32 + i32::from(self.player_sprite_y_offset);
+        items.push((
+            self.object_priority(ObjectSlotOwner::Player),
+            self.object_subpriority(ObjectSlotOwner::Player, py, cam_y),
+            py + self.player_jump_z - MT - cam_y,
+            sprite_index(ObjectSlotOwner::Player),
+            FieldSprite::Player,
+        ));
+        for (i, npc) in self.npcs.iter().enumerate() {
+            if !npc.active || npc.hidden {
+                continue;
+            }
             let owner = ObjectSlotOwner::Npc(i);
             let ny = npc.py.round() as i32;
             let h = i32::from(self.shadow_graphics_info(owner).height);
-            items.push((self.object_priority(owner),
-                self.object_subpriority(owner,ny,cam_y),ny+16-h+ npc.jump_z-cam_y,
-                sprite_index(owner),FieldSprite::Npc(i)));
+            items.push((
+                self.object_priority(owner),
+                self.object_subpriority(owner, ny, cam_y),
+                ny + 16 - h + npc.jump_z - cam_y,
+                sprite_index(owner),
+                FieldSprite::Npc(i),
+            ));
         }
-        for (i,r) in self.grass_rustles.iter().enumerate() {
-            items.push((2,self.field_rustle_rank(r,cam_y),r.ty*MT-cam_y,
-                usize::from(r.sprite_id),FieldSprite::Rustle(i)));
+        for (i, r) in self.grass_rustles.iter().enumerate() {
+            items.push((
+                2,
+                self.field_rustle_rank(r, cam_y),
+                r.ty * MT - cam_y,
+                usize::from(r.sprite_id),
+                FieldSprite::Rustle(i),
+            ));
         }
-        for (i,d) in self.dust.iter().enumerate() {
-            let top = d.ty*MT+d.impact.geometry().1-cam_y;
-            items.push((d.priority,Self::elevation_subpriority_base(d.elevation)
-                + Self::subpriority_row_term(top,-d.impact.geometry().3/2),top,usize::from(d.sprite_id),FieldSprite::Dust(i)));
+        for (i, d) in self.dust.iter().enumerate() {
+            let top = d.ty * MT + d.impact.geometry().1 - cam_y;
+            items.push((
+                d.priority,
+                Self::elevation_subpriority_base(d.elevation)
+                    + Self::subpriority_row_term(top, -d.impact.geometry().3 / 2),
+                top,
+                usize::from(d.sprite_id),
+                FieldSprite::Dust(i),
+            ));
         }
-        for (i,&s) in self.ground_sprites.sprites.iter().enumerate() {
-            let (_,top,_,_) = self.ground_sprite_geometry(s);
-            items.push((s.priority,self.ground_sprite_rank(s,cam_y),top-cam_y,usize::from(s.sprite_id),FieldSprite::Ground(i)));
+        for (i, &s) in self.ground_sprites.sprites.iter().enumerate() {
+            let (_, top, _, _) = self.ground_sprite_geometry(s);
+            items.push((
+                s.priority,
+                self.ground_sprite_rank(s, cam_y),
+                top - cam_y,
+                usize::from(s.sprite_id),
+                FieldSprite::Ground(i),
+            ));
         }
-        for (i,shadow) in self.field_shadows.iter().enumerate() {
-            let (_,height,_) = firered_data::field_shadows::mask(shadow.info.size);
-            items.push((shadow.priority,0x94,shadow.position.1-height as i32/2-cam_y,
-                usize::from(shadow.sprite_id),FieldSprite::Shadow(i)));
+        for (i, shadow) in self.field_shadows.iter().enumerate() {
+            let (_, height, _) = firered_data::field_shadows::mask(shadow.info.size);
+            items.push((
+                shadow.priority,
+                0x94,
+                shadow.position.1 - height as i32 / 2 - cam_y,
+                usize::from(shadow.sprite_id),
+                FieldSprite::Shadow(i),
+            ));
         }
-        for (i,s) in self.ss_anne_sprites.iter().enumerate() {
-            items.push((s.priority(),s.subpriority(),s.bounds().1,
-                usize::from(s.sprite_id),FieldSprite::SsAnne(i)));
+        for (i, s) in self.ss_anne_sprites.iter().enumerate() {
+            items.push((
+                s.priority(),
+                s.subpriority(),
+                s.bounds().1,
+                usize::from(s.sprite_id),
+                FieldSprite::SsAnne(i),
+            ));
         }
-        if let Some(bird)=self.fly_flow.as_ref().and_then(|f|f.visible_bird.as_ref()) {
-            items.push((1,1,i32::from(bird.y+bird.y2)-if bird.affine.is_some(){64}else{32},usize::from(self.fly_flow.as_ref().and_then(|f|f.bird_sprite_id).unwrap_or(64)),FieldSprite::FlyBird));
+        if let Some(bird) = self.fly_flow.as_ref().and_then(|f| f.visible_bird.as_ref()) {
+            items.push((
+                1,
+                1,
+                i32::from(bird.y + bird.y2) - if bird.affine.is_some() { 64 } else { 32 },
+                usize::from(
+                    self.fly_flow
+                        .as_ref()
+                        .and_then(|f| f.bird_sprite_id)
+                        .unwrap_or(64),
+                ),
+                FieldSprite::FlyBird,
+            ));
         }
-        let oam_y = |top:i32| { let y=top & 255; if y>=160 {y-256} else {y} };
-        items.sort_by_key(|(priority,sub,top,index,_)| (*priority,*sub & 255,-oam_y(*top),*index));
-        items.into_iter().map(|(_,_,_,_,s)|s).collect()
+        let oam_y = |top: i32| {
+            let y = top & 255;
+            if y >= 160 { y - 256 } else { y }
+        };
+        items.sort_by_key(|(priority, sub, top, index, _)| (*priority, *sub & 255, -oam_y(*top), *index));
+    }
+
+    pub(super) fn field_sprite_order(&self, cam_y: i32) -> Vec<FieldSprite> {
+        let mut items = Vec::with_capacity(16);
+        self.fill_field_sprite_order(cam_y, &mut items);
+        items.into_iter().map(|(_, _, _, _, s)| s).collect()
     }
 
 }

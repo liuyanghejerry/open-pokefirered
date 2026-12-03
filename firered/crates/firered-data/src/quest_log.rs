@@ -298,6 +298,12 @@ impl SavedScenes {
         let count=self.0.chunks_exact(SCENE_BYTES).filter(|scene|scene[0]!=0).count();
         SceneBank::from_bytes(&self.0,(count%SCENE_COUNT) as u8).expect("validated saved scenes")
     }
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        if bytes.len() != SCENE_BYTES * SCENE_COUNT {
+            return Err("Quest Log must contain four 0x668-byte native scenes");
+        }
+        Ok(Self(bytes.to_vec()))
+    }
     pub fn bytes(&self) -> &[u8] {&self.0}
 }
 impl<'de> serde::Deserialize<'de> for SavedScenes {

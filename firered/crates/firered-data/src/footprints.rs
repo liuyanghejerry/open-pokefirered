@@ -11,22 +11,55 @@ pub const FOOTPRINT_H: usize = 16;
 /// Bytes per species: 16 rows × 2 bytes (8 pixels each, MSB-first).
 pub const FOOTPRINT_BYTES: usize = 32;
 
+#[derive(Clone)]
 pub struct Footprints {
-    map: BTreeMap<String, Vec<u8>>,
+    map: std::sync::Arc<BTreeMap<String, [u8; FOOTPRINT_BYTES]>>,
 }
 
 impl Footprints {
-    pub fn load() -> Self {
-        let mut map: BTreeMap<String, Vec<u8>> =
+    pub fn shared() -> &'static Self {
+        static SHARED: std::sync::OnceLock<Footprints> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::load_fresh)
+    }
+
+    fn load_fresh() -> Self {
+        let raw: BTreeMap<String, Vec<u8>> =
             serde_json::from_str(FOOTPRINTS_JSON).expect("dex footprints parse");
-        for species in crate::Pokedex::shared().species_names() {
-            let Some(key) = crate::Pokedex::shared().species(&species)
-                .and_then(|s| s.footprint_sprite.as_deref()) else {continue};
+        let mut map: BTreeMap<String, [u8; FOOTPRINT_BYTES]> = raw
+            .into_iter()
+            .map(|(k, v)| {
+                let mut arr = [0u8; FOOTPRINT_BYTES];
+                let n = v.len().min(FOOTPRINT_BYTES);
+                arr[..n].copy_from_slice(&v[..n]);
+                (k, arr)
+            })
+            .collect();
+        let dex = crate::Pokedex::shared();
+        for species in dex.species_names_iter() {
+            let Some(key) = dex
+                .species(species)
+                .and_then(|s| s.footprint_sprite.as_deref())
+            else {
+                continue;
+            };
             if let Some(pixels) = crate::studio_species_art::frame(key, 16, 0) {
-                map.insert(species, pack_footprint(pixels));
+                map.insert(species.to_owned(), pack_footprint(pixels));
             }
         }
-        Self { map }
+        Self {
+            map: std::sync::Arc::new(map),
+        }
+    }
+
+    pub fn load() -> Self {
+        #[cfg(feature = "studio-preview")]
+        {
+            return Self::load_fresh();
+        }
+        #[cfg(not(feature = "studio-preview"))]
+        {
+            Self::shared().clone()
+        }
     }
 
     /// Raw pixel bytes (16 rows of 2 bytes; bit 7 of each byte = leftmost
@@ -37,10 +70,12 @@ impl Footprints {
 }
 
 // Only opacity defines the 1-bit native footprint; palette colors do not.
-fn pack_footprint(pixels: &[u8]) -> Vec<u8> {
-    let mut result = vec![0; FOOTPRINT_BYTES];
+fn pack_footprint(pixels: &[u8]) -> [u8; FOOTPRINT_BYTES] {
+    let mut result = [0u8; FOOTPRINT_BYTES];
     for (i, pixel) in pixels.chunks_exact(4).take(256).enumerate() {
-        if pixel[3] != 0 { result[i / 8] |= 128 >> (i % 8); }
+        if pixel[3] != 0 {
+            result[i / 8] |= 128 >> (i % 8);
+        }
     }
     result
 }

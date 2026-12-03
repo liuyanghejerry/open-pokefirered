@@ -68,7 +68,11 @@ impl Slot {
     pub fn start_image(&mut self,program:Vec<AnimCmd>) {
         self.image.native_start();self.image_program=program;
     }
-    pub fn start_affine(&mut self,program:Vec<AffineOp>,number:usize) {
+    pub fn start_affine(
+        &mut self,
+        program: impl Into<std::borrow::Cow<'static, [AffineOp]>>,
+        number: usize,
+    ) {
         if let Some(owner)=self.affine.as_mut() {owner.start(program,number);}
         else {self.affine=Some(AffineAnim::new_variant(program,number));}
     }
@@ -99,12 +103,12 @@ enum CopySource {ImageBank{bank:u8,frame:usize},ImmutableFrame(Vec<u8>)}
 struct CopyRequest {offset:usize,source:CopySource}
 
 pub struct Pool {
-    pub slots:[Slot;CAPACITY+1],
+    pub slots:Box<[Slot;CAPACITY+1]>,
     pub matrices:[[i16;4];32],pub matrix_used:[bool;32],
     /// CPU image requests target the actual OBJ VRAM published at VBlank.
-    pub obj_vram:[u8;OBJ_TILES*32],
+    pub obj_vram:Box<[u8;OBJ_TILES*32]>,
     pub image_banks:[Vec<Vec<u8>>;4],
-    tile_used:[bool;OBJ_TILES],
+    tile_used:Box<[bool;OBJ_TILES]>,
     pub order:[u8;CAPACITY],pub queued_oam:Vec<Oam>,pub published_oam:Vec<Oam>,
     pub queued_matrices:[[i16;4];32],pub published_matrices:[[i16;4];32],
     copies:Vec<CopyRequest>,copies_ready:bool,
@@ -112,10 +116,24 @@ pub struct Pool {
 }
 impl Default for Pool {
     fn default()->Self {
-        Self {slots:std::array::from_fn(|_|Slot::default()),
-            matrices:[[256,0,0,256];32],matrix_used:[false;32],obj_vram:[0;OBJ_TILES*32],
+        let slots: Box<[Slot; CAPACITY + 1]> = (0..CAPACITY + 1)
+            .map(|_| Slot::default())
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
+            .try_into()
+            .unwrap_or_else(|_| unreachable!());
+        let obj_vram: Box<[u8; OBJ_TILES * 32]> = vec![0u8; OBJ_TILES * 32]
+            .into_boxed_slice()
+            .try_into()
+            .unwrap_or_else(|_| unreachable!());
+        let tile_used: Box<[bool; OBJ_TILES]> = vec![false; OBJ_TILES]
+            .into_boxed_slice()
+            .try_into()
+            .unwrap_or_else(|_| unreachable!());
+        Self {slots,
+            matrices:[[256,0,0,256];32],matrix_used:[false;32],obj_vram,
             image_banks:std::array::from_fn(|_|vec![vec![0;2048]]),
-            tile_used:[false;OBJ_TILES],order:std::array::from_fn(|i|i as u8),
+            tile_used,order:std::array::from_fn(|i|i as u8),
             queued_oam:Vec::new(),published_oam:Vec::new(),
             queued_matrices:[[256,0,0,256];32],published_matrices:[[256,0,0,256];32],
             copies:Vec::new(),copies_ready:false,coord_offset:[0;2],oam_load_disabled:false}
@@ -126,7 +144,8 @@ impl Pool {
     /// Source ResetSpriteData resets CPU allocators/OAM, preserving real VRAM,
     /// image buffers and already-published OAM until the owning DMA runs.
     pub fn reset_cpu_sprite_data(&mut self){
-        self.slots=std::array::from_fn(|_|Slot::default());self.order=std::array::from_fn(|i|i as u8);
+        for slot in self.slots.iter_mut() { *slot = Slot::default(); }
+        self.order=std::array::from_fn(|i|i as u8);
         self.queued_oam.clear();self.queued_matrices=[[0;4];32];
         self.copies.clear();self.copies_ready=false;self.matrix_used.fill(false);
         self.matrices=[[256,0,0,256];32];self.tile_used.fill(false);self.coord_offset=[0;2];

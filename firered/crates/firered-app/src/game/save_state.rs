@@ -1322,6 +1322,18 @@ impl FireRedGame {
         self.easy_chat = None;
         self.profile_chat = None;
         self.pending_mail_give = None;
+        self.menu = None;
+        self.pokedex_screen = None;
+        self.pokedex_entry = None;
+        self.pokedex_return = None;
+        self.trainer_card = None;
+        self.trainer_card_entry = None;
+        self.trainer_card_return = None;
+        self.pc_menu = None;
+        self.shop = None;
+        self.pouch = None;
+        self.elevator_menu = None;
+        self.mail_view = None;
         self.restore_save_components(s);
         let migrated_customers = self.restore_legacy_two_island_customers(s);
         // Restore party/bag/money before the map's callbacks inspect them.

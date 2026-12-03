@@ -34,7 +34,6 @@ pub struct Script {
 }
 
 struct Tables {
-    authored: std::collections::HashSet<String>,
     disconnected_counters: std::collections::HashSet<String>,
     scripts: HashMap<&'static str, Script>,
     supported: Vec<&'static str>,
@@ -131,90 +130,117 @@ fn link_external_scripts(scripts: &mut HashMap<&'static str, Script>) {
     for (entry, linked) in updates { scripts.get_mut(entry).unwrap().stmts = linked; }
 }
 
+struct StrInterner {
+    seen: std::collections::HashSet<&'static str>,
+}
+
+impl StrInterner {
+    fn new() -> Self {
+        Self {
+            seen: std::collections::HashSet::with_capacity(4096),
+        }
+    }
+
+    fn resolve(&mut self, cow: std::borrow::Cow<'static, str>) -> &'static str {
+        match cow {
+            std::borrow::Cow::Borrowed(s) => s,
+            std::borrow::Cow::Owned(s) => {
+                if let Some(&existing) = self.seen.get(s.as_str()) {
+                    return existing;
+                }
+                let leaked: &'static str = Box::leak(s.into_boxed_str());
+                self.seen.insert(leaked);
+                leaked
+            }
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct RawStmt<'a>(
+    #[serde(borrow)] &'a str,
+    #[serde(default, borrow)] Vec<std::borrow::Cow<'a, str>>,
+);
+
+#[derive(serde::Deserialize)]
+struct RawScript<'a> {
+    runnable: bool,
+    #[serde(borrow)]
+    stmts: HashMap<&'a str, Vec<RawStmt<'a>>>,
+}
+
+fn convert_raw_script(rs: RawScript<'static>, interner: &mut StrInterner) -> Script {
+    let stmts = rs
+        .stmts
+        .into_iter()
+        .map(|(k, list)| {
+            let stmts = list
+                .into_iter()
+                .map(|RawStmt(cmd, args)| {
+                    let args = args
+                        .into_iter()
+                        .map(|a| interner.resolve(a))
+                        .collect();
+                    Stmt { cmd, args }
+                })
+                .collect();
+            (k, stmts)
+        })
+        .collect();
+    Script {
+        runnable: rs.runnable,
+        stmts,
+    }
+}
+
 fn tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
-        struct RawStmt(Vec<serde_json::Value>);
-        #[derive(serde::Deserialize)]
-        struct RawScript {
-            runnable: bool,
-            stmts: HashMap<String, Vec<RawStmt>>,
+        struct RawEngine<'a> {
+            #[serde(default, borrow)]
+            scripts: HashMap<&'a str, RawScript<'a>>,
         }
         #[derive(serde::Deserialize)]
-        struct RawEngine {
-            #[serde(default)]
-            scripts: HashMap<String, RawScript>,
-        }
-        #[derive(serde::Deserialize)]
-        struct Raw {
-            #[serde(default)]
-            studio_authored_scripts: Vec<String>,
+        struct Raw<'a> {
             #[serde(default)]
             disconnected_counters: std::collections::HashSet<String>,
-            supported: Vec<String>,
+            #[serde(borrow)]
+            supported: Vec<std::borrow::Cow<'a, str>>,
             objects: usize,
             compiled: usize,
             runnable: usize,
-            scripts: HashMap<String, RawScript>,
-            #[serde(default)]
-            engine: Option<RawEngine>,
+            #[serde(borrow)]
+            scripts: HashMap<&'a str, RawScript<'a>>,
+            #[serde(default, borrow)]
+            engine: Option<RawEngine<'a>>,
         }
-        let raw: Raw = serde_json::from_str(SCRIPTS_JSON).expect("object scripts parse");
-        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
-        let convert = |rs: RawScript| -> Script {
-            let stmts = rs
-                .stmts
-                .into_iter()
-                .map(|(k, list)| {
-                    let stmts = list
-                        .into_iter()
-                        .map(|RawStmt(parts)| {
-                            // `[cmd, [args…]]`: the command is a string and
-                            // the arguments are an array of strings.
-                            let cmd = parts[0].as_str().unwrap_or_default().to_string();
-                            let args = parts
-                                .get(1)
-                                .and_then(|v| v.as_array())
-                                .map(|list| {
-                                    list.iter()
-                                        .map(|v| {
-                                            leak(v.as_str().unwrap_or_default().to_string())
-                                        })
-                                        .collect()
-                                })
-                                .unwrap_or_default();
-                            Stmt { cmd: leak(cmd), args }
-                        })
-                        .collect();
-                    (leak(k), stmts)
-                })
-                .collect();
-            Script { runnable: rs.runnable, stmts }
-        };
-        // The engine-started scripts (`engine`, M706) live in the same lookup
-        // as the object ones: `ScriptContext_SetupScript` names them by label
-        // and nothing else distinguishes them at run time.
+        let raw: Raw<'static> = serde_json::from_str(SCRIPTS_JSON).expect("object scripts parse");
+        let mut interner = StrInterner::new();
         let engine_scripts = raw
             .engine
             .map(|e| e.scripts)
             .unwrap_or_default()
             .into_iter()
-            .map(|(label, rs)| (leak(label), convert(rs)))
+            .map(|(label, rs)| (label, convert_raw_script(rs, &mut interner)))
             .collect::<HashMap<_, _>>();
         let mut scripts = raw
             .scripts
             .into_iter()
-            .map(|(label, rs)| (leak(label), convert(rs)))
+            .map(|(label, rs)| (label, convert_raw_script(rs, &mut interner)))
             .chain(engine_scripts)
             .collect();
         attach_item_standard_scripts(&mut scripts);
         link_external_scripts(&mut scripts);
         Tables {
             disconnected_counters: raw.disconnected_counters,
-            authored: raw.studio_authored_scripts.into_iter().collect(),
             scripts,
-            supported: raw.supported.into_iter().map(leak).chain(["showinterface"]).collect(),
+            supported: raw
+                .supported
+                .into_iter()
+                .map(|s| interner.resolve(s))
+                .chain(["showinterface"])
+                .collect(),
             objects: raw.objects,
             compiled: raw.compiled,
             runnable: raw.runnable,
@@ -248,14 +274,24 @@ pub fn get(label: &str) -> Option<&'static Script> {
 
 /// Whether Studio explicitly saved this script as authored content.
 pub fn is_authored(label: &str) -> bool {
-    static NATIVE_AUTHORED: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
-    tables().authored.contains(label) || NATIVE_AUTHORED.get_or_init(|| {
-        [TRIGGERS_JSON, MAP_SCRIPTS_JSON].into_iter().flat_map(|raw| {
-            let value:serde_json::Value=serde_json::from_str(raw).expect("native script metadata parses");
-            value.get("studio_authored_scripts").and_then(|v|v.as_array()).into_iter().flatten()
-                .filter_map(|v|v.as_str().map(str::to_owned)).collect::<Vec<_>>()
-        }).collect()
-    }).contains(label)
+    static ALL_AUTHORED: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
+    ALL_AUTHORED
+        .get_or_init(|| {
+            #[derive(serde::Deserialize)]
+            struct AuthoredMeta {
+                #[serde(default)]
+                studio_authored_scripts: Vec<String>,
+            }
+            [SCRIPTS_JSON, TRIGGERS_JSON, MAP_SCRIPTS_JSON]
+                .into_iter()
+                .flat_map(|raw| {
+                    let meta: AuthoredMeta =
+                        serde_json::from_str(raw).expect("native script metadata parses");
+                    meta.studio_authored_scripts
+                })
+                .collect()
+        })
+        .contains(label)
 }
 
 /// Resolve a frame in its original closure first, then an exported runnable
@@ -263,13 +299,23 @@ pub fn is_authored(label: &str) -> bool {
 /// Shared native helpers (including Std_ObtainItem) are exported from compiled
 /// closures in stable root order; unsupported closures never become callable.
 pub fn statements(root: &str, label: &str) -> Option<&'static [Stmt]> {
-    if let Some(body) = get(root).or_else(|| get_trigger(root))
-        .and_then(|script| script.stmts.get(label)) {
+    if let Some(body) = map_script_tables()
+        .scripts
+        .get(root)
+        .or_else(|| get(root))
+        .or_else(|| trigger_tables().scripts.get(root))
+        .and_then(|script| script.stmts.get(label))
+    {
         return Some(body.as_slice());
     }
-    if let Some(body) = get(label).or_else(|| get_trigger(label))
+    if let Some(body) = map_script_tables()
+        .scripts
+        .get(label)
+        .or_else(|| get(label))
+        .or_else(|| trigger_tables().scripts.get(label))
         .filter(|script| script.runnable)
-        .and_then(|script| script.stmts.get(label)) {
+        .and_then(|script| script.stmts.get(label))
+    {
         return Some(body.as_slice());
     }
     static EXPORTS: OnceLock<HashMap<&'static str, &'static [Stmt]>> = OnceLock::new();
@@ -308,69 +354,34 @@ fn map_script_tables() -> &'static MapScripts {
     static TABLES: OnceLock<MapScripts> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
-        struct RawStmt(Vec<serde_json::Value>);
-        #[derive(serde::Deserialize)]
-        struct RawScript {
-            runnable: bool,
-            stmts: HashMap<String, Vec<RawStmt>>,
-        }
-        #[derive(serde::Deserialize)]
-        struct Raw {
-            maps: HashMap<String, HashMap<String, String>>,
+        struct Raw<'a> {
+            #[serde(borrow)]
+            maps: HashMap<&'a str, HashMap<&'a str, &'a str>>,
             #[serde(default)]
             studio_bindings: HashMap<String, Vec<String>>,
             #[serde(default)]
             studio_conditions: HashMap<String, Vec<StudioMapCondition>>,
             compiled: usize,
             runnable: usize,
-            scripts: HashMap<String, RawScript>,
+            #[serde(borrow)]
+            scripts: HashMap<&'a str, RawScript<'a>>,
         }
-        let raw: Raw = serde_json::from_str(MAP_SCRIPTS_JSON).expect("map scripts parse");
-        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let raw: Raw<'static> =
+            serde_json::from_str(MAP_SCRIPTS_JSON).expect("map scripts parse");
+        let mut interner = StrInterner::new();
         let scripts = raw
             .scripts
             .into_iter()
-            .map(|(label, rs)| {
-                let stmts = rs
-                    .stmts
-                    .into_iter()
-                    .map(|(k, list)| {
-                        let stmts = list
-                            .into_iter()
-                            .map(|RawStmt(parts)| {
-                                let cmd = parts[0].as_str().unwrap_or_default().to_string();
-                                let args = parts
-                                    .get(1)
-                                    .and_then(|v| v.as_array())
-                                    .map(|list| {
-                                        list.iter()
-                                            .map(|v| {
-                                                leak(v.as_str().unwrap_or_default().to_string())
-                                            })
-                                            .collect()
-                                    })
-                                    .unwrap_or_default();
-                                Stmt { cmd: leak(cmd), args }
-                            })
-                            .collect();
-                        (leak(k), stmts)
-                    })
-                    .collect();
-                (leak(label), Script { runnable: rs.runnable, stmts })
-            })
+            .map(|(label, rs)| (label, convert_raw_script(rs, &mut interner)))
             .collect();
-        let maps = raw
-            .maps
-            .into_iter()
-            .map(|(map, tags)| {
-                let tags = tags
-                    .into_iter()
-                    .map(|(tag, label)| (leak(tag), leak(label)))
-                    .collect();
-                (leak(map), tags)
-            })
-            .collect();
-        MapScripts { maps, scripts, authored: raw.studio_bindings, conditions: raw.studio_conditions, compiled: raw.compiled, runnable: raw.runnable }
+        MapScripts {
+            maps: raw.maps,
+            scripts,
+            authored: raw.studio_bindings,
+            conditions: raw.studio_conditions,
+            compiled: raw.compiled,
+            runnable: raw.runnable,
+        }
     })
 }
 
@@ -444,55 +455,22 @@ fn trigger_tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
-        struct RawStmt(Vec<serde_json::Value>);
-        #[derive(serde::Deserialize)]
-        struct RawScript {
-            runnable: bool,
-            stmts: HashMap<String, Vec<RawStmt>>,
-        }
-        #[derive(serde::Deserialize)]
-        struct Raw {
+        struct Raw<'a> {
             triggers: usize,
             compiled: usize,
             runnable: usize,
-            scripts: HashMap<String, RawScript>,
+            #[serde(borrow)]
+            scripts: HashMap<&'a str, RawScript<'a>>,
         }
-        let raw: Raw = serde_json::from_str(TRIGGERS_JSON).expect("trigger scripts parse");
-        let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let raw: Raw<'static> =
+            serde_json::from_str(TRIGGERS_JSON).expect("trigger scripts parse");
+        let mut interner = StrInterner::new();
         let scripts = raw
             .scripts
             .into_iter()
-            .map(|(label, rs)| {
-                let stmts = rs
-                    .stmts
-                    .into_iter()
-                    .map(|(k, list)| {
-                        let stmts = list
-                            .into_iter()
-                            .map(|RawStmt(parts)| {
-                                let cmd = parts[0].as_str().unwrap_or_default().to_string();
-                                let args = parts
-                                    .get(1)
-                                    .and_then(|v| v.as_array())
-                                    .map(|list| {
-                                        list.iter()
-                                            .map(|v| {
-                                                leak(v.as_str().unwrap_or_default().to_string())
-                                            })
-                                            .collect()
-                                    })
-                                    .unwrap_or_default();
-                                Stmt { cmd: leak(cmd), args }
-                            })
-                            .collect();
-                        (leak(k), stmts)
-                    })
-                    .collect();
-                (leak(label), Script { runnable: rs.runnable, stmts })
-            })
+            .map(|(label, rs)| (label, convert_raw_script(rs, &mut interner)))
             .collect();
         Tables {
-            authored: Default::default(),
             disconnected_counters: Default::default(),
             scripts,
             supported: Vec::new(),
@@ -507,7 +485,10 @@ fn trigger_tables() -> &'static Tables {
 /// map-script label (M586): the map scripts are compiled the same way and are
 /// run by the same executor, only their *moment* differs.
 pub fn get_trigger(label: &str) -> Option<&'static Script> {
-    trigger_tables().scripts.get(label).or_else(|| map_script_tables().scripts.get(label))
+    map_script_tables()
+        .scripts
+        .get(label)
+        .or_else(|| trigger_tables().scripts.get(label))
 }
 
 /// Whether the executor may take this trigger's script over.

@@ -135,50 +135,132 @@ pub fn append_record(
     }
 }
 
+pub(crate) fn gen3_decode_luts() -> &'static ([char; 256], [char; 256]) {
+    static LUTS: std::sync::OnceLock<([char; 256], [char; 256])> = std::sync::OnceLock::new();
+    LUTS.get_or_init(|| {
+        let mut eng = ['?'; 256];
+        let mut jpn = ['?'; 256];
+        for b in 0u8..=255 {
+            let matching = |ch: char| crate::font::LatinFont::code_char(ch) == Some(u16::from(b));
+            if let Some(ch) = (' '..='~').find(|&ch| matching(ch)).or_else(|| {
+                crate::font_gen::CHAR_TO_CODE
+                    .iter()
+                    .find(|(ch, code)| *code == u16::from(b) && !('\u{3040}'..='\u{30ff}').contains(ch))
+                    .map(|(ch, _)| *ch)
+            }) {
+                eng[b as usize] = ch;
+            }
+            if let Some(ch) = crate::font_gen::CHAR_TO_CODE
+                .iter()
+                .find(|(ch, code)| *code == u16::from(b) && ('\u{3040}'..='\u{30ff}').contains(ch))
+                .map(|(ch, _)| *ch)
+            {
+                jpn[b as usize] = ch;
+            }
+        }
+        (eng, jpn)
+    })
+}
+
 /// Get(Box)MonData(NICKNAME): bad/normal egg text precedes language handling;
 /// a Japanese normal name has JPN, at most six glyphs, then ENG controls.
 pub fn encode_nickname(mon: &Mon) -> [u8; 10] {
     let mut out = [EOS; 10];
     let japanese = !mon.is_egg && !mon.is_bad_egg && mon.language == 1;
-    let mut bytes = Vec::with_capacity(11);
-    if japanese { bytes.extend([0xfc, 0x15]); }
+    let mut n = 0usize;
+    let mut push = |b: u8| {
+        if n < 10 {
+            out[n] = b;
+            n += 1;
+        }
+    };
+    if japanese {
+        push(0xfc);
+        push(0x15);
+    }
     let limit = if japanese { 6 } else { 10 };
     for ch in mon.display_name().chars().take(limit) {
         // English naming-flow output uses the existing source charmap. An
         // unsupported imported Unicode glyph is represented by its '?' glyph.
-        bytes.push(crate::font::LatinFont::code_char(ch)
-            .and_then(|code| u8::try_from(code).ok()).unwrap_or(0xac));
+        push(
+            crate::font::LatinFont::code_char(ch)
+                .and_then(|code| u8::try_from(code).ok())
+                .unwrap_or(0xac),
+        );
     }
-    if japanese { bytes.extend([0xfc, 0x16]); }
-    for (dst, byte) in out.iter_mut().zip(bytes) { *dst = byte; }
+    if japanese {
+        push(0xfc);
+        push(0x16);
+    }
     out
 }
 
-pub fn decode_nickname(bytes: &[u8; 10]) -> String {
-    let mut out = String::new();
+fn decode_nickname_chars(bytes: &[u8; 10]) -> ([char; 10], usize) {
+    let (eng, jpn) = gen3_decode_luts();
+    let mut out = ['\0'; 10];
+    let mut len = 0usize;
     let mut japanese = false;
     let mut i = 0;
     while i < bytes.len() {
         let byte = bytes[i];
-        if byte == EOS { break; }
+        if byte == EOS {
+            break;
+        }
         if byte == 0xfc && i + 1 < bytes.len() {
-            match bytes[i + 1] { 0x15 => japanese = true, 0x16 => japanese = false, _ => {} }
+            match bytes[i + 1] {
+                0x15 => japanese = true,
+                0x16 => japanese = false,
+                _ => {}
+            }
             i += 2;
             continue;
         }
-        let matching = |ch: char| crate::font::LatinFont::code_char(ch) == Some(u16::from(byte));
-        let glyph = if japanese {
-            crate::font_gen::CHAR_TO_CODE.iter().find(|(ch, code)|
-                *code == u16::from(byte) && ('\u{3040}'..='\u{30ff}').contains(ch)).map(|(ch, _)| *ch)
+        out[len] = if japanese {
+            jpn[byte as usize]
         } else {
-            (' '..='~').find(|&ch| matching(ch)).or_else(||
-                crate::font_gen::CHAR_TO_CODE.iter().find(|(ch, code)|
-                    *code == u16::from(byte) && !('\u{3040}'..='\u{30ff}').contains(ch)).map(|(ch, _)| *ch))
+            eng[byte as usize]
         };
-        out.push(glyph.unwrap_or('?'));
+        len += 1;
         i += 1;
     }
+    (out, len)
+}
+
+pub fn decode_nickname(bytes: &[u8; 10]) -> String {
+    let (chars, len) = decode_nickname_chars(bytes);
+    let mut out = String::with_capacity(len);
+    for &ch in &chars[..len] {
+        out.push(ch);
+    }
     out
+}
+
+/// Zero-allocation check for un-nicknamed Pokémon: allocates `String` only when
+/// the decoded nickname differs from both `default_label` and `species_name`.
+pub(crate) fn decode_custom_nickname(
+    bytes: &[u8; 10],
+    species_name: &str,
+    default_label: &str,
+) -> Option<String> {
+    let (chars, len) = decode_nickname_chars(bytes);
+    let slice = &chars[..len];
+    let eq_str = |s: &str| {
+        let mut it = s.chars();
+        for &c in slice {
+            if it.next() != Some(c) {
+                return false;
+            }
+        }
+        it.next().is_none()
+    };
+    if eq_str(default_label) || eq_str(species_name) {
+        return None;
+    }
+    let mut out = String::with_capacity(len);
+    for &ch in slice {
+        out.push(ch);
+    }
+    Some(out)
 }
 
 #[cfg(test)]

@@ -222,7 +222,8 @@ impl StartMenuStyle {
     pub fn color(&self,key:&str)->Rgba {color(self.colors.get(key).map(String::as_str).unwrap_or("#000000"),([0,0,0],0))}
 }
 pub(crate) fn start_menu()->Option<&'static StartMenuStyle>{
-    match scenes().get("start_menu"){Some(Scene::StartMenu(s)) if s.enabled=>Some(s),_=>None}
+    static S:OnceLock<Option<&'static StartMenuStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("start_menu"){Some(Scene::StartMenu(s)) if s.enabled=>Some(s),_=>None})
 }
 #[derive(serde::Deserialize)]
 pub(crate) struct BagPoint {pub x:i32,pub y:i32}
@@ -235,12 +236,18 @@ pub(crate) struct BagStyle {
 impl BagStyle {
     pub fn color(&self,key:&str)->Rgba {color(self.colors.get(key).map(String::as_str).unwrap_or("#000000"),([0,0,0],0))}
 }
-pub(crate) fn bag_menu()->Option<&'static BagStyle>{match scenes().get("bag_menu"){Some(Scene::Bag(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn bag_menu()->Option<&'static BagStyle>{
+    static S:OnceLock<Option<&'static BagStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("bag_menu"){Some(Scene::Bag(s)) if s.enabled=>Some(s),_=>None})
+}
 #[derive(serde::Deserialize)]
 struct HudPosition{x:i32,y:i32}
 #[derive(serde::Deserialize)]
 struct BattleHud{enabled:bool,positions:BTreeMap<String,HudPosition>,colors:BTreeMap<String,String>}
-fn hud()->Option<&'static BattleHud>{match scenes().get("battle_hud"){Some(Scene::Hud(h)) if h.enabled=>Some(h),_=>None}}
+fn hud()->Option<&'static BattleHud>{
+    static S:OnceLock<Option<&'static BattleHud>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("battle_hud"){Some(Scene::Hud(h)) if h.enabled=>Some(h),_=>None})
+}
 pub(crate) fn hud_enabled()->bool{hud().is_some()}
 pub(crate) const HUD_DOUBLES:[&str;4]=["double_player_left","double_opponent_left","double_player_right","double_opponent_right"];
 pub(crate) fn hud_offset(role:&str)->(i32,i32){
@@ -286,7 +293,13 @@ impl DialogueStyle {
     }
 }
 pub(crate) fn dialogue(signpost:bool)->Option<&'static DialogueStyle>{
-    match scenes().get(if signpost{"signpost"}else{"dialogue"}) {Some(Scene::Window(s)) if s.enabled=>Some(s),_=>None}
+    static DIALOGUE:OnceLock<Option<&'static DialogueStyle>>=OnceLock::new();
+    static SIGNPOST:OnceLock<Option<&'static DialogueStyle>>=OnceLock::new();
+    if signpost {
+        *SIGNPOST.get_or_init(||match scenes().get("signpost"){Some(Scene::Window(s)) if s.enabled=>Some(s),_=>None})
+    } else {
+        *DIALOGUE.get_or_init(||match scenes().get("dialogue"){Some(Scene::Window(s)) if s.enabled=>Some(s),_=>None})
+    }
 }
 #[derive(serde::Deserialize)]
 struct Document {scenes:BTreeMap<String,Scene>}
@@ -342,7 +355,10 @@ fn draw_scene(scene:&TitleScene,fb:&mut FrameBuffer,frame:u32,fade:([u8;3],u32),
 
 #[derive(serde::Deserialize)]
 pub(crate) struct PartyStyle {enabled:bool,layouts:BTreeMap<String,Vec<BagPoint>>,colors:BTreeMap<String,String>}
-pub(crate) fn party_menu()->Option<&'static PartyStyle>{match scenes().get("party_menu"){Some(Scene::Party(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn party_menu()->Option<&'static PartyStyle>{
+    static S:OnceLock<Option<&'static PartyStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("party_menu"){Some(Scene::Party(s)) if s.enabled=>Some(s),_=>None})
+}
 impl PartyStyle {
     pub fn origin(&self,layout:firered_data::party_menu::Layout,slot:usize)->(i32,i32){
         let key=match layout{firered_data::party_menu::Layout::Single=>"single",firered_data::party_menu::Layout::Double=>"double"};
@@ -358,7 +374,10 @@ pub(crate) fn party_colour(c:[u8;3])->[u8;3]{party_menu().map(|s|s.colour(c)).un
 
 #[derive(serde::Deserialize)]
 pub(crate) struct SummaryStyle { enabled:bool, pub portrait:BagPoint, pub page_titles:BTreeMap<String,String>, colors:BTreeMap<String,String> }
-pub(crate) fn summary()->Option<&'static SummaryStyle>{match scenes().get("summary"){Some(Scene::Summary(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn summary()->Option<&'static SummaryStyle>{
+    static S:OnceLock<Option<&'static SummaryStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("summary"){Some(Scene::Summary(s)) if s.enabled=>Some(s),_=>None})
+}
 impl SummaryStyle {
     pub fn colour(&self,c:[u8;3])->[u8;3]{
         static PALETTE:OnceLock<BTreeMap<u32,[u8;3]>>=OnceLock::new();
@@ -371,7 +390,10 @@ impl SummaryStyle {
 pub(crate) struct PcGrid {pub x:i32,pub y:i32,pub dx:i32,pub dy:i32}
 #[derive(serde::Deserialize)]
 pub(crate) struct PcStyle {enabled:bool,pub box_grid:PcGrid,pub portrait:BagPoint,pub scroll_background:bool,colors:BTreeMap<String,String>}
-pub(crate) fn pc_storage()->Option<&'static PcStyle>{match scenes().get("pc_storage"){Some(Scene::Pc(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn pc_storage()->Option<&'static PcStyle>{
+    static S:OnceLock<Option<&'static PcStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("pc_storage"){Some(Scene::Pc(s)) if s.enabled=>Some(s),_=>None})
+}
 pub(crate) fn pc_slot(slot:usize)->(i32,i32){
     let (x,y,dx,dy)=pc_storage().map(|s|(s.box_grid.x,s.box_grid.y,s.box_grid.dx,s.box_grid.dy)).unwrap_or((84,28,24,24));
     (x+dx*(slot%6) as i32,y+dy*(slot/6) as i32)
@@ -418,7 +440,10 @@ pub(crate) fn card_tilemap(key:&str,native:&'static [u8],draft:Option<&CardLayou
 
 #[derive(serde::Deserialize)]
 pub(crate) struct ShopStyle {enabled:bool,shop_positions:BTreeMap<String,BagPoint>,rows:BTreeMap<String,usize>,colors:BTreeMap<String,String>}
-pub(crate) fn shop()->Option<&'static ShopStyle>{match scenes().get("shop"){Some(Scene::Shop(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn shop()->Option<&'static ShopStyle>{
+    static S:OnceLock<Option<&'static ShopStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("shop"){Some(Scene::Shop(s)) if s.enabled=>Some(s),_=>None})
+}
 impl ShopStyle {
     pub fn color(&self,key:&str)->Rgba {color(self.colors.get(key).map(String::as_str).unwrap_or("#000000"),([0,0,0],0))}
 }
@@ -427,7 +452,10 @@ pub(crate) fn shop_rows(tm:bool)->usize {shop().and_then(|s|s.rows.get(if tm{"tm
 
 #[derive(serde::Deserialize)]
 pub(crate) struct ActionStyle {enabled:bool,pub action_origin:BagPoint,pub labels:BTreeMap<String,String>,colors:BTreeMap<String,String>}
-pub(crate) fn battle_actions()->Option<&'static ActionStyle>{match scenes().get("battle_actions"){Some(Scene::Actions(s)) if s.enabled=>Some(s),_=>None}}
+pub(crate) fn battle_actions()->Option<&'static ActionStyle>{
+    static S:OnceLock<Option<&'static ActionStyle>>=OnceLock::new();
+    *S.get_or_init(||match scenes().get("battle_actions"){Some(Scene::Actions(s)) if s.enabled=>Some(s),_=>None})
+}
 impl ActionStyle {
     pub fn colour(&self,c:Rgba)->Rgba {
         static PALETTE:OnceLock<BTreeMap<u32,[u8;3]>>=OnceLock::new();

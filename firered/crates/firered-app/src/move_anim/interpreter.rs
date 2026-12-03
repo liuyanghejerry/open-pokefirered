@@ -1254,8 +1254,8 @@ impl<'a> MoveAnim<'a> {
                 } else {
                     0
                 };
-                let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
-                let mut anim = AffineAnim::new_variant(ops, index);
+                let ops = a.variants.get(index).or_else(|| a.variants.first())?;
+                let mut anim = AffineAnim::new_variant(*ops, index);
                 if matches!(template.as_str(), "gGustToTargetSpriteTemplate" | "gWaterGunDropletSpriteTemplate" | "gSpinningBoneSpriteTemplate" |
                             "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" |
                             "gHandleInvertHitSplatSpriteTemplate" |

@@ -19,11 +19,16 @@ impl ObjectPictures {
         BANK.get_or_init(|| {
             let meta: Metadata = serde_json::from_str(include_str!("../../../assets/object_pictures.json"))
                 .expect("native object picture mapping");
-            let raw = include_bytes!("../../../assets/object_pictures.bin");
-            let pictures = meta.pictures.iter().map(|p| {
-                assert_eq!(p.size, p.width * p.height * 4);
-                SpriteSheet::from_rgba(&raw[p.offset..p.offset+p.size], p.width, p.height, p.width, p.height)
-            }).collect();
+            assert_eq!(meta.pictures.len(), crate::packed_rgba::STATIC_OBJECT_PICTURES.len());
+            let pictures = meta
+                .pictures
+                .iter()
+                .zip(crate::packed_rgba::STATIC_OBJECT_PICTURES.iter().copied())
+                .map(|(p, desc)| {
+                    assert_eq!(p.size, p.width * p.height * 4);
+                    SpriteSheet::from_packed_desc(desc, p.width, p.height)
+                })
+                .collect();
             let raw=include_bytes!("../../../assets/object_pictures_indexed.bin");
             let indexed=meta.pictures.iter().map(|p| {
                 assert_eq!(p.offset%8,0);assert_eq!(p.size%8,0);

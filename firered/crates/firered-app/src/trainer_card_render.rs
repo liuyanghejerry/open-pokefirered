@@ -70,14 +70,9 @@ const PORTRAIT_PALS:[&[u8];2]=[
     include_bytes!("../../../assets/trainer_card_original/red.gbapal"),
     include_bytes!("../../../assets/trainer_card_original/leaf.gbapal"),
 ];
-const ICON_PALS:[&[u8];3]=[
-    include_bytes!("../../../assets/trainer_card_original/icons0.gbapal"),
-    include_bytes!("../../../assets/trainer_card_original/icons1.gbapal"),
-    include_bytes!("../../../assets/trainer_card_original/icons2.gbapal"),
-];
-const ICONS:&[u8]=include_bytes!("../../../assets/trainer_card_original/mon_icons.4bpp");
-const ICON_OFFSETS:&[u8]=include_bytes!("../../../assets/trainer_card_original/mon_icon_offsets.u32");
-const ICON_PALETTES:&[u8]=include_bytes!("../../../assets/trainer_card_original/mon_icon_palettes.u8");
+use crate::pokedex_screen_render::{
+    ICONS, ICON_OFFSETS, ICON_PALETTES as ICON_PALS, ICON_PALS as ICON_PALETTES,
+};
 fn word(bytes:&[u8],n:usize)->u16 {u16::from_le_bytes([bytes[n*2],bytes[n*2+1]])}
 fn channels(c:u16)->[u16;3] {[c&31,(c>>5)&31,(c>>10)&31]}
 fn pack(c:[u16;3])->u16 {c[0]|(c[1]<<5)|(c[2]<<10)}

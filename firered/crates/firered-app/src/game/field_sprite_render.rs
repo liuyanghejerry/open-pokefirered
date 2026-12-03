@@ -95,7 +95,45 @@ impl FireRedGame {
 
     pub(super) fn field_sprite_draw_bounds(&self, sprite:FieldSprite, cam_x:i32, cam_y:i32)->(u32,u32,u32,u32) {
         let (x,y,w,h)=match sprite {
-            FieldSprite::Player => (0,0,SCREEN_W,SCREEN_H),
+            FieldSprite::Player => {
+                if self.player_riding
+                    || self.surf_blob.is_some()
+                    || self.fly_flow.as_ref().and_then(|f| f.visible_player).is_some()
+                    || self.show_mon.as_ref().is_some_and(|e| e.toss > 0)
+                {
+                    (0, 0, SCREEN_W, SCREEN_H)
+                } else if self
+                    .object_slot_for(ObjectSlotOwner::Player)
+                    .is_some_and(|s| self.object_sprite_offscreen[s])
+                {
+                    (0, 0, 0, 0)
+                } else {
+                    let id = self.player_graphics_id();
+                    let (picture, _) = self.player_frame();
+                    if let Some(sheet) = firered_data::object_pictures::ObjectPictures::shared()
+                        .get(id, &self.vars, picture as u16)
+                    {
+                        let (fw, fh) = sheet.frame_size();
+                        let wx = self.actor.px()
+                            + (MT as f32 - fw as f32) / 2.0
+                            + f32::from(
+                                self.quest_log_field.sprite_offset.0 + self.player_fishing_offset.0,
+                            );
+                        let wy = self.actor.py()
+                            + (self.player_jump_z
+                                + i32::from(self.player_sprite_y_offset)
+                                + i32::from(
+                                    self.quest_log_field.sprite_offset.1
+                                        + self.player_fishing_offset.1,
+                                )) as f32;
+                        let sx = wx.round() as i32 - cam_x + (MT - fw as i32) / 2;
+                        let sy = wy.round() as i32 - cam_y - sheet.lift();
+                        (sx, sy, fw as i32, fh as i32)
+                    } else {
+                        (0, 0, 0, 0)
+                    }
+                }
+            }
             FieldSprite::FlyBird => self.fly_flow.as_ref().and_then(|f|f.visible_bird.as_ref()).map_or((0,0,0,0),|b| {
                 let radius=if b.affine.is_some(){64}else{32};
                 (i32::from(b.x+b.x2)-radius,i32::from(b.y+b.y2)-radius,radius*2,radius*2)
@@ -140,7 +178,7 @@ impl FireRedGame {
     }
 
     pub(super) fn draw_field_sprites_with_priorities(&self, fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,priorities:Option<&mut [u8]>) {
-        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,true,None);
+        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,true,None,None);
     }
 
     pub(super) fn draw_field_sprites_with_priorities_and_layer(
@@ -150,14 +188,24 @@ impl FireRedGame {
         cam_y: i32,
         priorities: Option<&mut [u8]>,
         scratch_layer: Option<&mut FrameBuffer>,
+        sprite_order_scratch: Option<&mut Vec<(u8, i32, i32, usize, FieldSprite)>>,
     ) {
-        self.draw_field_sprite_regions_with_layer(fb, cam_x, cam_y, priorities, true, scratch_layer);
+        self.draw_field_sprite_regions_with_layer(
+            fb,
+            cam_x,
+            cam_y,
+            priorities,
+            true,
+            scratch_layer,
+            sprite_order_scratch,
+        );
     }
 
     pub(super) fn draw_field_sprite_regions(&self, fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,priorities:Option<&mut [u8]>,bounded:bool) {
-        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,bounded,None);
+        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,bounded,None,None);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_field_sprite_regions_with_layer(
         &self,
         fb: &mut FrameBuffer,
@@ -165,7 +213,8 @@ impl FireRedGame {
         cam_y: i32,
         mut priorities: Option<&mut [u8]>,
         bounded: bool,
-        mut provided_layer: Option<&mut FrameBuffer>,
+        provided_layer: Option<&mut FrameBuffer>,
+        sprite_order_scratch: Option<&mut Vec<(u8, i32, i32, usize, FieldSprite)>>,
     ) {
         let cam_y_rank = cam_y;
         let player_hidden = self.player_script_hidden || self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
@@ -178,11 +227,6 @@ impl FireRedGame {
         let mut fallback_layer = if need_layer && provided_layer.is_none() {
             Some(Self::transparent_field_layer())
         } else {
-            if let Some(layer) = provided_layer.as_deref_mut() {
-                if need_layer {
-                    layer.data.fill(0);
-                }
-            }
             None
         };
         let mut layer: Option<&mut FrameBuffer> = if need_layer {
@@ -194,8 +238,11 @@ impl FireRedGame {
         } else {
             None
         };
+        let mut local_order = Vec::new();
+        let order_buf = sprite_order_scratch.unwrap_or(&mut local_order);
+        self.fill_field_sprite_order(cam_y_rank, order_buf);
         let mut previous_bounds=(0u32,0u32,0u32,0u32);
-        for sprite in self.field_sprite_order(cam_y_rank).into_iter().rev() {
+        for &(_, _, _, _, sprite) in order_buf.iter().rev() {
             // Fade the selected OBJ palettes before compositing. Keeping the
             // player's palette out of this layer preserves real occlusion;
             // repainting the player after a whole-screen fade would not.
@@ -251,46 +298,116 @@ impl FireRedGame {
                     FieldSprite::Ground(i)=>self.ground_sprites.sprites[i].priority,
                     FieldSprite::SsAnne(i)=>self.ss_anne_sprites[i].priority(),
                 };
+                let ql_bank = self.quest_log_playback.as_ref().map(|_| {
+                    let graphics=firered_data::object_graphics::ObjectGraphics::shared();
+                    match sprite {
+                        FieldSprite::Player=>graphics.palette_slot(self.player_graphics_id(),&self.vars),
+                        FieldSprite::Npc(i)=>graphics.palette_slot(self.npcs[i].graphics_id.unwrap_or(16),&self.vars),
+                        FieldSprite::Shadow(_)|FieldSprite::FlyBird=>0,
+                        FieldSprite::Ground(i)=>self.ground_sprite_palette(self.ground_sprites.sprites[i]),
+                        FieldSprite::SsAnne(_)=>10,
+                        FieldSprite::Dust(_)|FieldSprite::Rustle(_)=>13,
+                    }
+                });
+                let npc_subsprite = if priorities.is_some() {
+                    if let FieldSprite::Npc(i) = sprite {
+                        self.npc_subsprite_geometry(i).map(|(parts, bx, by)| {
+                            (
+                                parts,
+                                bx,
+                                by,
+                                self.npcs[i].animation.h_flip,
+                                self.npcs[i].animation.v_flip,
+                                self.object_subsprite_mode(ObjectSlotOwner::Npc(i)),
+                            )
+                        })
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let base_child_priority = if priorities.is_some()
+                    && matches!(sprite, FieldSprite::Player)
+                    && !self.player_riding
+                    && !self.show_mon.as_ref().is_some_and(|e| e.toss > 0)
+                    && self.object_subsprite_mode(ObjectSlotOwner::Player) != 0
+                {
+                    let mode = self.object_subsprite_mode(ObjectSlotOwner::Player);
+                    let table = self
+                        .object_slot_for(ObjectSlotOwner::Player)
+                        .map_or(0, |s| self.object_subsprite_tables[s]);
+                    firered_data::object_subsprites::ObjectSubsprites::shared()
+                        .parts(self.player_graphics_id(), &self.vars, table)
+                        .and_then(|p| p.first())
+                        .map_or(priority, |p| {
+                            firered_data::object_subsprites::ObjectSubsprites::child_priority(
+                                mode,
+                                priority,
+                                p.priority,
+                            )
+                        })
+                } else {
+                    priority
+                };
                 let layer=layer.as_deref().unwrap();
                 let (x0,y0,x1,y1)=bounds;
-                for y in y0..y1 { for x in x0..x1 {
-                    let c=layer.get_pixel(x,y).unwrap();
-                    if c.a!=0 {
-                        let c=if self.quest_log_playback.is_some() {
-                            let graphics=firered_data::object_graphics::ObjectGraphics::shared();
-                            let bank=match sprite {
-                                FieldSprite::Player=>graphics.palette_slot(self.player_graphics_id(),&self.vars),
-                                FieldSprite::Npc(i)=>graphics.palette_slot(self.npcs[i].graphics_id.unwrap_or(16),&self.vars),
-                                FieldSprite::Shadow(_)|FieldSprite::FlyBird=>0,
-                                FieldSprite::Ground(i)=>self.ground_sprite_palette(self.ground_sprites.sprites[i]),
-                                FieldSprite::SsAnne(_)=>10,
-                                // Dynamic effect slots start at12 (weather often takes12).
-                                // All available banks share the native QL darken class.
-                                FieldSprite::Dust(_)|FieldSprite::Rustle(_)=>13,
+                for y in y0..y1 {
+                    let row_idx = y as usize * SCREEN_W as usize;
+                    for x in x0..x1 {
+                        let px_idx = row_idx + x as usize;
+                        let src = &layer.data[px_idx * 4..px_idx * 4 + 4];
+                        if src[3] != 0 {
+                            let c = Rgba::new(src[0], src[1], src[2], src[3]);
+                            let c = if let Some(bank) = ql_bank {
+                                self.quest_log_gamma_color(
+                                    self.quest_log_palette_color(c, 256 + usize::from(bank) * 16 + 1),
+                                    gamma_type,
+                                    gamma,
+                                )
+                            } else {
+                                crate::field_weather::colour(c, gamma_type, gamma)
                             };
-                            self.quest_log_gamma_color(self.quest_log_palette_color(c,256+usize::from(bank)*16+1),gamma_type,gamma)
-                        } else {crate::field_weather::colour(c,gamma_type,gamma)};
-                        fb.set_pixel(x,y,if tinted {self.sweet_scent_colour(c,true)}else{c});
-                        if let Some(p)=priorities.as_deref_mut(){
-                            let child_priority=match sprite {
-                                FieldSprite::Npc(i)=>self.npc_subsprite_geometry(i).and_then(|(parts,bx,by)|{
-                                    parts.iter().find_map(|part|{let (dx,dy)=part.offset(self.npcs[i].animation.h_flip,self.npcs[i].animation.v_flip);
-                                        let px=x as i32+cam_x-bx-dx;let py=y as i32+cam_y-by-dy;
-                                        (px>=0 && py>=0 && px<i32::from(part.width) && py<i32::from(part.height)).then_some(firered_data::object_subsprites::ObjectSubsprites::child_priority(self.object_subsprite_mode(ObjectSlotOwner::Npc(i)),priority,part.priority))})
-                                }).unwrap_or(priority),
-                                FieldSprite::Player if !self.player_riding && !self.show_mon.as_ref().is_some_and(|e|e.toss>0)
-                                    && self.object_subsprite_mode(ObjectSlotOwner::Player)!=0=> {
-                                    let mode=self.object_subsprite_mode(ObjectSlotOwner::Player);
-                                    let table=self.object_slot_for(ObjectSlotOwner::Player).map_or(0,|s|self.object_subsprite_tables[s]);
-                                    firered_data::object_subsprites::ObjectSubsprites::shared().parts(self.player_graphics_id(),&self.vars,table)
-                                        .and_then(|p|p.first()).map_or(priority,|p|firered_data::object_subsprites::ObjectSubsprites::child_priority(mode,priority,p.priority))
-                                },_=>priority,
-                            };
-                            p[(y*SCREEN_W as u32+x) as usize]=child_priority;
+                            let out_c = if tinted { self.sweet_scent_colour(c, true) } else { c };
+                            let fb_idx = (y as usize * fb.width as usize + x as usize) * 4;
+                            fb.data[fb_idx..fb_idx + 4]
+                                .copy_from_slice(&[out_c.r, out_c.g, out_c.b, out_c.a]);
+                            if let Some(p) = priorities.as_deref_mut() {
+                                let child_priority = if let Some((parts, bx, by, h_flip, v_flip, mode)) =
+                                    npc_subsprite
+                                {
+                                    parts
+                                        .iter()
+                                        .find_map(|part| {
+                                            let (dx, dy) = part.offset(h_flip, v_flip);
+                                            let px = x as i32 + cam_x - bx - dx;
+                                            let py = y as i32 + cam_y - by - dy;
+                                            (px >= 0
+                                                && py >= 0
+                                                && px < i32::from(part.width)
+                                                && py < i32::from(part.height))
+                                            .then_some(
+                                                firered_data::object_subsprites::ObjectSubsprites::child_priority(
+                                                    mode,
+                                                    priority,
+                                                    part.priority,
+                                                ),
+                                            )
+                                        })
+                                        .unwrap_or(priority)
+                                } else {
+                                    base_child_priority
+                                };
+                                p[px_idx] = child_priority;
+                            }
                         }
                     }
-                }}
+                }
             }
+        }
+        if let Some(layer) = layer.as_deref_mut() {
+            let (x0, y0, x1, y1) = previous_bounds;
+            layer.fill_rect(x0, y0, x1 - x0, y1 - y0, Rgba::new(0, 0, 0, 0));
         }
     }
 

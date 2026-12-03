@@ -12,41 +12,91 @@ impl FireRedGame {
     }
 
     pub(super) fn collect_field_tileset_animation_copies(&mut self) -> Vec<(Option<String>, usize, [u8; 64])> {
-        // The tilesets on screen: the current map's two, plus each connected
-        // neighbour's (its rows are drawn across the edge). One phase per
-        // tileset, however many visible maps carry it.
-        let mut keys: Vec<String> = Vec::new();
+        let mut native_keys: [&'static str; 16] = [""; 16];
+        let mut native_len = 0usize;
+        let mut custom_keys: Vec<String> = Vec::new();
+        let push_native = |k: &'static str, buf: &mut [&'static str; 16], len: &mut usize| {
+            if !buf[..*len].contains(&k) && *len < buf.len() {
+                buf[*len] = k;
+                *len += 1;
+            }
+        };
         {
-            let mut add = |m: &firered_data::GameMap, keys: &mut Vec<String>| {
-                let (primary, secondary) = m.tileset_keys();
-                for k in [primary, secondary] {
-                    if !keys.iter().any(|x| *x == k) {
-                        keys.push(k);
-                    }
+            let (p0, s0) = self.map.tileset_key_strs();
+            push_native(p0, &mut native_keys, &mut native_len);
+            push_native(s0, &mut native_keys, &mut native_len);
+            for (key, _) in self.map.custom_animation_clocks() {
+                if !custom_keys.iter().any(|k| k == key) {
+                    custom_keys.push(key.to_owned());
                 }
-                for (key,_) in m.custom_animation_clocks(){if !keys.iter().any(|k|k==key){keys.push(key.to_owned());}}
-            };
-            add(&self.map, &mut keys);
+            }
             for c in &self.events.connections {
-                if let Some(name) = &c.map_name {
+                if let Some(name) = c.map_name.as_deref() {
                     if let Some(m) = self.registry.find(name) {
-                        add(m, &mut keys);
+                        let (pn, sn) = m.tileset_key_strs();
+                        push_native(pn, &mut native_keys, &mut native_len);
+                        push_native(sn, &mut native_keys, &mut native_len);
+                        for (key, _) in m.custom_animation_clocks() {
+                            if !custom_keys.iter().any(|k| k == key) {
+                                custom_keys.push(key.to_owned());
+                            }
+                        }
                     }
                 }
             }
         }
-        let neighbours: Vec<String> = self
-            .events
-            .connections
-            .iter()
-            .filter_map(|c| c.map_name.clone())
-            .collect();
-        // `None` targets the current map's own copy; `Some(name)` a neighbour's.
         let mut writes: Vec<(Option<String>, usize, [u8; 64])> = Vec::new();
-        for key in keys {
-            let cycle = if key.starts_with("studio:") {
-                self.map.custom_animation_cycle(&key).or_else(||neighbours.iter().filter_map(|name|self.registry.find(name).and_then(|m|m.custom_animation_cycle(&key))).next()).unwrap_or(0)
-            }else{self.tileset_anims.cycle(&key)};
+        let (cur_primary, cur_secondary) = self.map.tileset_key_strs();
+        for &key in &native_keys[..native_len] {
+            let cycle = self.tileset_anims.cycle(key);
+            if cycle == 0 {
+                continue;
+            }
+            let counter = if let Some(c) = self.tileset_anim_counters.get_mut(key) {
+                *c += 1;
+                if *c >= cycle {
+                    *c = 0;
+                }
+                *c
+            } else {
+                let v = if 1 >= cycle { 0 } else { 1 };
+                self.tileset_anim_counters.insert(key.to_string(), v);
+                v
+            };
+            if cur_primary == key || cur_secondary == key {
+                self.tileset_anims
+                    .apply(key, counter, &mut |idx, px| writes.push((None, idx, *px)));
+            }
+            for c in &self.events.connections {
+                let Some(name) = c.map_name.as_deref() else { continue };
+                let Some(m) = self.registry.find(name) else { continue };
+                let (pn, sn) = m.tileset_key_strs();
+                if pn == key || sn == key {
+                    let mut owner: Option<String> = None;
+                    self.tileset_anims.apply(key, counter, &mut |idx, px| {
+                        let owned = owner.get_or_insert_with(|| name.to_owned());
+                        writes.push((Some(owned.clone()), idx, *px));
+                    });
+                }
+            }
+        }
+        for key in custom_keys {
+            let cycle = self
+                .map
+                .custom_animation_cycle(&key)
+                .or_else(|| {
+                    self.events
+                        .connections
+                        .iter()
+                        .filter_map(|c| c.map_name.as_deref())
+                        .filter_map(|name| {
+                            self.registry
+                                .find(name)
+                                .and_then(|m| m.custom_animation_cycle(&key))
+                        })
+                        .next()
+                })
+                .unwrap_or(0);
             if cycle == 0 {
                 continue;
             }
@@ -58,24 +108,14 @@ impl FireRedGame {
                 }
                 *c
             };
-            let (primary, secondary) = self.map.tileset_keys();
-            if primary == key || secondary == key {
-                self.tileset_anims
-                    .apply(&key, counter, &mut |idx, px| writes.push((None, idx, *px)));
-            }
-            self.map.apply_custom_animation(&key,counter,&mut|idx,px|writes.push((None,idx,*px)));
-            for name in &neighbours {
-                let Some(m) = self.registry.find(name) else {
-                    continue;
-                };
-                m.apply_custom_animation(&key,counter,&mut|idx,px|writes.push((Some(name.clone()),idx,*px)));
-                let (primary, secondary) = m.tileset_keys();
-                if primary == key || secondary == key {
-                    let owner = Some(name.clone());
-                    self.tileset_anims.apply(&key, counter, &mut |idx, px| {
-                        writes.push((owner.clone(), idx, *px))
-                    });
-                }
+            self.map
+                .apply_custom_animation(&key, counter, &mut |idx, px| writes.push((None, idx, *px)));
+            for c in &self.events.connections {
+                let Some(name) = c.map_name.as_deref() else { continue };
+                let Some(m) = self.registry.find(name) else { continue };
+                m.apply_custom_animation(&key, counter, &mut |idx, px| {
+                    writes.push((Some(name.to_owned()), idx, *px))
+                });
             }
         }
         writes
