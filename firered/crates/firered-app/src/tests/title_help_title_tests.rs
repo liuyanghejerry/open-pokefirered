@@ -241,7 +241,7 @@ fn warm_title_cache_is_loaded_once_and_session_seen_is_not_reset() {
         first.game.load_cold_help_save_globals_once(); // Initialized: no actual slot read.
         assert_eq!(first.game.debug_help_owner(), owner);
         let TitleScreen { game, .. } = first;
-        let mut second = TitleScreen::new(game);
+        let mut second = TitleScreen::new(*game);
         assert_eq!(second.game.help.seen_intro, 1);
         assert_eq!(second.game.help.save_status, 1);
         assert_eq!(second.game.debug_help_owner(), owner);

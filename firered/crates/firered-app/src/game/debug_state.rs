@@ -342,9 +342,9 @@ impl FireRedGame {
                 "bg":fade.as_ref().map(|f|f.bg_coeff()),"obj":fade.as_ref().map(|f|f.obj_coeff()),
                 "active":fade.as_ref().is_some_and(|f|f.active())})),
             "continue_warp_status": self.continue_game_warp_status,
-            "credits_page": self.credits.as_ref().map(CreditsScreen::page),
-            "credits_roll": self.credits.as_ref().map(CreditsScreen::debug_state),
-            "credits_at_end": self.credits.as_ref().is_some_and(CreditsScreen::at_the_end),
+            "credits_page": self.credits.as_deref().map(CreditsScreen::page),
+            "credits_roll": self.credits.as_deref().map(CreditsScreen::debug_state),
+            "credits_at_end": self.credits.as_deref().is_some_and(CreditsScreen::at_the_end),
             "credits_closing": self.credits.as_ref().and_then(|screen| {
                 let state = screen.debug_state()["closing"].clone();
                 (!state.is_null()).then_some(state)

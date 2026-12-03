@@ -186,6 +186,26 @@ def compare_reports(
                 f"workload `{name}` per-frame heap bytes regressed: {b_bytes} B -> {c_bytes} B (allowed <= {allowed_bytes} B)"
             )
 
+        if "ewram_160k_violations" in baseline["workloads"][name] and "ewram_160k_violations" in candidate["workloads"][name]:
+            b_viol = int(baseline["workloads"][name]["ewram_160k_violations"])
+            c_viol = int(candidate["workloads"][name]["ewram_160k_violations"])
+            if c_viol > b_viol:
+                issues.append(
+                    f"workload `{name}` ewram_160k_violations regressed: {b_viol} -> {c_viol}"
+                )
+
+    b_phases = baseline.get("cold_boot", {}).get("phases", {})
+    c_phases = candidate.get("cold_boot", {}).get("phases", {})
+    for phase_key in ("map_registry_load_all", "firered_game_new"):
+        if phase_key in b_phases and phase_key in c_phases:
+            b_ret = int(b_phases[phase_key]["alloc"]["net_retained_bytes"])
+            c_ret = int(c_phases[phase_key]["alloc"]["net_retained_bytes"])
+            allowed_ret = int(round(b_ret * (1.0 + max_alloc_pct / 100.0))) + 16384
+            if c_ret > allowed_ret:
+                issues.append(
+                    f"cold_boot `{phase_key}` net_retained_bytes regressed: {b_ret:,} B -> {c_ret:,} B (allowed <= {allowed_ret:,} B)"
+                )
+
     b_peak = int(baseline["process_memory"]["global_peak_heap_bytes"])
     c_peak = int(candidate["process_memory"]["global_peak_heap_bytes"])
     allowed_peak = int(round(b_peak * (1.0 + max_alloc_pct / 100.0))) + 65536

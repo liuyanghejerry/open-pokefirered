@@ -191,7 +191,7 @@ impl FireRedGame {
         b.set_enigma_berry(self.enigma_berry.clone());
         b.rng = self.rng.clone();
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(b);
+        self.battle = Some(Box::new(b));
     }
 
     /// InitRoamer (roamer.c): spawn the roaming beast after the Network
@@ -309,7 +309,7 @@ impl FireRedGame {
         Self::initialize_capture_dex(&mut b, &self.dex_seen, &self.dex_caught);
         b.set_enigma_berry(self.enigma_berry.clone());
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(b);
+        self.battle = Some(Box::new(b));
     }
 
 }

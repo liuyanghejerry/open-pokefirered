@@ -404,7 +404,7 @@ fn declare(g: &mut FireRedGame, engine: ScriptEngine, entry: &str, source: &str,
         }])
         .unwrap();
         q.scene_started();
-        g.quest_log_playback = Some(q);
+        g.quest_log_playback = Some(Box::new(q));
     }
     g.string_var4 = source.into();
     let script = fixture();

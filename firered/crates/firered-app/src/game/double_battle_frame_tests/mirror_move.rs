@@ -33,7 +33,7 @@ fn fixture(receive: bool, animate: bool) -> FireRedGame {
     for mon in &mut enemy {
         mon.ability = Some("PRESSURE".into());
     }
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex,
         &g.party,
         "MIRROR_MOVE",
@@ -41,7 +41,7 @@ fn fixture(receive: bool, animate: bool) -> FireRedGame {
         1,
         enemy,
         &mut g.rng,
-    ));
+    )));
     g
 }
 

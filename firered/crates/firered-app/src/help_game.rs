@@ -62,20 +62,48 @@ impl FireRedGame {
         play_time_running: bool) -> bool {
         let startup = self.help_startup_save.as_deref();
         let caught_names = startup.map_or(&self.dex_caught, |save| &save.dex_caught);
-        let caught = self.pokedex.species_names().iter().skip(1).take(151)
-            .filter(|name| caught_names.contains(*name)).count() as u16;
+        let caught = self
+            .pokedex
+            .species_names_iter()
+            .skip(1)
+            .take(151)
+            .filter(|name| caught_names.iter().any(|c| c == *name))
+            .count() as u16;
         let has_flag = |flag: &str| startup.map_or_else(|| self.has_flag(flag),
             |save| save.flags.iter().any(|name| name == flag));
         let has_map = startup.map_or_else(|| self.bag.count("TOWN_MAP") != 0,
             |save| save.bag.count("TOWN_MAP") != 0);
         let progress = ProgressFacts::from_flags(has_flag, has_map, caught);
         let player_name = startup.map_or(&self.player_name, |save| &save.player_name);
-        let player: Vec<u8> = player_name.chars().filter_map(LatinFont::code_char)
+        let mut player_buf = [0xffu8; 32];
+        let mut player_len = 0usize;
+        let mut player_vec: Option<Vec<u8>> = None;
+        for code in player_name
+            .chars()
+            .filter_map(LatinFont::code_char)
             .filter_map(|code| u8::try_from(code).ok())
-            .chain(std::iter::once(0xff)).collect();
+        {
+            if let Some(v) = &mut player_vec {
+                v.push(code);
+            } else if player_len + 1 < player_buf.len() {
+                player_buf[player_len] = code;
+                player_len += 1;
+            } else {
+                let mut v = player_buf[..player_len].to_vec();
+                v.push(code);
+                player_vec = Some(v);
+            }
+        }
+        let player: &[u8] = if let Some(v) = &mut player_vec {
+            v.push(0xff);
+            v.as_slice()
+        } else {
+            player_buf[player_len] = 0xff;
+            &player_buf[..=player_len]
+        };
         let known_bill = has_flag("FLAG_SYS_NOT_SOMEONES_PC");
         let saved_seen_intro = has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
-        self.help.renderer.set_vars(&player, known_bill,
+        self.help.renderer.set_vars(player, known_bill,
             content::common_text("gString_Bill").expect("HELP BILL label").encoded,
             content::common_text("gString_Someone").expect("HELP SOMEONE label").encoded);
         let remote_link_players = u8::from(self.link.owns_callback() || self.link.union_room_active);
@@ -166,6 +194,28 @@ impl FireRedGame {
             || self.trainer_card.is_some() || self.trainer_card_return.is_some()
             || matches!(self.link.screen, Some(crate::link_session::LinkScreen::UnionRoomChat(_) | crate::link_session::LinkScreen::WirelessStatus(_)))
             || self.slot_machine_script_suspended() { return; }
+        let plain_map_owner = self.new_game.is_none()
+            && self.intro.is_none()
+            && self.battle.is_none()
+            && self.double_battle.is_none()
+            && self.pc_menu.is_none()
+            && self.menu.is_none()
+            && self.name_entry.is_none()
+            && self.caught_naming.is_none()
+            && self.field_naming.is_none()
+            && self.egg_hatch.is_none()
+            && self.save_dialog.is_none();
+        if plain_map_owner {
+            let surf_suffix = if self.surfing { ":true" } else { ":false" };
+            if self.help_owner_key.as_deref().is_some_and(|existing| {
+                existing
+                    .strip_prefix("map:")
+                    .and_then(|rest| rest.strip_suffix(surf_suffix))
+                    == Some(self.map.name())
+            }) {
+                return;
+            }
+        }
         let map_context = self.field_help_context();
         let mut requested = map_context;
         let mut key = format!("map:{}:{}", self.map.name(), self.surfing);

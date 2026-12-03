@@ -47,7 +47,7 @@ fn game_residual_items_await_hp_pp_stats_flavor_and_yawn_before_next_holder_or_t
                 &mut g.rng,
             );
             b.enemy[1].yawn = 1;
-            g.double_battle = Some(b);
+            g.double_battle = Some(Box::new(b));
             let mut holders = Vec::new();
             let mut text_frames = [0; 4];
             let mut saw_bar = false;

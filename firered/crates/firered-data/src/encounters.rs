@@ -129,32 +129,42 @@ impl EncounterRng {
 }
 
 /// All imported encounter tables, keyed by asset map name.
+#[derive(Clone)]
 pub struct EncounterTables {
-    maps: std::collections::BTreeMap<String, MapTable>,
-    altering_cave_sets: Vec<MapTable>,
-    land_slot_weights: Vec<u8>,
-    water_slot_weights: Vec<u8>,
-    rock_smash_slot_weights: Vec<u8>,
+    maps: std::sync::Arc<std::collections::BTreeMap<String, MapTable>>,
+    altering_cave_sets: std::sync::Arc<Vec<MapTable>>,
+    land_slot_weights: std::sync::Arc<Vec<u8>>,
+    water_slot_weights: std::sync::Arc<Vec<u8>>,
+    rock_smash_slot_weights: std::sync::Arc<Vec<u8>>,
     /// Fishing slot weights (decomp ChooseWildMonIndex_Fishing thresholds):
     /// the 10 per-slot weights are cumulative within each rod's group.
-    fishing_slot_rates: Vec<u8>,
+    fishing_slot_rates: std::sync::Arc<Vec<u8>>,
     /// Rod -> slot ids (e.g. old_rod [0,1], good_rod [2,3,4], super_rod [5..9]).
-    fishing_groups: std::collections::BTreeMap<String, Vec<u8>>,
+    fishing_groups: std::sync::Arc<std::collections::BTreeMap<String, Vec<u8>>>,
 }
 
 impl EncounterTables {
-    pub fn load() -> Self {
+    pub fn shared() -> &'static Self {
+        static SHARED: std::sync::OnceLock<EncounterTables> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::load_fresh)
+    }
+
+    fn load_fresh() -> Self {
         let f: EncountersFile = serde_json::from_str(ENCOUNTERS_JSON).expect("encounters parse");
         let land_slot_weights = f.land_slot_weights.unwrap_or_default();
         Self {
-            maps: f.maps,
-            altering_cave_sets: f.altering_cave_sets,
-            land_slot_weights,
-            water_slot_weights: f.water_slot_weights,
-            rock_smash_slot_weights: f.rock_smash_slot_weights,
-            fishing_slot_rates: f.fishing_slot_rates.unwrap_or_default(),
-            fishing_groups: f.fishing_groups.unwrap_or_default(),
+            maps: std::sync::Arc::new(f.maps),
+            altering_cave_sets: std::sync::Arc::new(f.altering_cave_sets),
+            land_slot_weights: std::sync::Arc::new(land_slot_weights),
+            water_slot_weights: std::sync::Arc::new(f.water_slot_weights),
+            rock_smash_slot_weights: std::sync::Arc::new(f.rock_smash_slot_weights),
+            fishing_slot_rates: std::sync::Arc::new(f.fishing_slot_rates.unwrap_or_default()),
+            fishing_groups: std::sync::Arc::new(f.fishing_groups.unwrap_or_default()),
         }
+    }
+
+    pub fn load() -> Self {
+        Self::shared().clone()
     }
 
     /// Validate the entire preview batch before changing this instance.
@@ -164,15 +174,16 @@ impl EncounterTables {
             let valid=|rate:u16,mons:&[WildMon],count:usize,land:bool|rate<=100 && (mons.len()==count || (land&&rate==0&&mons.is_empty())) && mons.iter().all(|m|m.min_level>=1&&m.max_level<=100&&m.min_level<=m.max_level&&valid_species(&m.species));
             if !valid(t.rate,&t.mons,12,true)||[(&t.water,5),(&t.fishing,10),(&t.rock_smash,5)].into_iter().any(|(group,n)|group.as_ref().is_some_and(|g|!valid(g.rate,&g.mons,n,false))) {return Err(format!("遭遇草稿槽位、等级、概率或物种无效：{name}"));}
         }
+        let maps = std::sync::Arc::make_mut(&mut self.maps);
         for (name, table) in tables {
             if name == ALTERING_CAVE {
                 // Studio replaces the entire map's encounter table for this preview.
-                self.altering_cave_sets.clear();
+                std::sync::Arc::make_mut(&mut self.altering_cave_sets).clear();
             }
             if let Some(table) = table {
-                self.maps.insert(name.clone(), table.clone());
+                maps.insert(name.clone(), table.clone());
             } else {
-                self.maps.remove(name);
+                maps.remove(name);
             }
         }
         Ok(())

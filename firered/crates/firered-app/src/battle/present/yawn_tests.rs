@@ -410,7 +410,7 @@ fn game_input_from_the_trainer_intro_reaches_a_published_yawn_caption() {
     b.anim_on = true;
     game.party = b.party.clone();
     game.rng = b.rng.clone();
-    game.battle = Some(b);
+    game.battle = Some(Box::new(b));
     let mut reached_menu = false;
     for frame in 0..20000 {
         let b = game

@@ -27,7 +27,7 @@ impl FireRedGame {
                 mask | (u8::from(self.has_flag(&format!("FLAG_WORLD_MAP_{name}_ISLAND"))) << bit)
             });
         let starter = starter_species_by_id(self.vars.get("VAR_STARTER_MON")).unwrap_or("BULBASAUR");
-        self.pokedex_screen = Some(crate::pokedex_screen::PokedexScreen::new(Snapshot {
+        self.pokedex_screen = Some(Box::new(crate::pokedex_screen::PokedexScreen::new(Snapshot {
             flags: DexFlags::from_names(&self.dex_seen, &self.dex_caught),
             national: self.national_dex_enabled(),
             personalities: self.dex_personalities,
@@ -40,7 +40,7 @@ impl FireRedGame {
                 roamer_map_section: self.roamer.as_ref().filter(|r| r.active)
                     .and_then(|r| firered_data::quest_log::native_map_section(&r.location)),
             },
-        }));
+        })));
     }
 
     pub(super) fn pokedex_callback_owned(&self) -> bool {

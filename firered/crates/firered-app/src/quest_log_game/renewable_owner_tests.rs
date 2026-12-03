@@ -14,7 +14,7 @@ fn source_scene(map:&str,start_type:u8)->(FireRedGame,NativeScene) {
 fn player(scene:NativeScene,start_type:u8)->FireRedGame {
     let mut g=FireRedGame::new("PalletTown").unwrap();
     g.quest_log.begin(scene);
-    g.quest_log_playback=Some(QuestLogPlayback::new([start_type,0,0,0]).unwrap());
+    g.quest_log_playback=Some(Box::new(QuestLogPlayback::new([start_type,0,0,0]).unwrap()));
     // Independent inverse of original LCG: its first4 draws (the existing
     // QL_ResetPartyAndPC placeholder CreateMon) finish at0x12340007, which is
     // the starting state of original-C case eligible_map_7. This is a declared

@@ -201,21 +201,21 @@ pub struct Pokedex {
     cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
     presentations:std::collections::BTreeMap<String,std::sync::Arc<SpeciesPresentation>>,
     growth: std::sync::Arc<crate::growth::Growth>,
-    species: Vec<SpeciesData>,
-    moves: Vec<MoveData>,
-    types: std::collections::BTreeMap<String, u8>,
+    species: std::sync::Arc<Vec<SpeciesData>>,
+    moves: std::sync::Arc<Vec<MoveData>>,
+    types: std::sync::Arc<std::collections::BTreeMap<String, u8>>,
     /// Bit-index → move name for the TM/HM compatibility bits.
-    tmhm_moves: Vec<String>,
+    tmhm_moves: std::sync::Arc<Vec<String>>,
 }
 
 impl Pokedex {
     /// The embedded dex, parsed once (the `IconDb::shared` pattern).
     pub fn shared() -> &'static Pokedex {
         static SHARED: std::sync::OnceLock<Pokedex> = std::sync::OnceLock::new();
-        SHARED.get_or_init(Pokedex::load)
+        SHARED.get_or_init(Pokedex::load_fresh)
     }
 
-    pub fn load() -> Self {
+    fn load_fresh() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
         #[cfg(feature="studio-preview")]
         let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
@@ -232,11 +232,27 @@ impl Pokedex {
             cry_sources:Default::default(),
             presentations:Default::default(),
             growth: crate::growth::Growth::shared(),
-            species: raw.species,
-            moves: raw.moves,
-            types: raw.types,
-            tmhm_moves: raw.tmhm_moves,
+            species: std::sync::Arc::new(raw.species),
+            moves: std::sync::Arc::new(raw.moves),
+            types: std::sync::Arc::new(raw.types),
+            tmhm_moves: std::sync::Arc::new(raw.tmhm_moves),
         }
+    }
+
+    pub fn load() -> Self {
+        #[cfg(feature = "studio-preview")]
+        {
+            return Self::load_fresh();
+        }
+        #[cfg(not(feature = "studio-preview"))]
+        {
+            Self::shared().clone()
+        }
+    }
+
+    #[cfg(not(feature = "studio-preview"))]
+    pub(crate) fn shares_default_species(&self) -> bool {
+        std::sync::Arc::ptr_eq(&self.species, &Self::shared().species)
     }
 
     pub fn species(&self, name: &str) -> Option<&SpeciesData> {
@@ -345,11 +361,17 @@ impl Pokedex {
         self.species.iter().map(|s| s.name.clone()).collect()
     }
 
+    /// Zero-allocation iterator over every species name in table order (including NONE at 0).
+    pub fn species_names_iter(&self) -> impl Iterator<Item = &str> {
+        self.species.iter().map(|s| s.name.as_str())
+    }
+
     /// Apply owned preview records without changing shared data or existing ids.
     pub fn apply_move_overrides(&mut self, records: impl IntoIterator<Item=MoveData>) {
+        let moves = std::sync::Arc::make_mut(&mut self.moves);
         for record in records {
-            if let Some(slot)=self.moves.iter_mut().find(|m|m.name==record.name){*slot=record;}
-            else{self.moves.push(record);}
+            if let Some(slot)=moves.iter_mut().find(|m|m.name==record.name){*slot=record;}
+            else{moves.push(record);}
         }
     }
 
@@ -406,8 +428,9 @@ impl Pokedex {
             let display_name=self.presentations.get(&species.name).map(|p|p.display_name.clone()).unwrap_or_else(||crate::studio_species::display_name(&species.name).map(str::to_string));
             self.presentations.insert(species.name.clone(),std::sync::Arc::new(SpeciesPresentation{species:species.name.clone(),display_name,gender_ratio:species.gender_ratio}));
             std::sync::Arc::make_mut(&mut self.growth).apply_species(species.name.clone(),growth);
-            if let Some(slot)=self.species.iter_mut().find(|s|s.name==species.name){*slot=species;}
-            else{self.species.push(species);}
+            let species_vec = std::sync::Arc::make_mut(&mut self.species);
+            if let Some(slot)=species_vec.iter_mut().find(|s|s.name==species.name){*slot=species;}
+            else{species_vec.push(species);}
         }
     }
 
@@ -1227,7 +1250,7 @@ mod tests {
     fn retired_species_hide_lookup_without_shifting_national_numbers() {
         let mut dex=Pokedex::load();let index=dex.national_no("BULBASAUR").unwrap();
         let following=dex.national_no("IVYSAUR").unwrap();let count=dex.species.len();
-        dex.species[index as usize].studio_retired=true;
+        std::sync::Arc::make_mut(&mut dex.species)[index as usize].studio_retired=true;
         assert!(dex.species("BULBASAUR").is_none());
         assert!(dex.species("IVYSAUR").is_some());
         assert_eq!(dex.national_no("IVYSAUR"),Some(following));
@@ -1239,7 +1262,7 @@ mod tests {
     fn retired_moves_keep_numeric_slots_without_exposing_executable_moves() {
         let mut dex=Pokedex::load();let count=dex.moves_count();
         let index=dex.moves.iter().position(|m|m.name=="EMBER").unwrap();
-        let next=dex.moves[index+1].name.clone();dex.moves[index].studio_retired=true;
+        let next=dex.moves[index+1].name.clone();std::sync::Arc::make_mut(&mut dex.moves)[index].studio_retired=true;
         assert!(dex.move_("EMBER").is_none());assert!(dex.move_by_id(index as u32).is_none());
         assert_eq!(dex.move_by_id(index as u32+1).unwrap().name,next);assert_eq!(dex.moves_count(),count);
         assert_eq!(dex.all_moves().nth(index+1).unwrap().name,next);
@@ -1351,7 +1374,7 @@ mod tests {
         let ditto = d.species("DITTO").unwrap();
         assert_eq!(ditto.egg_groups, ["DITTO".to_string(), "DITTO".to_string()]);
         // Every species carries both fields.
-        for s in &d.species {
+        for s in d.species.iter() {
             assert_eq!(s.egg_groups.len(), 2);
             assert!(s.egg_cycles > 0);
         }

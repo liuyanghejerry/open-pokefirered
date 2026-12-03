@@ -33,9 +33,9 @@ fn board() -> FireRedGame {
         make("RATTATA", &["SPLASH"], 200),
         make("MEOWTH", &["SPLASH"], 100),
     ];
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex, &g.party, "TEST", "TEST", 0, enemies, &mut g.rng,
-    ));
+    )));
     for n in 0..4000 {
         let b = g.double_battle.as_ref().unwrap();
         if matches!(b.phase, DPhase::Choose { slot: 0 }) && b.entry_done() {
