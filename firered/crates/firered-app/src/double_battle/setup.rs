@@ -341,8 +341,8 @@ impl DoubleBattle {
                 if before {anim.bind_battle_animation_arg(22);}
             }
             let wait=if matches!(event,InitialEntryEvent::Weather(_)) {1} else {64};
-            self.initial_entry_page=Some(InitialEntryPage {text:text.clone(),side:anim_side,slot:anim_slot,phase:InitialEntryPagePhase::Pause,pause:if matches!(event,InitialEntryEvent::Intimidate(_,1)) {0} else {32},
-                printer:crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),wait,per),se_left:0,anim,before});
+            self.initial_entry_page=Some(Box::new(InitialEntryPage {text:text.clone(),side:anim_side,slot:anim_slot,phase:InitialEntryPagePhase::Pause,pause:if matches!(event,InitialEntryEvent::Intimidate(_,1)) {0} else {32},
+                printer:crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),wait,per),se_left:0,anim,before}));
         } else {
             self.clear_entry_action_flags();
             self.initial_entry_page=None;self.refresh_move_info(dex);self.phase=DPhase::Choose {slot:0};self.bounce_t=Some(0);

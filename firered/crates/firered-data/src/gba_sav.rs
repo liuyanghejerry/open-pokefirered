@@ -33,7 +33,7 @@ use crate::map_view::SavedMapView;
 use crate::mystery_gift_native::{MysteryGiftSave876, MYSTERY_GIFT_BYTES};
 use crate::native_mail::{NativeMail, NativeMailBank, MAIL_BYTES, MAIL_SLOTS, NO_MAIL};
 use crate::object_templates::{ObjectTemplates, BLOCK_SIZE as OBJ_TEMPLATES_BYTES};
-use crate::pokedex::{Gender, Mon, MonRibbons, Pokedex};
+use crate::pokedex::{Mon, MonRibbons, Pokedex};
 use crate::quest_log::{SavedScenes, SCENE_BYTES, SCENE_COUNT};
 use crate::ram_script_native::{RamScript1004, RAM_SCRIPT_BYTES};
 use crate::rematches::TrainerRematches;
@@ -139,8 +139,10 @@ fn write_u32(buf: &mut [u8], off: usize, v: u32) {
     buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-pub fn encode_gen3_text(s: &str, max_chars: usize, buf_len: usize, pad_byte: u8) -> Vec<u8> {
-    let mut out = vec![pad_byte; buf_len];
+#[inline]
+fn encode_gen3_text_into(s: &str, max_chars: usize, out: &mut [u8], pad_byte: u8) {
+    out.fill(pad_byte);
+    let buf_len = out.len();
     let mut idx = 0usize;
     for ch in s.chars().take(max_chars) {
         if idx >= buf_len {
@@ -164,18 +166,25 @@ pub fn encode_gen3_text(s: &str, max_chars: usize, buf_len: usize, pad_byte: u8)
     if idx < buf_len {
         out[idx] = EOS;
     }
+}
+
+pub fn encode_gen3_text(s: &str, max_chars: usize, buf_len: usize, pad_byte: u8) -> Vec<u8> {
+    let mut out = vec![pad_byte; buf_len];
+    encode_gen3_text_into(s, max_chars, &mut out, pad_byte);
     out
 }
 
 pub fn decode_gen3_text(bytes: &[u8]) -> String {
-    let mut out = String::new();
+    let end = bytes.iter().position(|&b| b == EOS).unwrap_or(bytes.len());
+    if end == 0 {
+        return String::new();
+    }
+    let (eng, jpn) = hall_of_fame::gen3_decode_luts();
+    let mut out = String::with_capacity(end);
     let mut japanese = false;
     let mut i = 0;
-    while i < bytes.len() {
+    while i < end {
         let b = bytes[i];
-        if b == EOS {
-            break;
-        }
         if b == 0xF9 && i + 1 < bytes.len() {
             if let Some(&(ch, _)) = UNION_EMOJI_CHAR_MAP.iter().find(|(_, sub)| *sub == bytes[i + 1]) {
                 out.push(ch);
@@ -194,23 +203,11 @@ pub fn decode_gen3_text(bytes: &[u8]) -> String {
             i += 2;
             continue;
         }
-        let matching = |ch: char| crate::font::LatinFont::code_char(ch) == Some(u16::from(b));
-        let glyph = if japanese {
-            crate::font_gen::CHAR_TO_CODE
-                .iter()
-                .find(|(ch, code)| *code == u16::from(b) && ('\u{3040}'..='\u{30ff}').contains(ch))
-                .map(|(ch, _)| *ch)
+        out.push(if japanese {
+            jpn[b as usize]
         } else {
-            (' '..='~').find(|&ch| matching(ch)).or_else(|| {
-                crate::font_gen::CHAR_TO_CODE
-                    .iter()
-                    .find(|(ch, code)| {
-                        *code == u16::from(b) && !('\u{3040}'..='\u{30ff}').contains(ch)
-                    })
-                    .map(|(ch, _)| *ch)
-            })
-        };
-        out.push(glyph.unwrap_or('?'));
+            eng[b as usize]
+        });
         i += 1;
     }
     out
@@ -331,11 +328,31 @@ fn decode_status_u32(bits: u32) -> Option<StatusCondition> {
     }
 }
 
+/// Zero-allocation peek at `(active_counter, encryption_key)` from an existing `.sav` image.
+fn peek_active_slot_meta(sav: &[u8]) -> Option<(u32, u32)> {
+    if sav.len() < 28 * SECTOR_SIZE {
+        return None;
+    }
+    let s0 = parse_save_slot(sav, 0);
+    let s1 = parse_save_slot(sav, SECTORS_PER_SLOT);
+    let chosen = match (s0, s1) {
+        (Some(a), Some(b)) => {
+            if is_newer_counter(b.counter, a.counter) {
+                b
+            } else {
+                a
+            }
+        }
+        (Some(a), None) => a,
+        (None, Some(b)) => b,
+        (None, None) => return None,
+    };
+    Some((chosen.counter, read_u32(chosen.sectors[0], 0xF20)))
+}
+
+#[inline]
 fn level_from_exp(growth: &Growth, species: &str, exp: u32) -> u8 {
-    (1..=100u8)
-        .rev()
-        .find(|&lv| growth.exp_for_level(species, lv) <= exp)
-        .unwrap_or(1)
+    growth.level_from_exp(species, exp)
 }
 
 fn encode_box_mon(
@@ -380,8 +397,7 @@ fn encode_box_mon(
     } else {
         mon.ot_name.as_str()
     };
-    let ot_encoded = encode_gen3_text(ot_str, 7, 7, 0);
-    raw[0x14..0x1B].copy_from_slice(&ot_encoded);
+    encode_gen3_text_into(ot_str, 7, &mut raw[0x14..0x1B], 0);
     raw[0x1B] = mon.markings;
 
     // Build the 4 unencrypted 12-byte substructs: Growth(0), Attacks(1), EVs(2), Misc(3).
@@ -410,7 +426,10 @@ fn encode_box_mon(
     let mut a = [0u8; 12];
     for slot in 0..4 {
         if let Some((mv_name, pp)) = mon.moves.get(slot) {
-            let mv_id = dex.all_moves().position(|m| &m.name == mv_name).map(|i| (i + 1) as u16).unwrap_or(0);
+            let mv_id = dex
+                .move_table_position(mv_name)
+                .map(|i| (i + 1) as u16)
+                .unwrap_or(0);
             write_u16(&mut a, slot * 2, mv_id);
             a[8 + slot] = *pp;
         }
@@ -574,13 +593,13 @@ fn decode_box_or_party_mon(
     let held_item = if held_id == 0 {
         None
     } else {
-        items.iter().nth(held_id).map(|d| d.name.clone())
+        items.by_index(held_id).map(|d| d.name.clone())
     };
     let exp = read_u32(g, 4);
     let pp_bonuses = g[8];
     let friendship_or_cycles = g[9];
 
-    let mut moves = Vec::new();
+    let mut moves = Vec::with_capacity(4);
     for slot in 0..4 {
         let mv_id = usize::from(read_u16(a, slot * 2));
         if mv_id != 0 {
@@ -619,19 +638,28 @@ fn decode_box_or_party_mon(
     let (ribbons, champion_ribbon, modern_fateful_encounter) =
         MonRibbons::from_substruct3_bits(read_u32(m, 8));
 
-    let computed_level = level_from_exp(growth, species_name, exp);
     let level = if raw.len() >= 100 && raw[0x54] != 0 {
         raw[0x54]
     } else {
-        computed_level
+        level_from_exp(growth, species_name, exp)
     };
+    let capture_ball = items
+        .by_index(usize::from(pokeball))
+        .map(|d| d.name.clone())
+        .unwrap_or_else(|| "POKE_BALL".to_string());
 
-    let move_refs: Vec<&str> = moves.iter().map(|(n, _)| n.as_str()).collect();
-    let mut mon = Mon::new_with_ivs(dex, species_name, level, &move_refs, ivs);
-    mon.moves = moves;
-    mon.known_moves = mon.moves.iter().map(|(n, _)| n.clone()).collect();
+    let mut mon = Mon::new_blank_for_sav_decode(
+        dex,
+        species_name,
+        level,
+        moves,
+        ivs,
+        evs,
+        pid,
+        alt_ability,
+        capture_ball,
+    );
     mon.exp = exp;
-    mon.evs = evs;
     mon.cool = e[6];
     mon.beauty = e[7];
     mon.cute = e[8];
@@ -644,38 +672,14 @@ fn decode_box_or_party_mon(
         (pp_bonuses >> 4) & 3,
         (pp_bonuses >> 6) & 3,
     ];
-    mon.personality = pid;
-    mon.nature = (pid % 25) as u8;
     mon.ot_id = ot_id;
     mon.ot_name = decode_gen3_text(&raw[0x14..0x1B]);
     mon.ot_female = Some(ot_female);
     mon.traded = !player_name.is_empty() && (mon.ot_id != player_tid || mon.ot_name != player_name);
     let shiny_val = ((ot_id >> 16) ^ (ot_id & 0xFFFF) ^ (pid >> 16) ^ (pid & 0xFFFF)) as u16;
     mon.shiny = shiny_val < 8;
-    mon.female = match mon.gender_with(dex) {
-        Gender::Female => Some(true),
-        Gender::Male => Some(false),
-        Gender::Genderless => None,
-    };
-    if let Some(sp_data) = dex.species(species_name) {
-        let abil_name = if alt_ability {
-            sp_data
-                .abilities
-                .get(1)
-                .filter(|a| a.as_str() != "NONE" && !a.is_empty())
-                .or_else(|| sp_data.abilities.first())
-        } else {
-            sp_data.abilities.first()
-        };
-        if let Some(ab) = abil_name.filter(|a| a.as_str() != "NONE" && !a.is_empty()) {
-            mon.ability = Some(ab.clone());
-        }
-    }
     mon.held_item = held_item;
     mon.pokeball = pokeball;
-    if let Some(ball_item) = items.iter().nth(usize::from(pokeball)) {
-        mon.capture_ball = ball_item.name.clone();
-    }
     mon.markings = raw[0x1B];
     mon.language = raw[0x12];
     mon.pokerus = pokerus;
@@ -693,16 +697,16 @@ fn decode_box_or_party_mon(
         mon.friendship = friendship_or_cycles;
     }
 
-    let nick_arr: [u8; 10] = raw[0x08..0x12].try_into().unwrap();
-    let decoded_nick = hall_of_fame::decode_nickname(&nick_arr);
-    let default_label = dex.species_label(species_name);
-    if !is_egg && !is_bad_egg && decoded_nick != default_label && decoded_nick != species_name {
-        mon.nickname = decoded_nick;
-    } else {
-        mon.nickname.clear();
+    if !is_egg && !is_bad_egg {
+        let nick_arr: [u8; 10] = raw[0x08..0x12].try_into().unwrap();
+        let default_label = dex.species_label(species_name);
+        if let Some(custom_nick) =
+            hall_of_fame::decode_custom_nickname(&nick_arr, species_name, default_label)
+        {
+            mon.nickname = custom_nick;
+        }
     }
 
-    growth.recalc_stats(&mut mon, dex);
     if raw.len() >= 100 {
         mon.status = decode_status_u32(read_u32(raw, 0x50));
         mon.level = raw[0x54];
@@ -715,6 +719,7 @@ fn decode_box_or_party_mon(
         mon.sp_atk = read_u16(raw, 0x60);
         mon.sp_def = read_u16(raw, 0x62);
     } else {
+        growth.recalc_stats(&mut mon, dex);
         mon.hp = mon.max_hp;
     }
     Some(mon)
@@ -825,8 +830,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
 
     // ── 1. SaveBlock2 (`0x0F24`) ────────────────────────────────────────────
     let mut sb2 = vec![0u8; SB2_SIZE];
-    let pname = encode_gen3_text(&s.player_name, 7, 8, 0);
-    sb2[0x000..0x008].copy_from_slice(&pname);
+    encode_gen3_text_into(&s.player_name, 7, &mut sb2[0x000..0x008], 0);
     sb2[0x008] = u8::from(s.player_female);
     sb2[0x009] = if s.continue_game_warp_status { 0x80 } else { 0 };
     write_u32(&mut sb2, 0x00A, s.trainer_id);
@@ -888,8 +892,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
             .get(i)
             .filter(|r| !r.is_empty() && !r.name.is_empty())
         {
-            let nbytes = encode_gen3_text(&rec.name, 7, 8, 0);
-            sb2[off..off + 8].copy_from_slice(&nbytes);
+            encode_gen3_text_into(&rec.name, 7, &mut sb2[off..off + 8], 0);
             write_u16(&mut sb2, off + 8, rec.trainer_id);
             write_u16(&mut sb2, off + 10, rec.wins.min(9999));
             write_u16(&mut sb2, off + 12, rec.losses.min(9999));
@@ -994,8 +997,8 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
         ("BERRY_POUCH", 0x054C, BAG_BERRIES_COUNT),
     ];
     for (pocket_name, base_off, capacity) in pockets {
-        let mut cells: Vec<(u16, u16)> = vec![(0, 0); capacity];
-        let mut hole_set = vec![false; capacity];
+        let mut cells = [(0u16, 0u16); 64];
+        let mut hole_set = [false; 64];
         for h in &s.bag.physical_holes {
             if h.pocket == pocket_name && h.index < capacity {
                 hole_set[h.index] = true;
@@ -1023,7 +1026,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
             cells[cursor] = (item_id, *qty);
             cursor += 1;
         }
-        for (slot_i, (item_id, qty)) in cells.into_iter().enumerate() {
+        for (slot_i, &(item_id, qty)) in cells[..capacity].iter().enumerate() {
             write_u16(&mut sb1, base_off + slot_i * 4, item_id);
             write_u16(&mut sb1, base_off + slot_i * 4 + 2, qty ^ key16);
         }
@@ -1197,8 +1200,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     }
 
     sb1[0x3A18..0x3A4C].copy_from_slice(&seen_bits);
-    let rname = encode_gen3_text(&s.rival_name, 7, 8, 0);
-    sb1[0x3A4C..0x3A54].copy_from_slice(&rname);
+    encode_gen3_text_into(&s.rival_name, 7, &mut sb1[0x3A4C..0x3A54], 0);
 
     let fc_bank = s.fame_checker.clone().unwrap_or_default();
     for (i, &word) in fc_bank.0.iter().enumerate() {
@@ -1206,14 +1208,14 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     }
 
     // `SaveBlock1.registeredTexts[10][21]` (`0x3AD4..0x3BA6`):
+    static DEFAULT_REG_TEXTS: std::sync::OnceLock<[String; 10]> = std::sync::OnceLock::new();
     let reg_texts = s
         .union_room_registered_texts
-        .clone()
-        .unwrap_or_else(default_union_room_registered_texts);
+        .as_ref()
+        .unwrap_or_else(|| DEFAULT_REG_TEXTS.get_or_init(default_union_room_registered_texts));
     for (i, row) in reg_texts.iter().enumerate() {
         let off = 0x3AD4 + i * 21;
-        let encoded = encode_gen3_text(row, 10, 21, 0);
-        sb1[off..off + 21].copy_from_slice(&encoded);
+        encode_gen3_text_into(row, 10, &mut sb1[off..off + 21], 0);
     }
 
     // Trainer Tower (`0x3D34` challengeId + `0x3D38..0x3D68` 4 × 12 B records):
@@ -1259,26 +1261,42 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     // ── 3. PokemonStorage (`0x83D0`) ────────────────────────────────────────
     let mut pc = vec![0u8; PC_STORAGE_SIZE];
     pc[0] = s.pc_current_box.min((TOTAL_PC_BOXES - 1) as u8);
+    const DEFAULT_BOX_NAMES: [&str; 14] = [
+        "BOX1", "BOX2", "BOX3", "BOX4", "BOX5", "BOX6", "BOX7",
+        "BOX8", "BOX9", "BOX10", "BOX11", "BOX12", "BOX13", "BOX14",
+    ];
     for box_i in 0..TOTAL_PC_BOXES {
-        let default_box = PcBox::new_default(box_i);
-        let b_ref = s.pc_boxes.get(box_i).unwrap_or(&default_box);
-        for (slot_i, mon) in b_ref.occupied_slots() {
-            if slot_i < PC_BOX_CAPACITY {
-                let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
-                let bytes = encode_box_mon(
-                    mon,
-                    dex,
-                    items,
-                    &s.player_name,
-                    s.trainer_id,
-                    s.player_female,
-                );
-                pc[cell_off..cell_off + 80].copy_from_slice(&bytes);
+        if let Some(b_ref) = s.pc_boxes.get(box_i) {
+            for (slot_i, mon) in b_ref.occupied_slots() {
+                if slot_i < PC_BOX_CAPACITY {
+                    let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
+                    let bytes = encode_box_mon(
+                        mon,
+                        dex,
+                        items,
+                        &s.player_name,
+                        s.trainer_id,
+                        s.player_female,
+                    );
+                    pc[cell_off..cell_off + 80].copy_from_slice(&bytes);
+                }
             }
+            encode_gen3_text_into(
+                &b_ref.name,
+                8,
+                &mut pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9],
+                0,
+            );
+            pc[0x83C2 + box_i] = b_ref.wallpaper;
+        } else {
+            encode_gen3_text_into(
+                DEFAULT_BOX_NAMES[box_i],
+                8,
+                &mut pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9],
+                0,
+            );
+            pc[0x83C2 + box_i] = (box_i % 4) as u8;
         }
-        let bname = encode_gen3_text(&b_ref.name, 8, 9, 0);
-        pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9].copy_from_slice(&bname);
-        pc[0x83C2 + box_i] = b_ref.wallpaper;
     }
 
     (sb2, sb1, pc)
@@ -1404,9 +1422,8 @@ pub fn write_gba_sav_slot(s: &SaveState, existing: Option<&[u8]>) -> [u8; GBA_SA
     if let Some(prev) = existing {
         let copy_len = prev.len().min(GBA_SAV_SIZE);
         sav[..copy_len].copy_from_slice(&prev[..copy_len]);
-        if let Ok((ctr, _slot, prev_sb2, _, _)) = extract_active_blocks(prev) {
+        if let Some((ctr, k)) = peek_active_slot_meta(prev) {
             next_counter = ctr.wrapping_add(1);
-            let k = read_u32(&prev_sb2, 0xF20);
             if k != 0 {
                 enc_key = k;
             }
@@ -1453,19 +1470,22 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         unown: read_u32(&sb2, 0x018 + 0x04),
         spinda: read_u32(&sb2, 0x018 + 0x08),
     };
-    let mut dex_caught = Vec::new();
-    let mut dex_seen = Vec::new();
+    let caught_cap: usize = sb2[0x028..0x05C].iter().map(|b| b.count_ones() as usize).sum();
+    let seen_cap: usize = sb2[0x05C..0x090].iter().map(|b| b.count_ones() as usize).sum();
+    let mut dex_caught = Vec::with_capacity(caught_cap);
+    let mut dex_seen = Vec::with_capacity(seen_cap.max(caught_cap));
     for no in 1..=386u16 {
         let idx = (no - 1) as usize;
         let owned = (sb2[0x028 + idx / 8] & (1 << (idx % 8))) != 0;
         let seen = (sb2[0x05C + idx / 8] & (1 << (idx % 8))) != 0;
+        if !owned && !seen {
+            continue;
+        }
         if let Some(sp_name) = dex.national_species_name(no) {
             if owned {
                 dex_caught.push(sp_name.to_string());
             }
-            if seen || owned {
-                dex_seen.push(sp_name.to_string());
-            }
+            dex_seen.push(sp_name.to_string());
         }
     }
 
@@ -1591,7 +1611,7 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
     let registered_item = if reg_id == 0 {
         None
     } else {
-        items.iter().nth(reg_id).map(|d| d.name.clone())
+        items.by_index(reg_id).map(|d| d.name.clone())
     };
 
     let mut pc_items = Bag::pc();
@@ -1599,7 +1619,7 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         let id = usize::from(read_u16(&sb1, 0x0298 + i * 4));
         let qty = read_u16(&sb1, 0x0298 + i * 4 + 2);
         if id != 0 && qty != 0 {
-            if let Some(d) = items.iter().nth(id) {
+            if let Some(d) = items.by_index(id) {
                 pc_items.slots.push((d.name.clone(), qty));
             }
         }
@@ -1618,23 +1638,22 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         ("BERRY_POUCH", 0x054C, BAG_BERRIES_COUNT),
     ];
     for (pocket_name, base_off, capacity) in pockets {
-        let mut decoded_cells: Vec<Option<(String, u16)>> = Vec::with_capacity(capacity);
+        let mut decoded_cells: [Option<(&str, u16)>; 64] = [None; 64];
+        let mut last_occupied: Option<usize> = None;
         for slot_i in 0..capacity {
             let id = usize::from(read_u16(&sb1, base_off + slot_i * 4));
             let qty = read_u16(&sb1, base_off + slot_i * 4 + 2) ^ key16;
             if id != 0 && qty != 0 {
-                if let Some(d) = items.iter().nth(id) {
-                    decoded_cells.push(Some((d.name.clone(), qty)));
-                    continue;
+                if let Some(d) = items.by_index(id) {
+                    decoded_cells[slot_i] = Some((d.name.as_str(), qty));
+                    last_occupied = Some(slot_i);
                 }
             }
-            decoded_cells.push(None);
         }
-        let last_occupied = decoded_cells.iter().rposition(Option::is_some);
         if let Some(last_idx) = last_occupied {
             for (idx, cell) in decoded_cells[..=last_idx].iter().enumerate() {
                 if let Some((iname, qty)) = cell {
-                    bag.slots.push((iname.clone(), *qty));
+                    bag.slots.push(((*iname).to_string(), *qty));
                 } else {
                     bag.physical_holes.push(BagHole {
                         pocket: pocket_name.to_string(),
@@ -1701,11 +1720,10 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
     let ledges_hopped = stats.get("GAME_STAT_JUMPED_DOWN_LEDGES");
     let game_stats_pairs = stats.saved_pairs();
 
+    // Quest Log (`0x1300..0x2CA0`, 6560 B):
     let ql_slice = &sb1[0x1300..0x2CA0];
     let quest_log = if ql_slice.iter().any(|&b| b != 0) {
-        serde_json::to_value(ql_slice.to_vec())
-            .ok()
-            .and_then(|v| serde_json::from_value::<SavedScenes>(v).ok())
+        SavedScenes::from_bytes(ql_slice).ok()
     } else {
         None
     };
@@ -1831,7 +1849,8 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
             let off = 0x3AD4 + i * 21;
             decode_gen3_text(&sb1[off..off + 21])
         });
-        if decoded == default_union_room_registered_texts() {
+        static DEFAULT_REG_DECODED: std::sync::OnceLock<[String; 10]> = std::sync::OnceLock::new();
+        if &decoded == DEFAULT_REG_DECODED.get_or_init(default_union_room_registered_texts) {
             None
         } else {
             Some(decoded)
@@ -1867,8 +1886,14 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
             raw_name
         };
         let wallpaper = pc[0x83C2 + box_i];
-        let mut mons = Vec::new();
-        let mut slot_positions = Vec::new();
+        let approx_occ = (0..PC_BOX_CAPACITY)
+            .filter(|&slot_i| {
+                let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
+                (pc[cell_off + 0x13] & 0x02) != 0 || pc[cell_off..cell_off + 8].iter().any(|&b| b != 0)
+            })
+            .count();
+        let mut mons = Vec::with_capacity(approx_occ);
+        let mut slot_positions = Vec::with_capacity(approx_occ);
         for slot_i in 0..PC_BOX_CAPACITY {
             let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
             if let Some(mon) = decode_box_or_party_mon(

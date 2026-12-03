@@ -73,7 +73,7 @@ fn healing_and_helping_hand_queue_only_successful_actual_recipients() {
                 let fade=anim.script_fade().unwrap();
                 for position in 0..4 {assert_eq!(fade.battler_coeff(position),0);}
                 if selected!=0 {assert_eq!(if background {fade.plates_coeff()}else{fade.field_coeff()},16);}
-                b.active_animation=Some(DoubleMoveAnimation{page:0,anim,positions:[2,3],actors:(b.player.clone(),b.enemy.clone())});
+                b.active_animation=Some(Box::new(DoubleMoveAnimation{page:0,anim,positions:[2,3],actors:(b.player.clone(),b.enemy.clone())}));
                 let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
                 b.draw(&mut fb);frames.push(fb);
             }
@@ -104,7 +104,7 @@ fn healing_and_helping_hand_queue_only_successful_actual_recipients() {
             assert!(anim.sprites_in_band(band).is_empty());
             anim.tick();
             assert_eq!(anim.sprites_in_band(band).len(), 1);
-            b.active_animation = Some(DoubleMoveAnimation { page:0,anim,positions:[2,3],actors:(b.player.clone(),b.enemy.clone()) });
+            b.active_animation = Some(Box::new(DoubleMoveAnimation { page:0,anim,positions:[2,3],actors:(b.player.clone(),b.enemy.clone()) }));
             let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(16,24,41,255));
             for band in [AnimBand::BehindBoth,AnimBand::Between,AnimBand::InFront] { b.draw_move_particles(&mut fb,band); }
             fb.data

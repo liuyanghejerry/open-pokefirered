@@ -60,6 +60,23 @@ impl FireRedGame {
 
     pub(crate) fn process_help_callback_with_play_time(&mut self, input: &InputState,
         play_time_running: bool) -> bool {
+        let mut help_pressed = input.pressed_mask();
+        if self.link.handshake.as_ref().is_some_and(|h| {
+            h.kind == crate::link_session::HandshakeKind::UnionRoomDialog && h.frames >= 8
+        }) {
+            // In `UnionRoomDialog`, R/L initiates Union Room Chat instead of opening HELP.
+            help_pressed &= !0x0300;
+        }
+        if self.help.video_state == 0 && (help_pressed & 0x0300) == 0 {
+            self.help.in_help = 0;
+            self.sfx.suspend_tasks(false);
+            self.sfx.begin_frame();
+            self.help_outer_sound_frame_started = true;
+            if !self.pending_help_effects.is_empty() {
+                self.apply_pending_help_effects();
+            }
+            return false;
+        }
         let startup = self.help_startup_save.as_deref();
         let caught_names = startup.map_or(&self.dex_caught, |save| &save.dex_caught);
         let caught = self
@@ -111,13 +128,6 @@ impl FireRedGame {
             suppress_volume_reduction: u8::from(self.sfx.help_volume_reduction_disabled()),
             save_status: self.help.save_status,
             saved_seen_intro, progress: &progress };
-        let mut help_pressed = input.pressed_mask();
-        if self.link.handshake.as_ref().is_some_and(|h| {
-            h.kind == crate::link_session::HandshakeKind::UnionRoomDialog && h.frames >= 8
-        }) {
-            // In `UnionRoomDialog`, R/L initiates Union Room Chat instead of opening HELP.
-            help_pressed &= !0x0300;
-        }
         let effects = self.help.callback(help_pressed, repeated_keys(), &facts);
         self.pending_help_effects.extend(effects);
         let suspended = self.help.video_state != 0;
@@ -216,23 +226,50 @@ impl FireRedGame {
                 return;
             }
         }
-        let map_context = self.field_help_context();
-        let mut requested = map_context;
-        let mut key = format!("map:{}:{}", self.map.name(), self.surfing);
-        if self.new_game.is_some() || self.intro.is_some() { requested = 2; key = "new_game".into(); }
-        if let Some(battle) = &self.battle {
-            requested = if battle.safari { 26 } else if battle.trainer_id.is_some() { 24 } else { 23 };
-            key = format!("battle:{requested}");
+        let mut static_key: Option<&'static str> = None;
+        let mut requested: Option<u8> = None;
+        if self.new_game.is_some() || self.intro.is_some() {
+            requested = Some(2);
+            static_key = Some("new_game");
         }
-        if self.double_battle.is_some() { requested = 25; key = "battle:25".into(); }
+        if let Some(battle) = &self.battle {
+            let r = if battle.safari { 26 } else if battle.trainer_id.is_some() { 24 } else { 23 };
+            requested = Some(r);
+            static_key = Some(match r {
+                26 => "battle:26",
+                24 => "battle:24",
+                _ => "battle:23",
+            });
+        }
+        if self.double_battle.is_some() {
+            requested = Some(25);
+            static_key = Some("battle:25");
+        }
+        let mut dynamic_key: Option<String> = None;
         if let Some(pc) = &self.pc_menu {
             let bedroom = pc.kind == PcKind::Bedroom && !pc.nested;
-            requested = if let Some(context) = pc.storage.as_ref().and_then(|storage| storage.help_owner_context()) { context }
+            let r = if let Some(context) = pc.storage.as_ref().and_then(|storage| storage.help_owner_context()) { context }
                 else if pc.summary { 6 }
                 else if pc.page == 1 || (pc.kind == PcKind::Field && !pc.selecting) { 28 }
                 else if pc.page == 2 { if bedroom { 33 } else { 29 } }
                 else if bedroom { 32 } else { 27 };
-            key = if requested == 3 { "naming".into() } else { format!("pc:{requested}") };
+            requested = Some(r);
+            static_key = match r {
+                3 => Some("naming"),
+                6 => Some("pc:6"),
+                11 => Some("pc:11"),
+                27 => Some("pc:27"),
+                28 => Some("pc:28"),
+                29 => Some("pc:29"),
+                30 => Some("pc:30"),
+                31 => Some("pc:31"),
+                32 => Some("pc:32"),
+                33 => Some("pc:33"),
+                _ => {
+                    dynamic_key = Some(format!("pc:{r}"));
+                    None
+                }
+            };
         }
         if let Some(menu) = &self.menu {
             use crate::battle::MenuState;
@@ -251,12 +288,36 @@ impl FireRedGame {
                 MenuState::Option => Some(13),
                 // These item/field overlays do not call SetHelpContext in
                 // their original implementation; retain their caller.
-                MenuState::TownMap | MenuState::Fame | MenuState::MoveChoice => {
-                    key = format!("retained:{:?}", menu.state);
+                MenuState::TownMap => {
+                    static_key = Some("retained:TownMap");
+                    dynamic_key = None;
                     None
-                },
+                }
+                MenuState::Fame => {
+                    static_key = Some("retained:Fame");
+                    dynamic_key = None;
+                    None
+                }
+                MenuState::MoveChoice => {
+                    static_key = Some("retained:MoveChoice");
+                    dynamic_key = None;
+                    None
+                }
             };
-            if let Some(context) = context { requested = context; key = format!("menu:{context}"); }
+            if let Some(context) = context {
+                requested = Some(context);
+                dynamic_key = None;
+                static_key = Some(match context {
+                    4 => "menu:4",
+                    5 => "menu:5",
+                    6 => "menu:6",
+                    7 => "menu:7",
+                    8 => "menu:8",
+                    9 => "menu:9",
+                    10 => "menu:10",
+                    _ => "menu:13",
+                });
+            }
         }
         let intro_naming = self.intro.as_ref().is_some_and(|intro| {
             intro.name_entry.is_some()
@@ -269,10 +330,41 @@ impl FireRedGame {
             || self.egg_hatch.as_ref().and_then(|hatch| hatch.naming.as_ref())
                 .and_then(|naming| naming.help_context()).is_some()
             || self.pc_menu.as_ref().is_some_and(|pc| pc.renaming.is_some()) {
-            requested = 3;
-            key = "naming".into();
+            requested = Some(3);
+            dynamic_key = None;
+            static_key = Some("naming");
         }
-        if self.save_dialog.is_some() { requested = 12; key = "save".into(); }
+        if self.save_dialog.is_some() {
+            requested = Some(12);
+            dynamic_key = None;
+            static_key = Some("save");
+        }
+        if let Some(ks) = static_key {
+            if self.help_owner_key.as_deref() == Some(ks) {
+                return;
+            }
+        } else if dynamic_key.is_none() {
+            let surf_suffix = if self.surfing { ":true" } else { ":false" };
+            if self.help_owner_key.as_deref().is_some_and(|existing| {
+                existing
+                    .strip_prefix("map:")
+                    .and_then(|rest| rest.strip_suffix(surf_suffix))
+                    == Some(self.map.name())
+            }) {
+                return;
+            }
+        }
+        let requested = requested.unwrap_or_else(|| self.field_help_context());
+        let key = if let Some(ks) = static_key {
+            ks.to_string()
+        } else if let Some(dk) = dynamic_key {
+            if self.help_owner_key.as_deref() == Some(dk.as_str()) {
+                return;
+            }
+            dk
+        } else {
+            format!("map:{}:{}", self.map.name(), self.surfing)
+        };
         if self.help_owner_key.as_deref() == Some(&key) { return; }
         let previous = self.help_owner_key.replace(key.clone());
         if previous.as_deref() == Some("menu:4") && key != "menu:4" {

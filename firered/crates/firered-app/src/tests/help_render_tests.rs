@@ -39,9 +39,10 @@ fn original_texts() -> BTreeMap<String, Vec<u8>> {
 }
 fn seed(texts: &BTreeMap<String, Vec<u8>>, bill: bool) -> HelpRender {
     let mut renderer = HelpRender::new();
+    let vram = renderer.vram_mut();
     for i in 0..BUFFER_SIZE {
-        renderer.buffer[i] = (i * 13 + 7) as u8;
-        renderer.committed[i] = (i * 37 + 11) as u8;
+        vram.buffer[i] = (i * 13 + 7) as u8;
+        vram.committed[i] = (i * 37 + 11) as u8;
     }
     renderer.generate_font_half_row_lookup_table(2, 1, 3);
     renderer.set_vars(&[0xc4, 0xbf, 0xcc, 0xcc, 0xd3, 0xff], bill,
@@ -201,8 +202,9 @@ fn original_seven_visible_bg0_frames_match_exact_palette_pixels_and_commit_bound
         let pal = &pals[offset..offset + 1024];
         assert_eq!(&pal[..32], HelpRender::palette_bytes());
         let mut renderer = HelpRender::new();
-        renderer.committed.copy_from_slice(bytes);
-        renderer.buffer.fill(0xaa); // Not committed: must not affect the draw.
+        let vram = renderer.vram_mut();
+        vram.committed.copy_from_slice(bytes);
+        vram.buffer.fill(0xaa); // Not committed: must not affect the draw.
         let mut framebuffer = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK);
         renderer.draw_exact(&mut framebuffer);

@@ -664,13 +664,13 @@ impl GameFreakScene {
         }
         let top = (GBA_SCREEN_HEIGHT as i32 / 2 - self.band).max(0);
         let bottom = (GBA_SCREEN_HEIGHT as i32 / 2 + self.band).min(GBA_SCREEN_HEIGHT as i32);
-        blit_band(fb, art::GF_BG_RGBA, art::GF_BG_W, art::GF_BG_H, top, bottom);
+        blit_band(fb, &art::GF_BG_RGBA, art::GF_BG_W, art::GF_BG_H, top, bottom);
         // The window's own layer (BG2): "GAME FREAK inc." and the logo art.
         if self.text_shown {
             let a = self.bg2_alpha.clamp(0, 16) as u8;
             blit_alpha(
                 fb,
-                art::GF_TEXT_RGBA,
+                &art::GF_TEXT_RGBA,
                 art::GF_TEXT_W,
                 art::GF_TEXT_H,
                 GF_WIN_X + GF_TEXT_AT.0,
@@ -688,7 +688,7 @@ impl GameFreakScene {
             };
             blit_alpha(
                 fb,
-                art::GF_LOGO_RGBA,
+                &art::GF_LOGO_RGBA,
                 art::GF_LOGO_W,
                 art::GF_LOGO_H,
                 GF_WIN_X + GF_LOGO_AT.0,
@@ -703,7 +703,7 @@ impl GameFreakScene {
             match s {
                 Sprite::Star { x, y, y2, .. } => blit_alpha(
                     fb,
-                    art::GF_STAR_RGBA,
+                    &art::GF_STAR_RGBA,
                     art::GF_STAR_W,
                     art::GF_STAR_H,
                     x - art::GF_STAR_W as i32 / 2,
@@ -725,7 +725,7 @@ impl GameFreakScene {
                         let frame = ((*timer / 4) % 4) as usize;
                         blit_frame(
                             fb,
-                            art::GF_SPARKLES_SMALL_RGBA,
+                            &art::GF_SPARKLES_SMALL_RGBA,
                             16,
                             16,
                             8,
@@ -746,7 +746,7 @@ impl GameFreakScene {
                     let frame = ((*anim_t / 4) % 4) as usize;
                     blit_frame(
                         fb,
-                        art::GF_SPARKLES_SMALL_RGBA,
+                        &art::GF_SPARKLES_SMALL_RGBA,
                         16,
                         16,
                         8,
@@ -764,7 +764,7 @@ impl GameFreakScene {
                         let frame = (*anim_t / 8).min(3) as usize;
                         blit_frame(
                             fb,
-                            art::GF_SPARKLES_BIG_RGBA,
+                            &art::GF_SPARKLES_BIG_RGBA,
                             32,
                             128,
                             32,
@@ -784,11 +784,7 @@ impl GameFreakScene {
 }
 
 fn fill(fb: &mut FrameBuffer, c: Rgba) {
-    for y in 0..GBA_SCREEN_HEIGHT as u32 {
-        for x in 0..GBA_SCREEN_WIDTH as u32 {
-            fb.set_pixel(x, y, c);
-        }
-    }
+    fb.clear(c);
 }
 
 /// Paint an RGBA sheet clipped to a vertical band.
@@ -1089,13 +1085,13 @@ impl Scene1 {
         }
         // BG1: the light (`ChangeBgY(BG_SCENE1_BACKGROUND, tFrame << 15, SET)`).
         let bg_y = self.bg_frame * art::S1_FRAME_STEP;
-        blit_window(fb, art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y);
+        blit_window(fb, &art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y);
         // BG0: the grass, over it. Both of its writes go through the same 8.8
         // register — `ChangeBgY(…, tFrame << 15, SET)`, then the exit's
         // `ChangeBgY(…, tScroll, BG_COORD_SUB)` — so what is shown is the
         // register's own value, not the frame's base minus a scroll.
         let grass_y = self.grass_reg >> 8;
-        blit_window(fb, art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
+        blit_window(fb, &art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
         if self.white > 0 {
             // The white fade lives on the scene's own palettes (`BlendPalette`'s
             // 5-bit blend, `src/blend_palette.c:5-20`), so it wipes the *band*
@@ -1248,7 +1244,7 @@ fn back_texel(tile: usize, w: usize, u: i32, v: i32) -> Option<Rgba> {
     let t = tile + (vi / 8) * (w / 8) + ui / 8;
     let x = (t % 8) * 8 + ui % 8;
     let y = (t / 8) * 8 + vi % 8;
-    let px = art::S3_GENGAR_BACK_RGBA;
+    let px: &[u8] = &art::S3_GENGAR_BACK_RGBA;
     let i = (y * SCENE3_BACK_SHEET_W + x) * 4;
     if px[i + 3] == 0 {
         None
@@ -1260,7 +1256,7 @@ fn back_texel(tile: usize, w: usize, u: i32, v: i32) -> Option<Rgba> {
 /// One pixel of the Nidorino's own stacked frames (64x320, five 64x64).
 fn nidorino_texel(frame: usize, u: i32, v: i32) -> Option<Rgba> {
     let i = ((frame * art::S3_MON_H + v as usize) * art::S3_MON_W + u as usize) * 4;
-    let px = art::S3_NIDORINO_RGBA;
+    let px: &[u8] = &art::S3_NIDORINO_RGBA;
     if px[i + 3] == 0 {
         None
     } else {
@@ -1485,7 +1481,7 @@ impl Scene2 {
             // The wide shot: the forest, its two objects, the plants over both.
             blit_wrapped(
                 fb,
-                art::S2_BG_RGBA,
+                &art::S2_BG_RGBA,
                 art::S2_BG_W,
                 art::S2_BG_H,
                 self.bg_x >> 8,
@@ -1494,7 +1490,7 @@ impl Scene2 {
             );
             blit_sprite(
                 fb,
-                art::S2_GENGAR_RGBA,
+                &art::S2_GENGAR_RGBA,
                 art::S2_MON_W,
                 art::S2_MON_H,
                 SCENE2_GENGAR_AT.0,
@@ -1503,7 +1499,7 @@ impl Scene2 {
             );
             blit_sprite(
                 fb,
-                art::S2_NIDORINO_RGBA,
+                &art::S2_NIDORINO_RGBA,
                 art::S2_MON_W,
                 art::S2_MON_H,
                 SCENE2_NIDORINO_AT.0,
@@ -1512,7 +1508,7 @@ impl Scene2 {
             );
             blit_wrapped(
                 fb,
-                art::S2_PLANTS_RGBA,
+                &art::S2_PLANTS_RGBA,
                 art::S2_BG_W,
                 art::S2_BG_W,
                 self.plants_x >> 8,
@@ -1525,7 +1521,7 @@ impl Scene2 {
             // 2 and 1).
             blit_wrapped(
                 fb,
-                art::S2_BG_RGBA,
+                &art::S2_BG_RGBA,
                 art::S2_BG_W,
                 art::S2_BG_H,
                 self.bg_x >> 8,
@@ -1534,7 +1530,7 @@ impl Scene2 {
             );
             blit_wrapped(
                 fb,
-                art::S2_GENGAR_CLOSE_RGBA,
+                &art::S2_GENGAR_CLOSE_RGBA,
                 art::S2_BG_W,
                 art::S2_BG_W,
                 0,
@@ -1543,7 +1539,7 @@ impl Scene2 {
             );
             blit_wrapped(
                 fb,
-                art::S2_NIDORINO_CLOSE_RGBA,
+                &art::S2_NIDORINO_CLOSE_RGBA,
                 art::S2_BG_W,
                 art::S2_BG_W,
                 0,
@@ -2841,18 +2837,19 @@ impl Scene3 {
         // white fade while it runs, or over the white the black fade's own
         // `CpuFill16` left in the unfaded palette.
         let level = self.fade.level_bg;
+        let s3_bg: &[u8] = &art::S3_BG_RGBA;
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
             let src_y = sy.rem_euclid(art::S3_BG_H as i32) as usize;
             for sx in 0..GBA_SCREEN_WIDTH as i32 {
                 let src_x = ((self.bg_x >> 8) + sx).rem_euclid(art::S3_BG_W as i32) as usize;
                 let i = (src_y * art::S3_BG_W + src_x) * 4;
-                if art::S3_BG_RGBA[i + 3] == 0 {
+                if s3_bg[i + 3] == 0 {
                     continue;
                 }
                 let c = Rgba::new(
-                    art::S3_BG_RGBA[i],
-                    art::S3_BG_RGBA[i + 1],
-                    art::S3_BG_RGBA[i + 2],
+                    s3_bg[i],
+                    s3_bg[i + 1],
+                    s3_bg[i + 2],
                     255,
                 );
                 let c = if self.fade_from_white {
@@ -2875,7 +2872,7 @@ impl Scene3 {
             }
             blit_frame(
                 fb,
-                art::S3_RECOIL_RGBA,
+                &art::S3_RECOIL_RGBA,
                 art::S3_RECOIL_W,
                 art::S3_RECOIL_W * 4,
                 art::S3_RECOIL_W,
@@ -2917,7 +2914,7 @@ impl Scene3 {
             } else {
                 blit_frame(
                     fb,
-                    art::S3_NIDORINO_RGBA,
+                    &art::S3_NIDORINO_RGBA,
                     art::S3_MON_W,
                     art::S3_MON_H * art::S3_NIDORINO_FRAMES,
                     art::S3_MON_W,
@@ -2970,7 +2967,7 @@ impl Scene3 {
             };
             blit_frame(
                 fb,
-                art::S3_SWIPE_RGBA,
+                &art::S3_SWIPE_RGBA,
                 art::S3_SWIPE_W,
                 SCENE3_SWIPE_SHEET_H,
                 art::S3_SWIPE_W,
@@ -3003,6 +3000,7 @@ impl Scene3 {
                 (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8,
             )
         };
+        let s3_gengar: &[u8] = &art::S3_GENGAR_RGBA;
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
             if !self.layer_hidden {
                 let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
@@ -3013,16 +3011,16 @@ impl Scene3 {
                     let src_x =
                         (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
                     let i = (src_y * art::S3_BG_W + src_x) * 4;
-                    if art::S3_GENGAR_RGBA[i + 3] == 0 {
+                    if s3_gengar[i + 3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
                         sx as u32,
                         sy as u32,
                         Rgba::new(
-                            art::S3_GENGAR_RGBA[i],
-                            art::S3_GENGAR_RGBA[i + 1],
-                            art::S3_GENGAR_RGBA[i + 2],
+                            s3_gengar[i],
+                            s3_gengar[i + 1],
+                            s3_gengar[i + 2],
                             255,
                         ),
                     );
@@ -3033,7 +3031,7 @@ impl Scene3 {
         if let Some(g) = &self.grass {
             blit_frame(
                 fb,
-                art::S3_GRASS_RGBA,
+                &art::S3_GRASS_RGBA,
                 art::S3_MON_W,
                 art::S3_GRASS_H * 2,
                 art::S3_MON_W,
@@ -3284,7 +3282,7 @@ impl BootScreens {
 /// 从版权页自己的第 1 帧起的。
 fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
     fill(fb, Rgba::BLACK);
-    let px = art::COPYRIGHT_RGBA;
+    let px: &[u8] = &art::COPYRIGHT_RGBA;
     for y in 0..GBA_SCREEN_HEIGHT as usize {
         for x in 0..GBA_SCREEN_WIDTH as usize {
             let i = (y * GBA_SCREEN_WIDTH as usize + x) * 4;

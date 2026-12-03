@@ -19,11 +19,11 @@ pub enum ConnectionDirection {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SavedMapView([u16; WORDS]);
+pub struct SavedMapView(Box<[u16; WORDS]>);
 
 impl Default for SavedMapView {
     fn default() -> Self {
-        Self([0; WORDS])
+        Self(vec![0u16; WORDS].into_boxed_slice().try_into().unwrap_or_else(|_| unreachable!()))
     }
 }
 
@@ -41,7 +41,7 @@ impl SavedMapView {
 
     pub fn bytes(&self) -> [u8; BYTES] {
         let mut out = [0; BYTES];
-        for (raw, word) in out.chunks_exact_mut(2).zip(self.0) {
+        for (raw, &word) in out.chunks_exact_mut(2).zip(self.0.iter()) {
             raw.copy_from_slice(&word.to_le_bytes());
         }
         out
@@ -129,8 +129,9 @@ impl Serialize for SavedMapView {
 impl<'de> Deserialize<'de> for SavedMapView {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let words = Vec::<u16>::deserialize(deserializer)?;
-        let words = words.try_into().map_err(|v: Vec<u16>| {
-            serde::de::Error::custom(format!("mapView requires 256 words, got {}", v.len()))
+        let len = words.len();
+        let words: Box<[u16; WORDS]> = words.into_boxed_slice().try_into().map_err(|_| {
+            serde::de::Error::custom(format!("mapView requires 256 words, got {len}"))
         })?;
         Ok(Self(words))
     }

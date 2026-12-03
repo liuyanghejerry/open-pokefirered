@@ -843,13 +843,10 @@ fn species_aliases() -> &'static std::collections::HashMap<String, String> {
 fn move_aliases() -> &'static std::collections::HashMap<String, String> {
     static ALIASES: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
     ALIASES.get_or_init(|| {
-        #[derive(Deserialize)]
-        struct Identities {
-            #[serde(default)]
-            aliases: std::collections::HashMap<String, String>,
-        }
-        serde_json::from_str::<Identities>(include_str!("../../../assets/move_anims.json"))
-            .expect("embedded move identities parse").aliases
+        crate::move_anims::STATIC_MOVE_ALIASES
+            .iter()
+            .map(|&(k, v)| (k.to_string(), v.to_string()))
+            .collect()
     })
 }
 
@@ -925,13 +922,18 @@ pub struct RetiredMove {
 fn retired_moves() -> &'static std::collections::HashMap<String, RetiredMove> {
     static MOVES: std::sync::OnceLock<std::collections::HashMap<String, RetiredMove>> = std::sync::OnceLock::new();
     MOVES.get_or_init(|| {
-        #[derive(Deserialize)]
-        struct Identities {
-            #[serde(default)]
-            retired: std::collections::HashMap<String, RetiredMove>,
-        }
-        serde_json::from_str::<Identities>(include_str!("../../../assets/move_anims.json"))
-            .expect("embedded retired move policies parse").retired
+        crate::move_anims::STATIC_RETIRED_MOVES
+            .iter()
+            .map(|&(k, index, save_policy)| {
+                (
+                    k.to_string(),
+                    RetiredMove {
+                        index,
+                        save_policy: save_policy.to_string(),
+                    },
+                )
+            })
+            .collect()
     })
 }
 

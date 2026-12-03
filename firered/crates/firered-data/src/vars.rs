@@ -152,12 +152,17 @@ impl VarStore {
     /// `VarSet` (`src/event_data.c:226-234`) — `setvar`.
     pub fn set(&mut self, name: &str, value: u16) {
         let name = canonical(name);
-        if is_temp(name) {
-            self.temp.insert(name.to_string(), value);
+        let map = if is_temp(name) {
+            &mut self.temp
         } else if is_scratch(name) {
-            self.scratch.insert(name.to_string(), value);
+            &mut self.scratch
         } else {
-            self.saved.insert(name.to_string(), value);
+            &mut self.saved
+        };
+        if let Some(slot) = map.get_mut(name) {
+            *slot = value;
+        } else {
+            map.insert(name.to_string(), value);
         }
     }
 

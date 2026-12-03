@@ -183,7 +183,7 @@ pub enum SpriteKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AffineAnim {
     pub anim_num: usize,
-    pub(in crate::move_anim) ops: Vec<firered_data::move_anim_gfx::AffineOp>,
+    pub(in crate::move_anim) ops: std::borrow::Cow<'static, [firered_data::move_anim_gfx::AffineOp]>,
     pub(in crate::move_anim) cmd_index: i32,
     pub(in crate::move_anim) delay: i32,
     pub(in crate::move_anim) loop_counter: i32,
@@ -199,10 +199,10 @@ impl AffineAnim {
     /// A sprite created by `CreateSprite` carries `affineAnimBeginning =
     /// TRUE` (src/sprite.c:540), so its first `AnimateSprite` runs
     /// `BeginAffineAnim` against variant 0.
-    pub fn new(ops: Vec<firered_data::move_anim_gfx::AffineOp>) -> Self {
+    pub fn new(ops: impl Into<std::borrow::Cow<'static, [firered_data::move_anim_gfx::AffineOp]>>) -> Self {
         Self {
             anim_num: 0,
-            ops,
+            ops: ops.into(),
             cmd_index: 0,
             delay: 0,
             loop_counter: 0,
@@ -219,7 +219,10 @@ impl AffineAnim {
     /// `AnimHitSplatBasic`'s `StartSpriteAffineAnim(sprite, args[3])`
     /// (battle_anim_normal.c:911-919) leaves behind, with the chained
     /// `AnimateSprite` still to run (`cmd_createsprite` does that tick itself).
-    pub fn new_variant(ops: Vec<firered_data::move_anim_gfx::AffineOp>, anim_num: usize) -> Self {
+    pub fn new_variant(
+        ops: impl Into<std::borrow::Cow<'static, [firered_data::move_anim_gfx::AffineOp]>>,
+        anim_num: usize,
+    ) -> Self {
         let mut anim = Self::new(ops);
         anim.anim_num = anim_num;
         anim
@@ -228,8 +231,12 @@ impl AffineAnim {
     /// `StartSpriteAffineAnim(sprite, animNum)` (:1363-1369):
     /// `AffineAnimStateStartAnim` resets the cursor, the counters and the
     /// three accumulated values, and the sprite is marked as beginning.
-    pub fn start(&mut self, ops: Vec<firered_data::move_anim_gfx::AffineOp>, anim_num: usize) {
-        self.ops = ops;
+    pub fn start(
+        &mut self,
+        ops: impl Into<std::borrow::Cow<'static, [firered_data::move_anim_gfx::AffineOp]>>,
+        anim_num: usize,
+    ) {
+        self.ops = ops.into();
         self.anim_num = anim_num;
         self.cmd_index = 0;
         self.delay = 0;
@@ -378,8 +385,12 @@ impl AffineAnim {
 
     /// ChangeSpriteAffineAnim keeps accumulated scale/rotation; Start resets
     /// them. Both restart the command cursor on the next AnimateSprite pass.
-    pub(crate) fn native_change(&mut self, ops: Vec<firered_data::move_anim_gfx::AffineOp>, number: usize) {
-        self.ops = ops;
+    pub(crate) fn native_change(
+        &mut self,
+        ops: impl Into<std::borrow::Cow<'static, [firered_data::move_anim_gfx::AffineOp]>>,
+        number: usize,
+    ) {
+        self.ops = ops.into();
         self.anim_num = number;
         self.beginning = true;
         self.ended = false;

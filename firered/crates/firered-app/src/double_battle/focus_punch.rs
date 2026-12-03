@@ -16,13 +16,13 @@ impl DoubleBattle {
                 anim.bind_double_participants(battler_index(side,slot), battler_index(side,slot), std::array::from_fn(|id| {let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
         anim.species = [self.player[slot].mon.species.clone(), self.enemy[slot].mon.species.clone()];
         let per = crate::game::text_speed_per_char(self.text_speed) as usize;
-        self.focus_page = Some(FocusSetupPage {
+        self.focus_page = Some(Box::new(FocusSetupPage {
             side, slot, text: self.messages[0].clone(), phase: FocusSetupPhase::Clear,
             printer: crate::game::BattleLearnPage::new_script_wait("", 1, per), anim, se_left: 0,
             skip_animation: crate::move_anim::general_animation_skipped_behind_substitute(
                 "General_FocusPunchSetUp", self.battler(side, slot).sub_hp > 0,
             ),
-        });
+        }));
         self.bounce_t = None;
         true
     }
@@ -79,6 +79,6 @@ impl DoubleBattle {
     }
 
     pub(super) fn focus_anim(&self) -> Option<(&FocusSetupPage, &crate::move_anim::MoveAnim<'static>)> {
-        self.focus_page.as_ref().filter(|page| page.phase == FocusSetupPhase::Animation).map(|page| (page, &page.anim))
+        self.focus_page.as_deref().filter(|page| page.phase == FocusSetupPhase::Animation).map(|page| (page, &page.anim))
     }
 }

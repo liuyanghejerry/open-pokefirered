@@ -1221,7 +1221,7 @@ impl Startup {
     /// (BG3 is priority 3 too and the OBJ wins the tie) and are hidden by
     /// BG2, BG1 and BG0 — which is why the settled screen's flames only show
     /// through the gaps between them.
-    fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>], slash: &Slash) {
+    fn draw(&self, fb: &mut FrameBuffer, embers: &[Rgba], slash: &Slash) {
         let v = &self.visible;
         let custom_box=firered_data::studio_title_art::layer("box");
         let custom_logo=firered_data::studio_title_art::layer("logo");
@@ -1237,6 +1237,86 @@ impl Startup {
             (None, None) => (RGB_BLACK, 0),
         };
         let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
+        let backdrop = expand_5bit(cry(0));
+        let has_embers = !embers.is_empty();
+        if custom_box.is_none()
+            && custom_logo.is_none()
+            && custom_field.is_none()
+            && custom_copy.is_none()
+            && fb.width == GBA_SCREEN_WIDTH
+            && fb.height == GBA_SCREEN_HEIGHT
+        {
+            let field_lut: [Rgba; 16] = std::array::from_fn(|i| {
+                if i == 0 { Rgba::new(0, 0, 0, 0) } else { expand_5bit(cry(pal5(BG_PAL, i))) }
+            });
+            let copy_lut: [Rgba; 16] = std::array::from_fn(|i| {
+                if i == 0 { Rgba::new(0, 0, 0, 0) } else { expand_5bit(cry(v.copy_pal[i])) }
+            });
+            let box_lut: [Rgba; 16] = std::array::from_fn(|i| {
+                if i == 0 { Rgba::new(0, 0, 0, 0) } else { expand_5bit(cry(v.box_art[i])) }
+            });
+            let logo_lut: [Rgba; 256] = std::array::from_fn(|i| {
+                if i == 0 || !v.logo_shown {
+                    Rgba::new(0, 0, 0, 0)
+                } else {
+                    let c = pal5(LOGO_ART_PAL, i);
+                    let src = match v.logo_fade {
+                        Some(y) => blend_entry(c, RGB_SWEEP, y),
+                        None => 0,
+                    };
+                    expand_5bit(cry(src))
+                }
+            });
+            for y in 0..GBA_SCREEN_HEIGHT as usize {
+                let evy = v.scanlines[y] as u32;
+                let row = y * LAYER_W;
+                let screen = y * GBA_SCREEN_WIDTH as usize;
+                let bg2_off = v.win.bg2_offset();
+                let lighten_val = ((255 * evy) >> 4) as u8;
+                let lighten_rgba = Rgba::new(lighten_val, lighten_val, lighten_val, 255);
+                let out_row = &mut fb.data[screen * 4..(screen + GBA_SCREEN_WIDTH as usize) * 4];
+                for (x, dst) in out_row.chunks_exact_mut(4).enumerate() {
+                    let mut color = backdrop;
+                    if v.field_lit && v.win.shows(3, x) {
+                        let i = (FIELD_ART[row + x] & 15) as usize;
+                        if i != 0 {
+                            color = field_lut[i];
+                        }
+                    }
+                    if has_embers {
+                        let c = embers[screen + x];
+                        if c.a != 0 {
+                            color = match (v.cry_y, v.restart_y) {
+                                (Some(y), _) => expand_5bit(blend_entry(rgb5(c), RGB_WHITE, y)),
+                                (None, Some(y)) => expand_5bit(blend_entry(rgb5(c), RGB_BLACK, y)),
+                                (None, None) => c,
+                            };
+                        }
+                    }
+                    if v.copy_lit && v.win.shows(2, x) {
+                        let i = (COPY_ART[row + (x + bg2_off) % LAYER_W] & 15) as usize;
+                        if i != 0 {
+                            color = copy_lut[i];
+                        }
+                    }
+                    let bi = (BOX_ART[row + x] & 15) as usize;
+                    if bi != 0 {
+                        color = if v.lighten_bg1 { lighten_rgba } else { box_lut[bi] };
+                    }
+                    if v.logo_shown {
+                        let li = LOGO_ART[row + x] as usize;
+                        if li != 0 {
+                            color = logo_lut[li];
+                            if slash.covers(x as i32, y as i32) {
+                                color = lighten(color, 13);
+                            }
+                        }
+                    }
+                    dst.copy_from_slice(&[color.r, color.g, color.b, color.a]);
+                }
+            }
+            return;
+        }
         fb.clear(Rgba::BLACK);
         for y in 0..GBA_SCREEN_HEIGHT as usize {
             let evy = v.scanlines[y] as u32;
@@ -1245,14 +1325,15 @@ impl Startup {
             for x in 0..GBA_SCREEN_WIDTH as usize {
                 // 底色：`PLTT[0]`。这几拍里它是黑的（
                 // `BlendPalettes(PALETTES_BG, 16, RGB_BLACK)` 之后没人把它点亮）。
-                let mut color = expand_5bit(cry(0));
+                let mut color = backdrop;
                 if v.win.shows(3, x) && v.field_lit {
                     let i = FIELD_ART[row + x] as usize;
                     if let Some(c)=title_pixel(custom_field,row+x,i as u8,pal5(BG_PAL,i)) {
                         color = expand_5bit(cry(c));
                     }
                 }
-                if let Some(c) = embers[screen + x] {
+                if has_embers && embers[screen + x].a != 0 {
+                    let c = embers[screen + x];
                     // 火焰是 OBJ 精灵，它的调色板槽同样在 `PALETTES_ALL` 里
                     // （CRY 那张掩码只排除 OBJ 槽 12-15），所以也过整屏混合 —— 精灵
                     // 调色板是 5bit，得先折回来再混，没淡出时原样用。
@@ -2124,7 +2205,6 @@ impl TitleScreen {
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
         if self.game.help.draw_if_owned(fb) { return; }
         self.draw_title_frame(fb);
-        self.game.help.record_underlay(fb);
     }
 
     fn draw_title_frame(&mut self, fb: &mut FrameBuffer) {
@@ -2155,59 +2235,85 @@ impl TitleScreen {
             };
             if crate::studio_ui::draw("title",fb,self.frame,fade){return;}
         }
-        let embers = self.ember_layer();
-        self.startup.draw(fb, &embers, &self.drawn_slash);
+        self.with_ember_layer(|embers| self.startup.draw(fb, embers, &self.drawn_slash));
+    }
+
+    #[cfg(test)]
+    fn ember_layer(&self) -> Vec<Option<Rgba>> {
+        let mut out = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
+        self.with_ember_layer(|layer| {
+            for (dst, &c) in out.iter_mut().zip(layer.iter()) {
+                if c.a != 0 {
+                    *dst = Some(c);
+                }
+            }
+        });
+        out
     }
 
     /// Drifting ember particles (`Task_FlameSpawner`) as the OBJ layer's own
-    /// pixels: one entry a pixel, `None` where no sprite covers it.
-    fn ember_layer(&self) -> Vec<Option<Rgba>> {
+    /// pixels: one entry a pixel, `a == 0` where no sprite covers it.
+    fn with_ember_layer(&self, f: impl FnOnce(&[Rgba])) {
         const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
         const S: usize = 16;
-        let mut out = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
-        // 火焰的 OAM 优先级都是 3、subpriority 都是 0（`sOamData_FlameOrLeaf`、
-        // `CreateFlameSprite` 的 `CreateSprite(…, 0)`），所以绘制顺序由
-        // `BuildSpritePriorities` + `SortSprites`（src/sprite.c:357-415）决定：
-        // 优先级相同就按 **`oam.y` 大的在前**（`sprite1Y < sprite2Y` 时才交换 ⇒
-        // 排序结果是 y 降序），而 GBA 上同一优先级里 **OAM 靠前的画在上面** ——
-        // 于是 y 越大越靠前，同 y 时保持 `gSpriteOrder` 的初始次序（槽位升序）。
-        // 端口是画家算法（后画的在上），所以按 **y 升序**铺、同 y 时**槽位降序**
-        // （反过来就是 OAM 的次序）。空焰（`blank_flames` 全透明）不落像素。
-        let mut layers: Vec<&TitleEmber> = self.drawn_embers.iter().filter(|e| !e.blank).collect();
-        layers.sort_by_key(|e| ((e.sy >> 4), std::cmp::Reverse(e.slot)));
-        for e in layers {
-            // `sprite->x`/`y` are the sprite's *centre*: `UpdateOamCoords`
-            // writes `oam.x = x + x2 + centerToCornerVecX`, and
-            // `sCenterToCornerVecTable` gives a 16x16 square (-8, -8), so the
-            // box starts eight pixels left of and above the callback's own
-            // position.
-            let (gx, gy) = ((e.sx >> 4) - 8, (e.sy >> 4) - 8);
-            let mut fi = 0usize;
-            for (i, start) in EMBER_ANIM_START.iter().enumerate() {
-                if e.age > *start {
-                    fi = i;
-                }
+        let mut layer_indices = [0usize; 64];
+        let mut layer_len = 0usize;
+        for (idx, e) in self.drawn_embers.iter().enumerate() {
+            if !e.blank && layer_len < layer_indices.len() {
+                layer_indices[layer_len] = idx;
+                layer_len += 1;
             }
-            let base = fi * S * S * 4;
-            for py in 0..S {
-                for px in 0..S {
-                    let si = base + (py * S + px) * 4;
-                    if FL[si + 3] != 0 {
-                        let dx = gx + px as i32;
-                        let dy = gy + py as i32;
-                        if dx >= 0
-                            && dy >= 0
-                            && dx < GBA_SCREEN_WIDTH as i32
-                            && dy < GBA_SCREEN_HEIGHT as i32
-                        {
-                            out[dy as usize * GBA_SCREEN_WIDTH as usize + dx as usize] =
-                                Some(Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255));
+        }
+        if layer_len == 0 {
+            f(&[]);
+            return;
+        }
+        layer_indices[..layer_len].sort_unstable_by_key(|&idx| {
+            let e = &self.drawn_embers[idx];
+            ((e.sy >> 4), std::cmp::Reverse(e.slot))
+        });
+        thread_local! {
+            static EMBER_SCRATCH: std::cell::RefCell<Vec<Rgba>> =
+                const { std::cell::RefCell::new(Vec::new()) };
+        }
+        EMBER_SCRATCH.with(|cell| {
+            let mut out = cell.borrow_mut();
+            let total = GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize;
+            if out.len() != total {
+                out.resize(total, Rgba::new(0, 0, 0, 0));
+            } else {
+                out.fill(Rgba::new(0, 0, 0, 0));
+            }
+            for &idx in &layer_indices[..layer_len] {
+                let e = &self.drawn_embers[idx];
+                let (gx, gy) = ((e.sx >> 4) - 8, (e.sy >> 4) - 8);
+                let mut fi = 0usize;
+                for (i, start) in EMBER_ANIM_START.iter().enumerate() {
+                    if e.age > *start {
+                        fi = i;
+                    }
+                }
+                let base = fi * S * S * 4;
+                for py in 0..S {
+                    for px in 0..S {
+                        let si = base + (py * S + px) * 4;
+                        if FL[si + 3] != 0 {
+                            let dx = gx + px as i32;
+                            let dy = gy + py as i32;
+                            if dx >= 0
+                                && dy >= 0
+                                && dx < GBA_SCREEN_WIDTH as i32
+                                && dy < GBA_SCREEN_HEIGHT as i32
+                            {
+                                out[dy as usize * GBA_SCREEN_WIDTH as usize + dx as usize] =
+                                    Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255);
+                            }
                         }
                     }
                 }
             }
-        }
-        out
+            f(&out);
+        });
     }
 }
 
@@ -2430,7 +2536,7 @@ mod tests {
         );
         s.draw(
             &mut fb,
-            &vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize],
+            &[],
             &Slash::new(),
         );
         fb
@@ -2606,12 +2712,12 @@ mod tests {
         }
         // The settled screen: the ember layer paints every pixel it covers,
         // and the layers above it win where they are opaque.
-        let mut embers = vec![None; GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
+        let mut embers = vec![Rgba::new(0, 0, 0, 0); GBA_SCREEN_WIDTH as usize * GBA_SCREEN_HEIGHT as usize];
         let probe = |x: usize, y: usize| y * GBA_SCREEN_WIDTH as usize + x;
         // (10, 60) sits on the border's teal — no layer above it, so the ember
         // shows. (10, 155) sits on the copyright line's bar.
         for (x, y) in [(10usize, 60usize), (10, 155)] {
-            embers[probe(x, y)] = Some(Rgba::new(1, 2, 3, 255));
+            embers[probe(x, y)] = Rgba::new(1, 2, 3, 255);
             checked += 1;
         }
         let mut fb = FrameBuffer::new(

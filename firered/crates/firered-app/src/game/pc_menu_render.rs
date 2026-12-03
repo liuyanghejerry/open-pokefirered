@@ -97,12 +97,23 @@ impl PcMenu {
                     if storage.source_palette_active() {
                         let (bg,obj) = storage.item_palette_coefficients();
                         let palette = crate::storage_item_palette::StorageItemPalette { bg,obj };
-                        let mut background = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0));
-                        background.clear(Rgba::new(0,0,0,0));
+                        thread_local! {
+                            static PC_PAL_SCRATCH: std::cell::RefCell<Option<(FrameBuffer, FrameBuffer, FrameBuffer)>> =
+                                const { std::cell::RefCell::new(None) };
+                        }
+                        let (mut background, mut sprites, mut lower_bg) = PC_PAL_SCRATCH
+                            .with(|c| c.borrow_mut().take())
+                            .unwrap_or_else(|| {
+                                let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+                                (
+                                    FrameBuffer::new(cfg, Rgba::new(0, 0, 0, 0)),
+                                    FrameBuffer::new(cfg, Rgba::new(0, 0, 0, 0)),
+                                    FrameBuffer::new(cfg, Rgba::new(0, 0, 0, 0)),
+                                )
+                            });
+                        background.data.fill(0);
                         let fill=pc_art::display_color(1);
-                        for y in 88..144u32 { for x in 0..72u32 {
-                            background.set_pixel(x,y,Rgba::rgb(fill[0],fill[1],fill[2]));
-                        }}
+                        background.fill_rect(0, 88, 72, 56, Rgba::rgb(fill[0], fill[1], fill[2]));
                         if let Some(mon)=display {
                             blit(&mut background,firered_data::battle_bg::pokemon_storage_display_panel(),64,16,8,0);
                             if storage.is_item_mode() {
@@ -112,8 +123,7 @@ impl PcMenu {
                             }
                         }
                         palette.paint_bg_layer(fb,&background);
-                        let mut sprites = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0));
-                        sprites.clear(Rgba::new(0,0,0,0));
+                        sprites.data.fill(0);
                         if let Some(mon)=display {
                             if mon.is_egg || mon.is_bad_egg {
                                 blit_mosaic(&mut sprites,pc_art::egg_front(),64,64,8,16,storage.display_mosaic());
@@ -129,20 +139,23 @@ impl PcMenu {
                         } else { [(pc_art::waveform(0),0),(pc_art::waveform(4),63)] } {
                             blit(&mut sprites,art,16,8,x,5);
                         }
-                        let lower_bg = fb.clone();
+                        if lower_bg.width == fb.width && lower_bg.height == fb.height {
+                            lower_bg.data.copy_from_slice(&fb.data);
+                        } else {
+                            lower_bg = fb.clone();
+                        }
                         palette.blit_obj(fb,&sprites.data,240,160,0,0,false,false,&lower_bg);
-                        background.clear(Rgba::new(0,0,0,0));
+                        background.data.fill(0);
                         storage.draw_overlays(&mut background,crate::battle::user_frame_type(),boxes,boxidx);
                         palette.paint_bg_layer(fb,&background);
+                        PC_PAL_SCRATCH.with(|c| *c.borrow_mut() = Some((background, sprites, lower_bg)));
                         return;
                     }
                     // PrintDisplayMonInfo fills window0 even when no mon is
                     // selected. Its source palette1 is separate from the
                     // old static backdrop's approximate expanded colour.
                     let fill=pc_art::display_color(1);
-                    for y in 88..144u32 {for x in 0..72u32 {
-                        fb.set_pixel(x,y,Rgba::rgb(fill[0],fill[1],fill[2]));
-                    }}
+                    fb.fill_rect(0, 88, 72, 56, Rgba::rgb(fill[0], fill[1], fill[2]));
                     if let Some(mon)=display {
                         blit(fb,firered_data::battle_bg::pokemon_storage_display_panel(),64,16,8,0);
                         if storage.is_item_mode() {

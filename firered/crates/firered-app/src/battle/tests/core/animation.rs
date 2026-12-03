@@ -504,7 +504,7 @@ fn gfx_less_templates_are_utilities() {
         "gShakeMonOrTerrainSpriteTemplate",
     ] {
         assert!(gfx.template(name).is_none(), "{name} must have no sheet");
-        let used = db.labels.values().any(|cmds| {
+        let used = db.label_streams().any(|(_, cmds)| {
             cmds.iter().any(|c| {
                 c.op() == "createsprite"
                     && c.args().first().and_then(|o| o.sym()) == Some(name)

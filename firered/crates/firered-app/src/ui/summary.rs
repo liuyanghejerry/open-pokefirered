@@ -467,12 +467,20 @@ impl StartMenu {
                     11..=14 => Some(frame - 4), _ => None,
                 }
             };
-            let text = self.summary_text_with_catalog(dex, party.get(self.party_cursor).copied(), "", 0);
+            let step7_text = (step == Some(7)).then(|| {
+                self.summary_text_with_catalog(dex, party.get(self.party_cursor).copied(), "", 0)
+            });
             if let Some(view) = self.summary_generic_view.as_mut() {
                 if dma_budget && flip.back && frame == 5 {
                     view.set_vblank_header_only();
                 }
-                if let Some(step) = step { view.apply_generic_step(step, &text); }
+                if let Some(step) = step {
+                    if let Some(text) = step7_text.as_ref() {
+                        view.apply_generic_step(step, text);
+                    } else {
+                        view.apply_generic_step_non_text(step);
+                    }
+                }
                 let slide_start = if dma_budget { 10 } else { 6 };
                 let moved = if frame < slide_start { 0 } else { (u16::from(frame - (slide_start - 1)) * 60).min(240) };
                 view.set_generic_slide(if flip.back {240 - moved} else {moved}, 0);
@@ -876,30 +884,42 @@ impl StartMenu {
     }
 
     pub(crate) fn draw_summary_with_catalog(&self, dex: &Pokedex, icons: &firered_data::IconDb,fb:&mut FrameBuffer,party:&[Mon],owner_name:&str,owner_id:u32) {
-                // The page shows the mon the action window was opened on.
+                if self.summary_selection_setup.is_some() || self.summary_selection_return.is_some() {
+                    fb.clear(Rgba::BLACK);
+                    return;
+                }
                 let mon = party.get(self.party_cursor);
-                let text=self.summary_text_with_catalog(dex, mon,owner_name,owner_id);
-                // An EGG's picture is the generic egg sheet
-                // (`MON_DATA_SPECIES_OR_EGG`), not the hatched species.
                 let species = match mon {
                     Some(m) if m.summary_is_egg() => "EGG",
                     Some(m) => m.species.as_str(),
                     None => "",
                 };
                 let personality = mon.map(|m| m.personality).unwrap_or(0);
-                if self.summary_selection_setup.is_some() || self.summary_selection_return.is_some() {
-                    fb.clear(Rgba::BLACK);
-                } else if let Some(view) = self.summary_generic_view.as_ref() {
-                    if let Some(fade) = self.summary_palette_fade.as_ref() { view.draw_faded_with_icons(icons, fb, species, personality, &text, fade); }
-                    else { view.draw_with_icons(icons, fb, species, personality, &text); }
-                } else if let Some(view) = self.summary_details_view.as_ref() {
+                if let Some(view) = self.summary_generic_view.as_ref() {
+                    let pose = self.summary_portrait_clock.map(|c| c.pose()).unwrap_or_default();
+                    let memo = if view.needs_live_memo() {
+                        mon.map(|m| crate::summary::memo::for_mon(m, owner_id, owner_name))
+                    } else {
+                        None
+                    };
+                    view.draw_live_with_icons(
+                        icons,
+                        fb,
+                        species,
+                        personality,
+                        pose,
+                        memo.as_ref(),
+                        self.summary_palette_fade.as_ref(),
+                    );
+                    return;
+                }
+                let text=self.summary_text_with_catalog(dex, mon,owner_name,owner_id);
+                if let Some(view) = self.summary_details_view.as_ref() {
                     if let Some(fade) = self.summary_palette_fade.as_ref() { view.draw_faded_with_icons(icons, fb, species, personality, &text, fade); }
                     else { view.draw_with_icons(icons, fb, species, personality, &text); }
                 } else if let Some(fade) = self.summary_palette_fade.as_ref() {
                     crate::summary::draw_palette_faded_with_icons(icons, fb, species, personality, &text, self.summary_page, fade);
                 } else { crate::summary::draw_with_icons(icons, fb, species, personality, &text, self.summary_page); }
-
-
     }
 
     pub(crate) fn draw_field_summary_flow(&self, fb: &mut FrameBuffer, party: &[Mon], owner_name: &str, owner_id: u32) -> bool {

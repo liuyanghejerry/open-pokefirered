@@ -10,35 +10,76 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const MOVE_ANIMS_JSON: &str = include_str!("../../../assets/move_anims.json");
-
 /// One script operand: an evaluated constant, or a kept symbol
 /// (template / task-function / label-reference names).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
+#[derive(Debug, Clone)]
 pub enum Operand {
     Num(i32),
     Sym(String),
+    StaticSym(&'static str),
 }
+
+impl<'de> Deserialize<'de> for Operand {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum RawOperand {
+            Num(i32),
+            Sym(String),
+        }
+        match RawOperand::deserialize(deserializer)? {
+            RawOperand::Num(n) => Ok(Operand::Num(n)),
+            RawOperand::Sym(s) => Ok(Operand::Sym(s)),
+        }
+    }
+}
+
+impl PartialEq for Operand {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Operand::Num(a), Operand::Num(b)) => a == b,
+            (Operand::Sym(a), Operand::Sym(b)) => a == b,
+            (Operand::StaticSym(a), Operand::StaticSym(b)) => a == b,
+            (Operand::Sym(a), Operand::StaticSym(b)) => a.as_str() == *b,
+            (Operand::StaticSym(a), Operand::Sym(b)) => *a == b.as_str(),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Operand {}
 
 impl Operand {
     pub fn num(&self) -> i32 {
         match self {
             Operand::Num(n) => *n,
-            Operand::Sym(_) => 0,
+            Operand::Sym(_) | Operand::StaticSym(_) => 0,
         }
     }
     pub fn sym(&self) -> Option<&str> {
         match self {
-            Operand::Sym(s) => Some(s),
+            Operand::Sym(s) => Some(s.as_str()),
+            Operand::StaticSym(s) => Some(s),
             Operand::Num(_) => None,
         }
     }
 }
 
 /// One command: operand 0 is the mnemonic ("createsprite", "delay", ...).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct AnimCmd(pub Vec<Operand>);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimCmd(pub std::borrow::Cow<'static, [Operand]>);
+
+impl<'de> Deserialize<'de> for AnimCmd {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Vec::<Operand>::deserialize(deserializer).map(|v| AnimCmd(std::borrow::Cow::Owned(v)))
+    }
+}
 
 impl AnimCmd {
     pub fn op(&self) -> &str {
@@ -52,6 +93,8 @@ impl AnimCmd {
     }
 }
 
+include!(concat!(env!("OUT_DIR"), "/static_move_anims.rs"));
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct MoveEntry {
     pub id: usize,
@@ -62,40 +105,88 @@ pub struct MoveEntry {
 pub struct MoveAnimsDb {
     #[serde(default)]
     pub meta: HashMap<String, serde_json::Value>,
+    #[serde(default)]
     pub moves: HashMap<String, MoveEntry>,
+    #[serde(default)]
     pub labels: HashMap<String, Vec<AnimCmd>>,
     /// Labels in .s file order — the decomp's script memory is linear and
     /// labels fall through into the next one when they run off their end.
     #[serde(default)]
     pub label_order: Vec<String>,
+    #[serde(skip)]
+    use_static: bool,
 }
 
 impl MoveAnimsDb {
     pub fn shared() -> &'static MoveAnimsDb {
         static DB: OnceLock<MoveAnimsDb> = OnceLock::new();
-        DB.get_or_init(|| serde_json::from_str(MOVE_ANIMS_JSON).expect("parse move_anims.json"))
+        DB.get_or_init(|| MoveAnimsDb {
+            meta: HashMap::new(),
+            moves: HashMap::new(),
+            labels: HashMap::new(),
+            label_order: Vec::new(),
+            use_static: true,
+        })
+    }
+
+    pub fn move_entry_label(&self, move_name: &str) -> Option<&str> {
+        if self.use_static {
+            let idx = STATIC_MOVES
+                .binary_search_by_key(&move_name, |&(name, _, _)| name)
+                .ok()?;
+            return Some(STATIC_MOVES[idx].2);
+        }
+        self.moves.get(move_name).map(|m| m.entry.as_str())
     }
 
     /// The command stream for a move ("POUND" — the decomp constant name).
     pub fn script_for(&self, move_name: &str) -> Option<&[AnimCmd]> {
-        let entry = &self.moves.get(move_name)?.entry;
-        self.labels.get(entry).map(|v| v.as_slice())
+        let entry = self.move_entry_label(move_name)?;
+        self.label(entry)
     }
 
     pub fn label(&self, name: &str) -> Option<&[AnimCmd]> {
+        if self.use_static {
+            let idx = STATIC_LABELS
+                .binary_search_by_key(&name, |&(lbl, _, _)| lbl)
+                .ok()?;
+            let (_, start, end) = STATIC_LABELS[idx];
+            return Some(&STATIC_CMDS[start..end]);
+        }
         self.labels.get(name).map(|v| v.as_slice())
     }
 
     /// The label that follows `name` in .s order (fall-through target).
     pub fn next_label(&self, name: &str) -> Option<&str> {
+        if self.use_static {
+            let idx = STATIC_LABEL_NEXT
+                .binary_search_by_key(&name, |&(cur, _)| cur)
+                .ok()?;
+            return Some(STATIC_LABEL_NEXT[idx].1);
+        }
         let idx = self.label_order.iter().position(|l| l == name)?;
         let next = self.label_order.get(idx + 1)?;
         self.labels.contains_key(next).then_some(next.as_str())
     }
 
     pub fn move_names(&self) -> Vec<&str> {
+        if self.use_static {
+            return STATIC_MOVES.iter().map(|&(name, _, _)| name).collect();
+        }
         let mut names: Vec<&str> = self.moves.keys().map(|s| s.as_str()).collect();
         names.sort();
         names
+    }
+
+    pub fn label_streams<'a>(&'a self) -> Box<dyn Iterator<Item = (&'a str, &'a [AnimCmd])> + 'a> {
+        if self.use_static {
+            Box::new(
+                STATIC_LABELS
+                    .iter()
+                    .map(|&(lbl, start, end)| (lbl, &STATIC_CMDS[start..end])),
+            )
+        } else {
+            Box::new(self.labels.iter().map(|(k, v)| (k.as_str(), v.as_slice())))
+        }
     }
 }

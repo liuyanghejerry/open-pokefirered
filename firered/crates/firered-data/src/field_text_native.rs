@@ -1,32 +1,48 @@
 //! Original source encoded field strings, checked against complete ROM payloads.
-use std::{collections::BTreeMap,sync::OnceLock};
-#[derive(serde::Deserialize)]
-struct Tables {templates:BTreeMap<String,Vec<u8>>,charmap:BTreeMap<String,Vec<u8>>}
-fn tables()->&'static Tables {static DATA:OnceLock<Tables>=OnceLock::new();DATA.get_or_init(||
-    serde_json::from_str(include_str!("../../../assets/field_message_native/templates.json")).expect("qualified original field strings"))}
+include!(concat!(env!("OUT_DIR"), "/static_field_text_native.rs"));
+
+#[inline]
+fn lookup_bytes(table: &'static [(u32, u32, u32, u32)], key: &str) -> Option<&'static [u8]> {
+    let idx = table
+        .binary_search_by_key(&key, |&(ko, kl, _, _)| {
+            &FIELD_TEXT_STR_BLOB[ko as usize..(ko + kl) as usize]
+        })
+        .ok()?;
+    let &(_, _, bo, bl) = &table[idx];
+    Some(&FIELD_TEXT_BYTE_BLOB[bo as usize..(bo + bl) as usize])
+}
+
+#[inline]
+fn lookup_original_source(label: &str) -> Option<&'static str> {
+    let idx = STATIC_ORIGINAL_SOURCES
+        .binary_search_by_key(&label, |&(ko, kl, _, _)| {
+            &FIELD_TEXT_STR_BLOB[ko as usize..(ko + kl) as usize]
+        })
+        .ok()?;
+    let &(_, _, vo, vl) = &STATIC_ORIGINAL_SOURCES[idx];
+    Some(&FIELD_TEXT_STR_BLOB[vo as usize..(vo + vl) as usize])
+}
+
 pub struct Context {pub player:Vec<u8>,pub rival:Vec<u8>,pub strings:[Vec<u8>;3],pub female:bool}
 /// Names/buffer values are encoded as literal characters, never reparsed as
 /// source macros. Unknown characters fail; no invented question-mark glyph.
 pub fn literal(value:&str)->Result<Vec<u8>,String> {
-    let mut out=Vec::new();for ch in value.chars() {
-        out.extend_from_slice(tables().charmap.get(&ch.to_string())
+    let mut out=Vec::with_capacity(value.len()+1);
+    let mut buf=[0u8;4];
+    for ch in value.chars() {
+        let s=ch.encode_utf8(&mut buf);
+        out.extend_from_slice(lookup_bytes(STATIC_CHARMAP, s)
             .ok_or_else(||format!("unencoded native field literal {ch:?}"))?);
     }out.push(255);Ok(out)
 }
 pub fn source(label:&str)->Result<&'static [u8],String> {
-    tables().templates.get(label).map(Vec::as_slice).ok_or_else(||format!("unqualified original field text {label}"))
+    lookup_bytes(STATIC_TEMPLATES, label).ok_or_else(||format!("unqualified original field text {label}"))
 }
 /// Current built Studio source has precedence over original raw bytes when it
 /// was actually edited. Comparing an encoding to raw would be wrong: old
 /// extraction concatenated conditional branches for 1122 untouched labels.
-fn original_decoded_sources()->&'static BTreeMap<String,String> {
-    static SOURCES:OnceLock<BTreeMap<String,String>>=OnceLock::new();
-    SOURCES.get_or_init(||serde_json::from_str(include_str!(
-        "../../../assets/field_message_native/original-source-baseline.json"))
-        .expect("qualified original decoded source identity"))
-}
 fn select_current_source(label:&str,current:Option<&str>)->Result<Vec<u8>,String> {
-    match (current,original_decoded_sources().get(label)) {
+    match (current,lookup_original_source(label)) {
         (Some(current),Some(original)) if current==original=>source(label).map(<[u8]>::to_vec),
         (Some(authored),_)=>authored_source(authored)
             .map_err(|error|format!("{label}: saved authored source: {error}")),
@@ -88,7 +104,7 @@ pub fn authored_source(value:&str)->Result<Vec<u8>,String> {
                 let token:String=chars[begin..end].iter().collect();
                 if token.trim().is_empty(){return Err("empty authored text token".into());}
                 for part in token.split_whitespace() {
-                    if let Some(bytes)=tables().charmap.get(part){out.extend(bytes);}
+                    if let Some(bytes)=lookup_bytes(STATIC_CHARMAP, part){out.extend_from_slice(bytes);}
                     else {
                         let number=if part.starts_with("0x")||part.starts_with("0X") {
                             u8::from_str_radix(&part[2..],16).ok()
@@ -103,14 +119,17 @@ pub fn authored_source(value:&str)->Result<Vec<u8>,String> {
             '\\'=>{
                 let next=*chars.get(i+1).ok_or("truncated authored escape")?;
                 let key=format!("\\{next}");
-                let literal=next.to_string();
-                let bytes=tables().charmap.get(&key).or_else(||
-                    matches!(next,'\\'|'\''|'"').then(||tables().charmap.get(&literal)).flatten())
+                let mut lit_buf=[0u8;4];
+                let literal=next.encode_utf8(&mut lit_buf);
+                let bytes=lookup_bytes(STATIC_CHARMAP, &key).or_else(||
+                    matches!(next,'\\'|'\''|'"').then(||lookup_bytes(STATIC_CHARMAP, literal)).flatten())
                     .ok_or_else(||format!("unknown authored escape {key:?}"))?;
-                out.extend(bytes);i+=2;
+                out.extend_from_slice(bytes);i+=2;
             },
             ch=>{
-                out.extend(tables().charmap.get(&ch.to_string())
+                let mut ch_buf=[0u8;4];
+                let ch_s=ch.encode_utf8(&mut ch_buf);
+                out.extend_from_slice(lookup_bytes(STATIC_CHARMAP, ch_s)
                     .ok_or_else(||format!("unencoded authored character {ch:?}"))?);i+=1;
             },
         }

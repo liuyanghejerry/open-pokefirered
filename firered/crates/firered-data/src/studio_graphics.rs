@@ -102,22 +102,33 @@ fn library() -> &'static HashMap<String,Registered> {
         .expect("Studio graphics must pass asset validation"))
 }
 pub fn npc(name: &str) -> Option<SpriteSheet> {
-    let sprite=library().get(&format!("npc:{name}"))?;
+    let lib = library();
+    if lib.is_empty() { return None; }
+    let sprite=lib.get(&format!("npc:{name}"))?;
     Some(SpriteSheet::from_rgba(&sprite.rgba,sprite.width,sprite.height,sprite.width/sprite.frames.len(),sprite.height))
 }
-pub fn has_npc(name: &str) -> bool { library().contains_key(&format!("npc:{name}")) }
+pub fn has_npc(name: &str) -> bool {
+    let lib = library();
+    !lib.is_empty() && lib.contains_key(&format!("npc:{name}"))
+}
 pub fn image(kind: &str,target: &str,frame: usize) -> Option<&'static [u8]> {
-    let sprite=library().get(&format!("{kind}:{target}"))?;
+    let lib = library();
+    if lib.is_empty() { return None; }
+    let sprite=lib.get(&format!("{kind}:{target}"))?;
     Some(&sprite.frames[frame.min(sprite.frames.len()-1)])
 }
 /// A pixel-editor sprite frame; palette index zero remains transparent.
 pub fn sprite_frame(asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&'static [u8])> {
-    let s=library().get(&format!("sprite:{asset}:{sprite}"))?;
+    let lib = library();
+    if lib.is_empty() { return None; }
+    let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
     Some((s.width/s.frames.len(),s.height,s.frames.get(frame)?.as_slice()))
 }
 /// Loop a generic pixel-editor sprite's frames for a particle.
 pub fn particle_frame(asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&'static [u8])>{
-    let s=library().get(&format!("sprite:{asset}:{sprite}"))?;
+    let lib = library();
+    if lib.is_empty() { return None; }
+    let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
     Some((s.width/s.frames.len(),s.height,s.frames.get(frame%s.frames.len())?.as_slice()))
 }
 
@@ -126,6 +137,7 @@ pub struct PreviewSprites(HashMap<String,Registered>,std::collections::HashSet<S
 impl PreviewSprites {
     /// Bound image lookup retains ownership in this preview, including indexed transparency.
     pub fn image(&self,kind:&str,target:&str,frame:usize)->Option<&[u8]>{
+        if self.0.is_empty() { return None; }
         let sprite=self.0.get(&format!("{kind}:{target}"))?;
         Some(&sprite.frames[frame.min(sprite.frames.len()-1)])
     }
@@ -151,22 +163,27 @@ impl PreviewSprites {
     pub fn item_targets(&self)->impl Iterator<Item=&str>{self.0.keys().filter_map(|k|k.strip_prefix("item_icon:")).chain(self.2.iter().map(String::as_str))}
     pub fn manages_item(&self,name:&str)->bool{self.2.contains(name)}
     pub fn item_icon(&self,name:&str)->Option<crate::items::ItemIcon<'_>>{
+        if self.0.is_empty() { return None; }
         let sprite=self.0.get(&format!("item_icon:{name}"))?;
         Some(crate::items::ItemIcon{tiles:&sprite.item_tiles,palette:&sprite.palette})
     }
     /// Exact frame lookup for authored interfaces; invalid indices never wrap.
     pub fn sprite_frame(&self,asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&[u8])>{
+        if self.0.is_empty() { return None; }
         let s=self.0.get(&format!("sprite:{asset}:{sprite}"))?;
         Some((s.width/s.frames.len(),s.height,s.frames.get(frame)?.as_slice()))
     }
     pub fn particle_frame(&self,asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&[u8])>{
+        if self.0.is_empty() { return None; }
         let s=self.0.get(&format!("sprite:{asset}:{sprite}"))?;
         Some((s.width/s.frames.len(),s.height,s.frames.get(frame%s.frames.len())?.as_slice()))
     }
 }
 
 pub fn item_icon(name: &str) -> Option<crate::items::ItemIcon<'static>> {
-    let sprite=library().get(&format!("item_icon:{name}"))?;
+    let lib = library();
+    if lib.is_empty() { return None; }
+    let sprite=lib.get(&format!("item_icon:{name}"))?;
     Some(crate::items::ItemIcon{tiles:&sprite.item_tiles,palette:&sprite.palette})
 }
 pub fn trainer_pic(name: &str) -> Option<&'static crate::battle_gen::TrainerPicImage> {

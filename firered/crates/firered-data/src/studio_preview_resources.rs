@@ -38,12 +38,14 @@ pub(crate) fn apply_species_art(rows:&mut Vec<crate::pokedex::SpeciesData>) {
 
 /// Pending appended species reuse their source template's native art when unbound.
 #[cfg(feature="studio-preview")]
-pub(crate) fn apply_icon_templates(offsets:&mut std::collections::BTreeMap<String,usize>) {
+pub(crate) fn apply_icon_templates(offsets:&mut crate::icons::IconOffsets) {
  let Some(templates)=INPUT.get().and_then(|v|v["species_templates"].as_object()) else{return};
  for (name,value) in templates {
   let Some(template)=value.as_str() else{continue};
-  for (target,source) in [(name.clone(),template.to_string()),(format!("FRONT:{}",name.to_lowercase()),format!("FRONT:{}",template.to_lowercase())),(format!("BACK:{}",name.to_lowercase()),format!("BACK:{}",template.to_lowercase()))] {
-   if let Some(offset)=offsets.get(&source).copied(){offsets.insert(target,offset);}
-  }
+  if let Some(&off)=offsets.icon.get(template){offsets.icon.insert(name.clone(),off);}
+  let src_up=template.to_ascii_uppercase();
+  let dst_up=name.to_ascii_uppercase();
+  if let Some(&off)=offsets.front.get(&src_up){offsets.front.insert(dst_up.clone(),off);}
+  if let Some(&off)=offsets.back.get(&src_up){offsets.back.insert(dst_up,off);}
  }
 }
