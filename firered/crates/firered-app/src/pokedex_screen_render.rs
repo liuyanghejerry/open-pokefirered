@@ -15,19 +15,19 @@ use crate::pokedex_screen::ScreenState;
 const TILES: &[u8] = include_bytes!("../../../assets/pokedex_native/tiles.4bpp");
 const PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/palettes.u16le");
 const CATALOG: &str = include_str!("../../../assets/pokedex_native/catalog.json");
-const FRONTS: &[u8] = include_bytes!("../../../assets/pokedex_native/fronts.4bpp");
-const MON_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/mon_palettes.u16le");
-const SHINY_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/shiny_palettes.u16le");
+pub(crate) static FRONTS: &[u8] = include_bytes!("../../../assets/pokedex_native/fronts.4bpp");
+pub(crate) static MON_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/mon_palettes.u16le");
+pub(crate) static SHINY_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/shiny_palettes.u16le");
 const MENU_INFO: &[u8] = include_bytes!("../../../assets/pokedex_native/menu_info.4bpp");
-const ICONS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icons.4bpp");
-const ICON_OFFSETS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icon_offsets.u32");
-const ICON_PALS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icon_palettes.u8");
-const ICON_PALETTES: [&[u8]; 3] = [
+pub(crate) static ICONS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icons.4bpp");
+pub(crate) static ICON_OFFSETS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icon_offsets.u32");
+pub(crate) static ICON_PALS: &[u8] = include_bytes!("../../../assets/trainer_card_original/mon_icon_palettes.u8");
+pub(crate) static ICON_PALETTES: [&[u8]; 3] = [
     include_bytes!("../../../assets/trainer_card_original/icons0.gbapal"),
     include_bytes!("../../../assets/trainer_card_original/icons1.gbapal"),
     include_bytes!("../../../assets/trainer_card_original/icons2.gbapal"),
 ];
-fn picture_catalog() -> &'static BTreeMap<String, Chunk> {
+pub(crate) fn picture_catalog() -> &'static BTreeMap<String, Chunk> {
     static DATA: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
     DATA.get_or_init(|| serde_json::from_str(include_str!("../../../assets/pokedex_native/front_catalog.json")).unwrap())
 }
@@ -38,7 +38,7 @@ mod native_leaves_tests;
 #[cfg(test)]
 #[path = "tests/pokedex_screen_render_graphics_rom_tests.rs"]
 mod graphics_rom_tests;
-fn mon_palette_catalog(shiny: bool) -> &'static BTreeMap<String, Chunk> {
+pub(crate) fn mon_palette_catalog(shiny: bool) -> &'static BTreeMap<String, Chunk> {
     static NORMAL: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
     static SHINY: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
     if shiny { SHINY.get_or_init(|| serde_json::from_str(include_str!("../../../assets/pokedex_native/shiny_palette_catalog.json")).unwrap()) }
@@ -47,13 +47,13 @@ fn mon_palette_catalog(shiny: bool) -> &'static BTreeMap<String, Chunk> {
 fn words(bytes: &[u8]) -> Vec<u16> { bytes.chunks_exact(2).map(|b|u16::from_le_bytes([b[0],b[1]])).collect() }
 
 #[derive(Deserialize)]
-struct Chunk {
-    offset: usize,
-    bytes: usize,
+pub(crate) struct Chunk {
+    pub(crate) offset: usize,
+    pub(crate) bytes: usize,
     #[serde(default)]
-    width: usize,
+    pub(crate) width: usize,
     #[serde(default)]
-    height: usize,
+    pub(crate) height: usize,
 }
 #[derive(Deserialize)]
 struct Catalog {
@@ -313,7 +313,7 @@ impl DexGraphics {
         for (i,t) in [WindowTemplate::new(1,19,3,8,8,9,0x1a8),WindowTemplate::new(1,2,3,13,8,0,0x1e8),WindowTemplate::new(1,0,11,30,7,0,0x250)].into_iter().enumerate() {s.window_ids[i]=self.add_window(t);self.fill_window(s.window_ids[i],0);}
         let species=s.dex_species;self.mon_picture(s.window_ids[0],species,snap,144);
         let id=s.window_ids[1];self.dex_number(id,0,species,0,8);self.text(id,2,Self::name(species),28,8,0);
-        let entries=firered_data::DexEntries::load();let entry=entries.get(Self::native_name(species)).expect("original native dex entry");
+        let entries=firered_data::DexEntries::shared();let entry=entries.get(Self::native_name(species)).expect("original native dex entry");
         let caught=snap.flags.is_caught(species);
         let category=if caught {entry.category.split(' ').next().unwrap_or("").chars().take(11).collect::<String>()}else{"???????????".into()};
         let x=self.text(id,0,&category,0,24,0);self.text(id,0," POKéMON",x,24,0);
@@ -321,7 +321,7 @@ impl DexGraphics {
         self.text_min(id,&if caught {entry.feet_inches()}else{" ??’??”".into()},30,36,5);
         let x=self.text_min(id,&if caught {entry.pounds()}else{"????.?".into()},30,48,5);let x=self.text(id,0," ",x,48,0);self.text(id,0,"lbs.",x,48,0);
         if caught {
-            if let Some(fp)=firered_data::Footprints::load().get(Self::native_name(species)) {for y in 0..16 {for x in 0..16 {self.put_window_pixel(id,88+x,40+y,if fp[y as usize*2+x as usize/8]&(0x80>>(x&7))!=0 {1}else{0});}}}
+            if let Some(fp)=firered_data::Footprints::shared().get(Self::native_name(species)) {for y in 0..16 {for x in 0..16 {self.put_window_pixel(id,88+x,40+y,if fp[y as usize*2+x as usize/8]&(0x80>>(x&7))!=0 {1}else{0});}}}
             let text=&entry.desc;let x=((240-Self::text_width(2,text))/2).max(0);self.text(s.window_ids[2],2,text,x,8,4);
         }
         for id in s.window_ids[..3].iter().copied() {self.put_window(id);self.copy_window(id,2);}
@@ -623,7 +623,7 @@ impl DexGraphics {
     fn add_object(&mut self,object:Object)->u8 {let id=self.objects.iter().position(Option::is_none).expect("native sprite capacity");self.objects[id]=Some(object);id as u8}
     fn create_area_objects(&mut self,s:&mut ScreenState,snap:&Snapshot) {
         if snap.flags.is_caught(s.dex_species) {
-            let entries=firered_data::DexEntries::load();let e=entries.get(Self::native_name(s.dex_species)).unwrap();
+            let entries=firered_data::DexEntries::shared();let e=entries.get(Self::native_name(s.dex_species)).unwrap();
             let mon=Self::mon_pixels(s.dex_species,snap.personality(s.dex_species)).0;
             let trainer:&[u8]=if snap.female {include_bytes!("../../../assets/trainer_card_original/leaf.4bpp")}else{include_bytes!("../../../assets/trainer_card_original/red.4bpp")};
             let trainer=(0..4096).map(|i|native_pixel(trainer,64,i%64,i/64)).collect();
@@ -677,10 +677,10 @@ impl DexGraphics {
     }
     fn bg_pixel(&self,bg:usize,x:usize,y:usize)->Option<usize> {
         let b=&self.bgs[bg];if !b.visible {return None;}
-        let xx=(x as i32+b.x).rem_euclid(256)as usize;let yy=(y as i32+b.y).rem_euclid(256)as usize;
-        let m=b.map_base*0x800+((yy/8)*32+xx/8)*2;let e=u16::from_le_bytes([self.vram[m],self.vram[m+1]]);
+        let xx=((x as i32+b.x)&255)as usize;let yy=((y as i32+b.y)&255)as usize;
+        let m=b.map_base*0x800+((yy>>3)*32+(xx>>3))*2;let e=u16::from_le_bytes([self.vram[m],self.vram[m+1]]);
         let sx=if e&0x400!=0 {7-(xx&7)}else{xx&7};let sy=if e&0x800!=0 {7-(yy&7)}else{yy&7};
-        let address=b.char_base*0x4000+usize::from(e&1023)*32+sy*4+sx/2;let q=(self.vram[address]>>((sx&1)*4))&15;
+        let address=b.char_base*0x4000+usize::from(e&1023)*32+sy*4+(sx>>1);let q=(self.vram[address]>>((sx&1)*4))&15;
         (q!=0).then_some(usize::from(e>>12)*16+usize::from(q))
     }
     fn object_pixel(o:&Object,x:usize,y:usize)->Option<usize> {
@@ -693,58 +693,114 @@ impl DexGraphics {
         if sx<0||sy<0||sx>=o.width as i32||sy>=o.height as i32 {return None;}
         let q=o.pixels[sy as usize*o.width+sx as usize];(q!=0).then_some(256+usize::from(o.bank)*16+usize::from(q))
     }
-    fn area_mask(&self) -> Option<Vec<bool>> {
+    fn fill_area_mask(&self, mask: &mut [bool]) -> bool {
         if !self.objwin || !self.shown_area.1 {
-            return None;
+            return false;
         }
-        let mut mask = vec![false; 240 * 160];
+        mask.fill(false);
         const SHAPES:[&str;7]=["CIRCULAR","SMALL_H","SMALL_V","MED_H","MED_V","LARGE_H","LARGE_V"];
+        const MARKER_NAMES:[&str;7]=["marker_0","marker_1","marker_2","marker_3","marker_4","marker_5","marker_6"];
         for m in &self.shown_area.0 {
-            let n=SHAPES.iter().position(|s|m.shape.ends_with(s)).expect("source area marker shape");let (bytes,w,h)=art(&format!("marker_{n}"));
+            let n=SHAPES.iter().position(|s|m.shape.ends_with(s)).expect("source area marker shape");
+            let (bytes,w,h)=art(MARKER_NAMES[n]);
             for y in 0..h {for x in 0..w {let dx=104+m.x+x as i32;let dy=32+self.shown_area.2+m.y+y as i32;
                 if (0..240).contains(&dx)&&(0..160).contains(&dy)&&native_pixel(bytes,w,x,y)!=0 {mask[dy as usize*240+dx as usize]=true;}
             }}
         }
-        Some(mask)
+        true
     }
     /// Source priority/window composition. CPU writes are never implicitly
     /// copied here; the owner invokes VBlank separately.
     pub(crate) fn draw(&self, fb: &mut FrameBuffer, visible_palette: &[u16; 512]) {
         let palette=visible_palette.map(rgb);
         if fb.width!=240 || fb.height!=160 {fb.clear(palette[0]);}
-        let mask=self.area_mask();
-        // Preserve committed OAM order, but do not walk all64 empty/hidden
-        // slots again for each of the38400 screen pixels.
-        let objects:Vec<_>=self.oam.iter().flatten().filter(|o|o.visible).collect();
-        for y in 0..fb.height.min(160) as usize {
-          let start=y*fb.width as usize*4;
-          let width=fb.width.min(240) as usize;
-          for (x,pixel) in fb.data[start..start+width*4].chunks_exact_mut(4).enumerate() {
-            let inside=mask.as_ref().is_some_and(|m|m[y*240+x]);
-            // BGs are already visited in priority order. Composition needs
-            // only the nearest two layers (the second is the OBJWIN blend
-            // source), then insertion of the first opaque OAM pixel.
-            let mut layers=[(9u8,0usize,5u8);2];let mut count=0;
-            for bg in 0..4 {
-                if bg==1&&self.objwin&&!inside {continue;}
-                if let Some(p)=self.bg_pixel(bg,x,y) {
-                    layers[count]=(bg as u8*2+1,p,bg as u8);count+=1;
-                    if count==2 {break;}
+        struct DexDrawScratch {
+            mask: Vec<bool>,
+            objs: Vec<u16>,
+        }
+        thread_local! {
+            static DEX_SCRATCH: std::cell::RefCell<DexDrawScratch> =
+                const { std::cell::RefCell::new(DexDrawScratch { mask: Vec::new(), objs: Vec::new() }) };
+        }
+        DEX_SCRATCH.with(|cell| {
+            let mut scratch = cell.borrow_mut();
+            let DexDrawScratch { mask, objs } = &mut *scratch;
+            let has_mask = if self.objwin && self.shown_area.1 {
+                if mask.len() != 240 * 160 {
+                    mask.resize(240 * 160, false);
+                }
+                self.fill_area_mask(mask)
+            } else {
+                false
+            };
+            if objs.len() != 240 * 160 {
+                objs.resize(240 * 160, u16::MAX);
+            } else {
+                objs.fill(u16::MAX);
+            }
+            // Pre-rasterize visible OAM sprites by bounding box in committed OAM
+            // order; the first opaque sprite at each pixel wins.
+            for o in self.oam.iter().flatten().filter(|o| o.visible) {
+                let x0 = o.left.max(0) as usize;
+                let x1 = (o.left + o.width as i32).clamp(0, 240) as usize;
+                let y0 = o.top.max(0) as usize;
+                let y1 = (o.top + o.height as i32).clamp(0, 160) as usize;
+                let prio2 = u16::from(o.priority * 2) << 10;
+                for y in y0..y1 {
+                    let row = y * 240;
+                    for x in x0..x1 {
+                        let idx = row + x;
+                        if objs[idx] == u16::MAX {
+                            if let Some(p) = Self::object_pixel(o, x, y) {
+                                objs[idx] = prio2 | (p as u16);
+                            }
+                        }
+                    }
                 }
             }
-            if !(self.objwin&&inside) {for o in &objects {if let Some(p)=Self::object_pixel(o,x,y) {
-                let object=(o.priority*2,p,4);
-                if object.0<layers[0].0 {layers[1]=layers[0];layers[0]=object;}
-                else if object.0<layers[1].0 {layers[1]=object;}
-                break;
-            }}}
-            let (_,p,bg)=layers[0];let mut color=palette[p];
-            if self.objwin&&inside&&bg==1&&layers[1].2!=4 {
-                let next=palette[layers[1].1];
-                let blend=|a:u8,b:u8|(((u16::from(a)*12+u16::from(b)*8)>>4).min(255))as u8;
-                color=Rgba::rgb(blend(color.r,next.r),blend(color.g,next.g),blend(color.b,next.b));
+            for y in 0..fb.height.min(160) as usize {
+                let start = y * fb.width as usize * 4;
+                let width = fb.width.min(240) as usize;
+                let row = y * 240;
+                for (x, pixel) in fb.data[start..start + width * 4].chunks_exact_mut(4).enumerate() {
+                    let idx = row + x;
+                    let inside = has_mask && mask[idx];
+                    let mut layers = [(9u8, 0usize, 5u8); 2];
+                    let mut count = 0;
+                    for bg in 0..4 {
+                        if bg == 1 && self.objwin && !inside {
+                            continue;
+                        }
+                        if let Some(p) = self.bg_pixel(bg, x, y) {
+                            layers[count] = (bg as u8 * 2 + 1, p, bg as u8);
+                            count += 1;
+                            if count == 2 {
+                                break;
+                            }
+                        }
+                    }
+                    if !(self.objwin && inside) {
+                        let packed = objs[idx];
+                        if packed != u16::MAX {
+                            let object = ((packed >> 10) as u8, usize::from(packed & 0x3FF), 4);
+                            if object.0 < layers[0].0 {
+                                layers[1] = layers[0];
+                                layers[0] = object;
+                            } else if object.0 < layers[1].0 {
+                                layers[1] = object;
+                            }
+                        }
+                    }
+                    let (_, p, bg) = layers[0];
+                    let mut color = palette[p];
+                    if self.objwin && inside && bg == 1 && layers[1].2 != 4 {
+                        let next = palette[layers[1].1];
+                        let blend = |a: u8, b: u8| (((u16::from(a) * 12 + u16::from(b) * 8) >> 4).min(255)) as u8;
+                        color = Rgba::rgb(blend(color.r, next.r), blend(color.g, next.g), blend(color.b, next.b));
+                    }
+                    pixel.copy_from_slice(&[color.r, color.g, color.b, color.a]);
+                }
             }
-            pixel.copy_from_slice(&[color.r,color.g,color.b,color.a]);
-        }}
+        });
     }
 }

@@ -7,6 +7,7 @@
 //! See `firered/docs/ARCHITECTURE.md` in the repository for module boundaries.
 
 pub mod map_music;
+pub(crate) mod packed_rgba;
 pub mod bgm_scanlines;
 pub mod abilities;
 pub mod castform;
@@ -207,12 +208,12 @@ mod music_gen;
 mod sfx_gen;
 mod maps_gen;
 mod font_gen;
+#[cfg(test)]
 mod sprites_gen;
 pub mod studio_graphics;
 pub mod studio_species;
 mod doors_gen;
 pub use maps_gen::MAP_ASSETS;
-pub use sprites_gen::NPC_SPRITES;
 pub use doors_gen::DoorAnim;
 pub use maps::{door_anim, door_sound_effect};
 

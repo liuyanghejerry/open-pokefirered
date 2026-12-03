@@ -54,7 +54,7 @@ impl DoubleBattle {
         if self.replacement.scene().is_none() {
             self.replacement.menu_scene = Some(self.create_replacement_scene(hide));
         }
-        self.replacement.menu = Some(Menu {
+        self.replacement.menu = Some(Box::new(Menu {
             phase: Phase::Requested,
             purpose,
             response: None,
@@ -67,7 +67,7 @@ impl DoubleBattle {
             battle_cb2: true,
             party_cb2: false,
             party: None,
-        });
+        }));
     }
 
     /// Called after the native seed/old controller pass, before CB2's palette

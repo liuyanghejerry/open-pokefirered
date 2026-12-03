@@ -27,7 +27,7 @@ pub(super) struct Runtime {
     /// BattleMainCB2 retains the physical resources between commands/menus.
     /// Legacy action rendering remains separate until its controllers migrate.
     idle_scene: Option<Scene>,
-    menu: Option<party::Menu>,
+    menu: Option<Box<party::Menu>>,
     seen: Vec<(String, u32)>,
     dirty_health: u8,
     dirty_pictures: u8,

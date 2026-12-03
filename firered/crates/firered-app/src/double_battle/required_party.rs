@@ -82,7 +82,7 @@ impl DoubleBattle {
     }
 
     pub(crate) fn required_summary_menu(&self) -> Option<&crate::battle::StartMenu> {
-        self.required_summary.as_ref()
+        self.required_summary.as_deref()
     }
 
     pub(super) fn update_required_summary(&mut self,input:&InputState)->bool {
@@ -160,7 +160,7 @@ impl DoubleBattle {
         if action=="SUMMARY" {
             let mut menu=crate::battle::StartMenu::new(self.text_speed,true);menu.state=crate::battle::MenuState::Summary;menu.party_cursor=self.cursor;menu.summary_in_battle=true;
             menu.summary_move_cursors.show(false);
-            self.required_summary=Some(menu);self.required_summary_flow=Some(RequiredSummaryFlow::PartyOut);
+            self.required_summary=Some(Box::new(menu));self.required_summary_flow=Some(RequiredSummaryFlow::PartyOut);
             let mut fade=crate::fade::PaletteFade::begin(-2,0,16,crate::fade::FadeColor::Black,false);self.publish_summary_party_fade_begin(fade);fade.tick();self.required_summary_fade=Some(fade);return true;
         }
         let Some(&index)=self.bench_order().get(self.cursor) else {return true;};

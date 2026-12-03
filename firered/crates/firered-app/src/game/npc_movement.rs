@@ -282,18 +282,39 @@ impl FireRedGame {
         let dashing = self.player_dashing();
         // Frozen normal movement and held movement are distinct branches of
         // UpdateObjectEventCurrentMovement; held actions take precedence.
-        let mut held_targets: Vec<usize> = self.movements.iter().filter(|t| t.started)
-            .filter_map(|t| t.target).collect();
-        for (slot,owner) in self.object_slots.iter().enumerate() {
-            if self.object_held[slot].is_some() {
-                if let Some(ObjectSlotOwner::Npc(i)) = owner { held_targets.push(*i); }
+        let mut held_mask = 0u64;
+        let mut held_extra: Vec<usize> = Vec::new();
+        let mut mark_held = |idx: usize| {
+            if idx < 64 {
+                held_mask |= 1u64 << idx;
+            } else if !held_extra.contains(&idx) {
+                held_extra.push(idx);
+            }
+        };
+        for t in self.movements.iter().filter(|t| t.started) {
+            if let Some(target) = t.target {
+                mark_held(target);
             }
         }
+        for (slot, owner) in self.object_slots.iter().enumerate() {
+            if self.object_held[slot].is_some() {
+                if let Some(ObjectSlotOwner::Npc(i)) = owner {
+                    mark_held(*i);
+                }
+            }
+        }
+        let is_held = |idx: usize| -> bool {
+            if idx < 64 {
+                (held_mask & (1u64 << idx)) != 0
+            } else {
+                held_extra.contains(&idx)
+            }
+        };
         // MovementType_Invisible Step0 runs only on the unfrozen normal
         // movement branch. Held visibility overrides cannot consume it.
         for i in 0..self.npcs.len() {
             let n=&self.npcs[i];
-            if !n.active || n.frozen_frame.is_some() || held_targets.contains(&i) {continue;}
+            if !n.active || n.frozen_frame.is_some() || is_held(i) {continue;}
             if let Some(slot)=self.object_slot_for(ObjectSlotOwner::Npc(i)) {
                 if n.movement_type != "MOVEMENT_TYPE_INVISIBLE" {self.object_invisible_type_started[slot]=false;}
                 else if !self.object_invisible_type_started[slot] {
@@ -323,15 +344,21 @@ impl FireRedGame {
         // AnimateSprites runs allocated Sprite slots in ascending order.
         // ObjectEvent order and the template vector can differ after holes,
         // addobject, camera allocation and ReturnToField sprite recreation.
-        let mut npc_order: Vec<_> = self.object_slots.iter().enumerate()
-            .filter_map(|(slot, owner)| match owner {
-                Some(ObjectSlotOwner::Npc(i)) => self.object_sprite_ids[slot].map(|sprite| (sprite, slot, *i)),
-                _ => None,
-            }).collect();
+        let mut npc_order_buf = [(0u8, 0usize, 0usize); 16];
+        let mut npc_order_len = 0usize;
+        for (slot, owner) in self.object_slots.iter().enumerate() {
+            if let Some(ObjectSlotOwner::Npc(i)) = owner {
+                if let Some(sprite) = self.object_sprite_ids[slot] {
+                    npc_order_buf[npc_order_len] = (sprite, slot, *i);
+                    npc_order_len += 1;
+                }
+            }
+        }
+        let npc_order = &mut npc_order_buf[..npc_order_len];
         npc_order.sort_unstable_by_key(|&(sprite, _, _)| sprite);
-        for (_, slot, i) in npc_order {
+        for &(_, slot, i) in npc_order.iter() {
             let npc = &mut self.npcs[i];
-            if !npc.active || npc.frozen_frame.is_some() || held_targets.contains(&i) { continue; }
+            if !npc.active || npc.frozen_frame.is_some() || is_held(i) { continue; }
             if npc.first_dock_pending {
                 npc.first_dock_pending = false;
                 npc.cooldown = Self::first_dock(npc.movement, &mut self.rng);

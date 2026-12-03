@@ -25,10 +25,17 @@ const KEYPAD_SIZES: [(usize, u8, u8); 13] = [
     (0x22, 8, 12),
 ];
 
+static ZERO_VRAM: [u8; BUFFER_SIZE] = [0; BUFFER_SIZE];
+
+#[derive(Clone, Debug)]
+struct HelpVram {
+    buffer: [u8; BUFFER_SIZE],
+    committed: [u8; BUFFER_SIZE],
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct HelpRender {
-    buffer: Box<[u8; BUFFER_SIZE]>,
-    committed: Box<[u8; BUFFER_SIZE]>,
+    vram: Option<Box<HelpVram>>,
     // fg/bg/shadow are GenerateFontHalfRowLookupTable's global colors.
     text_colors: [u8; 3],
     glyph_height: u8,
@@ -46,54 +53,80 @@ impl Default for HelpRender {
 impl HelpRender {
     pub(crate) fn new() -> Self {
         Self {
-            buffer: Box::new([0; BUFFER_SIZE]),
-            committed: Box::new([0; BUFFER_SIZE]),
+            vram: None,
             text_colors: [0; 3], glyph_height: 0,
             player: vec![0xff], bill: vec![0xff], someone: vec![0xff],
             bill_pc_known: false, commits: 0,
         }
     }
 
+    #[inline]
+    fn vram_mut(&mut self) -> &mut HelpVram {
+        self.vram.get_or_insert_with(|| {
+            let buffer: Box<[u8; BUFFER_SIZE]> = vec![0u8; BUFFER_SIZE]
+                .into_boxed_slice()
+                .try_into()
+                .unwrap_or_else(|_| unreachable!());
+            let committed: Box<[u8; BUFFER_SIZE]> = vec![0u8; BUFFER_SIZE]
+                .into_boxed_slice()
+                .try_into()
+                .unwrap_or_else(|_| unreachable!());
+            Box::new(HelpVram {
+                buffer: *buffer,
+                committed: *committed,
+            })
+        })
+    }
+
     /// Source state2 copies sTiles into the decompression buffer, but does
     /// not CommitTilemap yet. The original char-block clear is controller-owned.
     pub(crate) fn load_bg_assets(&mut self) {
-        self.buffer[STATIC_TILES..].copy_from_slice(BG_TILES);
+        self.vram_mut().buffer[STATIC_TILES..].copy_from_slice(BG_TILES);
     }
 
     pub(crate) fn set_vars(&mut self, player_encoded: &[u8], bill_pc_known: bool,
                            bill_encoded: &[u8], someone_encoded: &[u8]) {
-        self.player = player_encoded.to_vec();
-        self.bill = bill_encoded.to_vec();
-        self.someone = someone_encoded.to_vec();
+        self.player.clear();
+        self.player.extend_from_slice(player_encoded);
+        self.bill.clear();
+        self.bill.extend_from_slice(bill_encoded);
+        self.someone.clear();
+        self.someone.extend_from_slice(someone_encoded);
         self.bill_pc_known = bill_pc_known;
     }
 
-    pub(crate) fn buffer(&self) -> &[u8; BUFFER_SIZE] { &self.buffer }
-    pub(crate) fn committed_buffer(&self) -> &[u8; BUFFER_SIZE] { &self.committed }
+    pub(crate) fn buffer(&self) -> &[u8; BUFFER_SIZE] {
+        self.vram.as_ref().map_or(&ZERO_VRAM, |v| &v.buffer)
+    }
+    pub(crate) fn committed_buffer(&self) -> &[u8; BUFFER_SIZE] {
+        self.vram.as_ref().map_or(&ZERO_VRAM, |v| &v.committed)
+    }
     pub(crate) fn commit_count(&self) -> u64 { self.commits }
     pub(crate) fn glyph_height(&self) -> u8 { self.glyph_height }
     pub(crate) fn text_colors(&self) -> [u8; 3] { self.text_colors }
 
     /// Also permits exact seeded C raster comparisons; no implicit screen draw.
     pub(crate) fn seed_buffer(&mut self, bytes: &[u8; BUFFER_SIZE]) {
-        self.buffer.copy_from_slice(bytes);
+        self.vram_mut().buffer.copy_from_slice(bytes);
     }
     pub(crate) fn set_glyph_height(&mut self, height: u8) { self.glyph_height = height; }
     pub(crate) fn generate_font_half_row_lookup_table(&mut self, fg: u8, bg: u8, shadow: u8) {
         self.text_colors = [fg, bg, shadow];
     }
     pub(crate) fn commit(&mut self) {
-        self.committed.copy_from_slice(&*self.buffer);
+        let v = self.vram_mut();
+        v.committed.copy_from_slice(&v.buffer);
         self.commits = self.commits.wrapping_add(1);
     }
 
     pub(crate) fn draw_bg_tilemap_rect(&mut self, base: u16, left: u8, top: u8,
                                       width: u8, height: u8, increment: u16) {
         let mut tile = base;
+        let buf = &mut self.vram_mut().buffer;
         for y in usize::from(top)..usize::from(top) + usize::from(height) {
             for x in usize::from(left)..usize::from(left) + usize::from(width) {
                 let at = TILEMAP + 64 * y + 2 * x;
-                self.buffer[at..at + 2].copy_from_slice(&tile.to_le_bytes());
+                buf[at..at + 2].copy_from_slice(&tile.to_le_bytes());
                 tile = tile.wrapping_add(increment);
             }
         }
@@ -103,9 +136,9 @@ impl HelpRender {
     pub(crate) fn buffer_fill_map_with_tile1ff(&mut self) {
         self.draw_bg_tilemap_rect(0x1ff, 0, 0, 30, 20, 0);
     }
-    pub(crate) fn fill_panel1(&mut self) { self.buffer[..0x3400].fill(0xff); }
-    pub(crate) fn fill_panel2(&mut self) { self.buffer[0x3400..0x3800].fill(0xff); }
-    pub(crate) fn fill_panel3(&mut self) { self.buffer[0x3d00..0x3ec0].fill(0xff); }
+    pub(crate) fn fill_panel1(&mut self) { self.vram_mut().buffer[..0x3400].fill(0xff); }
+    pub(crate) fn fill_panel2(&mut self) { self.vram_mut().buffer[0x3400..0x3800].fill(0xff); }
+    pub(crate) fn fill_panel3(&mut self) { self.vram_mut().buffer[0x3d00..0x3ec0].fill(0xff); }
 
     pub(crate) fn show_word_help(&mut self, show: bool) {
         self.draw_bg_tilemap_rect(if show { 0x1e8 } else { 0x1ff }, 1, 0, 7, 2, u16::from(show));
@@ -165,13 +198,13 @@ impl HelpRender {
         self.render_text(2, 0, text, x, y, 26, 16);
     }
     pub(crate) fn print_question_and_answer_pair(&mut self, question: &[u8], answer: &[u8]) {
-        self.buffer[..0x3400].fill(0xee);
+        self.vram_mut().buffer[..0x3400].fill(0xee);
         self.generate_font_half_row_lookup_table(1, 14, 2);
         self.render_text(2, 0, question, 0, 0, 26, 16);
         self.render_text(2, 0x09c0, answer, 0, 0, 26, 13);
     }
     pub(crate) fn print_tooltip(&mut self, text: &[u8]) {
-        self.buffer[0x23c0..0x3400].fill(0x11);
+        self.vram_mut().buffer[0x23c0..0x3400].fill(0x11);
         self.generate_font_half_row_lookup_table(2, 1, 3);
         self.render_text(2, 0x23c0, text, 2, 6, 26, 5);
     }
@@ -294,7 +327,8 @@ impl HelpRender {
         if x >= usize::from(width) * 8 || y >= usize::from(height) * 8 { return; }
         let index = offset + (y / 8 * usize::from(width) + x / 8) * 32 + y % 8 * 4 + x % 8 / 2;
         let shift = (x & 1) * 4;
-        self.buffer[index] = (self.buffer[index] & !(15 << shift)) | ((value & 15) << shift);
+        let buf = &mut self.vram_mut().buffer;
+        buf[index] = (buf[index] & !(15 << shift)) | ((value & 15) << shift);
     }
     fn fill_bitmap_rect(&mut self, offset: usize, width: u8, height: u8, x: u8,
                         y: u8, rect_width: usize, rect_height: usize, value: u8) {
@@ -314,13 +348,14 @@ impl HelpRender {
     /// blending, or viewport transforms. Palette0 is also the backdrop.
     pub(crate) fn draw_exact(&self, fb: &mut FrameBuffer) {
         assert!(fb.width >= 240 && fb.height >= 160);
+        let committed = self.committed_buffer();
         for y in 0..160usize {
             for x in 0..240usize {
                 let map = TILEMAP + (y / 8 * 32 + x / 8) * 2;
-                let entry = u16::from_le_bytes([self.committed[map], self.committed[map + 1]]);
+                let entry = u16::from_le_bytes([committed[map], committed[map + 1]]);
                 let tx = if entry & 0x0400 != 0 { 7 - x % 8 } else { x % 8 };
                 let ty = if entry & 0x0800 != 0 { 7 - y % 8 } else { y % 8 };
-                let index = tile_index(&*self.committed, usize::from(entry & 0x03ff) * 32, 1, tx, ty);
+                let index = tile_index(committed, usize::from(entry & 0x03ff) * 32, 1, tx, ty);
                 fb.set_pixel(x as u32, y as u32, palette_color(usize::from(index)));
             }
         }

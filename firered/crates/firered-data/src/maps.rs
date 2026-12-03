@@ -119,11 +119,138 @@ pub struct Metatile {
     pub encounter: u8,
 }
 
+#[derive(Clone, Debug)]
+enum MapTiles {
+    Static {
+        base: &'static [[u8; 64]],
+        overrides: std::collections::BTreeMap<u16, [u8; 64]>,
+    },
+    Owned(std::sync::Arc<Vec<[u8; 64]>>),
+}
+
+impl MapTiles {
+    fn from_static(raw: &'static [u8]) -> Self {
+        let (chunks, rem) = raw.as_chunks::<64>();
+        debug_assert!(rem.is_empty());
+        Self::Static {
+            base: chunks,
+            overrides: std::collections::BTreeMap::new(),
+        }
+    }
+
+    fn from_owned(tiles: Vec<[u8; 64]>) -> Self {
+        Self::Owned(std::sync::Arc::new(tiles))
+    }
+
+    #[inline]
+    fn len(&self) -> usize {
+        match self {
+            Self::Static { base, .. } => base.len(),
+            Self::Owned(v) => v.len(),
+        }
+    }
+
+    #[inline]
+    fn get(&self, idx: usize) -> Option<&[u8; 64]> {
+        match self {
+            Self::Static { base, overrides } => {
+                if !overrides.is_empty() {
+                    if let Ok(k) = u16::try_from(idx) {
+                        if let Some(t) = overrides.get(&k) {
+                            return Some(t);
+                        }
+                    }
+                }
+                base.get(idx)
+            }
+            Self::Owned(v) => v.get(idx),
+        }
+    }
+
+    fn set(&mut self, idx: usize, pixels: &[u8; 64]) {
+        match self {
+            Self::Static { base, overrides } => {
+                if idx < base.len() {
+                    if let Ok(k) = u16::try_from(idx) {
+                        if &base[idx] == pixels {
+                            overrides.remove(&k);
+                        } else {
+                            overrides.insert(k, *pixels);
+                        }
+                    }
+                }
+            }
+            Self::Owned(v) => {
+                if idx < v.len() {
+                    std::sync::Arc::make_mut(v)[idx] = *pixels;
+                }
+            }
+        }
+    }
+
+    fn make_owned_mut(&mut self) -> &mut Vec<[u8; 64]> {
+        if let Self::Static { base, overrides } = self {
+            let mut vec = base.to_vec();
+            for (&k, &val) in overrides.iter() {
+                if let Some(slot) = vec.get_mut(usize::from(k)) {
+                    *slot = val;
+                }
+            }
+            *self = Self::Owned(std::sync::Arc::new(vec));
+        }
+        match self {
+            Self::Owned(v) => std::sync::Arc::make_mut(v),
+            Self::Static { .. } => unreachable!(),
+        }
+    }
+
+    fn push(&mut self, tile: [u8; 64]) {
+        self.make_owned_mut().push(tile);
+    }
+}
+
+impl std::ops::Index<usize> for MapTiles {
+    type Output = [u8; 64];
+    fn index(&self, idx: usize) -> &Self::Output {
+        self.get(idx).expect("tile index out of bounds")
+    }
+}
+
+impl PartialEq for MapTiles {
+    fn eq(&self, other: &Self) -> bool {
+        self.len() == other.len() && (0..self.len()).all(|i| self.get(i) == other.get(i))
+    }
+}
+
+impl PartialEq<Vec<[u8; 64]>> for MapTiles {
+    fn eq(&self, other: &Vec<[u8; 64]>) -> bool {
+        self.len() == other.len() && (0..self.len()).all(|i| self.get(i) == other.get(i))
+    }
+}
+
+fn intern_tileset_key(raw: &'static str) -> &'static str {
+    static INTERNED: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<&'static str, &'static str>>,
+    > = std::sync::OnceLock::new();
+    let map = INTERNED.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let mut guard = map.lock().unwrap();
+    if let Some(&cached) = guard.get(raw) {
+        return cached;
+    }
+    let lowered: &'static str = Box::leak(
+        raw.trim_start_matches("gTileset_")
+            .to_ascii_lowercase()
+            .into_boxed_str(),
+    );
+    guard.insert(raw, lowered);
+    lowered
+}
+
 /// The full decoded map + tilesets for one location.
 #[derive(Clone)]
 pub struct GameMap {
     name: std::borrow::Cow<'static,str>,
-    preview_settings:Option<PreviewMapSettings>,
+    preview_settings:Option<Box<PreviewMapSettings>>,
     show_map_name: bool,
     /// Tileset identifiers (gTileset_*): the tileset-animation tables key on
     /// these (`src/tileset_anims.c`).
@@ -132,11 +259,11 @@ pub struct GameMap {
     width: usize,
     height: usize,
     /// Combined indexed tiles, 64 indices (0..15) per 8×8 tile.
-    tiles: Vec<[u8; 64]>,
+    tiles: MapTiles,
     /// 13 BG palette banks of 16 colors; color 0 is transparent.
-    palettes: [[Rgba; 16]; NUM_PALETTES],
-    primary_metatiles: Vec<Metatile>,
-    secondary_metatiles: Vec<Metatile>,
+    palettes: Box<[[Rgba; 16]; NUM_PALETTES]>,
+    primary_metatiles: std::sync::Arc<Vec<Metatile>>,
+    secondary_metatiles: std::sync::Arc<Vec<Metatile>>,
     /// `width * height` raw map-grid blocks.
     map: Vec<u16>,
     /// `(x, y, original)` pairs for runtime setmetatile overrides (restored
@@ -358,8 +485,8 @@ fn parse_tiles(raw: &[u8]) -> Vec<[u8; 64]> {
         .collect()
 }
 
-fn parse_palettes(raw: &[u8]) -> [[Rgba; 16]; NUM_PALETTES] {
-    let mut banks = [[Rgba::TRANSPARENT; 16]; NUM_PALETTES];
+fn parse_palettes(raw: &[u8]) -> Box<[[Rgba; 16]; NUM_PALETTES]> {
+    let mut banks = Box::new([[Rgba::TRANSPARENT; 16]; NUM_PALETTES]);
     for (bank, bank_colors) in banks.iter_mut().enumerate() {
         for (ci, color) in bank_colors.iter_mut().enumerate() {
             let o = (bank * 16 + ci) * 4;
@@ -411,7 +538,7 @@ impl GameMap {
                 return Err("地图草稿属性无效".into());
             }
             if settings.display_name.as_ref().is_some_and(|name|name.is_empty()||name.trim()!=name||name.chars().count()>40||name.chars().try_fold(0usize,|width,c|crate::font::LatinFont::code_char(c).map(|code|width+crate::font::LatinFont::width(code))).is_none_or(|width|width>104)) {return Err("地图草稿显示名超出字体或宽度限制".into());}
-            map.preview_settings=Some(settings.clone());
+            map.preview_settings=Some(Box::new(settings.clone()));
         }
         if let Some(assets)=&layout.assets {
             if assets.tiles.is_empty() || assets.tiles.len()>1024*64 || assets.tiles.len()%64!=0 || assets.tiles.iter().any(|v|*v>=16)
@@ -423,9 +550,9 @@ impl GameMap {
                     return Err("地图草稿元瓦片定义无效".into());
                 }
             }
-            map.tiles=parse_tiles(&assets.tiles);map.palettes=parse_palettes(&assets.palettes);
-            map.primary_metatiles=parse_metatiles(&assets.metatiles_primary,&assets.attributes_primary);
-            map.secondary_metatiles=parse_metatiles(&assets.metatiles_secondary,&assets.attributes_secondary);
+            map.tiles=MapTiles::from_owned(parse_tiles(&assets.tiles));map.palettes=parse_palettes(&assets.palettes);
+            map.primary_metatiles=std::sync::Arc::new(parse_metatiles(&assets.metatiles_primary,&assets.attributes_primary));
+            map.secondary_metatiles=std::sync::Arc::new(parse_metatiles(&assets.metatiles_secondary,&assets.attributes_secondary));
             if layout.cave {map.primary_tileset="gTileset_General";map.secondary_tileset="gTileset_StudioCave";}
         } else if layout.cave {return Err("洞穴草稿缺少完整素材".into());}
         if layout.blocks.iter().chain(layout.border_fill.iter()).any(|block|map.metatile(Self::block_metatile_id(*block)).is_none()){return Err("地图草稿引用不存在的元瓦片".into());}
@@ -442,10 +569,10 @@ impl GameMap {
         assert_eq!(layout.blocks.len(), layout.width * layout.height);
         if let Some(source) = &layout.tileset_map {
             let f = all_map_files().find(|f| f.name == source).expect("Studio tileset source must exist");
-            self.tiles = parse_tiles(f.tiles);
+            self.tiles = MapTiles::from_static(f.tiles);
             self.palettes = parse_palettes(f.palettes);
-            self.primary_metatiles = parse_metatiles(f.metatiles_primary, f.attributes_primary);
-            self.secondary_metatiles = parse_metatiles(f.metatiles_secondary, f.attributes_secondary);
+            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(f.metatiles_primary, f.attributes_primary));
+            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(f.metatiles_secondary, f.attributes_secondary));
             self.native_secondary_count = self.secondary_metatiles.len();
             self.primary_tileset = f.primary_tileset;
             self.secondary_tileset = f.secondary_tileset;
@@ -460,12 +587,12 @@ impl GameMap {
             assert_eq!(base.primary.len(), 640);
             assert!(base.secondary.len()<=384);
             assert!(base.primary.iter().chain(&base.secondary).all(|m| m.entries.iter().all(|e| ((e&1023)as usize)<base.tiles.len() && ((e>>12)as usize)<NUM_PALETTES)));
-            self.tiles = base.tiles.iter().map(|t| t.as_slice().try_into().unwrap()).collect();
+            self.tiles = MapTiles::from_owned(base.tiles.iter().map(|t| t.as_slice().try_into().unwrap()).collect());
             for (bank, colors) in base.palettes.iter().enumerate() {
                 for (i, c) in colors.iter().enumerate() { self.palettes[bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
             }
-            self.primary_metatiles = base.primary.iter().map(StudioMetatile::decode).collect();
-            self.secondary_metatiles = base.secondary.iter().map(StudioMetatile::decode).collect();
+            self.primary_metatiles = std::sync::Arc::new(base.primary.iter().map(StudioMetatile::decode).collect());
+            self.secondary_metatiles = std::sync::Arc::new(base.secondary.iter().map(StudioMetatile::decode).collect());
             self.native_secondary_count = self.secondary_metatiles.len();
             if let Some(name)=&base.native_map {
                 let f=all_map_files().find(|f|f.name==name).expect("Studio native base source must exist");
@@ -480,10 +607,10 @@ impl GameMap {
             self.custom_doors = &[];
         }
         if let Some(assets) = &layout.cave_assets {
-            self.tiles = parse_tiles(&assets["tiles.bin"]);
+            self.tiles = MapTiles::from_owned(parse_tiles(&assets["tiles.bin"]));
             self.palettes = parse_palettes(&assets["palettes.bin"]);
-            self.primary_metatiles = parse_metatiles(&assets["metatiles_primary.bin"], &assets["attributes_primary.bin"]);
-            self.secondary_metatiles = parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]);
+            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(&assets["metatiles_primary.bin"], &assets["attributes_primary.bin"]));
+            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]));
             self.primary_tileset = "gTileset_General";
             self.secondary_tileset = "gTileset_StudioCave";
             self.native_secondary_count = self.secondary_metatiles.len();
@@ -530,8 +657,11 @@ impl GameMap {
             self.border_h = pattern.height;
         }
         }
-        for tile in &layout.metatiles {
-            self.secondary_metatiles.push(tile.decode());
+        if !layout.metatiles.is_empty() {
+            let sec = std::sync::Arc::make_mut(&mut self.secondary_metatiles);
+            for tile in &layout.metatiles {
+                sec.push(tile.decode());
+            }
         }
         assert!(self.secondary_metatiles.len() <= 384);
         assert!(self.custom_doors.iter().all(|d|self.metatile(d.metatile_id).is_some_and(|m|m.behavior==0x69)));
@@ -570,7 +700,7 @@ impl GameMap {
         }
     }
     fn resolved_settings(&self)->PreviewMapSettings {
-        if let Some(settings)=&self.preview_settings{return settings.clone();}
+        if let Some(settings)=&self.preview_settings{return (**settings).clone();}
         // Preserve all four explicit battle-weather choices and field coupling.
         let battle_weather=if Self::battle_weather(self.name(),3)!=Self::battle_weather(self.name(),0){"field"}else{match Self::battle_weather(self.name(),0){1=>"rain",2=>"sun",3=>"sandstorm",4=>"hail",_=>"none"}};
         PreviewMapSettings{callbacks:saved_callbacks(self.name()).cloned().unwrap_or_default(),allow_escaping:self.instance_allow_escaping(),escape_target:self.instance_escape_target().cloned(),requires_flash:Some(Self::map_requires_flash(self.name())),display_name:Self::display_name(self.name()).map(str::to_owned),map_type:Self::map_type(self.name()).into(),battle_scene:Self::battle_scene(self.name()).into(),music:Self::music(self.name()).into(),default_music:Self::default_music(self.name()).into(),allow_running:Self::allow_running(self.name()),allow_cycling:Self::allow_cycling(self.name()),weather:Self::weather(self.name()),battle_weather:battle_weather.into()}
@@ -895,10 +1025,10 @@ impl GameMap {
             name:name.into(),
             width: f.width,
             height: f.height,
-            tiles: parse_tiles(f.tiles),
+            tiles: MapTiles::from_static(f.tiles),
             palettes: parse_palettes(f.palettes),
-            primary_metatiles: parse_metatiles(f.metatiles_primary, f.attributes_primary),
-            secondary_metatiles: parse_metatiles(f.metatiles_secondary, f.attributes_secondary),
+            primary_metatiles: std::sync::Arc::new(parse_metatiles(f.metatiles_primary, f.attributes_primary)),
+            secondary_metatiles: std::sync::Arc::new(parse_metatiles(f.metatiles_secondary, f.attributes_secondary)),
             map: parse_u16_le(f.map),
             block_undo: Vec::new(),
             preview_settings:None,
@@ -930,18 +1060,22 @@ impl GameMap {
     /// The tileset names the animation tables key on, lowercased and stripped
     /// of the `gTileset_` prefix ("general", "pallet_town", ...).
     pub fn tileset_keys(&self) -> (String, String) {
-        let key = |name: &str| {
-            name.trim_start_matches("gTileset_")
-                .to_ascii_lowercase()
-        };
-        (key(self.primary_tileset), key(self.secondary_tileset))
+        let (p, s) = self.tileset_key_strs();
+        (p.to_string(), s.to_string())
+    }
+
+    /// Borrowed zero-allocation tileset animation keys.
+    #[inline]
+    pub fn tileset_key_strs(&self) -> (&'static str, &'static str) {
+        (
+            intern_tileset_key(self.primary_tileset),
+            intern_tileset_key(self.secondary_tileset),
+        )
     }
 
     /// Replace tile `index`'s pixels (the tileset-animation writer).
     pub fn set_tile(&mut self, index: usize, pixels: &[u8; 64]) {
-        if let Some(t) = self.tiles.get_mut(index) {
-            *t = *pixels;
-        }
+        self.tiles.set(index, pixels);
     }
 
     pub fn tile_count(&self) -> usize {
@@ -1069,10 +1203,10 @@ impl GameMap {
         let Some(source) = layout.graphics_map.as_deref()
             .and_then(|name| MAP_ASSETS.iter().find(|f| f.name == name)) else { return false; };
         if self.primary_tileset != layout.primary_tileset || self.secondary_tileset != layout.secondary_tileset {
-            self.tiles = parse_tiles(source.tiles);
+            self.tiles = MapTiles::from_static(source.tiles);
             self.palettes = parse_palettes(source.palettes);
-            self.primary_metatiles = parse_metatiles(source.metatiles_primary, source.attributes_primary);
-            self.secondary_metatiles = parse_metatiles(source.metatiles_secondary, source.attributes_secondary);
+            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(source.metatiles_primary, source.attributes_primary));
+            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(source.metatiles_secondary, source.attributes_secondary));
             self.primary_tileset = source.primary_tileset;
             self.secondary_tileset = source.secondary_tileset;
         }
@@ -1156,23 +1290,52 @@ impl GameMap {
     }
 }
 
+enum SpritePixels {
+    Static(&'static [u8]),
+    Packed(crate::packed_rgba::PackedSpriteDesc),
+    Owned(Vec<u8>),
+}
+
 /// Decoded overworld sprite sheet for one character (RGBA), frame-major.
 pub struct SpriteSheet {
     width: usize,
     height: usize,
     frame_w: usize,
     frame_h: usize,
-    pixels: Vec<Rgba>,
+    pixels: SpritePixels,
 }
 
 impl SpriteSheet {
+    pub(crate) const fn from_packed_desc(
+        desc: crate::packed_rgba::PackedSpriteDesc,
+        frame_w: usize,
+        frame_h: usize,
+    ) -> Self {
+        Self {
+            width: desc.width as usize,
+            height: desc.height as usize,
+            frame_w,
+            frame_h,
+            pixels: SpritePixels::Packed(desc),
+        }
+    }
+
     /// The bundled red-player walking sheet (`assets/sprites/player.bin`).
     pub fn player() -> Self { Self::player_for_gender(false) }
     pub fn player_for_gender(female: bool) -> Self {
-        const MALE: &[u8] = include_bytes!("../../../assets/sprites/player.bin");
-        const FEMALE: &[u8] = include_bytes!("../../../assets/sprites/player_female.bin");
-        let raw=if female { crate::studio_player_art::sheet("walk_female").or_else(||crate::studio_player_art::sheet("walk")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("walk").unwrap_or(MALE) };
-        Self::from_rgba(raw,PLAYER_SHEET_W,PLAYER_SHEET_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
+        if female {
+            if let Some(raw) = crate::studio_player_art::sheet("walk_female")
+                .or_else(|| crate::studio_player_art::sheet("walk"))
+            {
+                return Self::from_static_rgba(raw, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_WALK_FEMALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        } else {
+            if let Some(raw) = crate::studio_player_art::sheet("walk") {
+                return Self::from_static_rgba(raw, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_WALK_MALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        }
     }
 
     /// A sheet that draws nothing (M821): the ROM's objects whose
@@ -1181,43 +1344,64 @@ impl SpriteSheet {
     /// stand on a tile — they simply have no picture. 16x32, one frame.
     pub fn blank() -> Self {
         const RAW: &[u8] = &[0u8; 16 * 32 * 4];
-        Self::from_rgba(RAW, 16, 32, 16, 32)
+        Self::from_static_rgba(RAW, 16, 32, 16, 32)
     }
 
     /// The player's field-move poses (`assets/sprites/player_field_move.bin`,
     /// M814): five 16x32 pictures, `sAnim_FieldMove`'s 4+4+4+4+8 frames.
     pub fn player_field_move() -> Self { Self::player_field_move_for_gender(false) }
     pub fn player_field_move_for_gender(female: bool) -> Self {
-        const MALE: &[u8]=include_bytes!("../../../assets/sprites/player_field_move.bin");
-        const FEMALE: &[u8]=include_bytes!("../../../assets/sprites/player_female_field_move.bin");
-        let raw=if female { crate::studio_player_art::sheet("field_move_female").or_else(||crate::studio_player_art::sheet("field_move")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("field_move").unwrap_or(MALE) };
-        Self::from_rgba(raw,80,PLAYER_FRAME_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
+        if female {
+            if let Some(raw) = crate::studio_player_art::sheet("field_move_female")
+                .or_else(|| crate::studio_player_art::sheet("field_move"))
+            {
+                return Self::from_static_rgba(raw, 80, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_FIELD_MOVE_FEMALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        } else {
+            if let Some(raw) = crate::studio_player_art::sheet("field_move") {
+                return Self::from_static_rgba(raw, 80, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_FIELD_MOVE_MALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        }
     }
 
-    /// The riding avatar's own pictures (`assets/sprites/player_surf.bin`,
-    /// M849): three 16x32, red_surf_run.png's 0,1,2 — `sPicTable_RedSurf` is
-    /// twelve `overworld_frame`s over exactly those three
-    /// (src/data/object_events/object_event_pic_tables.h:71-84), and
-    /// `sAnimTable_RedGreenSurf` reads picture 0 facing south, 1 north, 2 west
-    /// (east is 2 flipped) *and* 9/10/11 for the `ANIM_GET_ON_OFF_POKEMON_*`
-    /// hop, which that table maps to the same three
-    /// (src/data/object_events/object_event_anims.h:1173-1198).
     pub fn player_surf() -> Self { Self::player_surf_for_gender(false) }
     pub fn player_surf_for_gender(female: bool) -> Self {
-        const MALE: &[u8]=include_bytes!("../../../assets/sprites/player_surf.bin");
-        const FEMALE: &[u8]=include_bytes!("../../../assets/sprites/player_female_surf.bin");
-        let raw=if female { crate::studio_player_art::sheet("surf_female").or_else(||crate::studio_player_art::sheet("surf")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("surf").unwrap_or(MALE) };
-        Self::from_rgba(raw,48,PLAYER_FRAME_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
+        if female {
+            if let Some(raw) = crate::studio_player_art::sheet("surf_female")
+                .or_else(|| crate::studio_player_art::sheet("surf"))
+            {
+                return Self::from_static_rgba(raw, 48, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_SURF_FEMALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        } else {
+            if let Some(raw) = crate::studio_player_art::sheet("surf") {
+                return Self::from_static_rgba(raw, 48, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H);
+            }
+            Self::from_packed_desc(crate::packed_rgba::PLAYER_SURF_MALE, PLAYER_FRAME_W, PLAYER_FRAME_H)
+        }
     }
 
-    /// The water blob (`assets/sprites/surf_blob.bin`, M849): `gObjectEvent
-    /// Pic_SurfBlob`'s six 32x32 pictures — south 0/1, north 2/3, west 4/5
-    /// (east is west flipped), 48 frames a picture
-    /// (`sSurfBlobAnim_FaceSouth` …, src/data/field_effects/
-    /// field_effect_objects.h:174-215).
     pub fn surf_blob() -> Self {
-        const RAW: &[u8] = include_bytes!("../../../assets/sprites/surf_blob.bin");
-        Self::from_rgba(RAW, 6 * 32, 32, 32, 32)
+        Self::from_packed_desc(crate::packed_rgba::SURF_BLOB_SPRITE, 32, 32)
+    }
+
+    pub fn from_static_rgba(
+        raw: &'static [u8],
+        width: usize,
+        height: usize,
+        frame_w: usize,
+        frame_h: usize,
+    ) -> Self {
+        debug_assert_eq!(raw.len(), width * height * 4);
+        Self {
+            width,
+            height,
+            frame_w,
+            frame_h,
+            pixels: SpritePixels::Static(raw),
+        }
     }
 
     pub fn from_rgba(raw: &[u8], width: usize, height: usize, frame_w: usize, frame_h: usize) -> Self {
@@ -1227,10 +1411,7 @@ impl SpriteSheet {
             height,
             frame_w,
             frame_h,
-            pixels: raw
-                .chunks_exact(4)
-                .map(|c| Rgba::new(c[0], c[1], c[2], c[3]))
-                .collect(),
+            pixels: SpritePixels::Owned(raw.to_vec()),
         }
     }
 
@@ -1256,16 +1437,31 @@ impl SpriteSheet {
         if sx >= self.width || sy >= self.height {
             return Rgba::TRANSPARENT;
         }
-        self.pixels[sy * self.width + sx]
+        let px_idx = sy * self.width + sx;
+        match &self.pixels {
+            SpritePixels::Static(raw) => {
+                let o = px_idx * 4;
+                Rgba::new(raw[o], raw[o + 1], raw[o + 2], raw[o + 3])
+            }
+            SpritePixels::Owned(raw) => {
+                let o = px_idx * 4;
+                Rgba::new(raw[o], raw[o + 1], raw[o + 2], raw[o + 3])
+            }
+            SpritePixels::Packed(desc) => {
+                let blob = crate::packed_rgba::sprite_blob();
+                let ci = if desc.bpp == 4 {
+                    let b = blob[desc.data_off as usize + (px_idx >> 1)];
+                    if px_idx & 1 == 0 { b >> 4 } else { b & 0xF }
+                } else {
+                    blob[desc.data_off as usize + px_idx]
+                } as usize;
+                let pal = crate::packed_rgba::sprite_palettes();
+                let p = desc.pal_off as usize + ci * 4;
+                Rgba::new(pal[p], pal[p + 1], pal[p + 2], pal[p + 3])
+            }
+        }
     }
 
-    /// Load an NPC sheet by asset name from the embedded sprite table
-    /// (None when the gfx id was variable-resolved / not extracted).
-    ///
-    /// Sheet geometry: 16px-wide frames, laid out horizontally. Most object
-    /// sprites are 16x32 (two tiles tall: body above, feet on the anchor
-    /// tile); flat objects (item balls, fossils, cut trees) are 16x16 and get
-    /// a 16px frame so the renderer bottom-aligns them onto their tile.
     pub fn npc(name: &str) -> Option<Self> {
         if let Some(custom) = crate::studio_graphics::npc(name) { return Some(custom); }
         if let Some((raw,width,height,frame_width))=crate::studio_ow::sprite(name) { return Some(Self::from_rgba(&raw,width,height,frame_width,height)); }
@@ -1273,9 +1469,9 @@ impl SpriteSheet {
     }
 
     pub fn native_npc(name: &str) -> Option<Self> {
-        let s = crate::sprites_gen::NPC_SPRITES.iter().find(|s| s.name == name)?;
-        let (frame_w,frame_h)=crate::events::graphics_size(name).unwrap_or((16,s.height.min(32)));
-        Some(Self::from_rgba(s.pixels, s.width, s.height, frame_w, frame_h))
+        let &(_, desc) = crate::packed_rgba::STATIC_NPC_SPRITES.iter().find(|(n, _)| *n == name)?;
+        let (frame_w, frame_h) = crate::events::graphics_size(name).unwrap_or((16, (desc.height as usize).min(32)));
+        Some(Self::from_packed_desc(desc, frame_w, frame_h))
     }
 
     /// Pixels to lift the sprite above its anchor tile: the sheet's frame
@@ -1386,7 +1582,7 @@ impl MapRegistry {
                 };
                 let mut map=base.with_preview_layout(layout)?;
                 if existing.is_none(){
-                    if map.preview_settings.is_none(){map.preview_settings=Some(base.resolved_settings());}
+                    if map.preview_settings.is_none(){map.preview_settings=Some(Box::new(base.resolved_settings()));}
                     map.name=std::borrow::Cow::Owned(name.clone());
                     map.events_json=r#"{"objects":[],"warps":[],"coord_events":[],"bg_events":[],"connections":[]}"#;
                 }
@@ -1582,7 +1778,7 @@ mod tests {
         assert_eq!(map.palettes,target.palettes);
         assert_eq!(map.tileset_keys(),target.tileset_keys());
         assert_eq!(map.secondary_metatiles.len(),target.secondary_metatiles.len());
-        for (a,b) in map.secondary_metatiles.iter().zip(&target.secondary_metatiles) {
+        for (a,b) in map.secondary_metatiles.iter().zip(target.secondary_metatiles.iter()) {
             assert_eq!(a.entries,b.entries);assert_eq!(a.behavior,b.behavior);
         }
         assert_eq!(map.block_at(0,0),12289);assert_eq!(map.block_at(1,0),27649);

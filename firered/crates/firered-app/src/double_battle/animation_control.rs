@@ -50,10 +50,10 @@ impl DoubleBattle {
         self.party_tray = None;
         self.box_entry_t = BOX_ENTRY_FRAMES;
         self.bounce_t = None;
-        self.active_animation = Some(DoubleMoveAnimation {
+        self.active_animation = Some(Box::new(DoubleMoveAnimation {
             page: 0, anim, positions: [attacker, target],
             actors: (self.player.clone(), self.enemy.clone()),
-        });
+        }));
     }
 
     #[cfg(feature = "studio-preview")]
@@ -124,7 +124,7 @@ impl DoubleBattle {
                 self.animation_queue.pop_front();
             }
             if self.animation_queue.front().is_some_and(|a| a.page == self.presented_pages) {
-                self.active_animation = self.animation_queue.pop_front();
+                self.active_animation = self.animation_queue.pop_front().map(Box::new);
             }
         }
         let Some(active) = self.active_animation.as_mut() else { return false };

@@ -103,7 +103,7 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
         let Some(native_frame) = frames.get(command) else { return false; };
         frame = native_frame;
     } else {
-        for f in frames {
+        for f in frames.iter() {
             if t < acc + f.dur.max(0) {
                 frame = f;
                 break;
@@ -111,7 +111,7 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
             acc += f.dur.max(0);
         }
     }
-    let Some(pal) = gfx.palette(&tg.tag) else {
+    let Some(pal) = gfx.palette(tg.tag) else {
         return false;
     };
     let (w, h, tile_offset) = crate::move_anim::MoveAnim::sprite_tile_layout(sp)

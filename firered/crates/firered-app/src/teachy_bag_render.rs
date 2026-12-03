@@ -9,9 +9,7 @@ pub(super) const STD_FRAME:&[u8]=tvasset!("standard_frame.4bpp");
 pub(super) const STD_FRAME_PAL:&[u8]=tvasset!("standard_frame.gbapal");
 pub(super) const USER_FRAMES:[&[u8];10]=[tvasset!("userframe_0.4bpp"),tvasset!("userframe_1.4bpp"),tvasset!("userframe_2.4bpp"),tvasset!("userframe_3.4bpp"),tvasset!("userframe_4.4bpp"),tvasset!("userframe_5.4bpp"),tvasset!("userframe_6.4bpp"),tvasset!("userframe_7.4bpp"),tvasset!("userframe_8.4bpp"),tvasset!("userframe_9.4bpp")];
 pub(super) const USER_PALS:[&[u8];10]=[tvasset!("userframe_0.gbapal"),tvasset!("userframe_1.gbapal"),tvasset!("userframe_2.gbapal"),tvasset!("userframe_3.gbapal"),tvasset!("userframe_4.gbapal"),tvasset!("userframe_5.gbapal"),tvasset!("userframe_6.gbapal"),tvasset!("userframe_7.gbapal"),tvasset!("userframe_8.gbapal"),tvasset!("userframe_9.gbapal")];
-const MALE:&[u8]=tvasset!("male.shades");
-const MALE_WIDTHS:&[u8]=tvasset!("male.widths");
-const DOWN_ARROW:&[u8]=tvasset!("down_arrows.shades");
+use crate::teachy_tv_render::{DOWN_ARROWS as DOWN_ARROW, MALE, MALE_WIDTHS};
 
 pub(crate) struct VoiceView<'a> {
     pub lines:&'a [String],pub reveal:usize,pub scroll_pixels:u8,

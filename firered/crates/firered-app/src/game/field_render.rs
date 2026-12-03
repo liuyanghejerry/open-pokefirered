@@ -3,30 +3,28 @@ use super::*;
 type FieldTilePalettes = [[Rgba; 16]; 16];
 
 pub(super) struct FieldRenderScratch {
-    pub(super) backgrounds: [FrameBuffer; 3],
+    pub(super) bg_rgba: FrameBuffer,
+    pub(super) bg_prio: Vec<u8>,
     pub(super) objects: FrameBuffer,
     pub(super) sprite_layer: FrameBuffer,
     pub(super) priorities: Vec<u8>,
-    pub(super) slice_row: FrameBuffer,
+    pub(super) slice_row: Option<FrameBuffer>,
     pub(super) palettes: Vec<(*const GameMap, FieldTilePalettes)>,
+    pub(super) sprite_order: Vec<(u8, i32, i32, usize, FieldSprite)>,
 }
 
 impl FieldRenderScratch {
     fn new_boxed() -> Box<Self> {
+        let px = (SCREEN_W * SCREEN_H) as usize;
         Box::new(Self {
-            backgrounds: [
-                FireRedGame::transparent_field_layer(),
-                FireRedGame::transparent_field_layer(),
-                FireRedGame::transparent_field_layer(),
-            ],
+            bg_rgba: FireRedGame::transparent_field_layer(),
+            bg_prio: vec![u8::MAX; px],
             objects: FireRedGame::transparent_field_layer(),
             sprite_layer: FireRedGame::transparent_field_layer(),
-            priorities: vec![4u8; (SCREEN_W * SCREEN_H) as usize],
-            slice_row: FrameBuffer::new(
-                dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
-                Rgba::BLACK,
-            ),
+            priorities: vec![u8::MAX; px],
+            slice_row: None,
             palettes: Vec::with_capacity(8),
+            sprite_order: Vec::with_capacity(32),
         })
     }
 }
@@ -126,6 +124,9 @@ impl FireRedGame {
             let Some(tile) = map.tile(e.tile) else {
                 continue;
             };
+            if tile == &[0u8; 64] {
+                continue;
+            }
             let qx = ox + (q as i32 % 2) * TILE_I;
             let qy = oy + (q as i32 / 2) * TILE_I;
             if qx >= SCREEN_W || qx + 8 <= 0 || qy >= SCREEN_H || qy + 8 <= 0 {continue;}
@@ -159,6 +160,65 @@ impl FireRedGame {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn draw_half_paletted_prio(
+        &self,
+        fb: &mut FrameBuffer,
+        bg_prio: &mut [u8],
+        layer_prio: u8,
+        map: &GameMap,
+        plane: &[u16; 4],
+        ox: i32,
+        oy: i32,
+        palettes: &FieldTilePalettes,
+    ) {
+        let w = SCREEN_W as usize;
+        for q in 0..4 {
+            let e = TileEntry::decode(plane[q]);
+            let Some(tile) = map.tile(e.tile) else {
+                continue;
+            };
+            if tile == &[0u8; 64] {
+                continue;
+            }
+            let qx = ox + (q as i32 % 2) * TILE_I;
+            let qy = oy + (q as i32 / 2) * TILE_I;
+            if qx >= SCREEN_W || qx + 8 <= 0 || qy >= SCREEN_H || qy + 8 <= 0 {
+                continue;
+            }
+            let pal = &palettes[usize::from(e.pal)];
+            let x0 = (-qx).clamp(0, 8) as usize;
+            let x1 = (SCREEN_W - qx).clamp(0, 8) as usize;
+            let y0 = (-qy).clamp(0, 8) as usize;
+            let y1 = (SCREEN_H - qy).clamp(0, 8) as usize;
+            if x0 >= x1 || y0 >= y1 {
+                continue;
+            }
+            for row in y0..y1 {
+                let py = (qy + row as i32) as usize;
+                let sy = if e.vflip { 7 - row } else { row };
+                let px_base = py * w + (qx + x0 as i32) as usize;
+                let span_len = x1 - x0;
+                let prio_span = &mut bg_prio[px_base..px_base + span_len];
+                let rgba_span = &mut fb.data[px_base * 4..(px_base + span_len) * 4];
+                for ((col, prio_slot), pixel) in
+                    (x0..x1).zip(prio_span.iter_mut()).zip(rgba_span.chunks_exact_mut(4))
+                {
+                    let ci = tile[sy * 8 + if e.hflip { 7 - col } else { col }];
+                    if ci == 0 {
+                        continue;
+                    }
+                    let c = pal[ci as usize];
+                    if c.a == 0 {
+                        continue;
+                    }
+                    *prio_slot = layer_prio;
+                    pixel.copy_from_slice(&[c.r, c.g, c.b, c.a]);
+                }
+            }
+        }
+    }
+
     /// The map and local coordinates a world-space metatile `(mx, my)` renders
     /// from: the current map when in bounds, else the connected neighbor map at
     /// its translated coordinate (the GBA's map-connection edge rendering —
@@ -181,7 +241,7 @@ impl FireRedGame {
         };
         if let Some((name, nx, ny)) = firered_data::events::resolve_connection_view(
             &self.events, w, h, mx, my, &dims) {
-            if let Some(m) = self.registry.find(&name) {
+            if let Some(m) = self.registry.find(name) {
                 return (m, nx, ny);
             }
         }
@@ -271,24 +331,30 @@ impl FireRedGame {
             .unwrap()
             .take()
             .unwrap_or_else(FieldRenderScratch::new_boxed);
-        pool.slice_row.clear(Rgba::BLACK);
+        let slice_row = pool.slice_row.get_or_insert_with(|| {
+            FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                Rgba::BLACK,
+            )
+        });
+        slice_row.clear(Rgba::BLACK);
         let my0 = cam_y.div_euclid(MT) - 1;
         let my1 = cam_y.div_euclid(MT) + 1;
         let mx0 = scroll.div_euclid(MT) - 1;
         let mx1 = (scroll + SCREEN_W).div_euclid(MT) + 1;
         for my in my0..=my1 {
             for mx in mx0..=mx1 {
-                self.draw_metatile(&mut pool.slice_row, mx, my, scroll, cam_y, false);
+                self.draw_metatile(slice_row, mx, my, scroll, cam_y, false);
             }
         }
         if self.overlay_top {
             for my in my0..=my1 {
                 for mx in mx0..=mx1 {
-                    self.draw_metatile(&mut pool.slice_row, mx, my, scroll, cam_y, true);
+                    self.draw_metatile(slice_row, mx, my, scroll, cam_y, true);
                 }
             }
         }
-        if let (Some(src), Some(dst)) = (pool.slice_row.row_slice(0), fb.row_slice_mut(0)) {
+        if let (Some(src), Some(dst)) = (slice_row.row_slice(0), fb.row_slice_mut(0)) {
             dst.copy_from_slice(src);
         }
         *self.field_render_scratch.lock().unwrap() = Some(pool);
@@ -342,11 +408,8 @@ impl FireRedGame {
             .unwrap()
             .take()
             .unwrap_or_else(FieldRenderScratch::new_boxed);
-        for bg in &mut scratch.backgrounds {
-            bg.data.fill(0);
-        }
-        scratch.objects.data.fill(0);
-        scratch.priorities.fill(4);
+        scratch.bg_prio.fill(u8::MAX);
+        scratch.priorities.fill(u8::MAX);
         scratch.palettes.clear();
         // Neighbor maps can have different palettes. Cache by source map only
         // for this draw so weather, animated tiles and script fades stay live.
@@ -360,20 +423,34 @@ impl FireRedGame {
                 scratch.palettes.push((map_ptr,std::array::from_fn(|bank|self.field_tile_palette(map,bank as u8))));
                 scratch.palettes.len()-1
             });
-            for (bg,layer) in scratch.backgrounds.iter_mut().enumerate(){
-                let plane=tile.layer.bg_entries(&tile.entries)[bg];
-                let entries=[plane[0],plane[1],plane[2],plane[3],0,0,0,0];
-                self.draw_half_paletted(layer,map,&entries,0,mx*MT-cam_x,my*MT-cam_y,Some(&scratch.palettes[index].1));
+            let planes = tile.layer.bg_entries(&tile.entries);
+            let ox = mx * MT - cam_x;
+            let oy = my * MT - cam_y;
+            let FieldRenderScratch {
+                bg_rgba,
+                bg_prio,
+                palettes,
+                ..
+            } = &mut *scratch;
+            let pal = &palettes[index].1;
+            // Paint BG3 (prio 3), then BG2 (prio 2), then BG1 (prio 1) so the
+            // highest-priority opaque BG pixel wins in a single RGBA + prio plane.
+            for bg in [2usize, 1, 0] {
+                self.draw_half_paletted_prio(bg_rgba, bg_prio, (bg + 1) as u8, map, &planes[bg], ox, oy, pal);
             }
         }}
         scratch.palettes.clear();
-        // DrawDoorMetatile places door imagery on BG2 (COVERED mapping).
-        if let Some((x,y,image,sheet))=door {self.draw_door_anim(&mut scratch.backgrounds[1],cam_x,cam_y,x,y,image,sheet);}
+        // DrawDoorMetatile places door imagery on BG2 (COVERED mapping, prio 2).
+        if let Some((x,y,image,sheet))=door {
+            let FieldRenderScratch { bg_rgba, bg_prio, .. } = &mut *scratch;
+            self.draw_door_anim_prio(bg_rgba, bg_prio, cam_x, cam_y, x, y, image, sheet);
+        }
         {
             let FieldRenderScratch {
                 objects,
                 sprite_layer,
                 priorities,
+                sprite_order,
                 ..
             } = &mut *scratch;
             self.draw_field_sprites_with_priorities_and_layer(
@@ -382,51 +459,148 @@ impl FireRedGame {
                 cam_y,
                 Some(priorities.as_mut_slice()),
                 Some(sprite_layer),
+                Some(sprite_order),
             );
         }
         let (fade_target,bg_fade,obj_fade)=self.field_palette_fade();
         let fog=self.weather_gamma.fog.map(|f|f.sample(cam_x,cam_y));
         let block = usize::from(self.native_field_tasks.bg_mosaic) + 1;
-        // The OBJ buffer is no longer needed after selecting each pixel, so
-        // compose into it in place and transfer complete rows at the end.
         {
             let FieldRenderScratch {
-                backgrounds,
+                bg_rgba,
+                bg_prio,
                 objects,
                 priorities,
                 ..
             } = &mut *scratch;
-            for (index,pixel) in objects.data.chunks_exact_mut(4).enumerate() {
-                let at = if block == 1 { index * 4 } else {
-                    let width = SCREEN_W as usize;
-                    let (x, y) = (index % width, index / width);
-                    ((y - y % block) * width + x - x % block) * 4
-                };
-                let (bp,bg)=if backgrounds[0].data[at+3]!=0 {(1,&backgrounds[0].data[at..at+4])}
-                    else if backgrounds[1].data[at+3]!=0 {(2,&backgrounds[1].data[at..at+4])}
-                    else if backgrounds[2].data[at+3]!=0 {(3,&backgrounds[2].data[at..at+4])}
-                    else {(u8::MAX,&[0,0,0,255][..])};
-                let is_obj=pixel[3]!=0 && priorities[index]<=bp;
-                if !is_obj {pixel.copy_from_slice(bg);}
-                let coeff=if is_obj {obj_fade} else {bg_fade};
-                if coeff!=0 {
-                    let colour=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade_target,coeff);
-                    pixel.copy_from_slice(&[colour.r,colour.g,colour.b,colour.a]);
+            if block == 1
+                && obj_fade == 0
+                && bg_fade == 0
+                && fog.is_none()
+                && object_pixels.is_none()
+                && fb.width == SCREEN_W as u32
+                && fb.height >= SCREEN_H as u32
+            {
+                let total_bytes = (SCREEN_W * SCREEN_H * 4) as usize;
+                for (((dst, obj_px), &op), (&bp, bg_px)) in fb.data[..total_bytes]
+                    .chunks_exact_mut(4)
+                    .zip(objects.data.chunks_exact(4))
+                    .zip(priorities.iter())
+                    .zip(bg_prio.iter().zip(bg_rgba.data.chunks_exact(4)))
+                {
+                    if op < u8::MAX && op <= bp {
+                        dst.copy_from_slice(obj_px);
+                    } else if bp < u8::MAX {
+                        dst.copy_from_slice(bg_px);
+                    } else {
+                        dst.copy_from_slice(&[0, 0, 0, 255]);
+                    }
                 }
-                if let Some(fog)=fog.filter(|_|bp>=2 && (!is_obj || priorities[index]>2)) {
-                    let c=crate::fade::blend_rgb(Rgba::rgb(bg[0],bg[1],bg[2]),fade_target,bg_fade);
-                    fog.blend(index,&[c.r,c.g,c.b],pixel,obj_fade,fade_target);
+            } else {
+                for (index, pixel) in objects.data.chunks_exact_mut(4).enumerate() {
+                    let px_idx = if block == 1 {
+                        index
+                    } else {
+                        let width = SCREEN_W as usize;
+                        let (x, y) = (index % width, index / width);
+                        (y - y % block) * width + x - x % block
+                    };
+                    let bp = bg_prio[px_idx];
+                    let bg = if bp < u8::MAX {
+                        &bg_rgba.data[px_idx * 4..px_idx * 4 + 4]
+                    } else {
+                        &[0, 0, 0, 255][..]
+                    };
+                    let is_obj = priorities[index] < u8::MAX && priorities[index] <= bp;
+                    if !is_obj {
+                        pixel.copy_from_slice(bg);
+                    }
+                    let coeff = if is_obj { obj_fade } else { bg_fade };
+                    if coeff != 0 {
+                        let colour = crate::fade::blend_rgb(
+                            Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]),
+                            fade_target,
+                            coeff,
+                        );
+                        pixel.copy_from_slice(&[colour.r, colour.g, colour.b, colour.a]);
+                    }
+                    if let Some(fog) = fog.filter(|_| bp >= 2 && (!is_obj || priorities[index] > 2)) {
+                        let c = crate::fade::blend_rgb(Rgba::rgb(bg[0], bg[1], bg[2]), fade_target, bg_fade);
+                        fog.blend(index, &[c.r, c.g, c.b], pixel, obj_fade, fade_target);
+                    }
+                    if let Some(banks) = object_pixels.as_deref_mut() {
+                        banks[index] = is_obj;
+                    }
                 }
-                if let Some(banks)=object_pixels.as_deref_mut(){banks[index]=is_obj;}
-            }
-            let width=fb.width.min(SCREEN_W as u32) as usize*4;
-            for y in 0..fb.height.min(SCREEN_H as u32) as usize {
-                let source=y*SCREEN_W as usize*4;
-                let target=y*fb.width as usize*4;
-                fb.data[target..target+width].copy_from_slice(&objects.data[source..source+width]);
+                let width = fb.width.min(SCREEN_W as u32) as usize * 4;
+                for y in 0..fb.height.min(SCREEN_H as u32) as usize {
+                    let source = y * SCREEN_W as usize * 4;
+                    let target = y * fb.width as usize * 4;
+                    fb.data[target..target + width]
+                        .copy_from_slice(&objects.data[source..source + width]);
+                }
             }
         }
         *self.field_render_scratch.lock().unwrap() = Some(scratch);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_door_anim_prio(
+        &self,
+        fb: &mut FrameBuffer,
+        bg_prio: &mut [u8],
+        cam_x: i32,
+        cam_y: i32,
+        dx: i32,
+        dy: i32,
+        img: usize,
+        sheet: &firered_data::DoorAnim,
+    ) {
+        let fh = sheet.frame_h;
+        let gamma = self.field_gamma_index();
+        let top = if sheet.double { dy * MT - MT } else { dy * MT };
+        for row in 0..fh {
+            let py = top + row as i32 - cam_y;
+            if py < 0 || py >= SCREEN_H {
+                continue;
+            }
+            for col in 0..16 {
+                let ci = sheet.pixels[(img * fh + row) * 16 + col] & 15;
+                if ci == 0 {
+                    continue;
+                }
+                let quarter = (row / 8) * 2 + (col / 8);
+                let bank = sheet.palettes[quarter];
+                let c = if self.quest_log_playback.is_some() {
+                    self.quest_log_gamma_color(
+                        self.quest_log_palette_color(
+                            self.map.palette(bank)[ci as usize],
+                            usize::from(bank) * 16 + usize::from(ci),
+                        ),
+                        crate::field_weather::bank_type(bank, Some(12), None, false),
+                        gamma,
+                    )
+                } else {
+                    crate::field_weather::colour(
+                        self.map.palette(bank)[ci as usize],
+                        crate::field_weather::bank_type(bank, Some(12), None, false),
+                        gamma,
+                    )
+                };
+                if c.a == 0 {
+                    continue;
+                }
+                let px = dx * MT + col as i32 - cam_x;
+                if px < 0 || px >= SCREEN_W {
+                    continue;
+                }
+                let idx = py as usize * SCREEN_W as usize + px as usize;
+                if bg_prio[idx] >= 2 {
+                    bg_prio[idx] = 2;
+                    fb.data[idx * 4..idx * 4 + 4].copy_from_slice(&[c.r, c.g, c.b, c.a]);
+                }
+            }
+        }
     }
 
     /// Draw one door-warp anim frame (field_door.c DrawCurrentDoorAnimFrame):

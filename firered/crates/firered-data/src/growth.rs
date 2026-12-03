@@ -10,7 +10,7 @@
 use crate::pokedex::{Mon, Pokedex};
 use serde::Deserialize;
 
-const GROWTH_JSON: &str = include_str!("../../../assets/growth.json");
+pub static GROWTH_JSON: &str = include_str!("../../../assets/growth.json");
 const TMHM_JSON: &str = include_str!("../../../assets/tmhm_learnsets.json");
 
 #[derive(Deserialize)]
@@ -64,11 +64,106 @@ pub struct ExpResult {
     pub evolves_to: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GrowthCurve {
+    Fast = 0,
+    MediumSlow = 1,
+    Slow = 2,
+    Erratic = 3,
+    Fluctuating = 4,
+    MediumFast = 5,
+}
+
+impl GrowthCurve {
+    #[inline]
+    fn from_name(s: &str) -> Self {
+        match s {
+            "GROWTH_FAST" => Self::Fast,
+            "GROWTH_MEDIUM_SLOW" => Self::MediumSlow,
+            "GROWTH_SLOW" => Self::Slow,
+            "GROWTH_ERRATIC" => Self::Erratic,
+            "GROWTH_FLUCTUATING" => Self::Fluctuating,
+            _ => Self::MediumFast,
+        }
+    }
+
+    #[cfg(test)]
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Fast => "GROWTH_FAST",
+            Self::MediumSlow => "GROWTH_MEDIUM_SLOW",
+            Self::Slow => "GROWTH_SLOW",
+            Self::Erratic => "GROWTH_ERRATIC",
+            Self::Fluctuating => "GROWTH_FLUCTUATING",
+            Self::MediumFast => "GROWTH_MEDIUM_FAST",
+        }
+    }
+}
+
+const fn compute_exp(curve: GrowthCurve, level: u8) -> u32 {
+    if level == 0 {
+        return 0;
+    }
+    if level == 1 {
+        return 1;
+    }
+    let n = level as u32;
+    let cube = n * n * n;
+    match curve {
+        GrowthCurve::Fast => 4 * cube / 5,
+        GrowthCurve::MediumSlow => {
+            let v = (6 * cube / 5) as i64 - 15 * (n * n) as i64 + 100 * n as i64 - 140;
+            if v < 0 { 0 } else { v as u32 }
+        }
+        GrowthCurve::Slow => 5 * cube / 4,
+        GrowthCurve::Erratic => {
+            if n <= 50 {
+                (100 - n) * cube / 50
+            } else if n <= 68 {
+                (150 - n) * cube / 100
+            } else if n <= 98 {
+                ((1911 - 10 * n) / 3) * cube / 500
+            } else {
+                (160 - n) * cube / 100
+            }
+        }
+        GrowthCurve::Fluctuating => {
+            if n <= 15 {
+                ((n + 1) / 3 + 24) * cube / 50
+            } else if n <= 36 {
+                (n + 14) * cube / 50
+            } else {
+                (n / 2 + 32) * cube / 50
+            }
+        }
+        GrowthCurve::MediumFast => cube,
+    }
+}
+
+const fn build_curve_lut(curve: GrowthCurve) -> [u32; 101] {
+    let mut lut = [0u32; 101];
+    let mut lv = 0usize;
+    while lv <= 100 {
+        lut[lv] = compute_exp(curve, lv as u8);
+        lv += 1;
+    }
+    lut
+}
+
+static EXP_TABLES: [[u32; 101]; 6] = [
+    build_curve_lut(GrowthCurve::Fast),
+    build_curve_lut(GrowthCurve::MediumSlow),
+    build_curve_lut(GrowthCurve::Slow),
+    build_curve_lut(GrowthCurve::Erratic),
+    build_curve_lut(GrowthCurve::Fluctuating),
+    build_curve_lut(GrowthCurve::MediumFast),
+];
+
 #[derive(Clone)]
 pub struct Growth {
     learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
     evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
-    growth_rate: std::collections::BTreeMap<String, String>,
+    growth_rate: std::collections::HashMap<String, GrowthCurve>,
     /// TM/HM compatibility bitmaps (decomp
     /// src/data/pokemon/tmhm_learnsets.h via scripts/gen_tmhm_learnsets.py):
     /// machine numbers 1..58 per species (TM01..TM50 = 1..50,
@@ -95,7 +190,7 @@ impl Growth {
     pub(crate) fn apply_species(&mut self, name: String, data: SpeciesGrowth) {
         self.learnsets.insert(name.clone(),data.learnset);
         self.evolutions.insert(name.clone(),data.evolutions);
-        self.growth_rate.insert(name.clone(),data.growth_rate);
+        self.growth_rate.insert(name.clone(),GrowthCurve::from_name(&data.growth_rate));
         self.tmhm.insert(name,data.machines);
     }
 
@@ -103,10 +198,15 @@ impl Growth {
         let f: GrowthFile = serde_json::from_str(GROWTH_JSON).expect("growth parse");
         let tmhm: std::collections::BTreeMap<String, Vec<u8>> =
             serde_json::from_str(TMHM_JSON).expect("tmhm learnsets parse");
+        let growth_rate = f
+            .growth_rate
+            .into_iter()
+            .map(|(sp, r)| (sp, GrowthCurve::from_name(&r)))
+            .collect();
         Self {
             learnsets: f.learnsets,
             evolutions: f.evolutions,
-            growth_rate: f.growth_rate,
+            growth_rate,
             tmhm,
         }
     }
@@ -122,58 +222,44 @@ impl Growth {
 
     /// Cumulative exp at `level` for a species' growth rate (Gen III formulas
     /// from experience_tables.h).
+    #[inline]
     pub fn exp_for_level(&self, species: &str, level: u8) -> u32 {
-        let rate = self
+        let curve = self
             .growth_rate
             .get(species)
-            .map(String::as_str)
-            .unwrap_or("GROWTH_MEDIUM_FAST");
-        Self::exp_for_growth(rate, level)
+            .copied()
+            .unwrap_or(GrowthCurve::MediumFast);
+        if level <= 100 {
+            EXP_TABLES[curve as usize][level as usize]
+        } else {
+            compute_exp(curve, level)
+        }
+    }
+
+    /// Resolve a mon's level (1..=100) from cumulative exp via binary search
+    /// on the precomputed growth curve table.
+    #[inline]
+    pub fn level_from_exp(&self, species: &str, exp: u32) -> u8 {
+        let curve = self
+            .growth_rate
+            .get(species)
+            .copied()
+            .unwrap_or(GrowthCurve::MediumFast);
+        let lut = &EXP_TABLES[curve as usize];
+        lut[1..=100].partition_point(|&req| req <= exp).max(1) as u8
     }
 
     /// Cumulative exp for a growth rate (decomp constant like
     /// "GROWTH_ERRATIC"). All curves follow src/data/pokemon/experience_tables.h
     /// with C integer-division order (multiply first, then truncate).
+    #[inline]
     pub fn exp_for_growth(growth: &str, level: u8) -> u32 {
-        // All eight original experience_tables.h rows explicitly store 1 at
-        // level1, overriding curves whose arithmetic would produce zero.
-        if level == 1 { return 1; }
-        let n = level as u32;
-        let cube = n * n * n;
-        let v = match growth {
-            "GROWTH_FAST" => 4 * cube / 5,
-            "GROWTH_MEDIUM_SLOW" => {
-                // (6n^3)/5 - 15n^2 + 100n - 140; negative values clamp to 0
-                // (matches the u16 table starting from level 2).
-                let v = (6 * cube / 5) as i64 - 15 * (n * n) as i64
-                    + 100 * n as i64 - 140;
-                return v.max(0) as u32;
-            }
-            "GROWTH_SLOW" => 5 * cube / 4,
-            "GROWTH_ERRATIC" => {
-                if n <= 50 {
-                    (100 - n) * cube / 50
-                } else if n <= 68 {
-                    (150 - n) * cube / 100
-                } else if n <= 98 {
-                    ((1911 - 10 * n) / 3) * cube / 500
-                } else {
-                    (160 - n) * cube / 100
-                }
-            }
-            "GROWTH_FLUCTUATING" => {
-                if n <= 15 {
-                    ((n + 1) / 3 + 24) * cube / 50
-                } else if n <= 36 {
-                    (n + 14) * cube / 50
-                } else {
-                    (n / 2 + 32) * cube / 50
-                }
-            }
-            // GROWTH_MEDIUM_FAST (and anything unknown): n^3.
-            _ => cube,
-        };
-        v.min(u32::MAX)
+        let curve = GrowthCurve::from_name(growth);
+        if level <= 100 {
+            EXP_TABLES[curve as usize][level as usize]
+        } else {
+            compute_exp(curve, level)
+        }
     }
 
     /// GetEggSpecies (daycare.c:647): walk backwards up the evolution
@@ -842,7 +928,7 @@ mod tests {
     fn bulbasaur_growth_is_medium_slow() {
         let g = Growth::load();
         assert_eq!(
-            g.growth_rate.get("BULBASAUR").map(String::as_str),
+            g.growth_rate.get("BULBASAUR").copied().map(GrowthCurve::as_str),
             Some("GROWTH_MEDIUM_SLOW")
         );
         assert!(!g.growth_rate.contains_key("NONE"), "no placeholder row");
@@ -1062,7 +1148,7 @@ mod tests {
         assert!(g
             .growth_rate
             .values()
-            .any(|r| r == "GROWTH_ERRATIC" || r == "GROWTH_FLUCTUATING"));
+            .any(|&r| r == GrowthCurve::Erratic || r == GrowthCurve::Fluctuating));
     }
 
     #[test]

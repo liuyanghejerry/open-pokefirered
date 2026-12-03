@@ -187,7 +187,7 @@ impl<'a> MoveAnim<'a> {
                     .template(template).and_then(|t| t.affine.as_ref())
                     .and_then(|table| table.variants.first())
                     .map(|ops| {
-                        let mut a = AffineAnim::new_variant(ops.clone(), 0);
+                        let mut a = AffineAnim::new_variant(*ops, 0);
                         a.tick();
                         a
                     });
@@ -743,7 +743,7 @@ impl<'a> MoveAnim<'a> {
                         .and_then(|t| t.affine.as_ref())
                         .and_then(|a| a.variants.first())
                         .map(|ops| {
-                            let mut anim = AffineAnim::new_variant(ops.clone(), 0);
+                            let mut anim = AffineAnim::new_variant(*ops, 0);
                             anim.tick();
                             anim
                         });

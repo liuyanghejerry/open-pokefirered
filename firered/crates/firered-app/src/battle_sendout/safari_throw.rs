@@ -205,7 +205,7 @@ mod tests {
             for id in 0..4{assert_eq!(h.sprites.create(Slot::new(8,8,0,0,0)),id);h.state.mon_sprites[id as usize]=id;}
             h.start_safari_general("General_BaitThrow",0);let task=h.tasks.pool.first_active();h.tasks.pool.destroy(task);h.state.animation_battlers[0]=actor;h.state.animation_battlers[1]=actor^1;
             let mut r=h.state.reaction.take().unwrap();let mut cmd=MoveAnimsDb::shared().label("General_BaitThrow").unwrap().iter().find(|c|c.args().first().and_then(|v|v.sym())==Some("AnimTask_SwayMon")).unwrap().clone();
-            cmd.0[3]=firered_data::move_anims::Operand::Num(axis);cmd.0[7]=firered_data::move_anims::Operand::Num(role);
+            {let ops=cmd.0.to_mut();ops[3]=firered_data::move_anims::Operand::Num(axis);ops[7]=firered_data::move_anims::Operand::Num(role);}
             h.safari_general_visual(&mut r,"AnimTask_SwayMon",&cmd);h.state.reaction=Some(r);let task=h.tasks.pool.first_active();
             for row in rows.iter().filter(|r|r["actor"]==actor&&r["role"]==role&&r["axis"]==axis){
                 if row["frame"]!=0{h.safari_sway(task);}

@@ -50,7 +50,7 @@ pub(super) fn virtual_grid_block(map: &GameMap, events: &MapEvents, registry: &M
             .map(|m| (m.map_width() as i32, m.map_height() as i32));
         firered_data::events::resolve_connection_view(events, map.map_width() as i32,
             map.map_height() as i32, x, y, &dims)
-            .and_then(|(name, nx, ny)| registry.find(&name).and_then(|m| m.backup_block_at(nx, ny)))
+            .and_then(|(name, nx, ny)| registry.find(name).and_then(|m| m.backup_block_at(nx, ny)))
             .unwrap_or(firered_data::map_view::UNDEFINED)
     })
 }
@@ -131,7 +131,7 @@ pub(super) fn connection_destination(map: &GameMap, events: &MapEvents, registry
     };
     let (name, nx, ny) = resolve_connection(events, map.map_width() as i32,
                                             map.map_height() as i32, x, y, &dims)?;
-    let Some(dest) = registry.find(&name) else {
+    let Some(dest) = registry.find(name) else {
         return None;
     };
     if nx < 0 || ny < 0 || nx >= dest.map_width() as i32 || ny >= dest.map_height() as i32 {
@@ -144,7 +144,7 @@ pub(super) fn connection_destination(map: &GameMap, events: &MapEvents, registry
     } else if dest.is_blocked(nx, ny) {
         return None;
     }
-    Some((name, nx, ny))
+    Some((name.to_string(), nx, ny))
 }
 
 /// The collision view a **scripted** walk uses: nothing blocks, because the

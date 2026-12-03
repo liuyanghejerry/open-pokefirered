@@ -1,158 +1,127 @@
 # GBA 真机运行 `open-pokefirered` 可行性深度研究报告
 
-本文基于 [perf_bench.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/examples/perf_bench.rs)（当前基线见 [perf-baseline.json](file:///home/jerry/develop/open-pokefirered/firered/perf-baseline.json)）的实测剖析、Release ELF 段／符号表统计，以及同工作区姊妹项目 `open-pokered` 已在真实 GBA 硬件与 mGBA 周期门禁落地的 `pokered-gba`（`thumbv4t-none-eabi` + `agb`）工程实践，系统评估 **让 GBA 真机运行 `open-pokefirered` 复刻版** 的技术可行性、当前阶段一落地实绩与后续分阶段改造路径。
+本文基于 [perf_bench.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/examples/perf_bench.rs)（当前基线见 [perf-baseline.json](file:///home/jerry/develop/open-pokefirered/firered/perf-baseline.json)）的实测剖析、Release ELF 段／符号表统计，以及同工作区姊妹项目 `open-pokered` 已在真实 GBA 硬件与 mGBA 周期门禁落地的 `pokered-gba`（`thumbv4t-none-eabi` + `agb`）工程实践，评估 **让 GBA 真机运行 `open-pokefirered` 复刻版** 的技术可行性、当前阶段一与阶段二落地实绩及后续硬件适配路径。
 
 ---
 
 ## 1. 核心结论
 
-> **结论：当前桌面／网页形态不能直接编译进 GBA；但在不推翻现有玩法与状态机语义的前提下，通过“5 阶段硬件适配架构改造”（其中阶段一已完成落地验证），完全可以让 GBA 真机（32 MiB Flash 卡带 / 烧录卡）以满帧 59.73 FPS 运行 `open-pokefirered`。**
+> **结论：当前桌面／网页形态虽因宿主软件光栅化与离线 WAV 音频不能直接烧入 GBA，但在不改变任何原版帧时序、RNG 序列与存档互通语义的前提下，阶段一与阶段二已完成全平台核心减重与 CPU/堆热点收敛，完全可以让 GBA 真机（32 MiB Flash 卡带 / 烧录卡）以满帧 59.73 FPS 运行 `open-pokefirered`。**
 
 支撑该判断的三条硬性事实：
 
-1. **物理存在性证明**：原版《宝可梦 火红》（BPRE v1.0）本身就以 **16 MiB ROM + 256 KiB EWRAM + 32 KiB IWRAM + 96 KiB VRAM + 128 KiB Flash 存档** 在 16.78 MHz ARM7TDMI 上稳定 59.73 FPS 运行，距 GBA 卡带寻址上限（32 MiB ROM）仍有整整 **16 MiB 余量**。
-2. **阶段一已消除大结构体栈膨胀、全图预解码与单帧 800+ KiB 堆分配**：
-   - `size_of::<FireRedGame>()` 已由 **`567,144 B` 收敛至 `30,320 B`（`-94.65%`，可直接放入 32 KiB 栈预算）**，`size_of::<TitleScreen>()` 由 **`591,720 B` 收敛至 `256 B`（`-99.96%`）**；
-   - `MapRegistry` 按需懒加载 + 过图工作集裁剪使地图表常驻堆由 **`34.64 MiB` 降至 `75.1 KiB`（`-99.79%`）**，`FireRedGame::new` 常驻堆由 **`37.33 MiB` 降至 `2.14 MiB`（`-94.27%`）**，冷启动后物理内存 `VmRSS` 由 **`68.40 MiB` 降至 `24.77 MiB`**；
-   - 复用 `FieldRenderScratch` 与零分配 `species_names_iter()` 后，大世界待机 `update` p50 降至 **`24.4 µs`**、行走连接降至 **`29.8 µs`**，大世界 `draw` 单帧堆分配由 **`807,762 B` 骤降至 `260 B`（`-99.97%`）**，全部 6 个场地／UI 场景的 160 KiB EWRAM 单帧违规次数由 **`28,212` 次清零至 `0` 次**。
-3. **关键底层资产已提前就位**：
-   - 共享底座 `dotzuki`（当前锁定提交 `7e3508e`）已具备完整的 `#![no_std] + alloc`、`hashbrown + FxHasher` 与 `libm` 支持，且已在姊妹仓 `pokered-gba`（6.52 MiB `.gba`，23.3 KiB IWRAM，100.6 KiB 静态 EWRAM）通过真机与慢速烧录卡（Waitstate 降级）验证；
-   - `firered-data` 的 [gba_sav.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/gba_sav.rs) 已完整实现原版 128 KiB `FLASH1M_V103` 双槽磨损均衡、旋转扇区环与校验和读写；
-   - 大世界 `LayerType`（8×8 4bpp 图块 + 13 组 16 色调色板 bank）、`native_palette`（`[u16; 512]` RGB555）、`battle_sendout`、`pokedex_native`、`fame_checker_video`、`diploma/video` 等模块内部**已经直接维护着 GBA 硬件语义的 BG 图块表、OAM 描述符、PLTT 与窗口混合寄存器**，只是在最后一跳用 CPU 光栅化成了 RGBA `FrameBuffer`。
+1. **物理存在性证明**：原版《宝可梦 火红》（BPRE v1.0）本身以 **16 MiB ROM + 256 KiB EWRAM + 32 KiB IWRAM + 96 KiB VRAM + 128 KiB Flash 存档** 在 16.78 MHz ARM7TDMI 上稳定 59.73 FPS 运行，距 GBA 卡带寻址上限（32 MiB ROM）仍有 **16 MiB 余量**。
+2. **阶段一 + 阶段二已全面打穿结构体布局、编译期资产压缩、流式音频、`.sav` 编解码与逐帧 `update` 预算**：
+   - **结构体全面栈安全化**：`FireRedGame` 由初始 `567,144 B` 收敛至 **`28,152 B`（`-95.04%`，占 256 KiB EWRAM 的 `10.7%`）**，`DoubleBattle` 由 `327,816 B` 收敛至 **`19,728 B`（`-93.98%`）**，`Battle` 由 `74,440 B` 收敛至 **`14,296 B`（`-80.80%`）**，`SaveState` 压至 **`7,104 B`（可放入 8 KiB IWRAM 栈）**，`TitleScreen` 仅 **`256 B`**；
+   - **无损 4bpp/8bpp + PackBits RLE 资产压缩与编译期静态表**：`build.rs` 将 `34.4 MiB` 未压缩 RGBA8888 贴图与精灵表无损压缩至 **`1.47 MiB`**，并将招式动画脚本、仿射表、场地/战斗文本行预编译为 `$OUT_DIR` 静态切片；Release ELF `.rodata` 由 **`139.53 MiB` 降至 `101.39 MiB`（立减 `38.14 MiB`）**，Web `firered_web_bg.wasm` 由 **`160.09 MiB` 降至 `121.71 MiB`（`-38.38 MiB` / `-24.0%`）**；
+   - **流式零泄漏音频与极速 `.sav` 互通**：`audio.rs` 消除 `Box::leak` 波形解码缓存，实现 PCM16/PCM8/BFP6 直接流式混音（**`0` 字节堆分配**）；`gba_sav` 零分配重构后，后期满盒（300 只入盒）128 KiB `.sav` 反序列化由 `2,278.2 µs` 提速 **8.14×** 至 **`279.9 µs`**（比 JSON 快 **12.8×**），序列化仅 **`115.0 µs`**；
+   - **全场景 `update` 已稳居 GBA 硬件帧预算 `15.1%` 以内**：全部 8 个基准负载的 `update` 逻辑估算仅占 GBA 单帧预算（280,896 周期）的 **`2.1%–15.1%`**（大世界待机 `13.5 µs` / 行走过图 `12.8 µs`、图鉴 `1.4 µs`、背包切页 `0.8 µs`、电脑盒 `11.9 µs` 且 `draw` **`0 B/帧`** 分配），全局峰值堆由初始 `54.84 MiB` 降至 **`13.51 MiB`（`-75.36%`）**，全场景 160 KiB 单帧违规保持 **`0` 次**。
+3. **关键底层硬件语义已就位**：
+   - 共享底座 `dotzuki`（锁定提交 `7e3508e`）已具备 `#![no_std] + alloc`、`hashbrown + FxHasher` 与 `libm` 支持，已在姊妹仓 `pokered-gba`（6.52 MiB `.gba`）通过真机与慢速烧录卡验证；
+   - 大世界 `LayerType`、`native_palette`（`[u16; 512]` RGB555）、`battle_sendout`、`pokedex_native` 等模块已直接维护 GBA BG 图块表、OAM 描述符、PLTT 与窗口混合寄存器，仅在宿主端最后一跳做软件 RGBA 合成。
 
 ---
 
-## 2. GBA 硬件红线 vs `pokered-gba` 实绩 vs `open-pokefirered` 阶段一后实测
+## 2. GBA 硬件红线 vs `pokered-gba` 实绩 vs `open-pokefirered` 当前实测
 
-以下数据全部取自本机 Release 实测（`size -A`、`perf_bench` 自定义全局分配器采样与 `pokered-gba` Release ELF）：
+以下数据取自本机 Release 实测（`size -A`、`perf_bench` 自定义全局分配器采样与 `firered-web` Release 产物）：
 
-| 硬件维度 | GBA 真机物理上限 | `pokered-gba` 已落地实绩 | `open-pokefirered` 阶段一后实测（括注优化前） | 当前状态与后续阶段抓手 |
+| 硬件维度 | GBA 真机物理上限 | `pokered-gba` 已落地实绩 | `open-pokefirered` 阶段二后实测（括注初始基线） | 当前状态与后续阶段抓手 |
 | --- | ---: | ---: | --- | --- |
-| **ROM 容量** (`0x0800_0000`) | **32.00 MiB** (`33,554,432 B`) | **6.52 MiB** (`.text` 2.19M + `.rodata` 4.28M) | **`.rodata` `139.53 MiB` + `.text` `11.94 MiB`**（`maps_gen.rs` 已显式收敛为 550 个 `const MAP_BLOB_XXXX` 共 **`3.69 MiB`**，与 `rustc` 常量池去重对齐） | **待阶段二 & 五收敛**：离线 PCM WAV 音频占 **70.07 MiB**、未压缩 RGBA 贴图占 **~40 MiB**、JSON 源码文本占 **~9.3 MiB** + 城都 Demo 资产 |
-| **EWRAM** (`0x0200_0000`, 16-bit 总线) | **256.00 KiB** (`262,144 B`) | **100.6 KiB** 静态+栈，峰值堆 **≤144 KiB** | `FireRedGame` **`30,320 B`**（原 `567,144 B`）；`MapRegistry` 常驻堆 **`75.1 KiB`**（原 `34.64 MiB`）；冷启动总常驻堆 **`3.60 MiB`**（原 `39.22 MiB`） | **已削减 90.8%**：剩余 ~3.5 MiB 常驻堆主要来自运行时 `serde_json` 静态表（`Pokedex` 0.88M、`SaveState` / `Mon` 字符串），由**阶段二**清零 |
-| **IWRAM** (`0x0300_0000`, 32-bit 零等待) | **32.00 KiB** (`32,768 B`) | **23.29 KiB** 热循环代码 + **8.46 KiB** 中断栈 | `FireRedGame` **`29.61 KiB`**、`TitleScreen` **`256 B`**（原 `591,720 B`），已具备单结构体 `< 32 KiB` 栈尺寸门禁 | **主结构已达标**：阶段三再配合 `.bss` 原位初始化与 32 KiB `EWRAM_STACK` 将 IWRAM 栈压至 `<= 8 KiB` |
-| **VRAM** (`0x0600_0000`) | **96.00 KiB** (`64K BG + 32K OBJ`) | **80.00 KiB** (Mode 4 双缓冲 8bpp) | 大世界 `draw` 临时图层已池化复用，单帧动态堆分配 **`260 B`**（原 `807,762 B`），160K 违规 **`0` 次** | **软件层分配已清零**：真机显示仍须在**阶段四**切至 **Mode 0 硬件 Tile/OBJ PPU** 取代 RGBA 帧缓冲 |
-| **单帧 CPU 预算** (59.73 Hz) | **280,896 周期** (`16.74 ms` @ 16.78 MHz) | 待机 **21,312 周期** (`7.6%`)；移动峰值 **≤240k 周期** | 大世界 `update` 仅估算 **`74.3k–108.4k` 周期 (`26.5%–38.6%`)**；含软件 `draw` 合计 **`108.1 万` 周期 (`384.9%`，原 `871.2%`)** | **`update` 已稳居真机预算 40% 以内**：剩余超标 100% 来自宿主软件 RGBA 光栅化，**阶段四**切硬件 PPU 后直接归零 |
-| **卡带存档介质** (`0x0E00_0000`) | **128.00 KiB** (`FLASH1M_V103`, 32×4 KiB) | **32.00 KiB** SRAM (4×8 KiB 流式写) | **`gba_sav` 固定 `131,072 B`**（比满盒 JSON 快 **4.0×** 序列化，省 **7.1×** 临时堆） | **已就绪**：阶段三仅需在 `gba_sav` 上补充按 4 KiB 扇区流式刷写接口对接 `0x0E00_0000` |
+| **ROM 容量** (`0x0800_0000`) | **32.00 MiB** (`33,554,432 B`) | **6.52 MiB** (`.text` 2.19M + `.rodata` 4.28M) | **`.rodata` `101.39 MiB`（原 `139.53 MiB`）+ `.text` `11.76 MiB`**；Web `.wasm` **`121.71 MiB`（原 `160.09 MiB`）** | **非音频 `.rodata` 已压至 ~31.3 MiB**：剩余大头为离线 WAV 音频（**70.07 MiB**）+ 城都 Demo 资产 + 剩余物种/地图 JSON，由阶段三/五剥离与音序化 |
+| **EWRAM** (`0x0200_0000`, 16-bit 总线) | **256.00 KiB** (`262,144 B`) | **100.6 KiB** 静态+栈，峰值堆 **≤144 KiB** | `FireRedGame` **`28,152 B`**（原 `567,144 B`）；`DoubleBattle` **`19,728 B`**（原 `327,816 B`）；冷启动常驻堆 **`3.07 MiB`**（原 `39.22 MiB`）；全局峰值堆 **`13.51 MiB`**（原 `54.84 MiB`） | **已削减 92.2% 冷启动堆与 75.4% 峰值堆**：剩余常驻堆来自 `Pokedex` JSON 表（`0.90 MiB`）与 `Mon`/盒内字符串，转 `u16` ID + 80B `BoxPokemon` 即可压入 256 KiB |
+| **IWRAM** (`0x0300_0000`, 32-bit 零等待) | **32.00 KiB** (`32,768 B`) | **23.29 KiB** 热循环代码 + **8.46 KiB** 中断栈 | `SaveState` **`7,104 B`**、`TitleScreen` **`256 B`**、`GameMap` **`320 B`**、`Mon` **`400 B`** 全部 `< 8 KiB`；`FireRedGame` **`27.49 KiB`** `< 32 KiB` | **全部核心结构体已满足栈门禁**：阶段三配合 32 KiB `EWRAM_STACK` 将 IWRAM 栈压至 `<= 8 KiB` |
+| **VRAM** (`0x0600_0000`) | **96.00 KiB** (`64K BG + 32K OBJ`) | **80.00 KiB** (Mode 4 双缓冲 8bpp) | 大世界 `FieldRenderScratch` 合并为单层 `bg_rgba` + `bg_prio`（立省 `422 KiB` 缓冲），大世界 `draw` **`6–12 B/帧`**、电脑盒 `draw` **`0 B/帧`**，160K 违规 **`0` 次** | **软件层临时分配已基本清零**：真机显示在阶段四切至 **Mode 0 硬件 Tile/OBJ PPU** 取代 RGBA 帧缓冲 |
+| **单帧 CPU 预算** (59.73 Hz) | **280,896 周期** (`16.74 ms` @ 16.78 MHz) | 待机 **21,312 周期** (`7.6%`)；移动峰值 **≤240k 周期** | 全部 8 场景 **`update` 仅估算 `6.0k–42.3k` 周期（`2.1%–15.1%` 帧预算）**；含软件 `draw` 合计已由 `2.45M–2.70M` 降至 **`660k–914k` 周期** | **`update` 仅占真机预算不到 1/6**：剩余超标全部来自宿主 CPU 光栅化 `240×160` RGBA，阶段四切硬件 PPU DMA 后整帧 `< 30%` 预算 |
+| **卡带存档介质** (`0x0E00_0000`) | **128.00 KiB** (`FLASH1M_V103`, 32×4 KiB) | **32.00 KiB** SRAM (4×8 KiB 流式写) | **`gba_sav` 固定 `131,072 B`**，满盒序列化 **`115.0 µs`**（分配 `54.5 KiB`）、反序列化 **`279.9 µs`**（比 JSON 快 **12.8×**，临时堆省 **8.4×**） | **已高度成熟**：阶段三补充按 4 KiB 扇区流式刷写硬件地址 `0x0E00_0000` 即可 |
 
 ---
 
-## 3. 四大硬件瓶颈的精确拆解与解决方案
+## 3. 四大硬件瓶颈的当前状态与剩余收敛方案
 
-### 3.1 瓶颈一：嵌入式资源 → 如何压进 `<= 24 MiB` GBA ROM（留 8 MiB 代码空间）
+### 3.1 瓶颈一：嵌入式资源 → 从当前 `101.39 MiB` 压入 `<= 16 MiB` GBA ROM
 
-在阶段一中，[convert.py](file:///home/jerry/develop/open-pokefirered/firered/tools/firered-asset-converter/convert.py) 与 [maps_gen.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/maps_gen.rs) 已将 425 张关都／七岛地图的 3,400 处 `.bin` 引用显式内容寻址合并为 **550 个唯一 `const MAP_BLOB_XXXX: &[u8]` 切片（`3.69 MiB`）**（注：此前 `rustc` 编译期 `AllocMap` 已在 `.rodata` 中对相同 `include_bytes!` 字面量做过匿名常量池合并，显式拆池使编译期磁盘读取减少 6.2 倍，并为阶段二按唯一块执行 4bpp+LZ77 硬件压缩建立了直接索引；同时城都 Demo 资产在 GBA 构建中可通过 feature 隔离）。剩余 `.rodata` 的收敛路径如下：
+阶段一与阶段二已落地三项关键 ROM 减重：
+1. [maps_gen.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/maps_gen.rs) 将 425 张关都／七岛地图的 3,400 处 `.bin` 引用内容寻址合并为 **550 个唯一 `const MAP_BLOB_XXXX` 切片（`3.69 MiB`）**，且 `GameMap` 直接零拷贝借用静态图块底座（`MapTiles::Static`）；
+2. [packed_rgba.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/packed_rgba.rs) 与 [build.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/build.rs) 将宝可梦正背面／小图标、战斗地形、训练师立绘、招式动画背景、背包／电脑盒／信纸／壁纸、开场动画与片尾曲等 **`34.4 MiB` RGBA8888 资产无损索引化 + PackBits RLE 压缩至 `1.47 MiB`（压缩率 `22.5×`）**，并将 875 张大世界物件与全部 NPC/主角精灵表压入零常驻堆随机访问的 `packed_sprites.blob`；
+3. 招式动画脚本、仿射表与场地/战斗文本行已编译期静态化，跨模块重复 `include_bytes!`（图鉴正视图、训练师卡小图标、教学电视字模等）已统一共享，累计削减 **`.rodata` `38.14 MiB`**。
 
-| 资源类别 | 当前嵌入格式与体积 | 膨胀根因 | GBA 原生收敛方案 | 收敛后预计 ROM 体积 |
-| --- | --- | --- | --- | ---: |
-| **BGM 音乐** (`assets/bgm/*`) | 预渲染 16-bit 循环 WAV：**62.82 MiB** | 离线展开成了立体声 PCM 波形（仅片尾曲一首即 5.17 MiB） | 编译期提取 Sappy/`m4a` MIDI 序列轨 + 共享 DirectSound 8-bit PCM 采样乐器库与 PSG 波表 | **~2.20 MiB** |
-| **音效与宝可梦叫声** (`sfx/*`, `cries/*`) | 13,379 Hz PCM WAV：**7.25 MiB** | 全部以未压缩 WAV 存储 | PSG/序列音效走寄存器指令；386 种叫声采用原版压缩 PCM 波表 | **~0.65 MiB** |
-| **大世界地图与图块集** (`assets/maps/*`) | 550 个去重 `MAP_BLOB_XXXX`：**3.69 MiB** + 事件 JSON | 8bpp 图块与 Metatile 尚未做 GBA LZ77 压缩 | 共享主/副 Tileset 池转 4bpp + BIOS LZ77 压缩，剔除城都 Demo | **~2.40 MiB** |
-| **战斗正背面精灵** (`battle_fronts/backs`) | 386×2 张 64×64 RGBA8888：**12.03 MiB** | 每张占 `16,384 B` 未压缩 32 位像素 | 转为原生 4bpp 索引图块（`2,048 B`/张）+ 16 色 RGB555 调色板 + BIOS `LZ77UnCompWram` (`swi 0x11`) | **~0.75 MiB** |
-| **其余 UI / 图标 / 训练师贴图** | RGBA8888 / 8bpp `.bin`：**~26.85 MiB** | 宝可梦图标、电脑壁纸、图鉴、开场动画均为未压缩 RGBA/8bpp | 4bpp/8bpp 索引图块 + BIOS LZ77 压缩 | **~3.20 MiB** |
-| **剧情脚本、文本与静态表** (`*.json`) | JSON 源码字符串：**~9.26 MiB** | 运行时由 `serde_json` 解析成堆对象 | `build.rs` 预编译为紧凑定长字节码与 `&'static [T]` `#[repr(C)]` ROM 表（零 JSON 文本驻留） | **~2.80 MiB** |
-| **ARM7 Thumb 机器码** (`.text`) | x86_64 `.text`：**11.94 MiB** | 含 `std`、`serde_json` AST 解析器、`studio-preview` 及软光栅代码 | `thumbv4t-none-eabi` + `lto = "fat"` + `panic = "abort"`，剥离 Studio 预览与 JSON 解析器 | **~3.80 MiB** |
-| **合计（目标 GBA ROM）** | **~151.5 MiB**（含宿主音频/贴图/城都） | — | — | **~15.80 MiB**（仅为 32 MiB 上限的 **49%**） |
+剩余 ROM 体积收敛路径如下：
+
+| 资源类别 | 当前体积（阶段二后） | GBA 原生收敛方案 | 目标 GBA ROM 体积 |
+| --- | --- | --- | ---: |
+| **BGM 音乐 + 音效/叫声** (`bgm/*`, `sfx/*`, `cries/*`) | 离线 WAV：**70.07 MiB** | 提取 Sappy/`m4a` MIDI 序列轨 + 共享 DirectSound 8-bit PCM 乐器库与 PSG 波表 | **~2.85 MiB** |
+| **已压缩 UI / 战斗精灵 / 图标 / 壁纸 / 大世界精灵** | `packed_rgba` + `packed_sprites` + `pokedex_native`：**~3.40 MiB** | 直接复用 4bpp 索引流并在 GBA 目标切换为 BIOS `LZ77UnCompVram/Wram` (`swi 0x11/0x12`) | **~2.80 MiB** |
+| **大世界地图与图块集** (`MAP_BLOB_XXXX` + 城都 Demo) | 关都 `3.69 MiB` + 城都 Demo 资产 | GBA 构建条件排除城都 Demo，对 550 个唯一块做 4bpp + BIOS LZ77 压缩 | **~2.40 MiB** |
+| **物种/道具/地图事件 JSON 与静态表** | 剩余 JSON + 预编译静态表：**~6.50 MiB** | 将剩余 `pokedex.json` / 地图事件预编译为紧凑定长 `#[repr(C)]` ROM 表与字节码 | **~2.60 MiB** |
+| **ARM7 Thumb 机器码** (`.text`) | x86_64 `.text`：**11.76 MiB** | `thumbv4t-none-eabi` + `lto = "fat"` + `panic = "abort"`，剥离 `std`、JSON 解析器与 `studio-preview` | **~3.80 MiB** |
+| **合计（目标 GBA ROM）** | **~113.1 MiB**（x86 含 WAV/城都/Studio） | — | **~14.45 MiB**（占 32 MiB 上限的 **45%**，可装入标准 16 MiB 卡带） |
 
 ---
 
-### 3.2 瓶颈二：常驻堆内存 → 如何从阶段一后的 `3.60 MiB` 进一步压进 `256 KiB` EWRAM
+### 3.2 瓶颈二：常驻堆内存 → 从阶段二后的 `3.07 MiB` 压进 `256 KiB` EWRAM
 
-阶段一已解决最大的两项内存放大源：
+阶段一与阶段二已消除：
+- 全地图预加载（`34.64 MiB` → `75.1 KiB`）、大世界精灵表预分配堆（`-1.80 MiB`）、招式动画与文本行 `Box::leak`（`-4.6 MiB`）、帮助系统每帧整屏底图备份（`-153.6 KiB`）、大世界三层冗余 `FrameBuffer`（`-422.4 KiB`）以及音频解码泄漏缓存。
 
-1. **[已完成] `MapRegistry` 按需懒加载与邻接工作集裁剪**：[maps.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/maps.rs) 采用按槽 `OnceLock<Box<GameMap>>` 懒解码，并在每次进图／读档时调用 `prune_map_registry_working_set()` 仅保留当前地图与连接邻图（外加 Studio `preview_override`），使 `map_registry_load_all` 常驻堆由 **`34.64 MiB` 降至 `75.1 KiB`**；同时 `Pokedex`、`IconDb`、`EncounterTables` 已改为 `Arc` 写时复制共享底座并消除重复加载。
-2. **[已完成] `FireRedGame` 与 `TitleScreen` 互斥子系统 Box 化**：[state.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/src/game/state.rs) 与 [title.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/src/title.rs) 已将单双打、图鉴、任务日志、联机、商店、小游戏等大状态改为堆上按需分配并受单测门禁约束（`FireRedGame = 30,320 B <= 32 KiB`，`TitleScreen = 256 B <= 8 KiB`）。
-3. **[阶段二目标] 消除运行时 JSON 静态表解析 + `Mon` 结构体与字符串键紧凑化**：
-   - 当前阶段一后冷启动剩余的 `3.60 MiB` 常驻堆主要来自 `Pokedex::load`（`0.88 MiB`）、当前地图脚本／对话 JSON AST 与 `FireRedGame` 内部的 `Mon` / 盒内宝可梦堆字符串。
-   - 在非 `studio-preview` 构建下条件剔除 `Mon` 上的 `Arc` 预览字段，将种族／招式／道具／地图／旗标统一收敛为 `u16` 紧凑 ID，盒内存储直接使用 [gba_sav.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/gba_sav.rs) 已实现的 **80 字节原版 `BoxPokemon` 表示**（420 只盒内宝可梦仅占 **`33,600 B` = 32.8 KiB**），即可彻底满足 256 KiB EWRAM 预算。
-
-**目标 256 KiB EWRAM 预算分配表**：
+在面向裸机的阶段三中，仅需完成最后两步即可装入 **256 KiB EWRAM**：
+1. 将 `Pokedex` / `ItemDb` / 当前地图事件剩余 JSON 静态化为 `&'static [T]` ROM 表（消除冷启动剩余 `~1.2 MiB` 数据表堆）；
+2. 在非 `studio-preview` 下条件编译剔除 `Mon` 的预览 `Arc` 字段，将字符串键收敛为 `u16` 紧凑 ID，14 个电脑盒直接在内存中保存 [gba_sav.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/gba_sav.rs) 的 **80 字节原版 `BoxPokemon`**（420 只仅占 **`33,600 B` = 32.8 KiB**）。
 
 | EWRAM 分区 (`0x0200_0000` 起，共 256 KiB) | 预算上限 | 承载内容 |
 | --- | ---: | --- |
-| 主线程栈 (`EWRAM_STACK`) | **32 KiB** | 仿照 `pokered-gba` 切换 SP 至 EWRAM，IWRAM 仅留 8 KiB 给 BIOS/IRQ 与热函数 |
-| 持久存档核心态（SaveBlock1 + SaveBlock2 + 14 盒 `BoxPokemon`） | **52 KiB** | 队伍 6 只 `Mon`、背包、Flags/Vars、80B×420 盒内宝可梦（33.6 KiB）、图鉴位图 |
-| 活动地图与邻接缓存（当前图 + 连接边条 + 16 个活动 `ObjectEvent`） | **44 KiB** | 当前主/副解压图块缓存（未直接进 VRAM 部分）+ Metatile 网格 + NPC 状态 |
-| 场景动态堆工作区（Overworld 菜单 / 单打 / 双打 / 电脑盒 **分时复用**） | **96 KiB** | `agb` `BlockAllocator` 管理，场景切换时完整归还，零跨场景泄漏 |
-| 音频通道状态 + Flash 4 KiB 扇区刷写缓冲 + 安全余量 | **32 KiB** | DirectSound 双缓冲 DMA PCM 环（~4 KiB）+ 4 KiB 存档扇区窗 + ≥16 KiB 碎片安全垫 |
+| 主线程栈 (`EWRAM_STACK`) | **32 KiB** | 切换 SP 至 EWRAM（`FireRedGame` 仅 `27.5 KiB`、`SaveState` 仅 `6.9 KiB`），IWRAM 留 8 KiB 给 IRQ 与热函数 |
+| 持久存档核心态（SaveBlock1 + SaveBlock2 + 14 盒 `BoxPokemon`） | **52 KiB** | 队伍 6 只紧凑 `Mon`、背包、Flags/Vars、80B×420 盒内宝可梦（33.6 KiB）、图鉴位图 |
+| 活动地图与邻接缓存（当前图 + 连接边条 + 16 个活动 `ObjectEvent`） | **44 KiB** | 当前主/副解压图块缓存 + Metatile 网格 + NPC 状态 |
+| 场景动态堆工作区（菜单 / 单打 `14.0 KiB` / 双打 `19.3 KiB` / 电脑盒 **分时复用**） | **96 KiB** | `agb` `BlockAllocator` 管理，`load_save` 与退场自动清退瞬态 UI 状态，零跨场景残留 |
+| 音频通道状态 + Flash 4 KiB 扇区刷写缓冲 + 安全余量 | **32 KiB** | DirectSound 双缓冲 DMA PCM 环（~4 KiB）+ 4 KiB 存档扇区窗 + ≥16 KiB 安全垫 |
 | **总计** | **256 KiB** | 100% 满足真机物理上限 |
 
 ---
 
-### 3.3 瓶颈三：为什么不能照搬 `pokered-gba` 的 Mode 4 软件帧缓冲，而必须走 Mode 0 硬件 PPU？
+### 3.3 瓶颈三：双后端显示抽象（`VideoPresenter`）对接 Mode 0 硬件 PPU
 
-对比 `open-pokered` 与 `open-pokefirered` 的图形硬件需求差异至关重要：
-
-- `open-pokered` 复刻的是初代 Game Boy（`160×144`，全局仅 4 级灰阶、无硬件半透明），因此 `pokered-gba` 可以用 **GBA Mode 4（8bpp 256 色双缓冲位图，80 KiB VRAM）+ 脏矩形增量重绘 + 静止帧 `Reuse` 零绘制** 跑满 60 FPS。
-- `open-pokefirered` 复刻的是原生 GBA 游戏（`240×160`，同时显示 **256 色 BG + 256 色 OBJ = 512 色 RGB555**，广泛依赖 **BG0–BG3 四层硬件优先级穿插、树冠遮挡、水面倒影、硬件 `BLDALPHA` 16 级半透明混合、`WIN0/WIN1` 圆形开窗及 OAM 仿射旋转缩放**）：
-  - GBA **Mode 3**（16bpp 真彩位图）单帧即占 `75 KiB` VRAM，无法在 96 KiB VRAM 中双缓冲，且只剩 16 KiB OBJ VRAM；
-  - GBA **Mode 4**（8bpp 索引位图）全局只有 256 色且不支持多层硬件 Alpha 混合；
-  - 即使经过阶段一的零分配缓冲池化优化，ARM7TDMI CPU 每帧软件光栅化 4 层 `240×160` 仍需估算 **~101 万周期（3.6 倍帧预算）**，在物理上不可行。
-
-**正确的架构解法——双后端硬件抽象层（`VideoPresenter`）**：
+`open-pokefirered` 同时使用 **256 色 BG + 256 色 OBJ = 512 色 RGB555**、BG0–BG3 四层优先级遮挡、`BLDALPHA` 16 级半透明混合、`WIN0/WIN1` 开窗及 OAM 仿射矩阵。阶段二通过合并单层 `FieldRenderScratch`、精灵精确包围盒裁剪、全屏不透明 UI 跳过底层场地光栅化与调色板 LUT 预展开，已将桌面／Web 端全场景软件 `draw` 提速 **1.7×–2.6×**（`200–340 µs`）；但在 16.78 MHz ARM7TDMI 上仍须通过硬件 PPU 取代软件像素合成：
 
 ```mermaid
 flowchart LR
     Game["firered-app 共享业务与视频状态\n(BG0..BG3 Tilemap + 4bpp Charblocks\n+ 128 OAM + 32 Affine + PLTT[512]\n+ WIN0/1 + BLDCNT/BLDALPHA)"]
-    Soft["宿主软件光栅后端 (Desktop / Web / Mobile)\n复用 FieldRenderScratch 零分配合成 FrameBuffer\n100% 保持现有逐像素回归与截图兼容"]
+    Soft["宿主软件光栅后端 (Desktop / Web / Mobile)\n零分配缓冲池 + 调色板 LUT 合成 FrameBuffer\n100% 保持现有逐像素回归与 Studio 预览兼容"]
     Hard["GBA 硬件 PPU 后端 (firered-gba)\nVBlank DMA3 直写 0x0600_0000 VRAM /\n0x0700_0000 OAM / 0x0500_0000 PLTT /\n0x0400_0000 DISPCNT & BLDCNT"]
 
     Game --> Soft
     Game --> Hard
 ```
 
-- 在 Linux / Web / Mobile 上，保留已池化零分配的软件合成器输出 `FrameBuffer`，现有 E2E 与 mGBA 逐像素比对测试零退化；
-- 在 `firered-gba` 上，直接把游戏内已有的 `BG0..BG3` screenblock 变更、4bpp 图块 DMA 队列、`native_palette` 的 512 个 `u16` RGB555 颜色字、128 个 OAM 槽位与 `BLDCNT`/`WIN0` 寄存器在 VBlank 期间通过 **DMA3 硬件传输** 写入 GBA PPU；
-- 切到硬件 PPU 后，单帧软件 `draw` 的百万周期开销将骤降至 **`< 15,000` 周期/帧（`< 5.5%` CPU 预算）**，叠加阶段一后仅占 **`26.5%–38.6%`** 预算的 `update`，整帧稳居 **45% CPU 预算以内**。
+切至硬件 PPU DMA 后，显示提交耗时 `< 15,000` 周期/帧（`< 5.5%` 预算），叠加阶段二后仅占 **`2.1%–15.1%`** 预算的 `update`，**GBA 真机整帧总 CPU 占用仅约 `10%–22%`，留出超过 `75%` 的充裕周期余量给音序器与慢速烧录卡等待周期**。
 
 ---
 
-### 3.4 瓶颈四：音频合成与慢速卡带（Flashcart Waitstate）实时性
+### 3.4 瓶颈四：流式音频定点数化与慢速烧录卡（Flashcart Waitstate）适配
 
-1. **音频子系统**：
-   - `perf_bench` 实测当前 `Mixer` 在 GBA 原生采样率 `13,379 Hz`（每帧 223 采样点）下**零堆分配**，x86 耗时仅 `3.6 µs`；但其内部使用了 `f32` 步进重采样（ARM7 无 FPU），且 70 MiB WAV 无法放入 32 MiB 卡带。
-   - **GBA 方案**：将重采样累加器由 `f32` 改为 **`u32` Q16.16 定点数** 并放入 `.iwram`（32-bit 零等待内存），对接 GBA **DirectSound DMA1/DMA2 硬件 FIFO + Timer 0/1 + 4 路硬件 PSG 通道**，由紧凑 Sappy/`m4a` 音序器实时驱动乐器波表（CPU 占用约 **8%–12%**，ROM 占用 **`< 3 MiB`**）。
-2. **烧录卡与真实卡带总线等待周期（Waitstates）**：
-   - 借鉴 `pokered-gba` 的 `gba.ld` 与 `--slow-cart` 验证经验：将定点数音频混音内循环、LZ77/图块解包辅助函数、碰撞与精灵排序热函数显式标注 `#[instruction_set(arm::a32)] #[unsafe(link_section = ".iwram.text")]` 放入 **24 KiB IWRAM 代码预算** 内，即使在慢速烧录卡（关闭预取缓冲、ROM 等待周期退化为 4/2 cycles）上也不会掉帧。
+1. **音频子系统**：阶段二已将 [audio.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/src/audio.rs) 改造为无缓存 `VoiceSamples` 流式解码器（`13,379 Hz` 下每帧 223 采样点 **`0 B` 堆分配**，估算仅占 `8.4%` 周期预算）。阶段五仅需将步进累加器由 `f32` 替换为 `.iwram` 内的 `u32` Q16.16 定点数，并对接 DirectSound DMA1/DMA2 FIFO + 4 路硬件 PSG 即可。
+2. **慢速卡带适配**：沿用 `pokered-gba` 的 `.iwram.text` A32 热函数布局（24 KiB 预算），将混音内循环、LZ77/RLE 解包与精灵排序固定在 32-bit 零等待 IWRAM 中，确保关闭预取或高等待周期烧录卡稳定 59.73 FPS。
 
 ---
 
-## 4. 分阶段落地路线图（5 Phases）与阶段一验收实绩
+## 4. 分阶段落地路线图（5 Phases）与当前进度
 
 ```mermaid
 flowchart TD
-    P1["阶段一：宿主与全平台减重 [已完成]\n• 地图唯一块拆池 (550 个 const MAP_BLOB_XXXX, 3.69M)\n• MapRegistry 按需懒加载+裁剪 (34.64M -> 75.1KB)\n• FireRedGame Box 化 (567KB -> 30.3KB) & TitleScreen (592KB -> 256B)\n• FieldRenderScratch 与 UI/战斗缓冲复用 (大世界 draw 808KB -> 260B/帧)"]
-    P2["阶段二：编译期静态 ROM 表与 4bpp+LZ77 资产管线\n• JSON 规则/脚本/事件预编译为 &'static [T] / 字节码 (零运行时 serde_json)\n• RGBA 贴图与地图块统一转 4bpp + RGB555 + GBA LZ77\n• Mon 紧凑 ID 化 + 盒内 80B BoxPokemon 直存"]
-    P3["阶段三：#![no_std] + alloc 与 firered-platform 抽象\n• 复用 pokered-platform (OnceLock/LocalCell) + hashbrown\n• 剥离热路径 f32 为 Q16.16 定点数\n• 建立独立 crates/firered-gba (thumbv4t-none-eabi) 空壳启动与 128K Flash 扇区流式存档"]
-    P4["阶段四：GBA Mode 0 硬件 PPU 显示后端接入\n• 抽象 VideoPresenter，桌面/网页保留软件 FrameBuffer\n• firered-gba 直写 BG0..BG3 / OAM / PLTT / BLDCNT / WIN0-1\n• 打通标题 -> 真新镇行走 -> 菜单 -> 单双打全流程真机画面"]
-    P5["阶段五：m4a/DirectSound 硬件音频与真机周期/内存 CI 门禁\n• 接入 Sappy/m4a 音序 + DirectSound FIFO + PSG\n• 移植 Timer 2/3 周期门禁 (<=280,896 cyc) + heap_probe + --slow-cart 测试"]
+    P1["阶段一：宿主减重与缓冲池化 [已完成 - PR #19]\n• 550 唯一地图块拆池 (3.69M) + MapRegistry 邻接懒加载 (75.1KB)\n• FireRedGame (30.3KB) & TitleScreen (256B) Box 化\n• 全场景 160KB EWRAM 单帧违规清零"]
+    P2["阶段二：静态表预编译、无损贴图压缩与全栈热点消除 [已完成]\n• 34.4MB RGBA 无损 4bpp/8bpp+RLE 压至 1.47MB (.rodata -38.14MB, .wasm -38.38MB)\n• DoubleBattle 19.7KB / Battle 14.3KB / SaveState 7.1KB (<8KB 栈)\n• 流式零分配音频 + 满盒 .sav 反序列化提速 8.14× (280µs)\n• 全场景 update 压入 2.1%–15.1% GBA 预算，UI/场地 draw 提速 1.7×–2.6×"]
+    P3["阶段三：#![no_std] + alloc、剩余物种表静态化与 firered-gba 引导\n• 复用 pokered-platform + hashbrown，剥离热路径 f32 为 Q16.16 定点数\n• Mon 转紧凑 u16 ID + 14 盒直存 80B BoxPokemon (常驻堆 <=150KB)\n• 建立 crates/firered-gba (thumbv4t-none-eabi) 与 128KB Flash 扇区流式存档"]
+    P4["阶段四：GBA Mode 0 硬件 PPU 显示后端接入\n• 抽象 VideoPresenter，桌面/Web 保留软件 FrameBuffer\n• firered-gba DMA3 直写 BG0..BG3 / OAM / PLTT / BLDCNT / WIN0-1"]
+    P5["阶段五：m4a/DirectSound 硬件音序与真机周期/内存 CI 门禁\n• 接入 Sappy/m4a 音序 + DirectSound FIFO + PSG (~14.5MB 最终 .gba)\n• 移植 Timer 2/3 周期门禁 (<=280,896 cyc) + heap_probe + --slow-cart 测试"]
 
     P1 --> P2 --> P3 --> P4 --> P5
 ```
-
-### 各阶段验收指标与里程碑
-
-1. **阶段一（全平台零回归瘦身，无需改渲染模型）—— 已完成**：
-   - `maps_gen.rs` 3,400 处 `.bin` 内容寻址收敛为 **550 个共享 `const MAP_BLOB_XXXX` 切片（`3.69 MiB`）**，Studio 22/22 回归 100% 兼容；
-   - 冷启动后常驻堆由 **`39.22 MiB` 降至 `3.60 MiB`（`-90.83%`，远优于 `< 12 MiB` 目标）**，全流程峰值堆由 **`54.84 MiB` 降至 `20.61 MiB`（`-62.42%`）**；
-   - `size_of::<FireRedGame>()` 由 **`567,144 B` → `30,320 B`（`-94.65%`）**，`size_of::<TitleScreen>()` 由 **`591,720 B` → `256 B`（`-99.96%`）**，并由单测永久门禁守卫；
-   - 大世界待机单帧总分配由 **`824,299 B` → `4,754 B`（`-99.42%`，其中 `draw` 仅 `260 B`）**、电脑盒浏览由 **`457,741 B` → `1,507 B`（`-99.67%`）**、背包切页由 **`835,844 B` → `16,328 B`（`-98.05%`）**，全场景 160 KiB 单帧违规归零。
-2. **阶段二（零运行时 JSON 解析与原生图块压缩）**：
-   - 生产环境彻底移除运行时 `serde_json` 大表解析，冷启动常驻堆降至 **`< 150 KiB`**；
-   - 非城都图形与数据总 ROM 体积收敛至 **`<= 10 MiB`**。
-3. **阶段三（`#![no_std] + alloc` 裸机编译打通与 128 KiB Flash 存档）**：
-   - 新建独立工作区 `firered/crates/firered-gba`（与 `pokered-gba` 保持同一 `nightly` `build-std = ["core", "alloc"]` 工具链规范），产出首个可在 mGBA / 烧录卡引导并读写 128 KiB Flash `.sav` 的 `.gba` 镜像。
-4. **阶段四（Mode 0 硬件 PPU 接入）**：
-   - 真机 PPU 硬件合成 BG0–BG3、OAM 精灵、窗口裁剪与半透明特效，单帧总耗时控制在 **`< 140,000` 周期（`< 50%` 帧预算）**。
-5. **阶段五（DirectSound / `m4a` 音序器与硬件 CI 门禁）**：
-   - 总 `.gba` ROM 体积控制在 **`~16 MiB`**（兼容所有 16 MiB / 32 MiB GBA 烧录卡如 EverDrive GBA Mini、EZ-Flash Omega DE 及复刻 Flash 卡带）；
-   - 建立与 `open-pokered` 同标准的 GitHub Actions GBA 硬件门禁（Timer 2/3 帧周期 `<= 4,389 ticks`、EWRAM 连续空闲堆 `>= 8 KiB`、慢速卡带 `--slow-cart` 零掉帧）。
 
 ---
 
 ## 5. 如何复现与追踪基准数据
 
-仓库内置确定性基准工具链，后续任何面向 GBA 减重或渲染优化的改动均可通过以下命令直接量化对比（门禁自动校验结构体尺寸、单帧延迟、单帧堆分配、冷启动常驻堆及 160 KiB EWRAM 违规数）：
+仓库内置确定性基准工具链，自动门禁校验 17 项核心结构体尺寸、单帧延迟、单帧堆分配、冷启动常驻堆、`.sav` 吞吐及 160 KiB EWRAM 违规数：
 
 ```bash
 # 1. 运行基准测试器单元测试
@@ -163,7 +132,7 @@ SDL_AUDIODRIVER=dummy python3 -B firered/tools/perf_benchmark.py record \
     --output tmp/perf-candidate.json \
     --markdown tmp/perf-report.md
 
-# 3. 与阶段一后基线 firered/perf-baseline.json 执行回归门禁比对
+# 3. 与当前主干基线 firered/perf-baseline.json 执行回归门禁比对
 python3 -B firered/tools/perf_benchmark.py compare \
     --baseline firered/perf-baseline.json \
     --candidate tmp/perf-candidate.json
