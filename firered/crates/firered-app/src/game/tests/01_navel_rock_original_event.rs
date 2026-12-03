@@ -520,7 +520,7 @@
         b.caught = Some(b.enemy.clone()); b.caught_new_dex = true;
         b.dex_info = crate::battle::DexInfo::for_species("UNOWN");
         b.dex_info.as_mut().unwrap().screen.t = 200;
-        g.battle = Some(b);
+        g.battle = Some(Box::new(b));
         let mut fb = FrameBuffer::new(RenderConfig::new(GBA_SCREEN_WIDTH,GBA_SCREEN_HEIGHT),Rgba::rgb(0,0,0));
         g.draw(&mut fb);
         let art = firered_data::icons::IconDb::unown_front(1).unwrap();

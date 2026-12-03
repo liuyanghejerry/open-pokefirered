@@ -1449,7 +1449,7 @@ fn screenshot(
         // leader's roster portrait for the intro (battle_bg.c:32).
         b.terrain = firered_data::BattleTerrain::Leader.id();
         b.trainer_pic = db.get("LEADER_BROCK").and_then(|t| t.pic.clone());
-        game.battle = Some(b);
+        game.battle = Some(Box::new(b));
         if !gym_intro {
             // Skip the intro to the menu.
             input.begin_frame();

@@ -24,12 +24,12 @@ use dotzuki_renderer::window::GameLoop;
 /// title below only takes the field once the startup reaches
 /// `TITLESCREENSCENE_RUN`.
 pub struct TitleScreen {
-    game: FireRedGame,
+    game: Box<FireRedGame>,
     started: bool,
     frame: u32,
     /// `CB2_InitTitleScreen` and the startup's own scenes, then the settled
     /// title.
-    startup: Startup,
+    startup: Box<Startup>,
     /// Title ember particles (Task_FlameSpawner port).
     rng: u32,
     spawn_timer: u32,
@@ -54,7 +54,7 @@ pub struct TitleScreen {
     /// `drawn_embers` has).
     drawn_slash: Slash,
     /// `TITLESCREENSCENE_CRY`：按 A/START 之后那一拍。
-    cry: Option<CryScene>,
+    cry: Option<Box<CryScene>>,
     /// `TITLESCREENSCENE_RESTART`：计时任务到点之后的五格（`SetTitleScreenScene_Restart`）。
     restart: Option<RestartScene>,
     /// `Task_TitleScreenTimer` 的 `data[0]`（`sTitleScreenTimerTaskId != TASK_NONE`
@@ -67,7 +67,7 @@ pub struct TitleScreen {
     /// [`TitleScreen::take_boot_restart`]）。
     boot_restart: bool,
     /// `CB2_InitMainMenu`：CRY 演完之后的主菜单。
-    menu: Option<crate::main_menu::MainMenu>,
+    menu: Option<Box<crate::main_menu::MainMenu>>,
     /// Direct Continue holds the faded menu until the saved map's field callback.
     continue_load: Option<(Box<SaveState>, u8)>,
     /// CB2_MysteryGift owns the loaded save and its native menu independently
@@ -1603,10 +1603,10 @@ impl TitleScreen {
         // src/title_screen.c:389）。喷火龙的叫喊**不在这里**：原作是在
         // `TITLESCREENSCENE_CRY` 的 case 0（:710-716）才播的，见 [`CryScene`]。
         Self {
-            game,
+            game: Box::new(game),
             started: false,
             frame: 0,
-            startup: Startup::new(),
+            startup: Box::new(Startup::new()),
             rng: 30840,
             spawn_timer: 0,
             spawn_delay: 0,
@@ -1635,7 +1635,7 @@ impl TitleScreen {
     /// `DmaFill16(…, PLTT, …)` / `Task_FlameSpawner` 的 `TitleScreen_srand(
     /// taskId, tOff_Seed, 30840)` 全都从零开始。
     fn restart_title(&mut self) {
-        self.startup = Startup::new();
+        *self.startup = Startup::new();
         self.rng = 30840;
         self.spawn_timer = 0;
         self.spawn_delay = 0;
@@ -1669,7 +1669,7 @@ impl TitleScreen {
         }
         self.boot_restart = false;
         let placeholder = FireRedGame::new("PalletTown").ok()?;
-        Some(std::mem::replace(&mut self.game, placeholder))
+        Some(*std::mem::replace(&mut self.game, Box::new(placeholder)))
     }
 
     /// `SignalEndTitleScreenPaletteSomethingTask()`（src/title_screen.c:859-863）：
@@ -2047,7 +2047,7 @@ impl TitleScreen {
                     // 走不到，PAL RAM 里还是 CRY 那一拍留下的陈旧白。
                     let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
                     if firered_data::new_game::settings().enabled {
-                        self.game = self.game.fresh_pallet_town(false);
+                        *self.game = self.game.fresh_pallet_town(false);
                     }
                     self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
                     if let Some(menu) = &mut self.menu {
@@ -2084,7 +2084,7 @@ impl TitleScreen {
                     Some(Some(Ok(state))) => crate::main_menu::SaveFileStatus::Ok(Box::new(state)),
                     Some(Some(Err(_))) => crate::main_menu::SaveFileStatus::Invalid,
                 };
-                self.menu = Some(crate::main_menu::MainMenu::new(status));
+                self.menu = Some(Box::new(crate::main_menu::MainMenu::new(status)));
                 self.cry = None;
             }
             return;
@@ -2112,7 +2112,7 @@ impl TitleScreen {
             self.game.sfx.stop_all();
             self.clear_save = Some(Box::new(crate::clear_save_screen::ClearSaveScreen::new()));
         } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
-            self.cry = Some(CryScene::new());
+            self.cry = Some(Box::new(CryScene::new()));
         } else if !self.timer_alive && self.timer >= TITLE_TIMER_FRAMES {
             self.restart = Some(RestartScene::new());
         }
@@ -2373,7 +2373,7 @@ mod tests {
             assert_eq!((title.game.rng.state(), title.game.rng.calls()), (expected, frames),
                 "title delegates; it must not advance again before game.update");
         }
-        let game = std::mem::replace(&mut title.game, FireRedGame::new("PalletTown").unwrap());
+        let game = *std::mem::replace(&mut title.game, Box::new(FireRedGame::new("PalletTown").unwrap()));
         let mut restarted = crate::boot::BootScreens::after_title(game);
         let returned = loop {
             frames += 1;
@@ -2760,7 +2760,7 @@ mod tests {
         // cancelled main menu; waiting for flash never seeds again.
         for _ in 0..2 {
             t.menu=None;
-            t.cry=Some(CryScene::new());
+            t.cry=Some(Box::new(CryScene::new()));
             t.cry.as_mut().unwrap().state=2;
             t.cry.as_mut().unwrap().fade.active=true;
             t.update(&input);
@@ -3176,7 +3176,7 @@ mod root_soft_reset_handoff_tests {
         let map = crate::credits_roll_map::CreditsMapScene::new(
             firered_data::GameMap::load("PalletTown").unwrap(), 0, 0,
         );
-        game.credits = Some(crate::credits_roll::CreditsRoll::closing_entry_for_test(false, map));
+        game.credits = Some(Box::new(crate::credits_roll::CreditsRoll::closing_entry_for_test(false, map)));
         game.sfx.enable_external_audio();
         let mut title = TitleScreen::new(game);
         title.started = true;
@@ -3188,7 +3188,7 @@ mod root_soft_reset_handoff_tests {
             input.begin_frame();
             root.tick(&input);
             let Root::Title(t) = &root else { panic!("cannot reset before original WAITBUTTON"); };
-            if t.game.credits.as_ref().is_some_and(crate::credits_roll::CreditsRoll::at_the_end) {
+            if t.game.credits.as_deref().is_some_and(crate::credits_roll::CreditsRoll::at_the_end) {
                 reached_wait = true;
                 break;
             }

@@ -61,7 +61,8 @@ impl FireRedGame {
     /// Close the doubles session: write the actives back, then the
     /// victory/loss bookkeeping (defeat record, exp per fainted foe with
     /// the two actives as participants, prize money or whiteout).
-    pub(super) fn finish_double(&mut self, mut db: DoubleBattle) {
+    pub(super) fn finish_double(&mut self, mut db: impl std::borrow::BorrowMut<DoubleBattle>) {
+        let db = db.borrow_mut();
         // A session paged outside the frame bridge can still have an
         // undrained script credit. Returning never calculates another prize.
         db.battle_money.apply_credit(&mut self.money);
@@ -771,7 +772,7 @@ impl FireRedGame {
             db.player_money = self.money;
             db.set_enigma_berry(self.enigma_berry.clone());
             db.turn_actions = std::mem::take(&mut self.battle_actions);
-            self.double_battle = Some(db);
+            self.double_battle = Some(Box::new(db));
             return;
         }
         let appearance = firered_data::trainer_tower::trainer_appearance(&trainer.class)
@@ -816,7 +817,7 @@ impl FireRedGame {
             crate::battle_sendout::NativeFlags(8 | (1 << 19)), // TRAINER | TRAINER_TOWER
         );
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(b);
+        self.battle = Some(Box::new(b));
     }
 
     /// A tower floor battle resolved. The floor count and the prize belong to
@@ -988,7 +989,7 @@ impl FireRedGame {
             db.trainer_defeat_text = self.pending_defeat_text.take();
             db.set_enigma_berry(self.enigma_berry.clone());
             db.turn_actions = std::mem::take(&mut self.battle_actions);
-            self.double_battle = Some(db);
+            self.double_battle = Some(Box::new(db));
             return;
         }
         let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
@@ -1046,7 +1047,7 @@ impl FireRedGame {
             self.dex_see_with_personality(&b.enemy.species, b.enemy.personality);
         }
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(b);
+        self.battle = Some(Box::new(b));
     }
 
 }

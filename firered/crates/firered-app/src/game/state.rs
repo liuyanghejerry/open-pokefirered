@@ -2,9 +2,9 @@ use super::*;
 
 pub struct FireRedGame {
     pub(crate) save_slot: crate::storage::SaveSlot,
-    pub(crate) link: crate::link_session::LinkSubsystem,
-    pub(super) touch_ui: game_touch_ui::TouchUiState,
-    pub(super) navigation: crate::navigation::Navigation,
+    pub(crate) link: Box<crate::link_session::LinkSubsystem>,
+    pub(super) touch_ui: Box<game_touch_ui::TouchUiState>,
+    pub(super) navigation: Box<crate::navigation::Navigation>,
     pub(super) registry: MapRegistry,
     pub(super) map: GameMap,
     /// Native location.warpId, retained after walking away from the entrance.
@@ -160,7 +160,7 @@ pub struct FireRedGame {
     pub flash_active: bool,
     pub(super) flash_screen: crate::field_flash::FlashScreen,
     pub(super) flash_menu: Option<field_flash_game::FlashMenu>,
-    pub(super) flash_banner: Option<crate::field_move_show_mon::ShowMon>,
+    pub(super) flash_banner: Option<Box<crate::field_move_show_mon::ShowMon>>,
     pub(super) flash_player_pose: bool,
     pub(super) fly_flow: Option<field_fly_game::FlyFlow>,
     /// `PLAYER_AVATAR_FLAG_SURFING` (src/field_player_avatar.c): the player
@@ -287,7 +287,7 @@ pub struct FireRedGame {
     /// own callback; the port keeps the list and ticks it.
     pub(super) grass_rustles: Vec<GrassRustle>,
     pub(super) field_shadows: Vec<FieldShadow>,
-    pub(super) ground_sprites: ground_sprites::GroundSprites,
+    pub(super) ground_sprites: Box<ground_sprites::GroundSprites>,
     pub(super) object_has_shadow: [bool; 16],
     /// Logical current/previous coordinates of an active translating action.
     pub(super) object_movement_coords: [Option<((i32, i32), (i32, i32))>; 16],
@@ -301,11 +301,11 @@ pub struct FireRedGame {
     /// The field move's "show mon" beat in flight (M814).
     pub(super) show_mon: Option<ShowMonEffect>,
     pub(super) sweet_scent: Option<crate::sweet_scent::Effect>,
-    pub(super) quest_log: firered_data::quest_log::SceneBank,
+    pub(super) quest_log: Box<firered_data::quest_log::SceneBank>,
     pub(super) quest_log_recording: Option<crate::quest_log::RecordingScene>,
     pub(super) quest_log_event_policy: crate::quest_log::EventPolicy,
     pub(super) quest_log_arrival_pending: bool,
-    pub(super) quest_log_playback: Option<crate::quest_log_playback::QuestLogPlayback>,
+    pub(super) quest_log_playback: Option<Box<crate::quest_log_playback::QuestLogPlayback>>,
     pub(super) quest_log_field: quest_log_game::PlaybackField,
     pub(super) teachy_tv: Option<Box<teachy_game::TeachyOwner>>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
@@ -423,22 +423,22 @@ pub struct FireRedGame {
     pub(super) object_priority_ground_pending: [bool;16],
     pub(super) camera_helper_sprite: Option<u8>,
     pub(super) camera_followed_sprite: Option<u8>,
-    pub(super) teachy_camera: crate::teachy_camera::TeachyCamera,
+    pub(super) teachy_camera: Box<crate::teachy_camera::TeachyCamera>,
     pub(super) warp_arrow_sprite: Option<u8>,
     pub(super) object_slot_generation: [u64; 16],
     pub(super) object_held: [Option<HeldMovement>; 16],
-    pub(super) native_script: native_script_game::NativeScript,
-    pub(super) native_field_message:field_message_game::FieldMessageBox,
+    pub(super) native_script: Box<native_script_game::NativeScript>,
+    pub(super) native_field_message: Box<field_message_game::FieldMessageBox>,
     pub(super) legacy_field_text:legacy_field_message_game::LegacyFieldText,
-    pub(super) native_movement_programs: script_movement_game::Programs,
-    pub(super) native_held_actions: [Option<script_movement_game::HeldAction>;16],
+    pub(super) native_movement_programs: Box<script_movement_game::Programs>,
+    pub(super) native_held_actions: Box<[Option<script_movement_game::HeldAction>;16]>,
     pub(super) native_inactive_object_frozen: [bool;16],
     /// ObjectEvent.playerCopyableMovement, preserved even in retired slots.
     /// Independent of sprite animation number, picture and held action ID.
     pub(super) object_copyable_movements: [u8; 16],
     /// Retired physical slots retain Quest Log identity and persistent flags.
     /// None means unavailable exact state, including legacy Continue slots.
-    pub(super) quest_log_object_components: [Option<firered_data::quest_log_objects::ObjectState>;16],
+    pub(super) quest_log_object_components: Box<[Option<firered_data::quest_log_objects::ObjectState>;16]>,
     /// ObjectEvent pause backups survive unfreeze and inactive slot retirement.
     pub(super) object_animation_pause_backups: [firered_data::object_events::AnimationPause;16],
     /// Live Sprite affineAnimPaused, separate from the retained ObjectEvent bit.
@@ -560,7 +560,7 @@ pub struct FireRedGame {
     pub multichoice: Option<ScriptMultichoice>,
     pub(super) studio_interface: Option<crate::studio_ui::InterfaceState>,
     /// Script picture resources; their priority80 tasks live in FieldTasks.
-    pub(super) field_pictures: field_picture_game::FieldPictures,
+    pub(super) field_pictures: Box<field_picture_game::FieldPictures>,
     pub(super) daycare_level_menu: daycare_level_menu::Menu,
     /// The `lose_text` the running `trainerbattle` carried — handed to the
     /// battle when it starts (M693).
@@ -602,7 +602,7 @@ pub struct FireRedGame {
     /// The Fame Checker's per-person pick state (M576,
     /// `gSaveBlock1Ptr->fameChecker[].pickState`): 1 silhouette, 2 coloured.
     pub(super) native_fame_checker: Option<Box<super::fame_checker_game::FameOwner>>,
-    pub fame_checker_bank: firered_data::fame_checker_bank::Bank,
+    pub fame_checker_bank: Box<firered_data::fame_checker_bank::Bank>,
     pub fame_pick_state: std::collections::BTreeMap<String, u16>,
     /// The move-tutor lesson riding through the summary's select-move page
     /// (M576): its answer goes back to the script's `VAR_RESULT`.
@@ -627,7 +627,7 @@ pub struct FireRedGame {
     pub pending_fan_club_meet: bool,
     /// The slot machine the player is sitting at, if any
     /// (`playslotmachine`, src/slot_machine.c; M525).
-    pub slots: Option<crate::slot_machine::SlotMachine>,
+    pub slots: Option<Box<crate::slot_machine::SlotMachine>>,
     pub(super) slot_machine_callback_started: bool,
     pub(super) slot_machine_callbacks: u64,
     pub(super) slot_machine_return: Option<slot_machine_game::SlotsFieldReturn>,
@@ -637,7 +637,7 @@ pub struct FireRedGame {
     pub mail_view: Option<MailView>,
     pub(super) native_mail_view: Option<Box<mail_game::NativeMailView>>,
     /// The EASY CHAT write-mail screen, if it is up (`DoEasyChatScreen`).
-    pub easy_chat: Option<MailWrite>,
+    pub easy_chat: Option<Box<MailWrite>>,
     pub(super) pending_mail_give: Option<mail_game::MailGive>,
     /// The trainer-card profile's own Easy Chat screen (M742): the Pewter
     /// Center's "Mystery Event Club" woman runs `Common_ShowEasyChatScreen`
@@ -646,25 +646,25 @@ pub struct FireRedGame {
     /// row: `numColumns 2 × numRows 2`, src/easy_chat_2.c:310-320 —
     /// `TRAINER_CARD_PROFILE_LENGTH` is 4) and a different destination —
     /// `gSaveBlock1Ptr->easyChatProfile`.
-    pub(crate) profile_chat: Option<easy_chat_field::FieldEasyChat>,
+    pub(crate) profile_chat: Option<Box<easy_chat_field::FieldEasyChat>>,
     /// How many words `profile_chat` writes (the profile template's
     /// `numColumns * numRows`, src/easy_chat_2.c:429).
     pub profile_count: usize,
     /// End-credits roll in progress (decomp DoCredits; transient).
-    pub credits: Option<CreditsScreen>,
-    pub(super) authored_credits: Option<AuthoredCreditsScreen>,
+    pub credits: Option<Box<CreditsScreen>>,
+    pub(super) authored_credits: Option<Box<AuthoredCreditsScreen>>,
     /// The Hall of Fame takes over the callback before the exterior finale.
-    pub(crate) hall_of_fame_screen: Option<crate::hall_of_fame::HallOfFameScreen>,
+    pub(crate) hall_of_fame_screen: Option<Box<crate::hall_of_fame::HallOfFameScreen>>,
     pub(crate) hall_of_fame_pc: Option<crate::hall_of_fame_pc::HallOfFamePc>,
     pub(super) hall_of_fame_pc_pending: bool,
     pub(super) hall_of_fame_pc_resume_choice: Option<u16>,
     /// CB2_ReturnToField dispatch(-1), Local0..4, then the field fade(5).
     pub(super) hall_of_fame_pc_return: Option<(i8, Option<crate::fade::PaletteFade>)>,
-    pub(crate) pokedex_screen: Option<crate::pokedex_screen::PokedexScreen>,
+    pub(crate) pokedex_screen: Option<Box<crate::pokedex_screen::PokedexScreen>>,
     pub(super) pokedex_entry: Option<crate::fade::PaletteFade>,
     pub(super) pokedex_entry_visible: (u8, u8),
     pub(super) pokedex_return: Option<pokedex_game::PokedexFieldReturn>,
-    pub(crate) trainer_card: Option<crate::trainer_card::TrainerCard>,
+    pub(crate) trainer_card: Option<Box<crate::trainer_card::TrainerCard>>,
     pub(super) trainer_card_entry: Option<crate::fade::PaletteFade>,
     pub(super) trainer_card_return: Option<trainer_card_game::TrainerCardFieldReturn>,
     pub(super) restored_field_coeffs: Option<(u8, u8)>,
@@ -678,7 +678,7 @@ pub struct FireRedGame {
     #[cfg(test)]
     pub(super) hof_test_save_outcomes: std::collections::VecDeque<Result<(), String>>,
     /// Double battle in progress (BATTLE_TYPE_DOUBLE; transient).
-    pub double_battle: Option<DoubleBattle>,
+    pub double_battle: Option<Box<DoubleBattle>>,
     /// Trainer Tower run in progress (challenge/floor/clock).
     pub tower: Option<firered_data::trainer_tower::TowerChallenge>,
     /// Volatile gMain.vblankCounter1 binding; distinct from saved run flags.
@@ -737,7 +737,7 @@ pub struct FireRedGame {
     /// OnTransition; Continue preserves them, ordinary entry clears them
     /// (see [`ObjectTemplateWrite`]).
     pub object_template_writes: Vec<(String, String, ObjectTemplateWrite)>,
-    pub object_templates: firered_data::object_templates::ObjectTemplates,
+    pub object_templates: Box<firered_data::object_templates::ObjectTemplates>,
     /// A `trainerbattle_earlyrival` still to settle (M580): the trainer and
     /// the macro's flags word. `CB2_EndTrainerBattle` (src/battle_setup.c:
     /// 906-940) gives those battles their own aftermath — the answer is a
@@ -808,7 +808,7 @@ pub struct FireRedGame {
     pub(crate) new_game: Option<NewGameScene>,
     /// New-game cut-scene (controls guide + Pikachu pages + Oak speech +
     /// naming), drawn instead of the world until it finishes.
-    pub intro: Option<IntroScene>,
+    pub intro: Option<Box<IntroScene>>,
     pub(super) new_game_arrival: Option<NewGameArrival>,
     /// Badge-gated tiles that refused a crossing (runtime only; cleared when
     /// the badge count changes).
@@ -892,12 +892,12 @@ pub struct FireRedGame {
     /// The wild encounter's own opening (`CreateBattleStartTask(
     /// GetWildBattleTransition(), 0)`, src/battle_setup.c:254): the pending
     /// (species, level) plus the transition body the tables picked (M723).
-    pub(super) encounter_intro: Option<BattleIntro>,
+    pub(super) encounter_intro: Option<Box<BattleIntro>>,
     /// A trainer battle's own opening (M728): the battle itself is already up
     /// (the scripts' `trainerbattle` wait and the port's own state key on it),
     /// but the field keeps the frame until the ROM's transition has played —
     /// `Task_Intro`'s two gray blinks, the row's body and `FadeScreenBlack`.
-    pub(super) trainer_intro: Option<TrainerIntro>,
+    pub(super) trainer_intro: Option<Box<TrainerIntro>>,
     /// CB2_InitBattle creates ordinary trainer OTs after the field transition.
     pub(super) trainer_party_ot_pending: bool,
     /// A wild encounter fired this step: (species, level). Consumed by the
@@ -927,7 +927,7 @@ pub struct FireRedGame {
     pub(super) photo_flash_last: Option<serde_json::Value>,
     /// Native priority-ordered tasks currently migrated: WingFlapSound.
     /// Other field task owners have not all migrated into this pool.
-    pub(super) native_field_tasks: crate::field_tasks::FieldTasks,
+    pub(super) native_field_tasks: Box<crate::field_tasks::FieldTasks>,
     /// The pending encounter is the roaming beast (bypasses the species
     /// roll; battle end syncs HP/status back and relocates it).
     pub pending_roamer: bool,
@@ -1021,7 +1021,7 @@ pub struct FireRedGame {
     /// / `Task_CancelPokemonLeagueLightingEffect` (`src/field_specials.c:2147-2196`).
     pub(super) league_lighting_bank7: Option<(bool, u8)>,
     /// Active battle (started from pending_encounter), if any.
-    pub battle: Option<Battle>,
+    pub battle: Option<Box<Battle>>,
     /// Retained EWRAM, moved into the active battle and back on field return.
     /// A new game process clears it; it is not part of the cartridge save.
     pub(super) battle_actions: crate::battle::turn_actions::Memory,
@@ -1031,7 +1031,7 @@ pub struct FireRedGame {
     /// audio backend yet — the events are logged (debug server `sfx` key).
     pub sfx: crate::sfx::SfxBus,
     /// Open mart shop (A on a clerk), if any.
-    pub shop: Option<ShopMenu>,
+    pub shop: Option<Box<ShopMenu>>,
     /// Type chart for battles (loaded once).
     pub(super) chart: firered_data::TypeChart,
     /// Pokédex entry texts (loaded once).
@@ -1080,4 +1080,27 @@ pub struct FireRedGame {
     /// it from `--save`.
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub debug_save_path: Option<std::path::PathBuf>,
+    /// Reusable overworld layer/priority scratch buffers (`draw` only; zero gameplay state).
+    pub(super) field_render_scratch: std::sync::Mutex<Option<Box<field_render::FieldRenderScratch>>>,
+}
+
+#[cfg(test)]
+mod size_budget_tests {
+    use super::*;
+    #[test]
+    fn firered_game_and_title_screen_stay_under_stack_budgets() {
+        let game_sz = std::mem::size_of::<FireRedGame>();
+        let title_sz = std::mem::size_of::<crate::title::TitleScreen>();
+        let root_sz = std::mem::size_of::<crate::boot::Root>();
+        println!("FireRedGame={game_sz} B, TitleScreen={title_sz} B, Root={root_sz} B");
+        assert!(
+            game_sz <= 32 * 1024,
+            "FireRedGame ({game_sz} B) must stay <= 32 KiB (box large sub-owners)"
+        );
+        assert!(
+            title_sz <= 8 * 1024,
+            "TitleScreen ({title_sz} B) must stay <= 8 KiB"
+        );
+        assert!(root_sz <= 256, "Root ({root_sz} B) must stay tiny");
+    }
 }

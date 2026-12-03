@@ -36,7 +36,7 @@ fn weather_game(roar: bool, animate: bool) -> FireRedGame {
     if roar {
         enemy.push(mon("GROUDON", "SPLASH", 50));
     }
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex,
         &g.party,
         "WEATHER_FIXTURE",
@@ -44,7 +44,7 @@ fn weather_game(roar: bool, animate: bool) -> FireRedGame {
         1,
         enemy,
         &mut g.rng,
-    ));
+    )));
     g
 }
 
@@ -198,7 +198,7 @@ fn game_castform_baton_pass_weather_then_white_herb_preserves_moveend_parent() {
     b.weather = 2;
     b.weather_permanent = true;
     b.player[0].stages.attack = -3;
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     let mut form = false;
     let mut herb = false;
     for frame in 0..24000 {

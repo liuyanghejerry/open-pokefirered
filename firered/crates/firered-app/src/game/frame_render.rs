@@ -302,15 +302,47 @@ impl FireRedGame {
             em.draw(fb);
             return;
         }
-        // The original FLY map owns the entire screen, including its black
-        // loading/fade frames. Do not rebuild three hidden field BG layers.
-        // Keep field-backed photo/Quest Log compositing on its existing path.
-        if self.photo_flash.is_none() && self.quest_log_playback.is_none()
-            && self.menu.as_ref().is_some_and(|menu|
-                menu.state == crate::battle::MenuState::TownMap && menu.native_fly_map.is_some())
+        // Full-screen menus/subscreens own the entire 240x160 frame; skip
+        // rebuilding hidden field BG layers underneath them when no higher-priority
+        // child screen or field fade owns the frame.
+        if self.whiteout_blackout.is_none()
+            && self.whiteout_text.is_none()
+            && self.photo_flash.is_none()
+            && self.quest_log_playback.is_none()
+            && self.encounter_intro.is_none()
+            && self.trainer_intro.is_none()
+            && self.easy_chat.is_none()
+            && self.mail_view.is_none()
+            && self.native_party_choose.is_none()
+            && self.native_move_relearner.is_none()
+            && self.native_move_deleter.is_none()
+            && self.native_field_tutor.is_none()
+            && self.native_fame_checker.is_none()
         {
-            self.draw_active_menu(fb);
-            return;
+            if self.draw_native_party_bag(fb) {
+                return;
+            }
+            if self.pouch.is_none()
+                && self.shop.is_none()
+                && self.pc_menu.is_none()
+                && self.native_mailbox.is_none()
+                && self.pokedex_field_coeffs().is_none()
+                && self.trainer_card_field_coeffs().is_none()
+                && self.restored_field_coeffs.is_none()
+                && self.escalator_field_fade().is_none()
+                && self.party_choose_field_coeffs().is_none()
+                && self.move_relearner_field_coeffs().is_none()
+                && self.menu.as_ref().is_some_and(|menu| {
+                    matches!(
+                        menu.state,
+                        crate::battle::MenuState::Summary | crate::battle::MenuState::Option
+                    ) || (menu.state == crate::battle::MenuState::TownMap
+                        && menu.native_fly_map.is_some())
+                })
+            {
+                self.draw_active_menu(fb);
+                return;
+            }
         }
         fb.clear(self.sweet_scent_colour(Rgba::BLACK,false));
         // `CB2_WhiteOut`'s black hold and then `Task_RushInjuredPokemonTo-

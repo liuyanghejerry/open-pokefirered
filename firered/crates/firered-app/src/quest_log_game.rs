@@ -58,9 +58,9 @@ impl FireRedGame {
             return false;
         };
         self.restore_save_components(save);
-        self.quest_log = bank;
+        *self.quest_log = bank;
         self.quest_log_field = Default::default();
-        self.quest_log_playback = Some(owner);
+        self.quest_log_playback = Some(Box::new(owner));
         self.apply_quest_log_effects();
         true
     }
@@ -598,7 +598,7 @@ impl FireRedGame {
     pub(super) fn finish_quest_log_frame(&mut self) {
         self.quest_log_run_tasks();
         self.quest_log_sprite_pass();
-        if self.quest_log_playback.as_ref().is_some_and(QuestLogPlayback::is_done) {
+        if self.quest_log_playback.as_deref().is_some_and(QuestLogPlayback::is_done) {
             self.quest_log_playback=None;
         }
     }

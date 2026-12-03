@@ -80,7 +80,7 @@ impl FireRedGame {
             strings: [vec![255], vec![255], vec![255]],
         };
         let mut scene = Box::new(Scene::new(
-            self.fame_checker_bank.clone(),
+            (*self.fame_checker_bank).clone(),
             context,
             self.text_speed,
             from_bag,

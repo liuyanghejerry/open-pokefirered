@@ -1307,14 +1307,59 @@ pub fn door_sound_effect(metatile_id: u16) -> u16 {
     }
 }
 
-/// All embedded maps decoded up front — cheap (tens of KB each) and lets the
-/// world switch maps without a load hitch.
+struct MapSlot {
+    name: String,
+    cached: std::sync::OnceLock<Box<GameMap>>,
+    preview_override: Option<Box<GameMap>>,
+}
+
+impl MapSlot {
+    fn get(&self) -> &GameMap {
+        if let Some(map) = &self.preview_override {
+            return map;
+        }
+        self.cached.get_or_init(|| {
+            Box::new(
+                GameMap::load(&self.name)
+                    .unwrap_or_else(|| panic!("registered map must load: {}", self.name)),
+            )
+        })
+    }
+
+    fn get_mut(&mut self) -> &mut GameMap {
+        if let Some(map) = &mut self.preview_override {
+            return map;
+        }
+        if self.cached.get().is_none() {
+            let loaded = Box::new(
+                GameMap::load(&self.name)
+                    .unwrap_or_else(|| panic!("registered map must load: {}", self.name)),
+            );
+            let _ = self.cached.set(loaded);
+        }
+        self.cached.get_mut().expect("initialized above")
+    }
+}
+
+/// Registry of all embedded and Studio-authored maps, decoded lazily on first
+/// access and prunable to the active map + connected neighbours.
 pub struct MapRegistry {
-    maps: Vec<GameMap>,
+    slots: Vec<MapSlot>,
     by_name: HashMap<String, usize>,
 }
 
 impl MapRegistry {
+    fn resolvable_canonical_name(name: &str) -> Option<String> {
+        let name = canonical_map_name(name);
+        if all_map_files().any(|f| f.name == name) {
+            return Some(name.to_owned());
+        }
+        let (name, layout) = studio_layouts().get_key_value(name)?;
+        all_map_files()
+            .any(|f| Some(f.name) == layout.template_map.as_deref())
+            .then(|| name.clone())
+    }
+
     /// Validate the complete batch before replacing any map in this instance.
     pub fn apply_preview_layouts(&mut self,layouts:&std::collections::BTreeMap<String,PreviewLayout>)->Result<(),String>{
         self.apply_preview_maps(layouts,&std::collections::BTreeMap::new())
@@ -1355,30 +1400,70 @@ impl MapRegistry {
                 if target.x<0||target.y<0||target.x>=destination.map_width() as i32||target.y>=destination.map_height() as i32||destination.is_blocked(target.x,target.y){return Err(format!("离洞落点不可通行或超出地图：{name}"));}
             }
         }
-        for(name,map)in pending{
-            if let Some(index)=self.by_name.get(&name){self.maps[*index]=map;}
-            else{self.by_name.insert(name,self.maps.len());self.maps.push(map);}
+        for (name, map) in pending {
+            if let Some(&index) = self.by_name.get(&name) {
+                self.slots[index].preview_override = Some(Box::new(map));
+            } else {
+                let index = self.slots.len();
+                self.by_name.insert(name.clone(), index);
+                self.slots.push(MapSlot {
+                    name,
+                    cached: std::sync::OnceLock::new(),
+                    preview_override: Some(Box::new(map)),
+                });
+            }
         }
         Ok(())
     }
 
     pub fn load_all() -> Self {
-        let maps: Vec<GameMap> = GameMap::available().into_iter().filter_map(GameMap::load).collect();
-        let by_name = maps
+        let mut slots = Vec::new();
+        let mut by_name = HashMap::new();
+        for raw_name in GameMap::available() {
+            let Some(canonical) = Self::resolvable_canonical_name(raw_name) else {
+                continue;
+            };
+            let idx = slots.len();
+            by_name.insert(canonical.clone(), idx);
+            slots.push(MapSlot {
+                name: canonical,
+                cached: std::sync::OnceLock::new(),
+                preview_override: None,
+            });
+        }
+        Self { slots, by_name }
+    }
+
+    /// Evict decoded native maps outside `keep` so working-set heap stays bounded
+    /// to the active map + connected neighbours across full playthroughs.
+    /// Instance-level Studio preview overrides are never evicted.
+    pub fn prune_except(&mut self, keep: &[&str]) {
+        for slot in &mut self.slots {
+            if slot.preview_override.is_none()
+                && !keep.iter().any(|k| canonical_map_name(k) == slot.name)
+            {
+                slot.cached = std::sync::OnceLock::new();
+            }
+        }
+    }
+
+    /// Number of maps currently materialized in memory.
+    pub fn cached_count(&self) -> usize {
+        self.slots
             .iter()
-            .enumerate()
-            .map(|(i, m)| (m.name.to_string(), i))
-            .collect();
-        Self { maps, by_name }
+            .filter(|s| s.preview_override.is_some() || s.cached.get().is_some())
+            .count()
     }
 
     /// Resolve native MAP_* constants and instance-owned map identities.
-    pub fn resolve_name(&self, token:&str)->Option<&str>{
-        self.find(GameMap::name_of_map_id(token).unwrap_or(token)).map(GameMap::name)
+    pub fn resolve_name(&self, token: &str) -> Option<&str> {
+        let target = GameMap::name_of_map_id(token).unwrap_or(token);
+        let idx = *self.by_name.get(canonical_map_name(target))?;
+        Some(self.slots[idx].name.as_str())
     }
 
     pub fn get(&self, name: &str) -> &GameMap {
-        &self.maps[self.by_name[canonical_map_name(name)]]
+        self.slots[self.by_name[canonical_map_name(name)]].get()
     }
 
     /// `find`, mutably: the tileset-animation writer needs every *visible*
@@ -1386,16 +1471,18 @@ impl MapRegistry {
     /// connection keep their own decoded tile data).
     pub fn find_mut(&mut self, name: &str) -> Option<&mut GameMap> {
         let i = *self.by_name.get(canonical_map_name(name))?;
-        self.maps.get_mut(i)
+        self.slots.get_mut(i).map(MapSlot::get_mut)
     }
 
     /// `get` without panicking on unknown names.
     pub fn find(&self, name: &str) -> Option<&GameMap> {
-        self.by_name.get(canonical_map_name(name)).map(|&i| &self.maps[i])
+        self.by_name
+            .get(canonical_map_name(name))
+            .map(|&i| self.slots[i].get())
     }
 
     pub fn names(&self) -> Vec<&str> {
-        self.maps.iter().map(|m| m.name()).collect()
+        self.slots.iter().map(|s| s.name.as_str()).collect()
     }
 }
 
@@ -1823,6 +1910,42 @@ mod preview_layout_tests {
         let mut registry=MapRegistry::load_all();let before=registry.get("PalletTown").map_width();let mut invalid=layout.clone();invalid.blocks.pop();
         let batch=std::collections::BTreeMap::from([("PalletTown".into(),layout.clone()),("ViridianCity".into(),invalid)]);assert!(registry.apply_preview_layouts(&batch).is_err());assert_eq!(registry.get("PalletTown").map_width(),before);
         let unknown=(0..1024).find(|id|original.metatile(*id).is_none()).unwrap();layout.border_fill=Some(unknown);assert!(original.with_preview_layout(&layout).is_err());layout.border_fill=None;layout.width=usize::MAX;assert!(original.with_preview_layout(&layout).is_err());
+    }
+
+    #[test]
+    fn lazy_registry_decodes_on_demand_and_prunes_while_keeping_preview_overrides() {
+        let mut registry = MapRegistry::load_all();
+        assert_eq!(registry.cached_count(), 0);
+        assert_eq!(registry.resolve_name("MAP_PALLET_TOWN"), Some("PalletTown"));
+        assert_eq!(registry.cached_count(), 0, "metadata resolution must not decode maps");
+
+        let _ = registry.get("PalletTown");
+        let _ = registry.get("Route1");
+        let _ = registry.get("ViridianCity");
+        assert_eq!(registry.cached_count(), 3);
+
+        let floor = registry.get("PalletTown").block_at(8, 8);
+        let layout = PreviewLayout {
+            width: 4,
+            height: 4,
+            blocks: vec![floor; 16],
+            border_fill: Some(floor),
+            assets: None,
+            cave: false,
+            settings: None,
+        };
+        let layouts = std::collections::BTreeMap::from([("Studio_KeepMe".into(), layout)]);
+        let templates = std::collections::BTreeMap::from([("Studio_KeepMe".into(), "PalletTown".into())]);
+        registry.apply_preview_maps(&layouts, &templates).unwrap();
+        assert_eq!(registry.cached_count(), 4);
+
+        registry.prune_except(&["Route1"]);
+        // Only Route1 + Studio_KeepMe remain materialized; PalletTown & ViridianCity are dropped.
+        assert_eq!(registry.cached_count(), 2);
+        assert_eq!(registry.get("Studio_KeepMe").map_width(), 4);
+        // Evicted native maps seamlessly re-decode on subsequent access.
+        assert_eq!(registry.get("PalletTown").map_width(), 24);
+        assert_eq!(registry.cached_count(), 3);
     }
 }
 

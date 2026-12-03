@@ -172,8 +172,8 @@ impl FireRedGame {
             }
             1 if self.held_state(ObjectSlotOwner::Player)==Some(HeldMovement::Finished)=>{
                 let mon=task.data[7] as usize;
-                self.flash_banner=Some(crate::field_move_show_mon::ShowMon::new(mon,
-                    !Self::map_type_is_outdoor(self.map.instance_map_type())));
+                self.flash_banner=Some(Box::new(crate::field_move_show_mon::ShowMon::new(mon,
+                    !Self::map_type_is_outdoor(self.map.instance_map_type()))));
                 if let Some(mon)=self.party.get(mon) {
                     let species=self.pokedex.native_species_id(&mon.species).unwrap_or(0);
                     self.field_effect_args.insert(0,species);

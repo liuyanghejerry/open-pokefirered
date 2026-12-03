@@ -649,7 +649,7 @@ impl FireRedGame {
         self.object_slots = [None; 16];
         self.reset_field_sprites();
         self.object_held = [None; 16];
-        self.native_held_actions = std::array::from_fn(|_|None);
+        *self.native_held_actions = std::array::from_fn(|_|None);
         self.native_inactive_object_frozen = [false;16];
         #[cfg(test)] { self.script_movement_slots = [None; 16]; }
         self.set_object_slot(0, ObjectSlotOwner::Player);
@@ -820,7 +820,7 @@ impl FireRedGame {
             bag: self.bag.clone(),
             registered_item: self.registered_item.clone(),
             native_mail: self.native_mail.clone(),
-            fame_checker: Some(self.fame_checker_bank.clone()),
+            fame_checker: Some((*self.fame_checker_bank).clone()),
             mystery_gift: self.mystery_gift.clone(),
             ereader_trainer: self.ereader_trainer.clone(),
             ereader_trainer_tower: self.ereader_trainer_tower.clone(),
@@ -901,7 +901,7 @@ impl FireRedGame {
             dynamic_warp_dest: self.dynamic_warp_dest.clone(), dynamic_warp_dest_id: self.dynamic_warp_dest_id,
             boulder_moves: self.boulder_moves.clone(),
             object_template_writes: self.object_template_writes.clone(),
-            object_templates: Some(self.object_templates.clone()),
+            object_templates: Some((*self.object_templates).clone()),
             saved_bgm: self.saved_bgm.filter(|&song| song != 0),
             saved_weather: self.saved_weather,
             map_view: Some(self.snapshot_map_view_at((x, y))),
@@ -961,7 +961,7 @@ impl FireRedGame {
         self.pending_wall_town_map = false;
         self.vs_seeker_emotes.clear();
         self.actor.set_facing_locked(false);
-        self.quest_log=s.quest_log.as_ref().map(|s|s.bank()).unwrap_or_default();
+        *self.quest_log=s.quest_log.as_ref().map(|s|s.bank()).unwrap_or_default();
         // Restore persistent flags first: NPC spawn filtering uses them.
         self.defeated_trainers = s.defeated_trainers.clone();
         self.picked_items = s.picked_items.clone();
@@ -1029,7 +1029,7 @@ impl FireRedGame {
         self.dex_caught = s.dex_caught.clone();
         self.dex_personalities = s.dex_personalities;
         self.story_flags = firered_data::studio_states::flags(&s.story_flags);
-        self.fame_checker_bank = s.fame_checker.clone().unwrap_or_else(||
+        *self.fame_checker_bank = s.fame_checker.clone().unwrap_or_else(||
             firered_data::fame_checker_bank::Bank::from_legacy_flags(&self.story_flags));
         self.sync_fame_pick_state();
         self.flags = firered_data::flags::FlagSet::from_names(&firered_data::studio_states::flags(&s.flags));
@@ -1178,7 +1178,7 @@ impl FireRedGame {
         // Continue retains the saved map's templates and live boulder positions;
         // only ordinary map entry starts a new visit.
         self.object_template_writes = s.object_template_writes.clone();
-        self.object_templates = s.object_templates.clone().unwrap_or_else(|| {
+        *self.object_templates = s.object_templates.clone().unwrap_or_else(|| {
             let mut bank = firered_data::object_templates::ObjectTemplates::default();
             bank.load_header(&s.map);
             bank
@@ -1363,7 +1363,7 @@ impl FireRedGame {
                 s.object_offscreen.unwrap_or([false;16]),
                 s.object_ground,s.object_animation_control.unwrap_or_default(),s.object_coordinates,s.object_invisible);
             // Legacy saves contain no identities for retired physical slots.
-            self.quest_log_object_components = s.quest_log_object_components.unwrap_or([None;16]);
+            *self.quest_log_object_components = s.quest_log_object_components.unwrap_or([None;16]);
         }
         // Saved live objects deliberately override header flags on Continue.
         // A migrated encounter or shop customer can still occupy an old slot.

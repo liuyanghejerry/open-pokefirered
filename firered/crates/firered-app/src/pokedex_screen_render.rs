@@ -693,15 +693,19 @@ impl DexGraphics {
         if sx<0||sy<0||sx>=o.width as i32||sy>=o.height as i32 {return None;}
         let q=o.pixels[sy as usize*o.width+sx as usize];(q!=0).then_some(256+usize::from(o.bank)*16+usize::from(q))
     }
-    fn area_mask(&self)->Vec<bool> {
-        let mut mask=vec![false;240*160];if !self.objwin||!self.shown_area.1 {return mask;}
+    fn area_mask(&self) -> Option<Vec<bool>> {
+        if !self.objwin || !self.shown_area.1 {
+            return None;
+        }
+        let mut mask = vec![false; 240 * 160];
         const SHAPES:[&str;7]=["CIRCULAR","SMALL_H","SMALL_V","MED_H","MED_V","LARGE_H","LARGE_V"];
         for m in &self.shown_area.0 {
             let n=SHAPES.iter().position(|s|m.shape.ends_with(s)).expect("source area marker shape");let (bytes,w,h)=art(&format!("marker_{n}"));
             for y in 0..h {for x in 0..w {let dx=104+m.x+x as i32;let dy=32+self.shown_area.2+m.y+y as i32;
                 if (0..240).contains(&dx)&&(0..160).contains(&dy)&&native_pixel(bytes,w,x,y)!=0 {mask[dy as usize*240+dx as usize]=true;}
             }}
-        }mask
+        }
+        Some(mask)
     }
     /// Source priority/window composition. CPU writes are never implicitly
     /// copied here; the owner invokes VBlank separately.
@@ -716,7 +720,7 @@ impl DexGraphics {
           let start=y*fb.width as usize*4;
           let width=fb.width.min(240) as usize;
           for (x,pixel) in fb.data[start..start+width*4].chunks_exact_mut(4).enumerate() {
-            let inside=mask[y*240+x];
+            let inside=mask.as_ref().is_some_and(|m|m[y*240+x]);
             // BGs are already visited in priority order. Composition needs
             // only the nearest two layers (the second is the OBJWIN blend
             // source), then insertion of the first opaque OAM pixel.

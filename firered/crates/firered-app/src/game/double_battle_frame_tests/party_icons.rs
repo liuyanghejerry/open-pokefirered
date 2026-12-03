@@ -74,7 +74,7 @@ pub(super) fn encounter() -> FireRedGame {
             m
         })
         .collect();
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex,
         &g.party,
         "PARTY_ICONS",
@@ -82,7 +82,7 @@ pub(super) fn encounter() -> FireRedGame {
         1,
         enemy,
         &mut g.rng,
-    ));
+    )));
     g
 }
 
