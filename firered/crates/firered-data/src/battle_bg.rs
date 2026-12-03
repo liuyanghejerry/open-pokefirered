@@ -10,7 +10,6 @@
 //! `GetBattleTerrainOverride` for trainer-class and map-scene overrides).
 
 use crate::battle_gen::{BattleTerrainImage, TrainerPicImage};
-use crate::battle_gen::{BATTLE_TERRAIN_IMAGES, TRAINER_PIC_IMAGES};
 
 
 /// `BATTLE_TERRAIN_*` (include/constants/battle.h:287), in table order.
@@ -109,7 +108,21 @@ impl BattleTerrain {
 
 /// A composed battle background by asset name.
 pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
-    crate::studio_battle_art::image(name).or_else(|| BATTLE_TERRAIN_IMAGES.iter().find(|t| t.name == name))
+    if let Some(custom) = crate::studio_battle_art::image(name) {
+        return Some(custom);
+    }
+    static SLOTS: [std::sync::OnceLock<BattleTerrainImage>; 32] =
+        [const { std::sync::OnceLock::new() }; 32];
+    let idx = crate::packed_rgba::BATTLE_TERRAIN_PACKED
+        .iter()
+        .position(|(n, ..)| *n == name)?;
+    let (n, width, height, ref packed) = crate::packed_rgba::BATTLE_TERRAIN_PACKED[idx];
+    Some(SLOTS[idx].get_or_init(|| BattleTerrainImage {
+        name: n,
+        width,
+        height,
+        pixels: packed.as_static_slice(),
+    }))
 }
 
 /// The battle screen's width: the view inside a terrain asset.
@@ -170,13 +183,25 @@ impl BattleTerrainImage {
 /// 240-px asset never reaches. Composed by scripts/verify_battle_art.py's
 /// `compose(..., hofs=256)` and verified against the decomp byte for byte.
 pub fn evolution_terrain() -> &'static [u8] {
-    crate::studio_screen_art::layer("evolution_bg").unwrap_or(include_bytes!("../../../assets/battle_terrain/plain_evolution.bin"))
+    crate::studio_screen_art::layer("evolution_bg").unwrap_or_else(|| crate::packed_rgba::EVOLUTION_TERRAIN_PACKED.as_static_slice())
 }
 
 /// A trainer battle portrait by `TRAINER_PIC_*` name.
 pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
     if let Some(image)=crate::studio_graphics::trainer_pic(name) {return Some(image)}
-    crate::studio_species_art::trainer_pic(name).or_else(||TRAINER_PIC_IMAGES.iter().find(|p| p.name == name))
+    if let Some(custom)=crate::studio_species_art::trainer_pic(name) {return Some(custom)}
+    static SLOTS: [std::sync::OnceLock<TrainerPicImage>; 160] =
+        [const { std::sync::OnceLock::new() }; 160];
+    let idx = crate::packed_rgba::TRAINER_PIC_PACKED
+        .iter()
+        .position(|(n, ..)| *n == name)?;
+    let (n, width, height, ref packed) = crate::packed_rgba::TRAINER_PIC_PACKED[idx];
+    Some(SLOTS[idx].get_or_init(|| TrainerPicImage {
+        name: n,
+        width,
+        height,
+        pixels: packed.as_static_slice(),
+    }))
 }
 
 // ── battler sprite placement ──
@@ -394,47 +419,32 @@ pub fn menu_descs() -> &'static [String] {
 /// The backpack artwork for the ITEMS pocket (64x64 RGBA, `bag_male.png`'s
 /// frame 2 + `bag.pal`).
 pub fn bag_male() -> &'static [u8] {
-    crate::studio_screen_art::layer("bag_sprite").unwrap_or(crate::battle_gen::BAG_MALE)
+    crate::studio_screen_art::layer("bag_sprite").unwrap_or_else(|| crate::packed_rgba::BAG_MALE_PACKED.as_static_slice())
 }
 
 pub fn bag_female() -> &'static [u8] {
-    include_bytes!("../../../assets/bag/bag_female.bin")
+    crate::packed_rgba::BAG_FEMALE_PACKED.as_static_slice()
 }
 pub fn bag_bg_female() -> &'static [u8] {
-    include_bytes!("../../../assets/bag/bg_female.bin")
+    crate::packed_rgba::BAG_BG_FEMALE_PACKED.as_static_slice()
 }
 
 pub fn bag_bg() -> &'static [u8] {
-    crate::studio_screen_art::layer("bag_bg").unwrap_or(crate::battle_gen::BAG_BG)
+    crate::studio_screen_art::layer("bag_bg").unwrap_or_else(|| crate::packed_rgba::BAG_BG_PACKED.as_static_slice())
 }
 
-/// The item PC's own background (M883): `graphics/item_pc/bg.png` + `bg.bin`
-/// composed into a 240x160 RGBA screen — the orange WITHDRAW/DEPOSIT plaque,
-/// the list window's frame and its lined paper, the scroll track and the
-/// description band.  `item_pc.c`'s windows are filled with index 0
-/// (`FillWindowPixelBuffer(i, 0x00)`, transparent), so this *is* the screen the
-/// ROM shows under the item rows and the description text.
 pub fn item_pc_bg() -> &'static [u8] {
-    crate::studio_screen_art::layer("item_pc_bg").unwrap_or(crate::battle_gen::ITEM_PC_BG)
+    crate::studio_screen_art::layer("item_pc_bg").unwrap_or_else(|| crate::packed_rgba::ITEM_PC_BG_PACKED.as_static_slice())
 }
 
-/// The storage screen's own backdrop (M885/M886): everything the ROM shows
-/// under the box that is still while the cursor sits on a box slot — Box 1's
-/// Forest wallpaper (BG2, `WALLPAPER_FOREST` = `SetBoxWallpaper(boxId,
-/// boxId % 4)`), the `menu.png` interface (BG1), the PKMN DATA panel, the two
-/// BG1 panels 「PARTY POKéMON」 / 「CLOSE BOX」, the two static waveform sprites
-/// and the two box scroll arrows — composed by `extract_pokemon_storage_screen`.
-/// Pixels with **alpha 0** are the ROM's BG3, whose plane drifts every frame:
-/// tile [`pokemon_storage_scroll_pattern`] under them.  The box name and the
-/// cursor are drawn over it.
 pub fn pokemon_storage_screen() -> &'static [u8] {
-    crate::battle_gen::POKEMON_STORAGE_SCREEN
+    crate::packed_rgba::POKEMON_STORAGE_SCREEN_PACKED.as_static_slice()
 }
 
 /// Editable static storage plane, with waveform poses kept as sprites.
 /// The legacy `pokemon_storage_screen` remains the native composed reference.
 pub fn pokemon_storage_background() -> &'static [u8] {
-    crate::studio_screen_art::layer("storage_bg").unwrap_or(include_bytes!("../../../assets/pokemon_storage/screen_base.bin"))
+    crate::studio_screen_art::layer("storage_bg").unwrap_or_else(|| crate::packed_rgba::POKEMON_STORAGE_SCREEN_BASE_PACKED.as_static_slice())
 }
 
 /// The storage screen's drifting plane (BG3, `scrolling_bg`): the 32x32-pixel
@@ -526,7 +536,7 @@ pub fn scroll_arrow(anim: usize) -> &'static [u8] {
 }
 
 pub fn textbox_frame() -> &'static [u8] {
-    crate::studio_screen_art::layer("battle_textbox").unwrap_or(crate::battle_gen::TEXTBOX_FRAME)
+    crate::studio_screen_art::layer("battle_textbox").unwrap_or_else(|| crate::packed_rgba::TEXTBOX_FRAME_PACKED.as_static_slice())
 }
 
 /// The enemy mon's ground shadow (32x8 RGBA, `enemy_mon_shadow.png`).
@@ -1278,7 +1288,6 @@ mod tests {
 
 // ── move-animation effect backgrounds (gBattleAnimBackgroundTable) ──
 
-const MOVE_ANIM_BGS_BIN: &[u8] = include_bytes!("../../../assets/move_anim_bgs.bin");
 const MOVE_ANIM_BGS_INDEXED: &[u8] = include_bytes!("../../../assets/move_anim_bgs_indexed.bin");
 const MOVE_ANIM_BGS_SCREEN: &[u8] = include_bytes!("../../../assets/move_anim_bgs_screen.bin");
 const MOVE_ANIM_BGS_JSON: &str = include_str!("../../../assets/move_anim_bgs.json");
@@ -1286,8 +1295,6 @@ const MOVE_ANIM_BGS_JSON: &str = include_str!("../../../assets/move_anim_bgs.jso
 #[derive(serde::Deserialize)]
 struct MoveAnimBgEntry {
     id: u8,
-    offset: usize,
-    len: usize,
     palette_bank: u8,
     indexed_offset: usize,
     screen_offset: usize,
@@ -1318,8 +1325,13 @@ pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
         serde_json::from_str(MOVE_ANIM_BGS_JSON).expect("move_anim_bgs parse")
     });
     let e = entries.iter().find(|e| e.id == id)?;
+    let native_px = crate::packed_rgba::MOVE_ANIM_BG_PACKED
+        .iter()
+        .find(|(bg_id, _)| *bg_id == id)?
+        .1
+        .as_static_slice();
     Some(MoveAnimBg {
-        pixels: crate::studio_screen_art::layer(&format!("move_bg_{id}")).unwrap_or(&MOVE_ANIM_BGS_BIN[e.offset..e.offset + e.len]),
+        pixels: crate::studio_screen_art::layer(&format!("move_bg_{id}")).unwrap_or(native_px),
         width: 240,
         height: 112,
         palette_bank: e.palette_bank,

@@ -102,10 +102,10 @@ impl State {
         self.icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()).graphics_source(name)
     }
 }
-pub struct Opening {pub state:State,pub sprites:sprites::Pool,pub palettes:palettes::Palettes}
+pub struct Opening {pub state:Box<State>,pub sprites:Box<sprites::Pool>,pub palettes:Box<palettes::Palettes>}
 impl Opening {
     pub fn new(flags:NativeFlags,positions:[u8;4],party_indexes:[u8;4],gender:u8)->Self {
-        Self{state:State::new(flags,positions,party_indexes,gender),sprites:sprites::Pool::default(),palettes:palettes::Palettes::default()}
+        Self{state:Box::new(State::new(flags,positions,party_indexes,gender)),sprites:Box::new(sprites::Pool::default()),palettes:Box::new(palettes::Palettes::default())}
     }
     /// DestroySprite leaves the native battler ID unchanged. A new party bar
     /// or particle may reuse that slot before the next send-out creates a mon.

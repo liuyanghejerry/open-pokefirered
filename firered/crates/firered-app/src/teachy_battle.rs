@@ -242,8 +242,8 @@ impl Voiceover {
 
 /// FONT_MALE, copied from the retail glyph sheets, uses its own widths.
 fn draw_native_male_text(fb:&mut FrameBuffer,mut x:i32,y:i32,text:&str) {
-    let glyphs=include_bytes!("../../../assets/teachy_tv_native/male.shades");
-    let widths=include_bytes!("../../../assets/teachy_tv_native/male.widths");
+    let glyphs=crate::teachy_tv_render::MALE;
+    let widths=crate::teachy_tv_render::MALE_WIDTHS;
     for code in firered_data::LatinFont::expand_codes(text) {
         let width=widths.get(code as usize).copied().unwrap_or(6) as i32;
         for dy in 0..14i32 {for dx in 0..width {
@@ -259,7 +259,7 @@ fn draw_native_male_text(fb:&mut FrameBuffer,mut x:i32,y:i32,text:&str) {
 /// The font's original arrow, not the dark alternate used by the ordinary
 /// battle textbox. Native TextPrinterDrawDownArrow redraws every9 callbacks.
 pub(crate) fn draw_native_down_arrow(fb:&mut FrameBuffer,x:i32,y:i32,phase:usize,clip:(i32,i32,i32,i32)) {
-    let data=include_bytes!("../../../assets/teachy_tv_native/down_arrows.shades");
+    let data=crate::teachy_tv_render::DOWN_ARROWS;
     let frame_x=[0,16,32,16][phase%4];
     for dy in 0..12i32 {for dx in 0..10i32 {
         let index=usize::from(data[dy as usize*128+frame_x+dx as usize]);

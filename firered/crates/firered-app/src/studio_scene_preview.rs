@@ -54,7 +54,7 @@ impl DraftInput {
   if self.pokemon.len()>128{return Err("物种草稿最多128项".into());}
   let names:std::collections::HashSet<_>=self.pokemon.iter().map(|p|p.species.name.as_str()).collect();
   if names.len()!=self.pokemon.len(){return Err("物种草稿标识重复".into());}
-  let native:serde_json::Value=serde_json::from_str(include_str!("../../../assets/growth.json")).map_err(|e|e.to_string())?;
+  let native:serde_json::Value=serde_json::from_str(firered_data::growth::GROWTH_JSON).map_err(|e|e.to_string())?;
   let rates:std::collections::HashSet<_>=native["growth_rate"].as_object().unwrap().values().filter_map(|v|v.as_str()).collect();
   let kinds:std::collections::HashSet<_>=native["evolutions"].as_object().unwrap().values().flat_map(|v|v.as_array().unwrap()).filter_map(|v|v["kind"].as_str()).collect();
   let known=game.pokedex.species_names();

@@ -310,7 +310,7 @@ impl CreditsMapScene {
             y,
             &dims,
         ) {
-            if let Some(neighbour) = self.neighbours.get(&name) {
+            if let Some(neighbour) = self.neighbours.get(name) {
                 return neighbour.block_at(nx, ny);
             }
         }

@@ -11,22 +11,8 @@
 //! call site says *what* the ROM says (`PlayCry_ByMode(species, pan, mode)`)
 //! and the mixer applies the rest.
 
+pub use crate::cries_gen::CryFile as Cry;
 use crate::cries_gen::CRY_FILES;
-
-/// One species' rendered cry: the sample as the ROM ships it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Cry {
-    pub species: &'static str,
-    /// The sample's index in `gCryTable` — what `PlayCryInternal` ends up
-    /// indexing after `species--` and `SpeciesToCryId` (src/sound.c:384-476,
-    /// src/pokemon.c:5234).
-    pub cry_id: u16,
-    /// The sample rate the GBA plays cries at (10512 Hz).
-    pub rate: u32,
-    pub frames: u32,
-    pub bytes: u32,
-    pub wav: &'static [u8],
-}
 
 /// Borrowed playback data from either the compiled table or an owned draft.
 /// `cache_key` identifies an owned buffer for its lifetime; native callers may
@@ -53,9 +39,7 @@ impl Cry {
 
 /// Every rendered cry, in dex order.
 pub fn cries() -> &'static [Cry] {
-    // The generated table is the same shape as `Cry`, so it is re-exposed
-    // directly (no copy, no parsing).
-    unsafe { std::mem::transmute::<&'static [crate::cries_gen::CryFile], &'static [Cry]>(CRY_FILES) }
+    CRY_FILES
 }
 
 fn authored_cries()->&'static [Cry]{

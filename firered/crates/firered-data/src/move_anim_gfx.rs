@@ -8,22 +8,19 @@
 //! hFlip), so the renderer can draw real sprite frames for an AnimSprite.
 
 use serde::Deserialize;
-use std::collections::HashMap;
-use std::sync::OnceLock;
 
 const GFX_BIN: &[u8] = include_bytes!("../../../assets/move_anim_gfx.bin");
-const GFX_INDEX: &str = include_str!("../../../assets/move_anim_sprites.json");
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct TagGfx {
     /// Byte offset of this tag's tile array in the .bin (1 byte per pixel).
     pub off: usize,
     pub tiles: usize,
     /// 16-color GBA palette, RGB888; index 0 is transparent for OBJ.
-    pub pal: Vec<[u8; 3]>,
+    pub pal: &'static [[u8; 3]],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AnimFrame {
     /// Linear tile offset of this frame's block within the tag sheet.
     pub off: i32,
@@ -55,69 +52,62 @@ pub enum AffineOp {
 
 /// A template's `.affineAnims`: the decomp table's symbol plus its variants
 /// (one command list each).
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct AffineGfx {
     /// The ROM's table symbol (`gAffineAnims_Droplet`), for the notes and for
     /// spotting templates that share one.
-    pub table: String,
-    pub variants: Vec<Vec<AffineOp>>,
+    pub table: &'static str,
+    pub variants: &'static [&'static [AffineOp]],
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct TemplateGfx {
-    pub tag: String,
+    pub tag: &'static str,
     /// OAM pixel size (8/16/32/64).
     pub w: u32,
     pub h: u32,
     /// `objMode = ST_OAM_OBJ_BLEND`: the hardware alpha-blends this sprite
-    /// against what is behind it at the live BLDALPHA coefficients, while an
+    /// against what is underneath at the live BLDALPHA coefficients, while an
     /// `ST_OAM_OBJ_NORMAL` one draws opaque — `setalpha`'s own `12, 8` only
     /// sets those coefficients (Cmd_setalpha), so the OAM mode is what says
     /// who mixes with the background.
-    #[serde(default)]
     pub blend: bool,
     /// The affine OBJ can draw outside its source tile rectangle.
-    #[serde(default)]
     pub double_size: bool,
     /// Animation variants (index = StartSpriteAnim argument).
-    pub variants: Vec<Vec<AnimFrame>>,
-    #[serde(rename = "loop", default)]
+    pub variants: &'static [&'static [AnimFrame]],
     pub loops: bool,
     /// `affineAnims`: `None` for `gDummySpriteAffineAnimTable` (a one-command
     /// table whose only command is END — `BeginAffineAnim` refuses those,
     /// src/sprite.c:1053-1058). Present for the 115 emitted templates whose
     /// sprites really scale/rotate.
-    #[serde(default)]
     pub affine: Option<AffineGfx>,
 }
 
-#[derive(Deserialize)]
-struct GfxIndex {
-    tags: HashMap<String, TagGfx>,
-    templates: HashMap<String, TemplateGfx>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_move_anim_gfx.rs"));
 
 pub struct MoveAnimGfx {
-    index: GfxIndex,
     bin: &'static [u8],
 }
 
+static SHARED_GFX: MoveAnimGfx = MoveAnimGfx { bin: GFX_BIN };
+
 impl MoveAnimGfx {
     pub fn shared() -> &'static MoveAnimGfx {
-        static GFX: OnceLock<MoveAnimGfx> = OnceLock::new();
-        GFX.get_or_init(|| MoveAnimGfx {
-            index: serde_json::from_str(GFX_INDEX).expect("parse move_anim_sprites.json"),
-            bin: GFX_BIN,
-        })
+        &SHARED_GFX
     }
 
-    pub fn template(&self, name: &str) -> Option<&TemplateGfx> {
-        self.index.templates.get(name)
+    pub fn template(&self, name: &str) -> Option<&'static TemplateGfx> {
+        let idx = STATIC_TEMPLATES
+            .binary_search_by_key(&name, |&(n, _)| n)
+            .ok()?;
+        Some(&STATIC_TEMPLATES[idx].1)
     }
 
     /// One 8x8 tile's pixel indices (64 bytes) for a tag sheet.
     pub fn tile(&self, tag: &str, tile: usize) -> Option<&'static [u8]> {
-        let t = self.index.tags.get(tag)?;
+        let idx = STATIC_TAGS.binary_search_by_key(&tag, |&(n, _)| n).ok()?;
+        let t = &STATIC_TAGS[idx].1;
         if tile >= t.tiles {
             return None;
         }
@@ -125,7 +115,8 @@ impl MoveAnimGfx {
         self.bin.get(start..start + 64)
     }
 
-    pub fn palette(&self, tag: &str) -> Option<&[[u8; 3]]> {
-        self.index.tags.get(tag).map(|t| t.pal.as_slice())
+    pub fn palette(&self, tag: &str) -> Option<&'static [[u8; 3]]> {
+        let idx = STATIC_TAGS.binary_search_by_key(&tag, |&(n, _)| n).ok()?;
+        Some(STATIC_TAGS[idx].1.pal)
     }
 }

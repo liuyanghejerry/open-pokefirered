@@ -224,13 +224,13 @@ impl LiveDoubleStrike {
             .or_else(||self.matched.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.committed.as_ref().map(|c|{let h=&c.prepared;(&h.action,h.foe_side,h.target_slot)}))
     }
-    pub(super) fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Self {
-        Self {mirror:None,pursuit:None,hit_faint:None,transform:None,weather_effect:None,held_item:None,entry_effect:None,roar:None,baton_pass:None,native_present:None,stat_boost:None,utility_move:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
+    pub(super) fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Box<Self> {
+        Box::new(Self {mirror:None,pursuit:None,hit_faint:None,transform:None,weather_effect:None,held_item:None,entry_effect:None,roar:None,baton_pass:None,native_present:None,stat_boost:None,utility_move:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
             printer,anim,se_left:0,hp_bar:None,committed:None,result_cursor:0,message_active:false,post_messages:Vec::new(),post_cursor:0,post_resume:DoubleStrikePhase::AfterHit,
             synchronize_target:Vec::new(),synchronize_attacker:Vec::new(),bell_record:0,
             post_visuals:Vec::new(),status_visual:None,status_anim:None,icon_holds:[None;4],
             hp_effect:None,post_hp_bar:None,hp_resume:DoubleStrikePhase::AfterHit,hp_anim:None,
-            post_faints:Vec::new(),faint_visual:None,faint_pause:0,faint_anim:None,sub_fade_caption:None,move_substitute:false,swap_anim:None}
+            post_faints:Vec::new(),faint_visual:None,faint_pause:0,faint_anim:None,sub_fade_caption:None,move_substitute:false,swap_anim:None})
     }
 }
 
@@ -298,8 +298,8 @@ pub struct DoubleBattle {
     pub move_learn: Option<(usize, String)>,
     pub(super) learn_events: Vec<(usize, LearnEvent)>,
     pub(super) focus_events: Vec<(usize, Side, usize)>,
-    pub(super) focus_page: Option<FocusSetupPage>,
-    pub(super) live_strike: Option<LiveDoubleStrike>,
+    pub(super) focus_page: Option<Box<FocusSetupPage>>,
+    pub(super) live_strike: Option<Box<LiveDoubleStrike>>,
     pub(super) held_items: super::held_items::Runtime,
     pub(super) end_turn: Option<super::end_turn::Runtime>,
     pub(super) native_se_playing:bool,
@@ -386,7 +386,7 @@ pub struct DoubleBattle {
     pub(super) presented_pages: usize,
     pub(super) text_page: usize,
     pub(super) animation_queue: std::collections::VecDeque<DoubleMoveAnimation>,
-    pub(super) active_animation: Option<DoubleMoveAnimation>,
+    pub(super) active_animation: Option<Box<DoubleMoveAnimation>>,
     pub outcome: Option<BattleOutcome>,
     /// Foes that went down, in order — the game layer grants exp.
     pub fainted_foes: Vec<(String, u8)>,
@@ -427,7 +427,7 @@ pub struct DoubleBattle {
     pub(super) bench_navigation: crate::party_menu::input::DoubleNavigation,
     pub(super) forced_replacement_slot: Option<usize>,
     pub(super) required_action_cursor: Option<usize>,
-    pub(super) required_summary: Option<crate::battle::StartMenu>,
+    pub(super) required_summary: Option<Box<crate::battle::StartMenu>>,
     pub(super) required_summary_flow: Option<RequiredSummaryFlow>,
     pub(super) required_summary_fade: Option<crate::fade::PaletteFade>,
     pub(super) required_refusal: bool,
@@ -521,7 +521,7 @@ pub struct DoubleBattle {
     pub(super) entry_abilities_pending: bool,
     pub(super) live_action_callbacks: bool,
     pub(super) initial_entry_events: Vec<InitialEntryEvent>,
-    pub(super) initial_entry_page: Option<InitialEntryPage>,
+    pub(super) initial_entry_page: Option<Box<InitialEntryPage>>,
     pub(super) initial_entry_event: Option<InitialEntryEvent>,
     pub(super) random_turn_number: u16,
     pub(super) pending: [Option<Action>; 2],
