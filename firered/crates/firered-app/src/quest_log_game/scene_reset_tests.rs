@@ -10,8 +10,8 @@ fn pending_scene(start_type: u8) -> FireRedGame {
     let mut bank = SceneBank::default();
     bank.begin(scene);
     bank.end_scene();
-    game.quest_log = bank;
-    game.quest_log_playback = QuestLogPlayback::new([start_type, 0, 0, 0]);
+    *game.quest_log = bank;
+    game.quest_log_playback = QuestLogPlayback::new([start_type, 0, 0, 0]).map(Box::new);
     game.quest_log_field.pending = Some(Load::Scene(0, start_type));
     game
 }

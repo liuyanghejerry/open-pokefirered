@@ -1170,12 +1170,12 @@ impl FireRedGame {
 
     pub(super) fn reset_object_slots(&mut self, camera_view: bool) {
         self.movements.clear(); // ResumeMap resets tasks before reinitialising events.
-        self.native_held_actions = std::array::from_fn(|_|None);
+        *self.native_held_actions = std::array::from_fn(|_|None);
         self.native_inactive_object_frozen = [false;16];
         #[cfg(test)] { self.script_movement_slots = [None; 16]; }
         self.object_pool_epoch = self.object_pool_epoch.wrapping_add(1);
         self.object_slots = [None; 16];
-        self.quest_log_object_components = [Some(Default::default());16];
+        *self.quest_log_object_components = [Some(Default::default());16];
         self.object_copyable_movements = [0;16];
         self.object_animation_pause_backups = [Default::default();16];
         self.object_jump_landing_disabled = [false;16];

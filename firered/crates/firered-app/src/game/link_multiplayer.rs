@@ -2319,7 +2319,7 @@ impl FireRedGame {
                 jumps_in_row: if peer.stars >= 4 { 200 } else { 0 },
             },
         );
-        self.trainer_card = Some(crate::trainer_card::TrainerCard::new(card));
+        self.trainer_card = Some(Box::new(crate::trainer_card::TrainerCard::new(card)));
     }
 
     fn try_start_union_room_battle(

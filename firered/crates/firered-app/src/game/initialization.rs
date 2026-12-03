@@ -112,6 +112,8 @@ impl FireRedGame {
         }
 
         let initial_weather = map.instance_weather();
+        let pokedex = Pokedex::load();
+        let icons = firered_data::IconDb::load(&pokedex);
         let mut game = Self {
             link: Default::default(),
             pending_learns: Vec::new(),
@@ -133,8 +135,8 @@ impl FireRedGame {
             sprites,
             dialogue: None,
             encounters: EncounterTables::load(),
-            pokedex: Pokedex::load(),
-            icons: firered_data::IconDb::load(&Pokedex::load()),
+            pokedex,
+            icons,
             // random.c's gRngValue starts at zero. Explicit test/harness seeds
             // and restored snapshots may replace it; boot must not mix a seed.
             rng: EncounterRng::from_native_state(0),
@@ -229,7 +231,7 @@ money: 3000,
             field_weather: initial_weather,
             weather_gamma: crate::field_weather::GammaClock::settled(initial_weather),
             object_template_writes: Vec::new(),
-            object_templates,
+            object_templates: Box::new(object_templates),
             early_rival_battle: None,
             rematch_battle_callback: false,
             #[cfg(test)]
@@ -391,10 +393,10 @@ money: 3000,
             native_field_message:Default::default(),
             legacy_field_text:Default::default(),
             native_movement_programs: Default::default(),
-            native_held_actions: std::array::from_fn(|_|None),
+            native_held_actions: Box::new(std::array::from_fn(|_|None)),
             native_inactive_object_frozen: [false;16],
             object_copyable_movements: [0; 16],
-            quest_log_object_components: [Some(Default::default());16],
+            quest_log_object_components: Box::new([Some(Default::default());16]),
             object_animation_pause_backups: [Default::default();16],
             object_affine_paused: [false;16],
             object_jump_landing_disabled: [false;16],
@@ -621,6 +623,7 @@ money: 3000,
             debug_last_input: 0,
             debug_pressing: false,
             debug_save_path: None,
+            field_render_scratch: std::sync::Mutex::new(None),
         };
         game.center_camera();
         game.camera.update(0.0);
@@ -640,6 +643,7 @@ money: 3000,
         }
         game.help.enable(false);
         game.refresh_help_context();
+        game.prune_map_registry_working_set();
         // The objects' own first docks, drawn where the ROM draws them: on the
         // frame each one's movement callback first runs (after the map's entry
         // scripts, before anything has ticked).

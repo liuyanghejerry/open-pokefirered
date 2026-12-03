@@ -115,7 +115,7 @@ fn quest_log_item_uses_dialogue_geometry_and_clear_commits_the_real_bottom_bar()
     let mut g=game();
     // Controlled actual playback state with the existing QuestLogGraphics bank.
     // This is not a whole recorded-scene or callback scheduling course.
-    g.quest_log_playback=crate::quest_log_playback::QuestLogPlayback::new([1,0,0,0]);
+    g.quest_log_playback=crate::quest_log_playback::QuestLogPlayback::new([1,0,0,0]).map(Box::new);
     assert_eq!(g.quest_log_state(),2);
     let before=pixels(&g,true);
     show(&mut g,"A",4);

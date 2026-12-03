@@ -73,7 +73,7 @@ impl FireRedGame {
         b.turn_actions = std::mem::take(&mut self.battle_actions);
         self.sfx.bgm(firered_data::sfx::MUS_VS_TRAINER);
         self.begin_trainer_transition(transition);
-        self.battle = Some(b);
+        self.battle = Some(Box::new(b));
         Ok(())
     }
 }

@@ -41,7 +41,7 @@ fn scene_admission(g: &mut FireRedGame) {
         }])
         .unwrap();
     owner.scene_started();
-    g.quest_log_playback = Some(owner);
+    g.quest_log_playback = Some(Box::new(owner));
 }
 
 fn recording_admission(g: &mut FireRedGame) {

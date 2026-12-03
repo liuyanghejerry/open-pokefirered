@@ -145,7 +145,7 @@ fn battle_actions_actual_double_replacement_survives_whiteout_and_next_capture()
     );
     db.grants_exp = false;
     db.obedience.exempt = true;
-    g.double_battle = Some(db);
+    g.double_battle = Some(Box::new(db));
     for _ in 0..8000 {
         if matches!(
             g.double_battle.as_ref().unwrap().phase,

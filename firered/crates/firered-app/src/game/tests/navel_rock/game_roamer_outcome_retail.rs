@@ -32,7 +32,7 @@ fn roamer_retail_all_seven_outcome_codes_sync_before_return() {
         if code == 2 || code == 3 { b.player.hp = 0; }
         if code == 7 { b.caught = Some(b.enemy.clone()); }
         b.outcome = Some(outcome);
-        g.battle = Some(b);
+        g.battle = Some(Box::new(b));
         // No setters after this initial precondition. The real Game exit fade,
         // result assignment, HP/status sync, relocation and callback all run.
         for _ in 0..240 {

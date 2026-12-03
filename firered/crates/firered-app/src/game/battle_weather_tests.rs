@@ -57,7 +57,7 @@ fn game_single_rain_changes_both_pictures_and_restores_after_expiry() {
             202,
         );
         b.anim_on = animate;
-        g.battle = Some(b);
+        g.battle = Some(Box::new(b));
         menu(&mut g, |_| {});
         let start_turn = g.battle.as_ref().unwrap().single_weather_projection()["turn"]
             .as_u64()

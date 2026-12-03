@@ -2771,7 +2771,7 @@
         let decoded: SaveState = serde_json::from_str(&serialized).unwrap();
         g.fame_checker_bank = Default::default();
         g.load_save(&decoded);
-        assert_eq!(g.fame_checker_bank, saved.fame_checker.clone().unwrap());
+        assert_eq!(*g.fame_checker_bank, saved.fame_checker.clone().unwrap());
         assert_eq!(g.to_save().fame_checker, saved.fame_checker);
         // Loading an older file must discard the previous session's state.
         let mut legacy = saved;

@@ -164,14 +164,26 @@ pub(super) fn draw_pc_storage_objects_with_interface(
     // A semi-transparent OBJ blends with a lower BG/backdrop, never another
     // OBJ. Retain that BG plane instead of blending a previously drawn icon.
     if let Some(palette) = item_palette { palette.fade_bg_in_place(fb); }
+    let mut item_bg1_layer = item_palette.map(|_| {
+        let mut layer = FireRedGame::transparent_field_layer();
+        if include_interface {
+            if let Some(graphics) = storage.graphics() {
+                graphics.draw_base_bg1(&mut layer);
+            }
+        }
+        crate::storage_action_menu::draw_party_overlay(
+            &mut layer,
+            storage.party_occupancy(party),
+            storage.party_steps(),
+        );
+        layer
+    });
     let underlay2 = storage.source_palette_active().then(|| fb.clone());
     let underlay1 = underlay2.as_ref().map(|base| {
-        let mut bg=base.clone();
-        let mut layer = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0));
-        layer.clear(Rgba::new(0,0,0,0));
-        if include_interface { if let Some(graphics)=storage.graphics() { graphics.draw_base_bg1(&mut layer); } }
-        crate::storage_action_menu::draw_party_overlay(&mut layer,storage.party_occupancy(party),storage.party_steps());
-        item_palette.unwrap().paint_bg_layer(&mut bg, &layer);
+        let mut bg = base.clone();
+        if let (Some(palette), Some(layer)) = (item_palette, item_bg1_layer.as_ref()) {
+            palette.paint_bg_layer(&mut bg, layer);
+        }
         bg
     });
     objects.sort_by(|a,b|b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
@@ -187,12 +199,8 @@ pub(super) fn draw_pc_storage_objects_with_interface(
             crate::storage_release_render::draw_affine_icon(fb,art,(x+16,y+16),pa,pd);
         } else { blit_flipped(fb,art,w,h,x,y,flip); }
     }}
-    if let Some(palette) = item_palette {
-        let mut layer = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0));
-        layer.clear(Rgba::new(0,0,0,0));
-        if include_interface { if let Some(graphics) = storage.graphics() { graphics.draw_base_bg1(&mut layer); } }
-        crate::storage_action_menu::draw_party_overlay(&mut layer,storage.party_occupancy(party),storage.party_steps());
-        palette.paint_bg_layer(fb,&layer);
+    if let (Some(palette), Some(layer)) = (item_palette, item_bg1_layer.take()) {
+        palette.paint_bg_layer(fb, &layer);
     } else {
     if include_interface {
         if let Some(graphics) = storage.graphics() {

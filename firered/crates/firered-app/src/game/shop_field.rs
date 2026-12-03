@@ -7,7 +7,7 @@ impl FireRedGame {
         let mut shop = ShopMenu::new(stock, self.map.name(), self.shop_message_font());
         shop.caller = caller;
         shop.field_task = Some(self.native_field_tasks.pool.create(Function::ShopMenu, 8));
-        self.shop = Some(shop);
+        self.shop = Some(Box::new(shop));
     }
 
     /// Entry, handoff and message continuation in the shared RunTasks pass.

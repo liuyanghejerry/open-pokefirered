@@ -45,7 +45,7 @@ fn fixture(id: usize, animate: bool, lethal: bool) -> FireRedGame {
     if id & 1 != 0 {
         b.enemy[id / 2].perish = 1;
     }
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     // These initial seeds elect the switcher for both AI Pursuit actions.
     // Background entry and resource/data startup add 72 VBlanks before the original input
     // sequence. Inverse-LCG advancement of the previous mixed seeds (1, 4)

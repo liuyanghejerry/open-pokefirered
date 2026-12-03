@@ -46,14 +46,14 @@ fn champion_credits_timeout_uses_all_six_hundred_wait_callbacks_without_resaving
     let mut g = champion_beaten();
     field029_wait_until(&mut g, "original League script reaches DoCredits", |g| g.credits.is_some());
     for _ in 0..18000 {
-        if g.credits.as_ref().is_some_and(CreditsScreen::at_the_end) { break; }
+        if g.credits.as_deref().is_some_and(CreditsScreen::at_the_end) { break; }
         idle_frames(&mut g, 1);
     }
-    assert!(g.credits.as_ref().is_some_and(CreditsScreen::at_the_end));
+    assert!(g.credits.as_deref().is_some_and(CreditsScreen::at_the_end));
     let saved = g.hof_test_saves.clone();
     for _ in 0..600 {
         idle_frames(&mut g, 1);
-        assert!(g.credits.as_ref().is_some_and(CreditsScreen::at_the_end));
+        assert!(g.credits.as_deref().is_some_and(CreditsScreen::at_the_end));
         assert!(!g.soft_reset_requested);
     }
     idle_frames(&mut g, 1); // timer==0 executes WAITBUTTON -> TERMINATE

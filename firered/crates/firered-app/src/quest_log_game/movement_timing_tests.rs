@@ -12,7 +12,7 @@ fn quest_log_recorded_walk_lands_without_consuming_the_later_recorded_field_inpu
     owner.install_scene_commands(&[Command::Action {
         header:2,duration:16,data:[0,0,0,0x11],
     }]).unwrap();
-    owner.scene_started();owner.take_effects();game.quest_log_playback=Some(owner);
+    owner.scene_started();owner.take_effects();game.quest_log_playback=Some(Box::new(owner));
     let steps=game.total_steps;
     game.queue_quest_log_actions();
     for _ in 0..20 {
